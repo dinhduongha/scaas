@@ -3,14 +3,14 @@
 #   pqz-core/params/sets/make.sh <set> <step> [step ...]     or     make.sh <set> all
 # Steps (each runnable alone; `all` runs them in this order and stops at the first failing step, printing its name and
 # log; a step the set does not have is printed as "skipped (reason)"):
-#   specs   gen_set.py <set>: the 24 LaZer codegen specs, pqz_set.h, rust/set.rs, set.json, PqzSet.sol, the crates'
+#   specs   gen_set.py <set>: the 42 LaZer codegen specs, pqz_set.h, rust/set.rs, set.json, PqzSet.sol, the crates'
 #           per-set feature lists                                                       (stdlib, seconds)
 #   e_s1    lattice-estimator check of every spec (pqzl/params/n-study/e_s1_n.sage, pinned Sage image): MSIS beta,
 #           hiding MLWE uSVP and dual_hybrid >= 450 -> <set>/e-s1.txt (only a complete run whose check passes replaces
 #           it); every spec's pqz_delta / kmlwe_min must be set.toml's: if not (or missing), stop and print the values to
 #           put into set.toml                                                                      (heavy, capped)
-#   codegen LaZer 3330e48 codegen of the 24 specs into <set>/.codegen/, moved to <set>/pqz_<rel>_params.h and
-#           <set>/codegen.txt only when all 24 succeed and ks_check.py passes on the new headers (a failure leaves the
+#   codegen LaZer 3330e48 codegen of the 42 specs into <set>/.codegen/, moved to <set>/pqz_<rel>_params.h and
+#           <set>/codegen.txt only when all 42 succeed and ks_check.py passes on the new headers (a failure leaves the
 #           committed headers untouched); a set with
 #           `frozen = true` (none since 2026-10-25; was n2048-kmax1024) is compared byte for byte instead -> <set>/codegen-check.txt (capped)
 #   rust    pqzl/params/to_rust.py <set>: the headers' Rust form <set>/rust/<rel>.rs and the crate's params/mod.rs
@@ -37,6 +37,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 CORE=$(cd "$HERE/../.." && pwd)
 REPO=$(cd "$CORE/.." && pwd)
 CAP="$REPO/scripts/capped"
+[ -z "${CAPPED_SCOPE:-}" ] || CAP=env # already inside capped: the steps run in its slot, a second one would wait for it
 IMG=sagemath/sagemath@sha256:4f5589eb6c565949a006f8665de2876b8414410daf5ac554f4434a15d4f3d528 # tag 10.7
 [ $# -ge 2 ] || {
     sed -n '2,27p' "$0"
@@ -50,6 +51,7 @@ D=$HERE/$S
     exit 2
 }
 RELS="reg tx tx0 txs txs0 burn ds dr txm2 txm20 txm4 txm40 txm8 txm80 txm16 txm160 tax000 tax001 tax010 tax011 tax100 tax101 tax110 tax111"
+RELS="$RELS aud2m10 aud2m11 aud2m20 aud2m21 aud2m40 aud2m41 aud2m80 aud2m81 aud2s0 aud2s1 aud2t000 aud2t001 aud2t010 aud2t011 aud2t100 aud2t101 aud2t110 aud2t111" # the second auditor's
 tomlget() { python3 -I -c "import tomllib, sys; t = tomllib.load(open(sys.argv[1], 'rb')); print(t.get(sys.argv[2], ''))" "$D/set.toml" "$1"; }
 CORE_ONLY=$(tomlget core_only)
 FROZEN=$(tomlget frozen)

@@ -3,9 +3,10 @@
 input file per set, one generic generator). From sets/<set>/set.toml (n, k_max, q, pqz_delta, kmlwe_min, description,
 approval, max_input, roll_max, [pqzh_preset], the proofSystemId labels pqzl_id / pqzh_id: the only place these values are written) this writes every derived file of the set:
 
-  <rel>_params.sage   the LaZer codegen specs of the 24 PQZL relations (reg, tx, tx0, the split transfer txs / txs0 of
+  <rel>_params.sage   the LaZer codegen specs of the 42 PQZL relations (reg, tx, tx0, the split transfer txs / txs0 of
                       PQZL_SPLIT_ID, burn, ds, dr, R_TXM M = 2 / 4 / 8 with and without the auditor, G = ceil(M / 4)
-                      randomness groups, the bench-only M = 16, and the eight forms tax<S><F><A> of R_TX_TAX, TAX_FORMS)
+                      randomness groups, the bench-only M = 16, the eight forms tax<S><F><A> of R_TX_TAX, TAX_FORMS, and
+                      the 18 forms with the second auditor, aud2_forms)
   pqz_set.h           every parameter-dependent constant of the C core outside LaZer's codegen headers
   rust/set.rs         the same for the Rust crates (pqzl, pqz-stmt, pqzh-ligero; `#[path]` per cargo feature set-<set>);
                       a set with pqz-stmt (not core_only) also MAX_PROOF_PQZH, MAX_INPUT (plan 5h Task 8c part 2),
@@ -33,6 +34,7 @@ Barrett) are computed here. Stdlib only (Python >= 3.11: tomllib), deterministic
 Adding a set: write sets/<set>/set.toml, then pqz-core/params/sets/make.sh <set> all (README.md beside this file).
 """
 
+import functools
 import hashlib
 import itertools
 import json
@@ -60,6 +62,7 @@ U64 = ("Q", "ZETA", "IROOT", "ZETA3", "INV2", "INVZ", "INVI", "INVZ3", "R64", "M
 
 
 # ---------------------------------------------------------------- proofSystemIds (plan 5h Task 8d: the one bump)
+@functools.cache
 def keccak256(data):
     """Keccak-256 (rate 136, pad 0x01; not hashlib's SHA3-256): selfcheck() pins it to the retired ids"""
     rc = [
@@ -159,18 +162,24 @@ def ids(name):
     set without pqzh = true): keccak256 of set.toml's pqzl_id / pqzl_split_id / pqzl_tax_id / pqzl_tax_split_id / pqzh_id
     labels. pqzl_split is PQZL_SPLIT_ID, the id of
     opening tokens (three-key spec K3-0004: R_TXS, burn / refresh, R_DS; OFFCHAIN only, never the precompile's); pqzl_tax and
-    pqzl_tax_split serve R_TX_TAX's forms with S = 0 and S = 1 and nothing else (PTX-0021). A label
+    pqzl_tax_split serve R_TX_TAX's forms with S = 0 and S = 1 and nothing else (PTX-0021); pqzl_aud2 and pqzl_aud2_split the
+    payments with the second auditor on a token without and with the opening (SAU-0025). A label
     names the parameters it fixes (PQZL d64k<k>-q<log2q>, PQZH fq<log2q>-n<n>k<k>t<t> of [pqzh_preset]), so a label that
     no longer matches its set fails here"""
     t = load(name)
     k, L = t["n"] // 64, (t["q"] - 1).bit_length()
-    out = {s: t[f"{s}_id"] for s in ("pqzl", "pqzl_split", "pqzl_tax", "pqzl_tax_split")}
+    out = {s: t[f"{s}_id"] for s in ("pqzl", "pqzl_split", "pqzl_tax", "pqzl_tax_split", "pqzl_aud2", "pqzl_aud2_split")}
     for s in out:
         assert f"/mlwe-d64k{k}-q{L}l4/" in out[s], f"{name}: {s}_id {out[s]} does not name d64k{k}-q{L}"
     assert out["pqzl_split"].rsplit("/", 1)[1].startswith("split-"), (
         f"{name}: pqzl_split_id {out['pqzl_split']} is no split-v<n>"
     )
-    for s, pre in (("pqzl_tax", "tax-v"), ("pqzl_tax_split", "tax-split-v")):
+    for s, pre in (
+        ("pqzl_tax", "tax-v"),
+        ("pqzl_tax_split", "tax-split-v"),
+        ("pqzl_aud2", "aud2-v"),
+        ("pqzl_aud2_split", "aud2-split-v"),
+    ):
         assert re.fullmatch(rf"{pre}\d+", out[s].rsplit("/", 1)[1]), f"{name}: {s}_id {out[s]} is no {pre}<n>"
     if t.get("pqzh"):
         out["pqzh"] = t["pqzh_id"]
@@ -184,7 +193,7 @@ def check_ids():
     """every id of every set distinct, none retired (a proof of one set never verifies under another set's id)"""
     seen = {}
     for s in sets():
-        for sys_, (lab, h) in list(ids(s).items()) + [(f"pool {m}", x) for m, x in pool_ids(s).items()]:
+        for sys_, (lab, h) in list(stmt_ids(s).items()) + [(f"pool {m}", x) for m, x in pool_ids(s).items()]:
             assert lab not in RETIRED and h.hex() not in RETIRED.values(), f"{s}: {sys_} id {lab} is retired"
             assert h not in seen, f"{s}: {sys_} id {lab} = {seen[h]}'s"
             seen[h] = f"{s} {sys_}"
@@ -275,8 +284,12 @@ def pool_ids(name):
 
 
 def stmt_ids(name):
-    """the ids of the set in pqz-stmt's ALL_IDS: `ids` and the tax pool ids (op 17's, pool_tax_<matrix>)"""
-    return ids(name) | {f"pool_tax_{m}": x for m, x in pool_tax_ids(name).items()}
+    """the ids of the set in pqz-stmt's ALL_IDS: `ids`, the tax pool ids (op 17's, pool_tax_<matrix>) and the second
+    auditor's (ops 20 and 21's, pool_aud2_<matrix>; op 22's, pool_tax_aud2_<matrix>)"""
+    out = ids(name)
+    for kind, f in (("tax", pool_tax_ids), ("aud2", pool_aud2_ids), ("tax_aud2", pool_tax_aud2_ids)):
+        out |= {f"pool_{kind}_{m}": x for m, x in f(name).items()}
+    return out
 
 
 def pool_tags():
@@ -380,6 +393,208 @@ def pool_tax_layouts(name):
     return out
 
 
+# ---------------------------------------------------------------- the second auditor C (SAU-0020 to SAU-0028)
+AUD2_OPS = {18: "SCAAS-PQZ-OP-TRANSFER-AUD2-V1", 19: "SCAAS-PQZ-OP-TRANSFER-TAX-AUD2-V1"}  # op -> its opTag's preimage
+AUD2_DISCLOSE_OP = "SCAAS-PQZ-OP-DISCLOSE-AUDITOR2-V1"  # C's disclosure: op 5 under PQZL_AUD2_ID (SAU-0050)
+# the opening-only forms and tags (SAU-0021): one payment group over the set's hint count, taken on an opening token alone,
+# whose readers hold the group's seed. aud2_hint_check holds the list to be exactly what is over the count
+OPENING_ONLY = {N2048: ("aud2t101", "aud2t111", "NOTE-OUT-TAX-AUD2-A0C0L0U1", "NOTE-OUT-TAX-FEE2-AUD2-A0C0L0U1")}
+
+
+def s_aud2(name):
+    """legs per randomness group of a transfer with both auditors (SAU-0021): 48 hints a leg inside the set's 32 S_AUD"""
+    t = load(name)
+    assert t["s_aud2"] >= 1 and 48 * t["s_aud2"] <= 32 * t["s_aud"], f"{name}: s_aud2 {t['s_aud2']}: over 32 s_aud hints"
+    return t["s_aud2"]
+
+
+def aud2_forms(name):
+    """the PQZL payments with C the set generates, in order: R_TXM2 aud2m<M><A> (SAU-0022), R_TXS2 aud2s<A> (SAU-0023),
+    R_TX_TAX2 aud2t<S><F><A> (SAU-0024). place: each leg's (group, window), the window of both copies; own: v_f's group;
+    c: the legs with a copy for C. Codes: 0x30 | A << 3 | log2 M, 0x28 | A, 0x20 | S << 2 | F << 1 | A"""
+    s, s2, out = load(name)["s_aud"], s_aud2(name), []
+
+    def form(rel, op, code, S, F, A, place, groups, own, c):
+        legs, pk = len(place), 8 * load(name)["n"]
+        head = 640 + (32 if op == 18 else 384)  # the header, then payId or the rule block
+        stmt = head + pk * (3 + legs + A + groups) + 128 * (2 + legs * (1 + A) + c)
+        out.append(
+            dict(rel=rel, op=op, code=code, S=S, F=F, A=A, legs=legs, place=place, groups=groups, own=own, c=c, stmt=stmt)
+        )
+
+    for lg, A in itertools.product(range(4), (0, 1)):
+        M, g = 1 << lg, s2 if A else s
+        form(f"aud2m{M}{A}", 18, 0x30 | A << 3 | lg, 0, 0, A, [divmod(j, g) for j in range(M)], -(-M // g), 0, M)
+    for A in (0, 1):
+        form(f"aud2s{A}", 18, 0x28 | A, 1, 0, A, [(0, 0)], 2, 1, 1)
+    for S, F, A in TAX_FORMS:
+        # the payee's leg with C's copy leaves the payment group where the group is over the count and the token has no opening
+        two = not S and 16 * (2 * (1 + A) + 1) > 32 * s
+        place = [(0, 0)] + ([(1, 0), (1, 1)] if two else [(0, 1), (1, 0)])[: 1 + F]
+        G = 2 if two else 1 + F + S
+        form("aud2t%d%d%d" % (S, F, A), 19, 0x20 | S << 2 | F << 1 | A, S, F, A, place, G, G - 1 if S else 0, 1)
+    return out
+
+
+AUD2_RELS = tuple(f"aud2m{1 << lg}{a}" for lg in range(4) for a in (0, 1)) + ("aud2s0", "aud2s1")
+AUD2_RELS += tuple("aud2t%d%d%d" % f for f in TAX_FORMS)
+
+
+def debit_shapes(name):
+    """{rel: (legs, groups, state's copies, C's copies, bound rows' forms F or None)} of every debit relation of the set:
+    what the cores size themselves by"""
+    s, out = load(name)["s_aud"], {"tx": (1, 1, 1, 0, None), "tx0": (1, 1, 0, 0, None), "burn": (0, 1, 0, 0, None)}
+    out |= {"txs": (1, 2, 1, 0, None), "txs0": (1, 2, 0, 0, None)}
+    for M in (2, 4, 8, 16):
+        out |= {f"txm{M}": (M, -(-M // s), M, 0, None), f"txm{M}0": (M, -(-M // 4), 0, 0, None)}
+    out |= {tax_rel((S, F, A)): (2 + F, 1 + F + S, A * (2 + F), 0, F) for S, F, A in TAX_FORMS}
+    for f in aud2_forms(name):
+        out[f["rel"]] = (f["legs"], f["groups"], f["A"] * f["legs"], f["c"], f["F"] if f["op"] == 19 else None)
+    return out
+
+
+def aud2_max_proof(name):
+    """MAX_PROOF of PQZL_AUD2_ID and PQZL_AUD2_SPLIT_ID (set.toml pqzl_aud2_max_proof, owner 2026-12-29: 147,456 B at every
+    set); the built PQZL ids keep the cores' MAX_PROOF, 98,304 B. The largest statement with it is inside MAX_INPUT"""
+    t = load(name)
+    mp, top = t["pqzl_aud2_max_proof"], max(f["stmt"] for f in aud2_forms(name))
+    assert 5 + top + mp <= t["max_input"], f"{name}: 5 + {top} + {mp} is over max_input {t['max_input']}"
+    return mp
+
+
+CAPS = (
+    ("LEGS", "legs of a debit"),
+    ("GROUPS", "randomness groups"),
+    ("ROWS", "R_q-linear rows: row 1, and row 2 per group"),
+    ("EVALS", "evaluation equations"),
+    ("PRODUCTS", "products of a key or u_T with a witness vector in the evaluation equations"),
+    ("BIN", "binary polys"),
+    ("NORMS", "exact l2 blocks"),
+)
+
+
+def capacities(name, oversize):
+    """what the cores' arrays hold, CAPS' order: the largest of the set's generated debit relations (with `oversize`, the
+    bench-only R_TXM M = 16 too)"""
+    k, sp, top = load(name)["n"] // 64, specs(name), [0] * len(CAPS)
+    for rel, (legs, G, a, c, F) in debit_shapes(name).items():
+        if rel in ("txm16", "txm160") and not oversize:
+            continue
+        v = legs + 1 + a + c
+        evals = 16 * (v + 2) + (0 if F is None else 16 + 22 * (2 + F))
+        nbin = int(re.search(r"^nbin = (\d+)$", sp[rel], re.M)[1])
+        top = [max(x, y) for x, y in zip(top, (legs, G, k * (1 + G), evals, v + 1, nbin, 2 + 2 * G + v))]
+    return top
+
+
+def aud2_hints(form):
+    """the hints of a PQZL form's largest randomness group: 16 for each leg and each copy of it (CTR-PQZ-0004)"""
+    h = [0] * form["groups"]
+    for j, (g, _) in enumerate(form["place"]):
+        h[g] += 16 * (1 + form["A"] + (j < form["c"]))
+    return max(h)
+
+
+# the pool's payouts with C: (<NAME>, op, the letters that vary) of ops 20 and 21 (SAU-0025), and op 22's shapes, each its
+# groups of legs (SAU-0028)
+POOL_AUD2_OPS = (("NOTE-OUT-AUD2", 20, "U"), ("WITHDRAW-HIDDEN-AUD2", 21, "CU"))
+POOL_TAX_AUD2_OP = 22
+POOL_TAX_AUD2_NAMES = (
+    ("NOTE-OUT-TAX-AUD2", ("NT",)),
+    ("NOTE-OUT-TAX-FEE-AUD2", ("NTF",)),
+    ("NOTE-OUT-TAX-FEE2-AUD2", ("NT", "F")),
+    ("NOTE-OUT-TAX-SPLIT-AUD2", ("N", "T")),
+    ("NOTE-OUT-TAX-FEE-SPLIT-AUD2", ("N", "TF")),
+)
+
+
+def pool_relabel(name, kind):
+    """{matrix: (label, id)}: the pool labels under pqzh-pool-<kind>, {} without a pool"""
+    out = {}
+    for m, (lab, _) in pool_ids(name).items():
+        lab = lab.replace("/pqzh-pool/", f"/pqzh-pool-{kind}/")
+        out[m] = (lab, keccak256(lab.encode()))
+    return out
+
+
+def pool_aud2_ids(name):
+    """the ids of ops 20 and 21 (SAU-0025)"""
+    return pool_relabel(name, "aud2")
+
+
+def pool_tax_aud2_ids(name):
+    """the ids of op 22 (SAU-0025)"""
+    return pool_relabel(name, "tax-aud2")
+
+
+def pool_tax_aud2_hints(name, groups, U):
+    """(the hints of the largest group, the set's bound): 16 for each leg, each state's copy and C's on the payee's leg"""
+    return max(16 * (len(g) * (1 + U) + ("N" in g)) for g in groups), 32 * load(name)["s_aud"] if U else 64
+
+
+def pool_tax_aud2_tags(name):
+    """op 22's closed list at the set (SAU-0028): (<NAME>, flags, groups, U). A shape over the hint count has a tag only on
+    OPENING_ONLY; a split shape only where the shape it splits is over"""
+    fits = lambda g, U: pool_tax_aud2_hints(name, g, U)[0] <= pool_tax_aud2_hints(name, g, U)[1]  # noqa: E731
+    out = []
+    for U in (0, 1):
+        for nm, g in POOL_TAX_AUD2_NAMES:
+            whole = {("N", "T"): ("NT",), ("N", "TF"): ("NT", "F")}.get(g)
+            flags = f"A0C0L0U{U}"
+            if (fits(g, U) and not (whole and fits(whole, U))) or f"{nm}-{flags}" in OPENING_ONLY.get(name, ()):
+                out.append((nm, flags, g, U))
+    return out
+
+
+def with_offsets(body):
+    """[[field, bytes, offset], ...] of a pool statement: the header, then the body"""
+    fields, off = [], 0
+    for x, w in list(POOL_HEADER) + body:
+        fields.append([x, w, off])
+        off += w
+    return fields
+
+
+def pool_aud2_layouts(name):
+    """[[opTag preimage, fields], ...] of ops 20 and 21: the twin's with pk_c after the keys and v_c last"""
+    n, out = load(name)["n"], []
+    for nm, op, var in POOL_AUD2_OPS:
+        for bits in itertools.product((0, 1), repeat=len(var)):
+            f = dict(zip(var, bits))
+            flags = "".join(f"{x}{f.get(x, 0)}" for x in "ACLU")
+            body = pool_body(nm.removesuffix("-AUD2"), flags, n)
+            body.insert([x for x, _ in body].index("u"), ("pk_c", 8 * n))
+            out.append([f"SCAAS-PQZ-OP-POOL-{nm}-{flags}-V1", with_offsets(body + [("v_c", 128)])])
+    return out
+
+
+def pool_tax_aud2_layouts(name):
+    """[[opTag preimage, fields], ...] of op 22's tags at the set (SAU-0028), as pool_tax_layouts; u_1 is the payee's group"""
+    PK, V, out = 8 * load(name)["n"], 128, []
+    for nm, flags, groups, U in pool_tax_aud2_tags(name):
+        legs = "NTF"[: sum(map(len, groups))]
+        body = [("pi", 48), ("cw", 64)] + [(x, 32) for x in TAX_BLOCK]
+        body += [(x, PK) for x in ("pk_payee", "pk_tax", "pk_fee")[: len(legs)]] + [("pk_a", PK)] * U + [("pk_c", PK)]
+        body += [(x, PK) for x in ("u_1", "u_2")[: len(groups)]]
+        body += [
+            x for j in legs for x in [(f"v_{j}", V)] + [(f"v_a{j}", V)] * U + ([("v_cN", V)] if j == "N" else [])
+        ]
+        out.append([f"SCAAS-PQZ-OP-POOL-{nm}-{flags}-V1", with_offsets(body)])
+    return out
+
+
+def aud2_hint_check(name):
+    """SAU-0021: every generated form and tag is inside its set's hint count, 32 S_AUD (a pool tag without the state's copy
+    64), but the OPENING_ONLY list, which holds exactly the ones over it"""
+    top = 32 * load(name)["s_aud"]
+    over = [f["rel"] for f in aud2_forms(name) if aud2_hints(f) > top]
+    for nm, flags, g, U in pool_tax_aud2_tags(name) if has_pool(name) else []:
+        got, bound = pool_tax_aud2_hints(name, g, U)
+        over += [f"{nm}-{flags}"] if got > bound else []
+    want = list(OPENING_ONLY.get(name, ()))
+    assert over == want, f"aud2_hint_check: {name}: over the hint count {over}, the opening-only list {want}"
+
+
 def pool_hash_outputs(name, m):
     """the constants gen_pool_hash.py wrote for the set and matrix (main runs its --check first)"""
     import gen_pool_hash
@@ -417,6 +632,19 @@ def pool_tax_digest_input(name, m):
     return pool_digest_input(name, m) | {"tax_layout": pool_tax_layouts(name)}
 
 
+def pool_aud2_digest_input(name, m):
+    """what a pool id of ops 20 and 21 fixes: the pool row's inputs and the ordered layouts of the payouts with C"""
+    return pool_digest_input(name, m) | {"aud2_layout": pool_aud2_layouts(name)}
+
+
+def pool_tax_aud2_digest_input(name, m):
+    """what a pool id of op 22 fixes: the pool row's inputs, the ordered layouts and the opening-only tags"""
+    return pool_digest_input(name, m) | {
+        "tax_aud2_layout": pool_tax_aud2_layouts(name),
+        "opening_only": [x for x in OPENING_ONLY.get(name, ()) if x.startswith("NOTE-OUT")],
+    }
+
+
 def pool_digest(d):
     return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
 
@@ -437,6 +665,7 @@ KEYS = {
     "q",
     "pqz_delta",
     "s_aud",
+    "s_aud2",
     "kmlwe_min",
     "pqzh",
     "pqzh_value",
@@ -452,6 +681,9 @@ KEYS = {
     "pqzl_split_id",
     "pqzl_tax_id",
     "pqzl_tax_split_id",
+    "pqzl_aud2_id",
+    "pqzl_aud2_split_id",
+    "pqzl_aud2_max_proof",
     "pqzh_id",
     "core_only",
     "frozen",
@@ -734,6 +966,30 @@ def c_text(name):
         n = "%d%d%d" % f
         out.append(f"#define PQZ_REL_TAX{n} 0x{tax_code(f):02x}")
         out.append(f"#define PQZ_TAX{n}_STMT {tax_len(f, 512 * (t['n'] // 64))}")
+    out.append("/* the second auditor C (SAU-20 to SAU-25) */")
+    out.append(f"#define PQZ_S_AUD2 {s_aud2(name)} /* legs per randomness group of a transfer with both auditors */")
+    for k, what in (("aud2", "R_TXM2, R_TX_TAX2 with S = 0"), ("aud2_split", "R_TXS2, R_TX_TAX2 with S = 1")):
+        lab, h = i[f"pqzl_{k}"]
+        out.append(f'/* PQZL_{k.upper()}_ID = keccak256("{lab}"): {what} */')
+        out.append(f"#define PQZ_PROOF_SYSTEM_{k.upper()}_ID {c_bytes(h)}")
+    out.append(f"#define PQZ_MAX_PROOF_AUD2 {aud2_max_proof(name)} /* MAX_PROOF of these two ids (owner 2026-12-29) */")
+    for op, pre in AUD2_OPS.items():
+        out.append(f'/* op {op}\'s opTag = keccak256("{pre}") */\n#define PQZ_OP{op}_TAG {c_bytes(keccak256(pre.encode()))}')
+    out.append(
+        "/* the forms, X (relation, op, code, S, F, A, legs, C's copies, groups, v_f's group, the legs' groups, the legs' windows,\n"
+        "   statement bytes); a leg's group and window are the hex digit of its index, leg 0 the lowest */\n"
+        "#define PQZ_AUD2_FORMS(X) "
+        + " ".join(
+            f"X ({f['rel']}, {f['op']}, 0x{f['code']:02x}, {f['S']}, {f['F']}, {f['A']}, {f['legs']}, {f['c']}, {f['groups']}, "
+            f"{f['own']}, 0x{sum(g << 4 * j for j, (g, _) in enumerate(f['place'])):x}, "
+            f"0x{sum(w << 4 * j for j, (_, w) in enumerate(f['place'])):x}, {f['stmt']})"
+            for f in aud2_forms(name)
+        )
+    )
+    out.append("/* what the arrays hold: the largest of the set's generated debit relations */\n#ifdef PQZ_TXM_OVERSIZE")
+    for big in (True, False):
+        out += [f"#define PQZ_CAP_{k} {v} /* {doc} */" for (k, doc), v in zip(CAPS, capacities(name, big))]
+        out.append("#else" if big else "#endif")
     out += ["", "#endif", ""]
     return "\n".join(out)
 
@@ -799,6 +1055,47 @@ def rs_text(name):
         )
         + "];"
     )
+    out.append(
+        f"/// legs per randomness group of a transfer with both auditors (SAU-21; set.toml s_aud2)\n"
+        f"pub(crate) const S_AUD2: usize = {s_aud2(name)};"
+    )
+    out.append(
+        "/// MAX_PROOF of PQZL_AUD2_ID and PQZL_AUD2_SPLIT_ID (set.toml pqzl_aud2_max_proof, owner 2026-12-29)\n"
+        f"pub(crate) const MAX_PROOF_AUD2: usize = {aud2_max_proof(name):_};"
+    )
+    for nm, what, pre in (
+        ("AUD2_OP_TAG", "op 18's opTag (SAU-25)", AUD2_OPS[18]),
+        ("TAX_AUD2_OP_TAG", "op 19's opTag (SAU-25)", AUD2_OPS[19]),
+        ("AUD2_DISCLOSE_TAG", "C's disclosure (SAU-50), op 5 under PQZL_AUD2_ID", AUD2_DISCLOSE_OP),
+    ):
+        out.append(
+            f"/// {what}: (preimage, keccak256(preimage))\n"
+            f'pub(crate) const {nm}: (&str, [u8; 32]) = ("{pre}", [{", ".join(f"0x{x:02x}" for x in keccak256(pre.encode()))}]);'
+        )
+    low = lambda x: str(bool(x)).lower()  # noqa: E731
+    out.append(
+        "/// a payment from a balance with the second auditor C (SAU-22 to SAU-24): op 18 or 19; `split` the sender's own group\n"
+        "/// (an opening token), `fee` the fee leg, `aud` the state's copies; `place` each leg's (group, window), the window of its\n"
+        "/// copies; `own` the group of v_f; `copies` the legs with a copy for C, from leg 0; the ABDLOP code, the statement bytes;\n"
+        "/// `opening_only` a form over the set's hint count, taken on an opening token alone (SAU-21)\n"
+        "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub struct Aud2Form {\n    pub name: &'static str,\n    pub op: u8,\n    pub split: bool,\n"
+        "    pub fee: bool,\n    pub aud: bool,\n    pub place: &'static [(usize, usize)],\n"
+        "    pub groups: usize,\n    pub own: usize,\n    pub copies: usize,\n    pub code: u8,\n"
+        "    pub stmt: usize,\n    pub opening_only: bool,\n}\n"
+        f"pub(crate) const AUD2_FORMS: [Aud2Form; {len(AUD2_RELS)}] = [\n"
+        + "".join(
+            f'    Aud2Form {{ name: "{f["rel"]}", op: {f["op"]}, split: {low(f["S"])}, fee: {low(f["F"])}, aud: {low(f["A"])}, '
+            f"place: &{f['place']}, groups: {f['groups']}, own: {f['own']}, copies: {f['c']}, code: 0x{f['code']:02x}, "
+            f"stmt: {f['stmt']:_}, opening_only: {low(f['rel'] in OPENING_ONLY.get(name, ()))} }},\n"
+            for f in aud2_forms(name)
+        )
+        + "];"
+    )
+    for i_, (k, doc) in enumerate(CAPS):
+        out.append(
+            f"/// {doc}: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16\n"
+            f"/// (feature `oversize`)\npub(crate) const CAP_{k}: [usize; 2] = {[capacities(name, b)[i_] for b in (False, True)]};"
+        )
     pi = pool_ids(name)
     out.append(
         "/// whether this set has the anonymity pool (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool\n"
@@ -853,6 +1150,48 @@ def rs_text(name):
         "#[allow(clippy::type_complexity)]\n"
         f"pub(crate) const POOL_TAX: &[(&str, [u8; 32], (bool, usize, bool), &[(&str, usize)])] = &[\n{rows}];"
     )
+    for kind, f, what in (
+        ("AUD2", pool_aud2_ids, "ops 20 and 21"),
+        ("TAX_AUD2", pool_tax_aud2_ids, "op 22"),
+    ):
+        for m in POOL_MATRICES:
+            lab, h = f(name).get(m, ("", bytes(32)))
+            out.append(
+                f"/// the pool id label of {what}, hashMatrix {m} (SAU-25)\n"
+                f'pub(crate) const PQZH_POOL_{kind}_LABEL_{m.upper()}: &str = "{lab}";'
+            )
+            out.append(
+                f"/// the pool id of {what}, hashMatrix {m}: keccak256 of its label (zero without a pool)\n"
+                f"pub(crate) const PQZH_POOL_{kind}_ID_{m.upper()}: [u8; 32] = [{', '.join(f'0x{x:02x}' for x in h)}];"
+            )
+    row = lambda pre, mid, fs: (  # noqa: E731
+        f'    ("{pre}", [{", ".join(f"0x{x:02x}" for x in keccak256(pre.encode()))}], {mid}\n'
+        f"        &[{', '.join(f'("{nm}", {w})' for nm, w, _ in fs)}]),\n"
+    )
+    rows = "".join(row(pre, "", fs) for pre, fs in (pool_aud2_layouts(name) if pi else []))
+    out.append(
+        "/// the payouts with C of ops 20 and 21 (SAU-25, SAU-26): (the opTag's preimage, keccak256 of it, the ordered\n"
+        "/// (field, bytes) from offset 0, the header included). Empty without a pool\n"
+        "#[allow(clippy::type_complexity)]\n"
+        f"pub(crate) const POOL_AUD2: &[(&str, [u8; 32], &[(&str, usize)])] = &[\n{rows}];"
+    )
+    rows = "".join(
+        row(
+            pre,
+            f"&[{', '.join(str(len(g)) for g in groups)}], {low(U)}, {low(f'{nm}-{flags}' in OPENING_ONLY.get(name, ()))},",
+            fs,
+        )
+        for (pre, fs), (nm, flags, groups, U) in (
+            zip(pool_tax_aud2_layouts(name), pool_tax_aud2_tags(name)) if pi else []
+        )
+    )
+    out.append(
+        "/// the taxed payouts with C of op 22 at this set, a closed list (SAU-28): (the opTag's preimage, keccak256 of it, the\n"
+        "/// legs of each randomness group in leg order, A the state's copy, opening-only: over the set's hint count, taken on an\n"
+        "/// opening token alone and never served by the precompile; the ordered (field, bytes) from offset 0). Empty without a pool\n"
+        "#[allow(clippy::type_complexity)]\n"
+        f"pub(crate) const POOL_TAX_AUD2: &[(&str, [u8; 32], &[usize], bool, bool, &[(&str, usize)])] = &[\n{rows}];"
+    )
     for sys_, (lab, h) in ids(name).items():
         out.append(
             f'/// {sys_.upper()}\'s proofSystemId label (set.toml {sys_}_id)\npub(crate) const {sys_.upper()}_LABEL: &str = "{lab}";'
@@ -867,7 +1206,7 @@ def rs_text(name):
 
 # ---------------------------------------------------------------- the LaZer codegen specs (was the set's gen_pa.py)
 def specs(name):
-    """the 24 <rel>_params.sage of the set: the production shapes of n2048-kmax1024 (pqzl/params/*.sage), the bit widths
+    """the 42 <rel>_params.sage of the set: the production shapes of n2048-kmax1024 (pqzl/params/*.sage), the bit widths
     and norm bounds of the set, log2q rounded down as pqzl/params/n-study/gen_specs.py (LaZer's D loop hangs otherwise),
     pqz_delta / kmlwe_min from set.toml (e_s1's results; no kmlwe_min = LaZer's default hiding rank)."""
     t, b, cs = consts(name)
@@ -1011,6 +1350,18 @@ def specs(name):
             + f"; {e2} e2 blocks, {bits} bits ({TAX_BITS[F]} of the bound rows)"
         )
         spec(tax_rel(form), what, ks, Bs, e2, bits, 64, ("e2_N, the first leg's noise, ", "e2"))
+    # the payments with C (SAU-0022 to SAU-0024): the twin's witness with C's e2 last of the e2 blocks
+    for f in aud2_forms(name):
+        legs, G, A = f["legs"], f["groups"], f["A"]
+        bits = tx_bits - 64 + 64 * legs + (TAX_BITS[f["F"]] if f["op"] == 19 else 0)
+        ks, Bs = debit(G)
+        e2 = legs * (1 + A) + 1 + f["c"]
+        kind = "R_TX_TAX2" if f["op"] == 19 else "R_TXS2" if f["S"] else "R_TXM2"
+        what = (
+            f"{kind} (SAU-22 to SAU-24), {legs} leg(s), state's auditor {'on' if A else 'off'}: s_f, e_f, (r_g, e1_g) x {G}, "
+            f"e2 of the legs, e2_f{', of the state copies' if A else ''}, of C's {f['c']}; {e2} e2 blocks, {bits} bits"
+        )
+        spec(f["rel"], what, ks, Bs, e2, bits, 64, ("e2_0, the first leg's noise, ", "e2"))
     return out
 
 
@@ -1072,6 +1423,11 @@ def json_text(name):
     for sys_, (lab, h) in ids(name).items():
         j[f"{sys_}_label"], j[f"{sys_}_id"] = lab, h.hex()
     j["tax_op"] = [TAX_OP, keccak256(TAX_OP.encode()).hex()]
+    tag = lambda pre: [pre, keccak256(pre.encode()).hex()]  # noqa: E731
+    j["s_aud2"], j["max_proof_aud2"] = s_aud2(name), aud2_max_proof(name)
+    j["aud2_ops"] = {str(op): tag(pre) for op, pre in AUD2_OPS.items()} | {"5": tag(AUD2_DISCLOSE_OP)}
+    j["relations"] = len(ALL_RELS)  # the codegen specs of the set (e_s0_set.py's expected count)
+    j["aud2_forms"] = {f["rel"]: {k: v for k, v in f.items() if k != "rel"} for f in aud2_forms(name)}
     if t.get("pqzh"):
         p = t["pqzh_preset"]
         j["pqzh_preset"] = {"radices": p["radices"], "n": p["n"], "k": p["k"], "t": p["t"], "ell": p["k"] - p["t"] - 1}
@@ -1342,6 +1698,31 @@ def sol_text(name):
             )
             for f in TAX_FORMS
         ),
+        (
+            "S_AUD2",
+            s_aud2(name),
+            "legs per randomness group of a transfer with the state's auditor and the second auditor (SAU-21); S_AUD with the second auditor alone",
+        ),
+        *(
+            (
+                "STMT_AUD2_SPLIT%d" % f["A"],
+                f["stmt"],
+                "op 18 statement under PQZL_AUD2_SPLIT_ID (R_TXS2, SAU-23), A = %d (the state's auditor)" % f["A"],
+            )
+            for f in aud2_forms(name)
+            if f["op"] == 18 and f["S"]
+        ),
+        *(
+            (
+                "STMT_TAX_AUD2_%d%d%d" % (f["S"], f["F"], f["A"]),
+                f["stmt"],
+                "R_TX_TAX2 statement (SAU-24), S = %d (an opening token), F = %d (a fee leg), A = %d (the state's auditor)"
+                % (f["S"], f["F"], f["A"])
+                + (", in two groups: the second u is `uTax`" if f["place"][1] == (1, 0) else ""),
+            )
+            for f in aud2_forms(name)
+            if f["op"] == 19
+        ),
         ("BUNDLE", ln["bundle"], "the bundle R (stored form, CTR-PQZ-23), auditor on"),
         ("BUNDLE0", ln["bundle0"], "the bundle R (stored form), auditor off"),
     ]
@@ -1387,6 +1768,28 @@ def sol_text(name):
         f'    /// R_TX_TAX\'s opTag, word 0 of its statement: keccak256("{TAX_OP}")\n'
         f"    bytes32 internal constant TAX_OP_TAG = 0x{keccak256(TAX_OP.encode()).hex()};"
     )
+    for sys_, what in (
+        ("pqzl_aud2", "the payments with the second auditor on a token without the opening, and its disclosure"),
+        ("pqzl_aud2_split", "the payments with the second auditor on an opening token; never the precompile's"),
+    ):
+        lab, h = i[sys_]
+        out.append(
+            f'    /// {sys_.upper()}_ID, {what} (SAU-25): keccak256("{lab}")\n'
+            f"    bytes32 internal constant {sys_.upper()}_ID = 0x{h.hex()};"
+        )
+    for nm, what, pre in (
+        ("AUD2_OP_TAG", "op 18's opTag, the transfer with the second auditor", AUD2_OPS[18]),
+        ("TAX_AUD2_OP_TAG", "op 19's opTag, the taxed payment with the second auditor", AUD2_OPS[19]),
+        ("AUD2_DISCLOSE_TAG", "the second auditor's disclosure's opTag (op 5, SAU-50)", AUD2_DISCLOSE_OP),
+    ):
+        out.append(
+            f'    /// {what}: keccak256("{pre}")\n'
+            f"    bytes32 internal constant {nm} = 0x{keccak256(pre.encode()).hex()};"
+        )
+    out.append(
+        "    /// whether R_TX_TAX2 with both auditors on a token without the opening is in two groups, the payee's leg alone (SAU-24)\n"
+        f"    bool internal constant TAX_AUD2_TWO_GROUPS = {'true' if s_aud2(name) == 1 else 'false'};"
+    )
     has = "pqzh" in i
     out.append(
         f"    /// PQZH (Ligero) built at this set (set.toml pqzh; pqz-stmt HAS_PQZH): {'true' if has else 'false: PQZH_ID is the zero word, never accepted'}\n"
@@ -1425,6 +1828,13 @@ def sol_text(name):
             f"    /// the tax pool id of hashMatrix {m} (op 17 only, PPX-11): {'keccak256("' + lab + '")' if pi else lab}\n"
             f"    bytes32 internal constant PQZH_POOL_TAX_ID_{m.upper()} = 0x{h.hex()};"
         )
+    for kind, f, what in (("AUD2", pool_aud2_ids, "ops 20 and 21"), ("TAX_AUD2", pool_tax_aud2_ids, "op 22")):
+        for m in POOL_MATRICES:
+            lab, h = f(name).get(m, ("none at this set", bytes(32)))
+            out.append(
+                f"    /// the pool id of {what} with hashMatrix {m} (SAU-25): {'keccak256("' + lab + '")' if pi else lab}\n"
+                f"    bytes32 internal constant PQZH_POOL_{kind}_ID_{m.upper()} = 0x{h.hex()};"
+            )
     out.append(
         "    /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/\n"
         "    /// selftest.json's digest; 0 at a set without a pool)\n"
@@ -1460,6 +1870,14 @@ def sol_text(name):
         "        uint256 a = aud ? 1 : 0;",
         "        uint256 g = aud ? (m + S_AUD - 1) / S_AUD : (m + 3) / 4; // randomness groups (R0-1)",
         "        return 640 + (1 + m + a + g) * PK + CT + (m + 1 + a * m) * V;",
+        "    }",
+        "",
+        "    /// op 18 statement bytes under PQZL_AUD2_ID (R_TXM2, SAU-22): op 7's with payId after the header, pk_c after the",
+        "    /// keys and one v_c per leg; groups of S_AUD2 legs with the state's auditor, of S_AUD without",
+        "    function multiAud2Len(uint256 m, bool aud) internal pure returns (uint256) {",
+        "        uint256 a = aud ? 1 : 0;",
+        "        uint256 s = aud ? S_AUD2 : S_AUD;",
+        "        return 672 + (2 + m + a + (m + s - 1) / s) * PK + CT + (2 * m + 1 + a * m) * V;",
         "    }",
         "}",
         "",
@@ -1573,7 +1991,14 @@ def wiring():
         f'    public const string PqzlTaxId = "{ids(s)["pqzl_tax"][1].hex()}";\n'
         f'    public const string PoolIdMds = "{pool_ids(s)["mds"][1].hex() if pool_ids(s) else ""}", PoolIdP2 = "{pool_ids(s)["p2"][1].hex() if pool_ids(s) else ""}";\n'
         f'    public const string PoolTaxIdMds = "{pool_tax_ids(s)["mds"][1].hex() if pool_ids(s) else ""}", PoolTaxIdP2 = "{pool_tax_ids(s)["p2"][1].hex() if pool_ids(s) else ""}";\n'
-        f'    public const string PoolSelftest = "{pool_selftest(s).hex() if pool_ids(s) else ""}";\n'
+        f'    public const string PqzlAud2Id = "{ids(s)["pqzl_aud2"][1].hex()}";\n'
+        f'    public const int PqzlAud2MaxProof = {aud2_max_proof(s)};\n'
+        + "".join(
+            f'    public const string Pool{k}Id{m.capitalize()} = "{x(s)[m][1].hex() if pool_ids(s) else ""}";\n'
+            for k, x in (("Aud2", pool_aud2_ids), ("TaxAud2", pool_tax_aud2_ids))
+            for m in POOL_MATRICES
+        )
+        + f'    public const string PoolSelftest = "{pool_selftest(s).hex() if pool_ids(s) else ""}";\n'
         for i, s in enumerate(rs)
     )
     out[os.path.join(CORE, "nethermind", "Nethermind.Pqz", "PqzSetIds.cs")] = (
@@ -1640,7 +2065,7 @@ SET_FILES = {
     "rust/set.rs",
     "rust/mod.rs",
 }
-ALL_RELS = RELS + TAX_RELS
+ALL_RELS = RELS + TAX_RELS + AUD2_RELS
 SET_FILES |= {f(r) for r in ALL_RELS for f in ("{}_params.sage".format, "pqz_{}_params.h".format, "rust/{}.rs".format)}
 # the pool hash outputs of gen_pool_hash.py (PQP-0010), at every set (a stub where there is no pool hash)
 SET_FILES |= {"rust/pool_hash_mds.rs", "rust/pool_hash_p2.rs", "PqzPoolPermMds.sol", "PqzPoolPermP2.sol"}
@@ -1808,6 +2233,12 @@ def digests(name):
     # the built rows above never read a tax header
     d = pqzl(TAX_RELS, {"tax_op": TAX_OP, "tax_codes": {tax_rel(f): tax_code(f) for f in TAX_FORMS}})
     out |= {i["pqzl_tax"][0]: d, i["pqzl_tax_split"][0]: d}
+    # the two ids with C (SAU-0025): the same constants, their own proof limit, S_AUD2, the forms, and the headers of the
+    # forms and of R_DR, which C's disclosure is
+    extra = {"s_aud2": s_aud2(name), "max_proof": aud2_max_proof(name), "forms": aud2_forms(name)}
+    extra |= {"ops": AUD2_OPS, "disclose": AUD2_DISCLOSE_OP, "opening_only": OPENING_ONLY.get(name, ())}
+    d = pqzl(AUD2_RELS + ("dr",), extra)
+    out |= {i["pqzl_aud2"][0]: d, i["pqzl_aud2_split"][0]: d}
     if "pqzh" in i:
         _, gen, nr, rad, n, k, tq, _ = pqzh_preset(name)
         ph = c | {"radices": rad, "n": n, "k": k, "t": tq, "gen": gen, "nr": nr, "max_input": mi, "max_proof": mp}
@@ -1816,6 +2247,10 @@ def digests(name):
         out[lab] = pool_digest(pool_digest_input(name, m))
     for m, (lab, _) in pool_tax_ids(name).items():
         out[lab] = pool_digest(pool_tax_digest_input(name, m))
+    for m, (lab, _) in pool_aud2_ids(name).items():
+        out[lab] = pool_digest(pool_aud2_digest_input(name, m))
+    for m, (lab, _) in pool_tax_aud2_ids(name).items():
+        out[lab] = pool_digest(pool_tax_aud2_digest_input(name, m))
     return out
 
 
@@ -1829,7 +2264,8 @@ def digest_table(names):
     row is added or would change: a write of pool rows, controller call 28)"""
     have = json.load(open(DIGESTS, encoding="utf-8")) if os.path.exists(DIGESTS) else {}
     new, moved, touched = dict(have), [], set()
-    pool = {lab for s in names for i in (pool_ids(s), pool_tax_ids(s)) for lab, _ in i.values()}
+    kinds = (pool_ids, pool_tax_ids, pool_aud2_ids, pool_tax_aud2_ids)
+    pool = {lab for s in names for f in kinds for lab, _ in f(s).values()}
     for s in names:
         ok = not bind(s)  # a new row only for consistent records: a new label's specs step precedes its codegen
         for lab, dg in digests(s).items():
@@ -2116,6 +2552,7 @@ def selfcheck():
 
     pool_selfcheck()
     pool_tax_selfcheck()
+    aud2_selfcheck()
 
 
 # the codes of the 16 built relations (rel.rs RELS and the oversize M = 16, pqz_int.h): a tax form's is none of them
@@ -2204,11 +2641,64 @@ def pool_tax_selfcheck():
             assert d[lab] != pool_digest(x), f"pool tax: {s} {m}: the row does not read the layouts"
 
 
+def aud2_selfcheck():
+    """SAU-0021 to SAU-0028: the forms, their codes, groups and lengths, op 22's closed list and its lengths, the hint
+    counts and the opening-only list, the ids pairwise distinct, the capacities over every form, the digest rows"""
+    codes = [f["code"] for f in aud2_forms(N2048)]
+    assert len(set(codes)) == 18 and not set(codes) & (BUILT_CODES | {tax_code(f) for f in TAX_FORMS}), f"aud2: {codes}"
+    # op 22's lengths, SAU-0028's table: U0 (TAX, FEE, FEE2), then U1's
+    k = ("TAX", "TAX-FEE", "TAX-FEE2", "TAX-SPLIT", "TAX-FEE-SPLIT")
+    table = {
+        N2048: ((66_608, 83_120, 99_504), {k[0]: 83_248, k[2]: 116_272, k[3]: 99_632, k[4]: 116_272}),
+        "n2304-kmax4096": ((74_800, 93_360, 111_792), {k[0]: 93_488, k[2]: 130_608}),
+        "n2560-kmax16384": ((82_992, 103_600, 124_080), {k[0]: 103_728, k[1]: 124_464, k[2]: 144_944}),
+    }
+    want_s2 = {N2048: 1, "n2304-kmax4096": 2, "n2560-kmax16384": 2, "n2816-kmax65536": 2}
+    for s in sets():
+        assert s_aud2(s) == want_s2.get(s, s_aud2(s)), f"aud2: {s}: s_aud2 {s_aud2(s)}"
+        aud2_hint_check(s)
+        i = [h for _, h in stmt_ids(s).values()] + [h for _, h in pool_ids(s).values()]
+        assert len(set(i)) == len(i) == (15 if has_pool(s) else len(ids(s))), f"aud2: {s}: two ids of the set are equal"
+        forms, sp, built = aud2_forms(s), specs(s), debit_shapes(s)
+        assert tuple(f["rel"] for f in forms) == AUD2_RELS, f"aud2: {s}: the relations"
+        two = [f["rel"] for f in forms if f["op"] == 19 and f["place"][1] == (1, 0)]
+        assert two == (["aud2t001", "aud2t011"] if s == N2048 else []), f"aud2: {s}: the two-group forms {two}"
+        for f in forms:
+            n = "%d%d%d" % (f["S"], f["F"], f["A"])
+            if f["op"] == 19:  # the twin's length with pk_c and v_c, and one u more in a two-group form without the fee leg
+                add = 128 + 8 * load(s)["n"] * (2 if f["rel"] in two and not f["F"] else 1)
+                assert f["stmt"] == tax_len((f["S"], f["F"], f["A"]), 8 * load(s)["n"]) + add, f"aud2: {s} {n}"
+        # every debit relation's spec has the shape the capacities are computed from, and the capacities hold it
+        cap = dict(zip((x for x, _ in CAPS), capacities(s, True)))
+        for rel, (legs, G, a, c, _) in built.items():
+            dims = re.search(r"^n = \[(.*)\]$", sp[rel], re.M)[1].split(", ")
+            assert len(dims) == 3 + 2 * G + legs + a + c <= cap["NORMS"], f"aud2: {s} {rel}: {len(dims)} norm blocks"
+            assert int(re.search(r"^nbin = (\d+)$", sp[rel], re.M)[1]) <= cap["BIN"], f"aud2: {s} {rel}: nbin"
+        assert (cap["PRODUCTS"] + cap["BIN"]) * 64 * 512 <= 1 << 22, f"aud2: {s}: the SV evaluation sum bound"
+        if not has_pool(s):
+            assert not pool_aud2_ids(s) and not pool_tax_aud2_ids(s), f"aud2: {s}: an id without a pool"
+            continue
+        u0, u1 = table[s]
+        want = [(f"NOTE-OUT-{x}-AUD2-A0C0L0U0", y) for x, y in zip(k, u0)]
+        want += [(f"NOTE-OUT-{x}-AUD2-A0C0L0U1", u1[x]) for x in k if x in u1]
+        lay = pool_tax_aud2_layouts(s)
+        got = [(p[len("SCAAS-PQZ-OP-POOL-") : -3], fs[-1][1] + fs[-1][2]) for p, fs in lay]
+        assert got == want, f"aud2: {s}: op 22's tags {got}"
+        mp, mi = limits(s)
+        for p, fs in lay + pool_aud2_layouts(s):
+            assert 5 + fs[-1][1] + fs[-1][2] + mp <= mi, f"aud2: {s}: {p} is over MAX_INPUT"
+        twins = {p: fs[-1][1] + fs[-1][2] for p, fs in pool_layouts(load(s)["n"])}
+        got = {p.replace("-AUD2", ""): fs[-1][1] + fs[-1][2] for p, fs in pool_aud2_layouts(s)}
+        assert len(got) == 6, f"aud2: {s}: the tags of ops 20 and 21"
+        for p, x in got.items():
+            assert x == twins[p] + 8 * load(s)["n"] + 128, f"aud2: {s}: the length of {p} with C"
+
+
 def pool_selfcheck():
     """pqz-pool L0 Task 4 (PQP-0051, Codex C-3): the pool ids, their digest rows and HAS_POOL"""
     import copy
 
-    every = {h for s in sets() for i in (ids(s), pool_tax_ids(s)) for _, h in i.values()} | {
+    every = {h for s in sets() for _, h in stmt_ids(s).values()} | {
         bytes.fromhex(h) for h in RETIRED.values() if h
     }
     seen = set()

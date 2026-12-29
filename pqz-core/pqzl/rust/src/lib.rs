@@ -59,8 +59,13 @@ pub const OP_DISCLOSE_RECEIVER: u8 = 5;
 pub const OP_TRANSFER_MULTI: u8 = 7;
 /// the taxed confidential payment `R_TX_TAX` (PTX-0020)
 pub const OP_TRANSFER_TAX: u8 = 16;
-/// MAX_PROOF (pq-zero-knowledge.md §8)
+/// the transfer and the taxed payment with the second auditor: `R_TXM2`, `R_TXS2`; `R_TX_TAX2` (SAU-0025)
+pub const OP_TRANSFER_AUD2: u8 = 18;
+pub const OP_TRANSFER_TAX_AUD2: u8 = 19;
+/// MAX_PROOF (pq-zero-knowledge.md §8) of every id but the two with the second auditor
 pub const MAX_PROOF: usize = 98_304;
+/// MAX_PROOF of [`PROOF_SYSTEM_AUD2_ID`] and [`PROOF_SYSTEM_AUD2_SPLIT_ID`] (owner 2026-12-29)
+pub const MAX_PROOF_AUD2: usize = params::set::MAX_PROOF_AUD2;
 /// The parameter set of this build (owner 2026-10-21: one per build, cargo feature `set-<set>`; pqz-core/params/sets/)
 pub const SET: &str = params::set::SET_NAME;
 /// ring dimension n = k d of the set (secret keys and encryption randomness have n coefficients)
@@ -89,7 +94,7 @@ pub const PREFIX_BYTES: usize = 64;
 /// debit statement header (pq-zero-knowledge.md §7.7)
 pub const HEADER_BYTES: usize = 640;
 /// R_TXM legs built (16 only with feature `oversize`, bench builds)
-pub const TXM_MAX_LEGS: usize = if cfg!(feature = "oversize") { 16 } else { 8 };
+pub const TXM_MAX_LEGS: usize = params::set::CAP_LEGS[cfg!(feature = "oversize") as usize];
 /// legs per randomness group of an audited R_TXM (set.toml s_aud, owner 2026-10-25, R0-1: the auditor copy of leg j sits
 /// at window j mod S_AUD of pk_a^T r_g); groups of 4 without the auditor
 pub const S_AUD: usize = params::set::S_AUD;
@@ -122,6 +127,13 @@ pub const PROOF_SYSTEM_SPLIT_ID: [u8; 32] = params::set::PQZL_SPLIT_ID;
 /// hashes them (pqz-stmt ties the forms to the ids)
 pub const PROOF_SYSTEM_TAX_ID: [u8; 32] = params::set::PQZL_TAX_ID;
 pub const PROOF_SYSTEM_TAX_SPLIT_ID: [u8; 32] = params::set::PQZL_TAX_SPLIT_ID;
+/// the set's ids of the payments with the second auditor (SAU-0025), without and with the sender's own randomness group. The core
+/// reads them: they pick the form and the proof limit
+pub const PROOF_SYSTEM_AUD2_ID: [u8; 32] = params::set::PQZL_AUD2_ID;
+pub const PROOF_SYSTEM_AUD2_SPLIT_ID: [u8; 32] = params::set::PQZL_AUD2_SPLIT_ID;
+pub use params::set::Aud2Form;
+/// the set's forms of ops 18 and 19 (gen_set.py)
+pub const AUD2_FORMS: &[Aud2Form] = &params::set::AUD2_FORMS;
 /// `R_TX_TAX`'s opTag
 pub const TAX_OP_TAG: [u8; 32] = params::set::TAX_OP_TAG.1;
 
@@ -250,7 +262,7 @@ impl Ctx {
         Ctx::default()
     }
 
-    /// `pqz_prove`: the proof for `(op, stmt, wit)` with the hedged masks from `rnd32` (CTR-PQZ-0019). On wasm32, op 7
+    /// `pqz_prove`: the proof for `(op, stmt, wit)` with the hedged masks from `rnd32` (CTR-PQZ-0019). On wasm32, op 7 or 18
     /// with more than [`WASM_MAX_LEGS`] legs is `Error::Input`.
     pub fn prove(
         &mut self,

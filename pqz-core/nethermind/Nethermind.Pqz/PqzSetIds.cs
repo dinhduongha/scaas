@@ -12,24 +12,48 @@ public static class PqzSetIds
     public const string PqzlTaxId = "d37b4a8b725bd9362839cf30c4a8ab1414631263c5f77129d0d14ecb6ccda8de";
     public const string PoolIdMds = "0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21", PoolIdP2 = "3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d";
     public const string PoolTaxIdMds = "bc8efe1ca33488f8fa239d2f44c3332890193856d6f60d59772819f279578411", PoolTaxIdP2 = "51aa1a0f436e96a36ecb29c290b1a13a64940e008788d26456918996c312a80d";
+    public const string PqzlAud2Id = "3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1";
+    public const int PqzlAud2MaxProof = 147456;
+    public const string PoolAud2IdMds = "aaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4";
+    public const string PoolAud2IdP2 = "b6e40a0248fc4e463a3690f38fe02b4e83981143074f32c121c78736a8e4aa1f";
+    public const string PoolTaxAud2IdMds = "98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336";
+    public const string PoolTaxAud2IdP2 = "53761a84c8b79728abec4b1da77b6e05b0ff51628d9cfac5852255bc200937d7";
     public const string PoolSelftest = "30d5bbd49efb1fc1aa6c5bdbb90e4e7cfb5d60a5dd2d2346f4943e06f2944a26";
 #elif PQZ_SET_N2304_KMAX4096
     public const string PqzlId = "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2", PqzhId = "13c3adfc75c8afc38883b91793de43f4c22bcdd9c12da1af04b64c893fed70d6";
     public const string PqzlTaxId = "c8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882";
     public const string PoolIdMds = "1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749", PoolIdP2 = "0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa";
     public const string PoolTaxIdMds = "65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa", PoolTaxIdP2 = "4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2";
+    public const string PqzlAud2Id = "fdc98ccd3323e42adab329ef3cfcb751395b18b15d8fe0654f6820358cea4170";
+    public const int PqzlAud2MaxProof = 147456;
+    public const string PoolAud2IdMds = "9270e2653845e58d59f6590d910f8e0a3dbcb0ba192b2ee3e9ae9cf6e4e06a55";
+    public const string PoolAud2IdP2 = "3de73af7affe5520c806f98d65bbff05b73ccb4bf6fa8b31df071cf2fb1acc95";
+    public const string PoolTaxAud2IdMds = "8de180ceea9e9211b735d5ed6aff97631595bd22d5f93ec55b42c3b794bfa608";
+    public const string PoolTaxAud2IdP2 = "d5f080e63c7d820c003104624ec16b4e5fa4271b523cbded3f822fc00dabe4c0";
     public const string PoolSelftest = "8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3";
 #elif PQZ_SET_N2560_KMAX16384
     public const string PqzlId = "38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931", PqzhId = "4b2d2ff295d42a34f415c1c99a0df73b68a59496ff97168335c380b90a9a9ba7";
     public const string PqzlTaxId = "5eef2265e31314ce49ad5ba46735d806a34b365ac0564f5ebbcbac7683c53ea4";
     public const string PoolIdMds = "cbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520", PoolIdP2 = "9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d";
     public const string PoolTaxIdMds = "310065904d2f6b16650f2f3aa159a17dc1360b0171d184a1c4bdc59e2d551d94", PoolTaxIdP2 = "8220f1e9e3256efc2bc35ee9fdd8bf42a1bff63b13618f3b20fdcaa9c2baa767";
+    public const string PqzlAud2Id = "ea36daa88c8888e718716d8d07c497643a7812650a8103799cfe14694373745a";
+    public const int PqzlAud2MaxProof = 147456;
+    public const string PoolAud2IdMds = "44c99e3af8ec4c176e8510962b8e54eee8ef3ccad1574cd19e23dac82315e918";
+    public const string PoolAud2IdP2 = "b175f8f5b97b2b08b28288dc578004673baca9d61e62c93bc0b2685a2e68882f";
+    public const string PoolTaxAud2IdMds = "23edb21b29a15ce84c537d72684e25e9c1fece699415db5ca863978735fafe74";
+    public const string PoolTaxAud2IdP2 = "81f342559c3e895f4a418055d8fb0a3604fb3000327f98cb12f06c3fb27196f5";
     public const string PoolSelftest = "f89ec1ab75fae6f77ad846cf287669715177980b6b149889eaa0f6d61989051c";
 #elif PQZ_SET_N2816_KMAX65536
     public const string PqzlId = "5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526", PqzhId = "";
     public const string PqzlTaxId = "e896ad1ff81063e2dbc3e23405b98d0f1763fa7a16b91849846babe8547a0438";
     public const string PoolIdMds = "", PoolIdP2 = "";
     public const string PoolTaxIdMds = "", PoolTaxIdP2 = "";
+    public const string PqzlAud2Id = "f62a8b6f73cb7cecacf9fa99622e1e3427ea2b9e8fd52260bd7f312ad9e597d5";
+    public const int PqzlAud2MaxProof = 147456;
+    public const string PoolAud2IdMds = "";
+    public const string PoolAud2IdP2 = "";
+    public const string PoolTaxAud2IdMds = "";
+    public const string PoolTaxAud2IdP2 = "";
     public const string PoolSelftest = "";
 #else
 #error "unknown PqzSet (MSBuild -p:PqzSet=<set>, a directory of pqz-core/params/sets)"

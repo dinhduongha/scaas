@@ -125,6 +125,7 @@ impl Setup {
             Form::Burn | Form::Refresh => (&self.burn_stmt, &self.burn_wit),
             Form::DiscloseSender => (&self.ds_stmt, &self.ds_wit),
             Form::DiscloseReceiver | Form::DiscloseAuditor => (&self.dr_stmt, &self.dr_wit),
+            Form::DiscloseAuditor2 => panic!("PQZH has no disclosure of the second auditor (SAU-50)"),
             Form::Transfer0 => (&self.tx0_stmt, &self.tx0_wit),
             Form::TransferSplit | Form::TransferSplit0 => {
                 panic!("PQZH has no split transfer (K3-4)")
@@ -174,7 +175,7 @@ pub fn rel_name(r: impl Into<Rel>) -> String {
             Form::TransferSplit0 => "R_TXS0",
             Form::Burn | Form::Refresh => "R_BURN",
             Form::DiscloseSender => "R_DS",
-            Form::DiscloseReceiver | Form::DiscloseAuditor => "R_DR",
+            Form::DiscloseReceiver | Form::DiscloseAuditor | Form::DiscloseAuditor2 => "R_DR",
         }
         .into(),
         Rel::Multi { m, aud } => format!("R_TXM{m}{}", if aud { "" } else { "_0" }),

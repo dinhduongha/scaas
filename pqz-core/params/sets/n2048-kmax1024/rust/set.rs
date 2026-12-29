@@ -75,6 +75,76 @@ pub(crate) const TAX_FORMS: [(bool, bool, bool, u8, usize); 8] = [
     (true, true, false, 0x16, 132_736),
     (true, true, true, 0x17, 149_504),
 ];
+/// legs per randomness group of a transfer with both auditors (SAU-21; set.toml s_aud2)
+pub(crate) const S_AUD2: usize = 1;
+/// MAX_PROOF of PQZL_AUD2_ID and PQZL_AUD2_SPLIT_ID (set.toml pqzl_aud2_max_proof, owner 2026-12-29)
+pub(crate) const MAX_PROOF_AUD2: usize = 147_456;
+/// op 18's opTag (SAU-25): (preimage, keccak256(preimage))
+pub(crate) const AUD2_OP_TAG: (&str, [u8; 32]) = ("SCAAS-PQZ-OP-TRANSFER-AUD2-V1", [0x89, 0x4b, 0x91, 0x24, 0x68, 0xa4, 0x81, 0x09, 0x32, 0xb5, 0x48, 0xb9, 0x89, 0xad, 0x98, 0xad, 0x17, 0xa7, 0x2c, 0xbf, 0xa6, 0x5a, 0xf6, 0x4e, 0x67, 0x40, 0x6d, 0x27, 0xb6, 0x34, 0x8c, 0x61]);
+/// op 19's opTag (SAU-25): (preimage, keccak256(preimage))
+pub(crate) const TAX_AUD2_OP_TAG: (&str, [u8; 32]) = ("SCAAS-PQZ-OP-TRANSFER-TAX-AUD2-V1", [0x4a, 0x7d, 0x5d, 0x10, 0x7f, 0xf0, 0x6e, 0x43, 0x52, 0xe8, 0x76, 0xf3, 0x2f, 0x46, 0x42, 0x50, 0xb6, 0x48, 0x7a, 0x25, 0x0b, 0x01, 0x88, 0x84, 0xf7, 0x33, 0xb1, 0x98, 0xf7, 0x56, 0x3e, 0x0f]);
+/// C's disclosure (SAU-50), op 5 under PQZL_AUD2_ID: (preimage, keccak256(preimage))
+pub(crate) const AUD2_DISCLOSE_TAG: (&str, [u8; 32]) = ("SCAAS-PQZ-OP-DISCLOSE-AUDITOR2-V1", [0x5b, 0xc4, 0x08, 0xa7, 0x42, 0x86, 0xb3, 0xec, 0xf4, 0x16, 0x04, 0x27, 0xff, 0x8c, 0xee, 0x71, 0x8a, 0xc5, 0x7e, 0x46, 0x74, 0x47, 0x9e, 0x31, 0x5c, 0x9e, 0xea, 0xcb, 0x10, 0x2c, 0x63, 0x12]);
+/// a payment from a balance with the second auditor C (SAU-22 to SAU-24): op 18 or 19; `split` the sender's own group
+/// (an opening token), `fee` the fee leg, `aud` the state's copies; `place` each leg's (group, window), the window of its
+/// copies; `own` the group of v_f; `copies` the legs with a copy for C, from leg 0; the ABDLOP code, the statement bytes;
+/// `opening_only` a form over the set's hint count, taken on an opening token alone (SAU-21)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Aud2Form {
+    pub name: &'static str,
+    pub op: u8,
+    pub split: bool,
+    pub fee: bool,
+    pub aud: bool,
+    pub place: &'static [(usize, usize)],
+    pub groups: usize,
+    pub own: usize,
+    pub copies: usize,
+    pub code: u8,
+    pub stmt: usize,
+    pub opening_only: bool,
+}
+pub(crate) const AUD2_FORMS: [Aud2Form; 18] = [
+    Aud2Form { name: "aud2m10", op: 18, split: false, fee: false, aud: false, place: &[(0, 0)], groups: 1, own: 0, copies: 1, code: 0x30, stmt: 83_104, opening_only: false },
+    Aud2Form { name: "aud2m11", op: 18, split: false, fee: false, aud: true, place: &[(0, 0)], groups: 1, own: 0, copies: 1, code: 0x38, stmt: 99_616, opening_only: false },
+    Aud2Form { name: "aud2m20", op: 18, split: false, fee: false, aud: false, place: &[(0, 0), (0, 1)], groups: 1, own: 0, copies: 2, code: 0x31, stmt: 99_744, opening_only: false },
+    Aud2Form { name: "aud2m21", op: 18, split: false, fee: false, aud: true, place: &[(0, 0), (1, 0)], groups: 2, own: 0, copies: 2, code: 0x39, stmt: 132_768, opening_only: false },
+    Aud2Form { name: "aud2m40", op: 18, split: false, fee: false, aud: false, place: &[(0, 0), (0, 1), (1, 0), (1, 1)], groups: 2, own: 0, copies: 4, code: 0x32, stmt: 149_408, opening_only: false },
+    Aud2Form { name: "aud2m41", op: 18, split: false, fee: false, aud: true, place: &[(0, 0), (1, 0), (2, 0), (3, 0)], groups: 4, own: 0, copies: 4, code: 0x3a, stmt: 199_072, opening_only: false },
+    Aud2Form { name: "aud2m80", op: 18, split: false, fee: false, aud: false, place: &[(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0), (3, 1)], groups: 4, own: 0, copies: 8, code: 0x33, stmt: 248_736, opening_only: false },
+    Aud2Form { name: "aud2m81", op: 18, split: false, fee: false, aud: true, place: &[(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0)], groups: 8, own: 0, copies: 8, code: 0x3b, stmt: 331_680, opening_only: false },
+    Aud2Form { name: "aud2s0", op: 18, split: true, fee: false, aud: false, place: &[(0, 0)], groups: 2, own: 1, copies: 1, code: 0x28, stmt: 99_488, opening_only: false },
+    Aud2Form { name: "aud2s1", op: 18, split: true, fee: false, aud: true, place: &[(0, 0)], groups: 2, own: 1, copies: 1, code: 0x29, stmt: 116_000, opening_only: false },
+    Aud2Form { name: "aud2t000", op: 19, split: false, fee: false, aud: false, place: &[(0, 0), (0, 1)], groups: 1, own: 0, copies: 1, code: 0x20, stmt: 99_968, opening_only: false },
+    Aud2Form { name: "aud2t001", op: 19, split: false, fee: false, aud: true, place: &[(0, 0), (1, 0)], groups: 2, own: 0, copies: 1, code: 0x21, stmt: 132_992, opening_only: false },
+    Aud2Form { name: "aud2t010", op: 19, split: false, fee: true, aud: false, place: &[(0, 0), (0, 1), (1, 0)], groups: 2, own: 0, copies: 1, code: 0x22, stmt: 132_864, opening_only: false },
+    Aud2Form { name: "aud2t011", op: 19, split: false, fee: true, aud: true, place: &[(0, 0), (1, 0), (1, 1)], groups: 2, own: 0, copies: 1, code: 0x23, stmt: 149_632, opening_only: false },
+    Aud2Form { name: "aud2t100", op: 19, split: true, fee: false, aud: false, place: &[(0, 0), (0, 1)], groups: 2, own: 1, copies: 1, code: 0x24, stmt: 116_352, opening_only: false },
+    Aud2Form { name: "aud2t101", op: 19, split: true, fee: false, aud: true, place: &[(0, 0), (0, 1)], groups: 2, own: 1, copies: 1, code: 0x25, stmt: 132_992, opening_only: true },
+    Aud2Form { name: "aud2t110", op: 19, split: true, fee: true, aud: false, place: &[(0, 0), (0, 1), (1, 0)], groups: 3, own: 2, copies: 1, code: 0x26, stmt: 149_248, opening_only: false },
+    Aud2Form { name: "aud2t111", op: 19, split: true, fee: true, aud: true, place: &[(0, 0), (0, 1), (1, 0)], groups: 3, own: 2, copies: 1, code: 0x27, stmt: 166_016, opening_only: true },
+];
+/// legs of a debit: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_LEGS: [usize; 2] = [8, 16];
+/// randomness groups: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_GROUPS: [usize; 2] = [8, 8];
+/// R_q-linear rows: row 1, and row 2 per group: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_ROWS: [usize; 2] = [288, 288];
+/// evaluation equations: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_EVALS: [usize; 2] = [432, 560];
+/// products of a key or u_T with a witness vector in the evaluation equations: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_PRODUCTS: [usize; 2] = [26, 34];
+/// binary polys: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_BIN: [usize; 2] = [44, 44];
+/// exact l2 blocks: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_NORMS: [usize; 2] = [43, 51];
 /// whether this set has the anonymity pool (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool
 /// ids are the zero word and the labels empty
 pub(crate) const HAS_POOL: bool = true;
@@ -179,6 +249,59 @@ pub(crate) const POOL_TAX: &[(&str, [u8; 32], (bool, usize, bool), &[(&str, usiz
     ("SCAAS-PQZ-OP-POOL-NOTE-OUT-TAX-FEE2-A0C0L0U1-V1", [0xa0, 0xc0, 0xe1, 0x25, 0xb5, 0x45, 0xf7, 0x4f, 0x57, 0x15, 0xa1, 0xad, 0x2b, 0x5f, 0xf7, 0x79, 0x9f, 0x7f, 0x63, 0x6f, 0xfb, 0x84, 0x22, 0x72, 0x61, 0x8b, 0x62, 0xe8, 0xf3, 0x62, 0x16, 0x31], (true, 2, true),
         &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("cw", 64), ("payee", 32), ("taxAccount", 32), ("feePayee", 32), ("taxRateLo", 32), ("taxFloor", 32), ("taxRateHi", 32), ("taxCap", 32), ("minAmt", 32), ("feeRateLo", 32), ("feeFloor", 32), ("payId", 32), ("envHash", 32), ("pk_payee", 16384), ("pk_tax", 16384), ("pk_fee", 16384), ("pk_a", 16384), ("u_pay", 16384), ("u_fee", 16384), ("v_N", 128), ("v_aN", 128), ("v_T", 128), ("v_aT", 128), ("v_F", 128), ("v_aF", 128)]),
 ];
+/// the pool id label of ops 20 and 21, hashMatrix mds (SAU-25)
+pub(crate) const PQZH_POOL_AUD2_LABEL_MDS: &str = "scaas/pqz/pqzh-pool-aud2/ligero-fq42-n32756k817t121-mds-keccak256-zk-proven/v1";
+/// the pool id of ops 20 and 21, hashMatrix mds: keccak256 of its label (zero without a pool)
+pub(crate) const PQZH_POOL_AUD2_ID_MDS: [u8; 32] = [0xaa, 0xa8, 0x13, 0xc6, 0xc8, 0x36, 0x96, 0x7e, 0x54, 0xe6, 0x0e, 0x26, 0x19, 0xdd, 0xd9, 0x24, 0x08, 0xe5, 0xfc, 0x2a, 0x1f, 0x97, 0xd5, 0x04, 0x25, 0xa3, 0x4e, 0x99, 0x88, 0x5f, 0xd0, 0xc4];
+/// the pool id label of ops 20 and 21, hashMatrix p2 (SAU-25)
+pub(crate) const PQZH_POOL_AUD2_LABEL_P2: &str = "scaas/pqz/pqzh-pool-aud2/ligero-fq42-n32756k817t121-p2-keccak256-zk-proven/v1";
+/// the pool id of ops 20 and 21, hashMatrix p2: keccak256 of its label (zero without a pool)
+pub(crate) const PQZH_POOL_AUD2_ID_P2: [u8; 32] = [0xb6, 0xe4, 0x0a, 0x02, 0x48, 0xfc, 0x4e, 0x46, 0x3a, 0x36, 0x90, 0xf3, 0x8f, 0xe0, 0x2b, 0x4e, 0x83, 0x98, 0x11, 0x43, 0x07, 0x4f, 0x32, 0xc1, 0x21, 0xc7, 0x87, 0x36, 0xa8, 0xe4, 0xaa, 0x1f];
+/// the pool id label of op 22, hashMatrix mds (SAU-25)
+pub(crate) const PQZH_POOL_TAX_AUD2_LABEL_MDS: &str = "scaas/pqz/pqzh-pool-tax-aud2/ligero-fq42-n32756k817t121-mds-keccak256-zk-proven/v1";
+/// the pool id of op 22, hashMatrix mds: keccak256 of its label (zero without a pool)
+pub(crate) const PQZH_POOL_TAX_AUD2_ID_MDS: [u8; 32] = [0x98, 0xa5, 0x57, 0x3f, 0xb6, 0x2d, 0x49, 0xad, 0xa3, 0x4c, 0x0a, 0xd1, 0x09, 0x87, 0x18, 0xca, 0x82, 0x66, 0xb6, 0xa1, 0xa9, 0x75, 0xe2, 0x95, 0x94, 0xe2, 0x27, 0xc6, 0xb2, 0xa4, 0xd3, 0x36];
+/// the pool id label of op 22, hashMatrix p2 (SAU-25)
+pub(crate) const PQZH_POOL_TAX_AUD2_LABEL_P2: &str = "scaas/pqz/pqzh-pool-tax-aud2/ligero-fq42-n32756k817t121-p2-keccak256-zk-proven/v1";
+/// the pool id of op 22, hashMatrix p2: keccak256 of its label (zero without a pool)
+pub(crate) const PQZH_POOL_TAX_AUD2_ID_P2: [u8; 32] = [0x53, 0x76, 0x1a, 0x84, 0xc8, 0xb7, 0x97, 0x28, 0xab, 0xec, 0x4b, 0x1d, 0xa7, 0x7b, 0x6e, 0x05, 0xb0, 0xff, 0x51, 0x62, 0x8d, 0x9c, 0xfa, 0xc5, 0x85, 0x22, 0x55, 0xbc, 0x20, 0x09, 0x37, 0xd7];
+/// the payouts with C of ops 20 and 21 (SAU-25, SAU-26): (the opTag's preimage, keccak256 of it, the ordered
+/// (field, bytes) from offset 0, the header included). Empty without a pool
+#[allow(clippy::type_complexity)]
+pub(crate) const POOL_AUD2: &[(&str, [u8; 32], &[(&str, usize)])] = &[
+    ("SCAAS-PQZ-OP-POOL-NOTE-OUT-AUD2-A0C0L0U0-V1", [0x2c, 0x9f, 0x85, 0xd8, 0x28, 0x59, 0x34, 0xb9, 0x07, 0x6a, 0x41, 0x85, 0x1f, 0x7a, 0xe6, 0xfd, 0xc6, 0x79, 0x40, 0xe4, 0x4b, 0x05, 0x81, 0x1a, 0x36, 0x4d, 0xb6, 0xea, 0x81, 0xc9, 0xb6, 0x59], 
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("cw", 64), ("pk_R", 16384), ("pk_c", 16384), ("u", 16384), ("v_R", 128), ("v_c", 128)]),
+    ("SCAAS-PQZ-OP-POOL-NOTE-OUT-AUD2-A0C0L0U1-V1", [0x0e, 0x93, 0x9b, 0x16, 0x04, 0x6d, 0xda, 0xa7, 0x36, 0xb1, 0xdc, 0xb9, 0x5b, 0x42, 0x85, 0x39, 0xe6, 0xfd, 0x4b, 0x96, 0x11, 0xa5, 0xe6, 0x13, 0xa5, 0xa2, 0x59, 0x72, 0x9f, 0x86, 0x45, 0x5f], 
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("cw", 64), ("pk_R", 16384), ("pk_a", 16384), ("pk_c", 16384), ("u", 16384), ("v_R", 128), ("v_a", 128), ("v_c", 128)]),
+    ("SCAAS-PQZ-OP-POOL-WITHDRAW-HIDDEN-AUD2-A0C0L0U0-V1", [0x9d, 0xdb, 0x2b, 0x34, 0x06, 0x83, 0xf8, 0x0c, 0xb5, 0xe0, 0xec, 0xc6, 0x2c, 0xdc, 0x1c, 0x98, 0xd1, 0x18, 0x57, 0xbb, 0x8e, 0x35, 0x39, 0x3a, 0x95, 0xf9, 0x0b, 0xc4, 0x7a, 0x62, 0x8d, 0x90], 
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("root", 64), ("nf", 64), ("changeLeaf", 64), ("fee", 8), ("pk_R", 16384), ("pk_c", 16384), ("u", 16384), ("v_R", 128), ("v_c", 128)]),
+    ("SCAAS-PQZ-OP-POOL-WITHDRAW-HIDDEN-AUD2-A0C0L0U1-V1", [0xdc, 0x30, 0x71, 0xe1, 0xb7, 0x4b, 0xef, 0x31, 0x51, 0x2b, 0x09, 0x8b, 0xf8, 0xea, 0xae, 0x98, 0x87, 0x52, 0x7b, 0xf2, 0x6e, 0x82, 0xd5, 0x9c, 0xe1, 0x44, 0xfe, 0xa1, 0x86, 0x31, 0x0b, 0x89], 
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("root", 64), ("nf", 64), ("changeLeaf", 64), ("fee", 8), ("pk_R", 16384), ("pk_a", 16384), ("pk_c", 16384), ("u", 16384), ("v_R", 128), ("v_a", 128), ("v_c", 128)]),
+    ("SCAAS-PQZ-OP-POOL-WITHDRAW-HIDDEN-AUD2-A0C1L0U0-V1", [0x0b, 0xe3, 0x0e, 0xf5, 0xc4, 0xd9, 0xaa, 0x8d, 0xd7, 0x13, 0x56, 0xb0, 0x2a, 0x95, 0xb2, 0xe6, 0xd2, 0x20, 0xbe, 0x85, 0x44, 0xbd, 0xab, 0x9c, 0xf0, 0x08, 0xff, 0xb1, 0xe8, 0x0a, 0xd3, 0x03], 
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("root", 64), ("nf", 64), ("changeLeaf", 64), ("vMemo", 16), ("salt", 16), ("fee", 8), ("pk_R", 16384), ("pk_c", 16384), ("u", 16384), ("v_R", 128), ("v_c", 128)]),
+    ("SCAAS-PQZ-OP-POOL-WITHDRAW-HIDDEN-AUD2-A0C1L0U1-V1", [0x66, 0x82, 0x45, 0xa1, 0xcd, 0xa7, 0x8c, 0x76, 0x63, 0xcc, 0xf2, 0x61, 0x68, 0xa1, 0x34, 0x6f, 0x30, 0xcb, 0x7b, 0x95, 0xb9, 0xfb, 0xcd, 0x0e, 0x5a, 0xec, 0xf8, 0x09, 0xf2, 0x0e, 0x1a, 0xf6], 
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("root", 64), ("nf", 64), ("changeLeaf", 64), ("vMemo", 16), ("salt", 16), ("fee", 8), ("pk_R", 16384), ("pk_a", 16384), ("pk_c", 16384), ("u", 16384), ("v_R", 128), ("v_a", 128), ("v_c", 128)]),
+];
+/// the taxed payouts with C of op 22 at this set, a closed list (SAU-28): (the opTag's preimage, keccak256 of it, the
+/// legs of each randomness group in leg order, A the state's copy, opening-only: over the set's hint count, taken on an
+/// opening token alone and never served by the precompile; the ordered (field, bytes) from offset 0). Empty without a pool
+#[allow(clippy::type_complexity)]
+pub(crate) const POOL_TAX_AUD2: &[(&str, [u8; 32], &[usize], bool, bool, &[(&str, usize)])] = &[
+    ("SCAAS-PQZ-OP-POOL-NOTE-OUT-TAX-AUD2-A0C0L0U0-V1", [0x8a, 0xbc, 0x4d, 0xf0, 0x50, 0x3d, 0x66, 0xe5, 0x81, 0x0a, 0x89, 0x4f, 0x01, 0x95, 0xc7, 0xd8, 0x0e, 0x0d, 0xbe, 0xe7, 0x85, 0xe2, 0x4f, 0xce, 0x77, 0x0d, 0x76, 0xd0, 0x49, 0x07, 0x07, 0xeb], &[2], false, false,
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("cw", 64), ("payee", 32), ("taxAccount", 32), ("feePayee", 32), ("taxRateLo", 32), ("taxFloor", 32), ("taxRateHi", 32), ("taxCap", 32), ("minAmt", 32), ("feeRateLo", 32), ("feeFloor", 32), ("payId", 32), ("envHash", 32), ("pk_payee", 16384), ("pk_tax", 16384), ("pk_c", 16384), ("u_1", 16384), ("v_N", 128), ("v_cN", 128), ("v_T", 128)]),
+    ("SCAAS-PQZ-OP-POOL-NOTE-OUT-TAX-FEE-AUD2-A0C0L0U0-V1", [0x98, 0xbc, 0x89, 0x8f, 0xe7, 0x9f, 0x51, 0x56, 0x4f, 0xf4, 0xc0, 0x52, 0x40, 0x51, 0xcc, 0xe2, 0x8b, 0xef, 0xac, 0xe0, 0x0e, 0x94, 0x95, 0x46, 0xad, 0x62, 0x2d, 0x95, 0x0c, 0x86, 0xf0, 0x16], &[3], false, false,
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("cw", 64), ("payee", 32), ("taxAccount", 32), ("feePayee", 32), ("taxRateLo", 32), ("taxFloor", 32), ("taxRateHi", 32), ("taxCap", 32), ("minAmt", 32), ("feeRateLo", 32), ("feeFloor", 32), ("payId", 32), ("envHash", 32), ("pk_payee", 16384), ("pk_tax", 16384), ("pk_fee", 16384), ("pk_c", 16384), ("u_1", 16384), ("v_N", 128), ("v_cN", 128), ("v_T", 128), ("v_F", 128)]),
+    ("SCAAS-PQZ-OP-POOL-NOTE-OUT-TAX-FEE2-AUD2-A0C0L0U0-V1", [0x17, 0x46, 0x22, 0xd6, 0xa9, 0xde, 0x44, 0x15, 0x8c, 0x12, 0xc4, 0x7d, 0xf0, 0xa5, 0x9d, 0xf7, 0xcc, 0x7e, 0x42, 0x13, 0xcf, 0x5c, 0x4e, 0x23, 0x04, 0xea, 0xe7, 0xbd, 0x1e, 0x9a, 0xae, 0x95], &[2, 1], false, false,
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("cw", 64), ("payee", 32), ("taxAccount", 32), ("feePayee", 32), ("taxRateLo", 32), ("taxFloor", 32), ("taxRateHi", 32), ("taxCap", 32), ("minAmt", 32), ("feeRateLo", 32), ("feeFloor", 32), ("payId", 32), ("envHash", 32), ("pk_payee", 16384), ("pk_tax", 16384), ("pk_fee", 16384), ("pk_c", 16384), ("u_1", 16384), ("u_2", 16384), ("v_N", 128), ("v_cN", 128), ("v_T", 128), ("v_F", 128)]),
+    ("SCAAS-PQZ-OP-POOL-NOTE-OUT-TAX-AUD2-A0C0L0U1-V1", [0x75, 0x10, 0xe3, 0x50, 0x7d, 0xb1, 0xe1, 0xef, 0xb1, 0x7b, 0x6a, 0x4d, 0xef, 0x97, 0x49, 0x9f, 0x6d, 0x0b, 0x16, 0x33, 0x91, 0xc5, 0x4e, 0x8a, 0xdf, 0x63, 0x50, 0x47, 0x60, 0x46, 0xf8, 0x35], &[2], true, true,
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("cw", 64), ("payee", 32), ("taxAccount", 32), ("feePayee", 32), ("taxRateLo", 32), ("taxFloor", 32), ("taxRateHi", 32), ("taxCap", 32), ("minAmt", 32), ("feeRateLo", 32), ("feeFloor", 32), ("payId", 32), ("envHash", 32), ("pk_payee", 16384), ("pk_tax", 16384), ("pk_a", 16384), ("pk_c", 16384), ("u_1", 16384), ("v_N", 128), ("v_aN", 128), ("v_cN", 128), ("v_T", 128), ("v_aT", 128)]),
+    ("SCAAS-PQZ-OP-POOL-NOTE-OUT-TAX-FEE2-AUD2-A0C0L0U1-V1", [0x18, 0x52, 0xa7, 0x5c, 0x1f, 0xbc, 0xce, 0x32, 0xc9, 0x8c, 0xd8, 0x11, 0xba, 0xd6, 0xc0, 0x24, 0x7d, 0xd9, 0xc7, 0x5f, 0x49, 0xf9, 0x9a, 0x7e, 0xa7, 0xd4, 0xfe, 0xe5, 0xaf, 0xc5, 0x8f, 0xfc], &[2, 1], true, true,
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("cw", 64), ("payee", 32), ("taxAccount", 32), ("feePayee", 32), ("taxRateLo", 32), ("taxFloor", 32), ("taxRateHi", 32), ("taxCap", 32), ("minAmt", 32), ("feeRateLo", 32), ("feeFloor", 32), ("payId", 32), ("envHash", 32), ("pk_payee", 16384), ("pk_tax", 16384), ("pk_fee", 16384), ("pk_a", 16384), ("pk_c", 16384), ("u_1", 16384), ("u_2", 16384), ("v_N", 128), ("v_aN", 128), ("v_cN", 128), ("v_T", 128), ("v_aT", 128), ("v_F", 128), ("v_aF", 128)]),
+    ("SCAAS-PQZ-OP-POOL-NOTE-OUT-TAX-SPLIT-AUD2-A0C0L0U1-V1", [0x8a, 0x35, 0x4e, 0xb9, 0xb6, 0x9e, 0x10, 0x55, 0xba, 0x07, 0x5c, 0x75, 0x38, 0x79, 0xd1, 0x9b, 0xba, 0x0a, 0x80, 0x7a, 0xf3, 0x4f, 0xcb, 0xac, 0x95, 0xcc, 0x7b, 0x5c, 0xf3, 0xf5, 0xe7, 0x3e], &[1, 1], true, false,
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("cw", 64), ("payee", 32), ("taxAccount", 32), ("feePayee", 32), ("taxRateLo", 32), ("taxFloor", 32), ("taxRateHi", 32), ("taxCap", 32), ("minAmt", 32), ("feeRateLo", 32), ("feeFloor", 32), ("payId", 32), ("envHash", 32), ("pk_payee", 16384), ("pk_tax", 16384), ("pk_a", 16384), ("pk_c", 16384), ("u_1", 16384), ("u_2", 16384), ("v_N", 128), ("v_aN", 128), ("v_cN", 128), ("v_T", 128), ("v_aT", 128)]),
+    ("SCAAS-PQZ-OP-POOL-NOTE-OUT-TAX-FEE-SPLIT-AUD2-A0C0L0U1-V1", [0x06, 0x34, 0x94, 0x40, 0x06, 0xe5, 0xd3, 0x0d, 0xba, 0x63, 0xfa, 0xb6, 0x67, 0xf3, 0xd4, 0xc8, 0x3c, 0x79, 0x88, 0xf6, 0x52, 0x18, 0x35, 0x47, 0x9f, 0xb0, 0x44, 0x34, 0x5c, 0x80, 0x52, 0x6c], &[1, 2], true, false,
+        &[("opTag", 32), ("proofSystemId", 32), ("chainId", 32), ("token", 32), ("chainUid", 32), ("ctx", 32), ("pi", 48), ("cw", 64), ("payee", 32), ("taxAccount", 32), ("feePayee", 32), ("taxRateLo", 32), ("taxFloor", 32), ("taxRateHi", 32), ("taxCap", 32), ("minAmt", 32), ("feeRateLo", 32), ("feeFloor", 32), ("payId", 32), ("envHash", 32), ("pk_payee", 16384), ("pk_tax", 16384), ("pk_fee", 16384), ("pk_a", 16384), ("pk_c", 16384), ("u_1", 16384), ("u_2", 16384), ("v_N", 128), ("v_aN", 128), ("v_cN", 128), ("v_T", 128), ("v_aT", 128), ("v_F", 128), ("v_aF", 128)]),
+];
 /// PQZL's proofSystemId label (set.toml pqzl_id)
 pub(crate) const PQZL_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k32-q42l4/v7";
 /// PQZL's proofSystemId: keccak256(PQZL_LABEL)
@@ -195,6 +318,14 @@ pub(crate) const PQZL_TAX_ID: [u8; 32] = [0xd3, 0x7b, 0x4a, 0x8b, 0x72, 0x5b, 0x
 pub(crate) const PQZL_TAX_SPLIT_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k32-q42l4/tax-split-v1";
 /// PQZL_TAX_SPLIT's proofSystemId: keccak256(PQZL_TAX_SPLIT_LABEL)
 pub(crate) const PQZL_TAX_SPLIT_ID: [u8; 32] = [0x16, 0x59, 0xfa, 0x8e, 0x01, 0xe9, 0x1a, 0x78, 0x2b, 0x8e, 0xd3, 0x0d, 0x7b, 0x04, 0xb9, 0x00, 0xb3, 0xea, 0x6e, 0xc2, 0xd6, 0x26, 0x73, 0x4d, 0xa8, 0x95, 0x26, 0x13, 0xd6, 0x40, 0xbc, 0xc7];
+/// PQZL_AUD2's proofSystemId label (set.toml pqzl_aud2_id)
+pub(crate) const PQZL_AUD2_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k32-q42l4/aud2-v1";
+/// PQZL_AUD2's proofSystemId: keccak256(PQZL_AUD2_LABEL)
+pub(crate) const PQZL_AUD2_ID: [u8; 32] = [0x31, 0x06, 0xbc, 0x29, 0x8d, 0x92, 0xc3, 0xb3, 0xc9, 0x5f, 0x41, 0x1f, 0x1b, 0x69, 0x5d, 0xe1, 0x54, 0xed, 0x60, 0x25, 0x7c, 0xf2, 0x4a, 0x03, 0x0e, 0x81, 0xc8, 0xf5, 0xc3, 0x14, 0xd8, 0xd1];
+/// PQZL_AUD2_SPLIT's proofSystemId label (set.toml pqzl_aud2_split_id)
+pub(crate) const PQZL_AUD2_SPLIT_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k32-q42l4/aud2-split-v1";
+/// PQZL_AUD2_SPLIT's proofSystemId: keccak256(PQZL_AUD2_SPLIT_LABEL)
+pub(crate) const PQZL_AUD2_SPLIT_ID: [u8; 32] = [0xc1, 0x8d, 0x72, 0xbc, 0x6e, 0xf9, 0x44, 0x74, 0x1f, 0x99, 0x80, 0x40, 0x6f, 0xe3, 0xbc, 0x38, 0x46, 0x4a, 0xb8, 0x48, 0xea, 0x7b, 0xff, 0x24, 0xf5, 0x24, 0x67, 0xf1, 0xe7, 0xde, 0xba, 0xe2];
 /// PQZH's proofSystemId label (set.toml pqzh_id)
 pub(crate) const PQZH_LABEL: &str = "scaas/pqz/pqzh/ligero-fq42-n32756k817t121-keccak256-zk-proven/v4";
 /// PQZH's proofSystemId: keccak256(PQZH_LABEL)

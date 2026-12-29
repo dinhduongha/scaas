@@ -40,7 +40,8 @@ const BITS_BURN: usize = BITS_E + 16 * EB;
 const DR_NBIN: usize = (16 * EB).div_ceil(64);
 
 /// one relation (`rel_t`): its parameters, the op it serves, its code (the op, 0x81 = R_TX0, 0x41 / 0xc1 = R_TXS /
-/// R_TXS0 (`CODE_SPLIT`), 0x70 | auditorOn << 3 | log2 M for R_TXM, or gen_set.py's of a form of R_TX_TAX; the byte of its ABDLOP keys' tag, the test hook's relation name), the debit shape
+/// R_TXS0 (`CODE_SPLIT`), 0x70 | auditorOn << 3 | log2 M for R_TXM, or gen_set.py's of a form of R_TX_TAX, R_TXM2, R_TXS2 or
+/// R_TX_TAX2; the byte of its ABDLOP keys' tag, the test hook's relation name), the debit shape
 pub(crate) struct Rel {
     pub(crate) p: &'static Tbox,
     pub(crate) op: u8,
@@ -49,6 +50,8 @@ pub(crate) struct Rel {
     pub(crate) aud: usize,
     #[allow(dead_code)] // the oracle tests' parameter list (testkit)
     pub(crate) name: &'static str,
+    /// ops 18 and 19: the generated form with the second auditor C, its groups, windows and copies (SAU-0021 to SAU-0024)
+    pub(crate) aud2: Option<&'static set::Aud2Form>,
 }
 
 const fn rel(
@@ -66,6 +69,7 @@ const fn rel(
         legs,
         aud,
         name,
+        aud2: None,
     }
 }
 
@@ -80,7 +84,7 @@ const fn txm(p: &'static Tbox, m: usize, lg: u8, a: usize, name: &'static str) -
     )
 }
 
-pub(crate) const NREL: usize = if cfg!(feature = "oversize") { 26 } else { 24 };
+pub(crate) const NREL: usize = if cfg!(feature = "oversize") { 44 } else { 42 };
 /// the split transfer's code bit (three-key spec K3-0004: R_TXS 0x41, R_TXS0 0xc1); among op 1's codes no other has it
 /// (R_TXM's 0x70 | .. have it too: test it with the op)
 pub(crate) const CODE_SPLIT: u8 = 0x40;
@@ -98,9 +102,19 @@ const fn taxed(p: &'static Tbox, i: usize, name: &'static str) -> Rel {
     )
 }
 
+/// the set's form i of R_TXM2, R_TXS2 or R_TX_TAX2 (gen_set.py's `AUD2_FORMS`)
+const fn aud2(p: &'static Tbox, i: usize) -> Rel {
+    let f = &AUD2[i];
+    Rel {
+        aud2: Some(f),
+        ..rel(p, f.op, f.code, f.place.len(), f.aud as usize, f.name)
+    }
+}
+static AUD2: [set::Aud2Form; 18] = set::AUD2_FORMS;
+
 /// REG, TX, TX0, BURN, DS, DR, TXS, TXS0 (PQZL_SPLIT_ID's op 1: the leg's (r, e1) and the sender's own (r_f, e1_f),
 /// two randomness groups; K3-0004), then the eight forms of R_TX_TAX, then
-/// the R_TXM shapes (M = 1 on R_TX's / R_TX0's parameters), as `pqz_rel.c`
+/// the R_TXM shapes (M = 1 on R_TX's / R_TX0's parameters), then the forms with the second auditor, as `pqz_rel.c`
 pub(crate) static RELS: [Rel; NREL] = [
     rel(&params::reg::pqz_reg, crate::OP_REGISTER, 3, 0, 0, "reg"),
     rel(&params::tx::pqz_tx, crate::OP_TRANSFER, 1, 1, 1, "tx"),
@@ -158,6 +172,24 @@ pub(crate) static RELS: [Rel; NREL] = [
     txm(&params::txm16::pqz_txm16, 16, 4, 1, "txm16"),
     #[cfg(feature = "oversize")]
     txm(&params::txm160::pqz_txm160, 16, 4, 0, "txm160"),
+    aud2(&params::aud2m10::pqz_aud2m10, 0),
+    aud2(&params::aud2m11::pqz_aud2m11, 1),
+    aud2(&params::aud2m20::pqz_aud2m20, 2),
+    aud2(&params::aud2m21::pqz_aud2m21, 3),
+    aud2(&params::aud2m40::pqz_aud2m40, 4),
+    aud2(&params::aud2m41::pqz_aud2m41, 5),
+    aud2(&params::aud2m80::pqz_aud2m80, 6),
+    aud2(&params::aud2m81::pqz_aud2m81, 7),
+    aud2(&params::aud2s0::pqz_aud2s0, 8),
+    aud2(&params::aud2s1::pqz_aud2s1, 9),
+    aud2(&params::aud2t000::pqz_aud2t000, 10),
+    aud2(&params::aud2t001::pqz_aud2t001, 11),
+    aud2(&params::aud2t010::pqz_aud2t010, 12),
+    aud2(&params::aud2t011::pqz_aud2t011, 13),
+    aud2(&params::aud2t100::pqz_aud2t100, 14),
+    aud2(&params::aud2t101::pqz_aud2t101, 15),
+    aud2(&params::aud2t110::pqz_aud2t110, 16),
+    aud2(&params::aud2t111::pqz_aud2t111, 17),
 ];
 const TAX0: usize = 8;
 const TXM0: usize = 16;
@@ -238,8 +270,14 @@ pub(crate) const fn tax_stmt(s: bool, f: bool, a: usize) -> usize {
 /// the rule block of a taxed statement, after the header
 pub(crate) const TAX_BLOCK: usize = 384;
 
+/// the word after the header of an op 18 statement (`payId`)
+pub(crate) const PAY_ID: usize = 32;
+
 /// the exact statement length of relation r (`pqz_rel.c` `stmt_bytes`)
 pub(crate) const fn stmt_bytes(r: &Rel) -> usize {
+    if let Some(f) = r.aud2 {
+        return f.stmt;
+    }
     if let Some((s, f)) = tax_form(r) {
         return tax_stmt(s, f, r.aud);
     }
@@ -260,7 +298,28 @@ pub(crate) fn word64(p: &[u8]) -> (u64, bool) {
     (be8(&p[24..]), p[..24].iter().all(|&b| b == 0))
 }
 
-/// `rel_of`: the relation of op (op 1 by its length: R_TX0, R_TXS, R_TXS0, else R_TX; op 7 by its header words), `None`
+/// the forms with the second auditor: whether the statement's id word is the split one, `None` for any other id. The core
+/// reads this id itself: at n2048-kmax1024 two forms of R_TX_TAX2, one under each id, have one length (SAU-0024)
+pub(crate) fn aud2_split(stmt: &[u8]) -> Option<bool> {
+    match stmt.get(32..PREFIX_BYTES)? {
+        id if id == set::PQZL_AUD2_ID => Some(false),
+        id if id == set::PQZL_AUD2_SPLIT_ID => Some(true),
+        _ => None,
+    }
+}
+
+/// `max_proof (stmt)`: MAX_PROOF of the statement's proofSystemId, pqz-stmt's `max_proof`: the two ids with the second
+/// auditor have their own (owner 2026-12-29), every other keeps [`MAX_PROOF`]
+pub(crate) fn max_proof(stmt: &[u8]) -> usize {
+    if aud2_split(stmt).is_some() {
+        set::MAX_PROOF_AUD2
+    } else {
+        MAX_PROOF
+    }
+}
+
+/// `rel_of`: the relation of op (op 1 by its length: R_TX0, R_TXS, R_TXS0, else R_TX; op 7 by its header words; ops 18 and 19 by
+/// the id, auditorOn and M or feePayee), `None`
 /// also when the statement is not exactly that relation's length: every entry (prove, verify, verify_fast) checks the
 /// length here, before any cache is built or the statement hashed (review G-3 / H-4, fix A)
 pub(crate) fn rel_of(op: u8, stmt: &[u8]) -> Option<usize> {
@@ -283,15 +342,40 @@ pub(crate) fn rel_of(op: u8, stmt: &[u8]) -> Option<usize> {
             if !(ok1 && ok2) {
                 return None;
             }
-            TXM0 + RELS[TXM0..]
-                .iter()
-                .position(|r| r.legs as u64 == m && r.aud as u64 == a)?
+            RELS.iter()
+                .position(|r| r.op == op && r.legs as u64 == m && r.aud as u64 == a)?
         }
         // the form by its length, as op 1's (the eight differ); `parse_debit` checks auditorOn and feePayee against it
         crate::OP_TRANSFER_TAX => {
             TAX0 + RELS[TAX0..TXM0]
                 .iter()
                 .position(|r| stmt.len() == stmt_bytes(r))?
+        }
+        crate::OP_TRANSFER_AUD2 | crate::OP_TRANSFER_TAX_AUD2 => {
+            let split = aud2_split(stmt)?;
+            if stmt.len() < HEADER_BYTES + TAX_BLOCK {
+                return None;
+            }
+            let ((m, ok1), (a, ok2)) = (word64(&stmt[HDR_LEGS..]), word64(&stmt[HDR_AUDITOR_ON..]));
+            let taxed = op == crate::OP_TRANSFER_TAX_AUD2;
+            let fee = taxed
+                && stmt[HEADER_BYTES + 64..HEADER_BYTES + 96]
+                    .iter()
+                    .any(|&b| b != 0);
+            let legs = match (taxed, split) {
+                (true, _) => 2 + u64::from(fee),
+                (_, true) => 1,
+                _ => m,
+            };
+            if !(ok2 && (ok1 || taxed || split)) {
+                return None;
+            }
+            RELS.iter().position(|r| {
+                r.op == op
+                    && r.aud2.is_some_and(|f| f.split == split && f.fee == fee)
+                    && r.legs as u64 == legs
+                    && r.aud as u64 == a
+            })?
         }
         _ => return None,
     };
@@ -545,6 +629,10 @@ struct Shape {
     split: bool,
     /// v_f's group: 0, or the sender's own, the last (R_TXS, R_TX_TAX with S = 1)
     own: usize,
+    /// ops 18 and 19: the form's groups, windows and copies
+    aud2: Option<&'static set::Aud2Form>,
+    /// legs with a copy for the second auditor, from leg 0
+    copies: usize,
     /// R_TX_TAX: `F`; the groups are the payment's (legs 0, 1), with F the fee's (leg 2), with S the sender's own
     tax: Option<bool>,
     /// R_TX_TAX: the first bit slot of the bound rows
@@ -563,8 +651,11 @@ struct Shape {
 
 impl Shape {
     /// (randomness group, auditor window) of leg j: the payee's copy at window 0 and the tax account's at 1 of the payment
-    /// group, the fee payee's at 0 of its own (PTX-0022); R_TXM: `lpg` legs a group
+    /// group, the fee payee's at 0 of its own (PTX-0022); R_TXM: `lpg` legs a group; ops 18 and 19: the form's
     fn leg(&self, j: usize) -> (usize, usize) {
+        if let Some(f) = self.aud2 {
+            return f.place[j];
+        }
         match self.tax {
             Some(_) if j == 2 => (1, 0),
             Some(_) => (0, j),
@@ -576,8 +667,12 @@ impl Shape {
 /// `shape_of`
 fn shape_of(r: &Rel) -> Result<Shape, Error> {
     let (m, a) = (r.legs, r.aud);
-    let split = r.op == crate::OP_TRANSFER && r.code & CODE_SPLIT != 0; // (R_TXM's codes 0x7_ have the bit too)
-    let g = if r.op == crate::OP_BURN {
+    // (R_TXM's codes 0x7_ have the bit too)
+    let split = r.op == crate::OP_TRANSFER && r.code & CODE_SPLIT != 0
+        || r.op == crate::OP_TRANSFER_AUD2 && r.aud2.is_some_and(|f| f.split);
+    let g = if let Some(f) = r.aud2 {
+        f.groups
+    } else if r.op == crate::OP_BURN {
         1
     } else if split {
         2
@@ -586,26 +681,32 @@ fn shape_of(r: &Rel) -> Result<Shape, Error> {
     } else {
         groups(m, a)
     };
-    let tax = tax_form(r).map(|(_, f)| f);
-    let own = if split || tax_form(r).is_some_and(|(s, _)| s) {
+    let own = if let Some(f) = r.aud2 {
+        f.own
+    } else if split || tax_form(r).is_some_and(|(s, _)| s) {
         g - 1
     } else {
         0
     };
+    let taxed = r.op == crate::OP_TRANSFER_TAX_AUD2;
+    let tax = r
+        .aud2
+        .map_or(tax_form(r).map(|(_, f)| f), |f| taxed.then_some(f.fee));
+    let copies = r.aud2.map_or(0, |f| f.copies);
     let e = 2 * K + 2 * K * g;
     let e2f = e + m;
-    let bits = e2f + 1 + a * m;
+    let bits = e2f + 1 + a * m + copies;
     let nbin = (BITS_BURN + 64 * m + tax.map_or(0, tax::bits)).div_ceil(64);
     let dp = 64 * m;
-    let mut blk = vec_try(2 + 2 * g + m + 1 + a * m)?;
+    let mut blk = vec_try(2 + 2 * g + bits - e)?;
     blk.push((0, K));
     blk.push((K, K));
     for g in 0..g {
         blk.push((2 * K + 2 * K * g, K));
         blk.push((3 * K + 2 * K * g, K));
     }
-    for k in 0..m + 1 + a * m {
-        blk.push((e + k, 1));
+    for k in e..bits {
+        blk.push((k, 1));
     }
     Ok(Shape {
         legs: m,
@@ -613,8 +714,10 @@ fn shape_of(r: &Rel) -> Result<Shape, Error> {
         lpg: lpg(a),
         aud: a,
         burn: r.op == crate::OP_BURN,
-        txm: r.op == crate::OP_TRANSFER_MULTI,
+        txm: r.op == crate::OP_TRANSFER_MULTI || r.op == crate::OP_TRANSFER_AUD2 && !split,
         split,
+        aud2: r.aud2,
+        copies,
         own,
         tax,
         tb: dp + BITS_BURN,
@@ -631,22 +734,48 @@ fn shape_of(r: &Rel) -> Result<Shape, Error> {
     })
 }
 
-/// the evaluation equations: 16 per leg, auditor copy, v_f, row 6, row 7; R_TX_TAX's bound rows
+/// the evaluation equations: 16 per leg, copy, v_f, row 6, row 7; R_TX_TAX's bound rows
 fn evals(h: &Shape) -> usize {
-    16 * (h.legs + 1 + h.aud * h.legs + 2)
+    16 * (h.legs + 1 + h.aud * h.legs + h.copies + 2)
         + h.tax.map_or(0, |f| 16 + tax::POS * (2 + usize::from(f)))
 }
 
-/// `shape_ok`: the shape agrees with the generated parameters
+/// a debit's sizes `[legs, groups, R_q-linear rows, evaluation equations, products, binary polys, exact l2 blocks]` against
+/// the generated capacities (gen_set.py `capacities`: the largest of the set's forms), as `pqz_rel.c`'s `in_caps`
+pub(crate) fn in_caps(x: &[usize; 7]) -> bool {
+    const O: usize = cfg!(feature = "oversize") as usize;
+    x.iter().zip(CAPS).all(|(v, c)| *v <= c[O])
+}
+pub(crate) const CAPS: [[usize; 2]; 7] = [
+    set::CAP_LEGS,
+    set::CAP_GROUPS,
+    set::CAP_ROWS,
+    set::CAP_EVALS,
+    set::CAP_PRODUCTS,
+    set::CAP_BIN,
+    set::CAP_NORMS,
+];
+
+/// [`in_caps`]' sizes of a shape
+fn sizes(h: &Shape) -> [usize; 7] {
+    [
+        h.legs,
+        h.groups,
+        K * (1 + h.groups),
+        evals(h),
+        h.legs + 2 + h.aud * h.legs + h.copies,
+        h.nbin,
+        h.blk.len(),
+    ]
+}
+
+/// `shape_ok`: the shape agrees with the generated parameters and is inside the generated capacities
 fn shape_ok(r: &Rel, h: &Shape) -> bool {
     let p = r.p;
-    let maxl = crate::TXM_MAX_LEGS;
     h.nbin == p.nbin as usize
         && h.blk.len() == p.z as usize
         && h.m1 + p.z as usize == p.tbox.m1 as usize
-        && h.legs <= maxl
-        && h.groups <= groups(maxl, 1).max(3)
-        && evals(h) <= 16 * (3 + 2 * maxl)
+        && in_caps(&sizes(h))
         && h.blk.iter().zip(p.n).all(|(b, &n)| b.1 == n as usize)
 }
 
@@ -661,6 +790,8 @@ struct Debit {
     v: Vec<Poly>,
     vf: Poly,
     va: Vec<Poly>,
+    pkc: PolyVec,
+    vc: Vec<Poly>,
     fee: u64,
     amount: u64,
     tax: Option<TaxTerms>,
@@ -668,7 +799,8 @@ struct Debit {
 
 /// `parse_debit`: header words (fee; amount for R_BURN; auditorOn = A for the transfers; M for R_TXM), then pk_f ||
 /// pk_0 .. pk_{M-1} || [pk_a] || u_T || v_T || u_0 .. u_{G-1} || v_0 .. v_{M-1} || v_f || [v_{a,j}]; R_TXS / R_TXS0:
-/// one u there (the leg's) and u_f (= u_1) after the last v. R_TX_TAX: the rule block after the header (every word in its
+/// one u there (the leg's) and u_f (= u_1) after the last v. Ops 18 and 19: pk_c after [pk_a], C's copies after the state's, and
+/// op 18's payId after the header. R_TX_TAX: the rule block after the header (every word in its
 /// range, a fee leg exactly on the forms with one), then the same order with every group's u, the sender's own last
 fn parse_debit(stmt: &[u8], h: &Shape) -> Result<(Debit, bool), Error> {
     let (fee, mut ok) = word64(&stmt[HDR_FEE..]);
@@ -691,6 +823,8 @@ fn parse_debit(stmt: &[u8], h: &Shape) -> Result<(Debit, bool), Error> {
         terms = TaxTerms::of_stmt(stmt);
         ok &= terms.is_some_and(|t| t.fee_leg == f);
         at += TAX_BLOCK;
+    } else if h.aud2.is_some() {
+        at += PAY_ID;
     }
     let mut vec_at = |ok: &mut bool| -> Result<PolyVec, Error> {
         let mut v = new_vec()?;
@@ -704,6 +838,11 @@ fn parse_debit(stmt: &[u8], h: &Shape) -> Result<(Debit, bool), Error> {
         pk.push(vec_at(&mut ok)?);
     }
     let pka = if h.aud > 0 {
+        vec_at(&mut ok)?
+    } else {
+        PolyVec::new(0)?
+    };
+    let pkc = if h.copies > 0 {
         vec_at(&mut ok)?
     } else {
         PolyVec::new(0)?
@@ -737,6 +876,10 @@ fn parse_debit(stmt: &[u8], h: &Shape) -> Result<(Debit, bool), Error> {
     for _ in 0..h.aud * h.legs {
         va.push(poly_at(&mut ok));
     }
+    let mut vc = vec_try(h.copies)?;
+    for _ in 0..h.copies {
+        vc.push(poly_at(&mut ok));
+    }
     if h.split {
         let mut uf = new_vec()?;
         ok &= rd_polyvec(&mut uf, &stmt[at..]);
@@ -753,6 +896,8 @@ fn parse_debit(stmt: &[u8], h: &Shape) -> Result<(Debit, bool), Error> {
             v,
             vf,
             va,
+            pkc,
+            vc,
             fee,
             amount,
             tax: terms,
@@ -844,6 +989,24 @@ fn build_debit(a: &mut PolyMat, stmt: &[u8], r: &Rel) -> Result<Built, Error> {
                 16 * w + i,
                 i,
                 Some(h.e2f + 1 + j),
+                &mut acc,
+                rhs,
+            )?;
+        }
+        for j in 0..h.copies {
+            acc_zero(&mut acc);
+            for b in 0..4 {
+                add_bit(&mut acc, slot(64 * j, 4, i, b), DELTA << b);
+            }
+            let rhs = -cval(&mut t.vc[j], i);
+            // SAU-0022: the state's row on pk_c, at the leg's window of its group
+            let (g, w) = h.leg(j);
+            s.evaleq(
+                Some(&mut t.pkc),
+                2 * K + 2 * K * g,
+                16 * w + i,
+                i,
+                Some(h.e2f + 1 + au * m + j),
                 &mut acc,
                 rhs,
             )?;
@@ -1172,7 +1335,7 @@ fn dec_w(u: &mut PolyVec, v: &mut Poly, s1: &mut PolyVec, off: usize) -> [i64; 1
 /// carries and the bits; false if inconsistent or out of range
 fn debit_witness(t: &mut Pub, w: &[u8], s1: &mut PolyVec, r: &Rel) -> Result<bool, Error> {
     let h = shape_of(r)?;
-    let (l, ne2) = (h.legs, h.legs + 1 + h.aud * h.legs);
+    let (l, ne2) = (h.legs, h.bits - h.e);
     let mut p = wit_vec(s1, 0, w, false);
     p = wit_vec(s1, K, p, true);
     for g in 0..h.groups {
@@ -1395,7 +1558,7 @@ fn witness(t: &mut Pub, r: &Rel, wit: &[u8], s1: &mut PolyVec) -> Result<bool, E
             // the debit relations (R_TX, R_TX0, R_TXS, R_TXS0, R_BURN, R_TXM): one l2 slack per block
             h = shape_of(r)?;
             let want =
-                (1 + h.groups) * 3 * N + 32 * (h.legs + 1 + h.aud * h.legs) + 16 * h.legs + 16;
+                (1 + h.groups) * 3 * N + 32 * (h.bits - h.e) + 16 * h.legs + 16;
             if wit.len() != want || !debit_witness(t, wit, s1, r)? {
                 return Ok(false);
             }
@@ -1444,7 +1607,8 @@ impl Ctx {
         let Some(ri) = rel_of(op, stmt) else {
             return Ok(false);
         };
-        if proof.len() > MAX_PROOF {
+        let cap = max_proof(stmt);
+        if proof.len() > cap {
             return Ok(false);
         }
         let r = &RELS[ri];
@@ -1454,7 +1618,7 @@ impl Ctx {
             return Ok(false);
         };
         // a proof that does not decode is invalid; running out of memory while decoding is not (Error::Memory)
-        let mut f = match decode_proof(r.p, proof) {
+        let mut f = match decode_proof(r.p, proof, cap) {
             Err(Error::Memory) => return Err(Error::Memory),
             Err(_) => return Ok(false),
             Ok(f) => f,
@@ -1467,8 +1631,8 @@ impl Ctx {
     }
 
     /// `pqz_prove` + `do_prove`: `Error::Input` for an unknown relation, a malformed statement or witness (also one
-    /// inconsistent with the statement, or above a norm bound), an encoding over MAX_PROOF bytes, and on wasm32 an
-    /// op 7 statement with more than `WASM_MAX_LEGS` legs
+    /// inconsistent with the statement, or above a norm bound), an encoding over `max_proof` bytes, and on wasm32 an
+    /// op 7 or 18 statement with more than `WASM_MAX_LEGS` legs
     pub(crate) fn prove_rel(
         &mut self,
         op: u8,
@@ -1479,7 +1643,6 @@ impl Ctx {
         let ri = rel_of(op, stmt).ok_or(Error::Input)?;
         let r = &RELS[ri];
         if cfg!(target_arch = "wasm32")
-            && r.op == crate::OP_TRANSFER_MULTI
             && r.legs > crate::WASM_MAX_LEGS
         {
             return Err(Error::Input);
@@ -1523,9 +1686,8 @@ impl Ctx {
                 &mut hash, &mut f, &mut s1, &mut m, &mut s2, &mut t_a2, keys, &mut s, &ex1,
             )?;
         }
-        // cap = MAX_PROOF: an over-length proof is Input before any encoder assert (C: encproof's cap, then len >
-        // PQZ_MAX_PROOF)
-        encode_proof(&f, MAX_PROOF)
+        // an over-length proof is Input before any encoder assert (C: encproof's cap, then len > max_proof (stmt))
+        encode_proof(&f, max_proof(stmt))
     }
 }
 

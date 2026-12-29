@@ -18,7 +18,9 @@
 #define PQZ_OP_REGISTER 3
 #define PQZ_OP_DISCLOSE_SENDER 4
 #define PQZ_OP_DISCLOSE_RECEIVER 5
-#define PQZ_MAX_PROOF 98304 /* MAX_PROOF (pq-zero-knowledge.md §8) */
+/* MAX_PROOF (pq-zero-knowledge.md §8) of every proofSystemId but the two with the second auditor, which have PQZ_MAX_PROOF_AUD2
+   (pqz_set.h; owner 2026-12-29) */
+#define PQZ_MAX_PROOF 98304
 
 /* The parameter set (owner 2026-10-21: one directory per set, chosen at compile time, one set per library build;
    PQZ_SET=<set> ./build.sh native | wasm, <set> a directory name such as n2304-kmax4096): params/sets/<set>/pqz_set.h
@@ -111,14 +113,18 @@
    UNAUDITED */
 #define PQZ_OP_TRANSFER_TAX 16
 #define PQZ_TAX_BLOCK_BYTES 384
+/* The payments with the second auditor C (spec 2026-12-27-second-auditor, SAU-0020 to SAU-0025), each its twin with one more copy per
+   leg (op 18) or on the payee's leg (op 19), encrypted to pk_c at the leg's window. Statement: the twin's with pk_c after [pk_a]
+   and the v_c after the last v_a; op 18 has the word payId after the header. The proofSystemId (S), auditorOn and M or feePayee
+   name the form; groups, windows, lengths and codes: pqz_set.h PQZ_AUD2_FORMS. Witness: the twin's with C's e2 after the last
+   e2 (PQZ_AUD2_WIT_BYTES (legs, copies, groups, A)). UNAUDITED */
+#define PQZ_OP_TRANSFER_AUD2 18     /* R_TXM2 (M legs, op 7's header), R_TXS2 (S = 1, op 1's) */
+#define PQZ_OP_TRANSFER_TAX_AUD2 19 /* R_TX_TAX2 */
+#define PQZ_AUD2_WIT_BYTES(l, c, g, a) ((1 + (g)) * 3 * PQZ_N + 32 * ((l) + 1 + (a) * (l) + (c)) + 16 * (l) + 16)
 #define PQZ_HDR_LEGS 320                     /* op 7: M (op 1's recipient word) */
 #define PQZ_TXM_LPG(a) ((a) ? PQZ_S_AUD : 4) /* legs per group */
 #define PQZ_TXM_GROUPS(m, a) (((m) + PQZ_TXM_LPG(a) - 1) / PQZ_TXM_LPG(a))
-#ifdef PQZ_TXM_OVERSIZE
-#define PQZ_TXM_MAX_LEGS 16
-#else
-#define PQZ_TXM_MAX_LEGS 8
-#endif
+#define PQZ_TXM_MAX_LEGS PQZ_CAP_LEGS /* 8; 16 with PQZ_TXM_OVERSIZE */
 #define PQZ_TXM_STMT_BYTES(m, a)                                                                                       \
     (PQZ_HEADER_BYTES + (1 + (m) + (a)) * PQZ_POLYVEC_BYTES + (PQZ_POLYVEC_BYTES + PQZ_V_BYTES) +                      \
      PQZ_TXM_GROUPS(m, a) * PQZ_POLYVEC_BYTES + ((m) + 1 + (a) * (m)) * PQZ_V_BYTES)
