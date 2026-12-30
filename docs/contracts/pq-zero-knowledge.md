@@ -2723,7 +2723,8 @@ unreachable unless accounting is broken), `RollOverRange`, `CapReached`, `RollTo
 `InlineMismatch`, `RefreshRequired`, `PlainOverdraw`, `CiphertextOffState`. Group 3f: `PqzVerifyModeInvalid`,
 `PqzVerifyConfigInvalid`, `PqzVerifierUnregistered`, `PqzVerifierKind`, `PqzVerifierFixed`, `PqzVerifierSame`,
 `PqzVerifierChanged`, `PqzVerifierRevoked`, `PqzVerifierNotReady`, `PqzVerifierPending`, `PqzVerdictRequired`,
-`PqzVerdictRejected`, `PqzVerdictMismatch` ([§9.5](#pqz-verifier-mode)). Round 3t ([CTR-PQZ-0036](#CTR-PQZ-0036)):
+`PqzVerdictRejected`, `PqzVerdictMismatch` ([§9.5](#pqz-verifier-mode)). [CTR-PQZ-0082](../decisions/CTR-PQZ-0082.md):
+`PqzProofMissing`, `PqzProofCarryInvalid(carry)`, `ProofStoreNeedsProof`. Round 3t ([CTR-PQZ-0036](#CTR-PQZ-0036)):
 `VerifierFeeAboveMax(fee, max)`, `VerifierFeePending(pending)`, `VerifierFeeSame()`, `VerifierFeeNotReady(eta)`; the entry
 `setVerifierFee(uint64, bytes32 chainUid_)` (kinds 4, 5, 12, 13: module Q on 4, 12, S on 5, 13; the word [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)), the events `VerifierFeeProposed(current, next,
 eta)`, `VerifierFeeSet(previous, next)`, and `pqzVerifyConfig()`'s four appended fields `verifierFee`, `verifierFeeMax`,
