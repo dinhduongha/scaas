@@ -1801,9 +1801,9 @@ witness (txst_t *T, const rel_t *R, const uint8_t *wit, size_t wit_len, polyvec_
 }
 
 /* The quadratic systems LaZer holds have about (2 m1)^2 / 2 polynomials each, of which a part grows with the lines of A
-   (K a block): a m1^2 + b m1 K + c, fitted from above to the peaks of every form of ops 18 and 19 at n2048-kmax1024 and
-   n2560-kmax16384 and of R_TXM16 (runs/2026-12-29-second-auditor-pqz-arena.txt), and 5 % over it: the fit alone is 0.33 % over the
-   highest peak (n2304-kmax4096 aud2t011), and too small an arena stops the process. tests/aud2.rs holds every prove of the C
+   (K a block): a m1^2 + b m1 K + c, fitted to the peaks of op 18 at n2048-kmax1024, of ops 18 and 19 at n2560-kmax16384 and
+   of R_TXM16 (runs/2026-12-29-second-auditor-pqz-arena.txt), and 5 % over it: the fit alone is 1.3 % under the peak of
+   n2048-kmax1024's aud2t011, with the 5 % it is 3.6 % over it, and too small an arena stops the process. tests/aud2.rs holds every prove of the C
    core to it. wasm32's structures are smaller: 0.77 of the native peak for R_TXM M = 2 at three sets, so 0.8 of the fit without the
    5 % has its margin, and with them its 512 MiB would refuse forms that fit. */
 uint64_t
