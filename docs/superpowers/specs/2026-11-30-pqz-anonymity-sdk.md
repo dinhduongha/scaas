@@ -1675,22 +1675,28 @@ balance's alike.
    refusal; no default stands in for it.
 2. **The request does not change.** The request to the verifier carries the whole proof on either token; `requestId`,
    `PqzAuth`, `requestSig` and the verdict are byte for byte the same.
-3. **The landing call: the proof is carried when the transaction fits** (controller call 2026-12-30, the owner may
-   override). On a `HASH` token the SDK builds the call with the proof when the whole transaction, proof included,
+3. **The landing call: the proof is carried by default, and the user can turn that off** (owner 2026-12-30). On a `HASH` token the SDK builds the call with the proof when the whole transaction, proof included,
    fits the connected chain's transaction size and gas limits, and with an empty `proof` otherwise. A named option
    of the operation forces either: `carry` (refused by the fit's name when it does not fit, never downgraded) or
-   `hash-only`. The hash is in the verdict either way. Whoever is handed the operation to land is handed the call
+   `hash-only`. When the whole transaction does not fit with the proof, the hash alone goes, and the review says so before the
+   signature. The hash is in the verdict either way. Whoever is handed the operation to land is handed the call
    as built, and the SDK never adds or removes the bytes after the review.
 4. **The fit and the quote count the bytes that are sent**, with the proof and without, since the fit decides
-   point 3. A form's size against the connected chain's limits
+   point 3. The quote in the review shows the gas of the chosen form and what leaving the proof out would save. A form's size against the connected chain's limits
    ([SAU-0061](2026-12-27-second-auditor.md#SAU-0061)) and its gas are taken for the call as built for that token.
-5. **The review before signing says which.** Before anything is signed the SDK returns, for a `HASH` token, whether
-   this operation's transaction carries the proof, and why (it fits; it does not fit; the option). Where it carries
+5. **The review before signing says which, and what the user's signature covers.** Before anything is signed the SDK
+   returns, for a `HASH` token, whether this operation's transaction is built with the proof, and why (it fits; it
+   does not fit; the option). Only an envelope that the user signs covers the bytes. On every other form (the direct
+   entry of a debit, a ragequit, a pool operation nobody signs, an envelope another party signs) whoever lands the
+   call may send it without them, so there the review says **"may land without the proof"**, never that the proof
+   will be on the chain, and shows the sentence of the exposures as for an operation that carries none. After the
+   landing the SDK reads whether the bytes were carried and notes it on the row; what the user relies on is the
+   hand-over to the verifier and its `kept` answer (point 6). Where the operation carries
    none: the statement that the proof of this operation will not be on the chain, that nobody can check it from chain data afterwards, and
    what the token's verifier states it keeps and for how long ([VS-0081](2026-11-30-pqz-verifier-service.md#VS-0081)),
    or that it states nothing. The same statement is shown before a shield into such a token and at its creation.
    **The three accepted exposures** (owner 2026-12-30) are stated too, in one sentence: in the review of a creation
-   of a `HASH` token (the SDK's and the console's), and in the review before signing of an operation that carries no proof, where one applies (an `msig`
+   of a `HASH` token (the SDK's and the console's), and in the review before signing of an operation that carries no proof or may land without it, where one applies (an `msig`
    holder's debit; a pool operation of a token whose auditor reads links; a payment with a second auditor on an
    own-key token without the opening): where a landing of a `HASH` token carried no proof the chain holds none, so for that landing three readers depend on a copy that the holder, the payer, a cosigner, the auditor or the verifier kept: an `msig` account whose own part has a wrong tag and of whose debit no copy is left cannot spend that key version again; the token's auditor cannot read a pool link whose proof is lost; a second auditor on an own-key token without the opening concludes nothing without the proof.
    **What the verifier kept** is shown before the operation is submitted: the answer's `kept` field, and with `kept:
@@ -1716,7 +1722,10 @@ balance's alike.
 
 Tests: each operation on a `HASH` token whose transaction fits carries the proof and lands; one that does not fit
 builds an empty `proof` and lands; each option forces its form, `carry` refused by the fit's name when it does not
-fit (control: the same on a `PROOF` token with the proof); the review names the form and its reason; a failed read of the setting refuses before proving; the review carries the statement on a `HASH` token's
+fit (control: the same on a `PROOF` token with the proof); a direct call built with the proof and landed without it by its sender lands, its review had said "may land without
+the proof" with the sentence, and the row notes that the bytes were not carried (control: an envelope the user signed
+cannot be stripped, and its review promises the bytes); the review names the form and its reason, and its quote the gas of the
+chosen form with the saving of the hash-only form beside it; a failed read of the setting refuses before proving; the review carries the statement on a `HASH` token's
 operation without the bytes, and not on one that carries them nor on a `PROOF` token; the creation's review carries the sentence of the three exposures, and the signing review carries each
 only where one applies (an `msig` holder; a pool operation of a token whose auditor reads links; a second auditor on
 an own-key token without the opening), a single key's debit on an opening token as the control; the fit of a pool payout under 131,072 B on a `HASH` token that is over it on a `PROOF`

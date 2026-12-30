@@ -7,13 +7,16 @@ choice at creation is kept, the hash is always written; the writing is its own r
 [CTR-PQZ-0083](CTR-PQZ-0083.md)). A `PRECOMPILE` token always carries the proof.
 **Weighed and not taken.** No choice at creation: then no `OFFCHAIN` token could promise its proofs on the chain.
 Refusing a carried proof on a `HASH` token (this rule's first text, `PqzProofCarried`): dropped.
+**The SDK's default (owner 2026-12-30).** On a `HASH` token the SDK carries the proof by default and the user can turn
+that off (the hash alone). When the whole transaction does not fit the chain's size or gas limits with the proof, the
+hash alone goes, and the review says so before the signature; its quote shows the gas of the chosen form and what
+leaving the proof out would save.
 **Accepted by the owner.** Where a landing carries the hash alone nobody can check the proof from chain data afterwards; whoever needs it
 depends on what the verifier service or the holder kept. It does not contradict the ruling of 2026-12-28 that the
 service keeps the proofs it checked by default.
 **Controller calls** (owner: no, the owner may override each): the setting's name and place (`pqzProofCarry`, `PROOF` 0
 and `HASH` 1); no new entry; on a `HASH` token an empty `proof` takes the hash from the verdict's own field and a carried one must hash to
-it; the SDK carries the proof when the whole transaction fits the chain's size and gas limits, a named option forcing
-either; `proofStore` `LOG` with `HASH` refused by name at creation and at `setProofStore`; the verifier's descriptor stating what it keeps and for how
+it; `proofStore` `LOG` with `HASH` refused by name at creation and at `setProofStore`; the verifier's descriptor stating what it keeps and for how
 long; the SDK's review sentence.
 **Status.** SPECIFIED, nothing built, UNAUDITED.
 **Why.** A pool payout is 198,000 to 346,000 B of transaction, over the 131,072 B a public node takes by default; the

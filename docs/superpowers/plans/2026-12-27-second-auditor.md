@@ -602,12 +602,13 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
   view returns it from a key the party holds, on a `PRECOMPILE` token, an `OFFCHAIN` `PROOF` token and a `HASH` token
   with and without the bytes, by one code path with no branch on the mode or the setting; the link's `proofHash` on
   every token, its verifier epoch `OFFCHAIN` only; the debit record's field stays 0 or 1; every gas pin that moves,
-  old → new per set; a form that comes near 2^24 reported with its numbers, no ceiling raised. P8 to P12 write the
+  the verifier's `REST` figures among them, old → new per set; a form that comes near 2^24 or the block limit reported with its numbers, no ceiling raised. P8 to P12 write the
   word in the entries with C too.
 - [ ] **Size:** the faces before and after through the size gate, old → new in the commit; a move to the linked
   library first if a face grows over its line.
 - [ ] **Mutants** through `scripts/mutant_guard.py`: the comparison of a carried proof's hash removed; `PqzProofMissing` removed; the hash word skipped when
-  the bytes are carried, and on a `PRECOMPILE` token; the `LOG` refusal removed at `init` and at the setter; the state write dropped.
+  the bytes are carried, and on a `PRECOMPILE` token; a hash written into another operation's record (step B's or op 17's
+  into `Spend`, step 1's into `Deposit`), each beside its one-writer assertion; the `LOG` refusal removed at `init` and at the setter; the state write dropped.
 - [ ] **P8 to P12** carry the same four tests per entry with C (SAU-0076), and P11, P11t the byte count of each pool
   payout's transaction on a `HASH` token, logged in the run's summary beside 131,072 B: a figure, no assertion on a
   chain's limit (the spec's wording).

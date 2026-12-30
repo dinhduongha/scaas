@@ -11,6 +11,8 @@ reader find the proof from another source and match it; it then verifies the pro
 debit record; a field appended to the pool's `Spend`, `StepA` and `Deposit` records); the debit record's `proofStore`
 field keeps its two values.
 **Cost.** 97,920 state gas a landing: 0.4 % of a confidential transfer's state gas, 6 to 14 % of a public pool
-withdraw's; one hash of the proof more on a `PRECOMPILE` pool operation. No ceiling is raised; a form near 2^24 is
-reported by the builder.
-**Status.** SPECIFIED, nothing built, UNAUDITED. Zether is not concerned.
+withdraw's (0.69 to 1.57 M by its tree position and options); one hash of the proof more on a `PRECOMPILE` pool operation. It is state gas, counted against the block limit. No ceiling is raised; a form near 2^24 or
+the block limit is reported by the builder, and the verifier's `REST` figures move with the other pins.
+**Weighed and not taken (owner 2026-12-30).** The same word in Zether's state: the contract checks a Zether proof
+itself, and no Zether reader needs a landed proof later.
+**Status.** SPECIFIED, nothing built, UNAUDITED.
