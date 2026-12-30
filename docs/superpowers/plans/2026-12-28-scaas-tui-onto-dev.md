@@ -299,10 +299,21 @@ so nothing of them is dropped and each thing not yet run has its own `not run` r
    Change (i)); `b3_wrapped` (9), the Wrapped token over a fixture ERC-20 with its rate and deprecation options; the PQZ and the
    Zether tokens' creation in `b3_pqz` and `b3_zether`. Every creation through the TUI, the router's included, waits for the
    gas rows measured again (Change (j)); until then the fixture creates and the row says so.
-4. **The PQZ view gets the action that prepares the account** (a controller call to confirm): a user who holds only the TUI
-   could otherwise never shield, and the acceptance is of the binary. It is a write as any other, through review and confirm,
-   over the SDK's own call. Until it lands `b3_pqz` prepares the account in the fixture and its row says so. Zether's view is
-   not changed by this.
+4. **The PQZ view gets the action that prepares the account, beside its rollover** (corrected the same day: the first
+   text said a user could not shield without it, which is wrong). The contract asks for a prepared account in one place, the
+   rollover (`AccNotPrepared`); shielding, receiving and a debit that spends pending entries work without it. The action is
+   two transactions (half 0 and half 1, one signed `UAPrepareAcc` each), needed once for a (UA, token, key version) and safe to
+   repeat; the reference gas row puts each at about 23.3 M gas, mostly state gas. Required: the offer appears when the user asks
+   for a rollover on an account not prepared, never as a standing prompt; before any signature the screen says "Needed once
+   before the first rollover on this token: two transactions, about <figure> gas each, mostly state. Shielding and receiving
+   work without it, and no balance changes", the figure from the chain's gas row and never a number of the TUI's own (no row:
+   the words of a missing figure, as every quote); each half goes through review and confirm as any write; a half that landed
+   is not asked again, and the rollover is offered once both have. Tests: a rollover asked on an account not prepared shows
+   the offer and signs nothing (control: on a prepared account the rollover's review opens); a shield and a receive on an
+   account not prepared never show it; with half 0 landed only half 1 is asked; the figure drawn is the row's. Mutants: the
+   offer drawn at a shield; the rollover sent without the two halves; a figure written in the TUI; one confirm for both halves.
+   Until the action lands `b3_pqz` prepares the account in the fixture before B's rollover and its row says so. Zether's view
+   is not changed by this.
 
 ### S10: The closing review (T13)
 
