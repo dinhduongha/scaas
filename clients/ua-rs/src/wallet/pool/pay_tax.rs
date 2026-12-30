@@ -147,15 +147,18 @@ impl PoolTaxSecondPayment {
         let mut v = self.payment.entry_args();
         let mut a = json!({"secondAuditorUA": to_hex(&self.second_auditor), "cA2": g1_value(&self.c_a2),
             "a7": g1_value(&self.a7)});
-        if let (Some(v), Some(a)) = (v.as_object_mut(), a.as_object_mut()) {
+        if let (Some(v), Some(m)) = (v.as_object_mut(), a.as_object_mut()) {
             for k in ["envelopePayee", "envelopeTax", "splitMemo"] {
-                a.extend(v.remove(k).map(|x| (k.to_string(), x)));
+                m.extend(v.remove(k).map(|x| (k.to_string(), x)));
             }
+            v.insert("a".into(), a);
         }
-        v["a"] = a;
         v
     }
 }
+
+/// A payment and, with a second auditor, its copy and that copy's commitment.
+type WithCopy = (PoolTaxPayment, Option<[[u8; 128]; 2]>);
 
 fn key(y: &G<Bls12381>) -> Result<[u8; 128]> {
     encode_point::<Bls12381>(y)
@@ -225,7 +228,7 @@ impl ZetherPoolSpend {
         second: Option<&AuditorKey<'_>>,
         cache: &mut KemCache,
         shown: Option<&TransferShown>,
-    ) -> core::result::Result<(PoolTaxPayment, Option<[[u8; 128]; 2]>), ZetherTaxError> {
+    ) -> core::result::Result<WithCopy, ZetherTaxError> {
         let plan = Plan::new(r, pay, cache, None, args.fee)?;
         let second = match second {
             None => None,

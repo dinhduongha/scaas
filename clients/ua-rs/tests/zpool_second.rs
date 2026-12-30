@@ -488,7 +488,7 @@ fn second_withdraw_built_and_read() {
             (nf, PoolAmount::Value(600), want)
         );
         // the spend's kind and the record's words say the same, or nothing is read
-        let mut three = s.clone();
+        let mut three = s;
         three.record[31] = 3;
         let (r, n) = uses(|| by(&three, &v));
         assert_eq!(

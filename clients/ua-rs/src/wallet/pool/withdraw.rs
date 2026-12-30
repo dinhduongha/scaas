@@ -609,8 +609,11 @@ impl SecondWithdrawal {
     /// `mtxPoolWithdrawHiddenSecondAuditor`'s arguments by name (`wallet::entries::unsigned_entry`).
     pub fn entry_args(&self) -> Value {
         let mut v = self.withdrawal.entry_args();
-        v["a"] = json!({"secondAuditorUA": to_hex(&self.second_auditor), "payId": to_hex(&self.pay_id),
+        let a = json!({"secondAuditorUA": to_hex(&self.second_auditor), "payId": to_hex(&self.pay_id),
             "cWa2": g1_value(&self.c_wa2), "a6": g1_value(&self.a6)});
+        if let Some(v) = v.as_object_mut() {
+            v.insert("a".into(), a);
+        }
         v
     }
 }
