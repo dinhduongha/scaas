@@ -1664,6 +1664,37 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    against the shared vector rows; `request-signed-by-the-notes-owner`, `renewal-proves-again`,
    `handed-signature-not-checked`).
 
+<a id="PQP-0171"></a>**PQP-0171 — A token whose transactions carry the proof's hash alone: what the SDK does**
+([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), owner 2026-12-30; SPECIFIED, nothing built,
+UNAUDITED). It holds for every proof-carrying operation of an `OFFCHAIN` PQZ token through the SDK, the pool's and a
+balance's alike.
+
+1. **The setting is read, never assumed.** `pqzProofCarry()` is read in the build read, with the verifier mode, from
+   the same nodes under the same policy (ARCH-POS-0015), and again where the row is resumed. A read that fails is a
+   refusal; no default stands in for it.
+2. **The request does not change.** The request to the verifier carries the whole proof on either token; `requestId`,
+   `PqzAuth`, `requestSig` and the verdict are byte for byte the same.
+3. **The landing call.** On a `HASH` token the call's `proof` is empty and the proof is given to nobody but the
+   verifier's endpoints and stores the row names. A proof is never put into a `HASH` token's call, a job or a
+   relayer's hand: the token would refuse it (`PqzProofCarried`), and the node too.
+4. **The fit and the quote count the bytes that are sent.** A form's size against the connected chain's limits
+   ([SAU-0061](2026-12-27-second-auditor.md#SAU-0061)) and its gas are taken for the call as built for that token.
+5. **The review before signing says it.** Before anything is signed the SDK returns, for a `HASH` token, the statement
+   that the proof of this operation will not be on the chain, that nobody can check it from chain data afterwards, and
+   what the token's verifier states it keeps and for how long ([VS-0081](2026-11-30-pqz-verifier-service.md#VS-0081)),
+   or that it states nothing. The same statement is shown before a shield into such a token and at its creation.
+6. **The SDK keeps the proof of what it landed** beside the committed row for as long as it keeps the row, and hands
+   it out by its hash. The holder's signer keeps the proof of its own last debit of each account until a later debit
+   of that account lands. No new store.
+7. **A reader that needs a past proof** takes the hash from state, asks the holder's own copy first and then the
+   verifier's route, compares the hash and verifies; none found is the reader's named refusal
+   (`PQZ_OWN_PART_UNPROVEN`, `ProofUnavailable`), never a decryption without it.
+
+Tests: each operation on a `HASH` token builds an empty `proof` and lands (control: the same on a `PROOF` token with
+the proof); a failed read of the setting refuses before proving; the review carries the statement on a `HASH` token
+and not on a `PROOF` token; the fit of a pool payout under 131,072 B on a `HASH` token that is over it on a `PROOF`
+token; the kept proof returned by its hash, and a reader refusing by name when no copy exists.
+
 ## 27. The SDK's calls, records and quotes (SPECIFIED)
 
 <a id="PQP-0116"></a>**PQP-0116 — One call per step.** The calls live in the SDK's `confidential` module

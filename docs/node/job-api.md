@@ -771,6 +771,18 @@ node's, for every consumer. **UNAUDITED.**
   `min_relayer_balance` on that chain: unset, there is no bound, and that is the operator's choice. An operator
   that names a public store accepts that every request the node put there shows its subject, token and time.
 
+<a id="pqz-proof-carry"></a>**A `HASH` token's job names the proof by its hash** ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082),
+owner 2026-12-30). Status: **SPECIFIED**, nothing built, UNAUDITED. The node reads the target token's `pqzProofCarry()` with
+the verifier mode. On a `PROOF` token (and every `PRECOMPILE` token) a job is as above. On a `HASH` token the job's `args`
+carry the named field `proof_hash` (32 bytes, `0x` hex) and no `proof`; the node builds the call with an empty `proof` and
+the `PqzVerdict` with that `proofHash`. Refused by name, with zero sends: `proof` on a `HASH` token `PROOF_NOT_CARRIED`;
+`proof_hash` on a `PROOF` token, or neither field, or both, `PROOF_FIELD_MISMATCH`. The two fields have one meaning each
+and neither stands for the other. No allow-list row is added: the entries and their selectors are the same
+(`typed.rs`, `guard.rs`, `mtxSelectors`). The node never holds a `HASH` token's proof and cannot check its hash; the
+token's own checks decide, as for every verdict. A job on an old shape for such a token goes `dead` with the name above:
+operators are told with the release that carries it. Tests: a `HASH` job lands with `proof_hash`; each of the three wrong
+shapes refused with its name and nothing sent, beside the control; a `PROOF` token's job unchanged byte for byte.
+
 <a id="NODE-JOB-0023"></a>**NODE-JOB-0023** — **A PQZ job names the key version it debits; the node refuses a stale, reused or
 pending version by name** (group 3g, spec `2026-11-06-pqz-key-versions.md` §7; key records
 [CTR-UA-0042](../contracts/accounts.md#CTR-UA-0042), state [CTR-PQZ-0031](../contracts/pq-zero-knowledge.md#CTR-PQZ-0031)). Status:
