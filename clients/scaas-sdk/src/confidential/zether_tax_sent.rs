@@ -126,6 +126,7 @@ pub(super) struct EntryWords {
     ptr: W,
     blob: Option<Vec<u8>>,
     memo: Words,
+    second: SecondWords,
     /// the entry's auditor: its epoch, check and shared bit, its UA, and the key they name
     auditor: (W, W, Words),
 }
@@ -144,6 +145,7 @@ impl EntryWords {
         ] {
             set(v, k, x)?;
         }
+        set_second(v, &self.second)?;
         // an inline entry has neither
         if let Some(c) = &self.blob {
             set(v, "blob", code_of(&self.ptr, c))?;
@@ -151,6 +153,36 @@ impl EntryWords {
         }
         Ok(())
     }
+}
+
+/// The two second-auditor words of an entry, or of a payout by its nullifier.
+pub(super) type SecondWords = [W; 2];
+const SECOND: [(&str, &str); 2] = [
+    ("entrySecondAuditor", "entrySecondAuditor[V]"),
+    ("entrySecondAuditorMeta", "entrySecondAuditorMeta[V]"),
+];
+
+/// SAU-0038: the words every reader of the entry `key` takes, 0 at one without a second auditor. One with a second auditor is not
+/// read by this SDK yet: its record is in slots of its own, which no read here asks for, so `ua-rs` refuses the request.
+pub(super) async fn second_at(
+    pool: &EvmPool,
+    at: &At,
+    token: Address,
+    key: &W,
+) -> Result<SecondWords, ReadError> {
+    let mut words = [[0; 32]; 2];
+    for (w, (_, l)) in words.iter_mut().zip(SECOND) {
+        let s = ns(l).map_err(|_| malformed(at, "the token's layout"))?;
+        *w = word(pool, at, token, &map_slot(key, &s)).await?;
+    }
+    Ok(words)
+}
+
+pub(super) fn set_second(v: &mut Value, words: &SecondWords) -> Result<(), SdkError> {
+    for (w, (k, _)) in words.iter().zip(SECOND) {
+        set(v, k, json!(hex(w)))?;
+    }
+    Ok(())
 }
 
 /// The three words of the record of the entry `key` (PFS-0002): zeros at none and at a deposit into the pool.
@@ -184,6 +216,7 @@ pub(super) async fn entry_at(
     let ptr = word(pool, at, token, &of("entryPtrs[V]")?).await?;
     let blob = pointed(pool, at, &ptr).await?;
     let memo = bytes_at(pool, at, token, of("memos[V]")?).await?;
+    let second = second_at(pool, at, token, key).await?;
     // the epoch is the low four bytes of the word that holds `auditorCheck` and `shared` too
     let meta = word(pool, at, token, &of("entryAuditorEpoch[V]")?).await?;
     let named = word(pool, at, token, &of("entryAuditorUA[V]")?).await?;
@@ -202,6 +235,7 @@ pub(super) async fn entry_at(
         ptr,
         blob,
         memo,
+        second,
         auditor,
     })
 }
