@@ -1738,6 +1738,62 @@ the review before submitting shows `kept: false`; the second hand-over is made w
 
 ## 27. The SDK's calls, records and quotes (SPECIFIED)
 
+<a id="PQP-0172"></a>**PQP-0172 — A handed request is reviewed before it is signed** (controller call 2026-12-30,
+the owner may override; the review's sentence on the verifier is the owner's of 2026-12-28; SPECIFIED, UNAUDITED; it
+closes the gap [scaas-sdk.md](../../clients/scaas-sdk.md) names for a request signed for another submitter). It
+covers the two requests a wallet signs for an operation another party holds
+([PQP-0143](#PQP-0143) point 4): a step 2's, signed by the depositor (`pqz_anon_request_auth`), and a payout's, signed
+by the recipient (`pqz_anon_payout_auth`). The rows of [PQP-0116](#PQP-0116) land with the code.
+
+1. **A review call beside each signing call**: `pqz_anon_request_review` and `pqz_anon_payout_review`. Each takes what
+   its signing call takes without the review, makes every read and every check of the signing in the same order, and
+   has its refusals by the same names. It signs nothing (the key's signing call is not reached), asks no verifier,
+   posts nothing and writes nothing.
+2. **What it answers**, all of it the SDK's own reading of the checked handoff and of the chain, no word of the party
+   that handed it:
+   - `terms`: every field of the request that would be signed, named and decoded, taken from the value given to the
+     signer and not from the handoff: the class and the entry, the chain and the token, the UA that signs, the
+     verifier and its epoch, the two hashes, the entry's own struct (a step 2's deposit number, leaf and last block; a
+     payout's recipient, relayer and last block), and whether the request links the recipient to the payout;
+   - `learns`: the request's row of what the verifier learns
+     ([PQP-0114](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)), with who posts it: the party that handed it, from its
+     own address; this wallet posts nothing;
+   - `expires_at` and `verdict_valid_until`: the times the signer sets at its own head (PQP-0143 point 4);
+   - `handoff_hash`: the hash of the whole handoff as given, the sender's own name of its job included.
+3. **The signing call takes the review back**, beside its request and the handoff, and has no form without it. It
+   makes the whole check again at its own head, builds the review of what it would sign now with the times shown,
+   and signs only where that review equals the one given in every field. Otherwise nothing is signed and the key is
+   not used: `HandoffMismatch` where the handoff, the terms or the sentence are not those shown (a verifier or an
+   epoch that moved since is such a case); `VerdictRefused` where the times shown no longer stand at this head (past,
+   beyond a signer's limit or inside the margin). It never picks new times: the caller reviews again. An own
+   operation's request is not concerned: its review is the operation's.
+4. **Why the handoff is given twice, and not the review alone.** These calls keep nothing: no row, no prepared value
+   in the SDK, so a review and its signing may be two processes. A review that stood alone would have to carry the
+   proof (up to 147,456 B) or the SDK would have to keep it. The check runs again at the signing in any case, since
+   the head and the verifier's epoch move. The binding is the one of
+   [CLI-SDK-0008](../../clients/scaas-sdk.md#CLI-SDK-0008): what is signed is exactly what the review call answered,
+   here by rebuilding and comparing in place of keeping. Neither shape proves that a person read it: showing it and
+   asking is the front end's, and the CLI's command prints the review and signs only on its confirmation.
+5. **No oracle for the party that handed it** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). The review and the
+   signing decrypt nothing the handoff carries: no decapsulation, no note opened, no opening read. Their checks are
+   over the chain, the handoff's own bytes and the statement rebuilt from them; the one value from the seed is the
+   step 2's leaf of the wallet's own deposit (pool PQP-0091), compared for equality with the word handed. A refusal
+   is the caller's alone: the SDK sends the other party nothing, and a front end answers it with the signed fields
+   or with nothing signed, never with the refusal's name.
+
+*Tests:* each review call beside its signing call over one handoff: equal refusals case by case, and a recorder on
+the key, the verifier's paths and the store that shows no call from the review; the signing with the review just
+answered signs (the control); then one change at a time between the two calls, each refused with no call on the key:
+every field of the handoff (a hex digit's case among them), every field of the review, another token, another UA or
+key in the request, the verifier's epoch moved on the chain (`HandoffMismatch`), the head moved past `expires_at` and
+past the margin of `verdict_valid_until` (`VerdictRefused`); for every field of the signed struct, a change of it
+changes `terms` or one of its two hashes (a field added to the struct without a place there turns the test red);
+`learns` equal to the row PQP-0114 gives the class, with the poster's sentence; a recorder on `ua-rs` showing no
+decapsulation and no opening call in either call; the CLI's command printing the review before it asks, and its
+answer to a refusal. *Mutants:* the comparison removed; only the times compared; the terms built from the handoff;
+the review reaching the key; the signing picking new times; the signing accepting an absent review for a handed
+request.
+
 <a id="PQP-0116"></a>**PQP-0116 — One call per step.** The calls live in the SDK's `confidential` module
 ([CLI-SDK-0001](../../clients/scaas-sdk.md#CLI-SDK-0001)), each an operation that is quoted, confirmed, written ahead and
 sent ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)); a multi-transaction step is one operation that ends only
