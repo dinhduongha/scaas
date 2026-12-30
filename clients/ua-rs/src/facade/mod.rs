@@ -26,9 +26,10 @@ pub mod tax_read;
 pub mod zether;
 #[cfg(feature = "zether")]
 pub mod zether_pool;
-/// The taxed payment from a Zether balance (ZTX-0003 to ZTX-0005, ZTX-0016, ZTX-0023).
+/// A payment with a second auditor on a Zether token (SAU-0010, SAU-0012, SAU-0031), C's reader and its disclosure (SAU-0040, SAU-0050).
 #[cfg(feature = "zether")]
 pub mod zether_second;
+/// The taxed payment from a Zether balance (ZTX-0003 to ZTX-0005, ZTX-0016, ZTX-0023).
 #[cfg(feature = "zether")]
 pub mod zether_tax;
 /// Test-only: the pool hash and the encryptions a consumer's tests write their histories with, without a second pin of the crate.

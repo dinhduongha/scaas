@@ -179,7 +179,17 @@ fn uses<T>(f: impl FnOnce() -> T) -> (T, usize) {
 /// Each change refused as `Argument` by both of C's calls and by a member's check, the key unused.
 fn refused(k: &ZetherKey, v: &Value) {
     assert_eq!(refusals(v).len(), 11, "every change is on this request");
-    for (what, bad) in refusals(v) {
+    // SAU-0077: the location's words are required, and this payment's reference holds them ("another token", "another chain")
+    let without = |k: &str| {
+        let mut v = v.clone();
+        v.as_object_mut().unwrap().remove(k).unwrap();
+        v
+    };
+    let unnamed = [
+        ("no chain named", without("chainUid")),
+        ("no token named", without("token")),
+    ];
+    for (what, bad) in refusals(v).into_iter().chain(unnamed) {
         let b = bytes(&bad);
         let ((read, member), n) =
             uses(|| (k.read_second_auditor(&b), check_second_auditor(&k.y(), &b)));
@@ -225,6 +235,7 @@ fn second_transfer_built_and_read() {
         assert_eq!((read.landed_block, read.pay_id), (BLOCK, PAY_ID));
         assert_eq!(read.payer, Some((x.alice.ua(), 3)));
         assert_eq!((read.chain_uid, read.token), (x.chain_uid(), x.token()));
+        assert!(!read.location_as_given, "its reference is made over them");
         assert_eq!(read.entry_ref, p.entry_ref());
         assert!(!format!("{read:?}{:?}", read.legs).contains("300"));
         refused(&c.k, &v);
@@ -245,6 +256,10 @@ fn second_transfer_built_and_read() {
             assert_eq!(k.payee, payees[j].ua);
         }
         assert_eq!(checked.copies.len(), n);
+        assert_eq!(
+            (checked.chain_uid, checked.token, checked.location_as_given),
+            (x.chain_uid(), x.token(), false)
+        );
 
         // C's opening is of its own leg and amount
         for (j, l) in payees[..n].iter().enumerate() {
@@ -333,6 +348,18 @@ fn second_transfer_refused() {
         y: &x.dave.y,
         ..payee(&x.bob, 1)
     }];
+    let keys: Vec<_> = (0..17)
+        .map(|i| x.w.zether_key(60, 100 + i, 7).unwrap())
+        .map(|k| (k.ua(), k.y()))
+        .collect();
+    let many: Vec<_> = (keys.iter())
+        .map(|(ua, y)| SecondPayee {
+            ua: *ua,
+            y,
+            amount: 1,
+        })
+        .collect();
+    let twice = [payee(&x.bob, 300), payee(&x.bob, 1)];
     let zero = AuditorKey {
         ua: [0; 32],
         y: &c.y,
@@ -392,6 +419,27 @@ fn second_transfer_refused() {
             },
         ),
         (
+            "17 payees",
+            SecondTransfer {
+                payees: &many,
+                ..good.clone()
+            },
+        ),
+        (
+            "a payee named twice",
+            SecondTransfer {
+                payees: &twice,
+                ..good.clone()
+            },
+        ),
+        (
+            "fees whose sum is no amount",
+            SecondTransfer {
+                decoy_fee: 1 << 63,
+                ..good.clone()
+            },
+        ),
+        (
             "a decoy fee on one payee",
             SecondTransfer {
                 payees: &one,
@@ -439,9 +487,7 @@ fn second_transfer_refused() {
     for (what, t) in cases {
         let (r, n) = uses(|| x.alice.prove_transfer_second_auditor(&t));
         assert_eq!(r.err(), Some(Error::Argument), "{what}");
-        if what != "no payee" {
-            assert_eq!(n, 0, "{what}: the key unused");
-        }
+        assert_eq!(n, 0, "{what}: the key unused");
     }
     // the control; and the state's auditor as C of a payment without its copies
     assert!(valid(
@@ -487,6 +533,14 @@ fn second_binding_and_entries() {
             want,
             "the header's binding word"
         );
+        if envelope.is_some() {
+            assert_eq!(
+                p.direct_calldata().err(),
+                Some(Error::Argument),
+                "bound to an envelope"
+            );
+            continue;
+        }
         let data = p.direct_calldata().unwrap();
         let sig = b"mtxConfidentialTransferSecondAuditor((uint64,uint64,uint256,bytes16,bytes32,uint256,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32))[],bytes),((bytes32,bytes32,bytes32,bytes32)[],bytes32,uint8,bytes32,bytes32,uint8),bytes)";
         assert_eq!(data[..4], scaas_ua::keccak256(sig)[..4]);
@@ -532,7 +586,7 @@ fn second_tax_built_and_read() {
             (&s["auditorUA"], &s["secondAuditorUA"]),
             (&json!(hw(&named)), &json!(hw(&c.ua)))
         );
-        p.direct_calldata().unwrap();
+        assert_eq!(p.direct_calldata().is_ok(), d.envelope_binding.is_none());
 
         let land = tax_words(&x, &p);
         let v = c_words(&x, &c.k, &land);
@@ -579,6 +633,12 @@ fn second_tax_built_and_read() {
         let v = sent_words(&x, &land, kem);
         let sent = x.alice.recover_taxed_payment(&bytes(&v)).unwrap();
         assert_eq!((sent.net, sent.tax), (500, 50));
+        let told = sent.second.map(|s| (s.ua, s.state_copy));
+        assert_eq!(
+            (told, sent.entry.pay_id),
+            (Some((c.ua, copies)), pay_id),
+            "who it named"
+        );
     }
 }
 

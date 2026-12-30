@@ -19,6 +19,9 @@ _pool10 = zp("state_second", "the_pool_readers_take_the_two_words")
 _built = _ua10("ztax_second", "second_transfer_built_and_read")
 _refuses = _ua10("ztax_second", "second_transfer_refused")
 
+_payout = _ua10("zpool_second", "second_withdraw_built_and_read")
+_sent = f"cd clients/scaas-sdk && {CAPPED and '../../' + CAPPED}cargo test --locked -j 2 --features zether,zether-anon --lib -- ztax_sent_walks_the_counter"
+
 TASKS["Z10"] = [
     (
         "the-form-read-from-a-length",
@@ -205,5 +208,65 @@ TASKS["Z10"] = [
         [(_STATE, "                aud2_state::copy_on(&r, v)?;\n", "")],
         _built,
         "left: (Some(Argument), 1)",
+    ),
+    (
+        "the-as-given-mark-dropped",
+        [(_FACADE, "            location_as_given: r.second.pool(),", "            location_as_given: false,")],
+        _payout,
+        "another token: whose word it is",
+    ),
+    (
+        "the-members-as-given-mark-dropped",
+        [
+            (
+                _FACADE,
+                "        token: p.token(),\n        location_as_given: r.second.pool(),",
+                "        token: p.token(),\n        location_as_given: false,",
+            )
+        ],
+        _payout,
+        "another token: whose word it is",
+    ),
+    (
+        "a-payee-named-twice-reaches-the-key",
+        [(_FACADE, "            || distinct.len() != p.payees.len()\n", "")],
+        _refuses,
+        "a payee named twice: the key unused",
+    ),
+    (
+        "the-count-of-payees-reaches-the-key",
+        [(_FACADE, "if !(1..=MAX_RECIPIENTS).contains(&p.payees.len())", "if p.payees.len() > 99")],
+        _refuses,
+        "no payee: the key unused",
+    ),
+    (
+        "the-fees-sum-reaches-the-key",
+        [(_FACADE, "            || u64::try_from(fees).is_err()\n", "")],
+        _refuses,
+        "fees whose sum is no amount: the key unused",
+    ),
+    (
+        "a-relayed-payment-sent-directly",
+        [(_FACADE, "    if !built {\n", "    if !built && tys.is_empty() {\n")],
+        _ua10("ztax_second", "second_binding_and_entries"),
+        "bound to an envelope",
+    ),
+    (
+        "a-kind-5-spend-without-its-words",
+        [(f"{_UA10}/src/wallet/pool/recover.rs", "return if kind == 5 {", "return if kind == 0 {")],
+        _payout,
+        "kind 5 without its words",
+    ),
+    (
+        "a-spends-words-of-another-form",
+        [(f"{_UA10}/src/wallet/pool/recover.rs", " && s.form == Form::PoolWithdraw =>", " =>")],
+        _payout,
+        "kind 5 of another form",
+    ),
+    (
+        "a-taxed-payment-with-a-second-auditor-passed-over",
+        [("clients/scaas-sdk/src/confidential/zether_tax_sent.rs", "_ => Some(Err(counter)),", "_ => None,")],
+        _sent,
+        "with a second auditor",
     ),
 ]

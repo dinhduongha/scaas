@@ -35,12 +35,13 @@ use crate::wallet::entries::abi_call;
 use crate::wallet::{bounded, from_hex, to_hex, Error, Result};
 use rand_core::OsRng;
 use serde_json::{json, Value};
+use std::collections::BTreeSet;
 use zether_prover::aud2::{self, SecondPayment};
 use zether_prover::bulletproofs::Gens;
 use zether_prover::curve::{encode_point, Bls12381, G};
 use zether_prover::envelope::NamedAuditor;
 use zether_prover::state;
-use zether_prover::zether::{Binding, Header, TransferMode};
+use zether_prover::zether::{Binding, Header, TransferMode, MAX_RECIPIENTS};
 
 type Word = [u8; 32];
 const KIND: u16 = 0x0141;
@@ -170,6 +171,7 @@ pub struct ZetherProvenSecond {
     entry_ref: Word,
     args: Value,
     second_args: Value,
+    direct: bool,
 }
 impl core::fmt::Debug for ZetherProvenSecond {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -196,9 +198,10 @@ impl ZetherProvenSecond {
     pub fn second_args(&self) -> &Value {
         &self.second_args
     }
-    /// The call of the direct entry, for a payment built without an envelope.
+    /// The call of the direct entry. `Argument` for a payment built for an envelope: the token refuses its proof there.
     pub fn direct_calldata(&self) -> Result<Vec<u8>> {
         direct(
+            self.direct,
             "mtxConfidentialTransferSecondAuditor",
             ["ZetherMulti", "ZetherSecondAuditorArgs"],
             [&self.args, &self.second_args],
@@ -208,11 +211,15 @@ impl ZetherProvenSecond {
 }
 
 fn direct(
+    built: bool,
     name: &str,
     tys: [&str; 2],
     [args, second]: [&Value; 2],
     proof: &[u8],
 ) -> Result<Vec<u8>> {
+    if !built {
+        return Err(Error::Argument);
+    }
     let proof = json!(to_hex(proof));
     let [t, a] = tys;
     abi_call(name, &[t, a, "bytes"], &[args, second, &proof])
@@ -223,6 +230,7 @@ fn direct(
 pub struct ZetherProvenTaxSecond {
     pub(crate) tax: ZetherProvenTax,
     pub(crate) second_args: Value,
+    pub(crate) direct: bool,
 }
 impl ZetherProvenTaxSecond {
     /// The payment itself: its statement and proof are this entry's, not the built entry's.
@@ -236,6 +244,7 @@ impl ZetherProvenTaxSecond {
     /// As [`ZetherProvenSecond::direct_calldata`].
     pub fn direct_calldata(&self) -> Result<Vec<u8>> {
         direct(
+            self.direct,
             "mtxConfidentialPayWithTaxSecondAuditor",
             ["ZetherTaxPay", "ZetherTaxSecondAuditorArgs"],
             [self.tax.args(), &self.second_args],
@@ -263,8 +272,12 @@ impl core::fmt::Debug for SecondAmount {
 /// What C learns of one payment (SAU-0042). A payment from the pool has no payer to tell.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SecondAuditorRead {
+    /// The chain and the token the request named.
     pub chain_uid: Word,
     pub token: [u8; 20],
+    /// SAU-0077: the location is as the caller gave it, held to nothing in the entry: a pool payout's reference is its nullifier, which
+    /// names no chain and no token. `false`: the entry's reference is recomputed over them.
+    pub location_as_given: bool,
     pub entry_ref: Word,
     /// The block the payment landed in.
     pub landed_block: u64,
@@ -294,6 +307,10 @@ pub struct SecondCopy {
 /// An entry that passed every check of C's reader, nothing decrypted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SecondChecked {
+    /// As [`SecondAuditorRead`]'s.
+    pub chain_uid: Word,
+    pub token: [u8; 20],
+    pub location_as_given: bool,
     pub entry_ref: Word,
     pub landed_block: u64,
     pub payer: Option<(Word, u64)>,
@@ -323,7 +340,8 @@ fn prepared(cmd: &str, y: &[u8], words: &[u8]) -> Result<state::Prepared> {
 
 /// The check a member of an `msig` C makes on its own read before it gives its share (SAU-0040): `y` the group's public key, `words` as
 /// [`ZetherKey::read_second_auditor`]'s. It gives the copies of an entry that passed every check of the reader and of nothing else, so no
-/// member answers for a point another chose. Public data only. UNAUDITED.
+/// member answers for a point another chose. It states no amount: a member learns that the entry is the group's and of its form. The
+/// location is the caller's word as the reader's is. Public data only. UNAUDITED.
 pub fn check_second_auditor(y: &[u8], words: &[u8]) -> Result<SecondChecked> {
     let p = prepared("secondAuditorRead", y, words)?;
     let r = p.second_read().ok_or(Error::InternalFault)?;
@@ -333,6 +351,9 @@ pub fn check_second_auditor(y: &[u8], words: &[u8]) -> Result<SecondChecked> {
         d: encode_point::<Bls12381>(&ct.d),
     });
     Ok(SecondChecked {
+        chain_uid: p.chain_uid(),
+        token: p.token(),
+        location_as_given: r.second.pool(),
         entry_ref: r.reference,
         landed_block: r.second.landed_block,
         payer: r.payer,
@@ -344,9 +365,18 @@ pub fn check_second_auditor(y: &[u8], words: &[u8]) -> Result<SecondChecked> {
 impl ZetherKey {
     /// The transfer `p` with C's copy on every leg. Every refusal but the balance's and the chain's gas cap comes before the key is used,
     /// with nothing drawn or encrypted. `Argument`: words that are not this account's on `p`'s token, a key that is not its UA's, C among
-    /// the parties, a decoy fee on one payee, an `auditor_check` past 2 or one without the copies.
+    /// the parties, no payee, more than 16 or one named twice, a decoy fee on one payee, fees whose sum is no amount, an
+    /// `auditor_check` past 2 or one without the copies.
     pub fn prove_transfer_second_auditor(&self, p: &SecondTransfer) -> Result<ZetherProvenSecond> {
         let auditor = state_auditor(p.auditor, p.audited, p.auditor_check)?;
+        let distinct: BTreeSet<_> = p.payees.iter().map(|l| l.ua).collect();
+        let fees = p.payees.len() as u128 * u128::from(p.decoy_fee) + u128::from(p.fee);
+        if !(1..=MAX_RECIPIENTS).contains(&p.payees.len())
+            || distinct.len() != p.payees.len()
+            || u64::try_from(fees).is_err()
+        {
+            return Err(Error::Argument);
+        }
         let mut parties = vec![self.ua()];
         let mut recipients = Vec::with_capacity(p.payees.len());
         for l in p.payees {
@@ -423,6 +453,7 @@ impl ZetherKey {
             proof: proof.encode(),
             entry_ref,
             args,
+            direct: p.envelope_binding.is_none(),
             second_args: json!({"cAud2": copies, "auditorUA": to_hex(&named),
                 "auditorCheck": p.auditor_check, "secondAuditorUA": to_hex(&p.second.ua), "payId": to_hex(&p.pay_id),
                 "recordMode": u8::from(p.inline)}),
@@ -443,11 +474,17 @@ impl ZetherKey {
         let auditor = to_hex(&tax.shown().auditor);
         let second_args = json!({"cAud2": copy.ok_or(Error::InternalFault)?, "auditorUA": auditor,
             "auditorCheck": d.auditor_check, "secondAuditorUA": to_hex(&second.ua)});
-        Ok(ZetherProvenTaxSecond { tax, second_args })
+        Ok(ZetherProvenTaxSecond {
+            tax,
+            second_args,
+            direct: d.envelope_binding.is_none(),
+        })
     }
 
     /// What this key, as C, learns of the entry `words` hold (`secondAuditorRead`'s, [`zether_prover::aud2_state`]). `Argument`, before
-    /// the key is used, for words that fail a condition of SAU-0040.
+    /// the key is used, for words that fail a condition of SAU-0040. `chainUid` and `token` are required, and whoever calls this answers
+    /// for them (SAU-0077): the answer returns them, and for a payment from the pool marks them as given, for nothing in the entry names
+    /// them. The answer is C's own read and no statement to anyone else, which is [`ZetherKey::disclose_second_auditor`]'s proof.
     pub fn read_second_auditor(&self, words: &[u8]) -> Result<SecondAuditorRead> {
         let p = prepared("secondAuditorRead", &self.y(), words)?;
         let r = p.second_read().ok_or(Error::InternalFault)?;
@@ -457,6 +494,7 @@ impl ZetherKey {
         Ok(SecondAuditorRead {
             chain_uid: p.chain_uid(),
             token: p.token(),
+            location_as_given: r.second.pool(),
             entry_ref: r.reference,
             landed_block: r.second.landed_block,
             payer: r.payer,

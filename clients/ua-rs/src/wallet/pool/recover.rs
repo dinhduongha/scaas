@@ -26,9 +26,12 @@
 //!
 //! **A taxed payment** (kind 4, ZPX-0012) is followed on the note side as a kind-3 spend. Its record's words (`state`'s
 //! `poolTaxed`) give a receiver its own leg alone, `unknown` without the Zether key and never the spend's `w`, which is the
-//! sum of the legs; and the payer the parties, the split and its envelopes' references ([`PoolTaxPaid`]). A kind-4 spend on
-//! a payment with a second auditor (kinds 5 and 6, SAU-0036) is followed as its twin of kind 3 or 4, its record from the mappings its
-//! two second-auditor words name; a line without its [`PoolTaxPaid`] is a taxed payment whose details are not recovered. UNAUDITED.
+//! sum of the legs; and the payer the parties, the split and its envelopes' references ([`PoolTaxPaid`]). A line without its
+//! [`PoolTaxPaid`] has a taxed payment whose details are not recovered.
+//!
+//! **A payment with a second auditor** (kinds 5 and 6, SAU-0033, SAU-0039) is followed as its twin of kind 3 or 4, its credit's record in
+//! the mappings of its own. A kind-5 spend tells the payer its second auditor by the words beside the spend record
+//! ([`PoolSpendRecord::second`]), a kind-6 one by its [`PoolTaxPaid`]. UNAUDITED.
 use super::delivery::{memo_open, Note};
 use super::kept::{
     Entry, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
@@ -40,15 +43,16 @@ use crate::facade::zether_pool::tree::{PAGE_MAX, RUN_MAX_PAGES};
 use crate::facade::zether_pool::wire::{KEM_CT, SEALED_NOTE};
 use crate::facade::zether_second::SecondAuditorOf;
 use crate::facade::zether_tax::{PayRef, Receiver, SentReference};
-use crate::wallet::{from_hex, Error, PaymentKemKey, Result};
+use crate::wallet::{from_hex, to_hex, Error, PaymentKemKey, Result};
 use ::zether_pool::poseidon::tag;
 use ::zether_pool::sigma::Domain;
 use ::zether_pool::tax_bytes::recover_tax_spend_bytes;
 use ::zether_pool::tax_ctx::{KemAt, LeafPage, SpendEntry, TaxedEntry};
 use ark_ff::{BigInteger, PrimeField};
 use rand_core::OsRng;
-use serde_json::Value;
+use serde_json::{json, Value};
 use zeroize::Zeroizing;
+use zether_prover::aud2_state::{second, Form};
 use zether_prover::curve::{decode_point, Bls12381};
 use zether_prover::pool::{h_pool_bytes, label, DepositSource};
 use zether_prover::state;
@@ -74,6 +78,32 @@ pub struct PoolSpendRecord {
     pub nf: Word,
     pub record: Word,
     pub w_memo: Word,
+    /// Of a kind-5 record, and of no other: the words `entrySecondAuditor[nf]`, `entrySecondAuditorMeta[nf]` and
+    /// `entrySecondAuditorPayId[nf]`. A kind-6 payment's are in its credit's request.
+    pub second: Option<[Word; 3]>,
+}
+
+impl PoolSpendRecord {
+    /// The second auditor its words name; `Argument` for a kind-5 record without the words of a hidden payout, or words on another.
+    fn auditor(&self) -> Result<Option<SecondAuditorOf>> {
+        let kind = unpack(&self.record).0;
+        let Some([ua, meta, pay_id]) = &self.second else {
+            return if kind == 5 {
+                Err(Error::Argument)
+            } else {
+                Ok(None)
+            };
+        };
+        let two = json!({"entrySecondAuditor": to_hex(ua), "entrySecondAuditorMeta": to_hex(meta)});
+        match second(&two) {
+            Ok(Some(s)) if kind == 5 && s.form == Form::PoolWithdraw => Ok(Some(SecondAuditorOf {
+                ua: s.ua,
+                state_copy: s.state_copy,
+                pay_id: *pay_id,
+            })),
+            _ => Err(Error::Argument),
+        }
+    }
 }
 
 thread_local! {
@@ -139,8 +169,8 @@ impl<'a> RecoverInput<'a> {
 
     /// The words named by index and the spend records' change indexes held to the read (ZAP-0074's Change of 2026-12-22
     /// (3), (4)): the count first, before any word; then `Argument` for a word `≥ r`, an index named twice, one the
-    /// pages cover, one at or above the leaf count, a spend record of no kind the contract writes, and a change at or above
-    /// the leaf count.
+    /// pages cover, one at or above the leaf count, a spend record of no kind the contract writes, a change at or above
+    /// the leaf count, and second-auditor words that are not the record's kind's.
     fn words_ok(&self) -> Result<()> {
         if self.words.len() > self.entries.len() + self.spends.len() {
             return Err(Error::Argument);
@@ -156,7 +186,9 @@ impl<'a> RecoverInput<'a> {
         }
         let refused = |r: &PoolSpendRecord| {
             let (kind, ci, ..) = unpack(&r.record);
-            !(1..=6).contains(&kind) || (kind != 2 && ci >= self.pages.next_index)
+            !(1..=6).contains(&kind)
+                || (kind != 2 && ci >= self.pages.next_index)
+                || r.auditor().is_err()
         };
         if self.spends.iter().any(refused) {
             return Err(Error::Argument);
@@ -264,6 +296,8 @@ pub struct RecoveredSpend {
     pub change_index: u64,
     pub w: PoolAmount,
     pub fee: u64,
+    /// The second auditor of a hidden payout (kind 5); a taxed payment's (kind 6) is told by its [`PoolTaxPaid`].
+    pub second: Option<SecondAuditorOf>,
 }
 
 /// A line: its root's position and public outputs, the spends followed, where it stops, the live note's value and its
@@ -712,7 +746,7 @@ pub(super) trait Recover: Reader {
                             _ => return Err(Error::Argument),
                         };
                         let p = state::prepare(cmd, w, &y).map_err(|_| Error::Argument)?;
-                        // the spend's kind and the record's two second-auditor words say the same (SAU-0036)
+                        // the spend's kind and the record's two second-auditor words say the same (SAU-0033)
                         let kind = s.map_or(0, |s| unpack(&s.record).0);
                         if p.second().is_some() != (kind > 4) {
                             return Err(Error::Argument);
@@ -1263,6 +1297,7 @@ pub(super) trait Recover: Reader {
                         line.v
                     },
                     fee,
+                    second: None,
                 });
                 line.end = LineEnd::Ragequit;
                 return Ok(());
@@ -1297,6 +1332,7 @@ pub(super) trait Recover: Reader {
                     (None, _) => PoolAmount::Unknown,
                 },
                 fee,
+                second: s.auditor()?,
             };
             let v2 = match (n.known, v2) {
                 (true, Some(v2)) => v2,
