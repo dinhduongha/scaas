@@ -28,7 +28,7 @@ use scaas_tui::config::Keymap;
 use scaas_tui::runner::Runner;
 use scaas_tui::ui::Look;
 use scaas_tui::vm::accounts::{Chain, View};
-use scaas_tui::vm::chat::{ChatOp, Row};
+use scaas_tui::vm::chat::{ChatOp, Row, NO_GAS_FIGURE};
 use scaas_tui::vm::ops::Op;
 use scaas_tui::vm::seeds::Dialog;
 use serde_json::json;
@@ -415,6 +415,8 @@ fn session_found_previewed_accepted_opened() {
         );
         // accepted (the chain-spend consent typed), listed accepted
         d.op(ChatOp::SessionAccept).await;
+        let f = d.frame(80, 24);
+        assert!(f.contains(NO_GAS_FIGURE), "the cost on the form: {f}");
         d.submit(&["yes"]).await;
         let rows = d.rows();
         assert!(
@@ -472,6 +474,8 @@ fn session_created_reviewed_signed_on_confirm() {
             .insert(CHAIN.into(), (31337, common::sdk::uid()));
         d.open_chat().await;
         d.op(ChatOp::SessionCreate).await;
+        let f = d.frame(80, 24);
+        assert!(f.contains(NO_GAS_FIGURE), "the cost on the form: {f}");
         // members, name, topic, the answer on the gas of a message (needed: none is refused), then the payer picked
         d.submit(&[&carol, "ours", "plan B2"]).await;
         d.key(KeyCode::Tab).await;
@@ -510,6 +514,10 @@ fn session_created_reviewed_signed_on_confirm() {
         assert!(
             f.contains("pay gas per message"),
             "the answer in the review: {f}"
+        );
+        assert!(
+            f.contains(NO_GAS_FIGURE),
+            "the cost in the review, in words: {f}"
         );
         let first = d.app.review().unwrap().prepared.id.clone();
         d.ms += 600;

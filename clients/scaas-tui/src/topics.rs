@@ -471,6 +471,11 @@ impl Topics {
         let extra = vec![
             row("home", &home, Source::Derived),
             row(crate::vm::chat::CHAIN_SPEND, answer, Source::Request),
+            row(
+                crate::vm::chat::MESSAGE_COST,
+                crate::vm::chat::NO_GAS_FIGURE,
+                Source::Derived,
+            ),
         ];
         if tree {
             // plan B2c: groupMode 1, created small in one transaction; more members come by commits of Adds

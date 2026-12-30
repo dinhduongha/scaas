@@ -34,6 +34,17 @@ MUTANTS = [
      [("clients/scaas-tui/src/topics.rs", "                if let Some(yes) = spend {\n",
        "                if let Some(yes) = spend.filter(|_| false) {\n")],
      T + "session_wraps_left_after_creation"),
+    ("a creation's review says nothing of the cost of a message",
+     [("clients/scaas-tui/src/topics.rs", "                crate::vm::chat::NO_GAS_FIGURE,\n", "                \"\",\n")],
+     T + "session_created_reviewed_signed_on_confirm"),
+    ("a creation's form says nothing of the cost of a message",
+     [("clients/scaas-tui/src/ui/backup.rs", "Nothing is signed before Ctrl-Y. A message goes to the chain; its cost:\",\n            crate::vm::chat::NO_GAS_FIGURE,\n",
+       "Nothing is signed before Ctrl-Y. A message goes to the chain; its cost:\",\n")],
+     T + "session_created_reviewed_signed_on_confirm"),
+    ("an acceptance's form says nothing of the cost of a message",
+     [("clients/scaas-tui/src/ui/backup.rs", "Kept on this device, nothing signed. A message goes to the chain; its cost:\",\n            crate::vm::chat::NO_GAS_FIGURE,\n",
+       "Kept on this device, nothing signed. A message goes to the chain; its cost:\",\n")],
+     T + "session_found_previewed_accepted_opened"),
 ]
 
 if __name__ == "__main__":

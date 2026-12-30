@@ -41,6 +41,10 @@ pub const NOT_SIGNED_IN: &str = "not signed in to Matrix: o, then Sign in";
 
 /// The compose form's chain-spend field of an acceptance (CLI-PQC-0006: each chain store costs gas on every message).
 pub const CHAIN_SPEND: &str = "pay gas per message";
+/// The cost of one message, on the two forms that ask [`CHAIN_SPEND`] and in a creation's review: neither the SDK's gas rows
+/// nor `pqchat-core` gives a figure today, so words, never a number of the TUI's own (the core's answer takes this place).
+pub const MESSAGE_COST: &str = "gas per message";
+pub const NO_GAS_FIGURE: &str = "no gas figure for this chain in this release";
 /// A tree commit's form (plan B2c): the leaves under review acknowledged (the path-less delta §6.2, F-3: a commit over them
 /// is refused without it).
 pub const ACK: &str = "acknowledge the leaves under review";

@@ -305,9 +305,28 @@ fn intro(kind: Kind) -> &'static [&'static str] {
             "The Matrix recovery key: it opens this device's secret storage. It is never shown.",
         ],
         #[cfg(feature = "pqchat")]
-        Kind::Op(Op::Chat(_)) => {
+        Kind::Op(Op::Chat(crate::vm::chat::ChatOp::Compose)) => {
             &["A text to the Matrix room (classical encryption). Nothing is signed."]
         }
+        // a PqChat session's forms: the two that ask for the gas of a message say what is known of its cost
+        #[cfg(feature = "pqchat")]
+        Kind::Op(Op::Chat(crate::vm::chat::ChatOp::SessionAccept)) => &[
+            "Kept on this device, nothing signed. A message goes to the chain; its cost:",
+            crate::vm::chat::NO_GAS_FIGURE,
+        ],
+        #[cfg(feature = "pqchat")]
+        Kind::Op(Op::Chat(
+            crate::vm::chat::ChatOp::SessionCreate | crate::vm::chat::ChatOp::TreeCreate,
+        )) => &[
+            "Nothing is signed before Ctrl-Y. A message goes to the chain; its cost:",
+            crate::vm::chat::NO_GAS_FIGURE,
+        ],
+        #[cfg(feature = "pqchat")]
+        Kind::Op(Op::Chat(crate::vm::chat::ChatOp::SessionCompose)) => {
+            &["A message to this PqChat session. Enter signs and sends it, with no review."]
+        }
+        #[cfg(feature = "pqchat")]
+        Kind::Op(Op::Chat(_)) => &["Reviewed first; nothing is signed or sent before Ctrl-Y."],
         Kind::Op(Op::Wrap | Op::WrapLeg | Op::AddReserve | Op::WrapToUa) => &[
             "Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y.",
             "fee on top: yes if the underlying charges you a fee on top of the amount.",
