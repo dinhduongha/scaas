@@ -41,11 +41,15 @@ use scaas_ua::facade::tax_read::{
 use scaas_ua::facade::zether::USE_CONF;
 use scaas_ua::facade::zether_pool::keys::PoolKeys;
 use scaas_ua::facade::zether_pool::tree::TreeState;
+use scaas_ua::facade::zether_pool::typed::PoolDomain;
 use scaas_ua::facade::zether_tax::{AuditorKey, ZetherAuditorRead, ZetherBuildRead};
 use scaas_ua::pay::PayMeta;
 use scaas_ua::tax::{StatedTax, TaxClass, TaxWords};
 use scaas_ua::ua_portable::UASig;
-use scaas_ua::wallet::{KemVersionShown, NoteOpening, PoolTaxArgs, Wallet, ZetherPoolSpend};
+use scaas_ua::wallet::{
+    KemVersionShown, NoteOpening, PoolTaxArgs, PoolTaxSecondPayment, SecondWithdrawal, Wallet,
+    WithdrawArgs, WithdrawAuditor, WithdrawPayout, WithdrawSecondAuditor, ZetherPoolSpend,
+};
 use serde_json::json;
 use std::sync::OnceLock;
 
@@ -61,9 +65,13 @@ const PAYEE: u32 = 1;
 const TAX: u32 = 2;
 const FEE: u32 = 3;
 const AUDITOR: u32 = 4;
+/// The second auditor.
+const SECOND: u32 = 5;
 /// What a note holds, and what a payment takes of it beside the public fee.
 const V: u64 = 1_000;
 const PUBLIC: u64 = 5;
+/// The reference of a payout with a second auditor.
+const PAY_ID: W = [0x77; 32];
 
 fn keys() -> &'static PoolKeys {
     static K: OnceLock<PoolKeys> = OnceLock::new();
@@ -157,9 +165,11 @@ struct Written {
     /// the payee, the tax account, the fee payee, `payId`
     words: [W; 4],
     split: Vec<u8>,
+    /// the second auditor's copy of the first leg
+    second: Option<[u8; 128]>,
 }
 
-/// A pool whose wallet deposits notes of [`V`] and pays from them; the parties are accounts 1 to 4 of the same words.
+/// A pool whose wallet deposits notes of [`V`] and pays from them; the parties are accounts 1 to 5 of the same words.
 struct T {
     d: D,
     who: Vec<Party>,
@@ -176,7 +186,7 @@ impl T {
         let d = D::over("lineage_bundle", "final", n).await;
         (0..n).for_each(|i| d.takes(i, 2));
         let set = open_set(&d.r.s, &d.r.seed).unwrap();
-        let who = (0..=AUDITOR).map(|a| party(&set.wallet, a)).collect();
+        let who = (0..=SECOND).map(|a| party(&set.wallet, a)).collect();
         let t = T { d, who };
         for a in [PAYEE, TAX] {
             let k = &t.who[a as usize].kem_pk;
@@ -298,11 +308,41 @@ impl T {
     fn pay(
         &self,
         h: &ZetherPoolSpend,
-        (at, opening): (u64, NoteOpening<'_>),
-        (net, tax, fee): Split,
+        note: (u64, NoteOpening<'_>),
+        split: Split,
         both: bool,
         audited: bool,
     ) -> PoolTaxPayment {
+        self.pay_by(note, split, (both, audited), |a, r, p| {
+            h.pay_with_tax(keys(), a, r, p, &mut KemCache::default(), None)
+        })
+        .unwrap()
+    }
+
+    /// The same with [`SECOND`] as its second auditor.
+    fn pay_second(
+        &self,
+        h: &ZetherPoolSpend,
+        note: (u64, NoteOpening<'_>),
+        split: Split,
+        audited: bool,
+    ) -> PoolTaxSecondPayment {
+        let s = self.of(SECOND);
+        let to = AuditorKey { ua: s.ua, y: &s.y };
+        self.pay_by(note, split, (true, audited), |a, r, p| {
+            let cache = &mut KemCache::default();
+            h.pay_with_tax_second_auditor(keys(), a, r, p, &to, cache, None)
+        })
+        .unwrap()
+    }
+
+    fn pay_by<X>(
+        &self,
+        (at, opening): (u64, NoteOpening<'_>),
+        (net, tax, fee): Split,
+        (both, audited): (bool, bool),
+        by: impl FnOnce(&PoolTaxArgs<'_>, &ZetherBuildRead<'_>, &TaxPayment) -> X,
+    ) -> X {
         let kem = |p: &'_ Party| PaymentKemRead {
             ua: p.ua,
             latest: Some(KemLatest::Version(p.version)),
@@ -394,12 +434,113 @@ impl T {
             valid_until_block: 1 << 40,
             payee: None,
         };
-        h.pay_with_tax(keys(), &args, &r, &p, &mut KemCache::default(), None)
-            .unwrap()
+        by(&args, &r, &p)
+    }
+
+    /// `v` to the payee's account from the note at `at`, its amount hidden, with [`SECOND`] as its second auditor.
+    fn withdraw_second(
+        &self,
+        h: &ZetherPoolSpend,
+        (at, opening): (u64, NoteOpening<'_>),
+        v: u64,
+        copy: bool,
+    ) -> SecondWithdrawal {
+        let (from, page) = (TreeState::empty(), self.leaves().concat());
+        let pages = [&page[..]];
+        let key = |a: u32| <&[u8; 128]>::try_from(&self.of(a).y[..]).unwrap();
+        let domain = PoolDomain {
+            contract: self.addr(),
+            chain_id: 31337,
+            chain_uid: self.uid(),
+        };
+        let args = WithdrawArgs {
+            domain: &domain,
+            creator: false,
+            auditor_link: false,
+            auditor: Some(WithdrawAuditor {
+                key: key(AUDITOR),
+                epoch: u32::from_be_bytes(self.epoch()),
+                full: false,
+            }),
+            index: u32::try_from(at).unwrap(),
+            from: &from,
+            pages: &pages,
+            path: None,
+            opening,
+            association: None,
+            payout: WithdrawPayout::Hidden {
+                y_rcpt: key(PAYEE),
+                auditor_copy: copy,
+            },
+            recipient: self.of(PAYEE).ua,
+            amount: v,
+            relayer: [0x33; 32],
+            fee: PUBLIC,
+            valid_until_block: 1 << 40,
+            payee: None,
+        };
+        let s = self.of(SECOND);
+        let to = WithdrawSecondAuditor {
+            auditor: AuditorKey { ua: s.ua, y: &s.y },
+            pay_id: PAY_ID,
+        };
+        h.withdraw_second_auditor(keys(), &args, &to, None).unwrap()
+    }
+
+    /// The words of `scaas.zether` beside a payout with a second auditor (SAU-0034), its reference where the form keeps it apart.
+    fn second_words(&self, nf: &W, copy: bool, legs: usize, form: u8, pay_id: Option<W>) {
+        // from the low bit: index(64), stateCopy(1), pool(1), legs(8), form(8), landedBlock(64)
+        let low = 7 | u128::from(copy) << 64 | 1 << 65 | (legs as u128) << 66;
+        let low = low | u128::from(form) << 74 | 9 << 82;
+        let mut meta = [0; 32];
+        meta[16..].copy_from_slice(&low.to_be_bytes());
+        let words = [(26, self.of(SECOND).ua), (27, meta)];
+        for (n, w) in words.into_iter().chain(pay_id.map(|w| (28, w))) {
+            let slot = map_slot(nf, &add(&zether_prover::state::ROOT, n));
+            self.put(&slot, &w);
+        }
+    }
+
+    /// `p` as the token writes it.
+    fn land_withdraw(&self, p: &SecondWithdrawal, copy: bool) {
+        let o = &p.withdrawal.out;
+        let (nf, c) = (o.nf, o.credit.as_ref().unwrap());
+        self.spent(&nf, 5, &o.change_leaf, PUBLIC, 0);
+        self.put(&keyed("withdrawMemos[V]", &nf), &o.wmemo);
+        let y = &self.of(PAYEE).y[..];
+        let record = [&[0], y, &c.c_w, &c.d_w, &c.c_wa, &c.d_wa, &p.c_wa2].concat();
+        let ptr = &scaas_ua::keccak256(&nf)[..20];
+        let mut code = self.d.r.c.lock().unwrap();
+        code.code.insert(hex(ptr), hex(&record));
+        drop(code);
+        let mut w = [0u8; 32];
+        w[12..].copy_from_slice(ptr);
+        w[8..12].copy_from_slice(&self.epoch());
+        self.put(&keyed("poolCreditsSecondAuditor[V].pointer", &nf), &w);
+        self.second_words(&nf, copy, 1, 4, Some(PAY_ID));
+        self.d.later();
     }
 
     /// `p` as `ZetherPoolTaxLib` writes it.
     fn land(&self, p: &PoolTaxPayment) {
+        self.land_by(p, None);
+    }
+
+    /// The same of a payment with a second auditor.
+    fn land_second(&self, p: &PoolTaxSecondPayment) {
+        let (b, legs) = (&p.payment.statement.block, &p.payment.out.legs);
+        self.second_words(
+            &p.payment.out.nf,
+            legs[0].c_a != [0; 128],
+            legs.len(),
+            5,
+            None,
+        );
+        assert_ne!(b.payee, p.second_auditor);
+        self.land_by(&p.payment, Some(p.c_a2));
+    }
+
+    fn land_by(&self, p: &PoolTaxPayment, second: Option<[u8; 128]>) {
         let (s, o) = (&p.statement, &p.out);
         let b = &s.block;
         let legs = s.keys.iter().zip(&o.legs);
@@ -418,13 +559,21 @@ impl T {
             class: s.tax_class,
             words: [b.payee, b.tax_account, b.fee_payee, b.pay_id],
             split: o.split_memo.to_vec(),
+            second,
         });
     }
 
     fn write(&self, p: &Written) {
-        self.spent(&p.nf, 4, &p.leaf, p.fee, 0);
+        let of = |l: &str| match p.second {
+            None => l.to_owned(),
+            Some(_) => l.replace("[V]", "SecondAuditor[V]"),
+        };
+        let kind = if p.second.is_some() { 6 } else { 4 };
+        self.spent(&p.nf, kind, &p.leaf, p.fee, 0);
         self.put(&keyed("withdrawMemos[V]", &p.nf), &p.wmemo);
-        let record = [vec![0u8], p.legs.concat().concat()].concat();
+        let mut legs: Vec<Vec<u8>> = p.legs.iter().map(|l| l.concat()).collect();
+        legs[0].extend(p.second.iter().flatten());
+        let record = [vec![0u8], legs.concat()].concat();
         let mut flags = u8::from(p.legs.len() == 3);
         flags |= if p.legs[0][3] == [0; 128] { 0 } else { 2 };
         let mut data = vec![0u8];
@@ -443,7 +592,8 @@ impl T {
         }
         let mut w = [0u8; 32];
         w[12..].copy_from_slice(&at);
-        self.put(&keyed("poolTaxCredits[V].pointer", &p.nf), &w);
+        w[8..12].copy_from_slice(&self.epoch());
+        self.put(&keyed(&of("poolTaxCredits[V].pointer"), &p.nf), &w);
         let mut head = [0u8; 32];
         (head[31], head[30]) = (p.class, flags);
         if !p.envelopes.is_empty() {
@@ -451,15 +601,10 @@ impl T {
         }
         let mut memo = [0u8; 32];
         memo[8..].copy_from_slice(&p.split);
-        for (label, w) in [
-            ("taxClass", head),
-            ("payee", p.words[0]),
-            ("taxAccount", p.words[1]),
-            ("feePayee", p.words[2]),
-            ("payId", p.words[3]),
-            ("splitMemo", memo),
-        ] {
-            self.put(&keyed(&format!("poolTaxRecords[V].{label}"), &p.nf), &w);
+        let base = keyed(&of("poolTaxRecords[V].taxClass"), &p.nf);
+        let [payee, account, fee, id] = p.words;
+        for (i, w) in (0..).zip([head, payee, account, fee, id, memo]) {
+            self.put(&add(&base, i), &w);
         }
         self.d.later();
     }
@@ -499,6 +644,43 @@ impl T {
 
     async fn scan(&self, r: &ZetherAnonScanRequest) -> ZetherAnonNotes {
         self.d.r.api().zether_anon_scan(r.clone()).await.unwrap()
+    }
+
+    /// The token's auditor is account `a` at the epoch answered, its copy the payer's choice.
+    fn audited_by(&self, a: u32) -> [u8; 4] {
+        let root = zether_prover::state::ROOT;
+        let mut modes = self.get(&root);
+        modes[31 - 21] = 2;
+        self.put(&root, &modes);
+        let slot = add(&root, 5);
+        let y = &self.of(a).y;
+        self.put(&slot, &be(2 * y.len() as u64 + 1));
+        let data = scaas_ua::keccak256(&slot);
+        for (i, w) in (0..).zip(y.as_chunks::<32>().0) {
+            self.put(&add(&data, i), w);
+        }
+        self.epoch()
+    }
+
+    /// The epoch of the token's auditor.
+    fn epoch(&self) -> [u8; 4] {
+        let modes = self.get(&zether_prover::state::ROOT);
+        modes[6..10].try_into().unwrap()
+    }
+
+    async fn audit(
+        &self,
+        a: u32,
+    ) -> Result<crate::confidential::pool_audit::ZetherAnonAudit, SdkError> {
+        let r = ZetherAnonAuditRequest {
+            seed: self.d.r.seed.clone(),
+            account: a,
+            chain: "local".into(),
+            token: self.d.r.token.clone(),
+            table_bits: Some(18),
+            bound_bits: Some(20),
+        };
+        self.d.r.api().zether_anon_audit_scan(r).await
     }
 
     /// The payer's payments, after a scan of its own pool.
@@ -689,6 +871,118 @@ async fn zpool_tax_credited_to_the_seller() {
     assert_eq!(all.credits.len(), 1);
     assert_eq!(all.credits[0].amount.as_deref(), Some("500"));
     assert!(all.credits[0].from == from);
+}
+
+/// SAU-0036: the two payouts with a second auditor are spends as any other. The payer's line goes on past them, the payee's and the
+/// tax account's credits are theirs, the state's auditor reads what it has a copy of and every other spend beside them; the same
+/// pages without them are read before (the control). A kind no entry writes still fails the read for every reader: what is not
+/// known cannot be left out of a balance.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_auditor_payouts_stop_no_scan() {
+    let t = T::new().await;
+    t.audited_by(AUDITOR);
+    let h = t.handle(t.d.r.ua);
+    let own = t.d.scan_of(&t.d.r.ua);
+    let first = t.pay(&h, t.note().await, (500, 50, 5), false, true);
+    t.land(&first);
+    assert_eq!(t.scan(&own).await.paid.len(), 1, "control");
+
+    let mut nf = vec![first.out.nf];
+    for copy in [true, false] {
+        let p = t.withdraw_second(&h, t.note().await, 600, copy);
+        t.land_withdraw(&p, copy);
+        nf.push(p.withdrawal.out.nf);
+        let p = t.pay_second(&h, t.note().await, (300, 30, 3), copy);
+        t.land_second(&p);
+        nf.push(p.payment.out.nf);
+    }
+    let last = t.pay(&h, t.note().await, (200, 20, 0), false, true);
+    t.land(&last);
+    nf.push(last.out.nf);
+
+    // the payer, from the checkpoint and from position 0
+    let api = t.d.r.api();
+    for replay in [false, true] {
+        let got = match replay {
+            true => api.zether_anon_replay(own.clone()).await.unwrap(),
+            false => t.scan(&own).await,
+        };
+        let live: Vec<_> = got.notes.iter().map(|n| n.live_value.clone()).collect();
+        for v in [V - 560, V - 605, V - 338, V - 225] {
+            assert!(live.contains(&value(v)), "{v}: {live:?}");
+        }
+        assert_eq!(got.paid.len(), 4);
+        let taxed = got.paid.iter().find(|p| p.nf == hex(&nf[2])).unwrap();
+        let d = taxed.detail.as_ref().unwrap();
+        assert_eq!(
+            (&d.net, &d.tax, &d.hidden_fee),
+            (&stated(300), &stated(30), &stated(3))
+        );
+    }
+    // the receivers
+    let got = t.scan(&t.of_account(PAYEE)).await;
+    let hidden: Vec<_> = got.credits.iter().map(|c| (&c.nf, &c.amount)).collect();
+    let (one, two, six) = (hex(&nf[1]), hex(&nf[3]), value(600));
+    assert_eq!(hidden.len(), 2);
+    assert!(hidden.contains(&(&one, &six)) && hidden.contains(&(&two, &six)));
+    let net: Vec<_> = got.taxed.iter().map(|c| c.amount.clone()).collect();
+    assert_eq!(net.len(), 4);
+    for v in [500, 300, 200] {
+        assert!(net.contains(&value(v)), "{v}: {net:?}");
+    }
+    let got = t.scan(&t.of_account(TAX)).await;
+    let tax: Vec<_> = got.taxed.iter().map(|c| c.amount.clone()).collect();
+    assert_eq!(tax.iter().filter(|a| **a == value(30)).count(), 2);
+
+    // the state's auditor
+    let got = t.audit(AUDITOR).await.unwrap();
+    let kinds: Vec<u8> = got.spends.iter().map(|s| s.kind).collect();
+    assert_eq!(kinds, [4, 5, 6, 5, 6, 4]);
+    let v = |v: u64| ZetherAnonAuditAmount::Value {
+        amount: v.to_string(),
+    };
+    let leg = |(a, amount): (u32, ZetherAnonAuditAmount)| ZetherAnonAuditLeg {
+        to: hex(&t.of(a).ua),
+        amount,
+    };
+    let legs = |l: Vec<(u32, ZetherAnonAuditAmount)>| ZetherAnonAuditAmount::Taxed {
+        legs: l.into_iter().map(leg).collect(),
+    };
+    let none = || ZetherAnonAuditAmount::Absent;
+    let want = [
+        legs(vec![(PAYEE, v(500)), (TAX, v(50)), (FEE, v(5))]),
+        v(600),
+        legs(vec![(PAYEE, v(300)), (TAX, v(30)), (FEE, v(3))]),
+        none(),
+        legs(vec![(PAYEE, none()), (TAX, none()), (FEE, none())]),
+        legs(vec![(PAYEE, v(200)), (TAX, v(20))]),
+    ];
+    for (i, (s, want)) in got.spends.iter().zip(want).enumerate() {
+        assert_eq!(s.payout, want, "spend {i}");
+        assert_eq!(
+            s.link,
+            crate::confidential::pool_audit::ZetherAnonAuditLink::Absent,
+            "spend {i}"
+        );
+    }
+    // another key reads none of the copies, and where there is none it is told the same as the auditor
+    let other = t.audit(FEE).await.unwrap();
+    for i in [0, 1, 2, 5] {
+        assert_eq!(other.spends[i].payout, ZetherAnonAuditAmount::Refused);
+    }
+
+    // a kind above the last one an entry of the listed releases writes
+    let slot = keyed("nullifiers[V]", &nf[4]);
+    let mut w = t.get(&slot);
+    w[31] = 7;
+    t.put(&slot, &w);
+    t.d.later();
+    assert!(t.audit(AUDITOR).await.is_err());
+    assert!(api.zether_anon_replay(own.clone()).await.is_err());
+    w[31] = 6;
+    t.put(&slot, &w);
+    t.d.later();
+    assert!(api.zether_anon_replay(own).await.is_ok(), "control");
 }
 
 /// ZPX-0012's read rule: a scan's requests are the same for the wallet that owns the taxed spends, for one of the same UA that holds
@@ -995,19 +1289,7 @@ async fn zpool_tax_landed_predicate() {
 async fn zpool_tax_audit_every_leg() {
     let t = T::new().await;
     let h = t.handle(t.d.r.ua);
-    // the token's auditor from epoch 0
-    let root = zether_prover::state::ROOT;
-    let mut modes = t.get(&root);
-    modes[31 - 21] = 2;
-    t.put(&root, &modes);
-    let slot = add(&root, 5);
-    let y = &t.of(AUDITOR).y;
-    t.put(&slot, &be(2 * y.len() as u64 + 1));
-    let data = scaas_ua::keccak256(&slot);
-    for (i, w) in (0..).zip(y.as_chunks::<32>().0) {
-        t.put(&add(&data, i), w);
-    }
-    let epoch: [u8; 4] = modes[6..10].try_into().unwrap();
+    let epoch = t.audited_by(AUDITOR);
     let mut nf = vec![];
     for (split, audited) in [((500, 50, 5), true), ((200, 20, 0), false)] {
         let p = t.pay(&h, t.note().await, split, false, audited);
@@ -1018,17 +1300,6 @@ async fn zpool_tax_audit_every_leg() {
         t.put(&slot, &w);
         nf.push(hex(&p.out.nf));
     }
-    let api = t.d.r.api();
-    let scan = |a: u32| {
-        api.zether_anon_audit_scan(ZetherAnonAuditRequest {
-            seed: t.d.r.seed.clone(),
-            account: a,
-            chain: "local".into(),
-            token: t.d.r.token.clone(),
-            table_bits: Some(18),
-            bound_bits: Some(20),
-        })
-    };
     let leg = |a: u32, amount: ZetherAnonAuditAmount| ZetherAnonAuditLeg {
         to: hex(&t.of(a).ua),
         amount,
@@ -1040,7 +1311,7 @@ async fn zpool_tax_audit_every_leg() {
         let s = s.spends.iter().find(|s| s.nf == nf).unwrap();
         (s.kind, s.fee.clone(), s.payout.clone())
     };
-    let got = scan(AUDITOR).await.unwrap();
+    let got = t.audit(AUDITOR).await.unwrap();
     let legs = vec![leg(PAYEE, v(500)), leg(TAX, v(50)), leg(FEE, v(5))];
     assert_eq!(
         of(&got, &nf[0]),
@@ -1049,6 +1320,6 @@ async fn zpool_tax_audit_every_leg() {
     let none = |a| leg(a, ZetherAnonAuditAmount::Absent);
     let legs = vec![none(PAYEE), none(TAX)];
     assert_eq!(of(&got, &nf[1]).2, ZetherAnonAuditAmount::Taxed { legs });
-    let other = scan(FEE).await.unwrap();
+    let other = t.audit(FEE).await.unwrap();
     assert_eq!(of(&other, &nf[0]).2, ZetherAnonAuditAmount::Refused);
 }

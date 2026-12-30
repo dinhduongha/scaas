@@ -34,9 +34,9 @@
 use super::pool::{open_record, open_set, seal_record, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
-    accepts, asp_window_at_head, change_index, field, head_read, node_fault, version_key,
+    accepts, asp_window_at_head, change_index, field, head_read, is_taxed, node_fault, version_key,
     CreditWords, Cursor, HeadRoots, Pages, Reader, Sources, SpendRow, TaxedWords, TransferWords,
-    HIDDEN, KIND_TAX, Y_LEN,
+    HIDDEN, Y_LEN,
 };
 use super::pool_scan::{
     advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
@@ -46,6 +46,7 @@ use super::pool_store::{
     commit, get, kept_pages, labels, labels_item, lines_digest, replace, stored, stored_for_scan,
     Checkpoint, Commit, Kept, Name, Scope, Shelf, Stored,
 };
+use super::words::be;
 use super::ZetherTaxReceiver;
 use crate::tax::invoice::InvoiceReference;
 use crate::vault::OpenSeed;
@@ -765,6 +766,12 @@ async fn credits<H: Door, T: serde::de::DeserializeOwned>(
     Ok(out)
 }
 
+/// Whether the line's spend `s` is a taxed payment, with a second auditor or without.
+fn taxed_kind(s: &Value) -> bool {
+    let kind = fld(s, "kind").as_u64().and_then(|k| u8::try_from(k).ok());
+    kind.is_some_and(|k| is_taxed(&be(k.into())))
+}
+
 /// The taxed payments of `lines`, each with what is kept of it in `made`.
 fn payments(
     lines: &BTreeMap<u64, Line>,
@@ -772,7 +779,7 @@ fn payments(
 ) -> Vec<ZetherAnonTaxPayment> {
     let mut out = vec![];
     for (root, l) in lines {
-        for s in spends(l).iter().filter(|s| *fld(s, "kind") == KIND_TAX) {
+        for s in spends(l).iter().filter(|s| taxed_kind(s)) {
             let nf = fld(s, "nf").as_str().unwrap_or_default().to_owned();
             out.push(ZetherAnonTaxPayment {
                 root: *root,
@@ -1033,6 +1040,9 @@ fn account_words(
         let mut v = location()?;
         super::set(&mut v, "nf", json!(x(&s.nf)))?;
         credit_words(&mut v, c)?;
+        if let Some(w) = &c.pay_id {
+            super::set(&mut v, "payIdWords", words_json([w]))?;
+        }
         s.set_second(&mut v)?;
         credits.push((i, v));
     }

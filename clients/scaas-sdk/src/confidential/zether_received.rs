@@ -135,9 +135,9 @@ async fn spend_at(
                 deposit: run(pool, at, token, first).await?,
             }
         }
-        3 => Behind::Hidden(credit_at(pool, at, token, nf).await?),
+        3 => Behind::Hidden(credit_at(pool, at, token, nf, false).await?),
         4 => {
-            let t = taxed_at(pool, at, token, nf).await?;
+            let t = taxed_at(pool, at, token, nf, false).await?;
             let w = &t.tax[0].1;
             let of = |l: &str| {
                 let v = pool_field(w, &format!("poolTaxRecords[V].{l}"));
