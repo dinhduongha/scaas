@@ -48,8 +48,9 @@ library PqzWrappedLib {
 
     /// @notice PWR-0013's reserve of one kind 5 creation, one literal per set (`PqzSet.NAME`), each the measured creation
     ///         (regular + state, no reservoir, the priced stand-in at the set's schedule, the pool on with its sink
-    ///         pointer stored; at `n2816-kmax65536` the least gas limit that reaches `PublicWrapNeedsPool`) times 1.25
-    ///         rounded up to 1,000; a name of no set `type(uint256).max`. Pinned by test 13 (`PublicWrapsKind5.t.sol`).
+    ///         pointer stored; at `n2816-kmax65536` the least gas limit that reaches `PublicWrapNeedsPool`) times 1.25,
+    ///         then the first 1,000 with at least 2,000 of room (controller 2026-12-30); a name of no set
+    ///         `type(uint256).max`. Pinned by test 13 (`PublicWrapsKind5.t.sol`).
     function publicWrapGas() internal pure returns (uint256) {
         return gasOf(PqzSet.NAME);
     }
@@ -63,15 +64,15 @@ library PqzWrappedLib {
         return type(uint256).max;
     }
 
-    /// measured: 10,732,222 (6,748,102 regular + 3,984,120 state)
-    uint256 internal constant GAS_N2048 = 13_416_000;
-    /// measured: 9,833,945 (5,849,825 regular + 3,984,120 state)
-    uint256 internal constant GAS_N2304 = 12_293_000;
-    /// measured: 10,701,423 (6,717,303 regular + 3,984,120 state)
-    uint256 internal constant GAS_N2560 = 13_377_000;
-    /// measured: 7,287,366, the least gas limit that reaches `PublicWrapNeedsPool` (no pool at this set; the call
-    /// reverts, so its 3,870,499 used leaves out the state gas its frames charged and gave back)
-    uint256 internal constant GAS_N2816 = 9_110_000;
+    /// measured: 10,733,280 (6,749,160 regular + 3,984,120 state)
+    uint256 internal constant GAS_N2048 = 13_419_000;
+    /// measured: 9,835,003 (5,850,883 regular + 3,984,120 state)
+    uint256 internal constant GAS_N2304 = 12_296_000;
+    /// measured: 10,702,482 (6,718,362 regular + 3,984,120 state)
+    uint256 internal constant GAS_N2560 = 13_381_000;
+    /// measured: 7,288,408, the least gas limit that reaches `PublicWrapNeedsPool` (no pool at this set; the call
+    /// reverts, so its 3,871,464 used leaves out the state gas its frames charged and gave back)
+    uint256 internal constant GAS_N2816 = 9_113_000;
 
     /// @notice PWR-0008 / PWR-0009 / PWR-0010: the release's public default config of `underlying` at `d` decimals, kind
     ///         5's column; `factory` the implementation's `FACTORY`.

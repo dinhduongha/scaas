@@ -8,7 +8,8 @@ import {ZetherTaxFixture} from "../../zether/helpers/ZetherTaxFixture.sol";
 import {PoolTaxEntryBase} from "../../zether/pool/harness/PoolTaxEntryFixture.t.sol";
 
 /// PFS-0011, PFS-0017 (spec 2026-12-27-payment-from-state.md): a taxed payment records its versions and its fee in words it wrote
-/// before. The set of words each form writes is the one read on the commit before that change, each word named by its place:
+/// before. The set of words each form writes is the one read on the commit before that change, each word named by its place,
+/// and on the PQZ kinds one more since, the proof's hash in the debit's record (CTR-PQZ-0083, `0xda865ec1+19[]+0[]+2`):
 /// `<root>+<field>`, a mapping's key as `[]`, a word of a `bytes` value as `.data`; `(<n>)` after n words of one name. UNAUDITED.
 abstract contract SlotsWritten is Test {
     function _start() internal {
@@ -113,9 +114,9 @@ contract PqzTaxSlotsTest is PqzTaxFixture, SlotsWritten {
 
     function test_slotsWritten() public {
         _one(
-            18,
+            19,
             "0x00000000+0[]+0(2) 0x9e2def94+0[]+0 0xda865ec1+12[]+0 0xda865ec1+19[]+0[]+0 "
-            "0xda865ec1+27[]+0(2) 0xda865ec1+6 0xda865ec1+8[]+0[]+0(4) 0xda865ec1+8[]+0[]+1 "
+            "0xda865ec1+19[]+0[]+2 0xda865ec1+27[]+0(2) 0xda865ec1+6 0xda865ec1+8[]+0[]+0(4) 0xda865ec1+8[]+0[]+1 "
             "0xda865ec1+8[]+0[]+2 0xda865ec1+8[]+0[]+4[]+0(3) 0xda865ec1+9[]+0"
         );
     }
@@ -125,9 +126,9 @@ contract PqzTaxSlotsTest is PqzTaxFixture, SlotsWritten {
         (vFee, vFeeMax) = (2, 10);
         _useOffchain(false, "slots");
         _one(
-            19,
+            20,
             "0x00000000+0[]+0(3) 0x9e2def94+0[]+0 0xda865ec1+12[]+0 0xda865ec1+19[]+0[]+0 "
-            "0xda865ec1+27[]+0(2) 0xda865ec1+6 0xda865ec1+8[]+0[]+0(4) 0xda865ec1+8[]+0[]+1 "
+            "0xda865ec1+19[]+0[]+2 0xda865ec1+27[]+0(2) 0xda865ec1+6 0xda865ec1+8[]+0[]+0(4) 0xda865ec1+8[]+0[]+1 "
             "0xda865ec1+8[]+0[]+2 0xda865ec1+8[]+0[]+4[]+0(3) 0xda865ec1+9[]+0"
         );
     }
