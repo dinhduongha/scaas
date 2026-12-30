@@ -143,6 +143,10 @@ pub fn list(f: &mut Frame, area: Rect, vm: &Seeds, look: Look) -> Range<usize> {
                 usize::from(area.width).saturating_sub(17),
             ));
         }
+        Some(Note::Said(text)) => {
+            doc.push(Line::from(""));
+            doc.extend(wrapped(vec![], 0, text, usize::from(area.width)));
+        }
         None => {}
     }
     let h = usize::from(area.height);

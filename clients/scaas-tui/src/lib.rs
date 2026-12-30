@@ -23,19 +23,25 @@ pub mod term;
 #[cfg(feature = "pqchat")]
 pub mod topics;
 pub mod ui;
+pub mod user_profile;
 #[cfg(feature = "pqvault")]
 pub mod vault;
 pub mod vm;
 
 use app::{App, Cmd, Exit, Msg};
 use runner::Runner;
-use scaas_sdk::{bits, ChainProfile, Limits, Sdk, SdkConfig};
+use scaas_sdk::user_profile::{ProfilesConfig, UserProfile, UserProfiles};
+use scaas_sdk::{bits, ChainProfile, Limits, Sdk};
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 use ui::text::{inert_value, print_outside, Inert};
+use user_profile::{Ctl, Which};
+use vm::user_profile::Want;
 
 /// A start-up refusal: a code and where (the TUI's own words; never a value from a file, a URL or a secret).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -469,12 +475,15 @@ struct Args {
     chain_profiles: Option<PathBuf>,
     /// `--log <file>` (spec §8)
     log: Option<PathBuf>,
+    /// `--profile <name>` or `--profile-hidden` (CLI-UPR-0016); neither: the one visible user profile, else the picker
+    user_profile: vm::user_profile::Want,
 }
 
 fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Args, Refused> {
     let mut out = Args {
         chain_profiles: None,
         log: None,
+        user_profile: Want::One,
     };
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
@@ -483,6 +492,23 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Args, Refused>
                 .next()
                 .ok_or_else(|| Refused::new("ArgumentMissing", "--log <file>"))?;
             out.log = Some(PathBuf::from(f));
+            continue;
+        }
+        if a == "--profile" || a == "--profile-hidden" {
+            if out.user_profile != Want::One {
+                return Err(Refused::new(
+                    "ArgumentUnknown",
+                    "--profile and --profile-hidden: one of them, once",
+                ));
+            }
+            out.user_profile = match a == "--profile" {
+                false => Want::Hidden,
+                true => it
+                    .next()
+                    .and_then(|n| n.into_string().ok())
+                    .map(Want::Named)
+                    .ok_or_else(|| Refused::new("ArgumentMissing", "--profile <name>"))?,
+            };
             continue;
         }
         #[cfg(feature = "dev-chain-profiles")]
@@ -582,8 +608,6 @@ fn start() -> Result<ExitCode, Refused> {
     config::apply_caps(&tui.caps, &Limits::default(), &mut limits)?;
     let data = config::dir("XDG_DATA_HOME", ".local/share")
         .ok_or_else(|| Refused::new("DataDirMissing", "XDG_DATA_HOME or HOME"))?;
-    let store = scaas_sdk::vault::FileStore::new(data.clone())
-        .map_err(|_| Refused::new("DataDirUnusable", "the data directory"))?;
     // plan T11's e2e: a submit on a real chain overflowed a worker's default 2 MiB stack in a development build (an abort,
     // past every guard); 8 MiB per worker and blocking thread
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -640,25 +664,24 @@ fn start() -> Result<ExitCode, Refused> {
                 .insert(p.key.clone(), (id, p.chain_uid.to_ascii_lowercase()));
         }
     }
+    // the picker first: no user profile is open yet (CLI-UPR-0016)
+    app.user_profile.picking = true;
+    app.user_profile.want = args.user_profile;
     // the quote's caps in force and the gateways it names by index (CLI-TUI-0012, CLI-TUI-0006)
     app.limits = limits.clone();
     app.gateways = vm::endpoints::gateway_labels(&chain_profiles);
-    let handle = rt.handle().clone();
-    rt.block_on(session(
-        SdkConfig {
-            chain_profiles,
-            store,
-            authenticator: None,
-            rp_id: None,
-            runtime: scaas_sdk::RuntimeChoice::Adopt(handle),
-            limits,
-            clock: None,
-            gas_tables: vec![],
-        },
-        app,
-        log,
-        data,
-    ))
+    // the root the CLI uses, its older single store and overlay moved into "default" once (the user profiles' spec §12)
+    let mut conf = ProfilesConfig::new(data.to_string_lossy().into_owned());
+    conf.legacy = Some(conf.root.clone());
+    conf.legacy_overlay = config::dir("XDG_CONFIG_HOME", ".config")
+        .map(|d| d.join("overlay.json").to_string_lossy().into_owned());
+    conf.limits = limits.clone();
+    let parts = user_profile::Parts {
+        chain_profiles,
+        limits,
+        handle: rt.handle().clone(),
+    };
+    rt.block_on(session(conf, parts, added, app, log))
 }
 
 type Batch = (Vec<crossterm::event::Event>, Instant);
@@ -713,15 +736,111 @@ fn io_refused<E>(_: E) -> Refused {
     Refused::new("TerminalIo", "the terminal")
 }
 
-/// Locks every seed, restores the terminal, and the exit code.
-async fn leave(runner: &Runner, exit: Exit) -> ExitCode {
-    runner.lock_all().await;
-    #[cfg(feature = "test-hooks")]
-    hooks::report(runner).await;
-    let _ = std::io::stdout().flush();
+/// The open user profile and what runs over it.
+struct Live {
+    user_profile: Arc<UserProfile>,
+    /// none before the passphrase of one that is sealed first
+    runner: Option<Runner>,
+    /// the forwarder of its SDK's events
+    events: Option<tokio::task::JoinHandle<()>>,
+}
+
+/// The channels of one open user profile: made again at each lock, so no answer of a locked one reaches the next one's App.
+struct Lines {
+    msg_tx: UnboundedSender<Msg>,
+    msg_rx: UnboundedReceiver<Msg>,
+    ev_tx: UnboundedSender<scaas_sdk::Event>,
+    ev_rx: UnboundedReceiver<scaas_sdk::Event>,
+    /// the user-profile calls' answers
+    ctl_tx: UnboundedSender<Ctl>,
+    ctl_rx: UnboundedReceiver<Ctl>,
+}
+
+impl Lines {
+    fn new() -> Lines {
+        let ((msg_tx, msg_rx), (ev_tx, ev_rx)) = (unbounded_channel(), unbounded_channel());
+        let (ctl_tx, ctl_rx) = unbounded_channel();
+        Lines {
+            msg_tx,
+            msg_rx,
+            ev_tx,
+            ev_rx,
+            ctl_tx,
+            ctl_rx,
+        }
+    }
+}
+
+/// The Runner over an open user profile's `Sdk`; a protected one with the chat core over its sealed part and the Matrix client
+/// over its Matrix store, whose close the profile's lock runs (CLI-UPR-0029).
+fn runner_of(
+    user_profile: &Arc<UserProfile>,
+    sdk: &Arc<Sdk>,
+    parts: &user_profile::Parts,
+    tx: UnboundedSender<Msg>,
+) -> Runner {
+    let runner = Runner::new(sdk.clone(), tx);
+    #[cfg(feature = "pqchat")]
+    let runner = match user_profile::chat_of(user_profile, sdk, topics::conf(&parts.chain_profiles))
+    {
+        Some((t, m)) => runner.with_topics(t).with_matrix(m),
+        None => runner,
+    };
+    #[cfg(not(feature = "pqchat"))]
+    let _ = (user_profile, parts);
+    runner
+}
+
+impl Live {
+    /// `sdk` in use: its events forwarded by one task (the SDK states no cancel safety for `next` inside a `select!`), the
+    /// Runner made (again, once a passphrase was set).
+    fn attach(&mut self, sdk: &Arc<Sdk>, parts: &user_profile::Parts, lines: &Lines) {
+        self.runner = Some(runner_of(
+            &self.user_profile,
+            sdk,
+            parts,
+            lines.msg_tx.clone(),
+        ));
+        if self.events.is_none() {
+            let (sub, tx) = (sdk.subscribe(), lines.ev_tx.clone());
+            self.events = Some(tokio::spawn(async move {
+                while !tx.is_closed() {
+                    if let Some(e) = sub.next(1_000).await {
+                        let _ = tx.send(e);
+                    }
+                }
+            }));
+        }
+    }
+
+    /// The user profile locked: every seed and vault, then `UserProfile::lock` (the Matrix client's close first).
+    async fn lock(self) {
+        if let Some(r) = &self.runner {
+            r.lock_all().await;
+            #[cfg(feature = "test-hooks")]
+            hooks::report(r).await;
+        }
+        self.user_profile.lock().await;
+        if let Some(h) = self.events {
+            h.abort();
+        }
+    }
+}
+
+/// The user profile locked, the clipboard's value of this session cleared (CLI-TUI-0014), the terminal restored, and the exit
+/// code.
+async fn leave(live: Option<Live>, copied: bool, exit: Exit) -> ExitCode {
+    if let Some(l) = live {
+        l.lock().await;
+    }
+    let mut out = std::io::stdout();
+    if copied {
+        let _ = out.write_all(&term::osc52(""));
+    }
+    let _ = out.flush();
     term::restore();
     match exit {
-        Exit::Quit => ExitCode::SUCCESS,
+        Exit::Quit | Exit::Switch => ExitCode::SUCCESS,
         Exit::Internal => {
             print_outside(&inert_value("scaas-tui: Internal"));
             ExitCode::FAILURE
@@ -729,51 +848,51 @@ async fn leave(runner: &Runner, exit: Exit) -> ExitCode {
     }
 }
 
+/// An opened or protected user profile in use: its Runner, and what its settings and `Sdk` set of the App.
+fn ready(
+    app: &mut App,
+    live: &mut Live,
+    o: user_profile::Opened,
+    parts: &user_profile::Parts,
+    added: &[config::Added],
+    lines: &Lines,
+    events: Vec<scaas_sdk::Event>,
+) -> Box<vm::user_profile::Open> {
+    if let Some(sdk) = &o.sdk {
+        live.attach(sdk, parts, lines);
+        user_profile::apply(app, &o, sdk, &parts.chain_profiles, added);
+    }
+    let said = events
+        .iter()
+        .filter_map(user_profile::event_code)
+        .next_back();
+    if let Some(s) = said.or(o.dropped.then_some(user_profile::DROPPED)) {
+        app.seeds.note = Some(vm::seeds::Note::Said(s));
+    }
+    Box::new(o.open)
+}
+
 async fn session(
-    cfg: SdkConfig,
+    conf: ProfilesConfig,
+    parts: user_profile::Parts,
+    added: Vec<config::Added>,
     mut app: App,
     mut log: Option<log::Log>,
-    data: std::path::PathBuf,
 ) -> Result<ExitCode, Refused> {
-    // plan T14 part B1: each UA's Matrix profile directory under the data directory (the store-key function's temporary home)
-    #[cfg(not(feature = "pqchat"))]
-    let _ = data;
     use tokio::signal::unix::{signal, SignalKind};
-    use tokio::sync::mpsc::unbounded_channel;
     let sig = |k: SignalKind| signal(k).map_err(|_| Refused::new("SignalSetup", "signals"));
     let mut hup = sig(SignalKind::hangup())?;
     let mut term_sig = sig(SignalKind::terminate())?;
     let mut tstp = sig(SignalKind::from_raw(rustix::process::Signal::TSTP.as_raw()))?;
     let mut cont = sig(SignalKind::from_raw(rustix::process::Signal::CONT.as_raw()))?;
 
-    // plan T14 part C: the chains `pqchat-core` serves (the EVM chain profiles with a registry and a factory)
-    #[cfg(feature = "pqchat")]
-    let chat = topics::conf(&cfg.chain_profiles);
-    let sdk = Sdk::open(cfg)
+    let all = UserProfiles::new(conf)
         .await
-        .map_err(|e| Refused::new(e.code(), "Sdk::open"))?;
-    let (msg_tx, mut msg_rx) = unbounded_channel::<Msg>();
-    let runner = Runner::new(sdk.clone(), msg_tx);
-    #[cfg(feature = "pqchat")]
-    let runner = match topics::Topics::new(&sdk, chat) {
-        Ok(t) => runner.with_topics(std::sync::Arc::new(t)),
-        Err(_) => runner,
-    };
-    #[cfg(feature = "pqchat")]
-    let runner = match matrix::Matrix::new(&sdk, data.join("tui-matrix")) {
-        Ok(m) => runner.with_matrix(std::sync::Arc::new(m)),
-        Err(_) => runner,
-    };
-    // one task forwards the SDK's events (the SDK states no cancel safety for `next` inside a `select!`)
-    let (ev_tx, mut ev_rx) = unbounded_channel();
-    let sub = sdk.subscribe();
-    tokio::spawn(async move {
-        while !ev_tx.is_closed() {
-            if let Some(e) = sub.next(1_000).await {
-                let _ = ev_tx.send(e);
-            }
-        }
-    });
+        .map_err(|e| Refused::new(e.code(), "the user profiles' root"))?;
+    let mut lines = Lines::new();
+    let mut live: Option<Live> = None;
+    // a public value was copied since the user profile opened (CLI-TUI-0014: cleared at its lock)
+    let mut copied = false;
 
     term::enter()?;
     app.alt_confirmed = term::alt_screen_confirmed();
@@ -786,8 +905,10 @@ async fn session(
     {
         app.quit_wait = hooks::quit_wait();
     }
+    // after a lock the App starts again from this one: no view model of the user profile before is kept
+    let mut fresh = app.clone();
+    fresh.user_profile.want = Want::Pick;
     let mut cmds = app.start();
-    cmds.extend(app.resume());
     #[cfg(feature = "test-hooks")]
     let mut taken = false;
     loop {
@@ -796,10 +917,57 @@ async fn session(
                 l.cmd(&c);
             }
             match c {
+                Cmd::Exit(Exit::Switch) => {
+                    if let Some(l) = live.take() {
+                        l.lock().await;
+                    }
+                    lines = Lines::new();
+                    app = fresh.clone();
+                    app.idle.touched = true;
+                    if std::mem::take(&mut copied) {
+                        let mut out = std::io::stdout();
+                        out.write_all(&term::osc52(""))
+                            .and_then(|_| out.flush())
+                            .map_err(io_refused)?;
+                    }
+                    terminal = fresh_terminal()?;
+                    // the picker's own first command; what else this batch held was the locked one's
+                    let (tx, all) = (lines.ctl_tx.clone(), all.clone());
+                    tokio::spawn(async move { tx.send(user_profile::list(all).await) });
+                    break;
+                }
+                Cmd::ProfileList => {
+                    let (tx, all) = (lines.ctl_tx.clone(), all.clone());
+                    tokio::spawn(async move { tx.send(user_profile::list(all).await) });
+                }
+                Cmd::ProfileOpen { id, passphrase } => {
+                    let w = Which::Visible { id, passphrase };
+                    let (tx, all, parts) = (lines.ctl_tx.clone(), all.clone(), parts.clone());
+                    tokio::spawn(async move {
+                        tx.send(Ctl::Opened(user_profile::open(all, parts, w).await))
+                    });
+                }
+                Cmd::ProfileOpenHidden { name, passphrase } => {
+                    let w = Which::Hidden { name, passphrase };
+                    let (tx, all, parts) = (lines.ctl_tx.clone(), all.clone(), parts.clone());
+                    tokio::spawn(async move {
+                        tx.send(Ctl::Opened(user_profile::open(all, parts, w).await))
+                    });
+                }
+                Cmd::ProfileProtect { passphrase, seeds } => {
+                    if let (Some(l), Some(shown)) = (&live, app.user_profile.open.clone()) {
+                        let (tx, p, parts) =
+                            (lines.ctl_tx.clone(), l.user_profile.clone(), parts.clone());
+                        tokio::spawn(async move {
+                            let r = user_profile::protect(p, parts, shown, passphrase, seeds).await;
+                            tx.send(Ctl::Protected(r))
+                        });
+                    }
+                }
                 Cmd::Exit(e) => {
                     // ratatui's terminal shows the cursor when dropped: before the restore, never after it
                     drop(terminal);
-                    return Ok(leave(&runner, e).await);
+                    return Ok(leave(live, copied, e).await);
                 }
                 Cmd::Overwrite => terminal = fresh_terminal()?,
                 Cmd::Purge => {
@@ -814,8 +982,13 @@ async fn session(
                     out.write_all(&term::osc52(p.text()))
                         .and_then(|_| out.flush())
                         .map_err(io_refused)?;
+                    copied = true;
                 }
-                c => runner.run(c),
+                c => {
+                    if let Some(r) = live.as_ref().and_then(|l| l.runner.as_ref()) {
+                        r.run(c);
+                    }
+                }
             }
         }
         let mut drawn = None;
@@ -838,7 +1011,9 @@ async fn session(
                     taken = true;
                 }
                 #[cfg(feature = "test-hooks")]
-                fault(&batch, &runner);
+                if let Some(r) = live.as_ref().and_then(|l| l.runner.as_ref()) {
+                    fault(&batch, r);
+                }
                 #[cfg(feature = "test-hooks")]
                 hook_review(&batch, &mut app);
                 // a new size: the cells overwritten at it and the next frame drawn in full (never only an erase-display)
@@ -850,13 +1025,38 @@ async fn session(
                 c.extend(app.tick(idle::now()));
                 c
             }
-            Some(m) = msg_rx.recv() => {
+            Some(ctl) = lines.ctl_rx.recv() => {
+                let m = match ctl {
+                    Ctl::Listed(r) => Msg::UserProfiles(r),
+                    // an open that answers after the picker was left another way is dropped: its drop locks it
+                    Ctl::Opened(Ok(o)) if live.is_none() => {
+                        let l = live.insert(Live {
+                            user_profile: o.user_profile.clone(),
+                            runner: None,
+                            events: None,
+                        });
+                        Msg::ProfileOpened(Ok(ready(&mut app, l, o, &parts, &added, &lines, all.events())))
+                    }
+                    Ctl::Protected(Ok(o)) => match live.as_mut() {
+                        Some(l) => Msg::ProfileProtected(Ok(ready(&mut app, l, o, &parts, &added, &lines, all.events()))),
+                        None => continue,
+                    },
+                    Ctl::Opened(Ok(_)) => continue,
+                    Ctl::Opened(Err(c)) => Msg::ProfileOpened(Err(c)),
+                    Ctl::Protected(Err(c)) => Msg::ProfileProtected(Err(c)),
+                };
                 if let Some(l) = &mut log {
                     l.msg(&m);
                 }
                 app.msg(m)
             }
-            Some(e) = ev_rx.recv() => app.event(&e),
+            Some(m) = lines.msg_rx.recv() => {
+                if let Some(l) = &mut log {
+                    l.msg(&m);
+                }
+                app.msg(m)
+            }
+            Some(e) = lines.ev_rx.recv() => app.event(&e),
             _ = tick.tick() => app.tick(idle::now()),
             // CLI-TUI-0009: hang-up and SIGTERM wait, bounded, for the signed rows to reach `sent`, then lock and exit
             _ = hup.recv() => {
@@ -871,9 +1071,11 @@ async fn session(
             }
             _ = tstp.recv() => {
                 app.suspend();
-                runner.lock_all().await;
-                #[cfg(feature = "test-hooks")]
-                hooks::report(&runner).await;
+                if let Some(r) = live.as_ref().and_then(|l| l.runner.as_ref()) {
+                    r.lock_all().await;
+                    #[cfg(feature = "test-hooks")]
+                    hooks::report(r).await;
+                }
                 let _ = std::io::stdout().flush();
                 term::restore();
                 term::stop_self();

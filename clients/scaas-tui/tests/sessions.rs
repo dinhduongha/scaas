@@ -122,11 +122,16 @@ struct D {
 impl D {
     async fn new(w: World) -> D {
         let data = tempfile::tempdir().unwrap();
-        let m = Arc::new(
-            scaas_tui::matrix::Matrix::new(&w.sdk, data.path().join("tui-matrix")).unwrap(),
-        );
+        let m = Arc::new(scaas_tui::matrix::Matrix::new({
+            let dir = data.path().join("matrix");
+            move || {
+                Ok(scaas_sdk::user_profile::MatrixStore {
+                    dir: dir.clone(),
+                    key: Box::new(zeroize::Zeroizing::new([7; 32])),
+                })
+            }
+        }));
         m.seed_session_for_test(
-            &w.bob.key,
             &w.bob.ua,
             "http://127.0.0.1:9/",
             "@bob:localhost",

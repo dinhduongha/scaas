@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The App's side of the user profile (`vm::user_profile`; CLI-UPR-0016, CLI-UPR-0029): the picker and its two prompts, the
+//! passphrase asked before the first secret, and the action that locks it. The event loop opens and locks (`crate::user_profile`);
+//! after a lock it starts a new App, so no view model outlives the user profile it was read from. UNAUDITED.
+
+use super::{retype, App, Cmd, Exit, EMPTY, R};
+use crate::input::secret::Field;
+use crate::input::Action;
+use crate::ui::text::inert_value;
+use crate::vm::seeds::{Dialog, Form, Kind};
+use crate::vm::user_profile::{Next, Open, Row};
+
+impl App {
+    /// The picker's keys.
+    pub(super) fn act_picker(&mut self, a: Action) -> Vec<Cmd> {
+        self.user_profile.note = None;
+        match a {
+            Action::Up => self.user_profile.step(-1),
+            Action::Down => self.user_profile.step(1),
+            Action::Open => return self.open_row(),
+            Action::OtherProfile => self.dialog = Some(Dialog::Form(Form::profile_hidden())),
+            _ => {}
+        }
+        vec![]
+    }
+
+    /// The picker's row opened: a protected one asks its passphrase first.
+    fn open_row(&mut self) -> Vec<Cmd> {
+        let Some(r) = self.user_profile.row().cloned() else {
+            return vec![];
+        };
+        if r.protected {
+            self.dialog = Some(Dialog::Form(Form::profile_open()));
+            return vec![];
+        }
+        self.user_profile.busy = true;
+        vec![Cmd::ProfileOpen {
+            id: r.id,
+            passphrase: None,
+        }]
+    }
+
+    pub(super) fn profiles_listed(&mut self, r: R<Vec<Row>>) -> Vec<Cmd> {
+        match self.user_profile.listed(r) {
+            Next::Pick => vec![],
+            Next::Open => self.open_row(),
+            Next::Hidden => {
+                self.dialog = Some(Dialog::Form(Form::profile_hidden()));
+                vec![]
+            }
+        }
+    }
+
+    /// The command of a user profile's form (`None`: another form's).
+    pub(super) fn profile_submit(&mut self) -> Option<Vec<Cmd>> {
+        let id = self.user_profile.row().map(|r| r.id.clone());
+        let seeds = self
+            .user_profile
+            .open
+            .as_ref()
+            .and_then(|o| o.migrated.as_ref())
+            .map(|(n, _)| *n);
+        let f = self.form()?;
+        let mut take = |i: usize| f.fields.get_mut(i).and_then(|x: &mut Field| x.take().ok());
+        let cmd = match f.kind {
+            Kind::ProfileOpen => Cmd::ProfileOpen {
+                id: id?,
+                passphrase: Some(take(0)?),
+            },
+            Kind::ProfileHidden => {
+                if f.fields.iter().any(Field::is_empty) {
+                    f.note = Some(EMPTY);
+                    return Some(vec![]);
+                }
+                Cmd::ProfileOpenHidden {
+                    name: take(0)?,
+                    passphrase: take(1)?,
+                }
+            }
+            Kind::ProfileProtect => {
+                let same = f.fields.first().zip(f.fields.get(1));
+                if !same.is_some_and(|(a, b)| a.same(b)) {
+                    f.note = retype(f, 0);
+                    return Some(vec![]);
+                }
+                let passphrase = take(0)?;
+                f.fields.iter_mut().for_each(Field::clear);
+                Cmd::ProfileProtect { passphrase, seeds }
+            }
+            _ => return None,
+        };
+        f.note = None;
+        f.busy = true;
+        Some(vec![cmd])
+    }
+
+    /// A user profile open: its seeds read, or its passphrase asked where nothing works before it.
+    pub(super) fn profile_opened(&mut self, r: R<Box<Open>>) -> Vec<Cmd> {
+        self.user_profile.busy = false;
+        let open = match r {
+            Ok(o) => *o,
+            Err(code) => {
+                if self.dialog.is_none() {
+                    self.user_profile.note = Some(code);
+                }
+                return self.refused(code);
+            }
+        };
+        let first = open.sealed_first;
+        self.user_profile.picking = false;
+        self.user_profile.open = Some(open);
+        let mut out = self.close();
+        if first {
+            self.dialog = self.sealing_form();
+            return out;
+        }
+        out.extend(self.start());
+        out.extend(self.resume());
+        out
+    }
+
+    /// Its passphrase set: what waited for it goes on.
+    pub(super) fn profile_protected(&mut self, r: R<Box<Open>>) -> Vec<Cmd> {
+        let open = match r {
+            Ok(o) => *o,
+            Err(code) => return self.refused(code),
+        };
+        let first = self
+            .user_profile
+            .open
+            .replace(open)
+            .is_some_and(|o| o.sealed_first);
+        let then = match &self.dialog {
+            Some(Dialog::Form(f)) => f.then,
+            _ => None,
+        };
+        let mut out = self.close();
+        out.extend(self.start());
+        if first {
+            out.extend(self.resume());
+        }
+        self.dialog = match then {
+            Some(Kind::Generate) => Some(Dialog::Form(Form::generate())),
+            Some(Kind::Import) => Some(Dialog::Form(Form::import())),
+            _ => None,
+        };
+        out
+    }
+
+    /// Whether nothing works before the open user profile's passphrase is set.
+    pub(super) fn sealed_first(&self) -> bool {
+        self.user_profile
+            .open
+            .as_ref()
+            .is_some_and(|o| o.sealed_first)
+    }
+
+    /// Its form, with the seeds a migrated one holds, which the passphrase confirms (CLI-UPR-0004).
+    pub(super) fn sealing_form(&self) -> Option<Dialog> {
+        let mut f = Form::profile_protect(None);
+        if let Some((n, labels)) = self
+            .user_profile
+            .open
+            .as_ref()
+            .and_then(|o| o.migrated.as_ref())
+        {
+            f.shown.push(inert_value(&format!(
+                "It holds {n} seed(s), moved from the older data directory; this seals them:"
+            )));
+            f.shown.extend(labels.iter().cloned());
+        }
+        Some(Dialog::Form(f))
+    }
+
+    /// A form that makes a secret, or the passphrase it needs first (`ProfilePassphraseRequired`, never met by a typed phrase).
+    pub(super) fn secret_form(&mut self, form: Form) {
+        self.dialog = Some(Dialog::Form(match self.user_profile.unprotected() {
+            true => Form::profile_protect(Some(form.kind)),
+            false => form,
+        }));
+    }
+
+    /// The action `profile`: the user profile locked, then the picker. It waits for the signed rows' sends, as a quit does.
+    pub(super) fn switch(&mut self) -> Vec<Cmd> {
+        self.leave(Exit::Switch)
+    }
+}

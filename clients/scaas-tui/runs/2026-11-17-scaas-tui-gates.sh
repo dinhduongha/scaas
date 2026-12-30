@@ -32,7 +32,7 @@ STEPS=(
     "tui-deny|clients/scaas-tui|$cap cargo deny --all-features check && $cap cargo audit"
     "tui-pty|clients/scaas-tui|$cap cargo test $C --features test-hooks --test pty"
     "tui-vault|clients/scaas-tui|$cap cargo test $C --features pqvault && $cap cargo test $C --features pqvault,test-hooks --test pty secret_scan_vault"
-    "tui-chat|clients/scaas-tui|$cap cargo test $C --features pqchat && $cap cargo test $C --features pqchat,test-hooks --test pty topics_pty && $cap cargo test $C --features pqchat,test-hooks --test chat && $cap cargo test $C --features pqchat,test-hooks --test sessions"
+    "tui-chat|clients/scaas-tui|$cap cargo test $C --features pqchat && $cap cargo test $C --features pqchat,test-hooks --test pty topics_pty && $cap cargo test $C --features pqchat,test-hooks --test chat && $cap cargo test $C --features pqchat,test-hooks --test sessions && $cap cargo test $C --features pqchat,test-hooks --test user_profile"
     "tui-e2e|clients/scaas-tui|$cap cargo test $C --features dev-chain-profiles,test-hooks --test e2e -- --ignored --nocapture"
     "tui-group|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks --test group two_ptys -- --ignored --nocapture"
     "tui-tree-chain|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks --test group tree_session -- --ignored --nocapture"

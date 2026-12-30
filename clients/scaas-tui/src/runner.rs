@@ -645,7 +645,14 @@ impl Runner {
                 e.code()
             };
             let m = match c {
-                Cmd::Exit(_) | Cmd::Overwrite | Cmd::Purge | Cmd::Copy(_) => return,
+                Cmd::Exit(_)
+                | Cmd::Overwrite
+                | Cmd::Purge
+                | Cmd::Copy(_)
+                | Cmd::ProfileList
+                | Cmd::ProfileOpen { .. }
+                | Cmd::ProfileOpenHidden { .. }
+                | Cmd::ProfileProtect { .. } => return,
                 Cmd::VaultSeeds => Msg::Seeds(on_heap(|| v.seeds()).await.map_err(&mut code)),
                 // the SDK's `SeedLocked` events bring the list up to date
                 Cmd::VaultLockAll => {

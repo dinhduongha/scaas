@@ -271,6 +271,12 @@ fn intro(kind: Kind) -> &'static [&'static str] {
             "The vault passphrase, then the BIP-39 passphrase twice. Nothing of",
             "the set is written; its operations are not followed after lock.",
         ],
+        Kind::ProfileOpen => &["The passphrase of the user profile."],
+        Kind::ProfileHidden => &["The name is not drawn, here or later."],
+        Kind::ProfileProtect => &[
+            "This user profile has no passphrase yet, so it keeps no secret. Choose one: it",
+            "opens the user profile from now on, and nothing recovers it.",
+        ],
         Kind::Remove => &["Type the seed's label to remove it from this data directory."],
         Kind::Gate => &["Type reveal and press Enter to see the new seed's words, once."],
         Kind::Check => &["The words at these positions, from what you wrote down."],
@@ -382,6 +388,14 @@ fn form_lines(
     if form.kind == Kind::Gate && warn {
         let w = look.style(Style::new().fg(Color::Yellow));
         lines.extend(WARNING.iter().map(|s| Line::styled(*s, w)));
+    }
+    for s in &form.shown {
+        let s = s.text(look.ascii);
+        lines.extend(
+            wrap(s, usize::from(width))
+                .into_iter()
+                .map(|l| Line::from(l.to_owned())),
+        );
     }
     if form.op.is_none() {
         lines.push(Line::from(""));

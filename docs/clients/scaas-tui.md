@@ -175,8 +175,9 @@ draws a fixed banner with the file's digest on every screen and on the review.
 quote** (controller call; BUILT except per-chain-profile caps (the SDK holds one `Limits` per `Sdk`: one `[caps]` table for every chain profile),
 UNAUDITED: `caps_lower_only`, `quote_shown_whole`, `settings_shown`). The SDK's `Limits` (`max_fee_per_gas`, `max_gas`, `max_regular_gas`,
 `max_cost`) are compiled defaults per chain profile; the TUI's config may lower each, never raise it, and never takes one from an endpoint. The
-quote shows the caps that apply beside the quoted values; above them the SDK refuses (`FeeAboveCap`; a gas cap `GasAboveTxCap`). Forward note (SPECIFIED, with user profiles,
-[CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011)): the lowered caps live in the profile's settings, not `tui.toml`.
+quote shows the caps that apply beside the quoted values; above them the SDK refuses (`FeeAboveCap`; a gas cap `GasAboveTxCap`). With user profiles
+([CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011); SPECIFIED, its code written on branch `scaas-tui` and not yet built): the open user profile's
+settings lower the caps too, beside `tui.toml`, the lower in force; the settings screen shows the caps of the open `Sdk`.
 
 <a id="CLI-TUI-0006"></a>**CLI-TUI-0006** — **The user may add named endpoints; the TUI discovers none and shows no full URL** (follows
 [ARCH-POS-0015](../decisions/ARCH-POS-0015.md); the no-discovery narrowing is a proposal, owner may override; BUILT except the health
@@ -189,9 +190,10 @@ remove a pinned endpoint, change a contract or `chain_uid`, or add a token, DEX 
 value, shown on the quote. The TUI finds no endpoint at run time, which narrows ARCH-POS-0015's three classes to `named` and `default`.
 An endpoint is shown by its index, label, class and host (userinfo dropped, an IDN as punycode, or the label only), never its full URL
 ([CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)). A credential is named by a file (preferred; refused when group- or world-readable) or an
-environment variable, never written as a value, never stored in the keystore or the SDK's state. Forward
-note (SPECIFIED, when user profiles are built: [CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011)): the overlay becomes the profile's sealed
-settings, one per user profile, under these rules unchanged.
+environment variable, never written as a value, never stored in the keystore or the SDK's state. With
+user profiles ([CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011); SPECIFIED, its code written on branch `scaas-tui` and not yet built): the open
+user profile's settings hold named endpoints and a stronger policy under these rules unchanged; the SDK applies them over the chain
+profiles, the TUI's overlay among them, and the endpoints screen draws the lists as the SDK placed them.
 
 ## 5. Accessibility
 
@@ -244,9 +246,9 @@ key in the vault.
 <a id="CLI-TUI-0014"></a>**CLI-TUI-0014** — **The clipboard holds public values only, and only when the user turns it on** (owner
 2026-11-24, spec Q-T6; BUILT, UNAUDITED: `secret_never_copied` and the compile-fail test of `vm::Public`; the operation id is copied,
 not the digest, [decisions.md](../decisions.md) §42 under CLI-TUI-0014). Off by default. When turned on in the config, a key copies one
-public value (a UA id, an address, an operation's digest) by OSC 52; no other value can be copied. Forward note (SPECIFIED, with user profiles,
-[CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016)): the opt-in lives in the profile's settings, and a value the TUI copied is cleared when the
-user profile locks or switches.
+public value (a UA id, an address, an operation's digest) by OSC 52; no other value can be copied. With user profiles
+([CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016); SPECIFIED, its code written on branch `scaas-tui` and not yet built): the opt-in of a protected
+user profile's settings turns it on too, and a value the TUI copied is cleared when the user profile locks or switches and at the exit.
 
 <a id="CLI-TUI-0015"></a>**CLI-TUI-0015** — **A seed's words are revealed only after the user types `reveal`, with a warning where the
 screen may be recorded** (owner 2026-11-24, spec Q-T7; BUILT except the alternate screen's confirmation on xterm, VTE and GNU `screen`
@@ -299,6 +301,18 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   Actions: scroll. No URL in the model.
 - **Settings** (`vm/settings.rs`; CLI-TUI-0012). Read only: idle lock, look (colour, ASCII), key map, clipboard, default profile, each
   cap in force beside the build's ("lowered").
+- **User profile** (`user_profile.rs` in `src/`, `src/vm`, `src/app` and `src/ui`; every build; plan T15; CLI-UPR-0002,
+  CLI-UPR-0010, CLI-UPR-0016, CLI-UPR-0029; SPECIFIED, its code written on branch `scaas-tui` and not yet built, UNAUDITED). The start shows
+  a picker: `--profile <name>` picks a visible user profile, `--profile-hidden` asks a hidden one's name and passphrase in two secret
+  fields, with neither the one visible user profile opens, else the user chooses. A name no user profile has is `ProfileUnknown`, two with
+  it `ProfileNameTaken`, and neither asks a passphrase. The frame shows the visible name or "Hidden profile", never a hidden name. The SDK
+  holds every rule: the crate calls `user_profile` and has no profile code of its own. A user profile without a passphrase asks for one
+  before its first secret; a migrated one shows its seeds and is sealed first. The action `profile` (key `U`) on every screen waits for the
+  signed operations as a quit does, then locks the user profile and returns to the picker with a new `App` and new channels, so no view
+  model and no late answer of the locked one is kept. The chat core's store is the user profile's sealed part `pqchat`; the Matrix client's
+  store is its Matrix store, a directory a UA under its one sealed key, and that client's close is registered with the user profile's lock.
+  An unprotected user profile has no chat. Tests: `tests/user_profile.rs`, `tests/pty.rs` `user_profile_pty`; mutants: the list
+  `profile`.
 - **Vault** (`vm/vault.rs`, `View::Vault`; feature `pqvault`, plan T14 part A; CLI-PQV-0004, CLI-PQV-0008, CLI-PQV-0011). A view of a UA
   account row. Model `Vault`: account, seed, key, chain, the instance (`At`: chain, chain id, contract, from the catalogue or
   `tui.toml`), the rows (`Row`: vault id, chain, creator, admins, members with their key ids, pending, verified, passphrase, admin),

@@ -794,10 +794,16 @@ fn runner_opens_and_closes_the_client() {
             index: 0,
         };
         let data = tempfile::tempdir().unwrap();
-        let m =
-            Arc::new(scaas_tui::matrix::Matrix::new(&sdk, data.path().join("tui-matrix")).unwrap());
+        let m = Arc::new(scaas_tui::matrix::Matrix::new({
+            let dir = data.path().join("matrix");
+            move || {
+                Ok(scaas_sdk::user_profile::MatrixStore {
+                    dir: dir.clone(),
+                    key: Box::new(zeroize::Zeroizing::new([7; 32])),
+                })
+            }
+        }));
         m.seed_session_for_test(
-            &key,
             UA,
             "http://127.0.0.1:9/",
             "@alice:localhost",
@@ -806,7 +812,12 @@ fn runner_opens_and_closes_the_client() {
         )
         .await
         .unwrap();
-        let topics = scaas_tui::topics::Topics::new(&sdk, scaas_tui::topics::conf(&[])).unwrap();
+        let topics = scaas_tui::topics::Topics::new(
+            &sdk,
+            Arc::new(pqchat_core::MemoryStore::new()),
+            scaas_tui::topics::conf(&[]),
+        )
+        .unwrap();
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let r = scaas_tui::runner::Runner::new(sdk.clone(), tx)
             .with_topics(Arc::new(topics))
@@ -845,7 +856,10 @@ fn runner_opens_and_closes_the_client() {
         r.lock_all().await;
         assert!(!m.is_open());
         assert!(
-            scaas_matrix::MatrixClient::wipe(&m.dir(UA)).is_ok(),
+            scaas_matrix::MatrixClient::wipe(
+                &data.path().join("matrix").join(UA.to_ascii_lowercase())
+            )
+            .is_ok(),
             "the profile directory's lock is free"
         );
     });

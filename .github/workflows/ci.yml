@@ -260,7 +260,8 @@
 #                          (the real binary on a pseudo-terminal); cargo test --locked --features pqchat (plan T14 part C);
 #                          cargo test --locked --features pqchat,test-hooks --test pty topics_pty;
 #                          cargo test --locked --features pqchat,test-hooks --test chat (plan T14 part B1);
-#                          cargo test --locked --features pqchat,test-hooks --test sessions (plan T14 part B2); cargo
+#                          cargo test --locked --features pqchat,test-hooks --test sessions (plan T14 part B2);
+#                          cargo test --locked --features pqchat,test-hooks --test user_profile (plan T15); cargo
 #                          test --locked --features admin (plan T10); cargo clippy --locked --all-targets -- -D warnings, default,
 #                          --no-default-features, --features admin and --features pqvault,pqchat,dev-chain-profiles,test-hooks
 #   pqvault-core:          in clients/pqvault-core (PqVault plan V10): cargo test --locked; cargo test --locked --features vectors --test vectors;
@@ -2764,6 +2765,8 @@ jobs:
         run: cargo test --locked --features pqchat,test-hooks --test chat
       - name: cargo test (the PqChat sessions over pqchat-core's test world, plan T14 part B2)
         run: cargo test --locked --features pqchat,test-hooks --test sessions
+      - name: cargo test (the chat over the user profile's sealed parts, plan T15)
+        run: cargo test --locked --features pqchat,test-hooks --test user_profile
       - name: cargo test (admin)
         run: cargo test --locked --features admin
       - name: cargo clippy

@@ -451,7 +451,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "PqVaultNoIndex",
         "no index vault: accept and decline write into it",
     ),
-    // the user profiles' store (user-profiles spec §11, CLI-UPR-0022): the SDK's codes; the TUI opens none yet (plan T15)
+    // the user profiles' store (user-profiles spec §11, CLI-UPR-0022): the SDK's codes
     (
         "ProfileInUse",
         "the user profile is in use by another process",

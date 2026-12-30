@@ -95,6 +95,8 @@ pub enum Note {
     Abandoned(u32),
     /// an SDK error code
     Code(&'static str),
+    /// a user profile's event, or what became of its stored settings, in words
+    Said(&'static str),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -223,6 +225,12 @@ pub enum Kind {
     Unlock,
     /// the vault passphrase, the BIP-39 passphrase twice (the SDK can store no check value, so every open asks twice)
     Hidden,
+    /// the user profile's passphrase, asked by the picker (CLI-UPR-0016)
+    ProfileOpen,
+    /// a hidden user profile's name and its passphrase, both secret fields
+    ProfileHidden,
+    /// a new passphrase for the open user profile, twice
+    ProfileProtect,
     /// the seed's label typed; for a seed whose backup is pending, typed a second time
     Remove,
     /// the typed word `reveal` (CLI-TUI-0015)
@@ -245,6 +253,9 @@ impl Kind {
             Kind::Import => "Import a seed from its words",
             Kind::Unlock => "Unlock",
             Kind::Hidden => "Open a hidden set",
+            Kind::ProfileOpen => "Open the user profile",
+            Kind::ProfileHidden => "Open a hidden user profile",
+            Kind::ProfileProtect => "Set the user profile's passphrase",
             Kind::Remove => "Remove",
             Kind::Gate => "The new seed's words",
             Kind::Check => "Check the backup",
@@ -274,6 +285,10 @@ pub struct Form {
     pub second: bool,
     /// a send or pay form's signer, account and chain (plan T5)
     pub op: Option<Box<super::send::Ctx>>,
+    /// the user profile's passphrase form: the form opened once it is set
+    pub then: Option<Kind>,
+    /// lines drawn before the fields (the seeds a migrated user profile holds)
+    pub shown: Vec<crate::ui::text::Inert>,
 }
 
 impl Form {
@@ -287,6 +302,8 @@ impl Form {
             busy: false,
             second: false,
             op: None,
+            then: None,
+            shown: vec![],
         }
     }
 
@@ -325,6 +342,27 @@ impl Form {
             Field::secret("again"),
         ];
         Form::new(Kind::Hidden, Some(seed.into()), f)
+    }
+
+    pub fn profile_open() -> Form {
+        let f = vec![Field::secret("profile passphrase")];
+        Form::new(Kind::ProfileOpen, None, f)
+    }
+
+    pub fn profile_hidden() -> Form {
+        let f = vec![
+            Field::secret("profile name"),
+            Field::secret("profile passphrase"),
+        ];
+        Form::new(Kind::ProfileHidden, None, f)
+    }
+
+    /// `then`: what waits for it.
+    pub fn profile_protect(then: Option<Kind>) -> Form {
+        let f = vec![Field::secret("profile passphrase"), Field::secret("again")];
+        let mut f = Form::new(Kind::ProfileProtect, None, f);
+        f.then = then;
+        f
     }
 
     pub fn remove(seed: &str) -> Form {

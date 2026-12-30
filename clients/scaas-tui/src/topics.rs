@@ -18,7 +18,7 @@ use pqchat_core::session::{Built, CreateSession, Info, Me, Rekey, SessionWrite, 
 use pqchat_core::stores::{Delivery, SendOpts};
 use pqchat_core::topics::{At, TopicWrite, Vote};
 use pqchat_core::tree::{CreateTree, TreeBuilt, TreeCommit, TreeCreateWrite, TreeState, TreeWrite};
-use pqchat_core::{ChainConf, MemoryStore, PqChat, PqChatConfig, PqChatError};
+use pqchat_core::{ChainConf, PqChat, PqChatConfig, PqChatError, PqChatStore};
 use scaas_sdk::app_core::{AppCall, AppQuote, AppRelay};
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::op::{ReviewField, Source};
@@ -123,9 +123,8 @@ pub fn conf(chain_profiles: &[ChainProfile]) -> PqChatConfig {
 }
 
 /// The Runner's `pqchat-core` over the SDK: the topics and (plan B2) the PqChat sessions, one `PqChat` for the process (the
-/// Matrix client attaches to it). Its store is in memory (controller call 2026-11-30, owner: no): a session's consent and
-/// keys last for the process until T15 brings the user profile's store (`ProfileStore`); after a restart the sessions are
-/// found from contract state again, pending again (CLI-PQC-0009).
+/// Matrix client attaches to it). Its store is the open user profile's sealed part `pqchat` (CLI-UPR-0003, CLI-PQC-0009): a
+/// session's consent and keys are there again after a restart.
 pub struct Topics {
     pub pq: Arc<PqChat>,
     /// plan B2: each session's newest epoch this process signed whose wraps did not all fit its first write, by session id;
@@ -160,8 +159,8 @@ fn nonce() -> R<u64> {
 }
 
 impl Topics {
-    pub fn new(sdk: &Arc<Sdk>, conf: PqChatConfig) -> R<Topics> {
-        let pq = PqChat::new(sdk.clone(), Arc::new(MemoryStore::new()), conf).map_err(c)?;
+    pub fn new(sdk: &Arc<Sdk>, store: Arc<dyn PqChatStore>, conf: PqChatConfig) -> R<Topics> {
+        let pq = PqChat::new(sdk.clone(), store, conf).map_err(c)?;
         Ok(Topics::with(pq))
     }
 

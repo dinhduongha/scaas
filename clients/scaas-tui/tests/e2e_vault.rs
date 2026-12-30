@@ -28,6 +28,8 @@
 mod anvil_chain;
 #[path = "support/pty.rs"]
 mod pty;
+#[path = "support/user_profile.rs"]
+mod user_profile;
 
 use anvil_chain::{anvil, chain_uid_at, deploy, funded_holder, REPO};
 use pqvault_core::records::{hex, unhex, Addr, MemberKey, Num, B32};
@@ -36,8 +38,8 @@ use pty::{contains, dirs, foreign_sequences, screen, Pty};
 use scaas_sdk::account::{AddNative, AddUa, PaymentKemAttrs, Register, RegisterAttrs};
 use scaas_sdk::app_core::AppCall;
 use scaas_sdk::op::{KeyRef, OpState};
-use scaas_sdk::vault::{FileStore, ImportWords};
-use scaas_sdk::{Limits, RuntimeChoice, Sdk, SdkConfig};
+use scaas_sdk::vault::ImportWords;
+use scaas_sdk::Sdk;
 use scaas_ua::wallet::SecretBytes;
 use serde_json::json;
 use std::sync::Arc;
@@ -256,20 +258,13 @@ async fn vault_on_anvil() {
 
     // the fixture: the seed, its rows and UAs, the two vaults, through the SDK and pqvault-core on the run's data directory
     let personal = {
-        let sdk = Sdk::open(SdkConfig {
-            chain_profiles: scaas_tui::chain_profiles::parse(&chain_profile)
+        let (up, sdk) = user_profile::default_open(
+            d.path(),
+            scaas_tui::chain_profiles::parse(&chain_profile)
                 .map_err(|r| r.code)
                 .unwrap(),
-            store: FileStore::new(d.path().join("data").join("scaas")).unwrap(),
-            authenticator: None,
-            rp_id: None,
-            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-            limits: Limits::default(),
-            clock: None,
-            gas_tables: vec![],
-        })
-        .await
-        .unwrap();
+        )
+        .await;
         let seed = sdk
             .vault()
             .import_words(ImportWords {
@@ -340,12 +335,14 @@ async fn vault_on_anvil() {
         println!("STEP 0 the index and personal vaults created, the personal one accepted");
         drop(pv);
         let _ = sdk.vault().lock_all().await;
+        drop(sdk);
+        up.lock().await;
         hex(&per.vault_id.0)
     };
 
     // step 1: the real binary; the seed unlocked by its passphrase in the secret field
     let mut p = Pty::spawn(&["--chain-profiles", pf.to_str().unwrap()], &[], d);
-    wait(&p, pty::DEADLINE, "q quit");
+    p.open_with(user_profile::PROFILE_PASS);
     wait(&p, pty::DEADLINE, "> locked");
     key(&mut p, b"\r");
     wait(&p, pty::DEADLINE, "The seed's vault passphrase");

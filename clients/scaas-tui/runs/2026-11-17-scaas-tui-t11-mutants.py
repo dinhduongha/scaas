@@ -18,10 +18,10 @@ E = ("cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline
 MUTANTS = [
     ("the review draws one field less (its first)",
      [("clients/scaas-tui/src/ui/review.rs", "    for f in fields {\n", "    for f in fields.iter().skip(1) {\n")],
-     E, "e2e.rs:378"),
+     E, "not drawn"),
     ("confirm on open (the gate open before every line was seen)",
      [("clients/scaas-tui/src/vm/review.rs", "        self.ready.is_some_and(|t| at >= t + SETTLE)\n", "        true\n")],
-     E, "e2e.rs:320"),
+     E, "a confirm before the end ran"),
 ]
 
 if __name__ == "__main__":

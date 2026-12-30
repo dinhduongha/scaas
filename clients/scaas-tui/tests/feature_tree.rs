@@ -111,6 +111,11 @@ fn feature_tree() {
     }
     // the smallest build: still nothing refused, no set
     let min = tree(&m, &["--no-default-features"]);
+    // the user profile in every build (plan T15), its test KDF set in none but the tests'
+    for t in [&default, &min] {
+        assert!(t.contains("scaas-sdk feature \"user-profile\"") && has_crate(t, "scaas-profile"));
+        assert!(!t.contains("scaas-sdk feature \"test-hooks\""));
+    }
     assert_eq!(refused(&min), Vec::<String>::new());
     assert_eq!(sets(&min), Vec::<String>::new());
     // pqvault-core only under `pqvault`, still nothing refused

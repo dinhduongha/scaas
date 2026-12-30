@@ -7,9 +7,12 @@
 
 #[path = "support/pty.rs"]
 mod pty;
+#[path = "support/user_profile.rs"]
+mod user_profile;
 
-use pty::{aborted, after_last, contains, dirs, foreign_sequences, same_mode, screen, Pty};
+use pty::{aborted, after_last, contains, dirs, foreign_sequences, same_mode, screen, Pty, OPEN};
 use std::time::Duration;
+use user_profile::PROFILE_PASS;
 
 const LEAVE: &[u8] = b"\x1b[?1049l";
 const CANARY: &[u8] = b"scaas-tui-canary-panic-5f1d";
@@ -57,7 +60,7 @@ fn restored(p: &mut Pty, how: &str) {
 
 fn started(env: &[(&str, &str)]) -> Pty {
     let p = Pty::spawn(&[], env, dirs());
-    p.wait_for("q quit");
+    p.wait_for(OPEN);
     // the positive control of the clear check: the screen had our text, in the alternate screen
     let s = screen(&p.bytes());
     assert!(s.alternate_screen() && s.contents().contains("scaas-tui"));
@@ -140,8 +143,18 @@ const TWELVE: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
 fn start_seeds(env: &[(&str, &str)], d: tempfile::TempDir, alt: bool) -> Pty {
-    let p = Pty::spawn_with(&[], env, d, alt);
-    p.wait_for("q quit");
+    let mut p = Pty::spawn_with(&[], env, d, alt);
+    p.wait_for(OPEN);
+    // the first secret asks the user profile's passphrase first (CLI-UPR-0002)
+    p.write(b"n");
+    p.wait_for("Set the user profile's passphrase");
+    p.write(PROFILE_PASS.as_bytes());
+    p.write(b"\t");
+    p.write(PROFILE_PASS.as_bytes());
+    p.write(b"\r");
+    p.wait_for("A new seed");
+    p.write(b"\x1b");
+    p.wait_for(OPEN);
     p
 }
 
@@ -546,7 +559,7 @@ fn secret_scan() {
     }
     // the typed secrets: never in the stream (the drawn words are, the scan's positive control)
     assert!(contains(&b, words[0].as_bytes()));
-    for c in [PASS, BIP, IMPORT_PASS, WRONG_WORD] {
+    for c in [PASS, BIP, IMPORT_PASS, WRONG_WORD, PROFILE_PASS] {
         assert!(!contains(&b, c.as_bytes()), "{c} reached the terminal");
     }
     if !words.iter().any(|w| w == "abandon" || w == "about") {
@@ -562,7 +575,7 @@ fn secret_scan() {
     assert!(!stored.is_empty(), "the keystore was written (control)");
     for f in stored {
         let bytes = std::fs::read(&f).unwrap();
-        for c in [PASS, BIP, IMPORT_PASS, WRONG_WORD] {
+        for c in [PASS, BIP, IMPORT_PASS, WRONG_WORD, PROFILE_PASS] {
             assert!(!contains(&bytes, c.as_bytes()), "{c} in {f:?}");
         }
     }
@@ -586,7 +599,7 @@ fn hooked(fault: &str) -> (Pty, std::path::PathBuf) {
         &[("SCAAS_TUI_TEST_FAULT", fault), ("SCAAS_TUI_TEST_OPS", &o)],
         d,
     );
-    p.wait_for("q quit");
+    p.wait_for(OPEN);
     (p, ops)
 }
 
@@ -756,7 +769,7 @@ fn quit_waits_for_sent() {
             ],
             dirs(),
         );
-        p.wait_for("q quit");
+        p.wait_for(OPEN);
         if how != "control" {
             p.write(b"!");
             p.settle();
@@ -824,7 +837,7 @@ fn secret_scan_vault() {
         ],
         d,
     );
-    p.wait_for("q quit");
+    p.wait_for(OPEN);
     p.write(b"!");
     p.wait_for("PqVault: your vaults");
     p.write(b"\r");
@@ -932,7 +945,7 @@ fn topics_pty() {
         ],
         dirs(),
     );
-    p.wait_for("q quit");
+    p.wait_for(OPEN);
     p.write(b"!");
     p.wait_for("Public topics (pqchat-core, UNAUDITED)");
     p.write(b"\r");
@@ -1015,22 +1028,9 @@ fn select_seed(p: &mut Pty, label: &str) {
 /// The native EVM key 0 of the seed labelled `label` in the data directory under `dirs`, unlocked by `pass` (the SDK over the
 /// instance's own keystore, after the instance quit).
 fn evm0(rt: &tokio::runtime::Runtime, dirs: &std::path::Path, label: &str, pass: &str) -> String {
-    use scaas_sdk::{
-        account::AddNative, vault::FileStore, vault::Unlock, Limits, RuntimeChoice, Sdk, SdkConfig,
-    };
+    use scaas_sdk::{account::AddNative, vault::Unlock};
     rt.block_on(async {
-        let sdk = Sdk::open(SdkConfig {
-            chain_profiles: vec![],
-            store: FileStore::new(dirs.join("data").join("scaas")).unwrap(),
-            authenticator: None,
-            rp_id: None,
-            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-            limits: Limits::default(),
-            clock: None,
-            gas_tables: vec![],
-        })
-        .await
-        .unwrap();
+        let (up, sdk) = user_profile::default_open(dirs, vec![]).await;
         let seed = sdk
             .vault()
             .seeds()
@@ -1063,6 +1063,8 @@ fn evm0(rt: &tokio::runtime::Runtime, dirs: &std::path::Path, label: &str, pass:
             .unwrap()
             .id_text;
         let _ = sdk.vault().lock_all().await;
+        drop(sdk);
+        up.lock().await;
         a
     })
 }
@@ -1161,4 +1163,68 @@ fn seed_lifecycle() {
     let second = evm0(&rt, b.dirs.path(), "second", PASS);
     assert_eq!(restored, origin, "the restored seed derives A's key");
     assert_ne!(second, origin, "the second seed is another");
+}
+
+// ---- plan T15: the user profile on the real binary (CLI-UPR-0002, CLI-UPR-0016) ----
+
+/// A hidden user profile opened by its name and passphrase, locked by the action, then "default" opened from the picker (a
+/// wrong passphrase first): neither the name nor a passphrase reaches the terminal or the log, no store key's temporary home is
+/// in the binary, and the lock overwrites the screen.
+#[test]
+fn user_profile_pty() {
+    const NAME: &str = "Zq8Hidden4Name";
+    const WRONG: &str = "Tn5Wrong9Pass2Kd";
+    let _h = heavy();
+    let d = dirs();
+    tokio::runtime::Runtime::new().unwrap().block_on(async {
+        let (p, sdk) = user_profile::default_open(d.path(), vec![]).await;
+        drop(sdk);
+        p.lock().await;
+        let all = user_profile::root(d.path()).await;
+        let sec = user_profile::sec;
+        let h = all
+            .create_hidden(sec(NAME), sec(PROFILE_PASS), user_profile::kdf())
+            .await
+            .unwrap();
+        h.lock().await;
+    });
+    let log = d.path().join("tui.log");
+    let l = log.to_str().unwrap().to_string();
+    let mut p = Pty::spawn(&["--profile-hidden", "--log", &l], &[], d);
+    p.wait_for("Open a hidden user profile");
+    p.write(NAME.as_bytes());
+    p.write(b"\t");
+    p.write(PROFILE_PASS.as_bytes());
+    p.write(b"\r");
+    p.wait_for(OPEN);
+    assert!(contents(&p).contains("Hidden profile"), "{}", contents(&p));
+    let at = p.bytes().len();
+    p.write(b"U");
+    p.wait_for("> passphrase     default");
+    assert!(
+        contains(&p.bytes()[at..], &scaas_tui::term::clear_bytes(80, 24)),
+        "the lock overwrote nothing"
+    );
+    p.write(b"\r");
+    p.wait_for("Open the user profile");
+    p.write(WRONG.as_bytes());
+    p.write(b"\r");
+    p.wait_for("ProfileOpen");
+    p.write(&[0x7f; 16]);
+    p.open_with(PROFILE_PASS);
+    assert!(contents(&p).contains(" default "), "{}", contents(&p));
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+    let (b, logged) = (p.bytes(), std::fs::read(&log).unwrap());
+    assert!(
+        contains(&logged, b"profile open-hidden"),
+        "the log's control"
+    );
+    for c in [NAME, PROFILE_PASS, WRONG] {
+        assert!(!contains(&b, c.as_bytes()), "{c} reached the terminal");
+        assert!(!contains(&logged, c.as_bytes()), "{c} in the log");
+    }
+    assert_eq!(foreign_sequences(&b), Vec::<String>::new());
+    let bin = std::fs::read(pty::BIN).unwrap();
+    assert!(contains(&bin, b"open-hidden") && !contains(&bin, b"store-key.sealed"));
 }

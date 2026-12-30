@@ -23,6 +23,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub const BIN: &str = env!("CARGO_BIN_EXE_scaas-tui");
+/// What the footer shows once a user profile is open (the picker shows no such action).
+pub const OPEN: &str = "U lock user profile";
 /// The longest any wait of a test takes.
 pub const DEADLINE: Duration = Duration::from_secs(30);
 
@@ -232,6 +234,14 @@ impl Pty {
             "screen never showed {text:?}: {:?}",
             screen(&self.bytes()).contents()
         );
+    }
+
+    /// The picker's passphrase prompt answered; until the user profile is open.
+    pub fn open_with(&mut self, pass: &str) {
+        self.wait_for("Open the user profile");
+        self.write(pass.as_bytes());
+        self.write(b"\r");
+        self.wait_for(OPEN);
     }
 
     /// Whether any byte arrives within `d` (no new byte: false).

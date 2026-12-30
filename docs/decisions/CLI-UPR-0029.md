@@ -14,7 +14,7 @@ scaas-app's contract §11.4, which put the store key in the OS secret storage, i
 layer's close at lock and switch, `UserProfile::on_lock` (plan W2); the per-profile Matrix e2e over Synapse (two profiles, two
 logins, two device ids, two stores under two keys, the switch closing the first client: `scaas-matrix`
 `matrix_per_profile_against_synapse`, plan W8, local); SPECIFIED: each client registering its one `scaas-matrix`
-client's `close` there (the TUI's T15, the apps). UNAUDITED.
+client's `close` there (the TUI's T15, its code written on branch `scaas-tui` and not yet built; the apps). UNAUDITED.
 **Why.** A profile holds its own chat state (CLI-UPR-0003), and every secret of it opens only with the profile; a store key in
 the OS secret storage would open one profile's Matrix store without that profile's passphrase.
 **Cost if wrong.** One profile's chat history readable while that profile is locked, or from another profile.

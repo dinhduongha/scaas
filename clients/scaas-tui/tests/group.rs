@@ -35,6 +35,8 @@ mod pty;
 #[path = "../../pqchat-core/tests/e2e/matrix.rs"]
 #[allow(dead_code)]
 mod synapse;
+#[path = "support/user_profile.rs"]
+mod user_profile;
 
 use group::{Instance, World};
 use pqchat_core::{MemoryStore, PqChat};

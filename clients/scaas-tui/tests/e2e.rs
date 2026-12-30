@@ -23,14 +23,15 @@
 mod anvil_chain;
 #[path = "support/pty.rs"]
 mod pty;
+#[path = "support/user_profile.rs"]
+mod user_profile;
 
 use anvil_chain::{anvil, cast, chain_uid_at, deploy, funded_holder, REPO};
 use pty::{contains, dirs, foreign_sequences, screen, Pty};
 use scaas_sdk::account::AddNative;
 use scaas_sdk::op::KeyRef;
-use scaas_sdk::vault::{FileStore, ImportWords};
+use scaas_sdk::vault::ImportWords;
 use scaas_sdk::wallet::{Envelope, Pay, PayBody, PayMeta};
-use scaas_sdk::{Limits, RuntimeChoice, Sdk, SdkConfig};
 use scaas_ua::wallet::SecretBytes;
 use serde_json::json;
 use std::sync::Arc;
@@ -198,20 +199,13 @@ async fn tui_pay_on_anvil() {
     // the fixture's keystore: the repository seed imported into the run's data directory (the TUI's `XDG_DATA_HOME/scaas`)
     // with its EVM key 0; the same pay prepared there for the review's reference (prepared, never signed nor sent)
     let reference = {
-        let sdk = Sdk::open(SdkConfig {
-            chain_profiles: scaas_tui::chain_profiles::parse(&chain_profile)
+        let (up, sdk) = user_profile::default_open(
+            d.path(),
+            scaas_tui::chain_profiles::parse(&chain_profile)
                 .map_err(|r| r.code)
                 .unwrap(),
-            store: FileStore::new(d.path().join("data").join("scaas")).unwrap(),
-            authenticator: None,
-            rp_id: None,
-            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-            limits: Limits::default(),
-            clock: None,
-            gas_tables: vec![],
-        })
-        .await
-        .unwrap();
+        )
+        .await;
         let seed = sdk
             .vault()
             .import_words(ImportWords {
@@ -261,6 +255,8 @@ async fn tui_pay_on_anvil() {
             .unwrap();
         let fields = p.review();
         let _ = sdk.vault().lock_all().await;
+        drop(sdk);
+        up.lock().await;
         fields
     };
     assert!(!reference.is_empty());
@@ -272,7 +268,7 @@ async fn tui_pay_on_anvil() {
         &[("SCAAS_TUI_TEST_OPS", opsf.to_str().unwrap())],
         d,
     );
-    wait(&p, pty::DEADLINE, "q quit");
+    p.open_with(user_profile::PROFILE_PASS);
     wait(&p, pty::DEADLINE, "> locked");
     key(&mut p, b"\r");
     wait(&p, pty::DEADLINE, "The seed's vault passphrase");

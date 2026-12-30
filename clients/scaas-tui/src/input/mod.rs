@@ -74,6 +74,9 @@ pub enum Action {
     /// the payer picker (CLI-TUI-0013): on a form's payer field, the previous or next native EVM account of the seed
     PrevPayer,
     NextPayer,
+    /// the user profile (CLI-UPR-0016): lock it and choose another, on every screen; in the picker, a hidden one's prompt
+    UserProfile,
+    OtherProfile,
 }
 
 impl Action {
@@ -101,6 +104,8 @@ impl Action {
             Action::Import => "import",
             Action::Lock => "lock",
             Action::Hidden => "hidden set",
+            Action::UserProfile => "lock user profile",
+            Action::OtherProfile => "another profile",
             Action::Remove => "remove",
             Action::Receive => "receive",
             Action::Chain => "chain",
@@ -135,6 +140,8 @@ impl Action {
             Action::Lock => "vault lock",
             Action::LockAll => "vault lock-all",
             Action::Hidden => "vault open-hidden",
+            Action::UserProfile => "profile",
+            Action::OtherProfile => "profile open-hidden",
             Action::Remove => "vault remove",
             Action::Send => "wallet prepare-transfer",
             Action::Pay => "wallet prepare-pay",
@@ -260,6 +267,8 @@ pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Char('-'), NONE)], "-", Action::VoteDown),
     b(&[Chord(K::Char('0'), NONE)], "0", Action::VoteWithdraw),
     b(&[Chord(K::Char('L'), NONE)], "L", Action::LockAll),
+    b(&[Chord(K::Char('U'), NONE)], "U", Action::UserProfile),
+    b(&[Chord(K::Char('a'), NONE)], "a", Action::OtherProfile),
     b(&[Chord(K::Char('q'), NONE)], "q", Action::Quit),
 ];
 

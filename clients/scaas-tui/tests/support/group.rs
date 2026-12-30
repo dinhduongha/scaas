@@ -4,10 +4,10 @@
 //! accounts `0..n` registered with a KEM key, `mldsa65`, then the chain reloaded under `--enable-tx-gas-limit`; or the local
 //! Nethermind copy when `PQCHAT_CHAIN_RPC` names it, the fixture's own switch) and one Synapse (`pqchat-core`'s
 //! `tests/e2e/matrix.rs`: Docker, `--memory 1g --cpus 1`, the image pinned by digest, removed on drop), users `u0..un`
-//! registered. Each instance is the real binary on its own pseudo-terminal with its own data directory (its own user profile
-//! with T15): the repository seed imported there under the instance's own passphrase (a random canary), the UA of its
+//! registered. Each instance is the real binary on its own pseudo-terminal with its own data directory (its own user profile,
+//! opened by its passphrase): the repository seed imported there under the instance's own passphrase (a random canary), the UA of its
 //! account and the seed's native EVM key 0 (the funded payer) listed, the chain profile file naming the world's registry and
-//! factory. The test module declares `chain`, `synapse` and `pty` (by `#[path]`) beside this one. Local only.
+//! factory. The test module declares `chain`, `synapse`, `pty` and `user_profile` (by `#[path]`) beside this one. Local only.
 #![allow(
     dead_code,
     clippy::unwrap_used,
@@ -19,10 +19,10 @@
 use crate::chain::{local, Local, KIND, REPO};
 use crate::pty::{self, dirs, screen, Pty};
 use crate::synapse::Synapse;
+use crate::user_profile;
 use pqchat_core::session::Me;
 use scaas_sdk::account::{AddNative, AddUa};
-use scaas_sdk::vault::{FileStore, ImportWords};
-use scaas_sdk::{Limits, RuntimeChoice, Sdk, SdkConfig};
+use scaas_sdk::vault::ImportWords;
 use scaas_ua::wallet::SecretBytes;
 use serde_json::json;
 use std::sync::Arc;
@@ -140,20 +140,13 @@ impl World {
         let file = d.path().join("chain profiles.json");
         std::fs::write(&file, chain_profiles).unwrap();
         {
-            let sdk = Sdk::open(SdkConfig {
-                chain_profiles: scaas_tui::chain_profiles::parse(chain_profiles)
+            let (up, sdk) = user_profile::default_open(
+                d.path(),
+                scaas_tui::chain_profiles::parse(chain_profiles)
                     .map_err(|r| r.code)
                     .unwrap(),
-                store: FileStore::new(d.path().join("data").join("scaas")).unwrap(),
-                authenticator: None,
-                rp_id: None,
-                runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-                limits: Limits::default(),
-                clock: None,
-                gas_tables: vec![],
-            })
-            .await
-            .unwrap();
+            )
+            .await;
             let seed = sdk
                 .vault()
                 .import_words(ImportWords {
@@ -202,8 +195,11 @@ impl World {
                 .await
                 .unwrap();
             let _ = sdk.vault().lock_all().await;
+            drop(sdk);
+            up.lock().await;
         }
-        let p = Pty::spawn(&["--chain-profiles", file.to_str().unwrap()], &[], d);
+        let mut p = Pty::spawn(&["--chain-profiles", file.to_str().unwrap()], &[], d);
+        p.open_with(user_profile::PROFILE_PASS);
         Instance {
             p,
             pass,

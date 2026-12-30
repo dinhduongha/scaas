@@ -10,10 +10,10 @@ use crate::input::secret::Sec;
 use crate::vm::chat::{Session, DEVICE};
 use pqchat_core::PqChat;
 use scaas_matrix::{Login, MatrixClient, MatrixError, Options, RoomFilter, RoomRow, StoreKey};
-use scaas_sdk::app_core::{AppCore, AppDesc, AppKeyUsage, AppNonce};
 use scaas_sdk::op::KeyRef;
-use scaas_sdk::Sdk;
-use std::path::{Path, PathBuf};
+use scaas_sdk::user_profile::MatrixStore;
+use scaas_sdk::SdkError;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 type R<T> = Result<T, &'static str>;
@@ -27,12 +27,6 @@ pub fn c(e: MatrixError) -> &'static str {
     }
 }
 
-/// The temporary store key's scope (its own app id and label prefix; T15 removes it with the function below).
-const APP_ID: &str = "0x73636161732d747569206d61747269782073746f7265206b6579202874656d70";
-const LABEL: &str = "scaas-tui/v1/matrix-store/";
-/// The sealed item's name in a UA's Matrix directory.
-const SEALED: &str = "store-key.sealed";
-
 /// What an open reports: the Matrix user, the PqChat rooms `pqchat-core` told the transport of.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Opened {
@@ -40,10 +34,10 @@ pub struct Opened {
     pub bound: usize,
 }
 
-/// The Matrix client of this process and where its profiles live.
+/// The Matrix client of this process and where its stores live: the open user profile's Matrix store, a directory a UA under
+/// one key (CLI-UPR-0029).
 pub struct Matrix {
-    core: Arc<AppCore>,
-    base: PathBuf,
+    store: Arc<dyn Fn() -> Result<MatrixStore, SdkError> + Send + Sync>,
     client: Mutex<Option<Arc<MatrixClient>>>,
     pump: Mutex<Option<tokio::task::JoinHandle<()>>>,
     /// the UA whose client is open (its key and UA): whose PqChat sessions the list shows (plan B2)
@@ -54,107 +48,35 @@ fn lk<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The Matrix store key, TEMPORARY (owner G7): 32 random bytes kept as a sealed item in the TUI's data directory, sealed by
-/// the SDK under a key derived from the UA's app root (`AppCore::app_root_key`, `derive`, `seal` / `open`), so it opens only
-/// with the seed unlocked. T15 replaces this one function with the user profile's sealed item (CLI-UPR, CLI-MTX-0003); nothing
-/// else in the TUI knows where the key comes from.
-pub fn matrix_store_key_temporary(core: &AppCore, account: &KeyRef, dir: &Path) -> R<StoreKey> {
-    let mut raw = store_key_raw(core, account, dir)?;
-    Ok(StoreKey::from_bytes(&mut raw))
-}
-
-/// The temporary store key's 32 bytes (read from its sealed item, or made and sealed on the first open).
-fn store_key_raw(core: &AppCore, account: &KeyRef, dir: &Path) -> R<zeroize::Zeroizing<[u8; 32]>> {
-    let KeyRef::Ua { seed, .. } = account else {
-        return Err("Argument");
-    };
-    let sdk = |e: scaas_sdk::SdkError| e.code();
-    let root = core.app_root_key(account.clone()).map_err(sdk)?;
-    let k = core
-        .derive(
-            vec![root],
-            vec![],
-            format!("{LABEL}key").into_bytes(),
-            vec![],
-            AppKeyUsage::Data,
-            false,
-        )
-        .map_err(sdk)?;
-    let aad = LABEL.as_bytes().to_vec();
-    let file = dir.join(SEALED);
-    let mut raw = zeroize::Zeroizing::new([0u8; 32]);
-    match std::fs::read(&file) {
-        Ok(ct) => {
-            let pt = core.open(k, AppNonce::Random, aad, ct).map_err(sdk)?;
-            pt.with(|b| {
-                (b.len() == 32)
-                    .then(|| raw.copy_from_slice(b))
-                    .ok_or("MatrixStore")
-            })?;
-        }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            let fresh = zeroize::Zeroizing::new(core.random_bytes(seed, 32).map_err(sdk)?);
-            if fresh.len() != 32 {
-                return Err("MatrixStore");
-            }
-            raw.copy_from_slice(&fresh);
-            let ct = core
-                .seal(k, AppNonce::Random, aad, fresh.to_vec())
-                .map_err(sdk)?;
-            write_private(dir, &file, &ct)?;
-        }
-        Err(_) => return Err("MatrixStore"),
-    }
-    Ok(raw)
-}
-
-/// `bytes` written to `file` (mode 0600 in a 0700 directory), whole or not at all.
-fn write_private(dir: &Path, file: &Path, bytes: &[u8]) -> R<()> {
-    use std::io::Write;
-    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-    let bad = |_| "MatrixStore";
-    std::fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(dir)
-        .map_err(bad)?;
-    let tmp = dir.join(format!("{SEALED}.new"));
-    let mut f = std::fs::File::options()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .mode(0o600)
-        .open(&tmp)
-        .map_err(bad)?;
-    f.write_all(bytes).and_then(|_| f.sync_all()).map_err(bad)?;
-    std::fs::rename(&tmp, file).map_err(bad)
-}
-
 impl Matrix {
-    /// The Matrix client holder over `sdk`; each UA's profile directory under `base`.
-    pub fn new(sdk: &Arc<Sdk>, base: PathBuf) -> R<Matrix> {
-        let core = AppCore::new(
-            sdk.clone(),
-            AppDesc {
-                app_id: Some(APP_ID.into()),
-                name: "scaas-tui Matrix store key (temporary)".into(),
-                class: None,
-                labels: vec![LABEL.into()],
-            },
-        )
-        .map_err(|e| e.code())?;
-        Ok(Matrix {
-            core,
-            base,
+    /// The Matrix client holder over the open user profile's Matrix store: `UserProfile::matrix_store`, which blocks.
+    pub fn new(
+        store: impl Fn() -> Result<MatrixStore, SdkError> + Send + Sync + 'static,
+    ) -> Matrix {
+        Matrix {
+            store: Arc::new(store),
             client: Mutex::new(None),
             pump: Mutex::new(None),
             me: Mutex::new(None),
-        })
+        }
     }
 
-    /// A UA's Matrix profile directory.
-    pub fn dir(&self, ua: &str) -> PathBuf {
-        self.base.join(ua.to_ascii_lowercase())
+    /// `ua`'s directory in the user profile's Matrix store (made `0700`), and the store's key.
+    async fn store(&self, ua: &str) -> R<(PathBuf, StoreKey)> {
+        use std::os::unix::fs::DirBuilderExt;
+        let (get, ua) = (self.store.clone(), ua.to_ascii_lowercase());
+        tokio::task::spawn_blocking(move || {
+            let mut s = get().map_err(|e| e.code())?;
+            let dir = s.dir.join(ua);
+            std::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(&dir)
+                .map_err(|_| "MatrixStore")?;
+            Ok((dir, StoreKey::from_bytes(&mut s.key)))
+        })
+        .await
+        .map_err(|_| "MatrixInternal")?
     }
 
     pub fn client(&self) -> R<Arc<MatrixClient>> {
@@ -173,10 +95,9 @@ impl Matrix {
         updates: impl Fn(scaas_matrix::Update) + Send + 'static,
     ) -> R<Opened> {
         self.close(pq).await;
-        let dir = self.dir(ua);
-        let key = || matrix_store_key_temporary(&self.core, account, &dir);
+        let (dir, key) = self.store(ua).await?;
         let opts = Options { hidden: false };
-        let restored = MatrixClient::restore(&dir, key()?, opts).await;
+        let restored = MatrixClient::restore(&dir, key, opts).await;
         let client = match (restored, login) {
             (Ok(m), _) => m,
             (Err(e), None) => return Err(c(e)),
@@ -197,7 +118,8 @@ impl Matrix {
                     password: &pw,
                     device_name: DEVICE,
                 };
-                MatrixClient::login_password(&dir, Some(key()?), opts, login)
+                let (dir, key) = self.store(ua).await?;
+                MatrixClient::login_password(&dir, Some(key), opts, login)
                     .await
                     .map_err(c)?
             }
@@ -303,20 +225,19 @@ pub async fn sas(
 }
 
 /// Test hook (feature `test-hooks`, never a release): a sealed session written into `ua`'s profile directory as a password
-/// login seals it (`scaas-matrix`'s `testing::seed_session`), under this TUI's store key, so a test opens a client offline.
+/// login seals it (`scaas-matrix`'s `testing::seed_session`), under the user profile's store key, so a test opens a client offline.
 #[cfg(feature = "test-hooks")]
 impl Matrix {
     pub async fn seed_session_for_test(
         &self,
-        account: &KeyRef,
         ua: &str,
         homeserver: &str,
         user: &str,
         device: &str,
         token: &str,
     ) -> R<()> {
-        let dir = self.dir(ua);
-        let mut raw = store_key_raw(&self.core, account, &dir)?;
+        let (dir, _) = self.store(ua).await?;
+        let mut raw = (self.store)().map_err(|e| e.code())?.key;
         scaas_matrix::testing::seed_session(&dir, &mut raw, homeserver, user, device, token)
             .await
             .map_err(c)

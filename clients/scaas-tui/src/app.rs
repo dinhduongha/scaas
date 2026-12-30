@@ -35,6 +35,7 @@ use std::time::{Duration, Instant};
 #[cfg(feature = "pqchat")]
 mod chat;
 mod registration;
+mod user_profile;
 #[cfg(feature = "pqchat")]
 pub use chat::MatrixLogin;
 #[cfg(feature = "pqchat")]
@@ -49,6 +50,8 @@ pub enum Exit {
     Quit,
     /// `Internal` from the SDK (CLI-TUI-0010): lock all, restore, exit non-zero
     Internal,
+    /// the user profile locked (CLI-UPR-0016): the session goes on at the picker with a new App
+    Switch,
 }
 
 /// What the App asks of the event loop and the [`crate::runner::Runner`]; named after the CLI's subcommands. `Debug` prints
@@ -56,6 +59,21 @@ pub enum Exit {
 #[derive(Clone, PartialEq, Eq)]
 pub enum Cmd {
     Exit(Exit),
+    /// the event loop's user-profile calls (`crate::user_profile`): the visible ones, one opened, a hidden one opened, the open one
+    /// protected (`seeds`: the migrated count shown)
+    ProfileList,
+    ProfileOpen {
+        id: String,
+        passphrase: Option<Sec>,
+    },
+    ProfileOpenHidden {
+        name: Sec,
+        passphrase: Sec,
+    },
+    ProfileProtect {
+        passphrase: Sec,
+        seeds: Option<u32>,
+    },
     /// the event loop: the cells overwritten with spaces in two full frames, the cursor homed, the next frame drawn in full
     /// (CLI-TUI-0016: leaving a secret screen, a lock)
     Overwrite,
@@ -378,7 +396,12 @@ pub enum Cmd {
 impl Cmd {
     pub fn name(&self) -> &'static str {
         match self {
+            Cmd::Exit(Exit::Switch) => "profile lock",
             Cmd::Exit(_) => "exit",
+            Cmd::ProfileList => "profile list",
+            Cmd::ProfileOpen { .. } => "profile open",
+            Cmd::ProfileOpenHidden { .. } => "profile open-hidden",
+            Cmd::ProfileProtect { .. } => "profile set-passphrase",
             Cmd::Overwrite => "overwrite",
             Cmd::Purge => "purge",
             Cmd::VaultSeeds => "vault seeds",
@@ -482,7 +505,14 @@ impl Cmd {
     pub fn local(&self) -> bool {
         matches!(
             self,
-            Cmd::Exit(_) | Cmd::Overwrite | Cmd::Purge | Cmd::Copy(_)
+            Cmd::Exit(_)
+                | Cmd::Overwrite
+                | Cmd::Purge
+                | Cmd::Copy(_)
+                | Cmd::ProfileList
+                | Cmd::ProfileOpen { .. }
+                | Cmd::ProfileOpenHidden { .. }
+                | Cmd::ProfileProtect { .. }
         )
     }
 }
@@ -499,6 +529,10 @@ type R<T> = Result<T, &'static str>;
 #[derive(Clone, PartialEq, Eq)]
 pub enum Msg {
     Failed(&'static str),
+    /// the user profiles (`crate::user_profile`): the visible ones, one open, the open one protected
+    UserProfiles(R<Vec<crate::vm::user_profile::Row>>),
+    ProfileOpened(R<Box<crate::vm::user_profile::Open>>),
+    ProfileProtected(R<Box<crate::vm::user_profile::Open>>),
     Seeds(R<Vec<SeedInfo>>),
     Generated(R<SeedInfo>),
     Imported(R<SeedInfo>),
@@ -730,6 +764,8 @@ impl Msg {
         }
         match self {
             Msg::Failed(c) => Some(c),
+            Msg::UserProfiles(r) => e(r),
+            Msg::ProfileOpened(r) | Msg::ProfileProtected(r) => e(r),
             Msg::Seeds(r) => e(r),
             Msg::Generated(r) | Msg::Imported(r) => e(r),
             Msg::Unlocked(_, r) | Msg::Removed(r) | Msg::Confirmed(r) => e(r),
@@ -797,6 +833,9 @@ impl Msg {
     fn name(&self) -> &'static str {
         match self {
             Msg::Failed(_) => "Failed",
+            Msg::UserProfiles(_) => "UserProfiles",
+            Msg::ProfileOpened(_) => "ProfileOpened",
+            Msg::ProfileProtected(_) => "ProfileProtected",
             Msg::Seeds(_) => "Seeds",
             Msg::Generated(_) => "Generated",
             Msg::Imported(_) => "Imported",
@@ -945,6 +984,10 @@ pub struct App {
     pub writes: usize,
     /// quit or hang-up asked: waiting for the signed rows, until the deadline (set at the next tick)
     pub quitting: Option<Option<Duration>>,
+    /// what the wait ends in: the exit, or the user profile's lock
+    leaving: Option<Exit>,
+    /// the user profile: the picker, and the open one (CLI-UPR-0016)
+    pub user_profile: crate::vm::user_profile::Picker,
     /// the quit wait, shorter only through the test hooks (`None`: [`QUIT_WAIT`])
     pub quit_wait: Option<Duration>,
     /// the next follow of the rows in flight, on the idle clock
@@ -985,6 +1028,9 @@ impl App {
 
     /// The commands at the start of a session.
     pub fn start(&self) -> Vec<Cmd> {
+        if self.user_profile.picking {
+            return vec![Cmd::ProfileList];
+        }
         vec![Cmd::VaultSeeds]
     }
 
@@ -1004,8 +1050,14 @@ impl App {
     /// Quit or hang-up (CLI-TUI-0009): at once when no signed row waits for its send, else after the wait (said on screen,
     /// at most [`QUIT_WAIT`]); the exit locks every seed.
     pub fn quit(&mut self) -> Vec<Cmd> {
+        self.leave(Exit::Quit)
+    }
+
+    /// [`App::quit`], or the user profile's lock: the same wait.
+    fn leave(&mut self, how: Exit) -> Vec<Cmd> {
+        self.leaving = Some(how);
         if self.waits() == 0 {
-            return vec![Cmd::Exit(Exit::Quit)];
+            return vec![Cmd::Exit(how)];
         }
         self.quitting.get_or_insert(None);
         vec![]
@@ -1014,16 +1066,17 @@ impl App {
     /// The quit's wait over (`now`: a tick on the idle clock, which also starts the deadline): the exit.
     fn quit_check(&mut self, now: Option<Duration>) -> Vec<Cmd> {
         let wait = self.quit_wait.unwrap_or(QUIT_WAIT);
+        let how = self.leaving.unwrap_or(Exit::Quit);
         let Some(end) = self.quitting.as_mut() else {
             return vec![];
         };
         if let Some(now) = now {
             if now >= *end.get_or_insert(now + wait) {
-                return vec![Cmd::Exit(Exit::Quit)];
+                return vec![Cmd::Exit(how)];
             }
         }
         if self.waits() == 0 {
-            return vec![Cmd::Exit(Exit::Quit)];
+            return vec![Cmd::Exit(how)];
         }
         vec![]
     }
@@ -1063,6 +1116,9 @@ impl App {
 
     /// The current screen's actions, without an overlay.
     fn screen_actions(&self) -> Vec<Action> {
+        if self.user_profile.picking {
+            return self.user_profile.actions();
+        }
         let mut v = match self.screen {
             Screen::Seeds => self.seeds.actions(),
             Screen::Accounts => self.accounts.actions(&self.seeds),
@@ -1085,8 +1141,11 @@ impl App {
             Action::PrevScreen,
             Action::Help,
             Action::LockAll,
-            Action::Quit,
         ]);
+        if self.user_profile.open.is_some() {
+            v.push(Action::UserProfile);
+        }
+        v.push(Action::Quit);
         v
     }
 
@@ -1366,8 +1425,12 @@ impl App {
         if self.dialog.is_some() && !self.help {
             return self.act_dialog(a);
         }
+        if self.user_profile.picking && !self.help && a != Action::Help {
+            return self.act_picker(a);
+        }
         if !self.help {
             match a {
+                Action::UserProfile => return self.switch(),
                 Action::Palette => {
                     self.palette = Some(Palette::default());
                     return vec![];
@@ -1432,8 +1495,8 @@ impl App {
             Action::Back => self.help = false,
             Action::LockAll => return self.lock_all(),
             Action::Quit => return self.quit(),
-            Action::Generate => self.dialog = Some(Dialog::Form(Form::generate())),
-            Action::Import => self.dialog = Some(Dialog::Form(Form::import())),
+            Action::Generate => self.secret_form(Form::generate()),
+            Action::Import => self.secret_form(Form::import()),
             Action::Open => self.dialog = open(Form::unlock),
             Action::Hidden => self.dialog = open(Form::hidden),
             Action::Remove => self.dialog = open(Form::remove),
@@ -1448,6 +1511,8 @@ impl App {
             | Action::Delete
             | Action::PrevPayer
             | Action::NextPayer
+            | Action::UserProfile
+            | Action::OtherProfile
             | Action::Receive
             | Action::Chain
             | Action::Search
@@ -2238,6 +2303,10 @@ impl App {
 
     fn act_form(&mut self, a: Action) -> Vec<Cmd> {
         if a == Action::Back {
+            // nothing works before this user profile's passphrase: leaving its form locks it
+            if self.sealed_first() && self.form().is_some() {
+                return self.switch();
+            }
             return match self.form() {
                 Some(_) => self.close(),
                 None => vec![],
@@ -2285,6 +2354,9 @@ impl App {
 
     /// The form's last Enter.
     fn submit(&mut self) -> Vec<Cmd> {
+        if let Some(out) = self.profile_submit() {
+            return out;
+        }
         // plan T14 part C: a topics form (a list chosen, or a write and its payer)
         #[cfg(feature = "pqchat")]
         if let Some(out) = self.topics_submit() {
@@ -2339,6 +2411,8 @@ impl App {
                     return vec![];
                 }
             },
+            // `profile_submit` took them
+            Kind::ProfileOpen | Kind::ProfileHidden | Kind::ProfileProtect => return vec![],
             Kind::Unlock => match f.fields.first_mut().map(|x| x.take()) {
                 Some(Ok(passphrase)) => Cmd::VaultUnlock { seed, passphrase },
                 _ => return vec![],
@@ -2452,6 +2526,12 @@ impl App {
         if m.code() == Some("Internal") {
             return vec![Cmd::Exit(Exit::Internal)];
         }
+        let m = match m {
+            Msg::UserProfiles(r) => return self.profiles_listed(r),
+            Msg::ProfileOpened(r) => return self.profile_opened(r),
+            Msg::ProfileProtected(r) => return self.profile_protected(r),
+            m => m,
+        };
         #[cfg(feature = "pqvault")]
         let m = match self.vault_msg(m) {
             Ok(out) => return out,
@@ -3039,12 +3119,12 @@ impl App {
             E::ZetherAnonNoteChanged { .. } => vec![],
             #[cfg(feature = "pqz")]
             E::PqzAnonNoteChanged { .. } => vec![],
-            // the user profiles' store (CLI-UPR, plan T15): the TUI opens no user profile yet; the seeds read again, as for
-            // the keystore's
+            // the user profile's store (CLI-UPR-0022): said, and the seeds read again, as for the keystore's
             E::ProfileIndexMismatch
             | E::ProfileRollback
             | E::ProfileDamaged
             | E::ProfileKeychainStale => {
+                self.seeds.note = crate::user_profile::event_code(e).map(Note::Said);
                 vec![Cmd::VaultSeeds]
             }
         }
@@ -3084,12 +3164,15 @@ impl App {
         self.screen = Screen::Seeds;
         self.accounts.view = View::List;
         self.accounts.search.active = false;
+        if self.sealed_first() {
+            self.dialog = self.sealing_form();
+        }
     }
 
     /// After `SIGCONT`: the seed list, and the idle deadline checked at `now` (the clock may have run past it while stopped).
     pub fn cont(&mut self, now: Duration) -> Vec<Cmd> {
         self.suspend();
-        let mut out = vec![Cmd::VaultSeeds];
+        let mut out = self.start();
         out.extend(self.tick(now));
         out
     }
@@ -3171,10 +3254,16 @@ impl App {
             .map(|b| ui::line(b, self.look.ascii))
             .collect();
         f.render_widget(Paragraph::new(lines), banner);
-        f.render_widget(Paragraph::new(layout::tabs(self.screen, self.look)), tabs);
+        let line = match self.user_profile.picking {
+            true => layout::name(self.look),
+            false => layout::tabs(self.screen, self.look),
+        };
+        f.render_widget(Paragraph::new(line), tabs);
         let review = self.review();
         let title = match (review, self.quitting) {
+            (_, Some(_)) if self.leaving == Some(Exit::Switch) => "Locking the user profile",
             (_, Some(_)) => "Quitting",
+            _ if self.user_profile.picking => "User profiles",
             (Some(r), _) if r.resend.is_some() => "Resend",
             (Some(_), _) => "Review",
             (None, _) => self.screen.title(),
@@ -3182,6 +3271,11 @@ impl App {
         let block = Block::bordered()
             .border_set(self.look.border())
             .title(format!(" {title} "));
+        // the open user profile, a hidden one never by its name (CLI-UPR-0016)
+        let block = match &self.user_profile.open {
+            Some(o) => block.title_bottom(format!(" {} ", o.shown(self.look.ascii))),
+            None => block,
+        };
         let inner = block.inner(main);
         f.render_widget(block, main);
         if self.quitting.is_some() {
@@ -3218,6 +3312,9 @@ impl App {
             (Screen::Seeds, Some(dialog)) => {
                 let warn = self.remote || !self.alt_confirmed;
                 ui::backup::dialog(f, inner, dialog, &self.seeds, warn, self.look)
+            }
+            (Screen::Seeds, None) if self.user_profile.picking => {
+                ui::user_profile::picker(f, inner, &self.user_profile, self.look)
             }
             (Screen::Seeds, None) => ui::seeds::list(f, inner, &self.seeds, self.look),
             #[cfg(any(feature = "zether", feature = "pqz"))]

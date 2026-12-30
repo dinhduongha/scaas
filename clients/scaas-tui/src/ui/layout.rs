@@ -46,12 +46,17 @@ pub fn wrap(s: &str, width: usize) -> Vec<&str> {
     out
 }
 
-/// The tab line: the current screen in brackets (a mark, not only a colour).
-pub fn tabs(current: Screen, look: Look) -> Line<'static> {
-    let mut spans = vec![Span::styled(
+/// The first line without the screens (no user profile is open).
+pub fn name(look: Look) -> Line<'static> {
+    Line::from(Span::styled(
         "scaas-tui ",
         look.style(Style::new().add_modifier(Modifier::BOLD)),
-    )];
+    ))
+}
+
+/// The tab line: the current screen in brackets (a mark, not only a colour).
+pub fn tabs(current: Screen, look: Look) -> Line<'static> {
+    let mut spans = name(look).spans;
     for s in Screen::ALL {
         spans.push(if s == current {
             Span::styled(

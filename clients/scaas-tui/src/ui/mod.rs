@@ -22,6 +22,7 @@ pub mod settings;
 pub mod text;
 #[cfg(feature = "pqchat")]
 pub mod topics;
+pub mod user_profile;
 #[cfg(feature = "pqvault")]
 pub mod vault;
 
