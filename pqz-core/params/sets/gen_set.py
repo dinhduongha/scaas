@@ -2148,8 +2148,8 @@ def bind(name):
     """problems binding the set's committed records to its specs (review 3w u5-3): each codegen header's comment block to
     its spec (q, m1, exact-l2 dimensions and bounds, nbin, the approximate bound Bprime, MLWE dimension = kmlwe_min, MSIS
     root Hermite factor <= pqz_delta) and every log2stdev < 24 (review 3w u1-2: from 24 the Gaussian sampler gives one
-    value for all coefficients), its proof size under the limit of its id; e-s1.txt's `=>` lines to set.toml and the headers (kmsis, m2, D, gamma, lambda, proof
-    size; every beta >= 450); codegen.txt's sizes and sha256 prefixes to the headers"""
+    value for all coefficients), its proof size under the limit of its id; e-s1.txt's `=>` lines to set.toml and the headers
+    (kmsis, m2, D, gamma, lambda, proof size; every beta >= 450); codegen.txt's sizes and sha256 prefixes to the headers"""
     t, d, out = load(name), os.path.join(HERE, name), []
     sp, hs = specs(name), {}
     rd = lambda f: open(os.path.join(d, f), encoding="utf-8").read() if os.path.exists(os.path.join(d, f)) else ""  # noqa: E731
