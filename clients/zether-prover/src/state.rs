@@ -65,6 +65,13 @@
 //!   when it has an envelope. `poolTaxed`: the reader's own leg, or none ([`Prepared::pool_taxed`] holds the public record alone);
 //!   `poolTaxedCopies`: the auditor's copy of every leg, `modes` and `auditorKeyWords` as above.
 //!
+//! - every entry (SAU-0038): `entrySecondAuditor` and `entrySecondAuditorMeta`, the two second-auditor words of its reference
+//!   ([`crate::aud2_state`]), are required inputs of every reader above, zero when absent on chain. With the UA word non-zero the
+//!   entry's words are those of the mappings its `form` names: `entryWords`, `entryPtr` and `memoWords` of
+//!   `secondAuditorRecords`, `secondAuditorPtrs` and `secondAuditorMemos`, `creditWords` of `poolCreditsSecondAuditor` or
+//!   `poolTaxCreditsSecondAuditor`, the six `taxWords` of `poolTaxRecordsSecondAuditor`; a taxed payment from the balance keeps its
+//!   sender in `taxWords` and its tax record in `secondTaxWords`; a received transfer or hidden payout has `payIdWords`.
+//!
 //! UNAUDITED.
 
 use rand_core::{CryptoRng, RngCore};
@@ -73,6 +80,9 @@ use serde_json::{json, Map, Value};
 use crate::api::{
     bsgs_bits, bsgs_params, ct_json, hx, open_memo_with, opt_fixed, prove_burn_with,
     prove_transfer_multi_with, prove_transfer_with, recover_transfer_with,
+};
+use crate::aud2_state::{
+    self, second, Form, Second, SecondRead, POOL_SECOND_LAYOUT, SECOND, SECOND_LAYOUT, SECOND_READ,
 };
 use crate::bulletproofs::Gens;
 use crate::curve::{
@@ -86,9 +96,9 @@ use crate::tax::MAX_TAX_CLASS;
 use crate::tax_build::{PayRef, Role, ENVELOPE_LEN};
 use crate::tax_state::{self, TaxedCredit, TaxedEntry, TokenAt};
 
-type R<T> = Result<T, String>;
-type B = Bls12381;
-type W = [u8; 32];
+pub(crate) type R<T> = Result<T, String>;
+pub(crate) type B = Bls12381;
+pub(crate) type W = [u8; 32];
 
 /// The namespace root of `scaas.zether` (`keccak256(abi.encode(uint256(keccak256("scaas.zether")) - 1)) & ~0xff`).
 pub const ROOT: W = [
@@ -243,6 +253,8 @@ pub const COMMANDS: &[&str] = &[
     "poolTaxed",
     "poolTaxedCopies",
     "auditorRead",
+    "secondAuditorRead",
+    "secondAuditorDisclose",
 ];
 
 const LOC: &[&str] = &[
@@ -306,6 +318,12 @@ const WORDS: &[&str] = &[
     "envelopeBlob",
     "kemPkPayee",
     "kemPkTax",
+    "entrySecondAuditor",
+    "entrySecondAuditorMeta",
+    "secondTaxWords",
+    "payIdWords",
+    "listWords",
+    "entryRef",
 ];
 /// The words of an entry's auditor key (CTR-ZTH-0095, ABS-0008): the token's epoch and list bit, the entry's two words, the
 /// key they name.
@@ -318,11 +336,20 @@ const AUDITOR: &[&str] = &[
 /// A payment's auditor (ABS-0001): its key, its UA and the check flag.
 const NAMED: &[&str] = &["yAud", "auditorUA", "auditorCheck"];
 
+/// `cmd` reads an entry of the chain, so it requires the entry's two second-auditor words (SAU-0038).
+fn reads_an_entry(cmd: &str) -> bool {
+    let debit = cmd.starts_with("prove") || cmd.ends_with("alance");
+    COMMANDS.contains(&cmd) && !debit
+}
+
 /// The allow-list of `cmd`'s fields: never `key`, a ciphertext (`acc`, `ct`, `pending`), an entry, a memo, a payload or a
 /// state field the words give (`accSeq`, a leg's points).
 pub fn allowed(cmd: &str, field: &str) -> bool {
     let has = |l: &[&str]| l.contains(&field);
     let debit = |l: &[&str]| has(LOC) || has(ACCT) || has(DEBIT) || has(BSGS) || has(l);
+    if SECOND.contains(&field) {
+        return reads_an_entry(cmd);
+    }
     match cmd {
         "balance" | "pendingBalance" => has(LOC) || has(ACCT) || has(BSGS),
         // the bounds are a debit's ([`debit`]): the box alone answers the command itself
@@ -345,6 +372,7 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
         "taxedSent" => {
             allowed("recoverTransfer", field)
                 || has(&["taxWords", "envelopeBlob", "kemPkPayee", "kemPkTax"])
+                || field == "secondTaxWords"
         }
         "receivedCredit" => {
             has(LOC)
@@ -352,6 +380,7 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
                 || has(&["pendingSeq", "indexWords", "shieldWords"])
                 || has(&["taxWords", "nullifierWords", "envelopeBlob", "spend"])
                 || has(&["entryWords", "entryPtr", "blob", "memoWords"])
+                || has(&["secondTaxWords", "payIdWords"])
         }
         "poolTaxed" => {
             has(LOC)
@@ -365,11 +394,19 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
                 || has(&["nf", "creditWords", "blob", "taxWords", "envelopeBlob"])
                 || has(&["modes", "auditorKeyWords"])
         }
-        "auditorRead" => has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR) || field == "taxWords",
+        "auditorRead" => {
+            has(LOC)
+                || has(ENTRY)
+                || has(BSGS)
+                || has(AUDITOR)
+                || has(&["taxWords", "secondTaxWords"])
+        }
+        "secondAuditorRead" => has(LOC) || has(BSGS) || has(SECOND_READ) || field == "entryRef",
+        "secondAuditorDisclose" => allowed("secondAuditorRead", field) || field == "index",
         "openDisclosure" => {
             has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR) || has(&["kind", "index"])
         }
-        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob"]),
+        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob", "payIdWords"]),
         "poolDeposit" => {
             has(LOC)
                 || has(BSGS)
@@ -422,7 +459,7 @@ fn word(x: &Value) -> R<W> {
         .map_err(|_| "a word is 32 bytes".to_string())
 }
 
-fn wordf(v: &Value, k: &str) -> R<W> {
+pub(crate) fn wordf(v: &Value, k: &str) -> R<W> {
     word(get(v, k)?)
 }
 
@@ -432,7 +469,7 @@ fn u64f(v: &Value, k: &str) -> R<u64> {
         .ok_or_else(|| format!("`{k}` must be a u64"))
 }
 
-fn slot_words(v: &Value, k: &str) -> R<Vec<(W, W)>> {
+pub(crate) fn slot_words(v: &Value, k: &str) -> R<Vec<(W, W)>> {
     get(v, k)?
         .as_array()
         .ok_or_else(|| format!("`{k}` must be [{{slot, word}}]"))?
@@ -447,7 +484,7 @@ fn slot_words(v: &Value, k: &str) -> R<Vec<(W, W)>> {
 }
 
 /// `a + i` (mod 2^256), big-endian.
-fn add(a: &W, i: u64) -> W {
+pub(crate) fn add(a: &W, i: u64) -> W {
     let mut o = *a;
     let mut carry = u128::from(i);
     for b in o.iter_mut().rev() {
@@ -463,18 +500,19 @@ fn lay(label: &str) -> R<(u64, u64, usize, usize)> {
     LAYOUT
         .iter()
         .chain(TAX_LAYOUT)
+        .chain(SECOND_LAYOUT)
         .find(|r| r.0 == label)
         .map(|r| (r.1, r.2, r.3, r.4))
         .ok_or_else(|| format!("no layout row {label}"))
 }
 
 /// The namespace slot of `label` (`R + slot`).
-fn ns(label: &str) -> R<W> {
+pub(crate) fn ns(label: &str) -> R<W> {
     Ok(add(&ROOT, lay(label)?.0))
 }
 
 /// `keccak256(key ‖ base)`: a mapping's value slot.
-fn map_slot(key: &W, base: &W) -> W {
+pub(crate) fn map_slot(key: &W, base: &W) -> W {
     keccak256(&[key.as_slice(), base.as_slice()].concat())
 }
 
@@ -631,17 +669,21 @@ pub struct Entry {
     /// `termsVersion`, `minAmtVersion`, `feeFloorsVersion` of the words a taxed payment was proven against (PFS-0011), beside
     /// the record's pointer; zeros for any other entry.
     pub versions: [u16; 3],
+    /// The entry's second auditor, whose form then names `record`'s layout (SAU-0038).
+    pub second: Option<Second>,
 }
 
 impl Entry {
     /// Leg `j`: `(Y_t, C_out, D_out, C_aud, D_aud)` as `ZetherDisclosure._leg` (`D_aud = D_out` on the single format).
     pub fn leg(&self, j: usize) -> R<[G<B>; 5]> {
         let p = point_len::<B>();
-        let stride = if self.single { 4 * p } else { 5 * p };
         if j >= self.m {
             return Err("leg outside the entry".into());
         }
-        let o = 16 + j * stride;
+        let o = match &self.second {
+            Some(s) => 17 + p * s.points(j),
+            None => 16 + j * p * if self.single { 4 } else { 5 },
+        };
         let pt = |k: usize| {
             point(
                 self.record
@@ -657,15 +699,50 @@ impl Entry {
             if self.single { pt(2)? } else { pt(4)? },
         ])
     }
+
+    /// `C_aud2` of leg `j`; `None` where the form gives the second auditor no copy.
+    pub fn second_copy(&self, j: usize) -> R<Option<G<B>>> {
+        let p = point_len::<B>();
+        let Some(s) = self.second.filter(|s| j < s.copies()) else {
+            return Ok(None);
+        };
+        let o = 17 + p * (s.points(j) + 5);
+        point(self.record.get(o..o + p).ok_or("record")?).map(Some)
+    }
+
+    /// The record in the built layout, `salt ‖ (Y_t ‖ C_out ‖ D_out ‖ C_aud ‖ D_aud)_j`, whatever the stored one: what the readers
+    /// that know no second auditor take. Without the state's copy both its points are `O`, as a built record's.
+    pub(crate) fn built_record(&self) -> R<Vec<u8>> {
+        let Some(s) = &self.second else {
+            return Ok(self.record.clone());
+        };
+        let mut out = self.record[..16].to_vec();
+        for j in 0..self.m {
+            let mut l = self.leg(j)?;
+            if !s.state_copy {
+                l[4] = G::<B>::default();
+            }
+            for x in &l {
+                out.extend(crate::curve::encode_point::<B>(x));
+            }
+        }
+        Ok(out)
+    }
 }
 
-fn entry(v: &Value, chain_id: u64, chain_uid: &W, token: &[u8; 20]) -> R<Entry> {
+pub(crate) fn entry(v: &Value, chain_id: u64, chain_uid: &W, token: &[u8; 20]) -> R<Entry> {
     let p = point_len::<B>();
     let from = wordf(v, "fromUA")?;
     let send_counter = u64f(v, "sendCounter")?;
     let entry_ref = schnorr::entry_ref(chain_id, chain_uid, token, &from, send_counter);
+    // the two words first: they name the mappings and the layout (SAU-0038)
+    let second = second(v)?;
+    let [records, memos] = match &second {
+        None => ["entries[V]", "memos[V]"],
+        Some(_) => ["secondAuditorRecords[V]", "secondAuditorMemos[V]"],
+    };
     let inline = bytes_list(
-        &map_slot(&entry_ref, &ns("entries[V]")?),
+        &map_slot(&entry_ref, &ns(records)?),
         &slot_words(v, "entryWords")?,
     )?;
     let ptr_word = wordf(v, "entryPtr")?;
@@ -694,18 +771,22 @@ fn entry(v: &Value, chain_id: u64, chain_uid: &W, token: &[u8; 20]) -> R<Entry> 
             return Err("not an SSTORE2 code".into());
         }
         let memo = bytes_list(
-            &map_slot(&entry_ref, &ns("memos[V]")?),
+            &map_slot(&entry_ref, &ns(memos)?),
             &slot_words(v, "memoWords")?,
         )?;
         (r.to_vec(), Some(memo))
     };
-    let single = record.len() == 16 + 4 * p;
-    let m = if single {
-        1
-    } else {
-        record.len().saturating_sub(16) / (5 * p)
+    if let Some(s) = &second {
+        s.holds(&record, memo.is_some())?;
+    }
+    let single = second.is_none() && record.len() == 16 + 4 * p;
+    let m = match &second {
+        Some(s) => s.legs,
+        None if single => 1,
+        None => record.len().saturating_sub(16) / (5 * p),
     };
-    if !single
+    if second.is_none()
+        && !single
         && (record.len() <= 16
             || (record.len() - 16) % (5 * p) != 0
             || m > crate::zether::MAX_RECIPIENTS)
@@ -718,7 +799,7 @@ fn entry(v: &Value, chain_id: u64, chain_uid: &W, token: &[u8; 20]) -> R<Entry> 
             return Err("the memo is not this record's".into());
         }
     }
-    Ok(Entry {
+    let e = Entry {
         entry_ref,
         from,
         send_counter,
@@ -727,7 +808,16 @@ fn entry(v: &Value, chain_id: u64, chain_uid: &W, token: &[u8; 20]) -> R<Entry> 
         single,
         m,
         versions,
-    })
+        second,
+    };
+    if let Some(s) = &e.second {
+        for j in 0..e.m {
+            if (e.leg(j)?[3] != G::<B>::default()) != s.state_copy {
+                return Err("the entry's copies are not the meta word's".into());
+            }
+        }
+    }
+    Ok(e)
 }
 
 /// The three versions of PFS-0011, two bytes each, that end before byte `end` of `w`, the terms' the last.
@@ -811,6 +901,7 @@ fn pool_lay(label: &str) -> R<(u64, u64)> {
     POOL_LAYOUT
         .iter()
         .chain(POOL_TAX_LAYOUT)
+        .chain(POOL_SECOND_LAYOUT)
         .find(|r| r.0 == label)
         .map(|r| (r.1, r.2))
         .ok_or_else(|| format!("no pool layout row {label}"))
@@ -822,7 +913,7 @@ pub fn pool_map(key: &W, label: &str) -> R<W> {
 }
 
 /// `k`: `[{slot, word}]` holding the one word of `slot`.
-fn one_word(v: &Value, k: &str, slot: &W) -> R<W> {
+pub(crate) fn one_word(v: &Value, k: &str, slot: &W) -> R<W> {
     match slot_words(v, k)?.as_slice() {
         [(s, w)] if s == slot => Ok(*w),
         _ => Err(format!("`{k}` is the one word of its slot")),
@@ -842,12 +933,22 @@ fn sstore2(b: &Value, ptr: &[u8]) -> R<Vec<u8>> {
 
 /// `R_w` of `nf` and its `keyEpoch` from `creditWords` (and `blob`); `None` when the record is absent (its word zero, no
 /// inline record, no blob). Public data: no key is used.
-fn credit_record(v: &Value, nf: &W) -> R<Option<(u32, Vec<u8>)>> {
-    let base = pool_map(nf, "poolCredits[V].pointer")?;
+/// With a second auditor the record is `poolCreditsSecondAuditor[nf]`'s, one point longer.
+pub(crate) fn credit_record(
+    v: &Value,
+    nf: &W,
+    second: Option<&Second>,
+) -> R<Option<(u32, Vec<u8>)>> {
+    let (pointer, points) = match second.map(|s| s.form) {
+        None => ("poolCredits[V].pointer", 5),
+        Some(Form::PoolWithdraw) => ("poolCreditsSecondAuditor[V].pointer", 6),
+        Some(_) => return Err("this form has no such credit".into()),
+    };
+    let base = pool_map(nf, pointer)?;
     let words = slot_words(v, "creditWords")?;
     let ((s0, w0), rest) = words.split_first().ok_or("empty `creditWords`")?;
     if *s0 != base || w0[..8].iter().any(|b| *b != 0) {
-        return Err("`creditWords` start at the word of poolCredits[nf]".into());
+        return Err("`creditWords` start at the word of the credit of nf".into());
     }
     let inline = bytes_list(&add(&base, pool_lay("poolCredits[V].record")?.1), rest)?;
     let has_blob = v.get("blob").is_some_and(|x| !x.is_null());
@@ -865,18 +966,22 @@ fn credit_record(v: &Value, nf: &W) -> R<Option<(u32, Vec<u8>)>> {
         }
         sstore2(get(v, "blob")?, &w0[12..])?
     };
-    if rw.len() != 5 * point_len::<B>() {
+    let p = point_len::<B>();
+    if rw.len() != points * p {
         return Err("not a credit record R_w".into());
+    }
+    if second.is_some_and(|s| (rw[3 * p..4 * p].iter().any(|b| *b != 0)) != s.state_copy) {
+        return Err("the credit's copy is not the meta word's".into());
     }
     let e = u32::from_be_bytes(w0[8..12].try_into().map_err(|_| "keyEpoch")?);
     Ok(Some((e, rw)))
 }
 
 /// The credit of `nf` from `creditWords` (and `blob`), its `Y_rcpt` the reader's `y`. Public data: no key is used.
-fn credit(v: &Value, y: &G<B>) -> R<Credit> {
+fn credit(v: &Value, second: Option<&Second>, y: &G<B>) -> R<Credit> {
     let p = point_len::<B>();
     let nf = wordf(v, "nf")?;
-    let (key_epoch, rw) = credit_record(v, &nf)?.ok_or("no credit record at nf")?;
+    let (key_epoch, rw) = credit_record(v, &nf, second)?.ok_or("no credit record at nf")?;
     if point(&rw[..p])? != *y {
         return Err("not the recipient of this credit".into());
     }
@@ -910,7 +1015,10 @@ pub struct PoolLink {
 
 /// The spend at `index`, its link and its credit's auditor copy, each present record's epoch bound to the reader's
 /// key `y` (one epoch, its key read in `auditorKeyWords`). Public data: no key is used.
-fn pool_link(v: &Value, y: &G<B>) -> R<PoolLink> {
+///
+/// Of a spend with a second auditor: a hidden payout's credit is its own mapping's and has the auditor's copy where `stateCopy` says
+/// so, for `D_wa` is the second auditor's too; a taxed one's copies are `poolTaxedCopies`', its `poolCredits` word zero as a twin's.
+fn pool_link(v: &Value, second: Option<&Second>, y: &G<B>) -> R<PoolLink> {
     let p = point_len::<B>();
     let slot = map_slot(
         &abi_u64(u64f(v, "index")?),
@@ -943,15 +1051,24 @@ fn pool_link(v: &Value, y: &G<B>) -> R<PoolLink> {
             },
         })
     };
-    let copy = match credit_record(v, &nf)? {
+    if second.is_some_and(|s| !s.pool()) {
+        return Err("the second auditor's words are no spend's".into());
+    }
+    let hidden = second.filter(|s| s.form == Form::PoolWithdraw);
+    let copy = match credit_record(v, &nf, hidden)? {
+        None if hidden.is_some() => return Err("no credit record at nf".into()),
+        Some(_) if second.is_some() && hidden.is_none() => {
+            return Err("a taxed payout has no such credit".into())
+        }
         None => None,
         Some((key_epoch, rw)) => {
             let ct = Ciphertext {
                 c: point(&rw[3 * p..4 * p])?,
-                d: point(&rw[4 * p..])?,
+                d: point(&rw[4 * p..5 * p])?,
             };
             let o = G::<B>::default();
-            (ct.c != o || ct.d != o).then_some(AuditorRecord { key_epoch, ct })
+            let present = hidden.map_or(ct.c != o || ct.d != o, |s| s.state_copy);
+            present.then_some(AuditorRecord { key_epoch, ct })
         }
     };
     // every present record names this reader's key: one epoch, its key read in the same words
@@ -1052,7 +1169,7 @@ fn pool_deposit(v: &Value, chain_id: u64, uid: &W, token: &[u8; 20], y: &G<B>) -
     at["fromUA"] = json!(hx(&from));
     at["sendCounter"] = json!(counter);
     let e = entry(&at, chain_id, uid, token)?;
-    if e.entry_ref != reference || e.single {
+    if e.entry_ref != reference || e.single || e.second.is_some() {
         return Err("not the deposit's transfer".into());
     }
     let sink = crate::pool::h_pool(uid, token);
@@ -1101,7 +1218,7 @@ fn envelopes_of(v: &Value, ptr: &[u8], parts: [bool; 2]) -> R<[Option<(u64, Vec<
 pub struct PoolTaxed {
     pub nf: W,
     pub key_epoch: u32,
-    /// The credit record's bytes: `Y ‖ c ‖ dW ‖ cA ‖ dA` per leg.
+    /// The credit record's bytes: `Y ‖ c ‖ dW ‖ cA ‖ dA` per leg, leg 0's then `cA2` with a second auditor.
     pub record: Vec<u8>,
     pub tax_class: u8,
     /// The payee, the tax account and, with a fee leg, its payee: each leg's `Y` is the key its UA is the hash of.
@@ -1121,19 +1238,30 @@ pub struct PoolTaxed {
     legs: Vec<[G<B>; 4]>,
 }
 
-/// `poolTaxCredits[nf]` and `poolTaxRecords[nf]`, each held to the other.
-fn pool_taxed(v: &Value, y: &G<B>) -> R<PoolTaxed> {
-    let nf = wordf(v, "nf")?;
-    let w = one_word(
-        v,
-        "creditWords",
-        &pool_map(&nf, "poolTaxCredits[V].pointer")?,
-    )?;
+/// `poolTaxCredits[nf]` and `poolTaxRecords[nf]`, each held to the other; with a second auditor the two of that form (SAU-0039). The
+/// envelopes only for a reader that opens one.
+pub(crate) fn pool_taxed(
+    v: &Value,
+    nf: &W,
+    second: Option<&Second>,
+    y: &G<B>,
+    envelopes: bool,
+) -> R<PoolTaxed> {
+    let nf = *nf;
+    let [credit, tax] = match second.map(|s| s.form) {
+        None => ["poolTaxCredits[V].pointer", "poolTaxRecords[V].taxClass"],
+        Some(Form::PoolTaxed) => [
+            "poolTaxCreditsSecondAuditor[V].pointer",
+            "poolTaxRecordsSecondAuditor[V].taxClass",
+        ],
+        Some(_) => return Err("this form has no taxed credit".into()),
+    };
+    let w = one_word(v, "creditWords", &pool_map(&nf, credit)?)?;
     if w[..8] != [0; 8] || w[12..] == [0; 20] {
         return Err("no taxed payment at nf".into());
     }
     let record = sstore2(get(v, "blob")?, &w[12..])?;
-    let base = pool_map(&nf, "poolTaxRecords[V].taxClass")?;
+    let base = pool_map(&nf, tax)?;
     let words = slot_words(v, "taxWords")?;
     let at = |i: u64| if i == 0 { base } else { add(&base, i) };
     let [(_, t), (_, payee), (_, tax_account), (_, fee_payee), (_, pay_id), (_, memo)] =
@@ -1142,7 +1270,7 @@ fn pool_taxed(v: &Value, y: &G<B>) -> R<PoolTaxed> {
         return Err("`taxWords` are the six words of a tax record".into());
     };
     if (0..).zip(&words).any(|(i, (slot, _))| *slot != at(i)) {
-        return Err("`taxWords` start at poolTaxRecords[nf]".into());
+        return Err("`taxWords` start at the tax record of nf".into());
     }
     let (tax_class, flags) = (t[31], t[30]);
     if !(1..=MAX_TAX_CLASS).contains(&tax_class)
@@ -1163,15 +1291,21 @@ fn pool_taxed(v: &Value, y: &G<B>) -> R<PoolTaxed> {
     if !on(1) && versions[2] != 0 {
         return Err("a version of the fee floors without a fee leg".into());
     }
+    if second.is_some_and(|s| s.state_copy != on(2) || s.legs != parties.len()) {
+        return Err("the tax record is not the meta word's".into());
+    }
     let p = point_len::<B>();
-    if record.len() != 5 * p * parties.len() {
+    let points = |j: usize| second.map_or(5 * j, |s| s.points(j));
+    if record.len() != p * points(parties.len()) {
         return Err("the credit record is not one R_w per leg".into());
     }
     let (o, mut legs, mut leg) = (G::<B>::default(), Vec::new(), None);
-    for (j, (b, ua)) in record.chunks_exact(5 * p).zip(&parties).enumerate() {
-        let at = |i: usize| point(&b[p * i..p * (i + 1)]);
+    for (j, ua) in parties.iter().enumerate() {
+        let at = |i: usize| point(&record[p * (points(j) + i)..p * (points(j) + i + 1)]);
         let (key, l) = (at(0)?, [at(1)?, at(2)?, at(3)?, at(4)?]);
-        if ua_of::<B>(&key) != *ua || (l[3] != o) != on(2) {
+        // a second auditor's copy has the state's `D` whether the state's is there or not: `C` says it
+        let copy = if second.is_some() { l[2] } else { l[3] };
+        if ua_of::<B>(&key) != *ua || (copy != o) != on(2) {
             return Err("the credit record is not the tax record's".into());
         }
         if key == *y {
@@ -1189,7 +1323,11 @@ fn pool_taxed(v: &Value, y: &G<B>) -> R<PoolTaxed> {
         auditor_on: on(2),
         pay_id: *pay_id,
         split_memo: memo[8..].try_into().map_err(|_| "splitMemo")?,
-        envelopes: envelopes_of(v, &t[10..30], [on(4), on(8)])?,
+        envelopes: if envelopes {
+            envelopes_of(v, &t[10..30], [on(4), on(8)])?
+        } else {
+            [None, None]
+        },
         kem_pks: [pk("kemPkPayee")?, pk("kemPkTax")?],
         versions,
         leg,
@@ -1245,7 +1383,7 @@ fn entry_record([w, from, pay_id]: &[W; 3]) -> R<TaxedEntry> {
 }
 
 /// The record `t` at `entry_ref` is the entry `e`'s: its sender and counter, and a taxed one's form and auditor's flag.
-fn record_of(t: &TaxedEntry, entry_ref: &W, e: &Entry) -> R<()> {
+pub(crate) fn record_of(t: &TaxedEntry, entry_ref: &W, e: &Entry) -> R<()> {
     if e.entry_ref != *entry_ref || (t.from_ua, t.send_counter) != (e.from, e.send_counter) {
         return Err("the record is another entry's".into());
     }
@@ -1267,19 +1405,32 @@ fn record_of(t: &TaxedEntry, entry_ref: &W, e: &Entry) -> R<()> {
     Ok(())
 }
 
+/// The record of `entry_ref` and its envelopes' pointer: `entryRecords`', or with a second auditor its sender and counter with that
+/// form's own tax record ([`Second::record`]).
+pub(crate) fn stored_record(
+    v: &Value,
+    entry_ref: &W,
+    second: Option<&Second>,
+) -> R<(TaxedEntry, [u8; 20])> {
+    let words = record_words(v, entry_ref)?;
+    let t = entry_record(&words)?;
+    if let Some(s) = second {
+        return s.record(v, entry_ref, t);
+    }
+    only(v, &["secondTaxWords"], &[])?;
+    let mut ptr = [0; 20];
+    ptr.copy_from_slice(&words[0][12..]);
+    Ok((t, ptr))
+}
+
 /// The taxed payment `entry_ref` from `taxWords` and `envelopeBlob`, held to its entry `e`.
 fn taxed(v: &Value, entry_ref: &W, e: &Entry) -> R<Taxed> {
-    let words = record_words(v, entry_ref)?;
-    let entry = entry_record(&words)?;
+    let (entry, ptr) = stored_record(v, entry_ref, e.second.as_ref())?;
     if entry.tax_class == 0 {
         return Err("not a taxed payment's record".into());
     }
     record_of(&entry, entry_ref, e)?;
-    let envelopes = envelopes_of(
-        v,
-        &words[0][12..],
-        [entry.envelope_payee, entry.envelope_tax],
-    )?;
+    let envelopes = envelopes_of(v, &ptr, [entry.envelope_payee, entry.envelope_tax])?;
     Ok(Taxed { entry, envelopes })
 }
 
@@ -1311,12 +1462,12 @@ fn read_by(v: &Value, e: &Entry, y: &G<B>, sink: &G<B>) -> R<ReadBy> {
         to_pool |= e.leg(j)?[0] == *sink;
     }
     let tax = if to_pool {
-        if words != [[0; 32]; 3] || e.versions != [0; 3] {
+        if words != [[0; 32]; 3] || e.versions != [0; 3] || e.second.is_some() {
             return Err("a deposit into the pool has no record".into());
         }
         None
     } else {
-        let t = entry_record(&words)?;
+        let (t, _) = stored_record(v, &e.entry_ref, e.second.as_ref())?;
         record_of(&t, &e.entry_ref, e)?;
         (t.tax_class != 0).then_some(t)
     };
@@ -1382,9 +1533,13 @@ const CREDIT_WORDS: &[&str] = &[
     "entryPtr",
     "blob",
     "memoWords",
+    "entrySecondAuditor",
+    "entrySecondAuditorMeta",
+    "secondTaxWords",
+    "payIdWords",
 ];
 
-fn only(v: &Value, of: &[&str], fields: &[&str]) -> R<()> {
+pub(crate) fn only(v: &Value, of: &[&str], fields: &[&str]) -> R<()> {
     let more = |k: &&&str| !fields.contains(k) && v.get(**k).is_some_and(|x| !x.is_null());
     match of.iter().find(more) {
         Some(k) => Err(format!("`{k}` is no word of this credit")),
@@ -1454,12 +1609,13 @@ fn spend(v: &Value, n: &W, nf: &W, p: &mut Prepared, y: &G<B>) -> R<Credited> {
             None => only(s, SPEND, fields),
         }
     };
-    match (kind, w) {
-        (1, _) if s.is_null() => Ok(Credited::PoolPublic {
+    let form = p.second.map(|s| s.form);
+    match (kind, w, form) {
+        (1, _, None) if s.is_null() => Ok(Credited::PoolPublic {
             nullifier: *nf,
             amount: w,
         }),
-        (2, _) => {
+        (2, _, None) => {
             of(&s, &["labelWords", "depositWords"])?;
             let d = hidden_deposit(&s, index, &p.chain_uid, &p.token)?;
             if d.from != ua_of::<B>(y) {
@@ -1472,16 +1628,16 @@ fn spend(v: &Value, n: &W, nf: &W, p: &mut Prepared, y: &G<B>) -> R<Credited> {
                 label: d.label,
             })
         }
-        (3, 0) => {
+        (3, 0, None) | (5, 0, Some(Form::PoolWithdraw)) => {
             of(&s, &["creditWords", "blob"])?;
             s["nf"] = json!(hx(nf));
-            p.credit = Some(credit(&s, y)?);
+            p.credit = Some(credit(&s, p.second.as_ref(), y)?);
             Ok(Credited::PoolHidden)
         }
-        (4, 0) => {
+        (4, 0, None) | (6, 0, Some(Form::PoolTaxed)) => {
             of(&s, &["creditWords", "blob", "taxWords", "envelopeBlob"])?;
             s["nf"] = json!(hx(nf));
-            let t = pool_taxed(&s, y)?;
+            let t = pool_taxed(&s, nf, p.second.as_ref(), y, true)?;
             if t.leg.is_none() {
                 return Err("no leg of this key".into());
             }
@@ -1501,6 +1657,16 @@ fn credited(v: &Value, p: &mut Prepared, y: &G<B>) -> R<Credited> {
         only(v, CREDIT_WORDS, &["shieldWords"])?;
         return shield(v, &at("shieldRecords[U][5].payer")?);
     }
+    p.second = second(v)?;
+    let id = match p.second.map(|s| s.form) {
+        Some(Form::Transfer | Form::PoolWithdraw) => {
+            p.pay_id = Some(aud2_state::pay_id(v, &reference)?);
+            &["payIdWords"][..]
+        }
+        Some(Form::Taxed) => &["secondTaxWords"],
+        _ => &[],
+    };
+    let of_ref = [SECOND, id].concat();
     let record = record_words(v, &reference)?;
     let n = one_word(v, "nullifierWords", &pool_map(&reference, "nullifiers[V]")?)?;
     // the record that exists, never the word's look; `kind` and `fromUA` are what the token's views tell it from
@@ -1508,8 +1674,12 @@ fn credited(v: &Value, p: &mut Prepared, y: &G<B>) -> R<Credited> {
         (true, false) => {
             let taxes = ["taxWords", "nullifierWords", "envelopeBlob"];
             let entry_words = ["entryWords", "entryPtr", "blob", "memoWords"];
-            only(v, CREDIT_WORDS, &[&taxes[..], &entry_words].concat())?;
-            let t = entry_record(&record)?;
+            only(
+                v,
+                CREDIT_WORDS,
+                &[&taxes[..], &entry_words, &of_ref].concat(),
+            )?;
+            let (t, _) = stored_record(v, &reference, p.second.as_ref())?;
             let mut at = v.clone();
             at["fromUA"] = json!(hx(&t.from_ua));
             at["sendCounter"] = json!(t.send_counter);
@@ -1536,7 +1706,8 @@ fn credited(v: &Value, p: &mut Prepared, y: &G<B>) -> R<Credited> {
             if record != [[0; 32]; 3] {
                 return Err("not an entry's record".into());
             }
-            only(v, CREDIT_WORDS, &["taxWords", "nullifierWords", "spend"])?;
+            let own = ["taxWords", "nullifierWords", "spend"];
+            only(v, CREDIT_WORDS, &[&own[..], &of_ref].concat())?;
             spend(v, &n, &reference, p, y)
         }
         (both, _) => Ok(Credited::Unresolved {
@@ -1571,6 +1742,9 @@ pub struct Prepared {
     taxed: Option<Taxed>,
     pool_taxed: Option<PoolTaxed>,
     read_by: Option<ReadBy>,
+    second: Option<Second>,
+    second_read: Option<SecondRead>,
+    pay_id: Option<W>,
     credited: Option<Credited>,
     /// `kemPkPayee`, `kemPkTax`: the recipients' KEM keys at the recorded versions, as `paymentKemAt` gives them.
     kem_pks: [Option<Vec<u8>>; 2],
@@ -1613,6 +1787,19 @@ impl Prepared {
     pub fn credited(&self) -> Option<&Credited> {
         self.credited.as_ref()
     }
+    /// The second auditor of the entry read, `None` without one: whom a payee's payment named (SAU-0042).
+    pub fn second(&self) -> Option<&Second> {
+        self.second.as_ref()
+    }
+    /// The reference of a payment to the reader (`receivedCredit`, `poolCredit`, `poolTaxed`) with a second auditor, 0 when the payer gave
+    /// none; `None` without a second auditor.
+    pub fn second_pay_id(&self) -> Option<W> {
+        self.pay_id
+    }
+    /// The entry of a `secondAuditorRead` or `secondAuditorDisclose` prepared, every condition of SAU-0040 held.
+    pub fn second_read(&self) -> Option<&SecondRead> {
+        self.second_read.as_ref()
+    }
     /// The payment a `poolTaxed` or `poolTaxedCopies` prepared names.
     pub fn pool_taxed(&self) -> Option<&PoolTaxed> {
         self.pool_taxed.as_ref()
@@ -1623,6 +1810,15 @@ impl Prepared {
 /// location checked, the words parsed and checked, the leg and the role bound to `y`, the ciphertexts rebuilt. Public data
 /// only: the key is not touched.
 pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
+    let p = prepared(cmd, v, y);
+    if cmd == "secondAuditorDisclose" {
+        // a requester learns no cause (SAU-0050)
+        return p.map_err(|_| aud2_state::NO_DISCLOSURE.into());
+    }
+    p
+}
+
+fn prepared(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
     let cmd = *COMMANDS
         .iter()
         .find(|c| **c == cmd)
@@ -1674,10 +1870,16 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
         taxed: None,
         pool_taxed: None,
         read_by: None,
+        second: None,
+        second_read: None,
+        pay_id: None,
         credited: None,
         kem_pks: [None, None],
         y_aud: G::<B>::default(),
     };
+    if reads_an_entry(cmd) && cmd != "receivedCredit" {
+        p.second = second(v)?;
+    }
     match cmd {
         "openMemo" | "recoverTransfer" | "openDisclosure" | "taxedSent" => {
             let e = entry(v, chain_id, &chain_uid, &token)?;
@@ -1723,10 +1925,27 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
             p.read_by = Some(read_by(v, &e, y, &crate::pool::h_pool(&chain_uid, &token))?);
             p.entry = Some(e);
         }
-        "receivedCredit" => p.credited = Some(credited(v, &mut p, y)?),
-        "poolTaxed" => p.pool_taxed = Some(pool_taxed(v, y)?),
+        "receivedCredit" => {
+            p.credited = Some(credited(v, &mut p, y)?);
+            if p.second.is_some() && p.pay_id.is_none() {
+                let taxed = p.taxed.as_ref().map(|t| t.entry.pay_id);
+                p.pay_id = taxed.or(p.pool_taxed.as_ref().map(|t| t.pay_id));
+            }
+        }
+        "secondAuditorRead" | "secondAuditorDisclose" => {
+            let at = token_at(&p);
+            p.second_read = Some(aud2_state::second_read(v, &at, y)?);
+        }
+        "poolTaxed" => {
+            let t = pool_taxed(v, &wordf(v, "nf")?, p.second.as_ref(), y, true)?;
+            p.pay_id = p.second.map(|_| t.pay_id);
+            p.pool_taxed = Some(t);
+        }
         "poolTaxedCopies" => {
-            let t = pool_taxed(v, y)?;
+            let t = pool_taxed(v, &wordf(v, "nf")?, p.second.as_ref(), y, true)?;
+            if p.second.is_some_and(|s| !s.state_copy) {
+                return Err("no copy for the state's auditor".into());
+            }
             if t.auditor_on {
                 let current = field_u64(&wordf(v, "modes")?, "auditorEpoch")?;
                 if auditor_key_at(v, t.key_epoch.into(), current)? != *y {
@@ -1735,8 +1954,15 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
             }
             p.pool_taxed = Some(t);
         }
-        "poolCredit" => p.credit = Some(credit(v, y)?),
-        "poolLink" => p.link = Some(pool_link(v, y)?),
+        "poolCredit" => {
+            let c = credit(v, p.second.as_ref(), y)?;
+            match p.second {
+                Some(_) => p.pay_id = Some(aud2_state::pay_id(v, &c.nf)?),
+                None => only(v, &["payIdWords"], &[])?,
+            }
+            p.credit = Some(c);
+        }
+        "poolLink" => p.link = Some(pool_link(v, p.second.as_ref(), y)?),
         "poolDeposit" => p.deposit = Some(pool_deposit(v, chain_id, &chain_uid, &token, y)?),
         _ => {
             // ABS-0001: a payment with the copy names its auditor (the prover checks the two fields against the key)
@@ -1753,6 +1979,11 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
     Ok(p)
 }
 
+/// An auditor copy's amount within the caller's bound.
+pub(crate) fn amount_of_copy(ct: &Ciphertext<B>, k: &ZetherKey<B>, f: &Value) -> R<u64> {
+    amount_of(ct, k, f, BsgsParams::for_target())
+}
+
 fn amount_of(ct: &Ciphertext<B>, k: &ZetherKey<B>, v: &Value, d: BsgsParams) -> R<u64> {
     let bp = bsgs_params::<B>(v, d)?;
     cached_table::<B>(bp.table_bits)
@@ -1762,7 +1993,7 @@ fn amount_of(ct: &Ciphertext<B>, k: &ZetherKey<B>, v: &Value, d: BsgsParams) -> 
 }
 
 /// An auditor copy's `{amount}`, or `{aboveBound}` when the device's search ends without one (the record is kept).
-fn bounded(ct: &Ciphertext<B>, k: &ZetherKey<B>, f: &Value) -> R<Value> {
+pub(crate) fn amount_bounded(ct: &Ciphertext<B>, k: &ZetherKey<B>, f: &Value) -> R<Value> {
     match amount_of(ct, k, f, BsgsParams::for_target()) {
         Ok(w) => Ok(json!({"amount": w.to_string()})),
         Err(e) if e == crate::ZError::DecryptBound.to_string() => Ok(json!({"aboveBound": true})),
@@ -1780,7 +2011,7 @@ fn auditor_read(p: &Prepared, by: &ReadBy, k: &ZetherKey<B>, f: &Value) -> R<Val
         let [y_t, _, _, c, d] = e.leg(j)?;
         // a hidden deposit's one leg pays the token's pool, which is no account
         let ua = (y_t != sink).then(|| hx(&ua_of::<B>(&y_t)));
-        let mut leg = bounded(&Ciphertext { c, d }, k, f)?;
+        let mut leg = amount_bounded(&Ciphertext { c, d }, k, f)?;
         leg["toUA"] = json!(ua);
         uas.push(ua);
         legs.push(leg);
@@ -1861,13 +2092,17 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
             out["link"] = json!({"keyEpoch": r.key_epoch, "label": label});
         }
         if let Some(r) = &l.copy {
-            out["credit"] = bounded(&r.ct, k, &f)?;
+            out["credit"] = amount_bounded(&r.ct, k, &f)?;
             out["credit"]["keyEpoch"] = json!(r.key_epoch);
         }
         return Ok(out);
     }
     if let Some(d) = &p.deposit {
-        let copy = d.copy.as_ref().map(|ct| bounded(ct, k, &f)).transpose()?;
+        let copy = d
+            .copy
+            .as_ref()
+            .map(|ct| amount_bounded(ct, k, &f))
+            .transpose()?;
         return Ok(json!({"label": hx(&d.label), "copy": copy}));
     }
     if let Some(t) = &p.pool_taxed {
@@ -1883,10 +2118,24 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
             )?;
             out["amount"] = json!(w.to_string());
         } else if t.auditor_on {
-            let copy = |l: &[G<B>; 4]| bounded(&Ciphertext { c: l[2], d: l[3] }, k, &f);
+            let copy = |l: &[G<B>; 4]| amount_bounded(&Ciphertext { c: l[2], d: l[3] }, k, &f);
             out["copies"] = t.legs.iter().map(copy).collect::<R<Vec<_>>>()?.into();
         }
         return Ok(out);
+    }
+    if let Some(r) = &p.second_read {
+        let at = token_at(p);
+        if p.cmd == "secondAuditorRead" {
+            return aud2_state::read(r, k, &f);
+        }
+        return aud2_state::disclose(r, &at, k, &f, rng).map_err(|e| {
+            // a fault of the device is no answer about the copy
+            if crate::device_fault(&e).is_some() {
+                e
+            } else {
+                aud2_state::NO_DISCLOSURE.into()
+            }
+        });
     }
     let e = p.entry.as_ref().ok_or("no words")?;
     if let Some(by) = &p.read_by {
@@ -1894,7 +2143,7 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
     }
     let mut m = Map::new();
     chain(&mut m);
-    m.insert("entry".into(), json!(hx(&e.record)));
+    m.insert("entry".into(), json!(hx(&e.built_record()?)));
     m.insert("sendCounter".into(), json!(e.send_counter));
     if let Some(memo) = &e.memo {
         m.insert("memo".into(), json!(hx(memo)));
@@ -1913,7 +2162,11 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
                     json!(hx(&crate::curve::encode_point::<B>(&p.y_aud))),
                 );
             }
-            recover_transfer_with::<B, _>(Some(k), &Value::Object(m), rng)
+            let mut out = recover_transfer_with::<B, _>(Some(k), &Value::Object(m), rng)?;
+            if let Some(s) = &e.second {
+                aud2_state::recovered(p, e, s, k, &mut out)?;
+            }
+            Ok(out)
         }
         _ => {
             let j = u64f(&f, "index")?;
@@ -1989,8 +2242,15 @@ pub fn taxed_credit(p: &Prepared, k: &ZetherKey<B>) -> R<TaxedCredit> {
         return Err("not a taxed payment's credit".into());
     };
     let bp = bsgs_params::<B>(&Value::Object(p.fields.clone()), BsgsParams::for_target())?;
-    tax_state::read_taxed_credit(k, &token_at(p), &e.entry_ref, &t.entry, &e.record, bp)
-        .map_err(|e| e.to_string())
+    tax_state::read_taxed_credit(
+        k,
+        &token_at(p),
+        &e.entry_ref,
+        &t.entry,
+        &e.built_record()?,
+        bp,
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// The sender's own reference in an envelope of its payment.
@@ -2041,6 +2301,7 @@ pub fn taxed_sent<Rn: RngCore + CryptoRng>(
     };
     let ((payee, net), (tax_account, tax)) = (leg(0)?, leg(1)?);
     let fee = t.entry.fee_leg.then(|| leg(2)).transpose()?;
+    let record = e.built_record()?;
     let reference = |role: Role| {
         let i = role as usize;
         let Some((version, bytes)) = &t.envelopes[i] else {
@@ -2051,7 +2312,7 @@ pub fn taxed_sent<Rn: RngCore + CryptoRng>(
             k,
             &token_at(p),
             &t.entry,
-            &e.record,
+            &record,
             role,
             *version,
             kem_pk,
