@@ -1784,6 +1784,36 @@ does not match), and the one pre-check below the table (a public destination):
 account is an EIP-7702 designator: the payer signs with its own key and runs no code) and `FeeAboveCap` (the fee above the configuration's cap), each before anything is sent
 ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)).
 
+**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED; the hold of the hidden
+deposit, of the hidden exit and of an owed step is built on branch `offchain-pool-landing`, the rest of point 2 is
+held to this text when that branch lands; UNAUDITED): a form without a gas row.** It replaces what this rule and the gas check said of a missing row, which
+named the hidden deposit and the hidden ragequit alone. On a chain profile that holds no row for an operation's form
+(its `gas` rows, then the module tables named in `gas_opt_in`; no figure in code, PQP-0118), on a `PRECOMPILE` and an
+`OFFCHAIN` token alike:
+
+1. **An operation of one transaction is prepared and goes by a gateway**, which asks no figure of the client: a
+   public deposit, a public withdraw and a merged hidden withdraw on a token without the auditor's link, a ragequit
+   with a public payout. Its quote has no gas figure and says so. Only its self-relay (the person's own account) is
+   `GasUnquoted`, with nothing sent.
+2. **An operation that owes a further transaction is `GasUnquoted` before the proof, on every path**, a gateway's
+   included: the hidden deposit (its step 2); a hidden payout in two steps (step B); any withdraw on a token whose
+   auditor reads links (the link); a ragequit with a hidden payout; the taxed payment from the pool. Nothing is
+   proved, signed or sent, and the note or the balance stays as it was. An amount must not wait behind a transaction
+   whose cost nobody can state.
+3. **A step already owed** (a step 2, a link, a step B of an operation prepared under another release's rows) without
+   its row is `GasUnquoted` at its call and stays owed: nothing kept is dropped, and the same call answers once the
+   rows are there.
+4. **A chain gets these forms by its measured rows in the release data.** Until a chain has them, a caller that
+   names a module table in the chain profile's `gas_opt_in` is quoted by that table, and the quote names its
+   source. The SDK takes no row of another form and no estimate in its place.
+
+*Tests:* on a chain profile with no row and no opt-in, for a token of each mode: each entry of point 1 is taken and
+its self-relay refused by the name; each operation of point 2 is `GasUnquoted` with the prover never called and
+nothing sent, by a gateway and by the own account; an owed step B, link and step 2 each `GasUnquoted` and still owed
+(`without_a_gas_row_only_what_owes_another_is_held_back`); the control: with the rows, or with the table opted in,
+each of them is prepared and quoted. *Mutants:* the hold made only for an `OFFCHAIN` token; only for a self-relay;
+the hold after the proof; a one-transaction entry held; an owed step dropped at the refusal.
+
 **A public destination is checked before the proof** (BUILT, `5f400f90d`, UNAUDITED, but for a fee recipient that a
 relayer supplies on a first spend, which is not checked; controller call 2026-12-27; owner: no, the owner may
 override). The receiver check every payment prepare makes ([SDK spec](2026-11-17-scaas-sdk.md) §7.1; owner 2026-11-19,

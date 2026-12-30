@@ -1017,7 +1017,11 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
   depositor may have sends it; the depositor's half is held to its own kind.
 - A step that landed says so and one whose first spend is still out waits, whatever its row. A link, a step B or a step 2 refused
   here stays owed: nothing kept is dropped, and the same call answers it once the chain takes it.
-- A hidden ragequit without a row is `GasUnquoted` here, as before (PQP-0116); every other entry without one goes on to its quote.
+- Without a gas row for its form ([PQP-0116](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0116)'s Change of 2026-12-30, a controller call): an
+  operation of one transaction goes on to its quote and by a gateway, and only its self-relay is `GasUnquoted`; an operation that
+  owes a further transaction (the hidden deposit, a hidden payout in two steps, any withdraw on a token with the auditor's link, a
+  ragequit with a hidden payout, the taxed payment from the pool) is `GasUnquoted` here, before the proof, on every path and on a
+  `PRECOMPILE` and an `OFFCHAIN` token alike. A chain gets these forms by its measured rows; `gas_opt_in` serves until then.
 - **The check.** Before its first call that decrypts or proves, every `prepare` that makes a proof takes the gas row of
   the operation's shape from the gas table, by the quote's own lookup and order (the chain's rows, the module tables
   opted in, the reference table; no figure in code), and holds it to the two caps as the quote does
