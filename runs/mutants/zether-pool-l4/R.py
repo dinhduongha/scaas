@@ -38,8 +38,8 @@ _RPAY = _rua("tax_build", "tax_rebuild_after_change_fresh_salt")
 TASKS["R"] = [
     # the Zether pool's own prover: one seed a call, not hedged with the statement
     ("deposit-seeded", [(_RSI, "Ok(deposit_call(pk, st, wit, s, &mut *os_seed()?,", "Ok(deposit_call(pk, st, wit, s, &mut [7; 32],")], _RCALLS, "role 1 (v): cCp repeated"),
-    ("withdraw-seeded", [(_RSI, "Ok(withdraw_call(pk, var, st, wit, &mut *os_seed()?,", "Ok(withdraw_call(pk, var, st, wit, &mut [7; 32],")], _RCALLS, "role 2 (w): cCpW repeated"),
-    ("plain-withdraw-seeded", [(_RSI, "Ok(withdraw_call(pk, var, st, wit, &mut *os_seed()?,", "Ok(withdraw_call(pk, var, st, wit, &mut [7; 32],")], _RPLAIN, "circuit 0: PLONK commitment 0 repeated"),
+    ("withdraw-seeded", [(_RSI, "    let mut seed = os_seed()?;\n    Ok(withdraw_call(", "    let mut seed = [7; 32];\n    Ok(withdraw_call(")], _RCALLS, "role 2 (w): cCpW repeated"),
+    ("plain-withdraw-seeded", [(_RSI, "    let mut seed = os_seed()?;\n    Ok(withdraw_call(", "    let mut seed = [7; 32];\n    Ok(withdraw_call(")], _RPLAIN, "circuit 0: PLONK commitment 0 repeated"),
     ("blinding-seeded-beside-fresh-nonces", [(_RSI, "    Ok((plonk_rng, draws))", "    Ok((ChaCha20Rng::from_seed([7; 32]), draws))")], _RCALLS, "deposit: PLONK commitment 0 repeated"),
     ("nonces-seeded-beside-a-fresh-blinding", [(_RSI, "    Ok((plonk_rng, draws))", "    let _ = draws;\n    Ok((plonk_rng, ChaCha20Rng::from_seed([7; 32])))")], _RCALLS, "role 1 (v): cCp repeated"),
     ("taxed-withdraw-seeded", [(f"{_RP}/src/tax_ctx.rs", "    let mut seed = os_seed()?;\n    Ok(call(", "    let mut seed = [7; 32];\n    Ok(call(")], _RTAX, "a point of two product calls repeated: 0"),

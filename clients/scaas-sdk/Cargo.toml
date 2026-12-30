@@ -34,13 +34,13 @@ wallet = ["vault"]
 evm = ["wallet", "scaas-rpc/evm", "scaas-rpc/node-client", "dep:alloy", "scaas-ua/fam-evm"]
 # T15: the reading layer reads through `scaas-rpc`'s EVM pool and the operations are `wallet`'s; the layout constants of
 # `scaas.zether` (`ROOT`, `LAYOUT`) are zether-prover's, the prover `scaas-ua`'s facade runs
-zether = ["evm", "scaas-ua/zether", "dep:zether-prover"]
+zether = ["evm", "scaas-ua/zether", "dep:zether-prover", "dep:scaas-qr"]
 # T16: the PQZ reading layer reads through `scaas-rpc`'s EVM pool and the operations are `wallet`'s, as `zether`
 # Zether anonymity L4 Task 1 (ZAP-0077): the Zether pool's calls (`zether_anon_*`), over `zether` and no dependency of its own;
 # the pool crate and its second arkworks major already come with `zether` (`scaas-ua/zether`)
 zether-anon = ["zether"]
 # PQP-0143 point 2: a signer's stores, the `dir` adapter among them (nothing of it on wasm32)
-pqz = ["evm", "scaas-ua/pqz", "scaas-rpc/verify-dir"]
+pqz = ["evm", "scaas-ua/pqz", "scaas-rpc/verify-dir", "dep:scaas-qr"]
 pqz-set-n2048-kmax1024 = ["scaas-ua/pqz-set-n2048-kmax1024"]
 pqz-set-n2304-kmax4096 = ["scaas-ua/pqz-set-n2304-kmax4096"]
 pqz-set-n2560-kmax16384 = ["scaas-ua/pqz-set-n2560-kmax16384"]
@@ -119,6 +119,8 @@ scaas-rpc = { path = "../scaas-rpc", default-features = false }
 scaas-profile = { path = "../scaas-profile", optional = true }
 # feature `zether` (T15): the storage layout of `scaas.zether` only (`state::ROOT`, `state::LAYOUT`); no cryptography is called
 zether-prover = { path = "../zether-prover", default-features = false, optional = true }
+# features `zether` and `pqz`: the format of an invoice's carrier (CLI-SDK-0043), bounded; no signer and no request in it
+scaas-qr = { path = "../scaas-qr", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 async-trait = "0.1"
@@ -279,6 +281,10 @@ required-features = ["pqz"]
 
 [[test]]
 name = "confidential_tax_invoice"
+required-features = ["pqz"]
+
+[[test]]
+name = "tax_invoice_carrier"
 required-features = ["pqz"]
 
 [[test]]

@@ -1,0 +1,3 @@
+# Z2 mutants at commit a859b3aa1 (name | outcome | test)
+randomness-line-skipped-without-the-copy | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test aud2_tax -- --exact aud2_tax_negatives_alone
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

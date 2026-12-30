@@ -63,9 +63,8 @@ fn surface_is_exactly_pqp_0116() {
             }
         }
     }
-    let want: BTreeSet<&str> = listed;
-    let gone: Vec<_> = want.difference(&built).collect();
-    let more: Vec<_> = built.difference(&want).collect();
+    let gone: Vec<_> = listed.difference(&built).collect();
+    let more: Vec<_> = built.difference(&listed).collect();
     assert!(
         gone.is_empty() && more.is_empty(),
         "of PQP-0116 alone: {gone:?}; of the build alone: {more:?}"

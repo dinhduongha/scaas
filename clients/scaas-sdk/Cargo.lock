@@ -4490,6 +4490,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "scaas-qr"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "sha3 0.12.0",
+]
+
+[[package]]
 name = "scaas-rpc"
 version = "0.1.0"
 dependencies = [
@@ -4526,6 +4534,7 @@ dependencies = [
  "js-sys",
  "p256",
  "scaas-profile",
+ "scaas-qr",
  "scaas-rpc",
  "scaas-sdk",
  "scaas-ua",

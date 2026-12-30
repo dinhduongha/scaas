@@ -227,6 +227,11 @@ const NOT_HERE: &[(&str, &str, &str)] = &[
     ("ZetherPoolPayWithTaxCtx", "/p/taxAccount", "proved"),
 ];
 
+/// A build without a kind's feature signs none of its shields.
+fn built(kind: &str) -> bool {
+    (kind != "zether" || cfg!(feature = "zether")) && (kind != "pqz" || cfg!(feature = "pqz"))
+}
+
 /// A struct with a new 32-byte field fails here until the field is in exactly one place: the check itself, a name that holds no UA, or the
 /// list of why not.
 #[test]

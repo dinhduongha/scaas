@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+[package]
+name = "scaas-qr-fuzz"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../../LICENSE"
+publish = false
+
+# The libFuzzer target of the QR payloads' format core (§11 of the QR spec), on clients/ua-rs/fuzz's pattern: a staticlib that
+# exports LLVMFuzzerTestOneInput, linked by run.sh with clang 18's libFuzzer (stable Rust, no nightly / cargo-fuzz).
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+scaas-qr = { path = ".." }
+
+[profile.release]
+debug = 1
+# any panic is a finding; overflow and debug_assert! too
+panic = "abort"
+overflow-checks = true
+debug-assertions = true
+
+[workspace]

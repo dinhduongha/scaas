@@ -12,6 +12,9 @@
 "SlotKey.Msig.ua" = "ua_value"
 "MsigSlotValue.Signed.member" = "member_value"
 
+[bindings.csharp.rename."scaas_sdk::confidential::invoice_carrier"]
+"InvoiceCarrier.File.text" = "text_value"
+
 [bindings.csharp.rename."scaas_sdk::confidential::pool_custody"]
 "ZetherAnonCustodyRecord.Request.kem_version" = "kem_version_value"
 

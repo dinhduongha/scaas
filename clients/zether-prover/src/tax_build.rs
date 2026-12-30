@@ -387,12 +387,12 @@ pub struct EnvelopeSalt {
 }
 
 /// The context a taxed build's salt is hedged over (ZTX-0004): the built one, the block words but `envHash`, `taxClass`, and
-/// each envelope's fields. A stuck random source then repeats a salt, and with it `s`, every `t_j` and the coins, only for a
+/// each envelope's fields; `auditors`: `Y_a`, then `Y_c` with a second auditor, whose op tag its builder puts first. A stuck random source then repeats a salt, and with it `s`, every `t_j` and the coins, only for a
 /// byte-identical payment.
 pub(crate) fn tax_salt_context<C: ZCurve>(
     h: &Header,
     acc: &Ciphertext<C>,
-    y_aud: &G<C>,
+    auditors: &[&G<C>],
     legs: &[(G<C>, u64)],
     block: &Block,
     tax_class: u8,
@@ -408,7 +408,7 @@ pub(crate) fn tax_salt_context<C: ZCurve>(
         env.extend_from_slice(&e.reference_hash);
     }
     crate::secret_cat(&[
-        &salt_context::<C>(h, acc, y_aud, legs),
+        &salt_context::<C>(h, acc, auditors, legs),
         &block.encode()[..352],
         &[tax_class],
         &env,

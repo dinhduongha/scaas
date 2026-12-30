@@ -3556,6 +3556,10 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func pqzTaxFit(r: PqzTaxPayment) async throws  -> PqzTaxReview
     
+    func pqzTaxInvoice(r: PqzTaxInvoiceRequest) async throws  -> IssuedInvoice
+    
+    func pqzTaxInvoiceCheck(chain: String, buyer: String, invoice: IssuedInvoice) async throws  -> CheckedInvoice
+    
     func pqzTaxReceived(r: PqzReceivedRequest) async throws  -> PqzTaxReceivedPage
     
     func pqzTaxReread(signer: KeyRef, payment: String, payee: String, feePayee: String?) async throws  -> PqzTaxReread
@@ -3616,6 +3620,23 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func requestVerdict(r: PqzVerdictRequest) async throws  -> Value
     
+    /**
+     * The carrier of an issued invoice, in each form the format has for it.
+     */
+    func taxInvoiceCarrier(chain: String, invoice: IssuedInvoice) throws  -> InvoiceCarried
+    
+    /**
+     * The invoice a scanned text or a chat's payment request holds; it says whether a signature is there, never that it is good.
+     */
+    func taxInvoiceRead(chain: String, carrier: InvoiceCarrier) throws  -> CarriedInvoice
+    
+    /**
+     * The carrier of a payment request nobody signed.
+     */
+    func taxInvoiceRequest(chain: String, invoice: TaxInvoice) throws  -> InvoiceCarried
+    
+    func taxInvoiceSign(chain: String, signer: InvoiceSigner, invoice: TaxInvoice) async throws  -> IssuedInvoice
+    
     func zetherAnonAuditScan(r: ZetherAnonAuditRequest) async throws  -> ZetherAnonAudit
     
     func zetherAnonCustodyAttest(req: ZetherAnonCustodyAttest, from: ZetherAnonViewKey?) async throws  -> ZetherAnonCustodyAttested
@@ -3662,6 +3683,11 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func zetherAnonReceiveSubmit(plan: AnonReceive, quote: SubmitQuote?, terms: [AnonReceiveTerm]) async throws  -> AnonReceived
     
+    /**
+     * The size of the reference string `chain`'s pool proofs are made with, and how much of it a load has received so far.
+     */
+    func zetherAnonReference(chain: String) throws  -> ZetherAnonReference
+    
     func zetherAnonRelayers(chain: String, token: String) async throws  -> [ZetherAnonRelayer]
     
     func zetherAnonReplay(req: ZetherAnonScanRequest) async throws  -> ZetherAnonNotes
@@ -3688,6 +3714,11 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func zetherAnonViewKeyImport(bytes: SecretBytes, scope: ZetherAnonViewScope, told: Bool) async throws  -> ZetherAnonViewKey
     
+    /**
+     * The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+     */
+    func zetherAnonViewKeyImportNotice(scope: ZetherAnonViewScope) throws  -> String
+    
     func zetherAnonViewKeyTerms(scope: ZetherAnonViewScope, from: ZetherAnonViewKey?) async throws  -> ZetherAnonViewExport
     
     func zetherAnonViewNotes(view: ZetherAnonViewKey) async throws  -> ZetherAnonNotes
@@ -3710,6 +3741,8 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func zetherBalance(req: ZetherBalanceRequest) async throws  -> ZetherBalance
     
+    func zetherInvoiceOffer(chain: String, buyer: String, invoice: IssuedInvoice) async throws  -> InvoiceOffer
+    
     func zetherKey(seed: String, account: UInt32) async throws  -> ZetherKeyInfo
     
     func zetherPaymentAuditors(r: ZetherPaymentAuditors) async throws  -> [ZetherPaymentAuditor]
@@ -3720,7 +3753,7 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func zetherTaxInvoice(r: ZetherTaxInvoiceRequest) async throws  -> IssuedInvoice
     
-    func zetherTaxInvoiceCheck(chain: String, i: IssuedInvoice) async throws  -> CheckedInvoice
+    func zetherTaxInvoiceCheck(chain: String, buyer: String, i: IssuedInvoice) async throws  -> CheckedInvoice
     
     func zetherTaxMatch(credit: ZetherTaxReceived, meant: ZetherTaxMeant) async throws  -> ZetherTaxMatch
     
@@ -4800,6 +4833,40 @@ open func pqzTaxFit(r: PqzTaxPayment)async throws  -> PqzTaxReview  {
         )
 }
     
+open func pqzTaxInvoice(r: PqzTaxInvoiceRequest)async throws  -> IssuedInvoice  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_tax_invoice(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzTaxInvoiceRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeIssuedInvoice_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzTaxInvoiceCheck(chain: String, buyer: String, invoice: IssuedInvoice)async throws  -> CheckedInvoice  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_tax_invoice_check(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(buyer),FfiConverterTypeIssuedInvoice_lower(invoice)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeCheckedInvoice_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func pqzTaxReceived(r: PqzReceivedRequest)async throws  -> PqzTaxReceivedPage  {
     return
         try  await uniffiRustCallAsync(
@@ -5310,6 +5377,62 @@ open func requestVerdict(r: PqzVerdictRequest)async throws  -> Value  {
         )
 }
     
+    /**
+     * The carrier of an issued invoice, in each form the format has for it.
+     */
+open func taxInvoiceCarrier(chain: String, invoice: IssuedInvoice)throws  -> InvoiceCarried  {
+    return try  FfiConverterTypeInvoiceCarried_lift(try rustCallWithError(FfiConverterTypeSdkError_lift) {
+    uniffi_scaas_sdk_fn_method_confidential_tax_invoice_carrier(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(chain),
+        FfiConverterTypeIssuedInvoice_lower(invoice),$0
+    )
+})
+}
+    
+    /**
+     * The invoice a scanned text or a chat's payment request holds; it says whether a signature is there, never that it is good.
+     */
+open func taxInvoiceRead(chain: String, carrier: InvoiceCarrier)throws  -> CarriedInvoice  {
+    return try  FfiConverterTypeCarriedInvoice_lift(try rustCallWithError(FfiConverterTypeSdkError_lift) {
+    uniffi_scaas_sdk_fn_method_confidential_tax_invoice_read(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(chain),
+        FfiConverterTypeInvoiceCarrier_lower(carrier),$0
+    )
+})
+}
+    
+    /**
+     * The carrier of a payment request nobody signed.
+     */
+open func taxInvoiceRequest(chain: String, invoice: TaxInvoice)throws  -> InvoiceCarried  {
+    return try  FfiConverterTypeInvoiceCarried_lift(try rustCallWithError(FfiConverterTypeSdkError_lift) {
+    uniffi_scaas_sdk_fn_method_confidential_tax_invoice_request(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(chain),
+        FfiConverterTypeTaxInvoice_lower(invoice),$0
+    )
+})
+}
+    
+open func taxInvoiceSign(chain: String, signer: InvoiceSigner, invoice: TaxInvoice)async throws  -> IssuedInvoice  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_tax_invoice_sign(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterTypeInvoiceSigner_lower(signer),FfiConverterTypeTaxInvoice_lower(invoice)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeIssuedInvoice_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func zetherAnonAuditScan(r: ZetherAnonAuditRequest)async throws  -> ZetherAnonAudit  {
     return
         try  await uniffiRustCallAsync(
@@ -5692,6 +5815,18 @@ open func zetherAnonReceiveSubmit(plan: AnonReceive, quote: SubmitQuote?, terms:
         )
 }
     
+    /**
+     * The size of the reference string `chain`'s pool proofs are made with, and how much of it a load has received so far.
+     */
+open func zetherAnonReference(chain: String)throws  -> ZetherAnonReference  {
+    return try  FfiConverterTypeZetherAnonReference_lift(try rustCallWithError(FfiConverterTypeSdkError_lift) {
+    uniffi_scaas_sdk_fn_method_confidential_zether_anon_reference(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(chain),$0
+    )
+})
+}
+    
 open func zetherAnonRelayers(chain: String, token: String)async throws  -> [ZetherAnonRelayer]  {
     return
         try  await uniffiRustCallAsync(
@@ -5905,6 +6040,18 @@ open func zetherAnonViewKeyImport(bytes: SecretBytes, scope: ZetherAnonViewScope
         )
 }
     
+    /**
+     * The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+     */
+open func zetherAnonViewKeyImportNotice(scope: ZetherAnonViewScope)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeSdkError_lift) {
+    uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_import_notice(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeZetherAnonViewScope_lower(scope),$0
+    )
+})
+}
+    
 open func zetherAnonViewKeyTerms(scope: ZetherAnonViewScope, from: ZetherAnonViewKey?)async throws  -> ZetherAnonViewExport  {
     return
         try  await uniffiRustCallAsync(
@@ -6092,6 +6239,23 @@ open func zetherBalance(req: ZetherBalanceRequest)async throws  -> ZetherBalance
         )
 }
     
+open func zetherInvoiceOffer(chain: String, buyer: String, invoice: IssuedInvoice)async throws  -> InvoiceOffer  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_invoice_offer(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(buyer),FfiConverterTypeIssuedInvoice_lower(invoice)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeInvoiceOffer_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func zetherKey(seed: String, account: UInt32)async throws  -> ZetherKeyInfo  {
     return
         try  await uniffiRustCallAsync(
@@ -6177,13 +6341,13 @@ open func zetherTaxInvoice(r: ZetherTaxInvoiceRequest)async throws  -> IssuedInv
         )
 }
     
-open func zetherTaxInvoiceCheck(chain: String, i: IssuedInvoice)async throws  -> CheckedInvoice  {
+open func zetherTaxInvoiceCheck(chain: String, buyer: String, i: IssuedInvoice)async throws  -> CheckedInvoice  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check(
                     self.uniffiCloneHandle(),
-                    FfiConverterString.lower(chain),FfiConverterTypeIssuedInvoice_lower(i)
+                    FfiConverterString.lower(chain),FfiConverterString.lower(buyer),FfiConverterTypeIssuedInvoice_lower(i)
                 )
             },
             pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
@@ -14879,6 +15043,73 @@ public func FfiConverterTypeCaps_lower(_ value: Caps) -> RustBuffer {
 
 
 /**
+ * An invoice as its carrier says it.
+ */
+public struct CarriedInvoice: Equatable, Hashable {
+    public var invoice: IssuedInvoice
+    public var signature: InvoiceSignature
+    /**
+     * it came as a chat's payment request. The chat's sender is not the invoice's signer
+     */
+    public var fromChat: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(invoice: IssuedInvoice, signature: InvoiceSignature, 
+        /**
+         * it came as a chat's payment request. The chat's sender is not the invoice's signer
+         */fromChat: Bool) {
+        self.invoice = invoice
+        self.signature = signature
+        self.fromChat = fromChat
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CarriedInvoice: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCarriedInvoice: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CarriedInvoice {
+        return
+            try CarriedInvoice(
+                invoice: FfiConverterTypeIssuedInvoice.read(from: &buf), 
+                signature: FfiConverterTypeInvoiceSignature.read(from: &buf), 
+                fromChat: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CarriedInvoice, into buf: inout [UInt8]) {
+        FfiConverterTypeIssuedInvoice.write(value.invoice, into: &buf)
+        FfiConverterTypeInvoiceSignature.write(value.signature, into: &buf)
+        FfiConverterBool.write(value.fromChat, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCarriedInvoice_lift(_ buf: RustBuffer) throws -> CarriedInvoice {
+    return try FfiConverterTypeCarriedInvoice.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCarriedInvoice_lower(_ value: CarriedInvoice) -> RustBuffer {
+    return FfiConverterTypeCarriedInvoice.lower(value)
+}
+
+
+/**
  * A chain as the app's release pins it (spec §4).
  */
 public struct ChainProfile: Equatable, Hashable {
@@ -18104,6 +18335,85 @@ public func FfiConverterTypeImportedKey_lower(_ value: ImportedKey) -> RustBuffe
 
 
 /**
+ * An issued invoice's carrier, in each form the format has for it.
+ */
+public struct InvoiceCarried: Equatable, Hashable {
+    /**
+     * each part's canonical bytes, `0x` hex, in file order: a chat's payment request, or one QR symbol each
+     */
+    public var parts: [String]
+    /**
+     * the parts as a `.scaasqr` text, a line each
+     */
+    public var text: String
+    /**
+     * the readable URI; `None`: the format has none for this invoice
+     */
+    public var readable: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * each part's canonical bytes, `0x` hex, in file order: a chat's payment request, or one QR symbol each
+         */parts: [String], 
+        /**
+         * the parts as a `.scaasqr` text, a line each
+         */text: String, 
+        /**
+         * the readable URI; `None`: the format has none for this invoice
+         */readable: String?) {
+        self.parts = parts
+        self.text = text
+        self.readable = readable
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension InvoiceCarried: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeInvoiceCarried: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> InvoiceCarried {
+        return
+            try InvoiceCarried(
+                parts: FfiConverterSequenceString.read(from: &buf), 
+                text: FfiConverterString.read(from: &buf), 
+                readable: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: InvoiceCarried, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.parts, into: &buf)
+        FfiConverterString.write(value.text, into: &buf)
+        FfiConverterOptionString.write(value.readable, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeInvoiceCarried_lift(_ buf: RustBuffer) throws -> InvoiceCarried {
+    return try FfiConverterTypeInvoiceCarried.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeInvoiceCarried_lower(_ value: InvoiceCarried) -> RustBuffer {
+    return FfiConverterTypeInvoiceCarried.lower(value)
+}
+
+
+/**
  * What the buyer chose and confirmed.
  */
 public struct InvoiceChoice: Equatable, Hashable {
@@ -18185,6 +18495,10 @@ public struct InvoiceOffer: Equatable, Hashable {
      */
     public var classes: [TaxClassView]
     /**
+     * the classes it could be paid in were they not retired, none of them a choice: what a buyer who paid in one before is told
+     */
+    public var retired: [TaxClassView]
+    /**
      * the invoice states no tax: an untaxed payment is a choice too
      */
     public var untaxed: Bool
@@ -18202,12 +18516,16 @@ public struct InvoiceOffer: Equatable, Hashable {
          * the classes the invoice can be paid in, in the token's order
          */classes: [TaxClassView], 
         /**
+         * the classes it could be paid in were they not retired, none of them a choice: what a buyer who paid in one before is told
+         */retired: [TaxClassView], 
+        /**
          * the invoice states no tax: an untaxed payment is a choice too
          */untaxed: Bool, 
         /**
          * the invoice's price; editable unless `price_fixed`
          */price: String?, priceFixed: Bool, signed: Bool) {
         self.classes = classes
+        self.retired = retired
         self.untaxed = untaxed
         self.price = price
         self.priceFixed = priceFixed
@@ -18231,6 +18549,7 @@ public struct FfiConverterTypeInvoiceOffer: FfiConverterRustBuffer {
         return
             try InvoiceOffer(
                 classes: FfiConverterSequenceTypeTaxClassView.read(from: &buf), 
+                retired: FfiConverterSequenceTypeTaxClassView.read(from: &buf), 
                 untaxed: FfiConverterBool.read(from: &buf), 
                 price: FfiConverterOptionString.read(from: &buf), 
                 priceFixed: FfiConverterBool.read(from: &buf), 
@@ -18240,6 +18559,7 @@ public struct FfiConverterTypeInvoiceOffer: FfiConverterRustBuffer {
 
     public static func write(_ value: InvoiceOffer, into buf: inout [UInt8]) {
         FfiConverterSequenceTypeTaxClassView.write(value.classes, into: &buf)
+        FfiConverterSequenceTypeTaxClassView.write(value.retired, into: &buf)
         FfiConverterBool.write(value.untaxed, into: &buf)
         FfiConverterOptionString.write(value.price, into: &buf)
         FfiConverterBool.write(value.priceFixed, into: &buf)
@@ -27281,6 +27601,131 @@ public func FfiConverterTypePqzTaxChange_lift(_ buf: RustBuffer) throws -> PqzTa
 #endif
 public func FfiConverterTypePqzTaxChange_lower(_ value: PqzTaxChange) -> RustBuffer {
     return FfiConverterTypePqzTaxChange.lower(value)
+}
+
+
+/**
+ * A seller's invoice to make on a PQZ token with tax classes.
+ */
+public struct PqzTaxInvoiceRequest: Equatable, Hashable {
+    /**
+     * the seller's own UA key, whose UA is the payee
+     */
+    public var signer: KeyRef
+    public var chain: String
+    public var token: String
+    /**
+     * the price before tax, decimal public base units; `None`: the buyer's word
+     */
+    public var amount: String?
+    /**
+     * the tax as a rate or as an amount beside a price, or neither
+     */
+    public var taxRatePpm: UInt32?
+    public var taxAmount: String?
+    /**
+     * the seller's `payNo`, `0x` + 64 hex, committed to with a fresh salt; `None`: no reference
+     */
+    public var payNo: String?
+    public var payer: String?
+    /**
+     * unix seconds
+     */
+    public var validUntil: UInt64?
+    /**
+     * sign it with `signer`, the key that also spends
+     */
+    public var sign: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the seller's own UA key, whose UA is the payee
+         */signer: KeyRef, chain: String, token: String, 
+        /**
+         * the price before tax, decimal public base units; `None`: the buyer's word
+         */amount: String?, 
+        /**
+         * the tax as a rate or as an amount beside a price, or neither
+         */taxRatePpm: UInt32?, taxAmount: String?, 
+        /**
+         * the seller's `payNo`, `0x` + 64 hex, committed to with a fresh salt; `None`: no reference
+         */payNo: String?, payer: String?, 
+        /**
+         * unix seconds
+         */validUntil: UInt64?, 
+        /**
+         * sign it with `signer`, the key that also spends
+         */sign: Bool) {
+        self.signer = signer
+        self.chain = chain
+        self.token = token
+        self.amount = amount
+        self.taxRatePpm = taxRatePpm
+        self.taxAmount = taxAmount
+        self.payNo = payNo
+        self.payer = payer
+        self.validUntil = validUntil
+        self.sign = sign
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzTaxInvoiceRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzTaxInvoiceRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzTaxInvoiceRequest {
+        return
+            try PqzTaxInvoiceRequest(
+                signer: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                amount: FfiConverterOptionString.read(from: &buf), 
+                taxRatePpm: FfiConverterOptionUInt32.read(from: &buf), 
+                taxAmount: FfiConverterOptionString.read(from: &buf), 
+                payNo: FfiConverterOptionString.read(from: &buf), 
+                payer: FfiConverterOptionString.read(from: &buf), 
+                validUntil: FfiConverterOptionUInt64.read(from: &buf), 
+                sign: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzTaxInvoiceRequest, into buf: inout [UInt8]) {
+        FfiConverterTypeKeyRef.write(value.signer, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterOptionString.write(value.amount, into: &buf)
+        FfiConverterOptionUInt32.write(value.taxRatePpm, into: &buf)
+        FfiConverterOptionString.write(value.taxAmount, into: &buf)
+        FfiConverterOptionString.write(value.payNo, into: &buf)
+        FfiConverterOptionString.write(value.payer, into: &buf)
+        FfiConverterOptionUInt64.write(value.validUntil, into: &buf)
+        FfiConverterBool.write(value.sign, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzTaxInvoiceRequest_lift(_ buf: RustBuffer) throws -> PqzTaxInvoiceRequest {
+    return try FfiConverterTypePqzTaxInvoiceRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzTaxInvoiceRequest_lower(_ value: PqzTaxInvoiceRequest) -> RustBuffer {
+    return FfiConverterTypePqzTaxInvoiceRequest.lower(value)
 }
 
 
@@ -43148,6 +43593,89 @@ public func FfiConverterTypeZetherAnonRagequitTerms_lower(_ value: ZetherAnonRag
 
 
 /**
+ * The reference string a chain's pool proofs are made with, as far as this process has it.
+ */
+public struct ZetherAnonReference: Equatable, Hashable {
+    /**
+     * its bytes, the length a load holds a source to
+     */
+    public var size: UInt64
+    /**
+     * the bytes that arrived from the source asked last: never above `size`, and never less than before under one `start`
+     */
+    public var received: UInt64
+    /**
+     * the sources asked so far in this process; one more: `received` began again, at another source or in another load
+     */
+    public var start: UInt32
+    public var loaded: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * its bytes, the length a load holds a source to
+         */size: UInt64, 
+        /**
+         * the bytes that arrived from the source asked last: never above `size`, and never less than before under one `start`
+         */received: UInt64, 
+        /**
+         * the sources asked so far in this process; one more: `received` began again, at another source or in another load
+         */start: UInt32, loaded: Bool) {
+        self.size = size
+        self.received = received
+        self.start = start
+        self.loaded = loaded
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherAnonReference: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAnonReference: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAnonReference {
+        return
+            try ZetherAnonReference(
+                size: FfiConverterUInt64.read(from: &buf), 
+                received: FfiConverterUInt64.read(from: &buf), 
+                start: FfiConverterUInt32.read(from: &buf), 
+                loaded: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherAnonReference, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.size, into: &buf)
+        FfiConverterUInt64.write(value.received, into: &buf)
+        FfiConverterUInt32.write(value.start, into: &buf)
+        FfiConverterBool.write(value.loaded, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonReference_lift(_ buf: RustBuffer) throws -> ZetherAnonReference {
+    return try FfiConverterTypeZetherAnonReference.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAnonReference_lower(_ value: ZetherAnonReference) -> RustBuffer {
+    return FfiConverterTypeZetherAnonReference.lower(value)
+}
+
+
+/**
  * A gateway a relayer-bound pool entry may go through, as it announces itself now.
  */
 public struct ZetherAnonRelayer: Equatable, Hashable {
@@ -50568,6 +51096,268 @@ public func FfiConverterTypeInFlight_lower(_ value: InFlight) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * How an invoice reached this device.
+ */
+
+public enum InvoiceCarrier: Equatable, Hashable {
+    
+    /**
+     * what was scanned or pasted: a `scaas:` URI of either form, or a `.scaasqr` file's lines
+     */
+    case text(text: String
+    )
+    /**
+     * a `.scaasqr` file's text, in which a readable URI is no line
+     */
+    case file(text: String
+    )
+    /**
+     * a chat's payment request: its parts' bytes, `0x` hex, as the chat core hands them
+     */
+    case chat(parts: [String]
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension InvoiceCarrier: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeInvoiceCarrier: FfiConverterRustBuffer {
+    typealias SwiftType = InvoiceCarrier
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> InvoiceCarrier {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .text(text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .file(text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .chat(parts: try FfiConverterSequenceString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: InvoiceCarrier, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .text(text):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .file(text):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .chat(parts):
+            writeInt(&buf, Int32(3))
+            FfiConverterSequenceString.write(parts, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeInvoiceCarrier_lift(_ buf: RustBuffer) throws -> InvoiceCarrier {
+    return try FfiConverterTypeInvoiceCarrier.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeInvoiceCarrier_lower(_ value: InvoiceCarrier) -> RustBuffer {
+    return FfiConverterTypeInvoiceCarrier.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * What a carrier holds in the place of the payee's signature: bytes there or not, never whether they are good.
+ */
+
+public enum InvoiceSignature: Equatable, Hashable {
+    
+    case absent
+    /**
+     * in the invoice's `signed`, for the invoice's check
+     */
+    case present
+    /**
+     * one this SDK has no check for (a group's, or a key whose UA under no kind is the payee): not in `signed`, so whoever goes on treats the invoice as
+     * one that is not signed
+     */
+    case uncheckable
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension InvoiceSignature: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeInvoiceSignature: FfiConverterRustBuffer {
+    typealias SwiftType = InvoiceSignature
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> InvoiceSignature {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .absent
+        
+        case 2: return .present
+        
+        case 3: return .uncheckable
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: InvoiceSignature, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .absent:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .present:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .uncheckable:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeInvoiceSignature_lift(_ buf: RustBuffer) throws -> InvoiceSignature {
+    return try FfiConverterTypeInvoiceSignature.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeInvoiceSignature_lower(_ value: InvoiceSignature) -> RustBuffer {
+    return FfiConverterTypeInvoiceSignature.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * The payee's own key, by its family.
+ */
+
+public enum InvoiceSigner: Equatable, Hashable {
+    
+    /**
+     * the Zether key of an account
+     */
+    case zether(seed: String, account: UInt32
+    )
+    /**
+     * a PQZ holder's UA key
+     */
+    case holder(key: KeyRef
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension InvoiceSigner: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeInvoiceSigner: FfiConverterRustBuffer {
+    typealias SwiftType = InvoiceSigner
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> InvoiceSigner {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .zether(seed: try FfiConverterString.read(from: &buf), account: try FfiConverterUInt32.read(from: &buf)
+        )
+        
+        case 2: return .holder(key: try FfiConverterTypeKeyRef.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: InvoiceSigner, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .zether(seed,account):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(seed, into: &buf)
+            FfiConverterUInt32.write(account, into: &buf)
+            
+        
+        case let .holder(key):
+            writeInt(&buf, Int32(2))
+            FfiConverterTypeKeyRef.write(key, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeInvoiceSigner_lift(_ buf: RustBuffer) throws -> InvoiceSigner {
+    return try FfiConverterTypeInvoiceSigner.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeInvoiceSigner_lower(_ value: InvoiceSigner) -> RustBuffer {
+    return FfiConverterTypeInvoiceSigner.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * A key the SDK signs with, by reference (spec §5): the seed's open wallet holds it, or, for [`KeyRef::Key`], the platform's
  * authenticator (a passkey or a secure-element key, a row of the seed: owner 2026-11-19, S1).
  */
@@ -55286,6 +56076,11 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case TokenKeyExposureNotAccepted(message: String)
     
     /**
+     * a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
+     */
+    case QrDigestMismatch(message: String)
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     case Tax(message: String)
@@ -55317,6 +56112,11 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
      * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
      */
     case Rpc(message: String)
+    
+    /**
+     * A refusal of the QR format, by its own name (CLI-SDK-0043). A name the SDK has already is its own variant.
+     */
+    case Qr(message: String)
     
     /**
      * `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
@@ -56004,31 +56804,39 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 164: return .Tax(
+        case 164: return .QrDigestMismatch(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 165: return .TxExceedsChainLimit(
+        case 165: return .Tax(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 166: return .PayIdPaid(
+        case 166: return .TxExceedsChainLimit(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 167: return .RegistrationPqzKeyInUse(
+        case 167: return .PayIdPaid(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 168: return .Ua(
+        case 168: return .RegistrationPqzKeyInUse(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 169: return .Rpc(
+        case 169: return .Ua(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 170: return .PayEnvelopeNoKey(
+        case 170: return .Rpc(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 171: return .Qr(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 172: return .PayEnvelopeNoKey(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -56369,20 +57177,24 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(162))
         case .TokenKeyExposureNotAccepted(_ /* message is ignored*/):
             writeInt(&buf, Int32(163))
-        case .Tax(_ /* message is ignored*/):
+        case .QrDigestMismatch(_ /* message is ignored*/):
             writeInt(&buf, Int32(164))
-        case .TxExceedsChainLimit(_ /* message is ignored*/):
+        case .Tax(_ /* message is ignored*/):
             writeInt(&buf, Int32(165))
-        case .PayIdPaid(_ /* message is ignored*/):
+        case .TxExceedsChainLimit(_ /* message is ignored*/):
             writeInt(&buf, Int32(166))
-        case .RegistrationPqzKeyInUse(_ /* message is ignored*/):
+        case .PayIdPaid(_ /* message is ignored*/):
             writeInt(&buf, Int32(167))
-        case .Ua(_ /* message is ignored*/):
+        case .RegistrationPqzKeyInUse(_ /* message is ignored*/):
             writeInt(&buf, Int32(168))
-        case .Rpc(_ /* message is ignored*/):
+        case .Ua(_ /* message is ignored*/):
             writeInt(&buf, Int32(169))
-        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+        case .Rpc(_ /* message is ignored*/):
             writeInt(&buf, Int32(170))
+        case .Qr(_ /* message is ignored*/):
+            writeInt(&buf, Int32(171))
+        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+            writeInt(&buf, Int32(172))
 
         
         }
@@ -65520,6 +66332,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit() != 25403) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_invoice() != 59099) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_invoice_check() != 336) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received() != 21158) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -65610,6 +66428,18 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_request_verdict() != 36043) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_tax_invoice_carrier() != 33994) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_tax_invoice_read() != 34521) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_tax_invoice_request() != 54053) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_tax_invoice_sign() != 47871) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_audit_scan() != 13850) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -65679,6 +66509,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_submit() != 36363) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_reference() != 64656) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_relayers() != 26284) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -65718,6 +66551,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_import() != 1946) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_import_notice() != 4060) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_terms() != 25667) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -65751,6 +66587,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_balance() != 55337) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_invoice_offer() != 34828) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_key() != 57834) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -65766,7 +66605,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice() != 26140) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check() != 20830) {
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice_check() != 10159) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_tax_match() != 6770) {

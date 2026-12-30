@@ -11,6 +11,7 @@ use super::*;
 use crate::confidential::pool::open_set;
 use crate::confidential::pool_deposit::tests::{hidden, with_field, zether_account, D};
 use crate::confidential::pool_notes::{scan, ZetherAnonNote};
+use crate::confidential::pool_read::tests::fake_chain::left_in;
 use crate::confidential::pool_read::tests::{
     chain_derived, forget, gateway_asked, get, keyed, log, pin_row, pin_slot, put as put_word,
     token_slots, trace,
@@ -105,7 +106,7 @@ async fn change_note_exits_at_its_own_position() {
         assert_eq!(got.is_ok(), root != 77);
         p = p.or(got.ok());
         let asked = serde_json::to_string(&log(&d.r.c)).unwrap();
-        assert!(!asked.contains(&n.label[2..]), "a read keyed by the label");
+        assert!(!left_in(&asked, &n.label), "a read keyed by the label");
         traces.push((
             token_slots(&d.r.c, &d.r.token.to_ascii_lowercase()),
             log(&d.r.c).len(),

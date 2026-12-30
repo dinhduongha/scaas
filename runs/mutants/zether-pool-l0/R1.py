@@ -45,7 +45,7 @@ TASKS["R1"] = [
        "sigma", "identity_keys_refused", "H_pool = O accepted"),
     # Z-7: a hidden withdraw's recipient is the UA of Y_rcpt
     r1("z7-prover-unchecked",
-       [(SIG, "    if var.hidden {\n        recipient_ok(st)?;\n    }\n    Ok(withdraw_call(", "    Ok(withdraw_call(")],
+       [(SIG, "    if var.hidden {\n        recipient_ok(st)?;\n    }\n    let mut seed = os_seed()?;\n", "    let mut seed = os_seed()?;\n")],
        "sigma", "recipient_is_the_keys_ua", "the prover encrypted to a key other than the recipient's"),
     r1("z7-verify-unchecked",
        [(SIG, "    if var.hidden {\n        recipient_ok(st)?;\n    }\n    if let Some((c, _)) = &out.credit {",
@@ -57,8 +57,10 @@ TASKS["R1"] = [
        "    st.header.binding = Binding::Unwrap(statement_digest);\n    st.header.salt[15] ^= 1;\n")],
      f"{R_ZP} pool_transfer_independent_of_digest", "the proved transfer is not the prepared one"),
     # Z-9: the credit's auditor copy is the statement's credit_copy
-    r1("z9-copy-unchecked", [(SIG, ") != st.credit_copy {", ") != st.credit_copy && false {")],
+    r1("z9-copy-unchecked", [(SIG, "if copy != st.credit_copy {", "if copy != st.credit_copy && false {")],
        "sigma", "credit_copy_is_the_statements", "verified against credit_copy"),
+    r1("z9-copy-unchecked-second", [(SIG, "if copy != st.credit_copy {", "if copy != st.credit_copy && false {")],
+       "aud2_credit", "second_credit_points", "right: Err(AuditorCopy)"),
     # Z-10: the verified result carries the verified digest and public fields
     r1("z10-result-unchecked", [(SIG, "    if out.digest != digest || out.public != public {", "    if false {")],
        "sigma", "result_fields_are_the_verified", "a result with another digest verified"),

@@ -354,17 +354,21 @@ fn the_watching_notice_is_answered_before_anything_is_read() {
     let s = s.to_string();
     let args = |f: &str| [IMPORT[0], IMPORT[1], "--scope", &s, "--file", f].map(String::from);
     let before = w.asked();
+    let call = "zether-anon-view-key-import-notice";
+    let o = w.run(&["confidential", call, "--scope", &s], "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let notice = lines(&o)[0]["notice"].clone();
+    assert!(
+        notice.as_str().unwrap().contains(&hex(&ua(P256))),
+        "{notice}"
+    );
     for file in [&f, &path(&w, "absent")] {
         let o = w.run(&args(file).each_ref().map(String::as_str), "n\n");
         assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
         assert!(err(&o).contains("nothing was read"));
         let v = lines(&o);
         assert_eq!(v.len(), 1);
-        assert!(
-            v[0]["notice"].as_str().unwrap().contains(&hex(&ua(P256))),
-            "{}",
-            v[0]
-        );
+        assert_eq!(v[0]["notice"], notice, "the SDK's words");
     }
     assert_eq!(w.asked(), before, "a node was asked before the answer");
     let o = w.run(&args(&f).each_ref().map(String::as_str), "y\n");

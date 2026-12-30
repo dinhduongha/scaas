@@ -1643,10 +1643,11 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
      a new proof (its hash would not be the record's, `UAPqzPopHash`); (iii) **the first write's last block** is
      shown in the review and ends its row by [OPL-0003](2026-12-08-confidential-op-lifecycle.md#OPL-0003)'s Change;
      (iv) **an `msig` on the chain's shared scope** is refused by name before the proof is made, as the registry
-     refuses it (`UAPqzHolder`). Anyone sends either write, with no fee; the node carries both. **The quote:** the
+     refuses it (`UAPqzHolder`). A signed write is public data, anyone's to land. **Who sends** (ruled 2026-12-30; it
+     replaces "the registration goes relayed", which met the gateway's rule): on confirm the call gives each write as the named fields of the job API's `registry` row ([NODE-JOB-0028](../../node/job-api.md#NODE-JOB-0028)), for the application's own server to post: one object per write, in order, each with its deadline, the second given only once the first one's record is read at a final block. The object carries no credential, and the SDK posts nothing itself. The review says before the signature who posts the writes and that nothing is sent until then. A gateway path is `SubmitPathNone`: the gateway has no route for a standalone registry write ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), NODE-GW-0010). **The quote:** the
      gas table has no row of either entry today (the plan's Task 15 lists them, with and without the opening KEM
-     key, per set); until it has (controller call 2026-12-29), **the registration goes relayed**: both writes are relayable with
-     any fee, 0 included, a relayed operation needs no figure of the client, and the node carries both; **a
+     key, per set); until it has (controller call 2026-12-29), the writes go by the job API as above, where the node's lane pays and
+     no figure of the client is needed; **a
      self-relay of either write is refused `GasUnquoted`**, by name and with nothing sent, never quoted by another
      entry's row or by an estimate (the first write's signature check is its last check, so its unsigned form
      reverts and gives no figure). The self-relay opens with Task 15's rows.
@@ -1667,6 +1668,77 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    own signature, a handed one by point 4. Tests and mutants: the plan's Task 4 (per class the request's digest
    against the shared vector rows; `request-signed-by-the-notes-owner`, `renewal-proves-again`,
    `handed-signature-not-checked`).
+
+<a id="PQP-0171"></a>**PQP-0171 — A token whose transactions may carry the proof's hash alone: what the SDK does**
+([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), owner 2026-12-30; SPECIFIED, nothing built,
+UNAUDITED). It holds for every proof-carrying operation of an `OFFCHAIN` PQZ token through the SDK, the pool's and a
+balance's alike.
+
+1. **The setting is read, never assumed.** `pqzProofCarry()` is read in the build read, with the verifier mode, from
+   the same nodes under the same policy (ARCH-POS-0015), and again where the row is resumed. A read that fails is a
+   refusal; no default stands in for it.
+2. **The request does not change.** The request to the verifier carries the whole proof on either token; `requestId`,
+   `PqzAuth`, `requestSig` and the verdict are byte for byte the same.
+3. **The landing call: the proof is carried by default, and the user can turn that off** (owner 2026-12-30). On a `HASH` token the SDK builds the call with the proof when the whole transaction, proof included,
+   fits the connected chain's transaction size and gas limits, and with an empty `proof` otherwise. A named option
+   of the operation forces either: `carry` (refused by the fit's name when it does not fit, never downgraded) or
+   `hash-only`. When the whole transaction does not fit with the proof, the hash alone goes, and the review says so before the
+   signature. The hash is in the verdict either way. Whoever is handed the operation to land is handed the call
+   as built, and the SDK never adds or removes the bytes after the review.
+4. **The fit and the quote count the bytes that are sent**, with the proof and without, since the fit decides
+   point 3. The quote in the review shows the gas of the chosen form and what leaving the proof out would save. A form's size against the connected chain's limits
+   ([SAU-0061](2026-12-27-second-auditor.md#SAU-0061)) and its gas are taken for the call as built for that token.
+5. **The review before signing says which, and what the user's signature covers.** Before anything is signed the SDK
+   returns, for a `HASH` token, whether this operation's transaction is built with the proof, and why (it fits; it
+   does not fit; the option). Only an envelope that the user signs covers the bytes. On every other form (the direct
+   entry of a debit, a ragequit, a pool operation nobody signs, an envelope another party signs) whoever lands the
+   call may send it without them, so there the review says **"may land without the proof"**, never that the proof
+   will be on the chain, and shows the sentence of the exposures as for an operation that carries none. After the
+   landing the SDK reads whether the bytes were carried and notes it on the row; what the user relies on is the
+   hand-over to the verifier and its `kept` answer (point 6). Where the operation carries
+   none: the statement that the proof of this operation will not be on the chain, that nobody can check it from chain data afterwards, and
+   what the token's verifier states it keeps and for how long ([VS-0081](2026-11-30-pqz-verifier-service.md#VS-0081)),
+   or that it states nothing. The same statement is shown before a shield into such a token and at its creation.
+   **The three accepted exposures** (owner 2026-12-30) are stated too, in one sentence: in the review of a creation
+   of a `HASH` token (the SDK's and the console's), and in the review before signing of an operation that carries no proof or may land without it, where one applies (an `msig`
+   holder's debit; a pool operation of a token whose auditor reads links; a payment with a second auditor on an
+   own-key token without the opening): where a landing of a `HASH` token carried no proof the chain holds none, so for that landing three readers depend on a copy that the holder, the payer, a cosigner, the auditor or the verifier kept: an `msig` account whose own part has a wrong tag and of whose debit no copy is left cannot spend that key version again; the token's auditor cannot read a pool link whose proof is lost; a second auditor on an own-key token without the opening concludes nothing without the proof.
+   **What the verifier kept** is shown before the operation is submitted: the answer's `kept` field, and with `kept:
+   false` its reason and that the SDK's own copy is then the only one it knows of (VS-0081).
+6. **The SDK keeps the proof of what it landed** beside the committed row for as long as it keeps the row, and hands
+   it out by its hash. After the landing is final it asks the verifier whether the item is kept and, if not, hands the
+   proof over again (VS-0081's second hand-over); the answer is noted on the row and shown. The holder's signer keeps the proof of its own last debit of each account until a later debit
+   of that account lands. No new store.
+7. **A reader that needs a past proof** takes the hash from state to find one, on every token (CTR-PQZ-0083): the holder's own copy first, then the
+   verifier's route. The hash only locates. A proof is accepted when it verifies against the statement rebuilt from
+   state and the call's arguments, also where its hash is not the one state holds (an unsigned pool entry landed with
+   another live verdict). So after a landing the SDK reads the landed hash back and keeps, beside the row, the proof
+   and the hash state holds. None found is the reader's named refusal (`PQZ_OWN_PART_UNPROVEN`, `ProofUnavailable`,
+   the link not read), never a decryption without it. The auditor's client keeps the proof of a link it read.
+8. **After an `msig` account's debit lands on a `HASH` token**, with or without the bytes, the operator's client reads the own part back, at a
+   final block under the agreed read (ARCH-POS-0015), never from one node or an unfinal block, and checks its tag.
+   On a failure it takes the own part by the proof it still holds and **proposes** a repair: a refresh, shown with
+   its reason (the tag of the own part of that debit is wrong) and its cost (the verifier's fee, the relayer's fee
+   and gas), reviewed and signed by the quorum as any debit, once. Nothing is sent without that review. Until the
+   repair lands the account shows the named state `PQZ_OWN_TAG_REPAIR_DUE` and builds no other debit. If the repair's
+   own part has a wrong tag too, the client stops with `PQZ_OWN_TAG_REPAIR_FAILED` and proposes nothing more by
+   itself: no loop (MOK-0017's Change).
+
+Tests: each operation on a `HASH` token whose transaction fits carries the proof and lands; one that does not fit
+builds an empty `proof` and lands; each option forces its form, `carry` refused by the fit's name when it does not
+fit (control: the same on a `PROOF` token with the proof); a direct call built with the proof and landed without it by its sender lands, its review had said "may land without
+the proof" with the sentence, and the row notes that the bytes were not carried (control: an envelope the user signed
+cannot be stripped, and its review promises the bytes); the review names the form and its reason, and its quote the gas of the
+chosen form with the saving of the hash-only form beside it; a failed read of the setting refuses before proving; the review carries the statement on a `HASH` token's
+operation without the bytes, and not on one that carries them nor on a `PROOF` token; the creation's review carries the sentence of the three exposures, and the signing review carries each
+only where one applies (an `msig` holder; a pool operation of a token whose auditor reads links; a second auditor on
+an own-key token without the opening), a single key's debit on an opening token as the control; the fit of a pool payout under 131,072 B on a `HASH` token that is over it on a `PROOF`
+token; the kept proof returned by its hash, and a reader refusing by name when no copy exists; a valid proof whose hash
+differs from state's is read (control: a proof that does not verify under the same hash as state's is refused); a
+planted wrong tag on an `msig` account is found at the final block (not at an unfinal one, not from one node: the
+controls), the repair is proposed with its reason and cost and sent only after the quorum's review, the account in
+`PQZ_OWN_TAG_REPAIR_DUE` meanwhile; a second wrong tag ends in `PQZ_OWN_TAG_REPAIR_FAILED` with no further proposal;
+the review before submitting shows `kept: false`; the second hand-over is made when the item was not kept.
 
 ## 27. The SDK's calls, records and quotes (SPECIFIED)
 

@@ -49,7 +49,7 @@ TASKS["6"] = [
                 "        sdk(cx)?.confidential().pqz_anon_deposit_complete(req, deposit_no, valid_until_block, own_account, link).await?\n",
                 "        let s = sdk(cx)?.confidential().pqz_anon_deposit_complete(req, deposit_no, valid_until_block, own_account, link).await?;\n"
                 "        if matches!(s, PqzAnonStepTwo::Waits { .. }) {\n"
-                "            return Err(SdkError::WriteNotLanded.into());\n"
+                '            return Err(Fail::cli("WriteNotLanded", "step 2"));\n'
                 "        }\n"
                 "        s\n",
             )

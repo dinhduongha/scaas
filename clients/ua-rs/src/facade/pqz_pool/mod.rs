@@ -138,9 +138,9 @@ pub use tax::{
 pub use tax_read::{PqzPoolTaxAt, PqzPoolTaxKey, PqzPoolTaxPaid};
 pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 pub use verdict::{
-    assemble_verdict, pqz_direct_calldata, pqz_request_abi, pqz_request_id, pqz_request_row_abi,
-    pqz_statement_calldata, sign_verify_request, verify_request_typed_data, PqzPoolOwnNote,
-    PqzPoolPayoutWords, PqzPoolRecordWords, PqzPoolVerifiedProof, PqzPoolVerifier,
+    assemble_verdict, pqz_direct_calldata, pqz_request_abi, pqz_request_entries, pqz_request_id,
+    pqz_request_row_abi, pqz_statement_calldata, sign_verify_request, verify_request_typed_data,
+    PqzPoolOwnNote, PqzPoolPayoutWords, PqzPoolRecordWords, PqzPoolVerifiedProof, PqzPoolVerifier,
     PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown,
 };
 #[cfg(feature = "vectors")]

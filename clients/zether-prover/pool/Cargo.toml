@@ -78,8 +78,8 @@ required-features = ["test-hooks"]
 [features]
 # Test only (controller call 3), never in a product build: the seeded insecure SRS (`test-srs`), and in later tasks the
 # fixed prover seed, the nonce log, the cheat witnesses and the forged-fixture builders. Proofs made with it are not
-# zero knowledge.
-test-hooks = ["jf-plonk/test-srs", "zether-prover/test-hooks"]
+# zero knowledge. `hazmat` there: the second auditor's opening of a pool credit from its bare key (tests/aud2_*.rs).
+test-hooks = ["jf-plonk/test-srs", "zether-prover/test-hooks", "zether-prover/hazmat"]
 
 [profile.dev]
 opt-level = 3

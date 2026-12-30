@@ -230,14 +230,12 @@ pub struct NamedAuditor {
 impl NamedAuditor {
     /// The binding word of a direct payment with the copy on (ABS-0011), under `ZTX_V1_DIRECT`.
     pub fn binding(&self) -> [u8; 32] {
-        keccak256(
-            &[
-                keccak256(b"SCAAS-ZETHER-AUDITOR-V1"),
-                self.ua,
-                abi::u256(self.check.into()),
-            ]
-            .concat(),
-        )
+        self.binding_under(b"SCAAS-ZETHER-AUDITOR-V1")
+    }
+
+    /// The digest under the tag of an entry's own form ([`crate::aud2::direct_binding`]).
+    pub(crate) fn binding_under(&self, tag: &[u8]) -> [u8; 32] {
+        keccak256(&[keccak256(tag), self.ua, abi::u256(self.check.into())].concat())
     }
 
     fn toks(&self) -> [Tok; 2] {

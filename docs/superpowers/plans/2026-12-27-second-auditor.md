@@ -165,6 +165,53 @@ dropped from the new body. For every body in a linked library, the checks of a l
 DELEGATECALL, `this`, `msg.sender`, return data, reentrancy guards, the `LinkClosure` release pins. No `fallback()`
 routing; every entry declared in the ABI.
 
+**The form the size probe chose** (Task 0; `runs/2026-12-29-second-auditor-probes-summary.txt` on branch
+`second-auditor-probes`, `5495bc670`, and in `dev` with the probes' results; both schemes): the writes stand in the twins' modules; the new plain
+views, the new statement views and the disclosure check are declared forwarders from the face to a linked
+library; no new body module; every face and module stays under its line. With it:
+
+- **Built views move** from their module to a linked library behind a declared forwarder on the face. Each moved
+  view gets an equality test: the same selector, the same answer and the same revert through the face, before
+  and after. By module:
+
+  | Module | Views |
+  |---|---|
+  | Q of kinds 4, 5, 12, 13 | `burnStatement`, `transferSingleStatement`, `transferStatement`, `verifyTransferAmount` (both overloads) |
+  | Q of kinds 5, 13 | `unshieldUnwrapStatement` |
+  | Q or S of kinds 4, 5, 12, 13 (the faces' generator decides) | `disclosureStatement` |
+  | O of kinds 4, 5, 12, 13 | `poolDepositHiddenStatement`, `poolLinkStatement`, `poolNoteInStatement`, `poolRagequitStatement`, `poolStepAStatement`, `poolStepBStatement`, `poolWithdrawHiddenStatement`, `poolWithdrawStatement` |
+  | O of kinds 12, 13 | `poolPayWithTaxStatement` |
+  | R of kinds 12, 13 | `taxStatement`, `confTaxClasses`, `confTaxClass`, `confTaxClassAt`, `confMinAmt`, `confMinAmtAt`, `confFeeFloors`, `confFeeFloorsAt`, `confTaxAccount`, `taxedBlob`, `taxedEntry` |
+  | Z of kinds 10, 11 | `taxStatement` |
+
+- **The faces of kinds 11 (Zether) and 12 (PQZ) are compiled through via-IR.** The gas pins run on the default
+  build and do not move by it; `size-baseline/` moves, old → new, in the commit.
+- **The Zether pool libraries leave kind 11's face**: on via-IR they would enter the face's compile unit and do
+  not compile there. The pool's bodies move to a layer that module O alone inherits, with hooks to the token; no
+  transcript byte changes; a test holds the literal of the Poseidon modulus equal to the library's.
+- **Module A reaches the pool library by a direct linked call.** The init's pool part is the hook `_initPool`,
+  whose default reverts; module A alone overrides it with the ordinary linked call of the pool library's init, at
+  the point where the token library's init ended before. No address or selector is passed as an argument (the
+  earlier form that did is not taken), and the token library keeps no DELEGATECALL. Required: every storage write
+  of a creation with a pool equal to today's in slot, value and order on kinds 2, 3, 10 and 11; a wrong token
+  configuration, a wrong pool configuration and both together revert as today (the probe tried these three pairs
+  and no other: the task tries the rest); a test of its own that the hook is reached from module A's `initialize`
+  alone and that the default reverts on every other module (the probe held this by reading).
+- **The pins it moves**, old → new in the task's commit, each listed in the probe's record: the pool entries' gas
+  (44 to 579 more an entry), a creation with a pool (8,305 more), and the public-wrap reserve, 7,866,000 →
+  7,877,000 (the wrap's creation measured at 6,301,175, × 1.25, rounded up to 1,000).
+- **The link-closure scan learns the stack.** Today it takes the last 20-byte constant before a DELEGATECALL in
+  code order, which the new layout makes a constant that never reaches the call, so it flags one site in each of
+  the four O modules whose targets are all linked libraries. The scan must follow the stack to each DELEGATECALL
+  through the whole control flow and require **every possible target** to be in the closure; an unresolved jump or
+  a target that is a run-time value is a refusal. The probe's script does this for the four O modules
+  (`runs/second-auditor-probes/delegate_targets.py` on that branch: no unresolved jump, 26, 26, 32 and 32 sites);
+  the task brings it into the test for every module and reads the scan to its end again. Positive control: the
+  earlier form, whose target was an argument, is refused. Mutant: a target outside the closure on one branch of a
+  shared call site.
+- **Not measured by the probe:** the size of the library that holds the real bodies (the probe's were
+  placeholders); the contract task measures it against its line first.
+
 ## Zether stream
 
 ### Z1 — `zether-prover`: `Z_TX2` (SAU-0010, SAU-0011)
@@ -237,6 +284,20 @@ routing; every entry declared in the ABI.
 
 - [ ] One verifier path per form on EIP-2537, each accepting only its id. Property: agrees with Z1 to Z3's reference
   verifier on every vector and negative (row 17). Gas rows measured, old → none (new rows).
+- [ ] **The pool's taxed form with C has types of its own** (the core's review, B-9; SAU-0039): the contract's
+  structs of that form's credit and of its sigma part are separate from the twin's. The core tells the form from
+  its twin by optional fields only; the contract does not copy that, and no struct of the twin gains a member.
+- [ ] **Held to the vectors of the core round:** the fold weights of `Z_TX2` and of `Z_TX_TAX2` for both forms,
+  and the cancelling-pair negatives. Property: for each form the Solidity fold gives the vector's weights, and
+  every cancelling pair is refused; a port that folds with other weights and still accepts the positives is red
+  on those rows.
+- [ ] **No proof byte is free, by form** (the core's review, notes for Z4). (1) `Z_TX2` has one such check, `A_aud_j = O`,
+  where the core's verifier makes it, and no other. (2) `Z_TX_TAX2` requires `A_aud_0 = O`
+  on leg 0, and `A_aud`, `A_Daud` and `z_t` all zero on legs 1 and 2. (3) The pool verifiers take the copies'
+  presence from the statement's flag and then require the points to agree with it; a port that reads the
+  presence from `cWa` or `cA_0` still refuses `dWa = O` or `dA_0 = O` first. Tests: one negative per byte range
+  named here, each a valid proof with that range alone changed, refused; the control is the unchanged proof
+  accepted. Mutants: each of the three checks dropped, one at a time.
 - [ ] **A first figure of the largest `M` per record mode with C**, from the verifier alone. It is not the limit:
   it leaves out the entry's storage and the call path, which Z6 measures.
 - Suites: every forge directory at the default set; the size gate.
@@ -279,6 +340,12 @@ routing; every entry declared in the ABI.
   and the vectors at the edge are generated again there; before the freeze. A largest `M` below the built one is
   reported to the owner with numbers; the contract's entry accepts every `M` to its built bound and no form is
   removed for it (SAU-0061).
+- [ ] **One cap on both sides** (the core's review, A-4). As built in the core the verifier takes up to 16
+  recipients in every form, while the prover stops at 14 for the bundle form with both auditors (13 where it is
+  relayed with a decoy fee). This task sets the prover's and the reference verifier's cap per form from the
+  token's measurement above, the same figure on both; the contract's bound stays the built one. Test: per form,
+  the prover makes a proof at the cap and refuses one above it, the reference verifier accepts at it and refuses
+  above it. Mutant: the two caps set apart.
 - Tests: rows 2, 5, 6, 7 (a relayer and a copier of a pending direct call changing or stripping
   `secondAuditorUA`, `payId` or `recordMode`), 8, 16, 21, 23. Mutants: step 4 skipped for the state's auditor; each
   envelope word (`secondAuditorUA`, `payId`, `recordMode`) unbound, one at a time; `FULL` admitting `A = 0`.
@@ -344,6 +411,10 @@ routing; every entry declared in the ABI.
 
 ### Z11 — L4: SDK (SAU-0070)
 
+- [ ] **A hidden fee that does not fit** (SAU-0070, owner 2026-12-30): the three cases, fits hidden, fits only
+  with a public fee (`HiddenFeeUnfit` with the proposal, the review's visible-fee sentence, built only on a second
+  request), fits neither (the named refusal), each with its control, nothing drawn or signed before a refusal; on
+  Zether against a test chain whose limit is below the form. The same in P14 for PQZ.
 - [ ] One named option on the payments, never filled by the SDK; every row of SAU-0070's refusal table before the
   payer signs and before anything is proved (the fit among them, SAU-0061); the payee's read from state alone; C's
   `list`, `read`, `disclose`; the pool warning text of SAU-0005 returned to the caller before proving, with every
@@ -508,6 +579,52 @@ routing; every entry declared in the ABI.
 - [ ] The measured prices of ops 18 to 22 and of op 5 under `PQZL_AUD2_ID` in the price table and in the plugin's
   schedule rows, old → none (new rows). Suites: every forge directory at all four sets (`script/pqz/at-set.sh`), on CI
   where it runs them.
+
+### PH — The proof's hash on `OFFCHAIN` tokens (CTR-PQZ-0082, SAU-0076), before P8
+
+Ruled 2026-12-30. The PQZ entries with C are not written yet, so P8 to P12 write them once with this rule; PH itself
+is the built entries and the token's setting. Properties and tests only; the task's writer fixes the faces.
+**What PH waits for:** nothing of this plan. Its contract items change no core, no proof and no price, so they need
+neither the Zether stream nor P1 to P7p nor the calibration, and may start at once; the pool landing plan's items wait
+for them. Only the lines for P8 to P14 below wait for their own tasks.
+
+- [ ] **L2, the setting** (CTR-PQZ-0082 point 1): a named field of the token's creation config, default the whole
+  proof, written by `init` only, read by a view, no writer after. Tests: the four `init` refusals with a control
+  each; `setProofStore` to `LOG` refused on a `HASH` token and accepted on a `PROOF` token, direct and relayed; the
+  layout and config-encoding pins old → new.
+- [ ] **L2, a `PROOF` token of the `OFFCHAIN` mode** refuses an empty proof by its own name, the signatures made over
+  the empty hash so that nothing else refuses.
+- [ ] **L2, the built entries** (point 2): every proof-carrying entry of kinds 4, 5, 12 and 13, the pool's and the
+  taxed ones included, on a `HASH` token lands with an empty `proof` and with the proof, refuses a carried proof of another hash, a zero hash
+  and a hash the holder did not sign, each by its name beside a landing control; unchanged on a `PROOF` token (an empty proof
+  still refused); no entry added, no typehash moved (the pins), every entry relayable at fee 0.
+- [ ] **L2, the hash in state** (CTR-PQZ-0083): every proof landing of kinds 4, 5, 12 and 13 leaves the hash where a
+  view returns it from a key the party holds, on a `PRECOMPILE` token, an `OFFCHAIN` `PROOF` token and a `HASH` token
+  with and without the bytes, by one code path with no branch on the mode or the setting; the link's `proofHash` on
+  every token, its verifier epoch `OFFCHAIN` only; the debit record's field stays 0 or 1; every gas pin that moves,
+  the verifier's `REST` figures among them, old → new per set; a form that comes near 2^24 or the block limit reported with its numbers, no ceiling raised. P8 to P12 write the
+  word in the entries with C too.
+- [ ] **Size:** the faces before and after through the size gate, old → new in the commit; a move to the linked
+  library first if a face grows over its line.
+- [ ] **Mutants** through `scripts/mutant_guard.py`: the comparison of a carried proof's hash removed; `PqzProofMissing` removed; the hash word skipped when
+  the bytes are carried, and on a `PRECOMPILE` token; a hash written into another operation's record (step B's or op 17's
+  into `Spend`, step 1's into `Deposit`), each beside its one-writer assertion; the `LOG` refusal removed at `init` and at the setter; the state write dropped.
+- [ ] **P8 to P12** carry the same four tests per entry with C (SAU-0076), and P11, P11t the byte count of each pool
+  payout's transaction on a `HASH` token, logged in the run's summary beside 131,072 B: a figure, no assertion on a
+  chain's limit (the spec's wording).
+- [ ] **The creation path** (CTR-PQZ-0082 point 6): every encoder of a creation, old → new with its pin, and the
+  operators' note.
+- [ ] **P13** (L3): the setting as a named input from the token's first storage word; the review's sentence on a `HASH` token, the holder's kept proof of its last debit per account;
+  no signed byte changes (the vectors show it).
+- [ ] **P14** (L4): PQP-0171's eight points with its tests (the repair proposed and signed once, its two named
+  states, the read-back at a final block; `kept` shown; the second hand-over), the sentence of the three accepted exposures in the creation's review and
+  in the signing review where they apply; **C2:** the console's review of a creation shows them.
+- [ ] **N1:** the job's required `proof_hash`, its optional `proof` and the refusals (job-api, "A `HASH` token's job"); a note for operators.
+- [ ] **V1:** VS-0081's three points with its tests: the full store still signs, the flood between verdict and
+  landing, the shares, the second hand-over; the metric and the sizing rule in the node's ops page.
+- [ ] **X1:** the vectors' `HASH` rows, generated, read by every client; **X2:** the wizard's field and sentence, the
+  catalogue's column, a `HASH` gas row beside every `OFFCHAIN` row (measured only on the owner's word).
+- [ ] **C1, C2:** the setting shown and the review's sentence passed through; no rule of their own.
 
 ### P8 — L2: record, list, stored forms, views (SAU-0034, SAU-0035, SAU-0038)
 

@@ -1056,7 +1056,10 @@ fn read_flags_are_the_calls_inputs() {
         ("credits", credits),
         ("sent", sent),
         ("invoice", invoice),
-        ("invoice-check", set(["chain", "invoice", "invoice_file"])),
+        (
+            "invoice-check",
+            set(["buyer", "chain", "invoice", "invoice_file"]),
+        ),
     ] {
         want.extend(set(["out_file", "stdout"]));
         assert_eq!(flags(&format!("confidential zether-tax-{cmd}")), want);
@@ -1295,9 +1298,10 @@ fn invoice_made_then_checked() {
             made.map(|b| serde_json::from_slice::<Value>(&b).unwrap()),
         )
     };
+    let buyer = hex(&ua(BUYER));
     let check = |v: &Value| {
         let f = w.file(v);
-        let args = ["--chain", "local", "--invoice-file", &f];
+        let args = ["--chain", "local", "--buyer", &buyer, "--invoice-file", &f];
         w.asking(|| w.run(&[&["confidential", "zether-tax-invoice-check"][..], &args].concat()))
     };
     for sign in ["true", "false"] {

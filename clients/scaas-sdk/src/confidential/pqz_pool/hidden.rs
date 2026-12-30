@@ -544,7 +544,7 @@ fn assemble(
         message: Value::Object(message),
         signer: r.key.clone(),
         kind: y.by.kind,
-        reads: y.reads,
+        reads: y.reads.sealed(y.t.opening),
         review,
         ends: Ends::Shared,
         until: r.valid_until_block,

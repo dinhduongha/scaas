@@ -92,6 +92,9 @@ class InvoiceOffer {
   /// the classes the invoice can be paid in, in the token's order
   final List<TaxClassView> classes;
 
+  /// the classes it could be paid in were they not retired, none of them a choice: what a buyer who paid in one before is told
+  final List<TaxClassView> retired;
+
   /// the invoice states no tax: an untaxed payment is a choice too
   final bool untaxed;
 
@@ -102,6 +105,7 @@ class InvoiceOffer {
 
   const InvoiceOffer({
     required this.classes,
+    required this.retired,
     required this.untaxed,
     this.price,
     required this.priceFixed,
@@ -111,6 +115,7 @@ class InvoiceOffer {
   @override
   int get hashCode =>
       classes.hashCode ^
+      retired.hashCode ^
       untaxed.hashCode ^
       price.hashCode ^
       priceFixed.hashCode ^
@@ -122,6 +127,7 @@ class InvoiceOffer {
       other is InvoiceOffer &&
           runtimeType == other.runtimeType &&
           classes == other.classes &&
+          retired == other.retired &&
           untaxed == other.untaxed &&
           price == other.price &&
           priceFixed == other.priceFixed &&

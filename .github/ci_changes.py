@@ -57,6 +57,8 @@ UARS = (
 # the profile store (owner 2026-11-27): its own crate, a dependency of the SDK (feature `user-profile`); every job over the SDK
 # reads it
 PROFILE = ["clients/scaas-profile/"]
+# the QR payloads' format core (CLI-QR-0001): its own crate, a dependency of the SDK; every job over the SDK reads it
+QR = ["clients/scaas-qr/"]
 # the pool's storage-word layout a wrapper's state reader reads (zether-pool L3 Task 25)
 NAMESPACES = "smartcontracts/evm/test/v2/layout/namespaces.json"
 # the jobs whose tests read smartcontracts/vectors/zether-pool/ through a signer wrapper (zether-pool L3 Task 25)
@@ -268,8 +270,9 @@ JOBS = {
         "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol",
     ]
     + PROFILE
+    + QR
     + UARS,
-    "scaas-sdk-wasm": ["clients/scaas-sdk/", "clients/scaas-rpc/"] + PROFILE + UARS,
+    "scaas-sdk-wasm": ["clients/scaas-sdk/", "clients/scaas-rpc/"] + PROFILE + QR + UARS,
     # the CLI `scaas` (plan T22) over the SDK: what the SDK builds, and its own crate
     "scaas-cli": [
         "clients/scaas-cli/",
@@ -281,6 +284,7 @@ JOBS = {
         "smartcontracts/evm/test/v2/layout/namespaces.json",
     ]
     + PROFILE
+    + QR
     + UARS,
     # PqVault's app core (plan V10) over the SDK: what the SDK builds, and its own crate
     "pqvault-core": [
@@ -292,6 +296,7 @@ JOBS = {
         "smartcontracts/vectors/",
     ]
     + PROFILE
+    + QR
     + UARS,
     # PqChat's app core (pqchat-core plan T2, CLI-PQC-0001) over the SDK: the same inputs as pqvault-core's, and its own crate
     "pqchat-core": [
@@ -304,9 +309,13 @@ JOBS = {
         "smartcontracts/vectors/",
     ]
     + PROFILE
+    + QR
     + UARS,
+    # the QR format core alone: its crate and the rows it reads
+    "scaas-qr": QR + ["smartcontracts/vectors/qr/"] + RT,
     "keystore-vectors": ["clients/scaas-sdk/", "clients/clientkeys/", "smartcontracts/vectors/keystore/"]
     + PROFILE
+    + QR
     + UARS,
     # the Matrix client crate (CLI-MTX-0001): its own crate, the trait crate it implements and pqchat-core (whose e2e helper its
     # e2e includes); no SDK input, it has none
@@ -337,6 +346,7 @@ GROUPS = {
         "pqvault-core",
         "pqchat-core",
         "scaas-profile",
+        "scaas-qr",
         "scaas-matrix",
     ]
     + [j for j in JOBS if j.startswith("scaas-sdk")]
@@ -538,8 +548,37 @@ def evm_unread(p):
 
 # Markdown a job reads (fndsa-precompile FP-15): the vendoring records of falcon-rs, pqz-ffi's path dependency, whose
 # core group the pqz job installs and checks; Aerie's, whose tables of allowed lock differences aerie_lock_check.py reads
-# (CTR-PQZ-0049, in the pqz job's fndsa512-multi step); matched before the Markdown rule
-MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"], "vendor/aerie-49b6c21.VENDORED.md": ["pqz"]}
+# (CTR-PQZ-0049, in the pqz job's fndsa512-multi step); the specs whose tables a component's test compares with its code (pull
+# request 233 changed one, ran the docs job alone and left the SDK's suite red in dev); matched before the Markdown rule
+_SPECS = "docs/superpowers/specs/"
+MD_READ = {
+    "vendor/falcon-rs-*.VENDORED.md": ["pqz"],
+    "vendor/aerie-49b6c21.VENDORED.md": ["pqz"],
+    f"{_SPECS}2026-11-30-pqz-anonymity-sdk.md": ["scaas-sdk"],
+    f"{_SPECS}2026-11-30-pqz-anonymity-contract.md": ["clientkeys"],
+    f"{_SPECS}2026-12-22-pqz-pool-taxed-payment.md": ["clientkeys"],
+    f"{_SPECS}2026-11-17-pqchat-core.md": ["pqchat-core"],
+}
+
+
+def docs_named():
+    """The files of docs/ a component's code names in a string, outside its comments."""
+    dirs = [
+        ":(glob)clients/**",
+        ":(glob)scaas-*/**",
+        "pqz-core",
+        "smartcontracts",
+        ":!*legacy/*",
+        ":!*.md",
+        ":!*.txt",
+        ":!*.json",
+    ]
+    cmd = ["git", "grep", "-hIE", r"docs/[A-Za-z0-9_./-]+\.md[\"'`]", "--", *dirs]
+    out = subprocess.run(
+        cmd, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), capture_output=True, text=True
+    )
+    lines = [ln for ln in out.stdout.splitlines() if not _COMMENT.match(ln)]
+    return {m for ln in lines for m in re.findall(r"""["'`/}](docs/[\w./-]+\.md)["'`]""", ln)}
 
 
 def readers(p):
@@ -593,7 +632,7 @@ def needed(paths, forced=()):
 # every cell builds or reads (the SDK, ffi, lib.sh, the shared rows, the list itself, scaas-rpc, the vectors, ua-rs and its
 # crates) and the generator under runs/ need every enabled cell; a language left out has no cell.
 BINDINGS = "clients/scaas-sdk/bindings/"
-BIND_SHARED = ["clients/scaas-sdk/", "clients/scaas-rpc/", "smartcontracts/vectors/"] + PROFILE + UARS
+BIND_SHARED = ["clients/scaas-sdk/", "clients/scaas-rpc/", "smartcontracts/vectors/"] + PROFILE + QR + UARS
 BIND_RUNS = ["clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh"]
 
 
@@ -937,6 +976,7 @@ if __name__ == "__main__":
         "pqvault-core",
         "pqchat-core",
         "scaas-profile",
+        "scaas-qr",
         "scaas-matrix",
     }
     # plan T20: the SDK's jobs; its generator under runs/ starts the bindings' drift check, other runs/ files nothing
@@ -979,6 +1019,12 @@ if __name__ == "__main__":
     prof = {j for j, r in needed(["clients/scaas-profile/src/store.rs"]).items() if r}
     assert prof >= {"scaas-profile"} | sdk and not needed(["clients/scaas-sdk/src/lib.rs"])["scaas-profile"], prof
     assert bind_cells(["clients/scaas-profile/src/store.rs"]) == bind_cells(["clients/scaas-sdk/src/lib.rs"])
+    # CLI-QR-0001: the format core starts its own job and every job over the SDK, a row of its vectors its own and the generator's;
+    # the SDK alone does not start it
+    core = {j for j, r in needed(["clients/scaas-qr/src/lib.rs"]).items() if r}
+    assert core >= {"scaas-qr"} | sdk and not needed(["clients/scaas-sdk/src/lib.rs"])["scaas-qr"], core
+    rows = needed(["smartcontracts/vectors/qr/pay_request.json"])
+    assert rows["scaas-qr"] and rows["clientkeys"] and rows["scaas-sdk"]
     assert needed(["smartcontracts/vectors/keystore/keystore.json"])["keystore-vectors"]
     assert all(needed(["docs/x.md"], ["ci-full"]).values())
     # owner 2026-12-27: a change of the node alone, with no label
@@ -1093,6 +1139,7 @@ if __name__ == "__main__":
         "pqvault-core",
         "pqchat-core",
         "scaas-profile",
+        "scaas-qr",
         "scaas-matrix",
     }
     # CLI-MTX-0001: the Matrix crate's job on its own crate, the trait crate and pqchat-core, never on the SDK alone
@@ -1204,6 +1251,12 @@ if __name__ == "__main__":
         except ValueError:
             pass
     assert LANGS.enabled("# all off\n") == [] and LANGS.enabled("cpp # the C++ one\njs\n") == ["cpp", "js"]
+    # a spec a test reads starts that test's job; every such file is listed
+    named = docs_named()
+    assert len(named) >= 4 and named <= set(MD_READ), named - set(MD_READ)
+    for p, js in MD_READ.items():
+        if p.startswith("docs/"):
+            assert p in named and needed([p]) == {j: j == "docs" or j in js for j in JOBS}, p
     # VECTORS_READ: a vector subdirectory with known readers starts exactly those jobs; no other family, not the node
     on = lambda ps: {j for j, r in needed(ps).items() if r}
     fams = set(GROUPS["ci-full-contracts"]) - {"contract-evm-pins"}

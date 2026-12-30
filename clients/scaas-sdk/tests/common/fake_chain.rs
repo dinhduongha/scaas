@@ -25,6 +25,14 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 pub const CHAIN_ID: u64 = 31337;
 
+/// Whether the 32-byte `value` (hex) is in `asked`, requests or a text of them: whole, inside a longer word or call data, or as a
+/// storage slot goes out, without its leading zeros. A slot hashed from the value is not seen by it.
+pub fn left_in(asked: &str, value: &str) -> bool {
+    let digits = value.trim_start_matches("0x").trim_start_matches('0');
+    assert!(!digits.is_empty(), "nothing to look for");
+    asked.to_lowercase().contains(&digits.to_lowercase())
+}
+
 /// A verifier's answer `(status, body)` from its request.
 pub type VerdictFn = fn(&Value) -> (u16, Value);
 

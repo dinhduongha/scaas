@@ -38,6 +38,7 @@ export 'src/rust/third_party/scaas_sdk/confidential/pool_deposit.dart';
 export 'src/rust/third_party/scaas_sdk/confidential/pool_notes.dart';
 export 'src/rust/third_party/scaas_sdk/confidential/pool_ragequit.dart';
 export 'src/rust/third_party/scaas_sdk/confidential/pool_receive.dart';
+export 'src/rust/third_party/scaas_sdk/confidential/pool_srs.dart';
 export 'src/rust/third_party/scaas_sdk/confidential/pool_tax.dart';
 export 'src/rust/third_party/scaas_sdk/confidential/pool_view.dart';
 export 'src/rust/third_party/scaas_sdk/confidential/pool_withdraw.dart';

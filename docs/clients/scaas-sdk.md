@@ -1080,6 +1080,25 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
   [CLI-SDK-0009](#CLI-SDK-0009)'s two caps), the hidden deposit's step 2 (PQP-0091: priced at the verifier's maximum
   proof length before step 1).
 
+**An invoice of a taxed payment** (BUILT, UNAUDITED; Zether and PQZ each with their own calls; the text of each rule is its entry's):
+- [CLI-SDK-0043](../decisions/CLI-SDK-0043.md): `tax_invoice_read` reads a scanned text, a `.scaasqr` file or a chat's parts,
+  asks nothing, and answers a signature as there or not, never as good.
+- [CLI-SDK-0044](../decisions/CLI-SDK-0044.md): its texts are bounded bytes that no call interprets or follows.
+- [CLI-SDK-0045](../decisions/CLI-SDK-0045.md): `tax_invoice_carrier` and `tax_invoice_request` write only what was issued;
+  `tax_invoice_sign` signs with the payee's own key.
+- [CLI-SDK-0046](../decisions/CLI-SDK-0046.md): `pqz_tax_invoice_check` and `zether_tax_invoice_check` make no read;
+  `pqz_invoice_offer` and `zether_invoice_offer` read the token once the user goes on, a retired class told apart.
+- [CLI-SDK-0047](../decisions/CLI-SDK-0047.md): `pqz_tax_invoice` and `zether_tax_invoice` tell a node nothing of the sale.
+
+**What the verifier of an `OFFCHAIN` PQZ token learns** (BUILT, UNAUDITED; PQP-0114's
+[class by class](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)) is the review field `verifier.learns` of every
+operation built by `Op::build` with a verdict request, and of no other (`src/confidential/pqz_pool/learns.rs`); an entry without a
+sentence there is refused. **Not covered yet**: a request signed for another submitter, outside such an operation
+(`pqz_anon_request_auth`, `src/confidential/pqz_pool/handoff.rs`), whose answer shows neither the terms nor the sentence before the
+signature. PLANNED with the `OFFCHAIN` landing of the pool.
+
+**The Zether pool's reference string**: `zether_anon_reference` answers its size and how much a load has received (BUILT).
+
 ## 7. App cores above the SDK
 
 <a id="CLI-SDK-0014"></a>**CLI-SDK-0014** — **The SDK has no `chat` module: `pqchat-core` is an app core above the SDK and takes

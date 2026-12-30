@@ -18,7 +18,9 @@ from which address; since a wrong signature makes no read, it also learns that i
 SDK does not hide this and no client claims it does. (4) So a caller makes the offer's call only on the user's
 act of going on to pay, after the token and the result of (1) were shown
 ([CLI-TUI-0036](CLI-TUI-0036.md) (3)).
-**Status.** SPECIFIED, nothing built; built by [the SDK's client calls](../superpowers/plans/2026-12-28-sdk-client-calls.md).
+**Status.** BUILT, UNAUDITED (`clients/scaas-sdk/src/tax/invoice.rs` `for_buyer`, `invoice_offer`; for PQZ
+`clients/scaas-sdk/tests/confidential_tax.rs` `tax_offer_reads_after_the_check`, for Zether
+`clients/scaas-sdk/src/confidential/zether_tax_tests.rs` `ztax_offer_reads_after_the_check`), by [the SDK's client calls](../superpowers/plans/2026-12-28-sdk-client-calls.md).
 **Why.** Nothing is chosen for the person (PTX-0015), so a buyer must see the classes, which only the token's
 state gives; that read is the first thing an invoice makes a device do, and the party who wrote the invoice chose
 where it lands.

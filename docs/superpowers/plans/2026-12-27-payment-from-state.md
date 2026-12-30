@@ -509,7 +509,9 @@ reported unread, as built.
 
 **Required properties.** On an `OFFCHAIN` token `mtxPoolLink` writes into its record the proof hash its verdict was
 required for, and the verifier's epoch in the word the link writes already; one new word a link and no other new slot;
-on a `PRECOMPILE` token nothing is written and both read 0; no other operation writes either; `poolLink` returns both;
+on a `PRECOMPILE` token nothing is written and both read 0; no other operation writes either (as built; CTR-PQZ-0083,
+SPECIFIED, then writes the hash on every token and at every proof landing, the epoch staying `OFFCHAIN` only, and this
+test moves with it); `poolLink` returns both;
 the record's built fields do not move (the new ones are appended). `poolLink` lives in module O of the two PQZ
 regulated kinds, 51 B and 65 B under their line: if its two new fields cross it, the view's body moves to a linked
 library first ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)). The token writes the verifier's row at the creation

@@ -808,7 +808,7 @@ impl super::Confidential {
                         target: None,
                     },
                     None,
-                    reads,
+                    reads.sealed(sfield(&r.slot0, "pqzOpening") == 1),
                     verdict,
                 )?;
                 if let Some(tag) = tag {

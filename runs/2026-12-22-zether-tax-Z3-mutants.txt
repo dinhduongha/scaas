@@ -12,3 +12,8 @@ auditor-uncompared | killed elsewhere | cargo test --locked -j 2 --features hazm
 # Z3 mutants at commit eab412f9e (name | outcome | test)
 auditor-uncompared | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_equal_keys
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# Z3 mutants at commit a859b3aa1 (name | outcome | test)
+# the gas rows: killed at b574cd391 with 10,000,000 of signer gas, dead since 5b91d2dcd (the table's 3 legs relayed 7,189,978 -> 4,127,301), 13,000,000 now
+transfer-gas-cap-applied | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_build_ignores_gas_table
+transfer-gas-cap-applied-second | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test aud2_tax -- aud2_tax_roundtrip
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
