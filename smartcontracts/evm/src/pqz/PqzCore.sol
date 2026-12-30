@@ -287,6 +287,7 @@ library PqzCore {
         bytes32 chainUid;
         ZetherTypes.TransferMode mode;
         bytes32 domainSeparator;
+        bytes32 proofHash; // CTR-PQZ-0083, set by `_check`: here and not on its stack, which via-IR has no slot left on
     }
 
     /// @dev What a settled debit moved through `totalShielded`, for the token to move through `SHIELD_POOL` exactly
@@ -1456,10 +1457,10 @@ library PqzCore {
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal {
         bool offchain = $().pqzVerifyMode == OFFCHAIN;
-        bytes32 ph = offchain ? offchainProofHash(proof, pqzVerdict) : keccak256(proof);
-        _auth(o, buf, ph, authSig);
+        o.proofHash = offchain ? offchainProofHash(proof, pqzVerdict) : keccak256(proof);
+        _auth(o, buf, authSig);
         if (offchain) {
-            _offchain(o, buf, ph, pqzVerdict);
+            _offchain(o, buf, pqzVerdict);
         } else {
             uint256 len = o.stLen;
             assembly ("memory-safe") {
@@ -1467,7 +1468,7 @@ library PqzCore {
             }
             if (!verdict($().pqz, buf)) revert IPqzToken.ProofRejected();
         }
-        $().debitRec[o.from][o.sendCounter].proofHash = ph;
+        $().debitRec[o.from][o.sendCounter].proofHash = o.proofHash;
     }
 
     /// @notice CTR-PQZ-0082: the proof's hash of an `OFFCHAIN` token's call. A carried proof is hashed, and `requireVerdict` compares
@@ -1484,8 +1485,8 @@ library PqzCore {
         if (ph == 0) revert IPqzToken.PqzVerdictMismatch(4);
     }
 
-    function _auth(Op memory o, bytes memory buf, bytes32 ph, IUARegistry.UASig calldata authSig) internal view {
-        requireHolder(o.registry, o.from, authDigest(buf, o.stLen, ph, o.named, o.domainSeparator), authSig);
+    function _auth(Op memory o, bytes memory buf, IUARegistry.UASig calldata authSig) internal view {
+        requireHolder(o.registry, o.from, authDigest(buf, o.stLen, o.proofHash, o.named, o.domainSeparator), authSig);
     }
 
     /// @notice The holder's own signature over `d` (purpose `zether-auth`: `PqzAuth`, CTR-PQZ-0041's `PqzRollOver`): a refusal
@@ -1513,14 +1514,12 @@ library PqzCore {
     }
 
     /// @dev The `OFFCHAIN` proof: the statement hashed in place (`buf + 37`, `stLen`: exactly the statement views' bytes),
-    ///      `ph` the proof's hash (`offchainProofHash`).
-    function _offchain(Op memory o, bytes memory buf, bytes32 ph, IPqzToken.PqzSignedVerdict calldata pqzVerdict)
-        internal
-    {
+    ///      `o.proofHash` the proof's (`offchainProofHash`).
+    function _offchain(Op memory o, bytes memory buf, IPqzToken.PqzSignedVerdict calldata pqzVerdict) internal {
         uint256 len = o.stLen;
         bytes32 sh;
         assembly ("memory-safe") { sh := keccak256(add(buf, 37), len) }
-        PqzPoolStmtLib.requireVerdict(sh, ph, pqzVerdict, $().psid, o.registry, o.domainSeparator);
+        PqzPoolStmtLib.requireVerdict(sh, o.proofHash, pqzVerdict, $().psid, o.registry, o.domainSeparator);
     }
 
     // ------------------------------------------------------------------ the verifier (group 3f, spec §4, §5)
