@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {Test, Vm} from "forge-std/Test.sol";
+import {Test} from "forge-std/Test.sol";
 import {SSTORE2} from "../../src/common/SSTORE2.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IPqzSecondAuditor} from "../../src/pqz/IPqzSecondAuditor.sol";

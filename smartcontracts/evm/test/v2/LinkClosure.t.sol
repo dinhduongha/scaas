@@ -588,7 +588,8 @@ contract LinkClosureTest is Test {
     /// `PqzBurnLib` 0 -> 1 and `PqzPoolDepositLib` 1 -> 2 (-> `PqzPoolStmtLib.requireVerdict`); `PqzTransferLib`, `PqzTaxLib`
     /// and `PqzViewLib` 0 -> 2 (-> `PqzPoolStmtLib` as before, -> `PqzAuditorLib.landing`). PFS-0011 (payment from state B2,
     /// 422e03b0d; `ConfTaxLib.versionsNow`, its link reference, one site each): `ZetherTaxLib` and `ZetherPoolTaxLib` 5 -> 6,
-    /// `PqzTaxLib` 2 -> 3.
+    /// `PqzTaxLib` 2 -> 3. The second auditor's room (SAU-0037), views that left module R of kinds 12 and 13:
+    /// `PqzTaxLib` 3 -> 6 (-> `ConfTaxLib.requireTerms`, `minAmt`, `feeFloors`, one site each).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -626,9 +627,9 @@ contract LinkClosureTest is Test {
                         || h == keccak256("ZetherSecondAuditorLib")
                         ? 1
                         : h == keccak256("ZetherTaxLib") || h == keccak256("ZetherPoolTaxLib")
-                            || h == keccak256("ZetherSecondAuditorTaxLib")
+                            || h == keccak256("ZetherSecondAuditorTaxLib") || h == keccak256("PqzTaxLib")
                             ? 6
-                            : h == keccak256("PqzTaxLib") || h == keccak256("ZetherPoolSecondAuditorTaxLib") ? 3 : 0;
+                            : h == keccak256("ZetherPoolSecondAuditorTaxLib") ? 3 : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
         }
     }

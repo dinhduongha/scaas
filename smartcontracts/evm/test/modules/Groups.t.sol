@@ -93,7 +93,8 @@ contract GroupsTest is Test {
     // the three-key model (CTR-PQZ-0041): + `pqzSkipped`
     // CTR-GOV-0037: `setAuditorUA`, `auditorUAOf`, `auditorState` (set-auditor A4) left S for the face's forward to `PqzAuditorLib`
     // SAU-0037: `burnStatement`, `disclosureStatement`, `transferSingleStatement`, `transferStatement`, `unshieldUnwrapStatement` left S for the face's forward to `PqzViewLib`; 39 -> 34
-    string[34] internal sNames = [
+    // CTR-PQZ-0082: + `pqzProofCarry`; 34 -> 35
+    string[35] internal sNames = [
         "auditorMode",
         "auditorUA",
         "confidentialFee",
@@ -108,6 +109,7 @@ contract GroupsTest is Test {
         "pqzEntryBlob",
         "pqzPending",
         "pqzPendingCt",
+        "pqzProofCarry",
         "pqzShieldPayers",
         "pqzSkipped",
         "pqzRevokeVerifier",

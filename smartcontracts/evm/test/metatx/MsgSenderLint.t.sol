@@ -313,8 +313,14 @@ contract MsgSenderLintTest is Test {
         // ua-mtx-merge MD-6: three files read `this.` outside a selector on purpose, outside any allowlisted body
         assertEq(
             _count("src/pqz/PqzLayer.sol", "this.", true) + _count("src/pqz/PqzLayer.sol", "address(this)).", false),
+            0,
+            "PqzLayer: none since `verifyTransferAmount` left it for `PqzViewLib` (SAU-0037)"
+        );
+        assertEq(
+            _count("src/pqz/PqzViewLib.sol", "this.", true)
+                + _count("src/pqz/PqzViewLib.sol", "address(this)).", false),
             1,
-            "PqzLayer: `try IPqzDisclosureStatement(address(this)).disclosureStatement` (a view; `try this.` before T66b)"
+            "PqzViewLib: `try IPqzDisclosureStatement(address(this)).disclosureStatement` (a view of the token on itself)"
         );
         assertEq(
             _count("src/pqz/PqzAuditorLib.sol", "address(this)).", false),

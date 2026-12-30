@@ -20,6 +20,7 @@ import {UAAdmin} from "../../src/governance/UAAdmin.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IZetherVerifier} from "../../src/zether/IZetherVerifier.sol";
 import {PqzPoolStore} from "../../src/pqz/pool/PqzPoolStore.sol";
+import {PqzPoolDigest} from "../../src/pqz/pool/PqzPoolTypes.sol";
 import {UAStore} from "../../src/ua/UAStore.sol";
 
 library NamespaceProbeIds {
