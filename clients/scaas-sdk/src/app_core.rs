@@ -469,6 +469,21 @@ fn arg_count(o: &serde_json::Map<String, serde_json::Value>, item: &str) -> Opti
     }
 }
 
+/// The length an app gas row's `per_byte` names in a call: `calldata`'s, or a top-level bytes argument's (`args.<name>`,
+/// docs/clients/scaas-sdk.md#gas-bytes-kept); `None` for one that is not there or is no hex.
+fn arg_len(
+    o: &serde_json::Map<String, serde_json::Value>,
+    calldata: usize,
+    input: &str,
+) -> Option<u64> {
+    if input == "calldata" {
+        return u64::try_from(calldata).ok();
+    }
+    let hex = o.get(input.strip_prefix("args.")?)?.as_str()?;
+    let n = hex.strip_prefix("0x")?.len();
+    n.is_multiple_of(2).then_some(n as u64 / 2)
+}
+
 /// A call of an app's own contract quoted before its record is signed ([`AppCore::quote_app_call`], CLI-SDK-0036): the review
 /// of `prepare_app_call` with the signature empty, and the payer's quote from the gas rows (`None`: unquoted). It is no
 /// `NativeQuote`, so `Wallet::submit_native_send` does not take it; the signed record's call is `prepare_app_call`'s. The
@@ -1869,7 +1884,7 @@ impl AppCore {
         let op = crate::op::gas::OpGas {
             variant: None,
             sum: None,
-            len: &|i| (i == "calldata").then_some(len as u64),
+            len: &|i| arg_len(o, len, i),
             count: &counted,
             saves: false,
             fee: false,
@@ -2321,6 +2336,26 @@ impl AppCore {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    /// docs/clients/scaas-sdk.md#gas-bytes-kept: the length a row's `per_byte` names is the calldata's or a top-level bytes
+    /// argument's; no other input and no malformed hex answers.
+    #[test]
+    fn an_app_rows_length_is_a_bytes_argument() {
+        let o = serde_json::json!({"env": "0x0102ab", "odd": "0x012", "plain": "0102", "v": {"in": "0x01"}});
+        let o = o.as_object().unwrap();
+        let len = |i: &str| super::arg_len(o, 7, i);
+        assert_eq!((len("args.env"), len("calldata")), (Some(3), Some(7)));
+        for i in [
+            "env",
+            "args.odd",
+            "args.plain",
+            "args.in",
+            "args.none",
+            "data",
+        ] {
+            assert_eq!(len(i), None, "{i}");
+        }
+    }
+
     /// Review A-1: an app row's per-item count is the length of the one argument array of its name, top level or one level
     /// down; none or two: no count (`GasCountUnknown`).
     #[test]

@@ -494,6 +494,8 @@ fn gas(mut base: Vec<GasBase>) -> GasRows {
         per_byte: Some(GasPerByte {
             input: "calldata".into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         ..tx
     });

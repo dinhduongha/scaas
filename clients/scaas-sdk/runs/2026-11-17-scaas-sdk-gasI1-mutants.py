@@ -48,7 +48,7 @@ MUTANTS = [
      QUOTE),
     # the parse
     ("an unpaired item / per_item accepted",
-     [(C, "            named.get_or_insert(crate::SdkError::GasItemUnpaired);\n", "")], PARSE),
+     [(C, "            }\n            named.get_or_insert(crate::SdkError::GasItemUnpaired);\n", "            }\n")], PARSE),
     ("an unknown item accepted",
      [(C, "        named.get_or_insert(crate::SdkError::GasItemUnknown);\n        return Some(None);\n", "")], PARSE),
     ("an unknown item refused as Argument",

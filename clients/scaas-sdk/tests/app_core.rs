@@ -1428,6 +1428,8 @@ async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
         per_byte: Some(scaas_sdk::GasPerByte {
             input: "calldata".into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         ..base("transaction", 21_000)
     };
@@ -1579,6 +1581,8 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
         per_byte: Some(scaas_sdk::GasPerByte {
             input: "calldata".into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         ..base("transaction", 21_000, None)
     };
@@ -1776,6 +1780,8 @@ async fn a_count_above_the_measured_range_is_refused_on_a_capped_chain() {
         per_byte: Some(scaas_sdk::GasPerByte {
             input: "calldata".into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         per_item: None,
         regular: None,
@@ -1891,6 +1897,8 @@ async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
         per_byte: Some(scaas_sdk::GasPerByte {
             input: "calldata".into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         ..base("transaction", 21_000)
     };
