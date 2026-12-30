@@ -209,6 +209,17 @@ const CONF = {
   ZetherUnshield: (m) => [zBurn(m.args), m.amount, m.recipient, m.proof],
   ZetherUnshieldUnwrap: (m) => [zBurn(m.args), uw(m.unwrap), m.proof],
   ZetherPayWithTax: (m) => [zTaxPay(m.args), m.auditorUA, m.auditorCheck, m.proof],
+  // SAU-0030: C's copies (`extra.cAud2`) first in the second auditor's own struct
+  ZetherTransferSecondAuditor: (m, x) => [
+    zMulti(m.args),
+    [x.cAud2.map(G), m.auditorUA, m.auditorCheck, m.secondAuditorUA, m.payId, m.recordMode],
+    m.proof,
+  ],
+  ZetherPayWithTaxSecondAuditor: (m, x) => [
+    zTaxPay(m.args),
+    [G(x.cAud2), m.auditorUA, m.auditorCheck, m.secondAuditorUA],
+    m.proof,
+  ],
   RollOverSigned: (m, x) => [m.ua, m.expectedPendingSeq, m.validUntilBlock, uaTuple(x.ownerSig)],
   SetRollOverMode: (m, x) => [m.ua, m.rollOverMode, m.validUntilBlock, uaTuple(x.ownerSig)],
   // the router's `setGrant`: the nested terms are the call's tuple (governance spec §3.2)

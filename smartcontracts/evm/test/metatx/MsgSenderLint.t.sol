@@ -234,7 +234,13 @@ contract MsgSenderLintTest is Test {
         assertEq(_count("src/zether/ZetherLayer.sol", "msg.sender", false), 0, "ZetherLayer");
         assertEq(_count("src/zether/ZetherLib.sol", "msg.sender", false), 0, "ZetherLib");
         assertEq(_count("src/zether/NormalZetherTokenCore.sol", "msg.sender", false), 0, "NormalZetherToken");
-        assertEq(_count("src/zether/WrappedZetherTokenCore.sol", "msg.sender", false), 0, "WrappedZetherToken");
+        // PWR-0011's other half, which must run after `_initPool` (`ZetherWrappedLib` keeps the first): inside `_initRaw` only, where
+        // `msg.sender` is the factory `initialize` checked: 0 -> 1
+        assertEq(
+            _count("src/zether/WrappedZetherTokenCore.sol", "msg.sender", false),
+            1,
+            "WrappedZetherToken: the public creator check after the pool's init"
+        );
         // governance T10b / T11 (CTR-GOV-0001 and CTR-GOV-0015 Changes): the subject of a governance check is the caller's native
         // id, or, from the release's GOV_ROUTER, the UA the router names; the router names it only to its live target
         assertEq(

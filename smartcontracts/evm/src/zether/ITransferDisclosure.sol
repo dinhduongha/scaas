@@ -43,7 +43,10 @@ interface ITransferDisclosure {
         AUDITOR,
         /// Người GỬI mở MỘT leg mà không giao `s`: Chaum-Pedersen `log_G D_out == log_{Y_t}(C − [v]G)` (Z10).
         /// `s` mở mọi leg của transfer (Z3); opening này chỉ mở leg `index`.
-        SENDER_CP
+        SENDER_CP,
+        /// The second auditor C opens its own copy (SAU-0050): the AUDITOR kind's proof on `C_aud2_j` and `D_aud_j` under `Y_c`,
+        /// which comes with the opening and is held to the entry's `secondAuditorUA`.
+        SECOND_AUDITOR
     }
 
     error UnknownEntry(bytes32 entryRef);
@@ -51,6 +54,8 @@ interface ITransferDisclosure {
     /// @notice Bản ghi token trả không phải định dạng `R` (độ dài không phải `16 + 4P` hay `16 + 5P·M`).
     error RecordMalformed(bytes32 entryRef);
     error BadRecipientIndex(uint256 index);
+    /// @notice C has no copy of this leg: a taxed payment gives it the payee's, leg 0, alone.
+    error NoSecondAuditorCopy(uint8 leg);
 
     /// @notice Kiểm một lời khai số tiền. **View — gọi FREE qua `eth_call`**, hoặc on-chain từ contract bất kỳ.
     /// @param token    Zether token giữ `entryRef`. Người gọi chọn token mình tin: một "token" giả trả gì cũng được.
@@ -60,7 +65,8 @@ interface ITransferDisclosure {
     /// @param index    người nhận thứ mấy của giao dịch (transfer một người nhận: 0)
     /// @param amount   số tiền được tuyên bố, đơn vị che giấu
     /// @param kind     đường mở nào
-    /// @param opening  `s` cho SENDER_S; `abi.encode(A1, A2, z)` (Chaum-Pedersen) cho RECEIVER_X, AUDITOR, SENDER_CP
+    /// @param opening  `s` cho SENDER_S; `abi.encode(A1, A2, z)` (Chaum-Pedersen) cho RECEIVER_X, AUDITOR, SENDER_CP;
+    ///        `abi.encode(Yc, A1, A2, z)` for SECOND_AUDITOR
     ///        Bản ghi `R` luôn đọc từ state của token (`transferEntry`), không nhận từ người gọi.
     ///
     /// @dev Phần lớn nhu cầu — kiểm toán, đối soát ERP, trả lời cơ quan thuế — chỉ

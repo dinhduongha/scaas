@@ -58,6 +58,7 @@ abstract contract NormalZetherTokenCore is NormalTokenCore, ZetherLayer {
         ) = ZetherLib.initNormal(initArgs, kind());
         GovernanceLib.init(features_, locked, admin_, delay, rescueTo_, roles, _validBits(), _roleBits());
         (address holder, uint256 supply) = ZetherLib.initNormalConf(initArgs, _transferVerifier());
+        _initPool(initArgs);
         if (supply != 0) _mint(holder, supply);
     }
 

@@ -25,6 +25,13 @@ import {ZetherLib} from "../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../src/zether/ZetherWrappedLib.sol";
 import {FaceLedgerLib} from "../src/metatx/FaceLedgerLib.sol";
 import {ZetherAuditorLib} from "../src/zether/ZetherAuditorLib.sol";
+import {ZetherSecondAuditorLib} from "../src/zether/ZetherSecondAuditorLib.sol";
+import {ZetherSecondAuditorVerifier} from "../src/zether/ZetherSecondAuditorVerifier.sol";
+import {ZetherPoolSecondAuditorLib} from "../src/zether/pool/ZetherPoolSecondAuditorLib.sol";
+import {ZetherPoolSecondAuditorVerifier} from "../src/zether/pool/ZetherPoolSecondAuditorVerifier.sol";
+import {ZetherSecondAuditorTaxLib} from "../src/zether/ZetherSecondAuditorTaxLib.sol";
+import {ZetherPoolSecondAuditorTaxLib} from "../src/zether/pool/ZetherPoolSecondAuditorTaxLib.sol";
+import {ZetherPoolSecondAuditorTaxVerifier} from "../src/zether/pool/ZetherPoolSecondAuditorTaxVerifier.sol";
 import {ZetherTaxLib} from "../src/zether/ZetherTaxLib.sol";
 import {ConfTaxLib} from "../src/regulated/ConfTaxLib.sol";
 import {ZetherTaxInnerProductVerifierBls12381} from "../src/zether/ZetherTaxInnerProduct.sol";
@@ -43,7 +50,6 @@ import {WrappedToken} from "../src/metatx/WrappedToken.sol";
 import {NormalRegulatedToken} from "../src/regulated/NormalRegulatedToken.sol";
 import {WrappedRegulatedToken} from "../src/regulated/WrappedRegulatedToken.sol";
 import {NormalZetherRegulatedToken} from "../src/regulated/NormalZetherRegulatedToken.sol";
-import {WrappedZetherRegulatedToken} from "../src/regulated/WrappedZetherRegulatedToken.sol";
 import {RegulatedLib} from "../src/regulated/RegulatedLib.sol";
 import {ComplianceRegistry} from "../src/regulated/ComplianceRegistry.sol";
 import {SCaaSDex} from "../src/dex/SCaaSDex.sol";
@@ -2100,12 +2106,13 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     }
 
     /// @notice The link closure of a Zether token (task 6): `WrappedLib` and `ZetherWrappedLib` only in `WRAPPED_ZETHER`;
-    ///         `ZetherPoolLib`, linked by `ZetherLib` (zether-pool L2 Task 14), and `PoseidonBls`, linked by
+    ///         `ZetherPoolLib`, linked by modules A and O (its init and its bodies), and `PoseidonBls`, linked by
     ///         `ZetherPoolLib` (Task 17), and `ZetherPoolSpendLib`, linked by module O (the split by flow, controller call
     ///         32), in both; `FaceLedgerLib` (the face's ledger bodies) and `ZetherAuditorLib` (the auditor list, ABS-0003;
-    ///         the face's), in both.
+    ///         the face's), in both; the second auditor's two libraries, the face's and modules Z's and O's, and the verifier
+    ///         each links (SAU-0030), in both.
     function _zetherLibs(bool underlying) internal view returns (address[] memory l) {
-        l = new address[](underlying ? 12 : 10);
+        l = new address[](underlying ? 16 : 14);
         (l[0], l[1], l[2], l[3], l[4]) =
         (
             address(GovernanceLib),
@@ -2116,20 +2123,29 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         );
         (l[5], l[6], l[7]) = (address(ZetherPoolLib), address(PoseidonBls), address(ZetherPoolSpendLib));
         (l[8], l[9]) = (address(FaceLedgerLib), address(ZetherAuditorLib));
-        if (underlying) (l[10], l[11]) = (address(WrappedLib), address(ZetherWrappedLib));
+        (l[10], l[11]) = (address(ZetherSecondAuditorLib), address(ZetherSecondAuditorVerifier));
+        (l[12], l[13]) = (address(ZetherPoolSecondAuditorLib), address(ZetherPoolSecondAuditorVerifier));
+        if (underlying) (l[14], l[15]) = (address(WrappedLib), address(ZetherWrappedLib));
     }
 
     /// @notice The closure of kinds 10 and 11: the base kind's, `RegulatedLib`, `ConfTaxLib`, `ZetherTaxLib` (ZTX-0025; the
-    ///         face's and module Z's link reference; it links `ZetherLib`) and `ZetherPoolTaxLib` last (CTR-ZTH-0094; module
-    ///         O's; it links `ZetherLib`, `ConfTaxLib`, `PoseidonBls`).
+    ///         face's and module Z's link reference; it links `ZetherLib`) and `ZetherPoolTaxLib` (CTR-ZTH-0094; module
+    ///         O's; it links `ZetherLib`, `ConfTaxLib`, `PoseidonBls`), then the second auditor's two taxed libraries and the pool
+    ///         one's verifier (SAU-0030).
     function _zetherRegulatedLibs(bool underlying) internal view returns (address[] memory l) {
         address[] memory r = withRegulatedLib(_zetherLibs(underlying));
-        l = new address[](r.length + 3);
+        l = new address[](r.length + 6);
         for (uint256 i; i < r.length; ++i) {
             l[i] = r[i];
         }
         (l[r.length], l[r.length + 1], l[r.length + 2]) =
         (address(ConfTaxLib), address(ZetherTaxLib), address(ZetherPoolTaxLib));
+        (l[r.length + 3], l[r.length + 4], l[r.length + 5]) =
+        (
+            address(ZetherSecondAuditorTaxLib),
+            address(ZetherPoolSecondAuditorTaxLib),
+            address(ZetherPoolSecondAuditorTaxVerifier)
+        );
     }
 
     /// @notice Any chain but Hedera (CTR-ZTH-0052; `_deployTokenFactory` requires the EIP-2537 probe first, and a chain
@@ -2350,6 +2366,8 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         the releases, version 1, each refused first by `_requireReleaseGas`, `implArgs` the canonical
     ///         `ComplianceRegistry` runtime's code hash (F-11), then both kinds enabled. JSON
     ///         `implementation_{normal,wrapped}_zether_regulated_bls12381`. Never on Hedera (`ZetherLayer`).
+    ///         Kind 11's init code by `vm.getCode`, as the PQZ faces': its face is on via-IR in the release build, and a file
+    ///         that imports it, this one too, would compile its whole unit through via-IR.
     function _deployZetherRegulated(OpenFactory f, address reg, address smartKeyAccountImpl, address[] memory deps)
         internal
     {
@@ -2366,7 +2384,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             f,
             IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED,
             "WrappedZetherRegulatedToken",
-            type(WrappedZetherRegulatedToken).creationCode,
+            vm.getCode("WrappedZetherRegulatedToken.sol:WrappedZetherRegulatedToken"),
             coreArgs,
             _env(f, reg, smartKeyAccountImpl, false, deps, _zetherRegulatedLibs(true))
         );

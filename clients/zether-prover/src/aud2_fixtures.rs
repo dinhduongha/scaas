@@ -103,6 +103,7 @@ pub fn payment(mode: TransferMode, auditor: bool, values: &[u64]) -> SecondPayme
         acc: acc_of(fr(balance)),
         balance: balance as u64,
         signer_gas: 0,
+        tx_gas_cap: None,
     }
 }
 

@@ -54,7 +54,9 @@ library ZetherSecondAuditorVerifier {
     /// @notice Whether `proof` proves `statement` (SAU-0010), the refusals by its points (SAU-0011) and a fee of
     ///         2^64 or more included. A point outside the group reverts `BadPoint`, as the built form.
     /// @dev The token's, not refused here: the amount and the recipient word 0, the memo hash there exactly in `HASH` mode,
-    ///      and without a beneficiary the fee a multiple of `M`.
+    ///      without a beneficiary the fee a multiple of `M`; the binding's tag and word (SAU-0031); the header's integer words
+    ///      below 2^64, the deadline's among them, and the salt's 16 bytes, which the reference decoder refuses; `Y_c` the key of
+    ///      the C the call names, whose UA the statement does not hold.
     /// @param ip The built inner-product verifier. It decides the answer: a token passes its own immutable, never a caller's value.
     function verifyTransfer(IZetherInnerProductVerifier ip, bytes calldata statement, bytes calldata proof)
         external
@@ -93,7 +95,7 @@ library ZetherSecondAuditorVerifier {
     /// @notice Whether `proof` proves the taxed `statement` (SAU-0012), its words' ranges and refusals included. A point
     ///         outside the group reverts `BadPoint`.
     /// @dev What the token keeps itself is no refusal here, as on the built form (`IZetherTaxVerifier`), `Y_a` a party's key
-    ///      among it.
+    ///      among it, and as in `verifyTransfer` the binding, the header's other words and `Y_c` the key of the C the call names.
     /// @param ip The built taxed inner-product verifier. It decides the answer: a token passes its own immutable, never a caller's
     ///        value.
     function verifyTransferTax(IZetherTaxInnerProductVerifier ip, bytes calldata statement, bytes calldata proof)
@@ -272,8 +274,14 @@ library ZetherSecondAuditorVerifier {
         if (k.aud) F.eq(x, [F.SLOT_G, k.s + Y_A, y + 2, a + 2], [zv, zt, nc, r1], 4);
         // E6′_j  [z_tj]G − [c]D_aud_j − A_Daud_j        E6″_j  [z_vj]G + [z_tj]Y_c − [c]C_aud2_j − A_aud2_j
         if (k.aud || second) F.eq(x, [F.SLOT_G, y + 3, a + 3, 0], [zt, nc, r1, 0], 3);
-        if (second) F.eq(x, [F.SLOT_G, k.s + Y_C, y + 4, a + 4], [zv, zt, nc, r1], 4);
+        if (second) _legSecond(x, k, j);
         // E7_j  [z_vj]G + [z_gvj]Hb − [c]V_vj − A_Vvj
         F.eq(x, [F.SLOT_G, F.SLOT_HB, a, a + (second ? 5 : 4)], [zv, k.z[5 + 3 * j], nc, r1], 4);
+    }
+
+    /// @dev E6″_j; apart from `_leg`, whose stack is full in via-IR code generation.
+    function _legSecond(F.Fold memory x, Ctx memory k, uint256 j) private pure {
+        (uint256 a, uint256 y) = (k.a + _p(k, j), k.s + _y(k, j));
+        F.eq(x, [F.SLOT_G, k.s + Y_C, y + 4, a + 4], [k.z[4 + 3 * j], k.z[6 + 3 * j], F.R - x.c, F.R - 1], 4);
     }
 }

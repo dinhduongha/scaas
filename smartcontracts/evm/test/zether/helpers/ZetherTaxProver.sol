@@ -23,11 +23,11 @@ contract ZetherTaxProver is ZetherProver {
         uint256 feeFloor;
     }
 
-    function _sp(Env memory e, bytes memory s, uint256 i) internal pure override returns (bytes memory) {
+    function _sp(Env memory e, bytes memory s, uint256 i) internal pure virtual override returns (bytes memory) {
         return _slice(s, PTS_AT + i * e.p, e.p);
     }
 
-    function _lp(Env memory e, bytes memory s, uint256 j) internal pure override returns (bytes memory) {
+    function _lp(Env memory e, bytes memory s, uint256 j) internal pure virtual override returns (bytes memory) {
         return _slice(s, PTS_AT + (6 + 4 * j) * e.p, e.p);
     }
 

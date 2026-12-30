@@ -2,13 +2,12 @@
 pragma solidity ^0.8.24;
 
 import {IZetherToken} from "../IZetherToken.sol";
-import {PoseidonBls} from "./PoseidonBls.sol";
 import {UAKinds} from "../../ua/UAKinds.sol";
 
 /// @title The Zether pool's constants and the Σ structs (anonymity contract spec ZAP-0005, ZAP-0006, ZAP-0024, §5). UNAUDITED.
 library ZetherPoolTypes {
     /// The BLS12-381 group order: every pool word is a field element below it (`NotAField`).
-    uint256 internal constant R = PoseidonBls.R;
+    uint256 internal constant R = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001; // `PoseidonBls.R`, not imported: a face reads this file
     /// §5: the pool signatures' purpose in `registry.requireAuthorized`.
     bytes32 internal constant PURPOSE_ZETHER_POOL = UAKinds.PURPOSE_ZETHER_POOL;
     /// ZAP-0005: `H_pool`'s DST, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`.
@@ -26,6 +25,8 @@ library ZetherPoolTypes {
     uint8 internal constant SPEND_RAGEQUIT = 2;
     uint8 internal constant SPEND_WITHDRAW_HIDDEN = 3;
     uint8 internal constant SPEND_PAY_WITH_TAX = 4; // ZPX-0012: a taxed hidden withdraw
+    uint8 internal constant SPEND_WITHDRAW_HIDDEN_SECOND_AUDITOR = 5; // SAU-0033: 3 with a second auditor
+    uint8 internal constant SPEND_PAY_WITH_TAX_SECOND_AUDITOR = 6; // SAU-0039: 4 with a second auditor
 
     /// ZAP-0055: a payment delivery. Populated: `kemScheme` 1 (ML-KEM-1024), `kemCt` 1,600 B, `sealedNote` 93 B,
     /// `creatorMemo` 49 B under `CREATOR` and empty under `LINEAGE`; the one empty form is `kemScheme` 0 with every field

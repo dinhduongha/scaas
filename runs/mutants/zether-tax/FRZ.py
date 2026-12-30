@@ -11,8 +11,8 @@ TASKS["FRZ"] = [
         "exclusion-by-anybody",
         [
             (
-                f"{EVM}/src/zether/ZetherLayer.sol",
-                "GovernanceUse.use(GovernanceBits.FREEZE, _holderOnChain(GovernanceBits.FREEZE, chainUid_), 0);\n        ZetherPoolLib.exclude(",
+                f"{EVM}/src/zether/pool/ZetherPoolLayer.sol",
+                "GovernanceUse.use(GovernanceBits.FREEZE, _zpHolderOnChain(GovernanceBits.FREEZE, chainUid_), 0);\n        ZetherPoolLib.exclude(",
                 "ZetherPoolLib.exclude(",
             )
         ],

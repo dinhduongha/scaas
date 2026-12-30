@@ -46,6 +46,13 @@ import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
 import {FaceLedgerLib} from "../../src/metatx/FaceLedgerLib.sol";
 import {PqzAuditorLib} from "../../src/pqz/PqzAuditorLib.sol";
 import {ZetherAuditorLib} from "../../src/zether/ZetherAuditorLib.sol";
+import {ZetherSecondAuditorLib} from "../../src/zether/ZetherSecondAuditorLib.sol";
+import {ZetherSecondAuditorVerifier} from "../../src/zether/ZetherSecondAuditorVerifier.sol";
+import {ZetherPoolSecondAuditorLib} from "../../src/zether/pool/ZetherPoolSecondAuditorLib.sol";
+import {ZetherPoolSecondAuditorVerifier} from "../../src/zether/pool/ZetherPoolSecondAuditorVerifier.sol";
+import {ZetherSecondAuditorTaxLib} from "../../src/zether/ZetherSecondAuditorTaxLib.sol";
+import {ZetherPoolSecondAuditorTaxLib} from "../../src/zether/pool/ZetherPoolSecondAuditorTaxLib.sol";
+import {ZetherPoolSecondAuditorTaxVerifier} from "../../src/zether/pool/ZetherPoolSecondAuditorTaxVerifier.sol";
 import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
 import {ZetherPoolTaxLib} from "../../src/zether/pool/ZetherPoolTaxLib.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
@@ -64,9 +71,39 @@ import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {ZetherPoolStore} from "../../src/zether/pool/ZetherPoolStore.sol";
+import {ZetherFold} from "../../src/zether/ZetherFold.sol";
 import {ZetherPoolTypes} from "../../src/zether/pool/ZetherPoolTypes.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {Catalogue} from "../helpers/Catalogue.sol";
+import {DelegateScan} from "../helpers/DelegateScan.sol";
+
+/// One DELEGATECALL site with two callers, as `ZetherLayer._lib`.
+contract SharedSite {
+    function a(bytes calldata d) external returns (bytes memory) {
+        return _lib(address(HederaLib), d);
+    }
+
+    function b(bytes calldata d) external returns (bytes memory) {
+        return _lib(address(TradeLib), d);
+    }
+
+    function _lib(address lib, bytes calldata d) private returns (bytes memory r) {
+        bool ok;
+        (ok, r) = lib.delegatecall(d);
+        if (!ok) {
+            assembly ("memory-safe") {
+                revert(add(r, 32), mload(r))
+            }
+        }
+    }
+}
+
+/// The target handed over as an argument.
+contract ArgumentSite {
+    function a(address lib, bytes calldata d) external returns (bool ok) {
+        (ok,) = lib.delegatecall(d);
+    }
+}
 
 /// @notice metatx-split task 6 (spec §4, R5, R6): a release's `Env.libs` is the transitive link closure of its
 ///         implementation, read from the artifacts' `linkReferences` (each library's own, recursively); and no closure
@@ -118,7 +155,14 @@ contract LinkClosureTest is Test {
         "WrapLimitsHashLib",
         "PqzAuditorLib",
         "FaceLedgerLib",
-        "ZetherAuditorLib"
+        "ZetherAuditorLib",
+        "ZetherSecondAuditorLib",
+        "ZetherSecondAuditorVerifier",
+        "ZetherPoolSecondAuditorLib",
+        "ZetherPoolSecondAuditorVerifier",
+        "ZetherSecondAuditorTaxLib",
+        "ZetherPoolSecondAuditorTaxLib",
+        "ZetherPoolSecondAuditorTaxVerifier"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -166,6 +210,13 @@ contract LinkClosureTest is Test {
         if (h == keccak256("PqzAuditorLib")) return address(PqzAuditorLib);
         if (h == keccak256("FaceLedgerLib")) return address(FaceLedgerLib);
         if (h == keccak256("ZetherAuditorLib")) return address(ZetherAuditorLib);
+        if (h == keccak256("ZetherSecondAuditorLib")) return address(ZetherSecondAuditorLib);
+        if (h == keccak256("ZetherSecondAuditorVerifier")) return address(ZetherSecondAuditorVerifier);
+        if (h == keccak256("ZetherPoolSecondAuditorLib")) return address(ZetherPoolSecondAuditorLib);
+        if (h == keccak256("ZetherPoolSecondAuditorVerifier")) return address(ZetherPoolSecondAuditorVerifier);
+        if (h == keccak256("ZetherSecondAuditorTaxLib")) return address(ZetherSecondAuditorTaxLib);
+        if (h == keccak256("ZetherPoolSecondAuditorTaxLib")) return address(ZetherPoolSecondAuditorTaxLib);
+        if (h == keccak256("ZetherPoolSecondAuditorTaxVerifier")) return address(ZetherPoolSecondAuditorTaxVerifier);
         revert(string.concat("unknown library ", n));
     }
 
@@ -520,8 +571,8 @@ contract LinkClosureTest is Test {
     /// `GovernanceLib.useLimited`, plan T28) and in `UARegistryAuxLib` (exactly 1, -> `UARegistryCoreLib`'s shared helpers,
     /// T66b 3.1c, owner 2026-11-09, and since owner 2026-11-19 `UARegistryRegLib`'s, the same site) and in `UARegistryRegLib`
     /// (exactly 1, -> `UARegistryCoreLib.portableOk`, owner 2026-11-19) and in `UARegistryPayLib` (exactly 1, -> the same,
-    /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1) and in `ZetherLib` (exactly 1, -> `ZetherPoolLib.init`, zether-pool L2
-    /// Task 14: 0 -> 1) and in `ZetherPoolLib` (exactly 7, -> `PoseidonBls.hash2` and `PoseidonBls.rootOf`, external: the
+    /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1) and none in `ZetherLib` (1 -> 0: module A calls
+    /// `ZetherPoolLib.init` itself, the second auditor's room) and in `ZetherPoolLib` (exactly 7, -> `PoseidonBls.hash2` and `PoseidonBls.rootOf`, external: the
     /// public deposit's leaf and the association leaf, reached since zether-pool L2 Task 17: 0 -> 4; `poolExclude`'s
     /// `_assocZero`, its leaf's `hash2` and the two `rootOf` of the old and the zeroed path, Task 24: 4 -> 7) and in
     /// `ZetherPoolSpendLib` (exactly 1, -> `PoseidonBls.hash2`: the change leaf's insert, `ZetherPoolLib._insert`
@@ -551,6 +602,10 @@ contract LinkClosureTest is Test {
             // ZetherAuditorLib (ABS-0003): `GovernanceUse.use`'s one call to `useLimited`; FaceLedgerLib, GovernanceRouterLib, WrapLimitsHashLib: none
             // ZetherTaxLib (ZTX-0025): its one call to `ZetherLib.validateEnv` and five to `ConfTaxLib` (1 -> 5; B2: 5 -> 6)
             // ZetherPoolTaxLib (ZPX-0011): its six calls to linked libraries (B2: 5 -> 6), everything else inlined
+            // The second auditor (SAU-0060), each call site its link reference: `ZetherSecondAuditorLib` 1 (its verifier),
+            // `ZetherSecondAuditorTaxLib` 6 (its verifier, five to `ConfTaxLib` as the twin), `ZetherPoolSecondAuditorLib` 2 (its
+            // verifier, `PoseidonBls`), `ZetherPoolSecondAuditorTaxLib` 3 (its verifier, `PoseidonBls`, `ConfTaxLib`); the three
+            // verifiers' libraries none
             // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
             uint256 want = h == keccak256("ZetherPoolLib")
                 ? 7
@@ -558,17 +613,19 @@ contract LinkClosureTest is Test {
                     || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
                     || h == keccak256("PqzPoolTaxLib") || h == keccak256("PqzPoolDepositLib")
                     || h == keccak256("PqzTransferLib") || h == keccak256("PqzViewLib")
+                    || h == keccak256("ZetherPoolSecondAuditorLib")
                     ? 2
                     : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
-                        || h == keccak256("ZetherLib") || h == keccak256("ZetherPoolSpendLib")
-                        || h == keccak256("PqzStateLib") || h == keccak256("PqzAuditorLib")
-                        || h == keccak256("ConfTaxLib") || h == keccak256("PqzBurnLib")
-                        || h == keccak256("ZetherAuditorLib")
+                        || h == keccak256("ZetherPoolSpendLib") || h == keccak256("PqzStateLib")
+                        || h == keccak256("PqzAuditorLib") || h == keccak256("ConfTaxLib")
+                        || h == keccak256("PqzBurnLib") || h == keccak256("ZetherAuditorLib")
+                        || h == keccak256("ZetherSecondAuditorLib")
                         ? 1
                         : h == keccak256("ZetherTaxLib") || h == keccak256("ZetherPoolTaxLib")
+                            || h == keccak256("ZetherSecondAuditorTaxLib")
                             ? 6
-                            : h == keccak256("PqzTaxLib") ? 3 : 0;
+                            : h == keccak256("PqzTaxLib") || h == keccak256("ZetherPoolSecondAuditorTaxLib") ? 3 : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
         }
     }
@@ -585,63 +642,133 @@ contract LinkClosureTest is Test {
 
     /// T66b §4.5 (M5), the opcode scan of every body module of every kind and of the DEX's D, on the deployed code
     /// (modules deployed here for a stand-in factory; the regulated kinds with `regArgs()`): no SELFDESTRUCT, no CALLCODE;
-    /// the DELEGATECALL count is the module's pin in `module-opcodes.json`, and each DELEGATECALL's last PUSH20 before it
-    /// is a library of the kind's closure, but for the pinned sites whose target is an argument (`ZetherLayer._lib`).
-    function test_moduleOpcodes() public {
-        string memory pins = vm.readFile("test/v2/module-opcodes.json");
-        uint256 seen;
-        for (uint8 k; k < 14; ++k) {
-            if (k == 6 || k == 7) continue;
-            (address[] memory ms,) = deployKindModules(k, address(0xFAC), k >= 8 ? regArgs() : bytes(""));
-            string[] memory n = kindModuleNames(k);
-            for (uint256 i; i < ms.length; ++i) {
-                seen += _scanModule(vm.split(n[i], ":")[1], ms[i].code, closureLibs(IOpenFactory.TokenKind(k)), pins);
-            }
-        }
-        (address[] memory d,) = deployDexModules(address(0xFAC));
-        address[] memory dl = dexClosureLibs();
-        seen += _scanModule("SCaaSDexGovernanceModule", d[0].code, dl, pins);
-        seen += _scanModule("SCaaSDexLiquidityModule", d[1].code, dl, pins);
-        assertEq(seen, vm.parseJsonKeys(pins, ".").length - 1, "every pinned module scanned");
+    /// the DELEGATECALL count is the module's pin in `module-opcodes.json`, and every value each DELEGATECALL's target can take,
+    /// the stack followed through the whole control flow (`DelegateScan`), is a library of the kind's closure, but for as many
+    /// sites as the pin's second figure (0 on every module), with no jump left unread and no counted site unreached. Four
+    /// tests: the walks of all modules together pass the gas limit of one.
+    function test_moduleOpcodes_kind0() public {
+        _scanKind(0);
     }
 
-    function _scanModule(string memory name, bytes memory c, address[] memory closure, string memory pins)
-        internal
+    function test_moduleOpcodes_kind1() public {
+        _scanKind(1);
+    }
+
+    function test_moduleOpcodes_kind2() public {
+        _scanKind(2);
+    }
+
+    function test_moduleOpcodes_kind3() public {
+        _scanKind(3);
+    }
+
+    function test_moduleOpcodes_kind4() public {
+        _scanKind(4);
+    }
+
+    function test_moduleOpcodes_kind5() public {
+        _scanKind(5);
+    }
+
+    function test_moduleOpcodes_kind8() public {
+        _scanKind(8);
+    }
+
+    function test_moduleOpcodes_kind9() public {
+        _scanKind(9);
+    }
+
+    function test_moduleOpcodes_kind10() public {
+        _scanKind(10);
+    }
+
+    function test_moduleOpcodes_kind11() public {
+        _scanKind(11);
+    }
+
+    function test_moduleOpcodes_kind12() public {
+        _scanKind(12);
+    }
+
+    function test_moduleOpcodes_kind13() public {
+        _scanKind(13);
+    }
+
+    function test_moduleOpcodes_dex() public {
+        string memory pins = vm.readFile("test/v2/module-opcodes.json");
+        (address[] memory d,) = deployDexModules(address(0xFAC));
+        address[] memory dl = dexClosureLibs();
+        this.scanModule("SCaaSDexGovernanceModule", d[0].code, dl, pins);
+        this.scanModule("SCaaSDexLiquidityModule", d[1].code, dl, pins);
+    }
+
+    /// Every pinned module is one of those the tests above scan (one test a kind: the walk is dear).
+    function test_moduleOpcodes_everyPin() public view {
+        uint256 n = 2; // the DEX's
+        for (uint8 k; k < 14; ++k) {
+            if (k != 6 && k != 7) n += kindModuleNames(k).length;
+        }
+        assertEq(n, vm.parseJsonKeys(vm.readFile("test/v2/module-opcodes.json"), ".").length - 1);
+    }
+
+    function _scanKind(uint8 k) internal {
+        string memory pins = vm.readFile("test/v2/module-opcodes.json");
+        (address[] memory ms,) = deployKindModules(k, address(0xFAC), k >= 8 ? regArgs() : bytes(""));
+        string[] memory n = kindModuleNames(k);
+        for (uint256 i; i < ms.length; ++i) {
+            this.scanModule(vm.split(n[i], ":")[1], ms[i].code, closureLibs(IOpenFactory.TokenKind(k)), pins);
+        }
+    }
+
+    /// @dev Its own call frame (`this.`): the walk's memory leaves with it.
+    function scanModule(string memory name, bytes memory c, address[] memory closure, string memory pins)
+        external
         pure
-        returns (uint256)
     {
         (uint256 delegates, bool destruct, bool callcode) = _walk(c);
         assertFalse(destruct, string.concat(name, ": SELFDESTRUCT"));
         assertFalse(callcode, string.concat(name, ": CALLCODE"));
         uint256[] memory want = vm.parseJsonUintArray(pins, string.concat(".", name));
         assertEq(delegates, want[0], string.concat(name, ": DELEGATECALL count"));
-        assertEq(_stackTargets(c, closure), want[1], string.concat(name, ": DELEGATECALLs without a closure PUSH20"));
-        return 1;
+        (uint256 sites, uint256 refused, uint256 unread) = DelegateScan.scan(c, closure);
+        assertEq(unread, 0, string.concat(name, ": the scan did not read the code to its end"));
+        assertEq(sites, delegates, string.concat(name, ": DELEGATECALLs reached"));
+        assertEq(refused, want[1], string.concat(name, ": DELEGATECALLs with a target outside the closure"));
     }
 
-    /// @dev The DELEGATECALLs (up to the last INVALID) whose last PUSH20 before them is no address of `closure`.
-    function _stackTargets(bytes memory c, address[] memory closure) internal pure returns (uint256 n) {
-        uint256 end = c.length - 2 - ((uint256(uint8(c[c.length - 2])) << 8) | uint8(c[c.length - 1]));
-        while (end > 0 && c[end - 1] != 0xfe) --end;
-        address last;
-        for (uint256 i; i < end; ++i) {
-            uint8 op = uint8(c[i]);
-            if (op == 0x73) {
-                bytes20 a;
-                for (uint256 j; j < 20; ++j) {
-                    a |= bytes20(c[i + 1 + j]) >> (8 * j);
-                }
-                last = address(a);
-            }
-            if (op == 0xf4) {
-                bool ok;
-                for (uint256 j; j < closure.length; ++j) {
-                    ok = ok || closure[j] == last;
-                }
-                if (!ok) ++n;
-            }
-            if (op >= 0x60 && op <= 0x7f) i += op - 0x5f;
+    /// The scan's controls on one shared call site: two closure libraries as its targets pass; one of them outside the closure
+    /// on one branch is refused; a target that is an argument (the form module A's pool init does not take) is refused; a jump
+    /// to a run-time word is not read as a pass.
+    function test_delegateScanControls() public {
+        address[] memory both = new address[](2);
+        (both[0], both[1]) = (address(HederaLib), address(TradeLib));
+        bytes memory c = address(new SharedSite()).code;
+        (uint256 linear,,) = _walk(c);
+        assertEq(linear, 1, "one shared site");
+        (uint256 sites, uint256 refused, uint256 unread) = DelegateScan.scan(c, both);
+        assertEq(sites, 1);
+        assertEq(refused, 0, "both branches in the closure");
+        assertEq(unread, 0);
+        for (uint256 i; i < 2; ++i) {
+            address[] memory one = new address[](1);
+            one[0] = both[i];
+            (, refused, unread) = DelegateScan.scan(c, one);
+            assertEq(refused, 1, "one branch outside the closure");
+            assertEq(unread, 0);
         }
+        (sites, refused, unread) = DelegateScan.scan(address(new ArgumentSite()).code, both);
+        assertEq(sites, 1);
+        assertEq(refused, 1, "an argument as the target");
+        assertEq(unread, 0);
+        // PUSH0 SLOAD JUMP INVALID, then an empty metadata map and its length
+        (sites, refused, unread) = DelegateScan.scan(hex"5f5456fea00001", both);
+        assertEq(unread, 1, "a jump to a word of storage");
+        // CALLDATASIZE DUP1 ISZERO PUSH2 JUMPI, then on each branch a DELEGATECALL to a run-time word
+        (sites, refused, unread) =
+            DelegateScan.scan(hex"368015610010575f5f5f5f365af400fe5b5f5f5f5f365af400a00001", both);
+        assertEq(sites, 2, "both branches of a test for zero");
+        assertEq(refused, 2);
+        assertEq(unread, 0);
     }
 
     function _deployedCode(string memory name) internal view returns (bytes memory c) {
@@ -680,6 +807,8 @@ contract LinkClosureTest is Test {
         end = _before(c, end, "SCAAS-ZETHER-POOL-SINK-V1");
         // `ZetherPoolTaxLib`'s data (ZPX-0013): the store's counters slot then BLS12-381's `r`, whose bytes hold 0xfe / 0xff
         end = _before(c, end, abi.encode(uint256(ZetherPoolStore.SLOT) + 5, ZetherPoolTypes.R));
+        // the second auditor's verifiers' data (SAU-0010, SAU-0014): `ZetherFold`'s digest of `O` then `r`, as above
+        end = _before(c, end, abi.encode(ZetherFold.O, ZetherPoolTypes.R));
         // pqz-pool L2 Task 7: the pool's empty-subtree tables (`PqzPoolPerm*.Z`, 2,112 B each) are data after the code
         // (`PqzPoolInitLib` pushes `z_32`), and their bytes hold 0xfe / 0xff: cut at the first exact copy of either
         end = _before(c, end, PqzPoolPermMds.Z);

@@ -1,13 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # The release build (controller call 21, owner ruling 2026-12-13; PQZ pool L2 plan, Task 1): foundry.toml's
-# [profile.release], the faces of kinds 5 and 13 (WrappedPqzToken, WrappedPqzRegulatedToken) on via-IR and every other
-# contract on legacy codegen. Runs CMD with FOUNDRY_PROFILE=release and the build's own directories, FOUNDRY_OUT (default
+# [profile.release], the faces of kinds 5, 11 and 13 (WrappedPqzToken, WrappedZetherRegulatedToken,
+# WrappedPqzRegulatedToken) on via-IR and every other contract on legacy codegen. Runs CMD with FOUNDRY_PROFILE=release and the build's own directories, FOUNDRY_OUT (default
 # out/release) and FOUNDRY_CACHE_PATH (default cache/release), never the default build's out/ and cache/ (refused by
 # name). A directory pair last built by another profile, or under another [profile.release] block, is removed before CMD
 # runs (its stamp, <cache>/release.stamp, differs or is missing): forge nests a second profile's artefact beside a stale
 # one and `File.sol:Name` then reads the stale one (Task 1's run file), so a switch always starts clean. After CMD, each
-# of the two faces' artefacts that exists must be a via-IR build at its flat path, else rc 1 by name.
+# of the faces' artefacts that exists must be a via-IR build at its flat path, else rc 1 by name.
 # Every forge run that deploys goes through it (deploy.sh evm, matrix.sh's deploy, PQ, wraplimits and pqzkeys / pqzwallet
 # builds, wraplimits.sh, pqzkeys.sh, the CI job contract-evm-release); script/pqz/e2e.py refuses an EVM_OUT whose faces are
 # not via-IR; the verify paths read its build and name each contract's compilation profile (verify-blockscout.sh,
@@ -16,7 +16,7 @@
 #   script/release.sh --self-test         the stamp and the artefact check on a temporary project
 set -eu
 EVM=$(cd "$(dirname "$0")/.." && pwd)
-FACES="pqz/WrappedPqzToken regulated/WrappedPqzRegulatedToken"
+FACES="pqz/WrappedPqzToken regulated/WrappedPqzRegulatedToken regulated/WrappedZetherRegulatedToken"
 
 # stamp <foundry.toml>: the [profile.release] block's digest (the block up to the next section)
 stamp() { sed -n '/^\[profile\.release\]/,/^\[/{/^\[profile\.release\]/p;/^\[/!p}' "$1" | sha256sum | cut -c1-64; }
