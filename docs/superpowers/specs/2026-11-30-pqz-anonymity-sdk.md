@@ -1784,9 +1784,10 @@ does not match), and the one pre-check below the table (a public destination):
 account is an EIP-7702 designator: the payer signs with its own key and runs no code) and `FeeAboveCap` (the fee above the configuration's cap), each before anything is sent
 ([CLI-SDK-0009](../../clients/scaas-sdk.md#CLI-SDK-0009)).
 
-**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED; the hold of the hidden
-deposit, of the hidden exit and of an owed step is built on branch `offchain-pool-landing`, the rest of point 2 is
-held to this text when that branch lands; UNAUDITED): a form without a gas row.** It replaces what this rule and the gas check said of a missing row, which
+**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED; built on branch
+`offchain-pool-landing` for the pool's own entries: the hidden deposit, the hidden exit and a first withdraw held
+for the step B or the link it will owe, an owed step taken by a gateway; the taxed payment from the pool is held to
+this text when that branch lands; UNAUDITED): a form without a gas row.** It replaces what this rule and the gas check said of a missing row, which
 named the hidden deposit and the hidden ragequit alone. On a chain profile that holds no row for an operation's form
 (its `gas` rows, then the module tables named in `gas_opt_in`; no figure in code, PQP-0118), on a `PRECOMPILE` and an
 `OFFCHAIN` token alike:
@@ -1800,19 +1801,20 @@ named the hidden deposit and the hidden ragequit alone. On a chain profile that 
    auditor reads links (the link); a ragequit with a hidden payout; the taxed payment from the pool. Nothing is
    proved, signed or sent, and the note or the balance stays as it was. An amount must not wait behind a transaction
    whose cost nobody can state.
-3. **A step already owed** (a step 2, a link, a step B of an operation prepared under another release's rows) without
-   its row is `GasUnquoted` at its call and stays owed: nothing kept is dropped, and the same call answers once the
-   rows are there.
+3. **A step already owed is one transaction, and point 1 holds for it.** A step 2, a link or a step B without its
+   row is prepared and goes by a gateway; only its self-relay is `GasUnquoted`, and the step then stays owed, with
+   nothing kept dropped. Refusing it on every path would lock the very amount point 2 protects.
 4. **A chain gets these forms by its measured rows in the release data.** Until a chain has them, a caller that
    names a module table in the chain profile's `gas_opt_in` is quoted by that table, and the quote names its
    source. The SDK takes no row of another form and no estimate in its place.
 
 *Tests:* on a chain profile with no row and no opt-in, for a token of each mode: each entry of point 1 is taken and
 its self-relay refused by the name; each operation of point 2 is `GasUnquoted` with the prover never called and
-nothing sent, by a gateway and by the own account; an owed step B, link and step 2 each `GasUnquoted` and still owed
-(`without_a_gas_row_only_what_owes_another_is_held_back`); the control: with the rows, or with the table opted in,
+nothing sent, by a gateway and by the own account; an owed step B, link and step 2 each taken by a gateway, its self-relay
+`GasUnquoted` and the step still owed (`without_a_gas_row_only_what_owes_another_is_held_back`, which also shows the
+first withdraw held for the step B or the link it will owe); the control: with the rows, or with the table opted in,
 each of them is prepared and quoted. *Mutants:* the hold made only for an `OFFCHAIN` token; only for a self-relay;
-the hold after the proof; a one-transaction entry held; an owed step dropped at the refusal.
+the hold after the proof; a one-transaction entry held; an owed step held at a gateway; an owed step dropped at its self-relay's refusal.
 
 **A public destination is checked before the proof** (BUILT, `5f400f90d`, UNAUDITED, but for a fee recipient that a
 relayer supplies on a first spend, which is not checked; controller call 2026-12-27; owner: no, the owner may
