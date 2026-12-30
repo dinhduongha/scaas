@@ -817,7 +817,8 @@ fn verify_shown(q: &Value) -> PqzPoolVerifyShown<'_> {
 /// entry's named fields, the readers' records and the step-A record; one of them changed, nothing is signed.
 #[test]
 fn pool_tax_verify_request_is_rebuilt_and_signed() {
-    let key = wallet().ua_key(0x0131, 0, 0).unwrap();
+    let held = wallet();
+    let key = held.ua_key(0x0131, 0, 0).unwrap();
     let payee = scaas_ua::derive_ua(0x0131, &key.key_data(), false).unwrap();
     let sealed = PqzPoolRules {
         auditor: false,
@@ -949,6 +950,10 @@ fn pool_tax_verify_request_is_rebuilt_and_signed() {
         let mut other = words;
         other.words[0][31] ^= 1;
         assert!(ask(&q, &to, other).is_err(), "{what}: cw");
+        let mut other = words;
+        other.words[2][0] ^= 1;
+        let e = ask(&q, &to, other).err();
+        assert_eq!(e, Some(Error::Argument), "{what}: another recipient");
         let (mut version, mut hash) = (records[1].3, records[1].3);
         version.version += 1;
         hash.pqz_key_hash[0] ^= 1;
