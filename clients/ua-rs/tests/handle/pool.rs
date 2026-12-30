@@ -692,6 +692,23 @@ fn step_1_spends_only_what_the_holder_check_passed() {
     step((SLOT, &good), whole + 50).unwrap();
 }
 
+/// The verification that the terms name is the token's own, in both directions and for every class: a `PRECOMPILE` token under `OFFCHAIN`
+/// terms and an `OFFCHAIN` one under `PRECOMPILE` terms make no step 1, the key unused. No later check compares the two.
+#[test]
+fn step_1_holds_the_terms_verification_to_the_token() {
+    let w = World::new();
+    for mut c in cells(&w.w) {
+        // the account's words are the token's own; the terms' verification follows the cell's modes
+        let a = w.ask(&c, None);
+        c.modes[0] ^= 1;
+        let before = counted(&c.key);
+        let e = w.step1(&c, &c.key, &a).err();
+        let class = format!("{:?}, {}", c.key.get(), c.name);
+        assert_eq!(e, Some(Error::Argument), "{class}");
+        assert_eq!(counted(&c.key), before, "{class}: the key unused");
+    }
+}
+
 /// The registry takes no `msig` on the shared scope (`UAPqzHolder`): a group's key drawn for it makes no step.
 #[test]
 fn an_msig_on_the_shared_scope_is_refused_by_name() {

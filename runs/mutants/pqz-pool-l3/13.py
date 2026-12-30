@@ -81,8 +81,8 @@ TASKS["13"] = [
     (
         "step1-verification-unchecked",
         [(_D13, "            || offchain != matches!(t.verification, Verification::Offchain { .. })\n", "            || (offchain && t.fee == u64::MAX)\n")],
-        _BEFORE,
-        "pqzVerifyMode",
+        ua_test("--features vectors --test pqz3k -- --exact handle::pool::step_1_holds_the_terms_verification_to_the_token"),
+        "Registry",
     ),
     (
         "step1-term-among-the-words",

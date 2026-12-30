@@ -63,7 +63,7 @@ TASKS["6a"] = [
             (
                 f"{_K}/token_key.rs",
                 "crate::pqz3k::pqz_token_key_seed_without_opening(\n            seed, account, index, chain_uid, token, version,\n        );",
-                "hkdf_pq_version(seed, TAG, account, index, version, 32)?;",
+                "crate::wallet::derive::hkdf_pq_version(seed, TAG, account, index, version, 32)?;",
             )
         ],
         _pool("the_keys_of_the_classes_differ"),
@@ -123,7 +123,7 @@ TASKS["6a"] = [
             (
                 _L,
                 "        let key = self.accepted(accept)?;\n        verified(14, &stmt, proof)?;\n",
-                "        let key = self.accepted(accept).unwrap_or(self.undecrypting());\n        verified(14, &stmt, proof)?;\n",
+                "        let _ = accept;\n        let (chain_uid, token) = (domain.chain_uid, domain.contract);\n        let key = self.accepted(Some(&AcceptTokenKeyExposure { chain_uid, token }))?;\n        verified(14, &stmt, proof)?;\n",
             )
         ],
         _ua("pqz_pool_link", "token_key_reads_its_own_link"),
@@ -187,7 +187,8 @@ TASKS["6a"] = [
             )
         ],
         _ua("pqz_pool_link", "token_key_reads_its_own_link"),
-        "the proof",
+        # its words are in the statement, which the proof alone holds to it: the first of the cases that asks the proof
+        "another linkCommit",
     ),
     (
         "step-2-reads-the-sink-credit",
@@ -220,7 +221,13 @@ TASKS["6a"] = [
                 f"{_K}/holder.rs",
                 "            Checked::Skip(_) => Err(Refused::Window),\n",
                 "            Checked::Skip(_) => Ok(None),\n",
-            )
+            ),
+            # the gate asks the acceptance again: a defect of one of the two alone changes nothing
+            (
+                "clients/ua-rs/src/pqz3k/handle.rs",
+                "            if !ok {\n                return Err(Refused::Window);\n",
+                "            if !ok && e.accepted.is_some() {\n                return Err(Refused::Window);\n",
+            ),
         ],
         _CHECKED,
         "not marked",
