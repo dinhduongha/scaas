@@ -511,15 +511,23 @@ impl Instance {
             Duration::from_secs(120),
             "Every line below is what you sign",
         );
-        let mut downs = 0;
-        while !self.text().contains(prompt) {
+        // a Down that moves nothing (the end reached, the quote not in yet) is no line of the review: waited, not counted
+        let (mut downs, mut still) = (0, 0);
+        let mut seen = self.text();
+        while !seen.contains(prompt) {
             self.key(b"\x1b[B");
-            downs += 1;
+            let now = self.text();
+            if now == seen {
+                still += 1;
+                std::thread::sleep(Duration::from_millis(500));
+            } else {
+                downs += 1;
+            }
+            seen = now;
             assert!(
-                downs < 400,
-                "[{}] the review never ended\n{}",
-                self.user,
-                self.text()
+                downs < 400 && still < 240,
+                "[{}] the review never ended\n{seen}",
+                self.user
             );
         }
         self.wait_long(Duration::from_secs(60), figures);
@@ -528,11 +536,16 @@ impl Instance {
         for _ in 0..downs + 5 {
             self.key(b"\x1b[A");
         }
-        loop {
+        let mut again = 0;
+        while !self.text().contains(prompt) {
             self.key(b"\x1b[B");
-            if self.text().contains(prompt) {
-                break;
-            }
+            again += 1;
+            assert!(
+                again < 440,
+                "[{}] the end never came back\n{}",
+                self.user,
+                self.text()
+            );
         }
         // a prompt over more than one line: its last line drawn too
         for _ in 0..3 {

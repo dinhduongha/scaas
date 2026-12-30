@@ -246,7 +246,9 @@ async fn vault_on_anvil() {
     let uid = chain_uid_at(rpc); // the derived word (NET-ALL-0022)
     let chain_profile = json!({"chain_profiles": [{"key": "anvil", "family": "Evm", "chain_id": 31337, "chain_uid": uid,
         "rpc": [{"url": rpc}], "finality": {"Depth": 0}, "tx_gas_cap": 16777216, "registry": registry,
-        "factory": factory, "router": null, "max_valid_secs": null}]})
+        "factory": factory, "router": null, "max_valid_secs": null,
+        // a registration is quoted from the gas rows alone (pqvault-core's e2e opts in the same)
+        "gas_opt_in": ["reference"]}]})
     .to_string();
     let d = dirs();
     let pf = d.path().join("chain profiles.json");

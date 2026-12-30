@@ -330,7 +330,8 @@ async fn tui_pay_on_anvil() {
     std::thread::sleep(Duration::from_millis(700));
     assert_eq!(ops(&opsf), "ops=1\n", "a confirm before the end ran");
     assert!(text(&p).contains("Every line below is what you sign"));
-    // the first pass to the end: the self-relay quote and the payer's balance in (each empties what was seen)
+    // the first pass to the end: the self-relay quote in, then up to the payer's balance, above the end's page at 80 x 24,
+    // in too (each empties what was seen)
     let mut downs = 0;
     while !key(&mut p, b"\x1b[B")
         .join("\n")
@@ -339,19 +340,25 @@ async fn tui_pay_on_anvil() {
         downs += 1;
         assert!(downs < 400, "the review never ended: {}", text(&p));
     }
-    let quoted = |b: &[u8]| {
-        let t = rows_of(&screen(b)).join("\n");
-        t.contains("max cost")
-            && t.lines()
-                .any(|l| l.contains("payer balance") && !l.contains("reading"))
+    wait(&p, Duration::from_secs(60), "max cost");
+    let mut ups = 0;
+    while !text(&p).contains("payer balance") {
+        key(&mut p, b"\x1b[A");
+        ups += 1;
+        assert!(ups < 40, "no payer balance above the quote: {}", text(&p));
+    }
+    let balance = |b: &[u8]| {
+        rows_of(&screen(b))
+            .iter()
+            .any(|l| l.contains("payer balance") && !l.contains("reading"))
     };
     assert!(
-        p.wait_until(Duration::from_secs(60), quoted),
-        "no quote: {}",
+        p.wait_until(Duration::from_secs(60), balance),
+        "no balance: {}",
         text(&p)
     );
     // the second pass from the top: every frame kept
-    for _ in 0..downs + 5 {
+    for _ in 0..downs + 40 {
         key(&mut p, b"\x1b[A");
     }
     let mut frames = vec![key(&mut p, b"\x1b[A")];
@@ -396,7 +403,8 @@ async fn tui_pay_on_anvil() {
             assert!(whole(&f.value), "review field {}'s value not drawn", f.name);
         }
     }
-    let last = frames.last().unwrap().join("\n");
+    // the quote's rows, over the pass: longer than one page at 80 x 24
+    let last = frames.concat().join("\n");
     let lower = last.to_ascii_lowercase();
     assert!(last.contains("self-relay"), "{last}");
     assert!(
