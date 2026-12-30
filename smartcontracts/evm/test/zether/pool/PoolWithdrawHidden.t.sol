@@ -31,7 +31,9 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
     // 4,123,945 -> 4,123,857 (the registry's dispatch with CTR-UA-0078's views, four reads)
     /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 4,123,857 -> 4,123,922.
     /// The role-holder level's entries in the token's dispatch (CTR-GOV-0038): 4,123,922 -> 4,123,900.
-    uint256 constant GAS_HIDDEN = 4_136_709;
+    /// The second auditor's entries in the token's dispatch (SAU-0030), the row left behind then: 4,136,709 -> 4,136,883. The
+    /// credit statement's running state in memory, for the via-IR build (`ZetherPoolLib._creditState`): 4,136,883 -> 4,137,579.
+    uint256 constant GAS_HIDDEN = 4_137_579;
 
     function setUp() public {
         _hiddenScenario();
