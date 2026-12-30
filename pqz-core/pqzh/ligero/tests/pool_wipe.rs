@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Review P-C on the pool prover's heap (P1b + P2 code review A-3 / B-1 / C-1): building an op 9 / 10 circuit with
+//! Review P-C on the pool prover's heap (P1b + P2 code review A-3 / B-1 / C-1): building an op 9 / 10 / 21 circuit with
 //! its witness makes no separate heap copy of the kept change's a′‖ρ′ hash input (the builder's rows hold the words
 //! and are wiped on drop; a gadget's own heap copy was not). Code review round 2 D-3: the test counts the heap
 //! allocations made while withdraw assembles that input (the test-hooks window `pool::hooks::A2R_OPEN`) and requires
@@ -8,7 +8,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use pqz_stmt::pool::{PoolName, OP_TAGS};
+use pqz_stmt::pool::variants;
 use pqzh_ligero::pool::fixture::honest;
 use pqzh_ligero::pool::hooks::{A2R_OPEN, A2R_OPENED};
 use pqzh_ligero::pool::rel::{self, ChangeWit, Wit};
@@ -49,13 +49,8 @@ static A: Count = Count;
 fn withdraw_assembles_the_change_hash_input_off_the_heap() {
     let ell = Params::proven().ell;
     let mut n = 0;
-    for (name, f) in OP_TAGS {
-        if !matches!(
-            name,
-            PoolName::Withdraw | PoolName::WithdrawCommit | PoolName::WithdrawHidden
-        ) {
-            continue;
-        }
+    // every relation that spends a note into a withdrawal, by its name in the table of variants
+    for (name, f) in variants().filter(|v| v.0.name().starts_with("WITHDRAW")) {
         for m in [PoolMatrix::Mds, PoolMatrix::P2] {
             let x = honest(name, f, m);
             let Wit::Withdraw(w) = &x.wit else {
@@ -82,6 +77,6 @@ fn withdraw_assembles_the_change_hash_input_off_the_heap() {
             n += 1;
         }
     }
-    eprintln!("pool wipe: {n} op 9 / 10 builds, no heap allocation in the a′‖ρ′ assembly");
+    eprintln!("pool wipe: {n} op 9 / 10 / 21 builds, no heap allocation in the a′‖ρ′ assembly");
     assert!(n >= 4, "too few builds");
 }
