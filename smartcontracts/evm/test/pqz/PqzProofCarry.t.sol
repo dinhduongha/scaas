@@ -46,7 +46,7 @@ contract PqzProofCarrySettingTest is PqzOffchainBase {
     function test_proofCarry_viewAndByte() public {
         IFactoryToken.TokenConfig memory c = _off();
         NormalPqzToken p = _create(c);
-        c.conf.pqzProofCarry = PqzCore.HASH;
+        c.conf.pqzProofCarry = PqzCore.CARRY_HASH;
         NormalPqzToken h = _create(c);
         assertEq(abi.encode(tok.pqzProofCarry(), p.pqzProofCarry(), h.pqzProofCarry()), abi.encode(0, 0, 1));
         uint256 wp = uint256(vm.load(address(p), PqzCore._STORAGE));
@@ -68,7 +68,7 @@ contract PqzProofCarrySettingTest is PqzOffchainBase {
 
     function test_proofCarry_hashOnPrecompile() public {
         IFactoryToken.TokenConfig memory c = _cfg(uint256(1) << 40);
-        c.conf.pqzProofCarry = PqzCore.HASH;
+        c.conf.pqzProofCarry = PqzCore.CARRY_HASH;
         _refused(c, abi.encodeWithSelector(IPqzToken.PqzVerifyConfigInvalid.selector));
         c.conf.pqzProofCarry = 0;
         _create(c); // the control: that field alone
@@ -76,14 +76,14 @@ contract PqzProofCarrySettingTest is PqzOffchainBase {
 
     function test_proofCarry_hashWithLog() public {
         IFactoryToken.TokenConfig memory c = _off();
-        (c.conf.pqzProofCarry, c.conf.proofStore) = (PqzCore.HASH, PqzCore.LOG);
+        (c.conf.pqzProofCarry, c.conf.proofStore) = (PqzCore.CARRY_HASH, PqzCore.LOG);
         _refused(c, abi.encodeWithSelector(IPqzToken.ProofStoreNeedsProof.selector));
         c.conf.proofStore = PqzCore.NONE;
         _create(c); // `HASH` with `NONE`
         (c.conf.pqzProofCarry, c.conf.proofStore) = (0, PqzCore.LOG);
         assertEq(_create(c).proofStore(), PqzCore.LOG); // `PROOF` with `LOG`
         // an invalid `proofStore` keeps its own name on a `HASH` token
-        (c.conf.pqzProofCarry, c.conf.proofStore) = (PqzCore.HASH, 2);
+        (c.conf.pqzProofCarry, c.conf.proofStore) = (PqzCore.CARRY_HASH, 2);
         _refused(c, abi.encodeWithSelector(IPqzToken.ProofStoreInvalid.selector, uint8(2)));
     }
 }
@@ -102,7 +102,7 @@ contract PqzProofCarryEntriesTest is PqzOffchainEntriesKit {
 
     function setUp() public override {
         super.setUp();
-        pCarry = PqzCore.HASH;
+        pCarry = PqzCore.CARRY_HASH;
         h = _offToken("c-hash", vA, false);
         (vMode, vUA) = (PqzCore.OFFCHAIN, vA);
         hW = _newWrapped("c-whash");
@@ -167,6 +167,8 @@ contract PqzProofCarryEntriesTest is PqzOffchainEntriesKit {
         v.proofHash = 0;
         _refusedWith(op, t, signed, "", _sign(t, VKEY, v), _mismatch(4));
         _refusedWith(op, t, signed, VPROOF, _sign(t, VKEY, v), _mismatch(4));
+        v.proofHash = PH;
+        sv = _sign(t, VKEY, v); // anew: a signed verdict holds `v` itself, not a copy
         uint256 snap = vm.snapshotState();
         IPqzToken.DebitRecordView memory a = _land(op, t, signed, "", sv);
         vm.revertToState(snap);

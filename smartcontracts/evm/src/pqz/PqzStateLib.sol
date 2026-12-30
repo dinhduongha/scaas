@@ -143,7 +143,7 @@ library PqzStateLib {
         uint8 m = c.pqzVerifyMode;
         if (m > PqzCore.OFFCHAIN) revert IPqzToken.PqzVerifyModeInvalid(m);
         bool off = m == PqzCore.OFFCHAIN;
-        if (c.pqzProofCarry > PqzCore.HASH) revert IPqzToken.PqzProofCarryInvalid(c.pqzProofCarry); // CTR-PQZ-0082
+        if (c.pqzProofCarry > PqzCore.CARRY_HASH) revert IPqzToken.PqzProofCarryInvalid(c.pqzProofCarry); // CTR-PQZ-0082
         // CTR-PQZ-0037: `PRECOMPILE` neither flag; `OFFCHAIN` the shared key with the opening, or its own key either way;
         // CTR-PQZ-0082: `PRECOMPILE` needs the proof's bytes, never `HASH`
         if (off
@@ -158,7 +158,9 @@ library PqzStateLib {
         s.pqzVerifyMode = m;
         // group 3h (PP-4): `NONE` or `LOG`, any other value refused
         if (c.proofStore > PqzCore.LOG) revert IPqzToken.ProofStoreInvalid(c.proofStore);
-        if (c.pqzProofCarry == PqzCore.HASH && c.proofStore == PqzCore.LOG) revert IPqzToken.ProofStoreNeedsProof();
+        if (c.pqzProofCarry == PqzCore.CARRY_HASH && c.proofStore == PqzCore.LOG) {
+            revert IPqzToken.ProofStoreNeedsProof();
+        }
         s.proofStore = c.proofStore;
         (s.pqzOwnKey, s.pqzOpening, s.pqzProofCarry) = (c.pqzOwnKey, c.pqzOpening, c.pqzProofCarry);
         // C2-3 / C2-4: an auditor is required whenever the mode is not NONE, and its key must be usable (`_keyPtr`, the
@@ -354,7 +356,7 @@ library PqzStateLib {
     function setProofStore(uint8 next) public {
         if (next > PqzCore.LOG) revert IPqzToken.ProofStoreInvalid(next);
         PqzCore.PqzStorage storage s = PqzCore.$();
-        if (next == PqzCore.LOG && s.pqzProofCarry == PqzCore.HASH) revert IPqzToken.ProofStoreNeedsProof();
+        if (next == PqzCore.LOG && s.pqzProofCarry == PqzCore.CARRY_HASH) revert IPqzToken.ProofStoreNeedsProof();
         uint8 previous = s.proofStore;
         if (previous == next) return;
         s.proofStore = next;

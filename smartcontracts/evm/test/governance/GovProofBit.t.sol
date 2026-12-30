@@ -380,7 +380,7 @@ contract GovProofBitTest is PqzOffchainBase {
         (vMode, vUA, vOwnKey) = (PqzCore.OFFCHAIN, vA, true);
         uint8[4] memory kinds = [4, 5, 12, 13];
         for (uint256 i; i < 4; ++i) {
-            pCarry = PqzCore.HASH;
+            pCarry = PqzCore.CARRY_HASH;
             NormalPqzToken h = _tok24(kinds[i], nId, true, 0);
             pCarry = 0;
             NormalPqzToken p = _tok24(kinds[i], nId, true, 1 hours); // the delay: another salt

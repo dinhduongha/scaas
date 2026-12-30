@@ -16,12 +16,12 @@ import {PqzPoolOffchainEoaTest} from "./PqzPoolOffchain.t.sol";
 /// `poolAuth` is bound to its digest by a registry mock. UNAUDITED.
 contract PqzPoolProofCarryTest is PqzPoolOffchainEoaTest {
     function _carryOfL() internal pure override returns (uint8) {
-        return PqzCore.HASH;
+        return PqzCore.CARRY_HASH;
     }
 
     function setUp() public override {
         super.setUp();
-        assertEq(NormalPqzToken(L).pqzProofCarry(), PqzCore.HASH, "control");
+        assertEq(NormalPqzToken(L).pqzProofCarry(), PqzCore.CARRY_HASH, "control");
     }
 
     /// Every entry lands with the proof or without it and keeps the same hash; one byte of a carried proof changed, or a verdict

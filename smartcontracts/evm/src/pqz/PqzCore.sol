@@ -401,7 +401,7 @@ library PqzCore {
     uint8 internal constant OFFCHAIN = 1;
     /// @notice `pqzProofCarry` (CTR-PQZ-0082): every transaction of an `OFFCHAIN` token carries its proof (0, `PROOF`, the default), or
     ///         each may leave it out (1), its hash alone in the verdict.
-    uint8 internal constant HASH = 1;
+    uint8 internal constant CARRY_HASH = 1;
     /// @notice Spec §5.1 (AV-5): the verifier's typed struct, in the token's domain, purpose `pqz-verdict`.
     bytes32 internal constant VERDICT_TYPEHASH = keccak256(
         "PqzVerdict(address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil)"
@@ -1439,7 +1439,10 @@ library PqzCore {
     }
 
     /// @dev The authority (registry: the signing UA `from` itself over `authDigest`, purpose `zether-auth`; UA-6 U7), over
-    ///      the statement and `keccak256(proof)` (hashed once, the `OFFCHAIN` verdict's `proofHash` too), then the proof. A starved registry is `UAVerifyGas`, never `AuthRejected` (T-AUTH-4, as `UAStore.via`): its own
+    ///      the statement and the proof's hash, then the proof. The hash comes first, for the authority signs it: `keccak256(proof)`,
+    ///      hashed once, or on an `OFFCHAIN` token `offchainProofHash`, whose refusals of an empty proof (`PqzProofMissing`,
+    ///      `PqzVerdictMismatch(4)`) so precede `AuthRejected` and the verdict's status. A starved registry
+    ///      is `UAVerifyGas`, never `AuthRejected` (T-AUTH-4, as `UAStore.via`): its own
     ///      `UAVerifyGas`, or its frame out of gas (no revert data, at most the 1/64 kept here; review M5). The proof
     ///      (group 3f, spec §5.3): `PRECOMPILE` the precompile's verdict, `pqzVerdict` never read;
     ///      `OFFCHAIN` the verdict of the token's verifier over this statement and this proof (`requireVerdict`), the
@@ -1476,7 +1479,7 @@ library PqzCore {
         returns (bytes32 ph)
     {
         if (proof.length != 0) return keccak256(proof);
-        if ($().pqzProofCarry != HASH) revert IPqzToken.PqzProofMissing();
+        if ($().pqzProofCarry != CARRY_HASH) revert IPqzToken.PqzProofMissing();
         ph = pqzVerdict.pqzVerdict.proofHash;
         if (ph == 0) revert IPqzToken.PqzVerdictMismatch(4);
     }

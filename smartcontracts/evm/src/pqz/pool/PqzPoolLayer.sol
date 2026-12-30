@@ -548,10 +548,12 @@ abstract contract PqzPoolLayer is PqzLayer {
     // ------------------------------------------------------------------ the ragequit (PQP-0030, PQP-0032, PQP-0033)
 
     /// @notice The ragequit, in PQP-0030's order, open under `PAUSE` and `FREEZE` and without an association check: §6's
-    ///         common checks; `PqzPoolExitLib.check` (the payout's kind and fields, `out`'s lengths and openings, the deposit
+    ///         common checks; the proof's hash, which the depositor signs (`PqzCore.offchainProofHash` on an `OFFCHAIN` token,
+    ///         its refusals of an empty proof before the record's);
+    ///         `PqzPoolExitLib.check` (the payout's kind and fields, `out`'s lengths and openings, the deposit
     ///         record and its depositor, the leaf index, the nullifier, payout 2's credit checks for the depositor); payout 2:
     ///         the depositor's `_regReceiver` (kinds 12 / 13); the depositor's `poolAuth` over `PqzPoolRagequitAuth(r,
-    ///         keccak256(proof))` (`_poolAuth`: `UAPqzHolder`, `AuthRejected`); op 12's proof or verdict over the statement
+    ///         proofHash)` (`_poolAuth`: `UAPqzHolder`, `AuthRejected`); op 12's proof or verdict over the statement
     ///         with the stored leaf (`out` decoded there); `PqzPoolExitLib.exit`'s effects; payout 1: `amount` out of
     ///         `SHIELD_POOL` to the depositor's UA-ledger balance (no receiver check: the value returns to its source).
     function _mtxPoolRagequitBody(

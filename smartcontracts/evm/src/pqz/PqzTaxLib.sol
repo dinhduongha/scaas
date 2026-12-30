@@ -336,7 +336,8 @@ library PqzTaxLib {
 
     // ------------------------------------------------------------------ the authorization and the proof
 
-    /// @dev The buyer's `PqzTaxAuth` under its own purpose, then the proof: `PQZ(16, statement ‖ proof)`, or on an `OFFCHAIN` token
+    /// @dev The proof's hash with its refusals of an empty proof, then the buyer's `PqzTaxAuth` over it under its own
+    ///      purpose, then the proof: `PQZ(16, statement ‖ proof)`, or on an `OFFCHAIN` token
     ///      the verifier's verdict on this statement and proof under the tax id (PTX-0021); the proof's hash into the debit's
     ///      record, as `PqzCore._check` (CTR-PQZ-0083).
     function _check(
