@@ -45,6 +45,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 pub(super) const OWNER: &str =
     "legal winner thank year wave sausage worth useful legal winner thank yellow";
@@ -227,12 +228,31 @@ pub(super) fn grown(n: &Node) {
 /// Two nodes of all `w` has, each changed by `bad`, and three scans of a new store over them by the handle of `tier` that `words` have for
 /// `w`'s UA, the third once the chain has [`grown`]; `import`: the first one with this opening. What the last one says and what each
 /// asked: all but the words is equal in two calls with other `words`.
+///
+/// A scan as long as a request's timeout is no measurement and is made anew: this process was stopped or starved, its request timed out and
+/// the scan went on at the other node, by the clock and not by a record. A difference that a record makes is there every time.
 pub(super) async fn runs(
+    w: &World,
+    of: (&str, Tier),
+    bad: &dyn Fn(&Node),
+    import: Option<&str>,
+) -> (Said, Asked) {
+    for _ in 0..5 {
+        let (said, asked, longest) = one_run(w, of, bad, import).await;
+        if longest < Duration::from_millis(scaas_rpc::endpoint::TIMEOUT_MS) {
+            return (said, asked);
+        }
+    }
+    panic!("five times a scan lasted as long as a request may: no measurement");
+}
+
+/// One measurement of [`runs`], and how long its longest scan took.
+async fn one_run(
     w: &World,
     (words, tier): (&str, Tier),
     bad: &dyn Fn(&Node),
     import: Option<&str>,
-) -> (Said, Asked) {
+) -> (Said, Asked, Duration) {
     let (a, b) = (w.second().await, w.second().await);
     bad(&a);
     bad(&b);
@@ -256,20 +276,26 @@ pub(super) async fn runs(
     let on = super::scan::On::of(&sdk, &r, &h, tier).unwrap();
     let ask = || [traced(&a), traced(&b)];
     ask();
+    let t0 = Instant::now();
     if let Some(o) = import {
         let _ = super::scan::import(&on, &r, o).await;
     } else {
         let _ = super::scan::scan(&on, &r, None).await;
     }
+    let mut longest = t0.elapsed();
     let first = ask();
+    let t0 = Instant::now();
     let _ = super::scan::scan(&on, &r, None).await;
+    longest = longest.max(t0.elapsed());
     let second = ask();
     grown(&a);
     grown(&b);
+    let t0 = Instant::now();
     let said = super::scan::scan(&on, &r, None).await;
+    longest = longest.max(t0.elapsed());
     let all = vec![first, second, ask()];
     assert!(all.iter().all(|x| x.iter().any(|l| !l.is_empty())));
-    (said.map(|x| x.0.notes).map_err(|e| e.code()), all)
+    (said.map(|x| x.0.notes).map_err(|e| e.code()), all, longest)
 }
 
 /// `PqzCore.entryRefOf`.

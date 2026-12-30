@@ -1037,7 +1037,8 @@ impl Asked {
             Asks::Recipient => crate::text::unhex(&o.w.r.ua).unwrap().try_into().unwrap(),
             _ => OTHER,
         };
-        r.scan.signer = (who == Asks::Recipient).then(|| self.key.clone());
+        // a recipient elsewhere: the note's owner holds its own key, which is not the recipient's
+        r.scan.signer = (who != Asks::Own).then(|| self.key.clone());
         r.payout = match hidden {
             true => PqzAnonPayout::Hidden {
                 request: payout_request_to(Some(to)),
@@ -1065,7 +1066,10 @@ impl Asked {
         let put = self.shelf.put.lock().unwrap().clone();
         assert_eq!(self.sent(), 0, "{what}: sent without a verdict");
         if who == Asks::Handed {
-            assert!(put.is_empty(), "{what}");
+            let row = state::row(&self.o.w.sdk, op).await.unwrap();
+            let asks = &row.verdict.as_ref().unwrap()["request"]["subject"];
+            assert_eq!(asks, &json!(hex(&OTHER)), "{what}: the recipient's");
+            assert!(put.is_empty(), "{what}: signed by the note's owner");
             assert_eq!(
                 self.why(op).await.as_deref(),
                 Some("RequestAuthDue"),
