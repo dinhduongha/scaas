@@ -184,6 +184,10 @@ TASKS["SENT"] = [
 ]
 
 _OPS = "op::tests::"
+_SOROBAN = sdk("--test soroban_ops", "a_submit_that_another_overtook_sends_nothing")
+_POSTS = "// it ended meanwhile, or another call sends it another way\n"
+_SENDS = "// as above: a transaction no row holds is not sent\n"
+_OVER = "                        if !state::put_over(&sdk, &row, &read).await?"
 TASKS["RESEND"] = [
     (
         "a-late-send-over-the-resend",
@@ -214,6 +218,18 @@ TASKS["RESEND"] = [
         [(STATE, 'let landed = late.state == "landed" && self.state != "landed";', "let landed = false;")],
         sdk("--lib", _OPS + "a_send_cut_across_by_a_resend_leaves_its_transaction"),
         "a landing",
+    ),
+    (
+        "soroban-gateway-post-though-overtaken",
+        [(SRC + "wallet/families/soroban_ops.rs", _POSTS + _OVER, _POSTS + _OVER + " && false")],
+        _SOROBAN,
+        "by the gateways",
+    ),
+    (
+        "soroban-transaction-though-overtaken",
+        [(SRC + "wallet/families/soroban_ops.rs", _SENDS + _OVER, _SENDS + _OVER + " && false")],
+        _SOROBAN,
+        "by an own account",
     ),
 ]
 
