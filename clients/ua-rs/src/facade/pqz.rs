@@ -407,7 +407,7 @@ pub const COMMANDS: &[&str] = &[
 ///   `ptr(160) ‖ proven(8) ‖ added(8)`), the holder's; `keyVersions`: the registry's `pqzVersions[ua]` (slot 17,
 ///   `keccak256(ua ‖ 17)`: `latest(64) ‖ current(64) ‖ listed(8)`); `keyVersion` the `v` read;
 /// - `psid`: slot 2; `auditorMode`: slot 0 (`pqz(160) ‖ disclosureMode(8) ‖ auditorMode(8) ‖ pqzVerifyMode(8) ‖ proofStore(8) ‖
-///   pqzOwnKey(8) ‖ pqzOpening(8) ‖ auditorEpoch(32) ‖ auditorList(8)`); `auditorUA`: slot 7, an earlier epoch's
+///   pqzOwnKey(8) ‖ pqzOpening(8) ‖ auditorEpoch(32) ‖ auditorList(8) ‖ pqzProofCarry(8)`); `auditorUA`: slot 7, an earlier epoch's
 ///   `auditorUAs[e]` slot 25 (`keccak256(e ‖ root + 25)`); `entryAuditorEpoch[entryRef]`: slot 26 (CTR-PQZ-0043), the contract's
 ///   `entryAuditorMeta` (ABS-0008): `epoch(32) ‖ auditorCheck(8) ‖ shared(8)`;
 ///   `entryPtr`: `entryPtr[entryRef]` (slot 9); `memo`: the bytes of `memos[entryRef]` (slot 10).
@@ -1478,6 +1478,15 @@ impl Entry {
     }
 }
 
+/// The top byte of a token's raw slot 0, `pqzProofCarry` (CTR-PQZ-0082), as the contract can have written it: `PROOF` 0, or
+/// `HASH` 1 on an `OFFCHAIN` token only; `Argument` otherwise. No read here depends on which it is.
+fn proof_carry(slot0: &Word) -> Result<()> {
+    match (lo_u64(slot0, 31, 1)?, lo_u64(slot0, 22, 1)?) {
+        (0, _) | (1, 1) => Ok(()),
+        _ => Err(Error::Argument),
+    }
+}
+
 /// What a token's raw slot 0 says of its keys (CTR-PQZ-0037): `pqzVerifyMode` is `OFFCHAIN`, the key's scope is the token
 /// (`pqzOwnKey`), credits carry a sealed opening (`pqzOpening`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1488,9 +1497,9 @@ pub(crate) struct TokenModes {
 }
 
 impl TokenModes {
-    /// `Argument`: one of the three is neither 0 nor 1, or a byte above `auditorList` is set.
+    /// `Argument`: one of the three is neither 0 nor 1, or [`proof_carry`] refuses the word.
     pub(crate) fn of(slot0: &Word) -> Result<Self> {
-        only_low(slot0, 31)?;
+        proof_carry(slot0)?;
         let flag = |at| match lo_u64(slot0, at, 1)? {
             0 => Ok(false),
             1 => Ok(true),
@@ -1509,8 +1518,8 @@ impl TokenModes {
     }
 }
 
-/// The auditor of the entry `e` (CTR-PQZ-0043, set-auditor spec §9) from raw words: `auditorMode` (slot 0, nothing above
-/// `auditorList`, the mode not NONE; review I1: `pqzVerifyMode`, `proofStore`, `pqzOwnKey` and `pqzOpening` are read past),
+/// The auditor of the entry `e` (CTR-PQZ-0043, set-auditor spec §9) from raw words: `auditorMode` (slot 0, its top byte
+/// as [`proof_carry`] takes it, the mode not NONE; review I1: `pqzVerifyMode`, `proofStore`, `pqzOwnKey` and `pqzOpening` are read past),
 /// `entryAuditorEpoch` (the word of `entryAuditorMeta[entryRef]`, 0 when absent; ABS-0008: `epoch(32) ‖ auditorCheck(8) ‖
 /// shared(8)`, `shared` set exactly on a token with `auditorList`, so an entry of a listed auditor is refused here) with an
 /// epoch at most the token's `auditorEpoch`, then
@@ -1546,9 +1555,9 @@ fn auditor_at(f: &Fields<'_>, at: u64) -> Result<Word> {
     f.word("auditorUA")
 }
 
-/// Where the token keeps the auditor of epoch `at`, by its slot 0 word `w` (nothing above `auditorList`).
+/// Where the token keeps the auditor of epoch `at`, by its slot 0 word `w` ([`proof_carry`]).
 pub(super) fn auditor_slot(w: &Word, at: u64) -> Result<Word> {
-    only_low(w, 31)?;
+    proof_carry(w)?;
     if !matches!(lo_u64(w, 21, 1)?, 1 | 2) {
         return Err(Error::Argument);
     }
@@ -1599,13 +1608,11 @@ impl PaidLeg {
             Some((0, d)) if ptr != [0; 32] => d,
             _ => return Err(Error::Argument),
         };
-        only_low(mode, 31)?;
-        let flag = |i| match lo_u64(mode, i, 1)? {
-            0 => Ok(false),
-            1 => Ok(true),
-            _ => Err(Error::Argument),
-        };
-        let (offchain, own_key, opening) = (flag(22)?, flag(24)?, flag(25)?);
+        let TokenModes {
+            offchain,
+            own_key,
+            opening,
+        } = TokenModes::of(mode)?;
         let t = super::pqz_path::tail(d)?;
         let of = |o| paid_ref(o, key, chain_uid, token);
         let er = t.origin.as_ref().and_then(of).ok_or(Error::Argument)?;
@@ -2532,6 +2539,36 @@ fn only_a_missing_worker_is_an_internal_fault() {
     }
     // a panic below the prover, caught, as code 2
     assert_eq!(prove_error(ProveError::Panic), Error::Argument);
+}
+
+/// CTR-PQZ-0082: `pqzProofCarry` at byte 31 of slot 0 is 0 on every token and 1 on an `OFFCHAIN` one; the readers of slot 0 take
+/// both alike and refuse the rest.
+#[cfg(test)]
+#[test]
+fn slot_0_takes_the_proof_carry_the_contract_writes() {
+    for (verify, carry, ok) in [
+        (0, 0, true),
+        (1, 0, true),
+        (1, 1, true),
+        (0, 1, false),
+        (0, 2, false),
+        (1, 2, false),
+        (1, 0x81, false),
+    ] {
+        let mut w = [0; 32];
+        // auditorMode, pqzVerifyMode, pqzOwnKey, the auditor's epoch 1
+        (w[0], w[10], w[9], w[7], w[5]) = (carry, 2, verify, 1, 1);
+        let modes = TokenModes {
+            offchain: verify == 1,
+            own_key: true,
+            opening: false,
+        };
+        let no = Error::Argument;
+        let name = format!("pqzVerifyMode {verify}, pqzProofCarry {carry}");
+        assert_eq!(TokenModes::of(&w), ok.then_some(modes).ok_or(no), "{name}");
+        let slot = ok.then(|| slot_add(&PQZ_ROOT, 7)).ok_or(no);
+        assert_eq!(auditor_slot(&w, 1), slot, "{name}: the auditor's slot");
+    }
 }
 
 fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>> {
