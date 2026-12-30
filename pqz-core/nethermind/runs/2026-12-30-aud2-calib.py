@@ -5,7 +5,7 @@ steps, the rule over passes, the quiet check and the install of 2026-12-26-tax-c
 quiet machine; only `dry`, `rows` and `--self-test` read no clock.
 
   python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py rows          the rows to price and each step's selection
-      ... dry | estimate | run | price | install | --self-test               as 2026-12-26-tax-calib.py
+      ... dry | estimate | run | price | install [--accept-held <file>] | --self-test       as 2026-12-26-tax-calib.py
   PQZ_SET=<set> (default n2304-kmax4096), image `CALIB=1 PQZ_SET=<set> build-image.sh aud2cal-<set>`
 
 A pass is three steps (a set without a pool: aud2 alone):
@@ -13,7 +13,8 @@ A pass is three steps (a set without a pool: aud2 alone):
   mds   ops 20 to 22 under the mds ids                   control: op 11's longest row of the mds pool id
   p2    ops 20 to 22 under the p2 ids                    control: op 11's longest row of the p2 pool id
 `install` replaces each marked row, its `provisional` gone (n2304-kmax4096: chain/engine-pqz.json, and by the same rows
-chain/scaas-testnet/genesis.json; else the set's provisional file, ops 18, 19 and 5). UNAUDITED tooling."""
+chain/scaas-testnet/genesis.json, whose hash must not move: genesis-hash.py; else the set's provisional file, ops 18, 19 and
+5). UNAUDITED tooling."""
 
 import importlib.util
 import json
@@ -41,30 +42,28 @@ def steps():
 
 def want_rows():
     """the ordinary rows of the set's provisional file under PQZL_AUD2_ID, the pool rows of its vectors"""
-    f = os.path.join(T.NM, "chain", f"engine-pqz-provisional-{T.SET.split('-')[0]}.json")
+    f = os.path.join(T.CHAIN, f"engine-pqz-provisional-{T.SET.split('-')[0]}.json")
     rows = [r for r in json.load(open(f))["schedules"][0]["pqz"] if T.priced(r)]
     pool = [s.split(":") for _, sel in T.pool_rows().values() for s in sel]
     return [(r["op"], r["id"][2:10], r["stmtLen"]) for r in rows] + [(int(o), i, int(n)) for o, i, n in pool]
 
 
-def install():
-    rc = tax_install()
-    if T.SET == "n2304-kmax4096":  # the next reset's genesis holds the same schedules
-        g = os.path.join(T.NM, "chain", "scaas-testnet", "genesis.json")
-        text = open(g).read()
-        j = json.loads(text)
-        end = text[len(text.rstrip("\n")) :]
-        if json.dumps(j, indent=1) + end != text:
-            sys.exit("genesis.json is not json.dumps(indent=1): a rewrite would touch other lines")
-        new = json.load(open(os.path.join(T.NM, "chain", "engine-pqz.json")))["schedules"]
-        same = lambda ss: [dict(s, pqz=[r for r in s["pqz"] if not T.priced(r)]) for s in ss]
-        if same(j["engine"]["Pqz"]["schedules"]) != same(new):
-            sys.exit("genesis.json and engine-pqz.json differ in another row: nothing written to genesis.json")
-        j["engine"]["Pqz"]["schedules"] = new
-        with open(g, "w") as o:
-            o.write(json.dumps(j, indent=1) + end)
-        print("chain/scaas-testnet/genesis.json: engine-pqz.json's schedules (genesis-hash.py: the hash must not move)")
-    return rc
+def genesis(text):
+    """engine-pqz.json's new schedules in the next reset's genesis too"""
+    if T.SET != "n2304-kmax4096":
+        return []
+    g = os.path.join(T.CHAIN, "scaas-testnet", "genesis.json")
+    old = open(g).read()
+    j = json.loads(old)
+    end = old[len(old.rstrip("\n")) :]
+    if json.dumps(j, indent=1) + end != old:
+        sys.exit("genesis.json is not json.dumps(indent=1): a rewrite would touch other lines")
+    new = json.loads(text)["schedules"]
+    same = lambda ss: [dict(s, pqz=[r for r in s["pqz"] if not T.priced(r)]) for s in ss]
+    if same(j["engine"]["Pqz"]["schedules"]) != same(new):
+        sys.exit("genesis.json and engine-pqz.json differ in another row: nothing written")
+    j["engine"]["Pqz"]["schedules"] = new
+    return [(g, json.dumps(j, indent=1) + end)]
 
 
 def rows():
@@ -76,7 +75,7 @@ def rows():
     return 0
 
 
-tax_install, T.steps, T.want_rows, T.install = T.install, steps, want_rows, install
+T.steps, T.want_rows, T.beside = steps, want_rows, genesis
 
 if __name__ == "__main__":
     sys.exit(rows()) if sys.argv[1:] == ["rows"] else T.main(__doc__)

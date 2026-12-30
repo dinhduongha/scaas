@@ -788,7 +788,9 @@ public class CalibrateTests
 
     /// <summary>The rows a calibration must give, from the set's committed schedule: the last of chain/engine-pqz.json at the
     /// default set; another set has its ordinary rows in chain/engine-pqz-provisional-&lt;n…&gt;.json and its pool rows in the
-    /// library's table, which start-up holds a schedule to.</summary>
+    /// library's table, which start-up holds a schedule to. That table is the calibrator's own list too, so for these pool rows
+    /// the comparison finds nothing: what holds them is <c>Pool.Run</c>'s check of the list against <c>pool-ceilings.json</c>,
+    /// whose keys come from the vectors.</summary>
     static List<(int op, string row)> ScheduledRows()
     {
         bool whole = Repo.Set == "n2304-kmax4096";

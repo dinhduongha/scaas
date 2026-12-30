@@ -1619,7 +1619,7 @@ def precompile_rows(cap):
         elif int(r["op"]) not in pos or len(inp) < len(pos[int(r["op"])][1]):
             pos[int(r["op"])] = (f"{r['relation']} {r['flags']} {r['matrix']}", inp)
     ok = {op: _pcall(inp, f"op {op} positive {n}", 1, cap) for op, (n, inp) in sorted(pos.items())}
-    none = set() if os.path.exists(os.path.join(V, "cheat-aud2.json")) else {int(r["op"]) for r in aud2}
+    none = set() if SET == "n2304-kmax4096" else {int(r["op"]) for r in aud2}  # by name: a lost file is an error there
     cheat = rows("cheat.json") + ([] if none else rows("cheat-aud2.json"))
     done = set()
     for r in cheat:

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The mutants of the second auditor's L1 support (docs/superpowers/plans/2026-12-27-second-auditor.md, Task P7; spec
-2026-12-27-second-auditor, SAU-0025, SAU-0028): AUD2_L1_TASK=tools the chain scripts' self-checks, AUD2_L1_TASK=plugin the
+2026-12-27-second-auditor, SAU-0025, SAU-0028): AUD2_L1_TASK=tools the self-checks of the chain scripts and of the calibration's
+runner (the review of 2026-12-30, B-1 to B-4; no clock is read), AUD2_L1_TASK=plugin the
 Nethermind plugin's tests, through its test image (PREPARE builds what they read); record
 runs/2026-12-30-second-auditor-plugin-<id>-mutants.txt (full output in the git-ignored .log beside it).
 Usage: AUD2_L1_TASK=<id> python3 runs/2026-12-30-second-auditor-plugin-mutants.py check | run [name ...]
@@ -17,6 +18,8 @@ NM = "pqz-core/nethermind"
 PARAMS, PLUGIN = f"{NM}/Nethermind.Pqz/PqzChainSpecEngineParameters.cs", f"{NM}/Nethermind.Pqz/PqzPlugin.cs"
 PATCH, ADD, ROWS = (f"{NM}/chain/{f}.py" for f in ("patch-chainspec", "add-schedule", "provisional-rows"))
 CORPUS, CEIL = f"{NM}/corpus.py", f"{NM}/pool_ceilings.py"
+TIMED = f"{NM}/runs/2026-12-26-tax-calib.py"
+SELF = f"python3 -I {NM}/runs/2026-12-30-aud2-calib.py --self-test"
 CAL, ORDINARY = f"{NM}/Calibrate/Program.cs", "op is not (PqzSchedule.OpPoolMerkleHash or PqzSchedule.OpPoolSelftest);"
 # a mutant of corpus.py writes a file of its own: the shared one stays what the next mutant's tests read
 OWN = f"{NM}/bin/corpus-mutant.jsonl"
@@ -68,6 +71,81 @@ TASKS = {
             [(CEIL, 'if not r["openingOnly"]', "if True")],
             f"cd {NM} && python3 -I test_pool_ceilings.py",
             "FAILED",
+        ),
+        (
+            "a-pass-of-another-library-priced",
+            [(TIMED, "if not m or m[1] != library():", "if False:")],
+            SELF,
+            "AssertionError: not refused (pass 2 aud2: not done; ",
+        ),
+        (
+            "passes-of-two-images-priced",
+            [(TIMED, "if len(images) > 1:", "if False:")],
+            SELF,
+            "AssertionError: not refused (more than one image)",
+        ),
+        (
+            "a-finished-step-of-another-image-kept",
+            [(TIMED, "if done(p, step, image=image):", "if done(p, step):")],
+            SELF,
+            "not with 'launched'",
+        ),
+        (
+            "a-new-pass-of-another-library-taken",
+            [(TIMED, 'if why := unfit(stem + ".txt", image):', "if why := None:")],
+            SELF,
+            "AssertionError: run: a new pass of {'lib': ",
+        ),
+        (
+            "t-ecmul-not-compared",
+            [(TIMED, "rc = int(spread > MARGIN)", "rc = 0")],
+            SELF,
+            "AssertionError: t_ecMul 0.332 against 0.373: rc 0",
+        ),
+        (
+            "a-control-above-its-price-not-held",
+            [(TIMED, "rc |= not ok or above", "rc |= not ok")],
+            SELF,
+            "above its installed price: rc 0",
+        ),
+        (
+            "a-control-without-a-saved-figure-skipped",
+            [
+                (TIMED, "if not step_controls or (none := step_controls - saved.keys()):", "if not step_controls:"),
+                (TIMED, "controls |= step_controls", "controls |= step_controls & saved.keys()"),
+            ],
+            SELF,
+            "AssertionError: not refused (a control with no saved figure)",
+        ),
+        (
+            "a-newer-held-file-passed-over",
+            [(TIMED, "if is_held(f) and not held:", "if False:")],
+            SELF,
+            "-prices-held.json is held)",
+        ),
+        (
+            "an-older-held-file-accepted",
+            [(TIMED, "if held and not (is_held(f) and os.path.realpath(held) == os.path.realpath(f)):", "if False:")],
+            SELF,
+            "AssertionError: not refused (is not the newest price file, held)",
+        ),
+        (
+            "prices-of-another-library-installed",
+            [(TIMED, 'if prices.get("library") != library():', "if False:")],
+            SELF,
+            "AssertionError: not refused (library bbbb",
+        ),
+        (
+            "two-price-files-of-one-day",
+            [(TIMED, "if os.path.exists(other):", "if False:")],
+            SELF,
+            "AssertionError: price files of one day: ",
+        ),
+        (
+            "a-schedule-written-before-genesis-is-checked",
+            [(TIMED, "    out = [(target(), text), *beside(text)]", '    open(target(), "w").write(text)\n    out = [(target(), text), *beside(text)]')],
+            SELF,
+            "AssertionError: a file written beside a refused genesis.json",
         ),
     ],
     "plugin": [
