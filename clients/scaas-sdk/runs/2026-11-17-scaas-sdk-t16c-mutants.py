@@ -20,7 +20,7 @@ MUTANTS = [
      [(D, "let auth = pqz_auth_message(op, &stmt)?;", "let auth = pqz_auth_message(1, &stmt)?;")],
      T + "pqz_transfer_multi_pairs"),
     ("an OFFCHAIN debit attaches no verdict",
-     [(D, "} else if offchain {", "} else if false {")],
+     [(D, "let verdict = match commitment {", "let verdict = match commitment.filter(|_| false) {")],
      T + "pqz_auth_attached_by_the_facade"),
     ("the transfer's envelope word without the form's mode",
      [(D, '("proveTransfer", 1u8, bind_mode(&binding, mode, verification))', '("proveTransfer", 1u8, binding)')],

@@ -459,7 +459,7 @@ TASKS["5"] = [
     ("slot2-dropped", [(_T, "if *slot2 != PQZL_ID {", "if false && *slot2 != PQZL_ID {")], _TOKEN, "slot 2"),
     ("another-tokens-debit", [(_T, 'f.arr::<20>("token")? != self.token || ', "")], _TOKEN, "another token"),
     ("another-chains-debit", [(_T, ' || f.word("chainUid")? != self.chain_uid', "")], _TOKEN, "another chainUid"),
-    ("any-command", [(_T, "if !DEBITS.contains(&cmd) {", "if false && !DEBITS.contains(&cmd) {")], _TOKEN, "not a debit"),
+    ("any-command", [(_T, "if !DECRYPTS.contains(&cmd) {", "if false && !DECRYPTS.contains(&cmd) {")], _TOKEN, "not a debit"),
 ]
 
 # --- CLI-SGN-0089: an msig's cosigner ------------------------------------------------------------------------------------

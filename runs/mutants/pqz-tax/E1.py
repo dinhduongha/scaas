@@ -43,7 +43,7 @@ TASKS["E1"] = [
     (
         "one-payments-record-serves-another",
         [
-            (_PAY, "Slot::load(sdk, (&key.0, ua), &r.payment, &payee).await?", 'Slot::load(sdk, (&key.0, ua), "any", &payee).await?'),
+            (_PAY, "Slot::load(sdk, (&key.seed, ua), &r.payment, &payee).await?", 'Slot::load(sdk, (&key.seed, ua), "any", &payee).await?'),
         ],
         _read("tax_read_once_per_payment"),
         "tax_read_once_per_payment",
@@ -53,11 +53,11 @@ TASKS["E1"] = [
         [
             (
                 _PAY,
-                "if record.read.class() != TokenKeyClass::Registry {",
-                "if record.read.class() != TokenKeyClass::Registry && r.payment.is_empty() {",
+                "if record.read.class().opening() {",
+                "if record.read.class().opening() && r.payment.is_empty() {",
             )
         ],
-        _pay("tax_offchain_token_refused"),
-        "tax_offchain_token_refused",
+        _pay("a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request"),
+        "PqzOpeningUnsupported",
     ),
 ]

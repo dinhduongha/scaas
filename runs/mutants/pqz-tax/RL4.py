@@ -24,8 +24,8 @@ TASKS["RL4"] = [
             [
                 (
                     _P,
-                    "let binding = bind_mode(&binding, mode, Verification::Precompile);",
-                    "let _ = bind_mode(&binding, mode, Verification::Precompile);",
+                    "let bound = bind_mode(&binding, mode, verification);",
+                    "let bound = (binding, bind_mode(&binding, mode, verification)).0;",
                 )
             ],
         ),

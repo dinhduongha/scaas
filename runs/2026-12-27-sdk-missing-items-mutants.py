@@ -99,7 +99,7 @@ TASKS["TABLE"] = [
 _CAPS = "super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)"
 _NONE = "Ok(None) | Err(SdkError::GasCountUnknown) => Ok(()),"
 _PQZ = '                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &[])?;\n'
-_PQZ_PROOF = "                let proved = call(&sdk, key, cmd, &req).await?;\n"
+_PQZ_PROOF = "                let proved = key.call(&sdk, (r.slot0, r.psid), cmd, &req).await?;\n"
 _ZETHER = '                reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?;\n'
 _ZETHER_PROOF = "                let proof = call(&sdk, key, p.cmd, prove).await?;\n"
 TASKS["PREPARE"] = [

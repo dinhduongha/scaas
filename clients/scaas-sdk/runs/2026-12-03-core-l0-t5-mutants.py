@@ -26,9 +26,9 @@ T5A = [
         [
             (
                 D,
-                "                let proved = call(&sdk, key, cmd, &req).await?;\n",
+                "                let proved = key.call(&sdk, (r.slot0, r.psid), cmd, &req).await?;\n",
                 (
-                    "                let proved = call(&sdk, key, cmd, &req).await?;\n"
+                    "                let proved = key.call(&sdk, (r.slot0, r.psid), cmd, &req).await?;\n"
                     "                let _ = crate::op::head(&evm(&sdk, &d.chain)?.2).await?;\n"
                 ),
             )
@@ -40,10 +40,12 @@ T5A = [
         [
             (
                 D,
-                "                    Some(serde_json::to_value(q).map_err(|_| SdkError::Internal)?)\n",
+                "                        Some(requested(c, of, op, (&stmt, &proof), &ua, &mut d.review)?)\n",
                 (
-                    "                    super::verdict_of(&sdk, &q).await?;\n"
-                    "                    Some(serde_json::to_value(q).map_err(|_| SdkError::Internal)?)\n"
+                    "                        let q = requested(c, of, op, (&stmt, &proof), &ua, &mut d.review)?;\n"
+                    "                        let v = serde_json::from_value(q.clone()).map_err(|_| SdkError::Internal)?;\n"
+                    "                        super::verdict_of(&sdk, &v).await?;\n"
+                    "                        Some(q)\n"
                 ),
             )
         ],
