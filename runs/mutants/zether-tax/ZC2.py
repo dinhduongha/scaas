@@ -4,6 +4,7 @@
 
 LIB = f"{EVM}/src/zether/ZetherTaxLib.sol"
 LAYER = f"{EVM}/src/zether/ZetherLayer.sol"
+_REST = "        _regName(feePayee);\n        uint256 fee;\n        (entryRef, fee) = abi.decode(\n            _lib(address(ZetherTaxLib)"  # the built entry, not its twin
 
 
 def entry(name):
@@ -11,8 +12,8 @@ def entry(name):
 
 
 TASKS["ZC2"] = [
-    ("tax-account-seat", [(LAYER, "        _regName(taxAccount);\n", "")], entry("test_creditSeats"), "[FAIL"),
-    ("fee-payee-seat", [(LAYER, "        _regName(feePayee);\n", "")], entry("test_creditSeats"), "[FAIL"),
+    ("tax-account-seat", [(LAYER, "        _regName(taxAccount);\n" + _REST, _REST)], entry("test_creditSeats"), "[FAIL"),
+    ("fee-payee-seat", [(LAYER, _REST, _REST.replace("        _regName(feePayee);\n", ""))], entry("test_creditSeats"), "[FAIL"),
     (
         "auditor-key-only-with-copies",
         [(LIB, "        _auditorNoParty(c, pp.from, pp.to);",

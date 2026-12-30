@@ -17,10 +17,12 @@ import "../pqz/IPqzToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "./ITransferDisclosure.sol";
+import "./IZetherSecondAuditor.sol";
 import "./IZetherToken.sol";
 import "./IZetherVerifier.sol";
 import "./NormalZetherTokenCore.sol";
 import "./ZetherAuditorLib.sol";
+import "./ZetherSecondAuditorLib.sol";
 import "./ZetherTypes.sol";
 import "./pool/ZetherPoolTypes.sol";
 
@@ -152,6 +154,7 @@ interface INormalZetherTokenAbi {
     event RoleHolderLevelSet(uint8 previousLevel, uint8 level);
     event RoleHolderLevelScheduled(uint8 level, uint64 eta);
     event RoleHolderLevelCancelled(uint8 level, uint64 eta);
+    event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);
     event UATransfer(bytes32 indexed from, bytes32 indexed to, uint256 value);
     error AccountNotRegistered(ZetherTypes.UA account);
     error AdminAccountPool(bytes32 account);
@@ -330,6 +333,10 @@ interface INormalZetherTokenAbi {
     error NullifierZero();
     error BadProof();
     error PrecompileMissing();
+    error SecondAuditorRequired();
+    error SecondAuditorKeyMissing(bytes32 secondAuditorUA);
+    error SecondAuditorAsParty(bytes32 secondAuditorUA);
+    error RecordModeUnsupported(uint8 recordMode);
     error PayToZero();
     error UAKindNotAccepted(bytes32 ua, uint16 kind);
     error UALedgerOff();
@@ -1321,6 +1328,106 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function entryAuditorMeta(bytes32) external view returns (bool shared, uint8 auditorCheck, uint32 epoch) {
         _forwardView(address(ZetherAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        MetaTxLib.UAEnvelope calldata,
+        IZetherToken.ZetherMulti calldata,
+        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        IZetherToken.ZetherMulti calldata,
+        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata,
+        bytes calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function transferSecondAuditorStatement(
+        IZetherToken.ZetherMulti calldata,
+        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata,
+        bytes32
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(address(ZetherSecondAuditorLib), ZetherSecondAuditorLib.transferSecondAuditorStatement.selector);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxPoolWithdrawHiddenSecondAuditor(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata,
+        ZetherPoolTypes.ZetherPoolCredit calldata,
+        IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolWithdrawHiddenSecondAuditorStatement(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata,
+        ZetherPoolTypes.ZetherPoolCredit calldata,
+        IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata
+    ) external view returns (bytes32 _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorOf(bytes32) external view returns (IZetherSecondAuditor.SecondAuditorRecord memory _p0) {
+        _forwardView(address(ZetherSecondAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorEntryCount(bytes32) external view returns (uint64 _p0) {
+        _forwardView(address(ZetherSecondAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorEntryAt(bytes32, uint64) external view returns (bytes32 _p0) {
+        _forwardView(address(ZetherSecondAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorEntries(bytes32, uint64, uint64) external view returns (bytes32[] memory _p0) {
+        _forwardView(address(ZetherSecondAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorEntry(bytes32) external view returns (bytes memory _p0) {
+        _forwardView(address(ZetherSecondAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorMemo(bytes32) external view returns (bytes memory _p0) {
+        _forwardView(address(ZetherSecondAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolCreditSecondAuditor(bytes32)
+        external
+        view
+        returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory _p0)
+    {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolCreditSecondAuditorSpends(uint32, uint32)
+        external
+        view
+        returns (IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord[] memory _p0, uint64 _p1)
+    {
+        _forwardView(_MO);
         assembly ("memory-safe") { revert(0, 0) }
     }
 }

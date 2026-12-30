@@ -320,6 +320,28 @@ contract WrappedTest is V2Fixture {
         _requireErrorsIn("PqzAuditorLib", "WrappedPqzRegulatedToken");
     }
 
+    /// The second auditor's libraries, each against every face it runs behind (SAU-0030).
+    function test_secondAuditorErrorsAreInTheFaceAbi_open() public view {
+        _requireErrorsIn("ZetherSecondAuditorLib", "NormalZetherToken");
+        _requireErrorsIn("ZetherSecondAuditorLib", "WrappedZetherToken");
+        _requireErrorsIn("ZetherPoolSecondAuditorLib", "NormalZetherToken");
+        _requireErrorsIn("ZetherPoolSecondAuditorLib", "WrappedZetherToken");
+    }
+
+    function test_secondAuditorErrorsAreInTheFaceAbi_regulated() public view {
+        _requireErrorsIn("ZetherSecondAuditorLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherSecondAuditorLib", "WrappedZetherRegulatedToken");
+        _requireErrorsIn("ZetherPoolSecondAuditorLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherPoolSecondAuditorLib", "WrappedZetherRegulatedToken");
+    }
+
+    function test_secondAuditorErrorsAreInTheFaceAbi_taxed() public view {
+        _requireErrorsIn("ZetherSecondAuditorTaxLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherSecondAuditorTaxLib", "WrappedZetherRegulatedToken");
+        _requireErrorsIn("ZetherPoolSecondAuditorTaxLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherPoolSecondAuditorTaxLib", "WrappedZetherRegulatedToken");
+    }
+
     /// The four libraries of the taxed payments, each against both faces it runs behind (review S3-02).
     function test_taxLibraryErrorsAreInTheFaceAbi_zether() public view {
         _requireErrorsIn("ZetherTaxLib", "NormalZetherRegulatedToken");

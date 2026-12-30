@@ -51,6 +51,7 @@ library ZetherPoolSecondAuditorTaxVerifier {
     ///         point outside the group reverts `BadPoint`.
     /// @dev What the entry keeps itself is no refusal here, as on the built verifier: the parties' keys are their UAs', the words
     ///      are the state's, the note's proof, and the opening proof `sigma.pok`, which is not read. `Y_c` is held to its UA here.
+    ///      `Y_a` a leg's key and the range of `taxClass`, which is in the digest alone, are the entry's too.
     ///      Before the call the entry checks `dW`, `cCpW`, `dA_0` and `cA2_0` for `O`, to name `BadCredit`: here each is false.
     /// @param ip The built taxed inner-product verifier. It decides the answer: a token passes its own immutable, never a caller's
     ///        value.

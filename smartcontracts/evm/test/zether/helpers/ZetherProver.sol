@@ -238,7 +238,6 @@ contract ZetherProver {
         bytes calldata statement
     ) internal pure returns (bytes memory out) {
         uint256 r = e.r;
-        bool aud = !_isZero(_sp(e, statement, 1));
         out = abi.encodePacked(
             addmod(k[0], mulmod(c, w.x, r), r),
             addmod(k[1], mulmod(c, w.s, r), r),
@@ -251,7 +250,7 @@ contract ZetherProver {
                 abi.encodePacked(
                     addmod(k[4 + 3 * j], mulmod(c, w.v[j], r), r),
                     addmod(k[5 + 3 * j], mulmod(c, w.gammaV[j], r), r),
-                    aud ? addmod(k[6 + 3 * j], mulmod(c, w.t[j], r), r) : 0
+                    _hasCopy(e, statement, j) ? addmod(k[6 + 3 * j], mulmod(c, w.t[j], r), r) : 0
                 )
             );
         }
@@ -308,15 +307,29 @@ contract ZetherProver {
         );
         leg = bytes.concat(
             leg,
-            _audCommits(e, _sp(e, s, 1), k[4 + 3 * j], k[6 + 3 * j]), // A_aud_j A_Daud_j
+            _legAudCommits(e, s, j, k[4 + 3 * j], k[6 + 3 * j]), // A_aud_j A_Daud_j
             _m2(e.v, e.g, k[4 + 3 * j], hb, k[5 + 3 * j]) // A_Vvj
         );
+    }
+
+    /// @dev Whether leg `j` has an auditor's copy, whose randomness `z_tj` answers.
+    function _hasCopy(Env memory e, bytes memory s, uint256) internal pure virtual returns (bool) {
+        return !_isZero(_sp(e, s, 1));
     }
 
     /// @dev `A_aud_j = [k_vj]G + [k_tj]Y_a ‖ A_Daud_j = [k_tj]G`; `O ‖ O` when the auditor is off.
     function _audCommits(Env memory e, bytes memory ya, uint256 kv, uint256 kt) internal view returns (bytes memory) {
         if (_isZero(ya)) return new bytes(2 * e.p);
         return bytes.concat(_m2(e.v, e.g, kv, ya, kt), e.v.g1MulBase(kt));
+    }
+
+    function _legAudCommits(Env memory e, bytes memory s, uint256, uint256 kv, uint256 kt)
+        internal
+        view
+        virtual
+        returns (bytes memory)
+    {
+        return _audCommits(e, _sp(e, s, 1), kv, kt);
     }
 
     function _lp(Env memory e, bytes memory s, uint256 j) internal pure virtual returns (bytes memory) {

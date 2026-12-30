@@ -80,6 +80,45 @@ POOL_HASH_HOOK = """
         return matrix == 0 ? address(PqzPoolHashMds) : address(PqzPoolHashP2);
     }
 """
+ZTH = lambda k: "Zether" in k  # noqa: E731
+# The Zether pool's libraries are linked by module O (`ZetherPoolLayer`, the entries' bodies) and module A (the pool's part
+# of the init) alone: no source a face imports names one, so the via-IR face of kind 11 compiles within the memory cap
+# (owner 2026-12-29, the second auditor's size probe).
+ZPOOL = (
+    "src/metatx/TokenStore.sol",
+    "src/zether/pool/ZetherPoolLib.sol",
+    "src/zether/pool/ZetherPoolLayer.sol",
+)
+ZPOOL_INIT = """
+    /// ZAP-0002, the pool's part of the init (`_initRaw`): the linked call, in this module only
+    function _initPool(bytes calldata initArgs) internal override {
+        ZetherPoolLib.init(abi.decode(initArgs, (IFactoryToken.TokenConfig)).conf, TokenStore.$().kind);
+    }
+"""
+# `ZetherPoolLayer`'s hooks, each bound to the token's function of the same name: name, parameters, mutability, return
+ZPOOL_HOOKS = "\n    // `ZetherPoolLayer`'s hooks: the token's functions of the same names\n" + "".join(
+    f"    function _zp{n}({p}) internal {m} override {f'returns ({r})' if r else ''} {{\n        {'return ' if r else ''}_{n[0].lower()}{n[1:]}("
+    + ", ".join(x.rsplit(" ", 1)[1] for x in p.split(", ") if x)
+    + ");\n    }\n"
+    for n, p, m, r in (
+        ("HolderOnChain", "uint8 bit, bytes32 chainUid_", "view", "bytes32"),
+        ("Separator", "bytes32 chainUid_", "view", "bytes32"),
+        ("Registry", "", "view", "address"),
+        ("RegPoolPause", "", "view", ""),
+        ("RegSender", "bytes32 a", "view", ""),
+        ("RegReceiver", "bytes32 a", "view", ""),
+        ("RegName", "bytes32 a", "view", ""),
+        ("RegFeeTo", "bytes32 a, uint256 fee", "view", ""),
+        ("RequireBeneficiary", "bytes32 a", "view", ""),
+        ("WithdrawPayees", "uint8 leg, bytes32 recipient, bytes32 relayer, uint64 fee", "view", ""),
+        ("RelayerPayee", "bytes32 relayer, uint64 fee", "view", ""),
+        ("PoolMove", "bytes32 from, bytes32 to, uint256 value", "", ""),
+        ("FromPool", "ZetherTypes.UA to, uint256 fee", "", ""),
+        ("Env", "", "view", "ZetherLib.Env memory"),
+        ("Lib", "address lib, bytes4 sel, bytes memory tail", "", "bytes memory"),
+        ("ForwardViewAs", "address lib, bytes4 sel", "view", ""),
+    )
+)
 KFILE = {
     "NormalToken": "src/metatx",
     "WrappedToken": "src/metatx",
@@ -354,6 +393,21 @@ ZETHER_LIB_ERRORS = [
     for e in ["PoolDepositLegs()", "PoolSinkKey()", "BadSigma()", "PageTooLarge(uint256 n)", "NullifierZero()"]
 ]
 
+# A second auditor on a Zether payment (SAU-0004, SAU-0034; the four `Zether…SecondAuditor…Lib`): what every Zether kind raises
+# and emits
+ZETHER_AUD2_ERRORS = [
+    f"    error {e};"
+    for e in [
+        "SecondAuditorRequired()",
+        "SecondAuditorKeyMissing(bytes32 secondAuditorUA)",
+        "SecondAuditorAsParty(bytes32 secondAuditorUA)",
+        "RecordModeUnsupported(uint8 recordMode)",
+    ]
+]
+ZETHER_AUD2_EVENTS = [
+    "    event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);",
+]
+
 # The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
 # what the kinds 12 and 13 emit
 PQZ_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
@@ -421,7 +475,8 @@ def abi_iface(k):
     if "Pqz" in k:
         er += PQZ_LIB_ERRORS + ([] if REG(k) else VERSION_ERRORS)  # the verifier fee's versions (PFS-0015)
     if "Zether" in k:
-        er += ZETHER_LIB_ERRORS + POOL_PROOF_ERRORS
+        er += ZETHER_LIB_ERRORS + POOL_PROOF_ERRORS + ZETHER_AUD2_ERRORS
+        ev += ZETHER_AUD2_EVENTS
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS
@@ -550,7 +605,8 @@ def face(k):
             continue
         p = ", ".join(x.rsplit(" ", 1)[0] for x in e["params"])
         if e.get("libsel"):  # its struct parameter: the library's own selector of the same function
-            body = f"_forwardAs(address({e['lib']}), {e['lib']}.{e['name']}.selector);"
+            fwd = "_forwardAs" if e["guard"] else "_forwardViewAs"
+            body = f"{fwd}(address({e['lib']}), {e['lib']}.{e['name']}.selector);"
         elif in_lib(k, e):
             body = f"{'_forward' if e['guard'] else '_forwardView'}(address({e['lib']}));"
         elif e["guard"]:
@@ -658,7 +714,13 @@ LIB_VIEWS = set(
 
 def modules(k):
     path = f"{KFILE[k]}/{k}Modules.sol"
-    out = [HDR + "\n" + imports(k, path, ("src/metatx/MtxPipelineLib.sol",) + WRAPPED_IMPORT(k) + POOL_HASH(k))]
+    out = [
+        HDR
+        + "\n"
+        + imports(
+            k, path, ("src/metatx/MtxPipelineLib.sol",) + WRAPPED_IMPORT(k) + POOL_HASH(k) + (ZPOOL if ZTH(k) else ())
+        )
+    ]
     for g in groups(k):
         ents = []
         for e in E["kinds"][k]:
@@ -679,12 +741,14 @@ def modules(k):
             )
         if g == "O" and PQZ(k):
             pipe += POOL_HASH_HOOK
+        if ZTH(k):
+            pipe += {"A": ZPOOL_INIT, "O": ZPOOL_HOOKS}.get(g, "")
         out.append(
             f"""
 /// @title {k}{g}: the body module {g} of {k} ({GROUP_DOC[g]}; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
 ///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
 ///        storage only its core's (M6). UNAUDITED.
-contract {k}{g} is {k}Core {{
+contract {k}{g} is {k}Core{", ZetherPoolLayer" if g == "O" and ZTH(k) else ""} {{
     /// @param args the kind's own constructor argument (`""`, or `abi.encode(complianceRegistryCodehash)` on a regulated kind; M1).
     constructor(address factory_, bytes memory args) {k}Core(factory_, args) {{}}
 
@@ -833,5 +897,28 @@ for k in KFILE:
                 bad += 1
         else:
             open(path, "w").write(txt)
-print("faces", "checked" if CHECK else "written", len(KFILE) * 2 + 3, "files", bad, "differ")
+
+
+def closure(path, seen):
+    """`path` and every source of this tree it imports, at any depth."""
+    if path not in seen:
+        seen.add(path)
+        for m in re.finditer(r'^import\s+(?:[^"\';]*from\s+)?"(\.[^"]+)"', open(path).read(), re.M):
+            closure(os.path.normpath(os.path.join(os.path.dirname(path), m[1])), seen)
+    return seen
+
+
+# The rule of `ZPOOL` and `POOL_HASH`, held: no pool body, library or verifier is in what a face compiles. The release build
+# generates via-IR code for the whole closure of kind 11's and kind 13's faces, and the default build does not show what that
+# refuses (2026-12-30: six views sent from the face to two pool libraries stopped the release).
+for k in KFILE:
+    hit = [
+        p
+        for p in sorted(closure(f"{KFILE[k]}/{k}.sol", set()))
+        if p in POOL_HASH(k) or re.fullmatch(r"src/zether/pool/(?!I[A-Z])\w+(Lib|Layer|Verifier)\.sol", p)
+    ]
+    for p in hit:
+        print(f"{k}: the face's sources reach {p}: run that entry in module O")
+    bad += len(hit)
+print("faces", "checked" if CHECK else "written", len(KFILE) * 2 + 3, "files", bad, "differ or break a rule")
 sys.exit(1 if bad else 0)

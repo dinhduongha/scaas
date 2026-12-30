@@ -20,6 +20,7 @@ import {WrappedZetherToken} from "../../src/zether/WrappedZetherToken.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {ZetherLayer} from "../../src/zether/ZetherLayer.sol";
 import {IZetherToken, IZetherWrappedToken} from "../../src/zether/IZetherToken.sol";
+import {IZetherSecondAuditor} from "../../src/zether/IZetherSecondAuditor.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
 import {ZetherKeys} from "./helpers/ZetherKeys.sol";
@@ -784,7 +785,7 @@ contract ZetherWrappedTest is ZetherFixture {
 
     function test_allowlistPinned_wrappedZether() public {
         (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = w.mtxSelectors();
-        assertEq(s.length, 19);
+        assertEq(s.length, 20);
         assertEq(s[11], IConfidentialWrappedToken.mtxWrapShield.selector);
         assertEq(s[12], IZetherWrappedToken.mtxUnshieldUnwrap.selector);
         assertEq(s[13], WrappedToken.wrapToUA.selector);
@@ -802,8 +803,9 @@ contract ZetherWrappedTest is ZetherFixture {
         assertEq(s[16], IZetherToken.mtxRollOverBatch.selector);
         assertEq(s[17], IZetherToken.mtxRollOverSigned.selector);
         assertEq(s[18], IZetherToken.mtxSetRollOverMode.selector);
-        for (uint256 i = 15; i < 19; ++i) {
-            assertEq(c[i], 1, "roll-overs ABSOLUTE");
+        assertEq(s[19], IZetherSecondAuditor.mtxConfidentialTransferSecondAuditor.selector);
+        for (uint256 i = 15; i < 20; ++i) {
+            assertEq(c[i], 1, "roll-overs and the second auditor's transfer ABSOLUTE");
             assertEq(a[i], 0);
         }
         for (uint256 i = 6; i < 13; ++i) {
@@ -928,14 +930,15 @@ contract ZetherWrappedTest is ZetherFixture {
         vm.prank(payer);
         usd.approve(address(w), type(uint256).max);
         (bytes4[] memory s,,) = w.mtxSelectors();
-        assertEq(s.length, 19);
+        assertEq(s.length, 20);
         signer = _signingUA();
         uint256 bal = 70;
         for (uint256 i; i < s.length; ++i) {
-            // the owner-signed pair has its own relayed tests (ZetherUA5c)
-            if (s[i] == IZetherToken.mtxRollOverSigned.selector || s[i] == IZetherToken.mtxSetRollOverMode.selector) {
-                continue;
-            }
+            // the owner-signed pair and the second auditor's transfer have their own relayed tests (ZetherUA5c, ZetherSecondAuditor)
+            if (
+                s[i] == IZetherToken.mtxRollOverSigned.selector || s[i] == IZetherToken.mtxSetRollOverMode.selector
+                    || s[i] == IZetherSecondAuditor.mtxConfidentialTransferSecondAuditor.selector
+            ) continue;
             bytes memory data = _k3Call(s[i], bal, _addrBinding(NormalZetherToken(address(w)), _envOf(300 + i)));
             uint256 sc = w.accountState(alice.ua).sendCounter;
             bool single = s[i] == bytes4(keccak256("wrap(uint256)"))

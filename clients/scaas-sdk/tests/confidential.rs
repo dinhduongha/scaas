@@ -1677,16 +1677,31 @@ async fn zether_transfer_multi_pairs() {
 
 /// P1 (owner 2026-11-19): the Zether UA's verify gas the prover adds comes from the gas table's `0x0141` verify row when there
 /// is one, else from the request (`ua_signer_gas`, the app's figure). A figure above the transaction cap makes the prover
-/// refuse the build, so which figure was used shows.
+/// refuse the build, so which figure was used shows; the cap is the chain profile's.
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_ua_verify_gas_from_the_table_then_the_request() {
     use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
-    for (verify, app, ok) in [
-        (&[0u16, 0x0141][..], 1u64 << 30, true), // the table's row (0) wins over an over-cap request figure
-        (&[0u16][..], 1u64 << 30, false), // no row: the request's figure is used, over the cap
-        (&[0u16][..], 0, true),           // no row: the request's figure, within the cap (control)
+    let eip_7825 = Some(1u64 << 24);
+    for (verify, app, cap, ok) in [
+        (&[0u16, 0x0141][..], 1u64 << 30, eip_7825, true), // the table's row (0) wins over an over-cap request figure
+        (&[0u16][..], 1 << 30, eip_7825, false), // no row: the request's figure is used, over the cap
+        (&[0u16][..], 0, eip_7825, true), // no row: the request's figure, within the cap (control)
+        (&[0u16][..], 1 << 30, Some(1 << 31), true), // the same figure under a chain's higher cap
+        (&[0u16][..], 1 << 30, None, true), // and on a chain without one
     ] {
-        let (s, seed, c, k, k2) = pairs_setup_verify(verify).await;
+        let store = MemoryStore::new();
+        let (s, seed, c, k, k2, mut p) = pairs_on(verify, store.clone()).await;
+        assert_eq!(p.tx_gas_cap, eip_7825);
+        let s = if cap == eip_7825 {
+            s
+        } else {
+            drop(s);
+            p.tx_gas_cap = cap;
+            let s = open(p, store).await;
+            let pass = scaas_sdk::vault::Unlock::Passphrase(sec(PASS));
+            s.vault().unlock(seed.clone(), pass).await.unwrap();
+            s
+        };
         let k3 = s.confidential().zether_key(seed.clone(), 2).await.unwrap();
         register(&c, &k3, KEYPTR3);
         list(&c, &[&k, &k2, &k3]);
@@ -1718,7 +1733,7 @@ async fn zether_ua_verify_gas_from_the_table_then_the_request() {
         assert_eq!(
             r.is_ok(),
             ok,
-            "verify rows {verify:?}, request {app}: {:?}",
+            "verify rows {verify:?}, request {app}, cap {cap:?}: {:?}",
             r.err()
         );
     }

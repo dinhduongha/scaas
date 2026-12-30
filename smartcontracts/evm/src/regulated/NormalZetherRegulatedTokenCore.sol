@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 import {IFactoryToken} from "../factory/IFactoryToken.sol";
+import {IZetherSecondAuditorTax} from "../zether/IZetherSecondAuditor.sol";
 import {IZetherToken} from "../zether/IZetherToken.sol";
 
 import {NormalZetherTokenCore} from "../zether/NormalZetherTokenCore.sol";
@@ -164,16 +165,21 @@ abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, Regul
         if (sel == IZetherTaxToken.mtxConfidentialPayWithTax.selector) {
             return MtxRule(FEE_CLASS_ABSOLUTE, 0, 0);
         }
+        if (sel == IZetherSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor.selector) {
+            return MtxRule(FEE_CLASS_ABSOLUTE, 0, 0);
+        }
         return super._mtxRule(sel);
     }
 
     function _uaAllowed(bytes4 sel) internal view override(NormalZetherTokenCore, UAMetaTxBaseCore) returns (bool) {
-        return sel == IZetherTaxToken.mtxConfidentialPayWithTax.selector || super._uaAllowed(sel);
+        return sel == IZetherTaxToken.mtxConfidentialPayWithTax.selector || super._uaAllowed(sel)
+            || sel == IZetherSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor.selector;
     }
 
     /// @dev ZTX-0020: one taxed payment is a transaction of its own.
     function _batchable(bytes4 sel) internal view override returns (bool) {
-        return sel != IZetherTaxToken.mtxConfidentialPayWithTax.selector && super._batchable(sel);
+        return sel != IZetherTaxToken.mtxConfidentialPayWithTax.selector
+            && sel != IZetherSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor.selector && super._batchable(sel);
     }
 
     function _domainName() internal pure override(ERC20MetaTx, NormalZetherTokenCore) returns (string memory) {
