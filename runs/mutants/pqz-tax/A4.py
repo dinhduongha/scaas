@@ -68,8 +68,8 @@ TASKS["A4"] = [
         [
             (
                 LIB,
-                "    id == PQZL_ID || id == PQZL_SPLIT_ID || is_pqzh(id)\n",
-                "    id == PQZL_ID || id == PQZL_SPLIT_ID || id == tax::PQZL_TAX_ID || is_pqzh(id)\n",
+                "    id == PQZL_ID || id == PQZL_SPLIT_ID || id == aud2::PQZL_AUD2_ID || is_pqzh(id)\n",
+                "    id == PQZL_ID || id == PQZL_SPLIT_ID || id == tax::PQZL_TAX_ID || id == aud2::PQZL_AUD2_ID || is_pqzh(id)\n",
             ),
             (
                 LIB,

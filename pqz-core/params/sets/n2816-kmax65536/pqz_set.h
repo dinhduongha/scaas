@@ -55,5 +55,37 @@
 #define PQZ_TAX110_STMT 181888
 #define PQZ_REL_TAX111 0x17
 #define PQZ_TAX111_STMT 204800
+/* the second auditor C (SAU-20 to SAU-25) */
+#define PQZ_S_AUD2 2 /* legs per randomness group of a transfer with both auditors */
+/* PQZL_AUD2_ID = keccak256("scaas/pqz/lnp22/mlwe-d64k44-q54l4/aud2-v1"): R_TXM2, R_TX_TAX2 with S = 0 */
+#define PQZ_PROOF_SYSTEM_AUD2_ID { 0xf6, 0x2a, 0x8b, 0x6f, 0x73, 0xcb, 0x7c, 0xec, 0xac, 0xf9, 0xfa, 0x99, 0x62, 0x2e, 0x1e, 0x34, 0x27, 0xea, 0x2b, 0x9e, 0x8f, 0xd5, 0x22, 0x60, 0xbd, 0x7f, 0x31, 0x2a, 0xd9, 0xe5, 0x97, 0xd5 }
+/* PQZL_AUD2_SPLIT_ID = keccak256("scaas/pqz/lnp22/mlwe-d64k44-q54l4/aud2-split-v1"): R_TXS2, R_TX_TAX2 with S = 1 */
+#define PQZ_PROOF_SYSTEM_AUD2_SPLIT_ID { 0x32, 0xa2, 0x41, 0x27, 0xe1, 0x66, 0x2a, 0x61, 0x45, 0xad, 0x36, 0xfd, 0x08, 0xbd, 0x39, 0xf4, 0xd9, 0x74, 0x20, 0x18, 0x73, 0xe3, 0x6a, 0xfb, 0x2b, 0x20, 0x46, 0xa1, 0xbf, 0x92, 0x0a, 0x47 }
+#define PQZ_MAX_PROOF_AUD2 147456 /* MAX_PROOF of these two ids (owner 2026-12-29) */
+/* op 18's opTag = keccak256("SCAAS-PQZ-OP-TRANSFER-AUD2-V1") */
+#define PQZ_OP18_TAG { 0x89, 0x4b, 0x91, 0x24, 0x68, 0xa4, 0x81, 0x09, 0x32, 0xb5, 0x48, 0xb9, 0x89, 0xad, 0x98, 0xad, 0x17, 0xa7, 0x2c, 0xbf, 0xa6, 0x5a, 0xf6, 0x4e, 0x67, 0x40, 0x6d, 0x27, 0xb6, 0x34, 0x8c, 0x61 }
+/* op 19's opTag = keccak256("SCAAS-PQZ-OP-TRANSFER-TAX-AUD2-V1") */
+#define PQZ_OP19_TAG { 0x4a, 0x7d, 0x5d, 0x10, 0x7f, 0xf0, 0x6e, 0x43, 0x52, 0xe8, 0x76, 0xf3, 0x2f, 0x46, 0x42, 0x50, 0xb6, 0x48, 0x7a, 0x25, 0x0b, 0x01, 0x88, 0x84, 0xf7, 0x33, 0xb1, 0x98, 0xf7, 0x56, 0x3e, 0x0f }
+/* the forms, X (relation, op, code, S, F, A, legs, C's copies, groups, v_f's group, the legs' groups, the legs' windows,
+   statement bytes); a leg's group and window are the hex digit of its index, leg 0 the lowest */
+#define PQZ_AUD2_FORMS(X) X (aud2m10, 18, 0x30, 0, 0, 0, 1, 1, 1, 0, 0x0, 0x0, 113824) X (aud2m11, 18, 0x38, 0, 0, 1, 1, 1, 1, 0, 0x0, 0x0, 136480) X (aud2m20, 18, 0x31, 0, 0, 0, 2, 2, 1, 0, 0x0, 0x10, 136608) X (aud2m21, 18, 0x39, 0, 0, 1, 2, 2, 1, 0, 0x0, 0x10, 159392) X (aud2m40, 18, 0x32, 0, 0, 0, 4, 4, 1, 0, 0x0, 0x3210, 182176) X (aud2m41, 18, 0x3a, 0, 0, 1, 4, 4, 2, 0, 0x1100, 0x1010, 227744) X (aud2m80, 18, 0x33, 0, 0, 0, 8, 8, 2, 0, 0x11110000, 0x32103210, 295840) X (aud2m81, 18, 0x3b, 0, 0, 1, 8, 8, 4, 0, 0x33221100, 0x10101010, 364448) X (aud2s0, 18, 0x28, 1, 0, 0, 1, 1, 2, 1, 0x0, 0x0, 136352) X (aud2s1, 18, 0x29, 1, 0, 1, 1, 1, 2, 1, 0x0, 0x0, 159008) X (aud2t000, 19, 0x20, 0, 0, 0, 2, 1, 1, 0, 0x0, 0x10, 136832) X (aud2t001, 19, 0x21, 0, 0, 1, 2, 1, 1, 0, 0x0, 0x10, 159616) X (aud2t010, 19, 0x22, 0, 1, 0, 3, 1, 2, 0, 0x100, 0x10, 182016) X (aud2t011, 19, 0x23, 0, 1, 1, 3, 1, 2, 0, 0x100, 0x10, 204928) X (aud2t100, 19, 0x24, 1, 0, 0, 2, 1, 2, 1, 0x0, 0x10, 159360) X (aud2t101, 19, 0x25, 1, 0, 1, 2, 1, 2, 1, 0x0, 0x10, 182144) X (aud2t110, 19, 0x26, 1, 1, 0, 3, 1, 3, 2, 0x100, 0x10, 204544) X (aud2t111, 19, 0x27, 1, 1, 1, 3, 1, 3, 2, 0x100, 0x10, 227456)
+/* what the arrays hold: the largest of the set's generated debit relations */
+#ifdef PQZ_TXM_OVERSIZE
+#define PQZ_CAP_LEGS 16 /* legs of a debit */
+#define PQZ_CAP_GROUPS 4 /* randomness groups */
+#define PQZ_CAP_ROWS 220 /* R_q-linear rows: row 1, and row 2 per group */
+#define PQZ_CAP_EVALS 560 /* evaluation equations */
+#define PQZ_CAP_PRODUCTS 34 /* products of a key or u_T with a witness vector in the evaluation equations */
+#define PQZ_CAP_BIN 48 /* binary polys */
+#define PQZ_CAP_NORMS 43 /* exact l2 blocks */
+#else
+#define PQZ_CAP_LEGS 8 /* legs of a debit */
+#define PQZ_CAP_GROUPS 4 /* randomness groups */
+#define PQZ_CAP_ROWS 220 /* R_q-linear rows: row 1, and row 2 per group */
+#define PQZ_CAP_EVALS 432 /* evaluation equations */
+#define PQZ_CAP_PRODUCTS 26 /* products of a key or u_T with a witness vector in the evaluation equations */
+#define PQZ_CAP_BIN 48 /* binary polys */
+#define PQZ_CAP_NORMS 35 /* exact l2 blocks */
+#endif
 
 #endif

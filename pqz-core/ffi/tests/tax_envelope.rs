@@ -161,6 +161,7 @@ fn with_ref<R>(r: &Row, f: impl FnOnce(&RefContext, &[u8; 32]) -> R) -> R {
             tax_account: &tax,
             auditor: &aud,
             pay_id: &pay_id,
+            second_auditor: None,
         },
         &a(r, "seedGrp"),
     )
@@ -407,6 +408,7 @@ impl In {
             pay_id: &self.pay_id,
             reference: self.r,
             envelopes: &env,
+            second: None,
         })
     }
     fn build(&self, s: &mut Sealer) -> Result<pqz_ffi::tax::Built, SealError> {
@@ -420,6 +422,7 @@ impl In {
             tax_account: &self.ua[1],
             auditor: if self.aud { &self.ua[3] } else { &[0; 32] },
             pay_id: &self.pay_id,
+            second_auditor: None,
         })
     }
     fn grp(&self, g: u32) -> [u8; 32] {

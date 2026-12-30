@@ -26,6 +26,11 @@
 /* statement digest: SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" || op || be32(len) || stmt) */
 void pqz_stmt_hash(uint8_t h[32], uint8_t op, const uint8_t *stmt, size_t len);
 
+/* MAX_PROOF of the statement's id word (bytes 32..64): the ids with the second auditor PQZ_MAX_PROOF_AUD2, every other PQZ_MAX_PROOF */
+size_t pqz_max_proof(const uint8_t *stmt);
+/* { legs, groups, R_q-linear rows, evaluation equations, products, binary polys, exact l2 blocks } inside pqz_set.h's PQZ_CAP_* */
+int pqz_in_caps(const unsigned x[7]);
+
 /* the bounded proof decoder (LaZer lin-proofs.c's lnp_tbox_decproof); 1 = well formed, exactly len bytes */
 int pqz_decproof(size_t len, const uint8_t *in, polyvec_t tA1, polyvec_t tB, polyvec_t h, poly_t c, polyvec_t z1,
                  polyvec_t z21, polyvec_t hint, polyvec_t z3, polyvec_t z4, const lnp_tbox_params_t params);

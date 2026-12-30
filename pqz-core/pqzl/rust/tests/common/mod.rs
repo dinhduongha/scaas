@@ -215,9 +215,10 @@ fn bench_rows() -> Vec<Row> {
                 "R_BURN" => "BURN".into(),
                 "R_DS" => "DISCLOSE-SENDER".into(),
                 "R_DR" => "DISCLOSE-RECEIVER".into(),
-                _ => match n.strip_prefix("R_TXM").unwrap().split_once('_') {
-                    Some((m, _)) => format!("M{m}-off"),
-                    None => format!("M{}-on", &n[5..]),
+                _ => match n.strip_prefix("R_TXM").map(|m| (m, m.split_once('_'))) {
+                    Some((_, Some((m, _)))) => format!("M{m}-off"),
+                    Some((m, None)) => format!("M{m}-on"),
+                    None => n.into(), // R_TX_TAX's forms, ops 18 and 19
                 },
             };
             Row {

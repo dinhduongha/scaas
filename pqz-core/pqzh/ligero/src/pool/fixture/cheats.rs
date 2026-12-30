@@ -419,6 +419,63 @@ fn tax_rows(v: &mut Vec<CheatRow>) {
     }
 }
 
+/// `cheat-aud2.json`'s (SAU-0026, SAU-0028): the second auditor's copy of another amount in every op and shape of the set, under another
+/// `r` in ops 20 and 21, at another window in op 22; its `e2` one unit over `BETA_2`, once an op (`pool_hidden::cheat_e2c_norm`,
+/// `pool_tax::a_second_copy_over_its_norm_is_refused`); last another amount in a withdrawal with a view key (`C1`)
+pub fn aud2_cheats() -> Vec<CheatRow> {
+    use super::tax::{Lie, Tax};
+    use hidden::{digits_of, Fx, W};
+    let mut v = vec![];
+    for (n, f) in pqz_stmt::pool::aud2_variants() {
+        let name = |case: &str| format!("{} U{}: {case}", n.name(), f.u as u8);
+        if !n.leg_groups().is_empty() {
+            for (case, lie) in [("amount", Lie::Second), ("window", Lie::SecondWindow)] {
+                let fx = Tax::new(n, f.u, PoolMatrix::Mds).build(&At::l0(), lie);
+                v.push(row(name(case), fx.op, (fx.bytes(), fx.wit), None));
+            }
+            continue;
+        }
+        if f.c {
+            continue;
+        }
+        let mut amount = Fx::new(false, f.u);
+        amount.c2 = true;
+        let mut other_r = amount.clone();
+        amount.enc_c = Some(digits_of(W + 1));
+        other_r.r_c_bump = true;
+        for (case, x) in [("amount", amount), ("r", other_r)] {
+            let merged = n.op() == pqz_stmt::pool::OP_POOL_WITHDRAW_HIDDEN_AUD2;
+            let sw = if merged { x.hidden() } else { x.note_out() };
+            v.push(row(name(case), n.op(), sw, None));
+        }
+    }
+    let mut norm = Fx::new(false, false);
+    norm.c2 = true;
+    norm.e2_c = vec![0; 16];
+    (norm.e2_c[0], norm.e2_c[1]) = (BETA_2 as i64, 1);
+    let op = pqz_stmt::pool::OP_POOL_NOTE_OUT_AUD2;
+    v.push(row(
+        "NOTE-OUT-AUD2 U0: e2 norm".into(),
+        op,
+        norm.note_out(),
+        None,
+    ));
+    let op = pqz_stmt::pool::OP_POOL_WITHDRAW_HIDDEN_AUD2;
+    let mut add = |case: &str, op, sw| {
+        v.push(row(case.into(), op, sw, None));
+    };
+    add("WITHDRAW-HIDDEN-AUD2 U0: e2 norm", op, norm.hidden());
+    let n = pqz_stmt::pool::PoolName::NoteOutTaxAud2;
+    let fx = Tax::new(n, false, PoolMatrix::Mds).build(&At::l0(), Lie::SecondE2(1));
+    let sw = (fx.bytes(), fx.wit);
+    add("NOTE-OUT-TAX-AUD2 U0: e2 norm", fx.op, sw);
+    let mut amount = Fx::new(true, false);
+    amount.c2 = true;
+    amount.enc_c = Some(digits_of(W + 1));
+    add("WITHDRAW-HIDDEN-AUD2 C1 U0: amount", op, amount.hidden());
+    v
+}
+
 /// every cheat row, in the test files' order
 pub fn cheats() -> Vec<CheatRow> {
     let mut v = Vec::new();

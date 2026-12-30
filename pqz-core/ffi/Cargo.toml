@@ -202,6 +202,11 @@ required-features = ["fndsa-multi", "test-hooks"]
 name = "ffi"
 required-features = ["prove", "test-hooks"]
 
+# the C core's prover arena against each form's computed need (plan 2026-12-27-second-auditor, P2)
+[[test]]
+name = "arena_refusal"
+required-features = ["prove", "test-hooks"]
+
 # pqz-pool L0 Task 16: the one pool dispatch, prove and rows
 [[test]]
 name = "pool_vectors"
@@ -289,6 +294,11 @@ required-features = ["prove", "test-hooks"]
 # the taxed openings and the per-payment seal guard (PTX-0022)
 [[test]]
 name = "tax_guard"
+required-features = ["prove", "test-hooks"]
+
+# the payments with the second auditor (spec 2026-12-27-second-auditor): encryption, openings, C's check, guards, seeds
+[[test]]
+name = "aud2"
 required-features = ["prove", "test-hooks"]
 
 # the pool's taxed payout: its groups, related keys and guard (part 2, PPX-0012, PPX-0013)

@@ -77,12 +77,495 @@
  "pqzl_tax_id": "5eef2265e31314ce49ad5ba46735d806a34b365ac0564f5ebbcbac7683c53ea4",
  "pqzl_tax_split_label": "scaas/pqz/lnp22/mlwe-d64k40-q50l4/tax-split-v1",
  "pqzl_tax_split_id": "20dd1c44eb65f6477f8b5ec865dbbb2e6b8eed27c0599031abe3f44976784db9",
+ "pqzl_aud2_label": "scaas/pqz/lnp22/mlwe-d64k40-q50l4/aud2-v1",
+ "pqzl_aud2_id": "ea36daa88c8888e718716d8d07c497643a7812650a8103799cfe14694373745a",
+ "pqzl_aud2_split_label": "scaas/pqz/lnp22/mlwe-d64k40-q50l4/aud2-split-v1",
+ "pqzl_aud2_split_id": "440c39ad28eb7d170c03d58d0281235b8e5e7930c76a35029c38d8ecd2ab0bd3",
  "pqzh_label": "scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v4",
  "pqzh_id": "4b2d2ff295d42a34f415c1c99a0df73b68a59496ff97168335c380b90a9a9ba7",
  "tax_op": [
   "SCAAS-PQZ-OP-TRANSFER-TAX-V1",
   "76cbd0339975c91d83daf2dc941d5f1a8ece1636f1c98c04c9c71e323745141c"
  ],
+ "s_aud2": 2,
+ "max_proof_aud2": 147456,
+ "aud2_ops": {
+  "18": [
+   "SCAAS-PQZ-OP-TRANSFER-AUD2-V1",
+   "894b912468a4810932b548b989ad98ad17a72cbfa65af64e67406d27b6348c61"
+  ],
+  "19": [
+   "SCAAS-PQZ-OP-TRANSFER-TAX-AUD2-V1",
+   "4a7d5d107ff06e4352e876f32f464250b6487a250b018884f733b198f7563e0f"
+  ],
+  "5": [
+   "SCAAS-PQZ-OP-DISCLOSE-AUDITOR2-V1",
+   "5bc408a74286b3ecf4160427ff8cee718ac57e4674479e315c9eeacb102c6312"
+  ]
+ },
+ "relations": 42,
+ "aud2_forms": {
+  "aud2m10": {
+   "op": 18,
+   "code": 48,
+   "S": 0,
+   "F": 0,
+   "A": 0,
+   "legs": 1,
+   "place": [
+    [
+     0,
+     0
+    ]
+   ],
+   "groups": 1,
+   "own": 0,
+   "c": 1,
+   "stmt": 103584
+  },
+  "aud2m11": {
+   "op": 18,
+   "code": 56,
+   "S": 0,
+   "F": 0,
+   "A": 1,
+   "legs": 1,
+   "place": [
+    [
+     0,
+     0
+    ]
+   ],
+   "groups": 1,
+   "own": 0,
+   "c": 1,
+   "stmt": 124192
+  },
+  "aud2m20": {
+   "op": 18,
+   "code": 49,
+   "S": 0,
+   "F": 0,
+   "A": 0,
+   "legs": 2,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "groups": 1,
+   "own": 0,
+   "c": 2,
+   "stmt": 124320
+  },
+  "aud2m21": {
+   "op": 18,
+   "code": 57,
+   "S": 0,
+   "F": 0,
+   "A": 1,
+   "legs": 2,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "groups": 1,
+   "own": 0,
+   "c": 2,
+   "stmt": 145056
+  },
+  "aud2m40": {
+   "op": 18,
+   "code": 50,
+   "S": 0,
+   "F": 0,
+   "A": 0,
+   "legs": 4,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     3
+    ]
+   ],
+   "groups": 1,
+   "own": 0,
+   "c": 4,
+   "stmt": 165792
+  },
+  "aud2m41": {
+   "op": 18,
+   "code": 58,
+   "S": 0,
+   "F": 0,
+   "A": 1,
+   "legs": 4,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "groups": 2,
+   "own": 0,
+   "c": 4,
+   "stmt": 207264
+  },
+  "aud2m80": {
+   "op": 18,
+   "code": 51,
+   "S": 0,
+   "F": 0,
+   "A": 0,
+   "legs": 8,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "groups": 2,
+   "own": 0,
+   "c": 8,
+   "stmt": 269216
+  },
+  "aud2m81": {
+   "op": 18,
+   "code": 59,
+   "S": 0,
+   "F": 0,
+   "A": 1,
+   "legs": 8,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     3,
+     0
+    ],
+    [
+     3,
+     1
+    ]
+   ],
+   "groups": 4,
+   "own": 0,
+   "c": 8,
+   "stmt": 331680
+  },
+  "aud2s0": {
+   "op": 18,
+   "code": 40,
+   "S": 1,
+   "F": 0,
+   "A": 0,
+   "legs": 1,
+   "place": [
+    [
+     0,
+     0
+    ]
+   ],
+   "groups": 2,
+   "own": 1,
+   "c": 1,
+   "stmt": 124064
+  },
+  "aud2s1": {
+   "op": 18,
+   "code": 41,
+   "S": 1,
+   "F": 0,
+   "A": 1,
+   "legs": 1,
+   "place": [
+    [
+     0,
+     0
+    ]
+   ],
+   "groups": 2,
+   "own": 1,
+   "c": 1,
+   "stmt": 144672
+  },
+  "aud2t000": {
+   "op": 19,
+   "code": 32,
+   "S": 0,
+   "F": 0,
+   "A": 0,
+   "legs": 2,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "groups": 1,
+   "own": 0,
+   "c": 1,
+   "stmt": 124544
+  },
+  "aud2t001": {
+   "op": 19,
+   "code": 33,
+   "S": 0,
+   "F": 0,
+   "A": 1,
+   "legs": 2,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "groups": 1,
+   "own": 0,
+   "c": 1,
+   "stmt": 145280
+  },
+  "aud2t010": {
+   "op": 19,
+   "code": 34,
+   "S": 0,
+   "F": 1,
+   "A": 0,
+   "legs": 3,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "groups": 2,
+   "own": 0,
+   "c": 1,
+   "stmt": 165632
+  },
+  "aud2t011": {
+   "op": 19,
+   "code": 35,
+   "S": 0,
+   "F": 1,
+   "A": 1,
+   "legs": 3,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "groups": 2,
+   "own": 0,
+   "c": 1,
+   "stmt": 186496
+  },
+  "aud2t100": {
+   "op": 19,
+   "code": 36,
+   "S": 1,
+   "F": 0,
+   "A": 0,
+   "legs": 2,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "groups": 2,
+   "own": 1,
+   "c": 1,
+   "stmt": 145024
+  },
+  "aud2t101": {
+   "op": 19,
+   "code": 37,
+   "S": 1,
+   "F": 0,
+   "A": 1,
+   "legs": 2,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "groups": 2,
+   "own": 1,
+   "c": 1,
+   "stmt": 165760
+  },
+  "aud2t110": {
+   "op": 19,
+   "code": 38,
+   "S": 1,
+   "F": 1,
+   "A": 0,
+   "legs": 3,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "groups": 3,
+   "own": 2,
+   "c": 1,
+   "stmt": 186112
+  },
+  "aud2t111": {
+   "op": 19,
+   "code": 39,
+   "S": 1,
+   "F": 1,
+   "A": 1,
+   "legs": 3,
+   "place": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   "groups": 3,
+   "own": 2,
+   "c": 1,
+   "stmt": 206976
+  }
+ },
  "pqzh_preset": {
   "radices": [
    2,

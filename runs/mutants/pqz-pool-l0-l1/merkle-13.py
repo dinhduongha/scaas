@@ -75,7 +75,7 @@ MUTANTS = [
     # engine-pqz.json checked against the PQZL and PQZH ids only
     (
         "t13-ids-no-pool",
-        [(IDS, 'ids["n2304"] | pool_ids(src)', 'ids["n2304"]')],
+        [(IDS, 'set.union(*ids["n2304"])', 'ids["n2304"][0]')],
         f'python3 -I {IDS} | tee /dev/stderr | grep -q "engine-pqz.json (n2304-kmax4096): ok"',
         "refused at start-up",
     ),

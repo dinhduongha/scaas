@@ -35,7 +35,7 @@ use crate::rand::rng::Rng;
 use crate::rand::urandom::urandom_i64;
 use crate::rel::{self, Rel, RELS};
 use crate::tax::TaxTerms;
-use crate::{Ctx, Error, HEADER_BYTES, MAX_PROOF, POLYVEC_BYTES, PREFIX_BYTES, V_BYTES};
+use crate::{Ctx, Error, HEADER_BYTES, POLYVEC_BYTES, PREFIX_BYTES, V_BYTES};
 use alloc::vec::Vec;
 
 use crate::params::set;
@@ -694,19 +694,22 @@ fn jl_fold(
 
 // ---------------------------------------------------------------- per-relation tables
 
-/// legs of R_TXM (the oversize M = 16 included)
-const SVL: usize = 16;
-/// randomness groups (audited M = 16 with S_AUD legs each: R0-1)
-const SVG: usize = SVL.div_ceil(set::S_AUD);
+// the capacities: the largest of the set's generated debit relations (gen_set.py `capacities`), the bench-only R_TXM M = 16
+// with feature `oversize`
+const OVERSIZE: usize = cfg!(feature = "oversize") as usize;
+/// legs
+const SVL: usize = set::CAP_LEGS[OVERSIZE];
+/// randomness groups
+const SVG: usize = set::CAP_GROUPS[OVERSIZE];
 /// exact l2 blocks: s_f, e_f, r_g, e1_g, one per e2 vector (X-1)
-const SVZ: usize = 3 + 2 * SVG + 2 * SVL;
+const SVZ: usize = set::CAP_NORMS[OVERSIZE];
 /// evaluation-equation products
-const SVPR: usize = 2 + 2 * SVL;
+const SVPR: usize = set::CAP_PRODUCTS[OVERSIZE];
 /// binary polys
-const SVBIN: usize = {
-    let (txm, tax) = (BITS_BURN + 64 * SVL, BITS_BURN + 64 * 3 + TAX_BITS_F);
-    (if txm > tax { txm } else { tax }).div_ceil(64)
-};
+const SVBIN: usize = set::CAP_BIN[OVERSIZE];
+const _: () = assert!(set::CAP_ROWS[OVERSIZE] == NPK * (1 + SVG));
+// the taxed payment with its fee leg, by this file's own layout of the bound rows
+const _: () = assert!((BITS_BURN + 64 * 3 + TAX_BITS_F).div_ceil(64) <= SVBIN);
 // the evaluation sum (SVPR + SVBIN products of 64 terms, c up to 2^9) stays < 2^(2L + 22), gen_set.py's NP rule's
 // assumption (C pqz_sv.c's third assertion; review 3w u1-4, R1-C6 / R2-C6)
 const _: () = assert!((SVPR + SVBIN) * 64 * 512 <= 1 << 22);
@@ -773,8 +776,10 @@ pub(crate) struct SvRel {
     txm: bool,
     /// R_TXS / R_TXS0: group 1 the sender's (r_f, e1_f) of u_f and v_f (rel.rs `Shape::split`)
     split: bool,
-    /// R_TX_TAX: `F` (the fee leg and its own group; rel.rs `Shape::tax`)
+    /// R_TX_TAX, R_TX_TAX2: `F` (the fee leg; rel.rs `Shape::tax`)
     tax: Option<bool>,
+    /// ops 18 and 19: legs with a copy for the second auditor (rel.rs `Shape::copies`)
+    copies: usize,
     /// statement vectors held (stmt_t.vec)
     nvec: usize,
     /// Es selections: s1 slots [bstart, bstart + blen) (pqz_rel.c new_sel)
@@ -822,8 +827,9 @@ const V_PKA: usize = 3;
 const V_UT: usize = 4;
 /// R_DS, R_DR: u
 const V_U: usize = 5;
+const V_PKC: usize = 6;
 /// debit: pk_j (j >= 1) at NVEC + j - 1, u_g (g >= 1) at NVEC + legs - 1 + g - 1
-const NVEC: usize = 6;
+const NVEC: usize = 7;
 
 impl SvRel {
     /// leg j's key (R_TX: pk_t)
@@ -883,6 +889,7 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
         txm: false,
         split: false,
         tax: None,
+        copies: 0,
         nvec: NVEC,
         nblk: 0,
         bstart: [0; SVZ],
@@ -962,14 +969,19 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
         _ => {
             // the debit relations R_TX, R_TX0, R_BURN, R_TXM (pqz_rel.c shape_t): rows 1, 2 per group; products
             // pk_j^T r_g(j) + e2_j (row 3, leg j), pk_f^T r_0 + e2_f (row 4), pk_a^T r_g(j) + e2_{a,j} (row 5),
-            // u_T^T s_f (row 6), in that order. M legs and auditor copies on / off: R_TX (1, 1), R_TX0 (1, 0),
+            // u_T^T s_f (row 6), in that order; ops 18 and 19: pk_c^T r_g(j) + e2_{c,j} after the state's copies. M legs and auditor copies on / off: R_TX (1, 1), R_TX0 (1, 0),
             // R_BURN (0, 0), R_TXM (the code's 2^(code & 7), (code >> 3) & 1): rel.rs's table
             let (m, a) = (r.legs, r.aud);
             s.burn = r.code == crate::OP_BURN;
-            s.txm = r.op == crate::OP_TRANSFER_MULTI;
-            s.split = r.op == crate::OP_TRANSFER && r.code & rel::CODE_SPLIT != 0; // K3-0004: the leg's group 0, the sender's group 1
+            s.split = r.op == crate::OP_TRANSFER && r.code & rel::CODE_SPLIT != 0
+                || r.op == crate::OP_TRANSFER_AUD2 && r.aud2.is_some_and(|x| x.split); // K3-0004: the leg's group 0, the sender's group 1
+            s.txm = r.op == crate::OP_TRANSFER_MULTI || r.op == crate::OP_TRANSFER_AUD2 && !s.split;
             let lpg = rel::lpg(a); // legs per group (R0-1)
-            let g = if s.burn {
+            let g = if let Some(x) = r.aud2 {
+                s.tax = (r.op == crate::OP_TRANSFER_TAX_AUD2).then_some(x.fee);
+                s.copies = x.copies;
+                x.groups
+            } else if s.burn {
                 1
             } else if s.split {
                 2
@@ -980,28 +992,33 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
                 rel::groups(m, a)
             };
             // v_f's group: 0, or the sender's own, the last (R_TXS, R_TX_TAX with S = 1)
-            let own = if s.split || rel::tax_form(r).is_some_and(|x| x.0) {
+            let own = if let Some(x) = r.aud2 {
+                x.own
+            } else if s.split || rel::tax_form(r).is_some_and(|x| x.0) {
                 g - 1
             } else {
                 0
             };
             // leg j's group and auditor window; R_TX_TAX: payee and tax account in group 0 at windows 0 and 1, the fee
-            // payee alone in group 1 at window 0
-            let place = |j: usize| match s.tax {
-                Some(_) => [(0, 0), (0, 1), (1, 0)][j],
-                None => (j / lpg, j % lpg),
+            // payee alone in group 1 at window 0; ops 18 and 19: the form's
+            let tax = s.tax;
+            let place = |j: usize| match (r.aud2, tax) {
+                (Some(x), _) => x.place[j],
+                (_, Some(_)) => [(0, 0), (0, 1), (1, 0)][j],
+                _ => (j / lpg, j % lpg),
             };
+            let c = s.copies;
             let (e, e2f) = (2 * NPK + 2 * NPK * g, 2 * NPK + 2 * NPK * g + m);
             (s.debit, s.legs, s.groups, s.aud) = (true, m, g, a);
             s.nvec = NVEC + m.saturating_sub(1) + (g - 1);
             s.n = NPK * (1 + g);
-            s.m =
-                16 * (m + 1 + a * m + 2) + s.tax.map_or(0, |f| 16 + TAX_POS * (2 + usize::from(f)));
-            s.nblk = 2 + 2 * g + m + 1 + a * m;
+            s.m = 16 * (m + 1 + a * m + c + 2)
+                + s.tax.map_or(0, |f| 16 + TAX_POS * (2 + usize::from(f)));
+            s.nblk = 2 + 2 * g + m + 1 + a * m + c;
             s.dsel = e;
-            s.pstart = e2f + 1 + a * m;
+            s.pstart = e2f + 1 + a * m + c;
             s.nrb = 1 + g;
-            ok &= m <= SVL && g <= SVG && m + 1 + a * m < SVPR;
+            ok &= rel::in_caps(&[m, g, s.n, s.m, m + 2 + a * m + c, s.nbin, s.nblk]);
             if !ok {
                 return Err(Error::Internal);
             }
@@ -1042,6 +1059,15 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
                     ox: 2 * NPK + 2 * NPK * place(j).0,
                     win: place(j).1,
                     e2: Some(e2f + 1 + j),
+                };
+                k += 1;
+            }
+            for j in 0..c {
+                s.pr[k] = Pr {
+                    v: V_PKC,
+                    ox: 2 * NPK + 2 * NPK * place(j).0,
+                    win: place(j).1,
+                    e2: Some(e2f + 1 + a * m + j),
                 };
                 k += 1;
             }
@@ -1145,6 +1171,8 @@ struct Stmt {
     vf: [i64; 16],
     v: [[i64; 16]; SVL],
     va: [[i64; 16]; SVL],
+    /// ops 18 and 19: the second auditor's copies
+    vc: [[i64; 16]; SVL],
     fee: u64,
     amount: u64,
     /// R_TX_TAX: the rule block's terms
@@ -1174,7 +1202,7 @@ fn rd_vec(r: &mut [Cp; NPK], inp: &[u8]) -> bool {
 
 /// pqz_rel.c parse_debit / build_reg / parse_disc: the statement of relation `code` (its length checked); false if
 /// malformed. Debit: header || pk_f || pk_j (legs) || [pk_a] || u_T || v_T || u_g (groups) || v_j (legs) || v_f ||
-/// [v_{a,j}], fee (and the R_BURN amount, the transfers' auditorOn word, R_TXM's M word) from the header; R_TX_TAX: the rule
+/// [v_{a,j}] (ops 18 and 19: pk_c after [pk_a], v_{c,j} after the state's copies, op 18's payId after the header), fee (and the R_BURN amount, the transfers' auditorOn word, R_TXM's M word) from the header; R_TX_TAX: the rule
 /// block between header and keys.
 fn parse_stmt(t: &mut Stmt, s: &SvRel, code: u8, stmt: &[u8]) -> bool {
     let len = stmt.len();
@@ -1187,6 +1215,10 @@ fn parse_stmt(t: &mut Stmt, s: &SvRel, code: u8, stmt: &[u8]) -> bool {
             0x81 => rel::TX0_STMT,
             0x41 => rel::TXS_STMT,
             0xc1 => rel::TXS0_STMT,
+            _ if s.copies > 0 => match rel::by_code(code) {
+                Some(r) => rel::stmt_bytes(r),
+                None => return false,
+            },
             _ if s.tax.is_some() => {
                 let f = s.tax == Some(true);
                 rel::tax_stmt(s.groups > 1 + usize::from(f), f, a)
@@ -1223,6 +1255,8 @@ fn parse_stmt(t: &mut Stmt, s: &SvRel, code: u8, stmt: &[u8]) -> bool {
                 _ => return false,
             }
             p += rel::TAX_BLOCK;
+        } else if s.copies > 0 {
+            p += rel::PAY_ID;
         }
         ok &= rd_vec(&mut t.vec[V_PKF], &stmt[p..]);
         p += POLYVEC_BYTES;
@@ -1232,6 +1266,10 @@ fn parse_stmt(t: &mut Stmt, s: &SvRel, code: u8, stmt: &[u8]) -> bool {
         }
         if a > 0 {
             ok &= rd_vec(&mut t.vec[V_PKA], &stmt[p..]);
+            p += POLYVEC_BYTES;
+        }
+        if s.copies > 0 {
+            ok &= rd_vec(&mut t.vec[V_PKC], &stmt[p..]);
             p += POLYVEC_BYTES;
         }
         ok &= rd_vec(&mut t.vec[V_UT], &stmt[p..]);
@@ -1250,6 +1288,10 @@ fn parse_stmt(t: &mut Stmt, s: &SvRel, code: u8, stmt: &[u8]) -> bool {
         p += V_BYTES;
         for j in 0..a * m {
             ok &= rd_coeffs(&mut t.va[j], &stmt[p..]);
+            p += V_BYTES;
+        }
+        for j in 0..s.copies {
+            ok &= rd_coeffs(&mut t.vc[j], &stmt[p..]);
             p += V_BYTES;
         }
         if s.split {
@@ -1333,12 +1375,15 @@ fn digit(x: u64, i: usize) -> i64 {
 
 /// the debit relations (pqz_rel.c build_debit, its equation order): M legs (R_TX, R_TX0: 1; R_BURN: 0 with d =
 /// digits(amount) public; R_TXM: M), auditor copies on / off; bit slots d_j at 64 j, d' at 64 M, M_i at 64 M +
-/// BITS_M, c_i + 64 at 64 M + BITS_C, e_T + E at 64 M + BITS_E; products as SvRel.pr (legs, pk_f, auditor copies, u_T)
+/// BITS_M, c_i + 64 at 64 M + BITS_C, e_T + E at 64 M + BITS_E; products as SvRel.pr (legs, pk_f, the state's copies, the
+/// second auditor's, u_T)
 fn debit_eval_fold(gm: &mut [Cp], ab: &mut [Cp], g: &[u64], t: &Stmt, s: &SvRel) -> u64 {
     let (m, a) = (s.legs, s.aud);
     let dp = 64 * m;
     let (mb, cb, eb) = (dp + BITS_M, dp + BITS_C, dp + BITS_E);
-    let (kf, kt) = (m, m + 1 + a * m);
+    let kf = m;
+    let kc = kf + 1 + a * m;
+    let kt = kc + s.copies;
     let mut e = 0;
     let mut r = 0u64;
     gm[..s.nprod].fill([0; DEG]);
@@ -1366,6 +1411,14 @@ fn debit_eval_fold(gm: &mut [Cp], ab: &mut [Cp], g: &[u64], t: &Stmt, s: &SvRel)
                 tx_bit(ab, slot(64 * j, 4, i, b), TX_DELTA << b, g[e]);
             }
             r = addq(r, mulq(g[e], negq(t.va[j][i] as u64)));
+            e += 1;
+        }
+        for j in 0..s.copies {
+            tx_xinv(&mut gm[kc + j], i, g[e]);
+            for b in 0..4 {
+                tx_bit(ab, slot(64 * j, 4, i, b), TX_DELTA << b, g[e]);
+            }
+            r = addq(r, mulq(g[e], negq(t.vc[j][i] as u64)));
             e += 1;
         }
         // row 6: (u_T^T s_f)_i + Delta M_i + (e_T,i + 2^24) - 2^24 - v_T,i
@@ -1556,6 +1609,7 @@ fn verify_body(
         vf: [0; 16],
         v: [[0; 16]; SVL],
         va: [[0; 16]; SVL],
+        vc: [[0; 16]; SVL],
         fee: 0,
         amount: 0,
         tax: TaxTerms::default(),
@@ -1566,11 +1620,12 @@ fn verify_body(
     }
 
     // proof: the generic decoder with the cap and the reductions of pqz_rel.c do_verify (h, c, z1, z21, z3, z4)
-    if proof.len() > MAX_PROOF {
+    let cap = rel::max_proof(stmt);
+    if proof.len() > cap {
         return Ok(false);
     }
     // a proof that does not decode is invalid; running out of memory while decoding is not (Error::Memory)
-    let mut f = match decode_proof(p, proof) {
+    let mut f = match decode_proof(p, proof, cap) {
         Err(Error::Memory) => return Err(Error::Memory),
         Err(_) => return Ok(false),
         Ok(f) => f,
@@ -1920,7 +1975,7 @@ fn verify_body(
         if mm > 0 {
             // c (sum_k Gm_k P_k + sum_b Ab_b bits_b) + rho c^2, e.g. R_TX P = pk_t^T r + e2_t, .., u_T^T s_f
             let rho = eval_fold(s, code, &mut gm, &mut abits, &gin[k * mm..(k + 1) * mm], &t);
-            let mut br = ACC0; // nprod + nbin <= 34 + 30 terms: |.| < 64 2^90
+            let mut br = ACC0; // at most SVPR + SVBIN < 2^7 terms: |.| < 2^7 2^90
             for i in 0..s.nprod {
                 acc_mul(&mut br, &ar.fwd(&gm[i]), &pke[i], pr);
             }
@@ -2116,7 +2171,7 @@ impl Ctx {
         let Some(ri) = rel::rel_of(op, stmt) else {
             return Ok(false);
         };
-        if proof.len() > MAX_PROOF {
+        if proof.len() > rel::max_proof(stmt) {
             return Ok(false);
         }
         let r = &RELS[ri];
@@ -2135,13 +2190,17 @@ mod tests {
 
     /// verify_body's hint bound (|hint_j| <= m) is unreachable by encoding: the ghint coder spends 2 e - 1 bits on a
     /// coefficient e >= 2 and -2 e on e <= -2 (`coder::ghint_bits`), so one coefficient with |e| > m costs at least
-    /// 2 m + 1 bits; with 2 m - 1 > 8 MAX_PROOF no proof that passes the length cap carries one. A parameter change
+    /// 2 m + 1 bits; with 2 m - 1 > 8 MAX_PROOF (the larger limit) no proof that passes the length cap carries one. A parameter change
     /// that makes the bound reachable (and so worth a cheating-prover fixture) fails here.
     #[test]
     fn hint_bound_unreachable_by_encoding() {
         for r in RELS.iter() {
             let m = int_u64(&r.p.quad_eval.quad_many.dcompress.m).unwrap();
-            assert!(2 * m - 1 > 8 * MAX_PROOF as u64, "{}: m = {m}", r.name);
+            assert!(
+                2 * m - 1 > 8 * crate::MAX_PROOF_AUD2 as u64,
+                "{}: m = {m}",
+                r.name
+            );
         }
     }
 

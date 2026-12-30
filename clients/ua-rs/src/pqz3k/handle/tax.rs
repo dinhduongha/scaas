@@ -143,6 +143,7 @@ impl Stored<'_> {
                 vs,
                 opening: a.opening,
             }),
+            second: None,
         })
     }
 }

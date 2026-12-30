@@ -30,8 +30,8 @@ fn stats(name: &str, v: &mut [u128]) {
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let arg = |i: usize, d: u32| a.get(i).map_or(d, |s| s.parse().expect("a number"));
-    let (np, nv, rels) = (arg(1, 10), arg(2, 100), arg(3, 63));
+    let arg = |i: usize, d: u64| a.get(i).map_or(d, |s| s.parse().expect("a number"));
+    let (np, nv, rels) = (arg(1, 10) as u32, arg(2, 100) as u32, arg(3, 63));
     let t0 = Instant::now();
     let mut b = match Bench::new() {
         Ok(b) => b,

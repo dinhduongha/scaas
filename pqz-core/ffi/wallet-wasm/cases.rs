@@ -155,6 +155,7 @@ fn tax_rows(chain: &[u8; 32], token: &[u8; 20]) -> Vec<String> {
                     pay_id: &[0; 32],
                     reference: None,
                     envelopes: &[],
+                    second: None,
                 },
             )
             .expect("the guarded build");

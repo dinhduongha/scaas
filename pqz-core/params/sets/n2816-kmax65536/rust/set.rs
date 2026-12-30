@@ -79,6 +79,76 @@ pub(crate) const TAX_FORMS: [(bool, bool, bool, u8, usize); 8] = [
     (true, true, false, 0x16, 181_888),
     (true, true, true, 0x17, 204_800),
 ];
+/// legs per randomness group of a transfer with both auditors (SAU-21; set.toml s_aud2)
+pub(crate) const S_AUD2: usize = 2;
+/// MAX_PROOF of PQZL_AUD2_ID and PQZL_AUD2_SPLIT_ID (set.toml pqzl_aud2_max_proof, owner 2026-12-29)
+pub(crate) const MAX_PROOF_AUD2: usize = 147_456;
+/// op 18's opTag (SAU-25): (preimage, keccak256(preimage))
+pub(crate) const AUD2_OP_TAG: (&str, [u8; 32]) = ("SCAAS-PQZ-OP-TRANSFER-AUD2-V1", [0x89, 0x4b, 0x91, 0x24, 0x68, 0xa4, 0x81, 0x09, 0x32, 0xb5, 0x48, 0xb9, 0x89, 0xad, 0x98, 0xad, 0x17, 0xa7, 0x2c, 0xbf, 0xa6, 0x5a, 0xf6, 0x4e, 0x67, 0x40, 0x6d, 0x27, 0xb6, 0x34, 0x8c, 0x61]);
+/// op 19's opTag (SAU-25): (preimage, keccak256(preimage))
+pub(crate) const TAX_AUD2_OP_TAG: (&str, [u8; 32]) = ("SCAAS-PQZ-OP-TRANSFER-TAX-AUD2-V1", [0x4a, 0x7d, 0x5d, 0x10, 0x7f, 0xf0, 0x6e, 0x43, 0x52, 0xe8, 0x76, 0xf3, 0x2f, 0x46, 0x42, 0x50, 0xb6, 0x48, 0x7a, 0x25, 0x0b, 0x01, 0x88, 0x84, 0xf7, 0x33, 0xb1, 0x98, 0xf7, 0x56, 0x3e, 0x0f]);
+/// C's disclosure (SAU-50), op 5 under PQZL_AUD2_ID: (preimage, keccak256(preimage))
+pub(crate) const AUD2_DISCLOSE_TAG: (&str, [u8; 32]) = ("SCAAS-PQZ-OP-DISCLOSE-AUDITOR2-V1", [0x5b, 0xc4, 0x08, 0xa7, 0x42, 0x86, 0xb3, 0xec, 0xf4, 0x16, 0x04, 0x27, 0xff, 0x8c, 0xee, 0x71, 0x8a, 0xc5, 0x7e, 0x46, 0x74, 0x47, 0x9e, 0x31, 0x5c, 0x9e, 0xea, 0xcb, 0x10, 0x2c, 0x63, 0x12]);
+/// a payment from a balance with the second auditor C (SAU-22 to SAU-24): op 18 or 19; `split` the sender's own group
+/// (an opening token), `fee` the fee leg, `aud` the state's copies; `place` each leg's (group, window), the window of its
+/// copies; `own` the group of v_f; `copies` the legs with a copy for C, from leg 0; the ABDLOP code, the statement bytes;
+/// `opening_only` a form over the set's hint count, taken on an opening token alone (SAU-21)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Aud2Form {
+    pub name: &'static str,
+    pub op: u8,
+    pub split: bool,
+    pub fee: bool,
+    pub aud: bool,
+    pub place: &'static [(usize, usize)],
+    pub groups: usize,
+    pub own: usize,
+    pub copies: usize,
+    pub code: u8,
+    pub stmt: usize,
+    pub opening_only: bool,
+}
+pub(crate) const AUD2_FORMS: [Aud2Form; 18] = [
+    Aud2Form { name: "aud2m10", op: 18, split: false, fee: false, aud: false, place: &[(0, 0)], groups: 1, own: 0, copies: 1, code: 0x30, stmt: 113_824, opening_only: false },
+    Aud2Form { name: "aud2m11", op: 18, split: false, fee: false, aud: true, place: &[(0, 0)], groups: 1, own: 0, copies: 1, code: 0x38, stmt: 136_480, opening_only: false },
+    Aud2Form { name: "aud2m20", op: 18, split: false, fee: false, aud: false, place: &[(0, 0), (0, 1)], groups: 1, own: 0, copies: 2, code: 0x31, stmt: 136_608, opening_only: false },
+    Aud2Form { name: "aud2m21", op: 18, split: false, fee: false, aud: true, place: &[(0, 0), (0, 1)], groups: 1, own: 0, copies: 2, code: 0x39, stmt: 159_392, opening_only: false },
+    Aud2Form { name: "aud2m40", op: 18, split: false, fee: false, aud: false, place: &[(0, 0), (0, 1), (0, 2), (0, 3)], groups: 1, own: 0, copies: 4, code: 0x32, stmt: 182_176, opening_only: false },
+    Aud2Form { name: "aud2m41", op: 18, split: false, fee: false, aud: true, place: &[(0, 0), (0, 1), (1, 0), (1, 1)], groups: 2, own: 0, copies: 4, code: 0x3a, stmt: 227_744, opening_only: false },
+    Aud2Form { name: "aud2m80", op: 18, split: false, fee: false, aud: false, place: &[(0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 1), (1, 2), (1, 3)], groups: 2, own: 0, copies: 8, code: 0x33, stmt: 295_840, opening_only: false },
+    Aud2Form { name: "aud2m81", op: 18, split: false, fee: false, aud: true, place: &[(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0), (3, 1)], groups: 4, own: 0, copies: 8, code: 0x3b, stmt: 364_448, opening_only: false },
+    Aud2Form { name: "aud2s0", op: 18, split: true, fee: false, aud: false, place: &[(0, 0)], groups: 2, own: 1, copies: 1, code: 0x28, stmt: 136_352, opening_only: false },
+    Aud2Form { name: "aud2s1", op: 18, split: true, fee: false, aud: true, place: &[(0, 0)], groups: 2, own: 1, copies: 1, code: 0x29, stmt: 159_008, opening_only: false },
+    Aud2Form { name: "aud2t000", op: 19, split: false, fee: false, aud: false, place: &[(0, 0), (0, 1)], groups: 1, own: 0, copies: 1, code: 0x20, stmt: 136_832, opening_only: false },
+    Aud2Form { name: "aud2t001", op: 19, split: false, fee: false, aud: true, place: &[(0, 0), (0, 1)], groups: 1, own: 0, copies: 1, code: 0x21, stmt: 159_616, opening_only: false },
+    Aud2Form { name: "aud2t010", op: 19, split: false, fee: true, aud: false, place: &[(0, 0), (0, 1), (1, 0)], groups: 2, own: 0, copies: 1, code: 0x22, stmt: 182_016, opening_only: false },
+    Aud2Form { name: "aud2t011", op: 19, split: false, fee: true, aud: true, place: &[(0, 0), (0, 1), (1, 0)], groups: 2, own: 0, copies: 1, code: 0x23, stmt: 204_928, opening_only: false },
+    Aud2Form { name: "aud2t100", op: 19, split: true, fee: false, aud: false, place: &[(0, 0), (0, 1)], groups: 2, own: 1, copies: 1, code: 0x24, stmt: 159_360, opening_only: false },
+    Aud2Form { name: "aud2t101", op: 19, split: true, fee: false, aud: true, place: &[(0, 0), (0, 1)], groups: 2, own: 1, copies: 1, code: 0x25, stmt: 182_144, opening_only: false },
+    Aud2Form { name: "aud2t110", op: 19, split: true, fee: true, aud: false, place: &[(0, 0), (0, 1), (1, 0)], groups: 3, own: 2, copies: 1, code: 0x26, stmt: 204_544, opening_only: false },
+    Aud2Form { name: "aud2t111", op: 19, split: true, fee: true, aud: true, place: &[(0, 0), (0, 1), (1, 0)], groups: 3, own: 2, copies: 1, code: 0x27, stmt: 227_456, opening_only: false },
+];
+/// legs of a debit: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_LEGS: [usize; 2] = [8, 16];
+/// randomness groups: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_GROUPS: [usize; 2] = [4, 4];
+/// R_q-linear rows: row 1, and row 2 per group: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_ROWS: [usize; 2] = [220, 220];
+/// evaluation equations: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_EVALS: [usize; 2] = [432, 560];
+/// products of a key or u_T with a witness vector in the evaluation equations: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_PRODUCTS: [usize; 2] = [26, 34];
+/// binary polys: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_BIN: [usize; 2] = [48, 48];
+/// exact l2 blocks: the largest of the set's generated debit relations, without and with the bench-only R_TXM M = 16
+/// (feature `oversize`)
+pub(crate) const CAP_NORMS: [usize; 2] = [35, 43];
 /// whether this set has the anonymity pool (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool
 /// ids are the zero word and the labels empty
 pub(crate) const HAS_POOL: bool = false;
@@ -142,6 +212,33 @@ pub(crate) const PQZH_POOL_TAX_ID_P2: [u8; 32] = [0x00, 0x00, 0x00, 0x00, 0x00, 
 #[allow(clippy::type_complexity)]
 pub(crate) const POOL_TAX: &[(&str, [u8; 32], (bool, usize, bool), &[(&str, usize)])] = &[
 ];
+/// the pool id label of ops 20 and 21, hashMatrix mds (SAU-25)
+pub(crate) const PQZH_POOL_AUD2_LABEL_MDS: &str = "";
+/// the pool id of ops 20 and 21, hashMatrix mds: keccak256 of its label (zero without a pool)
+pub(crate) const PQZH_POOL_AUD2_ID_MDS: [u8; 32] = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+/// the pool id label of ops 20 and 21, hashMatrix p2 (SAU-25)
+pub(crate) const PQZH_POOL_AUD2_LABEL_P2: &str = "";
+/// the pool id of ops 20 and 21, hashMatrix p2: keccak256 of its label (zero without a pool)
+pub(crate) const PQZH_POOL_AUD2_ID_P2: [u8; 32] = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+/// the pool id label of op 22, hashMatrix mds (SAU-25)
+pub(crate) const PQZH_POOL_TAX_AUD2_LABEL_MDS: &str = "";
+/// the pool id of op 22, hashMatrix mds: keccak256 of its label (zero without a pool)
+pub(crate) const PQZH_POOL_TAX_AUD2_ID_MDS: [u8; 32] = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+/// the pool id label of op 22, hashMatrix p2 (SAU-25)
+pub(crate) const PQZH_POOL_TAX_AUD2_LABEL_P2: &str = "";
+/// the pool id of op 22, hashMatrix p2: keccak256 of its label (zero without a pool)
+pub(crate) const PQZH_POOL_TAX_AUD2_ID_P2: [u8; 32] = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+/// the payouts with C of ops 20 and 21 (SAU-25, SAU-26): (the opTag's preimage, keccak256 of it, the ordered
+/// (field, bytes) from offset 0, the header included). Empty without a pool
+#[allow(clippy::type_complexity)]
+pub(crate) const POOL_AUD2: &[(&str, [u8; 32], &[(&str, usize)])] = &[
+];
+/// the taxed payouts with C of op 22 at this set, a closed list (SAU-28): (the opTag's preimage, keccak256 of it, the
+/// legs of each randomness group in leg order, A the state's copy, opening-only: over the set's hint count, taken on an
+/// opening token alone and never served by the precompile; the ordered (field, bytes) from offset 0). Empty without a pool
+#[allow(clippy::type_complexity)]
+pub(crate) const POOL_TAX_AUD2: &[(&str, [u8; 32], &[usize], bool, bool, &[(&str, usize)])] = &[
+];
 /// PQZL's proofSystemId label (set.toml pqzl_id)
 pub(crate) const PQZL_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k44-q54l4/v7";
 /// PQZL's proofSystemId: keccak256(PQZL_LABEL)
@@ -158,3 +255,11 @@ pub(crate) const PQZL_TAX_ID: [u8; 32] = [0xe8, 0x96, 0xad, 0x1f, 0xf8, 0x10, 0x
 pub(crate) const PQZL_TAX_SPLIT_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k44-q54l4/tax-split-v1";
 /// PQZL_TAX_SPLIT's proofSystemId: keccak256(PQZL_TAX_SPLIT_LABEL)
 pub(crate) const PQZL_TAX_SPLIT_ID: [u8; 32] = [0x62, 0x60, 0xb7, 0xbe, 0xb5, 0x08, 0xd2, 0xed, 0xa7, 0x99, 0xd6, 0x2d, 0xcb, 0x86, 0x54, 0x38, 0x85, 0xb3, 0x64, 0x0c, 0x7a, 0x12, 0xbb, 0x04, 0x4c, 0xcf, 0xdc, 0xc8, 0x46, 0xec, 0xc6, 0x3d];
+/// PQZL_AUD2's proofSystemId label (set.toml pqzl_aud2_id)
+pub(crate) const PQZL_AUD2_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k44-q54l4/aud2-v1";
+/// PQZL_AUD2's proofSystemId: keccak256(PQZL_AUD2_LABEL)
+pub(crate) const PQZL_AUD2_ID: [u8; 32] = [0xf6, 0x2a, 0x8b, 0x6f, 0x73, 0xcb, 0x7c, 0xec, 0xac, 0xf9, 0xfa, 0x99, 0x62, 0x2e, 0x1e, 0x34, 0x27, 0xea, 0x2b, 0x9e, 0x8f, 0xd5, 0x22, 0x60, 0xbd, 0x7f, 0x31, 0x2a, 0xd9, 0xe5, 0x97, 0xd5];
+/// PQZL_AUD2_SPLIT's proofSystemId label (set.toml pqzl_aud2_split_id)
+pub(crate) const PQZL_AUD2_SPLIT_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k44-q54l4/aud2-split-v1";
+/// PQZL_AUD2_SPLIT's proofSystemId: keccak256(PQZL_AUD2_SPLIT_LABEL)
+pub(crate) const PQZL_AUD2_SPLIT_ID: [u8; 32] = [0x32, 0xa2, 0x41, 0x27, 0xe1, 0x66, 0x2a, 0x61, 0x45, 0xad, 0x36, 0xfd, 0x08, 0xbd, 0x39, 0xf4, 0xd9, 0x74, 0x20, 0x18, 0x73, 0xe3, 0x6a, 0xfb, 0x2b, 0x20, 0x46, 0xa1, 0xbf, 0x92, 0x0a, 0x47];

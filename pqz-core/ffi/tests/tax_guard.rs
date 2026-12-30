@@ -89,6 +89,7 @@ impl In {
             pay_id: &self.pay_id,
             reference: None, // tests/tax_envelope.rs
             envelopes: &[],
+            second: None,
         })
     }
 
@@ -187,6 +188,7 @@ fn guard_seals_whole_payment() {
                 (Role::Recipient, j) => &c.v[j as usize..j as usize + 1],
                 (Role::Auditor, 1) => &c.v_a[..2],
                 (Role::Auditor, _) => &c.v_a[2..],
+                (Role::SecondAuditor, _) => unreachable!("a build without the second auditor"),
             };
             let mut cts = pack(&c.groups[g as usize - 1].u[..]);
             cts.extend(vs.iter().flat_map(|v| pack(v)));

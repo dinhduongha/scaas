@@ -147,7 +147,7 @@ fn stored_proof(line: &str) -> Option<Vec<u8>> {
 }
 
 /// PQP-0051's exported length table (`pqz_pool_rows`' bytes, the plugin's schedule key) is the set of
-/// `(op, proofSystemId, stmtLen)` of stmts.json, row for row (L0+L1 review Fable X-6: a `rows()` that drops or
+/// `(op, proofSystemId, stmtLen)` of stmts.json and of stmts-aud2.json's rows the precompile serves, row for row (L0+L1 review Fable X-6: a `rows()` that drops or
 /// mis-sizes a variant agreed with every test of the export)
 #[test]
 fn exported_rows_are_the_vector_keys() {
@@ -161,8 +161,12 @@ fn exported_rows_are_the_vector_keys() {
             (r[0], hex_of(&r[1..33]), len)
         })
         .collect();
+    let aud2 = fs::read_to_string(vectors().join(SET).join("stmts-aud2.json")).unwrap();
+    let served = |l: &&str| l.contains("\"openingOnly\":false");
     let keys: BTreeSet<(u8, String, u32)> = stmt_rows()
         .iter()
+        .map(String::as_str)
+        .chain(aud2.lines().filter(served))
         .map(|r| {
             (
                 num(r, "op") as u8,
@@ -391,7 +395,9 @@ fn cheats_refused() {
         "pool_hidden::cheat_shared_r",
         "pool_hidden::cheat_va_digits",
     ];
-    let tests = cheat_tests();
+    // the two tests of the second auditor's copy have their rows in cheat-aud2.json (`aud2_cheats_refused`)
+    let mut tests = cheat_tests();
+    tests.retain(|t| !AUD2_CHEATS.contains(&t.as_str()));
     for t in &tests {
         let got = names
             .iter()
@@ -440,6 +446,52 @@ fn cheats_refused() {
         s.contains("\"counts\": {\"rows\":101,\"killing\":100,\"refusalOnly\":1}"),
         "the counts line"
     );
+}
+
+/// pool_hidden.rs's cheats on the second auditor's copy
+const AUD2_CHEATS: [&str; 2] = [
+    "pool_hidden::cheat_second_auditor_copy",
+    "pool_hidden::cheat_e2c_norm",
+];
+
+/// `cheat-aud2.json` (n2304-kmax4096 only): the generator's rows in order, each refused by the verifier with its stored proof: C's copy
+/// of another amount in every op and shape, under another `r` (ops 20, 21), at another window (op 22), its `e2` over the bound
+/// once an op, and another amount with a view key
+#[test]
+fn aud2_cheats_refused() {
+    let path = vectors().join(SET).join("cheat-aud2.json");
+    if SET != "n2304-kmax4096" {
+        assert!(!path.exists(), "cheat-aud2.json only at n2304-kmax4096");
+        return;
+    }
+    let tests = cheat_tests();
+    assert!(AUD2_CHEATS.iter().all(|t| tests.iter().any(|x| x == t)));
+    let s = fs::read_to_string(path).unwrap();
+    let rows: Vec<&str> = s.lines().filter(|l| l.contains("\"name\":")).collect();
+    let names: Vec<&str> = rows.iter().map(|r| field(r, "name")).collect();
+    let reg: Vec<String> = pqzh_ligero::pool::fixture::cheats::aud2_cheats()
+        .into_iter()
+        .map(|r| r.name)
+        .collect();
+    assert_eq!(reg, names, "cheat-aud2.json's rows are the generator's");
+    let of = |case: &str| names.iter().filter(|n| n.ends_with(case)).count();
+    assert_eq!(
+        (of(": amount"), of(": r"), of(": window"), of(": e2 norm")),
+        (10, 4, 5, 3)
+    );
+    assert_eq!(rows.len(), 22);
+    for r in rows {
+        let (stmt, pf) = (unhex(field(r, "stmt")), unhex(field(r, "proof")));
+        assert_eq!(
+            hex_of(&pqzh_ligero::merkle::keccak(&[&pf])),
+            field(r, "proofKeccak")
+        );
+        assert!(
+            !pqz_ffi::pool::verify(num(r, "op") as u8, &stmt, &pf).unwrap(),
+            "{} accepted",
+            field(r, "name")
+        );
+    }
 }
 
 /// PQP-0119 kind (a): every positive that stores its proof has the sixteen named byte mutations; each edited input is

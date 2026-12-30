@@ -2,7 +2,7 @@
 """Task PA4: op 17 over the pool circuit cache: per rate word a cache that leaves that word's terms out, the others there."""
 
 RL = f"{PC}/pqzh/ligero/src/pool/rel.rs"
-_W = "        Body::NoteOutTax(x) => [\n            x.block.tax_rate_lo,\n            x.block.tax_rate_hi,\n            x.block.fee_rate_lo,\n        ],"
+_W = "        Body::NoteOutTax(x) | Body::NoteOutTaxAud2(x, _) => [\n            x.block.tax_rate_lo,\n            x.block.tax_rate_hi,\n            x.block.fee_rate_lo,\n        ],"
 
 TASKS["PA4"] = [
     (

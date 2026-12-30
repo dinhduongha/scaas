@@ -77,7 +77,7 @@ gas per relation"; [ffi/README.md](ffi/README.md), "Arenas"):
 | Largest proof of any form / limit | 80,289 B (`R_TXM` M = 8, auditor) / 98,304 B | bound 296,248 B (`R_TXM` M = 4, auditor) / 327,680 B |
 | One relayed transfer on chain (calldata; regular / state gas) | 70,020 B; 9.17 M / 21.44 M | 274,948 B; 17.61 M regular, **over** the 2^24 per-transaction cap |
 | C prover memory (arena peak, native) | 380 MB | — |
-| Memory inside the node's precompile | Rust backend (the default): no arena; C backend: one 1 GiB area, peak 397.9 MB with every form the precompile serves loaded | — |
+| Memory inside the node's precompile | Rust backend (the default): no arena; C backend: one 2 GiB area, peak 397.9 MB with every form the precompile serves loaded | — |
 | Time to create / verify a proof | not yet measured at the current ids; plan 5h Task 9 | the same |
 | Security rests on | lattice problems (MSIS / MLWE) | hash functions only |
 
@@ -193,7 +193,7 @@ split relation `R_TXS` / `R_TXS0` of opening tokens;
     libpqz, built by `build.rs` with `pqzl/build.sh`'s flags (the oracle: its self-test does not build every relation's
     specialised-verifier tables first, the Rust backend's does; `OP_SELFTEST` in pq-zero-knowledge.md, cx A-4). One
     process-wide lock and one worker thread with a
-    16 MiB stack serve either backend. The Rust backend has no arena. The C backend uses fixed memory areas: 1 GiB
+    16 MiB stack serve either backend. The Rust backend has no arena. The C backend uses fixed memory areas: 2 GiB
     for verifying, one for proving and the generic verifier (`set.toml` `[pqzl_c] prove_arena_mib`: 3,192 MiB at
     every set, owner 2026-12-24),
     and one 512 MiB area on wasm32 ([ffi/README.md](ffi/README.md), "Arenas").
@@ -267,6 +267,15 @@ Statement sizes depend on the parameter set. The table gives the default `n2304-
 | 6 | SELFTEST | — | 0 | input exactly `06 00000000`; returns the set's self-test hash (`n2304-kmax4096`: `d6c01fbc…d6c4f68d`, `smartcontracts/vectors/pqz/<set>/selftest.json`) |
 | 7 | TRANSFER-MULTI (M legs, auditor on / off) | `R_TXM` | 74,752–260,992 | sender debit, M leg credits (decoys receive Enc(0)), per-leg auditor copies, fee, balance digits |
 
+**The payments with the second auditor** (ops 18 to 22 and C's disclosure under op 5; spec
+[SAU-0020 to SAU-0028](../docs/superpowers/specs/2026-12-27-second-auditor.md); UNAUDITED): each built form with one more reader
+C, whose key `pk_c` and copy `v_c` of the payee's amount are in the statement. Op 18 is the transfer to M = 1, 2, 4 or 8 legs
+(`R_TXM2`) and the opening token's (`R_TXS2`), op 19 the taxed payment (`R_TX_TAX2`); ops 20, 21 and 22 are the pool's payout, its
+merged withdrawal and its taxed payout. Their ids are their own (`PQZL_AUD2_ID`, `PQZL_AUD2_SPLIT_ID` for opening tokens,
+off chain only, and four pool ids), so no built form reads differently. Proofs of the two PQZL ids may be 147,456 B (owner
+2026-12-29); every other PQZL id keeps 98,304 B. At `n2048-kmax1024` two taxed pool payouts are opening-only: the precompile
+answers zero for their tags. The forms, their legs, groups and lengths are `set.json`'s `aud2_forms`.
+
 **The multi-recipient transfer (`R_TXM`, op 7)** (spec CTR-PQZ-0023, [plan](../docs/superpowers/plans/2026-10-14-p6-anon.md)):
 
 - **What it is:** one transfer with **one proof** and M legs. The sender is visible and debited once. The real
@@ -327,9 +336,9 @@ Size and time limits:
 | Limit (enforced by `pqz-stmt`) | Value |
 |---|---|
 | `MAX_INPUT` (a larger input makes the call revert) | the set's, `pqz_max_input()`: 524,288 B at all four sets (`n2048-kmax1024` since the R0 review fix of 2026-10-25; it was 393,216 B) |
-| `MAX_PROOF`, PQZL | 98,304 B at every set |
+| `MAX_PROOF`, PQZL | 98,304 B at every set; 147,456 B under the two ids with the second auditor |
 | `MAX_PROOF`, PQZH | the set's `MAX_PROOF_PQZH`: 327,680 B at the three PQZH sets (owner 2026-10-23 for `n2560-kmax16384`, 2026-10-25 for the other two, decisions.md CTR-PQZ-0010; it was 262,144 B); none at `n2816-kmax65536`, which has no PQZH. Largest proof bound: 279,756 / 296,248 / 305,120 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` |
-| Largest possible input | PQZH, proof at `MAX_PROOF_PQZH`: 477,061 / 495,493 / 493,445 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384`. `n2816-kmax65536` (PQZL only): 394,117 B (R_TXM M = 8 with the auditor: 5 + 295,808 + 98,304). Per relation: [params/sets/README.md](params/sets/README.md#pqzh-per-set-preset-proof-sizes-and-size-limits-bytes-plan-5h-task-8c-part-2) |
+| Largest possible input | PQZH, proof at `MAX_PROOF_PQZH`: 477,061 / 495,493 / 493,445 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384`. PQZL, R_TXM2 M = 8 with both auditors at its limit of 147,456 B: 479,141 / 446,373 / 479,141 B there and 511,909 B at `n2816-kmax65536` (5 + 364,448 + 147,456); without the second auditor 394,117 B there. Per relation: [params/sets/README.md](params/sets/README.md#pqzh-per-set-preset-proof-sizes-and-size-limits-bytes-plan-5h-task-8c-part-2) |
 | Proof length | `1 ≤ len(proof) ≤ MAX_PROOF(id)` |
 | Verify time | **≤ 60 ms at p99** on the chain host, and also in wasm32 (owner decision 2026-10-14); checked again at the current ids in plan 5h Task 9 |
 | Calldata | not a `pqz-stmt` limit: a PQZH proof above ≈ 261,909 B does not fit one transaction's calldata under the 2^24 regular-gas cap (EIP-7825 / EIP-7976), so PQZH stays the backup system; options in the research note [pqzh-calldata-cap.md](../docs/research/pqzh-calldata-cap.md) (owner decides) |
@@ -580,7 +589,7 @@ Built shapes, auditor on (auditor off is a little smaller and faster). Run: the 
   `pqz-ffi`'s Rust backend (the default) wasm32 proves M = 8 too (owner 2026-10-18: raised if
   the measurement is enough, decisions.md CTR-PQZ-0009; [pqzl/rust/README.md](pqzl/rust/README.md#the-wasm32-op-7-limit-owner-2026-10-18-if-it-is-enough-raise-it)).
   C core native proving uses 343 MiB at M = 4 and 664 MiB at M = 8. PQZH proving needs ≤ 44 MB native and ≤ 49 MiB wasm32.
-- The C core's verify arena (512 MiB at S3, 1 GiB since op 16) holds every multi-recipient shape's keys and tables with a 2× margin (§5.3).
+- The C core's verify arena (512 MiB at S3, 2 GiB since ops 18 and 19) holds every multi-recipient shape's keys and tables with a 2× margin (§5.3).
 - One transfer to 4 recipients (M = 4, auditor on) instead of 4 single transfers: about 3.5× fewer bytes and 3.5× less
   verify time (PQZH, pqzh-ligero.md §15.3).
 
@@ -670,6 +679,10 @@ run on that tree is the gate.
 - **Record:** copy the `summary` job's table (rows `step | commit | rc | time | parts`) and the run URL into
   `runs/<date>-pqz-gate-<sets>-summary.txt` (for example `runs/2026-11-27-pqz-gate-n2304-summary.txt`, kept in the same
   form), with the gate's tree id and its verdict per set.
+- **The local fallback's memory:** the steps `fnv`, `ct` and `diff` hold the second auditor's largest form (`aud2m81`) in the C
+  core: about 3.9 GB at `n2048-kmax1024` and 1.9 GB at `n2304-kmax4096`, more for the part of `ct` under valgrind (not measured). The
+  default cap of `scripts/capped`, 3 GB, does not hold them: `CAPPED_MEM=6G PQZ_SET=<set> scripts/capped pqz-core/gate.sh`, with no
+  other heavy job on the machine.
 
 <details>
 <summary><b>PQZL core (C)</b> — builds, bench, KAT, fix checks, keys</summary>

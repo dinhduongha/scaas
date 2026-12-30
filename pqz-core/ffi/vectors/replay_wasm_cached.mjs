@@ -4,7 +4,7 @@
 // (../wasm built with --no-default-features --features pqzl-<backend>,set-<set>,cache-on-demand) must report the
 // on-demand provider (the positive control); then through the wasm32 precompile every stored positive of the set's
 // pool stmts.json is valid (both matrices, each variant's shape built at its first use), every forced.json row refused,
-// and at n2304-kmax4096 every cheat.json row refused (cheat.json required there, refused at another set); each fixture
+// and at n2304-kmax4096 every cheat.json and cheat-aud2.json row refused (cheat.json required there, refused at another set); each fixture
 // counted apart (code review round 2 B-4). Prints JSON lines; exit 1 on any difference or a fixture with no row.
 //   [PQZ_SET=<set>] node replay_wasm_cached.mjs <pqz_ffi_wasm.wasm>
 import { existsSync, lstatSync, readFileSync } from "node:fs";
@@ -47,7 +47,8 @@ if (r.mode !== 1) {
   r.fails++;
 } else {
   const m = new Set();
-  for (const row of P("stmts.json").rows.filter((row) => row.proofFile)) {
+  const served = [...P("stmts.json").rows, ...P("stmts-aud2.json").rows.filter((row) => !row.openingOnly)];
+  for (const row of served.filter((row) => row.proofFile)) {
     const v = verdict(Number(row.op), h0(row.stmt), h0(P(row.proofFile).proof));
     r.positives++;
     m.add(row.matrix);
@@ -66,7 +67,8 @@ if (r.mode !== 1) {
   };
   for (const row of P("forced.json").rows) refuse("forced", row.circuit, row.op, row.stmt, row.proof);
   if (CHEATS)
-    for (const row of P("cheat.json").rows) refuse("cheats", row.name, row.op, row.stmt, P(row.proofFile).proof);
+    for (const row of [...P("cheat.json").rows, ...P("cheat-aud2.json").rows])
+      refuse("cheats", row.name, row.op, row.stmt, row.proof ?? P(row.proofFile).proof);
   // not even a dangling link (round 2 D-4: existsSync follows links)
   else if (lstatSync(`${POOL}/cheat.json`, { throwIfNoEntry: false })) {
     out({ pool: `${SET}: cheat.json only at n2304-kmax4096` });

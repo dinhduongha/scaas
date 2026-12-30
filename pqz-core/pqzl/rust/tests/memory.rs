@@ -115,27 +115,31 @@ fn measure<R>(cap: Option<usize>, deny: u64, f: impl FnOnce() -> R) -> (R, usize
     (r, peak, COUNT.with(Cell::get), DENIED.with(Cell::get))
 }
 
-/// one row per relation code (14), the first of the vectors
-/// one row per relation, the taxed form with every object among them (feature `bench`: its honest statement)
+/// one row per relation code of the vectors, the first of each; with feature `bench` also the taxed form with every object and the
+/// longest form with the second auditor, their honest statements
 fn rows() -> Vec<Row> {
     let mut v: Vec<Row> = Vec::new();
     #[cfg(feature = "bench")]
     {
         let b = pqzl::bench::Bench::new().expect("bench setup");
-        let rel = pqzl::bench::TAX_REL + 7;
-        let (op, code, stmt, wit) = b.instance(rel);
-        let rnd32 = [0x5a; 32];
-        v.push(Row {
-            name: pqzl::bench::NAMES[rel].into(),
-            op,
-            code,
-            stmt: stmt.to_vec(),
-            proof: Ctx::new()
-                .prove(op, stmt, wit, &rnd32)
-                .expect("the honest taxed payment"),
-            wit: wit.to_vec(),
-            rnd32,
-        });
+        let last = pqzl::AUD2_FORMS.iter().position(|f| f.name == "aud2m81");
+        for rel in [
+            pqzl::bench::TAX_REL + 7,
+            pqzl::bench::AUD2_REL + last.unwrap(),
+        ] {
+            let (op, code, stmt, wit) = b.instance(rel);
+            let rnd32 = [0x5a; 32];
+            let proof = Ctx::new().prove(op, stmt, wit, &rnd32);
+            v.push(Row {
+                name: pqzl::bench::NAMES[rel].into(),
+                op,
+                code,
+                stmt: stmt.to_vec(),
+                proof: proof.expect("the honest payment"),
+                wit: wit.to_vec(),
+                rnd32,
+            });
+        }
     }
     for r in common::pqzl_rows() {
         if !v.iter().any(|x| x.code == r.code) {
