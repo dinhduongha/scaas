@@ -16,7 +16,9 @@
 mod fake_http;
 
 use fake_http::serve;
-use scaas_sdk::vault::{ImportWords, MemoryStore};
+use scaas_sdk::vault::{
+    ImportWords, MemoryStore, SecureStore, StoreError, StoreLock, StorePolicy, StoredItem,
+};
 use scaas_sdk::wallet::{
     NativeKeyRef, SignedOpBlob, SorobanImportExpect, SorobanNativeSend, SorobanOpKind,
     SorobanOpRequest, SorobanPath, SorobanPrepared, Wallet,
@@ -28,7 +30,7 @@ use scaas_sdk::{
 use scaas_ua::wallet::SecretBytes;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use zeroize::Zeroizing;
 
@@ -272,9 +274,47 @@ struct T {
     gw_uid: Arc<Mutex<String>>,
     clock: Arc<AtomicU64>,
     /// the SDK's store (user-profiles plan W4: a row marked as a profile import marks it)
-    // read only by the evm-gated `mark_imported`
-    #[cfg_attr(not(feature = "evm"), allow(dead_code))]
-    store: Arc<MemoryStore>,
+    store: Arc<Overtaking>,
+}
+
+/// A store where another call sends every operation by a transaction of its own right after the next read of `sdk.state`, `late`.
+struct Overtaking {
+    inner: Arc<MemoryStore>,
+    late: AtomicBool,
+}
+
+#[async_trait::async_trait]
+impl SecureStore for Overtaking {
+    async fn get(&self, n: String, r: String) -> Result<Option<StoredItem>, StoreError> {
+        let read = self.inner.get(n.clone(), r).await?;
+        if n == "sdk.state" && self.late.swap(false, SeqCst) {
+            let was = read.as_ref().unwrap();
+            let mut v: Value = serde_json::from_slice(&was.bytes).unwrap();
+            v["rev"] = json!(was.rev + 1);
+            for row in v["ops"].as_array_mut().unwrap() {
+                (row["path"], row["raw"]) = (json!("self"), json!("0x01"));
+            }
+            let (rev, new) = (Some(was.rev), serde_json::to_vec(&v).unwrap());
+            let put = self.inner.put_if(n, rev, new, StorePolicy::default());
+            put.await?;
+        }
+        Ok(read)
+    }
+    async fn put_if(
+        &self,
+        n: String,
+        prev: Option<u64>,
+        b: Vec<u8>,
+        p: StorePolicy,
+    ) -> Result<(), StoreError> {
+        self.inner.put_if(n, prev, b, p).await
+    }
+    async fn delete(&self, n: String) -> Result<(), StoreError> {
+        self.inner.delete(n).await
+    }
+    async fn lock(&self, n: String) -> Result<Arc<StoreLock>, StoreError> {
+        self.inner.lock(n).await
+    }
 }
 
 fn key(t: &T, index: u32) -> NativeKeyRef {
@@ -412,7 +452,10 @@ async fn setup_class(
     };
     let clock = Arc::new(AtomicU64::new(NOW));
     let c2 = clock.clone();
-    let store = MemoryStore::new();
+    let store = Arc::new(Overtaking {
+        inner: MemoryStore::new(),
+        late: AtomicBool::new(false),
+    });
     let sdk = Sdk::open(SdkConfig {
         chain_profiles: vec![chain_profile],
         store: store.clone(),
@@ -828,6 +871,53 @@ async fn resend_wraps_the_same_signed_op_in_a_new_transaction() {
     assert_eq!(t.w.soroban_follow(id).await.unwrap(), "landed");
 }
 
+/// A submit of a kept row that another call sent another way since it read it, on either path: `Argument`, nothing is sent and the
+/// row stays the other's. The control: the same submit over the row as it stands is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_submit_that_another_overtook_sends_nothing() {
+    for own in [false, true] {
+        let what = if own {
+            "by an own account"
+        } else {
+            "by the gateways"
+        };
+        let t = setup(Some("100000000"), scaas_rpc::Policy::Failover, None).await;
+        let p = t.w.soroban_prepare(pay(&t)).await.unwrap();
+        let q = t.w.soroban_quote(p.clone(), SorobanPath::Gateway).await;
+        let id = t.w.soroban_submit(p, q.unwrap()).await.unwrap();
+        let out = || {
+            let posted = t.gateway.lock().unwrap().len();
+            (posted, t.node.lock().unwrap().sent.len())
+        };
+        assert_eq!(out(), (1, 0), "{what}");
+        let r = t.w.soroban_resend(id.clone()).await.unwrap();
+        let path = match own {
+            true => SorobanPath::SelfRelay { payer: key(&t, 2) },
+            false => SorobanPath::Gateway,
+        };
+        let q = t.w.soroban_quote(r.clone(), path).await.unwrap();
+        t.store.late.store(true, SeqCst);
+        let got = t.w.soroban_submit(r.clone(), q.clone()).await;
+        assert_eq!(code(got), "Argument", "{what}");
+        assert!(!t.store.late.load(SeqCst), "{what}: overtaken");
+        assert_eq!(out(), (1, 0), "{what}: nothing sent");
+        let item = t.store.get("sdk.state".into(), String::new()).await;
+        let v: Value = serde_json::from_slice(&item.unwrap().unwrap().bytes).unwrap();
+        let row = &v["ops"][0];
+        assert_eq!(
+            (&row["path"], &row["raw"]),
+            (&json!("self"), &json!("0x01"))
+        );
+        assert_eq!(
+            t.w.soroban_submit(r, q).await.unwrap(),
+            id,
+            "{what}: control"
+        );
+        let sent = if own { (1, 1) } else { (2, 0) };
+        assert_eq!(out(), sent, "{what}: control");
+    }
+}
+
 /// The Native column: a `Payment` of XLM from the payer's sequence + 1 at the inclusion fee under the cap, signed once, sent,
 /// followed to its ledger; a destination with no account, an amount of 0, no cap: refused before anything is signed.
 #[tokio::test(flavor = "multi_thread")]
@@ -1199,7 +1289,6 @@ async fn a_gateway_of_another_chain_takes_no_op() {
 /// Row `op` of `sdk.state` marked `imported`, as a profile import marks it (user-profiles spec §10.1; `scaas-profile`
 /// `export.rs` `mark_imported`).
 async fn mark_imported(t: &T, op: &str) {
-    use scaas_sdk::vault::{SecureStore, StorePolicy};
     let item = t
         .store
         .get("sdk.state".into(), String::new())

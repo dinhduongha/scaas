@@ -250,7 +250,8 @@ fn rc(code: i32) -> Result<(), Error> {
 }
 
 /// `Err(Memory)` for a relation whose prover the arena does not hold ([`c_fits`]): the core would stop the process.
-/// Every prove is held to the arena `pqz_prove_arena_bytes` names.
+/// Every prove is held to the arena `pqz_prove_arena_bytes` names, one of ops 18 and 19, the ops its formula was fitted to, with
+/// 5 % to spare. Here, under the core's lock: the global peak counts other tests' tables too.
 pub fn c_prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>, Error> {
     let room = c_prove_arena(op, stmt);
     if !c_fits(op, stmt) {
@@ -274,8 +275,13 @@ pub fn c_prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<
         );
         (code, pqz_arena_peak_bytes() - before)
     });
+    let spare = if matches!(op, crate::OP_TRANSFER_AUD2 | crate::OP_TRANSFER_TAX_AUD2) {
+        used / 20
+    } else {
+        0
+    };
     assert!(
-        room == 0 || used <= room,
+        room == 0 || used + spare <= room,
         "op {op}: the C prover used {used} B of the arena, computed {room} B"
     );
     rc(code)?;

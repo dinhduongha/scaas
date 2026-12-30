@@ -27,10 +27,10 @@ def load(task):
     return mod.MUTANTS
 
 
-TASKS = sorted(p.stem for p in DEFS.glob("*.py") if not p.stem.startswith("_"))
+TASKS = {t: load(t) for t in sorted(p.stem for p in DEFS.glob("*.py") if not p.stem.startswith("_"))}
 
 if __name__ == "__main__":
     task = os.environ.get("POOL_TASK", "")
     if task not in TASKS:
-        sys.exit(f"POOL_TASK must be one of {TASKS}")
-    main(task, load(task), prefix="2026-12-02-pqz-pool")
+        sys.exit(f"POOL_TASK must be one of {sorted(TASKS)}")
+    main(task, TASKS[task], prefix="2026-12-02-pqz-pool")

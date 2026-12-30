@@ -259,13 +259,33 @@ impl Row {
     /// has it, an own account a transaction went out from sent it, and a job once read `dead` stays so, whatever the copy says.
     fn become_copy(&mut self, copy: &Row) {
         let mut old = std::mem::replace(self, copy.clone());
-        if let (Some((_, true)), Some((_, dead))) = (old.attempt(), self.attempt()) {
-            *dead = true;
-        }
+        self.keep_dead(&mut old);
         let new = old.posted.into_iter().filter(|s| !copy.posted.contains(s));
         self.posted.extend(new);
         for (who, nonce) in old.tried.into_iter().flatten() {
             self.sent_by(who, nonce);
+        }
+    }
+
+    /// Keeps of `late`, a copy that goes another way than this row by now, what is true whichever way it went: that it landed, for on
+    /// Soroban a spent operation reads as another's once the row has a transaction of its own, and that its job read `dead`. Its
+    /// path and payer transaction stay. `Some`: news, whether it landed.
+    fn keep_facts(&mut self, late: &Row) -> Option<bool> {
+        let dead = self.keep_dead(&mut late.clone());
+        let landed = late.state == "landed" && self.state != "landed";
+        if landed {
+            (self.state, self.detail) = (late.state.clone(), late.detail.clone());
+            (self.landed, self.basis) = (late.landed.clone(), late.basis.clone());
+            self.ended_at = late.ended_at;
+        }
+        (landed || dead).then_some(landed)
+    }
+
+    /// Keeps that `other`, a copy of this row, saw its job read `dead`; whether that was news.
+    fn keep_dead(&mut self, other: &mut Row) -> bool {
+        match (other.attempt(), self.attempt()) {
+            (Some((_, true)), Some((_, dead))) => !std::mem::replace(dead, true),
+            _ => false,
         }
     }
 
@@ -308,9 +328,14 @@ impl Row {
         tried.is_empty() || read.is_some_and(past)
     }
 
-    /// Whether `now` is still at the point this copy was read at: its state, its attached verdict, its payer transaction.
+    /// Whether `now` is still at the point this copy was read at: its state, its attached verdict, its path and payer transaction.
     fn unmoved(&self, now: &Row) -> bool {
-        (&self.state, &self.verdict, &self.raw) == (&now.state, &now.verdict, &now.raw)
+        (&self.state, &self.verdict) == (&now.state, &now.verdict) && self.same_send(now)
+    }
+
+    /// Whether `self` and `now` go the same way: by one path, with one payer transaction or none.
+    fn same_send(&self, now: &Row) -> bool {
+        (&self.path, &self.raw) == (&now.path, &now.raw)
     }
 }
 
@@ -792,9 +817,17 @@ async fn among<T>(
 ///
 /// `row` may be a copy read before a request was made, and a state only goes forward: `false`, nothing written, where the stored
 /// row ended since and `row` did not, or landed and `row` says another end; a stored `sent` stays over a `signed` of the same transaction.
+/// Nor where the row has another path or payer transaction by now: a send or a poll that was on its way when the user sent the
+/// operation again would take the signed bytes and their nonce from it. Of such a copy [`Row::keep_facts`] is written.
 pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
+    put_over(sdk, row, row).await
+}
+
+/// [`put`] of a row whose path or payer transaction this call changed since it read it as `read`.
+pub(crate) async fn put_over(sdk: &Sdk, row: &Row, read: &Row) -> Result<bool, SdkError> {
     let done = among(sdk, row, |ops| {
         match ops.iter_mut().find(|r| r.op == row.op) {
+            Some(r) if !read.same_send(r) => return r.keep_facts(row),
             Some(r) if r.terminal() && !row.terminal() => return None,
             Some(r) if r.state == "landed" && row.state != "landed" => return None,
             Some(r) => {
@@ -806,9 +839,9 @@ pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
             }
             None => ops.push(row.clone()),
         }
-        Some(())
+        Some(true)
     });
-    Ok(done.await?.is_some())
+    Ok(done.await?.unwrap_or(false))
 }
 
 /// `row` in the place of the one stored, back in its states too: a test's.
