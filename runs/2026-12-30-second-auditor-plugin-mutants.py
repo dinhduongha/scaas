@@ -17,11 +17,14 @@ NM = "pqz-core/nethermind"
 PARAMS, PLUGIN = f"{NM}/Nethermind.Pqz/PqzChainSpecEngineParameters.cs", f"{NM}/Nethermind.Pqz/PqzPlugin.cs"
 PATCH, ADD, ROWS = (f"{NM}/chain/{f}.py" for f in ("patch-chainspec", "add-schedule", "provisional-rows"))
 CORPUS, CEIL = f"{NM}/corpus.py", f"{NM}/pool_ceilings.py"
-REBUILD = f"python3 -I {CORPUS} {NM}/bin/corpus.jsonl > /dev/null && "
+# a mutant of corpus.py writes a file of its own: the shared one stays what the next mutant's tests read
+OWN = f"{NM}/bin/corpus-mutant.jsonl"
 
 
-def nm(test):
+def nm(test, corpus=""):
     pool = f"PQZ_POOL_CORPUS=$PWD/{NM}/bin/corpus-pool.jsonl"
+    if corpus:
+        return f"python3 -I {CORPUS} {corpus} > /dev/null && PQZ_CORPUS=$PWD/{corpus} " + nm(test)
     return f"PQZ_TEST_FILTER='Name~{test}' {pool} scripts/capped {NM}/run-tests.sh"
 
 
@@ -112,7 +115,7 @@ TASKS = {
         (
             "a-split-form-as-an-honest-input",
             [(CORPUS, '("honest", "1") if r["precompile"] else ("split", "0")', '("honest", "1")')],
-            REBUILD + nm(AUD2),
+            nm(AUD2, corpus=OWN),
             f"  Failed {AUD2}",
         ),
         (
@@ -124,7 +127,7 @@ TASKS = {
     ],
 }
 PREPARE = {
-    "plugin": f"scripts/capped sh -c '{NM}/ref.sh && {REBUILD}python3 -I {CORPUS} --pool {NM}/bin/corpus-pool.jsonl' && "
+    "plugin": f"mkdir -p ~/.nuget/packages && scripts/capped sh -c '{NM}/ref.sh && python3 -I {CORPUS} {NM}/bin/corpus.jsonl && python3 -I {CORPUS} --pool {NM}/bin/corpus-pool.jsonl' && "
     "scripts/capped sh -c 'cd pqz-core/ffi && cargo build --release --locked --features fndsa-multi' && "
     f"scripts/capped sh -c 'cd {NM}/fault-hooks && cargo build --release --locked && mkdir -p ../bin/test-hooks && "
     "cp target/release/libpqz_ffi_fault_hooks.so ../bin/test-hooks/libpqz_ffi.so'"
