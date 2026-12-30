@@ -32,7 +32,7 @@ TASKS["Z9"] = [
         "key-of-the-opening-not-held",
         _d9("        if (ZetherTypes.UA.unwrap(ZetherTypes.toUA(yc)) != l.secondAuditorUA) return false;\n", ""),
         _each9,
-        "another key",
+        "a key made for another amount",
     ),
     (
         "a-key-source-of-today-read",
