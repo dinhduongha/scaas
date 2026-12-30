@@ -608,6 +608,55 @@ async fn an_offchain_step_one_is_accepted_shown_and_asked() {
     assert_eq!((w.sent(), tight.sent()), (n, 0));
 }
 
+/// CTR-PQZ-0037, PQP-0091: on a token with the opening, of its own key and of the shared one, step 1 is made: its step 2 fits, the holder
+/// is asked no word on an exposure, and it leaves with its verdict, the payer's own part and no opening for the pool's sink in it. Its
+/// own price is a row of the split relation: without one nothing is proved. What makes its step 2 under each key is `scaas-ua`'s
+/// `every_class_makes_both_steps`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_deposit_of_an_opening_token_has_its_step_two() {
+    let split = scaas_sdk::GasBase {
+        variant: Some("op1=pqzl-split,U=0,delivery=empty,step=0,path=offchain".into()),
+        ..passed()
+    };
+    let words = Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let ua = words.ua_key(KIND, 0, 1).unwrap().ua().unwrap();
+    for (own, priced) in [(false, true), (true, true), (true, false)] {
+        let row = priced.then(|| split.clone());
+        let w = World::new(1, |c| c.gas.base.extend(row)).await;
+        own_key(&w);
+        opening_token(&w.c, own);
+        let k = opening_key(&words, 1, own);
+        opening_record(&w.c, own, &ua, (&k.pk(), &k.open_kem_pk()), 0xb0);
+        one_shield(&w.c, &ua, 250);
+        let (_w, k) = verifier_key(7);
+        let url = serve(w.c.clone()).await;
+        w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+        let api = w.s.confidential();
+        let two = api
+            .pqz_anon_availability("local".into(), TOKEN.into())
+            .await;
+        assert!(two.unwrap().available, "own {own}: its step 2");
+        let p = w.prepare(w.deposit(None)).await;
+        if !priced {
+            assert_eq!(code(p), "GasUnquoted");
+            continue;
+        }
+        let p = p.unwrap();
+        assert_eq!(shows(&p, "exposure.tokenKey"), None);
+        let learns = shows(&p, "verifier.learns").unwrap();
+        assert!(learns.contains("learn no amount or opening"), "{learns}");
+        let (op, _, _) = w.send(p).await;
+        let epoch = &op["args"]["pqz_verdict"]["pqzVerifierEpoch"];
+        assert_eq!(epoch.as_u64(), Some(EPOCH), "{op}");
+        let a = &op["args"]["args"];
+        assert_eq!(a["toUA"], hx(&scaas_ua::pqz_pool_sink()));
+        assert!(a["uFrom"].as_str().unwrap().len() > 1_000, "own {own}");
+        for k in ["openingTo", "openingAuditor"] {
+            assert_eq!(a[k]["mlkemCt"], "0x", "{k}");
+        }
+    }
+}
+
 /// OPL-0005: a hidden deposit debits the account on its UA's lane, so it holds and is held as a debit is, on another batch too, by
 /// the lane's nonce: until the final block, whose words the next is proved over, has it. Both ways, a deposit and an unshield.
 #[tokio::test(flavor = "multi_thread")]

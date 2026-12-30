@@ -737,7 +737,11 @@ async fn deposit_group(
     if delivery_hash(&delivery)?.is_some() != r.payee.is_some() {
         return Err(SdkError::Argument);
     }
-    let (y, ()) = ready(at, r, by, |t| Ok((pk.clone(), of_group(t)?))).await?;
+    let own = OwnPk {
+        pk: pk.clone(),
+        open_kem: vec![],
+    };
+    let (y, ()) = ready(at, r, by, |t| Ok((own, of_group(t)?))).await?;
     let (to, domain) = (
         payee_of(r.confirmed.as_ref())?,
         domain(&y.t.token, y.at.chain_id),
@@ -798,6 +802,7 @@ async fn deposit_group(
         memo: g.memo.clone(),
         commitment: g.commitment.clone(),
         delivery,
+        opening: None,
         auth: none,
     };
     let (p, e) = assemble(y, r, o, more)?;
@@ -845,8 +850,7 @@ impl super::super::Confidential {
     /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is sent on a refusal, and nothing is proved or signed
     /// but on `AnonPayeeDepositUnfit`, `AnonBlockTooSmall` and `GasAboveTxCap`, which look at the call as it is assembled:
     /// `SignerPathUnconfigured` (an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for),
-    /// `AnonDepositUnavailable` (its step 2 would not fit, could not be priced, or is a token's with the opening, which this build does
-    /// not make yet), `TokenKeyExposureNotAccepted` (a token whose verifier can recover the depositor's key of it, without the holder's word
+    /// `AnonDepositUnavailable` (its step 2 would not fit, or could not be priced), `TokenKeyExposureNotAccepted` (a token whose verifier can recover the depositor's key of it, without the holder's word
     /// on this token and chain: none of the holder's words read), `SubmitPathNone` (nothing takes its step 1 or its step 2: no gateway, and no own account
     /// chosen for it by `own_steps`), `ConfirmationMissing` (`own_link` does not name that account: nothing read),
     /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, those of [`Self::pqz_anon_payee_terms`], and a debit's own. An `msig`'s, each of its

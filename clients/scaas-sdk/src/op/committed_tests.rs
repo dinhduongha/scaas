@@ -706,7 +706,7 @@ async fn a_verdict_after_the_refusal_is_used() {
 
 /// A moved statement holds nothing for ever: past the operation's own `validUntil` at a final block its row is `Expired` as any other's,
 /// its lane and its account are free, and the same burn starts anew on the same nonce. So does step 1 of a pool's hidden deposit, the
-/// debit of the same facts: no build makes it on an `OFFCHAIN` token yet, so its row is written here.
+/// debit of the same facts; its row alone is written here, no proof.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_moved_operation_ends_and_starts_anew() {
     use crate::confidential::hold;

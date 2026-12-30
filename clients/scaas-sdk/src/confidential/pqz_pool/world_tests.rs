@@ -1237,12 +1237,19 @@ impl World {
     }
     /// The own-key token of [`World::audited`] has the opening too.
     pub(super) fn opens(&self) {
+        self.opening(1);
+    }
+    fn opening(&self, on: u8) {
         let (slot, byte, _) = crate::confidential::verdict::slot_of("pqzOpening");
         let mut c = self.node.c.lock().unwrap();
         let at = (low(TOKEN), hex::encode_prefixed(slot));
         let mut w: W = hex::decode(&c.storage[&at]).unwrap().try_into().unwrap();
-        w[31 - byte] = 1;
+        w[31 - byte] = on;
         c.storage.insert(at, hex::encode_prefixed(w));
+    }
+    /// It has none, as before [`World::opens`].
+    pub(super) fn closes(&self) {
+        self.opening(0);
     }
     /// The token's auditor is `ua` from here on: the next epoch, the earlier one's kept under its own.
     pub(super) fn audited_next(&mut self, ua: W) {
