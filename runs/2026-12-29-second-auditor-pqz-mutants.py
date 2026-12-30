@@ -539,7 +539,7 @@ TASKS["P5"] = [
             )
         ],
         ffi("tax_second_auditor_check"),
-        "O_a junk",
+        "the copy of the tax leg",
     ),
     (
         "the-state-copy-left-out-of-c-check",
@@ -557,7 +557,7 @@ TASKS["P5"] = [
         "c-own-opening-not-compared-taxed",
         [(TAX, "            d.filter(|_| opening)", "            d.filter(|_| opening || true)")],
         ffi("tax_second_auditor_check"),
-        "O_c under other coins",
+        "O_c junk",
     ),
     (
         "built-kek-label",
