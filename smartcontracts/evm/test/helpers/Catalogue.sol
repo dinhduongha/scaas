@@ -230,7 +230,7 @@ function pinned(IFactoryToken.Env memory e, IOpenFactory.TokenKind kind) view re
 
 /// @notice A copy of `e`'s head and arrays' references (the release helpers then replace `libs` / `libCodeHashes` on the copy,
 ///         never on the caller's struct: pqz-pool L2 Task 7 found a setUp reusing one env for four kinds whose fourth release
-///         carried the three before's modules, 35 libraries > `MAX_LIBS`).
+///         carried the three before's modules, 35 libraries > `MAX_LIBS`, 32 then).
 function envCopy(IFactoryToken.Env memory e) pure returns (IFactoryToken.Env memory) {
     return IFactoryToken.Env(e.registry, e.smartKeyAccountImpl, e.hedera, e.deps, e.params, e.libs, e.libCodeHashes);
 }

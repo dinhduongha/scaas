@@ -31,6 +31,7 @@ import {PqzKeyVerifierStandIn} from "../../governance/GovDeploy.t.sol";
 import {UACall} from "../../ua/UACall.sol";
 import {ZUID} from "../../zether/helpers/ZetherFixture.sol";
 import {PqzRegFixture} from "../../as/confidential/PqzRegFixture.sol";
+import {WrappedPqzRegulatedToken} from "../../../src/regulated/WrappedPqzRegulatedToken.sol";
 import {PqzPoolFixture} from "./PqzPoolFixture.sol";
 import {PqzPoolPrecompile, PqzPoolPrecompileKit} from "./PqzPoolPrecompile.sol";
 import {PqzPoolPins} from "./PqzPoolPins.sol";
@@ -770,6 +771,42 @@ contract PqzPoolReleaseFitTest is PqzRegFixture, PqzPoolPrecompileKit, PqzPoolPi
             Fig memory f = Fig(regular, regular - 15_000 - _cdGas(cd), state, cd.length, _cdGas(cd));
             assertGt(f.tx, 15_000 + 64 * f.len, "standard-bound: the execution is the transaction's");
             _pins(string.concat("pqz_pool_createToken_fresh_k", vm.toString(uint256(ks[i]))), f);
+        }
+    }
+}
+
+/// @notice A release on an env that fills `OpenFactory.MAX_LIBS` (48): each deploy of the domain reads the two slots and the code of
+///         every library. The kind with the largest release, 13, on its own closure and on that closure filled to the bound
+///         with other contracts: both transactions pay the calldata floor of the init code (64 a byte), above their
+///         execution, so a full env adds nothing. The default build, whose face is larger than the release build's. UNAUDITED.
+contract PqzReleaseFullEnvTest is PqzRegFixture {
+    function _isWrapped() internal pure override returns (bool) {
+        return true;
+    }
+
+    function test_deploy_onAFullEnv() public {
+        IOpenFactory.TokenKind k = IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
+        (address[] memory ms, bytes memory args) = deployKindModules(uint8(k), address(factory), regArgs());
+        IFactoryToken.Env memory e = withModules(pinned(_penv(), k), ms);
+        uint256 own = e.libs.length;
+        bytes32 u = EnvKit.uidOf(address(factory));
+        bytes memory code = type(WrappedPqzRegulatedToken).creationCode;
+        for (uint16 v = 11; v < 13; ++v) {
+            if (v == 12) {
+                address[] memory more_ = new address[](48 - own);
+                for (uint256 i; i < more_.length; ++i) {
+                    more_[i] = address(new LineReg(address(0), false, i));
+                }
+                e = withModules(e, more_);
+            }
+            vm.prank(registrar);
+            factory.publishTokenEnv(k, v, u, e);
+            vm.prank(registrar);
+            factory.deployTokenImplementation(k, v, v, code, args, u);
+            Vm.Gas memory g = vm.lastCallGas();
+            console.log("deploy of kind 13, libraries / regular / state", e.libs.length, g.gasTotalUsed);
+            console.log(uint256(int256(g.gasStateUsed)));
+            assertLe(g.gasTotalUsed, 1 << 24, "regular within 2^24 (EIP-7825)");
         }
     }
 }
