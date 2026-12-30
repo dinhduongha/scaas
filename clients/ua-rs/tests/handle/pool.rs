@@ -20,7 +20,6 @@ use scaas_ua::facade::pqz_pool::{
 use scaas_ua::wallet::PqzHeldOpening;
 use serde_json::json;
 
-
 const CU: Word = [0xC5; 32];
 const T1: [u8; 20] = [0xa1; 20];
 const T2: [u8; 20] = [0xa2; 20];
@@ -507,11 +506,7 @@ fn another_keys_token_is_refused_before_a_use() {
             let before = counted(k);
             let mut a = w.ask(c, None);
             a.accept = Some(&ACCEPT);
-            assert_eq!(
-                w.step1(c, k, &a).err(),
-                Some(want),
-                "{what}: step 1"
-            );
+            assert_eq!(w.step1(c, k, &a).err(), Some(want), "{what}: step 1");
             let e = w.step2(c, k, &d.commitment, &credit).err();
             assert_eq!(e, Some(want), "{what}: step 2");
             let e = hidden_deposit_amount(&d.stmt, k.get()).err();
