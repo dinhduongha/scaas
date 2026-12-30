@@ -94,13 +94,12 @@ PROVISIONAL_NAME = "PQ_PROVISIONAL_ROW"
 def provisional(where, schedules):
     """the refusal of the first row marked `provisional` (provisional-rows.py: a price nobody measured), or None. Only a
     reset of the SCaaS testnet (chain id 22779) takes such a row; the plugin itself starts on it and warns"""
-    for s in schedules or []:
-        for r in s.get("pqz") or []:
-            if "provisional" in r:
-                return (
-                    f"{PROVISIONAL_NAME} {where} schedule {s.get('timestamp')}: op {r.get('op')} id {str(r.get('id'))[:10]} stmtLen"
-                    f" {r.get('stmtLen')}: no measured price; only --testnet-reset of chain {TESTNET} takes it"
-                )
+    for s, r in ((s, r) for s in schedules or [] for r in s.get("pqz") or []):
+        if "provisional" in r:
+            return (
+                f"{PROVISIONAL_NAME} {where} schedule {s.get('timestamp')}: op {r.get('op')} id {str(r.get('id'))[:10]} stmtLen"
+                f" {r.get('stmtLen')}: no measured price; only --testnet-reset of chain {TESTNET} takes it"
+            )
     return None
 
 
