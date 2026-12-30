@@ -1354,8 +1354,10 @@ SPECIFIED, UNAUDITED). A pending slot and the account's reference hold a blob's 
 eight payees with both auditors (form 1, `M = 8`, `A = 1`) passes both at three sets; as first specified `_debit`
 would cut the offset and `_credit` would write into the neighbouring field, with no revert.
 
-- **The bound, one at every set and chain:** `PQZ_BLOB_MAX = 65,535` B of data in one blob. Every offset inside such
-  a blob fits its 16 bits, and with the store's leading byte the code is 65,536 B, the code limit of EIP-7954. It is
+- **The bound, one at every set and chain:** `PQZ_BLOB_MAX = 65,534` B of data in one blob: the most the built
+  `SSTORE2.write` stores (it pushes the length plus one in two bytes and refuses more with `SSTORE2WriteFailed`).
+  Every offset inside such a blob fits its 16 bits, and with the store's leading byte the code is at most 65,535 B,
+  under the 65,536 B code limit of EIP-7954. It is
   a constant of the contract and no value of a set.
 - **When a payment splits:** by its length alone. A transfer with C whose one-blob form (SAU-0038, form 1) is longer
   than `PQZ_BLOB_MAX` is stored in two blobs; one that fits is stored in one, as specified. No set's name and no
@@ -1406,7 +1408,8 @@ would cut the offset and `_credit` would write into the neighbouring field, with
     for a split entry as for one blob. The SDK, `ua-rs` and every binding read by these rules; a build that does not
     know `split` refuses the entry by its meta word, before any secret.
 - **The general guard.** `_credit`, `_debit` and the pool's equals revert by name, before any write, on an offset
-  above 65,535; every writer of a blob reverts by name on data above `PQZ_BLOB_MAX`. No built form reaches either,
+  above 65,535 (controller call 2026-12-30: in the built functions). A blob above `PQZ_BLOB_MAX` is
+  refused by the built `SSTORE2.write` itself, before anything is stored: no new code. No built form reaches either,
   so no built behaviour changes; a gas pin of a built entry that moves by the comparison is the one exception to
   [SAU-0080](#SAU-0080) row 1, named old → new in the commit, per set.
 
@@ -1417,8 +1420,8 @@ byte flips it); no group in two blobs; `keccak256(R2)` from the two blobs equals
 one blob fetched (a recorder); a slot's blob that the entry does not name is refused before any secret; a reader
 handed `split` 0 for a split entry refuses; a wallet restored from its seed reads a split payment as sender and as
 payee; every built vector and built blob byte-identical; the guard: an offset of 65,536 into `_credit`, into
-`_debit` and into each pool equal, and a blob of 65,536 B, each reverting by its name with nothing written (the
-controls: 65,535). *Mutants:* the offset check removed in each of the four places; the split point inside a group;
+`_debit` and into each pool equal, each reverting by its name with nothing written (the controls: 65,535); a blob
+of 65,535 B refused `SSTORE2WriteFailed` with nothing written (the control: 65,534 lands). *Mutants:* the offset check removed in each of the four places; the split point inside a group;
 the second pointer not written; `split` read from a length; `v_f` put into `other`.
 
 <a id="SAU-0040"></a>**SAU-0040 — C's reader acts only on a ciphertext that cannot ask a question about its key.** C's

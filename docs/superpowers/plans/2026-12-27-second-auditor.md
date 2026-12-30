@@ -671,7 +671,7 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
 
 - [ ] **Added 2026-12-30 ([SAU-0078](../specs/2026-12-27-second-auditor.md#SAU-0078)).** P9: the bound as one
   contract constant; a transfer with C longer than it stored in two blobs at a group boundary, the second pointer
-  and the `split` bit written only then; the guard in `_credit`, `_debit`, the pool's equals and every blob writer;
+  and the `split` bit written only then; the offset guard in `_credit`, `_debit` and the pool's equals (a blob over the bound is the built `SSTORE2.write`'s refusal, no new code);
   the views for a split entry; the layout pin's new rows; the gas rows of the split form and any built pin the guard
   moves, old → new per set. P13 and P14: the readers, the recovery and the restore of a split payment. Tests and
   mutants: SAU-0078's, each negative beside its control.
