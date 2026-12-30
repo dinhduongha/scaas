@@ -3,7 +3,7 @@
 
 ST = f"{PC}/stmt/src/pool.rs"
 _FP = f"{PC}/ffi/src/pool.rs"
-_SERVES = "    if op == OP_POOL_NOTE_OUT_TAX {\n        is_pool_tax_id(id)"
+_SERVES = "        OP_POOL_NOTE_OUT_TAX => is_pool_tax_id(id)"
 _LEN = "    if b.len() != stmt_len(n, f) {"
 _ROWS = ffi("pool_precompile", "pool_tax_rows")
 
@@ -11,7 +11,7 @@ TASKS["PA6"] = [
     ("op-17-under-a-pool-id", [(ST, _SERVES, _SERVES + " || is_pool_id(id)")], _ROWS, "a pool id, mds"),
     (
         "other-ops-under-a-tax-pool-id",
-        [(ST, "    } else {\n        is_pool_id(id)", "    } else {\n        is_pool_id(id) || is_pool_tax_id(id)")],
+        [(ST, "        _ => is_pool_id(id)", "        _ => is_pool_id(id) || is_pool_tax_id(id)")],
         _ROWS,
         "under the tax pool id, mds",
     ),

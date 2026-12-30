@@ -40,7 +40,7 @@ MUTANTS = [
     ),
     (
         "rv8-auditor-leg-unchecked",
-        [(RF, "                (Some(a), Some(b)) => len(a, b),\n                (None, None) => true,\n                _ => false,", "                (Some(a), Some(b)) => len(a, b),\n                _ => true,")],
+        [(RF, "            && opt(&a.e2_a, &b.e2_a)", "            && (a.e2_a.is_none() || b.e2_a.is_none() || opt(&a.e2_a, &b.e2_a))")],
         T,
         "U1 without the auditor leg's e2",
     ),

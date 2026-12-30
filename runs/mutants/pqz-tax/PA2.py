@@ -41,8 +41,8 @@ TASKS["PA2"] = [
         [
             (
                 POOL,
-                "        is_pool_tax_id(id)\n    } else {",
-                "        is_pool_tax_id(id) || is_pool_id(id)\n    } else {",
+                "        OP_POOL_NOTE_OUT_TAX => is_pool_tax_id(id),",
+                "        OP_POOL_NOTE_OUT_TAX => is_pool_tax_id(id) || is_pool_id(id),",
             )
         ],
         sp("pool_tax_id_serves_only_tax"),
@@ -53,8 +53,8 @@ TASKS["PA2"] = [
         [
             (
                 POOL,
-                "    } else {\n        is_pool_id(id)\n",
-                "    } else {\n        is_pool_tax_id(id) || is_pool_id(id)\n",
+                "        _ => is_pool_id(id),",
+                "        _ => is_pool_tax_id(id) || is_pool_id(id),",
             )
         ],
         sp("pool_tax_id_serves_only_tax"),
@@ -62,7 +62,7 @@ TASKS["PA2"] = [
     ),
     (
         "groups-left-out-of-the-length",
-        [(POOL, "nv * (legs + a + groups)", "nv * (legs + a + groups * 0 + 1)")],
+        [(POOL, "nv * (legs + a + c + g.len())", "nv * (legs + a + c + g.len() * 0 + 1)")],
         sp("pool_tax_len"),
         "pool_tax_len",
     ),
