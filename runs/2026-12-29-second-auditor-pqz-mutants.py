@@ -642,6 +642,12 @@ TASKS["P5"] += [
     ),
 ]
 
+# what a fresh CI runner lacks (runs/mutants_lib.py --prepare, .github/workflows/mutants.yml installs the core group alone):
+# test_gen_set.py runs make.sh over the LaZer and estimator checkouts' pins; its docker and capped are stubs
+PREPARE = {
+    t: "scripts/vendor.sh install kat research" for t, ms in TASKS.items() if any("test_gen_set.py" in m[2] for m in ms)
+}
+
 if __name__ == "__main__":
     task = os.environ.get("AUD2_TASK", "")
     if task not in TASKS:
