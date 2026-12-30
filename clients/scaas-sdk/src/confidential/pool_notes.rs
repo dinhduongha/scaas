@@ -2304,7 +2304,7 @@ async fn attempt<H: Door>(
             } else {
                 p.spends
                     .get((i - passed) as usize)
-                    .map(|s| [s.nf, s.record, s.w_memo])
+                    .map(SpendRow::words)
             }
             .ok_or(SdkError::Internal)?;
             let Some((root, _)) = st.open.get(&rec[0]).copied().filter(|(_, f)| *f <= i) else {
@@ -2326,10 +2326,10 @@ async fn attempt<H: Door>(
                 .collect();
             // a taxed payment's records are the pages' alone: below the checkpoint only its three words are kept, and none is read
             // for a note found late (ZPX-0012)
-            let of = i.checked_sub(passed).and_then(|i| p.spends.get(i as usize));
-            let of = of.map(|s| paid_words(s, location)).transpose();
+            let row = i.checked_sub(passed).and_then(|i| p.spends.get(i as usize));
+            let of = row.map(|s| paid_words(s, location)).transpose();
             let moved = of.map(Option::flatten).and_then(|of| {
-                let spend = Some((&rec, of.as_ref()));
+                let spend = Some((&rec, row, of.as_ref()));
                 advance(*h, &p, &versions, last, &words, spend, &text)
             });
             match moved {
@@ -2395,7 +2395,7 @@ async fn attempt<H: Door>(
             .or(last);
         kept.leaves.extend_from_slice(&p.leaves);
         kept.spends
-            .extend(p.spends.iter().map(|s| [s.nf, s.record, s.w_memo]));
+            .extend(p.spends.iter().map(SpendRow::words));
         // those read again behind the cursor (another `assocEpoch`) are kept already
         let behind = (kept.deposits.len() as u64).saturating_sub(p.deposit_from) as usize;
         let new = p.deposits.iter().skip(behind);

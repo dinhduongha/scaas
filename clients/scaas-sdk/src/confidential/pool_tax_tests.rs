@@ -873,7 +873,7 @@ async fn zpool_tax_credited_to_the_seller() {
     assert!(all.credits[0].from == from);
 }
 
-/// SAU-0036: the two payouts with a second auditor are spends as any other. The payer's line goes on past them, the payee's and the
+/// SAU-0033, SAU-0039: the two payouts with a second auditor are spends as any other. The payer's line goes on past them, the payee's and the
 /// tax account's credits are theirs, the state's auditor reads what it has a copy of and every other spend beside them; the same
 /// pages without them are read before (the control). A kind no entry writes still fails the read for every reader: what is not
 /// known cannot be left out of a balance.

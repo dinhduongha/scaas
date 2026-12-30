@@ -115,7 +115,7 @@ pub(crate) const HIDDEN: u8 = 1;
 const KIND_CREDIT: u8 = 3;
 /// A taxed payment's, its credits in `poolTaxCredits[nf]` and its terms in `poolTaxRecords[nf]` (ZPX-0012).
 pub(crate) const KIND_TAX: u8 = 4;
-/// The same two with a second auditor (SAU-0036), in `poolCreditsSecondAuditor[nf]` and in `poolTaxCreditsSecondAuditor[nf]` with
+/// The same two with a second auditor (SAU-0033, SAU-0039), in `poolCreditsSecondAuditor[nf]` and in `poolTaxCreditsSecondAuditor[nf]` with
 /// `poolTaxRecordsSecondAuditor[nf]`. No entry of the releases below writes a kind after them.
 const KIND_CREDIT_SECOND: u8 = 5;
 const KIND_TAX_SECOND: u8 = 6;
@@ -1569,6 +1569,11 @@ pub(crate) struct SpendRow {
 }
 
 impl SpendRow {
+    /// The three words of its spend record.
+    pub(crate) fn words(&self) -> [W; 3] {
+        [self.nf, self.record, self.w_memo]
+    }
+
     /// The two words in its words request `v`.
     pub(super) fn set_second(&self, v: &mut serde_json::Value) -> Result<(), SdkError> {
         set_second(v, self.second.as_ref().ok_or(SdkError::Internal)?)
