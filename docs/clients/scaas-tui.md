@@ -177,7 +177,8 @@ UNAUDITED: `caps_lower_only`, `quote_shown_whole`, `settings_shown`). The SDK's 
 `max_cost`) are compiled defaults per chain profile; the TUI's config may lower each, never raise it, and never takes one from an endpoint. The
 quote shows the caps that apply beside the quoted values; above them the SDK refuses (`FeeAboveCap`; a gas cap `GasAboveTxCap`). With user profiles
 ([CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011); SPECIFIED, its code written on branch `scaas-tui` and not yet built): the open user profile's
-settings lower the caps too, beside `tui.toml`, the lower in force; the settings screen shows the caps of the open `Sdk`.
+settings lower the caps too, beside `tui.toml`, the lower in force; the settings screen shows the caps of the open `Sdk`. The idle
+lock and the clipboard of the two homes: [the user-profile paragraph](#tui-user-profile).
 
 <a id="CLI-TUI-0006"></a>**CLI-TUI-0006** — **The user may add named endpoints; the TUI discovers none and shows no full URL** (follows
 [ARCH-POS-0015](../decisions/ARCH-POS-0015.md); the no-discovery narrowing is a proposal, owner may override; BUILT except the health
@@ -247,8 +248,10 @@ key in the vault.
 2026-11-24, spec Q-T6; BUILT, UNAUDITED: `secret_never_copied` and the compile-fail test of `vm::Public`; the operation id is copied,
 not the digest, [decisions.md](../decisions.md) §42 under CLI-TUI-0014). Off by default. When turned on in the config, a key copies one
 public value (a UA id, an address, an operation's digest) by OSC 52; no other value can be copied. With user profiles
-([CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016); SPECIFIED, its code written on branch `scaas-tui` and not yet built): the opt-in of a protected
-user profile's settings turns it on too, and a value the TUI copied is cleared when the user profile locks or switches and at the exit.
+([CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016); SPECIFIED, its code written on branch `scaas-tui` and not yet built): a protected
+user profile's sealed settings alone turn it on and `tui.toml`'s line is not taken beside one; beside an unprotected user profile
+`tui.toml` decides and the user profile's word is not taken (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, its code on branch `scaas-tui` not yet changed to it, UNAUDITED; [the user-profile paragraph](#tui-user-profile)). A value
+the TUI copied is cleared when the user profile locks or switches and at the exit.
 
 <a id="CLI-TUI-0015"></a>**CLI-TUI-0015** — **A seed's words are revealed only after the user types `reveal`, with a warning where the
 screen may be recorded** (owner 2026-11-24, spec Q-T7; BUILT except the alternate screen's confirmation on xterm, VTE and GNU `screen`
@@ -301,18 +304,55 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   Actions: scroll. No URL in the model.
 - **Settings** (`vm/settings.rs`; CLI-TUI-0012). Read only: idle lock, look (colour, ASCII), key map, clipboard, default profile, each
   cap in force beside the build's ("lowered").
+<a id="tui-user-profile"></a>
 - **User profile** (`user_profile.rs` in `src/`, `src/vm`, `src/app` and `src/ui`; every build; plan T15; CLI-UPR-0002,
-  CLI-UPR-0010, CLI-UPR-0016, CLI-UPR-0029; SPECIFIED, its code written on branch `scaas-tui` and not yet built, UNAUDITED). The start shows
+  CLI-UPR-0010, CLI-UPR-0016, CLI-UPR-0029; SPECIFIED, its code written on branch `scaas-tui` and not yet built, UNAUDITED; the six
+  points marked "2026-12-30" below are controller calls of that day, owner: no, the owner may override, and this paragraph is their one
+  place: the register's entries link here). The start shows
   a picker: `--profile <name>` picks a visible user profile, `--profile-hidden` asks a hidden one's name and passphrase in two secret
   fields, with neither the one visible user profile opens, else the user chooses. A name no user profile has is `ProfileUnknown`, two with
   it `ProfileNameTaken`, and neither asks a passphrase. The frame shows the visible name or "Hidden profile", never a hidden name. The SDK
-  holds every rule: the crate calls `user_profile` and has no profile code of its own. A user profile without a passphrase asks for one
-  before its first secret; a migrated one shows its seeds and is sealed first. The action `profile` (key `U`) on every screen waits for the
-  signed operations as a quit does, then locks the user profile and returns to the picker with a new `App` and new channels, so no view
-  model and no late answer of the locked one is kept. The chat core's store is the user profile's sealed part `pqchat`; the Matrix client's
-  store is its Matrix store, a directory a UA under its one sealed key, and that client's close is registered with the user profile's lock.
-  An unprotected user profile has no chat. Tests: `tests/user_profile.rs`, `tests/pty.rs` `user_profile_pty`; mutants: the list
-  `profile`.
+  holds every rule: the crate calls `user_profile` and has no profile code of its own. The action `profile` (key `U`) on every screen
+  waits for the signed operations as a quit does, then locks the user profile and returns to the picker with a new `App` and new
+  channels, so no view model and no late answer of the locked one is kept.
+  - **One root, one move** (2026-12-30; [CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011)). The TUI's root is the CLI's. The SDK moves the older
+    single keystore and the CLI's overlay into "default" once. A user profile without a passphrase asks for one before its first
+    secret. A migrated one first shows the seeds being moved, by count and label; the user confirms that count
+    (the rule's `ConfirmMigratedSeeds`), and only then is the passphrase set that seals them. Typing the passphrase is not the confirm.
+  - **Chat lives in the user profile** (2026-12-30; [CLI-UPR-0029](../decisions/CLI-UPR-0029.md#CLI-UPR-0029),
+    [CLI-UPR-0022](scaas-sdk.md#CLI-UPR-0022)). The chat core's store is the user profile's sealed part `pqchat`, so an accepted
+    session is accepted after a restart. The Matrix client's store is the user profile's Matrix store (`matrix_store()`), a directory a
+    UA under its one sealed key, and that client's close is registered with the user profile's lock (`on_lock`). An unprotected user
+    profile has no chat: both are sealed only. The idle lock locks the seeds, not the user profile (owner 2026-11-27, Q-UP6), so past
+    the idle deadline the Matrix client and the part `pqchat` stay open and received messages are still read and drawn; every
+    signature waits for the seed. Before T15 the store key opened only with the seed, so this is a change, stated here.
+  - **The older Matrix data** (2026-12-30). Until T15 each UA's Matrix store lay in `tui-matrix/<UA>/` under the data directory, under
+    a key that opens with the seed, not with the user profile. It is never read and never moved: the user signs in again. It is not
+    left unsaid either: the directory's name is a UA in clear, outside every sealed part, and stays so when the user profile is
+    later hidden; and the device of that older login stays signed in at the homeserver. At the first start with a user profile that
+    finds the directory, the TUI names it, says both facts, and removes it only on the user's yes. A no leaves it, and the settings
+    screen keeps the line and the offer. Nothing is removed without the yes, and nothing outside `tui-matrix/`.
+  - **Settings of two homes** (2026-12-30; [CLI-TUI-0012](#CLI-TUI-0012), [CLI-TUI-0014](#CLI-TUI-0014),
+    [CLI-UPR-0026](scaas-sdk.md#CLI-UPR-0026)). `tui.toml` stays, and beside a protected user profile it only strengthens. Caps: the lower
+    of the two is in force. Idle lock: the shorter of the two; where the user profile's settings name none, `tui.toml`'s holds up to
+    the build's default and no longer (`tui.toml` never turns it off: `IdleZero`). Clipboard: a protected user profile's sealed
+    settings alone turn it on, and `tui.toml`'s `clipboard` is not taken beside one (its "off" is its default and cannot be told from
+    silence, so it is no veto either). Why: turning the clipboard on and lengthening the idle lock each need the user profile's
+    passphrase typed (CLI-UPR-0026), `tui.toml` is a plain file, and one file an OS account holds would otherwise decide for every
+    user profile, a hidden one included. Beside an unprotected user profile `tui.toml` holds as before T15 and the user profile's
+    clipboard word is not taken (its settings are a plain file too). The chain profile a session starts on is the user profile's.
+  - **Several hidden matches** (2026-12-30; [CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016)). `ProfileHiddenAmbiguous` is shown by its
+    code and nothing is opened: never a silent pick. The TUI does not yet draw the choice the SDK gives (`hidden_matches`,
+    `open_hidden_match`; owner 2026-11-28); until it does, the screen names the CLI's `profile hidden-matches` as the way.
+  - **Tests** (required properties; the build names them). `tui.toml` with the clipboard on beside a protected user profile whose
+    settings are silent: the copy key is not bound (control: the user profile's settings on, it is bound; an unprotected user profile
+    with `tui.toml` on, it is bound). `tui.toml` with an idle lock longer than the default beside a protected user profile that names
+    none: the default is in force (control: a shorter one in either home is in force). A migrated "default" whose seeds were not
+    confirmed is not sealed (`ConfirmationMissing`, nothing written). The older Matrix directory is still there after a no and gone
+    after a yes, and no file of it is opened in either case. Past the idle deadline a received message is drawn and a send asks for
+    the seed. Mutants: the clipboard taken from either home; the idle lock taken from `tui.toml` unbounded; the directory removed
+    without the yes; the confirm skipped. Built so far: `tests/user_profile.rs`, `tests/pty.rs` `user_profile_pty`; mutants: the
+    list `profile`.
 - **Vault** (`vm/vault.rs`, `View::Vault`; feature `pqvault`, plan T14 part A; CLI-PQV-0004, CLI-PQV-0008, CLI-PQV-0011). A view of a UA
   account row. Model `Vault`: account, seed, key, chain, the instance (`At`: chain, chain id, contract, from the catalogue or
   `tui.toml`), the rows (`Row`: vault id, chain, creator, admins, members with their key ids, pending, verified, passphrase, admin),
