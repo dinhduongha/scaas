@@ -998,15 +998,23 @@ pub fn prove_transfer<C: ZCurve, R: RngCore + CryptoRng>(
 
 /// `1 ≤ M ≤ MAX_RECIPIENTS` recipients per transfer.
 pub const MAX_RECIPIENTS: usize = 16;
-/// EIP-7825: 2^24. Under Amsterdam (EIP-8037, every chain after its Glamsterdam fork, owner 2026-10-21) it caps a
+/// EIP-7825's cap, 2^24: one chain's figure, not the contract's. A build takes its chain's own ([`prove_transfer_multi_ua`]'s
+/// `tx_gas_cap`, `None` on a chain without one); this is what a caller gives that names none. Under Amsterdam (EIP-8037, every chain after its Glamsterdam fork, owner 2026-10-21) it caps a
 /// transaction's REGULAR gas (intrinsic, calldata floor, execution); state gas (new slots 97,920 each) comes on top, so
 /// the transaction's gas LIMIT is larger and comes from `eth_estimateGas`, never from this table: the largest admitted
 /// cells need up to 60.7 M in total (BLS12-381, 2026-12-28: bundle with the auditor, M = 14, relayed: 15.8 M regular + 44.9 M
 /// state; `ZetherGasLimit` `test_edge_*` settles them at `2^24 + 60 M`).
 pub const TX_GAS_CAP: u64 = 16_777_216;
-/// Headroom the prover keeps under [`TX_GAS_CAP`]: 1 % (167,772 gas) for bytecode, calldata and state drift; the
+/// Headroom the prover keeps under a chain's cap: 1 % (167,772 gas at 2^24) for bytecode, calldata and state drift; the
 /// measured limits are already the dear case (cold accounts, every account's first credit).
-pub const GAS_MARGIN: u64 = TX_GAS_CAP / 100;
+pub const fn gas_margin(cap: u64) -> u64 {
+    cap / 100
+}
+
+/// Whether `gas` fits a chain's cap less [`gas_margin`]; a chain without a cap takes any.
+pub(crate) fn fits_cap(gas: u64, tx_gas_cap: Option<u64>) -> bool {
+    tx_gas_cap.is_none_or(|cap| gas <= cap - gas_margin(cap))
+}
 
 /// zether.md §19 (a): the REGULAR gas (EIP-7825's dimension: intrinsic 21,000, the calldata floor, execution) of a
 /// transfer to `M = 1, 2, …` recipients, BLS12-381, measured 2026-12-28
@@ -1015,7 +1023,8 @@ pub const GAS_MARGIN: u64 = TX_GAS_CAP / 100;
 /// `vm.lastCallGas()`; forge gas is deterministic. The EIP-8037 STATE gas of the
 /// same transaction (new slots, the SSTORE2 record) is NOT in these rows: it comes on top of the cap and a sender's
 /// gas limit covers it (`eth_estimateGas`; figures in zether.md §19). Relayed = through `mtxExecute` (the envelope).
-/// A row ends at the first `M` over the cap less the margin, or at [`MAX_RECIPIENTS`]. Re-measure with §19 and the edges
+/// A BLS12-381 row ends at [`MAX_RECIPIENTS`], over 2^24 too: a chain with a higher cap reads it
+/// (the two bundle cells with the auditor at 16 measured 2026-12-30). Re-measure with §19 and the edges
 /// move (`gas_table_edges` pins them; `ZetherGasLimit` `test_edge_*` settles each form's largest `M` on chain).
 /// The bn254 rows are LEGACY: minimum gas limits measured on Osaka before UA-6 and before the audited `…/v3` legs, kept
 /// as they were (no bn254 verifier is deployed any more, so forge cannot re-measure them; the stop-gap
@@ -1078,10 +1087,12 @@ fn gas_limits(bls: bool, mode: TransferMode, auditor: bool, relayed: bool) -> &'
         (true, Bundle, true, false) => &[
             2_822_981, 3_772_216, 4_726_774, 5_687_386, 6_653_399, 7_625_855, 8_603_912, 9_588_215,
             10_578_422, 11_574_514, 12_577_143, 13_586_111, 14_601_441, 15_622_911, 16_650_761,
+            17_685_682,
         ],
         (true, Bundle, true, true) => &[
             2_902_334, 3_855_590, 4_814_670, 5_779_740, 6_750_666, 7_728_139, 8_711_835, 9_701_881,
             10_697_840, 11_700_678, 12_709_664, 13_725_229, 14_747_620, 15_776_567, 16_812_229,
+            17_854_938,
         ],
         (true, Bundle, false, false) => &[
             2_732_232, 3_593_141, 4_458_711, 5_329_060, 6_204_253, 7_084_803, 7_970_347, 8_861_173,
@@ -1096,8 +1107,8 @@ fn gas_limits(bls: bool, mode: TransferMode, auditor: bool, relayed: bool) -> &'
     }
 }
 
-/// The transaction gas limit of a multi-recipient transfer (`1 ≤ m`), [`gas_limits`]; past its row, the row's last step
-/// per extra recipient (an estimate for the refusal's message only: those `M` are refused either way).
+/// The transaction gas limit of a multi-recipient transfer (`1 ≤ m`), [`gas_limits`]; past its row (bn254, legacy), the row's
+/// last step per extra recipient.
 pub fn transfer_gas<C: ZCurve>(mode: TransferMode, auditor: bool, relayed: bool, m: usize) -> u64 {
     let t = gas_limits(C::NAME == "bls12381", mode, auditor, relayed);
     let n = t.len();
@@ -1118,12 +1129,17 @@ pub fn transfer_gas<C: ZCurve>(mode: TransferMode, auditor: bool, relayed: bool,
 /// stop-gap. (Its STATE gas, +1.19 M at M = 1 to +8.04 M at M = 8, is outside the cap.)
 pub const HASH_RECORD_GAS: u64 = 17_000;
 
-/// The largest `M` whose [`transfer_gas`] fits [`TX_GAS_CAP`] less [`GAS_MARGIN`] (`mtxConfidentialTransfer*` builds above it
-/// are refused, [`ZError::GasCap`]).
-pub fn max_recipients<C: ZCurve>(mode: TransferMode, auditor: bool, relayed: bool) -> usize {
+/// The largest `M` whose [`transfer_gas`] fits the chain's `tx_gas_cap` less [`gas_margin`] (`mtxConfidentialTransfer*` builds
+/// above it are refused, [`ZError::GasCap`]); [`MAX_RECIPIENTS`], the contract's bound, on a chain without a cap.
+pub fn max_recipients<C: ZCurve>(
+    mode: TransferMode,
+    auditor: bool,
+    relayed: bool,
+    tx_gas_cap: Option<u64>,
+) -> usize {
     (1..=MAX_RECIPIENTS)
         .rev()
-        .find(|&m| transfer_gas::<C>(mode, auditor, relayed, m) <= TX_GAS_CAP - GAS_MARGIN)
+        .find(|&m| fits_cap(transfer_gas::<C>(mode, auditor, relayed, m), tx_gas_cap))
         .unwrap_or(0)
 }
 
@@ -1180,7 +1196,7 @@ pub fn build_gas<C: ZCurve>(
         ))
 }
 
-/// Refuse a build over the cap, naming the estimate, the most recipients this form takes and the cheaper forms that
+/// Refuse a build over the chain's cap, naming the estimate, the most recipients this form takes and the cheaper forms that
 /// fit at this `M` (leaving the auditor out is the sender's choice on an `OPTIONAL` token only; `bundle`
 /// need a `BUNDLE` token). `relayed`: the build carries a binding, so the relayed column applies; `decoy`:
 /// it pays a `decoyFee` ([`build_gas`]).
@@ -1191,15 +1207,15 @@ fn check_gas<C: ZCurve>(
     m: usize,
     decoy: bool,
     signer_gas: u64,
+    tx_gas_cap: Option<u64>,
 ) -> Result<(), ZError> {
     let fits = |f, a, n| {
-        build_gas::<C>(f, a, relayed, n, decoy, signer_gas)
-            .is_ok_and(|g| g <= TX_GAS_CAP - GAS_MARGIN)
+        build_gas::<C>(f, a, relayed, n, decoy, signer_gas).is_ok_and(|g| fits_cap(g, tx_gas_cap))
     };
     let gas = build_gas::<C>(mode, auditor, relayed, m, decoy, signer_gas)?;
-    if gas <= TX_GAS_CAP - GAS_MARGIN {
+    let Some(cap) = tx_gas_cap.filter(|_| !fits_cap(gas, tx_gas_cap)) else {
         return Ok(());
-    }
+    };
     let aud = |a: bool| {
         if a {
             "with the auditor"
@@ -1227,8 +1243,8 @@ fn check_gas<C: ZCurve>(
         ),
         m,
         gas,
-        cap: TX_GAS_CAP,
-        margin: GAS_MARGIN,
+        cap,
+        margin: gas_margin(cap),
         max_m: (1..=MAX_RECIPIENTS)
             .rev()
             .find(|&n| fits(mode, auditor, n))
@@ -2006,12 +2022,24 @@ pub fn prove_transfer_multi<C: ZCurve, R: RngCore + CryptoRng>(
     ZError,
 > {
     prove_transfer_multi_ua(
-        gens, key, header, decoy_fee, mode, recipients, y_aud, acc, balance, 0, rng,
+        gens,
+        key,
+        header,
+        decoy_fee,
+        mode,
+        recipients,
+        y_aud,
+        acc,
+        balance,
+        0,
+        Some(TX_GAS_CAP),
+        rng,
     )
 }
 
-/// [`prove_transfer_multi`] for a relay through `uaExecute`: `signer_gas` ([`ua_signer_gas`]) is added to the gas-cap
-/// check of a relayed build.
+/// [`prove_transfer_multi`] for a relay through `uaExecute`, on a chain with its own cap: `signer_gas` ([`ua_signer_gas`]) is
+/// added to the gas-cap check of a relayed build; `tx_gas_cap` the chain's cap on a transaction's regular gas, `None` on a
+/// chain without one.
 #[allow(clippy::too_many_arguments)]
 pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
     gens: &Gens<C>,
@@ -2024,6 +2052,7 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
     acc: Ciphertext<C>,
     balance: u64,
     signer_gas: u64,
+    tx_gas_cap: Option<u64>,
     rng: &mut R,
 ) -> Result<
     (
@@ -2034,7 +2063,8 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
     ZError,
 > {
     let (st, w) = build_multi(
-        key, header, decoy_fee, mode, false, recipients, y_aud, acc, balance, signer_gas, None, rng,
+        key, header, decoy_fee, mode, false, recipients, y_aud, acc, balance, signer_gas,
+        tx_gas_cap, None, rng,
     )?;
     prove_built(gens, st, w, rng)
 }
@@ -2089,6 +2119,7 @@ pub fn prepare_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
         binding: Binding::Unwrap([0u8; 32]),
         ..header
     };
+    // no cap: one leg, and the deposit's gas is the pool entry's, which the caller's quote holds to its chain's
     let (st, w) = build_multi(
         key,
         header,
@@ -2100,6 +2131,7 @@ pub fn prepare_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
         acc,
         balance,
         0,
+        None,
         None,
         rng,
     )?;
@@ -2164,6 +2196,7 @@ pub(crate) fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
     acc: Ciphertext<C>,
     balance: u64,
     signer_gas: u64,
+    tx_gas_cap: Option<u64>,
     second: Option<(&G<C>, &[u8; 32])>,
     rng: &mut R,
 ) -> Result<(MultiTransferStatement<C>, MultiTransferWitness<C>), ZError> {
@@ -2201,6 +2234,7 @@ pub(crate) fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
         recipients.len(),
         decoy_fee != 0,
         signer_gas,
+        tx_gas_cap,
     )?;
     let ctx = match second {
         None => salt_context::<C>(&header, &acc, &[&y_aud], recipients),

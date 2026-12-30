@@ -938,8 +938,14 @@ fn gas_table_edges<C: ZCurve>(relayed: bool, want: [[usize; 2]; 2]) {
     {
         for (aud, max) in [(true, row[0]), (false, row[1])] {
             let what = format!("{} {mode:?} auditor {aud} relayed {relayed}", C::NAME);
-            assert_eq!(max_recipients::<C>(mode, aud, relayed), max, "{what}");
-            assert!(transfer_gas::<C>(mode, aud, relayed, max) <= TX_GAS_CAP - GAS_MARGIN);
+            assert_eq!(
+                max_recipients::<C>(mode, aud, relayed, Some(TX_GAS_CAP)),
+                max,
+                "{what}"
+            );
+            assert!(
+                transfer_gas::<C>(mode, aud, relayed, max) <= TX_GAS_CAP - gas_margin(TX_GAS_CAP)
+            );
             let rs = |n: usize| {
                 (0..n as u32)
                     .map(|i| (key::<C>(10 + i).y, 1))
@@ -966,7 +972,7 @@ fn gas_table_edges<C: ZCurve>(relayed: bool, want: [[usize; 2]; 2]) {
                 Err(ZError::GasCap {
                     m, gas, cap, max_m, ..
                 }) => {
-                    assert!(gas > TX_GAS_CAP - GAS_MARGIN, "{what}");
+                    assert!(gas > TX_GAS_CAP - gas_margin(TX_GAS_CAP), "{what}");
                     let want = (
                         max + 1,
                         transfer_gas::<C>(mode, aud, relayed, max + 1),
@@ -992,6 +998,43 @@ fn gas_table_edges_bn254() {
 fn gas_table_edges_bls12_381() {
     gas_table_edges::<Bls12381>(false, [[16, 16], [14, 16]]);
     gas_table_edges::<Bls12381>(true, [[16, 16], [14, 16]]);
+}
+
+/// The cap is the chain's: the dearest form (bundle, the auditor, relayed) at M = 15 is over 2^24 less 1 % and builds under a
+/// higher cap and under none, 16 too; under a lower cap fewer build. The figure of a refusal is the chain's cap.
+#[test]
+fn gas_cap_follows_the_chain() {
+    type C = Bls12381;
+    let f = fx::<C>();
+    let go = |m: u32, cap| {
+        let rs = (0..m).map(|i| (key::<C>(10 + i).y, 1)).collect::<Vec<_>>();
+        let h = Header {
+            binding: Binding::Relayed([0x33; 32]),
+            ..header(0)
+        };
+        let (b, y, r) = (TransferMode::Bundle, f.aud.y, &mut rng());
+        prove_transfer_multi_ua(&f.gens, &f.from, h, 0, b, &rs, y, f.acc, BAL, 0, cap, r)
+            .map(|_| ())
+    };
+    let most = |cap| max_recipients::<C>(TransferMode::Bundle, true, true, cap);
+    for (cap, max) in [(Some(TX_GAS_CAP), 14), (Some(8_000_000), 6)] {
+        assert_eq!(most(cap), max as usize);
+        assert!(go(max, cap).is_ok());
+        match go(max + 1, cap) {
+            Err(ZError::GasCap {
+                cap: c,
+                max_m,
+                margin,
+                ..
+            }) => assert_eq!((Some(c), max_m, margin), (cap, max as usize, c / 100)),
+            r => panic!("over the cap {cap:?}: {r:?}"),
+        }
+    }
+    for cap in [Some(1 << 25), None] {
+        assert_eq!(most(cap), MAX_RECIPIENTS);
+        assert!(go(15, cap).is_ok() && go(16, cap).is_ok());
+        assert!(matches!(go(17, cap), Err(ZError::BadStatement(_))));
+    }
 }
 
 /// The relayed column is the dearer one: at `M` = 9 a bn254 compact transfer without the auditor fits direct, not
@@ -1499,6 +1542,7 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
             f.acc,
             BAL,
             gas,
+            Some(TX_GAS_CAP),
             &mut rng(),
         )
         .map(|_| ())
@@ -1536,6 +1580,7 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
         f.acc,
         BAL,
         2_500_000,
+        Some(TX_GAS_CAP),
         &mut rng()
     )
     .is_ok());

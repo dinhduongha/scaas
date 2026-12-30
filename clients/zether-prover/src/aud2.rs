@@ -20,7 +20,7 @@ use crate::transcript::Transcript;
 use crate::zether::{
     be32_u64, build_multi, cat, prove_sigma_multi, u64_of, witness_bytes, Binding, Header, Leg,
     MultiTransferProof, MultiTransferStatement, MultiTransferWitness, Reader, SigmaPoints,
-    TransferMode, HEADER_LEN, MAX_RECIPIENTS, N_B, N_V,
+    TransferMode, HEADER_LEN, MAX_RECIPIENTS, N_B, N_V, TX_GAS_CAP,
 };
 use crate::ZError;
 
@@ -542,6 +542,7 @@ impl<C: ZCurve> SecondPayment<C> {
             self.acc,
             self.balance,
             self.signer_gas,
+            Some(TX_GAS_CAP),
             Some((&self.y_c, &self.pay_id)),
             rng,
         )?;

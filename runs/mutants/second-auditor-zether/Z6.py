@@ -198,4 +198,10 @@ TASKS["Z6"] = [
         zp("aud2_transfer", "aud2_builder_refusals"),
         "FAILED",
     ),
+    (
+        "the-built-transfers-cap-ignored",
+        [(f"{SRC}/zether.rs", ".filter(|_| !fits_cap(gas, tx_gas_cap))", ".filter(|_| false)")],
+        zp("zether_proofs", "gas_cap_follows_the_chain"),
+        "FAILED",
+    ),
 ]

@@ -42,7 +42,7 @@ _gas = [
         _check
         + "    let relayed = matches!(p.header.binding, crate::zether::Binding::Relayed(_));\n"
         "    crate::zether::check_gas::<C>(\n        crate::zether::TransferMode::Hash,\n        p.auditor,\n"
-        "        relayed,\n        p.legs().len(),\n        false,\n        13_000_000,\n    )?;\n",
+        "        relayed,\n        p.legs().len(),\n        false,\n        13_000_000,\n        Some(crate::zether::TX_GAS_CAP),\n    )?;\n",
     ),
     (ZETHER, "fn check_gas<C: ZCurve>(", "pub(crate) fn check_gas<C: ZCurve>("),
 ]

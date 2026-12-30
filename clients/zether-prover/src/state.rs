@@ -336,6 +336,7 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
                 "minDecoyFee",
                 "uaSigner",
                 "uaSignerGas",
+                "txGasCap",
             ]) || has(NAMED)
         }
         "proveBurn" => debit(&["amount", "recipient", "unwrapBinding"]),

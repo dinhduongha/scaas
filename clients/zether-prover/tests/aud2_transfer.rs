@@ -29,7 +29,7 @@ use zether_prover::tax_fixtures::{fr, key};
 use zether_prover::transcript::{hash_to_scalar, Transcript};
 use zether_prover::zether::{
     derive_t, max_recipients, memo_len, prove_transfer_multi, verify_transfer_multi, Binding,
-    MultiTransferProof, MultiTransferStatement, TransferMode,
+    MultiTransferProof, MultiTransferStatement, TransferMode, TX_GAS_CAP,
 };
 use zether_prover::ZError;
 
@@ -417,7 +417,7 @@ fn aud2_builder_refusals() {
     for mode in MODES {
         for (a, relayed) in [(true, true), (true, false), (false, true), (false, false)] {
             let m = max_recipients_aud2(mode, a);
-            assert_eq!(m, max_recipients::<C>(mode, a, relayed));
+            assert_eq!(m, max_recipients::<C>(mode, a, relayed, Some(TX_GAS_CAP)));
         }
     }
 }
