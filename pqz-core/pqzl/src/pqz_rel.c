@@ -58,6 +58,24 @@
 #include "pqz_tax101_params.h"
 #include "pqz_tax110_params.h"
 #include "pqz_tax111_params.h"
+#include "pqz_aud2m10_params.h"
+#include "pqz_aud2m11_params.h"
+#include "pqz_aud2m20_params.h"
+#include "pqz_aud2m21_params.h"
+#include "pqz_aud2m40_params.h"
+#include "pqz_aud2m41_params.h"
+#include "pqz_aud2m80_params.h"
+#include "pqz_aud2m81_params.h"
+#include "pqz_aud2s0_params.h"
+#include "pqz_aud2s1_params.h"
+#include "pqz_aud2t000_params.h"
+#include "pqz_aud2t001_params.h"
+#include "pqz_aud2t010_params.h"
+#include "pqz_aud2t011_params.h"
+#include "pqz_aud2t100_params.h"
+#include "pqz_aud2t101_params.h"
+#include "pqz_aud2t110_params.h"
+#include "pqz_aud2t111_params.h"
 #ifdef PQZ_TXM_OVERSIZE
 #include "pqz_txm160_params.h"
 #include "pqz_txm16_params.h"
@@ -67,9 +85,9 @@
 #define DELTA PQZ_DELTA
 #define NREG PQZ_K
 #define DR_NBIN ((16 * PQZ_EBITS + 63) / 64) /* R_DR: e'_i + 2^26 */
-#define MAXL PQZ_TXM_MAX_LEGS                 /* legs */
-/* randomness groups (S_AUD <= 4: the auditor's are the most of R_TXM), at least R_TX_TAX's three */
-#define MAXG (PQZ_TXM_GROUPS (PQZ_TXM_MAX_LEGS, 1) > 3 ? PQZ_TXM_GROUPS (PQZ_TXM_MAX_LEGS, 1) : 3)
+/* the capacities: the largest of the set's generated debit relations (gen_set.py `capacities`, pqz_set.h) */
+#define MAXL PQZ_CAP_LEGS
+#define MAXG PQZ_CAP_GROUPS
 /* R_TX_TAX's bound rows (PTX-0023), their bits after the debit's: rows L, U, F have 22 positions, slack digits (4 bits),
    then 21 carries + 2^21 (22 bits); row M 16 slack digits, then 15 carry bits; bit order L, U, M, F */
 #define TAX_POS 22
@@ -82,13 +100,11 @@
 #define TAX_PPM ((int64_t)1000000)
 _Static_assert (PQZ_S_AUD >= 1 && PQZ_S_AUD <= 4, "S_AUD windows of 16 in the 64 coefficients of pk_a^T r_g");
 #define BPRIME_S0 8 /* R_REG / R_DR z4 filler s[0]: its l2 bound, the specs' Bprime (gen_set.py; review R0-C2) */
-#define NTXQ (K * (1 + MAXG))                 /* R_q-linear rows: row 1, row 2 per group */
-#define NTXE (16 * (3 + 2 * MAXL))            /* evaleqs: 16 per leg, auditor copy, v_f, row 6, row 7 */
-#define NBIN_TXM ((PQZ_BITS_BURN + 64 * MAXL + 63) / 64) /* binary polys: PQZ_BITS_BURN + 64 M bits */
-#define NBIN_TAX ((PQZ_BITS_BURN + 64 * 3 + TAX_BITS (1) + 63) / 64)
-#define NBIN (NBIN_TXM > NBIN_TAX ? NBIN_TXM : NBIN_TAX)
-_Static_assert (16 * (3 + 2 * 3) + 3 * TAX_POS + 16 <= NTXE, "R_TX_TAX's evaluation equations");
-#define NZ (3 + 2 * MAXG + 2 * MAXL)  /* exact l2 blocks: s_f, e_f, r_g, e1_g, one per e2 vector */
+#define NTXQ PQZ_CAP_ROWS
+#define NTXE PQZ_CAP_EVALS
+#define NBIN PQZ_CAP_BIN
+#define NZ PQZ_CAP_NORMS
+_Static_assert (NTXQ == K * (1 + MAXG) && NTXQ >= NREG && DR_NBIN <= NBIN && NTXE >= 16 && NZ >= 3, "the capacities");
 
 typedef struct
 {
@@ -134,6 +150,59 @@ tax_form (const rel_t *R)
   while (t < 7 && TAX[t].code != R->code)
     t++;
   return t;
+}
+/* R_TXM2, R_TXS2 (op 18), R_TX_TAX2 (op 19): the generated forms with the second auditor C (SAU-0021 to SAU-0024): the id's S, F, C's
+   copies (from leg 0), the groups, v_f's group, per leg a hex digit of its group and of the window of its copies */
+typedef struct
+{
+  uint8_t S, F, copies, groups, own;
+  uint32_t grp, win;
+  size_t stmt;
+} aud2_t;
+#define AUD2_FORM(n, o, c, S, F, A, l, cp, g, own, gr, w, b) { S, F, cp, g, own, gr, w, b },
+#define AUD2_REL(n, o, c, S, F, A, l, cp, g, own, gr, w, b) { .P = pqz_##n, .op = o, .code = c, .legs = l, .aud = A },
+static const aud2_t AUD2_F[] = { PQZ_AUD2_FORMS (AUD2_FORM) };
+static rel_t AUD2[] = { PQZ_AUD2_FORMS (AUD2_REL) };
+#define NAUD2 (sizeof AUD2 / sizeof AUD2[0])
+/* the form of a relation of op 18 or 19, NULL for another */
+static const aud2_t *
+aud2_of (const rel_t *R)
+{
+  return R->op == PQZ_OP_TRANSFER_AUD2 || R->op == PQZ_OP_TRANSFER_TAX_AUD2 ? &AUD2_F[R - AUD2] : NULL;
+}
+
+/* the ids of the forms with the second auditor: 1 the split one, 0 the other, -1 any other id. The core reads this id itself: at
+   n2048-kmax1024 two forms of R_TX_TAX2, one under each id, have one length (SAU-0024) */
+static int
+aud2_split (const uint8_t *stmt)
+{
+  static const uint8_t id[2][32] = { PQZ_PROOF_SYSTEM_AUD2_ID, PQZ_PROOF_SYSTEM_AUD2_SPLIT_ID };
+  unsigned d[2] = { 0, 0 }; /* a loop: memcmp is not among the library's symbols (check_symbols.sh) */
+  for (unsigned i = 0; i < 32; i++)
+    d[0] |= stmt[32 + i] ^ id[0][i], d[1] |= stmt[32 + i] ^ id[1][i];
+  return d[0] == 0 ? 0 : d[1] == 0 ? 1 : -1;
+}
+
+/* MAX_PROOF of the statement's proofSystemId (its first PQZ_PREFIX_BYTES bytes are read), as pqz-stmt's max_proof: the two ids with
+   the second auditor have their own (owner 2026-12-29), every other keeps PQZ_MAX_PROOF */
+size_t
+pqz_max_proof (const uint8_t *stmt)
+{
+  return aud2_split (stmt) >= 0 ? PQZ_MAX_PROOF_AUD2 : PQZ_MAX_PROOF;
+}
+_Static_assert (PQZ_MAX_PROOF_AUD2 >= PQZ_MAX_PROOF, "the buffers have the larger limit");
+
+/* a debit's sizes { legs, groups, R_q-linear rows, evaluation equations, products, binary polys, exact l2 blocks } inside the
+   capacities the arrays here and in pqz_sv.c have */
+int
+pqz_in_caps (const unsigned x[7])
+{
+  static const unsigned cap[7] = { PQZ_CAP_LEGS,     PQZ_CAP_GROUPS, PQZ_CAP_ROWS, PQZ_CAP_EVALS,
+                                   PQZ_CAP_PRODUCTS, PQZ_CAP_BIN,    PQZ_CAP_NORMS };
+  int ok = 1;
+  for (unsigned i = 0; i < 7; i++)
+    ok &= x[i] <= cap[i];
+  return ok;
 }
 static polymat_t A; /* public, the same for every relation */
 static int ready;
@@ -248,6 +317,8 @@ pqz_init (void *arena, size_t len)
     TXM[t].ready = 0;
   for (unsigned t = 0; t < 8; t++)
     TAX[t].ready = 0;
+  for (unsigned t = 0; t < NAUD2; t++)
+    AUD2[t].ready = 0;
 #ifdef PQZ_SV
   pqz_sv_reset ();
 #endif
@@ -351,7 +422,7 @@ l2sq_poly (poly_ptr p)
 }
 
 /* statement digest: SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" || op || be32(len) || stmt). be32 keeps the low 32 bits of
-   len; every caller passes a relation's exact statement length (at most R_TXM8's, n2304-kmax4096 242,560 B, so < 2^32; checked in
+   len; every caller passes a relation's exact statement length (at most aud2m81's, n2816-kmax65536 364,448 B, so < 2^32; checked in
    rel_of first: review fix A),
    as Rust's u32::try_from. */
 void
@@ -562,14 +633,14 @@ build_reg (sys_t *S, const uint8_t *stmt, polyvec_t pk)
   return 1;
 }
 
-/* ---- R_TX, R_TX0, R_BURN and R_TXM (the debit relations) ---- */
+/* ---- R_TX, R_TX0, R_BURN, R_TXM, R_TX_TAX, R_TXM2, R_TXS2 and R_TX_TAX2 (the debit relations) ---- */
 
 /* The debit shape of a relation: M legs (R_TX / R_TX0: 1; R_BURN: 0 with d = digits(amount) public; R_TXM: M), G
    randomness groups of <= lpg legs (lpg = PQZ_TXM_LPG (A): S_AUD with the auditor, 4 without; leg j in group j / lpg,
    v_f in group 0; the auditor copy of leg j at window j mod lpg), A auditor copies on / off. One layout serves
    all (P6-ANON R1); at M = 1, G = 1 it is R_TX's / R_TX0's, at M = 0 R_BURN's:
      s1 (k = K): 0..k-1 s_f | k..2k-1 e_f | 2k + 2k g r_g | 3k + 2k g e1_g | E = 2k + 2k G: e2_j at E + j | e2_f at
-         E + M | e2_{a,j} at E + M + 1 + j | bits at E + M + 1 + A M (nbin polys, PQZ_BITS_BURN + 64 M bits)
+         E + M | e2_{a,j} at E + M + 1 + j | (ops 18, 19) the second auditor's e2_{c,j} | bits at E + M + 1 + A M (nbin polys, PQZ_BITS_BURN + 64 M bits)
      bits: d_j at 64 j + 4 i + b | d' at 64 M + 4 i + b | M_i at 64 M + PQZ_BITS_M + MBITS i + b | c_i + 64 at
          64 M + PQZ_BITS_C + CBITS i + b (i < 15) | e_T[i] + 2^26 at 64 M + PQZ_BITS_E + EBITS i + b (pqz.h) */
 typedef struct
@@ -577,32 +648,62 @@ typedef struct
   unsigned legs, groups, lpg, aud, burn, txm;
   unsigned split; /* R_TXS / R_TXS0: group 0 the leg's (r, e1), group 1 the sender's (r_f, e1_f) of u_f and v_f */
   unsigned own;   /* v_f's group: 0, or the sender's own, the last (R_TXS, R_TX_TAX with S = 1) */
-  unsigned tax, fee, tb; /* R_TX_TAX: 1, F, the bit base of the bound rows */
+  unsigned tax, fee, tb; /* R_TX_TAX, R_TX_TAX2: 1, F, the bit base of the bound rows */
+  const aud2_t *a2;      /* ops 18 and 19: the form */
+  unsigned copies;       /* legs with a copy for the second auditor, from leg 0 */
   unsigned E, e2f, bits, nbin, m1;      /* s1 slots (m1 without the Z slack polys) */
   unsigned dp, m, c, e;                 /* bit bases; d_j at 64 j */
   unsigned nblk, bst[NZ], bln[NZ];      /* exact-l2 blocks: s1 slots [bst, bst + bln) */
 } shape_t;
 #define SLOT(base, w, i, b) ((unsigned)(base) + (w) * (i) + (b))
 /* leg j's group and auditor window: R_TX_TAX's payee and tax account in group 0 at windows 0 and 1, its fee payee in group 1
-   at window 0 (PTX-0022) */
-#define LEG_GROUP(H, j) ((H)->tax ? (j) == 2 : (j) / (H)->lpg)
-#define LEG_WIN(H, j) ((H)->tax ? ((j) == 2 ? 0 : (j)) : (j) % (H)->lpg)
+   at window 0 (PTX-0022); ops 18 and 19: the form's */
+#define LEG_GROUP(H, j) ((H)->a2 != NULL ? ((H)->a2->grp >> 4 * (j)) & 15 : (H)->tax ? (j) == 2 : (j) / (H)->lpg)
+#define LEG_WIN(H, j)                                                                                                  \
+  ((H)->a2 != NULL ? ((H)->a2->win >> 4 * (j)) & 15 : (H)->tax ? ((j) == 2 ? 0 : (j)) : (j) % (H)->lpg)
+/* the evaluation equations: 16 per leg, copy, v_f, row 6, row 7; R_TX_TAX's bound rows */
+static unsigned
+debit_evals (const shape_t *H)
+{
+  return 16 * (H->legs + 1 + H->aud * H->legs + H->copies + 2) + (H->tax ? TAX_POS * (2 + H->fee) + 16 : 0);
+}
+static int
+shape_in_caps (const shape_t *H, unsigned nblk)
+{
+  const unsigned x[7] = { H->legs, H->groups, K * (1 + H->groups), debit_evals (H),
+                          H->legs + 2 + H->aud * H->legs + H->copies, H->nbin, nblk };
+  return pqz_in_caps (x);
+}
 
 static void
 shape_of (const rel_t *R, shape_t *H)
 {
-  const unsigned split = (R->code & PQZ_REL_SPLIT) != 0 && R->op == PQZ_OP_TRANSFER;
-  const unsigned tax = R->op == PQZ_OP_TRANSFER_TAX, f = tax ? tax_form (R) : 0, S = f >> 2, F = (f >> 1) & 1;
-  const unsigned M = R->legs, A = R->aud,
-                 G = R->op == PQZ_OP_BURN ? 1 : split ? 2 : tax ? 1 + F + S : PQZ_TXM_GROUPS (M, R->aud);
+  const aud2_t *a2 = aud2_of (R);
+  const unsigned split = ((R->code & PQZ_REL_SPLIT) != 0 && R->op == PQZ_OP_TRANSFER)
+                         || (R->op == PQZ_OP_TRANSFER_AUD2 && a2->S);
+  const unsigned tax = R->op == PQZ_OP_TRANSFER_TAX || R->op == PQZ_OP_TRANSFER_TAX_AUD2,
+                 f = R->op == PQZ_OP_TRANSFER_TAX ? tax_form (R) : 0, S = f >> 2,
+                 F = a2 != NULL ? a2->F : (f >> 1) & 1;
+  const unsigned M = R->legs, A = R->aud, C = a2 != NULL ? a2->copies : 0,
+                 G = a2 != NULL             ? a2->groups
+                     : R->op == PQZ_OP_BURN ? 1
+                     : split                ? 2
+                     : tax                  ? 1 + F + S
+                                            : PQZ_TXM_GROUPS (M, R->aud);
+  const unsigned nblk = 2 + 2 * G + M + 1 + A * M + C;
   unsigned g, z = 0;
+  H->a2 = a2, H->copies = C;
   H->split = split;
-  H->tax = tax, H->fee = F, H->own = split || S ? G - 1 : 0;
-  H->legs = M, H->groups = G, H->lpg = PQZ_TXM_LPG (A), H->aud = A, H->burn = R->op == PQZ_OP_BURN, H->txm = R->op == PQZ_OP_TRANSFER_MULTI;
-  H->E = 2 * K + 2 * K * G, H->e2f = H->E + M, H->bits = H->e2f + 1 + A * M;
+  H->tax = tax, H->fee = F, H->own = a2 != NULL ? a2->own : split || S ? G - 1 : 0;
+  H->legs = M, H->groups = G, H->lpg = PQZ_TXM_LPG (A), H->aud = A, H->burn = R->op == PQZ_OP_BURN;
+  H->txm = R->op == PQZ_OP_TRANSFER_MULTI || (R->op == PQZ_OP_TRANSFER_AUD2 && !split);
+  H->E = 2 * K + 2 * K * G, H->e2f = H->E + M, H->bits = H->e2f + 1 + A * M + C;
   H->nbin = (PQZ_BITS_BURN + 64 * M + (tax ? TAX_BITS (F) : 0) + 63) / 64, H->m1 = H->bits + H->nbin;
   H->dp = 64 * M, H->m = H->dp + PQZ_BITS_M, H->c = H->dp + PQZ_BITS_C, H->e = H->dp + PQZ_BITS_E;
   H->tb = H->dp + PQZ_BITS_BURN;
+  H->nblk = 0;
+  if (!shape_in_caps (H, nblk)) /* the blocks below would not fit; shape_ok refuses the shape */
+    return;
   H->bst[z] = 0, H->bln[z++] = K;
   H->bst[z] = K, H->bln[z++] = K;
   for (g = 0; g < G; g++)
@@ -611,26 +712,18 @@ shape_of (const rel_t *R, shape_t *H)
       H->bst[z] = 3 * K + 2 * K * g, H->bln[z++] = K;
     }
   /* every e2 vector its own block, bound 64 (pq-zero-knowledge.md §4.3; owner 2026-10-15, X-1: not one 64 sqrt(M) block):
-     the legs' e2_j, e2_f, the auditor copies' e2_{a,j}, contiguous from E */
-  for (unsigned k = 0; k < M + 1 + A * M; k++)
+     the legs' e2_j, e2_f, the auditor copies' e2_{a,j}, the second auditor's e2_{c,j}, contiguous from E */
+  for (unsigned k = 0; k < M + 1 + A * M + C; k++)
     H->bst[z] = H->E + k, H->bln[z++] = 1;
   H->nblk = z;
 }
 
-/* the evaluation equations: 16 per leg, auditor copy, v_f, row 6, row 7; R_TX_TAX's bound rows */
-static unsigned
-debit_evals (const shape_t *H)
-{
-  return 16 * (H->legs + 1 + H->aud * H->legs + 2) + (H->tax ? TAX_POS * (2 + H->fee) + 16 : 0);
-}
-
-/* the shape agrees with the relation's generated parameters (spec file and builder written together) */
+/* the shape agrees with the relation's generated parameters (spec file and builder written together) and is inside the capacities */
 static int
 shape_ok (const rel_t *R, const shape_t *H)
 {
   const lnp_tbox_params_struct *P = R->P;
-  int ok = H->nbin == P->nbin && H->nblk == P->Z && H->m1 + P->Z == P->tbox->m1 && H->legs <= MAXL
-           && H->groups <= MAXG && K * (1 + H->groups) <= NTXQ && debit_evals (H) <= NTXE;
+  int ok = H->nbin == P->nbin && H->nblk == P->Z && H->m1 + P->Z == P->tbox->m1 && shape_in_caps (H, H->nblk);
   for (unsigned z = 0; ok && z < H->nblk; z++)
     ok &= P->n[z] == H->bln[z];
   return ok;
@@ -638,9 +731,9 @@ shape_ok (const rel_t *R, const shape_t *H)
 
 typedef struct
 {
-  polyvec_ptr pkf, pka, uT;           /* debit */
+  polyvec_ptr pkf, pka, pkc, uT;      /* debit; pkc: ops 18 and 19 */
   polyvec_ptr pk[MAXL], u[MAXG];      /* debit: leg keys, group u; R_DS / R_DR: pk[0] = pk, u[0] = u */
-  poly_t vT, vf, v[MAXL], va[MAXL];   /* debit; R_DS / R_DR: v[0] = v */
+  poly_t vT, vf, v[MAXL], va[MAXL], vc[MAXL]; /* debit; R_DS / R_DR: v[0] = v */
   uint64_t fee, amount;               /* amount: R_BURN, R_DS, R_DR */
   uint64_t rlo, tlo, rhi, thi, minamt, plo, flo; /* R_TX_TAX: the rule block's words 3 to 9 (PTX-0001) */
   unsigned win;                       /* R_DS / R_DR: the window of v (the kind word's w; R0-1) */
@@ -739,7 +832,8 @@ new_vec (polyring_srcptr Rq)
 /* R_TX: header || pk_f || pk_t || pk_a || u_T || v_T || u || v_t || v_f || v_a; R_TX0: the same without pk_a and
    v_a; R_BURN: header || pk_f || u_T || v_T || u || v_f (pq-zero-knowledge.md §7.7); R_TXM: header || pk_f || pk_0 .. pk_{M-1}
    || [pk_a] || u_T || v_T || u_0 .. u_{G-1} || v_0 .. v_{M-1} || v_f || [v_{a,0} .. v_{a,M-1}] (the same order with
-   M legs and G groups). Reads fee, (R_BURN) amount, (the transfers) the auditorOn word and (R_TXM) the M word from
+   M legs and G groups); ops 18 and 19: pk_c after [pk_a], the second auditor's v_{c,j} after the last v_a, op 18's payId
+   after the header (hashed only). Reads fee, (R_BURN) amount, (the transfers) the auditorOn word and (R_TXM) the M word from
    the header; the rest of it is hashed only. */
 static int
 parse_debit (txst_t *T, polyring_srcptr Rq, const uint8_t *stmt, const shape_t *H)
@@ -778,6 +872,8 @@ parse_debit (txst_t *T, polyring_srcptr Rq, const uint8_t *stmt, const shape_t *
       if (!ok)
         return 0; /* no row is built from a word out of its range */
     }
+  else if (H->a2 != NULL)
+    p += 32; /* payId */
   T->pkf = new_vec (Rq), T->uT = new_vec (Rq);
   poly_alloc (T->vT, Rq), poly_alloc (T->vf, Rq);
   ok &= rd_polyvec (T->pkf, p), p += PQZ_POLYVEC_BYTES;
@@ -790,6 +886,11 @@ parse_debit (txst_t *T, polyring_srcptr Rq, const uint8_t *stmt, const shape_t *
     {
       T->pka = new_vec (Rq);
       ok &= rd_polyvec (T->pka, p), p += PQZ_POLYVEC_BYTES;
+    }
+  if (H->copies)
+    {
+      T->pkc = new_vec (Rq);
+      ok &= rd_polyvec (T->pkc, p), p += PQZ_POLYVEC_BYTES;
     }
   ok &= rd_polyvec (T->uT, p), p += PQZ_POLYVEC_BYTES;
   ok &= rd_poly (T->vT, p, 16), p += PQZ_V_BYTES;
@@ -808,6 +909,11 @@ parse_debit (txst_t *T, polyring_srcptr Rq, const uint8_t *stmt, const shape_t *
     {
       poly_alloc (T->va[j], Rq);
       ok &= rd_poly (T->va[j], p, 16), p += PQZ_V_BYTES;
+    }
+  for (j = 0; j < H->copies; j++)
+    {
+      poly_alloc (T->vc[j], Rq);
+      ok &= rd_poly (T->vc[j], p, 16), p += PQZ_V_BYTES;
     }
   if (H->split) /* R_TXS / R_TXS0: u_f = u_1 after the last v */
     {
@@ -956,6 +1062,14 @@ build_debit (sys_t *S, txst_t *T, const uint8_t *stmt, rel_t *R)
           evaleq (S, e++, T->pka, 2 * K + 2 * K * LEG_GROUP (&H, j), 16 * LEG_WIN (&H, j) + i, i,
                   (int)(H.e2f + 1 + j), acc,
                   -cval (T->va[j], i));
+        }
+      for (j = 0; j < H.copies; j++) /* SAU-0022: the state's row on pk_c, at the leg's window of its group */
+        {
+          acc_zero (acc, nbin);
+          for (b = 0; b < 4; b++)
+            add_bit (acc, SLOT (64 * j, 4, i, b), DELTA << b);
+          evaleq (S, e++, T->pkc, 2 * K + 2 * K * LEG_GROUP (&H, j), 16 * LEG_WIN (&H, j) + i, i,
+                  (int)(H.e2f + 1 + A * M + j), acc, -cval (T->vc[j], i));
         }
       /* row 6: (u_T^T s_f)_i + Delta M_i + (e_T,i + 2^26) - 2^26 - v_T,i = 0 */
       acc_zero (acc, nbin);
@@ -1212,14 +1326,14 @@ uint8_t pqz_test_last_ex[64]; /* the seeds the last do_prove used (test/pqz_sv_d
 
 static int
 do_prove (sys_t *S, pf_t *F, const uint8_t hash0[32], const uint8_t *wit, size_t wit_len,
-          const uint8_t rnd32[32], uint8_t *proof, size_t *proof_len)
+          const uint8_t rnd32[32], size_t cap, uint8_t *proof, size_t *proof_len)
 {
   const lnp_tbox_params_struct *P = S->R->P;
   abdlop_params_srcptr tb = P->tbox;
   uint8_t hash[32], ex[64];
   INT_T (lo, 1);
   INT_T (hi, 1);
-  uint8_t buf[PQZ_MAX_PROOF + 4096];
+  uint8_t buf[PQZ_MAX_PROOF_AUD2 + 4096];
   size_t len;
 
   pqz_prover_seeds (ex, rnd32, wit, wit_len, hash0);
@@ -1241,7 +1355,7 @@ do_prove (sys_t *S, pf_t *F, const uint8_t hash0[32], const uint8_t *wit, size_t
   if (pqz_err && !POC_IGNORE_ERR)
     return pqz_err;
   if (!encproof (buf, sizeof buf, &len, F->tA1, F->tB, F->h, F->c, F->z1, F->z21, F->hint, F->z3, F->z4, P)
-      || len > PQZ_MAX_PROOF || len > *proof_len)
+      || len > cap || len > *proof_len)
     return PQZ_ERR_INPUT;
   memcpy (proof, buf, len);
   *proof_len = len;
@@ -1249,11 +1363,11 @@ do_prove (sys_t *S, pf_t *F, const uint8_t hash0[32], const uint8_t *wit, size_t
 }
 
 static int
-do_verify (sys_t *S, pf_t *F, const uint8_t hash0[32], const uint8_t *proof, size_t proof_len)
+do_verify (sys_t *S, pf_t *F, const uint8_t hash0[32], size_t cap, const uint8_t *proof, size_t proof_len)
 {
   const lnp_tbox_params_struct *P = S->R->P;
   uint8_t hash[32];
-  if (proof_len > PQZ_MAX_PROOF
+  if (proof_len > cap
       || !pqz_decproof (proof_len, proof, F->tA1, F->tB, F->h, F->c, F->z1, F->z21, F->hint, F->z3, F->z4, P))
     return 0;
   polyvec_mod (F->h, F->h), polyvec_redc (F->h, F->h);
@@ -1376,7 +1490,7 @@ debit_witness (txst_t *T, const uint8_t *w, polyvec_t s1, const rel_t *R)
   int64_t d[MAXL][16], dp[16], dsum[16], M[16], eT[16], c[16];
 
   shape_of (R, &H);
-  const unsigned L = H.legs, ne2 = L + 1 + H.aud * L;
+  const unsigned L = H.legs, ne2 = H.bits - H.E;
   p = wit_vec (s1, 0, p, 0);
   p = wit_vec (s1, K, p, 1);
   for (g = 0; g < H.groups; g++)
@@ -1506,6 +1620,8 @@ stmt_bytes (const rel_t *R)
     }
   if (R->op == PQZ_OP_TRANSFER_TAX)
     return TAX_STMT[tax_form (R)];
+  if (aud2_of (R) != NULL)
+    return aud2_of (R)->stmt;
   return PQZ_TXM_STMT_BYTES (R->legs, R->aud);
 }
 
@@ -1534,7 +1650,7 @@ build (sys_t *S, txst_t *T, const rel_t *R, const uint8_t *stmt, size_t stmt_len
     case PQZ_OP_DISCLOSE_RECEIVER:
       return build_dr (S, T, stmt);
     }
-  if (R->op == PQZ_OP_TRANSFER_MULTI || R->op == PQZ_OP_TRANSFER_TAX)
+  if (R->op == PQZ_OP_TRANSFER_MULTI || R->op == PQZ_OP_TRANSFER_TAX || aud2_of (R) != NULL)
     return build_debit (S, T, stmt, (rel_t *)R);
   return 0;
 }
@@ -1556,7 +1672,38 @@ txm_rel (const uint8_t *stmt, size_t stmt_len)
   return NULL;
 }
 
-/* the relation of op; op 1 by its length: R_TX0, R_TXS, R_TXS0 (u_f appended), else R_TX; op 7 by its header words. NULL also
+/* ops 18 and 19: the form named by the id, auditorOn and M (R_TXM2) or feePayee (R_TX_TAX2). NULL without a header, for another id, a
+   non-canonical word or a form the set does not generate */
+static rel_t *
+aud2_rel (uint8_t op, const uint8_t *stmt, size_t stmt_len)
+{
+  const int taxed = op == PQZ_OP_TRANSFER_TAX_AUD2;
+  uint64_t m, a;
+  if (stmt == NULL || stmt_len < PQZ_HEADER_BYTES + PQZ_TAX_BLOCK_BYTES)
+    return NULL;
+  const int S = aud2_split (stmt);
+  if (S < 0) /* the id before anything else is read (SAU-0025), as rel.rs */
+    return NULL;
+  const int okm = rd_word64 (&m, stmt + PQZ_HDR_LEGS);
+  unsigned F = 0;
+  for (unsigned j = 64; taxed && j < 96; j++)
+    F |= stmt[PQZ_HEADER_BYTES + j];
+  F = F != 0;
+  if (taxed)
+    m = 2 + F;
+  else if (S == 1)
+    m = 1;
+  else if (!okm)
+    return NULL;
+  if (!rd_word64 (&a, stmt + PQZ_HDR_AUDITOR_ON))
+    return NULL;
+  for (unsigned t = 0; t < NAUD2; t++)
+    if (AUD2[t].op == op && AUD2_F[t].S == S && AUD2_F[t].F == F && AUD2[t].legs == m && AUD2[t].aud == a)
+      return &AUD2[t];
+  return NULL;
+}
+
+/* the relation of op; op 1 by its length: R_TX0, R_TXS, R_TXS0 (u_f appended), else R_TX; op 7 by its header words, ops 18 and 19 by the id and theirs. NULL also
    when the statement is not exactly that relation's length: every entry (prove, verify, verify_fast) checks the length
    here, before the keys or tables are built and the statement hashed (review G-3 / H-4, fix A) */
 static rel_t *
@@ -1590,6 +1737,10 @@ rel_of (uint8_t op, const uint8_t *stmt, size_t stmt_len)
       for (unsigned t = 0; t < 8; t++)
         if (stmt_len == TAX_STMT[t])
           R = &TAX[t];
+      break;
+    case PQZ_OP_TRANSFER_AUD2:
+    case PQZ_OP_TRANSFER_TAX_AUD2:
+      R = aud2_rel (op, stmt, stmt_len);
       break;
     }
   return R != NULL && stmt_len == stmt_bytes (R) ? R : NULL;
@@ -1637,16 +1788,32 @@ witness (txst_t *T, const rel_t *R, const uint8_t *wit, size_t wit_len, polyvec_
     default: /* the debit relations (R_TX, R_TX0, R_TXS, R_TXS0, R_BURN, R_TXM): pqz.h's layout, one l2 slack per block */
       if (R->code != PQZ_OP_TRANSFER && R->code != PQZ_REL_TX0 && R->code != PQZ_REL_TXS && R->code != PQZ_REL_TXS0
           && R->code != PQZ_OP_BURN
-          && R->op != PQZ_OP_TRANSFER_MULTI && R->op != PQZ_OP_TRANSFER_TAX)
+          && R->op != PQZ_OP_TRANSFER_MULTI && R->op != PQZ_OP_TRANSFER_TAX && aud2_of (R) == NULL)
         return 0;
       shape_of (R, &H);
-      if (wit_len != (1 + H.groups) * 3 * PQZ_N + 32 * (H.legs + 1 + H.aud * H.legs) + 16 * H.legs + 16
+      if (wit_len != (1 + H.groups) * 3 * PQZ_N + 32 * (H.bits - H.E) + 16 * H.legs + 16
           || !debit_witness (T, wit, s1, R))
         return 0;
       st = H.bst, ln = H.bln;
       break;
     }
   return set_upsilon (R->P, s1, st, ln);
+}
+
+/* The quadratic systems LaZer holds have about (2 m1)^2 / 2 polynomials each, of which a part grows with the lines of A
+   (K a block): a m1^2 + b m1 K + c, fitted to the peaks of op 18 at n2048-kmax1024, of ops 18 and 19 at n2560-kmax16384 and
+   of R_TXM16 (runs/2026-12-29-second-auditor-pqz-arena.txt), and 5 % over it: the fit alone is 1.3 % under the peak of
+   n2048-kmax1024's aud2t011, with the 5 % it is 3.6 % over it, and too small an arena stops the process. tests/aud2.rs holds every prove of the C
+   core to it. wasm32's structures are smaller: 0.77 of the native peak for R_TXM M = 2 at three sets, so 0.8 of the fit without the
+   5 % has its margin, and with them its 512 MiB would refuse forms that fit. */
+uint64_t
+pqz_prove_arena_bytes (uint8_t op, const uint8_t *stmt, size_t stmt_len)
+{
+  const rel_t *R = rel_of (op, stmt, stmt_len);
+  if (R == NULL)
+    return 0;
+  const uint64_t m1 = R->P->tbox->m1, b = 7600 * m1 * m1 + 25000 * m1 * K + ((uint64_t)16 << 20);
+  return sizeof (void *) == 4 ? b / 5 * 4 : b + b / 20;
 }
 
 int
@@ -1679,7 +1846,7 @@ pqz_prove (uint8_t op, const uint8_t *stmt, size_t stmt_len, const uint8_t *wit,
     polyvec_alloc (pk, REG.P->tbox->ring, K);
   pf_alloc (&F, R->P);
   if (build (&S, &T, R, stmt, stmt_len, pk) && witness (&T, R, wit, wit_len, F.s1))
-    rc = do_prove (&S, &F, h, wit, wit_len, rnd32, proof, proof_len);
+    rc = do_prove (&S, &F, h, wit, wit_len, rnd32, pqz_max_proof (stmt), proof, proof_len);
   if (pqz_err && !POC_IGNORE_ERR)
     rc = pqz_err;
   /* Q-B: the witness copy, commitment randomness, message part and tA2, then everything the call used */
@@ -1699,7 +1866,7 @@ pqz_verify (uint8_t op, const uint8_t *stmt, size_t stmt_len, const uint8_t *pro
   int ok = 0;
   rel_t *R = rel_of (op, stmt, stmt_len);
 
-  if (!ready || R == NULL || proof_len > PQZ_MAX_PROOF) /* before the keys and the hash (fix A) */
+  if (!ready || R == NULL || proof_len > pqz_max_proof (stmt)) /* before the keys and the hash (fix A) */
     return 0;
   pqz_err = PQZ_OK;
   pqz_arena_release (&base);
@@ -1714,7 +1881,7 @@ pqz_verify (uint8_t op, const uint8_t *stmt, size_t stmt_len, const uint8_t *pro
     polyvec_alloc (pk, REG.P->tbox->ring, K);
   pf_alloc (&F, R->P);
   if (build (&S, &T, R, stmt, stmt_len, pk))
-    ok = do_verify (&S, &F, h, proof, proof_len);
+    ok = do_verify (&S, &F, h, pqz_max_proof (stmt), proof, proof_len);
   if (pqz_err)
     ok = 0;
   pqz_arena_release (&base);
@@ -1732,7 +1899,7 @@ pqz_verify_fast (uint8_t op, const uint8_t *stmt, size_t stmt_len, const uint8_t
   int ok;
   rel_t *R = rel_of (op, stmt, stmt_len);
 
-  if (!ready || R == NULL || proof_len > PQZ_MAX_PROOF) /* before the keys, the tables and the hash (fix A) */
+  if (!ready || R == NULL || proof_len > pqz_max_proof (stmt)) /* before the keys, the tables and the hash (fix A) */
     return 0;
   pqz_err = PQZ_OK;
   pqz_arena_release (&base);
@@ -1905,6 +2072,9 @@ rel_by_code (uint8_t code)
   for (unsigned t = 0; t < 8; t++)
     if (TAX[t].code == code)
       return &TAX[t];
+  for (unsigned t = 0; t < NAUD2; t++)
+    if (AUD2[t].code == code)
+      return &AUD2[t];
   return NULL;
 }
 
@@ -1915,7 +2085,8 @@ pqz_test_mutate (uint8_t op, const uint8_t *proof, size_t len, unsigned kind, ui
   rel_t *R = rel_by_code (op);
   const lnp_tbox_params_struct *P = R != NULL ? R->P : REG.P;
   abdlop_params_srcptr tb = P->tbox;
-  static uint8_t buf[2 * PQZ_MAX_PROOF];
+  static uint8_t buf[2 * PQZ_MAX_PROOF_AUD2];
+  const size_t cap = R != NULL && aud2_of (R) != NULL ? PQZ_MAX_PROOF_AUD2 : PQZ_MAX_PROOF;
   pf_t F;
   size_t n;
   int ok = 0;
@@ -1923,7 +2094,7 @@ pqz_test_mutate (uint8_t op, const uint8_t *proof, size_t len, unsigned kind, ui
   pqz_err = PQZ_OK;
   pqz_arena_release (&base);
   pf_alloc (&F, P);
-  if (R == NULL || len > PQZ_MAX_PROOF
+  if (R == NULL || len > cap
       || !pqz_decproof (len, proof, F.tA1, F.tB, F.h, F.c, F.z1, F.z21, F.hint, F.z3, F.z4, P))
     goto done;
   polyvec_mod (F.h, F.h), polyvec_redc (F.h, F.h);
@@ -1994,7 +2165,7 @@ pqz_test_mutate (uint8_t op, const uint8_t *proof, size_t len, unsigned kind, ui
     default: /* re-encode only */
       break;
     }
-  if (encproof (buf, sizeof buf, &n, F.tA1, F.tB, F.h, F.c, F.z1, F.z21, F.hint, F.z3, F.z4, P) && pqz_err == PQZ_OK
+  if (encproof (buf, 2 * cap, &n, F.tA1, F.tB, F.h, F.c, F.z1, F.z21, F.hint, F.z3, F.z4, P) && pqz_err == PQZ_OK
       && n <= *outlen)
     {
       memcpy (out, buf, n);

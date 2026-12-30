@@ -965,6 +965,7 @@ pub(super) mod wit {
             e1: p.enc.e1.iter().map(|x| i64::from(*x)).collect(),
             e2_r: e2(0).ok_or(Error::InternalFault)?,
             e2_a: e2(1),
+            e2_c: None,
         })
     }
 

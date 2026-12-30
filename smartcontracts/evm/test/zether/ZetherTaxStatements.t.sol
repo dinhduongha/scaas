@@ -8,6 +8,7 @@ import {ZetherTaxRows} from "./helpers/ZetherTaxRows.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
 import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
+import {SaltedEIP712Core} from "../../src/common/SaltedEIP712.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
@@ -39,7 +40,7 @@ contract ZetherTaxStatementsTest is ZetherRegFixture {
     address internal constant ROW_TOKEN = 0x1111111111111111111111111111111111111111;
     bytes32 internal constant ROW_UID = 0x2424242424242424242424242424242424242424242424242424242424242424;
 
-    function _isWrapped() internal pure override returns (bool) {
+    function _isWrapped() internal pure virtual override returns (bool) {
         return false;
     }
 
@@ -127,6 +128,31 @@ contract ZetherTaxStatementsTest is ZetherRegFixture {
         IZetherTaxToken(ROW_TOKEN).taxStatement(t, _namedAud(t), 0, 0);
     }
 
+    /// The view's selector, and what a malformed call gives: calldata cut inside its struct, refused with no data; the kind's
+    /// implementation, which has no chain word (the same through the module that held the body and through the library).
+    function test_taxStatement_selectorAndMalformed() public {
+        assertEq(IZetherTaxToken.taxStatement.selector, bytes4(0xc0a1a2de));
+        string memory j = ZetherTaxRows.rows()[0];
+        _state(j);
+        IZetherTaxToken.ZetherTaxPay memory t = ZetherTaxRows.args(j);
+        bytes memory cd = abi.encodeCall(IZetherTaxToken.taxStatement, (t, _namedAud(t), 0, 0));
+        (bool ok, bytes memory r) = ROW_TOKEN.staticcall(cd);
+        assertTrue(ok, "the control");
+        for (uint256 n = 4; n < 1000; n += 332) {
+            bytes memory cut = new bytes(n);
+            for (uint256 i; i < n; ++i) {
+                cut[i] = cd[i];
+            }
+            (ok, r) = ROW_TOKEN.staticcall(cut);
+            assertFalse(ok, "cut");
+            assertEq(r.length, 0, "no data");
+        }
+        address impl = factory.implementationOf(_kind(), 1);
+        (ok, r) = impl.staticcall(cd);
+        assertFalse(ok, "the implementation");
+        assertEq(r, abi.encodeWithSelector(SaltedEIP712Core.ChainUidZero.selector));
+    }
+
     function test_proofSystemIdTax() public view {
         assertEq(IZetherTaxToken(address(tok)).proofSystemIdTax(), ZetherTaxLib.PSID_TAX);
         assertEq(ZetherTaxLib.PSID_TAX, 0xd9341bc2b9eb773357c5c14a1cec92f760b6ad63fa00c5a256879b1f0abb1534);
@@ -141,5 +167,12 @@ contract ZetherTaxStatementsTest is ZetherRegFixture {
         // the clients' row (ZTX-0021)
         string memory j = vm.readFile("../vectors/typed/typed_ops.json");
         assertEq(j.readBytes32(".ops.UAZetherPayWithTax.typehash"), ZetherTaxLib.UA_PAY_WITH_TAX_TYPEHASH, "the row");
+    }
+}
+
+/// @notice The same on kind 11: the view is the face's forward to `ZetherTaxLib` there too.
+contract ZetherTaxStatementsWrappedTest is ZetherTaxStatementsTest {
+    function _isWrapped() internal pure override returns (bool) {
+        return true;
     }
 }

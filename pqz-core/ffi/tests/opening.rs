@@ -782,6 +782,7 @@ fn coins_distinct() {
     assert_ne!(c, coins(&f.seed_leg, Role::Auditor, &f.kem_t));
     assert_ne!(c, coins(&f.seed_leg, Role::Recipient, &f.kem_a));
     assert_ne!(c, coins(&[0; 32], Role::Recipient, &f.kem_t));
+    assert_eq!(coins(&f.seed_leg, Role::SecondAuditor, &f.kem_t), None);
 }
 
 #[test]

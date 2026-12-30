@@ -49,8 +49,8 @@ MUTANTS = [
         [
             (
                 CCT,
-                '    for r in lines("negatives.json", "\\"edits\\":") {',
-                '    for r in lines("negatives.json", "\\"edits\\":").into_iter().filter(|r| !r.contains('
+                '    for r in both_files("negatives", "\\"edits\\":") {',
+                '    for r in both_files("negatives", "\\"edits\\":").into_iter().filter(|r| !r.contains('
                 '"\\"relation\\":\\"LINK\\",\\"flags\\":\\"A0C0L0U0\\",\\"matrix\\":\\"p2\\"")) {',
             )
         ],

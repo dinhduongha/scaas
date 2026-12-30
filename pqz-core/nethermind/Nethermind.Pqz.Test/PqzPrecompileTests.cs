@@ -70,6 +70,61 @@ public class PqzPrecompileTests
         }
     }
 
+    /// <summary>The second auditor's payments (SAU-0020 to SAU-0027, SAU-0050): ops 18 and 19 and C's disclosure under
+    /// PQZL_AUD2_ID are honest inputs with one schedule row per form (keyed by op, id and length: no two forms of a length),
+    /// the disclosure's apart from the auditor's; the forms of PQZL_AUD2_SPLIT_ID have none and answer zero at a miss's
+    /// price. A proof for op 18 of between 98,304 and 147,456 B is no refusal of its length: the id's own limit.</summary>
+    [Test]
+    public void Aud2_rows_under_the_aud2_id_and_none_under_the_split_id()
+    {
+        PqzSchedule s = Schedule();
+        List<CorpusRow> honest = Corpus.Rows.Where(r => r.Id == "pqzl_aud2" && r.Kind == "honest").ToList();
+        List<CorpusRow> split = Corpus.Rows.Where(r => r.Id == "pqzl_aud2_split" && r.Kind == "split").ToList();
+        Assert.That(new[] { 18, 19, 5 }.Select(op => (honest.Count(r => r.Op == op), split.Count(r => r.Op == op))), Is.EqualTo(new[] { (8, 2), (4, 4), (4, 0) }), "the forms and the four disclosures");
+        Assert.That(honest.Select(r => Convert.ToHexStringLower(r.Input.AsSpan(37, 32))).Distinct(), Is.EqualTo(new[] { PqzSetIds.PqzlAud2Id }));
+        List<JsonNode> rows = Corpus.ScheduleRows().Where(o => (string)o!["id"]! == "0x" + PqzSetIds.PqzlAud2Id).ToList()!;
+        Assert.That(rows.Select(o => (int)o["op"]!).GroupBy(x => x).Select(g => (g.Key, g.Count())), Is.EquivalentTo(new[] { (5, 1), (18, 8), (19, 4) }), "one row per form, one for the disclosure");
+        long c = (long)rows.Single(o => (int)o["op"]! == 5)["gas"]!;
+        foreach (CorpusRow r in honest.Where(r => r.Op == 5))
+            Assert.That(PqzPrecompile.Gas(r.Input, s), Is.EqualTo((ulong)(c + 3 * ((r.Input.Length + 31) / 32))), $"{r.Name}: its own row, not the auditor's");
+        ulong min = (ulong)Corpus.ScheduleRows().Min(o => (long)o!["gas"]!);
+        foreach (CorpusRow r in split)
+        {
+            Assert.That(Show(PqzPrecompile.Run(r.Input, s)), Is.EqualTo(Convert.ToHexStringLower(Zero)), r.Name);
+            Assert.That(PqzPrecompile.Gas(r.Input, s), Is.EqualTo(min + (ulong)(3 * ((r.Input.Length + 31) / 32))), $"{r.Name}: a miss");
+        }
+    }
+
+    /// <summary>The two opening-only tags of op 22 (SAU-0021, SAU-0028; at n2048-kmax1024 alone) answer zero to their
+    /// honest proofs under the complete schedule, as op 16's forms under the split id do. The one whose length is a
+    /// split shape's pays that shape's row, and the split shape's proof answers one there (control); the other pays a miss.</summary>
+    [Test]
+    public void Op22_opening_only_tags_answer_zero()
+    {
+        NeedPool();
+        PqzSchedule s = CompleteSchedule();
+        // a prefix of the line tells the kind and the op: the file holds hundreds of megabytes of other inputs
+        List<JsonObject> rows = File.ReadLines(CalibrateTests.PoolCorpus()).Where(l => l.StartsWith("{\"kind\": \"split\"") || l.StartsWith("{\"kind\": \"honest\"") && l[..400].Contains("\"op\": 22"))
+            .Select(l => JsonNode.Parse(l)!.AsObject()).ToList();
+        List<JsonObject> only = rows.Where(r => (string)r["kind"]! == "split").ToList(), served = rows.Where(r => (string)r["kind"]! == "honest").ToList();
+        Assert.That(only.Select(r => (string)r["form"]!), Is.EqualTo(Repo.Set == "n2048-kmax1024" ? new[] { "NOTE-OUT-TAX-AUD2 A0C0L0U1 mds", "NOTE-OUT-TAX-FEE2-AUD2 A0C0L0U1 mds" } : []));
+        Assert.That(served, Is.Not.Empty);
+        // op 15 makes the pool circuits, as the node's start-up does: a pool proof before it is a node fault, which exits
+        Assert.That(Show(PqzPrecompile.Run([PqzSchedule.OpPoolSelftest, 0, 0, 0, 0], s)), Is.EqualTo(PqzSetIds.PoolSelftest));
+        foreach (JsonObject r in served)
+            Assert.That(PqzPrecompile.Run(Hex.B((string)r["input"]!), s).Data, Is.EqualTo(One), (string)r["name"]!);
+        List<bool> priced = [];
+        foreach (JsonObject r in only)
+        {
+            byte[] x = Hex.B((string)r["input"]!);
+            Assert.That(((string)r["expect"]!, Show(PqzPrecompile.Run(x, s))), Is.EqualTo(("0", Convert.ToHexStringLower(Zero))), (string)r["name"]!);
+            bool twin = served.Any(t => (string)t["id"]! == (string)r["id"]! && (int)t["stmt_len"]! == (int)r["stmt_len"]!);
+            priced.Add(twin);
+            Assert.That(PqzPrecompile.Gas(x, s), Is.EqualTo((twin ? 2_000_000UL : (ulong)s.MinGas) + (ulong)(3 * ((x.Length + 31) / 32))), (string)r["name"]!);
+        }
+        if (only.Count > 0) Assert.That(priced, Is.EqualTo(new[] { false, true }), "one length is a split shape's");
+    }
+
     [Test]
     public void Selftest_constant_equals_the_vector_file()
     {
@@ -418,7 +473,7 @@ public class PqzPrecompileTests
     public void Op15_zero_with_incomplete_schedule()
     {
         PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.Schedule(1));
-        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds, SpecTests.TaxPoolIds);
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIdGroups);
         PqzSchedule s = p.Schedules[0];
         Assert.That(s.PoolComplete, Is.False);
         long before = PqzPrecompile.FfiCalls;
@@ -440,7 +495,7 @@ public class PqzPrecompileTests
     {
         if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
         PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), poolSelftestGas: 123_456));
-        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds, SpecTests.TaxPoolIds);
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIdGroups);
         PqzSchedule s = p.Schedules[0];
         Assert.That(s.PoolComplete);
         Assert.That(PqzPrecompile.Gas(Op15, s), Is.EqualTo(123_456UL));
@@ -461,29 +516,29 @@ public class PqzPrecompileTests
         Assert.That(e!.ToString(), Does.Contain("op 15 (1..255, not 6, 13 or 15)"));
     }
 
-    /// <summary>The plugin's pool proof rows are exactly ops 8 to 12 and 14 (<c>stmt</c>'s <c>is_pool_op</c>), never
+    /// <summary>The plugin's pool proof rows are exactly ops 8 to 12, 14, 17 and 20 to 22 (<c>stmt</c>'s <c>is_pool_op</c>), never
     /// "8 to 14 but the self-test": under an otherwise complete schedule an extra row at op 13 or op 15 with a legitimate
     /// pool id is refused at start-up and never counted as a pool row; op 14's rows count.</summary>
     [Test]
-    public void Pool_proof_rows_are_exactly_8_to_12_14_and_17()
+    public void Pool_proof_rows_are_exactly_8_to_12_14_17_and_20_to_22()
     {
         for (int op = 0; op < 256; op++)
-            Assert.That(PqzSchedule.IsPoolOp(op), Is.EqualTo(op is (>= 8 and <= 12) or 14 or 17), $"IsPoolOp({op})");
+            Assert.That(PqzSchedule.IsPoolOp(op), Is.EqualTo(op is (>= 8 and <= 12) or 14 or 17 or (>= 20 and <= 22)), $"IsPoolOp({op})");
         if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
         PoolRow[] lib = PqzNative.PoolRows();
-        Assert.That(lib.Select(r => r.Op).Distinct().OrderBy(o => o), Is.EqualTo(new[] { 8, 9, 10, 11, 12, 14, 17 }), "the library's pool ops");
+        Assert.That(lib.Select(r => r.Op).Distinct().OrderBy(o => o), Is.EqualTo(new[] { 8, 9, 10, 11, 12, 14, 17, 20, 21, 22 }), "the library's pool ops");
         PqzChainSpecEngineParameters ok = SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1)));
-        Assert.DoesNotThrow(() => ok.CheckPool(1, lib, SpecTests.PoolIds, SpecTests.TaxPoolIds), "control: the complete schedule");
+        Assert.DoesNotThrow(() => ok.CheckPool(1, lib, SpecTests.PoolIdGroups), "control: the complete schedule");
         Assert.That(ok.Schedules[0].PoolComplete);
         int at14 = Array.FindIndex(lib, r => r.Op == 14);
-        Exception? e = Assert.Throws<ArgumentException>(() => SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), skip: at14)).CheckPool(1, lib, SpecTests.PoolIds, SpecTests.TaxPoolIds));
+        Exception? e = Assert.Throws<ArgumentException>(() => SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), skip: at14)).CheckPool(1, lib, SpecTests.PoolIdGroups));
         Assert.That(e!.Message, Does.Contain("without the complete row set"), "an op 14 row is counted");
         foreach (int op in new[] { 13, 15 })
             foreach (string id in SpecTests.PoolIds)
             {
                 JsonObject s = SpecTests.WithPool(SpecTests.Schedule(1));
                 s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = op, ["id"] = "0x" + id, ["stmtLen"] = lib[0].StmtLen, ["gas"] = 2_000_000 });
-                Assert.Catch<Exception>(() => SpecTests.Params(s).CheckPool(1, lib, SpecTests.PoolIds, SpecTests.TaxPoolIds), $"an op {op} row under pool id {id[..8]}");
+                Assert.Catch<Exception>(() => SpecTests.Params(s).CheckPool(1, lib, SpecTests.PoolIdGroups), $"an op {op} row under pool id {id[..8]}");
             }
     }
 
@@ -521,7 +576,7 @@ public class PqzPrecompileTests
     private static PqzSchedule CompleteSchedule()
     {
         PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), poolSelftestGas: 123_456));
-        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds, SpecTests.TaxPoolIds);
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIdGroups);
         Assert.That(p.Schedules[0].PoolComplete, "the complete schedule");
         return p.Schedules[0];
     }
@@ -530,7 +585,7 @@ public class PqzPrecompileTests
     private static PqzSchedule PoolFreeSchedule()
     {
         PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.Schedule(1));
-        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds, SpecTests.TaxPoolIds);
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIdGroups);
         Assert.That(p.Schedules[0].PoolComplete, Is.False);
         return p.Schedules[0];
     }
@@ -696,13 +751,15 @@ public class PqzPrecompileTests
 /// the test requires the pool dry run's op 15 line, op 13's four cases, a positive row count and no wrong answer.</summary>
 public class CalibrateTests
 {
+    public static string PoolCorpus() => Environment.GetEnvironmentVariable("PQZ_POOL_CORPUS")
+        ?? (Repo.Set == "n2304-kmax4096" ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Repo.CorpusPath))!, "corpus-pool.jsonl")
+            : throw new InvalidOperationException($"PQZ_POOL_CORPUS: the pool corpus of {Repo.Set} (corpus.py --pool)"));
+
     [Test]
     public void Calibrate_pool_dry_13_15()
     {
         if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
-        string pool = Environment.GetEnvironmentVariable("PQZ_POOL_CORPUS")
-            ?? (Repo.Set == "n2304-kmax4096" ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Repo.CorpusPath))!, "corpus-pool.jsonl")
-                : throw new InvalidOperationException($"PQZ_POOL_CORPUS: the pool corpus of {Repo.Set} (corpus.py --pool)"));
+        string pool = PoolCorpus();
         string ceil = Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json");
         string tmp = Directory.CreateTempSubdirectory("pqz-calibrate-").FullName;
         Func<long> clock = Cal.Clock;
@@ -729,10 +786,11 @@ public class CalibrateTests
         }
     }
 
-    /// <summary>The taxed payments' calibration rows (plan 2026-12-22-pqz-taxed-payment B1): --ops 13,16,17 covers op 16's
-    /// four S = 0 forms and every op 17 row of the library, no clock. An op 17 row without a corpus proof is "via dearest"
+    /// <summary>The calibration rows of the taxed payments (plan 2026-12-22-pqz-taxed-payment B1) and of those with the second auditor
+    /// (SAU-0025): --ops 5,13,16 .. 22 covers op 16's four S = 0 forms, the forms of PQZL_AUD2_ID (8 of op 18, 4 of op 19, C's
+    /// op 5) and every row of ops 17 and 20 to 22 of the library, no clock. An op 17 row without a corpus proof is "via dearest"
     /// until fresh.jsonl holds a proof of its key, and a fresh proof that answers 0 fails the run (the negative control). A
-    /// set without a pool: op 16 alone. --no-pq without --ops is refused.</summary>
+    /// set without a pool: the ordinary ops alone. --no-pq without --ops is refused.</summary>
     [Test]
     public void Calibrate_dry_covers_the_taxed_rows()
     {
@@ -744,9 +802,9 @@ public class CalibrateTests
         (int rc, string[] log) Run(string freshLines)
         {
             File.WriteAllText(fresh, freshLines);
-            int rc = Cal.Exec(["run", Repo.CorpusPath, fresh, tmp, tmp, "--dry", "--label", "dry", "--ops", hasPool ? "13,16,17" : "16", "--pool", pool,
+            int rc = Cal.Exec(["run", Repo.CorpusPath, fresh, tmp, tmp, "--dry", "--label", "dry", "--ops", hasPool ? "5,13,16,17,18,19,20,21,22" : "5,16,18,19", "--pool", pool,
                 "--ceilings", Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json"),
-                .. hasPool ? new[] { "--pool-rows", string.Join(",", Pool.LibKeys().Where(k => k.op == 17).Select(k => $"17:{k.id[..8]}:{k.len}")) } : []]);
+                .. hasPool ? new[] { "--pool-rows", string.Join(",", Pool.LibKeys().Where(k => k.op >= 17).Select(k => $"{k.op}:{k.id[..8]}:{k.len}")) } : []]);
             // the log is the process': this run's part starts at the last header
             string log = File.ReadAllText(Path.Combine(tmp, "dry.txt"));
             return (rc, log[log.LastIndexOf("# dry run (")..].Split('\n'));
@@ -757,8 +815,7 @@ public class CalibrateTests
             JsonObject? moved = null;
             if (hasPool)
             {
-                string src = Environment.GetEnvironmentVariable("PQZ_POOL_CORPUS") ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Repo.CorpusPath))!, "corpus-pool.jsonl");
-                List<string> lines = [.. File.ReadLines(src)];
+                List<string> lines = [.. File.ReadLines(PoolCorpus())];
                 // the first op 17 proof that is no dearest one leaves the corpus (only the design set has one)
                 int i = lines.FindIndex(l => JsonNode.Parse(l)! is var o && (string)o["kind"]! == "honest" && (int)o["op"]! == 17 && !(bool)o["dearest"]!);
                 Assert.That(i >= 0, Is.EqualTo(Repo.Set == "n2304-kmax4096"));
@@ -768,8 +825,10 @@ public class CalibrateTests
             var (rc, log) = Run("");
             Assert.That(rc, Is.EqualTo(0), string.Join("\n", log.Where(l => l.Contains("WRONG"))));
             Assert.That(log.Count(l => l.StartsWith("| 16 | pqzl_tax | ")), Is.EqualTo(4), "op 16's rows");
-            int tax = hasPool ? Pool.LibKeys().Count(k => k.op == 17) : 0;
-            Assert.That(log.Count(l => l.StartsWith("| 17 | ")), Is.EqualTo(tax), "op 17's rows");
+            foreach ((int op, int n) in new[] { (5, 1), (18, 8), (19, 4) })
+                Assert.That(log.Count(l => l.StartsWith($"| {op} | pqzl_aud2 | ")), Is.EqualTo(n), $"op {op}'s rows under PQZL_AUD2_ID");
+            foreach (int op in new[] { 17, 20, 21, 22 })
+                Assert.That(log.Count(l => l.StartsWith($"| {op} | ")), Is.EqualTo(hasPool ? Pool.LibKeys().Count(k => k.op == op) : 0), $"op {op}'s rows");
             if (moved is null) return;
             string row = $"| 17 | {((string)moved["id"]!)[2..10]} | {(int)moved["stmt_len"]!} | ", input = (string)moved["input"]!;
             string Line(string hex) => new JsonObject { ["id"] = "pqzh_pool_tax", ["form"] = "own", ["op"] = 17, ["input"] = hex }.ToJsonString() + "\n";

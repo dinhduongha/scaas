@@ -119,4 +119,94 @@ LaZer 3330e487228f633eceb322807b13a596b516770f; image sagemath/sagemath@sha256:4
    // protocol is simulatable under MLWE(42,32,[-1,1])
    // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,496,2^(37.62291))
    // ~ 97.3125000000000 KiB
+== aud2m10: 8484 B, sha256 d5c91e46c9b1acfb
+   // protocol is statistically complete with correctness error >= 1 - 2^(-4)
+   // protocol is simulatable under MLWE(42,30,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(18,277,2^(36.10249))
+   // ~ 55.9179687500000 KiB
+== aud2m11: 8660 B, sha256 96d1f5c4bfc46423
+   // protocol is statistically complete with correctness error >= 1 - 2^(-4)
+   // protocol is simulatable under MLWE(42,30,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(18,279,2^(36.109489))
+   // ~ 56.2617187500000 KiB
+== aud2m20: 8836 B, sha256 4e5eeb54795b7598
+   // protocol is statistically complete with correctness error >= 1 - 2^(-3)
+   // protocol is simulatable under MLWE(42,31,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(19,283,2^(37.119538))
+   // ~ 58.8027343750000 KiB
+== aud2m21: 9199 B, sha256 15796e077f4192fe
+   // protocol is statistically complete with correctness error >= 1 - 2^(-3)
+   // protocol is simulatable under MLWE(42,31,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(19,287,2^(37.133147))
+   // ~ 59.5214843750000 KiB
+== aud2m40: 9559 B, sha256 68bfc5bd29aef711
+   // protocol is statistically complete with correctness error >= 1 - 2^(-3)
+   // protocol is simulatable under MLWE(42,31,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(19,293,2^(37.15309))
+   // ~ 60.5996093750000 KiB
+== aud2m41: 10652 B, sha256 7484b8306f5e1c54
+   // protocol is statistically complete with correctness error >= 1 - 2^(-4)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,392,2^(37.418821))
+   // ~ 78.5937500000000 KiB
+== aud2m80: 11377 B, sha256 596e22d8592947f6
+   // protocol is statistically complete with correctness error >= 1 - 2^(-4)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,404,2^(37.445538))
+   // ~ 80.7812500000000 KiB
+== aud2m81: 13562 B, sha256 dbafa8cbc4484b23
+   // protocol is statistically complete with correctness error >= 1 - 2^(-4)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,600,2^(37.781808))
+   // ~ 116.000000000000 KiB
+== aud2s0: 8673 B, sha256 65f23eff19b17dfa
+   // protocol is statistically complete with correctness error >= 1 - 2^(-3)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,369,2^(37.364671))
+   // ~ 74.4609375000000 KiB
+== aud2s1: 8849 B, sha256 36136108c4f8dc34
+   // protocol is statistically complete with correctness error >= 1 - 2^(-3)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,371,2^(37.369545))
+   // ~ 74.8203125000000 KiB
+== aud2t000: 8827 B, sha256 00cd9486e8788d6f
+   // protocol is statistically complete with correctness error >= 1 - 2^(-4)
+   // protocol is simulatable under MLWE(42,30,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(18,299,2^(36.175981))
+   // ~ 59.6992187500000 KiB
+== aud2t001: 9190 B, sha256 099034d46ffcf2b5
+   // protocol is statistically complete with correctness error >= 1 - 2^(-3)
+   // protocol is simulatable under MLWE(42,31,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(19,304,2^(37.188279))
+   // ~ 62.5761718750000 KiB
+== aud2t010: 9383 B, sha256 3da5a54b58c0eaf4
+   // protocol is statistically complete with correctness error >= 1 - 2^(-3)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,402,2^(37.441153))
+   // ~ 80.3906250000000 KiB
+== aud2t011: 9935 B, sha256 5f62ae8bdc939224
+   // protocol is statistically complete with correctness error >= 1 - 2^(-4)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,408,2^(37.454228))
+   // ~ 81.4687500000000 KiB
+== aud2t100: 9195 B, sha256 71300735e0533c15
+   // protocol is statistically complete with correctness error >= 1 - 2^(-3)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,391,2^(37.416549))
+   // ~ 78.4140625000000 KiB
+== aud2t101: 9567 B, sha256 263dc4df5e4e6c5f
+   // protocol is statistically complete with correctness error >= 1 - 2^(-3)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,395,2^(37.425594))
+   // ~ 79.1328125000000 KiB
+== aud2t110: 9757 B, sha256 55dd0bab6b7c4291
+   // protocol is statistically complete with correctness error >= 1 - 2^(-4)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,492,2^(37.61604))
+   // ~ 96.5937500000000 KiB
+== aud2t111: 10315 B, sha256 ab0e27b62ebd56ea
+   // protocol is statistically complete with correctness error >= 1 - 2^(-4)
+   // protocol is simulatable under MLWE(42,32,[-1,1])
+   // protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(20,498,2^(37.62632))
+   // ~ 97.6718750000000 KiB
 codegen rc=0

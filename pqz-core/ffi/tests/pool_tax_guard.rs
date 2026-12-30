@@ -108,6 +108,7 @@ impl In {
             pay_id: &self.pay_id,
             reference: self.reference,
             envelopes: &envelopes,
+            second: None,
         })
     }
 
@@ -238,6 +239,7 @@ fn every_form_builds_and_reads() {
                     vs: &x.enc.v_a[js.clone()],
                     opening: opening(Role::Auditor, g),
                 }),
+                second: None,
             };
             let context = RefContext {
                 chain_uid: &i.chain,
@@ -246,6 +248,7 @@ fn every_form_builds_and_reads() {
                 tax_account: &i.ua[1],
                 auditor: if au { &i.ua[3] } else { &[0; 32] },
                 pay_id: &i.pay_id,
+                second_auditor: None,
             };
             let sealed = x.sealed_ref.as_deref().expect("sealedRef");
             let reads = (g == 1).then_some(R);

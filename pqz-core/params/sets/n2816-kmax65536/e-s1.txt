@@ -119,6 +119,96 @@ LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.62, D 7, gamma 42936: MSI
   pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.62, D 7, gamma 42936, lambda 4: MSIS beta 471, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~99648 B
 => /set/tax111_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 471, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~99648 B)
 
+== /set/aud2m10_params.sage
+LaZer codegen as is: kmsis 18, kmlwe 42, m2 72, B 2^36.10, D 7, gamma 42936: MSIS beta 456, MLWE uSVP beta 483, proof ~57260 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 18, kmlwe 42, m2 72, B 2^36.10, D 7, gamma 42936, lambda 4: MSIS beta 456, MLWE uSVP beta 483, dual_hybrid beta 462 / 463, proof ~57260 B
+=> /set/aud2m10_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 18, m2 = 72, D = 7, gamma = 42936, lambda = 4, MSIS beta 456, MLWE uSVP beta 483, dual_hybrid 462 / 463, codegen proof size ~57260 B)
+
+== /set/aud2m11_params.sage
+LaZer codegen as is: kmsis 18, kmlwe 42, m2 72, B 2^36.11, D 7, gamma 42936: MSIS beta 455, MLWE uSVP beta 483, proof ~57612 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 18, kmlwe 42, m2 72, B 2^36.11, D 7, gamma 42936, lambda 4: MSIS beta 455, MLWE uSVP beta 483, dual_hybrid beta 462 / 463, proof ~57612 B
+=> /set/aud2m11_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 18, m2 = 72, D = 7, gamma = 42936, lambda = 4, MSIS beta 455, MLWE uSVP beta 483, dual_hybrid 462 / 463, codegen proof size ~57612 B)
+
+== /set/aud2m20_params.sage
+LaZer codegen as is: kmsis 19, kmlwe 42, m2 73, B 2^37.12, D 7, gamma 42936: MSIS beta 455, MLWE uSVP beta 480, proof ~60214 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 19, kmlwe 42, m2 73, B 2^37.12, D 7, gamma 42936, lambda 4: MSIS beta 455, MLWE uSVP beta 480, dual_hybrid beta 462 / 463, proof ~60214 B
+=> /set/aud2m20_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 19, m2 = 73, D = 7, gamma = 42936, lambda = 4, MSIS beta 455, MLWE uSVP beta 480, dual_hybrid 462 / 463, codegen proof size ~60214 B)
+
+== /set/aud2m21_params.sage
+LaZer codegen as is: kmsis 19, kmlwe 42, m2 73, B 2^37.13, D 7, gamma 42936: MSIS beta 454, MLWE uSVP beta 480, proof ~60950 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 19, kmlwe 42, m2 73, B 2^37.13, D 7, gamma 42936, lambda 4: MSIS beta 454, MLWE uSVP beta 480, dual_hybrid beta 462 / 463, proof ~60950 B
+=> /set/aud2m21_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 19, m2 = 73, D = 7, gamma = 42936, lambda = 4, MSIS beta 454, MLWE uSVP beta 480, dual_hybrid 462 / 463, codegen proof size ~60950 B)
+
+== /set/aud2m40_params.sage
+LaZer codegen as is: kmsis 19, kmlwe 42, m2 73, B 2^37.15, D 7, gamma 42936: MSIS beta 454, MLWE uSVP beta 480, proof ~62054 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 19, kmlwe 42, m2 73, B 2^37.15, D 7, gamma 42936, lambda 4: MSIS beta 454, MLWE uSVP beta 480, dual_hybrid beta 462 / 463, proof ~62054 B
+=> /set/aud2m40_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 19, m2 = 73, D = 7, gamma = 42936, lambda = 4, MSIS beta 454, MLWE uSVP beta 480, dual_hybrid 462 / 463, codegen proof size ~62054 B)
+
+== /set/aud2m41_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.42, D 7, gamma 42936: MSIS beta 478, MLWE uSVP beta 477, proof ~80480 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.42, D 7, gamma 42936, lambda 4: MSIS beta 478, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~80480 B
+=> /set/aud2m41_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 478, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~80480 B)
+
+== /set/aud2m80_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.45, D 7, gamma 42936: MSIS beta 477, MLWE uSVP beta 477, proof ~82720 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.45, D 7, gamma 42936, lambda 4: MSIS beta 477, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~82720 B
+=> /set/aud2m80_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 477, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~82720 B)
+
+== /set/aud2m81_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.78, D 7, gamma 42936: MSIS beta 465, MLWE uSVP beta 477, proof ~118784 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.78, D 7, gamma 42936, lambda 4: MSIS beta 465, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~118784 B
+=> /set/aud2m81_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 465, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~118784 B)
+
+== /set/aud2s0_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.36, D 7, gamma 42936: MSIS beta 480, MLWE uSVP beta 477, proof ~76248 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.36, D 7, gamma 42936, lambda 4: MSIS beta 480, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~76248 B
+=> /set/aud2s0_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 480, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~76248 B)
+
+== /set/aud2s1_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.37, D 7, gamma 42936: MSIS beta 480, MLWE uSVP beta 477, proof ~76616 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.37, D 7, gamma 42936, lambda 4: MSIS beta 480, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~76616 B
+=> /set/aud2s1_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 480, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~76616 B)
+
+== /set/aud2t000_params.sage
+LaZer codegen as is: kmsis 18, kmlwe 42, m2 72, B 2^36.18, D 7, gamma 42936: MSIS beta 453, MLWE uSVP beta 483, proof ~61132 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 18, kmlwe 42, m2 72, B 2^36.18, D 7, gamma 42936, lambda 4: MSIS beta 453, MLWE uSVP beta 483, dual_hybrid beta 462 / 463, proof ~61132 B
+=> /set/aud2t000_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 18, m2 = 72, D = 7, gamma = 42936, lambda = 4, MSIS beta 453, MLWE uSVP beta 483, dual_hybrid 462 / 463, codegen proof size ~61132 B)
+
+== /set/aud2t001_params.sage
+LaZer codegen as is: kmsis 19, kmlwe 42, m2 73, B 2^37.19, D 7, gamma 42936: MSIS beta 452, MLWE uSVP beta 480, proof ~64078 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 19, kmlwe 42, m2 73, B 2^37.19, D 7, gamma 42936, lambda 4: MSIS beta 452, MLWE uSVP beta 480, dual_hybrid beta 462 / 463, proof ~64078 B
+=> /set/aud2t001_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 19, m2 = 73, D = 7, gamma = 42936, lambda = 4, MSIS beta 452, MLWE uSVP beta 480, dual_hybrid 462 / 463, codegen proof size ~64078 B)
+
+== /set/aud2t010_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.44, D 7, gamma 42936: MSIS beta 477, MLWE uSVP beta 477, proof ~82320 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.44, D 7, gamma 42936, lambda 4: MSIS beta 477, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~82320 B
+=> /set/aud2t010_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 477, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~82320 B)
+
+== /set/aud2t011_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.45, D 7, gamma 42936: MSIS beta 477, MLWE uSVP beta 477, proof ~83424 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.45, D 7, gamma 42936, lambda 4: MSIS beta 477, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~83424 B
+=> /set/aud2t011_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 477, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~83424 B)
+
+== /set/aud2t100_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.42, D 7, gamma 42936: MSIS beta 478, MLWE uSVP beta 477, proof ~80296 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.42, D 7, gamma 42936, lambda 4: MSIS beta 478, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~80296 B
+=> /set/aud2t100_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 478, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~80296 B)
+
+== /set/aud2t101_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.43, D 7, gamma 42936: MSIS beta 478, MLWE uSVP beta 477, proof ~81032 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.43, D 7, gamma 42936, lambda 4: MSIS beta 478, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~81032 B
+=> /set/aud2t101_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 478, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~81032 B)
+
+== /set/aud2t110_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.62, D 7, gamma 42936: MSIS beta 471, MLWE uSVP beta 477, proof ~98912 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.62, D 7, gamma 42936, lambda 4: MSIS beta 471, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~98912 B
+=> /set/aud2t110_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 471, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~98912 B)
+
+== /set/aud2t111_params.sage
+LaZer codegen as is: kmsis 20, kmlwe 42, m2 74, B 2^37.63, D 7, gamma 42936: MSIS beta 471, MLWE uSVP beta 477, proof ~100016 B
+  pqz_delta 1.00366, kmlwe_min 42: kmsis 20, kmlwe 42, m2 74, B 2^37.63, D 7, gamma 42936, lambda 4: MSIS beta 471, MLWE uSVP beta 477, dual_hybrid beta 462 / 463, proof ~100016 B
+=> /set/aud2t111_params.sage: pqz_delta = 1.00366, kmlwe_min = 42 (kmsis = 20, m2 = 74, D = 7, gamma = 42936, lambda = 4, MSIS beta 471, MLWE uSVP beta 477, dual_hybrid 462 / 463, codegen proof size ~100016 B)
+
 SUMMARY
 /set/reg_params.sage: kmlwe_min 42, kmsis 18, MSIS 478, MLWE uSVP 483, dual_hybrid 462 / 463, proof 36892 B
 /set/tx_params.sage: kmlwe_min 42, kmsis 18, MSIS 456, MLWE uSVP 483, dual_hybrid 462 / 463, proof 57260 B
@@ -144,3 +234,21 @@ SUMMARY
 /set/tax101_params.sage: kmlwe_min 42, kmsis 20, MSIS 478, MLWE uSVP 477, dual_hybrid 462 / 463, proof 80664 B
 /set/tax110_params.sage: kmlwe_min 42, kmsis 20, MSIS 471, MLWE uSVP 477, dual_hybrid 462 / 463, proof 98512 B
 /set/tax111_params.sage: kmlwe_min 42, kmsis 20, MSIS 471, MLWE uSVP 477, dual_hybrid 462 / 463, proof 99648 B
+/set/aud2m10_params.sage: kmlwe_min 42, kmsis 18, MSIS 456, MLWE uSVP 483, dual_hybrid 462 / 463, proof 57260 B
+/set/aud2m11_params.sage: kmlwe_min 42, kmsis 18, MSIS 455, MLWE uSVP 483, dual_hybrid 462 / 463, proof 57612 B
+/set/aud2m20_params.sage: kmlwe_min 42, kmsis 19, MSIS 455, MLWE uSVP 480, dual_hybrid 462 / 463, proof 60214 B
+/set/aud2m21_params.sage: kmlwe_min 42, kmsis 19, MSIS 454, MLWE uSVP 480, dual_hybrid 462 / 463, proof 60950 B
+/set/aud2m40_params.sage: kmlwe_min 42, kmsis 19, MSIS 454, MLWE uSVP 480, dual_hybrid 462 / 463, proof 62054 B
+/set/aud2m41_params.sage: kmlwe_min 42, kmsis 20, MSIS 478, MLWE uSVP 477, dual_hybrid 462 / 463, proof 80480 B
+/set/aud2m80_params.sage: kmlwe_min 42, kmsis 20, MSIS 477, MLWE uSVP 477, dual_hybrid 462 / 463, proof 82720 B
+/set/aud2m81_params.sage: kmlwe_min 42, kmsis 20, MSIS 465, MLWE uSVP 477, dual_hybrid 462 / 463, proof 118784 B
+/set/aud2s0_params.sage: kmlwe_min 42, kmsis 20, MSIS 480, MLWE uSVP 477, dual_hybrid 462 / 463, proof 76248 B
+/set/aud2s1_params.sage: kmlwe_min 42, kmsis 20, MSIS 480, MLWE uSVP 477, dual_hybrid 462 / 463, proof 76616 B
+/set/aud2t000_params.sage: kmlwe_min 42, kmsis 18, MSIS 453, MLWE uSVP 483, dual_hybrid 462 / 463, proof 61132 B
+/set/aud2t001_params.sage: kmlwe_min 42, kmsis 19, MSIS 452, MLWE uSVP 480, dual_hybrid 462 / 463, proof 64078 B
+/set/aud2t010_params.sage: kmlwe_min 42, kmsis 20, MSIS 477, MLWE uSVP 477, dual_hybrid 462 / 463, proof 82320 B
+/set/aud2t011_params.sage: kmlwe_min 42, kmsis 20, MSIS 477, MLWE uSVP 477, dual_hybrid 462 / 463, proof 83424 B
+/set/aud2t100_params.sage: kmlwe_min 42, kmsis 20, MSIS 478, MLWE uSVP 477, dual_hybrid 462 / 463, proof 80296 B
+/set/aud2t101_params.sage: kmlwe_min 42, kmsis 20, MSIS 478, MLWE uSVP 477, dual_hybrid 462 / 463, proof 81032 B
+/set/aud2t110_params.sage: kmlwe_min 42, kmsis 20, MSIS 471, MLWE uSVP 477, dual_hybrid 462 / 463, proof 98912 B
+/set/aud2t111_params.sage: kmlwe_min 42, kmsis 20, MSIS 471, MLWE uSVP 477, dual_hybrid 462 / 463, proof 100016 B

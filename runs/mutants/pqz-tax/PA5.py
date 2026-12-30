@@ -2,9 +2,9 @@
 """Task PA5: the pool's taxed payout in pqz-ffi: its groups, their seeds, the windows and its guard."""
 
 _PG, _PS = "pool_tax_groups", "pool_tax_guard"
-_POOL_SEED = "        let mut seed = grp_seed(seed_pay, 1 + g as u32, legs);\n"
+_POOL_SEED = "        let legs = &legs[js];\n        let mut seed = grp_seed(seed_pay, 1 + g as u32, legs);\n"
 _POOL_DISTINCT = (
-    "    if !distinct(&keys) {\n        return Ok(None);\n    }\n    let mut out = empty();\n    let groups"
+    "    if !distinct(&keys) {\n        return Ok(None);\n    }\n    let mut out = empty();\n    let groups = pool_groups_aud2("
 )
 _POOL_FORM = "&[p.split as u8, fee as u8, n as u8, aud as u8]"
 
@@ -15,10 +15,10 @@ TASKS["PA5"] = [
             (
                 ENC,
                 _POOL_SEED,
+                "        let (all, legs) = (legs, &legs[js]);\n"
                 "        let s1 = grp_seed(seed_pay, 1, &all[..2]);\n"
                 "        let mut seed = if g == 0 { grp_seed(seed_pay, 1, legs) } else { grp_seed(&s1, 2, legs) };\n",
             ),
-            (ENC, "        let legs = &legs[js];\n", "        let (all, legs) = (legs, &legs[js]);\n"),
         ],
         ffi(_PG, "payment_seed_does_not_open_fee"),
         "control: the fee payee's own seed",
@@ -29,9 +29,8 @@ TASKS["PA5"] = [
             (
                 ENC,
                 _POOL_SEED,
-                "        let _ = g;\n        let mut seed = grp_seed(seed_pay, 1, &all[..2]);\n",
+                "        let (all, legs) = (legs, &legs[js]);\n        let _ = g;\n        let mut seed = grp_seed(seed_pay, 1, &all[..2]);\n",
             ),
-            (ENC, "        let legs = &legs[js];\n", "        let (all, legs) = (legs, &legs[js]);\n"),
         ],
         ffi(_PG, "payment_seed_does_not_open_fee"),
         "control: the fee payee's own seed",

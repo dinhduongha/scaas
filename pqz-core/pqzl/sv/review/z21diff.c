@@ -14,7 +14,8 @@
  *                                             32 R_TX0, 64 << t the R_TXM shape TXD[t] of pqz_sv_diff.c: 64 (1, on),
  *                                             128 (2, on), 256 (4, on), 512 (8, on), 1024 .. 8192 the same off;
  *                                             then R_TXS, R_TXS0 at TXS_REL, TXS_REL + 1: 16384, 32768;
- *                                             65536 << f the form f = 4 S + 2 F + A of R_TX_TAX);
+ *                                             65536 << f the form f = 4 S + 2 F + A of R_TX_TAX;
+ *                                             16777216 << i form i of PQZ_AUD2_FORMS, ops 18 and 19);
  *                                             exit 0 = no disagreement, no expectation mismatch, and both verdicts
  *                                             seen for every relation; PQZ_ARENA_MB as pqz_sv_diff
  */
@@ -30,6 +31,24 @@ extern int64_t pqz_poc_k, pqz_poc_z21sq, pqz_poc_z2sq;
 /* each relation's <rel>_Bsq = floor(Bound_()^2) from the set's generated headers (build/include, set.sh): the six P6e
    forms, then the R_TXM shapes in TXD order (M = 1 on R_TX's / R_TX0's parameters, as pqz_rel.c's TXM[]) */
 #include "lazer.h"
+#include "pqz_aud2m10_params.h"
+#include "pqz_aud2m11_params.h"
+#include "pqz_aud2m20_params.h"
+#include "pqz_aud2m21_params.h"
+#include "pqz_aud2m40_params.h"
+#include "pqz_aud2m41_params.h"
+#include "pqz_aud2m80_params.h"
+#include "pqz_aud2m81_params.h"
+#include "pqz_aud2s0_params.h"
+#include "pqz_aud2s1_params.h"
+#include "pqz_aud2t000_params.h"
+#include "pqz_aud2t001_params.h"
+#include "pqz_aud2t010_params.h"
+#include "pqz_aud2t011_params.h"
+#include "pqz_aud2t100_params.h"
+#include "pqz_aud2t101_params.h"
+#include "pqz_aud2t110_params.h"
+#include "pqz_aud2t111_params.h"
 #include "pqz_burn_params.h"
 #include "pqz_dr_params.h"
 #include "pqz_ds_params.h"
@@ -56,47 +75,32 @@ extern int64_t pqz_poc_k, pqz_poc_z21sq, pqz_poc_z2sq;
 #include "pqz_txm160_params.h"
 #include "pqz_txm16_params.h"
 #endif
-static const int_struct *const BSQL[] = {
-    pqz_reg_Bsq,
-    pqz_tx_Bsq,
-    pqz_burn_Bsq,
-    pqz_ds_Bsq,
-    pqz_dr_Bsq,
-    pqz_tx0_Bsq,
-    pqz_tx_Bsq,
-    pqz_txm2_Bsq,
-    pqz_txm4_Bsq,
-    pqz_txm8_Bsq,
-    pqz_tx0_Bsq,
-    pqz_txm20_Bsq,
-    pqz_txm40_Bsq,
-    pqz_txm80_Bsq,
+static const int_struct *const BSQL[] = {pqz_reg_Bsq, pqz_tx_Bsq, pqz_burn_Bsq, pqz_ds_Bsq, pqz_dr_Bsq, pqz_tx0_Bsq,
+                                         pqz_tx_Bsq, pqz_txm2_Bsq, pqz_txm4_Bsq, pqz_txm8_Bsq, pqz_tx0_Bsq,
+                                         pqz_txm20_Bsq, pqz_txm40_Bsq, pqz_txm80_Bsq,
 #ifdef PQZ_TXM_OVERSIZE
-    pqz_txm16_Bsq,
-    pqz_txm160_Bsq,
+                                         pqz_txm16_Bsq, pqz_txm160_Bsq,
 #endif
-    pqz_txs_Bsq,
-    pqz_txs0_Bsq, /* TXS_REL: R_TXS, R_TXS0 */
-    /* TAX_REL0: the forms (S, F, A) of R_TX_TAX */
-    pqz_tax000_Bsq,
-    pqz_tax001_Bsq,
-    pqz_tax010_Bsq,
-    pqz_tax011_Bsq,
-    pqz_tax100_Bsq,
-    pqz_tax101_Bsq,
-    pqz_tax110_Bsq,
-    pqz_tax111_Bsq,
-};
+                                         pqz_txs_Bsq, pqz_txs0_Bsq, /* TXS_REL: R_TXS, R_TXS0 */
+                                         /* TAX_REL0: the forms (S, F, A) of R_TX_TAX */
+                                         pqz_tax000_Bsq, pqz_tax001_Bsq, pqz_tax010_Bsq, pqz_tax011_Bsq, pqz_tax100_Bsq,
+                                         pqz_tax101_Bsq, pqz_tax110_Bsq, pqz_tax111_Bsq,
+/* AUD2_REL0: the forms of ops 18 and 19 */
+#define AUD2_BSQ(n, ...) pqz_##n##_Bsq,
+                                         PQZ_AUD2_FORMS(AUD2_BSQ)};
 /* one Bsq per relation of pqz_sv_diff.c (a missing entry was a NULL read: the gate's SIGSEGV after R_TXS / R_TXS0) */
 _Static_assert(sizeof BSQL / sizeof BSQL[0] == NREL, "z21diff: one Bsq per relation");
 static int64_t BSQ[NREL];
 
 int main(int argc, char **argv) {
-    static uint8_t proof[PQZ_MAX_PROOF];
+    static uint8_t proof[PQZ_MAX_PROOF_AUD2];
     const int nseeds = argc > 1 ? atoi(argv[1]) : 1, jmax = argc > 2 ? atoi(argv[2]) : 31;
-    const int mask = argc > 3 ? atoi(argv[3]) : 63; /* one relation per process keeps an ASan malloc build small */
+    const unsigned long long mask =
+        argc > 3 ? strtoull(argv[3], NULL, 10) : 63; /* one relation per process keeps an ASan malloc build small */
     long cases = 0, dis = 0, mis = 0, err = 0, acc[NREL] = {0}, rej[NREL] = {0};
     double closest = 1e9;
+    if (pqz_stack_16m() != 0)
+        return 1;
     const char *amb = getenv("PQZ_ARENA_MB");
     const size_t arena_bytes = amb != NULL ? (size_t)atoi(amb) << 20 : ARENA_BYTES;
     xs = 0x5A21D1FF00000001ULL;
@@ -112,7 +116,7 @@ int main(int argc, char **argv) {
     if (pqz_init(malloc(arena_bytes), arena_bytes) != 0)
         return 2;
     txm_tables();
-    if (!setup_tax())
+    if (!setup_tax() || !setup_aud2())
         return 2;
     make_reg(), make_tx(), make_burn(), make_disc();
     for (int t = 0; t < NTXD; t++)

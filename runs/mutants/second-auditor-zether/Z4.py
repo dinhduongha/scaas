@@ -52,7 +52,7 @@ _list4 = forge(_T4, "test_aud2PoolTax_rangeListIsTheBuiltVerifiers")
 
 _E6 = "if (k.aud) F.eq(x, [F.SLOT_G, k.s + Y_A, y + 2, a + 2], [zv, zt, nc, r1], 4);"
 _E6P = "if (k.aud || second) F.eq(x, [F.SLOT_G, y + 3, a + 3, 0], [zt, nc, r1, 0], 3);"
-_E6S = "if (second) F.eq(x, [F.SLOT_G, k.s + Y_C, y + 4, a + 4], [zv, zt, nc, r1], 4);"
+_E6S = "if (second) _legSecond(x, k, j);"
 _E6P_SHARED = """if (k.aud || second) {
             F.term(x, F.SLOT_G, zt);
             F.term(x, y + 3, nc);

@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Op 17 over the pool circuit cache (spec 2026-12-22-pqz-pool-taxed-payment, PPX-0015): the rates scale forms of rows L, U and
+//! Ops 17 and 22 over the pool circuit cache (spec 2026-12-22-pqz-pool-taxed-payment, PPX-0015): the rates scale forms of rows L, U and
 //! F, so a cached circuit is a statement's only with each rate word's terms. Per variant, matrix and rate word, statements
 //! that differ in that word alone give the rebuilt circuit's combination, and both verifiers the same answer. Under each
 //! provider (`circuit-cache-{preload,on-demand,file}`); off compares nothing. UNAUDITED.
 #![cfg(feature = "test-hooks")]
 
-use pqz_stmt::pool::{tax_variants, Body, PoolName};
+use pqz_stmt::pool::{aud2_variants, tax_variants, Body, Flags, PoolName};
 use pqzh_ligero::fq::{Fq, F4, Q};
 use pqzh_ligero::pool::circuit_cache;
-use pqzh_ligero::pool::fixture::tax::{Lie, Tax};
+use pqzh_ligero::pool::fixture::tax::{fee_leg, Lie, Tax};
 use pqzh_ligero::pool::fixture::{At, Fixture};
 use pqzh_ligero::pool::rel;
 use pqzh_ligero::pool::PoolMatrix::{Mds, P2};
 use pqzh_ligero::Params;
+
+/// the variants of ops 17 and 22
+fn taxed() -> impl Iterator<Item = (PoolName, Flags)> {
+    tax_variants().chain(aud2_variants().filter(|(n, _)| !n.leg_groups().is_empty()))
+}
 
 /// this build's provider made ready; `false` under off
 fn ready() -> bool {
@@ -48,15 +53,16 @@ fn pool_tax_cache_equals_rebuild() {
     let ell = Params::proven().ell;
     let rho = F4([0x1234_5678_9abc, 1, 0, 0x0fed_cba9_8765].map(|x| Fq(x % Q)));
     let mut compared = 0;
-    for (n, f) in tax_variants() {
-        let words = 2 + usize::from(n.tax_form().unwrap().0);
+    for (n, f) in taxed() {
+        let words = 2 + usize::from(fee_leg(n));
         for m in [Mds, P2] {
             let mut fx = Tax::new(n, f.u, m).build(&At::l0(), Lie::None);
             for word in 0..words {
                 let mut last = None;
                 for x in [0, 100_000, 999_983] {
-                    let Body::NoteOutTax(b) = &mut fx.stmt.body else {
-                        panic!("op 17")
+                    let (Body::NoteOutTax(b) | Body::NoteOutTaxAud2(b, _)) = &mut fx.stmt.body
+                    else {
+                        panic!("op 17 or 22")
                     };
                     let mut rates = [70_001, 120_007, if words == 3 { 10_009 } else { 0 }];
                     rates[word] = x;
@@ -80,7 +86,7 @@ fn pool_tax_cache_equals_rebuild() {
         }
     }
     if pqz_stmt::pool::HAS_POOL {
-        assert!(compared >= 2 * 3 * (2 * 2 + 3 * 3), "{compared}");
+        assert!(compared >= 2 * 2 * 3 * (2 * 2 + 3 * 3), "{compared}");
     }
 }
 
@@ -89,7 +95,7 @@ fn pool_tax_cache_equals_rebuild() {
 fn a_tax_below_its_floor_is_refused_by_both() {
     ready();
     let p = Params::proven();
-    for (n, f) in tax_variants() {
+    for (n, f) in taxed() {
         let mut t = Tax::new(n, f.u, Mds);
         let fx = t.build(&At::l0(), Lie::None);
         let pf = rel::prove(fx.op, &fx.bytes(), &fx.wit, [3; 32], &p).expect("proves");
@@ -99,5 +105,7 @@ fn a_tax_below_its_floor_is_refused_by_both() {
         let pf = rel::prove_cheat(fx.op, &fx.bytes(), &fx.wit, [3; 32], &p, None).expect("proves");
         assert!(!both(&fx, &pf), "{n:?}: T one below (L)");
     }
-    assert!(!pqz_stmt::pool::HAS_POOL || tax_variants().any(|x| x.0 == PoolName::NoteOutTaxFee2));
+    for n in [PoolName::NoteOutTaxFee2, PoolName::NoteOutTaxFee2Aud2] {
+        assert!(!pqz_stmt::pool::HAS_POOL || taxed().any(|x| x.0 == n));
+    }
 }

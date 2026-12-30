@@ -221,6 +221,10 @@ impl Layout {
                 Rel::Form(Form::TransferSplit | Form::TransferSplit0) => {
                     panic!("PQZH has no split transfer (K3-4)")
                 }
+                // SAU-0050: PQZL_AUD2_ID's, never PQZH's
+                Rel::Form(Form::DiscloseAuditor2) => {
+                    panic!("PQZH has no disclosure of the second auditor (SAU-50)")
+                }
                 // legs j, f, [a_j]; pairs (s_f, e_f), (r_g, e1_g) for g < G
                 Rel::Multi { m, aud } => {
                     let pairs = 1 + groups(m, aud);
@@ -489,9 +493,10 @@ pub fn parse(op: u8, stmt: &[u8]) -> Option<Stmt> {
                 Stmt::Dr(x)
             }
         }
-        // op 7 returned above (parse_multi); op 6 has no relation; op 16 is PQZL only
+        // op 7 returned above (parse_multi); op 6 has no relation; ops 16, 18 and 19 are PQZL only
         pqz_stmt::Stmt::Multi(_)
         | pqz_stmt::Stmt::Tax(_)
+        | pqz_stmt::Stmt::Aud2(_)
         | pqz_stmt::Stmt::SelfTest
         | pqz_stmt::Stmt::Pool(_) => return None,
     })

@@ -9044,6 +9044,342 @@
     "domain": "zether",
     "group": "Z",
     "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "5c54fa74",
+    "sig": "mtxConfidentialTransferSecondAuditor(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes,IUARegistry.UASig)",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cdc07962",
+    "sig": "mtxConfidentialTransferSecondAuditor(IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes)",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cdf44d77",
+    "sig": "transferSecondAuditorStatement(IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes32)",
+    "name": "transferSecondAuditorStatement",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "513db552",
+    "sig": "mtxPoolWithdrawHiddenSecondAuditor(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHiddenSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "a",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6ab3fe86",
+    "sig": "poolWithdrawHiddenSecondAuditorStatement(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
+    "name": "poolWithdrawHiddenSecondAuditorStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "a",
+     "delivery",
+     "link"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "1301b87d",
+    "sig": "secondAuditorOf(bytes32)",
+    "name": "secondAuditorOf",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "IZetherSecondAuditor.SecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "56567133",
+    "sig": "secondAuditorEntryCount(bytes32)",
+    "name": "secondAuditorEntryCount",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA"
+    ],
+    "names": [
+     "secondAuditorUA"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "4c66f62b",
+    "sig": "secondAuditorEntryAt(bytes32,uint64)",
+    "name": "secondAuditorEntryAt",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 index"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "index"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "13ac2a97",
+    "sig": "secondAuditorEntries(bytes32,uint64,uint64)",
+    "name": "secondAuditorEntries",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 offset",
+     "uint64 limit"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "offset",
+     "limit"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "10d8f66b",
+    "sig": "secondAuditorEntry(bytes32)",
+    "name": "secondAuditorEntry",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "9e8dbecb",
+    "sig": "secondAuditorMemo(bytes32)",
+    "name": "secondAuditorMemo",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "430522e2",
+    "sig": "poolCreditSecondAuditor(bytes32)",
+    "name": "poolCreditSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "bcbb3427",
+    "sig": "poolCreditSecondAuditorSpends(uint32,uint32)",
+    "name": "poolCreditSecondAuditorSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    }
   ],
   "WrappedZetherToken": [
@@ -14079,6 +14415,342 @@
     "domain": "zether",
     "group": "Z",
     "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "5c54fa74",
+    "sig": "mtxConfidentialTransferSecondAuditor(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes,IUARegistry.UASig)",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cdc07962",
+    "sig": "mtxConfidentialTransferSecondAuditor(IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes)",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cdf44d77",
+    "sig": "transferSecondAuditorStatement(IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes32)",
+    "name": "transferSecondAuditorStatement",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "513db552",
+    "sig": "mtxPoolWithdrawHiddenSecondAuditor(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHiddenSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "a",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6ab3fe86",
+    "sig": "poolWithdrawHiddenSecondAuditorStatement(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
+    "name": "poolWithdrawHiddenSecondAuditorStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "a",
+     "delivery",
+     "link"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "1301b87d",
+    "sig": "secondAuditorOf(bytes32)",
+    "name": "secondAuditorOf",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "IZetherSecondAuditor.SecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "56567133",
+    "sig": "secondAuditorEntryCount(bytes32)",
+    "name": "secondAuditorEntryCount",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA"
+    ],
+    "names": [
+     "secondAuditorUA"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "4c66f62b",
+    "sig": "secondAuditorEntryAt(bytes32,uint64)",
+    "name": "secondAuditorEntryAt",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 index"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "index"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "13ac2a97",
+    "sig": "secondAuditorEntries(bytes32,uint64,uint64)",
+    "name": "secondAuditorEntries",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 offset",
+     "uint64 limit"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "offset",
+     "limit"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "10d8f66b",
+    "sig": "secondAuditorEntry(bytes32)",
+    "name": "secondAuditorEntry",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "9e8dbecb",
+    "sig": "secondAuditorMemo(bytes32)",
+    "name": "secondAuditorMemo",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "430522e2",
+    "sig": "poolCreditSecondAuditor(bytes32)",
+    "name": "poolCreditSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "bcbb3427",
+    "sig": "poolCreditSecondAuditorSpends(uint32,uint32)",
+    "name": "poolCreditSecondAuditorSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    }
   ],
   "NormalPqzToken": [
@@ -35827,7 +36499,7 @@
     "sel": "c0a1a2de",
     "sig": "taxStatement(IZetherTaxToken.ZetherTaxPay,bytes32,uint8,bytes32)",
     "name": "taxStatement",
-    "decl": "ZetherLayer",
+    "decl": "ZetherTaxLib",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -35849,7 +36521,9 @@
     ],
     "vis": "external",
     "domain": "zether-tax",
-    "group": "Z"
+    "group": "Z",
+    "lib": "ZetherTaxLib",
+    "libsel": true
    },
    {
     "sel": "57443d4f",
@@ -36326,6 +37000,584 @@
     "domain": "zether",
     "group": "Z",
     "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "5c54fa74",
+    "sig": "mtxConfidentialTransferSecondAuditor(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes,IUARegistry.UASig)",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cdc07962",
+    "sig": "mtxConfidentialTransferSecondAuditor(IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes)",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cdf44d77",
+    "sig": "transferSecondAuditorStatement(IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes32)",
+    "name": "transferSecondAuditorStatement",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "513db552",
+    "sig": "mtxPoolWithdrawHiddenSecondAuditor(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHiddenSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "a",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6ab3fe86",
+    "sig": "poolWithdrawHiddenSecondAuditorStatement(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
+    "name": "poolWithdrawHiddenSecondAuditorStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "a",
+     "delivery",
+     "link"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "1301b87d",
+    "sig": "secondAuditorOf(bytes32)",
+    "name": "secondAuditorOf",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "IZetherSecondAuditor.SecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "56567133",
+    "sig": "secondAuditorEntryCount(bytes32)",
+    "name": "secondAuditorEntryCount",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA"
+    ],
+    "names": [
+     "secondAuditorUA"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "4c66f62b",
+    "sig": "secondAuditorEntryAt(bytes32,uint64)",
+    "name": "secondAuditorEntryAt",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 index"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "index"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "13ac2a97",
+    "sig": "secondAuditorEntries(bytes32,uint64,uint64)",
+    "name": "secondAuditorEntries",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 offset",
+     "uint64 limit"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "offset",
+     "limit"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "10d8f66b",
+    "sig": "secondAuditorEntry(bytes32)",
+    "name": "secondAuditorEntry",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "9e8dbecb",
+    "sig": "secondAuditorMemo(bytes32)",
+    "name": "secondAuditorMemo",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "430522e2",
+    "sig": "poolCreditSecondAuditor(bytes32)",
+    "name": "poolCreditSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "bcbb3427",
+    "sig": "poolCreditSecondAuditorSpends(uint32,uint32)",
+    "name": "poolCreditSecondAuditorSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "ff36ce99",
+    "sig": "mtxConfidentialPayWithTaxSecondAuditor(MetaTxLib.UAEnvelope,IZetherTaxToken.ZetherTaxPay,IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs,bytes,IUARegistry.UASig)",
+    "name": "mtxConfidentialPayWithTaxSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "1dd82ecd",
+    "sig": "mtxConfidentialPayWithTaxSecondAuditor(IZetherTaxToken.ZetherTaxPay,IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs,bytes)",
+    "name": "mtxConfidentialPayWithTaxSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata a",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "fd03f342",
+    "sig": "taxSecondAuditorStatement(IZetherTaxToken.ZetherTaxPay,IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs,bytes32)",
+    "name": "taxSecondAuditorStatement",
+    "decl": "ZetherSecondAuditorTaxLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata a",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorTaxLib",
+    "libsel": true
+   },
+   {
+    "sel": "7a04264e",
+    "sig": "mtxPoolPayWithTaxSecondAuditor(ZetherPoolTypes.ZetherPoolPayWithTax,ZetherPoolTypes.ZetherPoolTaxCredit,IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs,ZetherPoolTypes.ZetherPoolTaxSigma,bytes,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolPayWithTaxSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolPayWithTax calldata p",
+     "ZetherPoolTypes.ZetherPoolTaxCredit calldata credit",
+     "IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolTaxSigma calldata sigma",
+     "bytes calldata rangeProofs",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "p",
+     "credit",
+     "a",
+     "sigma",
+     "rangeProofs",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "67c567b7",
+    "sig": "poolPayWithTaxSecondAuditorStatement(ZetherPoolTypes.ZetherPoolPayWithTax,ZetherPoolTypes.ZetherPoolTaxCredit,IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
+    "name": "poolPayWithTaxSecondAuditorStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolPayWithTax calldata p",
+     "ZetherPoolTypes.ZetherPoolTaxCredit calldata credit",
+     "IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link"
+    ],
+    "names": [
+     "p",
+     "credit",
+     "a",
+     "delivery",
+     "link"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "e40848fe",
+    "sig": "secondAuditorTaxedEntry(bytes32)",
+    "name": "secondAuditorTaxedEntry",
+    "decl": "ZetherSecondAuditorTaxLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "IZetherTaxToken.TaxedEntry memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorTaxLib"
+   },
+   {
+    "sel": "2a5ef69c",
+    "sig": "secondAuditorPayEnvelope(bytes32,uint8)",
+    "name": "secondAuditorPayEnvelope",
+    "decl": "ZetherSecondAuditorTaxLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref",
+     "uint8 role"
+    ],
+    "names": [
+     "ref",
+     "role"
+    ],
+    "returns": "bytes memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorTaxLib"
+   },
+   {
+    "sel": "e2d7bd10",
+    "sig": "poolTaxedSecondAuditor(bytes32)",
+    "name": "poolTaxedSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "b6d2926c",
+    "sig": "poolTaxedSecondAuditorSpends(uint32,uint32)",
+    "name": "poolTaxedSecondAuditorSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    }
   ],
   "WrappedZetherRegulatedToken": [
@@ -42075,7 +43327,7 @@
     "sel": "c0a1a2de",
     "sig": "taxStatement(IZetherTaxToken.ZetherTaxPay,bytes32,uint8,bytes32)",
     "name": "taxStatement",
-    "decl": "ZetherLayer",
+    "decl": "ZetherTaxLib",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -42097,7 +43349,9 @@
     ],
     "vis": "external",
     "domain": "zether-tax",
-    "group": "Z"
+    "group": "Z",
+    "lib": "ZetherTaxLib",
+    "libsel": true
    },
    {
     "sel": "57443d4f",
@@ -42574,6 +43828,584 @@
     "domain": "zether",
     "group": "Z",
     "lib": "ZetherAuditorLib"
+   },
+   {
+    "sel": "5c54fa74",
+    "sig": "mtxConfidentialTransferSecondAuditor(MetaTxLib.UAEnvelope,IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes,IUARegistry.UASig)",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cdc07962",
+    "sig": "mtxConfidentialTransferSecondAuditor(IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes)",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z"
+   },
+   {
+    "sel": "cdf44d77",
+    "sig": "transferSecondAuditorStatement(IZetherToken.ZetherMulti,IZetherSecondAuditor.ZetherSecondAuditorArgs,bytes32)",
+    "name": "transferSecondAuditorStatement",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherToken.ZetherMulti calldata t",
+     "IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "513db552",
+    "sig": "mtxPoolWithdrawHiddenSecondAuditor(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolCreditSigma,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolWithdrawHiddenSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "a",
+     "sigma",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "6ab3fe86",
+    "sig": "poolWithdrawHiddenSecondAuditorStatement(ZetherPoolTypes.ZetherPoolWithdrawHidden,ZetherPoolTypes.ZetherPoolCredit,IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
+    "name": "poolWithdrawHiddenSecondAuditorStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w",
+     "ZetherPoolTypes.ZetherPoolCredit calldata credit",
+     "IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link"
+    ],
+    "names": [
+     "w",
+     "credit",
+     "a",
+     "delivery",
+     "link"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "1301b87d",
+    "sig": "secondAuditorOf(bytes32)",
+    "name": "secondAuditorOf",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "IZetherSecondAuditor.SecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "56567133",
+    "sig": "secondAuditorEntryCount(bytes32)",
+    "name": "secondAuditorEntryCount",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA"
+    ],
+    "names": [
+     "secondAuditorUA"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "4c66f62b",
+    "sig": "secondAuditorEntryAt(bytes32,uint64)",
+    "name": "secondAuditorEntryAt",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 index"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "index"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "13ac2a97",
+    "sig": "secondAuditorEntries(bytes32,uint64,uint64)",
+    "name": "secondAuditorEntries",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 offset",
+     "uint64 limit"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "offset",
+     "limit"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "10d8f66b",
+    "sig": "secondAuditorEntry(bytes32)",
+    "name": "secondAuditorEntry",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "9e8dbecb",
+    "sig": "secondAuditorMemo(bytes32)",
+    "name": "secondAuditorMemo",
+    "decl": "ZetherSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorLib"
+   },
+   {
+    "sel": "430522e2",
+    "sig": "poolCreditSecondAuditor(bytes32)",
+    "name": "poolCreditSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "bcbb3427",
+    "sig": "poolCreditSecondAuditorSpends(uint32,uint32)",
+    "name": "poolCreditSecondAuditorSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "IZetherSecondAuditor.ZetherPoolCreditSecondAuditorRecord[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "ff36ce99",
+    "sig": "mtxConfidentialPayWithTaxSecondAuditor(MetaTxLib.UAEnvelope,IZetherTaxToken.ZetherTaxPay,IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs,bytes,IUARegistry.UASig)",
+    "name": "mtxConfidentialPayWithTaxSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "1dd82ecd",
+    "sig": "mtxConfidentialPayWithTaxSecondAuditor(IZetherTaxToken.ZetherTaxPay,IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs,bytes)",
+    "name": "mtxConfidentialPayWithTaxSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata a",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "fd03f342",
+    "sig": "taxSecondAuditorStatement(IZetherTaxToken.ZetherTaxPay,IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs,bytes32)",
+    "name": "taxSecondAuditorStatement",
+    "decl": "ZetherSecondAuditorTaxLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata a",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorTaxLib",
+    "libsel": true
+   },
+   {
+    "sel": "7a04264e",
+    "sig": "mtxPoolPayWithTaxSecondAuditor(ZetherPoolTypes.ZetherPoolPayWithTax,ZetherPoolTypes.ZetherPoolTaxCredit,IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs,ZetherPoolTypes.ZetherPoolTaxSigma,bytes,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolPayWithTaxSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolPayWithTax calldata p",
+     "ZetherPoolTypes.ZetherPoolTaxCredit calldata credit",
+     "IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolTaxSigma calldata sigma",
+     "bytes calldata rangeProofs",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "p",
+     "credit",
+     "a",
+     "sigma",
+     "rangeProofs",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "67c567b7",
+    "sig": "poolPayWithTaxSecondAuditorStatement(ZetherPoolTypes.ZetherPoolPayWithTax,ZetherPoolTypes.ZetherPoolTaxCredit,IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink)",
+    "name": "poolPayWithTaxSecondAuditorStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolPayWithTax calldata p",
+     "ZetherPoolTypes.ZetherPoolTaxCredit calldata credit",
+     "IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs calldata a",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link"
+    ],
+    "names": [
+     "p",
+     "credit",
+     "a",
+     "delivery",
+     "link"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "e40848fe",
+    "sig": "secondAuditorTaxedEntry(bytes32)",
+    "name": "secondAuditorTaxedEntry",
+    "decl": "ZetherSecondAuditorTaxLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "IZetherTaxToken.TaxedEntry memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorTaxLib"
+   },
+   {
+    "sel": "2a5ef69c",
+    "sig": "secondAuditorPayEnvelope(bytes32,uint8)",
+    "name": "secondAuditorPayEnvelope",
+    "decl": "ZetherSecondAuditorTaxLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref",
+     "uint8 role"
+    ],
+    "names": [
+     "ref",
+     "role"
+    ],
+    "returns": "bytes memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z",
+    "lib": "ZetherSecondAuditorTaxLib"
+   },
+   {
+    "sel": "e2d7bd10",
+    "sig": "poolTaxedSecondAuditor(bytes32)",
+    "name": "poolTaxedSecondAuditor",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "b6d2926c",
+    "sig": "poolTaxedSecondAuditorSpends(uint32,uint32)",
+    "name": "poolTaxedSecondAuditorSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    }
   ],
   "NormalPqzRegulatedToken": [
@@ -55769,7 +57601,8 @@
    "IERC165",
    "IGovernance",
    "IRescuable",
-   "IZetherToken"
+   "IZetherToken",
+   "IZetherSecondAuditor"
   ],
   "WrappedZetherToken": [
    "IERC5267",
@@ -55785,7 +57618,8 @@
    "IRescuable",
    "IWrappedToken",
    "IZetherToken",
-   "IZetherWrappedToken"
+   "IZetherWrappedToken",
+   "IZetherSecondAuditor"
   ],
   "NormalPqzToken": [
    "IERC5267",
@@ -55862,7 +57696,9 @@
    "IRegulatedToken",
    "IZetherTaxToken",
    "IConfidentialTax",
-   "IZetherPoolTax"
+   "IZetherPoolTax",
+   "IZetherSecondAuditor",
+   "IZetherSecondAuditorTax"
   ],
   "WrappedZetherRegulatedToken": [
    "IERC5267",
@@ -55882,7 +57718,9 @@
    "IRegulatedToken",
    "IZetherTaxToken",
    "IConfidentialTax",
-   "IZetherPoolTax"
+   "IZetherPoolTax",
+   "IZetherSecondAuditor",
+   "IZetherSecondAuditorTax"
   ],
   "NormalPqzRegulatedToken": [
    "IERC5267",
@@ -55973,6 +57811,11 @@
   "IPqzPoolTax": "src/pqz/pool/IPqzPoolTax.sol",
   "PqzPoolPayWithTax": "src/pqz/pool/PqzPoolTypes.sol",
   "PqzPoolTaxOutput": "src/pqz/pool/PqzPoolTypes.sol",
-  "PqzAuditorLib": "src/pqz/PqzAuditorLib.sol"
+  "PqzAuditorLib": "src/pqz/PqzAuditorLib.sol",
+  "ZetherTaxLib": "src/zether/ZetherTaxLib.sol",
+  "IZetherSecondAuditor": "src/zether/IZetherSecondAuditor.sol",
+  "IZetherSecondAuditorTax": "src/zether/IZetherSecondAuditor.sol",
+  "ZetherSecondAuditorLib": "src/zether/ZetherSecondAuditorLib.sol",
+  "ZetherSecondAuditorTaxLib": "src/zether/ZetherSecondAuditorTaxLib.sol"
  }
 }

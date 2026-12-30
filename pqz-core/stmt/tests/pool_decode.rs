@@ -4,10 +4,12 @@
 //! positive control. Offsets come from the generated layout (`pool::layout`). UNAUDITED.
 
 use pqz_stmt::pool::{
-    decode_pool, layout, op_tag, preimage, rows, stmt_len, tax_variants, Amount, Body, Flags,
-    Header, Link, NoteIn, NoteOut, NoteOutTax, Payout, PoolName, PoolStmt, Ragequit, TaxLeg,
-    Withdraw, WithdrawHidden, HAS_POOL, OP_POOL_NOTE_OUT_TAX, OP_TAGS, PQZH_POOL_ID_MDS,
-    PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
+    aud2_variants, decode_pool, layout, op_tag, preimage, rows, stmt_len, tax_variants, Amount,
+    Body, Flags, Header, Link, NoteIn, NoteOut, NoteOutTax, Payout, PoolName, PoolStmt, Ragequit,
+    SecondCopy, TaxLeg, Withdraw, WithdrawHidden, HAS_POOL, OP_POOL_NOTE_OUT_TAX,
+    OP_POOL_NOTE_OUT_TAX_AUD2, OP_TAGS, PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2,
+    PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_AUD2_ID_MDS, PQZH_POOL_TAX_AUD2_ID_P2,
+    PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
 };
 use pqz_stmt::tax::{TaxBlock, OP_TAG_TRANSFER_TAX, PQZL_TAX_ID, PQZL_TAX_SPLIT_ID, TAX_PPM};
 use pqz_stmt::{Reject, Word, N, PQZH_ID, PQZL_ID, PQZL_SPLIT_ID, Q};
@@ -42,6 +44,10 @@ fn fixture(n: PoolName, f: Flags, psid: Word) -> PoolStmt {
     let f = n.norm(f);
     let memo = |g: &mut G| f.c.then(|| (g.a(), g.a()));
     let pk_a = |g: &mut G| f.u.then(|| g.v(N));
+    let c = |g: &mut G| SecondCopy {
+        pk_c: g.v(N),
+        v_c: g.a(),
+    };
     let body = match n {
         PoolName::NoteIn => Body::NoteIn(NoteIn {
             pi: g.a(),
@@ -70,28 +76,42 @@ fn fixture(n: PoolName, f: Flags, psid: Word) -> PoolStmt {
             fee: 5,
             link: f.l.then(|| (g.a(), 9)),
         }),
-        PoolName::WithdrawHidden => Body::WithdrawHidden(WithdrawHidden {
-            pi: g.a(),
-            root: g.a(),
-            nf: g.a(),
-            change_leaf: g.a(),
-            v_memo_salt: memo(g),
-            fee: 5,
-            pk_r: g.v(N),
-            pk_a: pk_a(g),
-            u: g.v(N),
-            v_r: g.a(),
-            v_a: f.u.then(|| g.a()),
-        }),
-        PoolName::NoteOut => Body::NoteOut(NoteOut {
-            pi: g.a(),
-            cw: g.a(),
-            pk_r: g.v(N),
-            pk_a: pk_a(g),
-            u: g.v(N),
-            v_r: g.a(),
-            v_a: f.u.then(|| g.a()),
-        }),
+        PoolName::WithdrawHidden | PoolName::WithdrawHiddenAud2 => {
+            let x = WithdrawHidden {
+                pi: g.a(),
+                root: g.a(),
+                nf: g.a(),
+                change_leaf: g.a(),
+                v_memo_salt: memo(g),
+                fee: 5,
+                pk_r: g.v(N),
+                pk_a: pk_a(g),
+                u: g.v(N),
+                v_r: g.a(),
+                v_a: f.u.then(|| g.a()),
+            };
+            if n.aud2() {
+                Body::WithdrawHiddenAud2(x, c(g))
+            } else {
+                Body::WithdrawHidden(x)
+            }
+        }
+        PoolName::NoteOut | PoolName::NoteOutAud2 => {
+            let x = NoteOut {
+                pi: g.a(),
+                cw: g.a(),
+                pk_r: g.v(N),
+                pk_a: pk_a(g),
+                u: g.v(N),
+                v_r: g.a(),
+                v_a: f.u.then(|| g.a()),
+            };
+            if n.aud2() {
+                Body::NoteOutAud2(x, c(g))
+            } else {
+                Body::NoteOut(x)
+            }
+        }
         PoolName::RagequitPub | PoolName::RagequitHid => Body::Ragequit(Ragequit {
             depositor: [0xff; 32],
             pi: g.a(),
@@ -118,13 +138,15 @@ fn fixture(n: PoolName, f: Flags, psid: Word) -> PoolStmt {
             u_l: g.v(N),
             v_l: g.a(),
         }),
-        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
-            let (fee, groups) = n.tax_form().unwrap();
-            Body::NoteOutTax(NoteOutTax {
+        // op 17 and op 22 (every name left is a taxed payout)
+        _ => {
+            let groups = n.leg_groups();
+            let legs: usize = groups.iter().sum();
+            let x = NoteOutTax {
                 pi: g.a(),
                 cw: g.a(),
-                block: tax_block(fee),
-                legs: (0..2 + fee as usize)
+                block: tax_block(legs == 3),
+                legs: (0..legs)
                     .map(|_| TaxLeg {
                         pk: g.v(N),
                         v: g.a(),
@@ -132,8 +154,13 @@ fn fixture(n: PoolName, f: Flags, psid: Word) -> PoolStmt {
                     })
                     .collect(),
                 pk_a: pk_a(g),
-                u: (0..groups).map(|_| g.v(N)).collect(),
-            })
+                u: groups.iter().map(|_| g.v(N)).collect(),
+            };
+            if n.aud2() {
+                Body::NoteOutTaxAud2(x, c(g))
+            } else {
+                Body::NoteOutTax(x)
+            }
         }
     };
     PoolStmt { header, body }
@@ -154,6 +181,16 @@ fn tax_block(fee: bool) -> TaxBlock {
         fee_floor: (u64::MAX - 3) * fee as u64,
         pay_id: [0xaa; 32],
         env_hash: [0xab; 32],
+    }
+}
+
+/// the two ids that serve `n` (matrix MDS, P2)
+fn ids_of(n: PoolName) -> [Word; 2] {
+    match (n.aud2(), n.leg_groups().is_empty()) {
+        (false, true) => pool_ids(),
+        (false, false) => TAX_IDS,
+        (true, true) => AUD2_IDS,
+        (true, false) => TAX_AUD2_IDS,
     }
 }
 
@@ -183,11 +220,7 @@ fn pair(
     f: Flags,
     edit: impl Fn(&mut Vec<u8>),
 ) -> (Result<PoolStmt, Reject>, Result<PoolStmt, Reject>) {
-    let id = if n.tax_form().is_some() {
-        PQZH_POOL_TAX_ID_MDS
-    } else {
-        PQZH_POOL_ID_MDS
-    };
+    let id = ids_of(n)[0];
     let b = fixture(n, f, id).encode().expect("the fixture encodes");
     let mut x = b.clone();
     edit(&mut x);
@@ -686,5 +719,75 @@ fn pool_tax_every_rule_rejects() {
             of(&|b| b.block = tax_block(!fee)),
             Some(Reject::TaxWord("feePayee"))
         );
+    }
+}
+
+// ---- ops 20 to 22, the payouts with the second auditor (spec 2026-12-27-second-auditor, SAU-0025 to SAU-0028)
+
+const AUD2_IDS: [Word; 2] = [PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2];
+const TAX_AUD2_IDS: [Word; 2] = [PQZH_POOL_TAX_AUD2_ID_MDS, PQZH_POOL_TAX_AUD2_ID_P2];
+
+/// every variant decodes to itself at its length, and C's key and copy are what its twin's statement does not have
+#[test]
+fn pool_aud2_roundtrip() {
+    let mut count = 0;
+    for (n, f) in aud2_variants() {
+        for id in ids_of(n) {
+            let s = fixture(n, f, id);
+            let b = s.encode().expect("encodes");
+            assert_eq!(b.len(), stmt_len(n, f), "{n:?} {f:?}");
+            assert_eq!(layout(n, f).iter().map(|x| x.1).sum::<usize>(), b.len());
+            assert_eq!(decode_pool(n.op(), &b), Ok(s), "{n:?} {f:?}");
+        }
+        count += 1;
+    }
+    // ops 20 and 21: 2 + 4 tags; op 22: the set's closed list
+    let want = match (HAS_POOL, pqz_stmt::SET) {
+        (false, _) => 0,
+        (_, "n2048-kmax1024") => 13,
+        (_, "n2304-kmax4096") => 11,
+        _ => 12,
+    };
+    assert_eq!(count, want);
+}
+
+/// the decoder's rules on what is new, each beside its control ([`pair`]): C's key and copy canonical, the exact length, no id but
+/// the op's own two
+#[test]
+fn pool_aud2_refuses() {
+    for (n, f) in aud2_variants() {
+        let v_c = if n.op() == OP_POOL_NOTE_OUT_TAX_AUD2 {
+            "v_cN"
+        } else {
+            "v_c"
+        };
+        for field in ["pk_c", v_c] {
+            let at = off(n, f, field) + 8;
+            let (ok, bad) = pair(n, f, |b| put8(b, at, Q));
+            assert!(ok.is_ok(), "control {n:?} {f:?}");
+            assert_eq!(bad, Err(Reject::Coefficient), "{n:?} {f:?} {field} = q");
+            let (_, below) = pair(n, f, |b| put8(b, at, Q - 1));
+            assert!(below.is_ok(), "{n:?} {f:?} {field} = q - 1");
+        }
+        let (_, more) = pair(n, f, |b| b.push(0));
+        assert_eq!(more, Err(Reject::Length), "{n:?} {f:?} one byte more");
+        let (_, less) = pair(n, f, |b| {
+            b.pop();
+        });
+        assert_eq!(less, Err(Reject::Length), "{n:?} {f:?} one byte less");
+        let own = ids_of(n);
+        let all = [pool_ids(), TAX_IDS, AUD2_IDS, TAX_AUD2_IDS].concat();
+        for id in all.into_iter().chain([PQZH_ID, PQZL_ID]) {
+            let (_, got) = pair(n, f, |b| b[32..64].copy_from_slice(&id));
+            assert_eq!(got.is_ok(), own.contains(&id), "{n:?} {f:?}");
+            assert!(got.is_ok() || got == Err(Reject::Id));
+        }
+    }
+    // and the new ids serve no built op
+    for &(n, f) in OP_TAGS.iter().filter(|_| HAS_POOL) {
+        for id in [AUD2_IDS, TAX_AUD2_IDS].concat() {
+            let (_, got) = pair(n, f, |b| b[32..64].copy_from_slice(&id));
+            assert_eq!(got, Err(Reject::Id), "{n:?} {f:?}");
+        }
     }
 }

@@ -23,7 +23,7 @@ pub mod withdraw;
 
 use pqz_stmt::pool::{
     op_tag, Amount, Body, Flags, Header, Link, NoteIn, NoteOut, Payout, PoolName, PoolStmt,
-    Ragequit, Withdraw, WithdrawHidden,
+    Ragequit, SecondCopy, Withdraw, WithdrawHidden,
 };
 
 use super::hash::{self as h, PoolMatrix, D8, DEPTH};
@@ -97,6 +97,8 @@ pub struct At {
     /// op 17's tax account's key and its fee payee's (the payee's is `pk_r`)
     pub pk_tax: Vec<Poly>,
     pub pk_fee: Vec<Poly>,
+    /// the second auditor's (ops 20 to 22)
+    pub pk_c: Vec<Poly>,
     /// the spent note: its leaf index, its 32 siblings, the deposit number of its label (and of the link)
     pub idx: u32,
     pub path: [D8; DEPTH],
@@ -142,6 +144,7 @@ impl At {
             pk_a: keypair(&polys(&small(N, 6, 1)), &polys(&small(N, 9, 1))),
             pk_tax: keypair(&polys(&small(N, 8, 1)), &polys(&small(N, 11, 1))),
             pk_fee: keypair(&polys(&small(N, 10, 1)), &polys(&small(N, 13, 1))),
+            pk_c: keypair(&polys(&small(N, 12, 1)), &polys(&small(N, 15, 1))),
             idx: IDX,
             path: std::array::from_fn(|i| w8(&format!("path{i}"))),
             n_dep: N_DEP,
@@ -169,15 +172,15 @@ pub fn honest_at(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Fixture {
     let f = n.norm(f);
     match n {
         PoolName::NoteIn => note_in(f, m, at),
-        PoolName::Withdraw | PoolName::WithdrawCommit | PoolName::WithdrawHidden => {
-            spend(n, f, m, at)
-        }
-        PoolName::NoteOut => note_out(f, m, at),
+        PoolName::Withdraw
+        | PoolName::WithdrawCommit
+        | PoolName::WithdrawHidden
+        | PoolName::WithdrawHiddenAud2 => spend(n, f, m, at),
+        PoolName::NoteOut | PoolName::NoteOutAud2 => note_out(n, f, m, at),
         PoolName::RagequitPub | PoolName::RagequitHid => ragequit(n, f, m, at),
         PoolName::Link => link(m, at),
-        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
-            tax::Tax::new(n, f.u, m).build(at, tax::Lie::None)
-        }
+        // ops 17 and 22
+        _ => tax::Tax::new(n, f.u, m).build(at, tax::Lie::None),
     }
 }
 
@@ -186,9 +189,10 @@ pub fn honest_at(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Fixture {
 pub fn spent_note(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Option<(u64, D8)> {
     let f = n.norm(f);
     match n {
-        PoolName::Withdraw | PoolName::WithdrawCommit | PoolName::WithdrawHidden => {
-            Some(spend_note(n, f, m, &at.pi))
-        }
+        PoolName::Withdraw
+        | PoolName::WithdrawCommit
+        | PoolName::WithdrawHidden
+        | PoolName::WithdrawHiddenAud2 => Some(spend_note(n, f, m, &at.pi)),
         PoolName::RagequitPub | PoolName::RagequitHid => Some(rq_note(f, m, &at.pi).0),
         _ => None,
     }
@@ -319,6 +323,7 @@ pub fn out_to(
         e1,
         e2_r,
         e2_a: u1.then_some(e2_a),
+        e2_c: None,
     };
     (
         canon(pk_r),
@@ -328,6 +333,27 @@ pub fn out_to(
         u1.then(|| v16(&va[0])),
         w,
     )
+}
+
+/// [`out_to`]'s witness and copy completed for the second auditor (ops 20 and 21): the same digits under `at`'s `pk_c` and the same
+/// `(r, e1)`
+fn second(o: &mut OutWit, at: &At) -> SecondCopy {
+    let mut e2 = vec![0i64; 16];
+    e2[8] = 13;
+    let (r, e1) = (polys(&o.r), polys(&o.e1));
+    let v = encrypt(
+        &[&at.pk_c],
+        &[msg(o.digits)],
+        &r,
+        &e1,
+        std::slice::from_ref(&e2),
+    )
+    .1;
+    o.e2_c = Some(e2);
+    SecondCopy {
+        pk_c: canon(&at.pk_c),
+        v_c: v16(&v[0]),
+    }
 }
 
 /// ops 9 and 10's note: its value (the payout, the fees, the change) and `p` under the test keys
@@ -349,7 +375,7 @@ fn spend(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Fixture {
     let label = h::sponge(m, h::TAG_LABEL, &pi, &[Fq(u64::from(at.n_dep))]);
     let asp_idx = at.asp.0;
     let step_a = n == PoolName::WithdrawCommit;
-    let hidden = n == PoolName::WithdrawHidden;
+    let hidden = n.op() != PoolName::Withdraw.op();
     let (fee_b, fee_l) = (if step_a { FEE_B } else { 0 }, if f.l { FEE_L } else { 0 });
     let (v, p) = spend_note(n, f, m, &pi);
     let a = h::tcompress(m, h::TAG_ADDR, &[Fq::ZERO; 6], &keys.o(m), &keys.d_k);
@@ -384,8 +410,8 @@ fn spend(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Fixture {
     nw[0] = Fq(u64::from(at.n_dep));
     let lc = h::tcompress(m, h::TAG_LINK, &pi, &rho_l, &nw);
     let (body, o) = if hidden {
-        let (pk_r, pk_a, u, v_r, v_a, o) = out_to(digits_of(W), f.u, at);
-        let body = Body::WithdrawHidden(WithdrawHidden {
+        let (pk_r, pk_a, u, v_r, v_a, mut o) = out_to(digits_of(W), f.u, at);
+        let body = WithdrawHidden {
             pi: pi.map(|f| f.0),
             root: words(&root),
             nf: words(&nf),
@@ -397,7 +423,12 @@ fn spend(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Fixture {
             u,
             v_r,
             v_a,
-        });
+        };
+        let body = if n.aud2() {
+            Body::WithdrawHiddenAud2(body, second(&mut o, at))
+        } else {
+            Body::WithdrawHidden(body)
+        };
         (body, Some(o))
     } else {
         let body = Body::Withdraw(Withdraw {
@@ -489,8 +520,8 @@ fn note_in(f: Flags, m: PoolMatrix, at: &At) -> Fixture {
     }
 }
 
-/// op 11: step B's payout of `W` under `cw`
-fn note_out(f: Flags, m: PoolMatrix, at: &At) -> Fixture {
+/// ops 11 and 20: step B's payout of `W` under `cw`
+fn note_out(n: PoolName, f: Flags, m: PoolMatrix, at: &At) -> Fixture {
     let pi = at.pi;
     let rho_w = w8("rho_w");
     let cw = h::sponge(
@@ -499,8 +530,8 @@ fn note_out(f: Flags, m: PoolMatrix, at: &At) -> Fixture {
         &pi,
         &[&[Fq(W & M32), Fq(W >> 32)][..], &rho_w].concat(),
     );
-    let (pk_r, pk_a, u, v_r, v_a, o) = out_to(digits_of(W), f.u, at);
-    let body = Body::NoteOut(NoteOut {
+    let (pk_r, pk_a, u, v_r, v_a, mut o) = out_to(digits_of(W), f.u, at);
+    let body = NoteOut {
         pi: pi.map(|f| f.0),
         cw: words(&cw),
         pk_r,
@@ -508,11 +539,16 @@ fn note_out(f: Flags, m: PoolMatrix, at: &At) -> Fixture {
         u,
         v_r,
         v_a,
-    });
+    };
+    let body = if n.aud2() {
+        Body::NoteOutAud2(body, second(&mut o, at))
+    } else {
+        Body::NoteOut(body)
+    };
     Fixture {
-        op: PoolName::NoteOut.op(),
+        op: n.op(),
         stmt: PoolStmt {
-            header: header(PoolName::NoteOut, f, m, at),
+            header: header(n, f, m, at),
             body,
         },
         wit: Wit::NoteOut(NoteOutWit { rho_w, out: o }),

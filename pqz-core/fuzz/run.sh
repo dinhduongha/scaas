@@ -1,9 +1,10 @@
 #!/bin/sh
 # One fuzz campaign (P6e plan Task 10, D12), under scripts/capped, after build.sh:
 #   scripts/capped pqz-core/fuzz/run.sh <target> <seconds> [label]
-#     (target: precompile | mutate | codec | offchain | pool_op8 … pool_op12, pool_op14, pool_op15, pool_op17, one per pool op:
+#     (target: precompile | mutate | codec | offchain | pool_op8 … pool_op12, pool_op14, pool_op15, pool_op17,
+#     pool_op20 … pool_op22, one per pool op:
 #     pqz-pool L1 Task 25; pool_op15 the pool self-test, op 13 until the owner's numbering of 2026-12-08 | tax_op16, op 16,
-#     the taxed payment R_TX_TAX | pool_merkle,
+#     the taxed payment R_TX_TAX | aud2_op18, aud2_op19, the payments with the second auditor | pool_merkle,
 #     op 13 OP_POOL_MERKLE_HASH through the counted entry, the Merkle hash plan's Task 7 | fndsa, the Falcon export
 #     pqz_fndsa_verify, the Merkle hash plan's Task 7c | fndsa_multi, the fndsa512-multi verifier, plan
 #     2026-12-13-fndsa-multi-l01 Task 10)
@@ -48,10 +49,10 @@ MI=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['max_in
 # 65,536 bytes (the long timed row)
 # fndsa_multi (CTR-PQZ-0052): MAX_INPUT 1,028,154 (hi(1,024); was 548,244) and 4,096 more, so the PROOF_TOO_LONG path is
 # reached
-case $T in precompile | offchain | pool_op* | tax_op16 | pool_merkle) ML=$((MI + 4096)) ;; fndsa) ML=68610 ;; fndsa_multi) ML=1032250 ;; *) ML=512 ;; esac
-# memory: the C core's arenas (mode pqzl-diff: ARENA_SMALL 1 GiB; the C generic verifier's ARENA_BIG = 1 GiB is one
-# malloc of exactly 1024 MiB, which -malloc_limit_mb=1024 reported as an OOM in P6-ANON S5); scripts/capped caps at 4 GB
-LIM="-rss_limit_mb=3072 -malloc_limit_mb=1536"
+case $T in precompile | offchain | pool_op* | tax_op16 | aud2_op* | pool_merkle) ML=$((MI + 4096)) ;; fndsa) ML=68610 ;; fndsa_multi) ML=1032250 ;; *) ML=512 ;; esac
+# memory: the C core's arenas are one malloc each (mode pqzl-diff: ARENA_SMALL 2 GiB; the C generic verifier's ARENA_BIG, set.toml
+# prove_arena_mib = 3,192 MiB), so the malloc limit is above both; the pages used are the forms' own, which the rss limit bounds
+LIM="-rss_limit_mb=3072 -malloc_limit_mb=3584"
 export PQZ_FUZZ_HONEST=$B/honest.bin PQZ_FUZZ_SPLIT=$B/honest_split.bin PQZ_FUZZ_POOL=$B/pool_honest.bin PQZ_FUZZ_TAX=$B/tax_honest.bin PQZ_FUZZ_FNDSA_MULTI=$B/fndsa_multi_honest.bin ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
 # seeds.py also checks what it wrote, read back from disk (op 13's seeds against merkle-op.json, the Merkle hash plan's
 # Task 7): a failed check fails the run

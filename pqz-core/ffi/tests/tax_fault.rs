@@ -85,6 +85,7 @@ fn readers_clear_what_they_open(legs: &[Leg], seed: &[u8; 32], p: &Payment, kem:
         tax_account: legs[1].ua,
         auditor: p.auditor.expect("on").ua,
         pay_id,
+        second_auditor: None,
     };
     let grp = grp_seed(seed, 1, &legs[..2]);
     let sealed = pqz_ffi::tax::hooks::sealed_ref(&ctx(p.pay_id), &grp, &R).unwrap();
@@ -132,6 +133,7 @@ fn a_check_that_did_not_run_is_no_skip(seed: &[u8; 32], p: &Payment) {
             vs: &b.enc.v_a[..2],
             opening: opening(2),
         }),
+        second: None,
     };
     let swapped = [leg(1), leg(0)];
     let bad = Group {
@@ -375,6 +377,7 @@ fn tax_faults_and_freed_secrets() {
         pay_id: &R.pay_id(),
         reference: Some(R),
         envelopes: &[],
+        second: None,
     };
     let mut s = Sealer::new();
     let build = |s: &mut Sealer, p: &Payment| s.build_tax(&seed, p).map(drop).err();

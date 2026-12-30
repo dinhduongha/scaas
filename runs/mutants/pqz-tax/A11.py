@@ -12,17 +12,18 @@ def offc(name):
     )
 
 
-_SERVED = "        Some(id) if *id == PQZL_ID || *id == pqz_stmt::tax::PQZL_TAX_ID => {"
+_TAXED = "                pqz_stmt::tax::PQZL_TAX_ID,\n"
+_SERVED = f"                PQZL_ID,\n{_TAXED}                pqz_stmt::aud2::PQZL_AUD2_ID,\n            ]"
 TASKS["A11"] = [
     (
         "split-id-on-the-precompile-path",
-        [(FLIB, _SERVED, _SERVED.replace(" => {", " || *id == pqz_stmt::tax::PQZL_TAX_SPLIT_ID => {"))],
+        [(FLIB, _SERVED, _SERVED.replace(_TAXED, _TAXED + _TAXED.replace("TAX_ID", "TAX_SPLIT_ID")))],
         ffi("ffi", "tax_every_rejection"),
         "the honest input",
     ),
     (
         "tax-id-not-served",
-        [(FLIB, _SERVED, "        Some(id) if *id == PQZL_ID => {")],
+        [(FLIB, _SERVED, _SERVED.replace(_TAXED, ""))],
         ffi("ffi", "tax_every_rejection"),
         "the honest input",
     ),
@@ -67,7 +68,7 @@ TASKS["A11"] = [
     ),
     (
         "split-id-not-served-offchain",
-        [(OFF, "PQZL_SPLIT_ID, PQZL_TAX_ID, PQZL_TAX_SPLIT_ID].contains", "PQZL_SPLIT_ID, PQZL_TAX_ID].contains")],
+        [(OFF, "                    PQZL_TAX_SPLIT_ID,\n", "")],
         offc("taxed_payment_both_ids"),
         "honest",
     ),

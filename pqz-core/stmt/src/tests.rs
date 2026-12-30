@@ -57,7 +57,10 @@ fn build(form: Form, o: &Objs, id: &Word) -> Vec<u8> {
             words: [form.op_tag(), *id, [7u8; 32]],
             pk: &o.pk,
         }),
-        Form::DiscloseSender | Form::DiscloseReceiver | Form::DiscloseAuditor => {
+        Form::DiscloseSender
+        | Form::DiscloseReceiver
+        | Form::DiscloseAuditor
+        | Form::DiscloseAuditor2 => {
             let mut words = Disclose::words(form, id);
             words[2] = u64_word(22776);
             words[DW_AMOUNT] = u64_word(123_456);
@@ -198,9 +201,15 @@ fn other_sets_ids_refused() {
             ("pqzl_split", PQZL_SPLIT_ID),
             ("pqzl_tax", tax::PQZL_TAX_ID),
             ("pqzl_tax_split", tax::PQZL_TAX_SPLIT_ID),
+            ("pqzl_aud2", aud2::PQZL_AUD2_ID),
+            ("pqzl_aud2_split", aud2::PQZL_AUD2_SPLIT_ID),
             ("pqzh", PQZH_ID),
             ("pool_tax_mds", set::PQZH_POOL_TAX_ID_MDS),
             ("pool_tax_p2", set::PQZH_POOL_TAX_ID_P2),
+            ("pool_aud2_mds", pool::PQZH_POOL_AUD2_ID_MDS),
+            ("pool_aud2_p2", pool::PQZH_POOL_AUD2_ID_P2),
+            ("pool_tax_aud2_mds", pool::PQZH_POOL_TAX_AUD2_ID_MDS),
+            ("pool_tax_aud2_p2", pool::PQZH_POOL_TAX_AUD2_ID_P2),
         ]
     } else {
         vec![
@@ -208,6 +217,8 @@ fn other_sets_ids_refused() {
             ("pqzl_split", PQZL_SPLIT_ID),
             ("pqzl_tax", tax::PQZL_TAX_ID),
             ("pqzl_tax_split", tax::PQZL_TAX_SPLIT_ID),
+            ("pqzl_aud2", aud2::PQZL_AUD2_ID),
+            ("pqzl_aud2_split", aud2::PQZL_AUD2_SPLIT_ID),
         ]
     };
     assert_eq!(mine, want, "this set's ids in ALL_IDS");
@@ -1745,4 +1756,317 @@ fn tax_order_of_the_rules() {
     for (b, want, what) in rows {
         assert_eq!(tax::parse_tax(&b).err(), Some(want), "{what}");
     }
+}
+
+/// a statement of the form `f`, every object its own; `aud2_every_rule_rejects`' and `aud2_ids_serve_only_theirs`' positive
+/// control
+fn build_aud2(f: &'static aud2::Aud2Form) -> Vec<u8> {
+    let (m, a, split) = (f.place.len(), f.aud, f.split);
+    let taxed = f.op == aud2::OP_TRANSFER_TAX_AUD2;
+    let mut header = aud2::Aud2::header(f);
+    header[H_CHAIN_ID] = u64_word(22779);
+    header[H_FROM] = [0x66; 32];
+    header[H_FEE] = u64_word(3);
+    header[H_SALT][16..].copy_from_slice(&[0xA5; 16]);
+    if !taxed {
+        header[H_TO] = [0x77; 32];
+    }
+    let block = taxed.then(|| tax_block(f.fee));
+    let (keys, vs) = (poly_bytes(24 * N, 11), poly_bytes(16 * 32, 12));
+    let mut k = keys.chunks(PK_BYTES);
+    let mut v = vs.chunks(V_BYTES);
+    let legs = poly_bytes(m * N, 13);
+    let us = poly_bytes((f.groups - split as usize) * N, 14);
+    let v_legs = poly_bytes(16 * m, 15);
+    let v_as = poly_bytes(16 * m, 16);
+    let v_cs = poly_bytes(16 * f.copies, 17);
+    aud2::Aud2 {
+        form: f,
+        header,
+        pay_id: block.map_or([0x44; 32], |b| b.pay_id),
+        block,
+        pk_f: k.next().unwrap(),
+        pks: &legs,
+        pk_a: a.then(|| k.next().unwrap()),
+        pk_c: k.next().unwrap(),
+        t: &poly_bytes(N + 16, 4),
+        us: &us,
+        u_f: split.then(|| k.next().unwrap()),
+        vs: &v_legs,
+        v_f: v.next().unwrap(),
+        v_as: a.then_some(&v_as[..]),
+        v_cs: &v_cs,
+    }
+    .encode()
+    .unwrap()
+}
+
+/// SAU-0022 to SAU-0024 (SAU-0080 test 1, the codec half of 2): every generated form's length by the formula, its objects in the
+/// spec's order, `encode(parse(x)) == x`, its own proof limit (owner 2026-12-29: 147,456 B at every set, inside `MAX_INPUT`)
+#[test]
+fn aud2_forms_round_trip() {
+    assert_eq!(aud2::AUD2_FORMS.len(), 18);
+    assert_eq!(aud2::MAX_PROOF_AUD2, 147_456);
+    let mut codes: Vec<u8> = aud2::AUD2_FORMS.iter().map(|f| f.code).collect();
+    codes.extend(tax::TAX_FORMS.iter().map(|f| f.3));
+    codes.sort();
+    codes.dedup();
+    assert_eq!(codes.len(), 26, "a code is one form's");
+    let two = SET == "n2048-kmax1024";
+    for f in aud2::AUD2_FORMS {
+        let (m, a, c) = (f.place.len(), f.aud as usize, f.copies);
+        let taxed = f.op == aud2::OP_TRANSFER_TAX_AUD2;
+        // the groups by the rules of SAU-0021 to SAU-0024, not by the table
+        let groups = if !taxed && !f.split {
+            m.div_ceil(if f.aud { aud2::S_AUD2 } else { S_AUD })
+        } else if taxed && two && f.aud && !f.split {
+            2
+        } else {
+            1 + f.fee as usize + f.split as usize
+        };
+        assert_eq!(f.groups, groups, "{}", f.name);
+        assert_eq!(c, if taxed { 1 } else { m }, "{}", f.name);
+        let head = HEADER_BYTES + if taxed { 384 } else { 32 };
+        let want = head + PK_BYTES * (3 + m + a + groups) + 128 * (2 + m * (1 + a) + c);
+        let b = build_aud2(f);
+        assert_eq!((b.len(), f.stmt), (want, want), "{}", f.name);
+        let x = aud2::parse_aud2(f.op, &b).unwrap_or_else(|e| panic!("{}: {e:?}", f.name));
+        assert_eq!(x.form, f);
+        assert_eq!(x.encode().unwrap(), b, "{}: encode(parse(x)) != x", f.name);
+        assert_eq!(x.pay_id, [0x44; 32]);
+        assert_eq!(b[head - if taxed { 64 } else { 32 }..][..32], [0x44; 32]);
+        // the order of the spec's statement lines, spelled again
+        let none = &[][..];
+        let mut order = vec![x.pk_f, x.pks, x.pk_a.unwrap_or(none), x.pk_c, x.t, x.us];
+        if taxed {
+            order.extend([x.u_f.unwrap_or(none), x.vs, x.v_f]);
+            // `[v_as] ‖ v_c`
+            order.extend([x.v_as.unwrap_or(none), x.v_cs]);
+        } else {
+            order.extend([x.vs, x.v_f, x.v_as.unwrap_or(none), x.v_cs]);
+            order.push(x.u_f.unwrap_or(none));
+        }
+        assert_eq!(b[head..], order.concat()[..], "{}: the objects", f.name);
+        for (j, &(g, _)) in f.place.iter().enumerate() {
+            assert_eq!(x.u(j), &x.us[g * PK_BYTES..][..PK_BYTES], "{}", f.name);
+            assert_eq!(x.v_c(j).is_some(), j < c, "{}: C's copy of leg {j}", f.name);
+        }
+        assert_eq!(parse(f.op, &b).unwrap(), Stmt::Aud2(x));
+        // the limit of the id, at its boundary
+        assert!(
+            5 + b.len() + aud2::MAX_PROOF_AUD2 <= MAX_INPUT,
+            "{}",
+            f.name
+        );
+        let at = |n: usize| decode_input(&input(f.op, &b, &vec![1; n])).err();
+        assert_eq!(at(aud2::MAX_PROOF_AUD2), None, "{}", f.name);
+        assert_eq!(at(aud2::MAX_PROOF_AUD2 + 1), Some(Reject::ProofLength));
+        assert_eq!(at(0), Some(Reject::ProofLength));
+    }
+}
+
+/// the ids of ops 18 and 19 are the only ones with the limit 147,456: every built PQZL id refuses a proof of 98,305 B, as before
+/// (owner 2026-12-29)
+#[test]
+fn aud2_built_ids_keep_their_proof_limit() {
+    let (o, t) = (objs(), tax_objs());
+    let built = [
+        (3, build(Form::Register, &o, &PQZL_ID)),
+        (1, build(Form::TransferSplit, &o, &PQZL_SPLIT_ID)),
+        (7, build_multi(&PQZL_ID, 8, true, 0)),
+        (16, build_tax(&t, (false, true, true))),
+        (16, build_tax(&t, (true, true, true))),
+    ];
+    for (op, b) in &built {
+        let at = |n: usize| decode_input(&input(*op, b, &vec![1; n])).err();
+        assert_eq!(at(98_304), None, "op {op}");
+        assert_eq!(at(98_305), Some(Reject::ProofLength), "op {op}");
+    }
+    let d = build(Form::DiscloseAuditor2, &o, &aud2::PQZL_AUD2_ID);
+    let at = |n: usize| decode_input(&input(5, &d, &vec![1; n])).err();
+    assert_eq!(
+        at(aud2::MAX_PROOF_AUD2),
+        None,
+        "C's disclosure at its limit"
+    );
+    assert_eq!(at(aud2::MAX_PROOF_AUD2 + 1), Some(Reject::ProofLength));
+}
+
+/// SAU-0025 (SAU-0080 tests 2 and 17): every pair of the set's ids differs; an id of ops 18 and 19 refuses every built form, every
+/// other id refuses every form of theirs
+#[test]
+fn aud2_ids_serve_only_theirs() {
+    let (o, t) = (objs(), tax_objs());
+    let psid = Some(Reject::ProofSystemId);
+    let mut every: Vec<Word> = ALL_IDS.iter().filter(|x| x.0 == SET).map(|x| x.2).collect();
+    if pool::HAS_POOL {
+        every.extend([pool::PQZH_POOL_ID_MDS, pool::PQZH_POOL_ID_P2]);
+    }
+    let n = if pool::HAS_POOL { 15 } else { 6 };
+    assert_eq!(every.len(), n, "the ids the set generates");
+    for i in 0..n {
+        for j in 0..i {
+            assert_ne!(every[i], every[j], "ids {i} and {j}");
+        }
+    }
+    for id in [aud2::PQZL_AUD2_ID, aud2::PQZL_AUD2_SPLIT_ID] {
+        assert!(built_legs(&id).is_empty());
+        for f in FORMS.iter().chain(&SPLIT_FORMS).copied() {
+            assert_eq!(parse(f.op(), &build(f, &o, &id)).err(), psid, "{f:?}");
+        }
+        for m in [1, 2, 4, 8] {
+            for a in [true, false] {
+                let b = build_multi(&id, m, a, 0);
+                assert_eq!(parse(7, &b).err(), psid, "op 7 M = {m}");
+            }
+        }
+        for form in tax_forms() {
+            let b = with(&build_tax(&t, form), 32, &id);
+            assert_eq!(parse(16, &b).err(), psid, "op 16 {form:?}");
+        }
+    }
+    let mut old: Vec<Word> = every.clone();
+    // by the constants: a codec that takes a built id for one of the two is what this looks for
+    old.retain(|x| ![aud2::PQZL_AUD2_ID, aud2::PQZL_AUD2_SPLIT_ID].contains(x));
+    old.push([9; 32]);
+    old.extend(retired());
+    old.extend(ALL_IDS.iter().filter(|x| x.0 != SET).map(|x| x.2));
+    for f in aud2::AUD2_FORMS {
+        let b = build_aud2(f);
+        for id in &old {
+            assert_eq!(parse(f.op, &with(&b, 32, id)).err(), psid, "{}", f.name);
+        }
+        // the other id reads the form of its own S: another length, or (where two forms share one) another form, never this
+        let other = if f.split {
+            aud2::PQZL_AUD2_ID
+        } else {
+            aud2::PQZL_AUD2_SPLIT_ID
+        };
+        if let Ok(x) = aud2::parse_aud2(f.op, &with(&b, 32, &other)) {
+            assert!(
+                x.form.split != f.split && x.form.stmt == f.stmt,
+                "{}",
+                f.name
+            );
+        }
+        for op in (0..=23).filter(|&op| op != f.op) {
+            assert!(
+                decode_input(&input(op, &b, &[1])).is_err(),
+                "{} under op {op}",
+                f.name
+            );
+        }
+    }
+}
+
+/// C's disclosure (SAU-0050, SAU-0025): op 5, its own op tag, kind 3 with a window below `S_AUD`, under `PQZL_AUD2_ID` alone; kind 3
+/// is refused in the built disclosures
+#[test]
+fn aud2_disclosure() {
+    let o = objs();
+    let f = Form::DiscloseAuditor2;
+    let id = aud2::PQZL_AUD2_ID;
+    let b = build(f, &o, &id);
+    let s = parse(5, &b).unwrap();
+    assert_eq!((s.form(), s.proof_system_id()), (Some(f), Some(&id)));
+    assert_eq!(s.encode().unwrap(), b);
+    let kind = |b: &[u8], k: u64| with(b, 32 * DW_KIND, &u64_word(k));
+    for w in 0..S_AUD as u64 {
+        assert!(parse(5, &kind(&b, 3 + 256 * w)).is_ok(), "window {w}");
+    }
+    for k in [0, 1, 2, 4, 3 + 256 * S_AUD as u64, 3 + (1 << 16)] {
+        assert_eq!(parse(5, &kind(&b, k)).err(), Some(Reject::Kind), "kind {k}");
+    }
+    let mut others = ids();
+    others.extend([PQZL_SPLIT_ID, aud2::PQZL_AUD2_SPLIT_ID, tax::PQZL_TAX_ID]);
+    for other in others {
+        let r = parse(5, &with(&b, 32, &other)).err();
+        assert_eq!(r, Some(Reject::ProofSystemId), "{other:x?}");
+    }
+    for f in [Form::DiscloseReceiver, Form::DiscloseAuditor] {
+        let b = build(f, &o, &PQZL_ID);
+        assert!(parse(5, &b).is_ok(), "the control");
+        assert_eq!(parse(5, &kind(&b, 3)).err(), Some(Reject::Kind), "{f:?}");
+        let b = with(&b, 32, &id);
+        assert_eq!(parse(5, &b).err(), Some(Reject::ProofSystemId), "{f:?}");
+    }
+}
+
+/// the decoder's rules, one negative per rule, each one change from a valid statement of every form it applies to
+#[test]
+fn aud2_every_rule_rejects() {
+    let q = Q.to_be_bytes();
+    for f in aud2::AUD2_FORMS {
+        let taxed = f.op == aud2::OP_TRANSFER_TAX_AUD2;
+        let multi = !taxed && !f.split;
+        let ok = build_aud2(f);
+        let rej = |b: &[u8], want: Reject, what: &str| {
+            let got = aud2::parse_aud2(f.op, b).err();
+            assert_eq!(got, Some(want), "{}: {what}", f.name);
+        };
+        let w = |i: usize, x: u128| {
+            let mut b = [0u8; 32];
+            b[16..].copy_from_slice(&x.to_be_bytes());
+            with(&ok, 32 * i, &b)
+        };
+        rej(&with(&ok, 31, &[ok[31] ^ 1]), Reject::OpTag, "op tag");
+        rej(&with(&ok, 63, &[ok[63] ^ 1]), Reject::ProofSystemId, "id");
+        rej(&ok[..32], Reject::ProofSystemId, "no id");
+        rej(&ok[..640], Reject::Length, "no word after the header");
+        rej(&w(H_AUDITOR_ON, 2), Reject::AuditorOn, "auditorOn 2");
+        rej(
+            &w(H_AUDITOR_ON, 1 << 64),
+            Reject::AuditorOn,
+            "auditorOn 2^64",
+        );
+        let flip = w(H_AUDITOR_ON, 1 - f.aud as u128);
+        rej(&flip, Reject::Length, "auditorOn flipped");
+        rej(&ok[..ok.len() - 1], Reject::Length, "a byte short");
+        rej(&[&ok[..], &[0]].concat(), Reject::Length, "a byte long");
+        if multi {
+            for m in [0, 3, 5, 16, 1 << 64] {
+                rej(&w(H_LEGS, m), Reject::Legs, "an M not built");
+            }
+            let m = if f.place.len() == 8 { 4 } else { 8 };
+            rej(&w(H_LEGS, m), Reject::Length, "another M");
+        } else {
+            let must = Reject::MustBeZero("recipient");
+            rej(&w(H_RECIPIENT, 1), must, "recipient");
+        }
+        if taxed {
+            rej(&w(H_TO, 1), Reject::MustBeZero("toUA"), "toUA");
+            let payee2 = if f.fee { [0u8; 32] } else { [0x33; 32] };
+            rej(
+                &with(&ok, 640 + 64, &payee2),
+                Reject::Length,
+                "feePayee is F",
+            );
+            rej(&w(23, 1_000_001), Reject::TaxWord("taxRateLo"), "a rate");
+        }
+        rej(&w(H_FEE, 1 << 64), Reject::Fee, "fee");
+        rej(&w(H_AMOUNT, 1 << 64), Reject::Amount, "amount 2^64");
+        rej(&w(H_AMOUNT, 1), Reject::MustBeZero("amount"), "amount");
+        rej(&with(&ok, 32 * H_SALT, &[1]), Reject::Salt, "salt");
+        let body = if taxed { 1024 } else { 672 };
+        for at in [body, ok.len() - 8] {
+            rej(&with(&ok, at, &q), Reject::Coefficient, "a coefficient q");
+        }
+        // the encoder refuses objects that are not the form's
+        for g in [
+            |x: &mut aud2::Aud2| x.pk_a = if x.pk_a.is_some() { None } else { Some(x.pk_c) },
+            |x: &mut aud2::Aud2| x.v_as = if x.v_as.is_some() { None } else { Some(x.v_cs) },
+            |x: &mut aud2::Aud2| x.pk_c = &x.pk_c[8..],
+            |x: &mut aud2::Aud2| x.v_cs = &[],
+            |x: &mut aud2::Aud2| x.us = x.v_f,
+            |x: &mut aud2::Aud2| x.u_f = if x.u_f.is_some() { None } else { Some(x.pk_c) },
+        ] {
+            let mut x = aud2::parse_aud2(f.op, &ok).unwrap();
+            g(&mut x);
+            assert_eq!(x.encode().err(), Some(Reject::Length), "{}", f.name);
+        }
+        let mut x = aud2::parse_aud2(f.op, &ok).unwrap();
+        x.header[H_AUDITOR_ON] = u64_word(1 - f.aud as u64);
+        assert_eq!(x.encode().err(), Some(Reject::AuditorOn), "{}", f.name);
+    }
+    assert_eq!(aud2::parse_aud2(16, &[]).err(), Some(Reject::Op));
 }

@@ -282,8 +282,9 @@ fn cross_id_transcript_binding() {
     eprintln!("cross_id_transcript_binding ({}): {n} forms both ways{}, 4 op 1 forms re-labelled (decoder Length)", st::SET, if pqzh { " + PQZH" } else { "" });
 }
 
-/// core-l0 F-PQP-4: negative.json's split_rows and tax_rows (op 16) through `verify_offchain`: each row's input rebuilt from its
-/// base (the split form of proof_pqzl_split.json, TRANSFER / TRANSFER0 under PQZL_ID, or a case of proof_pqzl_tax.json, which
+/// core-l0 F-PQP-4: negative.json's split_rows and tax_rows (op 16) and negative_aud2.json (ops 18, 19 and 5) through `verify_offchain`: each row's input rebuilt from its
+/// base (the split form of proof_pqzl_split.json, TRANSFER / TRANSFER0 under PQZL_ID, or a case of proof_pqzl_tax.json or
+/// proof_pqzl_aud2.json, which
 /// the off-chain entry accepts) and its edits as pqz_kat.py's
 /// apply_edits, the row's input_bytes and input_sha3 checked, then `Ok(false)` (the row's offchain "0"), never a fault,
 /// and the precompile's `…00` (the row's expect "0").
@@ -293,24 +294,34 @@ fn negative_rows_reject() {
     let t = std::fs::read_to_string(format!("{}negative.json", dir())).unwrap();
     let j: serde_json::Value = serde_json::from_str(&t).unwrap();
     let of = |k: &str| j[k].as_array().filter(|r| !r.is_empty()).expect("rows");
-    let t = std::fs::read_to_string(format!("{}proof_pqzl_tax.json", dir())).unwrap();
-    let tax: serde_json::Value = serde_json::from_str(&t).unwrap();
+    let read = |n: &str| -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(format!("{}{n}", dir())).unwrap()).unwrap()
+    };
+    let (tax, aud2) = (read("proof_pqzl_tax.json"), read("proof_pqzl_aud2.json"));
+    let neg2 = read("negative_aud2.json");
+    let rows = |j: &serde_json::Value, k: &str| j[k].as_array().unwrap().clone();
+    let mut cases = rows(&tax, "rows");
+    cases.extend(rows(&aud2, "rows"));
+    cases.extend(rows(&aud2, "disclosures"));
     let taxed = |case: &str| {
-        let r = tax["rows"].as_array().unwrap().iter();
-        let r = r.clone().find(|r| r["case"] == case).expect("a case");
+        let r = cases.iter().find(|r| r["case"] == case).expect("a case");
         (
             r["op"].as_u64().unwrap() as u8,
             hx(&r["stmt"]),
             hx(&r["proof"]),
         )
     };
-    for r in tax["rows"].as_array().unwrap() {
+    for r in &cases {
         let (op, s, p) = taxed(r["case"].as_str().unwrap());
         let x = st::input(op, &s, &p);
         assert_eq!(verify_offchain(&x), Ok(true), "control: {}", r["case"]);
     }
-    for r in of("split_rows").iter().chain(of("tax_rows")) {
-        let (name, form) = (r["name"].as_str().unwrap(), r["form"].as_str().unwrap());
+    let neg2 = rows(&neg2, "rows");
+    assert!(!neg2.is_empty());
+    for r in of("split_rows").iter().chain(of("tax_rows")).chain(&neg2) {
+        // a row of negative_aud2.json names its case alone
+        let form = r["form"].as_str().unwrap_or("TRANSFER-TAX");
+        let name = r["name"].as_str().unwrap();
         let (mut op, mut s, mut p) = if form == "TRANSFER-TAX" {
             taxed(r["case"].as_str().unwrap())
         } else if r["id"] == "pqzl_split" {

@@ -16,7 +16,8 @@
 #include <valgrind/memcheck.h>
 
 int main(int argc, char **argv) {
-    int rels = argc > 1 ? atoi(argv[1]) : 1, np = argc > 2 ? atoi(argv[2]) : 1, fails = 0;
+    const unsigned long long rels = argc > 1 ? strtoull(argv[1], NULL, 10) : 1;
+    int np = argc > 2 ? atoi(argv[2]) : 1, fails = 0;
     const char *amb = getenv("PQZ_ARENA_MB");
     const size_t arena_bytes = amb != NULL ? (size_t)atoi(amb) << 20 : ARENA_BYTES;
     void *arena = malloc(arena_bytes);

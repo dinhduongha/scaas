@@ -58,7 +58,7 @@ TASKS["A6"] = [
     ),
     (
         "new-balance-in-the-payment-group",
-        [(SV, "let own = if s.split || rel::tax_form(r).is_some_and(|x| x.0) {", "let own = if s.split {")],
+        [(SV, "} else if s.split || rel::tax_form(r).is_some_and(|x| x.0) {", "} else if s.split {")],
         _FORMS,
         _DIFF,
     ),

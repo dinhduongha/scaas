@@ -42,7 +42,7 @@ non-hazmat one: `ZETHER_CLI_MISSING`, `ZETHER_CLI_STALE`, `ZETHER_CLI_NO_HAZMAT`
 the default set in `EVM_OUT` (default `out/t66b-e2e`: `FOUNDRY_OUT=out/t66b-e2e script/release.sh forge build src
 test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol script/onchain/OnchainWallet.sol`, the forwarder pqoff's kind-13 issuer and pqzpool's issuer seat, the wallet pqzpool's grantee of bit 5; never while `src/pqz/PqzSet.sol` is modified by an
 at-set run). Every build that deploys is the release build (controller call 21,
-owner 2026-12-13: `script/release.sh`, the faces of kinds 5 and 13 on via-IR): `deploy.sh evm`, the PQ groups' `EVM_OUT`
+owner 2026-12-13: `script/release.sh`, the faces of kinds 5, 11 and 13 on via-IR): `deploy.sh evm`, the PQ groups' `EVM_OUT`
 (e2e.py refuses another), `wraplimits`, `pqzkeys`, `pqzwallet`; the verification reads it (`verify.sh`, `vcheck.py`).
 Run `matrix.sh` itself in the foreground, never inside `timeout`, and outside `scripts/capped`: it puts a local target
 wholly under `capped`; a remote target (the SCaaS testnet, another testnet) compiles under `capped` first, then runs its
@@ -85,7 +85,7 @@ RPC_SCAAS_TESTNET=http://127.0.0.1:9 COPY=$PWD/../../scratchpad/onchain-copy sh 
   pqoff, pqzpool and pqzpublicwraps, which need its PQZ and ML-DSA precompiles; e2e.py signs for chain id 22779, so the copy keeps it. Its compose
   file caps each container (1700 MB per node, 64 MB nginx); `matrix.sh` stops it after (`copy.sh down`).
 - Without `COPY`: `LOCAL_PQ_RPC` names a copy already up, or the PQ groups are listed as not run.
-- The defaults serve every PQ group: `COPY_ENGINE` `pqz-core/nethermind/chain/engine-pqz.json` (ops 1-5, 7-12, 14, 16, 17)
+- The defaults serve every PQ group: `COPY_ENGINE` `pqz-core/nethermind/chain/engine-pqz.json` (ops 1-5, 7-12, 14, 16-22)
   and `COPY_IMAGE` `scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096`, which `pqz-core/nethermind/build-image.sh
   taxcal-n2304-kmax4096` builds. An image from before 2026-12-24 (`2.2.0-pqz7` to `2.2.0-pqz11`, `2.2.0-pooll2-*`) has no
   op 16 (its plugin does not hold the id): the taxed payments of `pq` and `pqoff` fail on it, and those before

@@ -76,6 +76,28 @@ library PqzSet {
     uint256 internal constant STMT_TRANSFER_TAX_110 = 132_736;
     /// R_TX_TAX statement (PTX-20), S = 1 (an opening token), F = 1 (a fee leg), A = 1 (the auditor)
     uint256 internal constant STMT_TRANSFER_TAX_111 = 149_504;
+    /// legs per randomness group of a transfer with the state's auditor and the second auditor (SAU-21); S_AUD with the second auditor alone
+    uint256 internal constant S_AUD2 = 1;
+    /// op 18 statement under PQZL_AUD2_SPLIT_ID (R_TXS2, SAU-23), A = 0 (the state's auditor)
+    uint256 internal constant STMT_AUD2_SPLIT0 = 99_488;
+    /// op 18 statement under PQZL_AUD2_SPLIT_ID (R_TXS2, SAU-23), A = 1 (the state's auditor)
+    uint256 internal constant STMT_AUD2_SPLIT1 = 116_000;
+    /// R_TX_TAX2 statement (SAU-24), S = 0 (an opening token), F = 0 (a fee leg), A = 0 (the state's auditor)
+    uint256 internal constant STMT_TAX_AUD2_000 = 99_968;
+    /// R_TX_TAX2 statement (SAU-24), S = 0 (an opening token), F = 0 (a fee leg), A = 1 (the state's auditor), in two groups: the second u is `uTax`
+    uint256 internal constant STMT_TAX_AUD2_001 = 132_992;
+    /// R_TX_TAX2 statement (SAU-24), S = 0 (an opening token), F = 1 (a fee leg), A = 0 (the state's auditor)
+    uint256 internal constant STMT_TAX_AUD2_010 = 132_864;
+    /// R_TX_TAX2 statement (SAU-24), S = 0 (an opening token), F = 1 (a fee leg), A = 1 (the state's auditor), in two groups: the second u is `uTax`
+    uint256 internal constant STMT_TAX_AUD2_011 = 149_632;
+    /// R_TX_TAX2 statement (SAU-24), S = 1 (an opening token), F = 0 (a fee leg), A = 0 (the state's auditor)
+    uint256 internal constant STMT_TAX_AUD2_100 = 116_352;
+    /// R_TX_TAX2 statement (SAU-24), S = 1 (an opening token), F = 0 (a fee leg), A = 1 (the state's auditor)
+    uint256 internal constant STMT_TAX_AUD2_101 = 132_992;
+    /// R_TX_TAX2 statement (SAU-24), S = 1 (an opening token), F = 1 (a fee leg), A = 0 (the state's auditor)
+    uint256 internal constant STMT_TAX_AUD2_110 = 149_248;
+    /// R_TX_TAX2 statement (SAU-24), S = 1 (an opening token), F = 1 (a fee leg), A = 1 (the state's auditor)
+    uint256 internal constant STMT_TAX_AUD2_111 = 166_016;
     /// the bundle R (stored form, CTR-PQZ-23), auditor on
     uint256 internal constant BUNDLE = 10_968;
     /// the bundle R (stored form), auditor off
@@ -94,6 +116,18 @@ library PqzSet {
     bytes32 internal constant PQZL_TAX_SPLIT_ID = 0x1659fa8e01e91a782b8ed30d7b04b900b3ea6ec2d626734da8952613d640bcc7;
     /// R_TX_TAX's opTag, word 0 of its statement: keccak256("SCAAS-PQZ-OP-TRANSFER-TAX-V1")
     bytes32 internal constant TAX_OP_TAG = 0x76cbd0339975c91d83daf2dc941d5f1a8ece1636f1c98c04c9c71e323745141c;
+    /// PQZL_AUD2_ID, the payments with the second auditor on a token without the opening, and its disclosure (SAU-25): keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/aud2-v1")
+    bytes32 internal constant PQZL_AUD2_ID = 0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1;
+    /// PQZL_AUD2_SPLIT_ID, the payments with the second auditor on an opening token; never the precompile's (SAU-25): keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/aud2-split-v1")
+    bytes32 internal constant PQZL_AUD2_SPLIT_ID = 0xc18d72bc6ef944741f9980406fe3bc38464ab848ea7bff24f52467f1e7debae2;
+    /// op 18's opTag, the transfer with the second auditor: keccak256("SCAAS-PQZ-OP-TRANSFER-AUD2-V1")
+    bytes32 internal constant AUD2_OP_TAG = 0x894b912468a4810932b548b989ad98ad17a72cbfa65af64e67406d27b6348c61;
+    /// op 19's opTag, the taxed payment with the second auditor: keccak256("SCAAS-PQZ-OP-TRANSFER-TAX-AUD2-V1")
+    bytes32 internal constant TAX_AUD2_OP_TAG = 0x4a7d5d107ff06e4352e876f32f464250b6487a250b018884f733b198f7563e0f;
+    /// the second auditor's disclosure's opTag (op 5, SAU-50): keccak256("SCAAS-PQZ-OP-DISCLOSE-AUDITOR2-V1")
+    bytes32 internal constant AUD2_DISCLOSE_TAG = 0x5bc408a74286b3ecf4160427ff8cee718ac57e4674479e315c9eeacb102c6312;
+    /// whether R_TX_TAX2 with both auditors on a token without the opening is in two groups, the payee's leg alone (SAU-24)
+    bool internal constant TAX_AUD2_TWO_GROUPS = true;
     /// PQZH (Ligero) built at this set (set.toml pqzh; pqz-stmt HAS_PQZH): true
     bool internal constant HAS_PQZH = true;
     /// PQZH value tokens (set.toml pqzh_value; owner 2026-10-27, C0-2): `init` refuses PQZH_ID unless true; the holder-kind rule applies
@@ -114,6 +148,14 @@ library PqzSet {
     bytes32 internal constant PQZH_POOL_TAX_ID_MDS = 0xbc8efe1ca33488f8fa239d2f44c3332890193856d6f60d59772819f279578411;
     /// the tax pool id of hashMatrix p2 (op 17 only, PPX-11): keccak256("scaas/pqz/pqzh-pool-tax/ligero-fq42-n32756k817t121-p2-keccak256-zk-proven/v1")
     bytes32 internal constant PQZH_POOL_TAX_ID_P2 = 0x51aa1a0f436e96a36ecb29c290b1a13a64940e008788d26456918996c312a80d;
+    /// the pool id of ops 20 and 21 with hashMatrix mds (SAU-25): keccak256("scaas/pqz/pqzh-pool-aud2/ligero-fq42-n32756k817t121-mds-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_AUD2_ID_MDS = 0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4;
+    /// the pool id of ops 20 and 21 with hashMatrix p2 (SAU-25): keccak256("scaas/pqz/pqzh-pool-aud2/ligero-fq42-n32756k817t121-p2-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_AUD2_ID_P2 = 0xb6e40a0248fc4e463a3690f38fe02b4e83981143074f32c121c78736a8e4aa1f;
+    /// the pool id of op 22 with hashMatrix mds (SAU-25): keccak256("scaas/pqz/pqzh-pool-tax-aud2/ligero-fq42-n32756k817t121-mds-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_TAX_AUD2_ID_MDS = 0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336;
+    /// the pool id of op 22 with hashMatrix p2 (SAU-25): keccak256("scaas/pqz/pqzh-pool-tax-aud2/ligero-fq42-n32756k817t121-p2-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_TAX_AUD2_ID_P2 = 0x53761a84c8b79728abec4b1da77b6e05b0ff51628d9cfac5852255bc200937d7;
     /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/
     /// selftest.json's digest; 0 at a set without a pool)
     bytes32 internal constant POOL_SELFTEST = 0x30d5bbd49efb1fc1aa6c5bdbb90e4e7cfb5d60a5dd2d2346f4943e06f2944a26;
@@ -128,7 +170,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x0d02cc20a150d267cbe420e4b22306509774d2ed2dadd8c63293945ae7cfb1cf;
+    bytes32 internal constant SET_DIGEST = 0xdaa205e8c266bb305c181c7b5dead454ffb47279d94f6b22e1dcaeba3786bdb0;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)
@@ -136,6 +178,14 @@ library PqzSet {
         uint256 a = aud ? 1 : 0;
         uint256 g = aud ? (m + S_AUD - 1) / S_AUD : (m + 3) / 4; // randomness groups (R0-1)
         return 640 + (1 + m + a + g) * PK + CT + (m + 1 + a * m) * V;
+    }
+
+    /// op 18 statement bytes under PQZL_AUD2_ID (R_TXM2, SAU-22): op 7's with payId after the header, pk_c after the
+    /// keys and one v_c per leg; groups of S_AUD2 legs with the state's auditor, of S_AUD without
+    function multiAud2Len(uint256 m, bool aud) internal pure returns (uint256) {
+        uint256 a = aud ? 1 : 0;
+        uint256 s = aud ? S_AUD2 : S_AUD;
+        return 672 + (2 + m + a + (m + s - 1) / s) * PK + CT + (2 * m + 1 + a * m) * V;
     }
 }
 

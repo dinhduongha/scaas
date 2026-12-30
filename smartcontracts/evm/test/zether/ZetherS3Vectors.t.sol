@@ -12,6 +12,7 @@ import {G1Bls12381} from "../../src/zether/ZetherCurves.sol";
 import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
 import {ZetherDisclosure} from "../../src/zether/ZetherDisclosure.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {IZetherSecondAuditor} from "../../src/zether/IZetherSecondAuditor.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {ZetherSchnorrBls12381Verifier} from "../../src/ua/verifiers/PairingVerifiers.sol";
@@ -31,6 +32,9 @@ contract S3Token {
     function transferEntry(bytes32) external view returns (bytes memory) {
         return entry;
     }
+
+    /// SAU-0050: what every kind reads first; no entry here has a second auditor.
+    function secondAuditorOf(bytes32) external pure returns (IZetherSecondAuditor.SecondAuditorRecord memory r) {}
 
     /// set-auditor A3 (CTR-ZTH-0095): the key of the entry's auditor epoch, what `ZetherDisclosure` reads for `AUDITOR` (the
     /// vectors' token never replaced its auditor: epoch 0's key)

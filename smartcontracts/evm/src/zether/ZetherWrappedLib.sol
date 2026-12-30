@@ -7,6 +7,7 @@ import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {MtxPipelineLib} from "../metatx/MtxPipelineLib.sol";
 import {WrappedLib} from "../metatx/WrappedLib.sol";
 import {IConfidentialToken, IConfidentialWrappedToken} from "../confidential/IConfidentialToken.sol";
+import {IZetherSecondAuditor} from "./IZetherSecondAuditor.sol";
 import {IZetherToken, IZetherWrappedToken} from "./IZetherToken.sol";
 import {IZetherVerifier} from "./IZetherVerifier.sol";
 import {ZetherLib} from "./ZetherLib.sol";
@@ -14,7 +15,6 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {TokenStore} from "../metatx/TokenStore.sol";
-import {ZetherPoolStore} from "./pool/ZetherPoolStore.sol";
 import {PublicWrapConfig} from "../factory/PublicWrapConfig.sol";
 
 /// @title The wrapped-only code of `WrappedZetherToken` behind external calls: the init path and the selector table (size
@@ -49,21 +49,20 @@ library ZetherWrappedLib {
         requireRegOfKind(kind, cfg.reg);
         WrappedLib.initToken(cfg, false, kind, valid, roleBits);
         // PWR-0011, the public creator only (`creatorId == pad(factory())`; `msg.sender` is the factory, which
-        // `initialize` checked): the Zether account kind before the pool is resolved, the pool after
+        // `initialize` checked): the Zether account kind here; the core checks the pool once module A resolved it
         bool pub = TokenStore.$().creator == msg.sender;
         if (pub && IUARegistry(registry).kindHome(UAKinds.ZETHER_BLS12381) == address(0)) {
             revert IZetherToken.PublicWrapNeedsKeyKind(UAKinds.ZETHER_BLS12381);
         }
         ZetherLib.init(cfg.conf, v);
-        if (pub && !ZetherPoolStore.$().poolOn) revert IZetherToken.PublicWrapNeedsPool();
     }
 
     /// @notice PWR-0013: the gas the factory must have left before one public creation of this release, kind 3:
-    ///         6,292,470 measured (2,118,630 regular + 4,173,840 state, no reservoir, the transaction's intrinsic gas
+    ///         6,301,175 measured (2,127,335 regular + 4,173,840 state, no reservoir, the transaction's intrinsic gas
     ///         included) for one public creation in PWR-0013's dearest case (the pool on, its first writes, the one-place
     ///         reference underlying), times 1.25 and rounded up to 1,000; under the lower ceiling of PWR-0013 (about
     ///         16.2 M through `relay`). Pinned by test 13 (`PublicWrapsKind3.t.sol`).
-    uint256 internal constant PUBLIC_WRAP_GAS = 7_866_000;
+    uint256 internal constant PUBLIC_WRAP_GAS = 7_877_000;
 
     /// @notice PWR-0008 / PWR-0009 / PWR-0010: the release's public default config of `underlying` at `d` decimals, kind
     ///         3's column; `factory` the implementation's `FACTORY` (a view of the implementation, never an instance's env).
@@ -72,11 +71,11 @@ library ZetherWrappedLib {
     }
 
     /// @notice `mtxSelectors()` of the kind (`WrappedZetherToken`'s comment): `WrappedToken`'s first six, the Zether ops, the
-    ///         two underlying paths, `WrappedToken`'s UA-5a two, the roll-overs.
+    ///         two underlying paths, `WrappedToken`'s UA-5a two, the roll-overs, the transfer with a second auditor.
     function selectors() public pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
-        s = new bytes4[](19);
-        c = new uint8[](19);
-        a = new uint8[](19);
+        s = new bytes4[](20);
+        c = new uint8[](20);
+        a = new uint8[](20);
         (s[0], c[0]) = (IMetaTx.cancelNonce.selector, ABSOLUTE);
         (s[1], c[1]) = (bytes4(keccak256("wrap(uint256)")), ABSOLUTE);
         (s[2], c[2]) = (bytes4(keccak256("unwrap(uint256,address,uint256)")), AMOUNT);
@@ -96,6 +95,7 @@ library ZetherWrappedLib {
         (s[16], c[16]) = (IZetherToken.mtxRollOverBatch.selector, ABSOLUTE);
         (s[17], c[17]) = (IZetherToken.mtxRollOverSigned.selector, ABSOLUTE);
         (s[18], c[18]) = (IZetherToken.mtxSetRollOverMode.selector, ABSOLUTE);
+        (s[19], c[19]) = (IZetherSecondAuditor.mtxConfidentialTransferSecondAuditor.selector, ABSOLUTE);
     }
 
     // ------------------------------------------------------------------ unshield-unwrap (CTR-ZTH-0045, CTR-ZTH-0094)

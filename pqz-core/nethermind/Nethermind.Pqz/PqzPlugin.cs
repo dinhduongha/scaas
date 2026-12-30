@@ -56,6 +56,34 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
     public static (ulong Timestamp, string From) IdCheckHead(ulong? headTimestamp, ulong? headNumber, ulong? genesisTimestamp) =>
         headTimestamp is { } t ? (t, $"block {headNumber}") : (genesisTimestamp ?? 0, "genesis, empty database");
 
+    /// <summary>The set's pool ids by <see cref="PqzSchedule.PoolIdGroup"/>; every group empty at a set without a pool.</summary>
+    public static readonly string[][] PoolIds = PqzSetIds.PoolIdMds == "" ? [[], [], [], []] :
+    [
+        [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2],
+        [PqzSetIds.PoolTaxIdMds, PqzSetIds.PoolTaxIdP2],
+        [PqzSetIds.PoolAud2IdMds, PqzSetIds.PoolAud2IdP2],
+        [PqzSetIds.PoolTaxAud2IdMds, PqzSetIds.PoolTaxAud2IdP2],
+    ];
+
+    /// <summary>One <c>PQZ-WARN</c> line naming every row of the schedules still marked <see cref="PqzRow.Provisional"/> (a
+    /// price nobody measured), on every chain; null without one.</summary>
+    public static string? ProvisionalRows(PqzChainSpecEngineParameters p)
+    {
+        string[] rows = [.. p.Schedules.SelectMany(s => s.Pqz.Where(r => r.Provisional is not null)
+            .Select(r => $"{s.Timestamp}: op {r.Op} id {Convert.ToHexStringLower(r.Id)[..8]} stmtLen {r.StmtLen}{(r.Legs is null ? "" : $" legs {r.Legs} auditorOn {r.AuditorOn}")} gas {r.Gas}"))];
+        return rows.Length == 0 ? null : $"PQZ-WARN {rows.Length} rows with a provisional price, not a measured one (schedule: row): {string.Join("; ", rows)}";
+    }
+
+    /// <summary>What a node that passed the checks says: <paramref name="start"/>, then <see cref="ProvisionalRows"/>.</summary>
+    public static void Report(string start, PqzChainSpecEngineParameters p, ILogger log)
+    {
+        Console.Error.WriteLine(start);
+        if (log.IsInfo) log.Info(start);
+        if (ProvisionalRows(p) is not { } warn) return;
+        Console.Error.WriteLine(warn);
+        if (log.IsWarn) log.Warn(warn);
+    }
+
     /// <summary>The start-up checks in their order; returns the <c>PQZ-START</c> line, any failure throws (the caller's
     /// <c>PQZ-REFUSE</c>). <paramref name="expectedLibrarySha256"/> and <paramref name="fndsa"/> (the Falcon export, the
     /// managed seam) are the tests' seams. fndsa-precompile FP-5: the library's pin (<see cref="SelfTest.CheckLibrary"/>)
@@ -78,12 +106,10 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
         foreach (Address a in PqzAddresses.Reserved)
             if (chainSpec.Allocations?.ContainsKey(a) == true) throw new InvalidOperationException($"PQ_ALLOC_RESERVED {a}");
         p.CheckKeys();
-        // the pool ids (PQP-0051) join the library's ids where the set has a pool
-        string[] poolIds = PqzSetIds.PoolIdMds == "" ? [] : [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2];
-        // the taxed payment (plan 2026-12-22-pqz-taxed-payment B1): op 16 under PQZL_TAX_ID (never the split id: it has no
-        // row and answers zero as a row absent from the schedule), op 17 under the two tax pool ids where the set has a pool
-        string[] taxPoolIds = PqzSetIds.PoolTaxIdMds == "" ? [] : [PqzSetIds.PoolTaxIdMds, PqzSetIds.PoolTaxIdP2];
-        p.CheckIds(head, [.. (PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : new[] { PqzSetIds.PqzlId, PqzSetIds.PqzhId }), PqzSetIds.PqzlTaxId, .. poolIds, .. taxPoolIds]);
+        // the pool ids (PQP-0051) join the library's ids where the set has a pool. The taxed payment (plan
+        // 2026-12-22-pqz-taxed-payment B1) and the second auditor's (SAU-0025): op 16 under PQZL_TAX_ID, ops 18 and 19 and C's
+        // op 5 under PQZL_AUD2_ID; never a split id: it has no row and answers zero as a row absent from the schedule
+        p.CheckIds(head, [.. (PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : new[] { PqzSetIds.PqzlId, PqzSetIds.PqzhId }), PqzSetIds.PqzlTaxId, PqzSetIds.PqzlAud2Id, .. PoolIds.SelectMany(g => g)]);
         // the reviewed library, its OP_SELFTEST, and the R_REG probe under PqzSetIds' ids (core-l0 CPZ-1)
         (string sha, string st) = SelfTest.CheckLibrary(PqzNative.Call, expectedLibrarySha256);
         // fndsa-precompile FP-5: the Falcon export's known answers, after the pin, before the precompile set is built
@@ -96,7 +122,7 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
         if (maxInput <= 0) throw new InvalidOperationException($"pqz_max_input() = {maxInput}");
         // PQP-0051: the pool rows of the schedules against the library's pool table (pqz_pool_rows)
         PoolRow[] poolRows = PqzNative.PoolRows();
-        p.CheckPool(head, poolRows, poolIds, taxPoolIds);
+        p.CheckPool(head, poolRows, PoolIds);
         PqzSchedule? atHead = p.ScheduleAt(head);
         return $"PQZ-START sha256={sha} selftest={st} max_input={maxInput} pool_rows={poolRows.Length} pool_at_head={(atHead?.PoolComplete == true ? "on" : "off")} id_check_head={head} ({headFrom}) openssl={MlDsaKat.OpenSslVersion} mldsa_kat={kat} fndsa_kat={fnKat} fndsa_multi_selftest={multiSt} fndsa_multi_max_input={PqzNative.FnDsaMultiMaxInput} set={SelfTest.Set} addresses=PQZ:{PqzAddresses.Pqz},MLDSA44:{PqzAddresses.MlDsa44},MLDSA65:{PqzAddresses.MlDsa65},MLDSA87:{PqzAddresses.MlDsa87},FNDSA512:{PqzAddresses.FnDsa512},FNDSA1024:{PqzAddresses.FnDsa1024},FNDSA_MULTI:{PqzAddresses.FnDsaMulti} mldsa87_at_head={(atHead?.MlDsa87Gas is { } g87 ? $"on ({g87} gas)" : "off (no mldsa87Gas)")} fndsa_at_head=512:{(atHead?.FnDsa512Gas is { } f9 ? $"on ({f9} gas)" : "off")},1024:{(atHead?.FnDsa1024Gas is { } f10 ? $"on ({f10} gas)" : "off")} fndsa_multi_at_head={(atHead?.FnDsaMulti is not null ? "on" : "off")} schedules=[{string.Join("; ", p.Schedules)}]";
     }
@@ -108,8 +134,7 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
         try
         {
             string msg = Check(chainSpec, sp, pp, blockTree.Head?.Timestamp, blockTree.Head?.Number);
-            Console.Error.WriteLine(msg);
-            if (log.IsInfo) log.Info(msg);
+            Report(msg, chainSpec.EngineChainSpecParametersProvider.GetChainSpecParameters<PqzChainSpecEngineParameters>(), log);
         }
         catch (Exception e)
         {

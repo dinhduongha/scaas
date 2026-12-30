@@ -42,7 +42,7 @@ _gas = [
         _check
         + "    let relayed = matches!(p.header.binding, crate::zether::Binding::Relayed(_));\n"
         "    crate::zether::check_gas::<C>(\n        crate::zether::TransferMode::Hash,\n        p.auditor,\n"
-        "        relayed,\n        p.legs().len(),\n        false,\n        13_000_000,\n    )?;\n",
+        "        relayed,\n        p.legs().len(),\n        false,\n        13_000_000,\n        Some(crate::zether::TX_GAS_CAP),\n        false,\n    )?;\n",
     ),
     (ZETHER, "fn check_gas<C: ZCurve>(", "pub(crate) fn check_gas<C: ZCurve>("),
 ]
@@ -107,7 +107,7 @@ TASKS["Z3"] = [
         "transfer-gas-cap-applied",
         _gas,
         proofs("tax_build_ignores_gas_table"),
-        "per-transaction cap",
+        "per-transaction gas cap",
     ),
     ("transfer-gas-cap-applied-second", _gas, second("aud2_tax_roundtrip"), "GasCap {"),
     (

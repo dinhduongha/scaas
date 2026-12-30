@@ -1462,10 +1462,10 @@ def decode_input(b):
         if proof:
             raise Rejected("ProofLength")
         return op, None, stmt, proof
-    if not (1 <= op <= 5 or op in (7, OP_TAX)):
+    if not (1 <= op <= 5 or op in (7, OP_TAX, pqz_aud2.OP, pqz_aud2.OP_TAXED)):
         raise Rejected("Op")
     try:
-        f = parse_tax(stmt) if op == OP_TAX else parse(op, stmt)
+        f = pqz_aud2.parse_any(op, stmt) or (parse_tax(stmt) if op == OP_TAX else parse(op, stmt))
     except ValueError as x:
         m = str(x)
         raise Rejected(REASON.get(m) or (f"MustBeZero({m[: -len(' must be 0')]})" if m.endswith(" must be 0") else m))
@@ -3035,6 +3035,24 @@ CHECKERS = {
 }
 
 
+# the payments with the second auditor (spec 2026-12-27-second-auditor): their files' checkers, ids and limit
+sys.path.insert(0, _HERE)
+import pqz_aud2  # noqa: E402
+
+
+class _Here:
+    """this module's globals as attributes: a module loaded by its path has no entry in sys.modules"""
+
+    def __getattr__(self, name):
+        try:
+            return globals()[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+
+pqz_aud2.install(_Here())
+
+
 # Files another writer owns and another test checks (review 3w u5-1), with the one set whose directory holds them (T-05:
 # n2304-kmax4096's pqz/<set>/); state.json also has check_state here and is required at every set (T-41). Keep equal to
 # OTHER_WRITERS in pqz-core/ffi/src/bin/pqz-vectors.rs. Any other file without a checker fails, as does such a file at
@@ -3399,7 +3417,7 @@ def check_pool_step1(j, d):
 
 
 def check_pool(pool_set, pool_dir, log):
-    """pqz_kat.py --check --pool <set> [--dir DIR]: stmts.json, step1.json and merkle-op.json"""
+    """pqz_kat.py --check --pool <set> [--dir DIR]: stmts.json, step1.json, stmts-aud2.json and merkle-op.json"""
     if not gs_has_pool(pool_set):
         return [f"{pool_set}: the set has no pool"]
     # the coverage rule's controls (V-12): stmts.json's checker refuses an empty corpus and its first row twice
@@ -3412,7 +3430,11 @@ def check_pool(pool_set, pool_dir, log):
     except Exception:  # noqa: BLE001 (a missing or malformed file fails below with its name)
         ok = True
     bad = [] if ok else ["stmts.json: an empty or a duplicated corpus not refused (V-12)"]
-    for name, fn in (("stmts.json", check_pool_stmts), ("step1.json", check_pool_step1)):
+    for name, fn in (
+        ("stmts.json", check_pool_stmts),
+        ("step1.json", check_pool_step1),
+        ("stmts-aud2.json", pqz_aud2.check_pool_stmts),
+    ):
         try:
             b = [f"{name}: {x}" for x in fn(load(pool_dir, name), pool_dir)]
         except Exception as x:  # a malformed or tampered file must fail, not crash the run

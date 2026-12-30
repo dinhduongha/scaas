@@ -214,6 +214,15 @@ contract NamespaceProbe is UAMetaTxBase {
         z.entryRecords[V] = ZetherLib.EntryRecord(A, 0xf9, 0xfa, 0xf9a7, U, bytes32(uint256(0xf9a8)));
         z.creditRefs[ZetherTypes.UA.wrap(U)][3] = V;
         z.shieldRecords[ZetherTypes.UA.wrap(U)][5] = ZetherLib.ShieldRecord(A, 0xf9b1, 0xf9b2, bytes32(uint256(0xf9b3)));
+        // the second auditor (SAU-0034, SAU-0038): eight maps, appended
+        (z.entrySecondAuditor[V], z.entrySecondAuditorMeta[V]) = (U, 0xf9b4);
+        z.entrySecondAuditorPayId[V] = bytes32(uint256(0xf9b5));
+        z.secondAuditorEntries[U] = [bytes32(uint256(0xf9b6)), bytes32(uint256(0xf9b7))];
+        z.secondAuditorRecords[V] = NamespaceProbeIds.blob(817);
+        z.secondAuditorPtrs[V] =
+            ZetherLib.EntryPtr({ptr: A, termsVersion: 0xf9b8, minAmtVersion: 0xf9b9, feeFloorsVersion: 0xf9ba});
+        z.secondAuditorMemos[V] = NamespaceProbeIds.blob(57);
+        z.secondAuditorTaxRecords[V] = ZetherLib.SecondAuditorTaxRecord(B, 0xfd, 0xfe, bytes32(uint256(0xf9bb)));
     }
 
     /// zether-pool L2 Task 4 (ZAP-0004): every field of `scaas.zether.pool`, a mapping at the probe's keys.
@@ -259,6 +268,11 @@ contract NamespaceProbe is UAMetaTxBase {
             bytes32(uint256(0x37)),
             bytes24(uint192(0x38))
         );
+        // SAU-0038, SAU-0039: the payouts with a second auditor, three appended maps
+        z.poolCreditsSecondAuditor[V] = ZetherPoolStore.Credit(B, 0x44, NamespaceProbeIds.blob(768));
+        z.poolTaxCreditsSecondAuditor[V] = ZetherPoolStore.TaxCredit(A, 0x45);
+        ZetherPoolStore.TaxRecord storage x = z.poolTaxRecordsSecondAuditor[V];
+        (x.taxClass, x.flags, x.envelopes, x.payId) = (0x46, 0x47, B, bytes32(uint256(0x48)));
     }
 
     /// Group 3l (wrap limits spec §5, R26): `scaas.wraplimit`, leg 1's two config words and two token-wide window words by
@@ -762,6 +776,20 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("shieldRecords[U][5].amount", u, 5, 0xf9b1, 7));
         f = _more(f, F("shieldRecords[U][5].blockNumber", u, 5, 0xf9b2, 5));
         f = _more(f, F("shieldRecords[U][5].payerUA", u, 5, 0xf9b3, 32));
+        f = _more(f, F("entrySecondAuditor[V]", v, 0, u, 32));
+        f = _more(f, F("entrySecondAuditorMeta[V]", v, 0, 0xf9b4, 32));
+        f = _more(f, F("entrySecondAuditorPayId[V]", v, 0, 0xf9b5, 32));
+        f = _more(f, F("secondAuditorEntries[U].length", u, 0, 2, 32));
+        f = _more(f, F("secondAuditorRecords[V]", v, 0, 817, 32));
+        f = _more(f, F("secondAuditorPtrs[V]", v, 0, a, 20));
+        f = _more(f, F("secondAuditorPtrs[V].termsVersion", v, 0, 0xf9b8, 2));
+        f = _more(f, F("secondAuditorPtrs[V].minAmtVersion", v, 0, 0xf9b9, 2));
+        f = _more(f, F("secondAuditorPtrs[V].feeFloorsVersion", v, 0, 0xf9ba, 2));
+        f = _more(f, F("secondAuditorMemos[V]", v, 0, 57, 32));
+        f = _more(f, F("secondAuditorTaxRecords[V].envelopes", v, 0, b, 20));
+        f = _more(f, F("secondAuditorTaxRecords[V].taxClass", v, 0, 0xfd, 1));
+        f = _more(f, F("secondAuditorTaxRecords[V].flags", v, 0, 0xfe, 1));
+        f = _more(f, F("secondAuditorTaxRecords[V].payId", v, 0, 0xf9bb, 32));
         _ns(address(p), "zether", "scaas.zether", f);
         // zether-pool L2 Task 4 (ZAP-0004): `scaas.zether.pool`, every field
         f = new F[](45);
@@ -826,6 +854,15 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("poolTaxRecords[V].termsVersion", v, 0, 0x39, 2));
         f = _more(f, F("poolTaxRecords[V].minAmtVersion", v, 0, 0x3a, 2));
         f = _more(f, F("poolTaxRecords[V].feeFloorsVersion", v, 0, 0x3b, 2));
+        f = _more(f, F("poolCreditsSecondAuditor[V].pointer", v, 0, b, 20));
+        f = _more(f, F("poolCreditsSecondAuditor[V].keyEpoch", v, 0, 0x44, 4));
+        f = _more(f, F("poolCreditsSecondAuditor[V].record", v, 0, 768, 32));
+        f = _more(f, F("poolTaxCreditsSecondAuditor[V].pointer", v, 0, a, 20));
+        f = _more(f, F("poolTaxCreditsSecondAuditor[V].keyEpoch", v, 0, 0x45, 4));
+        f = _more(f, F("poolTaxRecordsSecondAuditor[V].taxClass", v, 0, 0x46, 1));
+        f = _more(f, F("poolTaxRecordsSecondAuditor[V].flags", v, 0, 0x47, 1));
+        f = _more(f, F("poolTaxRecordsSecondAuditor[V].envelopes", v, 0, b, 20));
+        f = _more(f, F("poolTaxRecordsSecondAuditor[V].payId", v, 0, 0x48, 32));
         _ns(address(p), "zetherPool", "scaas.zether.pool", f);
         AdminProbe ap = new AdminProbe();
         ap.poke();

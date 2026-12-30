@@ -6,7 +6,7 @@
 //!
 //! | feature | provider | shapes held |
 //! |---|---|---|
-//! | no feature, or `circuit-cache-preload` | **preload**: all (two matrices of the 31 pool variants and op 17's) built once by [`init`] (the node precompile's and a verifier service's load) | all |
+//! | no feature, or `circuit-cache-preload` | **preload**: all (two matrices of the 31 pool variants, op 17's and those of ops 20 to 22) built once by [`init`] (the node precompile's and a verifier service's load) | all |
 //! | `circuit-cache-on-demand` | **on-demand**: a variant's shape built and cached at its first use | the variants used |
 //! | `circuit-cache-file` | **file**: all loaded by [`load`] from the bytes of [`serialise`], their keccak256 pinned per set ([`FILE_DIGEST`]) | all |
 //! | `circuit-cache-off` | **off**: no shape; every verify builds its circuit (the reference path) | none |

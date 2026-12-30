@@ -1,8 +1,11 @@
 {
   "_forms": {
     "NormalZetherToken": "release",
+    "NormalZetherTokenA": "module",
+    "NormalZetherTokenO": "module",
     "NormalZetherTokenP": "module",
     "WrappedZetherToken": "release",
+    "WrappedZetherTokenO": "module",
     "WrappedZetherTokenP": "module",
     "WrappedZetherTokenW": "module",
     "WrappedZetherTokenZ": "module",
@@ -10,13 +13,16 @@
     "ZetherTaxInnerProductVerifierBls12381": "plain",
     "ZetherTaxVerifierBls12381": "plain"
   },
-  "NormalZetherToken": 21190,
-  "NormalZetherTokenP": 25448,
-  "WrappedZetherToken": 28528,
-  "WrappedZetherTokenP": 25995,
-  "WrappedZetherTokenW": 27527,
-  "WrappedZetherTokenZ": 29481,
-  "ZetherLib": 32644,
+  "NormalZetherToken": 23047,
+  "NormalZetherTokenA": 26145,
+  "NormalZetherTokenO": 25473,
+  "NormalZetherTokenP": 25475,
+  "WrappedZetherToken": 30634,
+  "WrappedZetherTokenO": 25509,
+  "WrappedZetherTokenP": 26022,
+  "WrappedZetherTokenW": 27554,
+  "WrappedZetherTokenZ": 30283,
+  "ZetherLib": 31916,
   "ZetherTaxInnerProductVerifierBls12381": 11166,
   "ZetherTaxVerifierBls12381": 11517
 }

@@ -17,6 +17,13 @@ import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../../src/zether/ZetherWrappedLib.sol";
 import {ZetherAuditorLib} from "../../src/zether/ZetherAuditorLib.sol";
+import {ZetherSecondAuditorLib} from "../../src/zether/ZetherSecondAuditorLib.sol";
+import {ZetherSecondAuditorVerifier} from "../../src/zether/ZetherSecondAuditorVerifier.sol";
+import {ZetherPoolSecondAuditorLib} from "../../src/zether/pool/ZetherPoolSecondAuditorLib.sol";
+import {ZetherPoolSecondAuditorVerifier} from "../../src/zether/pool/ZetherPoolSecondAuditorVerifier.sol";
+import {ZetherSecondAuditorTaxLib} from "../../src/zether/ZetherSecondAuditorTaxLib.sol";
+import {ZetherPoolSecondAuditorTaxLib} from "../../src/zether/pool/ZetherPoolSecondAuditorTaxLib.sol";
+import {ZetherPoolSecondAuditorTaxVerifier} from "../../src/zether/pool/ZetherPoolSecondAuditorTaxVerifier.sol";
 import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
 import {IZetherTaxVerifier} from "../../src/zether/ZetherTaxVerifier.sol";
 import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
@@ -126,20 +133,28 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     if (uint8(kind) >= 8) {
         // a regulated kind 8-13: its base kind's closure and `RegulatedLib` (regulated-kinds spec §6.1); the kinds that offer
         // the taxed confidential payment (10 to 13) also `ConfTaxLib` (module R's link reference), then 10 and 11
-        // `ZetherTaxLib` (the face's and module Z's) and `ZetherPoolTaxLib` (module O's; CTR-ZTH-0094), 12 and 13 `PqzTaxLib`
+        // `ZetherTaxLib` (the face's and module Z's) and `ZetherPoolTaxLib` (module O's; CTR-ZTH-0094) and the second auditor's (SAU-0030), 12 and 13 `PqzTaxLib`
         // (module R's) and `PqzPoolTaxLib` (module O's)
         address[] memory base = closureLibs(IOpenFactory.TokenKind(uint8(kind) - 8));
         bool ztax = kind == IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED
             || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED;
         bool ptax =
             kind == IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
-        l = new address[](base.length + (ztax || ptax ? 4 : 1));
+        l = new address[](base.length + (ztax ? 7 : ptax ? 4 : 1));
         for (uint256 i; i < base.length; ++i) {
             l[i] = base[i];
         }
         l[base.length] = address(RegulatedLib);
         if (ztax || ptax) l[base.length + 1] = address(ConfTaxLib);
         if (ztax) (l[base.length + 2], l[base.length + 3]) = (address(ZetherTaxLib), address(ZetherPoolTaxLib));
+        if (ztax) {
+            (l[base.length + 4], l[base.length + 5], l[base.length + 6]) =
+            (
+                address(ZetherSecondAuditorTaxLib),
+                address(ZetherPoolSecondAuditorTaxLib),
+                address(ZetherPoolSecondAuditorTaxVerifier)
+            );
+        }
         if (ptax) (l[base.length + 2], l[base.length + 3]) = (address(PqzTaxLib), address(PqzPoolTaxLib));
         return l;
     }
@@ -150,7 +165,7 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     bool zwr = kind == IOpenFactory.TokenKind.WRAPPED_ZETHER;
     bool pwr = kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
     // T66b: the face and its body modules; `TradeLib` is no longer in it (module T compiles its code in, rule 4)
-    l = new address[](4 + (und ? 1 : 0) + (zth ? 6 : 0) + (zwr ? 1 : 0) + (pqz ? 13 : 0) + (pwr ? 2 : 0));
+    l = new address[](4 + (und ? 1 : 0) + (zth ? 10 : 0) + (zwr ? 1 : 0) + (pqz ? 13 : 0) + (pwr ? 2 : 0));
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
     l[3] = address(RoleHolderLevelLib); // module A's link reference (CTR-GOV-0038)
     uint256 n = 4;
@@ -161,6 +176,12 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     if (zth) l[n++] = address(ZetherPoolSpendLib); // controller call 32: module O's spends link it (the split by flow)
     if (zth) (l[n], l[n + 1]) = (address(FaceLedgerLib), address(ZetherAuditorLib)); // the face's (ABS-0003)
     if (zth) n += 2;
+    if (zth) {
+        // the second auditor's (SAU-0030): the face's and modules Z's and O's, each with the verifier it links
+        (l[n], l[n + 1]) = (address(ZetherSecondAuditorLib), address(ZetherSecondAuditorVerifier));
+        (l[n + 2], l[n + 3]) = (address(ZetherPoolSecondAuditorLib), address(ZetherPoolSecondAuditorVerifier));
+        n += 4;
+    }
     if (zwr) l[n++] = address(ZetherWrappedLib);
     if (pqz) {
         (l[n], l[n + 1], l[n + 2], l[n + 3]) =

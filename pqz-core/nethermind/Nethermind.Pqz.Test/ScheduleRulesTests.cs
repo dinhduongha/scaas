@@ -244,6 +244,54 @@ public class ScheduleRulesTests
         }
     }
 
+    private sealed class Lines : InterfaceLogger
+    {
+        public readonly System.Collections.Generic.List<string> Said = [];
+        public void Info(string text) => Said.Add("INFO " + text);
+        public void Warn(string text) => Said.Add("WARN " + text);
+        public void Debug(string text) => Said.Add("DEBUG " + text);
+        public void Trace(string text) => Said.Add("TRACE " + text);
+        public void Error(string text, Exception? ex = null) => Said.Add("ERROR " + text);
+        public bool IsInfo => true;
+        public bool IsWarn => true;
+        public bool IsDebug => true;
+        public bool IsTrace => true;
+        public bool IsError => true;
+    }
+
+    /// <summary>A node that starts on rows marked <c>provisional</c> says so in one warning naming each of them, in every
+    /// schedule and whatever the chain id; without a mark it warns of nothing (controller call 2026-12-30).</summary>
+    [TestCase("0x58fb")]
+    [TestCase("0x58f9")]
+    [TestCase("0x1")]
+    public void Provisional_rows_are_named_in_one_warning(string chainId)
+    {
+        string[] Said(params JsonObject[] schedules)
+        {
+            ChainSpec cs = SpecTests.Load(g =>
+            {
+                g["params"]!["chainId"] = chainId;
+                g["engine"]!["Pqz"] = new JsonObject { ["schedules"] = new JsonArray([.. schedules]) };
+            });
+            Lines log = new();
+            PqzStartupCheck.Report(Start(cs), cs.EngineChainSpecParametersProvider.GetChainSpecParameters<PqzChainSpecEngineParameters>(), new ILogger(log));
+            return [.. log.Said];
+        }
+        string[] clean = Said(S(T1), S(T2));
+        Assert.That(clean, Has.Length.EqualTo(1));
+        Assert.That(clean[0], Does.StartWith("INFO PQZ-START "));
+        JsonObject a = S(T1), b = S(T2);
+        JsonNode x = a["pqz"]![0]!, y = b["pqz"]!.AsArray().First(r => (int)r!["op"]! == PqzSchedule.OpMulti)!;
+        x["provisional"] = "a rule";
+        y["provisional"] = "a rule";
+        string[] said = Said(a, b);
+        Assert.That(said, Has.Length.EqualTo(2), "one warning");
+        static string Id(JsonNode r) => ((string)r["id"]!)[2..10];
+        Assert.That(said[1], Is.EqualTo($"WARN PQZ-WARN 2 rows with a provisional price, not a measured one (schedule: row): "
+            + $"{T1}: op {x["op"]} id {Id(x)} stmtLen {x["stmtLen"]} gas {x["gas"]}; "
+            + $"{T2}: op 7 id {Id(y)} stmtLen {y["stmtLen"]} legs {y["legs"]} auditorOn {y["auditorOn"]} gas {y["gas"]}"));
+    }
+
     /// <summary>FP-4 "Where the calibrated prices enter": the genesis schedule (0x0) of <c>chain/engine-pqz.json</c> and of
     /// the four provisional files carries the calibrated ML-DSA prices (2026-11-15, raised 2026-12-13 by CTR-PQZ-0011 calibration-raise) and no Falcon key.</summary>
     [Test]

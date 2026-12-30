@@ -86,6 +86,8 @@ live chain, step 2 of the probe checks the live hash.
 tags are those of the 2026-10-15 / 16 run (the stock `nethermind/nethermind:1.39.0`, `scaas/nethermind-pqz:1.39.0-pqz1`;
 `E` was `engine-pqz.json` then). `copy.sh up` takes any image, so a rehearsal today passes the current image and the
 set's engine file (`E` below); the copy has not been re-run since 2026-10-17.
+Path A (`copy.sh patch`) refuses an engine file with a row marked `provisional` (`PQ_PROVISIONAL_ROW`, 2026-12-30: only a
+testnet reset takes one), so until the second auditor's rows are calibrated the rehearsal is path B's (`copy.sh genesis0`).
 
 ```sh
 C=pqz-core/nethermind/chain

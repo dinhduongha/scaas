@@ -5,8 +5,9 @@
 //   PQZ_VERIFY=fast: verify with verify_fast, as the native bench)
 import { readFileSync } from "node:fs";
 
-const [np = 3, nv = 3, rels = 63] = process.argv.slice(2).map(Number);
-// pqz_bench's order (TXB), then the oversize shapes (oversize builds), R_TXS, R_TXS0 and the eight forms of R_TX_TAX
+const [np = 3, nv = 3] = process.argv.slice(2, 4).map(Number);
+const rels = BigInt(process.argv[4] ?? 63); // 42 relations: over Number's 32-bit shifts
+// pqz_bench's order (TXB), then the oversize shapes (oversize builds), R_TXS, R_TXS0, the eight forms of R_TX_TAX, ops 18 and 19
 const ALL = [
   "R_REG",
   "R_TX",
@@ -29,8 +30,12 @@ const file =
 const { instance } = await WebAssembly.instantiate(readFileSync(file), {});
 const x = instance.exports;
 const TAX = ["000", "001", "010", "011", "100", "101", "110", "111"].map((f) => `R_TAX${f}`); // R_TX_TAX, S F A
-const OVER = x.step_nrel() > ALL.length + 2 + TAX.length ? ["R_TXM16", "R_TXM16_0"] : [];
-const NAMES = [...ALL, ...OVER, "R_TXS", "R_TXS0", ...TAX];
+// the forms of ops 18 and 19 (PQZ_AUD2_FORMS)
+const AUD2 = ["m10", "m11", "m20", "m21", "m40", "m41", "m80", "m81", "s0", "s1"]
+  .concat(["000", "001", "010", "011", "100", "101", "110", "111"].map((f) => `t${f}`))
+  .map((f) => `aud2${f}`);
+const OVER = x.step_nrel() > ALL.length + 2 + TAX.length + AUD2.length ? ["R_TXM16", "R_TXM16_0"] : [];
+const NAMES = [...ALL, ...OVER, "R_TXS", "R_TXS0", ...TAX, ...AUD2];
 if (NAMES.length !== x.step_nrel()) throw new Error(`step_nrel ${x.step_nrel()} != ${NAMES.length} names`);
 const out = (o) => console.log(JSON.stringify(o));
 const stats = (name, v) => {
@@ -59,7 +64,7 @@ out({ init_ms: Math.round((performance.now() - t0) * 10) / 10, verify: fast ? "f
 
 let fails = 0;
 for (let tx = 0; tx < NAMES.length; tx++) {
-  if (!((rels >> tx) & 1)) continue;
+  if (!((rels >> BigInt(tx)) & 1n)) continue;
   const rel = NAMES[tx];
   const tp = [];
   let maxlen = 0;

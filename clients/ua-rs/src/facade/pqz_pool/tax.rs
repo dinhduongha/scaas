@@ -992,6 +992,7 @@ mod wit {
                     digits: d.map(u64::from),
                     e2: ints(e2),
                     e2_a: b.enc.e2_a.get(j).map(|e| ints(e)),
+                    e2_c: None,
                 })
                 .collect(),
             groups: b

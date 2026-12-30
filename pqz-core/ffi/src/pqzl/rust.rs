@@ -29,6 +29,7 @@ use super::{on_worker, Decrypted, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_B
 const _: () = assert!(
     super::WASM_PQZL_MAX_LEGS == ::pqzl::WASM_MAX_LEGS
         && super::MAX_PROOF == ::pqzl::MAX_PROOF
+        && super::MAX_PROOF_AUD2 == ::pqzl::MAX_PROOF_AUD2
         && PK_BYTES == ::pqzl::POLYVEC_BYTES
         && N == ::pqzl::N
         && CT_BYTES == ::pqzl::CT_BYTES
@@ -265,15 +266,23 @@ fn try_dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Result<Option<De
 /// `pqz_prove`: the proof, or the core's error code (pqz_rt.h: 1 internal, 2 memory, 3 input, 4 rejection cap; -1 a
 /// node fault, `with_ctx`).
 #[cfg(feature = "prove")]
-pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>, i32> {
+pub fn prove(
+    op: u8,
+    stmt: &[u8],
+    wit: &[u8],
+    rnd32: &[u8; 32],
+) -> Result<Vec<u8>, crate::ProveError> {
+    use crate::ProveError::Pqzl;
     use ::pqzl::Error::*;
     with_ctx(|c| c.prove(op, stmt, wit, rnd32))
-        .map_err(|NodeFault| -1)?
-        .map_err(|e| match e {
-            Internal => 1,
-            Memory => 2,
-            Input | Tax(_) => 3, // the builder names a taxed refusal before it proves (PTX-0012)
-            Reject => 4,
+        .map_err(|NodeFault| Pqzl(-1))?
+        .map_err(|e| {
+            Pqzl(match e {
+                Internal => 1,
+                Memory => 2,
+                Input | Tax(_) => 3, // the builder names a taxed refusal before it proves (PTX-0012)
+                Reject => 4,
+            })
         })
 }
 
