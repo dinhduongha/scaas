@@ -289,7 +289,7 @@ TASKS["Z10"] = [
     ),
     (
         "a-taxed-payment-with-a-second-auditor-passed-over",
-        [("clients/scaas-sdk/src/confidential/zether_tax_sent.rs", "_ => Some(Err(counter)),", "_ => None,")],
+        [("clients/scaas-sdk/src/confidential/zether_tax_sent.rs", "Some(Form::Taxed) => {}", "Some(Form::Taxed) => return Ok(None),")],
         _sent,
         "with a second auditor",
     ),
