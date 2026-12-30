@@ -259,6 +259,8 @@ RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_invoice_offer_blocking(ui
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_received_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 void uniffi_scaas_sdk_fn_method_confidential_pqz_tax_confirm_blocking(uint64_t ptr, RustBuffer signer, RustBuffer payment, RustBuffer payee, RustBuffer confirm, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_fit_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_invoice_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_invoice_check_blocking(uint64_t ptr, RustBuffer chain, RustBuffer buyer, RustBuffer invoice, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_received_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread_blocking(uint64_t ptr, RustBuffer signer, RustBuffer payment, RustBuffer payee, RustBuffer fee_payee, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_tax_seller_match_blocking(uint64_t ptr, RustBuffer received, RustBuffer invoice, RustBuffer opened, RustBuffer cancel, RustCallStatus *out_status);
@@ -289,6 +291,10 @@ uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_zether_unshield_blockin
 uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_zether_unshield_unwrap_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_confidential_prepare_zether_wrap_shield_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_request_verdict_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_tax_invoice_carrier(uint64_t ptr, RustBuffer chain, RustBuffer invoice, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_tax_invoice_read(uint64_t ptr, RustBuffer chain, RustBuffer carrier, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_tax_invoice_request(uint64_t ptr, RustBuffer chain, RustBuffer invoice, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_tax_invoice_sign_blocking(uint64_t ptr, RustBuffer chain, RustBuffer signer, RustBuffer invoice, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_audit_scan_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_custody_attest_blocking(uint64_t ptr, RustBuffer req, RustBuffer from, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_custody_check_blocking(uint64_t ptr, RustBuffer req, RustBuffer from, RustBuffer cancel, RustCallStatus *out_status);
@@ -312,6 +318,7 @@ RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_owed_bloc
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_quote_blocking(uint64_t ptr, uint64_t plan, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_resume_blocking(uint64_t ptr, RustBuffer req, RustBuffer group, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_receive_submit_blocking(uint64_t ptr, uint64_t plan, RustBuffer quote, RustBuffer terms, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_reference(uint64_t ptr, RustBuffer chain, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_relayers_blocking(uint64_t ptr, RustBuffer chain, RustBuffer token, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_replay_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_anon_request_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
@@ -325,6 +332,7 @@ RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_import_openi
 void uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_check_confirm(uint64_t ptr, uint64_t view, RustBuffer check, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_export_blocking(uint64_t ptr, RustBuffer scope, RustBuffer from, RustBuffer check, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_import_blocking(uint64_t ptr, uint64_t bytes, RustBuffer scope, int8_t told, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_import_notice(uint64_t ptr, RustBuffer scope, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_terms_blocking(uint64_t ptr, RustBuffer scope, RustBuffer from, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_notes_blocking(uint64_t ptr, uint64_t view, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_request_blocking(uint64_t ptr, uint64_t view, uint64_t version, RustBuffer k, int8_t not_own_seed, RustBuffer cancel, RustCallStatus *out_status);
@@ -336,12 +344,13 @@ RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_relayers
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_state_blocking(uint64_t ptr, RustBuffer op, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_audit_read_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_balance_blocking(uint64_t ptr, RustBuffer req, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_invoice_offer_blocking(uint64_t ptr, RustBuffer chain, RustBuffer buyer, RustBuffer invoice, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_key_blocking(uint64_t ptr, RustBuffer seed, uint32_t account, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_payment_auditors_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_received_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_tax_credits_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
-RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check_blocking(uint64_t ptr, RustBuffer chain, RustBuffer i, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check_blocking(uint64_t ptr, RustBuffer chain, RustBuffer buyer, RustBuffer i, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_tax_match_blocking(uint64_t ptr, RustBuffer credit, RustBuffer meant, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_tax_review_blocking(uint64_t ptr, RustBuffer r, RustBuffer reported, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_confidential_zether_tax_sent_blocking(uint64_t ptr, RustBuffer r, RustBuffer cancel, RustCallStatus *out_status);
@@ -839,6 +848,8 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_invoice_offer_blockin
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_received_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_confirm_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_fit_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_invoice_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_invoice_check_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_received_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match_blocking();
@@ -869,6 +880,10 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield_b
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield_unwrap_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_wrap_shield_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_request_verdict_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_tax_invoice_carrier();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_tax_invoice_read();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_tax_invoice_request();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_tax_invoice_sign_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_audit_scan_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_attest_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_custody_check_blocking();
@@ -892,6 +907,7 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_owed_
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_quote_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_resume_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_receive_submit_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_reference();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_relayers_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_replay_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_request_blocking();
@@ -905,6 +921,7 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_import_o
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_check_confirm();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_export_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_import_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_import_notice();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_key_terms_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_notes_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_view_request_blocking();
@@ -916,6 +933,7 @@ uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_rela
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_state_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_audit_read_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_balance_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_invoice_offer_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_key_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_payment_auditors_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_confidential_zether_received_blocking();

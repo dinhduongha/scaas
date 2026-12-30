@@ -5,7 +5,8 @@
 **Rule.** clientkeys generates the QR payload vectors in `smartcontracts/vectors/qr/`; `scaas-qr`, `ua-rs` where it rebuilds a
 digest, and the SDK read the same rows; a change to the format changes the generator and every reader at once. Among the rows:
 an info QR with a 2-part ML-DSA-65 signature.
-**Status.** PLANNED. UNAUDITED.
+**Status.** BUILT, UNAUDITED, for a `pay-request`'s rows (`smartcontracts/vectors/qr/`, read by `clients/scaas-qr` and
+`clients/clientkeys`); the other kinds' PLANNED.
 **Why.** The byte-format rule (AGENTS.md "Clients and vectors").
 **Cost if wrong.** A Rust and a JS encoder that disagree and both pass their own tests.
 **Source.** Owner ruling 2026-11-28 as above. [QR spec](../superpowers/specs/2026-11-28-qr-payloads.md) §10 lists the rows (the

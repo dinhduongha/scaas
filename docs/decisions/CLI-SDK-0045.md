@@ -6,7 +6,8 @@
 QR format has for it: the same bytes for the same invoice, a signed invoice too large for one part in its parts.
 It adds no field and nothing of the seller's device, asks no node, and sends the carrier nowhere. The invoice's
 `salt` is in the carrier only where the format puts it and is in no log.
-**Status.** SPECIFIED, nothing built; built by [the SDK's client calls](../superpowers/plans/2026-12-28-sdk-client-calls.md).
+**Status.** BUILT, UNAUDITED (`clients/scaas-sdk/src/confidential/invoice_carrier.rs` `tax_invoice_carrier`,
+`tax_invoice_request`; `carrier_of_an_issued_invoice_is_read_back`), by [the SDK's client calls](../superpowers/plans/2026-12-28-sdk-client-calls.md).
 **Why.** The seller hands the carrier to a buyer it may not trust; the signature covers the issued fields, so a
 carrier that differed from them would be refused or, worse, read differently.
 **Cost if wrong.** A carrier that tells a buyer something of the seller's device, or a `salt` that leaks and lets a third

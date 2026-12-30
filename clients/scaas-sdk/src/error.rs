@@ -26,6 +26,9 @@ macro_rules! own_codes {
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
             Rpc(scaas_rpc::RpcError),
+            /// A refusal of the QR format, by its own name (CLI-SDK-0043). A name the SDK has already is its own variant.
+            #[cfg(any(feature = "zether", feature = "pqz"))]
+            Qr(scaas_qr::QrError),
             /// `PAY_ENVELOPE_NO_KEY`: the UA (`0x` hex) an envelope of the payment is for has published no payment key.
             PayEnvelopeNoKey { ua: String },
         }
@@ -41,6 +44,8 @@ macro_rules! own_codes {
                     SdkError::RegistrationPqzKeyInUse(e) => ("RegistrationPqzKeyInUse", e),
                     SdkError::Ua(e) => ("Ua", e),
                     SdkError::Rpc(e) => ("Rpc", e),
+                    #[cfg(any(feature = "zether", feature = "pqz"))]
+                    SdkError::Qr(e) => ("Qr", e),
                     SdkError::PayEnvelopeNoKey { ua } => ("PayEnvelopeNoKey", ua),
                 };
                 f.debug_tuple(name).field(of).finish()
@@ -62,6 +67,8 @@ macro_rules! own_codes {
                     SdkError::RegistrationPqzKeyInUse(_) => "RegistrationPqzKeyInUse",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
+                    #[cfg(any(feature = "zether", feature = "pqz"))]
+                    SdkError::Qr(e) => e.name(),
                     SdkError::PayEnvelopeNoKey { .. } => {
                         scaas_ua::tax::TaxRefusal::PayEnvelopeNoKey.name()
                     }
@@ -374,6 +381,8 @@ own_codes! {
     /// ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
     /// exists only once its holder accepts that the token's verifier can recover it: it was not derived.
     TokenKeyExposureNotAccepted,
+    /// a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
+    QrDigestMismatch,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).
@@ -437,6 +446,18 @@ impl From<scaas_ua::wallet::Error> for SdkError {
 impl From<scaas_ua::tax::TaxRefusal> for SdkError {
     fn from(e: scaas_ua::tax::TaxRefusal) -> Self {
         SdkError::Tax(e)
+    }
+}
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+impl From<scaas_qr::QrError> for SdkError {
+    fn from(e: scaas_qr::QrError) -> Self {
+        match e {
+            scaas_qr::QrError::Malformed => SdkError::QrMalformed,
+            scaas_qr::QrError::FieldUnknown => SdkError::QrFieldUnknown,
+            scaas_qr::QrError::ChainUnknown => SdkError::ChainProfileMismatch,
+            e => SdkError::Qr(e),
+        }
     }
 }
 

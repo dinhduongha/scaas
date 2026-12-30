@@ -462,6 +462,23 @@ impl Cx {
         }
     }
 
+    /// The text of `file` (`-`: stdin, one input of one command), at most `max` bytes. It is whoever's made it.
+    pub fn text_file(&mut self, file: &str, max: u64) -> Result<String, Fail> {
+        if file != "-" {
+            let f = std::fs::File::open(file).map_err(|_| Fail::cli("FileUnreadable", file))?;
+            return config::bounded(f, max, file);
+        }
+        let mut fds = self.g.fds.iter();
+        if self.session || self.stdin_record || fds.any(|(_, d)| d.parse() == Ok(0)) {
+            return Err(Fail::cli(
+                "Argument",
+                "stdin gives one input of one command",
+            ));
+        }
+        self.stdin_record = true;
+        config::bounded(&mut self.stdin, max, "stdin")
+    }
+
     /// Secret `name` read now, never the open's profile passphrase (review E-6: `profile hidden-matches` searches with the
     /// passphrase given for it). Descriptor 0 in a session is `Argument`, nothing read (review H-7: stdin carries the
     /// commands); a descriptor that is a terminal is read without echo (review E-16).
@@ -1889,8 +1906,11 @@ async fn ran(cx: &mut Cx, line: Line) -> Result<Value, Fail> {
     }
 }
 
-/// `v` in the new file `f`, which only its owner opens.
+/// `v` in the new file `f`, which only its owner opens: an answer that is a text alone, as that text.
 fn written(f: &str, v: &Value) -> Result<(), Fail> {
+    if let Value::String(s) = v {
+        return config::write_new(f, s.as_bytes());
+    }
     let text = serde_json::to_vec(v).map_err(|_| Fail::cli("Internal", "output"))?;
     config::write_new(f, &text)
 }

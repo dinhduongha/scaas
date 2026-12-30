@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The payee's signature of an invoice for a taxed confidential payment (CLI-QR-0002, the QR spec's §3.2: a `pay-request` on the
 //! `amount-hidden` path). Both sides take the request's named fields and rebuild its EIP-712 digest here: no call takes a digest.
-//! The other paths of a `pay-request`, and its wire form, are not built. UNAUDITED.
+//! The other paths of a `pay-request` are not built; its wire form is `clients/scaas-qr`'s. UNAUDITED.
 #![deny(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -10,9 +10,11 @@
 )]
 #[cfg(feature = "zether")]
 use super::zether::ZetherKey;
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 use crate::wallet::Error;
 use crate::wallet::{to_hex, TypedData};
+#[cfg(feature = "pqz")]
+use crate::wallet::{ua_sig_checked, Signer};
 use serde_json::{json, Value};
 
 type Word = [u8; 32];
@@ -151,6 +153,21 @@ impl TaxInvoice {
             .map_err(|_| bad)
     }
 
+    /// The kind the payee's signature is checked by, found from its key bytes: the signature object names none. A UA commits to its
+    /// kind and its key, so at most one kind's UA is `to`, and no signer chooses its rule. `None`: a signer [`Self::verify`] has
+    /// no rule for with these bytes alone (a native address, a group, an `msig`, a PQ kind of a build without it), to be
+    /// shown as one that is not signed.
+    pub fn payee_kind(&self, key_data: &[u8]) -> Option<u16> {
+        let checked = |k: u16| match k {
+            0x0110..=0x0113 | 0x0120 => false,
+            0x0130..=0x0135 => cfg!(feature = "pq"),
+            _ => true,
+        };
+        let kinds = crate::KINDS.iter().filter(|k| !k.native).map(|k| k.kind);
+        let its = |k: &u16| crate::derive_ua(*k, key_data, false).is_ok_and(|ua| ua == self.to);
+        kinds.filter(|k| checked(*k)).find(its)
+    }
+
     /// The signature `sig` of the payee's own key (`kind`, `key_data`) over these fields.
     pub fn verify(&self, kind: u16, key_data: &[u8], sig: &[u8]) -> Result<(), InvoiceRefusal> {
         let digest = self.digest()?;
@@ -160,6 +177,26 @@ impl TaxInvoice {
             Ok(m) if payee && crate::verify::verify(kind, key_data, &m, sig, false, true) => Ok(()),
             _ => Err(InvoiceRefusal::SignatureInvalid),
         }
+    }
+}
+
+#[cfg(feature = "pqz")]
+impl TaxInvoice {
+    /// The signature of this invoice by its payee's single UA key `key`, its every field the one the person was shown (`shown`).
+    /// `Argument`, the key not used: a field that differs, a payee that is not `key`'s UA, an `msig` or a native key, fields that no
+    /// request has.
+    pub fn sign_by_payee(
+        &self,
+        shown: &TaxInvoice,
+        key: &dyn Signer,
+    ) -> crate::wallet::Result<Vec<u8>> {
+        if self != shown {
+            return Err(Error::Argument);
+        }
+        crate::pqz3k::single_key_of(key, &self.to).map_err(|_| Error::Argument)?;
+        let digest = self.digest().map_err(|_| Error::Argument)?;
+        let purpose = crate::pay_request_purpose_tag();
+        Ok(ua_sig_checked(&purpose, key, None, &digest)?.signature)
     }
 }
 

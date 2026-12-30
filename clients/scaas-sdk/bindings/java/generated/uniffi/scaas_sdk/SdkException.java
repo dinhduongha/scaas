@@ -1298,6 +1298,15 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
+     */
+    public static class QrDigestMismatch extends SdkException {
+      public QrDigestMismatch(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     public static class Tax extends SdkException {
@@ -1350,6 +1359,15 @@ public class SdkException extends java.lang.Exception {
      */
     public static class Rpc extends SdkException {
       public Rpc(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * A refusal of the QR format, by its own name (CLI-SDK-0043). A name the SDK has already is its own variant.
+     */
+    public static class Qr extends SdkException {
+      public Qr(java.lang.String message) {
         super(message);
       }
     }

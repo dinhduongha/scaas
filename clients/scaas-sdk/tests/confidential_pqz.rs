@@ -1130,6 +1130,7 @@ async fn pqz_transfer_single_pairs() {
         }
         .unwrap();
         assert_eq!(p.entry(), DEBITS[n]);
+        assert_eq!(learns(&p), None, "a PRECOMPILE token asks no verifier");
         let rv = p.review();
         let req = |k: &str| {
             rv.iter()
@@ -2263,6 +2264,17 @@ async fn rows(store: &Arc<MemoryStore>) -> Vec<Value> {
     st["ops"].as_array().unwrap().clone()
 }
 
+/// PQP-0114: what the review of `p` says its verifier learns; one line or none.
+fn learns(p: &scaas_sdk::op::Prepared) -> Option<String> {
+    let of = p
+        .review()
+        .into_iter()
+        .filter(|f| f.name == "verifier.learns");
+    let mut of: Vec<String> = of.map(|f| f.value).collect();
+    assert!(of.len() < 2, "one line");
+    of.pop()
+}
+
 /// CLI-SDK-0010 (T5a property 4): an `OFFCHAIN` debit is prepared without a verdict and reviews its commitment `at-send`;
 /// `submit` asks the verifier after the write ahead and attaches the checked verdict before the node gets the job. A refused
 /// verdict is `VerdictRefused`: nothing sent, the written-ahead row kept, the verdict asked again at `resume`.
@@ -2284,6 +2296,16 @@ async fn offchain_verdict_asked_at_submit() {
             .any(|f| f.name == "commitment.reason" && f.value == "signer-path-unconfigured"),
         "no `pqz_signers`: the reason reviewed"
     );
+    // PQP-0114: before the request is made, the common line and the payment's; the token has its own key and no opening
+    let said = learns(&p).expect("the verifier's line");
+    for words in [
+        "its RPC nodes",
+        "only while it has not recovered",
+        "that this UA makes it",
+    ] {
+        assert!(said.contains(words), "{words}: {said}");
+    }
+    assert!(!said.contains("learn no amount"), "{said}");
     let (_, op) = relay(&s, &c, &store, p).await;
     assert_eq!(
         c.lock().unwrap().verdict_bodies.len(),
@@ -2547,6 +2569,7 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
             .map(|f| f.value)
     };
     assert_eq!(why(&pay), None, "a path is named");
+    assert!(learns(&pay).is_some());
     let p = s
         .confidential()
         .prepare_pqz_unshield(PqzUnshield {
@@ -2563,6 +2586,11 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
         .await
         .unwrap();
     assert_eq!(commitment(&p), "at-request");
+    assert_eq!(
+        learns(&p),
+        learns(&pay),
+        "a burn is a debit as a payment is"
+    );
     let asked = |c: &Fake| -> Vec<Value> {
         let r = c.lock().unwrap().requests.clone();
         let of = r.iter().filter_map(|b| serde_json::from_str(b).ok());

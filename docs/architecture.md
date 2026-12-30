@@ -282,7 +282,7 @@ flowchart BT
 | L1 verification | where a proof or signature is checked on the chain: the precompiles SCaaS ships (`PQZ` in `PRECOMPILE` mode, ML-DSA) and the standard chain precompiles SCaaS requires (`0x01`–`0x08`; EIP-2537 for Zether and the BLS UA kinds) or uses where the chain has it (P256VERIFY, optional); the contracts that call them are L2 ([ARCH-POS-0039](decisions/ARCH-POS-0039.md)) | `pqz-core/nethermind`; the chain's own precompiles | L0's verify |
 | L2 contracts | the tokens, registry, governance, DEX — the authority for every rule they enforce | `smartcontracts/evm/`, `smartcontracts/{soroban,solana,near,algorand,move,ton,cosmos}/` | L1 |
 | L3 signers | keys, seeds, typed signing of every entry; `ua-rs` is the one signer from the SDK down | `clients/ua-rs`, `clients/ua-{c,cxx,qt,cs,py,go,dart,dart-frb}` | L2's typed structs |
-| L4 SDK | one call per operation, quotes and gas rows, records, reads over RPC lists | `clients/scaas-sdk`, `clients/scaas-rpc`, `clients/scaas-profile` | L3 |
+| L4 SDK | one call per operation, quotes and gas rows, records, reads over RPC lists | `clients/scaas-sdk`, `clients/scaas-rpc`, `clients/scaas-profile`, `clients/scaas-qr` | L3 |
 | L5 app cores | application logic above the SDK | `clients/pqvault-core`, `clients/pqchat-core`, `clients/scaas-matrix` | L4 |
 | L6 CLI and bindings | one CLI command per SDK call; the SDK in every language | `clients/scaas-cli`, the SDK's bindings | L4, L5 |
 | L7 clients | end-user programs | scaas-app, scaas-tui | L6 |
