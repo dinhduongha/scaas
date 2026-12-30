@@ -136,7 +136,7 @@ TASKS = {
         row(
             "debit-hash-of-another-string",
             [(CORE, DEBIT, DEBIT.replace("= o.proofHash;", "= keccak256(buf);"))],
-            SETTING, ONE, "the proof's hash",
+            SETTING, ONE, "one record, with the proof or without",
         ),
     ],
     # the pool records' writes, one writer a record, the ragequit's hash
@@ -232,7 +232,8 @@ TASKS = {
             "taxed-payment-into-the-spend",
             [(TAXLAYER, "        _poolTaxLib(PqzPoolTaxLib.spend.selector);\n",
               "        PqzPoolStore.Layout storage pl = PqzPoolStore.layout();\n        bytes32 nk = keccak256(abi.encode(b.nullifier));\n"
-              "        pl.spends[nk].proofHash = pl.stepA[nk].proofHash;\n        _poolTaxLib(PqzPoolTaxLib.spend.selector);\n")],
+              "        pl.spends[nk].proofHash = pl.stepA[nk].proofHash;\n        _poolTaxLib(PqzPoolTaxLib.spend.selector);\n"),
+             (TAXLAYER, "import {PqzPoolTaxLib} from", "import {PqzPoolStore} from \"./pool/PqzPoolStore.sol\";\nimport {PqzPoolTaxLib} from")],
             PTAX, "test_proofHash_stepA_thenTaxed", "step A's, unchanged", K12,
         ),
         row(

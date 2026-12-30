@@ -5,6 +5,7 @@ is locked during both steps; a set passes only where its one release test ran an
 pin below its figure: runs/mutants/pqz-pool-l2/release3.py. UNAUDITED tooling.
 Run: python3 -I smartcontracts/evm/script/pqz/test_rest_release.py"""
 
+import json
 import os
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 EVM = HERE.parents[1]
 SET = "n2304-kmax4096"
 FACES = ("WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
+PINS, ROW = f"test/vectors/pqz-pool-gas/{SET}.json", "pqz_pool_release_rest_standard"
 
 # what forge would do, and what each step saw: the lane's lock, the artifact the test reads
 FORGE = r"""#!/bin/sh
@@ -32,6 +34,7 @@ if [ "$1" = build ]; then
 fi
 grep -q '"built":"now"' "$POOL_REST_RELEASE/WrappedPqzToken.sol/WrappedPqzToken.json" && say reads the build || say reads a stale artifact
 p='[PASS] test_offchainRest_releaseFaces() (gas: 1)'
+[ "$POOL_GAS_WRITE" != true ] || echo '{"other": 1, "pqz_pool_release_rest_standard": 9}' >"test/vectors/pqz-pool-gas/$STUB_SET.json"
 case $STUB in
     skip) echo '[SKIP] test_offchainRest_releaseFaces() (gas: 0)'; set -- 0 0 1 1 ;;
     none) echo 'No tests match the provided pattern'; exit 0 ;;
@@ -65,14 +68,16 @@ def tree(t):
     ):
         (t / f).parent.mkdir(parents=True, exist_ok=True)
         (t / f).write_text("{}")
+    (evm / PINS).parent.mkdir(parents=True)
+    (evm / PINS).write_text(json.dumps({"other": 1, ROW: 8}))
     (t / "bin").mkdir()
     (t / "bin/forge").write_text(FORGE)
     (t / "bin/forge").chmod(0o755)
     return evm
 
 
-def run(stub, stale=False, **env):
-    """(exit code, what the steps saw) of one run; `stale`: an older build's faces in the lane's out/release."""
+def run(stub, stale=False, pins=None, **env):
+    """(exit code, what the steps saw) of one run; `pins`: a list that takes the pin file's rows after it; `stale`: an older build's faces in the lane's out/release."""
     with tempfile.TemporaryDirectory() as d:
         t = Path(d)
         evm, lanes, seen = tree(t), t / "lanes", t / "seen"
@@ -92,6 +97,8 @@ def run(stub, stale=False, **env):
         e |= {"PATH": f"{t / 'bin'}:{e['PATH']}", "CAPPED_SCOPE": "1", "LANES_CHECKED": "1", "LANES_DIR": str(lanes)}
         e |= {"STUB": stub, "STUB_SEEN": str(seen), "STUB_SET": SET} | env
         r = subprocess.run(["sh", "script/pqz/rest-release.sh", SET], cwd=evm, env=e, capture_output=True, text=True)
+        if pins is not None:
+            pins.append(json.loads((evm / PINS).read_text()))
         return r.returncode, seen.read_text().splitlines()
 
 
@@ -113,6 +120,11 @@ check("two tests", run("two")[0], 1)
 check("a pin below the figure", run("fail")[0], 1)
 check("a failed build", run("build-fails", True), (1, ["build locked"]))
 check("a build that wrote nothing", run("no-build"), (1, ["build locked"]))
+written = []
+check("a write run", run("pass", pins=written, POOL_GAS_WRITE="true"), (0, GOOD))
+check("a write run whose build failed", run("build-fails", pins=written, POOL_GAS_WRITE="true")[0], 1)
+check("a check run whose build failed", run("build-fails", pins=written)[0], 1)
+check("the figure: measured, none, untouched", written, [{"other": 1, ROW: 9}, {"other": 1}, {"other": 1, ROW: 8}])
 if bad:
     raise SystemExit("test_rest_release.py FAIL\n  " + "\n  ".join(bad))
 print("ok")
