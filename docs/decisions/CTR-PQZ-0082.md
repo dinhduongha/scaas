@@ -29,5 +29,6 @@ signing where it applies.
   is lost, no money.
 **Further controller calls** (2026-12-30, owner: no): the verifier software's default at a full store: it still checks and signs and says in its answer that
 it kept nothing, never refuses a token for room, drops no landed `HASH` item inside its stated time for an unlanded one,
-and takes a proof handed over again after the landing (VS-0081); a `PROOF` token of the `OFFCHAIN` mode refuses an empty proof by name; a `HASH`
+and takes a proof handed over again after the landing, its arguments compared with its own record of the request
+before it is kept, a kept item never replaced (VS-0081); a `PROOF` token of the `OFFCHAIN` mode refuses an empty proof by name; a `HASH`
 job of the node carries its own verdict.

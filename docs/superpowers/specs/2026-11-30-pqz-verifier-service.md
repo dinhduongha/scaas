@@ -1062,14 +1062,28 @@ as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofC
      land, which cost their sender no fee, pushes out neither a landed proof nor an honest item between its verdict
      and its landing.
    - **A share per token** (`keep_proofs_token_share`, default one quarter of the bound): one token's landings, cheap
-     ones bought on purpose included, fill only that token's share; then that token's new items are not kept, and
-     every token is still signed for.
+     ones bought on purpose included, fill at most that share; then that token's new items are not kept, and every
+     token is still signed for. A share is a cap on one token and no reserved room: with a quarter each, the shares
+     of five or more tokens overlap, and four filled ones leave a fifth with `kept: false`. That is a degraded
+     answer, shown to the client, never a stop.
    - **The second hand-over.** After the landing the client asks whether the item is kept (the route of point 3) and,
-     if it is not, hands the call's named arguments and the proof over again. The service takes it with no
-     authentication and no proof check, because the hash stands in the state: it reads the record's word at a final
-     block and keeps the item only when `keccak256(proof)` is that word, inside the token's share, rate limited as
-     the other routes. A handed proof that is valid for the statement but has another hash than state's is not taken
-     here (the reader keeps it itself, CTR-PQZ-0082 point 3).
+     if it is not, hands over again the request as it was sent (its canonical content with the call's named
+     arguments, VS-0007) and the proof. No authentication: only a preimage of a landed hash is taken. In this order:
+     the body is within the size bound of a request of that entry and the proof within the id's `MAX_PROOF`, else
+     refused; `keccak256(proof)` is computed; only then one read of the record's word at a final block, and the
+     hand-over goes on only when the hash is that word, inside the token's share, rate limited as the other routes.
+     **The arguments are checked before anything is kept**, since the hash in state covers the proof alone and a
+     true proof beside wrong arguments would be a kept item that no reader can verify. The check is a comparison,
+     not a proof verification: the service recomputes the request's id from the handed content and keeps the item
+     only when its own record of that id is final `ok` with this `proofHash`, which says that these are the
+     arguments it checked this proof against. That costs one hash and one lookup, so wrong arguments buy no work and
+     may be tried without limit, and they never close the door to the right ones. Where the service holds no such
+     record (its retention passed, or another signer of an earlier epoch gave the verdict) it verifies the proof
+     against the statement of the handed arguments, rebuilt as a reader rebuilds a past statement; failed
+     verifications are bounded per landed hash and time (default four an hour), a later right hand-over is taken
+     when the hour has passed, and a success is never bounded. **A kept item is never replaced:** a hand-over for a
+     hash that is kept is answered as kept and changes nothing. A handed proof that is valid for the statement but
+     has another hash than state's is not taken here (the reader keeps it itself, CTR-PQZ-0082 point 3).
    - **Before full:** a metric of the bytes used per token and for unlanded items against their shares, and the
      sizing rule, in [ops](../../node/ops.md#pqz-verifier). With a stated time of 0 nothing is held.
 3. **A kept proof of a `HASH` token is served by the hash state holds.** Every landing on such a token leaves
@@ -1090,8 +1104,13 @@ fields present and signed; the route answers a kept item by its key and none for
 no room left a `HASH` request gets its verdict with `kept: false` and `PROOF_STORE_FULL` (control: with room, `kept:
 true`); the flood between verdict and landing: an honest unlanded item with a valid verdict is still served after the
 unlanded share was filled, and a landed item inside its time after any flood; one token's landings fill its share and
-another token's item is still kept; the second hand-over: an item that was not kept is taken after its landing when
-its hash is state's, and refused when the hash is not (control) or nothing landed; a
+another token's item is still kept while fewer than four shares are full; with four full a fifth token gets its verdict
+with `kept: false`; the second hand-over: an item that was not kept is taken after its landing when
+its hash is state's and its request is the one of the service's `ok` record, and refused when the hash is not state's or
+nothing landed, with no chain read for a body over its bound or a proof over its limit; the true proof with one
+argument changed is not kept and costs no proof verification, any number of times, and the right hand-over after it
+is kept (both sides); with no record, the fifth wrong hand-over of an hour is refused unverified and a right one is
+taken in the next hour; a hand-over for a kept hash changes nothing; a
 `PROOF` token's request, record and kept item unchanged byte for byte.
 
 ## 10. Outside this spec
