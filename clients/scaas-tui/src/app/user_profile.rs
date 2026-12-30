@@ -4,7 +4,7 @@
 //! after a lock it starts a new App, so no view model outlives the user profile it was read from. UNAUDITED.
 
 use super::{retype, App, Cmd, Exit, EMPTY, R};
-use crate::input::secret::Field;
+use crate::input::secret::{Field, Sec};
 use crate::input::Action;
 use crate::ui::text::inert_value;
 use crate::vm::seeds::{Dialog, Form, Kind};
@@ -61,11 +61,14 @@ impl App {
             .and_then(|o| o.migrated.as_ref())
             .map(|(n, _)| *n);
         let f = self.form()?;
-        let mut take = |i: usize| f.fields.get_mut(i).and_then(|x: &mut Field| x.take().ok());
+        // not a closure: it would hold the fields the arms read
+        fn take(f: &mut Form, i: usize) -> Option<Sec> {
+            f.fields.get_mut(i)?.take().ok()
+        }
         let cmd = match f.kind {
             Kind::ProfileOpen => Cmd::ProfileOpen {
                 id: id?,
-                passphrase: Some(take(0)?),
+                passphrase: Some(take(f, 0)?),
             },
             Kind::ProfileHidden => {
                 if f.fields.iter().any(Field::is_empty) {
@@ -73,8 +76,8 @@ impl App {
                     return Some(vec![]);
                 }
                 Cmd::ProfileOpenHidden {
-                    name: take(0)?,
-                    passphrase: take(1)?,
+                    name: take(f, 0)?,
+                    passphrase: take(f, 1)?,
                 }
             }
             Kind::ProfileProtect => {
@@ -83,9 +86,21 @@ impl App {
                     f.note = retype(f, 0);
                     return Some(vec![]);
                 }
-                let passphrase = take(0)?;
+                let passphrase = take(f, 0)?;
                 f.fields.iter_mut().for_each(Field::clear);
                 Cmd::ProfileProtect { passphrase, seeds }
+            }
+            #[cfg(feature = "pqchat")]
+            Kind::OldMatrix => {
+                let remove = match f.fields.first().map(Field::text_value) {
+                    Some("yes") => true,
+                    Some("no") => false,
+                    _ => {
+                        f.note = Some("yes removes it, no keeps it");
+                        return Some(vec![]);
+                    }
+                };
+                return Some(self.old_matrix_answer(remove));
             }
             _ => return None,
         };
@@ -116,6 +131,23 @@ impl App {
         }
         out.extend(self.start());
         out.extend(self.resume());
+        #[cfg(feature = "pqchat")]
+        self.name_old_matrix();
+        out
+    }
+
+    /// The Matrix data of the time before the user profile named, once, where no other dialog is open.
+    #[cfg(feature = "pqchat")]
+    fn name_old_matrix(&mut self) {
+        if self.dialog.is_none() && std::mem::take(&mut self.old_matrix) {
+            self.dialog = Some(Dialog::Form(Form::old_matrix()));
+        }
+    }
+
+    #[cfg(feature = "pqchat")]
+    pub(super) fn old_matrix_answer(&mut self, remove: bool) -> Vec<Cmd> {
+        let mut out = self.close();
+        out.push(Cmd::OldMatrix { remove });
         out
     }
 
@@ -144,6 +176,8 @@ impl App {
             Some(Kind::Import) => Some(Dialog::Form(Form::import())),
             _ => None,
         };
+        #[cfg(feature = "pqchat")]
+        self.name_old_matrix();
         out
     }
 

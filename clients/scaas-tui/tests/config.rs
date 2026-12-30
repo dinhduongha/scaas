@@ -97,7 +97,7 @@ fn config_refuses() {
     .unwrap();
     assert_eq!(
         (t.idle_secs, t.colour, t.ascii, t.clipboard, t.keymap),
-        (60, false, true, true, Keymap::Vim)
+        (60, false, true, Some(true), Keymap::Vim)
     );
     assert_eq!(parse_tui("").unwrap().idle_secs, 300);
     // an unknown field, idle 0

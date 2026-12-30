@@ -277,6 +277,12 @@ fn intro(kind: Kind) -> &'static [&'static str] {
             "This user profile has no passphrase yet, so it keeps no secret. Choose one: it",
             "opens the user profile from now on, and nothing recovers it.",
         ],
+        #[cfg(feature = "pqchat")]
+        Kind::OldMatrix => &[
+            "An earlier version left its Matrix data in tui-matrix in the data directory,",
+            "your account ids in the paths. Nothing uses it now. The device it signed in",
+            "stays signed in until you sign it out from another Matrix client.",
+        ],
         Kind::Remove => &["Type the seed's label to remove it from this data directory."],
         Kind::Gate => &["Type reveal and press Enter to see the new seed's words, once."],
         Kind::Check => &["The words at these positions, from what you wrote down."],

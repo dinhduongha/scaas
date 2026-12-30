@@ -231,6 +231,9 @@ pub enum Kind {
     ProfileHidden,
     /// a new passphrase for the open user profile, twice
     ProfileProtect,
+    /// the Matrix data of the time before the user profile: `yes` removes it, `no` keeps it
+    #[cfg(feature = "pqchat")]
+    OldMatrix,
     /// the seed's label typed; for a seed whose backup is pending, typed a second time
     Remove,
     /// the typed word `reveal` (CLI-TUI-0015)
@@ -256,6 +259,8 @@ impl Kind {
             Kind::ProfileOpen => "Open the user profile",
             Kind::ProfileHidden => "Open a hidden user profile",
             Kind::ProfileProtect => "Set the user profile's passphrase",
+            #[cfg(feature = "pqchat")]
+            Kind::OldMatrix => "Older Matrix data",
             Kind::Remove => "Remove",
             Kind::Gate => "The new seed's words",
             Kind::Check => "Check the backup",
@@ -363,6 +368,12 @@ impl Form {
         let mut f = Form::new(Kind::ProfileProtect, None, f);
         f.then = then;
         f
+    }
+
+    #[cfg(feature = "pqchat")]
+    pub fn old_matrix() -> Form {
+        let f = vec![Field::text("remove it (yes/no)", 8)];
+        Form::new(Kind::OldMatrix, None, f)
     }
 
     pub fn remove(seed: &str) -> Form {

@@ -43,6 +43,22 @@ MUTANTS = [
     ("a name no user profile has opens the first",
      [(VM, "                            None => \"ProfileUnknown\",\n", "                            None => return Next::Open,\n")],
      R + "the_start_picks"),
+    ("`tui.toml` turns a protected one's clipboard on",
+     [(LP, "        app.settings.clipboard = s.clipboard && !app.settings.clipboard_off;\n",
+       "        app.settings.clipboard |= s.clipboard;\n")],
+     R + "opened_over_the_store"),
+    ("`tui.toml` lengthens a protected one's idle lock",
+     [(LP, "        let secs = sealed.unwrap_or(crate::idle::Idle::default().secs);\n",
+       "        let secs = sealed.unwrap_or(u64::MAX);\n")],
+     R + "opened_over_the_store"),
+    ("the older Matrix data removed on a no",
+     [("clients/scaas-tui/src/matrix.rs", "    if remove {\n        return std::fs::remove_dir_all(d);\n",
+       "    if remove || d.exists() {\n        return std::fs::remove_dir_all(d);\n")],
+     C + "pqchat,test-hooks --test user_profile the_older_matrix_data_is_named_once"),
+    ("the idle lock closes the Matrix client",
+     [("clients/scaas-tui/src/app.rs", "                self.idle_locked = true;\n",
+       "                self.idle_locked = false;\n")],
+     C + "pqchat,test-hooks --test chat the_idle_lock_leaves_the_client_open"),
 ]
 
 if __name__ == "__main__":

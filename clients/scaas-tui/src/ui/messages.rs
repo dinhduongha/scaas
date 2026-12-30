@@ -531,7 +531,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "ProfileHiddenAmbiguous",
-        "that name and passphrase open more than one hidden user profile",
+        "it opens more than one: the CLI's `scaas profile hidden-matches` lists them",
     ),
     // pqchat-core (`PqChatError`, the public topics' codes; feature `pqchat`)
     (

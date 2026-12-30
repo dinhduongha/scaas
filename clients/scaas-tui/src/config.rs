@@ -66,8 +66,8 @@ pub struct TuiConfig {
     pub idle_secs: u64,
     pub colour: bool,
     pub ascii: bool,
-    /// CLI-TUI-0014: public values by OSC 52, off by default
-    pub clipboard: bool,
+    /// CLI-TUI-0014: public values by OSC 52, off by default; an explicit `false` holds over a user profile's settings too
+    pub clipboard: Option<bool>,
     pub keymap: Keymap,
     pub default_chain_profile: Option<String>,
     pub caps: Caps,
@@ -89,7 +89,7 @@ impl Default for TuiConfig {
             idle_secs: 300,
             colour: true,
             ascii: false,
-            clipboard: false,
+            clipboard: None,
             keymap: Keymap::Basic,
             default_chain_profile: None,
             caps: Caps::default(),

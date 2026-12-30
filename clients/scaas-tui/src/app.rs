@@ -74,6 +74,11 @@ pub enum Cmd {
         passphrase: Sec,
         seeds: Option<u32>,
     },
+    /// the event loop: the user's answer about the Matrix data of the time before the user profile
+    #[cfg(feature = "pqchat")]
+    OldMatrix {
+        remove: bool,
+    },
     /// the event loop: the cells overwritten with spaces in two full frames, the cursor homed, the next frame drawn in full
     /// (CLI-TUI-0016: leaving a secret screen, a lock)
     Overwrite,
@@ -402,6 +407,10 @@ impl Cmd {
             Cmd::ProfileOpen { .. } => "profile open",
             Cmd::ProfileOpenHidden { .. } => "profile open-hidden",
             Cmd::ProfileProtect { .. } => "profile set-passphrase",
+            #[cfg(feature = "pqchat")]
+            Cmd::OldMatrix { remove: true } => "matrix remove-old",
+            #[cfg(feature = "pqchat")]
+            Cmd::OldMatrix { .. } => "matrix keep-old",
             Cmd::Overwrite => "overwrite",
             Cmd::Purge => "purge",
             Cmd::VaultSeeds => "vault seeds",
@@ -503,6 +512,10 @@ impl Cmd {
 
     /// Handled by the event loop, not the Runner: no `Msg` comes back.
     pub fn local(&self) -> bool {
+        #[cfg(feature = "pqchat")]
+        if matches!(self, Cmd::OldMatrix { .. }) {
+            return true;
+        }
         matches!(
             self,
             Cmd::Exit(_)
@@ -1008,9 +1021,16 @@ pub struct App {
     /// a vault was unlocked since the last `VaultsLock`: a seed's lock locks the vaults too
     #[cfg(feature = "pqvault")]
     vaults_open: bool,
-    /// plan T14 part B1: the seed whose UA row opened the Matrix client (its store key is that seed's): its lock closes it
+    /// plan T14 part B1: the seed whose UA row opened the Matrix client : its lock closes it, the
+    /// idle lock does not
     #[cfg(feature = "pqchat")]
     pub matrix_seed: Option<String>,
+    /// the idle lock fell due and no seed was unlocked since: its `SeedLocked` leaves the Matrix client open (Q-UP6)
+    #[cfg(feature = "pqchat")]
+    idle_locked: bool,
+    /// Matrix data of the time before the user profile is there and the user was not asked: named after the next open
+    #[cfg(feature = "pqchat")]
+    pub old_matrix: bool,
     /// plan B2: per EVM chain profile, its (chain id, chain uid): a new session's `chain` store names its home by them
     #[cfg(feature = "pqchat")]
     pub chat_chains: BTreeMap<String, (u64, String)>,
@@ -2307,6 +2327,10 @@ impl App {
             if self.sealed_first() && self.form().is_some() {
                 return self.switch();
             }
+            #[cfg(feature = "pqchat")]
+            if self.form().is_some_and(|f| f.kind == Kind::OldMatrix) {
+                return self.old_matrix_answer(false);
+            }
             return match self.form() {
                 Some(_) => self.close(),
                 None => vec![],
@@ -2413,6 +2437,8 @@ impl App {
             },
             // `profile_submit` took them
             Kind::ProfileOpen | Kind::ProfileHidden | Kind::ProfileProtect => return vec![],
+            #[cfg(feature = "pqchat")]
+            Kind::OldMatrix => return vec![],
             Kind::Unlock => match f.fields.first_mut().map(|x| x.take()) {
                 Some(Ok(passphrase)) => Cmd::VaultUnlock { seed, passphrase },
                 _ => return vec![],
@@ -2504,10 +2530,15 @@ impl App {
     }
 
     /// Every seed locked: the dialogs closed, the cells overwritten, the seed list shown.
-    fn lock_all(&mut self) -> Vec<Cmd> {
+    fn lock_seeds(&mut self) -> Vec<Cmd> {
         self.suspend();
+        vec![Cmd::Overwrite, Cmd::VaultLockAll]
+    }
+
+    /// The user's lock of every seed.
+    fn lock_all(&mut self) -> Vec<Cmd> {
         #[allow(unused_mut)]
-        let mut out = vec![Cmd::Overwrite, Cmd::VaultLockAll];
+        let mut out = self.lock_seeds();
         // plan T14 part B1: the Matrix client closed with every seed
         #[cfg(feature = "pqchat")]
         out.extend(self.chat_forget(None));
@@ -2525,6 +2556,10 @@ impl App {
     fn msg_of(&mut self, m: Msg) -> Vec<Cmd> {
         if m.code() == Some("Internal") {
             return vec![Cmd::Exit(Exit::Internal)];
+        }
+        #[cfg(feature = "pqchat")]
+        if matches!(m, Msg::Unlocked(_, Ok(()))) {
+            self.idle_locked = false;
         }
         let m = match m {
             Msg::UserProfiles(r) => return self.profiles_listed(r),
@@ -3047,9 +3082,11 @@ impl App {
         }
         #[cfg(not(feature = "pqvault"))]
         let mut out = vec![];
-        // plan T14 part B1: the Matrix client opened with this seed's store key closed
+        // plan T14 part B1: the Matrix client opened for this seed's UA closed, but not by the idle lock
         #[cfg(feature = "pqchat")]
-        out.extend(self.chat_forget(Some(seed)));
+        if !self.idle_locked {
+            out.extend(self.chat_forget(Some(seed)));
+        }
         self.accounts.forget(seed);
         self.seeds.hidden.retain(|h| h.seed != seed);
         if self.dialog.as_ref().and_then(Dialog::seed) == Some(seed) {
@@ -3134,7 +3171,12 @@ impl App {
     pub fn tick(&mut self, now: Duration) -> Vec<Cmd> {
         let mut out = vec![];
         if self.idle.due(now) {
-            out = self.lock_all();
+            out = self.lock_seeds();
+            // the idle lock locks the seeds, not the user profile (Q-UP6): the Matrix client and the part `pqchat` stay open
+            #[cfg(feature = "pqchat")]
+            {
+                self.idle_locked = true;
+            }
         }
         // following (CLI-TUI-0003): the rows in flight read, never sent
         if self.follow_at.is_none_or(|t| now >= t) {

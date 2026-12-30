@@ -667,6 +667,10 @@ fn start() -> Result<ExitCode, Refused> {
     // the picker first: no user profile is open yet (CLI-UPR-0016)
     app.user_profile.picking = true;
     app.user_profile.want = args.user_profile;
+    #[cfg(feature = "pqchat")]
+    {
+        app.old_matrix = matrix::old_store(&data);
+    }
     // the quote's caps in force and the gateways it names by index (CLI-TUI-0012, CLI-TUI-0006)
     app.limits = limits.clone();
     app.gateways = vm::endpoints::gateway_labels(&chain_profiles);
@@ -886,6 +890,8 @@ async fn session(
     let mut tstp = sig(SignalKind::from_raw(rustix::process::Signal::TSTP.as_raw()))?;
     let mut cont = sig(SignalKind::from_raw(rustix::process::Signal::CONT.as_raw()))?;
 
+    #[cfg(feature = "pqchat")]
+    let root = PathBuf::from(&conf.root);
     let all = UserProfiles::new(conf)
         .await
         .map_err(|e| Refused::new(e.code(), "the user profiles' root"))?;
@@ -963,6 +969,17 @@ async fn session(
                             tx.send(Ctl::Protected(r))
                         });
                     }
+                }
+                // ponytail: on the loop itself, a few files a UA; a task with an answer if a store ever grows large
+                #[cfg(feature = "pqchat")]
+                Cmd::OldMatrix { remove } => {
+                    fresh.old_matrix = false;
+                    let said = match (matrix::old_store_answer(&root, remove), remove) {
+                        (Ok(()), true) => "The older Matrix data is removed.",
+                        (Ok(()), false) => "The older Matrix data is kept.",
+                        (Err(_), _) => "The older Matrix data could not be changed: it is named again at the next start.",
+                    };
+                    app.seeds.note = Some(vm::seeds::Note::Said(said));
                 }
                 Cmd::Exit(e) => {
                     // ratatui's terminal shows the cursor when dropped: before the restore, never after it

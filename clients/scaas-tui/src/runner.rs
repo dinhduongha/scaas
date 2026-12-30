@@ -653,6 +653,8 @@ impl Runner {
                 | Cmd::ProfileOpen { .. }
                 | Cmd::ProfileOpenHidden { .. }
                 | Cmd::ProfileProtect { .. } => return,
+                #[cfg(feature = "pqchat")]
+                Cmd::OldMatrix { .. } => return,
                 Cmd::VaultSeeds => Msg::Seeds(on_heap(|| v.seeds()).await.map_err(&mut code)),
                 // the SDK's `SeedLocked` events bring the list up to date
                 Cmd::VaultLockAll => {

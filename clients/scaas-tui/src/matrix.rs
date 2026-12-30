@@ -3,8 +3,8 @@
 //! `scaas-matrix` client of this process (G6: this repository's crate, never scaas-app's), opened for a UA row of an unlocked
 //! seed from the profile's sealed session, or by a password login; then `pqchat-core` attached to its transport and told of
 //! the bound rooms. The crate's defaults are kept: private read receipts, no typing notice, presence offline, no pusher (the
-//! TUI never turns one on). The client is closed (and `pqchat-core` detached first) at the seed's lock, at every lock and at
-//! exit. Matrix errors cross as their codes. No Matrix logic here: every call is the crate's. UNAUDITED.
+//! TUI never turns one on). The client is closed (and `pqchat-core` detached first) at the seed's lock, at the lock
+//! of every seed (not the idle lock, Q-UP6) and at exit. Matrix errors cross as their codes. No Matrix logic here: every call is the crate's. UNAUDITED.
 
 use crate::input::secret::Sec;
 use crate::vm::chat::{Session, DEVICE};
@@ -13,7 +13,7 @@ use scaas_matrix::{Login, MatrixClient, MatrixError, Options, RoomFilter, RoomRo
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::user_profile::MatrixStore;
 use scaas_sdk::SdkError;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 type R<T> = Result<T, &'static str>;
@@ -25,6 +25,33 @@ pub fn c(e: MatrixError) -> &'static str {
         MatrixError::Internal => "MatrixInternal",
         e => e.code(),
     }
+}
+
+/// The Matrix stores of the time before the user profile, a directory a UA, in the data directory. Nothing opens them now.
+const OLD: &str = "tui-matrix";
+/// Their marker once the user chose to keep them.
+const KEPT: &str = "kept";
+
+/// Whether `data` holds them and the user was not asked yet. A link in their place is never taken for them.
+pub fn old_store(data: &Path) -> bool {
+    let d = data.join(OLD);
+    let meta = std::fs::symlink_metadata;
+    meta(&d).is_ok_and(|m| m.is_dir()) && meta(d.join(KEPT)).is_err()
+}
+
+/// The user's answer: the directory removed (`std`'s removal unlinks a link in it and never follows one), or marked kept.
+pub fn old_store_answer(data: &Path, remove: bool) -> std::io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let d = data.join(OLD);
+    if !std::fs::symlink_metadata(&d)?.is_dir() {
+        return Err(std::io::ErrorKind::NotADirectory.into());
+    }
+    if remove {
+        return std::fs::remove_dir_all(d);
+    }
+    let mut new = std::fs::File::options();
+    new.write(true).create_new(true).mode(0o600);
+    new.open(d.join(KEPT)).map(|_| ())
 }
 
 /// What an open reports: the Matrix user, the PqChat rooms `pqchat-core` told the transport of.

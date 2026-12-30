@@ -15,6 +15,8 @@ pub struct Settings {
     pub look: Look,
     pub keymap: Keymap,
     pub clipboard: bool,
+    /// `tui.toml` says `clipboard = false`: no user profile's settings turn it on
+    pub clipboard_off: bool,
     pub default_chain_profile: Option<Inert>,
     /// the caps in force, and the build's
     pub caps: Limits,
@@ -27,7 +29,8 @@ impl Settings {
             idle_secs: c.idle_secs,
             look,
             keymap: c.keymap,
-            clipboard: c.clipboard,
+            clipboard: c.clipboard == Some(true),
+            clipboard_off: c.clipboard == Some(false),
             default_chain_profile: c.default_chain_profile.as_deref().map(inert_name),
             caps: caps.clone(),
             build: Limits::default(),

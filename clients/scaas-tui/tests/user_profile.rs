@@ -325,6 +325,38 @@ fn opened_over_the_store() {
         app.idle = scaas_tui::idle::Idle::new(300);
         scaas_tui::user_profile::apply(&mut app, &o, o.sdk.as_ref().unwrap(), &[], &[]);
         assert_eq!((app.idle.secs, app.settings.clipboard), (60, true));
+        // CLI-UPR-0026: `tui.toml` only strengthens a protected one. (`tui.toml`, protected, the profile's lock and clipboard)
+        // to the lock and the clipboard in force
+        let mut o = o;
+        let sdk = o.sdk.take().unwrap();
+        let mut set = |toml: &str, protected: bool, idle: Option<u64>, clipboard: bool| {
+            let tui = scaas_tui::config::parse_tui(toml).unwrap();
+            let mut app = App::new(vec![], LOOK, Keymap::Basic);
+            app.idle = scaas_tui::idle::Idle::new(tui.idle_secs);
+            app.settings = scaas_tui::vm::settings::Settings::of(&tui, LOOK, sdk.limits());
+            o.open.protected = protected;
+            o.settings.idle_lock_s = idle;
+            o.settings.clipboard = clipboard;
+            scaas_tui::user_profile::apply(&mut app, &o, &sdk, &[], &[]);
+            assert_eq!(app.idle.secs, app.settings.idle_secs, "{toml}");
+            (app.idle.secs, app.settings.clipboard)
+        };
+        // the clipboard: on in the plain file and the sealed settings silent, off; control: on in the sealed settings
+        assert_eq!(set("clipboard = true", true, None, false), (300, false));
+        assert_eq!(set("clipboard = true", true, None, true), (300, true));
+        assert_eq!(set("", true, None, true), (300, true));
+        assert_eq!(set("clipboard = false", true, None, true), (300, false));
+        // the idle lock: the plain file shortens, never lengthens
+        assert_eq!(set("idle_secs = 60", true, Some(120), false).0, 60);
+        assert_eq!(set("idle_secs = 900", true, Some(120), false).0, 120);
+        assert_eq!(set("idle_secs = 900", true, None, false).0, 300);
+        // "off" is not a value of `tui.toml`: the default stands, and the user profile's lock is taken under it
+        assert!(scaas_tui::config::parse_tui("idle_secs = 0").is_err());
+        assert_eq!(set("", true, Some(120), false).0, 120);
+        // an unprotected one: `tui.toml` holds, the other plain file's word is not taken
+        assert_eq!(set("clipboard = true", false, Some(60), false), (300, true));
+        assert_eq!(set("idle_secs = 900", false, Some(60), true), (900, false));
+        drop(sdk);
         o.user_profile.clone().lock().await;
         // hidden
         let h = all
@@ -412,4 +444,80 @@ fn the_chat_lives_in_the_user_profile() {
         drop(sdk);
         p.lock().await;
     });
+}
+
+/// The Matrix data of the time before the user profile: named once after the first open, kept on `no` and on Esc, and only its
+/// directory removed on `yes`; a link in it is removed, what it points at is not; a link in its place is never taken for it.
+#[cfg(feature = "pqchat")]
+#[test]
+fn the_older_matrix_data_is_named_once() {
+    use scaas_tui::matrix::{old_store, old_store_answer};
+    let made = || {
+        let d = tempfile::tempdir().unwrap();
+        let old = d.path().join("data/tui-matrix");
+        std::fs::create_dir_all(old.join("0xf0")).unwrap();
+        std::fs::write(old.join("0xf0/store-key.sealed"), b"x").unwrap();
+        std::fs::create_dir(d.path().join("outside")).unwrap();
+        std::fs::write(d.path().join("outside/file"), b"x").unwrap();
+        std::fs::write(d.path().join("data/beside"), b"x").unwrap();
+        std::os::unix::fs::symlink(d.path().join("outside"), old.join("link")).unwrap();
+        d
+    };
+    let d = made();
+    let data = d.path().join("data");
+    assert!(old_store(&data));
+    // asked after the open, in words
+    let asked = || {
+        let mut app = picker(Want::One);
+        app.old_matrix = old_store(&data);
+        let o = Open::new(&info("a", "A", true));
+        app.msg(Msg::ProfileOpened(Ok(Box::new(o))));
+        app
+    };
+    let mut app = asked();
+    assert_eq!(kind(&app), Some(Kind::OldMatrix));
+    let t = text(&mut app);
+    assert!(
+        t.contains("tui-matrix") && t.contains("signed in until you sign it out"),
+        "{t}"
+    );
+    // anything but yes or no answers nothing
+    typed(&mut app, "y");
+    assert!(press(&mut app, KeyCode::Enter).is_empty());
+    assert_eq!(kind(&app), Some(Kind::OldMatrix));
+    let answer = |w: &str| {
+        let mut app = asked();
+        typed(&mut app, w);
+        let c = press(&mut app, KeyCode::Enter);
+        assert_eq!(kind(&app), None);
+        c
+    };
+    assert!(matches!(
+        &answer("yes")[..],
+        [Cmd::OldMatrix { remove: true }]
+    ));
+    assert!(matches!(
+        &answer("no")[..],
+        [Cmd::OldMatrix { remove: false }]
+    ));
+    let c = press(&mut asked(), KeyCode::Esc);
+    assert!(
+        matches!(&c[..], [Cmd::OldMatrix { remove: false }]),
+        "{c:?}"
+    );
+    // no: every file kept, and it is not named again
+    old_store_answer(&data, false).unwrap();
+    assert!(data.join("tui-matrix/0xf0/store-key.sealed").exists());
+    assert!(!old_store(&data));
+    assert_eq!(kind(&asked()), None);
+    // yes: that directory and nothing else
+    let d = made();
+    let data = d.path().join("data");
+    old_store_answer(&data, true).unwrap();
+    assert!(!data.join("tui-matrix").exists() && !old_store(&data));
+    assert!(data.join("beside").exists() && d.path().join("outside/file").exists());
+    // a link in its place
+    std::os::unix::fs::symlink(d.path().join("outside"), data.join("tui-matrix")).unwrap();
+    assert!(!old_store(&data) && old_store_answer(&data, true).is_err());
+    assert!(d.path().join("outside/file").exists());
 }

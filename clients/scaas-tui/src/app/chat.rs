@@ -5,7 +5,7 @@
 //! the Runner's answer: pending PqChat sessions first (plan B2), then the Matrix invites and rooms; the two kinds never
 //! mix. A Matrix room's timeline is read by page and followed by the sync; a message is a compose field sent once per Enter
 //! (a paste never sends). The device verification (SAS) and the recovery key (a secret field, never drawn) are the crate's.
-//! The client is closed at the seed's lock, at every lock and at exit. UNAUDITED.
+//! The client is closed at the seed's lock, at the lock of every seed (not the idle lock, Q-UP6) and at exit. UNAUDITED.
 
 use super::{App, Cmd, Msg};
 use crate::input::secret::Field as Input;
@@ -64,6 +64,7 @@ impl App {
         let (seed, ua) = (c.seed.clone(), c.ua.clone());
         self.accounts.view = View::Chat(Box::new(c));
         self.matrix_seed = Some(seed.clone());
+        self.idle_locked = false;
         vec![Cmd::MatrixOpen {
             seed,
             account: key,

@@ -753,6 +753,8 @@ impl Topics {
     /// A tree session opened for `me` at the last epoch it was in (C22: an epoch not followed is refused by the crate, nothing
     /// sent): its stores confirmed, each chain store of the info in force read, its timeline. Where that epoch is not the
     /// session's head the session has ended for this device: noted, so that a send is refused.
+    /// The last epoch of a replay is the head or the one before `end_epoch`, never one between: `scaas-ua`'s `replay` walks
+    /// `first..=last` with `last = end_epoch.map_or(head, |e| e - 1)`, a row an epoch, and fails whole on any fault.
     async fn tree_open(&self, s: &SessionRef, me: &Me) -> R<Timeline> {
         let st = self.tree_state(s, me).await?;
         let last = st.replay.epochs.last().ok_or("EpochIncomplete")?;

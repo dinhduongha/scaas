@@ -636,8 +636,8 @@ fn sas_screens() {
     assert!(a.frame(100, 30).contains("verified"));
 }
 
-/// G7, CLI-TUI-0016: the Matrix client opened with a seed's store key is closed at that seed's lock and at every lock; another
-/// seed's lock leaves it.
+/// G7, CLI-TUI-0016: the Matrix client opened with a seed's store key is closed at that seed's lock and at the lock of
+/// every seed (not the idle lock); another seed's lock leaves it.
 #[test]
 fn client_closed_at_lock() {
     let mut a = A::new();
@@ -657,6 +657,26 @@ fn client_closed_at_lock() {
     b.key(KeyCode::Tab);
     let c = b.key(KeyCode::Char('L'));
     assert!(names(&c).contains(&"matrix close"), "{:?}", names(&c));
+}
+
+/// Q-UP6: the idle lock locks the seeds, not the user profile: the chat leaves the screen, and neither the lock nor the seed's
+/// `SeedLocked` after it closes the Matrix client. Unlocked again, the seed's own lock closes it (the control).
+#[test]
+fn the_idle_lock_leaves_the_client_open() {
+    let mut a = A::new();
+    a.rooms(vec![], vec![room("!r:hs", "general", false)]);
+    a.app.idle = scaas_tui::idle::Idle::new(1);
+    let s = |n: u64| Duration::from_secs(10_000 + n);
+    a.app.tick(s(0));
+    let mut c = a.app.tick(s(2));
+    assert!(c.contains(&Cmd::VaultLockAll), "{c:?}");
+    assert_eq!(a.app.accounts.view, View::List);
+    let locked = || scaas_sdk::Event::SeedLocked { seed: SEED.into() };
+    c.extend(a.app.event(&locked()));
+    assert!(!names(&c).contains(&"matrix close"), "{c:?}");
+    a.app.msg(Msg::Unlocked(SEED.into(), Ok(())));
+    let c = a.app.event(&locked());
+    assert!(names(&c).contains(&"matrix close"), "{c:?}");
 }
 
 /// The chat screens' goldens (CLI-TUI-0007, spec §14): the login form (a password typed: the placeholder), the rooms list

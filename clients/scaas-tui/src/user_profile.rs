@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The event loop's side of the user profile (CLI-UPR-0002, CLI-UPR-0016, CLI-UPR-0029): the SDK's calls that list, open
 //! and protect one, each on its own task with its answer sent to the loop, and what an open one sets of the App (its
-//! settings beside `tui.toml`, the stricter of the two). No user-profile code of its own: every rule is the SDK's. UNAUDITED.
+//! settings and `tui.toml`: see [`apply`]). No user-profile code of its own: every rule is the SDK's. UNAUDITED.
 
 use crate::app::App;
 use crate::config::Added;
@@ -171,9 +171,11 @@ impl Parts {
     }
 }
 
-/// The user profile's settings beside `tui.toml`'s in the App: the idle lock the shorter, the clipboard on where either says
-/// so (an unprotected user profile's word is not taken: its settings are a plain file), the chain profile a session starts on
-/// the user profile's. The caps in force are the open `Sdk`'s own; its endpoints are drawn as the SDK placed them.
+/// What the open user profile's settings set of the App (CLI-UPR-0026). `tui.toml` is a plain file, so over a protected one it
+/// only strengthens: the sealed settings alone turn the clipboard on (a `clipboard = false` there keeps it off), the idle lock
+/// is the shorter of the two, the sealed one's `None` read as the TUI's default (`tui.toml` cannot say off: `IdleZero`), and a
+/// session starts on the user profile's chain profile. An unprotected one's settings are a plain file too: none of these three is taken from
+/// it, `tui.toml` holds. The caps in force are the open `Sdk`'s own; its endpoints are drawn as the SDK placed them.
 pub fn apply(
     app: &mut App,
     o: &Opened,
@@ -184,15 +186,19 @@ pub fn apply(
     let s = &o.settings;
     app.limits = sdk.limits().clone();
     app.settings.caps = app.limits.clone();
-    if let Some(secs) = s.idle_lock_s.filter(|n| *n > 0 && *n < app.idle.secs) {
-        app.idle = crate::idle::Idle::new(secs);
-        app.settings.idle_secs = secs;
-    }
-    app.settings.clipboard |= o.open.protected && s.clipboard;
-    let start = s.default_chain.clone();
-    if let Some(k) = start.filter(|k| app.accounts.chains.iter().any(|c| &c.key == k)) {
-        app.settings.default_chain_profile = Some(crate::ui::text::inert_name(&k));
-        app.accounts.chain = Some(k);
+    if o.open.protected {
+        let sealed = s.idle_lock_s.filter(|n| *n > 0);
+        let secs = sealed.unwrap_or(crate::idle::Idle::default().secs);
+        if secs < app.idle.secs {
+            app.idle = crate::idle::Idle::new(secs);
+            app.settings.idle_secs = secs;
+        }
+        app.settings.clipboard = s.clipboard && !app.settings.clipboard_off;
+        let start = s.default_chain.clone();
+        if let Some(k) = start.filter(|k| app.accounts.chains.iter().any(|c| &c.key == k)) {
+            app.settings.default_chain_profile = Some(crate::ui::text::inert_name(&k));
+            app.accounts.chain = Some(k);
+        }
     }
     if s.chains
         .values()
