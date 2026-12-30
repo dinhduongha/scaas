@@ -33,6 +33,8 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
     address[4] htok;
     /// H4 ([`_rotatedToken`]), of the suites that ask for it alone.
     address rtok;
+    /// Kinds 3 and 11 (`_wrappedTokens`), of the rows with a second auditor alone (8 and 9).
+    address[2] ktok;
 
     struct HCase {
         string name;
@@ -75,7 +77,26 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
     }
 
     function _tokenOf(HCase memory c) internal view returns (address) {
-        return c.tokenIx == 4 ? rtok : htok[c.tokenIx];
+        return c.tokenIx > 4 ? ktok[c.tokenIx - 5] : c.tokenIx == 4 ? rtok : htok[c.tokenIx];
+    }
+
+    /// After every other token, so that no address moves: kinds 3 and 11, `FULL` / `BUNDLE`, one deposit each.
+    function _wrappedTokens() internal {
+        for (uint8 i; i < 2; ++i) {
+            IFactoryToken.ZetherPoolConfig memory z = _zp(1);
+            z.denominations = new uint64[](1);
+            z.denominations[0] = V;
+            IFactoryToken.TokenConfig memory c = _pcfg(i == 0 ? 3 : 11, true, z);
+            (c.conf.auditorMode, c.conf.disclosureMode) = (1, 0);
+            if (i == 1) {
+                (c.admin, c.grantDelay) = (nid(address(0x0A11)), 1 days);
+                c.features |= REG;
+                (c.roles.issuer, c.roles.compliance) = (nid(issuer), nid(compliance));
+                c.reg.termsHash = keccak256("terms");
+            }
+            ktok[i] = _made(i == 0 ? 3 : 11, c);
+            _deposit(ktok[i], _rho(5 + i, 0));
+        }
     }
 
     /// Kind 2, `CUSTOM` with `V`, auditor mode `aMode` (a key unless `NONE`), disclosure mode `dMode`, the link as `link`.
@@ -103,6 +124,8 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
         if (i == 5) c = HCase("value_mismatch", 0, 1, true, '{"sigmaValue": 7}');
         if (i == 6) c = HCase("other_key", 0, 2, true, '{"otherKey": true}');
         if (i == 7) c = HCase("optional_without_rotated", 4, 0, false, "");
+        if (i == 8) c = HCase("wrapped", 5, 0, true, "");
+        if (i == 9) c = HCase("wrapped_regulated", 6, 0, true, "");
     }
 
     function _aliceKey() internal view returns (bytes memory) {

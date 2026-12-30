@@ -320,7 +320,7 @@ library ZetherLib {
     /// @dev The `Env` a forwarded call carries after the token's own arguments (CTR-ZTH-0094, `ZetherLayer._lib`): six words.
     uint256 private constant ENV_BYTES = 192;
     /// @dev The statement format's maximum, not a gas bound: under EIP-7825's 2^24 regular gas only `M` ≤ 6–8 (by form)
-    ///      executes (zether.md §19); the chain refuses the rest and the prover takes 6–8 by form.
+    ///      executes (zether.md §19); the chain refuses the rest, and the prover takes what its caller's cap admits.
     uint256 private constant MAX_RECIPIENTS = 16;
     uint256 private constant MAX_TOTAL_SHIELDED = 1 << 54;
     /// @dev `2^n_v` (n_v = 64, CTR-ZTH-0018): the bound of `confidentialFee`.

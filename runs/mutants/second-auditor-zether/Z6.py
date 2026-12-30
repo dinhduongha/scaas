@@ -15,13 +15,49 @@ _direct6 = forge(_T6, "test_direct_changedField_refused")
 _signed6 = forge(_T6, "test_signedEntry_andItsFields")
 _slots6 = forge(_T6, "test_writtenSlots")
 _ERR = "Error != expected error"
+_BADSIG = "MetaTxBadSignature()] test_signedEntry_andItsFields"  # the payment itself, signed over the field
+_choice6 = forge(_T6, "test_auditorChoice_refused")
+_reg6 = forge("test/zether/ZetherSecondAuditorTaxed.t.sol", "test_transfer_regulatedHooks")
+_self6 = forge("test/zether/ZetherTax.t.sol", "test_beneficiaryTokenItself_everyEntry")
+
+
+def _hooks(file, block):
+    """The hooks of one body, a block that is there once: the mutant that leaves `line` out."""
+    return lambda line: [(file, block, block.replace(line, "", 1))]
+
 
 
 def _hash6(word):
     return _s5(f"                {word},\n", "                bytes32(0),\n")
 
 
+_hook6 = _hooks(
+    f"{_EVM}/ZetherLayer.sol",
+    """        _regZetherSender(t.yFrom);
+        _regName(t.beneficiaryUA);
+        _requireBeneficiary(t.beneficiaryUA);
+        ZetherLib.Paid memory f;
+        (entryRef, f) = abi.decode(
+            _lib(
+                address(ZetherSecondAuditorLib),
+""",
+)
+
 TASKS["Z6"] = [
+    ("payer-not-asked", _hook6("        _regZetherSender(t.yFrom);\n"), _reg6, "test_transfer_regulatedHooks"),
+    ("beneficiary-frozen", _hook6("        _regName(t.beneficiaryUA);\n"), _reg6, "test_transfer_regulatedHooks"),
+    (
+        "beneficiary-any",
+        _hook6("        _requireBeneficiary(t.beneficiaryUA);\n"),
+        _self6,
+        "test_beneficiaryTokenItself_everyEntry",
+    ),
+    (
+        "auditor-named-not-the-copies",
+        _s5("ZetherLib._auditorOn(c, off, m, a.auditorUA, a.auditorCheck)", "ZetherLib._auditorPoint(c, off, m)"),
+        _choice6,
+        _ERR,
+    ),
     ("c-the-payer", _s5("        _notParty(a.secondAuditorUA, ZetherTypes.UA.unwrap(pp.from));\n", ""), _party6, _ERR),
     (
         "c-a-payee",
@@ -62,7 +98,7 @@ TASKS["Z6"] = [
         _party6,
         _ERR,
     ),
-    ("auditor-choice-not-checked", _s5("        ZetherAuditorLib.select(s, c, a.auditorUA);\n", ""), _field6, _ERR),
+    ("auditor-choice-not-checked", _s5("        ZetherAuditorLib.select(s, c, a.auditorUA);\n", ""), _choice6, _ERR),
     (
         "assignment-not-checked",
         _s5(
@@ -70,7 +106,7 @@ TASKS["Z6"] = [
             "",
         ),
         forge(_T6, "test_assignmentFlag"),
-        "did not revert as expected",
+        "ProofRejected() != AuditorNotAssigned",
     ),
     (
         "record-mode-any",
@@ -115,7 +151,7 @@ TASKS["Z6"] = [
         _ERR,
     ),
     ("deadline-word-unbounded", _s5("        _deadline(t.validUntilBlock);\n", ""), _field6, _ERR),
-    ("salt-not-in-the-statement", _s5("        pp.salt = t.salt;\n", ""), _direct6, _ERR),
+    ("salt-not-in-the-statement", _s5("        pp.salt = t.salt;\n", ""), _direct6, "did not revert as expected"),
     (
         "the-shared-auditors-key-for-c",
         _s5("bytes memory yC = _key(s, c.registry, a.secondAuditorUA);", "bytes memory yC = s.auditorKey;"),
@@ -161,8 +197,10 @@ TASKS["Z6"] = [
         _direct6,
         "test_direct_changedField_refused",
     ),
-    ("envelope-without-c", _hash6("a.secondAuditorUA"), _signed6, _ERR),
-    ("envelope-without-the-reference", _hash6("a.payId"), _signed6, _ERR),
+    ("envelope-without-c", _hash6("a.secondAuditorUA"), _signed6, _BADSIG),
+    ("envelope-without-the-reference", _hash6("a.payId"), _signed6, _BADSIG),
+    ("envelope-without-the-states-auditor", _hash6("a.auditorUA"), _signed6, _BADSIG),
+    ("envelope-without-the-flag", _hash6("a.auditorCheck"), _signed6, _ERR),
     ("envelope-without-the-record-mode", _hash6("a.recordMode"), _signed6, _ERR),
     ("reference-not-stored", _s5("        _storePayId(entryRef, a.payId);\n", ""), _mode6, "test_everyMode"),
     (

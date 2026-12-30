@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
+import {IZetherSecondAuditor} from "../../src/zether/IZetherSecondAuditor.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {ZetherSecondAuditorFixture} from "./helpers/ZetherSecondAuditorFixture.sol";
@@ -62,6 +63,24 @@ contract ZetherSecondAuditorDisclosureTest is ZetherSecondAuditorFixture {
     function _malformed(bytes32 ref, uint256 j, uint256 v, bytes memory o) private {
         vm.expectRevert(ITransferDisclosure.OpeningMalformed.selector);
         dis.verifyTransferAmount(address(tok), ref, j, v, K, o);
+    }
+
+    /// SAU-0038: the form is the meta word's and the record's byte agrees with it. One leg has the same length in both forms, so the
+    /// length tells nothing here.
+    function test_formAndRecordByte_agree() public {
+        bytes32 ref = _send(_made(_ask(1, 1)));
+        IZetherSecondAuditor s = IZetherSecondAuditor(address(tok));
+        IZetherSecondAuditor.SecondAuditorRecord memory r = s.secondAuditorOf(ref);
+        bytes memory all = s.secondAuditorEntry(ref);
+        for (uint256 i; i < 4; ++i) {
+            (r.form, all[16]) = (i & 1 == 0 ? 1 : 3, i & 2 == 0 ? bytes1(0x02) : bytes1(0x03));
+            vm.mockCall(address(tok), abi.encodeCall(s.secondAuditorOf, (ref)), abi.encode(r));
+            vm.mockCall(address(tok), abi.encodeCall(s.secondAuditorEntry, (ref)), abi.encode(all));
+            if (i == 1 || i == 2) {
+                vm.expectRevert(abi.encodeWithSelector(ITransferDisclosure.RecordMalformed.selector, ref));
+            }
+            dis.transferCiphertext(address(tok), ref, 0);
+        }
     }
 
     /// The token's auditor, the payee and the sender open an entry with C as any entry.

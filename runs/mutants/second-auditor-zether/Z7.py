@@ -21,7 +21,60 @@ def _tp7(old, new):
     return [(f"{_EVM}/ZetherTaxLib.sol", old, new)]
 
 
+_choice7 = forge(_T7, "test_auditorChoice_refused")
+_BADSIG7 = "MetaTxBadSignature()] test_signedEntry_andItsFields"
+_hook7 = _hooks(
+    f"{_EVM}/ZetherLayer.sol",
+    """ZetherSecondAuditorTaxLib.payOpen.selector, ""), (bytes32, bytes32));
+        _regZetherSender(t.yFrom);
+        _regName(t.beneficiaryUA);
+        _requireBeneficiary(t.beneficiaryUA);
+        _regName(taxAccount);
+        _regName(feePayee);
+""",
+)
+
 TASKS["Z7"] = [
+    ("payer-not-asked", _hook7("        _regZetherSender(t.yFrom);\n"), _hooks7, "test_twinHooks"),
+    ("beneficiary-frozen", _hook7("        _regName(t.beneficiaryUA);\n"), _hooks7, "test_twinHooks"),
+    (
+        "beneficiary-any",
+        _hook7("        _requireBeneficiary(t.beneficiaryUA);\n"),
+        _self6,
+        "test_beneficiaryTokenItself_everyEntry",
+    ),
+    ("tax-account-frozen", _hook7("        _regName(taxAccount);\n"), _hooks7, "test_twinHooks"),
+    ("fee-payee-frozen", _hook7("        _regName(feePayee);\n"), _hooks7, "test_twinHooks"),
+    (
+        "auditor-named-not-the-copies",
+        _t5(
+            "ZetherLib._auditorOn(c, ZetherTaxLib._audOff(t, m), m, a.auditorUA, a.auditorCheck)",
+            "ZetherLib._auditorPoint(c, ZetherTaxLib._audOff(t, m), m)",
+        ),
+        _choice7,
+        _ERR,
+    ),
+    (
+        "record-versions-swapped",
+        _t5(
+            "(o.termsVersion, o.minAmtVersion, o.feeFloorsVersion)",
+            "(o.minAmtVersion, o.termsVersion, o.feeFloorsVersion)",
+        ),
+        _land7,
+        "the terms it was proven against",
+    ),
+    (
+        "envelope-without-the-states-auditor",
+        _t5("hashTaxPay(t), a.auditorUA, a.auditorCheck", "hashTaxPay(t), bytes32(0), a.auditorCheck"),
+        _signed7,
+        _BADSIG7,
+    ),
+    (
+        "envelope-without-the-flag",
+        _t5("hashTaxPay(t), a.auditorUA, a.auditorCheck", "hashTaxPay(t), a.auditorUA, uint8(0)"),
+        _signed7,
+        _ERR,
+    ),
     ("c-the-payer", _t5("        A2._notParty(ua, ZetherTypes.UA.unwrap(from));\n", ""), _party7, _ERR),
     (
         "c-the-payee",
@@ -99,7 +152,7 @@ TASKS["Z7"] = [
         _hooks7,
         _ERR,
     ),
-    ("auditor-choice-not-checked", _t5("        ZetherAuditorLib.select(s, c, a.auditorUA);\n", ""), _field7, _ERR),
+    ("auditor-choice-not-checked", _t5("        ZetherAuditorLib.select(s, c, a.auditorUA);\n", ""), _choice7, _ERR),
     (
         "full-mode-without-the-copies",
         _t5(
@@ -134,7 +187,7 @@ TASKS["Z7"] = [
         "envelope-without-c",
         _t5("a.auditorCheck, a.secondAuditorUA, keccak256(proof)", "a.auditorCheck, bytes32(0), keccak256(proof)"),
         _signed7,
-        _ERR,
+        _BADSIG7,
     ),
     ("record-the-twins", _t5("s.secondAuditorPtrs[ref] = o;", "s.entryPtrs[ref] = o;"), _land7, "test_lands_everyForm"),
     (

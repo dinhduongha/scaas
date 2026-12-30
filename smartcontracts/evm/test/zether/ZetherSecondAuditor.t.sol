@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
+import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IZetherSecondAuditor} from "../../src/zether/IZetherSecondAuditor.sol";
@@ -13,7 +14,8 @@ import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {ZetherSecondAuditorFixture} from "./helpers/ZetherSecondAuditorFixture.sol";
 
 /// SAU-0001 to SAU-0006, SAU-0030 to SAU-0038 on the transfer (SAU-0080 rows 2, 5 to 9, 15, 16, 21, 23): the entry with a second
-/// auditor C on kind 2, direct and relayed. Every refusal is one change of a payment that lands. UNAUDITED.
+/// auditor C, direct and relayed, on kind 2 here and on kind 3 by the contract below. Every refusal is one change of a payment that
+/// lands. UNAUDITED.
 contract ZetherSecondAuditorTest is ZetherSecondAuditorFixture {
     uint256 private constant X_L = 0x115ED; // an auditor of the list
 
@@ -446,6 +448,44 @@ contract ZetherSecondAuditorTest is ZetherSecondAuditorFixture {
         assertEq(tok.secondAuditorOf(ref).secondAuditorUA, cId);
     }
 
+    /// ABS-0001, direct and signed: the state's auditor a payment names is the one its copies are under and on the list now; without
+    /// the copies it names none. The proof does not hold the name, so a signed payment has no other check of it.
+    function test_auditorChoice_refused() public {
+        tok = _token(2, 0, 0);
+        _public(tok, payer, 100);
+        tok.enrolAuditorKey(ZetherKeys.pub(X_L, bls), _listPop(tok, X_L), uid);
+        tok.disableAuditor(_uaOfKey(X_L), uid);
+        for (uint256 i; i < 2; ++i) {
+            audOut = i == 1;
+            if (audOut) _choice(audUA, abi.encodeWithSelector(IZetherToken.AuditorForbidden.selector));
+            else _choice(0, abi.encodeWithSelector(IConfidentialToken.AuditorNotListed.selector, bytes32(0)));
+            for (uint256 x = X_L; x < X_L + 2; ++x) {
+                // taken off the list, never on it
+                _choice(_uaOfKey(x), abi.encodeWithSelector(IConfidentialToken.AuditorNotListed.selector, _uaOfKey(x)));
+            }
+        }
+    }
+
+    function _choice(bytes32 named, bytes memory err) private {
+        MetaTxLib.UAEnvelope memory e = _nEnv(0, 5);
+        Ask memory q = _ask(2, 0);
+        Call memory k = _made(q);
+        k.a.auditorUA = named;
+        _refused(k, err);
+        q.binding = _uaBindingOf(tok, e);
+        k = _made(q);
+        bytes32 own = k.a.auditorUA;
+        k.a.auditorUA = named;
+        IUARegistry.UASig memory sig = _eoa(_signedDigest(e, k));
+        vm.expectRevert(err);
+        tok.mtxConfidentialTransferSecondAuditor(e, k.t, k.a, k.proof, sig);
+        k.a.auditorUA = own;
+        sig = _eoa(_signedDigest(e, k));
+        uint256 snap = vm.snapshotState();
+        tok.mtxConfidentialTransferSecondAuditor(e, k.t, k.a, k.proof, sig);
+        vm.revertToState(snap);
+    }
+
     // ------------------------------------------------------------------ relayed (row 7)
 
     function test_signedEntry_andItsFields() public {
@@ -458,12 +498,13 @@ contract ZetherSecondAuditorTest is ZetherSecondAuditorFixture {
         Call memory k = _made(q);
         IUARegistry.UASig memory sig = _eoa(_signedDigest(e, k));
         uint256 snap = vm.snapshotState();
-        for (uint256 i; i < 4; ++i) {
+        for (uint256 i; i < 5; ++i) {
             Call memory x = abi.decode(abi.encode(k), (Call));
             if (i == 0) x.a.secondAuditorUA = ZetherTypes.UA.unwrap(_user(0xC4A, address(0xC5)).ua);
             if (i == 1) x.a.payId = 0;
             if (i == 2) x.a.recordMode = 1;
             if (i == 3) x.a.auditorCheck = 1;
+            if (i == 4) x.a.auditorUA = 0;
             vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
             tok.mtxConfidentialTransferSecondAuditor(e, x.t, x.a, x.proof, sig);
             vm.revertToState(snap);
@@ -517,5 +558,12 @@ contract ZetherSecondAuditorTest is ZetherSecondAuditorFixture {
     /// Only the proof refuses `k`.
     function _notProved(Call memory k) private {
         _refused(k, abi.encodeWithSelector(IZetherToken.ProofRejected.selector));
+    }
+}
+
+/// Every test of the transfer with C on a kind 3 token (SAU-0080 rows 7, 8, 23): its own allow-list, fee rule and module.
+contract ZetherSecondAuditorKind3Test is ZetherSecondAuditorTest {
+    function _kind() internal pure override returns (IOpenFactory.TokenKind) {
+        return IOpenFactory.TokenKind.WRAPPED_ZETHER;
     }
 }

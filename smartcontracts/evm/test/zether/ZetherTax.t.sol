@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {ZetherTaxFixture, IZetherTaxSigned} from "./helpers/ZetherTaxFixture.sol";
+import {ITaxSecondSigned, ZetherTaxFixture, IZetherTaxSigned} from "./helpers/ZetherTaxFixture.sol";
 import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {Catalogue} from "../helpers/Catalogue.sol";
@@ -107,8 +107,8 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
     bytes internal constant REJECTED = abi.encodePacked(IZetherToken.ProofRejected.selector);
     bytes internal constant BAD_SIG = abi.encodePacked(IMetaTx.MetaTxBadSignature.selector);
 
-    /// CTR-MTX-0018: the taxed payment's two overloads and the pool's, and the second auditor's three beside them, are `nonReentrant`: from a frame that holds the guard
-    /// each is refused by it; outside one, the same call gets past it to its own first check.
+    /// CTR-MTX-0018: the taxed payment's two overloads and the pool's, and the second auditor's four beside them, are
+    /// `nonReentrant`: from a frame that holds the guard each is refused by it; outside one, the same call gets past it to its own first check.
     function test_taxedEntries_nonReentrant() public {
         address h = _isWrapped()
             ? address(new TaxGuardKind11(address(factory)))
@@ -124,13 +124,14 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
         ZetherPoolTypes.ZetherPoolAuditorLink memory l;
         IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs memory a;
         IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs memory b;
-        bytes[6] memory calls = [
+        bytes[7] memory calls = [
             _direct(t, ""),
             abi.encodeCall(IZetherTaxSigned.mtxConfidentialPayWithTax, (e, t, 0, 0, "", s)),
             abi.encodeCall(IZetherPoolTax.mtxPoolPayWithTax, (p, c, z, "", "", "", "", d, l, "")),
             abi.encodeCall(IZetherSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor, (t, a, "")),
             abi.encodeCall(IZetherSecondAuditorTax.mtxPoolPayWithTaxSecondAuditor, (p, c, b, z, "", d, l, "")),
-            _hiddenSecond()
+            _hiddenSecond(),
+            abi.encodeCall(ITaxSecondSigned.mtxConfidentialPayWithTaxSecondAuditor, (e, t, a, "", s))
         ];
         for (uint256 i; i < calls.length; ++i) {
             vm.expectRevert(IMetaTx.Reentrancy.selector);
@@ -539,16 +540,31 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
         IZetherToken.ZetherMulti memory m;
         m.beneficiaryUA = ben;
         bytes32 to = nid(address(0xD00D));
-        b = new bytes[](_isWrapped() ? 6 : 5);
+        b = new bytes[](_isWrapped() ? 8 : 7);
         b[0] = abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (m, 0, 0, ""));
         b[1] = abi.encodeCall(IZetherToken.mtxConfidentialTransferCompact, (m, 0, 0, ""));
         b[2] = abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle("", u), 0, 0, ""));
         b[3] = abi.encodeCall(IZetherToken.mtxUnshield, (_zBurn("", u), 1, to, ""));
         b[4] = abi.encodeCall(IZetherTaxToken.mtxConfidentialPayWithTax, (_args(p), audUA, 0, ""));
+        (b[5], b[6]) = _benSecond(m, p);
         if (!_isWrapped()) return b;
-        b[5] = abi.encodeCall(
+        b[7] = abi.encodeCall(
             IZetherUnwrapDirect.mtxUnshieldUnwrap,
             (_zBurn("", u), IConfidentialWrappedToken.Unwrap(address(usd), to, 1, 0), "")
+        );
+    }
+
+    /// The two with a second auditor (their hooks run before C is read).
+    function _benSecond(IZetherToken.ZetherMulti memory m, Pay memory p)
+        private
+        view
+        returns (bytes memory, bytes memory)
+    {
+        IZetherSecondAuditor.ZetherSecondAuditorArgs memory a;
+        IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs memory b;
+        return (
+            abi.encodeCall(IZetherSecondAuditor.mtxConfidentialTransferSecondAuditor, (m, a, "")),
+            abi.encodeCall(IZetherSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor, (_args(p), b, ""))
         );
     }
 

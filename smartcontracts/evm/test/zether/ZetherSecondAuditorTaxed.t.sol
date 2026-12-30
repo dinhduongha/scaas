@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Vm} from "forge-std/Test.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
+import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
@@ -16,20 +17,9 @@ import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {h, n as num} from "../metatx/NamedEntry.t.sol";
 import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {ZetherSecondAuditorProver} from "./helpers/ZetherSecondAuditorProver.sol";
-import {T_TAX_PAY, ZetherTaxFixture, taxPayJson} from "./helpers/ZetherTaxFixture.sol";
+import {ITaxSecondSigned, T_TAX_PAY, ZetherTaxFixture, taxPayJson} from "./helpers/ZetherTaxFixture.sol";
 import {ZetherTaxProver} from "./helpers/ZetherTaxProver.sol";
 import {T_G1, T_LEG, typedDigest} from "./ZetherTyped.t.sol";
-
-/// The signed overload alone, so `abi.encodeCall` can name it.
-interface ITaxSecondSigned {
-    function mtxConfidentialPayWithTaxSecondAuditor(
-        MetaTxLib.UAEnvelope calldata e,
-        IZetherTaxToken.ZetherTaxPay calldata t,
-        IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata a,
-        bytes calldata proof,
-        IUARegistry.UASig calldata auth
-    ) external returns (bytes32);
-}
 
 /// SAU-0012, SAU-0030 to SAU-0038 on the taxed payment (SAU-0080 rows 2, 5 to 9, 15, 23): `chloe` is C, with a copy of the
 /// payee's leg. And the regulated hooks of the transfer with C, which kinds 2 and 3 do not have. UNAUDITED.
@@ -125,7 +115,7 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
     /// Each form: with and without the token's auditor's copies, with and without the fee leg, an envelope and a reference; the
     /// records from state alone, by C, by the parties and by the built readers.
     function test_lands_everyForm() public {
-        _floors(0, 5);
+        _laterVersions();
         _kemRecords();
         for (uint256 k; k < 4; ++k) {
             uint256 snap = vm.snapshotState();
@@ -142,6 +132,18 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
             _landed(p, t, ref, k & 1 != 0);
             vm.revertToState(snap);
         }
+    }
+
+    /// Each word changed and back: the class at version 3, the least amount at 2, the fee floors at 4 (PFS-0010).
+    function _laterVersions() private {
+        _class(1, 1, 90_000, 0, false, 0);
+        _class(1, 1, 100_000, 0, false, 0);
+        _minAmt(1);
+        _minAmt(0);
+        for (uint64 f = 5; f < 8; ++f) {
+            _floors(0, f);
+        }
+        _floors(0, 5);
     }
 
     function _landed(Pay memory p, IZetherTaxToken.ZetherTaxPay memory t, bytes32 ref, bool copy) private view {
@@ -174,6 +176,9 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         assertEq(x.feeLeg, p.feeLeg);
         assertEq(x.payId, p.payId);
         assertEq(x.fee, p.ben == 0 ? 0 : FEE);
+        assertEq(x.termsVersion, 3, "the terms it was proven against");
+        assertEq(x.minAmtVersion, 2, "the least amount");
+        assertEq(x.feeFloorsVersion, p.feeLeg ? 4 : 0, "the fee floors, with a fee leg alone");
         (bytes memory env, uint64 v) = _s().secondAuditorPayEnvelope(ref, 1);
         assertEq(env, p.env[1]);
         assertEq(v, p.version[1]);
@@ -342,6 +347,47 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         _no(t, a, "", REJECTED);
     }
 
+    /// ABS-0001, direct and signed, as the transfer's `test_auditorChoice_refused`.
+    function test_auditorChoice_refused() public {
+        _public(tok, payer, 100);
+        (bytes memory key, bytes memory pop, bytes32 w) = (ZetherKeys.pub(X_L, bls), _listPop(tok, X_L), _word());
+        vm.prank(audHolder);
+        tok.enrolAuditorKey(key, pop, w);
+        w = _word();
+        vm.prank(audHolder);
+        tok.disableAuditor(_uaOfKey(X_L), w);
+        for (uint256 i; i < 2; ++i) {
+            audOut = i == 1;
+            if (audOut) _choice(audUA, abi.encodeWithSelector(IZetherToken.AuditorForbidden.selector));
+            else _choice(0, abi.encodeWithSelector(IConfidentialToken.AuditorNotListed.selector, bytes32(0)));
+            for (uint256 x = X_L; x < X_L + 2; ++x) {
+                // taken off the list, never on it
+                _choice(_uaOfKey(x), abi.encodeWithSelector(IConfidentialToken.AuditorNotListed.selector, _uaOfKey(x)));
+            }
+        }
+    }
+
+    function _choice(bytes32 named, bytes memory err) private {
+        MetaTxLib.UAEnvelope memory e = _nEnv(0, 3);
+        Pay memory p = _pay(1000, 100);
+        (IZetherTaxToken.ZetherTaxPay memory t, IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs memory a) = _both(p);
+        bytes32 own = a.auditorUA;
+        bytes memory proof = _proof2(t, a, p, BAL, 0);
+        a.auditorUA = named;
+        _no(t, a, proof, err);
+        a.auditorUA = own;
+        proof = _proof2(t, a, p, BAL, _uaBindingOf(tok, e));
+        a.auditorUA = named;
+        IUARegistry.UASig memory s = _eoa(_digest2(e, t, a, proof));
+        vm.expectRevert(err);
+        ITaxSecondSigned(address(tok)).mtxConfidentialPayWithTaxSecondAuditor(e, t, a, proof, s);
+        a.auditorUA = own;
+        s = _eoa(_digest2(e, t, a, proof));
+        uint256 snap = vm.snapshotState();
+        ITaxSecondSigned(address(tok)).mtxConfidentialPayWithTaxSecondAuditor(e, t, a, proof, s);
+        vm.revertToState(snap);
+    }
+
     // ------------------------------------------------------------------ what the proof binds (rows 2, 3, 7, 17)
 
     function test_direct_changedField_refused() public {
@@ -409,9 +455,12 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         (IZetherTaxToken.ZetherTaxPay memory t, IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs memory a) = _both(p);
         bytes memory proof = _proof2(t, a, p, BAL, _uaBindingOf(tok, e));
         IUARegistry.UASig memory s = _eoa(_digest2(e, t, a, proof));
-        a.secondAuditorUA = audUA;
-        vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
-        ITaxSecondSigned(address(tok)).mtxConfidentialPayWithTaxSecondAuditor(e, t, a, proof, s);
+        for (uint256 i; i < 3; ++i) {
+            (a.auditorUA, a.auditorCheck, a.secondAuditorUA) =
+            (i == 0 ? bytes32(0) : audUA, i == 1 ? 1 : 0, i == 2 ? audUA : cId2);
+            vm.expectRevert(IMetaTx.MetaTxBadSignature.selector);
+            ITaxSecondSigned(address(tok)).mtxConfidentialPayWithTaxSecondAuditor(e, t, a, proof, s);
+        }
         a.secondAuditorUA = cId2;
         _no(t, a, proof, REJECTED); // out of its envelope
         ITaxSecondSigned(address(tok)).mtxConfidentialPayWithTaxSecondAuditor(e, t, a, proof, s);
@@ -534,7 +583,8 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
 
     // ------------------------------------------------------------------ the transfer with C on a regulated token
 
-    /// Every hook of the twin at the transfer: the payer frozen, the token paused; a frozen payee and a frozen C land.
+    /// Every hook of the twin at the transfer: the payer frozen, the beneficiary frozen, the token paused; a frozen payee and a
+    /// frozen C land. (The token itself as beneficiary: `ZetherTax.t.sol`.)
     function test_transfer_regulatedHooks() public {
         User[] memory to = new User[](1);
         to[0] = bob;
@@ -542,18 +592,22 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         v[0] = 10;
         uint256 s = 0x5E1;
         IZetherToken.ZetherMulti memory t =
-            _zMulti(_multiPayload(tok, alice, to, v, s, tok.accountState(alice.ua)), _none());
+            _zMulti(_multiPayload(tok, alice, to, v, s, tok.accountState(alice.ua)), ZetherTypes.UA.wrap(cId));
         IZetherSecondAuditor.ZetherSecondAuditorArgs memory a;
         (bytes memory c,) = prover.audCopy(ver, chloe.y, 10, _tAud(s, 0));
         (a.cAud2, a.auditorUA, a.secondAuditorUA) = (new IZetherToken.G1[](1), _namedAud(t), cId2);
         (a.cAud2[0], a.recordMode) = (_zPoint(c, 0), dMode == 0 ? 1 : 0);
         IZetherSecondAuditor x = IZetherSecondAuditor(address(tok));
         bytes memory proof = prover2.proveTransferMulti(
-            ver, x.transferSecondAuditorStatement(t, a, 0), _multiWitness(alice.x, s, v, BAL)
+            ver, x.transferSecondAuditorStatement(t, a, 0), _multiWitness(alice.x, s, v, BAL - FEE)
         );
         uint256 snap = vm.snapshotState();
         _freeze(aId);
         vm.expectRevert(abi.encodeWithSelector(IRegulatedToken.Frozen.selector, aId));
+        x.mtxConfidentialTransferSecondAuditor(t, a, proof);
+        vm.revertToState(snap);
+        _freeze(cId);
+        vm.expectRevert(abi.encodeWithSelector(IRegulatedToken.FeeRecipientFrozen.selector, cId));
         x.mtxConfidentialTransferSecondAuditor(t, a, proof);
         vm.revertToState(snap);
         uint64 until = _pause();
@@ -564,6 +618,7 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         _freeze(cId2);
         x.mtxConfidentialTransferSecondAuditor(t, a, proof);
         assertTrue(_holds(tok, bob, 10, false));
+        assertEq(tok.balanceOfUA(cId), FEE * SCALE, "the public fee");
     }
 }
 

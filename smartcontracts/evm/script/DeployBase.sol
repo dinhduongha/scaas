@@ -2107,7 +2107,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     }
 
     /// @notice The link closure of a Zether token (task 6): `WrappedLib` and `ZetherWrappedLib` only in `WRAPPED_ZETHER`;
-    ///         `ZetherPoolLib`, linked by `ZetherLib` (zether-pool L2 Task 14), and `PoseidonBls`, linked by
+    ///         `ZetherPoolLib`, linked by modules A and O (its init and its bodies), and `PoseidonBls`, linked by
     ///         `ZetherPoolLib` (Task 17), and `ZetherPoolSpendLib`, linked by module O (the split by flow, controller call
     ///         32), in both; `FaceLedgerLib` (the face's ledger bodies) and `ZetherAuditorLib` (the auditor list, ABS-0003;
     ///         the face's), in both; the second auditor's two libraries, the face's and modules Z's and O's, and the verifier

@@ -24,7 +24,33 @@ _c8 = _hid("test_c_refusals")
 _twin8 = _hid("test_twinChecks")
 _field8 = _hid("test_changedField_refused")
 
+_hook8 = _hooks(
+    f"{_EVM}/pool/ZetherPoolLayer.sol",
+    """        address lib = address(ZetherPoolSecondAuditorLib);
+        ZetherPoolSpendLib.withdrawOpen(w.chainUid, w.validUntilBlock);
+        _zpRegPoolPause();
+        if (!ZetherLib.registeredOn(_zpRegistry(), ZetherTypes.UA.wrap(w.recipient))) {
+            revert IZetherToken.AccountNotRegistered(ZetherTypes.UA.wrap(w.recipient));
+        }
+        _zpRelayerPayee(w.relayer, w.fee);
+        _zpLib(lib, ZetherPoolSecondAuditorLib.withdrawHiddenChecks.selector, "");
+        _zpRegFeeTo(w.relayer, w.fee);
+""",
+)
+_reg8 = _tax8("test_hiddenWithdraw_regulatedHooks")
+
 TASKS["Z8"] = [
+    ("pause-not-asked", _hook8("        _zpRegPoolPause();\n"), _reg8, "test_hiddenWithdraw_regulatedHooks"),
+    (
+        "payee-not-registered",
+        _hook8(
+            "        if (!ZetherLib.registeredOn(_zpRegistry(), ZetherTypes.UA.wrap(w.recipient))) {\n            revert IZetherToken.AccountNotRegistered(ZetherTypes.UA.wrap(w.recipient));\n        }\n"
+        ),
+        _twin8,
+        "test_twinChecks",
+    ),
+    ("relayer-any", _hook8("        _zpRelayerPayee(w.relayer, w.fee);\n"), _twin8, "test_twinChecks"),
+    ("relayer-frozen", _hook8("        _zpRegFeeTo(w.relayer, w.fee);\n"), _reg8, "test_hiddenWithdraw_regulatedHooks"),
     (
         "nullifier-kind-3",
         _p5(

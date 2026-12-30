@@ -49,10 +49,10 @@ contract PoolSecondHiddenTest is PoolSecondHiddenBase {
         return keccak256(ver.g1Sub(abi.encode(c), ver.g1Mul(abi.encode(d), x))) == keccak256(ver.g1MulBase(v));
     }
 
-    /// Rows 8, 9, 19: each auditor mode with and without the copy, both stored forms, the auditor link: what state keeps, read by C
-    /// from its list alone; the built readers answer kind 5 with an empty credit.
+    /// Rows 8, 9, 19: each auditor mode with and without the copy, both stored forms, the auditor link on kind 2, then kinds 3 and
+    /// 11: what state keeps, read by C from its list alone; the built readers answer kind 5 with an empty credit.
     function test_lands_everyMode() public {
-        for (uint256 i; i < 5; ++i) {
+        for (uint256 i; i < SROWS; i = i == 4 ? 8 : i + 1) {
             SRow memory s = _srow(i);
             (NormalZetherToken t, bytes32 nf) = (NormalZetherToken(s.r.t), s.r.w.nullifier);
             uint64 seq = t.accountState(alice.ua).pendingSeq + 1;
@@ -62,7 +62,7 @@ contract PoolSecondHiddenTest is PoolSecondHiddenBase {
             emit IZetherSecondAuditor.SecondAuditorNamed(s.a.secondAuditorUA, nf, at, true);
             _send(s);
             bool copy = keccak256(abi.encode(s.r.credit.cWa)) != keccak256(new bytes(128));
-            assertEq(copy, i == 0 || i == 2 || i == 4, "control: the copy as the row says");
+            assertEq(copy, i != 1 && i != 3, "control: the copy as the row says");
             assertEq(
                 abi.encode(IZetherSecondAuditor(s.r.t).secondAuditorOf(nf)),
                 abi.encode(s.a.secondAuditorUA, at, copy, true, 1, 4, block.number, s.a.payId)
@@ -368,6 +368,7 @@ contract PoolSecondTaxTest is PoolSecondTaxBase {
         for (uint256 i; i < trows.length; ++i) {
             if (bytes(trows[i].forge).length != 0) continue;
             STCall memory s = _readySecond(trows[i].name);
+            _laterVersions(s.c.t, trows[i]);
             uint256 shielded = NormalZetherToken(s.c.t).totalShielded();
             vm.expectEmit(true, true, true, true, s.c.t);
             emit IZetherSecondAuditor.SecondAuditorNamed(s.a.secondAuditorUA, s.c.p.nullifier, 0, true);
@@ -381,6 +382,31 @@ contract PoolSecondTaxTest is PoolSecondTaxBase {
             vm.revertToState(snap);
         }
         assertEq(seen, 9);
+    }
+
+    /// The row's words changed and back, so that the three versions differ (PFS-0010).
+    function _laterVersions(address t, TRow memory r) private {
+        _class(t, r.class, 1, 90_000, 0, false, 0);
+        _class(t, r.class, 1, 70_000, 0, false, 0);
+        for (uint64 v = 2; v > 0; --v) {
+            bytes32 w = _word(t);
+            vm.prank(issuer);
+            IConfidentialTax(t).setConfMinAmt(v - 1, w);
+        }
+        if (r.f != 0) _floors(t, 0, 9);
+        _form(t, r.class, r.m, r.f);
+    }
+
+    /// The record names the versions its proof was made against, and no two of them are equal.
+    function _versions(address t, TRow memory r, ZetherPoolTypes.ZetherPoolTaxRecord memory x) private view {
+        uint16 terms = IConfidentialTax(t).confTaxClass(r.class).version;
+        (,,, uint16 least) = IConfidentialTax(t).confMinAmt();
+        uint16 floors;
+        if (r.f != 0) (,,,,, floors) = IConfidentialTax(t).confFeeFloors();
+        assertTrue(terms > 1 && least > 1 && terms != least && least != floors && floors != terms, "control: apart");
+        assertEq(x.termsVersion, terms);
+        assertEq(x.minAmtVersion, least);
+        assertEq(x.feeFloorsVersion, floors);
     }
 
     function _landed(STCall memory s, TRow memory r, uint256 x) private view {
@@ -405,6 +431,7 @@ contract PoolSecondTaxTest is PoolSecondTaxBase {
         assertEq(t.tax.feePayee, r.f == 0 ? bytes32(0) : _id(dave));
         assertEq(t.tax.payId, s.c.p.payId);
         assertEq(abi.encodePacked(t.tax.splitMemo), s.a.splitMemo);
+        _versions(s.c.t, r, t.tax);
         bytes memory env;
         if (r.env & 1 != 0) env = bytes.concat(s.a.envelopePayee, bytes8(s.c.p.kemVersionPayee));
         if (r.env & 2 != 0) env = bytes.concat(env, s.a.envelopeTax, bytes8(s.c.p.kemVersionTax));
@@ -525,10 +552,23 @@ contract PoolSecondTaxTest is PoolSecondTaxBase {
             _no(s, _err(IZetherPool.BadCredit.selector));
         }
         _paySecond(good);
+        _noFeeLeg();
         s = _readySecond("second_none");
         s.c.credit.net.cA = s.a.cA2;
         _no(s, _err(IZetherPool.PoolAuditorCopy.selector));
         good = _readySecond("second_optional_without"); // `dA_0` alone is no copy
+        _paySecond(good);
+    }
+
+    /// A payment without a hidden fee has nothing in the fee leg's place, of the credit and of its link.
+    function _noFeeLeg() private {
+        STCall memory good = _readySecond("second_t1");
+        STCall memory s = _copyOf(good);
+        s.c.credit.relayFee.v = s.c.credit.net.v;
+        _no(s, abi.encodeWithSelector(IZetherToken.BadPayload.selector, 0));
+        s = _copyOf(good);
+        s.c.sigma.relayFee.zV = 1;
+        _no(s, abi.encodeWithSelector(IZetherToken.BadPayload.selector, 0));
         _paySecond(good);
     }
 

@@ -10,7 +10,7 @@ import {PoolTaxEntryBase} from "./PoolTaxEntryFixture.t.sol";
 ///         `PoolHiddenBase`'s scenario with C, whose secret is `x`, and a reference. The proofs are the pool crate's
 ///         (`aud2-hidden-entries.json`). UNAUDITED.
 abstract contract PoolSecondHiddenBase is PoolHiddenBase {
-    uint256 internal constant SROWS = 8;
+    uint256 internal constant SROWS = 10;
     uint256 internal constant X_C = 0xC410E;
     bytes32 internal constant PAY = keccak256("the reference's commitment");
     string internal constant SFIX = "/../vectors/zether-pool/aud2-hidden-fixture.json";
@@ -26,10 +26,11 @@ abstract contract PoolSecondHiddenBase is PoolHiddenBase {
 
     User internal chloe;
 
-    /// The scenario, then C's registration, which moves no token's address.
+    /// The scenario, then C's registration and the tokens of kinds 3 and 11, which move no other token's address.
     function _secondScenario() internal {
         _hiddenScenario();
         chloe = _user(X_C, address(0xC4));
+        _wrappedTokens();
     }
 
     function _scase(uint256 i) internal pure returns (SCase memory) {
@@ -40,7 +41,9 @@ abstract contract PoolSecondHiddenBase is PoolHiddenBase {
         if (i == 4) return SCase("second_linked", 4, X_C, PAY, "");
         if (i == 5) return SCase("second_other_amount", 0, X_C, PAY, '{"cWa2": 601}');
         if (i == 6) return SCase("second_other_randomness", 3, X_C, PAY, '{"dWa": 77}');
-        return SCase("second_shared_auditor", 3, X_AUD, 0, "");
+        if (i == 7) return SCase("second_shared_auditor", 3, X_AUD, 0, "");
+        if (i == 8) return SCase("second_wrapped", 8, X_C, PAY, "");
+        return SCase("second_wrapped_regulated", 9, X_C, 0, "");
     }
 
     function _sfixtureRow(uint256 i) internal view returns (string memory r) {

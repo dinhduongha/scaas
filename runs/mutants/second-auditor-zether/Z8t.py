@@ -13,7 +13,59 @@ _c8t = _tax8("test_c_refusals")
 _field8t = _tax8("test_changedField_refused")
 _hook8t = _tax8("test_twinHooks")
 
+_body8t = _hooks(
+    f"{_EVM}/pool/ZetherPoolLayer.sol",
+    """        address lib = address(ZetherPoolSecondAuditorTaxLib);
+        ZetherPoolSpendLib.withdrawOpen(p.chainUid, p.validUntilBlock);
+        _zpRegPoolPause();
+        _zpLib(address(ZetherPoolTaxLib), ZetherPoolTaxLib.payTerms.selector, "");
+        _zpLib(lib, ZetherPoolSecondAuditorTaxLib.payParties.selector, "");
+        _zpRelayerPayee(p.relayer, p.fee);
+        bytes memory digest = _zpLib(
+            lib, ZetherPoolSecondAuditorTaxLib.payChecks.selector, abi.encode(_zpSeparator(ChainEnvCode.chainUid()))
+        );
+        _zpRegFeeTo(p.relayer, p.fee);
+        _zpRegName(p.taxAccount);
+        _zpRegName(p.feePayee);
+""",
+)
+
 TASKS["Z8t"] = [
+    ("pause-not-asked", _body8t("        _zpRegPoolPause();\n"), _hook8t, "test_twinHooks"),
+    (
+        "terms-not-asked",
+        _body8t('        _zpLib(address(ZetherPoolTaxLib), ZetherPoolTaxLib.payTerms.selector, "");\n'),
+        _hook8t,
+        "test_twinHooks",
+    ),
+    ("relayer-any", _body8t("        _zpRelayerPayee(p.relayer, p.fee);\n"), _hook8t, "test_twinHooks"),
+    ("relayer-frozen", _body8t("        _zpRegFeeTo(p.relayer, p.fee);\n"), _hook8t, "test_twinHooks"),
+    ("tax-account-frozen", _body8t("        _zpRegName(p.taxAccount);\n"), _hook8t, "test_twinHooks"),
+    ("fee-payee-frozen", _body8t("        _zpRegName(p.feePayee);\n"), _hook8t, "test_twinHooks"),
+    (
+        "record-versions-swapped",
+        _q8(
+            "(o.termsVersion, o.minAmtVersion, o.feeFloorsVersion)",
+            "(o.minAmtVersion, o.termsVersion, o.feeFloorsVersion)",
+        ),
+        _land8t,
+        "test_lands_perForm",
+    ),
+    (
+        "no-fee-leg-a-credit",
+        _q8(
+            "        if (!fee && !ZetherPoolTaxLib._zero(abi.encode(credit.relayFee))) revert IZetherToken.BadPayload(0);\n",
+            "",
+        ),
+        _credit8t,
+        _ERR,
+    ),
+    (
+        "no-fee-leg-a-link",
+        _q8("p.feePayee == 0 && !ZetherPoolTaxLib._zero(abi.encode(sigma.relayFee))", "false"),
+        _credit8t,
+        _ERR,
+    ),
     (
         "nullifier-kind-4",
         _q8("ZetherPoolTypes.SPEND_PAY_WITH_TAX_SECOND_AUDITOR", "ZetherPoolTypes.SPEND_PAY_WITH_TAX"),

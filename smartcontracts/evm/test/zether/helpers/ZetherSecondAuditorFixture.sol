@@ -4,7 +4,13 @@ pragma solidity ^0.8.24;
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
+import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IGovernance} from "../../../src/governance/IGovernance.sol";
+import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
+import {WrappedToken} from "../../../src/metatx/WrappedToken.sol";
+import {WrappedZetherToken} from "../../../src/zether/WrappedZetherToken.sol";
+import {Catalogue} from "../../helpers/Catalogue.sol";
+import {MockERC20} from "../../helpers/Mocks.sol";
 import {IZetherSecondAuditor} from "../../../src/zether/IZetherSecondAuditor.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
@@ -15,6 +21,17 @@ import {h, n} from "../../metatx/NamedEntry.t.sol";
 import {T_G1, T_LEG, T_MULTI, ZetherNamedBase, multiJson, typedDigest} from "../ZetherTyped.t.sol";
 import {ZetherKeys} from "./ZetherKeys.sol";
 import {ZetherSecondAuditorProver} from "./ZetherSecondAuditorProver.sol";
+
+/// The signed overload alone, so `abi.encodeCall` can name it.
+interface ISecondSigned {
+    function mtxConfidentialTransferSecondAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        IZetherToken.ZetherMulti calldata t,
+        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) external returns (bytes32);
+}
 
 /// @notice Transfers with a second auditor C (spec 2026-12-27-second-auditor) on the fixture's stack: `chloe` is C, registered;
 ///         `alice` pays from `acc`. A payment is a question (`Ask`), its call, then its proof by the test prover, so a test can
@@ -30,6 +47,16 @@ abstract contract ZetherSecondAuditorFixture is ZetherNamedBase {
     bytes32 internal cId;
     bytes32 internal uid;
     mapping(uint256 => User) private payees;
+    MockERC20 internal usd;
+
+    /// Kind 2 or 3: a kind 3 token's units are a 1:1 wrap of `usd`.
+    function _kind() internal pure virtual returns (IOpenFactory.TokenKind) {
+        return IOpenFactory.TokenKind.NORMAL_ZETHER;
+    }
+
+    function _wrapped() private pure returns (bool) {
+        return _kind() == IOpenFactory.TokenKind.WRAPPED_ZETHER;
+    }
 
     struct Ask {
         User[] to;
@@ -52,6 +79,10 @@ abstract contract ZetherSecondAuditorFixture is ZetherNamedBase {
 
     function _second() internal {
         _stack();
+        if (_wrapped()) {
+            usd = new MockERC20("USD", "USD", 6);
+            Catalogue.release(factory, _kind(), 1, _zenv(), type(WrappedZetherToken).creationCode);
+        }
         prover2 = new ZetherSecondAuditorProver();
         _users();
         chloe = _user(X_C, address(0xC4));
@@ -59,17 +90,28 @@ abstract contract ZetherSecondAuditorFixture is ZetherNamedBase {
         _ids();
     }
 
-    /// Kind 2, auditor mode `m` (a key unless `NONE`), disclosure mode `d`, bit 32 this contract's; `alice` with `BAL` in `acc`.
+    function _public(NormalZetherToken t, address to, uint256 units) internal override {
+        if (!_wrapped()) return super._public(t, to, units);
+        usd.mint(address(this), units);
+        usd.approve(address(t), units);
+        WrappedToken(payable(address(t))).wrap(address(usd), units);
+        if (to != address(this)) t.transfer(to, units);
+        minted[address(t)] += units;
+    }
+
+    /// Of `_kind()`, auditor mode `m` (a key unless `NONE`), disclosure mode `d`, bit 32 this contract's; `alice` with `BAL` in
+    /// `acc`.
     function _token(uint8 m, uint8 d, uint256 minDecoy_) internal returns (NormalZetherToken t) {
         (aMode, dMode, minDecoy) = (m, d, minDecoy_);
         IFactoryToken.TokenConfig memory c = _cfg(m != 0, uint256(1) << 40);
+        if (_wrapped()) {
+            (c.features, c.roles.minter) = (1 << GovernanceBits.PAYABLE, 0);
+            c.legs = new IFactoryToken.Leg[](1);
+            c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
+        }
         if (m != 0) c.features |= uint256(1) << BIT;
         (c.admin, c.lockedFeatures) = (nid(address(this)), 0);
-        t = NormalZetherToken(
-            factory.createToken(
-                IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), keccak256(abi.encode(m, d, minDecoy_))
-            )
-        );
+        t = NormalZetherToken(factory.createToken(_kind(), 1, abi.encode(c), keccak256(abi.encode(m, d, minDecoy_))));
         uid = EnvKit.codeUidOf(address(t));
         if (m != 0) IGovernance(address(t)).grantRole(BIT, nid(address(this)), uid);
         _fund(t, alice, BAL);

@@ -13,7 +13,21 @@ _each9 = forge(_T9, "test_eachLeg_andWhatItBinds")
 _kinds9 = forge(_T9, "test_builtKinds_onAnEntryWithC")
 _taxed9 = forge(_T7, "test_disclosure_taxed")
 
+_form9 = forge(_T9, "test_formAndRecordByte_agree")
+
 TASKS["Z9"] = [
+    (
+        "the-form-from-the-records-byte",
+        _d9("bool taxed = c.form == 3;", "bool taxed = all.length > 16 && all[16] == 0x03;"),
+        _form9,
+        "did not revert as expected",
+    ),
+    (
+        "the-records-byte-not-read",
+        _d9("                || all[16] != (taxed ? bytes1(0x03) : bytes1(0x02))\n", ""),
+        _form9,
+        "did not revert as expected",
+    ),
     (
         "key-of-the-opening-not-held",
         _d9("        if (ZetherTypes.UA.unwrap(ZetherTypes.toUA(yc)) != l.secondAuditorUA) return false;\n", ""),

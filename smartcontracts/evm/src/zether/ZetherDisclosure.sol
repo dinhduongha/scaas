@@ -179,10 +179,10 @@ contract ZetherDisclosure is ITransferDisclosure {
         uint256 index
     ) private pure {
         if (all.length == 0) revert UnknownEntry(entryRef);
-        bool taxed = all.length > 16 && all[16] == 0x03;
+        bool taxed = c.form == 3; // the meta word's; the record's own byte must agree
         if (
             all.length != 17 + l.p * (taxed ? 5 * uint256(c.legs) + 1 : 6 * uint256(c.legs))
-                || (!taxed && all[16] != 0x02)
+                || all[16] != (taxed ? bytes1(0x03) : bytes1(0x02))
         ) revert RecordMalformed(entryRef);
         if (index >= c.legs) revert BadRecipientIndex(index);
         uint256 o = 17 + l.p * (!taxed ? 6 * index : index == 0 ? 0 : 5 * index + 1);

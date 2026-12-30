@@ -461,6 +461,13 @@ fn aud2_the_chains_cap() {
     // 1 % of the cap stays free: a cap equal to a row does not take it
     let exact = Some(16_400_670);
     assert_eq!(max_recipients_aud2(TransferMode::Bundle, false, exact), 13);
+    // the least cap whose 99 % holds that row, and one gas less
+    for (cap, m) in [(16_566_333, 14), (16_566_332, 13)] {
+        assert_eq!(
+            max_recipients_aud2(TransferMode::Bundle, false, Some(cap)),
+            m
+        );
+    }
     // what the build adds to a row counts: the relayer's signer and a decoy fee's legs
     let row = |more: u64| {
         let mut p = of(TransferMode::Bundle, true, 13, EIP_7825);

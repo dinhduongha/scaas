@@ -7,18 +7,7 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IZetherSecondAuditor} from "../../src/zether/IZetherSecondAuditor.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
-import {ZetherSecondAuditorFixture} from "./helpers/ZetherSecondAuditorFixture.sol";
-
-/// The signed overload alone, so `abi.encodeCall` can name it.
-interface ISecondSigned {
-    function mtxConfidentialTransferSecondAuditor(
-        MetaTxLib.UAEnvelope calldata e,
-        IZetherToken.ZetherMulti calldata t,
-        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a,
-        bytes calldata proof,
-        IUARegistry.UASig calldata auth
-    ) external returns (bytes32);
-}
+import {ISecondSigned, ZetherSecondAuditorFixture} from "./helpers/ZetherSecondAuditorFixture.sol";
 
 /// @notice SAU-0030 (plan Task Z6): the largest number of payees of a transfer with C per record mode, by `ZetherGasLimit.t.sol`'s
 ///         method: each call an isolated transaction, every account's first credit, an inner fee to `carol`, the longest record

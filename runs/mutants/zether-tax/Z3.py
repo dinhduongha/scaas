@@ -107,7 +107,7 @@ TASKS["Z3"] = [
         "transfer-gas-cap-applied",
         _gas,
         proofs("tax_build_ignores_gas_table"),
-        "per-transaction cap",
+        "per-transaction gas cap",
     ),
     ("transfer-gas-cap-applied-second", _gas, second("aud2_tax_roundtrip"), "GasCap {"),
     (

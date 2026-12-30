@@ -49,7 +49,7 @@ library ZetherWrappedLib {
         requireRegOfKind(kind, cfg.reg);
         WrappedLib.initToken(cfg, false, kind, valid, roleBits);
         // PWR-0011, the public creator only (`creatorId == pad(factory())`; `msg.sender` is the factory, which
-        // `initialize` checked): the Zether account kind before the pool is resolved, the pool after
+        // `initialize` checked): the Zether account kind here; the core checks the pool once module A resolved it
         bool pub = TokenStore.$().creator == msg.sender;
         if (pub && IUARegistry(registry).kindHome(UAKinds.ZETHER_BLS12381) == address(0)) {
             revert IZetherToken.PublicWrapNeedsKeyKind(UAKinds.ZETHER_BLS12381);
