@@ -11,8 +11,8 @@ blocks a merge stays as before: the affected steps (AGENTS.md "Cryptography": ka
 other streams. "Gate once on the final core tree" still holds (every later core change pulled forward first): the CI run on
 that tree is the gate; the local `scripts/capped pqz-core/gate.sh` stays usable as a fallback. A run's step table and URL are
 recorded in `runs/<date>-pqz-gate-<sets>-summary.txt`.
-**Status.** BUILT on branch `pqz-gate-ci`, UNAUDITED tooling; no CI run yet. Two jobs per set (part `a`: kat tbox sv ct ub
-diff; part `b`: fnv vectors ffi rust cargo xcheck fuzz), since one set's gate does not fit a hosted runner's 6 h; the parts
+**Status.** BUILT on branch `pqz-gate-ci`, UNAUDITED tooling; no CI run yet. Four jobs per set (part `a1`: kat tbox sv ct
+cth ub; `a2`: diff; `b1`: fnv vectors ffi ct-pool cargo xcheck; `b2`: rust fuzz fndsa-multi), since one set's gate does not fit a hosted runner's 6 h; the parts
 are selected through `gate.sh`'s own resume state, `gate.sh` and `resume.sh` unchanged ([pqz-core/README.md](../../pqz-core/README.md),
 "The full gate on CI").
 **Why.** A full gate takes hours per set on the owner's machine and holds its slots; the four sets at once compete with
