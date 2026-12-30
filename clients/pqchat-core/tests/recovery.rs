@@ -206,7 +206,7 @@ async fn a_tree_session_is_listed_as_one() {
     let tree = format!("0x{}", "ab".repeat(32));
     let far = format!("0x{}", "cd".repeat(32));
     for (id, home) in [(&tree, HOME), (&far, REPLICA)] {
-        let rec = json!({"creator": w.alice.ua, "nonce": "9", "homeChain": hex(&[7; 32]), "homeChatContract": home,
+        let rec = json!({"creator": w.alice.ua, "nonce": "9", "homeChain": uid(), "homeChatContract": home,
             "groupMode": "1", "pathRefreshBound": "20", "confirmTag": format!("0x{}", "00".repeat(32)), "admins": [w.alice.ua],
             "members": [], "wrapHashes": [], "sealedInfo": "0x"});
         w.net.answer(
@@ -229,7 +229,7 @@ async fn a_tree_session_is_listed_as_one() {
         );
     }
     // the home `far` names (REPLICA) serves a tree record of it naming HOME, with epochs: not its own home's record
-    let rec = json!({"creator": w.alice.ua, "nonce": "9", "homeChain": hex(&[7; 32]), "homeChatContract": HOME,
+    let rec = json!({"creator": w.alice.ua, "nonce": "9", "homeChain": uid(), "homeChatContract": HOME,
         "groupMode": "1", "pathRefreshBound": "20", "confirmTag": format!("0x{}", "00".repeat(32)), "admins": [w.alice.ua],
         "members": [], "wrapHashes": [], "sealedInfo": "0x"});
     let args = json!({ "sessionId": far });
