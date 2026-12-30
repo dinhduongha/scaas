@@ -538,8 +538,37 @@ def evm_unread(p):
 
 # Markdown a job reads (fndsa-precompile FP-15): the vendoring records of falcon-rs, pqz-ffi's path dependency, whose
 # core group the pqz job installs and checks; Aerie's, whose tables of allowed lock differences aerie_lock_check.py reads
-# (CTR-PQZ-0049, in the pqz job's fndsa512-multi step); matched before the Markdown rule
-MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"], "vendor/aerie-49b6c21.VENDORED.md": ["pqz"]}
+# (CTR-PQZ-0049, in the pqz job's fndsa512-multi step); the specs whose tables a component's test compares with its code (pull
+# request 233 changed one, ran the docs job alone and left the SDK's suite red in dev); matched before the Markdown rule
+_SPECS = "docs/superpowers/specs/"
+MD_READ = {
+    "vendor/falcon-rs-*.VENDORED.md": ["pqz"],
+    "vendor/aerie-49b6c21.VENDORED.md": ["pqz"],
+    f"{_SPECS}2026-11-30-pqz-anonymity-sdk.md": ["scaas-sdk"],
+    f"{_SPECS}2026-11-30-pqz-anonymity-contract.md": ["clientkeys"],
+    f"{_SPECS}2026-12-22-pqz-pool-taxed-payment.md": ["clientkeys"],
+    f"{_SPECS}2026-11-17-pqchat-core.md": ["pqchat-core"],
+}
+
+
+def docs_named():
+    """The files of docs/ a component's code names in a string, outside its comments."""
+    dirs = [
+        ":(glob)clients/**",
+        ":(glob)scaas-*/**",
+        "pqz-core",
+        "smartcontracts",
+        ":!*legacy/*",
+        ":!*.md",
+        ":!*.txt",
+        ":!*.json",
+    ]
+    cmd = ["git", "grep", "-hIE", r"docs/[A-Za-z0-9_./-]+\.md[\"'`]", "--", *dirs]
+    out = subprocess.run(
+        cmd, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), capture_output=True, text=True
+    )
+    lines = [ln for ln in out.stdout.splitlines() if not _COMMENT.match(ln)]
+    return {m for ln in lines for m in re.findall(r"""["'`/}](docs/[\w./-]+\.md)["'`]""", ln)}
 
 
 def readers(p):
@@ -1204,6 +1233,12 @@ if __name__ == "__main__":
         except ValueError:
             pass
     assert LANGS.enabled("# all off\n") == [] and LANGS.enabled("cpp # the C++ one\njs\n") == ["cpp", "js"]
+    # a spec a test reads starts that test's job; every such file is listed
+    named = docs_named()
+    assert len(named) >= 4 and named <= set(MD_READ), named - set(MD_READ)
+    for p, js in MD_READ.items():
+        if p.startswith("docs/"):
+            assert p in named and needed([p]) == {j: j == "docs" or j in js for j in JOBS}, p
     # VECTORS_READ: a vector subdirectory with known readers starts exactly those jobs; no other family, not the node
     on = lambda ps: {j for j, r in needed(ps).items() if r}
     fams = set(GROUPS["ci-full-contracts"]) - {"contract-evm-pins"}
