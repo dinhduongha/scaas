@@ -29,7 +29,7 @@ mod anvil_chain;
 #[path = "support/pty.rs"]
 mod pty;
 
-use anvil_chain::{anvil, cast, deploy, funded_holder, REPO};
+use anvil_chain::{anvil, chain_uid_at, deploy, funded_holder, REPO};
 use pqvault_core::records::{hex, unhex, Addr, MemberKey, Num, B32};
 use pqvault_core::{Instance, Mode, Passphrase, PqVault, VaultInfo, VaultState, FNDSA512};
 use pty::{contains, dirs, foreign_sequences, screen, Pty};
@@ -243,7 +243,7 @@ async fn vault_on_anvil() {
     let (registry, factory, instance) =
         (s("ua_registry"), s("token_factory"), s("pqvault_instance"));
     println!("\nSTEP 0 deploy: PqVault instance {instance}");
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let uid = chain_uid_at(rpc); // the derived word (NET-ALL-0022)
     let chain_profile = json!({"chain_profiles": [{"key": "anvil", "family": "Evm", "chain_id": 31337, "chain_uid": uid,
         "rpc": [{"url": rpc}], "finality": {"Depth": 0}, "tx_gas_cap": 16777216, "registry": registry,
         "factory": factory, "router": null, "max_valid_secs": null}]})

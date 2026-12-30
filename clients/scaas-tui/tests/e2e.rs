@@ -24,7 +24,7 @@ mod anvil_chain;
 #[path = "support/pty.rs"]
 mod pty;
 
-use anvil_chain::{anvil, cast, deploy, funded_holder, REPO};
+use anvil_chain::{anvil, cast, chain_uid_at, deploy, funded_holder, REPO};
 use pty::{contains, dirs, foreign_sequences, screen, Pty};
 use scaas_sdk::account::AddNative;
 use scaas_sdk::op::KeyRef;
@@ -132,8 +132,8 @@ async fn tui_pay_on_anvil() {
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
-    // the SDK e2e's chain profile: Depth(0) (anvil mines a block per transaction), its measured mtxPay row
+    let uid = chain_uid_at(rpc); // the derived word (NET-ALL-0022)
+                                 // the SDK e2e's chain profile: Depth(0) (anvil mines a block per transaction), its measured mtxPay row
     let gas = scaas_sdk::GasRows {
         base: vec![
             scaas_sdk::GasBase {
