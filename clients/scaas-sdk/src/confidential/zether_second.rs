@@ -199,6 +199,7 @@ impl RawSecond {
 }
 
 /// What a payment's form tells its payer of C.
+#[cfg_attr(not(feature = "zether-anon"), allow(dead_code))] // the pool's two
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Form {
     /// the payees of a transfer, the decoys among them

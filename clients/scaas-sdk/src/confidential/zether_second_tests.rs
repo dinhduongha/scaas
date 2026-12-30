@@ -3,8 +3,9 @@
 //! `zether_tax_tests.rs`: shown, built, landed in C's own mappings as `ZetherSecondAuditorLib` stores it, then read by C and by the
 //! payee. C is the account `LISTED`, of no part in the token. UNAUDITED.
 use super::super::super::zether_second::TransferForm;
-use super::super::super::zether_second_read::read as read_with;
+use super::super::super::zether_second_read::open_second as read_with;
 use super::super::super::*;
+use super::super::w32;
 use super::sent::asked;
 use super::*;
 use scaas_ua::facade::zether::ZetherKey;
@@ -199,7 +200,7 @@ fn land_second(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
         .unwrap();
     name_second(c, &r, who_, copy, legs.len(), if taxed { 3 } else { 1 });
     let origin = map_slot(&r, &add(&ROOT, 18));
-    let at = |field| map_slot(&r, &add(&ROOT, field));
+    let at = |n| map_slot(&r, &add(&ROOT, n));
     let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
     let ptr = {
         let mut p = [0xe7; 20];
@@ -781,7 +782,7 @@ async fn second_read_refuses_before_the_key() {
     assert_eq!(asked(c), good, "what opens shows to no node");
     let n = uses.load(SeqCst);
 
-    let at = |field| map_slot(&of, &add(&ROOT, field));
+    let at = |n| map_slot(&of, &add(&ROOT, n));
     let list = scaas_ua::keccak256(&map_slot(&ua(LISTED), &add(&ROOT, 29)));
     for (what, slot) in [
         ("no second auditor", at(26)),

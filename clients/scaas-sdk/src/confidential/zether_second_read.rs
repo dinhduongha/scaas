@@ -662,7 +662,7 @@ async fn with_key<T: Send + 'static>(
 }
 
 /// `open`: the key's read of the entry's words.
-pub(super) async fn read(
+pub(super) async fn open_second(
     sdk: &Sdk,
     r: &ZetherSecondAuditorReadRequest,
     open: impl FnOnce(&ZetherKey, &[u8]) -> Result<SecondAuditorRead, Error> + Send + 'static,
@@ -671,8 +671,8 @@ pub(super) async fn read(
     shown(a, place)
 }
 
-/// As [`read`], of the copy on one leg.
-pub(super) async fn disclose(
+/// As [`open_second`], of the copy on one leg.
+pub(super) async fn disclose_second(
     sdk: &Sdk,
     r: &ZetherSecondAuditorDisclosureRequest,
     open: impl FnOnce(&ZetherKey, &[u8]) -> Result<SecondAuditorDisclosure, Error> + Send + 'static,
@@ -733,7 +733,7 @@ impl super::Confidential {
     ) -> Result<ZetherSecondAuditorRead, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { read(&sdk, &r, ZetherKey::read_second_auditor).await })
+            .spawn(async move { open_second(&sdk, &r, ZetherKey::read_second_auditor).await })
             .await
     }
 
@@ -757,7 +757,9 @@ impl super::Confidential {
     ) -> Result<ZetherSecondAuditorDisclosure, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { disclose(&sdk, &r, ZetherKey::disclose_second_auditor).await })
+            .spawn(
+                async move { disclose_second(&sdk, &r, ZetherKey::disclose_second_auditor).await },
+            )
             .await
     }
 }
