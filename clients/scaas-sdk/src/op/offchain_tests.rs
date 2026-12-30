@@ -781,10 +781,20 @@ async fn a_verdict_of_another_thing_sends_nothing() {
             "{entry}: the control"
         );
         let body: Value = serde_json::from_str(&bodies(&t, 1).await[0]).unwrap();
+        let (id, row) = (&ids[own], state::row(&t.sdk, &op).await.unwrap());
+        assert_eq!(body["op"], row.op_json, "{entry}");
+        let v = &row.verdict.unwrap()["attached"]["pqzVerdict"];
+        assert_eq!(v["proofSystemId"], json!(id), "{entry}: its own id");
+        assert!(row.calldata.contains(&id[2..]), "{entry}: in its bytes");
+        // a burn's job leaves the id out, the node's to rebuild; a pool entry's names it
         let of = &body["op"]["args"];
-        let v = [&of["pqz_verdict"], &of["pqzVerdict"]["pqzVerdict"]];
-        let v = v.into_iter().find_map(|v| v["proofSystemId"].as_str());
-        assert_eq!(v, Some(ids[own].as_str()), "{entry}: sent under its own id");
+        match entry {
+            "mtxUnshield" => {
+                assert_eq!(of["pqz_verdict"]["validUntil"], v["validUntil"]);
+                assert!(of["pqz_verdict"].get("proofSystemId").is_none());
+            }
+            _ => assert_eq!(&of["pqzVerdict"]["pqzVerdict"], v, "{entry}"),
+        }
     }
 }
 
@@ -837,6 +847,22 @@ fn own_row(p: &mut ChainProfile, gas: u64) {
         }),
         ..tx
     });
+}
+
+/// A chain profile without any gas row: the gateways take every class once it is prepared, its quote says that it has no figure. What is
+/// refused before it is prepared is `availability_tests`' to hold.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_class_goes_by_the_gateways_without_a_gas_row() {
+    for entry in ALL {
+        let (t, shelf) = offchain_on(|p| p.gas = Default::default()).await;
+        let op = asked(&t, entry, 1_000_000).await;
+        let row = state::row(&t.sdk, &op).await.unwrap();
+        let quote = row.verdict.unwrap()["quote"].clone();
+        assert!(quote["gas"].is_null(), "{entry}: {quote}");
+        shelf.answers.store(true, SeqCst);
+        assert_eq!(t.sdk.op().resume().await.unwrap(), 1, "{entry}");
+        bodies(&t, 1).await;
+    }
 }
 
 /// A burn's own transaction is quoted by the path's row and the check of the verdict its verifier gives; without either there is no

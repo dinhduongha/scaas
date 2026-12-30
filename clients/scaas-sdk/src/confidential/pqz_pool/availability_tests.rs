@@ -174,6 +174,56 @@ fn offchain(verifier: super::super::price::Verifier, limit: u64) -> Fit {
     }
 }
 
+/// A chain profile without any gas row, on a token of either mode: what `prepare` holds back, whoever carries it, and what goes on to
+/// its quote, where a gateway asks no figure. Held back is a transaction that owes another one nobody can price, and a hidden exit.
+#[tokio::test(flavor = "multi_thread")]
+#[cfg(feature = "pqz-set-n2304-kmax4096")]
+async fn without_a_gas_row_only_what_owes_another_is_held_back() {
+    use super::super::ops::Tx as Of;
+    use super::super::price::Verifier;
+    use super::super::relay::Fees;
+    let w = World::owner(false).await;
+    let (c, ..) = evm(&w.sdk, "local").unwrap();
+    assert!(c.gas.base.is_empty() && c.gas.verify.is_empty() && c.gas_opt_in.is_empty());
+    let one = (w.sdk.as_ref(), &c);
+    let code = |r: Result<(), SdkError>| r.err().map_or("ok", |e| e.code());
+    let d = Some(false);
+    let checked = offchain(Verifier::Single(reached(&w, &[MLDSA65]).remove(0)), 1 << 27);
+    assert_eq!(checked.check(one).unwrap(), Check::Unquoted);
+    let plain = Fit {
+        side: None,
+        modes: Modes::default(),
+        known: Known::default(),
+        limit: 1 << 27,
+        anyone: false,
+        precompiled: vec![],
+    };
+    for f in [checked, plain] {
+        let (m, at) = (f.modes, f.modes.offchain);
+        for e in [
+            Entry::Withdraw { delivery: d },
+            Entry::WithdrawHidden { delivery: d },
+            Entry::StepA { delivery: d },
+            Entry::StepB,
+            Entry::Link,
+            Entry::DepositComplete,
+        ] {
+            assert_eq!(code(f.takes(one, &m, e, 0)), "ok", "{} {at}", e.name());
+        }
+        assert_eq!(code(f.exits(one, &m, false, None)), "ok", "{at}");
+        // a hidden exit; a hidden deposit, for its step 2; a first spend, for the step B or the link it owes
+        assert_eq!(code(f.exits(one, &m, true, None)), "GasUnquoted", "{at}");
+        let lean = w.sdk.lean("local");
+        let two = f.step_two(one.0, one.1, lean.as_deref(), &[], w.sdk.now());
+        assert_eq!(code(two.map(|_| ())), "GasUnquoted", "{at}");
+        for owed in [Of::StepB, Of::Link] {
+            let all = (&[owed][..], &Fees::default());
+            let r = f.owed(one, lean.as_deref(), w.sdk.now(), &m, all);
+            assert_eq!(code(r.map(|_| ())), "GasUnquoted", "{at}");
+        }
+    }
+}
+
 /// What a verdict adds to a taxed payment is what the registry's check of it costs: a single key's row, an `msig`'s own with its reached
 /// members', the dearest list; an EOA is the native reference in either.
 #[tokio::test(flavor = "multi_thread")]

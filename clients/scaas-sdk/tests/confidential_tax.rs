@@ -1919,6 +1919,79 @@ async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     assert_eq!(code(pay(&w, r).await), "PqzSetMismatch");
 }
 
+/// On an `OFFCHAIN` token too, a payment whose form has no row is refused nothing before its proof: the gateways take it, the holder's
+/// own transaction has no figure. With the form's row the check of the verdict must have its own, or nothing is built.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tax_payment_without_its_forms_row_goes_by_the_gateways() {
+    let on = |forms: bool, check: bool| async move {
+        let named = scaas_rpc::Class::Named;
+        let w = world_with(1, named, scaas_rpc::Policy::Failover, |p| {
+            // a byte costs nothing here; what a new slot costs is what a verdict's check is held to the limits with
+            let mut tx = tx_row();
+            tx.per_byte.as_mut().unwrap().gas = 0;
+            let standard = scaas_sdk::GasBase {
+                entry: "transaction.standard".into(),
+                per_item: Some(scaas_sdk::GasPerItem {
+                    item: "slots".into(),
+                    gas: 0,
+                    regular: None,
+                    measured_max: None,
+                }),
+                ..tx.clone()
+            };
+            p.gas.base = vec![tx, standard];
+            if forms {
+                let rows = form_rows(1_000_000, 1_000_000);
+                let path = |r: &scaas_sdk::GasBase| scaas_sdk::GasBase {
+                    variant: Some("path=offchain".into()),
+                    ..r.clone()
+                };
+                p.gas.base.extend(rows.iter().map(path));
+                p.gas.base.extend(rows);
+            }
+            p.gas.verify = vec![verify_row(0), verify_row(KIND)];
+            p.gas.verify.extend(check.then(|| verify_row(0x0108)));
+        })
+        .await;
+        let c = &w.nodes[0];
+        own_key_token(c);
+        own_key(c, 1, "B:", 250);
+        for i in [0, 2] {
+            set_scoped(c, &ua(i), i);
+        }
+        let (_w, k) = verifier_key(7);
+        name_verifier(c, 7);
+        verifier_read(c, &k);
+        let url = fake_chain::serve(c.clone()).await;
+        w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+        w
+    };
+    let ask = |w: &World| PqzTaxPayment {
+        accept_token_key_exposure: accepted(TOKEN),
+        ..w.pay("a")
+    };
+    for (forms, check, own) in [
+        (false, false, "GasUnquoted"),
+        (false, true, "GasUnquoted"),
+        (true, true, "Ok"),
+    ] {
+        let w = on(forms, check).await;
+        let p = pay(&w, ask(&w)).await.unwrap();
+        let payer = KeyRef::Native {
+            seed: w.seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        };
+        let path = SubmitPath::SelfRelay { payer };
+        let got = w.s.op().quote(p.clone(), path).await;
+        assert_eq!(code(got), own, "{forms} {check}");
+        let q = w.s.op().quote(p, SubmitPath::Gateway).await;
+        assert!(q.is_ok(), "{forms} {check}: {q:?}");
+    }
+    let w = on(true, false).await;
+    assert_eq!(code(pay(&w, ask(&w)).await), "GasUnquoted", "no check");
+}
+
 /// PTX-0015, PQP-0142: the taxed payment of a token with the sealed opening, of its own key and of the shared one: built from the scoped records
 /// under the holder's key there, an opening for the payee and one for the tax account in the job, asked at its request like any other.
 #[tokio::test(flavor = "multi_thread")]

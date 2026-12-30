@@ -53,6 +53,18 @@ TASKS["12"] = [
         _WORD,
     ),
     (
+        "taxed-check-asked-before-the-forms-row",
+        [
+            (
+                f"{SDK}/src/op/prepared.rs",
+                "        if sum.is_none() {\n            return self.quoted_over(None);\n        }\n",
+                "",
+            )
+        ],
+        sdk("a_tax_payment_without_its_forms_row_goes_by_the_gateways", "--test confidential_tax"),
+        "GasUnquoted",
+    ),
+    (
         "acceptance-not-in-the-taxed-review",
         [(f"{_C}/pqz_tax.rs", "    warnings.extend(opens.shown());\n", "")],
         sdk(_TAX, "--test confidential_tax"),

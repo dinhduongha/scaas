@@ -800,7 +800,7 @@ impl Reads {
     }
 
     /// `TxExceedsChainLimit` unless a taxed payment of form `f` fits the limits read ([`crate::tax::fit`]); its quote is then over
-    /// the same rows.
+    /// the same rows. No row of its form: nothing is refused here, whatever its verdict's check costs, and the quote has no figure.
     #[cfg(feature = "pqz")]
     pub(crate) fn tax_fits(
         &mut self,
@@ -809,11 +809,17 @@ impl Reads {
         f: &crate::tax::fit::TaxForm,
     ) -> Result<(), SdkError> {
         let l = self.limits(sdk, chain_profile)?;
+        let (rows, opt_in) = (&chain_profile.gas, &chain_profile.gas_opt_in);
+        let entry = crate::tax::fit::ENTRY;
+        let sum = crate::tax::fit::execution(rows, opt_in, &sdk.gas_tables, entry, f)?;
+        if sum.is_none() {
+            return self.quoted_over(None);
+        }
         let t = crate::tax::fit::Tables {
-            entry: crate::tax::fit::ENTRY,
+            entry,
             calldata: crate::tax::fit::TaxForm::calldata,
-            rows: &chain_profile.gas,
-            opt_in: &chain_profile.gas_opt_in,
+            rows,
+            opt_in,
             registry: chain_profile.registry.as_deref(),
             tables: &sdk.gas_tables,
             precompiled: &l.precompiled,
@@ -824,9 +830,7 @@ impl Reads {
             },
         };
         crate::tax::fit::fits(&t, f, l.regular, l.block)?;
-        self.quoted_over(crate::tax::fit::execution(
-            t.rows, t.opt_in, t.tables, t.entry, f,
-        )?)
+        self.quoted_over(sum)
     }
 
     /// The quote over `sum` in place of one base row ([`super::gas::OpGas::sum`]).
