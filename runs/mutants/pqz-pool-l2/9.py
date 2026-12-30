@@ -91,8 +91,8 @@ MUTANTS = [
     # beyond the plan's list: op 1's verdict must keep the token's own id (PQP-0061's other direction)
     m(
         "op1-verdict-any-id",
-        "requireVerdict(sh, ph, pqzVerdict, $().psid, o.registry, o.domainSeparator);",
-        "requireVerdict(sh, ph, pqzVerdict, pqzVerdict.pqzVerdict.proofSystemId, o.registry, o.domainSeparator);",
+        "requireVerdict(sh, o.proofHash, pqzVerdict, $().psid, o.registry, o.domainSeparator);",
+        "requireVerdict(sh, o.proofHash, pqzVerdict, pqzVerdict.pqzVerdict.proofSystemId, o.registry, o.domainSeparator);",
         "test_op1Verdict_withPoolId_reverts",
         CORE,
     ),
