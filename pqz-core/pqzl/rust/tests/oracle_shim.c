@@ -521,6 +521,24 @@ int pqz_shim_autostable(const uint8_t seed[32], uint32_t dom, int64_t bnd, unsig
 
 /* testkit::params_words: relation i's lnp_tbox_params_t as the C compiler laid out the generated header (every field,
    pointers followed; ints as nlimbs, neg, limbs), in testkit's relation order; -1 past the last relation */
+#include "pqz_aud2m10_params.h"
+#include "pqz_aud2m11_params.h"
+#include "pqz_aud2m20_params.h"
+#include "pqz_aud2m21_params.h"
+#include "pqz_aud2m40_params.h"
+#include "pqz_aud2m41_params.h"
+#include "pqz_aud2m80_params.h"
+#include "pqz_aud2m81_params.h"
+#include "pqz_aud2s0_params.h"
+#include "pqz_aud2s1_params.h"
+#include "pqz_aud2t000_params.h"
+#include "pqz_aud2t001_params.h"
+#include "pqz_aud2t010_params.h"
+#include "pqz_aud2t011_params.h"
+#include "pqz_aud2t100_params.h"
+#include "pqz_aud2t101_params.h"
+#include "pqz_aud2t110_params.h"
+#include "pqz_aud2t111_params.h"
 #include "pqz_burn_params.h"
 #include "pqz_dr_params.h"
 #include "pqz_ds_params.h"
@@ -599,12 +617,15 @@ static void params_abdlop(uint64_t **o, abdlop_params_srcptr a) {
 }
 
 static const lnp_tbox_params_struct *const P[] = {
-    pqz_reg,    pqz_tx,     pqz_tx0,    pqz_burn,   pqz_ds,     pqz_dr,     pqz_txs,    pqz_txs0,
-    pqz_tax000, pqz_tax001, pqz_tax010, pqz_tax011, pqz_tax100, pqz_tax101, pqz_tax110, pqz_tax111,
-    pqz_txm2,   pqz_txm4,   pqz_txm8,   pqz_txm20,  pqz_txm40,  pqz_txm80,
+    pqz_reg,      pqz_tx,       pqz_tx0,      pqz_burn,     pqz_ds,       pqz_dr,       pqz_txs,      pqz_txs0,
+    pqz_tax000,   pqz_tax001,   pqz_tax010,   pqz_tax011,   pqz_tax100,   pqz_tax101,   pqz_tax110,   pqz_tax111,
+    pqz_txm2,     pqz_txm4,     pqz_txm8,     pqz_txm20,    pqz_txm40,    pqz_txm80,
 #ifdef PQZ_TXM_OVERSIZE
-    pqz_txm16,  pqz_txm160,
+    pqz_txm16,    pqz_txm160,
 #endif
+    pqz_aud2m10,  pqz_aud2m11,  pqz_aud2m20,  pqz_aud2m21,  pqz_aud2m40,  pqz_aud2m41,  pqz_aud2m80,  pqz_aud2m81,
+    pqz_aud2s0,   pqz_aud2s1,   pqz_aud2t000, pqz_aud2t001, pqz_aud2t010, pqz_aud2t011, pqz_aud2t100, pqz_aud2t101,
+    pqz_aud2t110, pqz_aud2t111,
 };
 #define NP (sizeof P / sizeof P[0])
 
