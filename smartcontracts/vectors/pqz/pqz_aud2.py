@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """pqz_kat.py's checks of the payments with the second auditor (spec 2026-12-27-second-auditor; UNAUDITED): the files
 proof_pqzl_aud2.json, negative_aud2.json and opening_aud2.json, rebuilt from the rows' seeds. `K` is the pqz_kat module (its set,
-arithmetic and helpers), given by install(). As there: proof validity, the KEM and AES-256-GCM are the generator's."""
+arithmetic and helpers), given by install(). As there, proof validity is the generator's; the openings are not: the KEM
+(CTR-UA-0032 scheme 1: ML-KEM-1024 and X25519) and AES-256-GCM are written out below, for these checks alone."""
 
 import hashlib
 import hmac
@@ -358,17 +359,213 @@ def check_negative(j, d):
     return bad
 
 
+# --- the openings' KEM and AES-256-GCM (FIPS 203, RFC 7748, FIPS 197, SP 800-38D), from the standards: test code, no constant time
+
+
+def _brv(i):
+    return int(f"{i:07b}"[::-1], 2)
+
+
+KQ = 3329
+ZETA = [pow(17, _brv(i), KQ) for i in range(128)]
+GAMMA = [pow(17, 2 * _brv(i) + 1, KQ) for i in range(128)]
+
+
+def ntt(f, inverse=False):
+    f = list(f)
+    ls = [128, 64, 32, 16, 8, 4, 2]
+    i = 127 if inverse else 1
+    for n in ls[::-1] if inverse else ls:
+        for a in range(0, 256, 2 * n):
+            z, i = ZETA[i], i + (-1 if inverse else 1)
+            for j in range(a, a + n):
+                x, y = f[j], f[j + n]
+                f[j], f[j + n] = ((x + y) % KQ, z * (y - x) % KQ) if inverse else ((x + z * y) % KQ, (x - z * y) % KQ)
+    return [x * 3303 % KQ for x in f] if inverse else f
+
+
+def dot(xs, ys):
+    """the sum of the products of two vectors in the NTT domain"""
+    h = [0] * 256
+    for f, g in zip(xs, ys):
+        for i in range(128):
+            a, b, c, d = f[2 * i], f[2 * i + 1], g[2 * i], g[2 * i + 1]
+            h[2 * i] += a * c + b * d * GAMMA[i]
+            h[2 * i + 1] += a * d + b * c
+    return [x % KQ for x in h]
+
+
+def add(*fs):
+    return [sum(x) % KQ for x in zip(*fs)]
+
+
+def bits(b, d):
+    v = int.from_bytes(b, "little")
+    return [v >> d * i & (1 << d) - 1 for i in range(8 * len(b) // d)]
+
+
+def pack(f, d):
+    return sum(x << d * i for i, x in enumerate(f)).to_bytes(32 * d, "little")
+
+
+def compress(f, d):
+    return pack([((x << d) + KQ // 2) // KQ % (1 << d) for x in f], d)
+
+
+def sample_ntt(seed):
+    b, f = hashlib.shake_128(seed).digest(1344), []
+    for x in bits(b, 12):
+        if x < KQ and len(f) < 256:
+            f.append(x)
+    assert len(f) == 256
+    return f
+
+
+def cbd2(seed, n):
+    b = bits(hashlib.shake_256(seed + bytes([n])).digest(128), 1)
+    return [(b[4 * i] + b[4 * i + 1] - b[4 * i + 2] - b[4 * i + 3]) % KQ for i in range(256)]
+
+
+def mlkem_ek(d):
+    """ML-KEM-1024.KeyGen_internal's encapsulation key: (the bytes, t in the NTT domain, rho)"""
+    g = hashlib.sha3_512(d + bytes([4])).digest()
+    rho, sig = g[:32], g[32:]
+    s = [ntt(cbd2(sig, i)) for i in range(4)]
+    a = [[sample_ntt(rho + bytes([j, i])) for j in range(4)] for i in range(4)]
+    t = [add(dot(a[i], s), ntt(cbd2(sig, 4 + i))) for i in range(4)]
+    return b"".join(pack(x, 12) for x in t) + rho, t, a
+
+
+def mlkem_encaps(key, m):
+    ek, t, a = key
+    g = hashlib.sha3_512(m + hashlib.sha3_256(ek).digest()).digest()
+    y = [ntt(cbd2(g[32:], i)) for i in range(4)]
+    u = [add(ntt(dot([a[j][i] for j in range(4)], y), True), cbd2(g[32:], 4 + i)) for i in range(4)]
+    v = add(ntt(dot(t, y), True), cbd2(g[32:], 8), [x * 1665 for x in bits(m, 1)])
+    return b"".join(compress(x, 11) for x in u) + compress(v, 5), g[:32]
+
+
+def x25519(k, u):
+    p, k = 2**255 - 19, int.from_bytes(k, "little") & ~7 & (1 << 255) - 1 | 1 << 254
+    x1 = int.from_bytes(u, "little") % (1 << 255)
+    x2, z2, x3, z3 = 1, 0, x1, 1
+    for i in range(254, -1, -1):
+        b = k >> i & 1
+        if b:
+            x2, z2, x3, z3 = x3, z3, x2, z2
+        s, d = (x2 + z2) ** 2 % p, (x2 - z2) ** 2 % p
+        da, cb = (x3 - z3) * (x2 + z2) % p, (x3 + z3) * (x2 - z2) % p
+        x3, z3 = (da + cb) ** 2 % p, x1 * (da - cb) ** 2 % p
+        x2, z2 = s * d % p, (s - d) * (s + 121665 * (s - d)) % p
+        if b:
+            x2, z2, x3, z3 = x3, z3, x2, z2
+    return (x2 * pow(z2, p - 2, p) % p).to_bytes(32, "little")
+
+
+def _sbox():
+    """the inverse in GF(2^8), then the affine map: 3 generates the field, 0xF6 is its inverse"""
+    s, p, q = [0x63] * 256, 1, 1
+    while True:
+        p = p ^ p << 1 & 255 ^ (0x1B if p & 128 else 0)
+        for n in (1, 2, 4):
+            q = (q ^ q << n) & 255
+        q ^= 9 if q & 128 else 0
+        s[p] = 0x63 ^ q ^ (q * 0x101 >> 7 ^ q * 0x101 >> 6 ^ q * 0x101 >> 5 ^ q * 0x101 >> 4) & 255
+        if p == 1:
+            return bytes(s)
+
+
+SBOX = _sbox()
+
+
+def aes256(key):
+    """the block cipher under `key`"""
+    w, rc = [key[4 * i : 4 * i + 4] for i in range(8)], 1
+    for i in range(8, 60):
+        t = w[-1]
+        if i % 8 == 0:
+            t = bytes(SBOX[x] ^ (rc if n == 0 else 0) for n, x in enumerate(t[1:] + t[:1]))
+            rc <<= 1
+        elif i % 8 == 4:
+            t = t.translate(SBOX)
+        w.append(xor(w[-8], t))
+    ks = [b"".join(w[4 * i : 4 * i + 4]) for i in range(15)]
+    two = lambda x: x << 1 & 255 ^ (0x1B if x & 128 else 0)
+
+    def block(b):
+        b = xor(b, ks[0])
+        for i in range(1, 15):
+            b = bytes(SBOX[b[(n + 4 * (n % 4)) % 16]] for n in range(16))
+            if i < 14:
+                c = [b[n : n + 4] for n in range(0, 16, 4)]
+                b = bytes(
+                    two(x[n]) ^ two(y := x[(n + 1) % 4]) ^ y ^ x[(n + 2) % 4] ^ x[(n + 3) % 4]
+                    for x in c
+                    for n in range(4)
+                )
+            b = xor(b, ks[i])
+        return b
+
+    return block
+
+
+def xor(a, b):
+    return bytes(x ^ y for x, y in zip(a, b))
+
+
+def gcm(key, pt, aad):
+    """AES-256-GCM's ciphertext and tag, the nonce of 96 zero bits"""
+    e = aes256(key)
+    h = int.from_bytes(e(bytes(16)), "big")
+    ctr = lambda i: e(bytes(12) + i.to_bytes(4, "big"))
+    ct = b"".join(xor(pt[i : i + 16], ctr(2 + i // 16)) for i in range(0, len(pt), 16))
+    pad = lambda x: x + bytes(-len(x) % 16)
+    y, data = 0, pad(aad) + pad(ct) + (8 * len(aad)).to_bytes(8, "big") + (8 * len(ct)).to_bytes(8, "big")
+    for i in range(0, len(data), 16):
+        x, v, y = y ^ int.from_bytes(data[i : i + 16], "big"), h, 0
+        for n in range(127, -1, -1):
+            y ^= v if x >> n & 1 else 0
+            v = v >> 1 ^ (0xE1 << 120 if v & 1 else 0)
+    return ct + xor(y.to_bytes(16, "big"), ctr(1))
+
+
+KEMS = {}
+
+
+def kem_key(seed):
+    """the opening KEM key of a 96-byte seed: (its ML-KEM part, its X25519 key, keccak256(kemPk))"""
+    if seed not in KEMS:
+        m, x = mlkem_ek(seed[:32]), x25519(seed[64:], (9).to_bytes(32, "little"))
+        KEMS[seed] = m, x, K.kec(b"\1" + m[0] + x)
+    return KEMS[seed]
+
+
+def seal(seed, coins, info, pt, aad):
+    """one opening: mlkemCt || E || AES-256-GCM(pt)"""
+    m, pk, _ = kem_key(seed)
+    ct, ss = mlkem_encaps(m, coins[:32])
+    e = x25519(coins[32:], (9).to_bytes(32, "little"))
+    ss = hashlib.sha3_256(ss + x25519(coins[32:], pk) + e + pk + b"scaas.kem.1").digest()
+    return ct + e + gcm(hkdf(ss, info), pt, aad)
+
+
+def hkdf(ikm, info):
+    return K.hkdf_expand(hmac.new(bytes(32), ikm, hashlib.sha256).digest(), info, 32)
+
+
 UAS = [bytes([x]) * 32 for x in (0x11, 0x22, 0x33, 0xA0, 0xC0)]
 CHAIN, TOKEN = b"\xc1" * 32, b"\x70" * 20
 
 
 def check_seal(bad, at, x, label, seed, named, ua, u, vs):
+    K.cmp(bad, f"{at} kemPk", x["kemPk_keccak"], kem_key(hexd(x["openKemSeed"]))[2].hex())
     cn = K.shake256(label + b"-COINS-V1" + seed + named + hexd(x["kemPk_keccak"]), 64)
     K.cmp(bad, f"{at} coins", x["coins"], cn.hex())
     K.cmp(bad, f"{at} kek_info", x["kek_info"], (label + b"-KEK-V1" + named).hex())
     h = K.kec(K.pack_stored(u) + b"".join(K.pack_stored(v) for v in vs))
     K.cmp(bad, f"{at} aad", x["aad"], (CHAIN + TOKEN + ua + x["keyVersion"].to_bytes(8, "big") + h).hex())
-    K.cmp(bad, f"{at} length", len(x["opening"]), 2 * 1648)
+    own = seal(hexd(x["openKemSeed"]), cn, label + b"-KEK-V1" + named, seed, hexd(x["aad"]))
+    K.cmp(bad, f"{at} opening", x["opening"], own.hex())
 
 
 def read_outcomes(good, of, a):
@@ -432,23 +629,23 @@ def check_reads(bad, rows, entries):
         K.cmp(bad, f"{at} opening given", "opening" in r, k is not None)
         if k is None or "opening" not in r:
             continue
-        # the KEM and AES-256-GCM are the generator's: a flipped bit, or the honest opening but for the tag over the other aad
-        x, y = hexd(r["opening"]), hexd(honest)
-        K.cmp(bad, f"{at} opening length", len(x), len(y))
-        if vs is None:
-            diff = int.from_bytes(x, "big") ^ int.from_bytes(y, "big")
-            K.cmp(bad, f"{at} opening", diff.bit_count(), 1)
-        else:
-            K.cmp(bad, f"{at} opening", (x[:-16], x[-16:] != y[-16:]), (y[:-16], True))
+        if vs is None:  # a flipped bit
+            diff = int.from_bytes(hexd(r["opening"]), "big") ^ int.from_bytes(hexd(honest["opening"]), "big")
+            same = len(r["opening"]) == len(honest["opening"])
+            K.cmp(bad, f"{at} opening", (same, diff.bit_count()), (True, 1))
+        else:  # that reader's honest opening over the changed aad
+            how = [hexd(honest[x]) for x in ("openKemSeed", "coins", "kek_info")]
+            K.cmp(bad, f"{at} opening", r["opening"], seal(*how, honest["seed"], hexd(new["aad"])).hex())
 
 
 def check_opening(j, d):
     bad, entries = [], []
+    K.cmp(bad, "file", j["file"], OPENING)
 
     def entry(of, a, names, amounts, rebuild, openings, uas):
         """for check_reads"""
         head = lambda x, ua: CHAIN + TOKEN + hexd(ua) + x["keyVersion"].to_bytes(8, "big")
-        sealed = {k: x["opening"] for k, x in zip(names, openings)}
+        sealed = dict(zip(names, openings))
         heads = {k: head(x, ua) for k, x, ua in zip(names, openings, uas)}
         entries.append((of, a, names, amounts, rebuild, sealed, heads))
 
@@ -493,7 +690,7 @@ def check_opening(j, d):
             return e["us"][0], {k: [v] for k, v in zip(keys, e["vs"] + e["v_as"] + e["v_cs"])}
 
         names = {"t": (0, None)} | ({"a": (1, None)} if a else {}) | {"c": (2, None)}
-        entry(f"leg A{a}", a, names, [r["amount"]], rebuild, r["openings"], uas)
+        entry(f"leg A{a}", a, names, [r["amount"]], rebuild, [x | {"seed": e["seeds"][0]} for x in r["openings"]], uas)
     K.cmp(bad, "legs", len(j["legs"]), 2)
 
     cases = []
@@ -501,6 +698,10 @@ def check_opening(j, d):
         at, pool = r["case"], "seed_pay" in r
         m, a, uas = len(r["leg_keys"]), int("auditorUA" in r), [hexd(x) for x in r["uas"]]
         cases.append((pool, m == 3, bool(a)))
+        K.cmp(bad, f"{at} case", at, f"{'pool ' if pool else ''}S1F{m - 2}A{a}")
+        # what no figure of the row holds: the payer is that of `legs`, the spent note that of `payout_seeds`
+        same, like = (("nullifier", "salt"), j["payout_seeds"]) if pool else (("pk_f", "new_balance"), j["legs"])
+        K.cmp(bad, f"{at} {same}", [r[k] for k in same], [like[0][k] for k in same])
         pks = [K.key(x)[0] for x in r["leg_keys"]]
         f = (OP_TAXED, 1, m - 2, a, m)
         build = lambda amounts, r=r, f=f, uas=uas, pks=pks, a=a, pool=pool: encrypt(
@@ -543,11 +744,22 @@ def check_opening(j, d):
 
             names = {"t": (0, 0), "x": (0, 1)} | ({"a": (1, 1)} if a else {}) | {"c": (2, 1)}
             ua4 = r["uas"][:2] + ([r["auditorUA"]] if a else []) + [r["secondAuditorUA"]]
-            entry(at, a, names, r["amounts"], rebuild, r["openings"], ua4)
+            first = [x | {"seed": e["seeds"][0]} for x in r["openings"][: len(names)]]
+            entry(at, a, names, r["amounts"], rebuild, first, ua4)
         meta = hexd(r["payNo"]) + bytes(64) + K.word(128) + bytes(32)  # payNo, save, schema, an empty body
         pid = K.keccak256(b"scaas.pay.meta.v3" + hexd(r["payId_salt"]) + K.keccak256(meta))
         K.cmp(bad, f"{at} payId", r["payId"], pid.hex())
-        K.cmp(bad, f"{at} sealed_ref length", len(r["sealed_ref"]), 160)
+        ctx = (
+            CHAIN
+            + TOKEN
+            + uas[0]
+            + uas[1]
+            + (hexd(r["auditorUA"]) if a else bytes(32))
+            + hexd(r["secondAuditorUA"])
+            + pid
+        )
+        kek = hkdf(e["seeds"][0], b"SCAAS-PQZ-TAX-AUD2-PAYREF-V1" + ctx)
+        K.cmp(bad, f"{at} sealed_ref", r["sealed_ref"], gcm(kek, hexd(r["payId_salt"] + r["payNo"]), ctx).hex())
     want = [
         (p, *x) for p in [False, True][: 1 + K.pool_mods()[0].has_pool(K.SET)] for x in ((True, True), (False, False))
     ]
@@ -555,9 +767,17 @@ def check_opening(j, d):
     check_reads(bad, j["reads"], entries)
 
     # the payout's parent seeds (SAU-0026, SAU-0028)
-    seen = []
+    seen, kem = [], {}  # each party's KEM key, from the openings' seeds
+    for r in j["legs"] + j["taxed"]:
+        own = {0: r["uas"] if "uas" in r else [r["toUA"]], 1: [r.get("auditorUA")], 2: [r["secondAuditorUA"]]}
+        for x in r["openings"]:
+            kem[own[x["role"]][x["leg"] if x["role"] == 0 and "leg" in x else 0]] = kem_key(hexd(x["openKemSeed"]))[
+                2
+            ].hex()
     for i, r in enumerate(j["payout_seeds"]):
         aud, c = r.get("auditor"), r["secondAuditor"]
+        for p in [*r["legs"], *([aud] if aud else []), c]:
+            K.cmp(bad, f"payout seeds {i} kemPk of {p['ua'][:4]}", p["kemPk_keccak"], kem.get(p["ua"]))
         seen.append((r["opening"], len(r["legs"]) - 2, int(aud is not None)))
         key = lambda p: K.kec(K.key(p["key"])[0]) + p["keyVersion"].to_bytes(8, "big")
         ka = key(aud) if aud else K.keccak256(b"") + bytes(8)
