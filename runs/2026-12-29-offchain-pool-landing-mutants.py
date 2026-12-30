@@ -24,14 +24,14 @@ def svc(target, test):
     return f"CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path {SVC}/Cargo.toml --test {target} {test}"
 
 
-def sdk(test, target="--lib"):
+def sdk(test, target="--lib", more=""):
     """One test of the SDK, its own or of the file `target`, in a lean set of features. A file of tests proves as a wallet does, with
-    none of `vectors`' fixed words, under which its proofs are refused."""
+    none of `vectors`' fixed words, under which its proofs are refused; `more`: features beside the set."""
     vectors = ",vectors" if target == "--lib" else ""
     return (
         "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=256 scripts/capped cargo test --locked -j1"
         f" --manifest-path {SDK}/Cargo.toml --no-default-features"
-        f" --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,file-store{vectors}"
+        f" --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,file-store{vectors}{more}"
         f" {target} -- {test}"
     )
 

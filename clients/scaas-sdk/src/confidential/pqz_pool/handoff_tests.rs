@@ -655,9 +655,9 @@ async fn a_handed_step_two_is_shown_before_it_is_signed() {
             "signed over another review's {k}: {e}"
         );
     }
-    let public = |r: PqzAnonScanRequest, shown: &PqzAnonRequestReview| {
+    let public = async |r: PqzAnonScanRequest, shown: &PqzAnonRequestReview| {
         let c = w.sdk.confidential();
-        c.pqz_anon_request_auth(r, h.clone(), shown.clone())
+        c.pqz_anon_request_auth(r, h.clone(), shown.clone()).await
     };
     let mut elsewhere = w.r.clone();
     elsewhere.token = format!("0x{}", "13".repeat(20));
@@ -702,10 +702,10 @@ async fn a_handed_step_two_is_shown_before_it_is_signed() {
 #[test]
 fn the_times_shown_stand_or_are_refused() {
     let head = 1_800_000_000;
-    let signer = |request, valid| {
+    let signer = |asks, valid| {
         vec![PqzAnonAskedSigner {
             ua: hex(&VERIFIER),
-            request_max_secs: request,
+            request_max_secs: asks,
             valid_max_secs: valid,
         }]
     };

@@ -8,8 +8,9 @@ _CALLS = (
     "cd clients/ua-rs && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features pqz,pqz-set-n2304-kmax4096,vectors"
     " --test pqz3k handle::pool::an_opening_tokens_holder_calls"
 )
-_DEBITS = sdk("an_opening_tokens_holder_reads_and_debits", "--test confidential_pqz")
-_MARKS = sdk("a_failing_credit_ends_the_sum_until_the_holder_marks_it", "--test confidential_pqz")
+_HOOKS = ",user-profile,test-hooks"
+_DEBITS = sdk("an_opening_tokens_holder_reads_and_debits", "--test confidential_pqz", _HOOKS)
+_MARKS = sdk("a_failing_credit_ends_the_sum_until_the_holder_marks_it", "--test confidential_pqz", _HOOKS)
 
 TASKS["13"] = [
     (

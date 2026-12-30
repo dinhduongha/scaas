@@ -150,7 +150,7 @@ pub use pqz_pool::viewkey::{
 #[cfg(any(feature = "pqz", feature = "zether"))]
 mod invoice_carrier;
 #[cfg(feature = "pqz")]
-mod pqz_audit;
+pub(crate) mod pqz_audit;
 #[cfg(feature = "pqz")]
 mod pqz_tax;
 #[cfg(feature = "pqz")]

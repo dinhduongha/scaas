@@ -116,7 +116,6 @@ pub struct PqzScopedKeyRegistration {
 
 struct Parts {
     signer: KeyRef,
-    kind: u16,
     scope: Address,
     version: u64,
     key: PqzKeyHandle,
@@ -138,6 +137,7 @@ pub struct PqzScopedKeyReview {
 }
 
 /// The registry's words of one scoped version at one block.
+#[derive(Clone, PartialEq)]
 struct At {
     number: u64,
     latest: u64,
@@ -275,7 +275,6 @@ async fn reviewed(
     let last = r.valid_until_block;
     let p = Parts {
         signer: r.signer.clone(),
-        kind,
         scope,
         version,
         key,

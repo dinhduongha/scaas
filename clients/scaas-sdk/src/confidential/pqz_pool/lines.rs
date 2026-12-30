@@ -24,7 +24,7 @@ use crate::op::KeyRef;
 use crate::text::hex;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
-use scaas_ua::facade::pqz::{MainBlob, StoredEnvelope, PQZL_SPLIT_ID};
+use scaas_ua::facade::pqz::{MainBlob, StoredEnvelope};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_pool::{
     pqz_key_hash, PqzPoolHandles, PqzPoolIdentity as Id, PqzPoolTaxAt, PqzPoolTaxKey, PqzPoolToken,

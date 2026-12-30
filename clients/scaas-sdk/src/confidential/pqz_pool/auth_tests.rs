@@ -280,8 +280,8 @@ async fn a_handed_payout_is_shown_before_it_is_signed() {
         assert_eq!(terms[k], *v, "{k}");
     }
     let parties = json!({"relayer": hex(&p.from), "recipient": hex(&p.to)});
-    let request = json!({"subject": hex(&p.to)});
-    let line = super::super::learns::line(&h.entry, &parties, &request, false).unwrap();
+    let asked = json!({"subject": hex(&p.to)});
+    let line = super::super::learns::line(&h.entry, &parties, &asked, false).unwrap();
     let said = r
         .learns
         .strip_prefix(&line)

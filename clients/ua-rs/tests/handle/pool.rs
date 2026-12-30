@@ -825,12 +825,10 @@ fn an_opening_tokens_holder_calls() {
         far["token"] = json!(hx(&T2));
         assert!(call("balance", &json!({"account": far})).is_err() || c.modes == SHARED);
         let mut old = a.clone();
-        old["keyVersions"] = json!(word(0, &1u64.to_be_bytes()));
-        assert!(
-            pay(&old, 1).is_err(),
-            "{}: a stale version pays no one",
-            c.name
-        );
+        // `latest` and `current` both 1
+        old["keyVersions"] = json!(word(0, &[1u64.to_be_bytes(), 1u64.to_be_bytes()].concat()));
+        let got = pay(&old, 1);
+        assert_eq!(got, Err(Error::Argument), "{}: a stale version", c.name);
         assert_eq!(uses()[1], before, "nothing proved");
     }
 }
