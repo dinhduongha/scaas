@@ -2,6 +2,8 @@
 pragma solidity ^0.8.24;
 
 import {IFactoryToken} from "../factory/IFactoryToken.sol";
+import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
+import {SaltedEIP712Core} from "../common/SaltedEIP712.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {IUALedger} from "../metatx/IUALedger.sol";
@@ -152,6 +154,18 @@ library PqzCore {
         /// @dev PFS-0031: verifier epoch → the verifier UA of that epoch, written by the creation of an `OFFCHAIN` token and by each
         ///      transfer; 0 for a revoked epoch.
         mapping(uint32 => bytes32) verifierUAs;
+        // a payment with a second auditor C (SAU-0034, SAU-0038; `PqzSecondAuditorStore`): every map its own, no built one is written
+        // but the state's auditor's record of the entry
+        mapping(bytes32 => bytes32) entrySecondAuditor;
+        mapping(bytes32 => uint256) entrySecondAuditorMeta;
+        /// @dev The payment reference's commitment of a transfer or a pool payout, never written for 0.
+        mapping(bytes32 => bytes32) entrySecondAuditorPayId;
+        /// @dev C → the `ref` of every payment that named it, in landing order; never trimmed.
+        mapping(bytes32 => bytes32[]) secondAuditorEntries;
+        mapping(bytes32 => EntryPtr) secondAuditorPtrs;
+        mapping(bytes32 => bytes) secondAuditorMemos;
+        /// @dev A taxed payment's record, by `ref` (its twin's is by blob); `other` the fee blob or the second group's.
+        mapping(bytes32 => TaxedBlob) secondAuditorTaxedBlobs;
     }
 
     /// @notice One word: the op blob, and for a taxed payment from a balance (op 16) the versions of the words it was proven
@@ -217,6 +231,7 @@ library PqzCore {
     uint8 internal constant PART_FEE_SHARED = 8;
     uint8 internal constant PART_SHARED = 16;
     uint8 internal constant PART_CHECK = 5; // a shift
+    uint8 internal constant PART_SPLIT = 128; // SAU-0038, set by a payment with C only: `other` is the second group
 
     /// @dev PFS-0015, one word: a verifier fee, and the block and the time from which it is in force.
     struct VerifierFeeRow {
@@ -245,6 +260,13 @@ library PqzCore {
         bytes32 recipient; // a padded address or a derived UA (UA-5c)
         ZetherTypes.TransferMode mode;
         bytes32 domainSeparator; // the token's EIP-712 domain: `PqzAuth` is typed under it (TS-D19)
+    }
+
+    /// @dev What a statement view of a linked library needs of `PqzLayer._envOf`: no domain, which no statement reads.
+    function viewEnv(bytes32 binding) internal view returns (Env memory e) {
+        ChainEnvCode.Head memory h = ChainEnvCode.head();
+        if (h.chainUid == 0) revert SaltedEIP712Core.ChainUidZero();
+        (e.registry, e.chainUid, e.binding) = (h.registry, h.chainUid, binding);
     }
 
     /// @dev One debit as checked: the header words and the key pointers.

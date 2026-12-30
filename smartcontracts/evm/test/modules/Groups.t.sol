@@ -71,28 +71,33 @@ contract GroupsTest is Test {
         "confTaxAccount",
         "taxAccountOf"
     ];
-    /// The taxed PQZ payment (PTX-0030 to PTX-0035), both forms and the views: R too, on kinds 12 and 13 only.
-    string[6] internal pqzTaxNames = [
-        "mtxConfidentialPayWithTax",
-        "mtxConfidentialPayWithTax",
-        "taxStatement",
-        "proofSystemIdTax",
-        "taxedBlob",
-        "taxedEntry"
+    /// The second auditor's room (SAU-0037): the views of the tax configuration that kinds 12 and 13 forward from the face to
+    /// `ConfTaxLib` and `PqzTaxLib`, in no module there; on 10 and 11 in R as the rest.
+    string[8] internal confTaxFaceNames = [
+        "confTaxClasses",
+        "confTaxClass",
+        "confTaxClassAt",
+        "confMinAmt",
+        "confMinAmtAt",
+        "confFeeFloors",
+        "confFeeFloorsAt",
+        "confTaxAccount"
     ];
+    /// The taxed PQZ payment (PTX-0030 to PTX-0035), both forms and its id: R too, on kinds 12 and 13 only. Its three other
+    /// views are the face's forwards to `PqzTaxLib` (SAU-0037): 6 -> 3.
+    string[3] internal pqzTaxNames = ["mtxConfidentialPayWithTax", "mtxConfidentialPayWithTax", "proofSystemIdTax"];
     /// S on 5, 12 and 13: the PQZ state, the four setters and the views but `verifyTransferAmount`; on 13 without `underlyings`
-    /// (kind 13 restates it from the wrapped layer: its W holds it); on 12 (owner 2026-11-13) without the three wrap-only
-    /// entries at the end (`unshieldUnwrapStatement`, `unwrapBinding`, `underlyings`).
+    /// (kind 13 restates it from the wrapped layer: its W holds it); on 12 (owner 2026-11-13) without the two wrap-only
+    /// entries at the end (`unwrapBinding`, `underlyings`).
     // round 3t: + setVerifierFee (gen_faces.py S_SETTERS)
     // the three-key model (CTR-PQZ-0041): + `pqzSkipped`
     // CTR-GOV-0037: `setAuditorUA`, `auditorUAOf`, `auditorState` (set-auditor A4) left S for the face's forward to `PqzAuditorLib`
-    string[39] internal sNames = [
+    // SAU-0037: `burnStatement`, `disclosureStatement`, `transferSingleStatement`, `transferStatement`, `unshieldUnwrapStatement` left S for the face's forward to `PqzViewLib`; 39 -> 34
+    string[34] internal sNames = [
         "auditorMode",
         "auditorUA",
-        "burnStatement",
         "confidentialFee",
         "disclosureMode",
-        "disclosureStatement",
         "envelopeBinding",
         "maxShielded",
         "minDecoyFee",
@@ -117,13 +122,10 @@ contract GroupsTest is Test {
         "totalShielded",
         "transferCiphertextHash",
         "transferEntry",
-        "transferSingleStatement",
-        "transferStatement",
         "verifier",
         "verifierAt",
         "verifierFeeAt",
         "verifierFeeVersion",
-        "unshieldUnwrapStatement",
         "unwrapBinding",
         "underlyings"
     ];
@@ -260,13 +262,17 @@ contract GroupsTest is Test {
             }
             assertTrue(r != type(uint256).max, string.concat(faces[k], ": R"));
             string[] memory rs = _entries(kindModuleNames(k)[r]);
-            uint256 tax = k >= 10 ? confTaxNames.length : 0;
+            uint256 tax = k >= 12 ? confTaxNames.length - confTaxFaceNames.length : k >= 10 ? confTaxNames.length : 0;
             uint256 pay = k >= 12 ? pqzTaxNames.length : 0;
             assertEq(
                 rs.length, rNames.length + tax + pay, string.concat(faces[k], "R: the regulated entries and no other")
             );
-            for (uint256 i; i < tax; ++i) {
-                assertTrue(_has(rs, confTaxNames[i]), string.concat(faces[k], "R: ", confTaxNames[i]));
+            for (uint256 i; k >= 10 && i < confTaxNames.length; ++i) {
+                bool face;
+                for (uint256 j; k >= 12 && j < confTaxFaceNames.length; ++j) {
+                    face = face || _eq(confTaxNames[i], confTaxFaceNames[j]);
+                }
+                assertEq(_has(rs, confTaxNames[i]), !face, string.concat(faces[k], "R: ", confTaxNames[i]));
             }
             for (uint256 i; i < pay; ++i) {
                 assertTrue(_has(rs, pqzTaxNames[i]), string.concat(faces[k], "R: ", pqzTaxNames[i]));
@@ -301,15 +307,15 @@ contract GroupsTest is Test {
             assertTrue(s != type(uint256).max, string.concat(faces[k], ": S"));
             string[] memory ss = _entries(kindModuleNames(k)[s]);
             string[] memory qs = _entries(kindModuleNames(k)[_find(k, "Q")]);
-            uint256 want = k == 5 ? sNames.length : k == 13 ? sNames.length - 1 : sNames.length - 3;
+            uint256 want = k == 5 ? sNames.length : k == 13 ? sNames.length - 1 : sNames.length - 2;
             assertEq(ss.length, want, string.concat(faces[k], "S: the state, setters and views and no other"));
             for (uint256 i; i < want; ++i) {
                 assertTrue(_has(ss, sNames[i]), string.concat(faces[k], "S: ", sNames[i]));
                 assertFalse(_has(qs, sNames[i]), string.concat(faces[k], "Q: ", sNames[i]));
             }
             assertTrue(
-                _has(qs, "verifyTransferAmount") && _has(qs, "mtxShield"),
-                string.concat(faces[k], "Q: the ops and verdicts")
+                _has(qs, "mtxShield") && !_has(qs, "verifyTransferAmount"),
+                string.concat(faces[k], "Q: the ops; the verdict view is the face's (SAU-0037)")
             );
         }
     }
@@ -326,7 +332,8 @@ contract GroupsTest is Test {
     /// (`poolDepositCount`'s two overloads, one name each); 26 -> 44. The relocation pass before Task 26 (owner 2026-12-16,
     /// CTR-TOK-0030's Change): step 1's signed twin leaves O for Q (kinds 5, 12, 13) and P (kind 4), so O keeps one
     /// `mtxPoolDepositHidden`, the direct overload; 44 -> 43. The twin is checked by its selector (`_twinIn`).
-    string[43] internal pqzONames = [
+    /// SAU-0037: six statement views left O for the face's forward to the pool's libraries; 43 -> 37.
+    string[37] internal pqzONames = [
         "poolOn",
         "poolConfig",
         "poolConstant",
@@ -335,20 +342,14 @@ contract GroupsTest is Test {
         "poolWithdrawForm",
         "poolAssocStep",
         "mtxPoolDepositHidden",
-        "poolDepositHiddenStatement",
         "mtxPoolDepositComplete",
         "poolNoteInStatement",
         "mtxPoolDepositPublic",
         "mtxPoolWithdraw",
-        "poolWithdrawStatement",
         "mtxPoolWithdrawHidden",
-        "poolWithdrawHiddenStatement",
         "mtxPoolWithdrawStepA",
-        "poolStepAStatement",
         "mtxPoolWithdrawStepB",
-        "poolStepBStatement",
         "mtxPoolLink",
-        "poolLinkStatement",
         "mtxPoolRagequit",
         "poolRagequitStatement",
         "mtxPoolPostAspRoot",
@@ -371,8 +372,8 @@ contract GroupsTest is Test {
         "poolCompletions",
         "poolSpends"
     ];
-    /// `poolExclude`, then the pool's taxed payment (PPX-0040): 1 -> 4.
-    string[] internal pqzORegNames = ["poolExclude", "mtxPoolPayWithTax", "poolPayWithTaxStatement", "poolTaxPsid"];
+    /// `poolExclude`, then the pool's taxed payment (PPX-0040): 1 -> 4; its statement view the face's (SAU-0037): 4 -> 3.
+    string[] internal pqzORegNames = ["poolExclude", "mtxPoolPayWithTax", "poolTaxPsid"];
 
     /// O holds exactly the pool's rows on 2, 3, 10, 11 (Zether) and on 4, 5, 12, 13 (PQZ), and no other module of those kinds
     /// holds one; no other kind has O. On the PQZ kinds step 1's signed twin (`POOL_STEP1_TWIN`) is no O row: it runs in Q on

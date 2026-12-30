@@ -407,6 +407,8 @@ ZETHER_AUD2_ERRORS = [
 ZETHER_AUD2_EVENTS = [
     "    event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);",
 ]
+# the same event on a PQZ payment (`PqzSecondAuditorStore`)
+PQZ_AUD2_EVENTS = ZETHER_AUD2_EVENTS
 
 # The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
 # what the kinds 12 and 13 emit
@@ -474,6 +476,7 @@ def abi_iface(k):
         er += GOV_LIB_PUBLIC_ERRORS
     if "Pqz" in k:
         er += PQZ_LIB_ERRORS + ([] if REG(k) else VERSION_ERRORS)  # the verifier fee's versions (PFS-0015)
+        ev += PQZ_AUD2_EVENTS
     if "Zether" in k:
         er += ZETHER_LIB_ERRORS + POOL_PROOF_ERRORS + ZETHER_AUD2_ERRORS
         ev += ZETHER_AUD2_EVENTS
@@ -513,9 +516,9 @@ VIA_IR = ("WrappedPqzToken", "WrappedPqzRegulatedToken")
 
 def in_lib(k, e):
     """A row with `lib` runs in that linked library, not in a body module: the same stub, the library's address (its external
-    functions carry the entries' own selectors; `add_holder_level.py`, `add_auditor_list.py`, `add_auditor_list_pqz.py`). The
+    functions carry the entries' own selectors; `add_holder_level.py`, `add_auditor_list.py`, `add_auditor_list_pqz.py`; the second auditor's room). The
     governance libraries' rows stay in module A on the two via-IR faces, whose lines have no room for their stubs."""
-    return bool(e.get("lib")) and (k not in VIA_IR or e["lib"] == "PqzAuditorLib")
+    return bool(e.get("lib")) and (k not in VIA_IR or e["lib"] not in ("GovernanceLib", "RoleHolderLevelLib"))
 
 
 # Owner 2026-12-24 (ARCH-POS-0029): a face over its size line gives functions to a linked library. What the faces' own ERC-20
@@ -606,7 +609,8 @@ def face(k):
         p = ", ".join(x.rsplit(" ", 1)[0] for x in e["params"])
         if e.get("libsel"):  # its struct parameter: the library's own selector of the same function
             fwd = "_forwardAs" if e["guard"] else "_forwardViewAs"
-            body = f"{fwd}(address({e['lib']}), {e['lib']}.{e['name']}.selector);"
+            fn = e["libsel"] if isinstance(e["libsel"], str) else e["name"]  # a string: the library's name of it
+            body = f"{fwd}(address({e['lib']}), {e['lib']}.{fn}.selector);"
         elif in_lib(k, e):
             body = f"{'_forward' if e['guard'] else '_forwardView'}(address({e['lib']}));"
         elif e["guard"]:

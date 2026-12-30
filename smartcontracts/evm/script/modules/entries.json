@@ -15048,7 +15048,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "f2ecfd14",
@@ -15278,7 +15280,8 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib"
    },
    {
     "sel": "84b0196e",
@@ -18068,7 +18071,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "d70229ff",
@@ -18096,7 +18101,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "b3dcb494",
@@ -18227,7 +18234,8 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib"
    },
    {
     "sel": "e9748a12",
@@ -18259,7 +18267,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": "verifyTransferAmountWithVerdict"
    },
    {
     "sel": "54fd4d50",
@@ -18481,7 +18491,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolDepositLib",
+    "libsel": true
    },
    {
     "sel": "1a5abb1e",
@@ -18591,7 +18603,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "576483d3",
@@ -18639,7 +18653,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "a7787fc4",
@@ -18683,7 +18699,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "a8a42927",
@@ -18731,7 +18749,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "dbf647e5",
@@ -18779,7 +18799,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "b2e90c57",
@@ -19558,6 +19580,285 @@
     "domain": "pqz",
     "group": "Q",
     "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "1301b87d",
+    "sig": "secondAuditorOf(bytes32)",
+    "name": "secondAuditorOf",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "IPqzSecondAuditor.SecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "56567133",
+    "sig": "secondAuditorEntryCount(bytes32)",
+    "name": "secondAuditorEntryCount",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA"
+    ],
+    "names": [
+     "secondAuditorUA"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "4c66f62b",
+    "sig": "secondAuditorEntryAt(bytes32,uint64)",
+    "name": "secondAuditorEntryAt",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 index"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "index"
+    ],
+    "returns": "bytes32 ref",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "13ac2a97",
+    "sig": "secondAuditorEntries(bytes32,uint64,uint64)",
+    "name": "secondAuditorEntries",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 offset",
+     "uint64 limit"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "offset",
+     "limit"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "10d8f66b",
+    "sig": "secondAuditorEntry(bytes32)",
+    "name": "secondAuditorEntry",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "13121b18",
+    "sig": "secondAuditorCiphertextHash(bytes32)",
+    "name": "secondAuditorCiphertextHash",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "22943816",
+    "sig": "secondAuditorEntryBlob(bytes32)",
+    "name": "secondAuditorEntryBlob",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "197677de",
+    "sig": "secondAuditorLeg(bytes32,uint256)",
+    "name": "secondAuditorLeg",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref",
+     "uint256 leg"
+    ],
+    "names": [
+     "ref",
+     "leg"
+    ],
+    "returns": "IPqzSecondAuditor.SecondAuditorLeg memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "be1c46bb",
+    "sig": "poolSecondAuditorSpends(uint64,uint64)",
+    "name": "poolSecondAuditorSpends",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord[] memory records, uint64 spendCount",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "63db64bf",
+    "sig": "poolStepASecondAuditor((uint256,uint256))",
+    "name": "poolStepASecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nullifier"
+    ],
+    "names": [
+     "nullifier"
+    ],
+    "returns": "IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib",
+    "libsel": true
+   },
+   {
+    "sel": "0d4e8f1a",
+    "sig": "secondAuditorPsid()",
+    "name": "secondAuditorPsid",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "7b64ad84",
+    "sig": "poolSecondAuditorPsid()",
+    "name": "poolSecondAuditorPsid",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib"
    }
   ],
   "WrappedPqzToken": [
@@ -19874,7 +20175,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "f2ecfd14",
@@ -20170,7 +20473,8 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib"
    },
    {
     "sel": "84b0196e",
@@ -23717,7 +24021,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "d70229ff",
@@ -23745,7 +24051,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "b3dcb494",
@@ -23830,7 +24138,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "b5819a02",
@@ -24046,7 +24356,8 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib"
    },
    {
     "sel": "e9748a12",
@@ -24078,7 +24389,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": "verifyTransferAmountWithVerdict"
    },
    {
     "sel": "54fd4d50",
@@ -24436,7 +24749,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolDepositLib",
+    "libsel": true
    },
    {
     "sel": "1a5abb1e",
@@ -24546,7 +24861,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "576483d3",
@@ -24594,7 +24911,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "a7787fc4",
@@ -24638,7 +24957,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "a8a42927",
@@ -24686,7 +25007,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "dbf647e5",
@@ -24734,7 +25057,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "b2e90c57",
@@ -25513,6 +25838,285 @@
     "domain": "pqz",
     "group": "Q",
     "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "1301b87d",
+    "sig": "secondAuditorOf(bytes32)",
+    "name": "secondAuditorOf",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "IPqzSecondAuditor.SecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "56567133",
+    "sig": "secondAuditorEntryCount(bytes32)",
+    "name": "secondAuditorEntryCount",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA"
+    ],
+    "names": [
+     "secondAuditorUA"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "4c66f62b",
+    "sig": "secondAuditorEntryAt(bytes32,uint64)",
+    "name": "secondAuditorEntryAt",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 index"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "index"
+    ],
+    "returns": "bytes32 ref",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "13ac2a97",
+    "sig": "secondAuditorEntries(bytes32,uint64,uint64)",
+    "name": "secondAuditorEntries",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 offset",
+     "uint64 limit"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "offset",
+     "limit"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "10d8f66b",
+    "sig": "secondAuditorEntry(bytes32)",
+    "name": "secondAuditorEntry",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "13121b18",
+    "sig": "secondAuditorCiphertextHash(bytes32)",
+    "name": "secondAuditorCiphertextHash",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "22943816",
+    "sig": "secondAuditorEntryBlob(bytes32)",
+    "name": "secondAuditorEntryBlob",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "197677de",
+    "sig": "secondAuditorLeg(bytes32,uint256)",
+    "name": "secondAuditorLeg",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref",
+     "uint256 leg"
+    ],
+    "names": [
+     "ref",
+     "leg"
+    ],
+    "returns": "IPqzSecondAuditor.SecondAuditorLeg memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "be1c46bb",
+    "sig": "poolSecondAuditorSpends(uint64,uint64)",
+    "name": "poolSecondAuditorSpends",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord[] memory records, uint64 spendCount",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "63db64bf",
+    "sig": "poolStepASecondAuditor((uint256,uint256))",
+    "name": "poolStepASecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nullifier"
+    ],
+    "names": [
+     "nullifier"
+    ],
+    "returns": "IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib",
+    "libsel": true
+   },
+   {
+    "sel": "0d4e8f1a",
+    "sig": "secondAuditorPsid()",
+    "name": "secondAuditorPsid",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "7b64ad84",
+    "sig": "poolSecondAuditorPsid()",
+    "name": "poolSecondAuditorPsid",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib"
    }
   ],
   "NormalRegulatedToken": [
@@ -44754,7 +45358,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "bffff6d2",
@@ -45006,7 +45612,8 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib"
    },
    {
     "sel": "84b0196e",
@@ -48320,7 +48927,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "d70229ff",
@@ -48348,7 +48957,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "b3dcb494",
@@ -48529,7 +49140,8 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib"
    },
    {
     "sel": "e9748a12",
@@ -48561,7 +49173,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": "verifyTransferAmountWithVerdict"
    },
    {
     "sel": "54fd4d50",
@@ -48783,7 +49397,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolDepositLib",
+    "libsel": true
    },
    {
     "sel": "1a5abb1e",
@@ -48893,7 +49509,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "576483d3",
@@ -48941,7 +49559,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "a7787fc4",
@@ -48985,7 +49605,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "a8a42927",
@@ -49033,7 +49655,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "dbf647e5",
@@ -49081,7 +49705,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "b2e90c57",
@@ -49599,7 +50225,9 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "ConfTaxLib",
+    "libsel": "classes"
    },
    {
     "sel": "4b1e51b6",
@@ -49621,7 +50249,9 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "ConfTaxLib",
+    "libsel": "class_"
    },
    {
     "sel": "8a30aba5",
@@ -49645,7 +50275,9 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "ConfTaxLib",
+    "libsel": "classAt"
    },
    {
     "sel": "6d7af90f",
@@ -49705,7 +50337,8 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib"
    },
    {
     "sel": "21d78573",
@@ -49727,7 +50360,9 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "ConfTaxLib",
+    "libsel": "minAmtAt"
    },
    {
     "sel": "b566a6f5",
@@ -49771,7 +50406,8 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib"
    },
    {
     "sel": "29cce9a7",
@@ -49793,7 +50429,9 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "ConfTaxLib",
+    "libsel": "feeFloorsAt"
    },
    {
     "sel": "6f18e107",
@@ -49835,7 +50473,8 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib"
    },
    {
     "sel": "47a0d1b1",
@@ -49987,7 +50626,9 @@
     ],
     "vis": "external",
     "domain": "pqz",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib",
+    "libsel": true
    },
    {
     "sel": "d4fe0b9b",
@@ -50027,7 +50668,9 @@
     ],
     "vis": "external",
     "domain": "pqz",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib",
+    "libsel": "blobRecord"
    },
    {
     "sel": "568eda34",
@@ -50049,7 +50692,9 @@
     ],
     "vis": "external",
     "domain": "pqz",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib",
+    "libsel": "entryRecord"
    },
    {
     "sel": "63db423e",
@@ -50101,7 +50746,9 @@
     ],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolTaxLib",
+    "libsel": true
    },
    {
     "sel": "5495b9f7",
@@ -50482,6 +51129,327 @@
     "domain": "pqz",
     "group": "Q",
     "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "1301b87d",
+    "sig": "secondAuditorOf(bytes32)",
+    "name": "secondAuditorOf",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "IPqzSecondAuditor.SecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "56567133",
+    "sig": "secondAuditorEntryCount(bytes32)",
+    "name": "secondAuditorEntryCount",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA"
+    ],
+    "names": [
+     "secondAuditorUA"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "4c66f62b",
+    "sig": "secondAuditorEntryAt(bytes32,uint64)",
+    "name": "secondAuditorEntryAt",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 index"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "index"
+    ],
+    "returns": "bytes32 ref",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "13ac2a97",
+    "sig": "secondAuditorEntries(bytes32,uint64,uint64)",
+    "name": "secondAuditorEntries",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 offset",
+     "uint64 limit"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "offset",
+     "limit"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "10d8f66b",
+    "sig": "secondAuditorEntry(bytes32)",
+    "name": "secondAuditorEntry",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "13121b18",
+    "sig": "secondAuditorCiphertextHash(bytes32)",
+    "name": "secondAuditorCiphertextHash",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "22943816",
+    "sig": "secondAuditorEntryBlob(bytes32)",
+    "name": "secondAuditorEntryBlob",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "197677de",
+    "sig": "secondAuditorLeg(bytes32,uint256)",
+    "name": "secondAuditorLeg",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref",
+     "uint256 leg"
+    ],
+    "names": [
+     "ref",
+     "leg"
+    ],
+    "returns": "IPqzSecondAuditor.SecondAuditorLeg memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "be1c46bb",
+    "sig": "poolSecondAuditorSpends(uint64,uint64)",
+    "name": "poolSecondAuditorSpends",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord[] memory records, uint64 spendCount",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "63db64bf",
+    "sig": "poolStepASecondAuditor((uint256,uint256))",
+    "name": "poolStepASecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nullifier"
+    ],
+    "names": [
+     "nullifier"
+    ],
+    "returns": "IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib",
+    "libsel": true
+   },
+   {
+    "sel": "0d4e8f1a",
+    "sig": "secondAuditorPsid()",
+    "name": "secondAuditorPsid",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "7b64ad84",
+    "sig": "poolSecondAuditorPsid()",
+    "name": "poolSecondAuditorPsid",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "e40848fe",
+    "sig": "secondAuditorTaxedEntry(bytes32)",
+    "name": "secondAuditorTaxedEntry",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "address blob, bool split, IPqzTaxedPayment.TaxedBlobView memory record, IPqzTaxedPayment.TaxedLanding memory landing",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "c2fbaf14",
+    "sig": "poolTaxSecondAuditorPsid()",
+    "name": "poolTaxSecondAuditorPsid",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -50813,7 +51781,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "bffff6d2",
@@ -51131,7 +52101,8 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib"
    },
    {
     "sel": "84b0196e",
@@ -55162,7 +56133,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "d70229ff",
@@ -55190,7 +56163,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "b3dcb494",
@@ -55325,7 +56300,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": true
    },
    {
     "sel": "b5819a02",
@@ -55541,7 +56518,8 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib"
    },
    {
     "sel": "e9748a12",
@@ -55573,7 +56551,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pqz",
-    "group": "Q"
+    "group": "Q",
+    "lib": "PqzViewLib",
+    "libsel": "verifyTransferAmountWithVerdict"
    },
    {
     "sel": "54fd4d50",
@@ -55931,7 +56911,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolDepositLib",
+    "libsel": true
    },
    {
     "sel": "1a5abb1e",
@@ -56041,7 +57023,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "576483d3",
@@ -56089,7 +57073,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "a7787fc4",
@@ -56133,7 +57119,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "a8a42927",
@@ -56181,7 +57169,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "dbf647e5",
@@ -56229,7 +57219,9 @@
     "ifaces": [],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolStmtLib",
+    "libsel": true
    },
    {
     "sel": "b2e90c57",
@@ -56747,7 +57739,9 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "ConfTaxLib",
+    "libsel": "classes"
    },
    {
     "sel": "4b1e51b6",
@@ -56769,7 +57763,9 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "ConfTaxLib",
+    "libsel": "class_"
    },
    {
     "sel": "8a30aba5",
@@ -56793,7 +57789,9 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "ConfTaxLib",
+    "libsel": "classAt"
    },
    {
     "sel": "6d7af90f",
@@ -56853,7 +57851,8 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib"
    },
    {
     "sel": "21d78573",
@@ -56875,7 +57874,9 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "ConfTaxLib",
+    "libsel": "minAmtAt"
    },
    {
     "sel": "b566a6f5",
@@ -56919,7 +57920,8 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib"
    },
    {
     "sel": "29cce9a7",
@@ -56941,7 +57943,9 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "ConfTaxLib",
+    "libsel": "feeFloorsAt"
    },
    {
     "sel": "6f18e107",
@@ -56983,7 +57987,8 @@
     ],
     "vis": "external",
     "domain": "regulated",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib"
    },
    {
     "sel": "47a0d1b1",
@@ -57135,7 +58140,9 @@
     ],
     "vis": "external",
     "domain": "pqz",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib",
+    "libsel": true
    },
    {
     "sel": "d4fe0b9b",
@@ -57175,7 +58182,9 @@
     ],
     "vis": "external",
     "domain": "pqz",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib",
+    "libsel": "blobRecord"
    },
    {
     "sel": "568eda34",
@@ -57197,7 +58206,9 @@
     ],
     "vis": "external",
     "domain": "pqz",
-    "group": "R"
+    "group": "R",
+    "lib": "PqzTaxLib",
+    "libsel": "entryRecord"
    },
    {
     "sel": "63db423e",
@@ -57249,7 +58260,9 @@
     ],
     "vis": "external",
     "domain": "pool",
-    "group": "O"
+    "group": "O",
+    "lib": "PqzPoolTaxLib",
+    "libsel": true
    },
    {
     "sel": "5495b9f7",
@@ -57630,6 +58643,327 @@
     "domain": "pqz",
     "group": "Q",
     "lib": "PqzAuditorLib"
+   },
+   {
+    "sel": "1301b87d",
+    "sig": "secondAuditorOf(bytes32)",
+    "name": "secondAuditorOf",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "IPqzSecondAuditor.SecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "56567133",
+    "sig": "secondAuditorEntryCount(bytes32)",
+    "name": "secondAuditorEntryCount",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA"
+    ],
+    "names": [
+     "secondAuditorUA"
+    ],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "4c66f62b",
+    "sig": "secondAuditorEntryAt(bytes32,uint64)",
+    "name": "secondAuditorEntryAt",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 index"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "index"
+    ],
+    "returns": "bytes32 ref",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "13ac2a97",
+    "sig": "secondAuditorEntries(bytes32,uint64,uint64)",
+    "name": "secondAuditorEntries",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 secondAuditorUA",
+     "uint64 offset",
+     "uint64 limit"
+    ],
+    "names": [
+     "secondAuditorUA",
+     "offset",
+     "limit"
+    ],
+    "returns": "bytes32[] memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "10d8f66b",
+    "sig": "secondAuditorEntry(bytes32)",
+    "name": "secondAuditorEntry",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "13121b18",
+    "sig": "secondAuditorCiphertextHash(bytes32)",
+    "name": "secondAuditorCiphertextHash",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "22943816",
+    "sig": "secondAuditorEntryBlob(bytes32)",
+    "name": "secondAuditorEntryBlob",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "197677de",
+    "sig": "secondAuditorLeg(bytes32,uint256)",
+    "name": "secondAuditorLeg",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref",
+     "uint256 leg"
+    ],
+    "names": [
+     "ref",
+     "leg"
+    ],
+    "returns": "IPqzSecondAuditor.SecondAuditorLeg memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "be1c46bb",
+    "sig": "poolSecondAuditorSpends(uint64,uint64)",
+    "name": "poolSecondAuditorSpends",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint64 from",
+     "uint64 count"
+    ],
+    "names": [
+     "from",
+     "count"
+    ],
+    "returns": "IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord[] memory records, uint64 spendCount",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "63db64bf",
+    "sig": "poolStepASecondAuditor((uint256,uint256))",
+    "name": "poolStepASecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolDigest calldata nullifier"
+    ],
+    "names": [
+     "nullifier"
+    ],
+    "returns": "IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib",
+    "libsel": true
+   },
+   {
+    "sel": "0d4e8f1a",
+    "sig": "secondAuditorPsid()",
+    "name": "secondAuditorPsid",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "7b64ad84",
+    "sig": "poolSecondAuditorPsid()",
+    "name": "poolSecondAuditorPsid",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "e40848fe",
+    "sig": "secondAuditorTaxedEntry(bytes32)",
+    "name": "secondAuditorTaxedEntry",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ref"
+    ],
+    "names": [
+     "ref"
+    ],
+    "returns": "address blob, bool split, IPqzTaxedPayment.TaxedBlobView memory record, IPqzTaxedPayment.TaxedLanding memory landing",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "c2fbaf14",
+    "sig": "poolTaxSecondAuditorPsid()",
+    "name": "poolTaxSecondAuditorPsid",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzSecondAuditorViewLib"
    }
   ]
  },
@@ -57705,7 +59039,8 @@
    "IERC165",
    "IGovernance",
    "IRescuable",
-   "IPqzToken"
+   "IPqzToken",
+   "IPqzSecondAuditor"
   ],
   "WrappedPqzToken": [
    "IERC5267",
@@ -57721,7 +59056,8 @@
    "IRescuable",
    "IWrappedToken",
    "IPqzToken",
-   "IPqzWrappedToken"
+   "IPqzWrappedToken",
+   "IPqzSecondAuditor"
   ],
   "NormalRegulatedToken": [
    "IERC5267",
@@ -57810,7 +59146,9 @@
    "IRegulatedToken",
    "IConfidentialTax",
    "IPqzTaxedPayment",
-   "IPqzPoolTax"
+   "IPqzPoolTax",
+   "IPqzSecondAuditor",
+   "IPqzSecondAuditorTax"
   ],
   "WrappedPqzRegulatedToken": [
    "IERC5267",
@@ -57830,7 +59168,9 @@
    "IRegulatedToken",
    "IConfidentialTax",
    "IPqzTaxedPayment",
-   "IPqzPoolTax"
+   "IPqzPoolTax",
+   "IPqzSecondAuditor",
+   "IPqzSecondAuditorTax"
   ]
  },
  "imports": {
@@ -57888,6 +59228,15 @@
   "IZetherSecondAuditor": "src/zether/IZetherSecondAuditor.sol",
   "IZetherSecondAuditorTax": "src/zether/IZetherSecondAuditor.sol",
   "ZetherSecondAuditorLib": "src/zether/ZetherSecondAuditorLib.sol",
-  "ZetherSecondAuditorTaxLib": "src/zether/ZetherSecondAuditorTaxLib.sol"
+  "ZetherSecondAuditorTaxLib": "src/zether/ZetherSecondAuditorTaxLib.sol",
+  "PqzViewLib": "src/pqz/PqzViewLib.sol",
+  "PqzTaxLib": "src/pqz/PqzTaxLib.sol",
+  "PqzPoolStmtLib": "src/pqz/pool/PqzPoolStmtLib.sol",
+  "PqzPoolDepositLib": "src/pqz/pool/PqzPoolDepositLib.sol",
+  "PqzPoolTaxLib": "src/pqz/pool/PqzPoolTaxLib.sol",
+  "ConfTaxLib": "src/regulated/ConfTaxLib.sol",
+  "IPqzSecondAuditor": "src/pqz/IPqzSecondAuditor.sol",
+  "IPqzSecondAuditorTax": "src/pqz/IPqzSecondAuditor.sol",
+  "PqzSecondAuditorViewLib": "src/pqz/PqzSecondAuditorViewLib.sol"
  }
 }

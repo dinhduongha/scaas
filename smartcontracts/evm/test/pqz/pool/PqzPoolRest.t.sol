@@ -560,7 +560,7 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         while (w + w / 63 > room) --w;
     }
 
-    /// The same entries on the faces the release build compiles via-IR (kinds 5 and 13, `script/release.sh`), read from the
+    /// The same entries on the faces the release build compiles via-IR (kinds 5, 12 and 13, `script/release.sh`), read from the
     /// artifacts under `POOL_REST_RELEASE` (skipped without it: `script/pqz/rest-release.sh`, CI `contract-evm-release`):
     /// `FACES` is their largest standard term, which the test above holds in `REST`. The floor is the calldata's alone.
     function test_offchainRest_releaseFaces() public {
@@ -569,20 +569,24 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         _fixture(0, V(5, true, 0, ALL, true, true, true));
         _fixture(1, V(13, true, 0, CHAIN, true, true, true));
         _fixture(2, V(13, true, 0, CHAIN, true, false, true));
+        _fixture(3, V(12, true, 0, CHAIN, true, true, true));
         _unmock();
         _all(0, "kind 5 via-IR, the link");
         _all(1, "kind 13 via-IR, CHAIN_DERIVED, the link");
         _all(2, "kind 13 via-IR, CHAIN_DERIVED, no link");
+        _all(3, "kind 12 via-IR, CHAIN_DERIVED, the link");
         console2.log(string.concat("REST ", PqzSet.NAME, " | via-IR faces, largest standard / floor"), maxStd, maxFloor);
         _pin(FACES, maxStd);
         assertLe(maxStd, PqzSet.PQZ_VERIFIER_REST_GAS, "REST holds the release build's faces");
         assertLe(maxFloor, PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS, "REST_FLOOR holds them");
     }
 
-    /// A wrapped kind (5, 13): its release read from `faces_`, its leg the fixture's ERC-20, no minter.
+    /// A kind whose face is via-IR (5, 12, 13): its release read from `faces_`; a wrapped one's leg the fixture's ERC-20, no
+    /// minter.
     function _wrapCfg(uint8 kind, IFactoryToken.TokenConfig memory c) internal override returns (uint64 ver) {
-        if (kind != 5 && kind != 13) return 1;
-        string memory n = kind == 13 ? "WrappedPqzRegulatedToken" : "WrappedPqzToken";
+        if (bytes(faces_).length == 0 || (kind != 5 && kind != 12 && kind != 13)) return 1;
+        string memory n =
+            kind == 5 ? "WrappedPqzToken" : kind == 12 ? "NormalPqzRegulatedToken" : "WrappedPqzRegulatedToken";
         IOpenFactory.TokenKind tk = IOpenFactory.TokenKind(kind);
         ver = factory.latestVersion(tk);
         if (released != kind) {
@@ -591,10 +595,9 @@ contract PqzPoolRestTest is PqzPoolGasBase {
             bytes memory code = _relCode(n);
             // the env pins every library the face links (its code hash), then the kind's modules (`Catalogue.release`): as many
             // as the kind's own release. The forge build's closure beside them would name most libraries twice, over `MAX_LIBS`
-            Catalogue.release(
-                factory, tk, ver, withModules(_penv(), faceLibs), code, kind == 13 ? regArgs() : bytes("")
-            );
+            Catalogue.release(factory, tk, ver, withModules(_penv(), faceLibs), code, kind == 5 ? bytes("") : regArgs());
         }
+        if (kind == 12) return ver;
         c.features = (1 << GovernanceBits.PAYABLE) | (kind == 13 ? c.features & ~uint256(0x1F) : 0);
         (c.lockedFeatures, c.roles.minter) = (0, 0);
         c.legs = new IFactoryToken.Leg[](1);
@@ -657,7 +660,8 @@ contract PqzPoolRestTest is PqzPoolGasBase {
 
     /// Public units of a wrapped kind: wrapped from its leg, not minted.
     function _public(NormalPqzToken t, address to, uint256 units) internal override {
-        if (bytes(faces_).length == 0) return super._public(t, to, units);
+        (bool wraps,) = address(t).staticcall(abi.encodeWithSignature("underlyings()"));
+        if (bytes(faces_).length == 0 || !wraps) return super._public(t, to, units);
         usd.mint(address(this), units);
         usd.approve(address(t), units);
         WrappedPqzToken(payable(address(t))).wrap(address(usd), units);

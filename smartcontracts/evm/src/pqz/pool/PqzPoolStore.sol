@@ -68,6 +68,14 @@ library PqzPoolStore {
         bytes32 proofHash; // of the proof that consumed it, step B's or the taxed payment's (CTR-PQZ-0083)
     }
 
+    /// SAU-0033: a step A with a second auditor, the built record's fields and the UA; `entryRef` the payout's, under which
+    /// `scaas.pqz` holds its reference, written only for a reference that is not 0
+    struct StepASecondAuditor {
+        StepA a;
+        bytes32 secondAuditorUA;
+        bytes32 entryRef;
+    }
+
     /// PQP-0005's sink record of a hidden deposit (one slot): where step 1's `u`, `v_t` sit in its op blob, as a pending slot
     struct SinkCredit {
         address blob;
@@ -130,6 +138,8 @@ library PqzPoolStore {
         bytes32 psid; // the set's pool id of `hashMatrix`
         // PQP-0005: the sink records, keyed by `depositNo` (Task 10)
         mapping(uint256 => SinkCredit) sinkCredit;
+        // SAU-0033: the step-A records made with a second auditor, keyed as `stepA`, which is not written for them
+        mapping(bytes32 => StepASecondAuditor) stepASecondAuditor;
     }
 
     /// PQP-0006's pool constant `π`: six words of `keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid ‖ token(20) ‖ be64(ctr))`,

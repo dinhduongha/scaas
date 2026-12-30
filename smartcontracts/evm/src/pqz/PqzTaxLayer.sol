@@ -143,15 +143,6 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
         return _libAnswer(address(PqzPoolTaxLib), sel);
     }
 
-    function _poolPayWithTaxStatementBody(PqzPoolPayWithTax calldata, PqzPoolTaxOutput calldata)
-        internal
-        view
-        returns (bytes memory)
-    {
-        _poolOn();
-        _lib(address(PqzPoolTaxLib), PqzPoolTaxLib.statement.selector);
-    }
-
     function _poolTaxPsidBody() internal view returns (bytes32) {
         return PqzPoolTaxLib.psid();
     }
@@ -173,31 +164,8 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
 
     // ------------------------------------------------------------------ views
 
-    function _taxStatementBody(
-        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
-        bytes32 auditorUA,
-        uint64 auditorKeyVersion,
-        uint8 auditorCheck,
-        bytes32 binding
-    ) internal view returns (bytes memory) {
-        _requireTerms();
-        return PqzTaxLib.statement(_envOf(binding), _named(auditorUA, auditorKeyVersion, auditorCheck), t);
-    }
-
     function _proofSystemIdTaxBody() internal view returns (bytes32) {
         return PqzTaxLib.taxId();
-    }
-
-    function _taxedBlobBody(address blob) internal view returns (IPqzTaxedPayment.TaxedBlobView memory) {
-        return PqzTaxLib.blobRecord(blob);
-    }
-
-    function _taxedEntryBody(bytes32 entryRef)
-        internal
-        view
-        returns (address, IPqzTaxedPayment.TaxedBlobView memory, IPqzTaxedPayment.TaxedLanding memory)
-    {
-        return PqzTaxLib.entryRecord(entryRef);
     }
 
     // ------------------------------------------------------------------ the allowlist (CTR-PQZ-0021)

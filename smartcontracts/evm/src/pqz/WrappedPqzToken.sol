@@ -15,11 +15,16 @@ import "../governance/RoleHolderLevelLib.sol";
 import "../metatx/FaceLedgerLib.sol";
 import "../metatx/ITokenModule.sol";
 import "../metatx/IWrappedToken.sol";
+import "./IPqzSecondAuditor.sol";
 import "./IPqzToken.sol";
 import "./PqzAuditorLib.sol";
+import "./PqzSecondAuditorViewLib.sol";
 import "./PqzSet.sol";
+import "./PqzViewLib.sol";
 import "./PqzWrappedLib.sol";
 import "./WrappedPqzTokenCore.sol";
+import "./pool/PqzPoolDepositLib.sol";
+import "./pool/PqzPoolStmtLib.sol";
 import "./pool/PqzPoolTypes.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
@@ -186,6 +191,7 @@ interface IWrappedPqzTokenAbi {
     event RoleHolderLevelSet(uint8 previousLevel, uint8 level);
     event RoleHolderLevelScheduled(uint8 level, uint64 eta);
     event RoleHolderLevelCancelled(uint8 level, uint64 eta);
+    event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);
     event UATransfer(bytes32 indexed from, bytes32 indexed to, uint256 value);
     error AccNotPrepared(bytes32 ua);
     error AccountNotRegistered(bytes32 ua);
@@ -584,7 +590,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MS);
+        _forwardViewAs(address(PqzViewLib), PqzViewLib.burnStatement.selector);
     }
 
     function cancelGrant(uint8, bytes32, bytes32) external {
@@ -632,7 +638,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function disclosureStatement(bytes32, uint256, uint256, uint8, uint64) external view returns (bytes memory _p0) {
-        _forwardView(_MS);
+        _forwardView(address(PqzViewLib));
     }
 
     function eip712Domain()
@@ -1431,7 +1437,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MS);
+        _forwardViewAs(address(PqzViewLib), PqzViewLib.transferSingleStatement.selector);
     }
 
     function transferStatement(IPqzToken.PqzMultiArgs calldata, bytes32, uint64, uint8, bytes32)
@@ -1439,7 +1445,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MS);
+        _forwardViewAs(address(PqzViewLib), PqzViewLib.transferStatement.selector);
     }
 
     function underlying() external view returns (address _p0) {
@@ -1455,7 +1461,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MS);
+        _forwardViewAs(address(PqzViewLib), PqzViewLib.unshieldUnwrapStatement.selector);
     }
 
     function unwrap(address, uint256, address, uint256) external returns (uint256 out, uint256 burned) {
@@ -1495,7 +1501,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bool _p0)
     {
-        _forwardView(_MQ);
+        _forwardView(address(PqzViewLib));
     }
 
     function verifyTransferAmount(
@@ -1507,7 +1513,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external view returns (bool _p0) {
-        _forwardView(_MQ);
+        _forwardViewAs(address(PqzViewLib), PqzViewLib.verifyTransferAmountWithVerdict.selector);
     }
 
     function version() external view returns (uint64 _p0) {
@@ -1611,7 +1617,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         PqzPoolDelivery calldata,
         bytes32
     ) external view returns (bytes memory _p0) {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolDepositLib), PqzPoolDepositLib.poolDepositHiddenStatement.selector);
     }
 
     function mtxPoolDepositComplete(PqzPoolNoteIn calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)
@@ -1633,7 +1639,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function poolWithdrawStatement(PqzPoolWithdraw calldata) external view returns (bytes memory _p0) {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolStmtLib), PqzPoolStmtLib.poolWithdrawStatement.selector);
     }
 
     function mtxPoolWithdrawHidden(
@@ -1650,7 +1656,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolStmtLib), PqzPoolStmtLib.poolWithdrawHiddenStatement.selector);
     }
 
     function mtxPoolWithdrawStepA(PqzPoolWithdrawStepA calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)
@@ -1660,7 +1666,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function poolStepAStatement(PqzPoolWithdrawStepA calldata) external view returns (bytes memory _p0) {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolStmtLib), PqzPoolStmtLib.poolStepAStatement.selector);
     }
 
     function mtxPoolWithdrawStepB(
@@ -1677,7 +1683,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolStmtLib), PqzPoolStmtLib.poolStepBStatement.selector);
     }
 
     function mtxPoolLink(
@@ -1694,7 +1700,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolStmtLib), PqzPoolStmtLib.poolLinkStatement.selector);
     }
 
     function mtxPoolRagequit(
@@ -1853,5 +1859,61 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
 
     function entryAuditorMeta(bytes32) external view returns (bool shared, uint8 auditorCheck, uint32 epoch) {
         _forwardView(address(PqzAuditorLib));
+    }
+
+    function secondAuditorOf(bytes32) external view returns (IPqzSecondAuditor.SecondAuditorRecord memory _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function secondAuditorEntryCount(bytes32) external view returns (uint64 _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function secondAuditorEntryAt(bytes32, uint64) external view returns (bytes32 ref) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function secondAuditorEntries(bytes32, uint64, uint64) external view returns (bytes32[] memory _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function secondAuditorEntry(bytes32) external view returns (bytes memory _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function secondAuditorCiphertextHash(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function secondAuditorEntryBlob(bytes32) external view returns (bytes memory _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function secondAuditorLeg(bytes32, uint256) external view returns (IPqzSecondAuditor.SecondAuditorLeg memory _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function poolSecondAuditorSpends(uint64, uint64)
+        external
+        view
+        returns (IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord[] memory records, uint64 spendCount)
+    {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function poolStepASecondAuditor(PqzPoolDigest calldata)
+        external
+        view
+        returns (IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord memory _p0)
+    {
+        _forwardViewAs(address(PqzSecondAuditorViewLib), PqzSecondAuditorViewLib.poolStepASecondAuditor.selector);
+    }
+
+    function secondAuditorPsid() external view returns (bytes32 _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function poolSecondAuditorPsid() external view returns (bytes32 _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
     }
 }

@@ -487,9 +487,9 @@ OWN_TAG = bytes(32)
 # prover built at that set (PQZ_PROVE=<path>), PQZ_SET for pqz_kat
 OUT_DIR = os.environ.get("EVM_OUT", "out")
 # controller call 21 (owner 2026-12-13): a run deploys the release build (script/release.sh: `EVM_OUT=out/release`, or
-# matrix.sh's out/t66b-e2e), whose faces of kinds 5 and 13 are via-IR; the default build's are refused before anything
+# matrix.sh's out/t66b-e2e), whose faces of kinds 5, 12 and 13 are via-IR; the default build's are refused before anything
 # is sent (the self-test reads either)
-RELEASE_FACES = ("WrappedPqzToken", "WrappedPqzRegulatedToken")
+RELEASE_FACES = ("WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
 
 
 def release_faces(out):

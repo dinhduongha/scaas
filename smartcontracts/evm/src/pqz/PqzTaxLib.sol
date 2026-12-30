@@ -6,6 +6,8 @@ import {SSTORE2} from "../common/SSTORE2.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {ZetherTypes} from "../zether/ZetherTypes.sol";
 import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
+import {RegulatedLib} from "../regulated/RegulatedLib.sol";
+import {Versions} from "../common/Versions.sol";
 import {IRegulatedToken} from "../regulated/IRegulatedToken.sol";
 import {IPqzToken} from "./IPqzToken.sol";
 import {IPqzTaxedPayment} from "./IPqzTaxedPayment.sol";
@@ -75,14 +77,57 @@ library PqzTaxLib {
         paid = PqzCore._paid(o);
     }
 
-    /// @notice The statement `pay` would verify for `t` (PTX-0033): the same checks and the same bytes.
-    function statement(PqzCore.Env memory e, bytes32[3] memory named, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
-        public
-        view
-        returns (bytes memory)
-    {
-        (,, bytes memory buf) = _prepare(e, named, t, msg.data[0:0], 0);
+    // ------------------------------------------------------------------ views (the face's declared forwarders, `entries.json`)
+
+    /// @notice The statement `pay` would verify for `t` (PTX-0033): the terms in force first, as the payment's entry reads them,
+    ///         then the same checks and the same bytes. `binding` as `transferSingleStatement`'s.
+    function taxStatement(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) external view returns (bytes memory) {
+        _requireTerms(t);
+        (,, bytes memory buf) = _prepare(
+            PqzCore.viewEnv(binding),
+            [auditorUA, bytes32(uint256(auditorKeyVersion)), bytes32(uint256(auditorCheck))],
+            t,
+            msg.data[0:0],
+            0
+        );
         return PqzCore._stmtOf(buf);
+    }
+
+    /// @dev `ConfTaxLib.requirePqzTerms`, the words alone encoded.
+    function _requireTerms(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) private view {
+        ConfTaxLib.PaymentTerms memory p;
+        (p.taxClass, p.payee, p.taxAccount) = (t.taxClass, t.payee, t.taxAccount);
+        (p.taxRateLo, p.taxFloor, p.taxRateHi, p.taxCap) = (t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap);
+        (p.minAmt, p.feeLeg, p.feeRateLo, p.feeFloor) = (t.minAmt, t.feePayee != 0, t.feeRateLo, t.feeFloor);
+        ConfTaxLib.requireTerms(p);
+    }
+
+    /// @notice `RegulatedBase._confMinAmtBody`, `_confFeeFloorsBody`, `_confTaxAccountBody` for the faces of kinds 12 and 13; the
+    ///         other views of the tax configuration go to `ConfTaxLib` itself.
+    function confMinAmt() external view returns (uint64 value, uint64 pending, uint64 eta, uint16 version) {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        version = Versions.inForce(r.minAmtVersion, r.minAmtEta);
+        (value, pending, eta) = ConfTaxLib.minAmt();
+    }
+
+    function confFeeFloors()
+        external
+        view
+        returns (uint32 rate, uint64 floor, uint32 pendingRate, uint64 pendingFloor, uint64 eta, uint16 version)
+    {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        version = Versions.inForce(r.feeFloorsVersion, r.feeFloorsEta);
+        (rate, floor, pendingRate, pendingFloor, eta) = ConfTaxLib.feeFloors();
+    }
+
+    function confTaxAccount() external view returns (bytes32) {
+        return RegulatedLib.$().defaultTaxAccount;
     }
 
     /// @notice PTX-0021: the id of the token's taxed statements, by its opening flag.

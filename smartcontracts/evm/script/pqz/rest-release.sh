@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # REST over the release build's via-IR faces (CTR-PQZ-0028, its Change of verifier-rest-figures). The forge suites run the
-# legacy build, so the faces of kinds 5 and 13 are measured here: per set, in its lane (lanes.sh), the two faces built by
+# legacy build, so the faces of kinds 5, 12 and 13 are measured here: per set, in its lane (lanes.sh), the three faces built by
 # script/release.sh, then test/pqz/pool/PqzPoolRest.t.sol test_offchainRest_releaseFaces on them. It holds the measured
 # figure equal to the pinned one (test/vectors/pqz-pool-gas/<set>.json pqz_pool_release_rest_standard) and at most REST.
 # The build writes and the test reads one directory, out/release, whatever FOUNDRY_OUT the caller has; the lane's lock is
@@ -27,12 +27,13 @@ if [ "$1" = --in-lane ]; then
     log=cache/rest-release.log
     mkdir -p cache
     FOUNDRY_OUT=$REL FOUNDRY_CACHE_PATH=cache/release cap script/release.sh \
-        forge build src/pqz/WrappedPqzToken.sol src/regulated/WrappedPqzRegulatedToken.sol >"$log" 2>&1 || {
+        forge build src/pqz/WrappedPqzToken.sol src/regulated/NormalPqzRegulatedToken.sol \
+        src/regulated/WrappedPqzRegulatedToken.sol >"$log" 2>&1 || {
         tail -n 20 "$log" >&2
         echo "[rest-release] FAIL the release build" >&2
         exit 1
     }
-    for n in WrappedPqzToken WrappedPqzRegulatedToken; do
+    for n in WrappedPqzToken NormalPqzRegulatedToken WrappedPqzRegulatedToken; do
         [ -f "$REL/$n.sol/$n.json" ] || {
             echo "[rest-release] FAIL the release build left no $REL/$n.sol/$n.json" >&2
             exit 1

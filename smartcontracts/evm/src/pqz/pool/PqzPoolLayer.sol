@@ -231,19 +231,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         );
     }
 
-    /// @notice PQP-0061: step 1's statement (`binding` as `transferSingleStatement`'s).
-    function _poolDepositHiddenStatementBody(
-        IPqzToken.PqzTransferArgs calldata t,
-        PqzPoolDigest calldata commitment,
-        PqzPoolDelivery calldata delivery,
-        bytes32 binding
-    ) internal view returns (bytes memory) {
-        _poolOn();
-        PqzCore.Env memory e = _envOf(binding);
-        e.mode = _defaultMode();
-        return PqzPoolDepositLib.statement(e, t, commitment, delivery);
-    }
-
     // ------------------------------------------------------------------ hidden deposit, step 2 (PQP-0021)
 
     /// @notice Step 2, unsigned: §6's common checks, then `PqzPoolDepositLib.noteInStatement` (the leaf canonical, the
@@ -385,12 +372,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         _fromPool(w.feeRecipient, w.fee);
     }
 
-    /// @notice PQP-0061: the public withdraw's statement (no state check: a view does not repeat the entry's).
-    function _poolWithdrawStatementBody(PqzPoolWithdraw calldata) internal view returns (bytes memory) {
-        _poolOn();
-        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.withdraw.selector);
-    }
-
     // ------------------------------------------------------------------ merged hidden withdraw (PQP-0027, PQP-0035)
 
     /// @notice The merged hidden withdraw, in PQP-0027's order: §6's common checks, `PAUSE` (kinds 12 / 13),
@@ -419,16 +400,6 @@ abstract contract PqzPoolLayer is PqzLayer {
             w, out, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
         _fromPool(w.feeRecipient, w.fee);
-    }
-
-    /// @notice PQP-0061: the merged hidden withdraw's statement, `out` through the entry's decoder; no other check.
-    function _poolWithdrawHiddenStatementBody(PqzPoolWithdrawHidden calldata, PqzPoolOutput calldata)
-        internal
-        view
-        returns (bytes memory)
-    {
-        _poolOn();
-        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.withdrawHidden.selector);
     }
 
     // ------------------------------------------------------------------ two-step hidden withdraw (PQP-0028)
@@ -460,12 +431,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         if (!PqzPoolStore.layout().config.auditorLink) _fromPool(w.feeRecipient, w.fee);
     }
 
-    /// @notice PQP-0061: step A's statement (no state check).
-    function _poolStepAStatementBody(PqzPoolWithdrawStepA calldata) internal view returns (bytes memory) {
-        _poolOn();
-        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepA.selector);
-    }
-
     /// @notice Step B, in PQP-0028's order, open under `PAUSE`: §6's common checks, `PqzPoolWithdrawLib.checkStepB` (the
     ///         record, the link landed (PQP-0036), the relayer, the fee rules on `feeB`, the credit checks over the keys and
     ///         `out`); on kinds 12 / 13 the recipient's receiver check again (ruling 16: `PoolRecipientRefused` unless it
@@ -486,16 +451,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         );
         PqzPoolWithdrawLib.spendStepB(b, out);
         _payFee(b.nullifier, b.feeRecipient, feeB, to, r);
-    }
-
-    /// @notice PQP-0061: step B's statement, `out` through the entry's decoder; no other check.
-    function _poolStepBStatementBody(PqzPoolWithdrawStepB calldata, PqzPoolOutput calldata)
-        internal
-        view
-        returns (bytes memory)
-    {
-        _poolOn();
-        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepB.selector);
     }
 
     // ------------------------------------------------------------------ the auditor link (PQP-0029, PQP-0036)
@@ -533,16 +488,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         if (keccak256(abi.encode(link)) != o.linkHash) revert IPqzToken.BadPayload(0);
         bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_LINK, PqzPoolStmtLib.link(o, link), proof, pqzVerdict);
         PqzPoolWithdrawLib.spendLink(o, link, ph);
-    }
-
-    /// @notice PQP-0061: the link's statement, `link` through the entry's decoder; no other check.
-    function _poolLinkStatementBody(PqzPoolLinkOpen calldata, PqzPoolLink calldata)
-        internal
-        view
-        returns (bytes memory)
-    {
-        _poolOn();
-        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.link.selector);
     }
 
     // ------------------------------------------------------------------ the ragequit (PQP-0030, PQP-0032, PQP-0033)

@@ -38,11 +38,7 @@ RAW = (
     "        PqzCt.expandAt(p, k);\n"
     "    }\n\n"
 )
-B_VIEW = (
-    "_poolStepBStatementBody(PqzPoolWithdrawStepB calldata, PqzPoolOutput calldata)\n"
-    "        internal\n        view\n        returns (bytes memory)\n    {\n        _poolOn();\n"
-    "        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepB.selector);\n"
-)
+B_VIEW = "        _on();\n        return stepB(b, out);\n"
 
 
 def m(name, edits, test, path=T):
@@ -115,12 +111,10 @@ MUTANTS = [
     m(
         "view-stepB-skips-decoder",
         (
-            LAYER,
+            ST,
             B_VIEW,
-            B_VIEW.replace("StepB calldata,", "StepB calldata b,")
-            .replace("Output calldata)", "Output calldata out)")
-            .replace(
-                "_lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepB.selector);",
+            B_VIEW.replace(
+                "return stepB(b, out);",
                 "return bytes.concat(abi.encode(b.nullifier), out.u, out.vRecipient, out.vAuditor);",
             ),
         ),

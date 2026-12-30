@@ -6,6 +6,7 @@ import {ZetherTypes} from "../../zether/ZetherTypes.sol";
 import {PqzCore} from "../PqzCore.sol";
 import {PqzCt} from "../PqzCt.sol";
 import {IPqzToken} from "../IPqzToken.sol";
+import {IPqzPool} from "./IPqzPool.sol";
 import {PqzPoolStore} from "./PqzPoolStore.sol";
 import {
     PqzPoolDigest,
@@ -329,6 +330,54 @@ library PqzPoolStmtLib {
             }
         }
         if (!ok) revert PoolNotCanonical();
+    }
+
+    // ------------------------------------------------------------------ PQP-0061's statement views (the face's declared forwarders)
+
+    /// @notice The public withdraw's statement (no state check: a view does not repeat the entry's).
+    function poolWithdrawStatement(PqzPoolWithdraw calldata w) external view returns (bytes memory) {
+        _on();
+        return withdraw(w);
+    }
+
+    /// @notice The merged hidden withdraw's statement, `out` through the entry's decoder; no other check.
+    function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out)
+        external
+        view
+        returns (bytes memory)
+    {
+        _on();
+        return withdrawHidden(w, out);
+    }
+
+    /// @notice Step A's statement (no state check).
+    function poolStepAStatement(PqzPoolWithdrawStepA calldata w) external view returns (bytes memory) {
+        _on();
+        return stepA(w);
+    }
+
+    /// @notice Step B's statement, `out` through the entry's decoder; no other check.
+    function poolStepBStatement(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out)
+        external
+        view
+        returns (bytes memory)
+    {
+        _on();
+        return stepB(b, out);
+    }
+
+    /// @notice The link's statement, `k` through the entry's decoder; no other check.
+    function poolLinkStatement(PqzPoolLinkOpen calldata o, PqzPoolLink calldata k)
+        external
+        view
+        returns (bytes memory)
+    {
+        _on();
+        return link(o, k);
+    }
+
+    function _on() internal view {
+        if (!PqzPoolStore.layout().on) revert IPqzPool.PoolDisabled();
     }
 
     /// `C1`'s words (PQP-0008, PQP-0033): `vMemo`'s lanes 0 and 1, then `be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`
