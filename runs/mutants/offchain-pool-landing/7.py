@@ -117,14 +117,20 @@ TASKS["7"] = [
                 "            verdict_holds: verdict_holds(sdk, &row).await?,\n",
                 "            verdict_holds: false,\n",
             ),
-            # the send looks again before it asks: with either of the two alone nothing is asked twice
+            # the send looks again before it asks, and a request keeps the verdict it brought: with any one of the three left nothing is
+            # asked twice
             (
                 f"{SDK}/src/op/submit.rs",
                 "    let asked = awaiting(&r) || !verdict_holds(sdk, &r).await?;\n",
                 "    let asked = true;\n",
             ),
+            (
+                f"{POOL}/ask.rs",
+                "        kept.lives.retain(|l| phase(l) != Phase::Over);\n",
+                "        kept.lives.retain(|l| phase(l) != Phase::Over && l.goes_on());\n",
+            ),
         ],
         sdk(_AGAIN),
-        _AGAIN,
+        "asked again over a verdict in force",
     ),
 ]

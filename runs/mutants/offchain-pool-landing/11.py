@@ -3,6 +3,7 @@
 
 _ASKED = "an_offchain_taxed_payment_is_asked_by_its_party"
 _REBUILT = "pool_tax_verify_request_is_rebuilt_and_signed"
+_ID = "swapped_psid_pair_refused_by_the_expected_verdict"
 _UA_RS = "clients/ua-rs"
 
 
@@ -24,8 +25,44 @@ TASKS["11"] = [
                 '            "mtxPoolPayWithTax" => Some(self.pool_psid),\n',
             )
         ],
-        sdk("nothing_leaves_from_the_last_block_on"),
+        sdk(_ID),
         "mtxPoolPayWithTax",
+    ),
+    (
+        "tax-debit-under-the-pools-tax-id",
+        [
+            (
+                f"{POOL}/verifier.rs",
+                '            "mtxConfidentialPayWithTax" => self.tax_psid,\n',
+                '            "mtxConfidentialPayWithTax" => self.pool_tax_psid,\n',
+            )
+        ],
+        sdk(_ID),
+        "mtxConfidentialPayWithTax",
+    ),
+    (
+        "pool-proof-under-the-value-id",
+        [
+            (
+                f"{POOL}/verifier.rs",
+                "            e if POOL_PROOFS.contains(&e) => Some(self.pool_psid),\n",
+                "            e if POOL_PROOFS.contains(&e) => Some(self.psid),\n",
+            )
+        ],
+        sdk(_ID),
+        "mtxPoolDepositComplete",
+    ),
+    (
+        "value-proof-under-the-pool-id",
+        [
+            (
+                f"{POOL}/verifier.rs",
+                "            _ => Some(self.psid),\n",
+                "            _ => Some(self.pool_psid),\n",
+            )
+        ],
+        sdk(_ID),
+        "mtxConfidentialTransferSingle",
     ),
     (
         "tax-fit-without-the-verdict",

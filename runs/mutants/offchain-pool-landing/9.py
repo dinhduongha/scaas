@@ -3,6 +3,7 @@
 
 _OWED = "an_owed_step_is_asked_by_whom_the_verifier_admits"
 _OTHER = "a_verdict_of_another_thing_sends_nothing"
+_WIRE = "verdict_checked_before_attach"
 
 TASKS["9"] = [
     (
@@ -10,8 +11,8 @@ TASKS["9"] = [
         [
             (
                 f"{POOL}/owed.rs",
-                "    let (subject, by) = party(!door, &o.relayer, &to, &r)?;\n",
-                "    let (subject, by) = party(!door, &o.relayer, &on.who.ua, &r)?;\n",
+                "    let signer = KeyRef::Signed { signer: recipient };\n",
+                "    let signer = KeyRef::Signed { signer: recipient };\n    let to = (on.who.ua, to).0;\n",
             )
         ],
         sdk(_OWED),
@@ -19,9 +20,21 @@ TASKS["9"] = [
     ),
     (
         "link-hash-not-compared",
-        [(f"{SDK}/src/confidential/verdict.rs", "        || a.proof_hash != hex(&scaas_ua::keccak256(proof))\n", "")],
+        [
+            (
+                f"{POOL}/verifier.rs",
+                "            proof_hash: v.proof_hash,\n",
+                "            proof_hash: self.proof_hash,\n",
+            )
+        ],
         sdk(_OTHER),
         "another proofHash",
+    ),
+    (
+        "asked-hash-not-compared",
+        [(f"{SDK}/src/confidential/verdict.rs", "        || a.proof_hash != hex(&scaas_ua::keccak256(proof))\n", "")],
+        sdk(_WIRE, "--test confidential_pqz"),
+        "proofHash",
     ),
     (
         "owed-sent-without-a-verdict",

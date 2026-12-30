@@ -727,7 +727,9 @@ async fn a_late_answer_and_a_stores_land_once() {
 /// control is the untouched one, from the same endpoint.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_verdict_of_another_thing_sends_nothing() {
-    let edits: [(&str, Value); 7] = [
+    // what the token's views answer: the value id, the pool's and the tax pool's
+    let ids = [0x9c, 0x1a, 0x1b].map(|b| hex(&[b; 32]));
+    let mut edits = vec![
         ("token", json!(OTHER)),
         ("chainId", json!(1)),
         ("proofSystemId", json!(hex(&[0x9d; 32]))),
@@ -736,7 +738,16 @@ async fn a_verdict_of_another_thing_sends_nothing() {
         ("pqzVerifierEpoch", json!(8)),
         ("validUntil", json!("1800000000")),
     ];
+    let fixed = edits.len();
     for entry in ALL {
+        let own = match entry {
+            "mtxPoolPayWithTax" => 2,
+            "mtxPoolDepositHidden" | "mtxUnshield" => 0,
+            _ => 1,
+        };
+        edits.truncate(fixed);
+        let others = ids.iter().enumerate().filter(|(i, _)| *i != own);
+        edits.extend(others.map(|(_, id)| ("proofSystemId", json!(id))));
         let (t, _, d) = Direct::world(false).await;
         *d.no.lock().unwrap() = None;
         *d.edit.lock().unwrap() = Some((edits[0].0.into(), edits[0].1.clone()));
@@ -763,7 +774,11 @@ async fn a_verdict_of_another_thing_sends_nothing() {
             1,
             "{entry}: the control"
         );
-        bodies(&t, 1).await;
+        let body: Value = serde_json::from_str(&bodies(&t, 1).await[0]).unwrap();
+        let of = &body["op"]["args"];
+        let v = [&of["pqz_verdict"], &of["pqzVerdict"]["pqzVerdict"]];
+        let v = v.into_iter().find_map(|v| v["proofSystemId"].as_str());
+        assert_eq!(v, Some(ids[own].as_str()), "{entry}: sent under its own id");
     }
 }
 

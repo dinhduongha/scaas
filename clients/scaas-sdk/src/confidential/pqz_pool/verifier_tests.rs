@@ -481,23 +481,41 @@ fn restarted(l: &Life) -> Life {
     l
 }
 
-/// PQP-0101: the id by the entry. A result of a pool proof under the value id, and one of step 1 under the pool's, are no answers.
+/// PQP-0101: the id by the entry, on a token whose four ids differ: a result of any entry a verifier is asked about under one of the
+/// three others is no answer.
 #[test]
 fn swapped_psid_pair_refused_by_the_expected_verdict() {
-    let q = Quorum::new(1, &[1], 0, 1);
-    for (entry, psid) in [
-        ("mtxPoolDepositComplete", q.side.pool_psid),
-        ("mtxPoolWithdraw", q.side.pool_psid),
-        ("mtxPoolWithdrawStepA", q.side.pool_psid),
-        ("mtxPoolWithdrawHidden", q.side.pool_psid),
-        ("mtxPoolWithdrawStepB", q.side.pool_psid),
-        ("mtxPoolRagequit", q.side.pool_psid),
-        ("mtxPoolLink", q.side.pool_psid),
-        ("mtxPoolDepositHidden", q.side.psid),
-        ("mtxUnshield", q.side.psid),
-    ] {
+    let mut q = Quorum::new(1, &[1], 0, 1);
+    (q.side.tax_psid, q.side.pool_tax_psid) = (Some([0x7a; 32]), Some([0x7b; 32]));
+    let ids = [[0x9c; 32], [0x1a; 32], [0x7a; 32], [0x7b; 32]];
+    let own = |entry: &str| match entry {
+        "mtxConfidentialPayWithTax" => ids[2],
+        "mtxPoolPayWithTax" => ids[3],
+        "mtxPoolDepositHidden" => ids[0],
+        e if e.starts_with("mtxPool") => ids[1],
+        _ => ids[0],
+    };
+    let row = q.life(t(at(12, 2, 0), at(12, 10, 0)));
+    let row = answer(2, &row, &row.asked[0].ua, 0, &[0x77; 65]);
+    let row: Value = serde_json::from_str(&row).unwrap();
+    for entry in ENTRIES {
         let v = Verdict::expected(&About { entry, ..about() }, &q.side, at(12, 10, 0)).unwrap();
-        assert_eq!(v.psid, psid, "{entry}");
+        assert_eq!(v.psid, own(entry), "{entry}");
+        for id in ids {
+            let mut said = row.clone();
+            said["pqzVerdict"] = v.json();
+            said["pqzVerdict"]["proofSystemId"] = hex(&id).into();
+            let said = verify::read_result(said.to_string().as_bytes()).unwrap();
+            let PqzOutcome::Part { verdict, .. } = said.outcome else {
+                panic!("a part's row");
+            };
+            assert_eq!(
+                v.is(&verdict),
+                id == own(entry),
+                "{entry} under {}",
+                hex(&id)
+            );
+        }
     }
     let life = q.life(t(at(12, 2, 0), at(12, 10, 0)));
     let writer = life.asked[0].ua;
