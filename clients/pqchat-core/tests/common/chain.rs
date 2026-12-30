@@ -49,8 +49,6 @@ pub const KIND: u16 = 0x0131;
 pub const FNDSA512: u16 = 0x0132;
 /// EIP-7825's per-transaction cap
 pub const TX_CAP: u64 = 1 << 24;
-/// the SDK's `Limits::max_gas` here: above a registration's whole gas (see `sdk_at`)
-pub const REGISTER_MAX_GAS: u64 = 1 << 26;
 
 pub struct Anvil(pub Child);
 impl Drop for Anvil {
@@ -374,6 +372,10 @@ pub fn profile_of(
         l1_fee: None,
         pinned_reads: true,
         disabled_kinds: vec![],
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         family_params: None,
     }
 }
@@ -406,13 +408,7 @@ async fn sdk_at(
         authenticator: None,
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        // an ML-DSA-65 registration's `cacheExpandedKey` asks 42.3 M gas with EIP-8037's state gas (the reference table,
-        // Foundry 1.9.0), above the default 2^24: it runs on the first anvil, without the cap; every later write is held to
-        // 2^24 by `land` and by the chain itself
-        limits: Limits {
-            max_gas: REGISTER_MAX_GAS,
-            ..Limits::default()
-        },
+        limits: Limits::default(),
         clock: None,
         gas_tables: vec![],
     })
@@ -558,8 +554,7 @@ pub async fn local_with_extra(
         uid,
         "the reloaded chain has another genesis"
     );
-    // anvil 1.9.0 (Amsterdam) caps a transaction's regular gas at 2^24 under EIP-8037, as a node does, not its gas limit
-    node_positive_control(&rpc);
+    positive_control(&rpc);
     let (sdk, seed) = sdk_at(
         &rpc,
         &uid,

@@ -1,7 +1,5 @@
 scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 ┌ Review ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│    true                                                                                                              │
-│signed   schema                                                                                                       │
 │    1                                                                                                                 │
 │signed   body.note                                                                                                    │
 │    invoice 42                                                                                                        │
@@ -25,11 +23,13 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │payer balance         reading                                                                                         │
 │linked                on chain: the payer's own transaction carries this operation, so it is linked to the signer     │
 │gas limit             123457                                                                                          │
+│regular gas           100000                                                                                          │
 │max fee per gas       30000000017 wei                                                                                 │
 │max priority fee      1500000003 wei                                                                                  │
 │max cost              3703713098725769 wei                                                                            │
 │cap: fee per gas      90000000001 wei                                                                                 │
 │cap: gas              7000003                                                                                         │
+│cap: regular gas      6000011                                                                                         │
 │cap: cost             500000000000000007 wei                                                                          │
 │fee to relayer        0                                                                                               │
 │gateways              #0 gw-alpha, #1 gw-beta                                                                         │
@@ -41,7 +41,7 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 -- styles
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
-20   1..10  Reset Reset BOLD
+18   1..10  Reset Reset BOLD
 37   1..66  Reset Reset BOLD
 39  11..14  Cyan Reset NONE
 39  19..22  Cyan Reset NONE

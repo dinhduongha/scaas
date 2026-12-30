@@ -19,12 +19,18 @@ fn on(b: bool) -> &'static str {
     }
 }
 
-/// A cap in force, and whether it lowers the build's.
+/// A cap in force, and whether it lowers the build's figure or, where the build sets none, the chain's own (named in words).
 fn cap(name: &str, now: &str, build: &str) -> Line<'static> {
+    let number = build.starts_with(|c: char| c.is_ascii_digit());
+    if now == build && !number {
+        return Line::from(format!("  {name:<16}{now}"));
+    }
     let how = if now == build {
         "the build's".to_string()
-    } else {
+    } else if number {
         format!("lowered from the build's {build}")
+    } else {
+        format!("lowered from {build}")
     };
     Line::from(format!("  {name:<16}{now}  ({how})"))
 }

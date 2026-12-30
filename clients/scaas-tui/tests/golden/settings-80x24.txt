@@ -11,9 +11,9 @@ scaas-tui  Seeds  Accounts  Activity  Endpoints [Settings]
 │                                                                              │
 │caps in force (tui.toml may lower each, never raise it):                      │
 │  max_fee_per_gas 1000000000000  (the build's)                                │
-│  max_gas         1000000  (lowered from the build's 16777216)                │
+│  max_gas         1000000  (lowered from the chain's block gas limit)         │
+│  max_regular_gas the chain profile's cap of a transaction, where it names one│
 │  max_cost        1000000000000000000  (the build's)                          │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

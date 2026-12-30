@@ -130,7 +130,10 @@ impl D {
                 }
             }
             if pending > 0 {
-                let m = self.rx.recv().await.unwrap();
+                let m = tokio::time::timeout(Duration::from_secs(120), self.rx.recv())
+                    .await
+                    .expect("no answer to a command")
+                    .unwrap();
                 pending -= 1;
                 q = self.app.msg(m);
                 continue;
@@ -192,9 +195,13 @@ impl D {
             self.key(KeyCode::Tab).await;
             self.typed(w).await;
         }
-        while self.form().focus != 25 {
+        for _ in 0..64 {
+            if self.form().focus == 25 {
+                break;
+            }
             self.key(KeyCode::Tab).await;
         }
+        assert_eq!(self.form().focus, 25, "the passphrase field never reached");
         self.typed(PASS).await;
         self.key(KeyCode::Tab).await;
         self.typed(PASS).await;
@@ -525,9 +532,13 @@ async fn import_per_word() {
     for (i, f) in d.form().fields[1..=24].iter().enumerate() {
         assert_eq!(f.check, Check::InList, "word {}", i + 1);
     }
-    while d.form().focus != 25 {
+    for _ in 0..64 {
+        if d.form().focus == 25 {
+            break;
+        }
         d.key(KeyCode::Tab).await;
     }
+    assert_eq!(d.form().focus, 25, "the passphrase field never reached");
     d.typed(PASS).await;
     d.key(KeyCode::Tab).await;
     d.typed(PASS).await;

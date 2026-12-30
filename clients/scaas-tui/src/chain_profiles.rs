@@ -98,6 +98,7 @@ struct ChainProfileRow {
     /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097); read and not used in a build
     /// without `pqz`
     #[serde(default)]
+    #[cfg_attr(not(feature = "pqz"), allow(dead_code))]
     pqz_signers: Vec<PqzSigner>,
     #[serde(default)]
     dexes: Vec<ListedDex>,
@@ -112,6 +113,7 @@ struct ChainProfileRow {
     pinned_reads: bool,
     /// the Zether pool's release data (ZAP-0078); absent: no pool proof is made on this chain; read and not used in a build
     /// without `zether-anon`
+    #[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
     zether_pool: Option<PoolRow>,
 }
 

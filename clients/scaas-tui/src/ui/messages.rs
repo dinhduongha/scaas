@@ -478,7 +478,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "ProfilePassphraseRequired",
-        "set this user profile's passphrase first: it keeps no secret without",
+        "set its passphrase first: it keeps no secret without one",
     ),
     (
         "ProfilePassphraseWeak",
@@ -567,6 +567,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "QrSignatureInvalid",
         "the payment request's signature is wrong: nothing is built",
     ),
+    (
+        "QrDigestMismatch",
+        "the payment request is signed over other fields than it carries",
+    ),
     ("QrExpired", "the payment request is past its expiry"),
     ("QrPayerMismatch", "the payment request names another payer"),
     (
@@ -652,7 +656,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "KemDedicationsUnconfirmed",
-        "the KEM key's dedications are not confirmed: confirm them first",
+        "the KEM key's dedications wait for your confirmation",
     ),
     (
         "AnonRequestForeign",
@@ -753,7 +757,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "TokenKeyExposureNotAccepted",
-        "the token's own key may be recovered by its verifier: not accepted",
+        "the token's verifier may recover its own key: not accepted",
     ),
 ];
 

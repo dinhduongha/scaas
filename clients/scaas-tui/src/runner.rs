@@ -542,6 +542,13 @@ fn backup(b: &Backups, seed: &str) -> Result<Arc<SeedBackup>, &'static str> {
         .ok_or("Argument")
 }
 
+/// An SDK call's future made on the heap, in a frame of its own: a development build keeps every arm's future in the frame of the
+/// one `match` below, 2.1 MiB of them at a worker thread's 2 MiB default stack.
+#[inline(never)]
+fn on_heap<F: std::future::Future>(f: impl FnOnce() -> F) -> std::pin::Pin<Box<F>> {
+    Box::pin(f())
+}
+
 impl Runner {
     pub fn new(sdk: Arc<Sdk>, tx: UnboundedSender<Msg>) -> Runner {
         #[cfg(feature = "pqvault")]
@@ -639,7 +646,7 @@ impl Runner {
             };
             let m = match c {
                 Cmd::Exit(_) | Cmd::Overwrite | Cmd::Purge | Cmd::Copy(_) => return,
-                Cmd::VaultSeeds => Msg::Seeds(v.seeds().await.map_err(&mut code)),
+                Cmd::VaultSeeds => Msg::Seeds(on_heap(|| v.seeds()).await.map_err(&mut code)),
                 // the SDK's `SeedLocked` events bring the list up to date
                 Cmd::VaultLockAll => {
                     #[cfg(feature = "pqvault")]
@@ -647,17 +654,16 @@ impl Runner {
                         x.lock_all().await;
                         drop_vault_writes(&prepared);
                     }
-                    v.lock_all().await;
+                    on_heap(|| v.lock_all()).await;
                     Msg::Locked
                 }
                 Cmd::VaultLock { seed } => {
-                    v.lock(seed).await;
+                    on_heap(|| v.lock(seed)).await;
                     Msg::Locked
                 }
                 Cmd::VaultUnlock { seed, passphrase } => {
-                    let r = v
-                        .unlock(seed.clone(), Unlock::Passphrase(passphrase.0))
-                        .await;
+                    let r =
+                        on_heap(|| v.unlock(seed.clone(), Unlock::Passphrase(passphrase.0))).await;
                     Msg::Unlocked(seed, r.map_err(&mut code))
                 }
                 Cmd::VaultOpenHidden {
@@ -665,9 +671,10 @@ impl Runner {
                     passphrase,
                     bip39,
                 } => {
-                    let r = v
-                        .open_hidden(seed.clone(), Unlock::Passphrase(passphrase.0), bip39.0)
-                        .await;
+                    let r = on_heap(|| {
+                        v.open_hidden(seed.clone(), Unlock::Passphrase(passphrase.0), bip39.0)
+                    })
+                    .await;
                     Msg::Hidden(seed, r.map(|s| s.id).map_err(&mut code))
                 }
                 Cmd::VaultGenerate { label, passphrase } => {
@@ -675,7 +682,7 @@ impl Runner {
                         label,
                         vault_passphrase: passphrase.0,
                     };
-                    Msg::Generated(match v.generate(req).await {
+                    Msg::Generated(match on_heap(|| v.generate(req)).await {
                         Ok(n) => {
                             backups
                                 .lock()
@@ -696,13 +703,15 @@ impl Runner {
                         words: words.0,
                         vault_passphrase: passphrase.0,
                     };
-                    Msg::Imported(v.import_words(req).await.map_err(&mut code))
+                    Msg::Imported(on_heap(|| v.import_words(req)).await.map_err(&mut code))
                 }
                 Cmd::VaultWordInList { field, word } => {
                     Msg::WordInList(field, v.word_in_list(word.0))
                 }
                 Cmd::VaultConfirmBackup { seed } => {
-                    let r = v.confirm_backup(seed.clone()).await.map_err(&mut code);
+                    let r = on_heap(|| v.confirm_backup(seed.clone()))
+                        .await
+                        .map_err(&mut code);
                     if r.is_ok() {
                         backups
                             .lock()
@@ -717,7 +726,7 @@ impl Runner {
                         confirm: ConfirmRemove {},
                         unbacked: unbacked.then_some(ConfirmRemoveUnbacked {}),
                     };
-                    Msg::Removed(v.remove(req).await.map_err(&mut code))
+                    Msg::Removed(on_heap(|| v.remove(req)).await.map_err(&mut code))
                 }
                 Cmd::BackupReveal { seed } => {
                     let r = backup(&backups, &seed)
@@ -735,45 +744,60 @@ impl Runner {
                     Msg::Verified(seed, r)
                 }
                 Cmd::AccountAccounts { seed } => Msg::Accounts {
-                    r: acc.accounts(seed.clone()).await.map_err(&mut code),
+                    r: on_heap(|| acc.accounts(seed.clone()))
+                        .await
+                        .map_err(&mut code),
                     seed,
                     chain: None,
                 },
                 Cmd::AccountMarks { seed, chain } => Msg::Accounts {
-                    r: acc
-                        .marks(seed.clone(), chain.clone())
+                    r: on_heap(|| acc.marks(seed.clone(), chain.clone()))
                         .await
                         .map_err(&mut code),
                     seed,
                     chain: Some(chain),
                 },
                 Cmd::WalletTokens { chain, with_index } => Msg::Tokens {
-                    r: w.tokens(chain.clone(), with_index).await.map_err(&mut code),
+                    r: on_heap(|| w.tokens(chain.clone(), with_index))
+                        .await
+                        .map_err(&mut code),
                     chain,
                 },
                 Cmd::WalletBalances { id, chain } => Msg::Balances {
-                    r: w.balances(id.clone(), chain.clone())
+                    r: on_heap(|| w.balances(id.clone(), chain.clone()))
                         .await
                         .map_err(&mut code),
                     id,
                     chain,
                 },
                 Cmd::WalletImported { seed } => Msg::ImportedKeys {
-                    r: v.imported_keys(seed.clone()).await.map_err(&mut code),
+                    r: on_heap(|| v.imported_keys(seed.clone()))
+                        .await
+                        .map_err(&mut code),
                     seed,
                 },
                 Cmd::WalletPrepareTransfer { seed, req } => Msg::Prepared {
-                    r: keep(&prepared, w.prepare_transfer(*req).await.map_err(&mut code)),
+                    r: keep(
+                        &prepared,
+                        on_heap(|| w.prepare_transfer(*req))
+                            .await
+                            .map_err(&mut code),
+                    ),
                     seed,
                 },
                 Cmd::WalletPreparePay { seed, req } => Msg::Prepared {
-                    r: keep(&prepared, w.prepare_pay(*req).await.map_err(&mut code)),
+                    r: keep(
+                        &prepared,
+                        on_heap(|| w.prepare_pay(*req)).await.map_err(&mut code),
+                    ),
                     seed,
                 },
                 Cmd::WalletPrepareCancelNonce { seed, req } => Msg::Prepared {
                     r: keep(
                         &prepared,
-                        w.prepare_cancel_nonce(*req).await.map_err(&mut code),
+                        on_heap(|| w.prepare_cancel_nonce(*req))
+                            .await
+                            .map_err(&mut code),
                     ),
                     seed,
                 },
@@ -781,14 +805,16 @@ impl Runner {
                     let op_r = match *req {
                         Req::Register(r) => {
                             let key = r.key.clone();
-                            let r = acc.review_register(r).await.map_err(&mut code);
+                            let r = on_heap(|| acc.review_register(r)).await.map_err(&mut code);
                             break 'm Msg::Registration {
                                 r: r.map(|v| keep_registration(&prepared, key, v)),
                                 seed,
                             };
                         }
                         Req::Native(n) => {
-                            let r = w.prepare_native_send(n).await.map_err(&mut code);
+                            let r = on_heap(|| w.prepare_native_send(n))
+                                .await
+                                .map_err(&mut code);
                             break 'm Msg::Prepared {
                                 r: keep_native(&prepared, r),
                                 seed,
@@ -798,7 +824,9 @@ impl Runner {
                         #[cfg(feature = "dex")]
                         Req::Trade(t) => {
                             let until = t.valid_until;
-                            let r = dex.prepare_trade_order(t).await.map_err(&mut code);
+                            let r = on_heap(|| dex.prepare_trade_order(t))
+                                .await
+                                .map_err(&mut code);
                             break 'm Msg::Prepared {
                                 r: keep_order(&prepared, r, until),
                                 seed,
@@ -807,18 +835,18 @@ impl Runner {
                         // plan T10: a router entry, its SDK struct read from the named fields
                         #[cfg(feature = "admin")]
                         Req::Admin { entry, value } => {
-                            crate::vm::admin::prepare(&admin, entry, value).await
+                            on_heap(|| crate::vm::admin::prepare(&admin, entry, value)).await
                         }
                         #[cfg(feature = "dex")]
-                        Req::CancelOrder(r) => dex.prepare_cancel_order(r).await,
+                        Req::CancelOrder(r) => on_heap(|| dex.prepare_cancel_order(r)).await,
                         #[cfg(feature = "dex")]
-                        Req::WrapOrder(r) => dex.prepare_wrap_order(r).await,
+                        Req::WrapOrder(r) => on_heap(|| dex.prepare_wrap_order(r)).await,
                         #[cfg(feature = "dex")]
-                        Req::CancelWrap(r) => dex.prepare_cancel_wrap_order(r).await,
+                        Req::CancelWrap(r) => on_heap(|| dex.prepare_cancel_wrap_order(r)).await,
                         // plan T8: a balance read decrypts for the holder; its amount goes to the App only
                         #[cfg(feature = "zether")]
                         Req::ZetherBalance(r) => {
-                            let r = conf.zether_balance(r).await.map_err(&mut code);
+                            let r = on_heap(|| conf.zether_balance(r)).await.map_err(&mut code);
                             break 'm Msg::Decrypted {
                                 r: r.map(|b| (b.amount, b.block)),
                                 seed,
@@ -826,58 +854,70 @@ impl Runner {
                         }
                         #[cfg(feature = "pqz")]
                         Req::PqzBalance(r) => {
-                            let r = conf.pqz_balance(r).await.map_err(&mut code);
+                            let r = on_heap(|| conf.pqz_balance(r)).await.map_err(&mut code);
                             break 'm Msg::Decrypted {
                                 r: r.map(|b| (b.amount, b.block)),
                                 seed,
                             };
                         }
                         #[cfg(feature = "zether")]
-                        Req::ZetherShield(r) => conf.prepare_zether_shield(r).await,
+                        Req::ZetherShield(r) => on_heap(|| conf.prepare_zether_shield(r)).await,
                         #[cfg(feature = "zether")]
-                        Req::ZetherTransfer(r) => conf.prepare_zether_transfer(r).await,
+                        Req::ZetherTransfer(r) => on_heap(|| conf.prepare_zether_transfer(r)).await,
                         #[cfg(feature = "zether")]
-                        Req::ZetherUnshield(r) => conf.prepare_zether_unshield(r).await,
+                        Req::ZetherUnshield(r) => on_heap(|| conf.prepare_zether_unshield(r)).await,
                         #[cfg(feature = "zether")]
-                        Req::ZetherRollOver(r) => conf.prepare_zether_roll_over(r).await,
+                        Req::ZetherRollOver(r) => {
+                            on_heap(|| conf.prepare_zether_roll_over(r)).await
+                        }
                         #[cfg(feature = "pqz")]
-                        Req::PqzShield(r) => conf.prepare_pqz_shield(r).await,
+                        Req::PqzShield(r) => on_heap(|| conf.prepare_pqz_shield(r)).await,
                         #[cfg(feature = "pqz")]
-                        Req::PqzTransfer(r) => conf.prepare_pqz_transfer(r).await,
+                        Req::PqzTransfer(r) => on_heap(|| conf.prepare_pqz_transfer(r)).await,
                         #[cfg(feature = "pqz")]
-                        Req::PqzUnshield(r) => conf.prepare_pqz_unshield(r).await,
+                        Req::PqzUnshield(r) => on_heap(|| conf.prepare_pqz_unshield(r)).await,
                         #[cfg(feature = "pqz")]
-                        Req::PqzRollOver(r) => conf.prepare_pqz_roll_over(r).await,
-                        Req::Transfer(r) => w.prepare_transfer(r).await,
-                        Req::Pay(r) => w.prepare_pay(r).await,
-                        Req::Cancel(r) => w.prepare_cancel_nonce(r).await,
-                        Req::Burn(r) => w.prepare_burn(r).await,
-                        Req::Wrap(r) => w.prepare_wrap(r).await,
-                        Req::WrapLeg(r) => w.prepare_wrap_leg(r).await,
-                        Req::Unwrap(r) => w.prepare_unwrap(r).await,
-                        Req::UnwrapLeg(r) => w.prepare_unwrap_leg(r).await,
-                        Req::AddReserve(r) => w.prepare_add_reserve(r).await,
-                        Req::WrapToUa(r) => w.prepare_wrap_to_ua(r).await,
-                        Req::UnwrapToUa(r) => w.prepare_unwrap_to_ua(r).await,
-                        Req::PayeeFee(r) => w.prepare_payee_fee(r).await,
-                        Req::PayWithTax(r) => w.prepare_pay_with_tax(r).await,
-                        Req::RelayFee(r) => w.prepare_relay_fee(r).await,
-                        Req::SetMandate(r) => w.prepare_set_mandate(r).await,
-                        Req::SetPayee(r) => w.prepare_set_payee(r).await,
-                        Req::RevokeMandate(r) => w.prepare_revoke_mandate(r).await,
-                        Req::DelegateRevoke(r) => w.prepare_delegate_revoke(r).await,
-                        Req::PayUnderMandate(r) => w.prepare_pay_under_mandate(r).await,
-                        Req::Execute(r) => w.prepare_execute(r).await,
+                        Req::PqzRollOver(r) => on_heap(|| conf.prepare_pqz_roll_over(r)).await,
+                        Req::Transfer(r) => on_heap(|| w.prepare_transfer(r)).await,
+                        Req::Pay(r) => on_heap(|| w.prepare_pay(r)).await,
+                        Req::Cancel(r) => on_heap(|| w.prepare_cancel_nonce(r)).await,
+                        Req::Burn(r) => on_heap(|| w.prepare_burn(r)).await,
+                        Req::Wrap(r) => on_heap(|| w.prepare_wrap(r)).await,
+                        Req::WrapLeg(r) => on_heap(|| w.prepare_wrap_leg(r)).await,
+                        Req::Unwrap(r) => on_heap(|| w.prepare_unwrap(r)).await,
+                        Req::UnwrapLeg(r) => on_heap(|| w.prepare_unwrap_leg(r)).await,
+                        Req::AddReserve(r) => on_heap(|| w.prepare_add_reserve(r)).await,
+                        Req::WrapToUa(r) => on_heap(|| w.prepare_wrap_to_ua(r)).await,
+                        Req::UnwrapToUa(r) => on_heap(|| w.prepare_unwrap_to_ua(r)).await,
+                        Req::PayeeFee(r) => on_heap(|| w.prepare_payee_fee(r)).await,
+                        Req::PayWithTax(r) => on_heap(|| w.prepare_pay_with_tax(r)).await,
+                        Req::RelayFee(r) => on_heap(|| w.prepare_relay_fee(r)).await,
+                        Req::SetMandate(r) => on_heap(|| w.prepare_set_mandate(r)).await,
+                        Req::SetPayee(r) => on_heap(|| w.prepare_set_payee(r)).await,
+                        Req::RevokeMandate(r) => on_heap(|| w.prepare_revoke_mandate(r)).await,
+                        Req::DelegateRevoke(r) => on_heap(|| w.prepare_delegate_revoke(r)).await,
+                        Req::PayUnderMandate(r) => on_heap(|| w.prepare_pay_under_mandate(r)).await,
+                        Req::Execute(r) => on_heap(|| w.prepare_execute(r)).await,
                         Req::Smart(o, s) => match s {
-                            Smart::AddKey(k) => acc.prepare_smart_add_key(o, k).await,
-                            Smart::RemoveKey(i) => acc.prepare_smart_remove_key(o, i).await,
-                            Smart::RotateKey(i, k) => acc.prepare_smart_rotate_key(o, i, k).await,
-                            Smart::SetGuardian(g) => acc.prepare_smart_set_guardian(o, g).await,
-                            Smart::CancelRecovery => acc.prepare_smart_cancel_recovery(o).await,
-                            Smart::CancelNonce(l) => acc.prepare_smart_cancel_nonce(o, l).await,
-                            Smart::Execute(c) => acc.prepare_smart_execute(o, c).await,
+                            Smart::AddKey(k) => on_heap(|| acc.prepare_smart_add_key(o, k)).await,
+                            Smart::RemoveKey(i) => {
+                                on_heap(|| acc.prepare_smart_remove_key(o, i)).await
+                            }
+                            Smart::RotateKey(i, k) => {
+                                on_heap(|| acc.prepare_smart_rotate_key(o, i, k)).await
+                            }
+                            Smart::SetGuardian(g) => {
+                                on_heap(|| acc.prepare_smart_set_guardian(o, g)).await
+                            }
+                            Smart::CancelRecovery => {
+                                on_heap(|| acc.prepare_smart_cancel_recovery(o)).await
+                            }
+                            Smart::CancelNonce(l) => {
+                                on_heap(|| acc.prepare_smart_cancel_nonce(o, l)).await
+                            }
+                            Smart::Execute(c) => on_heap(|| acc.prepare_smart_execute(o, c)).await,
                             Smart::InitiateRecovery(a, k) => {
-                                acc.prepare_initiate_recovery(o, a, k).await
+                                on_heap(|| acc.prepare_initiate_recovery(o, a, k)).await
                             }
                         },
                     };
@@ -886,14 +926,14 @@ impl Runner {
                         seed,
                     }
                 }
-                Cmd::OpResume => Msg::Resumed(op.resume().await.map_err(&mut code)),
+                Cmd::OpResume => Msg::Resumed(on_heap(|| op.resume()).await.map_err(&mut code)),
                 Cmd::OpState { op: id } => Msg::OpRead {
-                    r: op.state(id.clone()).await.map_err(&mut code),
+                    r: on_heap(|| op.state(id.clone())).await.map_err(&mut code),
                     op: id,
                 },
                 // the first page's operations only (`ops`): one item of the logs is the least `limit`
                 Cmd::WalletHistory { account, chain } => Msg::History {
-                    r: w.history(account.clone(), chain.clone(), None, 1)
+                    r: on_heap(|| w.history(account.clone(), chain.clone(), None, 1))
                         .await
                         .map(|p| p.ops)
                         .map_err(&mut code),
@@ -901,14 +941,16 @@ impl Runner {
                     chain,
                 },
                 Cmd::OpResend { op: id, quote } => Msg::Resent {
-                    r: op.resend(id.clone(), *quote).await.map_err(&mut code),
+                    r: on_heap(|| op.resend(id.clone(), *quote))
+                        .await
+                        .map_err(&mut code),
                     op: id,
                 },
                 // the confirm of the whole review: exactly the reviewed value signed, nothing sent
                 Cmd::RegisterSign { id } => {
                     let r = match held(&prepared, &id) {
                         Ok(Kept::Registration(v)) => {
-                            acc.prepare_register(v).await.map_err(&mut code)
+                            on_heap(|| acc.prepare_register(v)).await.map_err(&mut code)
                         }
                         Ok(_) => Err("Argument"),
                         Err(c) => Err(c),
@@ -926,7 +968,7 @@ impl Runner {
                 }
                 Cmd::OpQuote { id, path, serial } => 'm: {
                     let r = match held(&prepared, &id) {
-                        Ok(Kept::Op(p)) => op.quote(p, path).await.map_err(&mut code),
+                        Ok(Kept::Op(p)) => on_heap(|| op.quote(p, path)).await.map_err(&mut code),
                         #[cfg(feature = "dex")]
                         Ok(Kept::Order(_)) => Err("Argument"),
                         // the quote built with the record, before its signature (the review's; none: unquoted)
@@ -936,7 +978,9 @@ impl Runner {
                         Ok(Kept::Topic(k)) => k.quote.clone().ok_or("GasUnquoted"),
                         Ok(Kept::Registration(_)) => Err("Argument"),
                         Ok(Kept::Registry(wr)) => {
-                            let r = acc.quote_registry_write(wr).await.map_err(&mut code);
+                            let r = on_heap(|| acc.quote_registry_write(wr))
+                                .await
+                                .map_err(&mut code);
                             break 'm registry_quoted(id, serial, r);
                         }
                         // a native send's quote is its prepare's: the same request quoted again, kept as the new one
@@ -949,7 +993,7 @@ impl Runner {
                                 data: (q.data != "0x").then(|| q.data.clone()),
                                 tx_type: None,
                             };
-                            match w.prepare_native_send(again).await {
+                            match on_heap(|| w.prepare_native_send(again)).await {
                                 Ok(n) => {
                                     let quote = n.quote.clone();
                                     prepared
@@ -970,7 +1014,7 @@ impl Runner {
                         Ok(k) => {
                             let (chain, entry) = k.chain_entry();
                             let r = match k {
-                                Kept::Op(p) => op.submit(p, *quote).await,
+                                Kept::Op(p) => on_heap(|| op.submit(p, *quote)).await,
                                 #[cfg(feature = "dex")]
                                 Kept::Order(_) => Err(SdkError::Argument),
                                 // signed and sent only by `pqvault confirm`
@@ -981,14 +1025,16 @@ impl Runner {
                                 Kept::Topic(_) => Err(SdkError::Argument),
                                 // signed only by `account prepare-register`
                                 Kept::Registration(_) => Err(SdkError::Argument),
-                                Kept::Registry(wr) => acc.submit_registry_write(wr, *quote).await,
+                                Kept::Registry(wr) => {
+                                    on_heap(|| acc.submit_registry_write(wr, *quote)).await
+                                }
                                 // the quote as shown, with the request it was quoted for
                                 Kept::Native(q) => {
                                     let q = NativeQuote {
                                         quote: *quote,
                                         ..*q
                                     };
-                                    w.submit_native_send(q).await
+                                    on_heap(|| w.submit_native_send(q)).await
                                 }
                             };
                             (chain, entry, r.map_err(&mut code))
@@ -1019,11 +1065,11 @@ impl Runner {
                     let c = chain.clone();
                     let m = market.unwrap_or_default();
                     let r = match read {
-                        Read::Markets => dex.markets(c).await,
-                        Read::Ticker => dex.ticker(c, m).await,
-                        Read::Depth => dex.depth(c, m, None).await,
-                        Read::Trades => dex.trades(c, m).await,
-                        Read::Orders => dex.orders(c, maker.unwrap_or_default()).await,
+                        Read::Markets => on_heap(|| dex.markets(c)).await,
+                        Read::Ticker => on_heap(|| dex.ticker(c, m)).await,
+                        Read::Depth => on_heap(|| dex.depth(c, m, None)).await,
+                        Read::Trades => on_heap(|| dex.trades(c, m)).await,
+                        Read::Orders => on_heap(|| dex.orders(c, maker.unwrap_or_default())).await,
                     };
                     Msg::DexRead {
                         r: r.map_err(&mut code),
@@ -1051,7 +1097,7 @@ impl Runner {
                 #[cfg(feature = "dex")]
                 Cmd::DexPlace { id } => {
                     let r = match held(&prepared, &id) {
-                        Ok(Kept::Order(o)) => dex.place(o).await.map_err(&mut code),
+                        Ok(Kept::Order(o)) => on_heap(|| dex.place(o)).await.map_err(&mut code),
                         Ok(_) => Err("Argument"),
                         Err(c) => Err(c),
                     };
@@ -1066,7 +1112,7 @@ impl Runner {
                 #[cfg(feature = "pqvault")]
                 Cmd::VaultInstance { chain, cfg } => Msg::VaultAt {
                     r: match &vaults {
-                        Some(v) => v.instance(&chain, &cfg).await,
+                        Some(v) => on_heap(|| v.instance(&chain, &cfg)).await,
                         None => Err("AppLabelRefused"),
                     },
                     chain,
@@ -1074,7 +1120,7 @@ impl Runner {
                 #[cfg(feature = "pqvault")]
                 Cmd::VaultList { account, at } => Msg::VaultRows {
                     r: match &vaults {
-                        Some(v) => v.list(&account, &at).await,
+                        Some(v) => on_heap(|| v.list(&account, &at)).await,
                         None => Err("AppLabelRefused"),
                     },
                     account,
@@ -1083,7 +1129,7 @@ impl Runner {
                 Cmd::VaultKinds { chain, uas } => {
                     let mut r = Vec::with_capacity(uas.len());
                     for ua in uas {
-                        let k = acc.ua_line(chain.clone(), ua.clone()).await;
+                        let k = on_heap(|| acc.ua_line(chain.clone(), ua.clone())).await;
                         r.push((ua, k.map(|l| l.kind).map_err(|e| e.code())));
                     }
                     Msg::VaultKinds { chain, r }
@@ -1091,7 +1137,7 @@ impl Runner {
                 #[cfg(feature = "pqvault")]
                 Cmd::VaultOpen { vault, pass } => Msg::VaultItems {
                     r: match &vaults {
-                        Some(v) => v.unlock(vault, pass).await,
+                        Some(v) => on_heap(|| v.unlock(vault, pass)).await,
                         None => Err("AppLabelRefused"),
                     },
                     vault,
@@ -1099,7 +1145,9 @@ impl Runner {
                 #[cfg(feature = "pqvault")]
                 Cmd::VaultWrite { seed, req, payer } => Msg::Prepared {
                     r: match &vaults {
-                        Some(v) => v.write(*req, payer).await.map(|b| keep_vault(&prepared, b)),
+                        Some(v) => on_heap(|| v.write(*req, payer))
+                            .await
+                            .map(|b| keep_vault(&prepared, b)),
                         None => Err("AppLabelRefused"),
                     },
                     seed,
@@ -1125,7 +1173,7 @@ impl Runner {
                         p.map(|p| (k, p)).ok_or("PreparedUnknown")
                     });
                     let next = match (&vaults, k) {
-                        (Some(v), Ok((k, p))) => v.confirm(p).await.map(|n| (k, n)),
+                        (Some(v), Ok((k, p))) => on_heap(|| v.confirm(p)).await.map(|n| (k, n)),
                         (None, _) => Err("AppLabelRefused"),
                         (_, Err(c)) => Err(c),
                     };
@@ -1139,7 +1187,9 @@ impl Runner {
                             r: Err(c),
                         },
                         Ok((k, Next::Send(call))) => Msg::Submitted {
-                            r: w.submit_native_send(call.quote).await.map_err(&mut code),
+                            r: on_heap(|| w.submit_native_send(call.quote))
+                                .await
+                                .map_err(&mut code),
                             id,
                             chain: k.chain.clone(),
                             entry: k.entry.clone(),
@@ -1160,7 +1210,7 @@ impl Runner {
                 #[cfg(feature = "pqvault")]
                 Cmd::VaultsLock => {
                     if let Some(v) = &vaults {
-                        v.lock_all().await;
+                        on_heap(|| v.lock_all()).await;
                     }
                     drop_vault_writes(&prepared);
                     Msg::Locked
@@ -1168,7 +1218,7 @@ impl Runner {
                 #[cfg(feature = "pqchat")]
                 Cmd::TopicRead { at, read } => Msg::TopicRead {
                     r: match &topics {
-                        Some(t) => t.read(&at, read.clone()).await,
+                        Some(t) => on_heap(|| t.read(&at, read.clone())).await,
                         None => Err("AppLabelRefused"),
                     },
                     at,
@@ -1191,10 +1241,12 @@ impl Runner {
                                 key: key.clone(),
                                 ua,
                             };
-                            t.write(&at, &me, *req, &path).await.map(|(w, extra)| {
-                                let w = crate::topics::Write::Topic(Box::new(w));
-                                keep_topic(&prepared, w, extra, chain, key, entry, relayed)
-                            })
+                            on_heap(|| t.write(&at, &me, *req, &path))
+                                .await
+                                .map(|(w, extra)| {
+                                    let w = crate::topics::Write::Topic(Box::new(w));
+                                    keep_topic(&prepared, w, extra, chain, key, entry, relayed)
+                                })
                         }
                         None => Err("AppLabelRefused"),
                     },
@@ -1464,7 +1516,7 @@ impl Runner {
                         p.map(|p| (k, p)).ok_or("PreparedUnknown")
                     });
                     let next = match (&topics, k) {
-                        (Some(t), Ok((k, p))) => t.confirm(p).await.map(|n| (k, n)),
+                        (Some(t), Ok((k, p))) => on_heap(|| t.confirm(p)).await.map(|n| (k, n)),
                         (None, _) => Err("AppLabelRefused"),
                         (_, Err(c)) => Err(c),
                     };
@@ -1479,7 +1531,9 @@ impl Runner {
                         },
                         Ok((_, Next::Relayed(r))) => Msg::TopicRelayed { id, r },
                         Ok((k, Next::Send(call))) => Msg::Submitted {
-                            r: w.submit_native_send(call.quote).await.map_err(&mut code),
+                            r: on_heap(|| w.submit_native_send(call.quote))
+                                .await
+                                .map_err(&mut code),
                             id,
                             chain: k.chain.clone(),
                             entry: k.entry.clone(),

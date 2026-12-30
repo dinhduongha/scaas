@@ -139,6 +139,7 @@ async fn tui_pay_on_anvil() {
             scaas_sdk::GasBase {
                 entry: "mtxPay".into(),
                 kind: "token".into(),
+                variant: None,
                 fresh: true,
                 gas: 400_000,
                 per_byte: None,
@@ -146,12 +147,14 @@ async fn tui_pay_on_anvil() {
                 fee_extra: None,
                 ua_extra: None,
                 per_item: None,
+                per_item_also: None,
                 regular: None,
             },
             scaas_sdk::GasBase {
                 // the SDK e2e's `with_tx`: the self-relay's own transaction
                 entry: "transaction".into(),
                 kind: "evm".into(),
+                variant: None,
                 fresh: false,
                 gas: 21_000,
                 per_byte: Some(scaas_sdk::GasPerByte {
@@ -162,6 +165,7 @@ async fn tui_pay_on_anvil() {
                 fee_extra: None,
                 ua_extra: None,
                 per_item: None,
+                per_item_also: None,
                 regular: None,
             },
         ],

@@ -269,11 +269,15 @@ impl T {
     /// Frames down the document by pages, 10 ms apart, until the prompt is on one.
     fn read_to_end(&mut self) {
         self.draw();
-        while !self.prompt() {
+        for _ in 0..1000 {
+            if self.prompt() {
+                return;
+            }
             self.wait(10);
             self.press(KeyCode::PageDown);
             self.draw();
         }
+        panic!("no prompt in 1000 pages: {}", self.text());
     }
 
     /// Frames down the document by pages to its last line, prompt or not.
@@ -363,7 +367,7 @@ fn review_shows_every_field() {
 
 /// The rows no form offers, each with the plan that will offer it or why none does. Named one by one: a row the SDK gains is
 /// red here until it is assigned.
-const NOT_OFFERED: [(&str, &str); 26] = [
+const NOT_OFFERED: [(&str, &str); 31] = [
     // plan T8's own: decisions §42, controller call of plan T8
     ("WrapShield", T8),
     ("UAZetherTransfer", T8),
@@ -391,6 +395,14 @@ const NOT_OFFERED: [(&str, &str); 26] = [
     ("ZetherPoolAspRoot", OPERATOR),
     ("UAPqzPoolExclude", OPERATOR),
     ("UAZetherPoolExclude", OPERATOR),
+    // the context the pool's taxed withdraw is proven over, which nobody signs (the SDK's `surface::EXCLUDED`)
+    ("ZetherPoolPayWithTaxCtx", ZETHER_POOL),
+    // a debit's authorization, signed with the debit it is attached to (the SDK's `surface::EXCLUDED`)
+    ("PqzAuth", PART),
+    ("PqzTaxAuth", PART),
+    // an auditor's own statements (CLI-TUI-0002, plan T10 (d))
+    ("AuditorConsent", CONSENT),
+    ("AuditorListConsent", CONSENT),
     // the router's rows the SDK prepares by no call of its admin module (its `surface::PLANNED`)
     ("UAEnrolAuditorUA", ROUTER),
     ("UASetRoleHolderLevel", ROUTER),
@@ -401,6 +413,8 @@ const ZETHER_POOL: &str = "the Zether pool's L7 plan";
 const PQZ_POOL: &str = "the PQZ pool's L7 plan";
 const OPERATOR: &str =
     "not offered: the issuer's and the ASP's calls are on no screen (the pools' L7 plans)";
+const PART: &str = "not offered: no operation of its own, a part of a confidential debit";
+const CONSENT: &str = "not offered: signed at once, with no prepared value to review";
 const ROUTER: &str = "not offered: the SDK has no entry point for it yet";
 
 /// The SDK's entry list (`scaas-ua` `entry_rows`, what `Op::prepare` builds) against what the TUI offers, both ways. Offered:
@@ -477,6 +491,7 @@ fn review_complete_both_ways() {
     #[cfg(not(feature = "admin"))]
     let t10: Vec<&str> = vec![];
     // every SDK row is offered or named by its task
+    let mut unnamed = vec![];
     for r in &rows {
         let admin = r.kinds.contains(&"gov_router") && t10.contains(&r.name);
         let offered = admin
@@ -485,14 +500,11 @@ fn review_complete_both_ways() {
                 .chain(&t8)
                 .chain(&t9)
                 .any(|(n, e)| *n == r.name && *e == r.entry);
-        assert!(
-            offered || later(r).is_some(),
-            "{} {} {:?}: neither offered nor named",
-            r.name,
-            r.entry,
-            r.kinds
-        );
+        if !offered && later(r).is_none() {
+            unnamed.push((r.name, r.entry, r.kinds));
+        }
     }
+    assert!(unnamed.is_empty(), "neither offered nor named: {unnamed:?}");
     for (n, why) in NOT_OFFERED {
         assert!(rows.iter().any(|r| r.name == n), "{n} ({why}): no SDK row");
         let offered = OFFERED.iter().chain(&t8).chain(&t9).any(|(x, _)| *x == n);
@@ -614,11 +626,15 @@ fn confirm_needs_every_line() {
     t.wait(10);
     t.input(&[key(KeyCode::PageDown), key(KeyCode::PageDown)]);
     t.draw();
-    while !t.prompt() {
+    for _ in 0..1000 {
+        if t.prompt() {
+            break;
+        }
         t.wait(10);
         t.press(KeyCode::PageDown);
         t.draw();
     }
+    assert!(t.prompt(), "no prompt in 1000 pages");
     let r = t.app.review().unwrap();
     assert!(!r.all_seen(r.len), "the skipped page counted as seen");
     t.wait(600);
@@ -647,6 +663,7 @@ fn tall_field_scrolls() {
     t.draw();
     ranges.push(t.app.last.as_ref().unwrap().0.lines.clone());
     while !t.prompt() {
+        assert!(ranges.len() < 1000, "no prompt in 1000 pages");
         t.wait(10);
         t.press(KeyCode::PageDown);
         t.draw();
@@ -1530,6 +1547,7 @@ fn split_signed() -> T {
     let (id, serial) = quoted_id(&c);
     assert_eq!(id, "w-register");
     t.answer(&id, serial);
+    t.draw(); // a key before a review's first frame is drained
     t.doc.clear();
     t
 }
@@ -1546,6 +1564,7 @@ fn split_first_sent() -> (T, Vec<Cmd>) {
         entry: "register".into(),
         r: Ok("op-1".into()),
     });
+    t.draw();
     t.doc.clear();
     (t, c)
 }
@@ -1758,6 +1777,7 @@ fn registration_nothing_signed_only_when_true() {
             ("pqzPop", "0xcd02"),
         )]),
     });
+    t.draw();
     t.press(KeyCode::Esc);
     t.doc.clear();
     t.read_doc();
@@ -1775,6 +1795,7 @@ fn registration_nothing_signed_only_when_true() {
             id: WHOLE.into(),
             r: Ok(vec![signed_write("w-1", entry, ("sig", "0x01"))]),
         });
+        t.draw();
         t.press(KeyCode::Esc);
         t.doc.clear();
         t.read_doc();

@@ -959,7 +959,7 @@ async fn open(dir: &std::path::Path, rpc: &str) -> Arc<Sdk> {
         key: CHAIN.into(),
         family: Family::Evm,
         chain_id: Some(fake_chain::CHAIN_ID),
-        chain_uid: fake_chain::hash_of(0),
+        chain_uid: fake_chain::uid(),
         rpc: vec![EndpointConfig {
             url: rpc.into(),
             class: scaas_rpc::Class::Named,
@@ -1094,7 +1094,10 @@ impl D {
                 }
             }
             if pending > 0 {
-                let m = self.rx.recv().await.unwrap();
+                let m = tokio::time::timeout(Duration::from_secs(120), self.rx.recv())
+                    .await
+                    .expect("no answer to a command")
+                    .unwrap();
                 pending -= 1;
                 q = self.app.msg(m);
                 continue;

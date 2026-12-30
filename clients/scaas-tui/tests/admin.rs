@@ -353,6 +353,22 @@ fn creation_takes_a_whole_config() {
     assert_eq!(req["config"], json!(config), "the config cut");
 }
 
+/// An optional field: typed, it reaches the SDK's struct as typed; left empty, it is not given (null), never a value of the
+/// TUI's.
+#[test]
+fn review_complete_admin_optional() {
+    complete::<scaas_sdk::admin::UaRecordOrder>("UARecordOrder", "o");
+    complete::<scaas_sdk::admin::UaCreateToken>("UACreateToken", "po");
+    for (name, field) in [
+        ("UARecordOrder", "document_hash"),
+        ("UACreateToken", "pool"),
+    ] {
+        let (i, v) = request_with(name, &[(admin::label(field), "")]);
+        assert_eq!(v[field], Value::Null, "{name}.{field}");
+        assert!(admin::reads(i, &v), "{name} without its {field}");
+    }
+}
+
 /// Every class of the SDK's list has its test above.
 #[test]
 fn every_class_tested() {
@@ -362,7 +378,7 @@ fn every_class_tested() {
         .collect();
     classes.sort_unstable();
     classes.dedup();
-    assert_eq!(classes, ["b", "j", "n", "s", "v", "x", "xj"]);
+    assert_eq!(classes, ["b", "j", "n", "o", "po", "s", "v", "x", "xj"]);
 }
 
 fn seed() -> SeedInfo {

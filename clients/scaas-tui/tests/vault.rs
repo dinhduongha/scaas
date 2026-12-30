@@ -775,6 +775,7 @@ impl Net for Seam {
         sig: &str,
         args: Value,
         payer: KeyRef,
+        _signer: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
         let entry = entry_of(sig);
         let mut st = self.st.lock().unwrap();

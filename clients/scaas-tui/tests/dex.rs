@@ -242,11 +242,15 @@ impl T {
 
     fn read_to_end(&mut self) {
         self.draw();
-        while !self.app.last.as_ref().is_some_and(|(d, _)| d.prompt) {
+        for _ in 0..1000 {
+            if self.app.last.as_ref().is_some_and(|(d, _)| d.prompt) {
+                return;
+            }
             self.ms += 10;
             self.press(KeyCode::PageDown);
             self.draw();
         }
+        panic!("no prompt in 1000 pages: {}", self.text());
     }
 
     /// The review's lines, squashed, in order.
@@ -357,10 +361,8 @@ impl S {
 /// chain's own gateway (`live` of them), then `extra`.
 async fn setup(dead: usize, live: usize, extra: &[String]) -> S {
     let v = load();
-    let salt = v["ops"]["UABurn"]["domains"]["token"]["domain"]["salt"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    // the word block 0 derives (NET-ALL-0022): the vectors give the addresses here, no digest
+    let salt = fake_chain::uid();
     let chain = fake();
     {
         let mut c = chain.lock().unwrap();
@@ -396,8 +398,6 @@ async fn setup(dead: usize, live: usize, extra: &[String]) -> S {
             sel("versionOf(address)"),
             format!("0x{}{}", word("0"), word("0")),
         ));
-        c.gw_info["chains"][0]["chain_uid"] = json!(salt);
-        c.genesis = salt.clone();
     }
     let url = serve(chain.clone()).await;
     let mut gws = vec![];
@@ -589,20 +589,22 @@ async fn pair_marked_on_review() {
     trade_through(&mut t, &mut s, DEX, "250").await;
     t.read_to_end();
     let doc = t.doc();
-    let shows = |mark: &str, addr: &str| {
+    let shows = |name: &str, mark: &str, addr: &str| {
         doc.windows(3).any(|w| {
-            w[0] == "derivedtoken" && w[1] == squash(mark) && w[2] == format!("assigned:{addr}")
+            w[0] == format!("derived{name}")
+                && w[1] == squash(mark)
+                && w[2] == format!("assigned:{addr}")
         })
     };
-    assert!(shows("listed VND", TOKEN), "{doc:?}");
-    assert!(shows("unlisted", RECEIVE), "{doc:?}");
+    assert!(shows("sellToken", "listed VND", TOKEN), "{doc:?}");
+    assert!(shows("receiveToken", "unlisted", RECEIVE), "{doc:?}");
     assert!(
         doc.windows(3)
             .any(|w| w[0] == "deriveddex" && w[1] == "listed" && w[2] == format!("assigned:{DEX}")),
         "{doc:?}"
     );
     // control: the marks are the SDK's, not a word the TUI adds (the receive token is not drawn listed)
-    assert!(!shows("listed VND", RECEIVE));
+    assert!(!shows("receiveToken", "listed VND", RECEIVE));
 }
 
 /// The view's pairs: each token's address whole and its mark, `listed` only on the chain profile's list (`wallet tokens`); before

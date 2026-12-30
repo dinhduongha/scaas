@@ -349,6 +349,7 @@ impl Net for Seam {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        _signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         let fresh = {
             let mut st = self.st.lock().unwrap();

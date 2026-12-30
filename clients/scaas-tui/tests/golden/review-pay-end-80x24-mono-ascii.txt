@@ -1,18 +1,18 @@
 scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 + Review ----------------------------------------------------------------------+
-|The quote                                                                     |
-|path asked            gateway                                                 |
 |path                  self-relay                                              |
 |payer                 0x00112233445566778899aabbccddeeff00112233              |
 |payer balance         reading                                                 |
 |linked                on chain: the payer's own transaction carries this opera|
 |                      tion, so it is linked to the signer                     |
 |gas limit             123457                                                  |
+|regular gas           100000                                                  |
 |max fee per gas       30000000017 wei                                         |
 |max priority fee      1500000003 wei                                          |
 |max cost              3703713098725769 wei                                    |
 |cap: fee per gas      90000000001 wei                                         |
 |cap: gas              7000003                                                 |
+|cap: regular gas      6000011                                                 |
 |cap: cost             500000000000000007 wei                                  |
 |fee to relayer        0                                                       |
 |gateways              #0 gw-alpha, #1 gw-beta                                 |

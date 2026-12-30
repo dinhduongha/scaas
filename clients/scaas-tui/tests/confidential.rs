@@ -225,11 +225,15 @@ impl T {
 
     fn read_to_end(&mut self) {
         self.draw();
-        while !self.app.last.as_ref().is_some_and(|(d, _)| d.prompt) {
+        for _ in 0..1000 {
+            if self.app.last.as_ref().is_some_and(|(d, _)| d.prompt) {
+                return;
+            }
             self.ms += 10;
             self.press(KeyCode::PageDown);
             self.draw();
         }
+        panic!("no prompt in 1000 pages");
     }
 }
 
