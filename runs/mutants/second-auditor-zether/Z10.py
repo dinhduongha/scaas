@@ -252,16 +252,40 @@ TASKS["Z10"] = [
         "bound to an envelope",
     ),
     (
-        "a-kind-5-spend-without-its-words",
-        [(f"{_UA10}/src/wallet/pool/recover.rs", "return if kind == 5 {", "return if kind == 0 {")],
+        "a-spends-words-beside-another-kind",
+        [(f"{_UA10}/src/wallet/pool/recover.rs", "Ok(Some(s)) if kind == 5 &&", "Ok(Some(s)) if kind != 0 &&")],
         _payout,
-        "kind 5 without its words",
+        "kind 3 with the words",
     ),
     (
         "a-spends-words-of-another-form",
         [(f"{_UA10}/src/wallet/pool/recover.rs", " && s.form == Form::PoolWithdraw =>", " =>")],
         _payout,
         "kind 5 of another form",
+    ),
+    (
+        "two-of-the-three-words-taken-for-none",
+        [(f"{_UA10}/src/facade/zether_pool/cmd.rs", "SECOND.iter().any(|k|", "SECOND.iter().all(|k|")],
+        _payout,
+        "a word not supplied",
+    ),
+    (
+        "a-spend-says-nothing-of-its-second-auditor",
+        [(f"{_UA10}/src/wallet/pool/recover.rs", "second: s.auditor()?,", "second: s.auditor()?.filter(|_| false),")],
+        _payout,
+        "who the payer named",
+    ),
+    (
+        "a-sent-payment-says-nothing-of-its-second-auditor",
+        [(_STATE, "        second: p.second,\n", "        second: None,\n")],
+        _ua10("ztax_second", "second_tax_built_and_read"),
+        "who it named",
+    ),
+    (
+        "the-disclosures-as-given-mark-dropped",
+        [(_FACADE, "location_as_given: pool,", "location_as_given: false && pool,")],
+        _payout,
+        "whose word the opening's is",
     ),
     (
         "a-taxed-payment-with-a-second-auditor-passed-over",
