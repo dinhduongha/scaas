@@ -15,6 +15,7 @@ L.RUNS = "clients/scaas-tui/runs"
 L.NOT_CODE = [":!clients/scaas-tui/runs/*-mutants.txt", ":!clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt"]
 T = "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test chat "
 P = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offline -j2 --test reads "
+G = "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group "
 MUTANTS = [
     ("the compromise warning not drawn",
      [("clients/scaas-tui/src/ui/chat.rs", "    for x in &t.warnings {\n", "    for x in t.warnings.iter().take(0) {\n")],
@@ -31,6 +32,9 @@ MUTANTS = [
      [("clients/pqchat-core/src/tree.rs", 'json!({"ua": ua, "version": v.to_string()}),',
        'json!({"ua": ua, "version": "0"}),')],
      P + "tree_add_reads_version_and_key"),
+    ("a removed member's last epoch taken for the head",
+     [("clients/scaas-tui/src/topics.rs", "    last.filter(|e| e.epoch == st.head).ok_or(", "    last.filter(|_| true).ok_or(")],
+     G + "tree_session -- --ignored"),
 ]
 
 if __name__ == "__main__":

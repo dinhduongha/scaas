@@ -633,6 +633,13 @@ fn roster(st: &TreeState) -> R<&Vec<Option<(String, u64)>>> {
     st.replay.rosters.get(&st.head).ok_or("EpochIncomplete")
 }
 
+/// The session's head as this device replays it: none where the device's range ended before it (its replay stops at the last
+/// epoch it was in), so a removed member's old epoch is never taken for the head.
+fn tree_head(st: &TreeState) -> R<&scaas_sdk::pqchat_tree::PqTreeEpoch> {
+    let last = st.replay.epochs.last();
+    last.filter(|e| e.epoch == st.head).ok_or("EpochIncomplete")
+}
+
 fn leaf_of(roster: &[Option<(String, u64)>], ua: &str) -> Option<usize> {
     roster
         .iter()
@@ -641,6 +648,7 @@ fn leaf_of(roster: &[Option<(String, u64)>], ua: &str) -> Option<usize> {
 
 /// What the view shows of a tree state: its head, the compromise warnings (F-1) and the leaves under review.
 pub fn tree_view(st: &TreeState) -> Tree {
+    let followed = tree_head(st).is_ok_and(|e| e.state == "followed");
     let warn = |w: &scaas_sdk::pqchat_tree::PqTreeWarning| Warn {
         epoch: w.epoch,
         adds: w.adds.len(),
@@ -651,7 +659,7 @@ pub fn tree_view(st: &TreeState) -> Tree {
     let r = &st.replay;
     Tree {
         head: st.head,
-        followed: r.epochs.last().is_some_and(|e| e.state == "followed"),
+        followed,
         closed: st.closed,
         unconfirmed: st.unconfirmed,
         pin_replaced: st.pin_replaced,
@@ -708,13 +716,7 @@ impl Topics {
     /// stores confirmed, each chain store of the info in force read, its timeline.
     async fn tree_open(&self, s: &SessionRef, me: &Me) -> R<Vec<Said>> {
         let st = self.tree_state(s, me).await?;
-        let head = st
-            .replay
-            .epochs
-            .last()
-            .ok_or("EpochIncomplete")?
-            .epoch_id
-            .clone();
+        let head = tree_head(&st)?.epoch_id.clone();
         let pq = &self.pq;
         let ep = pq
             .use_epoch(s, pq.tree_open(s, &st, &head).map_err(c)?)
@@ -749,13 +751,7 @@ impl Topics {
             Exit::Rekey | Exit::Wraps => return Err("Argument"),
             Exit::Leave => {
                 let st = self.tree_state(s, me).await?;
-                let head = st
-                    .replay
-                    .epochs
-                    .last()
-                    .ok_or("EpochIncomplete")?
-                    .epoch_id
-                    .clone();
+                let head = tree_head(&st)?.epoch_id.clone();
                 let w = self
                     .pq
                     .tree_leave(s, me, &head, nonce()?, &payer)
