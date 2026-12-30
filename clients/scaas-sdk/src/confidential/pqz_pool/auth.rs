@@ -8,8 +8,9 @@
 use super::ask;
 use super::door::{free, Tier};
 use super::gas::Entry;
-use super::handoff::{opened, request_auth, shown, within, PqzAnonAskedSigner, PqzAnonHandoff};
-use super::handoff::{PqzAnonRequestAuth, REQUEST_MAX, VALID_MAX};
+use super::handoff::{acted, opened, request_auth, review, shown, Act, Acted, PqzAnonAskedSigner};
+use super::handoff::{PqzAnonHandoff, PqzAnonRequestAuth, PqzAnonRequestReview};
+use super::handoff::{REQUEST_MAX, VALID_MAX};
 use super::pages::{Payout, Reader};
 use super::price::max_proof;
 use super::public::{reader, At, Terms};
@@ -136,18 +137,24 @@ fn relation(entry: &str) -> Result<(&'static str, u8, Entry), SdkError> {
     })
 }
 
-/// The request of `h` signed for `subject` by its single key `by`, opened once every read is made. `HandoffMismatch`: a subject that is
-/// neither the operation's relayer nor its recipient, told before a byte of the proof is parsed.
+/// The request of `h` signed for `subject` by its single key `by`, or what it is shown as before; the key is opened once every read is
+/// made. `HandoffMismatch`: a subject that is neither the operation's relayer nor its recipient, told before a byte of the proof is parsed,
+/// or a last block that is not the struct's.
 async fn payout_auth(
     sdk: &Sdk,
     (chain, token): (&str, [u8; 20]),
     h: &PqzAnonPayoutHandoff,
     subject: &W,
     by: &KeyRef,
-) -> Result<PqzAnonRequestAuth, SdkError> {
+    act: Act<'_>,
+) -> Result<Acted, SdkError> {
+    let hash = act.handed(h)?;
     let (chain_profile, chain_id, pool) = evm(sdk, chain)?;
     let (entry, op, priced) = relation(&h.entry)?;
     let args: Value = serde_json::from_str(&h.args).map_err(|_| SdkError::HandoffMismatch)?;
+    if last_block(&args) != Some(h.valid_until_block) {
+        return Err(SdkError::HandoffMismatch);
+    }
     let reads: Reader<'_> = reader(&chain_profile, &pool, token)?;
     let t = reads.terms(scaas_rpc::pool::BlockChoice::Latest).await?;
     let Payout {
@@ -163,7 +170,7 @@ async fn payout_auth(
     let (statement, proof) = opened((h.statement.as_str(), h.proof.as_str()), hashes, max)?;
     let (side, line) = read(sdk, chain, &hex(&token)).await?;
     let (t0, head) = (&t.token, crate::op::head(&pool).await?.1);
-    let times = handed_times(sdk, h, &side, head)?;
+    let times = handed_times(sdk, h, &side, head, act)?;
     let about = About {
         chain_id,
         token,
@@ -176,8 +183,11 @@ async fn payout_auth(
     };
     let d = line.domain(None, chain_id, t0.pool.0);
     let shown = shown("poolNoteOut", &about, &side, times, *subject == recipient);
+    let asked = request(&about, &side, times);
+    let parties = json!({"relayer": hex(&relayer), "recipient": hex(&recipient)});
+    let now = review(("poolNoteOut", &parties, t.opening), &asked, times, hash)?;
     let body = json!({"domain": super::deposit::domain(t0, chain_id), "token": t0.json(),
-        "request": request(&about, &side, times), "of": of,
+        "request": asked, "of": of,
         "verifier": {"ua": hex(&side.ua), "epoch": side.epoch, "now": head, "requestMaxSecs": REQUEST_MAX,
             "validMaxSecs": VALID_MAX, "readsAgreed": true},
         "shown": shown, "by": {"ua": 0}, "registry": super::handoff::registry(&d)});
@@ -189,28 +199,21 @@ async fn payout_auth(
         _ => return Err(SdkError::Argument),
     };
     let sign = |verified: &Verified| {
-        let keys = PqzPoolHandles {
-            signers: &[signer],
-            verified: Some(verified),
-            ..PqzPoolHandles::default()
-        };
-        free("poolSignVerifyRequest", &body, &keys)
+        act.run(signer, now.clone(), |signer| {
+            let keys = PqzPoolHandles {
+                signers: &[signer],
+                verified: Some(verified),
+                ..PqzPoolHandles::default()
+            };
+            free("poolSignVerifyRequest", &body, &keys)
+        })
     };
     let held = sdk.handed.lock();
     let mut held = held.unwrap_or_else(std::sync::PoisonError::into_inner);
     let of = (&t0.pool_psid, op);
-    let mut signed = held.check(of, &about.statement, &about.proof, max, sign)?;
+    let signed = held.check(of, &about.statement, &about.proof, max, sign)?;
     drop(held);
-    let sig = signed.get_mut("ua").map(Value::take);
-    let sig = sig.ok_or(SdkError::Internal)?;
-    Ok(PqzAnonRequestAuth {
-        verifier: hex(&side.ua),
-        pqz_verifier_epoch: side.epoch,
-        verdict_valid_until: times.valid_until,
-        expires_at: times.expires_at,
-        request_sig: sig.to_string(),
-        origin: h.origin.clone(),
-    })
+    acted(signed, now, &side, &h.origin)
 }
 
 /// The request's times at the signer's own head; `HandoffMismatch`: another verifier or epoch than this read's.
@@ -219,16 +222,14 @@ fn handed_times(
     h: &PqzAnonPayoutHandoff,
     side: &Side,
     head: u64,
+    act: Act<'_>,
 ) -> Result<super::verifier::Times, SdkError> {
     let ua = super::scan::word32(&h.verifier).map_err(|_| SdkError::HandoffMismatch)?;
     if (ua, h.pqz_verifier_epoch) != (side.ua, side.epoch) {
         return Err(SdkError::HandoffMismatch);
     }
-    let mut b = [0u8; 8];
-    getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;
-    let pick = |n: u64| u64::from_le_bytes(b) % n.max(1);
     let margin = sdk.limits.verdict_margin_secs;
-    within(&h.signers, h.verdict_valid_until, head, margin, pick)
+    act.times(&h.signers, h.verdict_valid_until, head, margin)
 }
 
 /// A row's request signed by its own party. `None`: that party is another's, which hands its signature over. `payer`: the account of the
@@ -241,19 +242,40 @@ pub(super) async fn signed(
     payer: Option<&KeyRef>,
 ) -> Result<Option<PqzAnonRequestAuth>, SdkError> {
     let at = (chain, token);
-    Ok(Some(match by {
+    // the operation's own review, with this request's line, was confirmed (`crate::op::Op::build`)
+    let act = Act::Sign(None);
+    let acted = match by {
         By::Handed => return Ok(None),
-        By::Sender => payout_auth(sdk, at, h, subject, payer.ok_or(SdkError::Argument)?).await?,
+        By::Sender => {
+            let key = payer.ok_or(SdkError::Argument)?;
+            payout_auth(sdk, at, h, subject, key, act).await?
+        }
         By::Key(r) if h.entry == super::deposit::STEP_TWO => {
             let handle = spend_handle(sdk, r)?;
             let on = On::of(sdk, r, &handle, Tier::Spend)?;
-            request_auth(&on, &step_two(h)?).await?
+            request_auth(&on, &step_two(h)?, act).await?
         }
         By::Key(r) => {
             let key = r.signer.as_ref().ok_or(SdkError::Argument)?;
-            payout_auth(sdk, at, h, subject, key).await?
+            payout_auth(sdk, at, h, subject, key, act).await?
         }
-    }))
+    };
+    acted.signed().map(Some)
+}
+
+/// The recipient's own call over a handed payout.
+async fn recipients(
+    sdk: &Sdk,
+    req: &PqzAnonScanRequest,
+    h: &PqzAnonPayoutHandoff,
+    act: Act<'_>,
+) -> Result<Acted, SdkError> {
+    // another UA's signer is refused before anything is read
+    drop(spend_handle(sdk, req)?);
+    let at = (req.chain.as_str(), addr20(&req.token.to_ascii_lowercase())?);
+    let ua = super::scan::word32(&req.ua)?;
+    let key = req.signer.as_ref().ok_or(SdkError::Argument)?;
+    payout_auth(sdk, at, h, &ua, key, act).await
 }
 
 /// `h` of a step 2 as its depositor's own call takes it.
@@ -289,8 +311,24 @@ impl crate::confidential::Confidential {
             .await
     }
 
+    /// What [`Self::pqz_anon_payout_auth`] would sign for `handoff` (PQP-0172): the request's terms and what the verifier learns from it, to be
+    /// shown before the recipient confirms. It makes every check of the signing and has its refusals; nothing is signed, asked, sent or kept,
+    /// and nothing the handoff carries is decrypted. A refusal is the caller's alone: a front end never hands its name to the spender.
+    pub async fn pqz_anon_payout_review(
+        &self,
+        req: PqzAnonScanRequest,
+        handoff: PqzAnonPayoutHandoff,
+    ) -> Result<PqzAnonRequestReview, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { recipients(&sdk, &req, &handoff, Act::Show).await?.shown() })
+            .await
+    }
+
     /// Authorizes the verifier request of a payout to `req.ua` that its spender built and does not relay itself (PQP-0104): the signature of
-    /// `req.signer`, the recipient, with the times it sets. The verifier learns from it that this UA asks for the payout it is named by.
+    /// `req.signer`, the recipient, over `review`: what [`Self::pqz_anon_payout_review`] answered for this handoff, with the times it set,
+    /// and the recipient confirmed (`HandoffMismatch` for anything else, `VerdictRefused` once its times no longer stand: review again).
+    /// The verifier learns from it that this UA asks for the payout it is named by.
     /// Nothing is sent. `HandoffMismatch`: a payout of another recipient, told before the proof is parsed, another statement, hash, verifier
     /// or epoch; `ProofNotValid`: a proof longer than the relation's or that fails; `VerdictRefused`: the signers' limits leave no time;
     /// `Argument`: no signer, one that is no single key, or an entry whose request this build does not sign.
@@ -298,16 +336,13 @@ impl crate::confidential::Confidential {
         &self,
         req: PqzAnonScanRequest,
         handoff: PqzAnonPayoutHandoff,
+        review: PqzAnonRequestReview,
     ) -> Result<PqzAnonRequestAuth, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                // another UA's signer is refused before anything is read
-                drop(spend_handle(&sdk, &req)?);
-                let at = (req.chain.as_str(), addr20(&req.token.to_ascii_lowercase())?);
-                let ua = super::scan::word32(&req.ua)?;
-                let key = req.signer.as_ref().ok_or(SdkError::Argument)?;
-                payout_auth(&sdk, at, &handoff, &ua, key).await
+                let act = Act::Sign(Some(&review));
+                recipients(&sdk, &req, &handoff, act).await?.signed()
             })
             .await
     }

@@ -7,11 +7,13 @@
     clippy::arithmetic_side_effects,
     clippy::panic
 )]
+use super::super::deposit::STEP_TWO;
 use super::super::scan::{PqzAnonAmount, PqzAnonNoteState};
 use super::super::verifier::Proofs;
 use super::super::world::*;
 use super::*;
 use crate::confidential::verdict::slot_of;
+use crate::op::tests::committed::{configure, Shelf};
 use alloy::primitives::{B256, U256};
 use scaas_ua::facade::pqz::{AcceptTokenKeyExposure, Mode, PqzHolderKey, Verification};
 use scaas_ua::facade::pqz_ffi::{opening::pack, stmt as st};
@@ -296,39 +298,131 @@ fn with_statement(s: &[u8]) -> PqzAnonHandoff {
     }
 }
 
+/// A review of `h` that nobody was shown, whose times stand at `w`'s head: what the signing itself says of a handoff is told by it.
+pub(in crate::confidential::pqz_pool) fn forged(
+    w: &World,
+    h: &impl serde::Serialize,
+) -> PqzAnonRequestReview {
+    let head = w.node.c.lock().unwrap().timestamp;
+    PqzAnonRequestReview {
+        terms: "{}".into(),
+        learns: String::new(),
+        expires_at: head + 200,
+        verdict_valid_until: (head / 60 + 10) * 60,
+        handoff_hash: Act::Show.handed(h).unwrap(),
+    }
+}
+
+/// `v` with each of its fields changed alone, and the field's name.
+pub(in crate::confidential::pqz_pool) fn changed<T>(v: &T) -> Vec<(String, T)>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned,
+{
+    let all = serde_json::to_value(v).unwrap();
+    let other = |k: &str, x: &Value| match x {
+        Value::String(s) if s.ends_with('0') => json!(format!("{}1", &s[..s.len() - 1])),
+        Value::String(s) => json!(format!("{}0", &s[..s.len() - 1])),
+        Value::Number(n) if k == "verdict_valid_until" => json!(n.as_u64().unwrap() - 60),
+        Value::Number(n) => json!(n.as_u64().unwrap().checked_sub(1).unwrap_or(1)),
+        Value::Array(_) => json!([]),
+        Value::Null => json!(1_800_000_000),
+        x => panic!("{k}: {x}"),
+    };
+    let one = |(k, x): (&String, &Value)| {
+        let mut e = all.clone();
+        e[k] = other(k, x);
+        (k.clone(), serde_json::from_value(e).unwrap())
+    };
+    all.as_object().unwrap().iter().map(one).collect()
+}
+
+/// What this thread's keys did: their signatures and their decapsulations.
+pub(in crate::confidential::pqz_pool) fn used() -> (u64, usize) {
+    use scaas_ua::wallet::{vectors_decapsulations, vectors_ua_signatures};
+    (vectors_ua_signatures(), vectors_decapsulations())
+}
+
+/// PQP-0172 point 2: `r`'s terms are those of the request whose signed struct is `signed`, each of its fields under its own name.
+pub(in crate::confidential::pqz_pool) fn told(
+    r: &PqzAnonRequestReview,
+    signed: &scaas_ua::wallet::TypedData,
+) -> Value {
+    let terms: Value = serde_json::from_str(&r.terms).unwrap();
+    let signed = signed.to_value();
+    let fields = signed["message"].as_object().unwrap();
+    assert_eq!(signed["primaryType"], "PqzVerifyRequest");
+    assert!(fields.len() > 7, "{signed}");
+    let said = |v: &Value| v.as_str().map_or(v.to_string(), str::to_owned);
+    for (k, v) in fields {
+        assert_eq!(
+            said(&terms[k]),
+            said(v),
+            "a signed field that is not shown: {k}"
+        );
+    }
+    terms
+}
+
+/// The epoch of the token's verifier as the chain gives it from now on.
+pub(in crate::confidential::pqz_pool) fn epoch(w: &World, n: u8) {
+    let (slot, b, _) = slot_of("pqzVerifierEpoch");
+    let mut word = be(0);
+    word[31 - b] = n;
+    let mut c = w.node.c.lock().unwrap();
+    c.storage.insert((low(TOKEN), hex(&slot)), hex(&word));
+}
+
+fn code<T>(r: Result<T, SdkError>) -> &'static str {
+    r.map_or_else(|e| e.code(), |_| "Ok")
+}
+
 impl World {
     async fn auth(&self, h: &PqzAnonHandoff) -> Result<PqzAnonRequestAuth, SdkError> {
-        self.sdk
-            .confidential()
-            .pqz_anon_request_auth(self.r.clone(), h.clone())
-            .await
+        let (c, r) = (self.sdk.confidential(), self.r.clone());
+        match c.pqz_anon_request_review(r.clone(), h.clone()).await {
+            Ok(shown) => c.pqz_anon_request_auth(r, h.clone(), shown).await,
+            Err(e) => {
+                let forged = forged(self, h);
+                let same = c.pqz_anon_request_auth(r, h.clone(), forged).await;
+                assert_eq!(same.unwrap_err().code(), e.code(), "the signing's own name");
+                Err(e)
+            }
+        }
     }
     async fn refused(&self, what: &str, h: &PqzAnonHandoff, e: &str) {
         assert_eq!(self.auth(h).await.unwrap_err().code(), e, "{what}");
     }
 }
 
-/// Whether `a` is the depositor's signature over the request of `h` with `a`'s own five fields.
-fn signs(a: &PqzAnonRequestAuth, h: &PqzAnonHandoff) -> bool {
+/// The request of `h` with `a`'s own five fields.
+fn asked(a: &PqzAnonRequestAuth, h: &PqzAnonHandoff) -> Value {
     let r = real();
-    let q = json!({"v": 1, "chainId": chain_id(), "token": hex(TOKEN.as_slice()), "verifier": a.verifier,
+    json!({"v": 1, "chainId": chain_id(), "token": hex(TOKEN.as_slice()), "verifier": a.verifier,
         "pqzVerifierEpoch": a.pqz_verifier_epoch,
         "op": {"entry": "mtxPoolDepositComplete", "args": {"n": r.done.note_in}},
         "statement": h.statement, "proof": h.proof, "verdictValidUntil": a.verdict_valid_until.to_string(),
-        "expiresAt": a.expires_at.to_string(), "subject": hex(&r.ua)});
-    signed_by_depositor(&q, &serde_json::from_str(&a.request_sig).unwrap())
+        "expiresAt": a.expires_at.to_string(), "subject": hex(&r.ua)})
 }
 
-/// Whether `sig` is the depositor's over the request `q` of its step 2.
-pub(in crate::confidential::pqz_pool) fn signed_by_depositor(q: &Value, sig: &Value) -> bool {
+/// Whether `a` is the depositor's signature over the request of `h` with `a`'s own five fields.
+fn signs(a: &PqzAnonRequestAuth, h: &PqzAnonHandoff) -> bool {
+    signed_by_depositor(&asked(a, h), &serde_json::from_str(&a.request_sig).unwrap())
+}
+
+/// The struct the depositor signs of the request `q` of its step 2.
+fn typed(q: &Value) -> scaas_ua::wallet::TypedData {
     let domain = PqzPoolDomain {
         contract: TOKEN.into_array(),
         chain_id: chain_id(),
         chain_uid: uid(),
     };
     let id = pqz_request_id(q).unwrap();
-    let td = verify_request_typed_data(&domain, PqzPoolVerifyClass::NoteIn, &id, q);
-    let digest = td.unwrap().digest().unwrap();
+    verify_request_typed_data(&domain, PqzPoolVerifyClass::NoteIn, &id, q).unwrap()
+}
+
+/// Whether `sig` is the depositor's over the request `q` of its step 2.
+pub(in crate::confidential::pqz_pool) fn signed_by_depositor(q: &Value, sig: &Value) -> bool {
+    let digest = typed(q).digest().unwrap();
     let tag = scaas_ua::pqz_verify_request_purpose_tag();
     let m = scaas_ua::ua_message(KIND, &tag, &digest).unwrap();
     let k = wallet(OWNER).ua_key(KIND, 0, 0).unwrap().key_data();
@@ -434,7 +528,7 @@ async fn handoff_naming_another_thing_refused() {
         index: 0,
     });
     sdk.confidential().pqz_anon_scan(r.clone()).await.unwrap();
-    let e = sdk.confidential().pqz_anon_request_auth(r, h).await;
+    let e = sdk.confidential().pqz_anon_request_review(r, h).await;
     assert_eq!(
         e.unwrap_err().code(),
         "HandoffMismatch",
@@ -488,6 +582,158 @@ async fn a_handed_proof_that_fails_gets_no_signature_and_is_checked_once() {
         .await;
 }
 
+/// PQP-0172: the terms of a step 2 handed to its depositor are those of the request it then signs, with who posts it; anything else than the
+/// answer given back is refused with no use of the key, and neither call decapsulates.
+// on one thread, whose signatures and decapsulations are counted
+#[tokio::test(flavor = "current_thread")]
+async fn a_handed_step_two_is_shown_before_it_is_signed() {
+    let w = world().await;
+    w.scan().await;
+    let shelf = Shelf::over(w.store.clone(), None);
+    configure(&w.sdk, &shelf);
+    let act = async |h: &PqzAnonHandoff, act: Act<'_>| {
+        let k = spend_handle(&w.sdk, &w.r)?;
+        request_auth(&On::of(&w.sdk, &w.r, &k, Tier::Spend)?, h, act).await
+    };
+    let mut h = handoff();
+    h.statement_hash = format!("0x{}", h.statement_hash[2..].to_uppercase());
+    let (none, kept) = (used(), w.mem.items().clone());
+    let r = act(&h, Act::Show).await.unwrap().shown().unwrap();
+    assert_eq!(used(), none, "the review used a key");
+    assert_eq!(*w.mem.items(), kept, "the review wrote");
+
+    // the control: what was shown is what is signed, with the times shown
+    let sign = async |h: &PqzAnonHandoff, r: &PqzAnonRequestReview| {
+        act(h, Act::Sign(Some(r))).await?.signed()
+    };
+    let a = sign(&h, &r).await.unwrap();
+    assert_eq!(used(), (none.0 + 1, none.1), "one signature");
+    assert!(signs(&a, &h));
+    let times = (r.expires_at, r.verdict_valid_until);
+    assert_eq!(
+        (a.expires_at, a.verdict_valid_until),
+        times,
+        "the times shown"
+    );
+    let terms = told(&r, &typed(&asked(&a, &h)));
+    let own = json!({"class": "poolNoteIn", "entry": "mtxPoolDepositComplete", "chainId": chain_id(),
+        "token": hex(TOKEN.as_slice()), "validUntilBlock": UNTIL, "linksRecipient": false});
+    for (k, v) in own.as_object().unwrap() {
+        assert_eq!(terms[k], *v, "{k}");
+    }
+    assert_eq!(terms["args"]["n"]["depositNo"], json!(h.deposit_no));
+    let leaf = &terms["args"]["n"]["leaf"];
+    let leaf = [&leaf["w0"], &leaf["w1"]].map(|w| w.as_str().unwrap()[2..].to_owned());
+    assert_eq!(leaf.concat(), h.leaf[2..]);
+    let line = super::super::learns::line(STEP_TWO, &Value::Null, &Value::Null, false).unwrap();
+    let said = r
+        .learns
+        .strip_prefix(&line)
+        .expect("PQP-0114's row of a step 2");
+    assert!(
+        said.contains("Whoever handed you this request sends it"),
+        "{said}"
+    );
+
+    // one change at a time between the two calls
+    let one = used();
+    for (k, other) in changed(&h) {
+        assert_eq!(
+            code(sign(&other, &r).await),
+            "HandoffMismatch",
+            "signed over another {k}"
+        );
+    }
+    let mut case = h.clone();
+    case.proof_hash = case.proof_hash.replace(['a', 'b', 'c'], "A");
+    assert_eq!(code(sign(&case, &r).await), "HandoffMismatch");
+    for (k, other) in changed(&r) {
+        let e = code(sign(&h, &other).await);
+        let times = k == "expires_at" || k == "verdict_valid_until";
+        assert!(
+            e == "HandoffMismatch" || times && e == "VerdictRefused",
+            "signed over another review's {k}: {e}"
+        );
+    }
+    let public = |r: PqzAnonScanRequest, shown: &PqzAnonRequestReview| {
+        let c = w.sdk.confidential();
+        c.pqz_anon_request_auth(r, h.clone(), shown.clone())
+    };
+    let mut elsewhere = w.r.clone();
+    elsewhere.token = format!("0x{}", "13".repeat(20));
+    assert_ne!(code(public(elsewhere, &r).await), "Ok", "another token");
+    epoch(&w, 8);
+    assert_eq!(
+        code(sign(&h, &r).await),
+        "HandoffMismatch",
+        "the verifier moved"
+    );
+    epoch(&w, 7);
+    let was = w.node.c.lock().unwrap().timestamp;
+    w.node.c.lock().unwrap().timestamp = r.expires_at;
+    assert_eq!(
+        code(sign(&h, &r).await),
+        "VerdictRefused",
+        "signed with times never shown"
+    );
+    w.node.c.lock().unwrap().timestamp = was;
+    assert_eq!(used(), one, "a refusal used a key");
+    assert!(sign(&h, &r).await.is_ok(), "the control again");
+    assert!(
+        shelf.put.lock().unwrap().is_empty(),
+        "the verifier was asked"
+    );
+
+    let e = public(w.r.clone(), &forged(&w, &h)).await;
+    assert_eq!(code(e), "HandoffMismatch", "signed with no review shown");
+
+    // the recorder of decapsulations counts
+    let k = wallet(OWNER)
+        .ua_key(KIND, 0, 0)
+        .unwrap()
+        .kem_key(0)
+        .unwrap();
+    let (ct, eph, _) = scaas_ua::wallet::kem_encaps(&k.kem_pk()).unwrap();
+    k.decaps(&ct, &eph).unwrap();
+    assert_eq!(used().1, one.1 + 1);
+}
+
+/// PQP-0172 point 3: the times shown are signed while they stand at the signer's own head, and no others are picked for them.
+#[test]
+fn the_times_shown_stand_or_are_refused() {
+    let head = 1_800_000_000;
+    let signer = |request, valid| {
+        vec![PqzAnonAskedSigner {
+            ua: hex(&VERIFIER),
+            request_max_secs: request,
+            valid_max_secs: valid,
+        }]
+    };
+    let of = |(expires_at, verdict_valid_until), signers: &[_], head| {
+        let r = PqzAnonRequestReview {
+            terms: String::new(),
+            learns: String::new(),
+            expires_at,
+            verdict_valid_until,
+            handoff_hash: String::new(),
+        };
+        let t = Act::Sign(Some(&r)).times(signers, None, head, 60);
+        t.map(|t| (t.expires_at, t.valid_until))
+            .map_err(|e| e.code())
+    };
+    let (shown, wide) = ((head + 300, head + 600), signer(600, 900));
+    let no = Err("VerdictRefused");
+    assert_eq!(of(shown, &wide, head), Ok(shown), "the times shown");
+    assert_eq!(of(shown, &wide, head + 299), Ok(shown), "the times shown");
+    assert_eq!(of(shown, &wide, head + 300), no, "the times shown are past");
+    let late = (head + 590, head + 600);
+    assert_eq!(of(late, &wide, head + 480), Ok(late));
+    assert_eq!(of(late, &wide, head + 481), no, "inside the margin");
+    assert_eq!(of(shown, &signer(299, 900), head), no, "a request's limit");
+    assert_eq!(of(shown, &signer(600, 599), head), no, "a verdict's limit");
+    assert_eq!(of((head + 300, head + 601), &wide, head), no, "no minute");
+}
+
 /// PQP-0104: a proof that held is not verified again, whatever is sent again: every later renewal of it is signed by a wallet whose
 /// verifier can no longer run, and every other check is still made; another proof, or one never verified, is not signed over.
 #[tokio::test(flavor = "current_thread")]
@@ -499,7 +745,8 @@ async fn a_handed_proof_that_holds_is_verified_once() {
     // on this thread, whose verifications the fault is of
     let ask = async |h: &PqzAnonHandoff| {
         let k = spend_handle(&w.sdk, &w.r)?;
-        request_auth(&On::of(&w.sdk, &w.r, &k, Tier::Spend)?, h).await
+        let on = On::of(&w.sdk, &w.r, &k, Tier::Spend)?;
+        request_auth(&on, h, Act::Sign(None)).await?.signed()
     };
     let refused = async |what: &str, h: &PqzAnonHandoff, e: &str| {
         assert_eq!(ask(h).await.unwrap_err().code(), e, "{what}");
@@ -578,15 +825,21 @@ async fn only_the_depositors_signer_authorizes() {
     w.scan().await;
     let h = spend_handle(&w.sdk, &w.r).unwrap();
     let mut on = On::of(&w.sdk, &w.r, &h, Tier::Spend).unwrap();
-    request_auth(&on, &handoff()).await.unwrap();
+    let ok = request_auth(&on, &handoff(), Act::Sign(None)).await;
+    ok.unwrap().signed().unwrap();
     on.who.tier = Tier::Full;
-    let e = request_auth(&on, &handoff()).await;
-    assert_eq!(e.unwrap_err().code(), "AnonTierRefused");
+    for act in [Act::Show, Act::Sign(None)] {
+        let e = request_auth(&on, &handoff(), act).await.err().unwrap();
+        assert_eq!(e.code(), "AnonTierRefused");
+    }
     let r = PqzAnonScanRequest {
         signer: None,
         ..w.r.clone()
     };
     let c = w.sdk.confidential();
-    let e = c.pqz_anon_request_auth(r, handoff()).await;
+    let e = c.pqz_anon_request_review(r.clone(), handoff()).await;
+    assert_eq!(e.unwrap_err().code(), "Argument");
+    let shown = c.pqz_anon_request_review(w.r.clone(), handoff()).await;
+    let e = c.pqz_anon_request_auth(r, handoff(), shown.unwrap()).await;
     assert_eq!(e.unwrap_err().code(), "Argument");
 }

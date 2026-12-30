@@ -2,11 +2,13 @@
 //! `pqz_anon_payout_auth` and the party of a payout's verifier request over one real public payout: proved by `scaas-ua` on the scripted
 //! pool, the token an `OFFCHAIN` one from then on. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::super::handoff::tests::{changed, epoch, forged, told, used};
 use super::super::spend::tests::{proven, withdraw};
 use super::super::spend::{PqzAnonCarrier, PqzAnonPayout};
 use super::super::world::*;
 use super::*;
 use crate::op::quote::payer_address;
+use crate::op::tests::committed::{configure, Shelf};
 use scaas_ua::facade::pqz_pool::{pqz_request_id, verify_request_typed_data, PqzPoolVerifyClass};
 use std::sync::atomic::Ordering::SeqCst;
 
@@ -102,13 +104,30 @@ impl Paid {
         h: &PqzAnonPayoutHandoff,
     ) -> Result<PqzAnonRequestAuth, SdkError> {
         let c = self.w.sdk.confidential();
-        c.pqz_anon_payout_auth(r, h.clone()).await
+        match c.pqz_anon_payout_review(r.clone(), h.clone()).await {
+            Ok(shown) => c.pqz_anon_payout_auth(r, h.clone(), shown).await,
+            Err(e) => {
+                let same = c.pqz_anon_payout_auth(r, h.clone(), forged(&self.w, h));
+                assert_eq!(code(same.await), e.code(), "the signing's own name");
+                Err(e)
+            }
+        }
     }
     fn at(&self) -> (&str, [u8; 20]) {
         ("local", TOKEN.into_array())
     }
     /// The id of `h`'s request with the fields of `a`, asked for `subject`, and the digest its signer signs.
     fn asked(&self, h: &PqzAnonPayoutHandoff, a: &PqzAnonRequestAuth, subject: &W) -> (W, W) {
+        let (id, td) = self.typed(h, a, subject);
+        (id, td.digest().unwrap())
+    }
+    /// The same id, and the struct signed.
+    fn typed(
+        &self,
+        h: &PqzAnonPayoutHandoff,
+        a: &PqzAnonRequestAuth,
+        subject: &W,
+    ) -> (W, scaas_ua::wallet::TypedData) {
         let args: Value = serde_json::from_str(&h.args).unwrap();
         let q = json!({"v": 1, "chainId": fake_chain::CHAIN_ID, "token": hex(TOKEN.as_slice()), "verifier": a.verifier,
             "pqzVerifierEpoch": a.pqz_verifier_epoch, "op": {"entry": h.entry, "args": args}, "statement": h.statement,
@@ -121,7 +140,7 @@ impl Paid {
         };
         let id = pqz_request_id(&q).unwrap();
         let td = verify_request_typed_data(&domain, PqzPoolVerifyClass::NoteOut, &id, &q);
-        (id, td.unwrap().digest().unwrap())
+        (id, td.unwrap())
     }
     /// Whether `a` is the recipient's signature over `h`'s request with `a`'s own fields.
     fn signs(&self, h: &PqzAnonPayoutHandoff, a: &PqzAnonRequestAuth) -> bool {
@@ -221,6 +240,117 @@ async fn a_payout_is_signed_by_a_party_of_it_alone() {
     assert_eq!(p.w.sdk.proofs.load(SeqCst), 1, "no proof made again");
 }
 
+/// PQP-0172: the terms of a payout handed to its recipient are those of the request it then signs, with who posts it; anything else than the
+/// answer given back is refused with no use of the key, and neither call decapsulates.
+// on one thread, whose signatures and decapsulations are counted
+#[tokio::test(flavor = "current_thread")]
+async fn a_handed_payout_is_shown_before_it_is_signed() {
+    let p = paid().await;
+    let me = holder(&p.w, 0);
+    let shelf = Shelf::over(p.w.store.clone(), None);
+    configure(&p.w.sdk, &shelf);
+    let mut h = p.h.clone();
+    h.statement_hash = format!("0x{}", h.statement_hash[2..].to_uppercase());
+    let (none, kept) = (used(), p.w.mem.items().clone());
+    let r = recipients(&p.w.sdk, &me, &h, Act::Show).await;
+    let r = r.unwrap().shown().unwrap();
+    assert_eq!(used(), none, "the review used a key");
+    assert_eq!(*p.w.mem.items(), kept, "the review wrote");
+
+    // the control: what was shown is what is signed, with the times shown
+    let sign = async |h: &PqzAnonPayoutHandoff, r: &PqzAnonRequestReview| {
+        let act = Act::Sign(Some(r));
+        recipients(&p.w.sdk, &me, h, act).await?.signed()
+    };
+    let a = sign(&h, &r).await.unwrap();
+    assert_eq!(used(), (none.0 + 1, none.1), "one signature");
+    assert!(p.signs(&h, &a));
+    let times = (r.expires_at, r.verdict_valid_until);
+    assert_eq!(
+        (a.expires_at, a.verdict_valid_until),
+        times,
+        "the times shown"
+    );
+    let terms = told(&r, &p.typed(&h, &a, &p.to).1);
+    let args: Value = serde_json::from_str(&h.args).unwrap();
+    let own = json!({"class": "poolNoteOut", "entry": h.entry, "chainId": fake_chain::CHAIN_ID, "token": hex(TOKEN.as_slice()),
+        "args": args, "relayer": hex(&p.from), "recipient": hex(&p.to), "validUntilBlock": h.valid_until_block,
+        "linksRecipient": true});
+    for (k, v) in own.as_object().unwrap() {
+        assert_eq!(terms[k], *v, "{k}");
+    }
+    let parties = json!({"relayer": hex(&p.from), "recipient": hex(&p.to)});
+    let request = json!({"subject": hex(&p.to)});
+    let line = super::super::learns::line(&h.entry, &parties, &request, false).unwrap();
+    let said = r
+        .learns
+        .strip_prefix(&line)
+        .expect("PQP-0114's row of a recipient");
+    assert!(line.contains("it links the recipient to the withdraw before it lands"));
+    assert!(
+        said.contains("Whoever handed you this request sends it"),
+        "{said}"
+    );
+
+    // one change at a time between the two calls
+    let one = used();
+    for (k, other) in changed(&h) {
+        assert_eq!(
+            code(sign(&other, &r).await),
+            "HandoffMismatch",
+            "signed over another {k}"
+        );
+    }
+    for (k, other) in changed(&r) {
+        let e = code(sign(&h, &other).await);
+        let times = k == "expires_at" || k == "verdict_valid_until";
+        assert!(
+            e == "HandoffMismatch" || times && e == "VerdictRefused",
+            "signed over another review's {k}: {e}"
+        );
+    }
+    let by = async |who: &PqzAnonScanRequest| {
+        code(recipients(&p.w.sdk, who, &h, Act::Sign(Some(&r))).await)
+    };
+    assert_eq!(by(&holder(&p.w, 1)).await, "HandoffMismatch", "another UA");
+    let mut other = me.clone();
+    other.signer = holder(&p.w, 1).signer;
+    assert_eq!(by(&other).await, "Argument", "another key");
+    let mut other = me.clone();
+    other.token = format!("0x{}", "13".repeat(20));
+    assert_ne!(by(&other).await, "ok", "another token");
+    epoch(&p.w, h.pqz_verifier_epoch as u8 + 1);
+    assert_eq!(
+        code(sign(&h, &r).await),
+        "HandoffMismatch",
+        "the verifier moved"
+    );
+    epoch(&p.w, h.pqz_verifier_epoch as u8);
+    let was = p.w.node.c.lock().unwrap().timestamp;
+    p.w.node.c.lock().unwrap().timestamp = r.expires_at;
+    assert_eq!(
+        code(sign(&h, &r).await),
+        "VerdictRefused",
+        "signed with times never shown"
+    );
+    p.w.node.c.lock().unwrap().timestamp = was;
+    assert_eq!(used(), one, "a refusal used a key");
+    assert_eq!(by(&me).await, "ok", "the control again");
+    assert!(
+        shelf.put.lock().unwrap().is_empty(),
+        "the verifier was asked"
+    );
+    // its public calls, the second over what the first answered alone
+    assert!(p.signs(&h, &p.auth(me.clone(), &h).await.unwrap()));
+    let c = p.w.sdk.confidential();
+    let e = c.pqz_anon_payout_auth(me.clone(), h.clone(), forged(&p.w, &h));
+    assert_eq!(
+        code(e.await),
+        "HandoffMismatch",
+        "signed with no review shown"
+    );
+}
+
 /// PQP-0143 point 4: a handoff that names another thing than the chain and this statement hold gets no signature.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_payout_handoff_naming_another_thing_is_refused() {
@@ -247,7 +377,15 @@ async fn a_payout_handoff_naming_another_thing_is_refused() {
     for (what, h, want) in [
         (
             "another last block",
-            of(&|h| h.args = args("validUntilBlock", json!("7"))),
+            of(&|h| {
+                h.args = args("validUntilBlock", json!("7"));
+                h.valid_until_block = 7;
+            }),
+            mismatch,
+        ),
+        (
+            "a last block that is not the struct's",
+            of(&|h| h.valid_until_block += 1),
             mismatch,
         ),
         (

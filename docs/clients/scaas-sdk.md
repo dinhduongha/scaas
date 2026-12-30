@@ -499,16 +499,18 @@ the verifier's threshold, or the chain takes no verdict of theirs; a hidden depo
 stays `at-send`, its review carrying `commitment.reason` `signer-path-unconfigured`. A build that does not know the field refuses a chain
 profile that carries it: ship it only with builds that do.
 **Who signs a request** ([PQP-0104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0104), PQP-0143 point 4; BUILT, UNAUDITED,
-`src/confidential/pqz_pool/auth.rs`; the calls that build the spends follow with the landing plan's Tasks 7 to 11): a debit, step 1 and a
+`src/confidential/pqz_pool/auth.rs`): a debit, step 1 and a
 ragequit by their own `pqzAuth` / `poolAuth`; every other pool operation by a `requestSig` of the party VS-0003 names, the first request and
 each renewal alike, over the same statement and proof. The SDK signs with the struct's `relayer` where that is the caller's own account, else
 with the recipient's key where the caller holds it. A payout whose recipient is someone else waits: its state is Committed and its refusal
-`RequestAuthDue`. `pqz_anon_payout_handoff` gives what the recipient signs, `pqz_anon_payout_auth` is the recipient's own call (it rebuilds the
-statement from the chain, verifies the proof and sets the times), and `pqz_anon_payout_attach` checks what came back at the sender's own head:
+`RequestAuthDue`. `pqz_anon_payout_handoff` gives what the recipient signs. `pqz_anon_payout_review` is the recipient's read of it: it rebuilds
+the statement from the chain, verifies the proof, sets the times, and answers the terms and what the verifier learns, with nothing signed.
+`pqz_anon_payout_auth` signs only over that answer given back: a changed handoff or changed terms are `HandoffMismatch`, times that no longer
+stand `VerdictRefused`. `pqz_anon_payout_attach` checks what came back at the sender's own head:
 `RequestAuthRefused`, with nothing asked, where the times, the verifier, the last block or the signature do not hold. A request that expired with
 no verdict is `RequestAuthDue` again, over the same proof. **What a restart asks** (PQP-0143 point 5; BUILT, UNAUDITED): the row holds each
 request as sent, without its id, which is made again from it; a live request is read on, on the paths it was sent, and a new one is made only
-where the row holds none that is live. A taxed pool payment's request is signed for no one yet (Task 11).
+where the row holds none that is live.
 **A disclosure** (owner 2026-12-03, CTR-PQZ-0081; SPECIFIED on its own, not built by T5a: the SDK has no disclosure
 call in this round): `verifyTransferAmount` is never put on a store by the SDK, its amount is a cleartext field; a
 verdict for the view form on an `OFFCHAIN` token is asked from a verifier's direct endpoint only.
@@ -1093,9 +1095,10 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
 **What the verifier of an `OFFCHAIN` PQZ token learns** (BUILT, UNAUDITED; PQP-0114's
 [class by class](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)) is the review field `verifier.learns` of every
 operation built by `Op::build` with a verdict request, and of no other (`src/confidential/pqz_pool/learns.rs`); an entry without a
-sentence there is refused. **Not covered yet**: a request signed for another submitter, outside such an operation
-(`pqz_anon_request_auth`, `src/confidential/pqz_pool/handoff.rs`), whose answer shows neither the terms nor the sentence before the
-signature. PLANNED with the `OFFCHAIN` landing of the pool.
+sentence there is refused. A request signed for another party's operation has a review call of its own
+([PQP-0172](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0172); BUILT, UNAUDITED, `src/confidential/pqz_pool/handoff.rs`):
+`pqz_anon_request_review` before `pqz_anon_request_auth`, `pqz_anon_payout_review` before `pqz_anon_payout_auth`. It answers the terms and
+the same sentence and signs nothing; the signing takes that answer back and signs only what it rebuilds equal to it.
 
 **The Zether pool's reference string**: `zether_anon_reference` answers its size and how much a load has received (BUILT).
 

@@ -258,7 +258,8 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async pqz_anon_notes / pqz_anon_notes_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
                 #[cfg(feature = "pqz")] async pqz_anon_payee_terms / pqz_anon_payee_terms_blocking (chain: String, token: String, payee: AnonPayee) -> AnonPayeeTerms;
                 #[cfg(feature = "pqz")] async pqz_anon_payout_attach / pqz_anon_payout_attach_blocking (op: String, auth: PqzAnonRequestAuth) -> ();
-                #[cfg(feature = "pqz")] async pqz_anon_payout_auth / pqz_anon_payout_auth_blocking (req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff) -> PqzAnonRequestAuth;
+                #[cfg(feature = "pqz")] async pqz_anon_payout_auth / pqz_anon_payout_auth_blocking (req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff, review: PqzAnonRequestReview) -> PqzAnonRequestAuth;
+                #[cfg(feature = "pqz")] async pqz_anon_payout_review / pqz_anon_payout_review_blocking (req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff) -> PqzAnonRequestReview;
                 #[cfg(feature = "pqz")] async pqz_anon_payout_handoff / pqz_anon_payout_handoff_blocking (op: String) -> PqzAnonPayoutHandoff;
                 #[cfg(feature = "pqz")] async pqz_anon_publish_kem / pqz_anon_publish_kem_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
                 #[cfg(feature = "pqz")] async pqz_anon_publish_request / pqz_anon_publish_request_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
@@ -273,7 +274,8 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async pqz_anon_receive_submit / pqz_anon_receive_submit_blocking (plan: Arc<AnonReceive>, quote: Option<SubmitQuote>, terms: Vec<AnonReceiveTerm>) -> AnonReceived;
                 #[cfg(feature = "pqz")] async pqz_anon_replay / pqz_anon_replay_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
                 #[cfg(feature = "pqz")] async pqz_anon_request / pqz_anon_request_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
-                #[cfg(feature = "pqz")] async pqz_anon_request_auth / pqz_anon_request_auth_blocking (req: PqzAnonScanRequest, handoff: PqzAnonHandoff) -> PqzAnonRequestAuth;
+                #[cfg(feature = "pqz")] async pqz_anon_request_auth / pqz_anon_request_auth_blocking (req: PqzAnonScanRequest, handoff: PqzAnonHandoff, review: PqzAnonRequestReview) -> PqzAnonRequestAuth;
+                #[cfg(feature = "pqz")] async pqz_anon_request_review / pqz_anon_request_review_blocking (req: PqzAnonScanRequest, handoff: PqzAnonHandoff) -> PqzAnonRequestReview;
                 #[cfg(feature = "pqz")] async pqz_anon_resend_opening / pqz_anon_resend_opening_blocking (req: PqzAnonScanRequest, at: PqzAnonNoteId) -> String;
                 #[cfg(feature = "pqz")] async pqz_anon_scan / pqz_anon_scan_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
                 #[cfg(feature = "pqz")] async pqz_anon_tax_confirm / pqz_anon_tax_confirm_blocking (scan: PqzAnonScanRequest, payment: String, payee: String, confirm: String) -> ();

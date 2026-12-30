@@ -185,6 +185,8 @@ pub use issue::{NotOwnSeed, RequestShown};
 #[cfg(feature = "wallet")]
 #[cfg(feature = "zether")]
 pub(crate) use kem::own_record_digest;
+#[cfg(feature = "vectors")]
+pub use kem::vectors_decapsulations;
 #[cfg(feature = "wallet")]
 pub use kem::{
     is_kem_holder, kem_encaps, KemKeyPair, KemRecord, KemVersionShown, PaymentKemKey,

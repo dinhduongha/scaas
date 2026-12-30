@@ -149,7 +149,20 @@ pub fn kem_encaps(kem_pk: &[u8]) -> Result<Encapsulated> {
     encaps(kem_pk, &m, &e)
 }
 
+#[cfg(feature = "vectors")]
+thread_local! {
+    static DECAPS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Test-only (feature `vectors`): how many decapsulations this thread made or tried, by any KEM key (PQP-0172's recorder).
+#[cfg(feature = "vectors")]
+pub fn vectors_decapsulations() -> usize {
+    DECAPS.with(|n| n.get())
+}
+
 fn decaps(s: &[u8], pk_x: &[u8], mlkem_ct: &[u8], eph: &[u8; 32]) -> Result<Zeroizing<[u8; 32]>> {
+    #[cfg(feature = "vectors")]
+    DECAPS.with(|n| n.set(n.get().saturating_add(1)));
     let ct = ml_kem::Ciphertext::<MlKem1024>::try_from(mlkem_ct).map_err(|_| Error::KemCheck)?; // 1,568 bytes
     let ss_x = x25519(&*sk_x(s)?, eph);
     if *ss_x == [0; 32] {

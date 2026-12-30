@@ -1100,6 +1100,15 @@ pub fn tax_shown(r: &PqzAnonTaxReview) -> Value {
     json!({"review": review(&r.fields()), "one_deposit": r.one_deposit()})
 }
 
+/// What the signer of a handed verifier request is shown (PQP-0172), its terms as a record.
+pub fn request_shown(r: &PqzAnonRequestReview) -> Result<Value, Fail> {
+    let terms: Value = serde_json::from_str(&r.terms)?;
+    Ok(
+        json!({"verifier_request": {"terms": terms, "learns": r.learns, "expires_at": r.expires_at,
+        "verdict_valid_until": r.verdict_valid_until, "handoff_hash": r.handoff_hash}}),
+    )
+}
+
 pub fn tax_review(r: Arc<PqzAnonTaxReview>) -> Out {
     let shown = tax_shown(&r);
     handle(r, shown)

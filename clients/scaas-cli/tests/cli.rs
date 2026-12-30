@@ -3198,19 +3198,24 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
         | "publish_kem"
         | "request"
         | "publish_request" => vec![entry],
-        "request_auth" => vec![step_two],
-        "payout_auth" => vec![payout],
-        // the exit's handoff and a link's item go by a file, below
+        // a handoff and a link's item go by a file, below
         _ => vec![],
     };
     each_pool_call_is_held(&pqz_pool_calls(), &single);
     // one link's evidence as its command prints it
     assert!(link + 4_096 < OUTPUT_MAX, "{link}");
-    // the exit's handoff as the owner's command prints it, beside its other fields
-    assert!(exit + 4_096 < OUTPUT_MAX, "{exit}");
+    // each handoff as its maker's command prints it, beside its other fields
+    for proof in [exit, step_two, payout] {
+        assert!(proof + 4_096 < OUTPUT_MAX, "{proof}");
+    }
     // the command that takes each has a file form, which holds as much as a command prints (`config.rs` `RECORD_MAX`)
     let c = commands();
-    for (of, name) in [("ragequit-sign", "handoff"), ("audit-import", "item")] {
+    for (of, name) in [
+        ("ragequit-sign", "handoff"),
+        ("request-auth", "handoff"),
+        ("payout-auth", "handoff"),
+        ("audit-import", "item"),
+    ] {
         let is = |x: &&Value| x["command"] == format!("confidential pqz-anon-{of}");
         let x = c["commands"].as_array().unwrap().iter().find(is).unwrap();
         let flags = x["flags"].as_array().unwrap();
@@ -3218,14 +3223,12 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
     }
 }
 
-/// The excluded pool calls whose reason no ordinary call has: one never offered, one for a submitter no command serves, the three of a
-/// payout's handed request, whose command follows, and the two that run inside the link's command.
-const OWN_REASONS: [&str; 7] = [
-    "Confidential::pqz_anon_payout_attach",
-    "Confidential::pqz_anon_payout_auth",
-    "Confidential::pqz_anon_payout_handoff",
-    "Confidential::pqz_anon_request_auth",
+/// The excluded pool calls whose reason no ordinary call has: one never offered, the two reviews printed inside their signing's command,
+/// and the two that run inside the link's command.
+const OWN_REASONS: [&str; 5] = [
+    "Confidential::pqz_anon_payout_review",
     "Confidential::pqz_anon_replay",
+    "Confidential::pqz_anon_request_review",
     "PqzAnonLinkReview::fields",
     "PqzAnonLinkReview::prove",
 ];
@@ -3447,10 +3450,12 @@ const PQZ_POOL_READS: &[&str] = &[
     "Confidential::pqz_anon_notes",
     "Confidential::pqz_anon_payee_terms",
     "Confidential::pqz_anon_payout_handoff",
+    "Confidential::pqz_anon_payout_review",
     "Confidential::pqz_anon_published_request",
     "Confidential::pqz_anon_receive_owed",
     "Confidential::pqz_anon_receive_quote",
     "Confidential::pqz_anon_replay",
+    "Confidential::pqz_anon_request_review",
     "Confidential::pqz_anon_scan",
     // the review asks the account of an own sender alone; the word of a reread is its flag
     "Confidential::pqz_anon_tax_confirm",
@@ -5133,7 +5138,10 @@ fn amount_flags_name_the_process_list() {
             // the amounts the pool hides; a withdraw's own amount is public
             "zether_anon_deposit_hidden" => vec!["amount"],
             "pqz_anon_deposit_hidden" => vec!["amount", "group"],
-            "zether_anon_ragequit_sign" | "pqz_anon_ragequit_sign" => vec!["handoff"],
+            "zether_anon_ragequit_sign"
+            | "pqz_anon_ragequit_sign"
+            | "pqz_anon_request_auth"
+            | "pqz_anon_payout_auth" => vec!["handoff"],
             "pqz_anon_audit_import" => vec!["item"],
             "zether_anon_withdraw_hidden" | "pqz_anon_withdraw" => vec!["amount", "change"],
             "zether_anon_withdraw" => vec!["change"],
@@ -5229,6 +5237,9 @@ mod pqz_group_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_issuer_tests.rs"]
 mod pqz_issuer_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_offchain_tests.rs"]
+mod pqz_offchain_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_op_tests.rs"]
 mod pqz_op_tests;

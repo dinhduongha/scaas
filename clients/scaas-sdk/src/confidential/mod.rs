@@ -105,7 +105,9 @@ pub use pqz_pool::custody::{
     PqzAnonCustodyAttested, PqzAnonCustodyCheck, PqzAnonCustodyRecord,
 };
 #[cfg(feature = "pqz")]
-pub use pqz_pool::handoff::{PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth};
+pub use pqz_pool::handoff::{
+    PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth, PqzAnonRequestReview,
+};
 #[cfg(feature = "pqz")]
 pub use pqz_pool::hidden::{PqzAnonDepositHidden, PqzAnonGroupDepositHidden, PqzAnonOwnSteps};
 #[cfg(feature = "pqz")]

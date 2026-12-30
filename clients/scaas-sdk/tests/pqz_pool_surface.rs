@@ -85,7 +85,7 @@ fn view_handle_keeps_exactly_the_listed_calls() {
         f.split('_').map(part).collect()
     };
     let all: Vec<&str> = quoted(refused).collect();
-    assert_eq!(all.len(), 13);
+    assert_eq!(all.len(), 15);
     let refused: BTreeSet<String> = all
         .into_iter()
         .map(|f| camel(f.strip_prefix("pqz_anon_").unwrap()))

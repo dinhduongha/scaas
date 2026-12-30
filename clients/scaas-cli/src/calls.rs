@@ -355,20 +355,12 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "test-only (`test-fixtures`): names a fake verifier known once the SDK is open; no program builds it",
     ),
     (
-        "Confidential::pqz_anon_request_auth",
-        "signs for a submitter that holds step 2 of the user's own deposit, and no command here hands one a step 2 or takes what it kept (the PQZ pool's L6 plan, Task 16)",
+        "Confidential::pqz_anon_request_review",
+        "printed inside `confidential pqz-anon-request-auth`, before its confirm",
     ),
     (
-        "Confidential::pqz_anon_payout_handoff",
-        "a payout whose recipient signs the verifier request waits for the command that hands it over (the OFFCHAIN landing plan, Task 14)",
-    ),
-    (
-        "Confidential::pqz_anon_payout_auth",
-        "the recipient's half of the same command (the OFFCHAIN landing plan, Task 14)",
-    ),
-    (
-        "Confidential::pqz_anon_payout_attach",
-        "the spender's half of the same command (the OFFCHAIN landing plan, Task 14)",
+        "Confidential::pqz_anon_payout_review",
+        "printed inside `confidential pqz-anon-payout-auth`, before its confirm",
     ),
     (
         "Confidential::pqz_anon_replay",
@@ -402,6 +394,8 @@ pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential pqz-anon-tax-review", &["req"]),
     ("confidential pqz-anon-tax-continue", &["req"]),
     ("confidential pqz-anon-ragequit-sign", &["handoff"]),
+    ("confidential pqz-anon-request-auth", &["handoff"]),
+    ("confidential pqz-anon-payout-auth", &["handoff"]),
     ("confidential pqz-anon-audit-import", &["item"]),
     ("confidential prepare-pqz-tax-payment", &["pay"]),
     ("confidential pqz-tax-fit", &["pay"]),
@@ -1710,6 +1704,26 @@ calls! { cx;
         let mut by = by;
         cx.pqz_owed_by(&mut by, &nullifier).await?;
         sdk(cx)?.confidential().pqz_anon_withdraw_owed(req, nullifier, by, valid_blocks).await?
+    };
+    // a verifier request that is signed here for an operation another party holds (PQP-0143 point 4, PQP-0172): the depositor's of its step 2,
+    // the recipient's of its payout, each over what is printed and answered first; and the spender's side of the second
+    "confidential pqz-anon-request-auth" "Confidential::pqz_anon_request_auth" {req: PqzAnonScanRequest, handoff: PqzAnonHandoff} @sign => {
+        let c = sdk(cx)?.confidential();
+        let shown = c.pqz_anon_request_review(req.clone(), handoff.clone()).await?;
+        cx.ask(crate::request_shown(&shown)?, "nothing was signed")?;
+        js(c.pqz_anon_request_auth(req, handoff, shown).await?)
+    };
+    "confidential pqz-anon-payout-handoff" "Confidential::pqz_anon_payout_handoff" {op: String} => js(sdk(cx)?.confidential().pqz_anon_payout_handoff(op).await?);
+    "confidential pqz-anon-payout-auth" "Confidential::pqz_anon_payout_auth" {req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff} @sign => {
+        let c = sdk(cx)?.confidential();
+        let shown = c.pqz_anon_payout_review(req.clone(), handoff.clone()).await?;
+        cx.ask(crate::request_shown(&shown)?, "nothing was signed")?;
+        js(c.pqz_anon_payout_auth(req, handoff, shown).await?)
+    };
+    "confidential pqz-anon-payout-attach" "Confidential::pqz_anon_payout_attach" {op: String, auth: PqzAnonRequestAuth} @sign => {
+        cx.ask(json!({"attach": &auth, "op": &op}), "nothing was asked or sent")?;
+        sdk(cx)?.confidential().pqz_anon_payout_attach(op.clone(), auth).await?;
+        cx.sent(op).await
     };
     // a landed link proved again for its auditor (PFS-0030): the review is asked before the proof, and the item goes where the caller
     // named and nowhere else

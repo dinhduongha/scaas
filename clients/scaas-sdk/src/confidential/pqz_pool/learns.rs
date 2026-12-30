@@ -32,6 +32,8 @@ const BY_RELAYER: &str = "The request names the relayer and never the note's own
     on the chain. It sees the network address of whoever sends it the request.";
 const BY_RECIPIENT: &str =
     "The request is signed by the recipient: it links the recipient to the withdraw before it lands.";
+/// PQP-0172: of a request this wallet signs for an operation another party holds.
+const HANDED: &str = "Whoever handed you this request sends it to the verifier, from its own network address; this wallet sends nothing.";
 const DISCLOSE: &str = "The request carries the disclosed amount in clear to the verifier asked, its RPC nodes and whoever ends its TLS \
     connection, and goes on no store.";
 
@@ -68,6 +70,19 @@ pub(crate) fn line(
     };
     let amounts = if sealed { SEALED } else { EXPOSED };
     Ok(format!("{COMMON} {amounts} {of}"))
+}
+
+/// [`line`] of a request signed for the party that handed it.
+pub(crate) fn handed(
+    entry: &str,
+    message: &Value,
+    request: &Value,
+    sealed: bool,
+) -> Result<String, SdkError> {
+    Ok(format!(
+        "{} {HANDED}",
+        line(entry, message, request, sealed)?
+    ))
 }
 
 /// Whether the struct's relayer signs the request, and is not also whom the struct pays (VS-0003): anything else is the recipient's.
