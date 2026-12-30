@@ -50,7 +50,6 @@ import {WrappedToken} from "../src/metatx/WrappedToken.sol";
 import {NormalRegulatedToken} from "../src/regulated/NormalRegulatedToken.sol";
 import {WrappedRegulatedToken} from "../src/regulated/WrappedRegulatedToken.sol";
 import {NormalZetherRegulatedToken} from "../src/regulated/NormalZetherRegulatedToken.sol";
-import {WrappedZetherRegulatedToken} from "../src/regulated/WrappedZetherRegulatedToken.sol";
 import {RegulatedLib} from "../src/regulated/RegulatedLib.sol";
 import {ComplianceRegistry} from "../src/regulated/ComplianceRegistry.sol";
 import {SCaaSDex} from "../src/dex/SCaaSDex.sol";
@@ -2367,6 +2366,8 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         the releases, version 1, each refused first by `_requireReleaseGas`, `implArgs` the canonical
     ///         `ComplianceRegistry` runtime's code hash (F-11), then both kinds enabled. JSON
     ///         `implementation_{normal,wrapped}_zether_regulated_bls12381`. Never on Hedera (`ZetherLayer`).
+    ///         Kind 11's init code by `vm.getCode`, as the PQZ faces': its face is on via-IR in the release build, and a file
+    ///         that imports it, this one too, would compile its whole unit through via-IR.
     function _deployZetherRegulated(OpenFactory f, address reg, address smartKeyAccountImpl, address[] memory deps)
         internal
     {
@@ -2383,7 +2384,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             f,
             IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED,
             "WrappedZetherRegulatedToken",
-            type(WrappedZetherRegulatedToken).creationCode,
+            vm.getCode("WrappedZetherRegulatedToken.sol:WrappedZetherRegulatedToken"),
             coreArgs,
             _env(f, reg, smartKeyAccountImpl, false, deps, _zetherRegulatedLibs(true))
         );
