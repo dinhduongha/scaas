@@ -249,17 +249,10 @@ pub fn view(chain: &Local, to: &str, sig: &str, args: &[&str]) -> String {
         .to_owned()
 }
 
-/// A second anvil answering as chain 31337 from the same genesis as the world's (its block 0's timestamp and the fixture's
-/// flags), never deployed to: a node whose answers differ from the world's (plan B3, the strict-majority refusal).
-pub async fn other_chain(w: &World) -> (crate::chain::Anvil, String) {
-    let ts = crate::chain::cast(&[
-        "block",
-        "0",
-        "--field",
-        "timestamp",
-        "--rpc-url",
-        &w.chain.rpc,
-    ]);
+/// An anvil of another chain than the world's: chain id 31337 too, one fixed other genesis (block 0's timestamp), so every
+/// call gives a node of the same chain (plan B3, the strict-majority refusal). Never deployed to.
+pub async fn other_chain() -> (crate::chain::Anvil, String) {
+    let ts = "1767225601";
     let port = std::net::TcpListener::bind("127.0.0.1:0")
         .and_then(|l| l.local_addr())
         .unwrap()
@@ -278,7 +271,7 @@ pub async fn other_chain(w: &World) -> (crate::chain::Anvil, String) {
                 "--code-size-limit",
                 "65536",
                 "--timestamp",
-                &ts,
+                ts,
                 "--silent",
                 "--port",
                 &port,

@@ -469,11 +469,20 @@ fn session_created_reviewed_signed_on_confirm() {
         // the chain profile's pins (the fake chain's: chain id 31337, block 0 the tests' `chain_uid`)
         d.app
             .chat_chains
-            .insert(CHAIN.into(), (31337, hex(&[7; 32])));
+            .insert(CHAIN.into(), (31337, common::sdk::uid()));
         d.open_chat().await;
         d.op(ChatOp::SessionCreate).await;
-        // members, name, topic, then the payer picked on its field
+        // members, name, topic, the answer on the gas of a message (needed: none is refused), then the payer picked
         d.submit(&[&carol, "ours", "plan B2"]).await;
+        d.key(KeyCode::Tab).await;
+        let c = d.pay_enter().await;
+        assert!(names(&c).is_empty(), "no answer: {:?}", names(&c));
+        // round the form back to the answer, then on to the payer
+        for _ in 0..4 {
+            d.key(KeyCode::Tab).await;
+        }
+        d.typed("yes").await;
+        d.key(KeyCode::Tab).await;
         d.key(KeyCode::Right).await;
         let c = d.key(KeyCode::Enter).await;
         assert!(
@@ -498,6 +507,10 @@ fn session_created_reviewed_signed_on_confirm() {
             f = d.frame(120, 60);
         }
         assert!(f.contains(HOME), "the home in the review: {f}");
+        assert!(
+            f.contains("pay gas per message"),
+            "the answer in the review: {f}"
+        );
         let first = d.app.review().unwrap().prepared.id.clone();
         d.ms += 600;
         let c = d.input(&[ctrl_y()]).await;
@@ -679,10 +692,10 @@ fn session_wraps_left_after_creation() {
         let mut d = D::new(w).await;
         d.app
             .chat_chains
-            .insert(CHAIN.into(), (31337, hex(&[7; 32])));
+            .insert(CHAIN.into(), (31337, common::sdk::uid()));
         d.open_chat().await;
         d.op(ChatOp::SessionCreate).await;
-        d.submit(&[&carol, "ours", "plan B2"]).await;
+        d.submit(&[&carol, "ours", "plan B2", "yes"]).await;
         d.pay_enter().await;
         let c = d.confirm().await;
         assert!(names(&c).contains(&"pqchat confirm"), "{:?}", names(&c));
@@ -692,6 +705,13 @@ fn session_wraps_left_after_creation() {
             assert_eq!((b.sent, b.wraps.len()), (1, 2));
             sid.clone()
         };
+        // the creator's answer is kept with the signed creation (pqchat-core §7): their own messages may pay
+        let prefs: serde_json::Value = pqchat_core::Items(&*d.w.store)
+            .get(&format!("prefs/{sid}"))
+            .await
+            .unwrap()
+            .expect("the session's choices");
+        assert_eq!(prefs["chain_spend"], json!(true));
         d.app.dialog = None;
         // the session open in the view (it lands first: the fake answers the call)
         if let View::Chat(c) = &mut d.app.accounts.view {

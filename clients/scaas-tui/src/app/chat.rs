@@ -648,6 +648,7 @@ fn chat_cmd(
                 members,
                 name: field(f, NAME).trim().to_string(),
                 topic: field(f, TOPIC).trim().to_string(),
+                chain_spend: send::yes_no(f, CHAIN_SPEND)?,
                 tree: op == ChatOp::TreeCreate,
             }
         }

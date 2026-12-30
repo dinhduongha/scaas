@@ -278,8 +278,9 @@ impl Topics {
         let w = match w {
             Write::Topic(w) | Write::Exit(w) => *w,
             // plan B2c: a tree session's creation, as a session's (its one transaction within the review, else a second)
-            Write::Tree(w) => {
+            Write::Tree(w, spend) => {
                 let k = self.pq.confirm(*w).await.map_err(c)?;
+                self.spend(&k.out.session_id, spend).await?;
                 let call = Box::new(k.out.call.clone());
                 return Ok(if k.within_review(&call) {
                     Next::Send(call)
@@ -300,8 +301,11 @@ impl Topics {
                     Err(code) => Next::NotSent(code),
                 });
             }
-            Write::Session(w) => {
+            Write::Session(w, spend) => {
                 let k = self.pq.confirm(*w).await.map_err(c)?;
+                if let Some(yes) = spend {
+                    self.spend(&k.out.session_id, yes).await?;
+                }
                 let call = Box::new(k.out.call.clone());
                 let next = if k.within_review(&call) {
                     Next::Send(call)
@@ -324,6 +328,12 @@ impl Topics {
             Ok(Sent::Call(call)) => Next::Second(call, Box::new(reviewed(k.reviewed))),
             Err(e) => Next::NotSent(c(e)),
         })
+    }
+
+    /// The creator's answer on chain-store gas, kept once the creation is signed: without it the creator's own messages are
+    /// refused (`ChainCostUnconfirmed`).
+    async fn spend(&self, session: &str, yes: bool) -> R<()> {
+        self.pq.consent_chain_spend(session, yes).await.map_err(c)
     }
 
     /// The pending session `s`'s preview for `me` (`pqchat-core`'s `preview`: its latest epoch opened on this device, no
@@ -438,6 +448,7 @@ impl Topics {
         (name, topic): (String, String),
         payer: KeyRef,
         tree: bool,
+        chain_spend: bool,
     ) -> R<(Write, Vec<ReviewField>)> {
         let home = self
             .pq
@@ -456,7 +467,11 @@ impl Topics {
             topic,
             matrix: Default::default(),
         };
-        let extra = vec![row("home", &home, Source::Derived)];
+        let answer = if chain_spend { "yes" } else { "no" };
+        let extra = vec![
+            row("home", &home, Source::Derived),
+            row(crate::vm::chat::CHAIN_SPEND, answer, Source::Request),
+        ];
         if tree {
             // plan B2c: groupMode 1, created small in one transaction; more members come by commits of Adds
             let w = self
@@ -477,7 +492,7 @@ impl Topics {
                 })
                 .await
                 .map_err(c)?;
-            return Ok((Write::Tree(Box::new(w)), extra));
+            return Ok((Write::Tree(Box::new(w), chain_spend), extra));
         }
         let w = self
             .pq
@@ -493,7 +508,7 @@ impl Topics {
             })
             .await
             .map_err(c)?;
-        Ok((Write::Session(Box::new(w)), extra))
+        Ok((Write::Session(Box::new(w), Some(chain_spend)), extra))
     }
 }
 
@@ -872,11 +887,12 @@ impl Exit {
 /// leave (plan B2).
 pub enum Write {
     Topic(Box<TopicWrite>),
-    Session(Box<SessionWrite>),
+    /// with a creation's answer on chain-store gas (`None`: a rekey)
+    Session(Box<SessionWrite>, Option<bool>),
     /// a session's removal or leave (plan B2): the payer's own call, as a topic write on that path
     Exit(Box<pqchat_core::session::ExitWrite>),
     /// plan B2c: a tree session's creation; a tree commit with its session and payer
-    Tree(Box<TreeCreateWrite>),
+    Tree(Box<TreeCreateWrite>, bool),
     Commit(Box<TreeWrite>, Box<SessionRef>, KeyRef),
 }
 

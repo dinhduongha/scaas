@@ -30,6 +30,10 @@ MUTANTS = [
      [("clients/scaas-tui/src/topics.rs", "            if b.sent < b.wraps.len() {\n",
        "            if true || b.sent < b.wraps.len() {\n")],
      T + "session_wraps_left_after_creation"),
+    ("a creation's answer on the gas of a message not kept",
+     [("clients/scaas-tui/src/topics.rs", "                if let Some(yes) = spend {\n",
+       "                if let Some(yes) = spend.filter(|_| false) {\n")],
+     T + "session_wraps_left_after_creation"),
 ]
 
 if __name__ == "__main__":

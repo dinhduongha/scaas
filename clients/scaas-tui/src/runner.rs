@@ -473,9 +473,9 @@ fn keep_topic(
     use crate::topics::Write;
     let (mut fields, quote, paid) = match &w {
         Write::Topic(t) => (t.review().to_vec(), t.quote().cloned(), PAID_PATH),
-        Write::Session(t) => (t.review().to_vec(), t.quote().cloned(), SESSION_PATH),
+        Write::Session(t, _) => (t.review().to_vec(), t.quote().cloned(), SESSION_PATH),
         Write::Exit(t) => (t.review().to_vec(), t.quote().cloned(), EXIT_PATH),
-        Write::Tree(t) => (t.review().to_vec(), t.quote().cloned(), SESSION_PATH),
+        Write::Tree(t, _) => (t.review().to_vec(), t.quote().cloned(), SESSION_PATH),
         Write::Commit(t, ..) => (t.review().to_vec(), t.quote().cloned(), COMMIT_PATH),
     };
     fields.extend(extra.iter().cloned());
@@ -1404,6 +1404,7 @@ impl Runner {
                     members,
                     name,
                     topic,
+                    chain_spend,
                     payer,
                     pair,
                     tree,
@@ -1418,6 +1419,7 @@ impl Runner {
                                 (name, topic),
                                 payer,
                                 tree,
+                                chain_spend,
                             )
                             .await
                             .map(|(w, extra)| {
@@ -1450,7 +1452,7 @@ impl Runner {
                                 match x {
                                     Change::Epoch(w) => keep_topic(
                                         &prepared,
-                                        Write::Session(w),
+                                        Write::Session(w, None),
                                         home,
                                         chain,
                                         key,

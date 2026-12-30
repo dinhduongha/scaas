@@ -156,10 +156,11 @@ async fn tree_session() {
             ("tree".into(), "B2c".into()),
             l.payer.clone(),
             true,
+            true,
         )
         .await
         .unwrap();
-    assert!(matches!(w, Write::Tree(_)), "a tree creation");
+    assert!(matches!(w, Write::Tree(..)), "a tree creation");
     chain::land(&l, call_of(ta.confirm(w).await.unwrap())).await;
     // bob finds it from state, previews it: its head followed, no warning
     let s = tb
@@ -292,14 +293,19 @@ fn balance_at(rpc: &str, who: &str) -> String {
 
 /// Plan B3 (owner 2026-11-28, 4 and 8): the node list and a chain-profile switch on the real binary. Chain profile `anvil`
 /// lists a dead endpoint first, then the world's node (failover, the default): the payer's native balance is read and
-/// equals the node's. Then `c` while the balances view is open switches to `anvil-majority`, the world's node and a second
-/// node of the same genesis that was never deployed to, under `strict_majority`: the two disagree, so the read is refused
+/// equals the node's. Then `c` while the balances view is open switches to `anvil-majority`, two nodes of another chain whose
+/// answers differ (one funded the payer), under `strict_majority`: the two disagree, so the read is refused
 /// by name (`EndpointNoMajority`'s line), never a balance. `c` again: back on `anvil`, read again. The stream scanned.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-chain)"]
 async fn b3_node_list() {
     let w = World::chain(1).await;
-    let (_other, other) = group::other_chain(&w).await;
+    // another chain of two nodes that disagree: one funded the payer (one word names one chain, NET-ALL-0022: a second
+    // chain profile cannot name the world's)
+    let ((_one, one), (_two, two)) = (group::other_chain().await, group::other_chain().await);
+    let uid = chain::chain_uid_at(&one);
+    assert_eq!(uid, chain::chain_uid_at(&two), "one chain");
+    assert_ne!(uid, w.chain.uid, "not the world's");
     // a port nothing listens on: the dead endpoint (its control: a connect refused)
     let dead = {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -312,14 +318,18 @@ async fn b3_node_list() {
         "the dead endpoint answers"
     );
     let payer = payer_address();
-    let (live, blank) = (balance_at(&w.chain.rpc, &payer), balance_at(&other, &payer));
+    chain::cast(&["rpc", "--rpc-url", &one, "anvil_setBalance", &payer, "0x7"]);
+    let live = balance_at(&w.chain.rpc, &payer);
+    let (a, b) = (balance_at(&one, &payer), balance_at(&two, &payer));
     assert!(
-        live != "0" && blank == "0",
-        "the control: the nodes disagree ({live} / {blank})"
+        live != "0" && a == "7" && b == "0",
+        "the control: the nodes disagree ({live}; {a} / {b})"
     );
+    let mut majority = w.chain_profile("anvil-majority", &[&one, &two], "strict_majority");
+    majority["chain_uid"] = json!(uid);
     let chain_profiles = json!({"chain_profiles": [
         w.chain_profile(chain::CHAIN, &[&dead, &w.chain.rpc], "failover"),
-        w.chain_profile("anvil-majority", &[&w.chain.rpc, &other], "strict_majority"),
+        majority,
     ]})
     .to_string();
     let mut a = w.instance_with(0, &chain_profiles).await;
@@ -421,11 +431,12 @@ fn create_normal(w: &World, name: &str, features: u64, admin: &str) -> String {
     let z20 = format!("0x{}", "0".repeat(40));
     let ty = "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,\
               address,(address,uint256,uint256)[],(uint32,uint16),(bytes,uint256,uint256,uint256,uint8,uint8,uint256,uint8,\
-              bytes32,bool,uint8,uint64,uint64,bool,bool),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,\
+              bytes32,bool,uint8,uint64,uint64,bool,bool,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
+              (uint8,uint64[],uint8,bool,uint8,bytes32,uint8)),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,\
               bytes32)))";
     let v = format!(
         "({name},{name},6,{features},0,{admin},({admin},{z32},{z32},{z32},{z32},{z32}),0,{z20},[],(0,0),\
-         (0x,0,0,0,0,0,0,0,{z32},false,0,0,0,false,false),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
+         (0x,0,0,0,0,0,0,0,{z32},false,0,0,0,false,false,(0,0,0,0,0,{z32},false,[],0),(0,[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
     );
     let init = chain::cast(&["abi-encode", ty, &v]);
     let salt = format!("0x{}", "5a".repeat(32));

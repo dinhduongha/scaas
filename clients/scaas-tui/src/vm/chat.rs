@@ -264,6 +264,7 @@ impl ChatOp {
                 (MEMBERS, false),
                 (NAME, false),
                 (TOPIC, false),
+                (CHAIN_SPEND, false),
                 (crate::vm::send::PAYER, false),
             ],
             ChatOp::SessionRemove => vec![(MEMBERS, false), (crate::vm::send::PAYER, false)],

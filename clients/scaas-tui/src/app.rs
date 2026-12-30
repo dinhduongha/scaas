@@ -355,6 +355,8 @@ pub enum Cmd {
         members: Vec<String>,
         name: String,
         topic: String,
+        /// the creator's per-session consent to chain-store gas (pqchat-core §7: asked at creation or acceptance)
+        chain_spend: bool,
         payer: KeyRef,
         /// the chain's (chain id, chain uid), as its chain profile pins them
         pair: (u64, String),
