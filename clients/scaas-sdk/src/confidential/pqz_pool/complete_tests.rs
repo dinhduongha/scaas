@@ -487,6 +487,8 @@ async fn an_expired_verdict_is_renewed_at_the_door() {
     shelf.answers.store(true, SeqCst);
     let (_, op) = t.submitted().await;
     let first = t.posts(1).await.remove(0);
+    // the gateway has the body before the row says so
+    crate::op::state::when(&t.w.sdk, &op, |r| r.state == "sent").await;
     let job = |state: Value| t.g.lock().unwrap().intent = Some((200, state));
     let again = async || match t.w.step_two(UNTIL).await.unwrap() {
         PqzAnonStepTwo::Waits { op: Some(o) } => assert_eq!(o, op),

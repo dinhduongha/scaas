@@ -1582,11 +1582,7 @@ fn a_token_key_reads_under_the_holders_word() {
     let t = k.payment_tag(b"a payment").unwrap();
     assert!(k.is_payment_tag(&t, b"a payment").unwrap());
     assert!(!k.is_payment_tag(&t, b"another").unwrap());
-    let cands: Vec<Value> = [Z, X]
-        .iter()
-        .map(|u| json!({"ua": hx(u), "pk": wd.pk(u)}))
-        .collect();
-    let draw = json!({"candidates": cands, "exclude": [], "count": 1}).to_string();
+    let draw = json!({"candidates": [hx(&Z), hx(&X)], "exclude": [], "count": 1}).to_string();
     let none = [0; 32];
     let d = k.call("pickDecoys", &none, &none, draw.as_bytes(), None);
     let d: Value = serde_json::from_str(&d.unwrap()).unwrap();
