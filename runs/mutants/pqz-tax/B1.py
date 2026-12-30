@@ -48,9 +48,9 @@ TASKS["B1"] = [
 ]
 # what a fresh runner lacks (CI's sweep, `--prepare`): the plugin's assemblies, the two corpora, the library, its fault hooks
 PREPARE = {
-    "B1": f"mkdir -p ~/.nuget/packages && scripts/capped sh -c '{_NM}/ref.sh && python3 -I {_NM}/corpus.py {_NM}/bin/corpus.jsonl "
+    "B1": f"mkdir -p ~/.nuget/packages {_NM}/bin/test-hooks && scripts/capped sh -c '{_NM}/ref.sh && python3 -I {_NM}/corpus.py {_NM}/bin/corpus.jsonl "
     f"&& python3 -I {_NM}/corpus.py --pool {_NM}/bin/corpus-pool.jsonl' && "
     "scripts/capped sh -c 'cd pqz-core/ffi && cargo build --release --locked --features fndsa-multi' && "
-    f"scripts/capped sh -c 'cd {_NM}/fault-hooks && cargo build --release --locked && mkdir -p ../bin/test-hooks && "
+    f"scripts/capped sh -c 'cd {_NM}/fault-hooks && cargo build --release --locked && "
     "cp target/release/libpqz_ffi_fault_hooks.so ../bin/test-hooks/libpqz_ffi.so'"
 }

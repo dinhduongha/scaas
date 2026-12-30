@@ -127,9 +127,9 @@ TASKS = {
     ],
 }
 PREPARE = {
-    "plugin": f"mkdir -p ~/.nuget/packages && scripts/capped sh -c '{NM}/ref.sh && python3 -I {CORPUS} {NM}/bin/corpus.jsonl && python3 -I {CORPUS} --pool {NM}/bin/corpus-pool.jsonl' && "
+    "plugin": f"mkdir -p ~/.nuget/packages {NM}/bin/test-hooks && scripts/capped sh -c '{NM}/ref.sh && python3 -I {CORPUS} {NM}/bin/corpus.jsonl && python3 -I {CORPUS} --pool {NM}/bin/corpus-pool.jsonl' && "
     "scripts/capped sh -c 'cd pqz-core/ffi && cargo build --release --locked --features fndsa-multi' && "
-    f"scripts/capped sh -c 'cd {NM}/fault-hooks && cargo build --release --locked && mkdir -p ../bin/test-hooks && "
+    f"scripts/capped sh -c 'cd {NM}/fault-hooks && cargo build --release --locked && "
     "cp target/release/libpqz_ffi_fault_hooks.so ../bin/test-hooks/libpqz_ffi.so'"
 }
 
