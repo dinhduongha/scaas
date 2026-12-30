@@ -388,6 +388,12 @@ async fn an_owed_step_is_asked_by_whom_the_verifier_admits() {
                 .unwrap_or_else(|e| panic!("{what}: {}", e.code())),
         );
         assert_eq!(p.entry(), entry);
+        let asks = if own { "relayer" } else { "recipient" };
+        let (field, hides) = match entry {
+            "mtxPoolLink" => ("args.l.linkHash", "auditor-ciphertext-content"),
+            _ => ("args.b.nullifier", "amount"),
+        };
+        super::super::learns::said(&p, asks, field, hides);
         let op = w.sdk.op();
         let path = SubmitPath::SelfRelay {
             payer: native(&w.r.seed, 0),

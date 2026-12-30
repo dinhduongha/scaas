@@ -1549,6 +1549,8 @@ async fn an_offchain_taxed_payment_is_asked_by_its_party() {
             true => ready(next),
             false => p.pay(anew(next), true).await.unwrap(),
         };
+        let asks = if own { "relayer" } else { "recipient" };
+        super::super::learns::said(&b, asks, "args.b.payId", "amounts");
         let n = sent(&p);
         let id = p.commits(&b).await;
         assert_eq!(sent(&p), n, "step B left");

@@ -1126,6 +1126,12 @@ async fn an_offchain_first_spend_is_asked_by_its_party() {
                 Some("at-request"),
                 "{what}"
             );
+            let asks = if who == Asks::Own {
+                "relayer"
+            } else {
+                "recipient"
+            };
+            super::super::learns::said(&p, asks, "args.w.nullifier", "source-deposit");
             let op = a.submit(&p, path).await;
             let entry = match hidden {
                 true => "mtxPoolWithdrawStepA",

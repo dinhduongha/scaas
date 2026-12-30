@@ -1265,6 +1265,10 @@ impl Op {
             use crate::confidential::pqz_pool::learns;
             let l = learns::line(&entry, &canonical, v, r.sealed)?;
             review.push(field(learns::FIELD, &l, &l, Source::Derived));
+            let paths = sdk.lean(&chain).map_or((false, false), |l| l.paths.kinds());
+            let at = learns::address(paths.0, paths.1);
+            let row = learns::row(&entry, &canonical, v, r.sealed, at)?;
+            review.push(field(learns::ROW, &row, &row, Source::Derived));
         }
         // an order row ends on its order's event, not an executed event (the token's and the DEX's trade events, R18)
         let order_hash = |ty: &str, m: &Value| -> Result<[u8; 32], SdkError> {

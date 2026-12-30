@@ -186,3 +186,42 @@ fn a_scoped_key_registration_is_shown_and_given() {
     let c = w.chain.lock().unwrap();
     assert_eq!((c.sent.len(), c.bodies.len()), (0, 0));
 }
+
+/// VS-0062, PQP-0114: what the verifier learns of an operation, as its line and as the row's data, is printed before the question, and at
+/// a no nobody was asked: the verifier's endpoint took no connection.
+#[test]
+fn what_the_verifier_learns_is_printed_before_it_is_asked() {
+    let p = Ops::new(
+        "pqz-oc-row",
+        false,
+        &[json!({"fee": "2", "feeA": "2", "feeB": "3"})],
+    );
+    let verifier = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    verifier.set_nonblocking(true).unwrap();
+    let url = format!("http://{}", verifier.local_addr().unwrap());
+    pqz::offchain(&p.w, TOKEN, [9; 20]);
+    pqz::chain_profile(&p.w, |v| {
+        v["pqz_signers"] = json!([{"ua": word(VERIFIER), "endpoints": [{"url": url}]}]);
+    });
+    let o = p.withdraw(&p.ask("30", &p.by("2")), "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    let shown = lines(&o);
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    let review = &shown[0]["review"];
+    assert!(
+        row(review, "verifier.learns").contains("verifier"),
+        "{review}"
+    );
+    let told: Value = serde_json::from_str(&row(review, "verifier.row")).unwrap();
+    assert_eq!(
+        (&told["asks"], &told["address"]),
+        (&json!("relayer"), &json!(["own-device"]))
+    );
+    let has = |k: &str, x: &str| told[k].as_array().unwrap().contains(&json!(x));
+    assert!(
+        has("named", "args.w.nullifier") && has("hidden", "source-deposit"),
+        "{told}"
+    );
+    assert!(verifier.accept().is_err(), "asked before the answer");
+    assert_eq!(p.posts(), [0]);
+}

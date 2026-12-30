@@ -248,6 +248,19 @@ fn nested(ty: &str) -> Option<&'static str> {
     row
 }
 
+/// Test-only: the names of the fields of `ty` that are no struct themselves (a digest is one value), its nested structs' among them.
+#[cfg(all(feature = "pqz", feature = "vectors"))]
+pub(crate) fn leaves(ty: &str) -> Vec<&'static str> {
+    let fields = nested(ty).unwrap_or_default().split(',');
+    let of = fields.filter_map(|f| f.split_once(' '));
+    of.flat_map(|(t, n)| match t.trim_end_matches("[]") {
+        "PqzPoolDigest" => vec![n],
+        t if nested(t).is_some() => leaves(t),
+        _ => vec![n],
+    })
+    .collect()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Sig {
     Bytes,

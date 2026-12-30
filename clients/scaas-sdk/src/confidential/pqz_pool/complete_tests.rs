@@ -447,6 +447,7 @@ async fn an_offchain_step_two_is_asked_by_its_depositor() {
     let (p, op) = t.submitted().await;
     let said = p.review().into_iter().find(|f| f.name == "commitment");
     assert_eq!(said.unwrap().value, "at-request");
+    super::super::learns::said(&p, "depositor", "args.n.leaf", "note");
     let put = shelf.put.lock().unwrap().clone();
     assert_eq!(put.len(), 1, "asked at the submit");
     let request = &put[0].0["request"];

@@ -430,6 +430,11 @@ impl Paths {
     fn stores(&self, ua: &W) -> &[Named] {
         self.stores.get(ua).map_or(&[], Vec::as_slice)
     }
+    /// Whether any signer is asked at an endpoint, and any by a store.
+    pub(crate) fn kinds(&self) -> (bool, bool) {
+        let stores = self.stores.values().any(|s| !s.is_empty());
+        (!self.endpoints.is_empty(), stores)
+    }
 }
 
 /// The rows of one store read at a time (VS-0036 `list_max`).

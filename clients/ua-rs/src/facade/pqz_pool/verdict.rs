@@ -138,6 +138,21 @@ static MAP: [Entry; 17] = [
 pub fn pqz_request_entries() -> impl Iterator<Item = &'static str> {
     MAP.iter().map(|e| e.name)
 }
+/// Test-only: the names of the fields that every entry's request holds in its `op`, nested structs' own among them.
+#[cfg(feature = "vectors")]
+pub fn vectors_pqz_request_fields() -> Vec<(&'static str, Vec<&'static str>)> {
+    let of = |e: &Entry| {
+        let mut l = crate::wallet::entries::leaves(e.args);
+        for n in e.named {
+            match *n {
+                "unwrap" => l.extend(crate::wallet::entries::leaves("PqzVerifyUnwrap")),
+                n => l.push(n),
+            }
+        }
+        (e.name, l)
+    };
+    MAP.iter().map(of).collect()
+}
 /// `PqzVerifyRequestWire`'s authentication fields, zeroed in `requestId`.
 const AUTH: [&str; 3] = ["pqzAuth", "poolAuth", "requestSig"];
 /// Its static fields in order, the three dynamic ones at `None`.

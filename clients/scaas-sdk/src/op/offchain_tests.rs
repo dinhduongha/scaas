@@ -53,9 +53,17 @@ fn announced(t: &T) {
     t.chain.lock().unwrap().gw_info["chains"][0]["pool_tokens"] = json!([pool]);
 }
 
-/// The operation of `entry`, its last block `until`: sent through the gateway, and its id. A class whose request its party signs waits for
-/// that party's signature.
+/// The operation of `entry` ([`built`]) sent through the gateway, and its id. A class whose request its party signs waits for that party's
+/// signature.
 async fn sent(t: &T, entry: &str, until: u64) -> String {
+    let p = built(t, entry, until).await;
+    let q = gateway_quote(t, &p).await;
+    let op = t.sdk.op().submit(p, q).await;
+    op.unwrap_or_else(|e| panic!("{entry}: {e:?}"))
+}
+
+/// The prepared operation of `entry`, its last block `until`.
+async fn built(t: &T, entry: &str, until: u64) -> Arc<Prepared> {
     announced(t);
     for l in t.sdk.lean.lock().unwrap().values_mut() {
         let l = Arc::get_mut(l).unwrap();
@@ -170,9 +178,7 @@ async fn sent(t: &T, entry: &str, until: u64) -> String {
         variants: vec![],
     };
     assert!(p.t.pqz_pool.set(row).is_ok());
-    let q = gateway_quote(t, &p).await;
-    let op = t.sdk.op().submit(p, q).await;
-    op.unwrap_or_else(|e| panic!("{entry}: {e:?}"))
+    p
 }
 
 /// The registry takes a `requestSig` over this digest, of this subject, alone; `None`: over none.
@@ -893,4 +899,76 @@ async fn a_burns_own_transaction_is_quoted_on_its_path() {
         Some(q.gas_limit),
         "nothing grew that was not counted"
     );
+}
+
+/// The paths of the values of `v`, a digest one value.
+fn paths(at: &str, v: &Value, out: &mut std::collections::BTreeSet<String>) {
+    match v {
+        Value::Object(o) if !o.contains_key("w0") => {
+            for (k, v) in o {
+                paths(&format!("{at}.{k}"), v, out);
+            }
+        }
+        Value::Array(a) if a.iter().any(Value::is_object) => {
+            a.iter().for_each(|v| paths(at, v, out));
+        }
+        _ => {
+            out.insert(at.trim_start_matches('.').to_owned());
+        }
+    }
+}
+
+/// VS-0062's row, for an entry of every class: with the prepared operation, before anyone is asked anything; every field of the request
+/// that is then asked stands in it once, under the party that asks.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_row_is_shown_before_the_verifier_is_asked() {
+    use crate::confidential::pqz_pool::learns;
+    for entry in ALL {
+        let (t, _, d) = Direct::world(false).await;
+        *d.no.lock().unwrap() = None;
+        let p = match entry {
+            "mtxUnshield" => burn_until(&t, 7, true, 1_000_000).await.unwrap(),
+            _ => built(&t, entry, 1_000_000).await,
+        };
+        let shown = p.review();
+        let of = |n: &str| shown.iter().find(|f| f.name == n).map(|f| f.value.clone());
+        let row = of(learns::ROW).unwrap_or_else(|| panic!("{entry}: no row"));
+        let row: Value = serde_json::from_str(&row).unwrap();
+        assert!(of(learns::FIELD).is_some(), "{entry}");
+        let q = gateway_quote(&t, &p).await;
+        assert_eq!(d.posts(), 0, "{entry}: asked before the review");
+        let op = t.sdk.op().submit(p, q).await.unwrap();
+        signs_on(&t, &t.sdk, &op).await;
+        let asked = d.seen.lock().unwrap().first().cloned();
+        let mut op = asked.unwrap_or_else(|| panic!("{entry}: the control"))["op"].clone();
+        op.as_object_mut().unwrap().remove("entry");
+        let mut want = Default::default();
+        paths("", &op, &mut want);
+        let of = |k: &str| {
+            row[k]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_owned())
+        };
+        let told: Vec<String> = of("named").chain(of("ciphertexts")).collect();
+        assert_eq!(told.len(), want.len(), "{entry}: {told:?}");
+        assert_eq!(
+            told.into_iter().collect::<std::collections::BTreeSet<_>>(),
+            want,
+            "{entry}"
+        );
+        let (asks, hides) = match entry {
+            "mtxUnshield" => ("sender", "remaining-balance"),
+            "mtxPoolDepositHidden" | "mtxPoolDepositComplete" => ("depositor", "note"),
+            "mtxPoolRagequit" => ("depositor", "hidden-payout-value"),
+            "mtxPoolWithdraw" => ("recipient", "source-deposit"),
+            "mtxPoolWithdrawStepB" => ("recipient", "amount"),
+            "mtxPoolLink" => ("recipient", "auditor-ciphertext-content"),
+            _ => ("recipient", "amounts"),
+        };
+        assert_eq!(row["asks"], asks, "{entry}");
+        assert!(of("hidden").any(|h| h == hides), "{entry}: {row}");
+        assert_eq!(row["address"], json!(["own-device"]), "{entry}");
+    }
 }
