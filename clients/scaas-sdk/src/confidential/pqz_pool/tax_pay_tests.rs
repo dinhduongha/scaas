@@ -2,11 +2,13 @@
 //! The taxed payment from the pool over the scripted pool of the scan's tests, whose token also answers its tax views: step A and the
 //! taxed step B proved, what each is held to, and what is asked in between. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::super::handoff::tests::VERIFIER;
 use super::super::withdraw::field as word_field;
 use super::super::world::*;
 use super::*;
 use crate::confidential::pool_shelf::testing::sec;
 use crate::confidential::PqzTaxPay;
+use crate::op::tests::committed::{configure, Shelf};
 use crate::tax::terms::{
     confFeeFloorsCall, confMinAmtCall, confTaxClassesCall, shieldScaleCall, taxAccountOfCall,
     ConfTaxClass, TaxTerms,
@@ -14,11 +16,13 @@ use crate::tax::terms::{
 use crate::{GasBase, GasRows};
 use alloy::primitives::{Address, B256, U256};
 use alloy::sol_types::{SolCall, SolValue};
+use scaas_ua::facade::pqz_ffi::stmt::pool::PQZH_POOL_TAX_ID_MDS;
 use scaas_ua::facade::pqz_pool::PqzPoolSpendWords;
 use std::sync::atomic::Ordering::SeqCst;
 
 alloy::sol! {
     function kindOf(bytes32 ua) external view returns (uint16);
+    function poolTaxPsid() external view returns (bytes32);
 }
 
 const LANE: [u8; 20] = [0xaa; 20];
@@ -1437,4 +1441,163 @@ async fn pool_tax_step_b_not_given_twice_to_one_relayer() {
     row.state = "expired".into();
     state::force(&p.w.sdk, &row).await.unwrap();
     ready(p.next(p.on(&nf)).await.unwrap());
+}
+
+impl Paying {
+    /// [`Paying::new`] on an `OFFCHAIN` token of its own key, its verifier reached by a store, over the rows `form`.
+    async fn offchain(form: Option<(u64, u64)>) -> (Paying, Arc<Shelf>) {
+        let mut p = Paying::new(FITS).await;
+        p.w.offchain(VERIFIER);
+        let id = B256::from(PQZH_POOL_TAX_ID_MDS);
+        p.answer(TOKEN, poolTaxPsidCall {}, id.abi_encode());
+        let mut g = rows(form);
+        // every form's row for a token whose proof no precompile checks, at the figure of one whose is
+        let mut more = vec![];
+        for mut b in g.base.iter().filter(|b| b.kind.starts_with("pqz")).cloned() {
+            let off = crate::op::gas::OFFCHAIN;
+            b.variant = match b.variant {
+                None if b.entry == ENTRY => Some(off.into()),
+                Some(v) if v.contains("path=precompile") => Some(v.replace("path=precompile", off)),
+                _ => continue,
+            };
+            more.push(b);
+        }
+        for b in more {
+            let had = |x: &GasBase| x.key() == b.key() && x.variant == b.variant;
+            if !g.base.iter().any(had) {
+                g.base.push(b);
+            }
+        }
+        let room = |c: &mut crate::ChainProfile| {
+            if form.is_none() {
+                c.tx_gas_cap = Some(1 << 27);
+            }
+        };
+        p.w.over_edited(&[], g, room).await;
+        if form.is_none() {
+            p.w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
+        }
+        let shelf = Shelf::over(p.w.store.clone(), Some(token().pool_psid));
+        configure(&p.w.sdk, &shelf);
+        p.w.later();
+        p.note = named(one(&p.w.scan().await));
+        (p, shelf)
+    }
+
+    /// `p` submitted by the own account and waiting for its verdict; its operation.
+    async fn commits(&self, p: &Arc<Prepared>) -> String {
+        use crate::op::{quote::payer_address, ConfirmPayerLink, SubmitPath};
+        let payer = native(&self.w.r.seed, 0);
+        let account = payer_address(&self.w.sdk, &payer).unwrap().to_string();
+        let op = self.w.sdk.op();
+        let q = op
+            .quote(p.clone(), SubmitPath::SelfRelay { payer })
+            .await
+            .unwrap();
+        let link = ConfirmPayerLink { payer: account };
+        op.submit_linked(p.clone(), q, link).await.unwrap()
+    }
+}
+
+/// VS-0003, PQP-0143 point 4: on an `OFFCHAIN` token the step A and the taxed step B of a payment each wait for a verdict, asked by the
+/// account that sends it, else by the seller and never by the payer as such; the step B's is of the taxed payout's own proof system.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offchain_taxed_payment_is_asked_by_its_party() {
+    for own in [true, false] {
+        let (mut p, shelf) = Paying::offchain(FITS).await;
+        let account = own_account(&p.w.sdk, &p.w.r.seed).0.unwrap();
+        let subject = format!("0x{:0>64}", account[2..].to_ascii_lowercase());
+        let mut ask = p.ask();
+        ask.by = PqzAnonCarrier::Own {
+            account: account.clone(),
+            linked: true,
+            fee_b: Some("0".into()),
+            fee_l: None,
+        };
+        let sent = |p: &Paying| p.w.node.c.lock().unwrap().sent.len();
+        let a = p.pay(p.review(ask).await.unwrap(), true).await.unwrap();
+        let id = p.commits(&a).await;
+        assert_eq!(sent(&p), 0, "step A sent without a verdict");
+        let put = shelf.put.lock().unwrap().clone();
+        assert_eq!(put.len(), 1);
+        let r = &put[0].0["request"];
+        assert_eq!(
+            (&r["subject"], &r["op"]["entry"]),
+            (&json!(subject), &json!("mtxPoolWithdrawStepA"))
+        );
+        shelf.answers.store(true, SeqCst);
+        assert_eq!(p.w.sdk.op().resume().await.unwrap(), 1);
+        state::when(&p.w.sdk, &id, |r| r.state == "sent").await;
+        let nf = p.land(&a).await;
+
+        shelf.answers.store(false, SeqCst);
+        let mut next = p.on(&nf);
+        next.by = Some(match own {
+            true => PqzAnonOwedBy::Own {
+                account: account.clone(),
+                linked: true,
+                fee_recipient: None,
+            },
+            false => PqzAnonOwedBy::Anyone {
+                linked: true,
+                fee_recipient: None,
+            },
+        });
+        let b = p
+            .pay(anew(p.next(next).await.unwrap()), true)
+            .await
+            .unwrap();
+        let n = sent(&p);
+        let id = p.commits(&b).await;
+        assert_eq!(sent(&p), n, "step B left");
+        let op = p.w.sdk.op();
+        let put = shelf.put.lock().unwrap().clone();
+        if own {
+            // its statement rebuilt from the records, the readers of the tax's legs among them
+            let why = op.refusal(id).await.unwrap();
+            assert_eq!(put.len(), 2, "{why:?}");
+            let r = &put[1].0["request"];
+            let asked = (&r["subject"], &r["op"]["entry"]);
+            assert_eq!(asked, (&json!(subject), &json!(ENTRY)));
+            continue;
+        }
+        // the seller is elsewhere: anyone may send it, so the row waits for its signature
+        assert_eq!(put.len(), 1);
+        assert_eq!(
+            op.refusal(id.clone()).await.unwrap().as_deref(),
+            Some("RequestAuthDue")
+        );
+        let row = state::row(&p.w.sdk, &id).await.unwrap();
+        assert_eq!(
+            row.verdict.unwrap()["request"]["subject"],
+            json!(hex(&OTHER))
+        );
+        let h =
+            p.w.sdk
+                .confidential()
+                .pqz_anon_payout_handoff(id.clone())
+                .await
+                .unwrap();
+        assert_eq!(h.entry, ENTRY);
+        let of = unhex(&h.statement).unwrap();
+        assert_eq!(of[32..64], PQZH_POOL_TAX_ID_MDS);
+    }
+}
+
+/// PPX-0060 with a verifier: the fit of the taxed step B counts the verdict's bytes and check, before step A is proved.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_taxed_fit_counts_the_verdict() {
+    let over = Some((17_000_000, 22_300_000));
+    let need = |e| match e {
+        SdkError::TxExceedsChainLimit(f) => f.regular_gas,
+        e => panic!("{e:?}"),
+    };
+    let plain = Paying::new(over).await;
+    let plain = need(plain.review(plain.ask()).await.unwrap_err());
+    let (p, shelf) = Paying::offchain(over).await;
+    let with = need(p.review(p.ask()).await.unwrap_err());
+    // the 96 bytes of an EOA's signature at 16 gas each: the standard side is the larger one at this execution (CLI-SDK-0009); its
+    // recovery is in the row
+    assert_eq!(with - plain, 96 * 16);
+    assert_eq!((p.proofs(), shelf.put.lock().unwrap().len()), (0, 0));
 }

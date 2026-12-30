@@ -89,10 +89,14 @@ fn result(r: &Value, id: &W, no: Option<&str>) -> Value {
         v["refusal"] = json!({"error": no, "code": no, "detail": "why"});
         return json!({"v": 1, "requestId": v["requestId"], "writer": v["writer"], "expiresAt": "1800090000", "result": v});
     }
-    // the pool's own relations are of its own proof system; step 1 is op 1's
+    // the pool's own relations are of its own proof system, a taxed payout's of another; step 1 is op 1's
     let entry = r["op"]["entry"].as_str().unwrap();
-    let pool = entry.starts_with("mtxPool") && entry != "mtxPoolDepositHidden";
-    let psid = hex(&[if pool { 0x1a } else { 0x9c }; 32]);
+    let psid = match entry {
+        "mtxPoolPayWithTax" => 0x1b,
+        e if e.starts_with("mtxPool") && e != "mtxPoolDepositHidden" => 0x1a,
+        _ => 0x9c,
+    };
+    let psid = hex(&[psid; 32]);
     v["pqzVerdict"] = json!({"token": r["token"], "chainId": r["chainId"], "proofSystemId": psid,
         "statementHash": of("statement"), "proofHash": of("proof"), "pqzVerifierEpoch": r["pqzVerifierEpoch"],
         "validUntil": r["verdictValidUntil"]});
@@ -123,8 +127,9 @@ async fn offchain_on(edit: impl FnOnce(&mut ChainProfile)) -> (T, Arc<Shelf>) {
             c.storage.insert((TOKEN.into(), hex(&slot)), hex(&w));
         }
         let auth = "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
-        c.answers
-            .push((TOKEN.into(), sel("poolPsid()"), hex(&[0x1a; 32])));
+        for (view, psid) in [("poolPsid()", 0x1a), ("poolTaxPsid()", 0x1b)] {
+            c.answers.push((TOKEN.into(), sel(view), hex(&[psid; 32])));
+        }
         c.answers.push((OTHER.into(), sel(auth), "0x".into()));
     }
     let shelf = Shelf::over(t.store.clone(), None);

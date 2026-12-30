@@ -109,7 +109,7 @@ pub(crate) mod tax_build;
 /// The taxed payment's build read.
 pub(crate) mod tax_read;
 /// The rebuild of a past taxed statement.
-mod tax_rebuild;
+pub(crate) mod tax_rebuild;
 pub(crate) mod token_key;
 pub use super::tax_read::{
     HiddenFee, KemLatest, PayReference, PaymentKemRead, PaymentKemRecord, SealTo, Served,

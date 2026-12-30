@@ -1135,7 +1135,7 @@ async fn an_offchain_first_spend_is_asked_by_its_party() {
 /// The merged form is a `PRECOMPILE` token's alone: a node that gives it for an `OFFCHAIN` one gets no proof.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_merged_spend_is_built_for_an_offchain_token() {
-    let mut a = Asked::new().await;
+    let a = Asked::new().await;
     let (r, _) = a.withdraw(Asks::Own, true);
     a.o.w.one_step();
     let before = a.o.now().await;

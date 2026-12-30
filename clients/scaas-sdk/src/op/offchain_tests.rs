@@ -463,15 +463,15 @@ async fn a_late_signature_asks_nothing_and_the_next_one_lands() {
 
 // ---------------------------------------------------------------- OPL-0003's Change: the two thresholds; what a restart asks
 
-/// Every class that a request goes out for; `CLASSES[5]`, the taxed payout, is asked for by nobody until its statement is rebuilt (the
-/// OFFCHAIN pool landing's Task 11).
-const ALL: [&str; 7] = [
+/// Every class that a request goes out for.
+const ALL: [&str; 8] = [
     "mtxUnshield",
     CLASSES[0].0,
     CLASSES[1].0,
     CLASSES[2].0,
     CLASSES[3].0,
     CLASSES[4].0,
+    CLASSES[5].0,
     CLASSES[6].0,
 ];
 
@@ -540,8 +540,6 @@ async fn nothing_leaves_from_the_last_block_on() {
     // a class this build does not know is a fault, never one without a last block
     let m = json!({"validUntilBlock": "7"});
     assert_eq!(code(state::last_block("pqz", "mtxNew", &m)), "Internal");
-    let tax = state::last_block("pqz", CLASSES[5].0, &m).unwrap();
-    assert_eq!(tax, Some(7), "asked by nobody yet");
     assert_eq!(
         code(state::last_block("pqz", "mtxUnshield", &m)),
         "Internal"

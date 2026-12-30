@@ -19,8 +19,11 @@ use scaas_ua::facade::pqz::{
 };
 use scaas_ua::facade::pqz_pack::unpack;
 use scaas_ua::facade::pqz_pool::{
-    vectors_pqz_pool_at, vectors_pqz_pool_rng, Line, Out, PqzPoolRng, PqzPoolRules,
-    PqzPoolTaxBuilt, PqzPoolTaxLink, PqzPoolTaxPrepared, PqzPoolTaxWarning, PqzPoolToken, Spent,
+    pqz_key_hash, sign_verify_request, vectors_pqz_pool_at, vectors_pqz_pool_rng, Line, Out,
+    PqzPoolKeyRecord, PqzPoolReaderKey, PqzPoolRecordWords, PqzPoolRng, PqzPoolRules,
+    PqzPoolSigner, PqzPoolTaxBuilt, PqzPoolTaxLink, PqzPoolTaxPrepared, PqzPoolTaxReaders,
+    PqzPoolTaxWarning, PqzPoolToken, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf,
+    PqzPoolVerifyShown, Spent,
 };
 use scaas_ua::keccak256;
 use scaas_ua::pqz3k::{PqzKeyHandle, Refused, Scope};
@@ -776,4 +779,192 @@ fn pool_tax_link_goes_with_step_a() {
         Some(TaxError::from(Error::Argument)),
         "no link on this token"
     );
+}
+
+/// Who the test's verifier is, and its clock.
+const VERIFIER: PqzPoolVerifier = PqzPoolVerifier {
+    ua: [0x5E; 32],
+    epoch: 2,
+    now: 1_800_000_000,
+    request_max_secs: 600,
+    valid_max_secs: 3600,
+    reads_agreed: true,
+};
+/// The request of the built taxed step B `b` by `subject`.
+fn verify_request(b: &PqzPoolTaxBuilt, subject: [u8; 32]) -> Value {
+    json!({"v": 1, "chainId": DOMAIN.chain_id, "token": hx(&TOKEN), "verifier": hx(&VERIFIER.ua), "pqzVerifierEpoch": 2,
+        "op": {"entry": "mtxPoolPayWithTax", "args": {"b": b.op, "out": b.out}}, "statement": hx(&b.stmt), "proof": hx(&b.proof),
+        "verdictValidUntil": "1800000420", "expiresAt": "1800000240", "subject": hx(&subject)})
+}
+fn verify_shown(q: &Value) -> PqzPoolVerifyShown<'_> {
+    PqzPoolVerifyShown {
+        class: PqzPoolVerifyClass::NoteOut,
+        entry: "mtxPoolPayWithTax",
+        token: TOKEN,
+        verifier: VERIFIER.ua,
+        epoch: VERIFIER.epoch,
+        expires_at: 1_800_000_240,
+        verdict_valid_until: 1_800_000_420,
+        statement_hash: keccak256(&h(&q["statement"])),
+        proof_hash: keccak256(&h(&q["proof"])),
+        deposit: None,
+        links_recipient: true,
+        amount_in_clear: false,
+    }
+}
+
+/// VS-0003, PPX-0063: the seller of a taxed step B asks for its verdict in every form of the statement, which is rebuilt from the
+/// entry's named fields, the readers' records and the step-A record; one of them changed, nothing is signed.
+#[test]
+fn pool_tax_verify_request_is_rebuilt_and_signed() {
+    let key = wallet().ua_key(0x0131, 0, 0).unwrap();
+    let payee = scaas_ua::derive_ua(0x0131, &key.key_data(), false).unwrap();
+    let sealed = PqzPoolRules {
+        auditor: false,
+        ..OPENING
+    };
+    for (matrix, rules, fee) in [
+        (PoolMatrix::P2, PLAIN, false),
+        (PoolMatrix::Mds, NO_AUDITOR, true),
+        (PoolMatrix::P2, sealed, true),
+        (PoolMatrix::Mds, OPENING, true),
+    ] {
+        let what = format!("opening {}, auditor {}", rules.opening, rules.auditor);
+        let w = world(matrix);
+        let (mut r, mut p) = (read(&rules), payment(fee));
+        r.parties[0].ua = payee;
+        p.payee = payee;
+        let made = w.prepare(rules, 0, &r, &p).unwrap();
+        let after = landed(made.shown().step_a.as_ref().unwrap(), &rules).record;
+        let b = build(&w, rules, &made);
+        let records = r.parties.clone().into_iter().map(|p| {
+            let (k, open) = (p.key.unwrap(), p.open_kem.unwrap());
+            let record = PqzPoolKeyRecord {
+                scope: rules.key_scope,
+                version: p.record.unwrap().version,
+                pqz_key_hash: pqz_key_hash(&k).unwrap(),
+                open_kem_hash: match rules.opening {
+                    true => keccak256(&open),
+                    false => [0; 32],
+                },
+            };
+            (p.ua, k, open, record)
+        });
+        let records: Vec<_> = records.collect();
+        let reader = |i: usize| {
+            let (ua, key, open, record) = &records[i];
+            PqzPoolReaderKey {
+                ua: *ua,
+                key,
+                open_kem: rules.opening.then_some(open),
+                record,
+            }
+        };
+        let to = PqzPoolTaxReaders {
+            payee: reader(0),
+            tax_account: reader(1),
+            fee_payee: fee.then(|| reader(2)),
+            auditor: rules.auditor.then(|| reader(3)),
+        };
+        let nf = keccak256(&lanes(&after.nullifier));
+        // the pool's namespace and `stepA`'s place in it (CTR-PQP)
+        let mut root =
+            hex::decode("997b267b1521885216829dbe1f28e2ddf10c1e4e8d7d3605ae7d1a677a885100");
+        root.as_mut().unwrap()[31] = 130;
+        let slot = keccak256(&[&nf[..], &root.unwrap()].concat());
+        let cw = lanes(&after.cw);
+        let words = PqzPoolRecordWords {
+            slot,
+            words: [
+                cw[..32].try_into().unwrap(),
+                cw[32..].try_into().unwrap(),
+                payee,
+                [0; 32],
+            ],
+        };
+        let ask = |q: &Value, to: &PqzPoolTaxReaders, step_a: PqzPoolRecordWords<4>| {
+            let of = PqzPoolVerifyOf::PayWithTax {
+                rules,
+                to: *to,
+                step_a,
+            };
+            let by = PqzPoolSigner::Ua(&key);
+            sign_verify_request(
+                &DOMAIN,
+                &w.t,
+                q,
+                &of,
+                &VERIFIER,
+                &verify_shown(q),
+                &by,
+                None,
+                None,
+            )
+        };
+        let q = verify_request(&b, payee);
+        assert_eq!(ask(&q, &to, words).err(), None, "{what}");
+
+        // each field of the entry on its own: the statement is rebuilt from it
+        let no = |x: &Value, k: &str| {
+            let e = ask(x, &to, words).err();
+            let e = matches!(e, Some(Error::Argument | Error::HandoffMismatch));
+            assert!(e, "{what}: {k}");
+        };
+        for (at, l) in [("b", &b.op), ("out", &b.out)] {
+            for k in l.as_object().unwrap().keys() {
+                let mut x = q.clone();
+                let v = &mut x["op"]["args"][at][k];
+                *v = match &*v {
+                    Value::Object(o) if o.contains_key("w0") => {
+                        let mut o = o.clone();
+                        let mut b = h(&o["w0"]);
+                        b[31] ^= 1;
+                        o["w0"] = hx(&b).into();
+                        o.into()
+                    }
+                    Value::Object(o) => {
+                        let mut o = o.clone();
+                        let mut b = h(&o["x25519Eph"]);
+                        b[31] ^= 1;
+                        o["x25519Eph"] = hx(&b).into();
+                        o.into()
+                    }
+                    Value::String(s) if s.starts_with("0x") => {
+                        let mut b = h(v);
+                        match b.last_mut() {
+                            Some(l) => *l ^= 1,
+                            None => b = vec![1],
+                        }
+                        hx(&b).into()
+                    }
+                    n => {
+                        let n = n.as_str().map_or_else(|| n.as_u64(), |s| s.parse().ok());
+                        (n.unwrap() + 1).to_string().into()
+                    }
+                };
+                no(&x, k);
+            }
+        }
+        // the record, a reader's version or key, a reader too many or too few
+        let mut other = words;
+        other.words[0][31] ^= 1;
+        assert!(ask(&q, &to, other).is_err(), "{what}: cw");
+        let (mut version, mut hash) = (records[1].3, records[1].3);
+        version.version += 1;
+        hash.pqz_key_hash[0] ^= 1;
+        for record in [&version, &hash] {
+            let mut x = to;
+            x.tax_account.record = record;
+            assert_eq!(ask(&q, &x, words).err(), Some(Error::Argument), "{what}");
+        }
+        let flip = |there: bool, i| (!there).then(|| reader(i));
+        for at in [2, 3] {
+            let mut x = to;
+            match at {
+                2 => x.fee_payee = flip(fee, at),
+                _ => x.auditor = flip(rules.auditor, at),
+            }
+            assert_eq!(ask(&q, &x, words).err(), Some(Error::Argument), "{what}");
+        }
+    }
 }

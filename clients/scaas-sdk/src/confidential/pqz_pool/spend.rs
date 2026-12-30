@@ -692,14 +692,6 @@ pub(super) fn modes_of(t: &Terms) -> Modes {
     }
 }
 
-/// `VerdictRefused`: an entry this build does not ask an `OFFCHAIN` token's verifier for yet.
-pub(super) fn verdict(t: &Terms) -> Result<Option<Value>, SdkError> {
-    match t.offchain {
-        false => Ok(None),
-        true => Err(SdkError::VerdictRefused),
-    }
-}
-
 /// The proof, off the runtime's own threads.
 pub(super) async fn prove(
     sdk: &Sdk,

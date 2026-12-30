@@ -47,6 +47,8 @@ pub(crate) fn max_proof(e: Entry, m: &Modes) -> Option<usize> {
         ),
         Entry::WithdrawHidden { .. } => ("WITHDRAW-HIDDEN", [0, n(m.creator), 0, n(m.audited)]),
         Entry::StepB => ("NOTE-OUT", [0, 0, 0, n(m.audited)]),
+        // its longest form: a hidden fee in randomness of its own
+        Entry::PayWithTax => ("NOTE-OUT-TAX-FEE2", [0, 0, 0, n(m.audited)]),
         Entry::Link => ("LINK", [0; 4]),
         Entry::Ragequit { hidden: false } => ("RAGEQUIT-PUB", [0, n(m.creator), 0, 0]),
         Entry::Ragequit { hidden: true } => ("RAGEQUIT-HID", [0, n(m.creator), 0, n(m.audited)]),

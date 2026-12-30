@@ -132,7 +132,8 @@ pub use slot::{vectors_pqz_pool_pause_at, PqzPoolUse};
 pub(crate) use slot::{Held, Leased};
 pub use tax::{
     PqzPoolTaxBuilt, PqzPoolTaxConfirmed, PqzPoolTaxDeposits, PqzPoolTaxFeasible, PqzPoolTaxLanded,
-    PqzPoolTaxLink, PqzPoolTaxPay, PqzPoolTaxPrepared, PqzPoolTaxShown, PqzPoolTaxWarning,
+    PqzPoolTaxLink, PqzPoolTaxPay, PqzPoolTaxPrepared, PqzPoolTaxReaders, PqzPoolTaxShown,
+    PqzPoolTaxWarning,
 };
 pub use tax_read::{PqzPoolTaxAt, PqzPoolTaxKey, PqzPoolTaxPaid};
 pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};

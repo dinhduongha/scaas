@@ -280,7 +280,7 @@ async fn a_payout_handoff_naming_another_thing_is_refused() {
         (
             "a taxed payout",
             of(&|h| h.entry = "mtxPoolPayWithTax".into()),
-            "Argument",
+            mismatch,
         ),
         (
             "a deposit",

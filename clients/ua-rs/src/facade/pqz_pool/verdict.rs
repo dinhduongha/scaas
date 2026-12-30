@@ -24,10 +24,11 @@ use super::exit::{link_hash, link_statement, LinkParts};
 use super::keys::PqzPoolSpend;
 use super::link::PqzPoolLinkAuditor;
 use super::request::{agreed, instance, key_on_record, PqzPoolToken};
+use super::tax::PqzPoolTaxReaders;
 use super::typed::{digest_elem, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 use super::verify::{self, disclosed};
 use super::withdraw::{
-    lanes, number, opening_fields, openings_hash, readers, registered, step_b_statement,
+    lanes, number, opening_fields, openings_hash, readers, registered, step_b_statement, tax_psid,
     withdraw_statement, Hash, PaidCt, PqzPoolReaderKey, PqzPoolRules,
 };
 use super::PqzPoolCompleteArgs;
@@ -130,7 +131,6 @@ static MAP: [Entry; 17] = [
     e("mtxPoolWithdrawHidden", out(10), "PqzVerifyHidden", &[]),
     e("mtxPoolWithdrawStepB", out(11), "PqzVerifyStepB", &[]),
     e("mtxPoolLink", out(14), "PqzVerifyLink", &[]),
-    // PPX-0063; its request has an id and an ABI form, no statement is rebuilt for it here yet, so none is signed
     e("mtxPoolPayWithTax", out(17), "PqzVerifyPayWithTax", &[]),
     e("verifyTransferAmount", Auth::Request(PqzPoolVerifyClass::Disclose, 0), "PqzVerifyDisclose", &[]),
 ];
@@ -616,6 +616,12 @@ pub enum PqzPoolVerifyOf<'a> {
         auditor: Option<PqzPoolReaderKey<'a>>,
         step_a: PqzPoolRecordWords<4>,
     },
+    /// The taxed step B (op 17, PPX-0063): the step-A record's four words.
+    PayWithTax {
+        rules: PqzPoolRules,
+        to: PqzPoolTaxReaders<'a>,
+        step_a: PqzPoolRecordWords<4>,
+    },
     /// The auditor link: the nullifier record's five words and the link record's first four; its fifth, the proof's hash (PFS-0031), is
     /// written by the call this request is for. `step_a`: the step-A record's four words where the nullifier's record names no recipient,
     /// as a step A leaves it (VS-0003), and there alone.
@@ -759,6 +765,14 @@ impl PqzPoolVerifyOf<'_> {
                 let stmt = paid(rules, to, auditor.as_ref(), b, arg("out")?, |c| {
                     step_b_statement(t, chain, &h, b, &cw, c)
                 })?;
+                (stmt, relayer(b)?, recipient)
+            }
+            ("mtxPoolPayWithTax", PqzPoolVerifyOf::PayWithTax { rules, to, step_a }) => {
+                let b = arg("b")?;
+                let [c0, c1, recipient, _] = step_a.of(&nf(b)?, POOL_STEP_A)?;
+                let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);
+                let of = (b, arg("out")?);
+                let stmt = super::tax::rebuilt((t, chain), rules, of, (&cw, &recipient), to)?;
                 (stmt, relayer(b)?, recipient)
             }
             (
@@ -936,7 +950,12 @@ pub fn sign_verify_request(
     let most = if disclose {
         head(1).and_then(|id| max_proof(&id))
     } else {
-        head(0).and_then(|tag| pqz_ffi::pool::max_proof_len(op, &tag, &token.pool_psid))
+        // the taxed payout has a proof system of its own, which its bound is asked by
+        let psid = match op {
+            17 => tax_psid(token),
+            _ => token.pool_psid,
+        };
+        head(0).and_then(|tag| pqz_ffi::pool::max_proof_len(op, &tag, &psid))
     };
     // a statement no relation here has bounds no proof
     let most = most.filter(|_| p.stmt.len() <= MAX_INPUT);

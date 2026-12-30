@@ -129,8 +129,9 @@ fn relation(entry: &str) -> Result<(&'static str, u8, Entry), SdkError> {
         "mtxPoolWithdraw" => ("mtxPoolWithdraw", 9, Entry::Withdraw { delivery: None }),
         "mtxPoolWithdrawStepA" => ("mtxPoolWithdrawStepA", 9, Entry::StepA { delivery: None }),
         "mtxPoolWithdrawStepB" => ("mtxPoolWithdrawStepB", 11, Entry::StepB),
+        "mtxPoolPayWithTax" => ("mtxPoolPayWithTax", 17, Entry::PayWithTax),
         "mtxPoolLink" => ("mtxPoolLink", 14, Entry::Link),
-        // no statement is rebuilt for a taxed payout here yet, and the merged withdraw is no `OFFCHAIN` token's
+        // the merged withdraw is no `OFFCHAIN` token's
         _ => return Err(SdkError::Argument),
     })
 }

@@ -688,6 +688,14 @@ impl PqzPoolOutput {
     }
 }
 
+/// The taxed payout's proof system on `t` (PPX-0011).
+pub(super) fn tax_psid(t: &PqzPoolToken) -> Word {
+    match t.matrix {
+        PoolMatrix::Mds => PQZH_POOL_TAX_ID_MDS,
+        PoolMatrix::P2 => PQZH_POOL_TAX_ID_P2,
+    }
+}
+
 /// The statement's header for `op` under the struct `name`: `ctx` its `hashStruct`.
 pub(super) fn header(
     t: &PqzPoolToken,
@@ -699,10 +707,9 @@ pub(super) fn header(
     // the struct's hash takes no domain, so the chain id named here does not enter it
     let td = pqz_pool_typed_data(name, &t.token, 0, &t.chain_uid, op)?;
     // the taxed payout has its own proof system (PPX-0011), of the token's matrix
-    let psid = match (tag.0.tax_form(), t.matrix) {
-        (None, _) => t.pool_psid,
-        (Some(_), PoolMatrix::Mds) => PQZH_POOL_TAX_ID_MDS,
-        (Some(_), PoolMatrix::P2) => PQZH_POOL_TAX_ID_P2,
+    let psid = match tag.0.tax_form() {
+        None => t.pool_psid,
+        Some(_) => tax_psid(t),
     };
     Ok(Header {
         op_tag: op_tag(tag.0, tag.1),

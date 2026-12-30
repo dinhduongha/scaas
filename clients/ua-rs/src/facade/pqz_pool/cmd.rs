@@ -1592,7 +1592,16 @@ fn record_words<const N: usize>(f: &F<'_>, k: &str) -> Result<PqzPoolRecordWords
 fn sign_verify(f: &F<'_>, h: &PqzPoolHandles<'_>, own: Option<&PqzPoolSpend>) -> Result<Value> {
     let (to, auditor, key, memo, code);
     let v = f.v("of")?;
-    let names = ["noteIn", "withdraw", "hidden", "stepB", "link", "disclose"];
+    let names = [
+        "noteIn",
+        "withdraw",
+        "hidden",
+        "stepB",
+        "payWithTax",
+        "link",
+        "disclose",
+    ];
+    let (tax, fee);
     let of_what = match one(v, &names)? {
         ("noteIn", v) => {
             let x = of(
@@ -1642,6 +1651,24 @@ fn sign_verify(f: &F<'_>, h: &PqzPoolHandles<'_>, own: Option<&PqzPoolSpend>) ->
                     step_a: record_words(&x, "stepA")?,
                 },
                 _ => return Err(Error::Argument),
+            }
+        }
+        ("payWithTax", v) => {
+            let x = of(
+                v,
+                &["rules", "to", "taxAccount", "feePayee", "auditor", "stepA"],
+            )?;
+            (to, tax) = (reader_key(x.v("to")?)?, reader_key(x.v("taxAccount")?)?);
+            (fee, auditor) = (opt_reader(&x, "feePayee")?, opt_reader(&x, "auditor")?);
+            PqzPoolVerifyOf::PayWithTax {
+                rules: rules(&x)?,
+                to: PqzPoolTaxReaders {
+                    payee: to.get(),
+                    tax_account: tax.get(),
+                    fee_payee: fee.as_ref().map(ReaderKey::get),
+                    auditor: auditor.as_ref().map(ReaderKey::get),
+                },
+                step_a: record_words(&x, "stepA")?,
             }
         }
         ("link", v) => {
