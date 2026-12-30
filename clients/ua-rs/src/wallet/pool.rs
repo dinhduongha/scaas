@@ -96,8 +96,8 @@ pub use view::{
 pub use withdraw::{vectors_withdraw_row, DrawBytes, RowProver, WithdrawRow};
 pub use withdraw::{
     CreditBytes, LinkBytes, NoteOpening, SecondWithdrawal, TransferShown, WithdrawArgs,
-    WithdrawAuditor, WithdrawSecondAuditor,
-    WithdrawBytes, WithdrawPayout, WithdrawStmtBytes, Withdrawal,
+    WithdrawAuditor, WithdrawBytes, WithdrawPayout, WithdrawSecondAuditor, WithdrawStmtBytes,
+    Withdrawal,
 };
 
 thread_local! {

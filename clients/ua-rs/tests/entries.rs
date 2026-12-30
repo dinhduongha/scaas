@@ -716,8 +716,15 @@ fn entries_second_auditor() {
     let (rows, unsigned) = (second_auditor_rows(), unsigned_second_auditor_rows());
     assert_eq!((rows.len(), unsigned.len()), (2, 2));
     let src = std::fs::read_to_string(root("scaas-node/src/typed.rs")).unwrap();
-    for e in unsigned.iter().map(|r| r.entry).chain(rows.iter().map(|r| r.entry)) {
-        assert!(!src.contains(&format!("\"{e}\"")), "{e}: the node has its row");
+    for e in unsigned
+        .iter()
+        .map(|r| r.entry)
+        .chain(rows.iter().map(|r| r.entry))
+    {
+        assert!(
+            !src.contains(&format!("\"{e}\"")),
+            "{e}: the node has its row"
+        );
     }
     let v = load("smartcontracts/vectors/typed/typed_ops_second_auditor.json");
     for r in rows {
