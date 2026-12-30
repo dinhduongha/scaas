@@ -1017,7 +1017,8 @@ async fn without_a_gas_row_no_gateway_is_given_what_owes_a_second_transaction() 
         o.w.over_edited(&urls, Default::default(), edit).await;
         o.w.scan().await;
         let c = o.w.sdk.confidential();
-        let (kept, before) = (o.w.mem.items().clone(), o.now().await);
+        let kept = o.w.mem.items().clone();
+        let before = o.now().await;
         let got = c.pqz_anon_deposit_hidden(deposit.clone()).await;
         match priced {
             false => o.nothing(got, "GasUnquoted", &before, "deposit").await,

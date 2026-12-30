@@ -39,7 +39,7 @@ MUTANTS = [
     # re-anchored 2026-12-30: a token with the opening is used since; the split relation without it stays a set mismatch
     ("P-T16-4: the split relation without the opening is a set mismatch",
      [(Q, "    if (r.psid == PQZL_SPLIT_ID) != class.opening() {", "    if r.psid != PQZL_SPLIT_ID && class.opening() {")],
-     T + "the_relation_goes_with_the_opening"),
+     T.replace("--test ", "--features user-profile,test-hooks --test ") + "the_relation_goes_with_the_opening"),
     ("a recipient key the token would refuse",
      [(Q, "let held = record[11] == 1 || field(slot0, \"pqzVerifyMode\") == 1;", "let held = true || field(slot0, \"pqzVerifyMode\") == 1 || record[11] == 1;")],
      T + "pqz_transfer_single_pairs"),

@@ -110,7 +110,7 @@ T5A = [
                 "    if r.psid == PQZL_SPLIT_ID && !class.opening() {\n",
             )
         ],
-        TP + "the_relation_goes_with_the_opening",
+        TP.replace("--test ", "--features user-profile,test-hooks --test ") + "the_relation_goes_with_the_opening",
     ),
 ]
 

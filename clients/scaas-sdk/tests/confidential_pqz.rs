@@ -1552,31 +1552,6 @@ async fn stale_proof_is_not_terminal() {
     let _ = store;
 }
 
-/// CTR-PQZ-0037, CTR-PQZ-0038: the split relation goes with the opening and with nothing else. A token without it that names that relation, and
-/// one with it that names the plain one, are none of the factory's: nothing is proven for either.
-#[tokio::test(flavor = "multi_thread")]
-async fn the_relation_goes_with_the_opening() {
-    let (s, seed, c, a, _, _) = debit_setup(false).await;
-    let split = scaas_ua::facade::pqz::PQZL_SPLIT_ID;
-    let plain = w(&row("A v1")["request"]["psid"]);
-    let both = |s: Arc<Sdk>, seed: String| async move {
-        let debit = code(debit(&s, &seed, &a, 1, "100").await);
-        (
-            debit,
-            code(s.confidential().pqz_balance(req(&seed, 1, 0)).await),
-        )
-    };
-    let no = ("PqzSetMismatch", "PqzSetMismatch");
-    put(&c, TOKEN, &add(&root(), 2), &split);
-    assert_eq!(both(s.clone(), seed.clone()).await, no, "no opening");
-    for own in [false, true] {
-        let o = opened(own).await;
-        assert_eq!(both(o.s.clone(), o.seed.clone()).await, ("Ok", "Ok"));
-        put(&o.c, TOKEN, &add(&root(), 2), &plain);
-        assert_eq!(both(o.s.clone(), o.seed.clone()).await, no, "own {own}");
-    }
-}
-
 // --- P-T16-3: a native-id verifier; P-T16-5: every key version's balance ---
 
 /// The EVM key `index` of the `pq_kat` seed, its 20-byte address, beside its wallet.

@@ -626,10 +626,7 @@ async fn a_handed_step_two_is_shown_before_it_is_signed() {
     let leaf = [&leaf["w0"], &leaf["w1"]].map(|w| w.as_str().unwrap()[2..].to_owned());
     assert_eq!(leaf.concat(), h.leaf[2..]);
     let line = super::super::learns::line(STEP_TWO, &Value::Null, &Value::Null, false).unwrap();
-    let said = r
-        .learns
-        .strip_prefix(&line)
-        .expect("PQP-0114's row of a step 2");
+    let said = r.learns.strip_prefix(&line).unwrap();
     assert!(
         said.contains("Whoever handed you this request sends it"),
         "{said}"

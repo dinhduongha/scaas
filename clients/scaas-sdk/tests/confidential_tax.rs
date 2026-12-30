@@ -1997,7 +1997,7 @@ async fn a_tax_payment_without_its_forms_row_goes_by_the_gateways() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tax_payment_on_an_opening_token_seals_to_its_readers() {
     use alloy::primitives::{Address, B256};
-    use alloy::sol_types::{SolCall, SolValue};
+    use alloy::sol_types::SolValue;
     alloy::sol! {
         struct Kem { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
         function pqzOpenKemAt(bytes32 ua, address scope, uint64 version) external view returns (Kem);

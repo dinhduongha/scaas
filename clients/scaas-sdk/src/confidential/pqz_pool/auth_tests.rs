@@ -282,10 +282,7 @@ async fn a_handed_payout_is_shown_before_it_is_signed() {
     let parties = json!({"relayer": hex(&p.from), "recipient": hex(&p.to)});
     let asked = json!({"subject": hex(&p.to)});
     let line = super::super::learns::line(&h.entry, &parties, &asked, false).unwrap();
-    let said = r
-        .learns
-        .strip_prefix(&line)
-        .expect("PQP-0114's row of a recipient");
+    let said = r.learns.strip_prefix(&line).unwrap();
     assert!(line.contains("it links the recipient to the withdraw before it lands"));
     assert!(
         said.contains("Whoever handed you this request sends it"),
