@@ -55,7 +55,7 @@ def row(name, edits, path, test, text, contract=""):
     return (name, edits, forge(path, test, contract), text)
 
 
-DEBIT = "        $().debitRec[o.from][o.sendCounter].proofHash = ph;\n"
+DEBIT = "        $().debitRec[o.from][o.sendCounter].proofHash = o.proofHash;\n"
 TDEBIT = "        PqzCore.$().debitRec[o.from][o.sendCounter].proofHash = ph;\n"
 SPEND = "        PqzPoolStore.layout().spends[PqzPoolDigestLib.nfKey(nf)].proofHash = ph;\n"
 STEPA = "        PqzPoolStore.layout().stepA[PqzPoolDigestLib.nfKey(nf)].proofHash = ph;\n"
@@ -135,7 +135,7 @@ TASKS = {
         ),
         row(
             "debit-hash-of-another-string",
-            [(CORE, DEBIT, DEBIT.replace("= ph;", "= keccak256(buf);"))],
+            [(CORE, DEBIT, DEBIT.replace("= o.proofHash;", "= keccak256(buf);"))],
             SETTING, ONE, "the proof's hash",
         ),
     ],
