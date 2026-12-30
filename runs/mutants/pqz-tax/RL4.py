@@ -31,12 +31,12 @@ TASKS["RL4"] = [
         ),
     ),
     (
+        # a build is refused by the account's debit in flight too (`hold::debit`, the same `LaneCommitted`); a review goes on past
+        # that, and this line alone says what may still land
         "T-2-salt-of-a-landed-row-alone",
-        *_rl4(
-            "--test confidential_tax",
-            "tax_warns_a_payment_on_its_way",
-            [(_P, "x.pays(&slot.name) && x.may_land()", 'x.pays(&slot.name) && x.state == "landed"')],
-        ),
+        [(_P, "x.pays(&slot.name) && x.may_land()", 'x.pays(&slot.name) && x.state == "landed"')],
+        sdk("--test confidential_tax taxpay_pqz_live_binds"),
+        "called `Option::unwrap()` on a `None` value",
     ),
     (
         "T-2-reference-of-another-landed-row-alone",
