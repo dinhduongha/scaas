@@ -1032,10 +1032,13 @@ lands once (`sendCounter`, `validUntilBlock`, the pool's consumed state), checke
 list), lists of RPC nodes everywhere (ARCH-POS-0015); a member offline costs nothing while the others reach the threshold. A
 store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
 
-<a id="VS-0081"></a>**VS-0081 — A token whose transactions carry the proof's hash alone
+<a id="VS-0081"></a>**VS-0081 — A token whose transactions may carry the proof's hash alone
 ([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), owner 2026-12-30).** SPECIFIED, nothing built,
 UNAUDITED. A request is the same for a `PROOF` and a `HASH` token: it carries the whole proof, and the service checks it
-as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofCarry()` at the pinned block.
+as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofCarry()` at the pinned block. A transaction of such a
+token may still carry the proof (the second ruling of 2026-12-30); the service cannot know at signing whether it
+will, and need not keep what the chain carries, but by default it keeps every checked proof all the same (owner
+2026-12-28).
 
 1. **The proof is held before the verdict is signed.** The service signs only over a proof it has in hand and has
    verified; it never signs over a hash it was given. Where `keep_proofs` is on, the kept item is committed to the
@@ -1044,7 +1047,7 @@ as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofC
 2. **What it keeps and for how long is stated, and the software's default holds a landed item for that time.** The signed descriptor names, for `HASH` tokens, whether checked proofs
    are kept and the shortest time the operator states it keeps one (seconds; 0 means no statement). It is a statement
    of the operator and no check of any contract; VS-0027's rule stands, that a service may lose or drop what it keeps
-   and that none is a normal answer. What changes is who is exposed: on a `HASH` token the chain has no copy, so a
+   and that none is a normal answer. What changes is who is exposed: where a landing of a `HASH` token carried no proof the chain has no copy, so a
    reader of CTR-PQZ-0082's point 5 that cannot do without the proof depends on this store or on the holder (accepted
    by the owner 2026-12-30). A client shows the statement before a signature
    ([PQP-0171](2026-11-30-pqz-anonymity-sdk.md#PQP-0171)).

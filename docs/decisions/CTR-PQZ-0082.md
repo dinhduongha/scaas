@@ -1,15 +1,19 @@
-### CTR-PQZ-0082 — pqzProofCarry: an OFFCHAIN token's transactions carry the whole proof, or its hash alone
+### CTR-PQZ-0082 — pqzProofCarry: an OFFCHAIN token's transactions always carry the proof, or always name its hash and carry the proof by choice
 - old: — · status: current · owner: yes · date: 2026-12-30 · normative: contracts/pq-zero-knowledge.md#CTR-PQZ-0082 · superseded-by: —
 
-**Rule.** A PQZ token in `OFFCHAIN` mode chooses at creation, for its life, whether its transactions carry the whole
-proof (the default, as built) or only the proof's hash, the proof then going to the verifier service alone. A
-`PRECOMPILE` token always carries the proof.
-**Accepted by the owner.** With the hash alone nobody can check the proof from chain data afterwards; whoever needs it
+**Rule.** A PQZ token in `OFFCHAIN` mode chooses at creation, for its life: `PROOF` (the default, as built), every
+transaction carries the proof; or `HASH`, every proof landing names the proof's hash, which is required and written to
+state, and each transaction chooses whether it also carries the proof (owner 2026-12-30, second ruling of that day: the
+choice at creation is kept, the hash is always written). A `PRECOMPILE` token always carries the proof.
+**Weighed and not taken.** No choice at creation: then no `OFFCHAIN` token could promise its proofs on the chain.
+Refusing a carried proof on a `HASH` token (this rule's first text, `PqzProofCarried`): dropped.
+**Accepted by the owner.** Where a landing carries the hash alone nobody can check the proof from chain data afterwards; whoever needs it
 depends on what the verifier service or the holder kept. It does not contradict the ruling of 2026-12-28 that the
 service keeps the proofs it checked by default.
 **Controller calls** (owner: no, the owner may override each): the setting's name and place (`pqzProofCarry`, `PROOF` 0
-and `HASH` 1); no new entry, the `proof` parameter empty on a `HASH` token and refused by name otherwise, the hash taken
-from the verdict's own field; `proofStore` `LOG` with `HASH` refused by name at creation and at `setProofStore`; the
+and `HASH` 1); no new entry; on a `HASH` token an empty `proof` takes the hash from the verdict's own field and a carried one must hash to
+it; the SDK carries the proof when the whole transaction fits the chain's size and gas limits, a named option forcing
+either; `proofStore` `LOG` with `HASH` refused by name at creation and at `setProofStore`; the
 hash written to state at every landing of a `HASH` token; the verifier's descriptor stating what it keeps and for how
 long; the SDK's review sentence.
 **Status.** SPECIFIED, nothing built, UNAUDITED.
@@ -17,7 +21,8 @@ long; the SDK's review sentence.
 proof is 75,000 to 300,000 B of that.
 **Cost if wrong.** A verifier that signs over a hash with no valid proof behind it leaves no public evidence; the
 maximum loss is the one an `OFFCHAIN` token already states (CTR-PQZ-0027).
-**Readers that depend on a kept copy** (no chain source on a `HASH` token). `HASH` is not refused on those tokens; the
+**Readers that depend on a kept copy** (no chain source for a landing of a `HASH` token that carried no bytes; the three
+apply to such landings only). `HASH` is not refused on those tokens; the
 exposure is stated at the token's creation (the SDK's and the console's review of a creation) and in the review before
 signing where it applies.
 - The second auditor's reader on an own-key token without the opening: accepted by the owner (2026-12-30).

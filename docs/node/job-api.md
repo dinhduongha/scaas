@@ -774,17 +774,18 @@ node's, for every consumer. **UNAUDITED.**
 <a id="pqz-proof-carry"></a>**A `HASH` token's job names the proof by its hash** ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082),
 owner 2026-12-30). Status: **SPECIFIED**, nothing built, UNAUDITED. The node reads the target token's `pqzProofCarry()` with
 the verifier mode. On a `PROOF` token (and every `PRECOMPILE` token) a job is as above. On a `HASH` token the job's `args`
-carry the named field `proof_hash` (32 bytes, `0x` hex) and no `proof`; the node builds the call with an empty `proof` and
-the `PqzVerdict` with that `proofHash`. Refused by name, with zero sends: `proof` on a `HASH` token `PROOF_NOT_CARRIED`;
-`proof_hash` on a `PROOF` token, or neither field, or both, `PROOF_FIELD_MISMATCH`. The two fields have one meaning each
-and neither stands for the other. No allow-list row is added: the entries and their selectors are the same
-(`typed.rs`, `guard.rs`, `mtxSelectors`). The node never holds a `HASH` token's proof and cannot check its hash; the
-token's own checks decide, as for every verdict. **A `HASH` job carries its own verdict:** the node has no proof to
+carry the named field `proof_hash` (32 bytes, `0x` hex), required, and `proof`, optional: with it the node builds the call
+with those bytes, without it with an empty `proof`; the `PqzVerdict` takes that `proofHash` either way. Refused by name,
+with zero sends and before any send: a carried `proof` whose `keccak256` is not `proof_hash`, `PROOF_HASH_MISMATCH`; no
+`proof_hash` on a `HASH` token, or `proof_hash` on a `PROOF` token, `PROOF_FIELD_MISMATCH`. The two fields have one meaning
+each and neither stands for the other. No allow-list row is added: the entries and their selectors are the same
+(`typed.rs`, `guard.rs`, `mtxSelectors`). Where the job carries no proof the node cannot check the hash; the
+token's own checks decide, as for every verdict. **A `HASH` job without a proof carries its own verdict:** the node has no proof to
 build a verifier's request from, so it asks no endpoint and no store and renews nothing; without a usable `pqz_verdict`
 (none, expired, another epoch) the job is `PQZ_VERDICT_MISSING` back in the queue, nothing asked, zero sends, as the
 pool entries have it ([NODE-JOB-0022](#NODE-JOB-0022)). A job on an old shape for such a token goes `dead` with the name above:
-operators are told with the release that carries it. Tests: a `HASH` job lands with `proof_hash`; each of the three wrong
-shapes refused with its name and nothing sent, beside the control; a `HASH` job with an expired verdict is `PQZ_VERDICT_MISSING` with no request to any verifier
+operators are told with the release that carries it. Tests: a `HASH` job lands with `proof_hash` alone and with `proof` beside it;
+a carried proof of another hash and the two field mismatches refused with their names and nothing sent, beside the control; a `HASH` job with an expired verdict is `PQZ_VERDICT_MISSING` with no request to any verifier
 (control: the same job on a `PROOF` token is renewed); a `PROOF` token's job unchanged byte for byte. The creation job of
 a PQZ token moves with the config's new field ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082) point 6).
 

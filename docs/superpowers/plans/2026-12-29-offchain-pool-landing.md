@@ -233,19 +233,20 @@ case for each class of entry.
 ## The proof's hash (CTR-PQZ-0082): what it changes here
 
 Ruled 2026-12-30: an `OFFCHAIN` token chooses at creation whether its transactions carry the whole proof (the default)
-or its hash alone. The contract side is the second auditor plan's Task PH; the SDK's rules are
+or names its hash always and carries the proof by each transaction's choice (the second ruling of that day). The contract side is the second auditor plan's Task PH; the SDK's rules are
 [PQP-0171](../specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0171). For the work of this plan:
 
 1. Nothing changes on a token of the default; every test of this plan keeps running there.
 2. The request to the verifier, `requestId`, `requestSig`, `PqzAuth` and the verdict do not change (Tasks 4, 5, 6a):
    no signer work.
 3. Whatever builds the landing call must not assume that the request's proof is the call's proof: the proof is an
-   input of the request always, and of the call only by the token's setting, read in the build read (Tasks 6 to 13).
+   input of the request always, and of the call by the token's setting, read in the build read, and on a `HASH` token
+   by the fit of the whole transaction or the operation's named option (PQP-0171 point 3; Tasks 6 to 13).
 4. The fit and every quote count the call as sent for that token (Tasks 7 to 11, 15).
 5. The committed row keeps the proof as long as the row (Task 5), and gives it out by its hash.
-6. A prepared operation says, beside what the verifier learns, that the proof will not be on the chain and what the
+6. A prepared operation says, beside what the verifier learns, whether its transaction carries the proof and, where it does not, that the proof will not be on the chain and what the
    verifier states it keeps (Task 14).
-7. A job for the node names `proof_hash` and no `proof` on such a token.
+7. A job for the node names `proof_hash` always and `proof` by the same choice on such a token.
 8. A new call or refusal enters PQP-0116's table only with its code (the surface test compares both ways).
 9. Task 15 measures a `HASH` row beside every `OFFCHAIN` row; Tasks 16 to 18 run one token of each setting.
 

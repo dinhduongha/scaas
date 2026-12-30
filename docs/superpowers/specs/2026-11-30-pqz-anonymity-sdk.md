@@ -1665,7 +1665,7 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    against the shared vector rows; `request-signed-by-the-notes-owner`, `renewal-proves-again`,
    `handed-signature-not-checked`).
 
-<a id="PQP-0171"></a>**PQP-0171 — A token whose transactions carry the proof's hash alone: what the SDK does**
+<a id="PQP-0171"></a>**PQP-0171 — A token whose transactions may carry the proof's hash alone: what the SDK does**
 ([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), owner 2026-12-30; SPECIFIED, nothing built,
 UNAUDITED). It holds for every proof-carrying operation of an `OFFCHAIN` PQZ token through the SDK, the pool's and a
 balance's alike.
@@ -1675,19 +1675,24 @@ balance's alike.
    refusal; no default stands in for it.
 2. **The request does not change.** The request to the verifier carries the whole proof on either token; `requestId`,
    `PqzAuth`, `requestSig` and the verdict are byte for byte the same.
-3. **The landing call.** On a `HASH` token the call's `proof` is empty and the proof is given to nobody but the
-   verifier's endpoints and stores the row names. A proof is never put into a `HASH` token's call, a job or a
-   relayer's hand: the token would refuse it (`PqzProofCarried`), and the node too.
-4. **The fit and the quote count the bytes that are sent.** A form's size against the connected chain's limits
+3. **The landing call: the proof is carried when the transaction fits** (controller call 2026-12-30, the owner may
+   override). On a `HASH` token the SDK builds the call with the proof when the whole transaction, proof included,
+   fits the connected chain's transaction size and gas limits, and with an empty `proof` otherwise. A named option
+   of the operation forces either: `carry` (refused by the fit's name when it does not fit, never downgraded) or
+   `hash-only`. The hash is in the verdict either way. Whoever is handed the operation to land is handed the call
+   as built, and the SDK never adds or removes the bytes after the review.
+4. **The fit and the quote count the bytes that are sent**, with the proof and without, since the fit decides
+   point 3. A form's size against the connected chain's limits
    ([SAU-0061](2026-12-27-second-auditor.md#SAU-0061)) and its gas are taken for the call as built for that token.
-5. **The review before signing says it.** Before anything is signed the SDK returns, for a `HASH` token, the statement
-   that the proof of this operation will not be on the chain, that nobody can check it from chain data afterwards, and
+5. **The review before signing says which.** Before anything is signed the SDK returns, for a `HASH` token, whether
+   this operation's transaction carries the proof, and why (it fits; it does not fit; the option). Where it carries
+   none: the statement that the proof of this operation will not be on the chain, that nobody can check it from chain data afterwards, and
    what the token's verifier states it keeps and for how long ([VS-0081](2026-11-30-pqz-verifier-service.md#VS-0081)),
    or that it states nothing. The same statement is shown before a shield into such a token and at its creation.
    **The three accepted exposures** (owner 2026-12-30) are stated too, in one sentence: in the review of a creation
-   of a `HASH` token (the SDK's and the console's), and in the review before signing where one applies (an `msig`
+   of a `HASH` token (the SDK's and the console's), and in the review before signing of an operation that carries no proof, where one applies (an `msig`
    holder's debit; a pool operation of a token whose auditor reads links; a payment with a second auditor on an
-   own-key token without the opening): on a `HASH` token the chain holds no proof, so three readers depend on a copy that the holder, the payer, a cosigner, the auditor or the verifier kept: an `msig` account whose own part has a wrong tag and of whose debit no copy is left cannot spend that key version again; the token's auditor cannot read a pool link whose proof is lost; a second auditor on an own-key token without the opening concludes nothing without the proof.
+   own-key token without the opening): where a landing of a `HASH` token carried no proof the chain holds none, so for that landing three readers depend on a copy that the holder, the payer, a cosigner, the auditor or the verifier kept: an `msig` account whose own part has a wrong tag and of whose debit no copy is left cannot spend that key version again; the token's auditor cannot read a pool link whose proof is lost; a second auditor on an own-key token without the opening concludes nothing without the proof.
    **What the verifier kept** is shown before the operation is submitted: the answer's `kept` field, and with `kept:
    false` its reason and that the SDK's own copy is then the only one it knows of (VS-0081).
 6. **The SDK keeps the proof of what it landed** beside the committed row for as long as it keeps the row, and hands
@@ -1700,7 +1705,7 @@ balance's alike.
    another live verdict). So after a landing the SDK reads the landed hash back and keeps, beside the row, the proof
    and the hash state holds. None found is the reader's named refusal (`PQZ_OWN_PART_UNPROVEN`, `ProofUnavailable`,
    the link not read), never a decryption without it. The auditor's client keeps the proof of a link it read.
-8. **After an `msig` account's debit lands on a `HASH` token** the operator's client reads the own part back, at a
+8. **After an `msig` account's debit lands on a `HASH` token**, with or without the bytes, the operator's client reads the own part back, at a
    final block under the agreed read (ARCH-POS-0015), never from one node or an unfinal block, and checks its tag.
    On a failure it takes the own part by the proof it still holds and **proposes** a repair: a refresh, shown with
    its reason (the tag of the own part of that debit is wrong) and its cost (the verifier's fee, the relayer's fee
@@ -1709,9 +1714,10 @@ balance's alike.
    own part has a wrong tag too, the client stops with `PQZ_OWN_TAG_REPAIR_FAILED` and proposes nothing more by
    itself: no loop (MOK-0017's Change).
 
-Tests: each operation on a `HASH` token builds an empty `proof` and lands (control: the same on a `PROOF` token with
-the proof); a failed read of the setting refuses before proving; the review carries the statement on a `HASH` token
-and not on a `PROOF` token; the creation's review carries the sentence of the three exposures, and the signing review carries each
+Tests: each operation on a `HASH` token whose transaction fits carries the proof and lands; one that does not fit
+builds an empty `proof` and lands; each option forces its form, `carry` refused by the fit's name when it does not
+fit (control: the same on a `PROOF` token with the proof); the review names the form and its reason; a failed read of the setting refuses before proving; the review carries the statement on a `HASH` token's
+operation without the bytes, and not on one that carries them nor on a `PROOF` token; the creation's review carries the sentence of the three exposures, and the signing review carries each
 only where one applies (an `msig` holder; a pool operation of a token whose auditor reads links; a second auditor on
 an own-key token without the opening), a single key's debit on an opening token as the control; the fit of a pool payout under 131,072 B on a `HASH` token that is over it on a `PROOF`
 token; the kept proof returned by its hash, and a reader refusing by name when no copy exists; a valid proof whose hash

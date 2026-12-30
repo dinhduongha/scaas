@@ -595,15 +595,15 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
 - [ ] **L2, a `PROOF` token of the `OFFCHAIN` mode** refuses an empty proof by its own name, the signatures made over
   the empty hash so that nothing else refuses.
 - [ ] **L2, the built entries** (point 2): every proof-carrying entry of kinds 4, 5, 12 and 13, the pool's and the
-  taxed ones included, on a `HASH` token lands with an empty `proof`, refuses a non-empty one, a zero hash and a hash
-  the holder did not sign, each by its name beside a landing control; unchanged on a `PROOF` token (an empty proof
+  taxed ones included, on a `HASH` token lands with an empty `proof` and with the proof, refuses a carried proof of another hash, a zero hash
+  and a hash the holder did not sign, each by its name beside a landing control; unchanged on a `PROOF` token (an empty proof
   still refused); no entry added, no typehash moved (the pins), every entry relayable at fee 0.
 - [ ] **L2, the hash in state** (point 3): each landing on a `HASH` token leaves the hash where a view returns it
   from a key the party holds; a `PROOF` token writes no new word (gas pin unmoved, or old → new if it moves).
 - [ ] **Size:** the faces before and after through the size gate, old → new in the commit; a move to the linked
   library first if a face grows over its line.
-- [ ] **Mutants** through `scripts/mutant_guard.py`: the emptiness check removed; `PqzProofMissing` removed; the hash taken from the bytes on a
-  `HASH` token; the `LOG` refusal removed at `init` and at the setter; the state write dropped.
+- [ ] **Mutants** through `scripts/mutant_guard.py`: the comparison of a carried proof's hash removed; `PqzProofMissing` removed; the hash word skipped when
+  the bytes are carried; the `LOG` refusal removed at `init` and at the setter; the state write dropped.
 - [ ] **P8 to P12** carry the same four tests per entry with C (SAU-0076), and P11, P11t the byte count of each pool
   payout's transaction on a `HASH` token, logged in the run's summary beside 131,072 B: a figure, no assertion on a
   chain's limit (the spec's wording).
@@ -614,7 +614,7 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
 - [ ] **P14** (L4): PQP-0171's eight points with its tests (the repair proposed and signed once, its two named
   states, the read-back at a final block; `kept` shown; the second hand-over), the sentence of the three accepted exposures in the creation's review and
   in the signing review where they apply; **C2:** the console's review of a creation shows them.
-- [ ] **N1:** the job's `proof_hash` and the two refusals (job-api, "A `HASH` token's job"); a note for operators.
+- [ ] **N1:** the job's required `proof_hash`, its optional `proof` and the refusals (job-api, "A `HASH` token's job"); a note for operators.
 - [ ] **V1:** VS-0081's three points with its tests: the full store still signs, the flood between verdict and
   landing, the shares, the second hand-over; the metric and the sizing rule in the node's ops page.
 - [ ] **X1:** the vectors' `HASH` rows, generated, read by every client; **X2:** the wizard's field and sentence, the
