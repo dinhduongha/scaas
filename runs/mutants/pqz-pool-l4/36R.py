@@ -60,8 +60,8 @@ TASKS["36R"] = [
     _lib(
         "E-1-a-step-one-whose-step-two-no-build-makes",
         f"{_P}/availability.rs",
-        "if self.modes.offchain && !super::complete::OFFCHAIN =>",
-        "if self.modes.offchain && super::complete::OFFCHAIN =>",
+        "Availability::Available(_) if !self.held =>",
+        "Availability::Available(_) if self.held =>",
         "pqz_signers_absent_is_named",
         "AnonDepositUnavailable",
     ),

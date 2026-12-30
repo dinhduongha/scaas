@@ -176,8 +176,8 @@ MUTANTS += [
         [
             (
                 SU,
-                "        row.refusal = refusal.map(|r| r.chars().take(state::REFUSAL_MAX).collect());\n",
-                "        let _ = refusal;\n",
+                "a send that was taken leaves none\n        row.refusal = refusal.map(|r| r.chars().take(state::REFUSAL_MAX).collect());\n",
+                "a send that was taken leaves none\n        let _ = refusal;\n",
             )
         ],
         lib("sim_refused_is_written_and_followed"),
