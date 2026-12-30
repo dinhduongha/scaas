@@ -160,14 +160,14 @@ const STEP_A: u8 = 3;
 const LINK: u8 = 4;
 pub(crate) const TAXED_STEP_B: u8 = 6;
 /// `scaas.pqz.pool`'s root and `sinkCredit`'s slot in it (`test/v2/layout/namespaces.json`).
-const POOL_ROOT: W =
+pub(super) const POOL_ROOT: W =
     alloy::primitives::b256!("0x997b267b1521885216829dbe1f28e2ddf10c1e4e8d7d3605ae7d1a677a885100")
         .0;
 const SINK_CREDIT: u64 = 332;
 /// `spends`' and `links`' slots there, each by a nullifier key.
-const SPENDS: u64 = 129;
-const STEPS_A: u64 = 130;
-const LINKS: u64 = 135;
+pub(super) const SPENDS: u64 = 129;
+pub(super) const STEPS_A: u64 = 130;
+pub(super) const LINKS: u64 = 135;
 
 /// A pool element's 64 bytes.
 pub(crate) type El = B512;
@@ -600,8 +600,8 @@ type Records = Vec<(&'static str, (W, Vec<W>))>;
 struct Read {
     rules: Value,
     records: Records,
-    to: Option<(W, super::keys::Current)>,
-    auditor: Option<(W, super::keys::Current)>,
+    /// whom the payout is encrypted to, by its name in the rebuild's read
+    to: Vec<(&'static str, W, super::keys::Current)>,
 }
 
 fn epoch_of(b: &[u8]) -> u64 {
@@ -724,6 +724,7 @@ impl Reader<'_> {
         let (name, op) = match entry {
             "mtxPoolWithdraw" | "mtxPoolWithdrawStepA" => ("withdraw", "w"),
             "mtxPoolWithdrawStepB" => ("stepB", "b"),
+            "mtxPoolPayWithTax" => ("payWithTax", "b"),
             "mtxPoolLink" => ("link", "l"),
             _ => return Err(SdkError::Argument),
         };
@@ -734,6 +735,16 @@ impl Reader<'_> {
         let relayer: [u8; 20] = of("relayer")?
             .try_into()
             .map_err(|_| SdkError::HandoffMismatch)?;
+        // the taxed payout's own readers, as its struct names them; a payout without a hidden fee has no fee payee
+        let mut named: Vec<(&'static str, W)> = vec![];
+        if name == "payWithTax" {
+            for (k, field) in [("taxAccount", "taxAccount"), ("feePayee", "feePayee")] {
+                let ua = of(field)?.try_into();
+                named.push((k, ua.map_err(|_| SdkError::HandoffMismatch)?));
+            }
+            named.retain(|(k, ua)| *k != "feePayee" || *ua != [0; 32]);
+        }
+        let named = &named;
         let (pool, token) = (self.pool, self.token);
         let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
             let at = &at;
@@ -754,8 +765,7 @@ impl Reader<'_> {
             let mut read = Read {
                 rules,
                 records: vec![],
-                to: None,
-                auditor: None,
+                to: vec![],
             };
             if name == "withdraw" {
                 return Ok(Ok(read));
@@ -764,8 +774,12 @@ impl Reader<'_> {
             let to = step_a.1.get(2).copied().unwrap_or_default();
             // the epoch whose auditor the payout is encrypted to, as the record holds it
             let epoch = match name {
-                "stepB" => {
-                    read.to = super::keys::current(pool, at, &space, to).await?.map(|k| (to, k));
+                "stepB" | "payWithTax" => {
+                    let readers = [&[("to", to)], &named[..]].concat();
+                    for (k, ua) in readers {
+                        let key = super::keys::current(pool, at, &space, ua).await?;
+                        read.to.extend(key.map(|key| (k, ua, key)));
+                    }
                     let w = step_a.1.get(3).copied().unwrap_or_default();
                     read.records = vec![("stepA", step_a)];
                     w.get(12..16).map(epoch_of)
@@ -789,7 +803,8 @@ impl Reader<'_> {
                     false => map_slot(&be(epoch), &ns("auditorUAs[E]")),
                 };
                 let ua = word(pool, at, token, &slot).await?;
-                read.auditor = super::keys::current(pool, at, &space, ua).await?.map(|k| (ua, k));
+                let key = super::keys::current(pool, at, &space, ua).await?;
+                read.to.extend(key.map(|key| ("auditor", ua, key)));
             }
             Ok(Ok(read))
         });
@@ -807,10 +822,8 @@ impl Reader<'_> {
             let named = words.get(at).copied().filter(|w| *w != [0; 32]);
             recipient = recipient.or(named);
         }
-        for (k, who) in [("to", &read.to), ("auditor", &read.auditor)] {
-            if let Some((ua, key)) = who {
-                super::door::set(&mut of, k, super::spend::reader(ua, key)?)?;
-            }
+        for (k, ua, key) in &read.to {
+            super::door::set(&mut of, k, super::spend::reader(ua, key)?)?;
         }
         let recipient = match name {
             "withdraw" => super::withdraw::field(op, "recipient")

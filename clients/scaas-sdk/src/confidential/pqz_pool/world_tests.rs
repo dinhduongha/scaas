@@ -647,6 +647,12 @@ pub(super) async fn node(s: Served) -> Node {
                 "eth_getStorageAt" => {
                     let slot = p[1].as_str()?.trim_start_matches("0x");
                     let slot = hex::decode(format!("{slot:0>64}")).unwrap();
+                    let at: W = slot[..].try_into().unwrap();
+                    // the last entry of a key is what its records hold
+                    let held = |r: &PqzPoolSpendRecord| written::word(r, &at);
+                    if let Some(w) = s.spends.iter().rev().find_map(held) {
+                        return Some(json!({"result": hex::encode_prefixed(w)}));
+                    }
                     let sunk = |n: &u64| sink_slot(*n)[..] == slot[..];
                     let no = (0..s.deposits.len() as u64).find(sunk)?;
                     note(format!("sink {no}"));
@@ -871,7 +877,7 @@ pub(super) fn every_shape(dear: &[u16]) -> crate::GasRows {
             creator: on(1),
             link: on(2),
             audited: on(3),
-            assoc_step: n % 48 >> 4,
+            assoc_step: (n % 48) >> 4,
             offchain: n >= 48,
             ..Modes::default()
         };

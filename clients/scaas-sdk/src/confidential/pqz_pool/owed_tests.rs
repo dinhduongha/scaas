@@ -2,10 +2,13 @@
 //! PQZ anonymity L4 Tasks 30 and 31, the continuations, over the scripted pool of the scan's tests: a step B proved from a committed
 //! scan alone, again after its recipient rotated, and every answer before a proof. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::super::handoff::tests::VERIFIER;
 use super::super::scan::PqzAnonNotes;
 use super::super::world::*;
 use super::super::written;
 use super::*;
+use crate::op::pool_door::ConfirmPayerLink;
+use crate::op::tests::committed::{configure, Shelf};
 use crate::op::SubmitPath;
 use alloy::primitives::U256;
 use std::sync::atomic::Ordering::SeqCst;
@@ -343,4 +346,101 @@ async fn what_is_owed_above_the_cap_is_refused_and_stays_owed() {
     w.capped(&[], LOW, &[]).await;
     let landed = w.owed(&nf, own(true)).await.unwrap();
     assert!(matches!(landed, PqzAnonOwed::Landed), "{landed:?}");
+}
+
+/// VS-0003, PQP-0143 point 4: a step B and a link on an `OFFCHAIN` token are asked by the account bound as their relayer, else by the
+/// recipient on the record, never by the spender as such; nothing is sent before the verdict, and the one made for these bytes lands them.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_owed_step_is_asked_by_whom_the_verifier_admits() {
+    for (entry, own) in [
+        ("mtxPoolWithdrawStepB", true),
+        ("mtxPoolWithdrawStepB", false),
+        ("mtxPoolLink", true),
+        ("mtxPoolLink", false),
+    ] {
+        let what = format!("{entry}, own {own}");
+        let (mut w, nf) = match entry {
+            "mtxPoolLink" => super::super::trace::owing_a_link().await,
+            _ => stepped(Some(1)).await,
+        };
+        w.offchain(VERIFIER);
+        w.over_at(&[], every_shape(&[])).await;
+        let shelf = Shelf::over(w.store.clone(), Some(token().pool_psid));
+        configure(&w.sdk, &shelf);
+        w.later();
+        w.scan().await;
+        let payer = own_account(&w.sdk, &w.r.seed).0.unwrap();
+        let (linked, fee_recipient) = (true, Some(hex(&TO)));
+        let by = match own {
+            true => PqzAnonOwedBy::Own {
+                account: payer.clone(),
+                linked,
+                fee_recipient,
+            },
+            false => PqzAnonOwedBy::Anyone {
+                linked,
+                fee_recipient,
+            },
+        };
+        let p = ready(
+            w.owed(&nf, by)
+                .await
+                .unwrap_or_else(|e| panic!("{what}: {}", e.code())),
+        );
+        assert_eq!(p.entry(), entry);
+        let op = w.sdk.op();
+        let path = SubmitPath::SelfRelay {
+            payer: native(&w.r.seed, 0),
+        };
+        let q = op.quote(p.clone(), path).await.unwrap();
+        let link = ConfirmPayerLink {
+            payer: payer.clone(),
+        };
+        let id = op.submit_linked(p.clone(), q, link).await.unwrap();
+        let sent = || w.node.c.lock().unwrap().sent.len();
+        let put = shelf.put.lock().unwrap().clone();
+        assert_eq!(sent(), 0, "{what}: sent without a verdict");
+        if !own {
+            // the recipient is elsewhere: the operation waits for its signature, and says what to hand it
+            assert!(put.is_empty(), "{what}");
+            let why = op.refusal(id.clone()).await.unwrap();
+            assert_eq!(why.as_deref(), Some("RequestAuthDue"), "{what}");
+            let h = w
+                .sdk
+                .confidential()
+                .pqz_anon_payout_handoff(id)
+                .await
+                .unwrap();
+            assert_eq!(h.entry, entry, "{what}");
+            let row = state::rows(&w.sdk).await.unwrap().remove(0);
+            let v = serde_json::to_value(row.verdict.unwrap()).unwrap();
+            assert_eq!(v["request"]["subject"], json!(hex(&OTHER)), "{what}");
+            continue;
+        }
+        let why = op.refusal(id.clone()).await.unwrap();
+        assert_eq!(put.len(), 1, "{what}: asked at the submit: {why:?}");
+        let r = &put[0].0["request"];
+        let subject = format!("0x{:0>64}", payer[2..].to_ascii_lowercase());
+        assert_eq!(
+            (&r["subject"], &r["op"]["entry"]),
+            (&json!(subject), &json!(entry)),
+            "{what}"
+        );
+        shelf.answers.store(true, SeqCst);
+        assert_eq!(op.resume().await.unwrap(), 1, "{what}");
+        for _ in 0..200 {
+            if sent() > 0 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert_eq!(sent(), 1, "{what}");
+        let row = state::row(&w.sdk, &id).await.unwrap();
+        let args = &row.op_json["args"];
+        assert_eq!(args["proof"], r["proof"], "{what}");
+        let of = &args["pqzVerdict"]["pqzVerdict"]["proofHash"];
+        let proof = unhex(r["proof"].as_str().unwrap()).unwrap();
+        assert_eq!(of, &json!(hex(&scaas_ua::keccak256(&proof))), "{what}");
+        assert_eq!(w.owed_proofs(), 1, "{what}");
+    }
 }

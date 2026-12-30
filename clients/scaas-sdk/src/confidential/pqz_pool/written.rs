@@ -5,7 +5,10 @@
 #![allow(dead_code)]
 use super::door::W;
 use super::pages::abi::PqzPoolLinkRecord as Link;
-use super::pages::{Deposit, Digest, El, Spend, HIDDEN, LANDED, SUNK};
+use super::pages::{
+    Deposit, Digest, El, Spend, HIDDEN, LANDED, LINKS, POOL_ROOT, SPENDS, STEPS_A, SUNK,
+};
+use crate::confidential::words::{add, map_slot};
 use alloy::primitives::Address;
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 
@@ -49,6 +52,71 @@ fn first(f: First, kind: u8, link: Option<&Linked>) -> Spend {
         };
     }
     s
+}
+
+/// The storage word at `slot` of what `s` holds (`PqzPoolStore`'s `Spend`, `StepA` and `Link`), if it is one of theirs.
+pub(super) fn word(s: &Spend, slot: &W) -> Option<W> {
+    // a word's fields, the first one lowest
+    let packed = |fields: &[&[u8]]| {
+        let (mut w, mut end) = ([0; 32], 32);
+        for f in fields {
+            w[end - f.len()..end].copy_from_slice(f);
+            end -= f.len();
+        }
+        w
+    };
+    let (n, a, l) = (&s.nullifier, &s.stepA, &s.link);
+    let memo = n.vMemo.map(u64::to_be_bytes);
+    let spend = [
+        packed(&[
+            n.outBlob.as_slice(),
+            &n.auditorEpoch.to_be_bytes(),
+            &n.w.to_be_bytes(),
+        ]),
+        packed(&[
+            n.salt.as_slice(),
+            &n.fee.to_be_bytes(),
+            &n.changeIndex.to_be_bytes(),
+            &[n.kind],
+        ]),
+        packed(&[&memo[0], &memo[1]]),
+        n.recipient.0,
+        n.feeRecipient.0,
+    ];
+    let step_a = [
+        a.cw.w0.to_be_bytes(),
+        a.cw.w1.to_be_bytes(),
+        a.recipient.0,
+        packed(&[
+            a.wMemo.as_slice(),
+            &a.feeB.to_be_bytes(),
+            &a.auditorEpoch.to_be_bytes(),
+            &[a.consumed.into()],
+        ]),
+    ];
+    let link = [
+        l.linkCommit.w0.to_be_bytes(),
+        l.linkCommit.w1.to_be_bytes(),
+        packed(&[
+            l.blob.as_slice(),
+            &l.feeL.to_be_bytes(),
+            &l.auditorEpoch.to_be_bytes(),
+        ]),
+        packed(&[
+            &[l.linked.into()],
+            &l.keyVersion.to_be_bytes(),
+            &l.pqzVerifierEpoch.to_be_bytes(),
+        ]),
+        l.proofHash.0,
+    ];
+    let of = |map: u64, words: &[W]| {
+        let at = map_slot(&s.key.0, &add(&POOL_ROOT, map));
+        let i = (0..words.len()).find(|i| add(&at, *i as u64) == *slot)?;
+        Some(words[i])
+    };
+    of(SPENDS, &spend)
+        .or_else(|| of(STEPS_A, &step_a))
+        .or_else(|| of(LINKS, &link))
 }
 
 /// `mtxPoolWithdraw`: the payee is in the record only with the link.
