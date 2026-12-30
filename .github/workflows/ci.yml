@@ -117,7 +117,7 @@
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; node scripts/qr-vectors.mjs --check; node ../../smartcontracts/vectors/ua/gen_pq_edge.mjs --check (pq-kind-path
 #                          KP-22, the precompile edge rows over this job's noble); node scripts/pqz-pool-vectors.mjs --check (the PQZ pool's rows); its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
-#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); clippy and the taxed payment's tests with --features hazmat,test-hooks and zether-cli tax-vectors ../../smartcontracts/vectors/zether --check; ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check, entries --check, withdraws --check, ragequits --check, links --check, hiddens --check, asps --check, excludes --check, exclude-ragequits --check, integrated --check, tax-plains --check, taxes --check and taxes-gas --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
+#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); clippy, the taxed payment's and the second auditor's tests with --features hazmat,test-hooks and zether-cli tax-vectors and aud2-vectors ../../smartcontracts/vectors/zether --check; ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check, entries --check, withdraws --check, ragequits --check, links --check, hiddens --check, asps --check, excludes --check, exclude-ragequits --check, integrated --check, tax-plains --check, taxes --check, taxes-gas --check, aud2-hiddens --check, aud2-taxes --check and aud2 --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
 #                          cargo test --test read_balance --bin zether-read-balance -- --include-ignored, default and hazmat (the reading layer against anvil, ANVIL = foundry's)
 #   clients/ua-rs:         one matrix cell per feature set (ua-rs-sign MD-5, T18), each: cargo clippy --locked --all-targets <features> -- -D warnings; cargo test --locked <features> [<tests>]:
 #                          default (wallet + zether + pqz at n2304-kmax4096, the release cell; no_oracle, pqz_wallet_rows; then pqz_read --bin pqz-read -- --include-ignored against anvil),
@@ -189,6 +189,7 @@
 #                          -- -D warnings with <the same without pqz, its set and pqchat-records>, with and without zether-anon; PQZ without
 #                          Zether: the same clippy with <the same without zether>; cargo clippy --locked
 #                          --all-targets -- -D warnings and cargo test --locked --no-fail-fast --lib with <the same>,substrate;
+#                          the lib suite at the default features: cargo test --locked --no-fail-fast --lib;
 #                          cargo test --locked --no-default-features --features vault,file-store; without evm (T41.evm step 0) cargo test and cargo clippy --all-targets
 #                          -- -D warnings --no-default-features --features vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native;
 #                          a chain profile's file form without pqz (PQP-0097): cargo test --locked --no-default-features --features vault,account,wallet,evm,wasm --test config;
@@ -756,7 +757,7 @@ jobs:
           python3 -I script/deploy_pqchatstore.py local --out "$T"/out
 
   # Controller call 21 (owner ruling 2026-12-13): the release build every deploy sends (script/release.sh, foundry.toml's
-  # [profile.release]: the faces of kinds 5 and 13 on via-IR, every other contract legacy as in the default build). The
+  # [profile.release]: the faces of kinds 5, 11 and 13 on via-IR, every other contract legacy as in the default build). The
   # forge suites (contract-evm) run the default build of the same source; this job checks the release bytecode: its
   # build of src and the size gate on it, then the deploy on anvil from it (deploy.sh evm, every kind it deploys there)
   # and wraplimits' setup run, which deploys the releases of kinds 1, 5 and 13 (OFFCHAIN: anvil has no PQZ precompile)
@@ -782,7 +783,8 @@ jobs:
         run: |
           python3 ../../scripts/size_gate.py --self-test
           sh script/release.sh --self-test
-          script/release.sh forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json
+          # forge writes its errors into the redirected file too: show its head when the build fails
+          script/release.sh forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json || { python3 -I -c 'import json, sys; [print(e["formattedMessage"][:1500]) for e in json.load(open(sys.argv[1]))["errors"] if e["severity"] == "error"]' "$RUNNER_TEMP"/sizes.json || head -c 6000 "$RUNNER_TEMP"/sizes.json; exit 1; }
           FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$RUNNER_TEMP"/sizes.json size-baseline
       # metatx-split R4: the faces are what their generator writes, and name the errors of the
       # linked libraries and the listed ones of the contracts a token calls
@@ -1681,11 +1683,13 @@ jobs:
         run: cargo test
       - name: unit tests and vectors with the raw commands (hazmat, ARCH-POS-0013)
         run: cargo test --features hazmat
-      # the taxed payment's negatives and its vector files against their generator (spec 2026-12-22-zether-taxed-payment §6.7)
-      - name: the taxed payment's fixtures and vectors (test-hooks)
+      # the taxed payment's and the second auditor's negatives and vector files against their generator (specs
+      # 2026-12-22-zether-taxed-payment §6.7, 2026-12-27-second-auditor)
+      - name: the taxed payment's and the second auditor's fixtures and vectors (test-hooks)
         run: |
-          cargo test --locked --features hazmat,test-hooks --lib --test tax_statement --test tax_proofs --test tax_negative --test tax_build --test vectors
+          cargo test --locked --features hazmat,test-hooks --lib --test tax_statement --test tax_proofs --test tax_negative --test tax_build --test vectors --test aud2_transfer --test aud2_tax
           cargo run --locked --features hazmat,test-hooks --bin zether-cli -- tax-vectors ../../smartcontracts/vectors/zether --check
+          cargo run --locked --features hazmat,test-hooks --bin zether-cli -- aud2-vectors ../../smartcontracts/vectors/zether --check
       - name: wasm build and node smoke
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
       - name: wasm build and node smoke, hazmat (the prover in wasm)
@@ -1729,10 +1733,15 @@ jobs:
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- integrated --check
           # Zether taxed payment, Task P4: the taxed withdraw's rows (tax_proofs.json, tax_negative.json, tax_pool_transcript.json)
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- tax --check
+          # second auditor, Tasks Z3 and Z3t: the hidden and the taxed withdraw's credit with a copy for C (aud2_credit*.json, aud2_tax_*.json)
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- aud2 --check
           # Tasks P6 to P9: the taxed rows bound to the entry (tax-plain-entries.json, tax-entries.json, tax-gas-entries.json)
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- tax-plains --check
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- taxes --check
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- taxes-gas --check
+          # second auditor, Tasks Z8 and Z8t: the rows bound to the entries (aud2-hidden-entries.json, aud2-tax-entries.json)
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- aud2-hiddens --check
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- aud2-taxes --check
       - name: pool wasm build and node smoke
         working-directory: clients/zether-prover/pool
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
@@ -2578,6 +2587,10 @@ jobs:
           P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
           cargo clippy --locked --all-targets --features "$P,substrate" -- -D warnings
           cargo test --locked --no-fail-fast --lib --features "$P,substrate"
+      # what a dependant gets when it names no feature: every other cell adds to this set or replaces it
+      - name: the lib suite at the default features
+        if: matrix.part == 'sets'
+        run: cargo test --locked --no-fail-fast --lib
       - name: cargo test (vault and file store only)
         if: matrix.part == 'sets'
         run: cargo test --locked --no-default-features --features vault,file-store

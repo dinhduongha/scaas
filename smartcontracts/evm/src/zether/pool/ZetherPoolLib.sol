@@ -1179,25 +1179,28 @@ library ZetherPoolLib {
         Bases memory b,
         ZetherPoolTypes.ZetherPoolCredit memory c,
         ZetherPoolTypes.ZetherPoolCreditSigma memory s
-    ) internal pure returns (bytes32 st) {
-        st = _head("SCAAS-ZETHER-POOL-CREDIT-V1", d, stmt);
-        st = _pt(st, "G", _g());
-        st = _pt(st, "Y_rcpt", w.yRcpt);
-        st = ZetherTranscript.absorb(st, "recipient", abi.encodePacked(w.recipient));
+    ) internal pure returns (bytes32) {
+        // the state in memory, a store a step: in a variable the via-IR pipeline (the release build's, for all that a via-IR face
+        // imports) nests every absorb of this function into one expression, too deep for the stack
+        bytes32[1] memory t = [_head("SCAAS-ZETHER-POOL-CREDIT-V1", d, stmt)];
+        _ptTo(t, "G", _g());
+        _ptTo(t, "Y_rcpt", w.yRcpt);
+        t[0] = ZetherTranscript.absorb(t[0], "recipient", abi.encodePacked(w.recipient));
         IZetherToken.G1 memory o;
-        st = _pt(st, "Y_a", _isO(c.cWa) && _isO(c.dWa) ? o : w.yA);
-        st = ZetherTranscript.absorb(st, "keyEpoch", abi.encodePacked(w.keyEpoch));
-        st = _bases(st, b);
-        st = _pt(st, "cW", c.cW);
-        st = _pt(st, "dW", c.dW);
-        st = _pt(st, "cWa", c.cWa);
-        st = _pt(st, "dWa", c.dWa);
-        st = _pt(st, "cCpW", c.cCpW);
-        st = _pt(st, "a1", s.a1);
-        st = _pt(st, "a2", s.a2);
-        st = _pt(st, "a3", s.a3);
-        st = _pt(st, "a4", s.a4);
-        st = _pt(st, "a5", s.a5);
+        _ptTo(t, "Y_a", _isO(c.cWa) && _isO(c.dWa) ? o : w.yA);
+        t[0] = ZetherTranscript.absorb(t[0], "keyEpoch", abi.encodePacked(w.keyEpoch));
+        t[0] = _bases(t[0], b);
+        _ptTo(t, "cW", c.cW);
+        _ptTo(t, "dW", c.dW);
+        _ptTo(t, "cWa", c.cWa);
+        _ptTo(t, "dWa", c.dWa);
+        _ptTo(t, "cCpW", c.cCpW);
+        _ptTo(t, "a1", s.a1);
+        _ptTo(t, "a2", s.a2);
+        _ptTo(t, "a3", s.a3);
+        _ptTo(t, "a4", s.a4);
+        _ptTo(t, "a5", s.a5);
+        return t[0];
     }
 
     function _pokState(
@@ -1243,6 +1246,10 @@ library ZetherPoolLib {
 
     function _pt(bytes32 st, string memory label, IZetherToken.G1 memory p) private pure returns (bytes32) {
         return ZetherTranscript.absorb(st, label, abi.encodePacked(p.x0, p.x1, p.y0, p.y1));
+    }
+
+    function _ptTo(bytes32[1] memory t, string memory label, IZetherToken.G1 memory p) private pure {
+        t[0] = _pt(t[0], label, p);
     }
 
     function _e(bytes32 st) private pure returns (uint256 e) {

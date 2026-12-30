@@ -23,7 +23,7 @@ fn keys() -> &'static ChainKeys {
             key: key.into(),
             pair: ChainPair {
                 chain_uid: [n; 32],
-                chain_id: n.into(),
+                chain_id: Some(n.into()),
             },
         };
         let rows = [("a", 1), ("b", 2), ("c", 3)].map(row).to_vec();

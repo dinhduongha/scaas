@@ -3,7 +3,8 @@
 """P6 to P9 (group PC), five in all: a credit's seat, the auditor rule, the note's kind, the opening proof, the envelopes."""
 
 LIB = f"{EVM}/src/zether/pool/ZetherPoolTaxLib.sol"
-LAYER = f"{EVM}/src/zether/ZetherLayer.sol"
+LAYER = f"{EVM}/src/zether/pool/ZetherPoolLayer.sol"
+VERIFY = "        _zpLib(lib, ZetherPoolTaxLib.payVerify"  # the built entry, not its twin with a second auditor
 
 
 def entry(name):
@@ -13,7 +14,7 @@ def entry(name):
 TASKS["PC"] = [
     (
         "fee-payee-seat",
-        [(LAYER, "        _regName(p.feePayee);\n", "")],
+        [(LAYER, "        _zpRegName(p.feePayee);\n" + VERIFY, VERIFY)],
         entry("test_creditSeats"),
         "[FAIL",
     ),

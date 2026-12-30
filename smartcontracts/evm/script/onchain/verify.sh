@@ -15,7 +15,7 @@
 # blobs>: git archive of that commit plus the pinned lib/, compiled ONCE under scripts/capped (CAPPED_SLOTS=3, owner 2026-11-10) with the deploy's profile
 # (FOUNDRY_PROFILE; unset: release where the snapshot's foundry.toml has [profile.release], the release build deploy.sh
 # sends, controller call 21, owner 2026-12-13; else scaas-testnet); a snapshot already built is reused. vcheck.py names
-# each contract's compiler settings (via-ir for a face of kinds 5 and 13, default for the rest). vcheck.py then runs each forge
+# each contract's compiler settings (via-ir for a face of kinds 5, 11 and 13, default for the rest). vcheck.py then runs each forge
 # verify-contract in its snapshot outside capped, in a memory scope with no slot (VERIFY_MEM, default 1G), one at a
 # time, bounded by VERIFY_TIMEOUT (600 s), and aborts if forge compiles. A contract deployed from other sources (an
 # older commit's harness) needs that commit as a further rev. VERIFY_MODE=check: read-only, nothing sent.

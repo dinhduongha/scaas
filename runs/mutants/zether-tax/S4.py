@@ -4,9 +4,12 @@
 guard of the three taxed entries on both regulated kinds."""
 
 LAY = f"{EVM}/src/zether/ZetherLayer.sol"
+PLAY = f"{EVM}/src/zether/pool/ZetherPoolLayer.sol"
 WCO = f"{EVM}/src/zether/WrappedZetherTokenCore.sol"
 TXL = f"{EVM}/src/zether/ZetherTaxLib.sol"
 _TAXT = "test/zether/ZetherTax.t.sol"
+# the built taxed payment from its tax account on, not its twin with a second auditor
+_PAID = "        _regName(taxAccount);\n" "        _regName(feePayee);\n        uint256 fee;\n        (entryRef, fee) = abi.decode(\n            _lib(address(ZetherTaxLib)"
 _OWN = "        if (beneficiary == MetaTxLib.pad(address(this))) revert IERC20MetaTx.TransferToSelf();\n"
 _EVERY = forge(_TAXT, "test_beneficiaryTokenItself_everyEntry")
 _FREE = forge(_TAXT, "test_beneficiaryTokenItself_noInnerFee_provenPayment")
@@ -55,11 +58,11 @@ TASKS["S4"] = [
     ("the-unwrap-without-the-rule", [(WCO, "        _requireBeneficiary(b.beneficiaryUA);\n", "")], _EVERY, "entry 5"),
     (
         "the-taxed-payment-without-the-rule",
-        [(LAY, "        _requireBeneficiary(t.beneficiaryUA);\n        _regName(taxAccount);\n", "        _regName(taxAccount);\n")],
+        [(LAY, "        _requireBeneficiary(t.beneficiaryUA);\n" + _PAID, _PAID)],
         _EVERY,
         "entry 4",
     ),
-    ("the-hidden-deposit-without-the-rule", [(LAY, "        _requireBeneficiary(beneficiary);\n", "")], _HID, "!= TransferToSelf()"),
+    ("the-hidden-deposit-without-the-rule", [(PLAY, "        _zpRequireBeneficiary(beneficiary);\n", "")], _HID, "!= TransferToSelf()"),
     # S4-2
     ("the-parties-before-the-named-auditor", _BACK, _ORDER, "AuditorKeyAsParty() != AuditorNotListed("),
     ("the-parties-before-the-copies", _BACK, _FULL, "AuditorKeyAsParty() != AuditorRequired()"),

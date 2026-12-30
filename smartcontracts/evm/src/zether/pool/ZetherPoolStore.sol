@@ -107,6 +107,10 @@ library ZetherPoolStore {
         // ZPX-0012, kinds 10 and 11
         mapping(bytes32 => TaxCredit) poolTaxCredits;
         mapping(bytes32 => TaxRecord) poolTaxRecords;
+        // SAU-0038, SAU-0039: the payouts with a second auditor, `R_w2` (768 B); the taxed ones' (leg 0 of 768 B)
+        mapping(bytes32 => Credit) poolCreditsSecondAuditor;
+        mapping(bytes32 => TaxCredit) poolTaxCreditsSecondAuditor;
+        mapping(bytes32 => TaxRecord) poolTaxRecordsSecondAuditor;
     }
 
     // keccak256(abi.encode(uint256(keccak256("scaas.zether.pool")) - 1)) & ~bytes32(uint256(0xff))

@@ -133,7 +133,7 @@ library ZetherPoolTaxLib {
         ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
         ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
         ZetherPoolTypes.ZetherPoolAuditorLink calldata link
-    ) private view {
+    ) internal view {
         if (uint256(p.nullifier) >= R || uint256(p.changeLeaf) >= R || uint256(p.wMemo) >= R) {
             revert IZetherPool.NotAField();
         }
@@ -194,11 +194,11 @@ library ZetherPoolTaxLib {
         return (_isO(c.cA) ? 0 : 1) + (_isO(c.dA) ? 0 : 1);
     }
 
-    function _isO(IZetherToken.G1 calldata a) private pure returns (bool) {
+    function _isO(IZetherToken.G1 calldata a) internal pure returns (bool) {
         return a.x0 | a.x1 | a.y0 | a.y1 == 0;
     }
 
-    function _zero(bytes memory b) private pure returns (bool) {
+    function _zero(bytes memory b) internal pure returns (bool) {
         return ZetherLib._isO(b);
     }
 
@@ -207,7 +207,7 @@ library ZetherPoolTaxLib {
         ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
         bytes calldata envelopePayee,
         bytes calldata envelopeTax
-    ) private view returns (bytes32) {
+    ) internal view returns (bytes32) {
         ZetherLib.Ctx memory c;
         c.registry = ChainEnvCode.registry();
         bytes memory e0 =
@@ -257,7 +257,7 @@ library ZetherPoolTaxLib {
         IZetherToken.G1 calldata cCpW,
         ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
         bytes calldata proof
-    ) private view {
+    ) internal view {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         bool assoc = l.associationMode != 0;
         uint256[] memory x = new uint256[](assoc ? 8 : 7);
@@ -270,11 +270,11 @@ library ZetherPoolTaxLib {
         ZetherPoolLib._set().verify(ZetherPoolLib._withdrawId(true), x, c, proof);
     }
 
-    function _bases(uint256 back) private view returns (ZetherPoolLib.Bases memory) {
+    function _bases(uint256 back) internal view returns (ZetherPoolLib.Bases memory) {
         return ZetherPoolLib._keyBases(ZetherPoolLib._set(), ZetherPoolLib._withdrawId(true), back);
     }
 
-    function _verifyLink(ZetherPoolTypes.ZetherPoolAuditorLink calldata link) private view {
+    function _verifyLink(ZetherPoolTypes.ZetherPoolAuditorLink calldata link) internal view {
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
         ZetherPoolTypes.ZetherPoolAuditorLink memory m = link;
         IZetherToken.G1 memory yA = abi.decode(z.auditorKey, (IZetherToken.G1));
@@ -310,7 +310,7 @@ library ZetherPoolTaxLib {
         ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
         ZetherPoolTypes.ZetherPoolTaxCredit calldata credit,
         ZetherPoolLib.Bases memory b
-    ) private view returns (IZetherPoolTaxVerifier.TaxLinkStatement memory s) {
+    ) internal view returns (IZetherPoolTaxVerifier.TaxLinkStatement memory s) {
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
         (s.chainUid, s.chainId, s.token) = (ChainEnvCode.chainUid(), block.chainid, address(this));
         s.digest = ZetherPoolLib._tailWord();
@@ -324,7 +324,7 @@ library ZetherPoolTaxLib {
         (s.minAmt, s.feeRateLo, s.feeFloor) = (p.minAmt, p.feeRateLo, p.feeFloor);
     }
 
-    function _key(bytes32 ua) private view returns (IZetherToken.G1 memory) {
+    function _key(bytes32 ua) internal view returns (IZetherToken.G1 memory) {
         return abi.decode(IUARegistry(ChainEnvCode.registry()).keyOf(ua), (IZetherToken.G1));
     }
 
@@ -334,7 +334,7 @@ library ZetherPoolTaxLib {
         ZetherPoolLib.Bases memory b,
         IZetherToken.G1 calldata cCp,
         ZetherPoolTypes.ZetherPoolOpeningPok calldata pok
-    ) private view {
+    ) internal view {
         (IZetherToken.G1 memory c, ZetherPoolTypes.ZetherPoolOpeningPok memory k) = (cCp, pok);
         ZetherPoolLib._verifyOpeningPok(ZetherPoolLib._dom(), ZetherPoolLib._tailWord(), role, proofHash, b, c, k);
     }
@@ -361,7 +361,7 @@ library ZetherPoolTaxLib {
         _paid(p, changeIndex);
     }
 
-    function _paid(ZetherPoolTypes.ZetherPoolPayWithTax calldata p, uint32 changeIndex) private {
+    function _paid(ZetherPoolTypes.ZetherPoolPayWithTax calldata p, uint32 changeIndex) internal {
         emit IZetherPoolTax.PoolPaidWithTax(
             p.nullifier, p.payee, p.taxAccount, p.feePayee, p.relayer, p.fee, changeIndex, p.payId, p.taxClass
         );
@@ -403,7 +403,7 @@ library ZetherPoolTaxLib {
 
     /// @dev One credit: `pending += (c, dW)`, indexed by the nullifier `nf` (PFS-0007); returns the leg's part of the record.
     function _creditLeg(bytes32 ua, ZetherPoolTypes.ZetherPoolTaxCreditLeg calldata c, bytes memory dW, bytes32 nf)
-        private
+        internal
         returns (bytes memory)
     {
         ZetherLib._creditRef(ZetherLib.$(), ZetherTypes.UA.wrap(ua), abi.encode(c.c), dW, nf);
@@ -452,10 +452,17 @@ library ZetherPoolTaxLib {
         }
     }
 
-    function poolTaxed(bytes32 nf) public view returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory r) {
-        ZetherPoolStore.TaxRecord storage o = ZetherPoolStore.$().poolTaxRecords[nf];
+    function poolTaxed(bytes32 nf) public view returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory) {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        return _taxed(l.poolTaxRecords[nf], l.poolTaxCredits[nf]);
+    }
+
+    function _taxed(ZetherPoolStore.TaxRecord storage o, ZetherPoolStore.TaxCredit storage c)
+        internal
+        view
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory r)
+    {
         if (o.taxClass == 0) return r;
-        ZetherPoolStore.TaxCredit storage c = ZetherPoolStore.$().poolTaxCredits[nf];
         (r.creditRecord, r.keyEpoch) = (SSTORE2.read(c.pointer), c.keyEpoch);
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
         r.auditorKey = r.keyEpoch == z.auditorEpoch ? z.auditorKey : z.auditorKeys[r.keyEpoch];

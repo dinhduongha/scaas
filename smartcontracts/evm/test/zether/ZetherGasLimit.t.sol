@@ -264,8 +264,8 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
         _edge(2);
     }
 
-    /// @dev Regular and state gas per `M` (one isolated transaction each, limit `CAP + STATE_RESERVOIR`); stops at the first
-    ///      `M` whose REGULAR gas passes `CAP - MARGIN` (state gas is not under the cap), or at the contract's largest `M`.
+    /// @dev Regular and state gas per `M` (one isolated transaction each, limit `CAP + STATE_RESERVOIR`), up to the
+    ///      contract's largest `M`: the prover's table holds the rows over 2^24 too, for a chain with a higher cap or none.
     function _measure(ZetherTypes.TransferMode mode) internal {
         vm.skip(!vm.envOr("ZETHER_GAS_PROBE", false));
         for (uint256 k; k < 4; ++k) {
@@ -292,9 +292,8 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
                         ok ? " ok" : " FAIL"
                     )
                 );
-                if (reg + MARGIN > CAP && m > 1) break;
-                require(reg + MARGIN <= CAP, "one recipient fits the cap");
-                require(ok, "settles under the cap");
+                require(m > 1 || reg + MARGIN <= CAP, "one recipient fits the cap");
+                require(ok, "settles with the gas it takes");
             }
         }
     }

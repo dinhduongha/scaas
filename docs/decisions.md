@@ -948,6 +948,8 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-PQZ-0055](decisions/CTR-PQZ-0055.md) | `fndsa512-multi`: the gate step, the sets, fuzzing and the review | current | no |
 | [CTR-PQZ-0056](decisions/CTR-PQZ-0056.md) | The taxed confidential payment: one shared rule block, and `R_TX_TAX` from the confidential balance | current | yes |
 | [CTR-PQZ-0057](decisions/CTR-PQZ-0057.md) | The taxed confidential payment from the PQZ pool: `R_NOTE_OUT_TAX`, the taxed step B, under its own pool id | current | yes |
+| [CTR-PQZ-0082](decisions/CTR-PQZ-0082.md) | pqzProofCarry: an OFFCHAIN token's transactions always carry the proof, or always name its hash and carry the proof by choice | current | yes |
+| [CTR-PQZ-0083](decisions/CTR-PQZ-0083.md) | Every proof landing writes the proof's hash to state, on every PQZ token | current | yes |
 
 ## 26. Networks — common model
 

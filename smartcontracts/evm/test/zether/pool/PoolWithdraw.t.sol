@@ -31,7 +31,8 @@ contract PoolWithdrawTest is PoolWithdrawBase {
     /// ≈ 3.26 M regular + ≈ 0.30 M state ≈ 3.56 M.
     /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 3,352,806 -> 3,352,828.
     /// The role-holder level's entries in the token's dispatch (CTR-GOV-0038): 3,352,828 -> 3,352,806.
-    uint256 constant GAS_WITHDRAW = 3_352_831;
+    /// The second auditor's entries in the token's dispatch (SAU-0030), the SDK's row moved then and this one left behind: 3,353,086 -> 3,353,108.
+    uint256 constant GAS_WITHDRAW = 3_353_108;
     /// a refused withdraw's whole call before the verify, measured (the calldata alone is ≈ 3.4 KB)
     uint256 constant CHEAP = 200_000;
     uint256 constant R = ZetherPoolTypes.R;

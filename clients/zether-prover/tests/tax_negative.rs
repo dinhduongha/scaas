@@ -130,7 +130,7 @@ fn tax_negative_rows() {
 #[test]
 fn tax_rule_fixtures() {
     let g = Gens::<C>::wide();
-    let cases = rule_cases(&g);
+    let cases = rule_cases(&g, None);
     let mut checks: Vec<_> = cases.iter().map(|c| format!("{:?}", c.check)).collect();
     checks.sort();
     checks.dedup();
@@ -143,7 +143,7 @@ fn tax_rule_fixtures() {
 #[test]
 fn tax_wrap_rows() {
     let g = Gens::<C>::wide();
-    let cases = wrap_cases(&g);
+    let cases = wrap_cases(&g, None);
     assert_eq!(cases.len(), 3);
     for (c, value) in cases {
         let small = |v: Fr<C>| zether_prover::bulletproofs::in_range::<C>(&v, 128);
@@ -165,7 +165,7 @@ fn tax_wrap_rows() {
 #[test]
 fn tax_decoder_fixtures() {
     let g = Gens::<C>::wide();
-    let cases = decoder_cases(&g);
+    let cases = decoder_cases(&g, None);
     let of = |c: Check| cases.iter().filter(|x| x.check == c).count();
     for c in [
         Check::Fee,
@@ -192,7 +192,7 @@ fn tax_decoder_fixtures() {
 #[test]
 fn tax_equal_key_fixtures() {
     let g = Gens::<C>::wide();
-    let cases = equal_key_cases(&g);
+    let cases = equal_key_cases(&g, None);
     assert_eq!(cases.len(), 6);
     cases.iter().for_each(|c| run(&g, c));
     let c = cases.iter().find(|c| c.id == "2 = 1").unwrap();
@@ -212,7 +212,7 @@ fn tax_equal_key_fixtures() {
 #[test]
 fn tax_sigma_fixtures() {
     let g = Gens::<C>::wide();
-    let cases = sigma_cases(&g);
+    let cases = sigma_cases(&g, None);
     assert_eq!(cases.len(), 4 + 3 * 3);
     cases.iter().for_each(|c| run(&g, c));
 }
@@ -221,7 +221,7 @@ fn tax_sigma_fixtures() {
 #[test]
 fn tax_shift_fixtures() {
     let g = Gens::<C>::wide();
-    let cases = shift_cases(&g);
+    let cases = shift_cases(&g, None);
     assert_eq!(cases.len(), 3);
     cases.iter().for_each(|c| run(&g, c));
 }
@@ -231,7 +231,7 @@ fn tax_shift_fixtures() {
 #[test]
 fn tax_shape_fixtures() {
     let g = Gens::<C>::wide();
-    let cases = shape_cases(&g);
+    let cases = shape_cases(&g, None);
     assert_eq!(cases.len(), 3 + 5 + 6 + 12 + 3);
     cases.iter().for_each(|c| run(&g, c));
     let c = cases.iter().find(|c| c.id == "D_aud_2 = D_aud_1").unwrap();

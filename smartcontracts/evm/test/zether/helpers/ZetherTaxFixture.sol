@@ -21,6 +21,7 @@ import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {IZetherTaxToken} from "../../../src/zether/IZetherTaxToken.sol";
+import {IZetherSecondAuditorTax} from "../../../src/zether/IZetherSecondAuditor.sol";
 import {IZetherTaxVerifier} from "../../../src/zether/ZetherTaxVerifier.sol";
 import {ZetherVerifierBase} from "../../../src/zether/ZetherVerifier.sol";
 
@@ -72,6 +73,17 @@ interface IZetherTaxSigned {
         IZetherTaxToken.ZetherTaxPay calldata t,
         bytes32 auditorUA,
         uint8 auditorCheck,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) external returns (bytes32);
+}
+
+/// The signed overload alone, so `abi.encodeCall` can name it.
+interface ITaxSecondSigned {
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata a,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external returns (bytes32);

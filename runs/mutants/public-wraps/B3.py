@@ -18,8 +18,12 @@ ACCEPT = '        if (off != 0x20 || len == 0 || len > SYMBOL_MAX || size < 64 +
 COPY = "    uint256 internal constant SYMBOL_COPY = 128;\n"
 EXP = "    uint256 internal constant MAX_EXP = 28;\n"
 KEY = "        if (pub && IUARegistry(registry).kindHome(UAKinds.ZETHER_BLS12381) == address(0)) {\n"
-POOL = "        if (pub && !ZetherPoolStore.$().poolOn) revert IZetherToken.PublicWrapNeedsPool();\n"
-GAS = "    uint256 internal constant PUBLIC_WRAP_GAS = 7_866_000;\n"
+CORE = "smartcontracts/evm/src/zether/WrappedZetherTokenCore.sol"  # the check runs once the pool is resolved
+POOL = """        if (TokenStore.$().creator == msg.sender && !ZetherPoolStore.$().poolOn) {
+            revert IZetherToken.PublicWrapNeedsPool();
+        }
+"""
+GAS = "    uint256 internal constant PUBLIC_WRAP_GAS = 7_877_000;\n"
 
 
 def m(name, edits, test):
@@ -61,8 +65,8 @@ MUTANTS = [
     m("M13-offset-unchecked", [(PWC, ACCEPT, ACCEPT.replace("off != 0x20 || ", "off == 0 && "))], "test16_symbolRules"),
     m("M13-length-unbounded", [(PWC, ACCEPT, ACCEPT.replace(" || len > SYMBOL_MAX", ""))], "test16_symbolRules"),
     m("M13-whole-copy", [(PWC, COPY, COPY.replace("128", "1 << 20"))], "test16_copyBound_memoryDoesNotGrow"),
-    m("M14-needs-pool-dropped", [(ZWL, POOL, "")], "test18_poolOff_PublicWrapNeedsPool"),
-    m("M14-needs-pool-every-creator", [(ZWL, POOL, POOL.replace("pub && ", ""))], "test18_poolOff_PublicWrapNeedsPool"),
+    m("M14-needs-pool-dropped", [(CORE, POOL, "")], "test18_poolOff_PublicWrapNeedsPool"),
+    m("M14-needs-pool-every-creator", [(CORE, POOL, POOL.replace("TokenStore.$().creator == msg.sender && ", ""))], "test18_poolOff_PublicWrapNeedsPool"),
     m(
         "M16-kind2-dropped",
         [(PWC, CONF, CONF.replace("(kind >= 2 && kind <= 5)", "(kind >= 3 && kind <= 5)"))],
@@ -90,6 +94,6 @@ MUTANTS = [
         [(ZWL, KEY, KEY.replace("pub && ", ""))],
         "test18_noZetherKind_PublicWrapNeedsKeyKind",
     ),
-    m("M34-reserve-under-margin", [(ZWL, GAS, GAS.replace("7_866_000", "7_000_000"))], "test13_reserve_pin"),
-    m("M34-reserve-over-ceiling", [(ZWL, GAS, GAS.replace("7_866_000", "16_500_000"))], "test13_reserve_pin"),
+    m("M34-reserve-under-margin", [(ZWL, GAS, GAS.replace("7_877_000", "7_000_000"))], "test13_reserve_pin"),
+    m("M34-reserve-over-ceiling", [(ZWL, GAS, GAS.replace("7_877_000", "16_500_000"))], "test13_reserve_pin"),
 ]

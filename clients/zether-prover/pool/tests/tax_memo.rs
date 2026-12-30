@@ -104,6 +104,7 @@ fn stmt(fee_leg: bool, copies: bool) -> TaxWithdrawStmt {
         y_a: Some(key(9)),
         key_epoch: 3,
         credit_copies: copies,
+        second: None,
     }
 }
 
@@ -319,6 +320,7 @@ fn tax_ctx_typed_rows() {
             },
             kem_versions: [n("kemVersionPayee") as u64, n("kemVersionTax") as u64],
             tax_class: n("taxClass") as u8,
+            second: None,
             credit_hash: rest[1],
             memo_hash: rest[2],
             delivery_hash: rest[3],

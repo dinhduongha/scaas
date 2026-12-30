@@ -79,14 +79,14 @@ TASKS["DECIDED"] = [
     ("the-message-kept", [(STATE, "            words_only(&mut r.message);\n", "")], DECIDED, "landed"),
     ("the-calldata-kept", [(STATE, "            r.calldata = String::new();\n", "")], DECIDED, "landed"),
 ]
-_FITS = "transfer_gas::<C>(mode, auditor, relayed, m) <= TX_GAS_CAP - GAS_MARGIN)"
+_FITS = "fits_cap(transfer_gas::<C>(mode, auditor, relayed, m), tx_gas_cap)"
 TASKS["TABLE"] = [
-    ("no-margin", [(ZETHER, _FITS, _FITS.replace(" - GAS_MARGIN", ""))], TABLE, "Bundle auditor true relayed true"),
+    ("no-margin", [(ZETHER, "gas <= cap - gas_margin(cap))", "gas <= cap)")], TABLE, "Bundle auditor true relayed false"),
     (
         "the-direct-column-only",
         [(ZETHER, _FITS, _FITS.replace("relayed", "false"))],
-        TABLE,
-        "Bundle auditor true relayed true",
+        TABLE.replace("gas_table_edges_bls12_381", "gas_cap_follows_the_chain"),
+        "left: 7",
     ),
     (
         "a-row-one-short",

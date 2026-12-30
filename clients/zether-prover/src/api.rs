@@ -66,6 +66,9 @@ type R<T> = Result<T, String>;
     doc = "let _ = zether_prover::schnorr::open_sender::<zether_prover::curve::Bls12381>;",
     doc = "```",
     doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::schnorr::open_second_auditor::<zether_prover::curve::Bls12381, rand_core::OsRng>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
     doc = "let _ = zether_prover::zether::open_memo::<zether_prover::curve::Bls12381>;",
     doc = "```",
     doc = "```compile_fail,E0603",
@@ -91,6 +94,9 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```no_run",
     doc = "let _ = zether_prover::schnorr::open_sender::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::schnorr::open_second_auditor::<zether_prover::curve::Bls12381, rand_core::OsRng>;",
     doc = "```",
     doc = "```no_run",
     doc = "let _ = zether_prover::zether::open_memo::<zether_prover::curve::Bls12381>;",
@@ -464,6 +470,8 @@ hazmat_pub! {
 /// form it takes), so the calldata calls `mtxConfidentialTransfer` unless a gas-saving form is asked for. `yAud` absent or null leaves the auditor out (statement `Y_a = O`, every `C_aud = O`): required on a token
 /// without auditor, refused on a `FULL` one, the sender's choice on an `OPTIONAL` one (`auditorMode`, checked when
 /// given); the same holds for `proveTransfer`. Relayed like the single format (`envelopeBinding`, CTR-ZTH-0034); a relayed build requires `uaSigner` (`"ecdsa"` | `"fndsa512"` | `"mldsa65"` | `"mldsa44"` | `"slhdsa128s"` | `"mldsa87"` | `"fndsa1024"` | `"ed25519"` | `"p256"` | `"webauthn-p256"`, caps from accounts.md; or a numeric `uaSignerGas` for any other kind such as an msig; review2 C3-2) so the gas check counts `_uaAuthorize`.
+/// `txGasCap` the chain's cap on a transaction's regular gas, null on a chain without one, absent 2^24: over it less 1 % the build is
+/// refused, naming the most recipients that fit.
 fn prove_transfer_multi_json<C: ZCurve, Rn: RngCore + CryptoRng>(gens: &Gens<C>, v: &Value, rng: &mut Rn) -> R<Value> {
     prove_transfer_multi_with::<C, Rn>(gens, None, v, rng)
 }
@@ -515,6 +523,11 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
             (None, _) => opt_num(v, "uaSignerGas")?,
         },
     };
+    let tx_gas_cap = match v.get("txGasCap") {
+        None => Some(zether::TX_GAS_CAP),
+        Some(Value::Null) => None,
+        Some(_) => Some(num(v, "txGasCap")?),
+    };
     let (st, p, w) = zether::prove_transfer_multi_ua(
         gens,
         &k,
@@ -526,6 +539,7 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         ct::<C>(v, "acc")?,
         num(v, "balance")?,
         signer_gas,
+        tx_gas_cap,
         rng,
     )
     .map_err(e)?;

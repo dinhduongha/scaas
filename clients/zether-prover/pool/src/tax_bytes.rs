@@ -61,6 +61,7 @@ impl TaxWithdrawStmtBytes {
             y_a: self.y_a.as_ref().map(|y| g1_in(y, "Y_a")).transpose()?,
             key_epoch: self.key_epoch,
             credit_copies: self.credit_copies,
+            second: None,
         })
     }
 }
@@ -205,11 +206,13 @@ impl TaxWithdrawBytes {
                 d_w: g1_in(&self.d_w, "dW")?,
                 ccp_w: g1_in(&self.ccp_w, "cCpW")?,
                 legs: credit,
+                c_a2: None,
             },
             sigma: TaxSigma {
                 a1: g1_in(&self.a1, "a1")?,
                 a5: g1_in(&self.a5, "a5")?,
                 legs: sigma,
+                a7: None,
                 z_s: fr_in(&self.z_s, "zS")?,
                 z_r0: fr_in(&self.z_r0, "zR0")?,
                 z_r1: fr_in(&self.z_r1, "zR1")?,
@@ -244,6 +247,65 @@ pub fn verify_tax_withdraw_bytes(
 ) -> Result<(), SigmaError> {
     let st = st.parse()?;
     verify_tax_withdraw(vk, withdraw_variant(id)?, &st, &out.parse(&st)?)
+}
+
+/// The second auditor of a taxed withdraw in bytes: its key and its UA (SAU-0014).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TaxSecondBytes {
+    pub y_c: [u8; 128],
+    pub ua: [u8; 32],
+}
+
+/// [`TaxWithdrawBytes`] with a second auditor: its copy of `N` and that copy's commitment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TaxWithdrawSecondBytes {
+    pub withdraw: TaxWithdrawBytes,
+    pub c_a2: [u8; 128],
+    pub a7: [u8; 128],
+}
+
+fn second_stmt(
+    st: &TaxWithdrawStmtBytes,
+    second: &TaxSecondBytes,
+) -> Result<TaxWithdrawStmt, SigmaError> {
+    Ok(TaxWithdrawStmt {
+        second: Some((g1_in(&second.y_c, "Y_c")?, second.ua)),
+        ..st.parse()?
+    })
+}
+
+/// [`prove_tax_withdraw_bytes`] with a copy of `N` for a second auditor.
+pub fn prove_tax_withdraw_second_bytes(
+    pk: &ProvingKey,
+    id: u8,
+    st: &TaxWithdrawStmtBytes,
+    second: &TaxSecondBytes,
+    wit: &WithdrawWitBytes,
+    pay: &Payment,
+) -> Result<TaxWithdrawSecondBytes, SigmaError> {
+    let st = second_stmt(st, second)?;
+    let o = prove_tax_withdraw(pk, withdraw_variant(id)?, &st, wit.parse()?, pay)?;
+    let own = |p: Option<_>| p.map(|p| g1_bytes(&p)).ok_or(SigmaError::Prover);
+    Ok(TaxWithdrawSecondBytes {
+        withdraw: TaxWithdrawBytes::of(&o),
+        c_a2: own(o.credit.c_a2)?,
+        a7: own(o.sigma.a7)?,
+    })
+}
+
+/// [`verify_tax_withdraw_bytes`] with a second auditor.
+pub fn verify_tax_withdraw_second_bytes(
+    vk: &VerifyingKey,
+    id: u8,
+    st: &TaxWithdrawStmtBytes,
+    second: &TaxSecondBytes,
+    out: &TaxWithdrawSecondBytes,
+) -> Result<(), SigmaError> {
+    let st = second_stmt(st, second)?;
+    let mut o = out.withdraw.parse(&st)?;
+    o.credit.c_a2 = Some(g1_in(&out.c_a2, "cA2")?);
+    o.sigma.a7 = Some(g1_in(&out.a7, "a7")?);
+    verify_tax_withdraw(vk, withdraw_variant(id)?, &st, &o)
 }
 
 /// [`recover_tax_spend`] in bytes: `ask` and `nsec` the spent note's two secrets, big-endian and canonical.

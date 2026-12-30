@@ -39,6 +39,9 @@ use zether_prover::ZError;
 /// ZPX-0010's struct, its members in the entry's order.
 const PAY_TYPE: &str = "ZetherPoolPayWithTax(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass)";
 const CTX_TYPE: &str = "ZetherPoolPayWithTaxCtx(ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash)";
+/// SAU-0014, SAU-0039: the twin's members, then the second auditor.
+const SECOND_PAY_TYPE: &str = "ZetherPoolPayWithTaxSecondAuditor(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass,bytes32 secondAuditorUA)";
+const SECOND_CTX_TYPE: &str = "ZetherPoolPayWithTaxSecondAuditorCtx(ZetherPoolPayWithTaxSecondAuditor p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash)";
 const LABEL_SEED: &[u8] = b"SCAAS-ZETHER-POOL-PAYENV-V1";
 const LABEL_MEMO: &[u8] = b"SCAAS-ZETHER-POOL-TAXMEMO-V1";
 
@@ -60,6 +63,8 @@ pub struct PayWithTaxCtx<'a> {
     /// Of the payee's and the tax account's envelope, 0 without one.
     pub kem_versions: [u64; 2],
     pub tax_class: u8,
+    /// `secondAuditorUA`, with a second auditor: then the context is `ZetherPoolPayWithTaxSecondAuditorCtx`.
+    pub second: Option<[u8; 32]>,
     pub credit_hash: [u8; 32],
     pub memo_hash: [u8; 32],
     pub delivery_hash: [u8; 32],
@@ -76,38 +81,42 @@ impl PayWithTaxCtx<'_> {
     /// The statement digest under the token's domain; the circuit takes it mod `r`, the links and the opening proofs whole.
     pub fn digest(&self, d: &Domain) -> [u8; 32] {
         let b = self.block;
-        let p = keccak(
-            &[
-                keccak(PAY_TYPE.as_bytes()),
-                d.chain_uid,
-                self.root,
-                self.asp_root,
-                self.nullifier,
-                self.change_leaf,
-                self.w_memo,
-                self.relayer,
-                u256(self.fee),
-                u256(self.valid_until),
-                b.payee,
-                b.tax_account,
-                b.fee_payee,
-                u256_wide(b.tax_rate_lo),
-                u256_wide(b.tax_floor),
-                u256_wide(b.tax_rate_hi),
-                u256_wide(b.tax_cap),
-                u256_wide(b.min_amt),
-                u256_wide(b.fee_rate_lo),
-                u256_wide(b.fee_floor),
-                b.pay_id,
-                u256(self.kem_versions[0]),
-                u256(self.kem_versions[1]),
-                u256(self.tax_class as u64),
-            ]
-            .concat(),
-        );
+        let (pay_type, ctx_type) = match self.second {
+            None => (PAY_TYPE, CTX_TYPE),
+            Some(_) => (SECOND_PAY_TYPE, SECOND_CTX_TYPE),
+        };
+        let mut p = [
+            keccak(pay_type.as_bytes()),
+            d.chain_uid,
+            self.root,
+            self.asp_root,
+            self.nullifier,
+            self.change_leaf,
+            self.w_memo,
+            self.relayer,
+            u256(self.fee),
+            u256(self.valid_until),
+            b.payee,
+            b.tax_account,
+            b.fee_payee,
+            u256_wide(b.tax_rate_lo),
+            u256_wide(b.tax_floor),
+            u256_wide(b.tax_rate_hi),
+            u256_wide(b.tax_cap),
+            u256_wide(b.min_amt),
+            u256_wide(b.fee_rate_lo),
+            u256_wide(b.fee_floor),
+            b.pay_id,
+            u256(self.kem_versions[0]),
+            u256(self.kem_versions[1]),
+            u256(self.tax_class as u64),
+        ]
+        .to_vec();
+        p.extend(self.second);
+        let p = keccak(&p.concat());
         d.typed(keccak(
             &[
-                keccak([CTX_TYPE, PAY_TYPE].concat().as_bytes()),
+                keccak([ctx_type, pay_type].concat().as_bytes()),
                 p,
                 b.env_hash,
                 self.credit_hash,
@@ -214,6 +223,9 @@ pub struct TaxWithdrawStmt {
     pub y_a: Option<G1Affine>,
     pub key_epoch: u64,
     pub credit_copies: bool,
+    /// The second auditor's key and its UA (SAU-0014): the payout is then `Z_POOL_OUT_TAX2`, with a copy of `N` for it and its own
+    /// context, transcript and record.
+    pub second: Option<(G1Affine, [u8; 32])>,
 }
 
 impl TaxWithdrawStmt {
@@ -252,6 +264,7 @@ impl TaxWithdrawStmt {
             legs: self.keys.iter().copied().zip(words).collect(),
             y_a: self.y_a.filter(|_| self.credit_copies),
             key_epoch: self.key_epoch,
+            second: self.second,
             bases,
         })
     }
@@ -312,6 +325,7 @@ fn digest_of(
         },
         kem_versions: versions(envelopes),
         tax_class: st.tax_class,
+        second: st.second.map(|c| c.1),
         credit_hash: keccak(&credit.abi()),
         memo_hash: keccak(split_memo),
         delivery_hash: st.delivery_hash,
@@ -416,7 +430,7 @@ fn call(
                 .map(|x| Fr::from(*x)),
         ),
     }
-    let x = LinkSecrets::draw(v, st.credit_copies, &mut rng, &mut tr, forge);
+    let x = LinkSecrets::draw(v, parties.t_legs(), &mut rng, &mut tr, forge);
     let credit = x.credit(&parties, ccps[0], forge);
     let mut link_t = Zeroizing::new(Fr::zero());
     let link = if let (true, Some(ya)) = (var.link, st.y_a) {

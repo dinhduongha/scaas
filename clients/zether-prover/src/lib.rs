@@ -26,6 +26,10 @@ macro_rules! hazmat_pub {
 
 pub mod abi;
 pub mod api;
+pub mod aud2;
+#[cfg(feature = "test-hooks")]
+pub mod aud2_fixtures;
+pub mod aud2_tax;
 pub mod bulletproofs;
 pub mod curve;
 pub mod elgamal;
@@ -97,7 +101,7 @@ pub enum ZError {
     Generators(&'static str),
     #[error("verification failed: {0}")]
     Verify(&'static str),
-    #[error("{what}, M = {m}: about {gas} gas (zether.md §19, measured; under Amsterdam the transfer's regular gas, state gas on top) is over the EIP-7825 per-transaction cap {cap} less the prover's {margin} margin; send at most {max_m} recipients in this form, or at M = {m} a cheaper form: {alternatives} (`bundle` needs a BUNDLE token, leaving the auditor out an OPTIONAL one)")]
+    #[error("{what}, M = {m}: about {gas} gas (zether.md §19, measured; under Amsterdam the transfer's regular gas, state gas on top) is over the chain's per-transaction gas cap {cap} (EIP-7825) less the prover's {margin} margin; send at most {max_m} recipients in this form, or at M = {m} a cheaper form: {alternatives} (`bundle` needs a BUNDLE token, leaving the auditor out an OPTIONAL one)")]
     GasCap {
         what: String,
         m: usize,

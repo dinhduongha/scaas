@@ -361,6 +361,8 @@ pub enum OpeningKind {
     Auditor = 2,
     /// The sender opens one leg with a Chaum-Pedersen proof on `s` instead of handing `s` over.
     SenderCp = 3,
+    /// The second auditor of an entry with one (SAU-0050): [`SecondEntry`], [`open_second_auditor`]. No kind of an [`Entry`].
+    SecondAuditor = 4,
 }
 
 /// `entryRef = keccak256(abi.encode(keccak256("SCAAS-ZETHER-ENTRY-V1"), chainid, chainUid, token, fromUA, sendCounter))`.
@@ -411,6 +413,8 @@ fn open_sender<C: ZCurve>(s: &Fr<C>) -> Vec<u8> {
 
 /// The statement: the challenge preimage up to `A1`, `pre ‖ G ‖ K ‖ B ‖ M` (review C0-4: the points in the contract's
 /// G1 encoding); also the opening nonce's public input (L0 M11), so the nonce covers everything the challenge covers.
+///
+/// [`OpeningKind::SecondAuditor`] stands on an [`Entry`] only inside [`SecondEntry`], its `y_a`, `c_aud` the second auditor's.
 fn cp_prefix<C: ZCurve>(e: &Entry<C>, amount: u64, kind: OpeningKind) -> Vec<u8> {
     let mut b = b"SCAAS-ZETHER-DISCLOSE-V2".to_vec();
     b.extend(abi::u256(e.chain_id));
@@ -445,7 +449,7 @@ fn cp_challenge<C: ZCurve>(
 /// `(K, M, B)` of the Chaum-Pedersen `log_G(K) == log_B(M − [amount]G)` for `kind`.
 fn kmb<C: ZCurve>(e: &Entry<C>, kind: OpeningKind) -> (G<C>, G<C>, G<C>) {
     match kind {
-        OpeningKind::Auditor => (e.y_a, e.c_aud, e.d_aud),
+        OpeningKind::Auditor | OpeningKind::SecondAuditor => (e.y_a, e.c_aud, e.d_aud),
         OpeningKind::SenderCp => (e.d_out, e.c_out, e.y_t),
         _ => (e.y_t, e.c_out, e.d_out),
     }
@@ -469,11 +473,15 @@ fn cp_open<C: ZCurve, R: RngCore + CryptoRng>(
     let a2 = encode_point::<C>(&secret_mul(&b, &k)?);
     let c = cp_challenge(e, amount, kind, &a1, &a2);
     let z = *k + c * x;
-    Ok(abi::encode(&[
+    // the second auditor's key comes with its opening (SAU-0050)
+    let y_c = (kind == OpeningKind::SecondAuditor).then(|| Tok::Bytes(encode_point::<C>(&e.y_a)));
+    let mut toks: Vec<Tok> = y_c.into_iter().collect();
+    toks.extend([
         Tok::Bytes(a1),
         Tok::Bytes(a2),
         Tok::Word(encode_scalar::<C>(&z)),
-    ]))
+    ]);
+    Ok(abi::encode(&toks))
 }
 
 hazmat_pub! {
@@ -486,11 +494,26 @@ fn open_chaum_pedersen<C: ZCurve, R: RngCore + CryptoRng>(
     key: &ZetherKey<C>,
     rng: &mut R,
 ) -> Result<Vec<u8>, ZError> {
+    if !matches!(kind, OpeningKind::ReceiverX | OpeningKind::Auditor) {
+        return Err(ZError::BadStatement("opening key does not match the entry"));
+    }
+    open_with_key(e, amount, kind, key, rng)
+}
+}
+
+/// The Chaum-Pedersen of `key` over its own ciphertext, once `amount` opens it.
+fn open_with_key<C: ZCurve, R: RngCore + CryptoRng>(
+    e: &Entry<C>,
+    amount: u64,
+    kind: OpeningKind,
+    key: &ZetherKey<C>,
+    rng: &mut R,
+) -> Result<Vec<u8>, ZError> {
     let (k_pt, m, b) = kmb(e, kind);
     if !crate::zether::value_in_range(amount) {
         return Err(ZError::OutOfRange);
     }
-    if matches!(kind, OpeningKind::SenderS | OpeningKind::SenderCp) || key.y != k_pt {
+    if key.y != k_pt {
         return Err(ZError::BadStatement("opening key does not match the entry"));
     }
     if m - generator::<C>() * Fr::<C>::from(amount) != secret_mul(&b, &key.x)? {
@@ -498,6 +521,144 @@ fn open_chaum_pedersen<C: ZCurve, R: RngCore + CryptoRng>(
     }
     cp_open(e, amount, kind, &key.x, rng)
 }
+
+/// The second auditor's copy an opening of kind 4 is checked against (SAU-0050): leg `index` of the entry `entry_ref` with a
+/// second auditor. A pool credit is the same with its nullifier as `entry_ref` and `index = 0`, its opening kept off chain.
+#[derive(Clone)]
+pub struct SecondEntry<C: ZCurve> {
+    pub chain_id: u64,
+    pub chain_uid: [u8; 32],
+    pub token: [u8; 20],
+    pub entry_ref: [u8; 32],
+    pub index: u64,
+    /// `C_aud2_j = [v_j]G + [t_j]Y_c`
+    pub c_aud2: G<C>,
+    /// `D_aud_j = [t_j]G`
+    pub d_aud: G<C>,
+    /// The record's word: the UA the payment named as its second auditor. It fixes `Y_c`, so no key source is read.
+    pub second_auditor: [u8; 32],
+}
+
+impl<C: ZCurve> SecondEntry<C> {
+    /// The copy of a pool credit with a second auditor (SAU-0050), from the points of its stored record: the credit's, or a
+    /// taxed credit's of two or three legs, whose leg 0 alone holds a copy for C; the first six are the leg's six points.
+    pub fn of_pool_credit(
+        chain_id: u64,
+        chain_uid: [u8; 32],
+        token: [u8; 20],
+        nullifier: [u8; 32],
+        record: &[u8],
+        second_auditor: [u8; 32],
+    ) -> Result<Self, ZError> {
+        let n = point_len::<C>();
+        if ![6, 11, 16].contains(&(record.len() / n)) || !record.len().is_multiple_of(n) {
+            return Err(ZError::BadStatement(
+                "not the record of a pool credit with a second auditor",
+            ));
+        }
+        let point = |i: usize| decode_point::<C>(&record[i * n..(i + 1) * n]);
+        Ok(Self {
+            chain_id,
+            chain_uid,
+            token,
+            entry_ref: nullifier,
+            index: 0,
+            c_aud2: point(5)?,
+            d_aud: point(4)?,
+            second_auditor,
+        })
+    }
+
+    /// The leg under `y_c`, refused unless `toUA(y_c)` is the record's word.
+    fn under(&self, y_c: &G<C>) -> Result<Entry<C>, ZError> {
+        if y_c.is_zero() || ua_of::<C>(y_c) != self.second_auditor {
+            return Err(ZError::BadStatement(
+                "Y_c is not the entry's second auditor",
+            ));
+        }
+        if self.c_aud2.is_zero() || self.d_aud.is_zero() {
+            return Err(ZError::BadStatement("no copy for the second auditor"));
+        }
+        let o = G::<C>::zero();
+        Ok(Entry {
+            chain_id: self.chain_id,
+            chain_uid: self.chain_uid,
+            token: self.token,
+            entry_ref: self.entry_ref,
+            index: self.index,
+            y_t: o,
+            c_out: o,
+            d_out: o,
+            y_a: *y_c,
+            c_aud: self.c_aud2,
+            d_aud: self.d_aud,
+        })
+    }
+}
+
+hazmat_pub! {
+/// `SECOND_AUDITOR`: Chaum-Pedersen `log_G(Y_c) == log_{D_aud_j}(C_aud2_j − [amount]G)`, `abi.encode(bytes Yc, bytes A1,
+/// bytes A2, uint256 z)`. Its refusals are for the holder of `x_c` alone (ARCH-POS-0013): they come after `x_c` was applied to the
+/// entry's `D_aud_j`, so a layer that answers someone else's request gives one refusal, whatever the cause (SAU-0050).
+fn open_second_auditor<C: ZCurve, R: RngCore + CryptoRng>(
+    e: &SecondEntry<C>,
+    amount: u64,
+    key: &ZetherKey<C>,
+    rng: &mut R,
+) -> Result<Vec<u8>, ZError> {
+    open_with_key(&e.under(&key.y)?, amount, OpeningKind::SecondAuditor, key, rng)
+}
+}
+
+/// The check of [`open_second_auditor`]'s opening: `Y_c` as it comes, held to the record's word.
+pub fn verify_second_opening<C: ZCurve>(
+    e: &SecondEntry<C>,
+    amount: u64,
+    opening: &[u8],
+) -> Result<(), ZError> {
+    if !crate::zether::value_in_range(amount) {
+        return Err(ZError::Verify("disclosure"));
+    }
+    let ([y_c, a1, a2], z) = decode_opening::<C, 3>(opening)?;
+    let e = e.under(&decode_point::<C>(y_c)?)?;
+    verify_cp(&e, amount, OpeningKind::SecondAuditor, a1, a2, &z)
+}
+
+/// `abi.encode(bytes P_1, …, bytes P_N, uint256 z)` over points: the one encoding, no other.
+fn decode_opening<C: ZCurve, const N: usize>(
+    opening: &[u8],
+) -> Result<([&[u8]; N], Fr<C>), ZError> {
+    let pl = point_len::<C>();
+    let (head, field) = (32 * (N + 1), 32 + pl.div_ceil(32) * 32);
+    if opening.len() != head + N * field {
+        return Err(ZError::BadProof("opening length"));
+    }
+    let points: [&[u8]; N] =
+        std::array::from_fn(|i| &opening[head + i * field + 32..head + i * field + 32 + pl]);
+    let z = &opening[head - 32..head];
+    let mut toks: Vec<Tok> = points.iter().map(|p| Tok::Bytes(p.to_vec())).collect();
+    toks.push(Tok::Word(z.try_into().expect("32 bytes")));
+    if abi::encode(&toks) != opening {
+        return Err(ZError::BadProof("opening encoding"));
+    }
+    Ok((points, decode_scalar::<C>(z)?))
+}
+
+fn verify_cp<C: ZCurve>(
+    e: &Entry<C>,
+    amount: u64,
+    kind: OpeningKind,
+    a1b: &[u8],
+    a2b: &[u8],
+    z: &Fr<C>,
+) -> Result<(), ZError> {
+    let (a1, a2) = (decode_point::<C>(a1b)?, decode_point::<C>(a2b)?);
+    let c = cp_challenge(e, amount, kind, a1b, a2b);
+    if cp_holds(e, amount, kind, c, a1, a2, *z) {
+        Ok(())
+    } else {
+        Err(ZError::Verify("disclosure"))
+    }
 }
 
 hazmat_pub! {
@@ -545,39 +706,16 @@ pub fn verify_opening<C: ZCurve>(
                 Err(bad)
             }
         }
+        // its opening is a SecondEntry's, whose Y_c comes with it
+        OpeningKind::SecondAuditor => Err(bad),
         _ => {
-            let pl = point_len::<C>();
-            // abi.encode(bytes, bytes, uint256): fixed layout for P-byte points.
-            let padl = pl.div_ceil(32) * 32;
-            if opening.len() != 96 + 2 * (32 + padl) {
-                return Err(ZError::BadProof("opening length"));
-            }
-            let want = abi::encode(&[
-                Tok::Bytes(opening[96 + 32..96 + 32 + pl].to_vec()),
-                Tok::Bytes(opening[96 + 64 + padl..96 + 64 + padl + pl].to_vec()),
-                Tok::Word(opening[64..96].try_into().unwrap()),
-            ]);
-            if want != opening {
-                return Err(ZError::BadProof("opening encoding"));
-            }
-            let a1b = &opening[96 + 32..96 + 32 + pl];
-            let a2b = &opening[96 + 64 + padl..96 + 64 + padl + pl];
-            let (a1, a2, z) = (
-                decode_point::<C>(a1b)?,
-                decode_point::<C>(a2b)?,
-                decode_scalar::<C>(&opening[64..96])?,
-            );
+            let ([a1, a2], z) = decode_opening::<C, 2>(opening)?;
             let (k_pt, _, _) = kmb(e, kind);
             // AUDITOR is false when the token has no auditor or the sender left it out (C_aud = O, Z12).
             if k_pt.is_zero() || (kind == OpeningKind::Auditor && e.c_aud.is_zero()) {
                 return Err(bad);
             }
-            let c = cp_challenge(e, amount, kind, a1b, a2b);
-            if cp_holds(e, amount, kind, c, a1, a2, z) {
-                Ok(())
-            } else {
-                Err(bad)
-            }
+            verify_cp(e, amount, kind, a1, a2, &z)
         }
     }
 }

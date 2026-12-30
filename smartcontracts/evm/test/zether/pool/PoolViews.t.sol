@@ -28,7 +28,7 @@ abstract contract PoolSurface {
         ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"];
 
     /// The four kinds: §5's entries and ZAP-0066's views.
-    function _common() internal pure returns (string[25] memory) {
+    function _common() internal pure returns (string[29] memory) {
         return [
             "mtxPoolDepositHidden",
             "mtxPoolDepositPublic",
@@ -54,24 +54,40 @@ abstract contract PoolSurface {
             "poolAspRoots",
             "poolDepositCount",
             "poolDeliveryCount",
+            // with a second auditor (SAU-0030, SAU-0038, SAU-0039)
+            "mtxPoolWithdrawHiddenSecondAuditor",
+            "poolWithdrawHiddenSecondAuditorStatement",
+            "poolCreditSecondAuditor",
+            "poolCreditSecondAuditorSpends",
             // ZAP-0066's `CHAIN_DERIVED` view and ZAP-0025's entry: kinds 10, 11 only (below)
             ""
         ];
     }
 
     /// Kinds 10 and 11 only.
-    function _regOnly() internal pure returns (string[5] memory) {
-        return ["poolExclude", "poolAssocRoots", "mtxPoolPayWithTax", "poolTaxedSpends", "poolTaxed"];
+    function _regOnly() internal pure returns (string[9] memory) {
+        return [
+            "poolExclude",
+            "poolAssocRoots",
+            "mtxPoolPayWithTax",
+            "poolTaxedSpends",
+            "poolTaxed",
+            // with a second auditor (SAU-0030, SAU-0038, SAU-0039)
+            "mtxPoolPayWithTaxSecondAuditor",
+            "poolPayWithTaxSecondAuditorStatement",
+            "poolTaxedSecondAuditor",
+            "poolTaxedSecondAuditorSpends"
+        ];
     }
 
     /// Whether `name` is in the table for a face (`regulated`: kinds 10, 11).
     function _inTable(string memory name, bool regulated) internal pure returns (bool) {
         bytes32 h = keccak256(bytes(name));
-        string[25] memory c = _common();
+        string[29] memory c = _common();
         for (uint256 i; i < c.length; ++i) {
             if (bytes(c[i]).length != 0 && keccak256(bytes(c[i])) == h) return true;
         }
-        string[5] memory r = _regOnly();
+        string[9] memory r = _regOnly();
         for (uint256 i; i < r.length && regulated; ++i) {
             if (keccak256(bytes(r[i])) == h) return true;
         }
@@ -79,7 +95,7 @@ abstract contract PoolSurface {
     }
 
     function _tableCount(bool regulated) internal pure returns (uint256 n) {
-        string[25] memory c = _common();
+        string[29] memory c = _common();
         for (uint256 i; i < c.length; ++i) {
             if (bytes(c[i]).length != 0) ++n;
         }
