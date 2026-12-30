@@ -83,7 +83,7 @@ interface ISdkGasZether {
 /// account's one pending ciphertext (Zether's `n` changes nothing). I1 part 2 (owner 2026-11-19, P3: at the bounds): the
 /// counted rows (`test_sdkGas_zetherConfCounted…`), `mtxConfidentialTransfer` and `…Compact` at 1, 2, 4, 8 and 16 legs (the
 /// contract's bound; `alice` pays 10 to the first, the others decoys of 0, every recipient holding nothing) and
-/// `mtxRollOverBatch` at 1, 2, 4 and 8 accounts (each with one pending entry and an empty `acc`).
+/// `mtxRollOverBatch` at 1, 2, 4 and 8 accounts. Every roll-over is an account's first, after a received payment (`_zPay`).
 contract SdkGasConfZetherTest is SdkGasZetherBase {
     uint256 internal constant Z_BAL = 500;
     uint256 internal constant Z_LEGS = 16;
@@ -174,20 +174,48 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
                 sgLineLoose = false;
                 uint256[] memory accts = new uint256[](4);
                 (accts[0], accts[1], accts[2], accts[3]) = (1, 2, 4, Z_ACCTS);
+                _zPay(zRoll);
                 _bothN("zether", "mtxRollOverBatch", v, t, from, _zRollBatch, accts);
                 continue;
             }
             _both("zether", "mtxShield", v, t, from, _zShield);
             _both("zether", "mtxConfidentialTransferSingle", v, t, from, _zTransferSingle);
             _both("zether", "mtxUnshield", v, t, from, _zUnshield);
-            _both("zether", "mtxRollOver", v, t, from, _zRoll);
-            _both("zether", "mtxRollOverSigned", v, t, from, _zRollSigned);
             _both("zether", "mtxSetRollOverMode", v, t, from, _zSetMode);
             if (wrapped) {
                 _both("zether", "mtxWrapShield", v, t, from, _zWrapShield);
                 _both("zether", "mtxUnshieldUnwrap", v, t, from, _zUnwrap);
             }
+            User[] memory to = new User[](1);
+            to[0] = dave;
+            _zPay(to);
+            _both("zether", "mtxRollOver", v, t, from, _zRoll);
+            _both("zether", "mtxRollOverSigned", v, t, from, _zRollSigned);
         }
+    }
+
+    /// `alice` pays 20 to each of `to`, landed: what waits there then has both points set, so their first roll-over writes both
+    /// of `acc` (a shield alone leaves the second point zero, and the roll-over writes zero words over zero words).
+    function _zPay(User[] memory to) internal {
+        (IZetherToken.ZetherMulti memory x, bytes memory pr) = this.zPayment(to);
+        tok.mtxConfidentialTransfer(x, _namedAud(x), 0, pr);
+        for (uint256 i; i < to.length; ++i) {
+            IZetherToken.AccountState memory st = tok.accountState(to[i].ua);
+            assertTrue(
+                st.accSeq == 0 && keccak256(st.pendingD) != keccak256(new bytes(st.pendingD.length)),
+                "paid, never rolled"
+            );
+        }
+    }
+
+    /// `_zPay`'s proof in a call frame of its own (`zMultiCd`).
+    function zPayment(User[] memory to) external view returns (IZetherToken.ZetherMulti memory x, bytes memory proof) {
+        uint256[] memory vs = new uint256[](to.length);
+        for (uint256 i; i < vs.length; ++i) {
+            vs[i] = 20;
+        }
+        Tx memory y = _proveMulti(tok, alice, to, vs, Z_BAL, _none(), _defaultForm(tok));
+        return (_zMulti(y.payload, _none()), y.proof);
     }
 
     /// G2: the fixture's envelope signature (the transfer's builder) by the derived reference signer in its run.

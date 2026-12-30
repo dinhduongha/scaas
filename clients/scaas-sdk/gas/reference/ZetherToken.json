@@ -934,8 +934,8 @@
       "entry": "mtxRollOver",
       "kind": "zether",
       "fresh": true,
-      "gas": 927000,
-      "measured": 926205,
+      "gas": 1418000,
+      "measured": 1417695,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOver_fresh_normal,zether_mtxRollOver_fresh_normal_reg,zether_mtxRollOver_fresh_wrapped,zether_mtxRollOver_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -948,8 +948,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOver_ua_normal-zether_mtxRollOver_fresh_normal-verify_0x0108_delta,zether_mtxRollOver_ua_normal_reg-zether_mtxRollOver_fresh_normal_reg-verify_0x0108_delta,zether_mtxRollOver_ua_wrapped-zether_mtxRollOver_fresh_wrapped-verify_0x0108_delta,zether_mtxRollOver_ua_wrapped_reg-zether_mtxRollOver_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
-        "gas": 241000,
-        "measured": 240765,
+        "gas": 341000,
+        "measured": 340575,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOver_fresh_normal_regular,zether_mtxRollOver_fresh_normal_reg_regular,zether_mtxRollOver_fresh_wrapped_regular,zether_mtxRollOver_fresh_wrapped_reg_regular"
       }
     },
@@ -957,8 +957,8 @@
       "entry": "mtxRollOver",
       "kind": "zether",
       "fresh": false,
-      "gas": 829000,
-      "measured": 828285,
+      "gas": 1320000,
+      "measured": 1319775,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOver_used_normal,zether_mtxRollOver_used_normal_reg,zether_mtxRollOver_used_wrapped,zether_mtxRollOver_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -971,8 +971,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOver_ua_normal-zether_mtxRollOver_fresh_normal-verify_0x0108_delta,zether_mtxRollOver_ua_normal_reg-zether_mtxRollOver_fresh_normal_reg-verify_0x0108_delta,zether_mtxRollOver_ua_wrapped-zether_mtxRollOver_fresh_wrapped-verify_0x0108_delta,zether_mtxRollOver_ua_wrapped_reg-zether_mtxRollOver_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
-        "gas": 241000,
-        "measured": 240765,
+        "gas": 341000,
+        "measured": 340575,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOver_used_normal_regular,zether_mtxRollOver_used_normal_reg_regular,zether_mtxRollOver_used_wrapped_regular,zether_mtxRollOver_used_wrapped_reg_regular"
       }
     },
@@ -980,8 +980,8 @@
       "entry": "mtxRollOverSigned",
       "kind": "zether",
       "fresh": true,
-      "gas": 994000,
-      "measured": 993612,
+      "gas": 1486000,
+      "measured": 1485102,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fresh_normal,zether_mtxRollOverSigned_fresh_normal_reg,zether_mtxRollOverSigned_fresh_wrapped,zether_mtxRollOverSigned_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -989,8 +989,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fee_normal-zether_mtxRollOverSigned_fresh_normal,zether_mtxRollOverSigned_fee_normal_reg-zether_mtxRollOverSigned_fresh_normal_reg,zether_mtxRollOverSigned_fee_wrapped-zether_mtxRollOverSigned_fresh_wrapped,zether_mtxRollOverSigned_fee_wrapped_reg-zether_mtxRollOverSigned_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 309000,
-        "measured": 308172,
+        "gas": 408000,
+        "measured": 407982,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fresh_normal_regular,zether_mtxRollOverSigned_fresh_normal_reg_regular,zether_mtxRollOverSigned_fresh_wrapped_regular,zether_mtxRollOverSigned_fresh_wrapped_reg_regular"
       }
     },
@@ -998,8 +998,8 @@
       "entry": "mtxRollOverSigned",
       "kind": "zether",
       "fresh": false,
-      "gas": 896000,
-      "measured": 895692,
+      "gas": 1388000,
+      "measured": 1387182,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_used_normal,zether_mtxRollOverSigned_used_normal_reg,zether_mtxRollOverSigned_used_wrapped,zether_mtxRollOverSigned_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -1007,8 +1007,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fee_normal-zether_mtxRollOverSigned_fresh_normal,zether_mtxRollOverSigned_fee_normal_reg-zether_mtxRollOverSigned_fresh_normal_reg,zether_mtxRollOverSigned_fee_wrapped-zether_mtxRollOverSigned_fresh_wrapped,zether_mtxRollOverSigned_fee_wrapped_reg-zether_mtxRollOverSigned_fresh_wrapped_reg"
       },
       "regular": {
-        "gas": 309000,
-        "measured": 308172,
+        "gas": 408000,
+        "measured": 407982,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_used_normal_regular,zether_mtxRollOverSigned_used_normal_reg_regular,zether_mtxRollOverSigned_used_wrapped_regular,zether_mtxRollOverSigned_used_wrapped_reg_regular"
       }
     },
@@ -1171,10 +1171,10 @@
       },
       "item": "accounts",
       "per_item": {
-        "gas": 763898,
+        "gas": 1255388,
         "base_count": 0,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverBatch_per_item_normal,zether_mtxRollOverBatch_per_item_normal_reg,zether_mtxRollOverBatch_per_item_wrapped,zether_mtxRollOverBatch_per_item_wrapped_reg",
-        "regular": 176393,
+        "regular": 276203,
         "measured_max": 8
       },
       "regular": {
@@ -1202,10 +1202,10 @@
       },
       "item": "accounts",
       "per_item": {
-        "gas": 763898,
+        "gas": 1255388,
         "base_count": 0,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverBatch_per_item_normal,zether_mtxRollOverBatch_per_item_normal_reg,zether_mtxRollOverBatch_per_item_wrapped,zether_mtxRollOverBatch_per_item_wrapped_reg",
-        "regular": 176393,
+        "regular": 276203,
         "measured_max": 8
       },
       "regular": {
