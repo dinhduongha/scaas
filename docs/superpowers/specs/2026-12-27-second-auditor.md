@@ -933,7 +933,15 @@ names are controller calls.
   epoch the record keeps) and writes its step-A record, the built record's fields and `secondAuditorUA`, **into a
   mapping of its own**, and the nullifier record with kind 4 (below). A `payId` that is not 0 it writes once, as the
   reference's word under the payout's `ref`, which the nullifier already fixes
-  ([SAU-0034](#SAU-0034)); the step-A view returns it. It writes no record word, no entry of C's list and no
+  ([SAU-0034](#SAU-0034)); the step-A view returns it. **With a reference the step-A record keeps one word more,
+  `entryRef`, the payout's `ref`,** written only when `payId ≠ 0` (found by the writer of P8, ruled 2026-12-30): the
+  spend log and the record are keyed by a hash of the nullifier, and `ref` hashes the nullifier itself, so without
+  the word the page of [SAU-0038](#SAU-0038) cannot reach the reference. One reader needs it there and has no other
+  way: a wallet restored from its seed between the steps must put step A's `payId` into `R` to prove the taxed step B
+  with C ([SAU-0039](#SAU-0039)); `payId` is not derived from the seed, and the wallet makes no read keyed by a
+  nullifier or a `ref` of its own. After step B every reader has the `ref` from the blob's origin. The value itself
+  stays in state once, under `ref`. Zether has no such case: its pool payout with C is one step, its `ref` is the
+  nullifier the credit index holds, and its taxed payout keeps `payId` in its own record. It writes no record word, no entry of C's list and no
   `SecondAuditorNamed`: between the steps C has no credit and no entry in its list. The step is public all the
   same: the step-A record, its view and spend event 7 name C. A step A without its step B is no payment for C.
 - **Step B with C** reads that mapping only. Its own struct names `recipientKeyVersion`, as built, and
@@ -1027,7 +1035,8 @@ names are controller calls.
   transfer does; a word that is a nullifier leads to the spend's kind, 5 or 6 for a payout with C. On PQZ a payee has
   its pending slot, and the blob's origin gives the reference ([SAU-0038](#SAU-0038)).
 - **Cost.** Three new slots and one count update per payment: the two record words and the list word. A fourth slot,
-  the reference's word, only for a `payId` that is not 0 on a transfer or a pool payout. Zether: the credit index's
+  the reference's word, only for a `payId` that is not 0 on a transfer or a pool payout; a fifth, the step-A record's
+  `entryRef` (SAU-0033), on a PQZ two-step payout with a reference, at step A. Zether: the credit index's
   word per leg and the origin's record are the token's, written by every transfer entry and no cost of C. PQZ: the
   origin in each op blob is every blob's ([PFS-0003](2026-12-27-payment-from-state.md#PFS-0003)), and no slot. No
   built word, layout or gas moves.
@@ -1203,7 +1212,8 @@ would apply its secret to a ciphertext made for another key ([ARCH-POS-0013](../
     `secondAuditorEntryBlob(ref)` the op blob whole; `secondAuditorLeg(ref, leg)` a leg's named fields;
     `secondAuditorTaxedEntry(ref)` the two blobs' addresses and the taxed record's fields; a page at `poolSpends`'s
     positions, `poolSecondAuditorSpends(from, n)`, at most 100 a call as the built page: for a spend of kind 4 the
-    step-A record made with C (the built record's fields, `secondAuditorUA` and the reference when one was given), an
+    step-A record made with C (the built record's fields, `secondAuditorUA` and the reference when one was given,
+    read under the record's `entryRef`, SAU-0033; 0 where the record has none), an
     empty element for a spend of any other kind; it is declared in the ABI, since the built spend-log view returns the
     built mapping's record, empty for kind 4. **A wallet's pool recovery reads the page, never a record keyed by a
     nullifier of its own notes** ([PQP-0092](2026-11-30-pqz-anonymity-sdk.md#PQP-0092),
@@ -1506,7 +1516,9 @@ by on a chain that cannot carry the form ([SAU-0061](#SAU-0061)). A transaction 
 only if its regular gas is at most 2^24 = 16,777,216 and regular plus state gas is at most the block limit
 ([ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)); 60 M is the reference block. State gas is 1,530 per stored byte
 and 97,920 per new slot. Every payment with C adds two record words and the list word (three slots, about 0.3 M) and
-one count update; a transfer or a pool payout with a `payId` that is not 0 a fourth slot (about 0.1 M); the credit
+one count update; a transfer or a pool payout with a `payId` that is not 0 a fourth slot (about 0.1 M), and a PQZ
+two-step payout with one a fifth at step A (the record's `entryRef`, SAU-0033; step A with a reference then writes
+two slots more than its row below, about 0.2 M of state gas, not measured); the credit
 index's word of a Zether leg and the origin in a PQZ blob are every payment's, with or without C, since the
 payment-from-state round (SAU-0034): the two Zether transfer rows of the "today" column hold them (the probe was run
 again after that round), the other rows are as read on 2026-12-27 and were not read again. Sources of the "today" column: the
@@ -1976,7 +1988,10 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
    from a balance, or one of another sender or counter, refuses before the key (SAU-0040); a `payId` that is not 0 is
    read back from `secondAuditorOf` on each of the five forms after calldata and logs are discarded, a two-step
    payout's from its step A on; `payId = 0` writes no slot (a storage diff: three new slots, four with a reference on
-   a transfer or a pool payout, none more on a taxed payment). Mutants: the sender or the counter written into a
+   a transfer or a pool payout, five on a PQZ two-step payout with a reference, none more on a taxed payment); the
+   page `poolSecondAuditorSpends` returns that `payId` between the steps and after step B, 0 for a step A without
+   one, and a wallet restored between the steps builds the taxed step B's `R` from the page alone. Mutants: the
+   record's `entryRef` written for a reference of 0; the page's reference read from another record; the sender or the counter written into a
    record of this spec; the reference's word written for 0; the reference dropped between step A and step B.
 10. **C's reader.** It decrypts the entries recorded to it; it refuses, before its secret is used (a spy on the key
     object): an entry of another C, an absent record, a `ref` not in its list, an unknown key version, an input not

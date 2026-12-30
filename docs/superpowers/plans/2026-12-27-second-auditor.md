@@ -179,10 +179,13 @@ library; no new body module; every face and module stays under its line. With it
   | Q of kinds 4, 5, 12, 13 | `burnStatement`, `transferSingleStatement`, `transferStatement`, `verifyTransferAmount` (both overloads) |
   | Q of kinds 5, 13 | `unshieldUnwrapStatement` |
   | Q or S of kinds 4, 5, 12, 13 (the faces' generator decides) | `disclosureStatement` |
-  | O of kinds 4, 5, 12, 13 | `poolDepositHiddenStatement`, `poolLinkStatement`, `poolNoteInStatement`, `poolRagequitStatement`, `poolStepAStatement`, `poolStepBStatement`, `poolWithdrawHiddenStatement`, `poolWithdrawStatement` |
+  | O of kinds 4, 5, 12, 13 | `poolDepositHiddenStatement`, `poolLinkStatement`, `poolStepAStatement`, `poolStepBStatement`, `poolWithdrawHiddenStatement`, `poolWithdrawStatement` |
   | O of kinds 12, 13 | `poolPayWithTaxStatement` |
   | R of kinds 12, 13 | `taxStatement`, `confTaxClasses`, `confTaxClass`, `confTaxClassAt`, `confMinAmt`, `confMinAmtAt`, `confFeeFloors`, `confFeeFloorsAt`, `confTaxAccount`, `taxedBlob`, `taxedEntry` |
   | Z of kinds 10, 11 | `taxStatement` |
+
+  `poolNoteInStatement` and `poolRagequitStatement` stay in module O (call T11-1): they need the address of the
+  pool's hash library, which no source a face imports may name.
 
 - **The faces of kinds 11 (Zether) and 12 (PQZ) are compiled through via-IR.** The gas pins run on the default
   build and do not move by it; `size-baseline/` moves, old → new, in the commit.
@@ -687,10 +690,12 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
   step B answer `PoolStepAUnknown` on kind 4 with their code and gas pins equal; step A with C writes the payout's
   recipient into the nullifier record so the built link pays it unchanged, and step B with C waits for the link; the
   nullifier record's other fields as the built step A's, `feeRecipient` included; a declared page of the step-A
-  records with C at the spend log's positions, and the keyed view by nullifier; `outBlob` and its epoch written as
+  records with C at the spend log's positions, and the keyed view by nullifier; with a reference the record's word
+  `entryRef`, written only then, through which the page returns `payId` (SAU-0033: row 9's storage diff is five there,
+  four elsewhere; the layout pin gains its row; step A's gas pin with a reference old → new); `outBlob` and its epoch written as
   built; the merged form is built with them, whatever its figure against 2^24 (SAU-0061).
 - Tests: rows 5 (the pool's cases), 7, 8 (the PQZ pool's modes), 9, 19, 23 (step B open under pause, as the twin).
-  Mutants: the reference dropped between the steps; step B taking C from calldata; `openingsHash` over two openings;
+  Mutants: the reference dropped between the steps; `entryRef` written for a reference of 0; step B taking C from calldata; `openingsHash` over two openings;
   step A writing C's list; step A with C writing kind 3; the recipient, and the fee recipient, not written to the
   nullifier record, one at a time; step B with C not waiting for the link.
 
@@ -734,7 +739,7 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
   reads a tail refuses the new count byte until it knows the form; the taxed pool payout with C built in both steps
   and read back in every shape; the pool recovery and the SDK's scan take kinds 4 and 5 and events 7 to 10 and read
   the step-A record with C through the page, by the read set SAU-0038 states for those events, never by the keyed view
-  with a nullifier of the wallet's own (a wallet restored from its seed between the steps proves step B; a payer and a
+  with a nullifier of the wallet's own (a wallet restored from its seed between the steps proves step B, the taxed one with the `payId` the page gives; a payer and a
   non-payer make the same reads, row 29), and a build that does not know them refuses the page (row 19); the state's
   auditor's reader of a pool payout reaches the words from the nullifier record's `outBlob`; on PQZ an `msig` as C
   reads through the operator's wallet.
