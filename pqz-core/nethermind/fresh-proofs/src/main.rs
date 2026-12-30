@@ -101,7 +101,7 @@ fn main() {
         );
         fresh(n, "pqzl_aud2", &name, form.op, &c.stmt, &c.wit);
     }
-    for (_, c) in fixture::aud2_disclose_cases().unwrap() {
+    for (_, _, c) in fixture::aud2_disclose_cases().unwrap() {
         fresh(
             n,
             "pqzl_aud2",
