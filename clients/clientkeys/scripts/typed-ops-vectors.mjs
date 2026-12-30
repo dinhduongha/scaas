@@ -708,7 +708,8 @@ function extraOf(name, td, at) {
   if (/^Pqz(Transfer|Unshield|PoolDepositHidden|PayWithTax)/.test(base))
     return { pqzAuth: PQZ_AUTH, pqzVerdict: EMPTY_PQZ_VERDICT };
   // SAU-0030: C's copy of every leg (the transfer), of the payee's alone (the taxed payment)
-  if (SECOND(name)) return { cAud2: fill(base === "ZetherTransferSecondAuditor" ? "G1[]" : "G1", `${name}.cAud2`, td.types) };
+  if (SECOND(name))
+    return { cAud2: fill(base === "ZetherTransferSecondAuditor" ? "G1[]" : "G1", `${name}.cAud2`, td.types) };
   if (base === "RollOverSigned" || base === "SetRollOverMode") return { ownerSig: OWNER_SIG };
   if (base === "PayeeFee") {
     return {
@@ -853,4 +854,7 @@ const note =
   "calldata and not signed (the proof binds them): one per leg of the transfer, the payee's of the taxed payment. The relayer and the fee " +
   "recipient are unbound, 0 in the message; `unbound` is the row sent with both non-zero, under the same digest and signature. Field " +
   "values not set by the generator are fillers, not valid proofs or ciphertexts.";
-writeFileSync(join(OUT, "typed_ops_second_auditor.json"), JSON.stringify({ ...out, note, ops: second }, null, 2) + "\n");
+writeFileSync(
+  join(OUT, "typed_ops_second_auditor.json"),
+  JSON.stringify({ ...out, note, ops: second }, null, 2) + "\n",
+);
