@@ -377,6 +377,48 @@ never the SDK's clock (`a_transfer_ends_on_its_expiry_ledger_not_on_the_clock`, 
 
 ## 6. Confidential tokens
 
+<a id="gas-bytes-kept"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, nothing built,
+UNAUDITED): a row whose bytes are kept in state.** One rule for every base row with a per-byte part whose input is
+written to state. `storeMessage`'s envelope is the only such row today. A saved record's body is not one: the pins
+show no state part that moves with it (a token's `mtxPay` saved with a body of 0, 256 and 1,024 B: 489,600 state each
+time; the mandate wallet's, 685,440 each time), and its 9 to 10 gas a byte is regular alone, so the body rows stay as
+they are, with no regular part and no measured range.
+
+1. **The per-byte part holds its two parts apart**, as a counted row's `per_item` does: `gas`, whole gas a byte, and
+   `regular`, the regular part of it (EIP-8037). Such a row carries its own `regular` figure too; a row with one and
+   a per-byte part without one, or the other way round, is refused at the parse by the pairing's name
+   (`GasItemUnpaired`), as a count's is. The generator (`gas/generate.py`) refuses the same before it writes. **It
+   also checks, from the pins, that a row without a state part has none:** where a per-byte part carries no regular
+   part, the state gas pinned at each of its lengths is one figure; if it moves with the length, the table is
+   refused and nothing is written, so a kept input cannot pass as a regular one.
+2. **Why apart, and not the bound raised.** A quote holds regular gas to the regular cap and the whole to the block
+   ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md)). A whole slope alone would count the state gas of the bytes
+   against the regular cap and refuse a message that fits (`GasAboveTxCap`), or, counted as state alone, pass one
+   that does not. `storeMessage` measures about 1.1 regular and 1,536.1 state a byte between its two points (rounded up a byte: 2
+   and 1,537; the whole, 1,538).
+3. **The bounds.** The regular part a byte stays within the per-byte bound of today (1,000): calldata, memory and
+   hashing never pass it. The whole figure of a part that has a regular part is held to the bound of a counted item,
+   no lower: what a state byte costs is the chain's own figure and moves with it, so no bound of ours stands for it.
+   A per-byte part without a regular part keeps today's bound on its whole figure.
+4. **The measured range.** The part names the largest length it was measured at; a longer input has no figure
+   (`GasCountUnknown`), never a line drawn past its points. The inputs a per-byte part may name gain the app call's
+   bytes argument.
+5. **The row of `storeMessage`**: kind `app_3` (PqChat's class), not fresh, the `used` rows only, as `createSession`'s.
+   From forge's pins (`test/pqchat/PqChatSdkGas.t.sol`): 46,744 regular and 674,730 state at a 64-B envelope, 52,144
+   and 8,410,410 at 5,100 B. A third pinned point at the largest envelope a client sends to a chain store comes with
+   the row, so that the range covers every message and the line is checked, not assumed. A forge pin is a computed
+   figure, old to new in the commit; it is no timing run.
+
+*Tests:* the reference table parses with the row and quotes a 64-B and a 5,100-B envelope to the pinned figures,
+regular and state each; a length above the measured one is `GasCountUnknown`; a part with one of the two figures
+alone is refused by name; a regular part of 1,001 a byte is refused (1,000 parses: the control); on a chain whose
+regular cap is 2^24, the largest message is quoted and fits (control: the same row with its whole slope given as
+regular is `GasAboveTxCap`); the generator's own tests: `storeMessage`'s row stripped of its regular part is refused;
+a body row whose pinned state gas is made to differ between two lengths is refused with nothing written (control:
+the pins as they are, 489,600 and 685,440 at every length, write the table with the body rows unchanged). *Mutants:* the whole slope counted as regular; the
+state part dropped from the sum; the range not checked; the pairing accepted one-sided; the regular bound applied to
+the whole; the generator's check of a constant state gas removed.
+
 <a id="CLI-SDK-0010"></a>**CLI-SDK-0010** — **The SDK is a reading layer under the seven requirements; a decryption failure never reaches
 a source; a verdict comes before a send** (ARCH-POS-0013 and ARCH-POS-0015 as stated; BUILT: plan T15, T16, as the two paragraphs
 below state, with their PLANNED parts; UNAUDITED). Zether and PQZ operations run their proofs
@@ -1251,7 +1293,7 @@ the fourth re-review's C-2, option (a)): all its regular on the member keys (146
 rekey carrying fewer wraps costs no more regular than one carrying all; a plain rekey (the same UAs): an admin rekey that adds a UA also indexes it (up to two new slots, 195,840 state a UA), which no pinned point covers, so such a rekey may pass the row by that much; the 50 % margin and the estimate check (B-1) carry it, nothing lands under-funded (the fifth re-review's B-1)), a wrap's state the smallest per-wrap slope
 measured (`addWraps`', 2,680,560), held to 64 member keys past the 20 measured (BUILT, `op::gas`
 `rekey_quote_takes_the_rows_regular_part`); a tree creation has no row in the gas table (pqchat-core quotes it from the chain's tree rows, `prepare_app_call_measured`, else by its estimate);
-`storeMessage` has none (its 1,538 gas a byte is above the table's per-byte bound of 1,000), and every other PqChat entry comes
+`storeMessage` has none yet (its 1,538 gas a byte is above the per-byte bound of 1,000; [its row and the rule for bytes kept in state](#gas-bytes-kept) are SPECIFIED), and every other PqChat entry comes
 with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-0021](pqchat-core.md#CLI-PQC-0021)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3;
