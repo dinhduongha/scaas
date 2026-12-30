@@ -287,7 +287,13 @@ TASKS["P1"] += [
     ),
     (
         "the-arena-bound-under-the-need",
-        [("pqz-core/pqzl/src/pqz_rel.c", "b = 7600 * m1 * m1", "b = 5600 * m1 * m1")],
+        [("pqz-core/pqzl/src/pqz_rel.c", "b = 7750 * m1 * m1", "b = 5600 * m1 * m1")],
+        pl(FORMS, "c"),
+        "of the arena, computed",
+    ),
+    (
+        "the-arena-bound-without-its-5-percent",
+        [("pqz-core/pqzl/src/pqz_rel.c", "return b + b / 20;", "return b;")],
         pl(FORMS, "c"),
         "of the arena, computed",
     ),
@@ -539,7 +545,7 @@ TASKS["P5"] = [
             )
         ],
         ffi("tax_second_auditor_check"),
-        "O_a junk",
+        "the copy of the tax leg",
     ),
     (
         "the-state-copy-left-out-of-c-check",
@@ -557,7 +563,7 @@ TASKS["P5"] = [
         "c-own-opening-not-compared-taxed",
         [(TAX, "            d.filter(|_| opening)", "            d.filter(|_| opening || true)")],
         ffi("tax_second_auditor_check"),
-        "O_c under other coins",
+        "O_c junk",
     ),
     (
         "built-kek-label",
@@ -641,6 +647,12 @@ TASKS["P5"] += [
         "SPLIT-AUD2 U1",
     ),
 ]
+
+# what a fresh CI runner lacks (runs/mutants_lib.py --prepare, .github/workflows/mutants.yml installs the core group alone):
+# test_gen_set.py runs make.sh over the LaZer and estimator checkouts' pins; its docker and capped are stubs
+PREPARE = {
+    t: "scripts/vendor.sh install kat research" for t, ms in TASKS.items() if any("test_gen_set.py" in m[2] for m in ms)
+}
 
 if __name__ == "__main__":
     task = os.environ.get("AUD2_TASK", "")

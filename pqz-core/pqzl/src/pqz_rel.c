@@ -1801,19 +1801,23 @@ witness (txst_t *T, const rel_t *R, const uint8_t *wit, size_t wit_len, polyvec_
 }
 
 /* The quadratic systems LaZer holds have about (2 m1)^2 / 2 polynomials each, of which a part grows with the lines of A
-   (K a block): a m1^2 + b m1 K + c, fitted to the peaks of op 18 at n2048-kmax1024, of ops 18 and 19 at n2560-kmax16384 and
-   of R_TXM16 (runs/2026-12-29-second-auditor-pqz-arena.txt), and 5 % over it: the fit alone is 1.3 % under the peak of
-   n2048-kmax1024's aud2t011, with the 5 % it is 3.6 % over it, and too small an arena stops the process. tests/aud2.rs holds every prove of the C
-   core to it. wasm32's structures are smaller: 0.77 of the native peak for R_TXM M = 2 at three sets, so 0.8 of the fit without the
-   5 % has its margin, and with them its 512 MiB would refuse forms that fit. */
+   (K a block): a m1^2 + b m1 K + c, over every measured peak of ops 18 and 19 (all forms at the four sets but
+   n2048-kmax1024's aud2m81), and 5 % over it: too small an arena stops the process. Figures:
+   runs/2026-12-29-second-auditor-pqz-arena.txt; the nearest peak is n2048-kmax1024's aud2t011. c_oracle.rs holds every
+   prove of the C core to the answer, those of ops 18 and 19 to 5 % under it.
+   wasm32's structures are smaller: 0.8 of the fit before the refit to op 19 (a = 7600, not 7750), without the 5 %. With
+   a = 7750 the formula would refuse n2048-kmax1024's aud2t001 and aud2t101 in its 512 MiB. */
 uint64_t
 pqz_prove_arena_bytes (uint8_t op, const uint8_t *stmt, size_t stmt_len)
 {
   const rel_t *R = rel_of (op, stmt, stmt_len);
   if (R == NULL)
     return 0;
-  const uint64_t m1 = R->P->tbox->m1, b = 7600 * m1 * m1 + 25000 * m1 * K + ((uint64_t)16 << 20);
-  return sizeof (void *) == 4 ? b / 5 * 4 : b + b / 20;
+  const uint64_t m1 = R->P->tbox->m1, rest = 25000 * m1 * K + ((uint64_t)16 << 20);
+  if (sizeof (void *) == 4)
+    return (7600 * m1 * m1 + rest) / 5 * 4;
+  const uint64_t b = 7750 * m1 * m1 + rest;
+  return b + b / 20;
 }
 
 int
