@@ -349,7 +349,7 @@ fn second_transfer_refused() {
         ..payee(&x.bob, 1)
     }];
     let keys: Vec<_> = (0..17)
-        .map(|i| x.w.zether_key(60, 3, i).unwrap())
+        .map(|i| x.w.zether_key(60, 100 + i, 7).unwrap())
         .map(|k| (k.ua(), k.y()))
         .collect();
     let many: Vec<_> = (keys.iter())
