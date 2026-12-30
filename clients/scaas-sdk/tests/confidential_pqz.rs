@@ -3485,7 +3485,7 @@ async fn a_roll_over_on_a_token_of_its_own_key_asks_no_word() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tokens_own_key_is_not_read_from_a_discovered_node_alone() {
     for (class, want) in [
-        (scaas_rpc::Class::Discovered, "EndpointAllFailed"),
+        (scaas_rpc::Class::Discovered, "NoTrustedEndpoint"),
         (scaas_rpc::Class::Named, "Ok"),
     ] {
         let (c, mut pr) = debit_chain(true, None).await;
@@ -3497,6 +3497,7 @@ async fn a_tokens_own_key_is_not_read_from_a_discovered_node_alone() {
         };
         c.lock().unwrap().requests.clear();
         assert_eq!(code(s.confidential().pqz_balance(of).await), want);
+        // the token's mode word names the key: the balance behind it is refused by the same name, so this alone tells the two reads apart
         let asked = hx(&root())[2..].to_owned();
         let r = c.lock().unwrap().requests.clone();
         assert_eq!(r.iter().any(|r| r.contains(&asked)), want == "Ok");
