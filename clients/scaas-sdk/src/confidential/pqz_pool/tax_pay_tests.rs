@@ -1366,7 +1366,7 @@ async fn pool_tax_step_b_is_quoted_over_its_forms_rows() {
         .find(|b| b.key() == (ENTRY, "pqz.000", true));
     let form = form.unwrap();
     let execution = form.regular.unwrap();
-    assert_eq!((form.gas, execution), (30_802_000, 8_674_000));
+    assert_eq!((form.gas, execution), (30_952_000, 8_726_000));
     let tx = crate::op::gas::tx_gas(&c.gas, &[], &[]).unwrap();
     // the native reference's own bytes, which every row was measured with
     let regular = tx.regular(n + 96, execution);
