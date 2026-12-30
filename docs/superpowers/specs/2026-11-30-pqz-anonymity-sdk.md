@@ -1683,6 +1683,9 @@ balance's alike.
    that the proof of this operation will not be on the chain, that nobody can check it from chain data afterwards, and
    what the token's verifier states it keeps and for how long ([VS-0081](2026-11-30-pqz-verifier-service.md#VS-0081)),
    or that it states nothing. The same statement is shown before a shield into such a token and at its creation.
+   **The two accepted exposures** (owner 2026-12-30) are stated too: in the review of a creation of a `HASH` token
+   (the SDK's and the console's), and in the review before signing where they apply, an `msig` holder's debit and a
+   payment with a second auditor on an own-key token without the opening: an `msig` holder's own part whose tag fails, and the second auditor's reading on an own-key token without the opening, depend on a copy of the proof that the holder, the payer or the verifier kept, since the chain has none.
 6. **The SDK keeps the proof of what it landed** beside the committed row for as long as it keeps the row, and hands
    it out by its hash. The holder's signer keeps the proof of its own last debit of each account until a later debit
    of that account lands. No new store.
@@ -1692,7 +1695,9 @@ balance's alike.
 
 Tests: each operation on a `HASH` token builds an empty `proof` and lands (control: the same on a `PROOF` token with
 the proof); a failed read of the setting refuses before proving; the review carries the statement on a `HASH` token
-and not on a `PROOF` token; the fit of a pool payout under 131,072 B on a `HASH` token that is over it on a `PROOF`
+and not on a `PROOF` token; the creation's review carries the two exposures, and the signing review carries each
+only where it applies (an `msig` holder; a second auditor on an own-key token without the opening), a single key on
+an opening token as the control; the fit of a pool payout under 131,072 B on a `HASH` token that is over it on a `PROOF`
 token; the kept proof returned by its hash, and a reader refusing by name when no copy exists.
 
 ## 27. The SDK's calls, records and quotes (SPECIFIED)

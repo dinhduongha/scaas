@@ -603,7 +603,8 @@ is the built entries and the token's setting. Properties and tests only; the tas
   payout's transaction on a `HASH` token against 131,072 B, as a logged figure and no assertion on a chain's limit.
 - [ ] **P13** (L3): the review's sentence on a `HASH` token, the holder's kept proof of its last debit per account;
   no signed byte changes (the vectors show it).
-- [ ] **P14** (L4): PQP-0171's seven points with its tests.
+- [ ] **P14** (L4): PQP-0171's seven points with its tests, the two accepted exposures in the creation's review and
+  in the signing review where they apply; **C2:** the console's review of a creation shows them.
 - [ ] **N1:** the job's `proof_hash` and the two refusals (job-api, "A `HASH` token's job"); a note for operators.
 - [ ] **V1:** VS-0081's three points with its tests.
 - [ ] **X1:** the vectors' `HASH` rows, generated, read by every client; **X2:** the wizard's field and sentence, the

@@ -17,6 +17,8 @@ long; the SDK's review sentence.
 proof is 75,000 to 300,000 B of that.
 **Cost if wrong.** A verifier that signs over a hash with no valid proof behind it leaves no public evidence; the
 maximum loss is the one an `OFFCHAIN` token already states (CTR-PQZ-0027).
-**Open, the owner's.** Two readers cannot do without the proof and have no chain source on a `HASH` token: an `msig`
-holder's own part whose tag fails, and the second auditor's reader on an own-key token without the opening. Both keep
-their named refusals. Whether `HASH` is refused with an own key and no opening is not ruled.
+**Also accepted by the owner (2026-12-30).** Two readers cannot do without the proof and have no chain source on a
+`HASH` token: an `msig` holder's own part whose tag fails, and the second auditor's reader on an own-key token without
+the opening. Both depend on a kept copy and keep their named refusals. `HASH` is not refused on those tokens; the
+exposure is stated at the token's creation (the SDK's and the console's review of a creation) and in the review before
+signing where it applies.

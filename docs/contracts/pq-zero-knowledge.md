@@ -3005,9 +3005,11 @@ in contract state ([CTR-PQZ-0007](#CTR-PQZ-0007)); **only the proof leaves.**
 | the node's indexer | indexes no proof | the same |
 | anyone checking the verifier after the fact | the calldata | nothing on the chain (4, accepted by the owner) |
 
-The two rows marked cannot do without the proof are findings for the owner, not settled here: on an own-key token without
+**The two rows marked cannot do without the proof are accepted by the owner (2026-12-30).** On an own-key token without
 the opening and for an `msig` holder, a `HASH` token turns "a node may no longer serve the calldata" into "the chain never
-had it". Both keep their named states and lose no funds by themselves.
+had it"; both keep their named states. `HASH` is not refused on such a token. The exposure is stated at the token's
+creation, in the SDK's and the console's review of a creation, and in the review before signing where it applies
+(PQP-0171): on a `HASH` token an `msig` holder's own part whose tag fails, and the second auditor's reading on an own-key token without the opening, depend on a copy of the proof that the holder, the payer or the verifier kept, since the chain has none.
 
 **6. The layers.**
 
@@ -3028,7 +3030,7 @@ had it". Both keep their named states and lose no funds by themselves.
 `PRECOMPILE`, `HASH` with `LOG`, the field on another kind; `setProofStore(1)` on a `HASH` token refused, on a `PROOF` token
 accepted; every covered entry on a `HASH` token lands with an empty `proof` and writes the hash a view returns; with one
 byte of proof `PqzProofCarried()`; with a zero hash `PqzVerdictMismatch(4)`; with a hash other than the signed one
-`AuthRejected()`; an empty `proof` on a `PROOF` token refused as before; the transaction of each pool payout under
+`AuthRejected()`; a `HASH` token with an own key and no opening is created and lands (no refusal of that pair); an empty `proof` on a `PROOF` token refused as before; the transaction of each pool payout under
 131,072 B at the three pool sets; the layout and the `TokenConfig` pins old → new; no typehash moved.
 
 <a id="CTR-PQZ-0030"></a>**CTR-PQZ-0030** — **Keys in `OFFCHAIN` mode** (owner 2026-11-06, spec 3f AV-6; per version, 3g KV-12). Every key read of

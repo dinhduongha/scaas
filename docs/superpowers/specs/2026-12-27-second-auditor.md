@@ -1657,7 +1657,7 @@ everywhere.
 
 | Way | What it is | What it changes | What the user pays or loses | Status |
 |---|---|---|---|---|
-| W1, outputs written ahead | the output's blobs (the `u`s, the copies, the openings) go to state in a transaction of their own; the landing names them by hash, bound into the statement it already checks | a new declared entry, the record of a written output, the read of a blob, the relayer's fee for the first transaction; the written output must be unusable by anyone else's landing. It moves 1,530 state gas and 64 regular gas a byte out of the landing | one more transaction and block, about 2 to 3 M regular more in all; bytes written and never landed are lost gas, not lost funds | **OPEN, the owner's; proposal: not now.** Not designed here. Its cost if it comes later: contracts are not upgraded, so a token deployed before it is built never has it, and a form that only W1 would fit stays refused on that token on such a chain |
+| W1, outputs written ahead | the output's blobs (the `u`s, the copies, the openings) go to state in a transaction of their own; the landing names them by hash, bound into the statement it already checks | a new declared entry, the record of a written output, the read of a blob, the relayer's fee for the first transaction; the written output must be unusable by anyone else's landing. It moves 1,530 state gas and 64 regular gas a byte out of the landing | one more transaction and block, about 2 to 3 M regular more in all; bytes written and never landed are lost gas, not lost funds | **not now** (owner 2026-12-30, after weighing higher block limits): a transaction is not split, and W1 is not built or designed. Its cost: contracts are not upgraded, so a token deployed meanwhile never has it, and a form that only W1 would fit stays refused on that token on such a chain |
 | W2, a public relayer fee in place of the hidden fee leg | step A's public fee for a pool, the envelope's fee from the public balance for a balance form; both exist today | no contract change | the fee is visible | **the first way** (owner 2026-12-30): where the form with a hidden fee is over a chain's limit and the public-fee form fits, the SDK proposes the public-fee form by name and never switches by itself ([SAU-0070](#fee-fit)) |
 | W3, two payments of fewer payees | a transfer split in two | no contract change | two proofs, two fees; the payees see no difference; a taxed payment cannot be split this way | studied; a caller's choice today |
 | W4, `u` packed in calldata on the balance forms | 5,632, 5,184, 4,480 or 3,520 B less a group at the four sets; the contract unpacks before the statement | the entry's encoding, and with it every client's bytes; no state saved | nothing | studied |
@@ -1685,7 +1685,7 @@ W2 and W3 need no contract work. They do not cover: the pool's taxed payout at `
 with both auditors; an opening token at 60 M (`n2304-kmax4096` with both, the two larger sets, step B); the pool at
 `n2560-kmax16384` on an opening token with both auditors. A form that no way taken covers is refused by name at
 run time, before anything is drawn or signed ([SAU-0070](#SAU-0070)). **Ruled (owner 2026-12-30):** W5 is a setting of an `OFFCHAIN` PQZ token;
-W2 is the first way for a form that does not fit. **Open, the owner's:** W1, proposal: not now. W3 and W4 stay as studied.
+W2 is the first way for a form that does not fit; W1 is not built now. W3 and W4 stay as studied.
 
 ## 9. The layers — SPECIFIED
 
@@ -1775,7 +1775,9 @@ public-fee form built only on the second request (control: the same payment on a
 shape does not move. They are written once, with that rule, since none is written yet. C's reader on an own-key token
 without the opening has then no chain source for the proof ([§6](#6-cs-reader-arch-pos-0013-and-what-c-may-conclude--specified)):
 the payer or spender, else the verifier's kept item by the hash in state, else `ProofUnavailable`; the SDK tells the
-payer before it proves, as SAU-0040 has it, and on such a token says that the chain will not hold the proof. Zether is
+payer before it proves, as SAU-0040 has it, and on such a token says that the chain will not hold the proof.
+Accepted by the owner (2026-12-30): `HASH` is not refused on such a token; the exposure is stated at the token's
+creation and in the review before signing (CTR-PQZ-0082 point 5, PQP-0171). Zether is
 not concerned. Tests: each entry with C on a `HASH` token lands with an empty `proof` (control: a `PROOF` token);
 C's reader refuses `ProofUnavailable` when no copy is found and reads when the kept item's hash equals state's.
 
