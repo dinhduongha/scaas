@@ -4,6 +4,7 @@
 //! judged by the handoff, the token's state in the pages of a scan and the two terms the depositor confirmed; the proof by `scaas-ua`,
 //! over the statement rebuilt from the operation and the stored leaf. The depositor signs at `submit`, once it saw the review.
 //! UNAUDITED.
+use super::auth::verdict;
 use super::availability::Fit;
 use super::door::{bytes, set, Handle, Pool, Tier, W};
 use super::gas::Entry;
@@ -14,7 +15,7 @@ use super::pages::{Reader, State};
 use super::price;
 use super::public::{finish, line, ua_key, At, Built, By, Place};
 use super::scan::{line_of, scan, spend_handle, On, PqzAnonNoteId, PqzAnonScanRequest};
-use super::spend::{modes_of, origin, prove, reader, units, verdict, word};
+use super::spend::{modes_of, origin, prove, reader, units, word};
 use super::tip::Tip;
 use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
@@ -417,10 +418,13 @@ const HIDDEN_CHANGE: &str =
 struct Exit<'a> {
     f: Front<'a>,
     key: KeyRef,
-    kind: u16,
+    /// the depositor, the key's own UA and kind
+    by: (W, u16),
     reads: crate::op::Reads,
     op: Value,
     out: Value,
+    /// what the proof is of: the proving call's own, or rebuilt here from the stored leaf; never a handed one
+    stmt: Value,
     proof: Value,
     /// the note's value
     value: u64,
@@ -501,23 +505,33 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
     }
     let until = super::withdraw::units(&x.op, "validUntilBlock")?;
     let empty = json!({"keyData": "0x", "signature": "0x", "members": []});
+    let args = json!({"r": x.op, "out": x.out, "proof": x.proof, "poolAuth": empty, "pqzVerdict": no_verdict()});
+    // its own `poolAuth` authenticates the request and each renewal (VS-0003): no other party signs one
+    let entry = Entry::Ragequit { hidden };
+    let built = json!({"stmt": x.stmt, "proof": x.proof});
+    let verdict = verdict(
+        (&x.f.at, &x.f.t),
+        (entry.name(), &args),
+        &built,
+        (&x.by.0, None),
+    )?;
     let p = finish(Built {
         at: &x.f.at,
         name: "PqzPoolRagequit",
         class: Class::Ragequit,
-        args: json!({"r": x.op, "out": x.out, "proof": x.proof, "poolAuth": empty, "pqzVerdict": no_verdict()}),
+        args,
         message: json!({"op": x.op, "proofHash": hex(&proof_hash)}),
         signer: x.key,
-        kind: x.kind,
+        kind: x.by.1,
         reads: x.reads,
         review,
         ends: ends(&x.op)?,
         until,
         from: x.f.from,
-        entry: Entry::Ragequit { hidden },
+        entry,
         modes: modes_of(&x.f.t),
         place: Place::default(),
-        verdict: verdict(&x.f.t)?,
+        verdict,
     })?;
     let kept = p.t.signs.set((call, bytes(&body)?)).is_ok();
     kept.then_some(p).ok_or(SdkError::Internal)
@@ -569,8 +583,9 @@ async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, S
     exit(Exit {
         f,
         key: r.key,
-        kind,
+        by: (ua, kind),
         reads,
+        stmt: of("stmt")?,
         op: of("op")?,
         out: Some(of("out")?)
             .filter(|o| !o.is_null())
@@ -664,19 +679,20 @@ async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Pre
             proof: &proof,
         };
         match check_ragequit_handoff(&a) {
-            Ok(_) => Ok(()),
+            Ok(stmt) => Ok(stmt),
             // the handoff's fault; a verifier that could not run says nothing of it
             Err(Error::Argument) => Err(SdkError::HandoffMismatch),
             Err(e) => Err(e.into()),
         }
     });
-    checked.await?;
+    let stmt = hex(&checked.await?).into();
     drop(w);
     exit(Exit {
         f,
         key: r.key,
-        kind,
+        by: (ua, kind),
         reads,
+        stmt,
         op: handoff.op,
         out: no_output(),
         proof: handoff.proof.into(),
