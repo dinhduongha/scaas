@@ -63,10 +63,17 @@ abstract contract PqzPoolOffchainCases is PqzPoolTwoStepBase {
 
     bytes32 internal vOff;
 
+    /// `L`'s `pqzProofCarry` (CTR-PQZ-0082): `PROOF`
+    function _carryOfL() internal pure virtual returns (uint8) {
+        return 0;
+    }
+
     function setUp() public virtual override {
         super.setUp();
         vOff = _verifierUA();
+        pCarry = _carryOfL();
         L = _make(V(4, true, 0, ALL, false, true, true));
+        pCarry = 0;
         assertEq(IPqzToken(L).pqzVerifyConfig().verifier, vOff, "the verifier");
         // the history, through the fixture's helpers (the registry answering their verdicts)
         (uint64 d0, uint32 i0) = (_depositCount(L), uint32(IPqzPool(L).poolNextIndex()));

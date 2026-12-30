@@ -12,20 +12,22 @@ import {PqzPoolOffchainEoaTest} from "./PqzPoolOffchain.t.sol";
 /// proof on such a token, and every entry here with the proof left out. The verifier's signature is real ECDSA; the depositor's
 /// `poolAuth` is bound to its digest by a registry mock. UNAUDITED.
 contract PqzPoolProofCarryTest is PqzPoolOffchainEoaTest {
+    function _carryOfL() internal pure override returns (uint8) {
+        return PqzCore.HASH;
+    }
+
     function setUp() public override {
-        pCarry = PqzCore.HASH;
         super.setUp();
         assertEq(NormalPqzToken(L).pqzProofCarry(), PqzCore.HASH, "control");
     }
 
     /// Every entry lands with the proof or without it and keeps the same hash; one byte of a carried proof changed, or a verdict
-    /// that names no hash, is `PqzVerdictMismatch(4)` (the former on a ragequit: `AuthRejected`).
+    /// that names no hash, is `PqzVerdictMismatch(4)`.
     function test_proofHash_everyEntry() public override {
         for (uint8 e; e < 6; ++e) {
             bytes memory st = _st(e);
             IPqzToken.PqzSignedVerdict memory sv = _pool(L, st);
-            // the ragequit's holder signs the hash too, and that is asked first
-            vm.expectRevert(e == RAGEQUIT ? abi.encodeWithSelector(IPqzToken.AuthRejected.selector) : _mismatch(4));
+            vm.expectRevert(_mismatch(4)); // the holder of the ragequit signed `OTHER_PROOF`'s hash too
             this.sendExt(e, OTHER_PROOF, sv);
             sv = _zeroHash(st);
             vm.expectRevert(_mismatch(4));
