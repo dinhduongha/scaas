@@ -17,22 +17,22 @@ using Nethermind.Pqz;
 // --pool-rows op:id:stmtLen,...: only those pool rows (id a hex prefix of 8+ digits, each naming one key; owner 2026-12-13,
 // a re-measure); no poolSelftestGas is written then. p95 columns are information only: t_row and gas stay p99.
 // --no-pq: a priced --ops run without the PQ verify rows (no <label>-pq.json, no mldsa*Gas): the taxed rows' short window.
-// Pool rows (L1 plan Task 29, PQP-0053): with no --ops or an --ops naming a pool op (8 .. 12, 14, 17, or the pool self-test
+// Pool rows (L1 plan Task 29, PQP-0053): with no --ops or an --ops naming a pool op (8 .. 12, 14, 17, 20 .. 22, or the pool self-test
 // 15), one row per row of the library's pool table (pqz_pool_rows), timed on every proved variant of corpus-pool.jsonl
-// sharing its (op, id, stmtLen) (an op 17 row without one: fresh.jsonl's proof of it), or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
+// sharing its (op, id, stmtLen) (a pool row without one: fresh.jsonl's proof of it), or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
 // process' peak resident memory over the row's calls (the absolute VmHWM after /proc/self/clear_refs 5, review U-2) and
 // the row's figure from pool-ceilings.json (controller call 14); poolSelftestGas = the smallest pool row's gas
 // (controller call 39). Op 13 (PQP-0054, the Merkle hash plan's Task 11) belongs to the pool group: a selection naming a
-// pool op (8 .. 12, 14, 15, 17) and not op 13, or op 13 and no pool op, prints its missing group and writes nothing, decided
+// pool op (8 .. 12, 14, 15, 17, 20 .. 22) and not op 13, or op 13 and no pool op, prints its missing group and writes nothing, decided
 // before any clock read or file write; a priced run times op 13's valid shapes per mode and matrix through the plugin's
 // call (the APPEND price the larger p99 of its 32- and 31-set-bit inputs) and its refusals apart as controls
 // (controller call 4), and writes the four prices beside the pool rows; poolSelftestGas never takes one of them.
 //   --pool <corpus-pool.jsonl> --ceilings <pool-ceilings.json>   default: beside the corpus
-//   --dry   every input of the selected ops answered once against its expected answer: ops 0 .. 7 and 16 every corpus.jsonl
+//   --dry   every input of the selected ops answered once against its expected answer: ops 0 .. 7, 16, 18 and 19 every corpus.jsonl
 //           input (its row by key, or "no row": op 0, the op 6 self-test) and every fresh proof; the pool inputs
 //           decoded and verified once, op 13's four mode and matrix cases answered (every output's bytes and length) and
 //           op 15's digest checked; no clock read (no ecMul, no timing), no price written;
-//           rc 1 on any wrong answer or an op 1 .. 7 or 16 selection without a row
+//           rc 1 on any wrong answer or an op 1 .. 7, 16, 18 or 19 selection without a row
 // PQ verify (fndsa-precompile FP-10, FP-13 (h); the Merkle hash plan's Task 11a): Falcon's timed rows of verify.json and
 // the ML-DSA rows of mldsa-rows.json (PqVerify.cs), each answered once against its exact word before any clock read in a
 // full run, every priced run and a --pq pass; a wrong word: rc 1, no schedule, no pass output. A priced run writes
@@ -82,7 +82,7 @@ static class Cal
         if (ops is null) return null;
         bool pool = ops.Any(o => PqzSchedule.IsPoolOp(o) || o == 15), merkle = ops.Contains(PqzSchedule.OpPoolMerkleHash);
         if (pool && !merkle) return $"--ops {string.Join(",", ops.Order())}: pool ops without op 13 (the Merkle hash prices belong to the complete pool set, PQP-0054); add 13";
-        if (merkle && !pool) return $"--ops {string.Join(",", ops.Order())}: op 13 without a pool op (8 .. 12, 14, 15, 17; PQP-0054); add the pool ops";
+        if (merkle && !pool) return $"--ops {string.Join(",", ops.Order())}: op 13 without a pool op (8 .. 12, 14, 15, 17, 20 .. 22; PQP-0054); add the pool ops";
         return null;
     }
 
@@ -96,8 +96,8 @@ static class Cal
     internal static long? SelftestGas(JsonArray rows) =>
         rows.Where(r => (int)r!["op"]! <= PqzSchedule.OpMulti).Min(r => (long?)(long)r!["gas"]!);
 
-    /// <summary>The ops of corpus.jsonl's rows: 0 .. 7 and the taxed payment 16.</summary>
-    static bool IsOrdinary(int op) => op is (>= 0 and <= 7) or 16;
+    /// <summary>The ops of corpus.jsonl's rows: 0 .. 7, the taxed payment 16 and the payments with the second auditor, 18 and 19.</summary>
+    static bool IsOrdinary(int op) => op is (>= 0 and <= 7) or 16 or 18 or 19;
 
     static void W(string s)
     {
@@ -179,7 +179,7 @@ static class Cal
         string Opt(string name, string def) => Array.IndexOf(a, name) is var i and >= 0 ? a[i + 1] : def;
         string dataDir = Path.GetDirectoryName(Path.GetFullPath(corpusPath))!;
         string poolPath = Opt("--pool", Path.Combine(dataDir, "corpus-pool.jsonl")), ceilPath = Opt("--ceilings", Path.Combine(dataDir, "pool-ceilings.json"));
-        // the pool group: the proof ops 8 .. 12 and 14, the Merkle hash 13 and the pool self-test 15 (complete: above)
+        // the pool group: the proof ops 8 .. 12, 14, 17 and 20 .. 22, the Merkle hash 13 and the pool self-test 15 (complete: above)
         bool poolOps = PoolGroup(ops, PqzSetIds.PoolIdMds != "");
         // fndsa-precompile FP-10, FP-13 (h): the Falcon and ML-DSA rows (a full run, every priced run, a --pq pass), each
         // answered once against its word before anything is timed or written: a wrong word (an all-zero backend, say)
@@ -477,7 +477,7 @@ static class Cal
         }
         int rows = groups.Count(g => g.Key.Item1 >= 0);
         bool wantRow = ops is null || ops.Any(o => o != 0 && o != 6 && IsOrdinary(o));
-        w($"ops 0 .. 7, 16 dry: {rows} rows of {keys.Count}, {ins.Count} inputs, {wrong} wrong{(wantRow && keys.Count == 0 ? "; NO ROW for ops 1 .. 7, 16" : "")}");
+        w($"ops 0 .. 7, 16, 18, 19 dry: {rows} rows of {keys.Count}, {ins.Count} inputs, {wrong} wrong{(wantRow && keys.Count == 0 ? "; NO ROW for ops 1 .. 7, 16, 18, 19" : "")}");
         return wrong > 0 || rows != keys.Count || (wantRow && keys.Count == 0) ? 1 : 0;
     }
 

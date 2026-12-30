@@ -9,8 +9,9 @@
 --pool (L1 plan Task 29): the set's pool inputs from smartcontracts/vectors/pqz-pool/<set>/ (none: an error), apart from
 the main corpus (whose consumers build their schedule from its honest rows and hold no pool row). One JSON object per
 line as below, id = the pool id (0x hex), form = "<relation> <flags> <matrix>", and dearest (item 12's dearest variant
-of its op and matrix): honest = stmts.json's proved rows (expect "1"); negative = negatives.json's rows through their
-edits, each checked against its inputBytes / inputSha3; forced = forced.json; cheat = cheat.json (where present); the
+of its op and matrix): honest = stmts.json's proved rows (expect "1"), and stmts-aud2.json's (ops 20 to 22, the second auditor's; SAU-0025); split = the proved rows of its
+opening-only tags, never the precompile's (SAU-0028; expect "0"); negative = negatives.json's and negatives-aud2.json's rows through their
+edits, each checked against its inputBytes / inputSha3; forced = forced.json; cheat = cheat.json and cheat-aud2.json (where present); the
 three expect "0"; merkle = op 13's calibration inputs (PQP-0054 "The corpus"; the Merkle hash plan's Task 11) from
 merkle-op.json, per matrix the valid APPEND inputs at an index with 32 set bits (2,144 B in, 64 B out) and with 31 (2,080
 B in, 128 B out) and the valid PATH inputs (2,144 B in, 2,048 B out), form "<mode> <shape> <matrix>", expect the
@@ -24,7 +25,7 @@ vectors smartcontracts/vectors/pqz/<set>/ (n2048-kmax1024: smartcontracts/vector
 One JSON object per line: kind (honest | flip | negative | fee0 | split | selftest), name, id (pqzl | pqzh | -), form, op,
 stmt_len, input (hex), expect ("1", "0", "revert", or the 32-byte self-test hash in hex). The honest inputs are the
 proof_<id>.json rows (op 7 rows keyed by their case, form TRANSFER-MULTI); flip = the honest input with negative.json's "proof middle byte bit 3 flipped" edit (decodes,
-fails in the verifier); negative = every negative.json row through pqz_kat.apply_edits; fee0 = fee0.json's statements
+fails in the verifier); negative = every negative.json and negative_aud2.json row through pqz_kat.apply_edits; fee0 = fee0.json's statements
 under each id; selftest = selftest.json's input and hash. Nothing here is computed afresh: the edits and expectations
 are the vectors' own."""
 
@@ -74,15 +75,18 @@ def pool_rows():
             }
         )
 
-    for r in load("stmts.json")["rows"]:
+    for r in load("stmts.json")["rows"] + load("stmts-aud2.json")["rows"]:
         if not r.get("proofFile"):
             continue
         key = f"{r['relation']} {r['flags']} {r['matrix']}"
-        pos[key] = (r["op"], h(r["stmt"]), h(load(r["proofFile"])["proof"]), r["psid"])
-        add("honest", key, r["psid"], key, K.precompile_input(*pos[key][:3]), "1", r["dearest"])
-    for r in load("negatives.json")["rows"]:
-        key = f"{r['relation']} {r['flags']} {r['matrix']}"
-        op, s, p, idn = pos[key]
+        pos[key] = pos[r["proofFile"]] = (r["op"], h(r["stmt"]), h(load(r["proofFile"])["proof"]), r["psid"], key)
+        # an opening-only tag of op 22 is never the precompile's (SAU-0028): no honest input of it, so no row to price
+        kind, e = ("split", "0") if r.get("openingOnly") else ("honest", "1")
+        add(kind, key, r["psid"], key, K.precompile_input(*pos[key][:3]), e, r["dearest"])
+    for r in load("negatives.json")["rows"] + load("negatives-aud2.json")["rows"]:
+        op, s, p, idn, key = pos[
+            r["proofFile"] if "relation" not in r else f"{r['relation']} {r['flags']} {r['matrix']}"
+        ]
         s, p = bytearray(s), bytearray(p)
         for e in r["edits"]:
             ((k, v),) = e.items()
@@ -124,6 +128,17 @@ def pool_rows():
                 "0x" + st[32:64].hex(),
                 r["cheat"],
                 K.precompile_input(r["op"], st, h(load(r["proofFile"])["proof"])),
+                "0",
+            )
+    if os.path.isfile(os.path.join(d, "cheat-aud2.json")):
+        for r in load("cheat-aud2.json")["rows"]:
+            st = h(r["stmt"])
+            add(
+                "cheat",
+                r["name"],
+                "0x" + st[32:64].hex(),
+                r["name"],
+                K.precompile_input(r["op"], st, h(r["proof"])),
                 "0",
             )
     for r in load("merkle-op.json")["rows"]:
@@ -243,6 +258,21 @@ def main(out):
             K.apply_edits(r, {}, tp, tb[r["case"]]),
             r["expect"],
         )
+    # ops 18 and 19 and C's disclosure (op 5) under the second auditor's id (SAU-0020 to SAU-0027): as op 16, the forms of the
+    # split id "split" (no row); negative_aud2.json's rows through their edits
+    f = K.load(VEC, K.pqz_aud2.PROOFS)
+    pay = {r["case"]: r for r in f["rows"] + f["disclosures"]}
+    b2 = {c: (r["op"], bytes.fromhex(r["stmt"]), bytes.fromhex(r["proof"])) for c, r in pay.items()}
+    p2 = {c: b[2] for c, b in b2.items()}
+    form = {18: "TRANSFER-AUD2", 19: "TRANSFER-TAX-AUD2", 5: "DISCLOSE-AUDITOR2"}
+    for c, r in pay.items():
+        kind, e = ("honest", "1") if r["precompile"] else ("split", "0")
+        add(kind, f"{c} {r['id']}", r["id"], form[r["op"]], K.precompile_input(*b2[c]), e)
+    for r in K.load(VEC, K.pqz_aud2.NEGATIVE)["rows"]:
+        own = pay[r["case"]]
+        flip = r["name"].endswith("proof middle byte bit 3 flipped") and own["precompile"]
+        inp = K.apply_edits(r, {}, p2, b2[r["case"]])
+        add("flip" if flip else "negative", r["name"], own["id"], form[own["op"]], inp, r["expect"])
     st = K.load(VEC, "selftest.json")
     add("selftest", "OP_SELFTEST", "-", "SELFTEST", bytes.fromhex(st["input"]), st["hash"])
     with open(out, "w") as f:
