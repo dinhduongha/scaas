@@ -3,6 +3,7 @@
 //! the seed and the chain's words of the last whole scan, so after a crash or on a new install nothing kept is needed; prepared again at
 //! each call of the app until it landed, never by a loop here. Nobody signs it and it pays no relayer: whoever has its bytes may land it
 //! (PQP-0025). PQZ != Zether. UNAUDITED.
+use super::auth::verdict;
 use super::deposit::STEP_TWO;
 use super::door::Tier;
 use super::gas::Entry;
@@ -23,7 +24,7 @@ use alloy::primitives::Address;
 use scaas_rpc::pool::BlockChoice;
 use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz_pool::PqzPoolHandles;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::sync::Arc;
 
 /// Where an own hidden deposit's step 2 stands, at the app's call.
@@ -59,10 +60,12 @@ fn step_two_of(p: &PoolRow, no: u64) -> bool {
     matches!(p.ends, Ends::StepTwo { deposit_no, .. } if deposit_no == no)
 }
 
-/// The live step 2 of the deposit `no`. One whose last block passed lands no more, followed or not.
+/// The live step 2 of the deposit `no`. One whose last block passed, or whose statement the token no longer builds, lands no more,
+/// followed or not.
 fn out(rows: &[Row], on: &On<'_>, no: u64, block: u64) -> Option<String> {
     let live = |(x, p): &(&Row, &PoolRow)| {
-        x.may_land() && p.until.is_none_or(|u| block <= u) && step_two_of(p, no)
+        let lands = x.may_land() && crate::op::submit::moved(x).is_none();
+        lands && p.until.is_none_or(|u| block <= u) && step_two_of(p, no)
     };
     own(rows, on).find(live).map(|(x, _)| x.op.clone())
 }
@@ -154,6 +157,9 @@ async fn complete(
     let last = last.await?.value;
     let rows = crate::op::state::rows(sdk).await?;
     let op = out(&rows, &on, no, last);
+    if let Some(op) = op.as_ref().filter(|_| !early) {
+        crate::op::submit::renew(sdk, op, last).await?;
+    }
     if early || op.is_some() {
         return Ok(PqzAnonStepTwo::Waits { op });
     }
@@ -187,7 +193,7 @@ async fn complete(
     let built = sdk
         .heavy(move || {
             let keys = PqzPoolHandles {
-                pqz: Some((&key).into()),
+                pqz: Some(key.key()),
                 ..PqzPoolHandles::default()
             };
             own.call("poolDepositComplete", &body, &keys)
@@ -208,11 +214,20 @@ async fn complete(
             "this account sends it: the chain shows it beside that deposit, and so its depositor, for good",
         ));
     }
+    let args = json!({"n": note_in.clone(), "proof": of("proof")?, "pqzVerdict": no_verdict()});
+    // the step has no signer of its own: the depositor's request asks its verdict (VS-0003)
+    let ua = on.who.ua;
+    let verdict = verdict(
+        (&at, &t),
+        (STEP_TWO, &args),
+        &built,
+        (&ua, Some(super::auth::By::Key(req.clone()))),
+    )?;
     let prepared = finish(Built {
         at: &at,
         name: "PqzPoolNoteIn",
         class: Class::StepTwo,
-        args: json!({"n": note_in.clone(), "proof": of("proof")?, "pqzVerdict": no_verdict()}),
+        args,
         message: note_in,
         signer,
         kind: NATIVE_EVM,
@@ -227,24 +242,10 @@ async fn complete(
         entry: Entry::DepositComplete,
         modes: t.modes(false),
         place: place(&rows, &on, no, &commitment),
-        verdict: verdict(&t, &built)?,
+        verdict,
     })?;
     let prepared = reviewed(sdk, prepared).await?;
     Ok(PqzAnonStepTwo::Ready { prepared })
-}
-
-/// Whether this build makes the step 2 of an `OFFCHAIN` token ([`verdict`]). Until it does no step 1 of one is made
-/// ([`super::availability::Fit::step_two`]): its value would stay in the sink.
-pub(super) const OFFCHAIN: bool = false;
-
-/// The verifier's request of an `OFFCHAIN` token's step 2.
-// ponytail: not built before the shared row of `op/state.rs` is the final one: the request's signature is the depositor's own and is
-// made at `submit`, and the row is Ready from its write ahead (OPL-0005), a shape the row has not yet
-fn verdict(t: &super::public::Terms, _built: &Value) -> Result<Option<Value>, SdkError> {
-    match t.offchain {
-        false => Ok(None),
-        true => Err(SdkError::VerdictRefused),
-    }
 }
 
 impl Confidential {
@@ -258,6 +259,11 @@ impl Confidential {
     /// the entry, or from the user's own `own_account` once `own_link` names it (PQP-0093 "The own account"; `ConfirmationMissing`:
     /// nothing read), a choice of this call alone; `SubmitPathNone`, nothing proved: no gateway lists it and no account is named. The
     /// deposit loses nothing by a refusal: a step 2 has no deadline.
+    ///
+    /// On an `OFFCHAIN` token its verdict is asked with the depositor's signature once it is submitted (PQP-0104), so `req.signer` stays
+    /// the operation's; one that waits for its verdict goes on by [`crate::op::Op::resume`]. While an operation of this install is out, each
+    /// call asks the gateways it was posted to for its job, and posts the same proof there again, with a new verdict, where the job waits
+    /// for one or is gone (PQP-0130).
     pub async fn pqz_anon_deposit_complete(
         &self,
         req: PqzAnonScanRequest,

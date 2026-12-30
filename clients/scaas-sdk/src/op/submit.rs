@@ -38,8 +38,11 @@ use scaas_ua::wallet::{sign_scaas, EvmTx};
 use serde_json::{json, Value};
 use std::sync::{Arc, PoisonError};
 
-/// `PreparedStale`: past its `validUntil` or its proof's last block at the chain's head, or its lane's nonce moved.
+/// `PreparedStale`: past its `validUntil` or its proof's last block at the chain's head, or its lane's nonce moved;
+/// `ConfirmationMissing`: its review does not say what its holder has to accept.
 pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> {
+    #[cfg(feature = "pqz")]
+    crate::confidential::pqz_key::told(p)?;
     let (_, _, pool) = evm(sdk, &p.chain())?;
     let (number, now) = super::head(&pool).await?;
     let last = state::last_block(p.t.kind, &p.entry(), &p.t.message)?;
@@ -1266,8 +1269,67 @@ async fn keep(sdk: &Sdk, row: &Row, read: &Row, _turn: Option<Turn<'_>>) -> Resu
     Ok(kept? == state::Held::Written)
 }
 
+/// A step 2 posted at gateways, at an app's call (PQP-0091, PQP-0130): each of them is asked for its job, and the same entry goes there
+/// again where the job waits for another verdict, or where there is none: over the same proof, the new verdict on the row before it
+/// leaves. A verdict nobody gives, or a gateway that does not answer, leaves the row as it is, the reason recorded: the next call tries
+/// again. `block`: the final one.
+#[cfg(feature = "pqz")]
+pub(crate) async fn renew(sdk: &Arc<Sdk>, op: &str, block: u64) -> Result<(), SdkError> {
+    use crate::confidential::pqz_pool::deposit::{at_door, At, Pending};
+    let mut row = state::row(sdk, op).await?;
+    if row.state != "sent" || row.path != "gateway" || row.op_json.is_null() {
+        return Ok(());
+    }
+    let until = row.last_block()?.ok_or(SdkError::Internal)?;
+    let (_, chain_id, _) = evm(sdk, &row.chain)?;
+    for source in row.posted.clone() {
+        // one that left the list, or announces another chain, is asked nothing
+        let Ok((i, c)) = pool_door::door(sdk, &row.chain, &source).await else {
+            continue;
+        };
+        let p = Pending {
+            proved: true,
+            until,
+            block,
+            moved: false,
+            offchain: row.verdict.is_some(),
+            verdict_holds: verdict_holds(sdk, &row).await?,
+            at: At::Nowhere,
+            reason: None,
+        };
+        let (was, id) = (row.op_json.clone(), row.digest.clone());
+        let verdict = async || {
+            let (mut now, mut read) = (row.clone(), row.clone());
+            let turn = ensure(sdk, &mut now, &mut read, false).await?;
+            if !keep(sdk, &now, &read, turn).await? {
+                return Err(SdkError::Argument);
+            }
+            row = now;
+            let v = row.op_json.pointer("/args/pqzVerdict").cloned();
+            v.ok_or(SdkError::Internal)
+        };
+        let of = (&was, id.as_str());
+        match at_door(&c, i, chain_id, of, &p, verdict).await {
+            Ok((_, None)) => continue,
+            Ok((_, Some(outcome))) => {
+                let (detail, refusal) = posted(&outcome);
+                row.refusal = refusal.map(|r| r.chars().take(state::REFUSAL_MAX).collect());
+                if detail != InFlight::Signed {
+                    row.detail = format!("{detail:?}");
+                }
+            }
+            Err(e) => row.refusal = Some(e.code().into()),
+        }
+        // it ended meanwhile
+        if !state::put(sdk, &row).await? {
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
 /// Of a row whose statement the token no longer builds (PQP-0100), why: it says more than the round that brought no verdict.
-fn moved(row: &Row) -> Option<String> {
+pub(crate) fn moved(row: &Row) -> Option<String> {
     let why = row.verdict.as_ref()?.pointer("/asked/moved")?;
     why.as_str().map(str::to_owned)
 }

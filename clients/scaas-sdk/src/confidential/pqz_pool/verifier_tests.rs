@@ -121,6 +121,10 @@ impl Quorum {
     }
 
     fn sign(&self, i: usize, v: &Verdict) -> Vec<u8> {
+        self.sign_on(i, &v.digest(&UID).unwrap(), &REG)
+    }
+
+    fn sign_on(&self, i: usize, digest: &W, on: &scaas_ua::Domain) -> Vec<u8> {
         let slot = Slot::Member {
             index: i as u16,
             key: &*self.keys[i],
@@ -131,14 +135,13 @@ impl Quorum {
                 .then_some(now)
         };
         let purpose = scaas_ua::purpose_tag("pqz-verdict").unwrap();
-        let digest = v.digest(&UID).unwrap();
         msig_slot_sig_current(
             &self.first,
             &read,
             &|_| None,
             &purpose,
-            &digest,
-            Some(&REG),
+            digest,
+            Some(on),
             None,
             &slot,
         )
@@ -200,6 +203,112 @@ impl Quorum {
         for i in of {
             life.parts.push((*i as u16, self.sign(*i, &life.expected)));
         }
+    }
+}
+
+/// A quorum of three `mldsa65` members, two of them enough, as the verifier of another suite's token, each member with a mailbox.
+pub(in super::super) struct Board {
+    q: Quorum,
+    on: scaas_ua::Domain,
+    pool_psid: W,
+    pub(in super::super) asked: Mutex<Vec<Value>>,
+    /// how many of its members answer
+    pub(in super::super) answer: std::sync::atomic::AtomicUsize,
+}
+
+impl Board {
+    pub(in super::super) fn new(on: scaas_ua::Domain, pool_psid: W) -> Arc<Board> {
+        Arc::new(Board {
+            q: Quorum::new(2, &[1, 1, 1], 0, 0b111),
+            on,
+            pool_psid,
+            asked: Mutex::default(),
+            answer: Default::default(),
+        })
+    }
+    pub(in super::super) fn ua(&self) -> W {
+        self.q.side.ua
+    }
+    /// What the registry answers of it.
+    pub(in super::super) fn records(&self) -> Vec<(String, String, String)> {
+        use alloy::primitives::{Bytes, B256};
+        use alloy::sol_types::SolValue;
+        let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
+        let of = |name: &str, id: &W| format!("{}{}", sel(name), &hex(id)[2..]);
+        let reg = hex(&self.on.registry);
+        let ua = self.ua();
+        let mut all = vec![(ua, MSIG, self.q.first.clone())];
+        for i in 0..self.q.keys.len() as u32 {
+            let k = self.q._w.ua_key(0x0131, i, 0).unwrap();
+            all.push((k.ua().unwrap(), 0x0131, k.key_data()));
+        }
+        let mut out: Vec<_> = all
+            .into_iter()
+            .map(|(id, kind, key)| {
+                let r = (kind, Bytes::from(key)).abi_encode_params();
+                (reg.clone(), of("registrationOf(bytes32)", &id), hex(&r))
+            })
+            .collect();
+        let on = B256::with_last_byte(0b111);
+        let st = hex(&(0u64, on, on).abi_encode());
+        out.push((reg, of("msigStateOf(bytes32)", &ua), st));
+        out
+    }
+    /// The one way to it: each member's own mailbox.
+    pub(in super::super) fn configure(self: &Arc<Board>, sdk: &Sdk) {
+        let mut lean = super::super::ask::Lean::default();
+        for (i, s) in self.q.side.verifier.signers().iter().enumerate() {
+            let own: Arc<dyn VerifyStore> = Arc::new(Mailbox(i, self.clone()));
+            lean.paths.stores.insert(s.ua, vec![("own".into(), own)]);
+        }
+        let mut l = sdk.lean.lock().unwrap();
+        l.insert("local".into(), Arc::new(lean));
+    }
+}
+
+/// The mailbox of a [`Board`]'s member.
+struct Mailbox(usize, Arc<Board>);
+
+impl VerifyStore for Mailbox {
+    fn put_request<'a>(
+        &'a self,
+        row: &'a [u8],
+        _: scaas_rpc::verify::Encoding,
+    ) -> StoreFuture<'a, ()> {
+        let row: Value = serde_json::from_slice(row).unwrap();
+        self.1.asked.lock().unwrap().push(row["request"].clone());
+        Box::pin(async { Ok(()) })
+    }
+    fn results<'a>(&'a self, writer: &'a W, id: &'a W) -> StoreFuture<'a, StoreReply> {
+        let Mailbox(i, b) = self;
+        let asked = b.asked.lock().unwrap();
+        let of = |r: &&Value| scaas_ua::facade::pqz_pool::pqz_request_id(r).unwrap() == *id;
+        let r = asked.iter().find(of);
+        let r = r.filter(|_| *i < b.answer.load(std::sync::atomic::Ordering::SeqCst));
+        let part = |r: &Value| {
+            let hash = |k: &str| {
+                let x = crate::text::unhex(r[k].as_str().unwrap()).unwrap();
+                hex(&scaas_ua::keccak256(&x))
+            };
+            let m = json!({"token": r["token"], "chainId": r["chainId"], "proofSystemId": hex(&b.pool_psid),
+                "statementHash": hash("statement"), "proofHash": hash("proof"),
+                "pqzVerifierEpoch": r["pqzVerifierEpoch"], "validUntil": r["verdictValidUntil"]});
+            let token = crate::text::unhex(r["token"].as_str().unwrap()).unwrap();
+            let token: [u8; 20] = token.try_into().unwrap();
+            let (chain, uid) = (b.on.chain_id, &b.on.chain_uid);
+            let d = scaas_ua::wallet::pqz_verdict_typed_data(&token, chain, uid, &m);
+            let sig = b.q.sign_on(*i, &d.unwrap().digest().unwrap(), &b.on);
+            let rows = lean()["answers"].as_array().unwrap().clone();
+            let mut v: Value = serde_json::from_str(rows[2]["text"].as_str().unwrap()).unwrap();
+            (v["requestId"], v["writer"], v["pqzVerdict"]) =
+                (hex(id).into(), hex(writer).into(), m);
+            v["part"]["index"] = (*i).into();
+            v["part"]["sig"] = hex(&sig).into();
+            json!({"v": 1, "requestId": v["requestId"], "writer": v["writer"], "expiresAt": "1800090000", "result": v})
+        };
+        let list: Vec<Value> = r.map(part).into_iter().collect();
+        let body = json!(list).to_string().into_bytes();
+        Box::pin(async { Ok(scaas_rpc::verify::whole(body)) })
     }
 }
 

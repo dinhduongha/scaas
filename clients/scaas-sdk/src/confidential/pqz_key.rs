@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The holder's PQZ key of the class a token reads (PQP-0143 point 7; CTR-PQZ-0037, PQP-0142): the registry's key on a `PRECOMPILE`
+//! token, the key of the token's own scope on an `OFFCHAIN` one of its own key. The token's words choose it, never the caller; what the
+//! chain holds for the holder is compared by whoever read it (`LegKeyMismatch`). Under a key that the token's verifier can recover, an
+//! operation that decrypts takes the holder's acceptance with its own request, and its review says so. UNAUDITED.
+use super::pqz::holder_ua;
+use super::pqz_pool::keys::KeySpace;
+use super::words::W;
+use crate::op::{field, KeyRef, Prepared, ReviewField, Source};
+use crate::text::{hex, unhex};
+use crate::vault::OpenSeed;
+use crate::{Sdk, SdkError};
+use scaas_ua::facade::pqz::{AcceptTokenKeyExposure, PqzHolderKey, PqzKey, PqzTokenKey};
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+/// The holder's acceptance of the exposure of its key of one token, `token` on the chain `chain_uid`, given with each request that
+/// decrypts under that key: a token of its own key without the opening. That token's verifier can recover the key, and whoever holds it
+/// reads every amount of the holder in that token. The caller's statement that the holder was shown this and agreed; the SDK keeps none,
+/// takes none of another token or chain, and makes none for the holder.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct AcceptPqzTokenKeyExposure {
+    /// `0x` + 64 hex
+    pub chain_uid: String,
+    /// `0x` + 40 hex
+    pub token: String,
+}
+
+/// The review's line of an operation under such a key.
+pub(crate) const LINE: &str = "exposure.tokenKey";
+/// What it says.
+pub(crate) const EXPOSURE: &str =
+    "This token's verifier can recover your key of this token, and whoever holds that key reads \
+every amount you hold, receive and send in this token.";
+
+/// The holder's word for the token `token` of `space` on `chain_uid`, asked before a word of the holder is read:
+/// `TokenKeyExposureNotAccepted` where that key is exposed and `accept` is none or another token's. `None`: no key it is asked for.
+pub(crate) fn accepted(
+    space: &KeySpace,
+    (chain_uid, token): (&W, &[u8; 20]),
+    accept: Option<&AcceptPqzTokenKeyExposure>,
+) -> Result<Option<AcceptTokenKeyExposure>, SdkError> {
+    if !space.exposed() {
+        return Ok(None);
+    }
+    let of = |a: &AcceptPqzTokenKeyExposure| {
+        let low = |s: &str| unhex(&s.to_ascii_lowercase()).ok();
+        low(&a.chain_uid).is_some_and(|u| u == chain_uid)
+            && low(&a.token).is_some_and(|t| t == token)
+    };
+    match accept.is_some_and(of) {
+        true => Ok(Some(AcceptTokenKeyExposure {
+            chain_uid: *chain_uid,
+            token: *token,
+        })),
+        false => Err(SdkError::TokenKeyExposureNotAccepted),
+    }
+}
+
+/// `a` as a facade's body names it.
+pub(crate) fn named(a: &AcceptTokenKeyExposure) -> Value {
+    json!({"chainUid": hex(&a.chain_uid), "token": hex(&a.token)})
+}
+
+/// What the holder is shown of the acceptance `a`, before the confirm.
+pub(crate) fn shown(a: &AcceptTokenKeyExposure) -> ReviewField {
+    let of = format!(
+        "{EXPOSURE} Token {} on chain {}.",
+        hex(&a.token),
+        hex(&a.chain_uid)
+    );
+    field(LINE, &of, &of, Source::Derived)
+}
+
+/// `ConfirmationMissing`: `p` decrypted under an exposed key and its review does not say so.
+pub(crate) fn told(p: &Prepared) -> Result<(), SdkError> {
+    let says = || p.review().iter().any(|f| f.name == LINE);
+    match p.t.exposed.get().is_none() || says() {
+        true => Ok(()),
+        false => Err(SdkError::ConfirmationMissing),
+    }
+}
+
+enum Of {
+    Registry(PqzKey),
+    Own(PqzTokenKey),
+}
+
+/// The holder's key, its seed kept open with it.
+pub(crate) struct HolderKey {
+    _seed: Arc<OpenSeed>,
+    of: Of,
+}
+
+impl HolderKey {
+    /// The UA of `signer` and its key of `version` that the token `token` of `space` on `chain_uid` reads. `PqzOpeningUnsupported`: a key
+    /// with the opening; `Argument`: a signer that may hold none.
+    pub(crate) fn open(
+        sdk: &Sdk,
+        (signer, version): (&KeyRef, u64),
+        space: &KeySpace,
+        (chain_uid, token): (&W, &[u8; 20]),
+    ) -> Result<(W, HolderKey), SdkError> {
+        let (ua, seed, account, index) = holder_ua(sdk, signer)?;
+        let of = match (space.number(), space.opening) {
+            (1, false) => Of::Registry(seed.wallet.pqz_key_version(account, index, version)?),
+            (3, false) => Of::Own(
+                seed.wallet
+                    .pqz_token_key_without_opening(account, index, chain_uid, token, version)?,
+            ),
+            _ => return Err(SdkError::PqzOpeningUnsupported),
+        };
+        Ok((ua, HolderKey { _seed: seed, of }))
+    }
+
+    /// The registry key `k` of a group's open set.
+    pub(crate) fn registry(seed: Arc<OpenSeed>, k: PqzKey) -> HolderKey {
+        HolderKey {
+            _seed: seed,
+            of: Of::Registry(k),
+        }
+    }
+
+    pub(crate) fn key(&self) -> PqzHolderKey<'_> {
+        match &self.of {
+            Of::Registry(k) => k.into(),
+            Of::Own(k) => k.into(),
+        }
+    }
+}

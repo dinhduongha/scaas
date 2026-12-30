@@ -5771,7 +5771,7 @@ async fn refused_cells_write_and_request_nothing() {
 
 #[cfg(feature = "pqz")]
 #[path = "committed_tests.rs"]
-mod committed;
+pub(crate) mod committed;
 
 /// Zether anonymity L4 Task 18: the wallet's door, with this file's fixtures.
 #[cfg(all(feature = "zether-anon", feature = "account"))]

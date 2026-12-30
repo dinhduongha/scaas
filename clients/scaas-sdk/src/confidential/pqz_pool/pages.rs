@@ -399,6 +399,8 @@ pub(super) enum Refusal {
 pub(super) struct Pooled {
     pub config: PqzPoolConfig,
     pub offchain: bool,
+    /// this build holds the key the token reads of a UA: none with the opening
+    pub held: bool,
     pub step: u8,
     pub known: Known,
 }
@@ -885,6 +887,7 @@ impl Reader<'_> {
                 asp: config.aspUA.0,
                 asp_seq: view_at(pool, at, token, poolAspRootsCall {}).await?.aspSeq,
                 offchain: space.scope.is_some(),
+                space,
                 step: view_at(pool, at, token, poolAssocStepCall {}).await?,
                 link: config.auditorLink,
                 auditor: field(&slot0, "auditorMode") != 0,
@@ -908,6 +911,7 @@ impl Reader<'_> {
         Ok(Ok(Pooled {
             config,
             offchain: space.scope.is_some(),
+            held: space.scope.is_none() || space.exposed(),
             step: view_at(pool, at, token, poolAssocStepCall {}).await?,
             known: Known {
                 // creation sets the ring's first root alone; an exclusion that writes the tree restarts the ring and moves the epoch

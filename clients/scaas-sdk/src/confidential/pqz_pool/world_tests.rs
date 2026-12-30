@@ -1249,6 +1249,26 @@ impl World {
         c.storage
             .insert(ua, hex::encode_prefixed(by.unwrap_or_default()));
     }
+    /// An `OFFCHAIN` token of its own key, its verifier `by`, whose signatures the registry takes.
+    pub(super) fn offchain(&self, by: W) {
+        self.verified(Some(by));
+        self.own_key();
+        let auth = "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
+        let auth = fake_chain::keccak_hex(auth.as_bytes())[..10].to_owned();
+        let mut c = self.node.c.lock().unwrap();
+        c.answers.push((low(REG), auth, "0x".to_owned()));
+    }
+    /// The `OFFCHAIN` token of [`World::verified`] reads each UA's key of its own scope.
+    pub(super) fn own_key(&self) {
+        let (slot, byte, _) = crate::confidential::verdict::slot_of("pqzOwnKey");
+        let mut c = self.node.c.lock().unwrap();
+        let at = (low(TOKEN), hex::encode_prefixed(slot));
+        let mut w: W = hex::decode(&c.storage[&at]).unwrap().try_into().unwrap();
+        w[31 - byte] = 1;
+        c.storage.insert(at, hex::encode_prefixed(w));
+        drop(c);
+        self.node.s.lock().unwrap().scope = Some(TOKEN);
+    }
     fn logged(&mut self) {
         for s in &self.sim.spends {
             if !self.spends.iter().any(|(k, _)| *k == s.key) {

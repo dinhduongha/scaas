@@ -929,6 +929,18 @@ pub(crate) async fn post(
         .await?)
 }
 
+/// The gateway `source` of `chain`'s list and its place there, once it announces that chain. `SubmitPathNone`: it left the list.
+#[cfg(feature = "pqz")]
+pub(crate) async fn door(
+    sdk: &Sdk,
+    chain: &str,
+    source: &str,
+) -> Result<(usize, NodeClient), SdkError> {
+    let i = position(sdk, chain, source)?;
+    announces(sdk, chain, Some(i)).await?;
+    Ok((i as usize, client(sdk, chain)?))
+}
+
 /// What a gateway answers of a pool row's job.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Job {

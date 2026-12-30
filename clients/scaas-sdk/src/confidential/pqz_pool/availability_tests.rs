@@ -64,6 +64,7 @@ async fn unfit_exit_refused_for_every_row_of_the_record() {
                 ..Known::default()
             },
             limit: 1 << 27,
+            held: true,
             anyone: false,
             precompiled: vec![],
         };
@@ -169,6 +170,7 @@ fn offchain(verifier: super::super::price::Verifier, limit: u64) -> Fit {
             ..Known::default()
         },
         limit,
+        held: true,
         anyone: false,
         precompiled: vec![MLDSA65],
     }
@@ -398,6 +400,7 @@ async fn a_word_that_no_landing_creates_refuses_nothing() {
         modes: Modes::default(),
         known,
         limit,
+        held: true,
         anyone: false,
         precompiled: vec![],
     };
@@ -527,6 +530,7 @@ async fn every_measured_withdraw_and_exit_fits_a_cap_of_two_to_the_24() {
             modes,
             known: Known::default(),
             limit: 1 << 27,
+            held: true,
             anyone: false,
             precompiled: vec![],
         };
@@ -579,6 +583,7 @@ async fn an_exit_of_an_unknown_depositor_is_told_over_all_kinds() {
             modes,
             known: Known::default(),
             limit: 1 << 27,
+            held: true,
             anyone: false,
             precompiled: crate::line::PQ_VERIFY.to_vec(),
         };

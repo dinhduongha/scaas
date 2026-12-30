@@ -133,6 +133,9 @@ pub(crate) struct Typed {
     /// what a PQZ pool's deposit for another owner seals into the store at `submit`; unset on every other
     #[cfg(feature = "pqz")]
     pub pqz_keep: std::sync::OnceLock<crate::confidential::pqz_pool::public::Keep>,
+    /// it decrypts or decrypted under a key the token's verifier can recover: the review has to say so ([`crate::confidential::pqz_key::told`])
+    #[cfg(feature = "pqz")]
+    pub exposed: std::sync::OnceLock<()>,
     /// what a payment is known again by ([`super::rebuild`])
     pub attempt: std::sync::OnceLock<super::rebuild::Opened>,
     /// of a taxed payment: what `submit` checks and writes in one step with its row
@@ -1331,6 +1334,8 @@ impl Op {
                 pqz_pool: std::sync::OnceLock::new(),
                 #[cfg(feature = "pqz")]
                 pqz_keep: std::sync::OnceLock::new(),
+                #[cfg(feature = "pqz")]
+                exposed: std::sync::OnceLock::new(),
                 attempt: std::sync::OnceLock::new(),
                 paying: std::sync::OnceLock::new(),
             },

@@ -13,7 +13,7 @@ use super::super::world::*;
 use super::*;
 use crate::confidential::verdict::slot_of;
 use alloy::primitives::{B256, U256};
-use scaas_ua::facade::pqz::{Mode, Verification};
+use scaas_ua::facade::pqz::{AcceptTokenKeyExposure, Mode, PqzHolderKey, Verification};
 use scaas_ua::facade::pqz_ffi::{opening::pack, stmt as st};
 use scaas_ua::facade::pqz_pool::{
     deposit_lines, pqz_key_hash, pqz_request_id, verify_request_typed_data, Elem,
@@ -28,7 +28,7 @@ type W = [u8; 32];
 const KIND: u16 = 0x0131;
 const AMOUNT: u64 = 1_234_567;
 pub(in crate::confidential::pqz_pool) const UNTIL: u64 = 950;
-const VERIFIER: W = {
+pub(in crate::confidential::pqz_pool) const VERIFIER: W = {
     let mut w = [0x33; 32];
     let mut i = 0;
     while i < 12 {
@@ -61,13 +61,32 @@ fn be(n: u64) -> W {
 }
 
 pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
-    static R: OnceLock<Real> = OnceLock::new();
-    R.get_or_init(|| {
+    real_of(false)
+}
+
+/// [`real`], and with `own_key` on an `OFFCHAIN` token of its own key, under the depositor's key of that token.
+pub(in crate::confidential::pqz_pool) fn real_of(own_key: bool) -> &'static Real {
+    static R: [OnceLock<Real>; 2] = [const { OnceLock::new() }; 2];
+    R[usize::from(own_key)].get_or_init(|| {
         let w = wallet(OWNER);
-        let (ua, key) = (
-            w.ua_key(KIND, 0, 0).unwrap().ua().unwrap(),
-            w.pqz_key(0, 0).unwrap(),
-        );
+        let ua = w.ua_key(KIND, 0, 0).unwrap().ua().unwrap();
+        let of = (uid(), TOKEN.into_array());
+        let scoped = w.pqz_token_key_without_opening(0, 0, &of.0, &of.1, 0);
+        let (registry, scoped) = (w.pqz_key(0, 0).unwrap(), scoped.unwrap());
+        let key: PqzHolderKey<'_> = match own_key {
+            true => (&scoped).into(),
+            false => (&registry).into(),
+        };
+        let accept = AcceptTokenKeyExposure {
+            chain_uid: of.0,
+            token: of.1,
+        };
+        let modes_of = |mut v: Value| {
+            if own_key {
+                (v["pqzVerifyMode"], v["pqzOwnKey"]) = (1.into(), 1.into());
+            }
+            v
+        };
         let (t, h) = (token(), w.pqz_pool_spend(ua).unwrap());
         let domain = PqzPoolDomain {
             contract: TOKEN.into_array(),
@@ -89,7 +108,10 @@ pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
             shield_in: 0,
             auditor: false,
             mode: Mode::Bundle,
-            verification: Verification::Precompile,
+            verification: match own_key {
+                true => Verification::Offchain { verifier_fee: 7 },
+                false => Verification::Precompile,
+            },
             envelope: [0; 32],
             valid_until_block: 900,
         };
@@ -115,11 +137,12 @@ pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
             "pending": [{"index": 0, "word": hex(&credit)}], "accWords": [], "sendCounterWord": zero, "keyVersion": 0,
             "keyVersions": hex(&versions), "blobs": [{"address": hex(KEY_PTR.as_slice()), "code": hex(&code)}],
             "keyRecord": hex(&record)});
+        let account = modes_of(account);
         let a = PqzPoolStep1Args {
             token: &t,
             modes,
-            key: (&key).into(),
-            accept: None,
+            key,
+            accept: own_key.then_some(&accept),
             account: &account,
             terms,
             auditor_key: None,
@@ -154,12 +177,13 @@ pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
             "psid": hex(&st::PQZL_ID), "keyRecord": hex(&record),
             "blobs": [{"address": hex(blob_ptr(0).as_slice()), "code": hex(&blob)},
                 {"address": hex(KEY_PTR.as_slice()), "code": hex(&code)}]});
+        let entry = modes_of(entry);
         let done = h
             .prove_deposit_complete(&PqzPoolCompleteArgs {
                 token: &t,
                 domain: &domain,
                 creator: false,
-                key: (&key).into(),
+                key,
                 deposit_no: 0,
                 commitment: &d.commitment,
                 creator_memo: None,
@@ -195,7 +219,12 @@ pub(in crate::confidential::pqz_pool) fn real() -> &'static Real {
 
 /// The owner's wallet over a pool that holds [`real`]'s step 1, on a token whose verifier is a native key at epoch 7.
 pub(in crate::confidential::pqz_pool) async fn world() -> World {
-    let r = real();
+    world_of(false).await
+}
+
+/// [`world`] over [`real_of`].
+pub(in crate::confidential::pqz_pool) async fn world_of(own_key: bool) -> World {
+    let r = real_of(own_key);
     let mut w = World::new(false, (OWNER, r.ua)).await;
     w.r.signer = Some(KeyRef::Ua {
         seed: w.r.seed.clone(),
@@ -222,6 +251,9 @@ pub(in crate::confidential::pqz_pool) async fn world() -> World {
             c.storage
                 .insert((low(TOKEN), hex(&slot_of(label).0)), hex(&v));
         }
+    }
+    if own_key {
+        w.offchain(VERIFIER);
     }
     w.later();
     w
@@ -284,18 +316,22 @@ fn signs(a: &PqzAnonRequestAuth, h: &PqzAnonHandoff) -> bool {
         "op": {"entry": "mtxPoolDepositComplete", "args": {"n": r.done.note_in}},
         "statement": h.statement, "proof": h.proof, "verdictValidUntil": a.verdict_valid_until.to_string(),
         "expiresAt": a.expires_at.to_string(), "subject": hex(&r.ua)});
+    signed_by_depositor(&q, &serde_json::from_str(&a.request_sig).unwrap())
+}
+
+/// Whether `sig` is the depositor's over the request `q` of its step 2.
+pub(in crate::confidential::pqz_pool) fn signed_by_depositor(q: &Value, sig: &Value) -> bool {
     let domain = PqzPoolDomain {
         contract: TOKEN.into_array(),
         chain_id: chain_id(),
         chain_uid: uid(),
     };
-    let id = pqz_request_id(&q).unwrap();
-    let td = verify_request_typed_data(&domain, PqzPoolVerifyClass::NoteIn, &id, &q);
+    let id = pqz_request_id(q).unwrap();
+    let td = verify_request_typed_data(&domain, PqzPoolVerifyClass::NoteIn, &id, q);
     let digest = td.unwrap().digest().unwrap();
     let tag = scaas_ua::pqz_verify_request_purpose_tag();
     let m = scaas_ua::ua_message(KIND, &tag, &digest).unwrap();
     let k = wallet(OWNER).ua_key(KIND, 0, 0).unwrap().key_data();
-    let sig: Value = serde_json::from_str(&a.request_sig).unwrap();
     let sig = unhex(sig["signature"].as_str().unwrap()).unwrap();
     scaas_ua::verify::verify(KIND, &k, &m, &sig, false, false)
 }

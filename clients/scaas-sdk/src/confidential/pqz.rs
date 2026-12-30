@@ -642,7 +642,7 @@ pub struct PqzBalance {
     pub send_counter: u64,
 }
 
-/// The holder's UA and PQZ key of `signer` at `version` (`Argument`: not a `KeyRef::Ua` of a PQZ-capable kind).
+/// The holder's UA and its registry PQZ key of `signer` at `version` (`Argument`: not a `KeyRef::Ua` of a PQZ-capable kind).
 pub(crate) fn holder(
     sdk: &Sdk,
     signer: &KeyRef,

@@ -1414,4 +1414,4 @@ pub(crate) fn signed(verdict: Value, sig: &UASig) -> Value {
 
 #[cfg(test)]
 #[path = "verifier_tests.rs"]
-mod tests;
+pub(super) mod tests;

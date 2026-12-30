@@ -9,7 +9,7 @@
     clippy::panic
 )]
 
-use crate::fake_chain::{uid, Fake, CHAIN_ID};
+use crate::fake_chain::{self, fake_verifier, uid, Fake, CHAIN_ID};
 use scaas_sdk::confidential::PqzBalanceRequest;
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::{ImportWords, MemoryStore};
@@ -327,4 +327,105 @@ pub fn env() -> scaas_sdk::wallet::Envelope {
 
 pub fn count(c: &Fake, method: &str) -> usize {
     log(c).iter().filter(|r| r["method"] == method).count()
+}
+
+/// The verifier's UA key (secp256k1 UA, `pq_kat` account 0, `index`), beside its wallet (a dropped wallet revokes it).
+pub fn verifier_key(index: u32) -> (scaas_ua::wallet::Wallet, scaas_ua::wallet::UaKey) {
+    let w = scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let k = w.ua_key(0x0108, 0, index).unwrap();
+    (w, k)
+}
+
+pub const VKEYPTR: &str = "0x5ca00000000000000000000000000000000000b9";
+pub const EPOCH: u64 = 3;
+
+/// The token names the verifier of `index` at epoch 3; the registry holds its record (kind 0x0108) and key.
+pub fn name_verifier(c: &Fake, index: u32) {
+    let (_w, k) = verifier_key(index);
+    let ua = k.ua().unwrap();
+    let root = root();
+    put(c, TOKEN, &add(&root, 13), &ua);
+    put(c, TOKEN, &add(&root, 15), &be(EPOCH));
+    let mut r = [0u8; 32];
+    r[5..25].copy_from_slice(&a20(VKEYPTR));
+    r[30] = 0x01;
+    r[31] = 0x08;
+    put(c, REGISTRY, &map(&ua, &be(0)), &r);
+    let mut code = vec![0u8];
+    code.extend(k.key_data());
+    c.lock().unwrap().code.insert(VKEYPTR.into(), hx(&code));
+}
+
+/// The verifier's answer: `m` signed by the key of `index` under `pqz-verdict`.
+pub fn verdict_answer(m: &Value, index: u32) -> Value {
+    let (key_data, signature) = verdict_sig(m, index);
+    fake_verifier::answer(&with_chain(m), &key_data, &signature)
+}
+
+fn with_chain(m: &Value) -> Value {
+    let mut m = m.clone();
+    m["chainId"] = m["chainId"].as_u64().unwrap_or(CHAIN_ID).into();
+    m
+}
+
+/// `keyData` and `signature` of [`verdict_answer`].
+fn verdict_sig(m: &Value, index: u32) -> (String, String) {
+    let uid: W = unhex(&uid()).try_into().unwrap();
+    // the verdict's own token and chain (a verdict of another token or chain is signed as such: T3)
+    let token = a20(m["token"].as_str().unwrap_or(TOKEN));
+    let m = with_chain(m);
+    let chain = m["chainId"].as_u64().unwrap();
+    let d = scaas_ua::wallet::pqz_verdict_typed_data(&token, chain, &uid, &m)
+        .unwrap()
+        .digest()
+        .unwrap();
+    let (_w, k) = verifier_key(index);
+    let s = scaas_ua::wallet::ua_sig(&k, None, &scaas_ua::purpose_tag("pqz-verdict").unwrap(), &d)
+        .unwrap();
+    (hx(&s.key_data), hx(&s.signature))
+}
+
+/// The verifier of index 7 answering a request of the lean route: its row, signed over exactly what it was sent.
+pub fn verify_answers(body: &Value) -> (u16, Value) {
+    let hash = |k: &str| hx(&keccak256(&unhex(body[k].as_str().unwrap())));
+    let until: u64 = body["verdictValidUntil"].as_str().unwrap().parse().unwrap();
+    let st = unhex(body["statement"].as_str().unwrap());
+    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
+        "statementHash": hash("statement"), "proofHash": hash("proof"), "pqzVerifierEpoch": EPOCH, "validUntil": until});
+    let (key_data, signature) = verdict_sig(&m, 7);
+    let row = fake_verifier::lean()["answers"][0]["text"].clone();
+    let mut a: Value = serde_json::from_str(row.as_str().unwrap()).unwrap();
+    let id = scaas_ua::facade::pqz_pool::pqz_request_id(body).unwrap();
+    (a["requestId"], a["writer"]) = (hx(&id).into(), body["verifier"].clone());
+    a["pqzVerdict"] = m;
+    a["pqzVerdict"]["validUntil"] = until.to_string().into();
+    a["pqzVerdictSig"] =
+        serde_json::json!({"keyData": key_data, "signature": signature, "members": []});
+    (200, a)
+}
+
+/// The verifier of index 7 answering from the statement and proof it was sent (a verdict over exactly those).
+pub fn verifier_answers(body: &Value) -> (u16, Value) {
+    let (st, pr) = (
+        unhex(body["statement"].as_str().unwrap()),
+        unhex(body["proof"].as_str().unwrap()),
+    );
+    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
+        "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH,
+        "validUntil": now() + 600});
+    (200, verdict_answer(&m, 7))
+}
+
+/// The registry's record of the verifier `k` beside its key, and the pool's proof system id: what an authenticated request reads.
+pub fn verifier_read(c: &Fake, k: &scaas_ua::wallet::UaKey) {
+    use alloy::sol_types::SolValue;
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
+    let key = alloy::primitives::Bytes::from(k.key_data());
+    let ua = k.ua().unwrap();
+    let call = format!("{}{}", sel("registrationOf(bytes32)"), &hx(&ua)[2..]);
+    let mut c = c.lock().unwrap();
+    c.answers
+        .push((TOKEN.into(), sel("poolPsid()"), hx(&[0x1a; 32])));
+    let rec = (0x0108u16, key).abi_encode_params();
+    c.answers.push((REGISTRY.into(), call, hx(&rec)));
 }

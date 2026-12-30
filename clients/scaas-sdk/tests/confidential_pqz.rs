@@ -300,53 +300,8 @@ async fn pqz_word_failure_never_fails_over() {
 
 // --- verdicts (spec §9.3; owner 2026-11-19, T16-a, T16-c) ---
 
-/// The verifier's UA key (secp256k1 UA, `pq_kat` account 0, `index`), beside its wallet (a dropped wallet revokes it).
-fn verifier_key(index: u32) -> (scaas_ua::wallet::Wallet, scaas_ua::wallet::UaKey) {
-    let w = scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "").unwrap();
-    let k = w.ua_key(0x0108, 0, index).unwrap();
-    (w, k)
-}
-
-const VKEYPTR: &str = "0x5ca00000000000000000000000000000000000b9";
-const EPOCH: u64 = 3;
-
-/// The token names the verifier of `index` at epoch 3; the registry holds its record (kind 0x0108) and key.
-fn name_verifier(c: &Fake, index: u32) {
-    let (_w, k) = verifier_key(index);
-    let ua = k.ua().unwrap();
-    let root = root();
-    put(c, TOKEN, &add(&root, 13), &ua);
-    put(c, TOKEN, &add(&root, 15), &be(EPOCH));
-    let mut r = [0u8; 32];
-    r[5..25].copy_from_slice(&a20(VKEYPTR));
-    r[30] = 0x01;
-    r[31] = 0x08;
-    put(c, REGISTRY, &map(&ua, &be(0)), &r);
-    let mut code = vec![0u8];
-    code.extend(k.key_data());
-    c.lock().unwrap().code.insert(VKEYPTR.into(), hx(&code));
-}
-
 const STMT: &str = "0x01020304";
 const PROOF: &str = "0x0a0b";
-
-/// The verifier's answer: `m` signed by the key of `index` under `pqz-verdict`.
-fn answer(m: &Value, index: u32) -> Value {
-    let uid: W = unhex(&uid()).try_into().unwrap();
-    // the verdict's own token and chain (a verdict of another token or chain is signed as such: T3)
-    let token = a20(m["token"].as_str().unwrap_or(TOKEN));
-    let chain = m["chainId"].as_u64().unwrap_or(CHAIN_ID);
-    let mut m = m.clone();
-    m["chainId"] = chain.into();
-    let d = scaas_ua::wallet::pqz_verdict_typed_data(&token, chain, &uid, &m)
-        .unwrap()
-        .digest()
-        .unwrap();
-    let (_w, k) = verifier_key(index);
-    let s = scaas_ua::wallet::ua_sig(&k, None, &scaas_ua::purpose_tag("pqz-verdict").unwrap(), &d)
-        .unwrap();
-    fake_verifier::answer(&m, &hx(&s.key_data), &hx(&s.signature))
-}
 
 fn verdict_of(psid: &str) -> Value {
     serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": psid,
@@ -408,7 +363,7 @@ async fn verdict_reads_are_plain() {
     {
         let mut cc = c.lock().unwrap();
         cc.timestamp = now();
-        cc.verdict = Some((200, answer(&verdict_of(&psid), 7)));
+        cc.verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     }
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
     assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], EPOCH);
@@ -418,7 +373,7 @@ async fn verdict_reads_are_plain() {
 async fn verdict_checked_before_attach() {
     let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;
     // control: the token's verifier signs the verdict of this statement and proof
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    c.lock().unwrap().verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
     assert_eq!(
         v["pqzVerdict"]["statementHash"],
@@ -447,7 +402,7 @@ async fn verdict_checked_before_attach() {
         let c = c.clone();
         let s = s.clone();
         async move {
-            c.lock().unwrap().verdict = Some((200, answer(&m, index)));
+            c.lock().unwrap().verdict = Some((200, verdict_answer(&m, index)));
             code(s.confidential().request_verdict(vreq()).await)
         }
     };
@@ -459,7 +414,7 @@ async fn verdict_checked_before_attach() {
     // the verifier's own key, its signature over another verdict
     let mut other = verdict_of(&psid);
     other["validUntil"] = serde_json::json!(now() + 900);
-    let mut a = answer(&other, 7);
+    let mut a = verdict_answer(&other, 7);
     a["pqzVerdict"] = verdict_of(&psid);
     c.lock().unwrap().verdict = Some((200, a));
     assert_eq!(
@@ -482,7 +437,7 @@ async fn verdict_checked_before_attach() {
         assert_eq!(refuse(m, 7).await, "VerdictRefused", "{k}");
     }
     // a derived-key verifier's signature with members (an `msig` form): refused; the same answer without them is the control
-    let mut a = answer(&verdict_of(&psid), 7);
+    let mut a = verdict_answer(&verdict_of(&psid), 7);
     a["pqzVerdictSig"]["members"] = serde_json::json!([{"index": 0, "members": [], "sig": "0x00"}]);
     c.lock().unwrap().verdict = Some((200, a));
     assert_eq!(
@@ -573,7 +528,7 @@ async fn verdict_of_a_stored_key() {
         "the fixture's context is this test's"
     );
     // the control: the built derived secp256k1 verifier, its key data attached
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    c.lock().unwrap().verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
     assert_ne!(
         v["sig"]["keyData"], "0x",
@@ -625,7 +580,7 @@ async fn verdict_unreachable_sends_nothing() {
         "VerdictRefused"
     );
     // a token naming no verifier: no verifier is asked
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    c.lock().unwrap().verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     put(&c, TOKEN, &add(&root(), 13), &[0; 32]);
     let n = c.lock().unwrap().verdict_bodies.len();
     assert_eq!(
@@ -658,8 +613,8 @@ async fn verdict_verifiers_strict_majority() {
     let (ua, ub) = (serve(a.clone()).await, serve(b.clone()).await);
     let (s, c, psid) = verdict_setup(Some(vec![ua, ub]), scaas_rpc::Policy::StrictMajority).await;
     let m = verdict_of(&psid);
-    a.lock().unwrap().verdict = Some((200, answer(&m, 7)));
-    b.lock().unwrap().verdict = Some((200, answer(&m, 7)));
+    a.lock().unwrap().verdict = Some((200, verdict_answer(&m, 7)));
+    b.lock().unwrap().verdict = Some((200, verdict_answer(&m, 7)));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "Ok",
@@ -668,7 +623,7 @@ async fn verdict_verifiers_strict_majority() {
     // F14 (review 2026-11-20): another `validUntil` (each verifier's own clock) is the same verdict: a majority
     let mut m2 = m.clone();
     m2["validUntil"] = serde_json::json!(now() + 900);
-    b.lock().unwrap().verdict = Some((200, answer(&m2, 7)));
+    b.lock().unwrap().verdict = Some((200, verdict_answer(&m2, 7)));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "Ok",
@@ -677,7 +632,7 @@ async fn verdict_verifiers_strict_majority() {
     // another verdict (another statement) has no majority
     let mut m3 = m.clone();
     m3["statementHash"] = serde_json::json!(format!("0x{}", "ab".repeat(32)));
-    b.lock().unwrap().verdict = Some((200, answer(&m3, 7)));
+    b.lock().unwrap().verdict = Some((200, verdict_answer(&m3, 7)));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "VerdictRefused"
@@ -866,18 +821,6 @@ const DEBITS: [&str; 6] = [
     "mtxUnshield",
     "mtxUnshieldUnwrap",
 ];
-
-/// The verifier of index 7 answering from the statement and proof it was sent (a verdict over exactly those).
-fn verifier_answers(body: &Value) -> (u16, Value) {
-    let (st, pr) = (
-        unhex(body["statement"].as_str().unwrap()),
-        unhex(body["proof"].as_str().unwrap()),
-    );
-    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
-        "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH,
-        "validUntil": now() + 600});
-    (200, answer(&m, 7))
-}
 
 /// A fake holding B (index 1: 257 units at key version 0) and A (index 0, its current key version 1), a gateway, the PQZ
 /// token's domain, the debits' gas rows. `offchain`: the token verifies off chain (`pqzVerifyMode` 1, the token's scope), each holder's
@@ -1515,7 +1458,7 @@ async fn pqz_auth_attached_by_the_facade() {
     // `VerdictPending`, `refusal` the code), nothing sent
     let n = c.lock().unwrap().bodies.len();
     c.lock().unwrap().verdict_fn = None;
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&hx(&stmt[32..64])), 7)));
+    c.lock().unwrap().verdict = Some((200, verdict_answer(&verdict_of(&hx(&stmt[32..64])), 7)));
     let p = s
         .confidential()
         .prepare_pqz_transfer(transfer(&seed, &a, "100"))
@@ -1900,7 +1843,7 @@ async fn verdict_verifier_in_predecessor_read_at_holder() {
     .unwrap();
     put(&c, G1, &slot, &rec);
     put(&c, REGISTRY, &slot, &[0; 32]);
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    c.lock().unwrap().verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "VerdictRefused",
@@ -2322,7 +2265,7 @@ async fn offchain_verdict_asked_at_submit() {
     {
         let mut cc = c.lock().unwrap();
         cc.verdict_fn = None;
-        cc.verdict = Some((200, answer(&verdict_of(&psid), 7)));
+        cc.verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     }
     let q = s
         .op()
@@ -2387,7 +2330,7 @@ fn short_answers(body: &Value) -> (u16, Value) {
     let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
         "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH,
         "validUntil": now() + 190});
-    (200, answer(&m, 7))
+    (200, verdict_answer(&m, 7))
 }
 
 /// The verifier of index 7 at the token's next epoch (`EPOCH + 1`).
@@ -2399,7 +2342,7 @@ fn next_epoch_answers(body: &Value) -> (u16, Value) {
     let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
         "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH + 1,
         "validUntil": now() + 600});
-    (200, answer(&m, 7))
+    (200, verdict_answer(&m, 7))
 }
 
 fn payer_of(seed: &str) -> KeyRef {
@@ -2447,20 +2390,6 @@ fn verdict_pending() -> scaas_sdk::op::OpState {
     scaas_sdk::op::OpState::InFlight {
         detail: scaas_sdk::op::InFlight::VerdictPending,
     }
-}
-
-/// The registry's record of the verifier `k` beside its key, and the pool's proof system id: what an authenticated request reads.
-fn verifier_read(c: &Fake, k: &scaas_ua::wallet::UaKey) {
-    use alloy::sol_types::SolValue;
-    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
-    let key = alloy::primitives::Bytes::from(k.key_data());
-    let ua = k.ua().unwrap();
-    let call = format!("{}{}", sel("registrationOf(bytes32)"), &hx(&ua)[2..]);
-    let mut c = c.lock().unwrap();
-    c.answers
-        .push((TOKEN.into(), sel("poolPsid()"), hx(&[0x1a; 32])));
-    let rec = (0x0108u16, key).abi_encode_params();
-    c.answers.push((REGISTRY.into(), call, hx(&rec)));
 }
 
 /// PQP-0097, PQP-0098 of a plain debit, by the chain profile's own `pqz_signers`: a verifier whose signer is named but cannot be asked in
@@ -2981,7 +2910,7 @@ async fn verdict_wire_as_the_verifier_reads_it() {
     }
     // the verifier's `chainId` form, the answer row's
     let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;
-    let a = answer(&verdict_of(&psid), 7);
+    let a = verdict_answer(&verdict_of(&psid), 7);
     assert_eq!(a["pqzVerdict"]["chainId"], format!("{CHAIN_ID:#x}"));
     c.lock().unwrap().verdict = Some((200, a));
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
@@ -3093,13 +3022,7 @@ async fn a_debit_under_the_tokens_own_key_is_not_made_yet() {
     let uid: W = unhex(&uid()).try_into().unwrap();
     let wallet = scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "").unwrap();
     let own = wallet
-        .pqz_token_key_without_opening(
-            0,
-            1,
-            &uid,
-            &a20(TOKEN),
-            v,
-        )
+        .pqz_token_key_without_opening(0, 1, &uid, &a20(TOKEN), v)
         .unwrap()
         .pk();
     assert_ne!(own, wallet.pqz_key_version(0, 1, v).unwrap().pk());
@@ -3507,7 +3430,7 @@ fn answers_until(body: &Value, until: u64) -> (u16, Value) {
     let (_, a) = verifier_answers(body);
     let mut m = a["pqzVerdict"].clone();
     m["validUntil"] = serde_json::json!(until);
-    (200, answer(&m, 7))
+    (200, verdict_answer(&m, 7))
 }
 
 /// A verdict of the verifier for 3000 s of the device's clock.

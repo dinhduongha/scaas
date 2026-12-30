@@ -18,6 +18,7 @@ use super::pages::{
 };
 use super::scan::PqzAnonTaxPaid;
 use super::tax::page_reads;
+use crate::confidential::pqz_key::HolderKey;
 use crate::confidential::words::{pad, W};
 use crate::op::KeyRef;
 use crate::text::hex;
@@ -59,6 +60,13 @@ pub(crate) struct Words<'a> {
     spends: BTreeMap<B256, &'a Spend>,
     /// each deposit's delivery record
     delivered: BTreeMap<u64, usize>,
+}
+
+/// A word of the token's own JSON.
+fn place<const N: usize>(v: Option<&Value>) -> Result<[u8; N], SdkError> {
+    let b = v.and_then(Value::as_str).map(crate::text::unhex);
+    let b = b.ok_or(SdkError::Internal)??;
+    b.try_into().map_err(|_| SdkError::Internal)
 }
 
 /// A note `ua-rs` accepted from a delivery or a kept entry.
@@ -370,11 +378,7 @@ impl<'a> Words<'a> {
     }
 
     /// An own hidden deposit's step 1 as the depositor's PQZ key reads it, and that key; none: the amount stays unknown.
-    async fn credit(
-        &self,
-        d: &Deposit,
-        no: u64,
-    ) -> Result<Option<(Value, scaas_ua::facade::pqz::PqzKey)>, SdkError> {
+    async fn credit(&self, d: &Deposit, no: u64) -> Result<Option<(Value, HolderKey)>, SdkError> {
         let f = self.f;
         // an opening token's step 1 has no such read yet (`PqzOpeningUnsupported`)
         if d.source != HIDDEN
@@ -407,16 +411,15 @@ impl<'a> Words<'a> {
             "pqzOwnKey": u8::from(f.space.number() == 3), "pqzOpening": u8::from(f.space.opening), "chainId": self.who.chain_id,
             "entryRef": hex(d.entryRef.as_slice()), "fromUA": hex(&self.who.ua), "sendCounter": d.sendCounter,
             "entryPtr": hex(&pad(&s.blob().into_array()))});
-        let (_, (_, key)) = crate::confidential::pqz::holder(self.who.sdk, signer, d.keyVersion)?;
+        let (uid, of) = (place::<32>(chain)?, place::<20>(token)?);
+        let (_, key) =
+            HolderKey::open(self.who.sdk, (signer, d.keyVersion), &f.space, (&uid, &of))?;
         Ok(Some((v, key)))
     }
 
     /// The own hidden deposit `no` as `scaas-ua` rebuilds its step 2 from it, with the depositor's PQZ key. `PqzOpeningUnsupported`:
     /// its step 1 has no read here.
-    pub(crate) async fn step_one(
-        &self,
-        no: u64,
-    ) -> Result<(Value, scaas_ua::facade::pqz::PqzKey), SdkError> {
+    pub(crate) async fn step_one(&self, no: u64) -> Result<(Value, HolderKey), SdkError> {
         let d = self.deposit(no).ok_or(SdkError::Internal)?;
         let of = self.credit(&d, no).await?;
         let (credit, key) = of.ok_or(SdkError::PqzOpeningUnsupported)?;
@@ -470,7 +473,7 @@ impl<'a> Words<'a> {
             let mut with = own.clone();
             set(&mut with, "credit", credit)?;
             let keys = PqzPoolHandles {
-                pqz: Some((&key).into()),
+                pqz: Some(key.key()),
                 ..Default::default()
             };
             row = match self.call(&ask(&with)?, &keys) {

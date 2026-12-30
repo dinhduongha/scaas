@@ -28,11 +28,13 @@ const PROOF: &str = "0xb9b9b9b9";
 const FEE: u8 = 7;
 
 /// A mailbox of the verifier `NATIVE`: each row it was handed with `sdk.state` at that moment.
-struct Shelf {
-    state: Arc<Flaky>,
-    put: Mutex<Vec<(Value, Value)>>,
+pub(crate) struct Shelf {
+    state: Arc<dyn SecureStore>,
+    pub(crate) put: Mutex<Vec<(Value, Value)>>,
     full: AtomicBool,
-    answers: AtomicBool,
+    pub(crate) answers: AtomicBool,
+    /// the proof system its verdicts name; none: the doubles' own
+    psid: Option<W>,
     /// what it answers is a refusal of this code
     refuses: Mutex<Option<&'static str>>,
 }
@@ -56,8 +58,14 @@ impl VerifyStore for Shelf {
             scaas_ua::facade::pqz_pool::pqz_request_id(&r["request"]).unwrap() == *id
         });
         let of = of.filter(|_| self.answers.load(SeqCst));
+        let named = |mut v: Value| {
+            if let Some(psid) = self.psid {
+                v["result"]["pqzVerdict"]["proofSystemId"] = hex(&psid).into();
+            }
+            v
+        };
         let list: Vec<Value> = of
-            .map(|(r, _)| result(&r["request"], id, *self.refuses.lock().unwrap()))
+            .map(|(r, _)| named(result(&r["request"], id, *self.refuses.lock().unwrap())))
             .into_iter()
             .collect();
         let body = json!(list).to_string().into_bytes();
@@ -119,18 +127,26 @@ async fn offchain_on(edit: impl FnOnce(&mut ChainProfile)) -> (T, Arc<Shelf>) {
             .push((TOKEN.into(), sel("poolPsid()"), hex(&[0x1a; 32])));
         c.answers.push((OTHER.into(), sel(auth), "0x".into()));
     }
-    let shelf = Arc::new(Shelf {
-        state: t.store.clone(),
-        put: Mutex::default(),
-        full: AtomicBool::new(false),
-        answers: AtomicBool::new(false),
-        refuses: Mutex::default(),
-    });
+    let shelf = Shelf::over(t.store.clone(), None);
     configure(&t.sdk, &shelf);
     (t, shelf)
 }
 
-fn configure(sdk: &Sdk, shelf: &Arc<Shelf>) {
+impl Shelf {
+    pub(crate) fn over(state: Arc<dyn SecureStore>, psid: Option<W>) -> Arc<Shelf> {
+        Arc::new(Shelf {
+            state,
+            put: Mutex::default(),
+            full: AtomicBool::new(false),
+            answers: AtomicBool::new(false),
+            psid,
+            refuses: Mutex::default(),
+        })
+    }
+}
+
+/// The one way to the verifier `NATIVE`: its store `shelf`.
+pub(crate) fn configure(sdk: &Sdk, shelf: &Arc<Shelf>) {
     let mut lean = Lean::default();
     let store: Arc<dyn VerifyStore> = shelf.clone();
     lean.paths

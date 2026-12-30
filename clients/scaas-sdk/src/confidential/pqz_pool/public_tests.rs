@@ -829,8 +829,13 @@ async fn availability_names_what_does_not_fit() {
         ..Lean::default()
     });
     r.s.lean.lock().unwrap().insert("local".into(), lean);
-    // a verdict it could have, and a step 2 this build does not make (PQP-0091)
+    // a verdict it could have, and a depositor's key this build does not hold, one with the opening (PQP-0091); then one it holds
     assert_eq!(is(&r.s).await.unwrap(), no);
+    let (at, b, _) = slot_of("pqzOwnKey");
+    let mut w = get(&r.c, &r.token, &at);
+    w[31 - b] = 1;
+    put_word(&r.c, &r.token, &at, &w);
+    assert_eq!(is(&r.s).await.unwrap(), yes);
     // a token without a pool, and a node that does not answer
     answer(&r.c, &r.token, poolOnCall::SELECTOR, &be(0));
     assert_eq!(code(is(&r.s).await), "Argument");

@@ -63,8 +63,6 @@ const NOT_ARGS: [&str; 3] = ["proof", "poolAuth", "pqzVerdict"];
 /// The verdict's request of a pool operation on an `OFFCHAIN` token, as its row keeps it (`None`: a token that asks no verifier): `entry`
 /// with its call's `args`, the statement and the proof its proving call `built`, and the party that authenticates it. A ragequit's `by`
 /// is `None`: its own `poolAuth` does.
-// ponytail: no caller until the entries' own tasks lift their refusals (`super::spend::verdict`, `super::complete`)
-#[allow(dead_code)]
 pub(super) fn verdict(
     (at, t): (&At<'_>, &Terms),
     (entry, args): (&str, &Value),
