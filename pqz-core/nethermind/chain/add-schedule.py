@@ -70,7 +70,7 @@ MLDSA44_GAS, MLDSA65_GAS = 111_712, 151_712
 VERIFY = ("mldsa44Gas", "mldsa65Gas", "mldsa87Gas", "fndsa512Gas", "fndsa1024Gas")
 # the five pool scalar fields (the plugin's PoolSelftestGas and MerkleFields) and the pool proof ops (PqzSchedule.IsPoolOp)
 POOL = ("poolSelftestGas", "poolAppendMdsGas", "poolAppendP2Gas", "poolPathMdsGas", "poolPathP2Gas")
-POOL_OPS = (8, 9, 10, 11, 12, 14)
+POOL_OPS = (8, 9, 10, 11, 12, 14, 17, 20, 21, 22)
 # FNDSA_MULTI's rows (CTR-PQZ-0053, the plugin's FnDsaMultiPrecompile.MinK .. MaxK)
 MULTI_K = range(3, 11)
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -290,6 +290,12 @@ def main(src, cal, ts, out, *flags):
     )
     if broken:
         sys.exit(broken)
+    # a row nobody measured stays off every chain but the SCaaS testnet (patch-chainspec.py's rule), in the last schedule's
+    # copy as in the calibration
+    if int(str(g.get("params", {}).get("chainId", "0")), 0) != _pcm.TESTNET and (
+        why := _pcm.provisional("result", [s])
+    ):
+        sys.exit(why)
     # review B-2 (CTR-PQZ-0053, owner 2026-12-16): OP_SELFTEST's price is the smallest row, as --max-of-passes writes it
     if multi and mst != min(r["gas"] for r in m):
         sys.exit(f"{cal}: fndsaMultiSelftestGas {mst} is not its smallest row's gas ({min(r['gas'] for r in m)})")
@@ -591,6 +597,24 @@ def check():
                     )
                     assert open(out).read() == "before", f"{name}: the output written"
                     print(f"  refused ({name}): {e.code[:72]}")
+        # a row marked provisional in the last schedule: its copy is refused on any chain but 22779; the calibrated row that
+        # replaces it carries no mark
+        for cid, ops, stop in ((22779, "7", False), (22777, "7", True), (1337, "7", True), (22777, "1", False)):
+            lst = [dict(sched, pqz=[row("pqzl", 1000) | {"provisional": "x"}, row("pqzl", 5) | {"op": 7}])]
+            json.dump(
+                {"params": {"chainId": hex(cid)}, "engine": {"Pqz": {"schedules": lst}}, "accounts": {}}, open(src, "w")
+            )
+            new = row("pqzl", 5) | {"op": 7} if ops == "7" else row("pqzl", 900)
+            json.dump({"schedules": [dict(sched, pqz=[new])]}, open(cal, "w"))
+            open(out, "w").write("before")
+            try:
+                g = main(src, cal, later(), out, "--ops", ops)
+                assert not stop, f"a provisional row copied on chain {cid}"
+                assert any("provisional" in r for r in g["engine"]["Pqz"]["schedules"][-1]["pqz"]) == (ops == "7"), g
+            except SystemExit as e:
+                assert stop and str(e.code).startswith("PQ_PROVISIONAL_ROW result"), (cid, e.code)
+                assert open(out).read() == "before", "the output written"
+                print(f"  refused (a provisional row, chain {cid}): {e.code[:72]}")
         chainspec([sched])
         mcal()
         # review B-1 (CTR-PQZ-0052, 0053): keep and no rise for fndsaMulti, on a hand-edited list (each schedule against

@@ -280,6 +280,7 @@ class PoolCeilings(unittest.TestCase):
         src = os.path.join(P.POOL_VEC, N2304)
         with tempfile.TemporaryDirectory() as t:
             os.mkdir(os.path.join(t, N2304))
+            shutil.copy(os.path.join(src, P.AUD2), os.path.join(t, N2304))
             js = []
             for f in ("stmts.json", "max-proof-len.json"):
                 with open(os.path.join(src, f)) as h:
@@ -316,8 +317,9 @@ class PoolCeilings(unittest.TestCase):
         with self.assertRaisesRegex(P.InputError, "LINK A0C0L0U0 mds: no max-proof-len.json row"):
             self.vectors(short_len)
 
-    def test_taxed_payout_has_no_ceiling_yet(self):
-        """op 17's vector rows are skipped, and no other row (its prices and ceilings come with the plugin's rows)"""
+    def test_rows_without_a_ceiling_are_listed_by_key(self):
+        """op 17's vector rows and those of ops 20 to 22 the precompile serves have a key and no ceiling, and no other row
+        (their ceilings come with their entries)"""
         for s, v in self.j["sets"].items():
             with open(os.path.join(P.POOL_VEC, s, "max-proof-len.json")) as f:
                 rows = json.load(f)["rows"]
@@ -327,6 +329,19 @@ class PoolCeilings(unittest.TestCase):
             self.assertEqual({k[0] for k in taxed}, {"NOTE-OUT-TAX", "NOTE-OUT-TAX-FEE", "NOTE-OUT-TAX-FEE2"}, s)
             got = {(r["relation"], r["flags"], r["matrix"]) for r in v["rows"]}
             self.assertEqual(got, set(key) - taxed, s)
+            with open(os.path.join(P.POOL_VEC, s, "stmts-aud2.json")) as f:
+                aud2 = json.load(f)["rows"]
+            self.assertEqual({r["op"] for r in aud2}, {20, 21, 22}, s)
+            only = {(r["relation"], r["flags"], r["matrix"]) for r in aud2 if r["openingOnly"]}
+            two = {("NOTE-OUT-TAX-AUD2", "A0C0L0U1"), ("NOTE-OUT-TAX-FEE2-AUD2", "A0C0L0U1")} if s == N2048 else set()
+            self.assertEqual(only, {(*k, m) for k in two for m in ("mds", "p2")}, s)
+            bare = {(r["relation"], r["flags"], r["matrix"]): r for r in v["noCeiling"]}
+            self.assertEqual(len(bare), len(v["noCeiling"]), s)
+            self.assertEqual(set(bare), taxed | {(r["relation"], r["flags"], r["matrix"]) for r in aud2} - only, s)
+            for r in aud2:
+                if not r["openingOnly"]:
+                    x = bare[r["relation"], r["flags"], r["matrix"]]
+                    self.assertEqual((x["op"], x["id"], x["stmtLen"]), (r["op"], r["psid"], r["stmtLen"]), s)
 
     def test_missing_input_is_error(self):
         src = os.path.join(P.POOL_VEC, N2304)
@@ -334,6 +349,9 @@ class PoolCeilings(unittest.TestCase):
             os.mkdir(os.path.join(t, N2304))
             for f in ("stmts.json", "max-proof-len.json"):
                 shutil.copy(os.path.join(src, f), os.path.join(t, N2304))
+            with self.assertRaisesRegex(P.InputError, "missing input .*stmts-aud2.json"):
+                P.compute(pool_vec=t)
+            shutil.copy(os.path.join(src, P.AUD2), os.path.join(t, N2304))
             P.compute(pool_vec=t)  # positive control: the complete current inputs
             st = os.path.join(t, N2304, "stmts.json")
             with open(st) as f:
@@ -346,7 +364,7 @@ class PoolCeilings(unittest.TestCase):
         # a max-proof-len.json row whose maxProofLen differs from its stmts.json row
         with tempfile.TemporaryDirectory() as t:
             os.mkdir(os.path.join(t, N2304))
-            for f in ("stmts.json", "max-proof-len.json"):
+            for f in ("stmts.json", "max-proof-len.json", P.AUD2):
                 shutil.copy(os.path.join(src, f), os.path.join(t, N2304))
             P.compute(pool_vec=t)  # positive control
             mp = os.path.join(t, N2304, "max-proof-len.json")

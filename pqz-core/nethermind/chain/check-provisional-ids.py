@@ -5,8 +5,8 @@ its set's compiled-in ids (Nethermind.Pqz/PqzSetIds.cs, written by gen_set.py), 
 on that schedule (PqzChainSpecEngineParameters.CheckIds at a fresh chain). fndsa-precompile FP-4: each file's optional
 PQ keys (mldsa87Gas, fndsa512Gas, fndsa1024Gas), presence and value, equal those of the 0x0 schedule of
 chain/engine-pqz.json (a key lost, added or changed fails, naming the key and the file). chain/engine-pqz.json (the
-calibration's output, the default set's) is reported against the design set's ids and its pool ids (PoolIdMds, PoolIdP2;
-the Merkle hash plan's Task 13: its pool schedule carries them): ok, or refused with the ids it carries. Exit 1 on any
+calibration's output, the default set's) is reported against the design set's ids and its pool ids (the Merkle hash
+plan's Task 13: its pool schedule carries them): ok, or refused with the ids it carries. Exit 1 on any
 provisional mismatch. check-provisional-ids.py --check runs the self-check over fixture files."""
 
 import json, pathlib, re, sys, tempfile
@@ -15,31 +15,20 @@ OPTIONAL = ("mldsa87Gas", "fndsa512Gas", "fndsa1024Gas")
 
 
 def set_ids(src):
-    ids = {}
-    for m in re.finditer(
-        r'PQZ_SET_(N\d+)_KMAX\d+\s+public const string PqzlId = "([0-9a-f]{64})", PqzhId = "([0-9a-f]*)";\s+'
-        r'public const string PqzlTaxId = "([0-9a-f]{64})";',
-        src,
-    ):
-        # the taxed payment's op 16 under PQZL_TAX_ID (plan 2026-12-22-pqz-taxed-payment B1); the split id has no row
-        ids[m.group(1).lower()] = {m.group(2), m.group(4)} | ({m.group(3)} if m.group(3) else set())
-    if len(ids) != 4:
-        sys.exit(f"PqzSetIds.cs: {len(ids)} sets parsed, expected 4")
-    return ids
-
-
-def pool_ids(src, n="n2304"):
-    """The set's two pool ids and its two tax pool ids (op 17's; non-empty) from PqzSetIds.cs."""
-    m = re.search(
-        rf'PQZ_SET_{n.upper()}_KMAX\d+\s+public const string PqzlId = "[0-9a-f]*", PqzhId = "[0-9a-f]*";\s+'
-        r'public const string PqzlTaxId = "[0-9a-f]*";\s+'
-        r'public const string PoolIdMds = "([0-9a-f]{64})", PoolIdP2 = "([0-9a-f]{64})";\s+'
-        r'public const string PoolTaxIdMds = "([0-9a-f]{64})", PoolTaxIdP2 = "([0-9a-f]{64})";',
-        src,
-    )
-    if not m:
-        sys.exit(f"PqzSetIds.cs: no pool ids of {n}")
-    return set(m.groups())
+    """set -> (the ids its provisional file may carry: PQZL, PQZH where it has it, the taxed payment's (op 16) and the second
+    auditor's (ops 18, 19, C's op 5; SAU-0025), never a split id: it has no row; its pool ids: the pool's, op 17's, ops 20 and
+    21's, op 22's, two each, or none) from PqzSetIds.cs"""
+    out = {}
+    for block in re.split(r"PQZ_SET_(?=N\d+_KMAX)", src)[1:]:
+        v = dict(re.findall(r'(P\w+Id\w*) = "([0-9a-f]*)"', block))
+        lib = [v.get(k, "") for k in ("PqzlId", "PqzhId", "PqzlTaxId", "PqzlAud2Id")]
+        pool = [v.get(f"Pool{g}Id{m}", "") for g in ("", "Tax", "Aud2", "TaxAud2") for m in ("Mds", "P2")]
+        if any(len(i) != 64 for i in lib[:1] + lib[2:] + (pool if any(pool) else [])):
+            sys.exit(f"PqzSetIds.cs: an id missing in {block[:20]!r}")
+        out[block.split("_")[0].lower()] = set(filter(None, lib)), set(filter(None, pool))
+    if len(out) != 4:
+        sys.exit(f"PqzSetIds.cs: {len(out)} sets parsed, expected 4")
+    return out
 
 
 def rows(path):
@@ -118,10 +107,10 @@ def main():
     here = pathlib.Path(__file__).resolve().parent
     src = (here.parent / "Nethermind.Pqz" / "PqzSetIds.cs").read_text()
     ids = set_ids(src)
-    bad, lines = check_dir(here, ids)
+    bad, lines = check_dir(here, {n: lib for n, (lib, _) in ids.items()})
     print("\n".join(lines))
     got = rows(here / "engine-pqz.json")
-    other = sorted({i[:8] for i in got if i not in ids["n2304"] | pool_ids(src)})
+    other = sorted({i[:8] for i in got if i not in set.union(*ids["n2304"])})
     print(
         f"engine-pqz.json (n2304-kmax4096): {'ok' if not other else 'refused at start-up, retired ids ' + str(other) + ' (the reset step or add-schedule.py renews it; a calibration pass never writes it)'}"
     )
