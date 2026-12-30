@@ -17,7 +17,25 @@ TASKS["7"] = [
             )
         ],
         _STEP_ONE,
-        "AnonDepositUnavailable",
+        "the holder read for a deposit that has no step 2",
+    ),
+    (
+        # the rule stands twice, before the holder is read and before the proof: switched off in both places
+        "deposit-sent-without-step-2-fit-anywhere",
+        [
+            (
+                f"{POOL}/hidden.rs",
+                "    if matches!(later, Availability::Unavailable { .. }) {\n",
+                "    if false && matches!(later, Availability::Unavailable { .. }) {\n",
+            ),
+            (
+                f"{POOL}/price.rs",
+                "    if matches!(later, Availability::Unavailable { .. }) {\n        return Err(SdkError::AnonDepositUnavailable);\n",
+                "    if false && matches!(later, Availability::Unavailable { .. }) {\n        return Err(SdkError::AnonDepositUnavailable);\n",
+            ),
+        ],
+        _STEP_ONE,
+        "step 1 without its step 2",
     ),
     (
         "step-2-request-by-another-ua",
@@ -98,7 +116,13 @@ TASKS["7"] = [
                 f"{SDK}/src/op/submit.rs",
                 "            verdict_holds: verdict_holds(sdk, &row).await?,\n",
                 "            verdict_holds: false,\n",
-            )
+            ),
+            # the send looks again before it asks: with either of the two alone nothing is asked twice
+            (
+                f"{SDK}/src/op/submit.rs",
+                "    let asked = awaiting(&r) || !verdict_holds(sdk, &r).await?;\n",
+                "    let asked = true;\n",
+            ),
         ],
         sdk(_AGAIN),
         _AGAIN,

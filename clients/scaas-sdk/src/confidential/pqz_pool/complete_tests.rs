@@ -492,9 +492,14 @@ async fn an_expired_verdict_is_renewed_at_the_door() {
         PqzAnonStepTwo::Waits { op: Some(o) } => assert_eq!(o, op),
         x => panic!("{x:?}"),
     };
-    // a gateway that lost the job gets the same bytes: the verdict still holds
+    // a gateway that lost the job gets the same bytes: the verdict still holds, so its verifier, silent now, is asked nothing
+    let asked = shelf.put.lock().unwrap().len();
+    shelf.answers.store(false, SeqCst);
     again().await;
-    assert_eq!(t.posts(2).await[1], first);
+    assert_eq!(t.posts(2).await[1], first, "the stored verdict");
+    let now = shelf.put.lock().unwrap().len();
+    assert_eq!((asked, now), (1, 1), "asked again over a verdict in force");
+    shelf.answers.store(true, SeqCst);
     let id = first["intent_id"].clone();
     job(json!({"intent_id": id, "state": "queued"}));
     again().await;
