@@ -334,23 +334,31 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
     screen keeps the line and the offer. Nothing is removed without the yes, and nothing outside `tui-matrix/`.
   - **Settings of two homes** (2026-12-30; [CLI-TUI-0012](#CLI-TUI-0012), [CLI-TUI-0014](#CLI-TUI-0014),
     [CLI-UPR-0026](scaas-sdk.md#CLI-UPR-0026)). `tui.toml` stays, and beside a protected user profile it only strengthens. Caps: the lower
-    of the two is in force. Idle lock: the shorter of the two; where the user profile's settings name none, `tui.toml`'s holds up to
-    the build's default and no longer (`tui.toml` never turns it off: `IdleZero`). Clipboard: a protected user profile's sealed
+    of the two is in force. Idle lock: a sealed value is the user's own choice, made with the passphrase where it
+    lengthens, and only a shorter value written in `tui.toml` beats it; the default of a `tui.toml` that names none beats nothing,
+    and a longer one is not taken. Where the sealed settings name none, `tui.toml`'s written value holds up to the build's default
+    (300 s) and no longer, and with neither the default holds. The TUI has no idle lock "off" in either home (`tui.toml`'s is
+    `IdleZero`), so a sealed "off" is read as none named; the SDK's settings hold one value for "off" and "not set" today, and
+    telling them apart is its task ([CLI-UPR-0026](../decisions/CLI-UPR-0026.md)'s Change of 2026-12-30). Clipboard: a protected user profile's sealed
     settings alone turn it on, and `tui.toml`'s `clipboard` is not taken beside one (its "off" is its default and cannot be told from
     silence, so it is no veto either). Why: turning the clipboard on and lengthening the idle lock each need the user profile's
     passphrase typed (CLI-UPR-0026), `tui.toml` is a plain file, and one file an OS account holds would otherwise decide for every
     user profile, a hidden one included. Beside an unprotected user profile `tui.toml` holds as before T15 and the user profile's
-    clipboard word is not taken (its settings are a plain file too). The chain profile a session starts on is the user profile's.
+    clipboard word is not taken (its settings are a plain file too). The chain profile a session starts on is the user profile's,
+    protected or not: picking it weakens nothing and asks no passphrase (CLI-UPR-0026); it is taken only when this build holds
+    that chain profile, and its name is drawn inert.
   - **Several hidden matches** (2026-12-30; [CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016)). `ProfileHiddenAmbiguous` is shown by its
     code and nothing is opened: never a silent pick. The TUI does not yet draw the choice the SDK gives (`hidden_matches`,
     `open_hidden_match`; owner 2026-11-28); until it does, the screen names the CLI's `profile hidden-matches` as the way.
   - **Tests** (required properties; the build names them). `tui.toml` with the clipboard on beside a protected user profile whose
     settings are silent: the copy key is not bound (control: the user profile's settings on, it is bound; an unprotected user profile
     with `tui.toml` on, it is bound). `tui.toml` with an idle lock longer than the default beside a protected user profile that names
-    none: the default is in force (control: a shorter one in either home is in force). A migrated "default" whose seeds were not
+    none: the default is in force (control: a shorter one in either home is in force). A sealed idle lock longer than the default
+    with `tui.toml` naming none: the sealed one is in force (control: `tui.toml` writes a shorter one, and that is in force). An
+    unprotected user profile's chain profile is the one the session starts on. A migrated "default" whose seeds were not
     confirmed is not sealed (`ConfirmationMissing`, nothing written). The older Matrix directory is still there after a no and gone
     after a yes, and no file of it is opened in either case. Past the idle deadline a received message is drawn and a send asks for
-    the seed. Mutants: the clipboard taken from either home; the idle lock taken from `tui.toml` unbounded; the directory removed
+    the seed. Mutants: the clipboard taken from either home; the idle lock taken from `tui.toml` unbounded; a sealed idle lock beaten by `tui.toml`'s default; the directory removed
     without the yes; the confirm skipped. Built so far: `tests/user_profile.rs`, `tests/pty.rs` `user_profile_pty`; mutants: the
     list `profile`.
 - **Vault** (`vm/vault.rs`, `View::Vault`; feature `pqvault`, plan T14 part A; CLI-PQV-0004, CLI-PQV-0008, CLI-PQV-0011). A view of a UA
