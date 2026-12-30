@@ -54,6 +54,13 @@ MUTANTS = [
         "        true || {",
         "a build that wrote nothing",
     ),
+    r(
+        "release-old-figure-kept",
+        RUNNER,
+        'pins.pop("pqz_pool_release_rest_standard", None)\n',
+        "",
+        "the figure: measured, none, untouched",
+    ),
     (
         "release-pin-below-its-figure",
         [

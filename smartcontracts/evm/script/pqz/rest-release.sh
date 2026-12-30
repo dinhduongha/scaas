@@ -8,7 +8,8 @@
 # held from the copy to the end of the measurement; a set passes only where that one test ran and passed (a skip, or no
 # test, is a failure). Its own check: script/pqz/test_rest_release.py.
 #   script/pqz/rest-release.sh <set> [<set> ...]                         from smartcontracts/evm
-#   POOL_GAS_WRITE=true script/pqz/rest-release.sh <set>                 writes the pin in the lane and copies it back
+#   POOL_GAS_WRITE=true script/pqz/rest-release.sh <set>                 writes the pin in the lane and copies it back; the old
+#                                    figure is taken out first, so a set that failed has no figure, not an old one
 #   script/pqz/rest-release.sh --in-lane                                 the two steps, inside a lane that lanes.sh holds
 # forge runs through scripts/capped (directly inside one, as lanes.sh). UNAUDITED tooling.
 set -eu
@@ -52,12 +53,19 @@ if [ "$1" = --in-lane ]; then
 fi
 rc=0
 for s in "$@"; do
+    P=test/vectors/pqz-pool-gas/$s.json
+    [ "${POOL_GAS_WRITE:-}" != true ] || python3 -I - "$EVM/$P" <<'EOF'
+import json, sys
+
+pins = json.load(open(sys.argv[1]))
+pins.pop("pqz_pool_release_rest_standard", None)
+open(sys.argv[1], "w").write(json.dumps(pins, indent=2))
+EOF
     CAPPED=$ROOT/scripts/capped script/pqz/lanes.sh "$s" run sh script/pqz/rest-release.sh --in-lane || {
         rc=1
         echo "[rest-release] FAIL $s" >&2
         continue
     }
-    P=test/vectors/pqz-pool-gas/$s.json
     [ "${POOL_GAS_WRITE:-}" != true ] || cp "$LANES/$s/smartcontracts/evm/$P" "$EVM/$P"
 done
 exit $rc
