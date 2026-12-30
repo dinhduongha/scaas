@@ -584,11 +584,16 @@ library; no new body module; every face and module stays under its line. With it
 
 Ruled 2026-12-30. The PQZ entries with C are not written yet, so P8 to P12 write them once with this rule; PH itself
 is the built entries and the token's setting. Properties and tests only; the task's writer fixes the faces.
+**What PH waits for:** nothing of this plan. Its contract items change no core, no proof and no price, so they need
+neither the Zether stream nor P1 to P7p nor the calibration, and may start at once; the pool landing plan's items wait
+for them. Only the lines for P8 to P14 below wait for their own tasks.
 
 - [ ] **L2, the setting** (CTR-PQZ-0082 point 1): a named field of the token's creation config, default the whole
   proof, written by `init` only, read by a view, no writer after. Tests: the four `init` refusals with a control
   each; `setProofStore` to `LOG` refused on a `HASH` token and accepted on a `PROOF` token, direct and relayed; the
   layout and config-encoding pins old → new.
+- [ ] **L2, a `PROOF` token of the `OFFCHAIN` mode** refuses an empty proof by its own name, the signatures made over
+  the empty hash so that nothing else refuses.
 - [ ] **L2, the built entries** (point 2): every proof-carrying entry of kinds 4, 5, 12 and 13, the pool's and the
   taxed ones included, on a `HASH` token lands with an empty `proof`, refuses a non-empty one, a zero hash and a hash
   the holder did not sign, each by its name beside a landing control; unchanged on a `PROOF` token (an empty proof
@@ -600,8 +605,11 @@ is the built entries and the token's setting. Properties and tests only; the tas
 - [ ] **Mutants** through `scripts/mutant_guard.py`: the emptiness check removed; the hash taken from the bytes on a
   `HASH` token; the `LOG` refusal removed at `init` and at the setter; the state write dropped.
 - [ ] **P8 to P12** carry the same four tests per entry with C (SAU-0076), and P11, P11t the byte count of each pool
-  payout's transaction on a `HASH` token against 131,072 B, as a logged figure and no assertion on a chain's limit.
-- [ ] **P13** (L3): the review's sentence on a `HASH` token, the holder's kept proof of its last debit per account;
+  payout's transaction on a `HASH` token, logged in the run's summary beside 131,072 B: a figure, no assertion on a
+  chain's limit (the spec's wording).
+- [ ] **The creation path** (CTR-PQZ-0082 point 6): every encoder of a creation, old → new with its pin, and the
+  operators' note.
+- [ ] **P13** (L3): the setting as a named input from the token's first storage word; the review's sentence on a `HASH` token, the holder's kept proof of its last debit per account;
   no signed byte changes (the vectors show it).
 - [ ] **P14** (L4): PQP-0171's seven points with its tests, the two accepted exposures in the creation's review and
   in the signing review where they apply; **C2:** the console's review of a creation shows them.

@@ -2878,7 +2878,8 @@ PqzVerdict(address token,uint256 chainId,bytes32 proofSystemId,bytes32 statement
 `statementHash = keccak256` of the statement exactly as the statement views return it (`transferStatement`,
 `transferSingleStatement`, `burnStatement`, `unshieldUnwrapStatement`, `disclosureStatement`: the bytes after the precompile's
 5-byte prefix, hashed in place); `proofHash = keccak256(proof)` of the calldata bytes; both recomputed by the token, never taken
-from the submitter. `validUntil` is unix seconds. The statement binds op, chain, token, parties, amounts, keys, `T`,
+from the submitter, except `proofHash` on a token whose `pqzProofCarry` is `HASH`, which is the verdict's own word
+([CTR-PQZ-0082](#CTR-PQZ-0082), SPECIFIED). `validUntil` is unix seconds. The statement binds op, chain, token, parties, amounts, keys, `T`,
 `sendCounter`, `validUntilBlock`, `envelopeBinding` and the outputs ([§7.7](#77-statement-layout)), so a debit's verdict fits one
 transaction once; the verdict adds `proofHash` (a lying verifier is told apart from a swapped proof), the epoch, `validUntil`, and
 the domain and purpose. Typehash pinned (`PqzVerdictTypehashIsPinned`).
@@ -2889,7 +2890,8 @@ the domain and purpose. Typehash pinned (`PqzVerdictTypehashIsPinned`).
   have no unwrap): direct `mtxConfidentialTransfer`, `…Compact`, `…Single`, `…SingleCompact`, `mtxUnshield` (burn and refresh),
   `mtxUnshieldUnwrap`, and their signed `UAEnvelope` forms, where it follows `auth`, outside the `UA*` struct: no typehash moved,
   `PqzAuth` untouched. Like `relayer` / `feeRecipient` it is unbound: a relayer may swap it for another valid verdict over the same
-  hashes, harmlessly. Empty verdict: every field 0 and an empty `UASig` (480 B of calldata).
+  hashes, harmlessly (on a `HASH` token an entry nobody signs takes `proofHash` from the verdict, so another live verdict of the
+  same statement lands another hash: CTR-PQZ-0082 point 3). Empty verdict: every field 0 and an empty `UASig` (480 B of calldata).
 - **`PRECOMPILE`** tokens never read it: the precompile decides, as before.
 - **`OFFCHAIN` `_check`**, after the subject's authorization, in order: verifier 0 ⇒ `PqzVerifierRevoked()`; shape recomputed ≠
   stored ⇒ `PqzVerifierChanged()`; then `PqzVerdictMismatch(uint8 field)`, `field` the index in `PqzVerdict`: 0 `token ≠ this`,
@@ -2919,8 +2921,10 @@ Reason: a pool payout is 198,000 to 346,000 B of transaction, over the 131,072 B
 | 0 | `PROOF` (the default) | every proof-carrying transaction carries the proof, as built |
 | 1 | `HASH` | no transaction of this token carries a proof; the proof goes to the verifier, and the transaction names it by `proofHash` |
 
-- **Fixed for the token's life.** Written by `init` only, in slot 0 of `scaas.pqz` at the next free byte after `proofStore`
-  (a debit reads no new slot; the layout pin moves old → new); no entry, router op or governance bit writes it. View
+- **Fixed for the token's life.** Written by `init` only, at **byte 31 of slot 0** of `scaas.pqz`: bytes 0 to 30 are taken (`pqz`,
+  the two mode enums, `pqzVerifyMode` 22, `proofStore` 23, `pqzOwnKey` 24, `pqzOpening` 25, `auditorEpoch` 26 to 29, `auditorList`
+  30), and 31 is the last one free, so a debit reads no new slot and a later field of slot 0 opens a new one. It does not share
+  `proofStore`'s byte: the two stay two named fields, in storage as in the interface (the layout pin moves old → new); no entry, router op or governance bit writes it. View
   `pqzProofCarry()`; `pqzVerifyConfig()` does not change.
 - **What the factory and `init` refuse.** 2 and above: `PqzProofCarryInvalid(uint8)`. `HASH` on a `PRECOMPILE` token:
   `PqzVerifyConfigInvalid()`, the refusal of every field set against the mode ([CTR-PQZ-0027](#CTR-PQZ-0027)): the precompile
@@ -2935,8 +2939,10 @@ Reason: a pool payout is 198,000 to 346,000 B of transaction, over the 131,072 B
 **2. The entries: one entry per operation, unchanged faces.** No entry is added and no parameter changes type or meaning.
 
 - `bytes proof` stays the proof and nothing else. The token's stored setting, never the calldata, decides whether it is
-  there: on a `PROOF` token `1 ≤ len(proof) ≤ MAX_PROOF(id)` as today; on a `HASH` token `len(proof) = 0`, anything else
-  `PqzProofCarried()`. An empty `proof` selects nothing: on a `PROOF` token it is refused as today.
+  there: on a `HASH` token `len(proof) = 0`, anything else `PqzProofCarried()`; on a `PROOF` token of the `OFFCHAIN` mode
+  `len(proof) ≥ 1`, else `PqzProofMissing()`. That check is new: an `OFFCHAIN` token checks no length of a proof today, and an
+  empty one is refused only where its hash is not the signed one. No upper bound is added (the verifier's is the id's
+  `MAX_PROOF`). An empty `proof` selects nothing.
 - The hash is the named typed field that every `OFFCHAIN` entry already has, `pqzVerdict.pqzVerdict.proofHash`
   ([CTR-PQZ-0029](#CTR-PQZ-0029)). On a `HASH` token the token takes `proofHash` from it where it computed
   `keccak256(proof)` before; 0 is `PqzVerdictMismatch(4)`. With that word it rebuilds the holder's `PqzAuth` (or `PqzTaxAuth`,
@@ -2958,10 +2964,21 @@ Reason: a pool payout is 198,000 to 346,000 B of transaction, over the 131,072 B
   whole-proof forms, the larger.
 
 **3. The proof's hash stays in state.** Every landing on a `HASH` token writes `proofHash` into a word of the record that
-landing writes, which a view returns from a key the party already holds: a debit's record (`debitRec`, the account and
-its counter), a pool operation's record as the link's has it today
-([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)). A reader that gets the proof from anywhere
-checks `keccak256` against that word first. Cost [derived]: one more slot, 97,920 state gas and its write, against 75,000
+landing writes, which a built view returns from a key the party already holds:
+
+| Landing | The word | The view |
+|---|---|---|
+| a debit of an account: every entry that writes a debit record, the taxed payment and a hidden deposit's step 1 included | a third word of `debitRec[ua][k]`, at +2. `w0` is full and `w1`'s low 64 bits stay 0, so neither holds it; `w0`'s `proofStore(8)` field is 2 for a debit of a `HASH` token and says that the word is there | `pqzDebitRecord(ua, counter)` |
+| a pool withdraw, public or hidden, a ragequit, a step A, the pool's taxed payment | a field appended to the nullifier's `Spend` record | `poolNullifier(nf)` |
+| a step B | a field appended to the nullifier's `StepA` record | `poolStepA(nf)` |
+| a hidden deposit's step 2 | a field appended to the `Deposit` record | `poolDeposit(n)` |
+| a pool link | the `Link` record's `proofHash`, as built ([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)) | `poolLink(nf)` |
+
+The views' structs gain the field; a `PROOF` token writes none of the new words. **The hash locates a proof; verification
+accepts it.** A reader looks a kept proof up by that word, and takes a proof as the landing's when it verifies against the
+statement rebuilt from the call's arguments and state, whatever its hash. On an entry nobody signs (a pool withdraw, payout,
+link, step 2 of a deposit, op 17) the word is the verifier's alone: a careless verifier, or a relayer that lands another live
+verdict of the same statement, leaves a hash that the spender's valid proof does not have. Such a proof is still read. Cost [derived]: one more slot, 97,920 state gas and its write, against 75,000
 to 300,000 B less calldata (1.2 to 4.8 M at 16 gas a byte, 4.8 to 19.2 M on the floor path at 64). Everything else a
 reader needs later is where it is today: every ciphertext, copy, opening, tag and hint goes in the transaction and stays
 in contract state ([CTR-PQZ-0007](#CTR-PQZ-0007)); **only the proof leaves.**
@@ -2996,20 +3013,33 @@ in contract state ([CTR-PQZ-0007](#CTR-PQZ-0007)); **only the proof leaves.**
 | a credit checked by its sender's proof (`ua-rs` path (B), `provenAdd`) | `registry` class, `PRECOMPILE` tokens only | not concerned: such a token always carries the proof |
 | a credit on an opening token | the sealed opening from state, no proof | the same |
 | a credit on an own-key token without the opening | none: the holder trusts the verifier (CTR-PQZ-0037's stated exposure) | the same; the holder also cannot check a credit by itself later, the proof not being public |
-| an `msig` group's own part whose tag fails ([MOK-0017](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0017)) | a cosigner's kept container, else the log or the calldata | a cosigner's kept container, else the verifier's kept item by the hash in the debit's record; neither: `PQZ_OWN_PART_UNPROVEN` stands, as today when no node serves the calldata. **It cannot do without the proof** |
+| an `msig` group's own part whose tag fails ([MOK-0017](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0017)) | a cosigner's kept container, else the log or the calldata | a cosigner's kept container, else the verifier's kept item by the hash in the debit's record; neither: `PQZ_OWN_PART_UNPROVEN` is final, where on a `PROOF` token an archive node is the last source. **It cannot do without the proof**, and what is lost is the ability to spend that key version, not a check |
 | the second auditor's reader on an own-key token without the opening ([SAU §6](../superpowers/specs/2026-12-27-second-auditor.md#6-cs-reader-arch-pos-0013-and-what-c-may-conclude--specified)) | the payer or spender, else the log or the calldata | the payer or spender, else the verifier's kept item by the hash in state; neither: `ProofUnavailable`, and C concludes nothing it acts on. **It cannot do without the proof** |
 | the state's auditor, the second auditor on an opening token, a payee | the copies and openings in state | the same |
-| a pool link's reader (PFS-0031) | the hash in the link's record and the verifier's kept item | the same, now on every pool operation |
+| the auditor's reading of a pool link (PFS-0031; `ua-rs` applies the auditor's secret only after the op-14 proof verified) | the verifier's kept item by the hash in the link's record, else the landing's calldata | the kept item, or the auditor's own copy; neither: the link is not read, the secret not applied. **It cannot do without the proof**: a check is lost, no money |
 | rebuilding a past debit's statement ([CTR-PQZ-0035](#CTR-PQZ-0035); `script/pqz/e2e.py` `rebuild`) | header and proof from the log or the calldata | the header's words from the calldata as on a `NONE` token, the proof from a kept item checked against the record's hash; none kept: the statement is rebuilt and nothing verifies it |
 | a disclosure | the proof is the call's own | the same |
 | the node's indexer | indexes no proof | the same |
 | anyone checking the verifier after the fact | the calldata | nothing on the chain (4, accepted by the owner) |
 
-**The two rows marked cannot do without the proof are accepted by the owner (2026-12-30).** On an own-key token without
-the opening and for an `msig` holder, a `HASH` token turns "a node may no longer serve the calldata" into "the chain never
-had it"; both keep their named states. `HASH` is not refused on such a token. The exposure is stated at the token's
-creation, in the SDK's and the console's review of a creation, and in the review before signing where it applies
-(PQP-0171): on a `HASH` token an `msig` holder's own part whose tag fails, and the second auditor's reading on an own-key token without the opening, depend on a copy of the proof that the holder, the payer or the verifier kept, since the chain has none.
+**Three rows cannot do without the proof.** A `HASH` token turns "a node may no longer serve the calldata" into "the chain
+never had it". `HASH` is not refused on any such token; the exposure is stated at the token's creation, in the SDK's and the
+console's review of a creation, and in the review before signing where it applies (PQP-0171).
+
+- **The second auditor on an own-key token without the opening:** accepted by the owner (2026-12-30). C concludes nothing it
+  acts on without the proof.
+- **An `msig` holder, on every `HASH` token:** accepted by the owner on 2026-12-30 as a risk of reading; **asked again
+  2026-12-30**, since the facts are these. A cosigner cannot check `ownTag`, which is keyed from `seed32`
+  ([MOK-0010](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0010)), so an honest quorum can sign and land an own
+  part with a wrong tag by the operator's fault alone. Then an `msig` account whose own part has a wrong tag and of whose debit nobody kept the proof cannot spend that key version again: `PQZ_OWN_PART_UNPROVEN` is then final and the way out is MOK-0013's step 1.
+  Two rules keep that from happening without a second fault (MOK-0017's Change, no contract change): the operator's client
+  checks the tag of the own part right after its debit lands and, on a failure, repairs it at once with the proof it still
+  holds; a cosigner keeps the container until a later debit of that account lands and drops it for no other reason. The loss
+  then needs the operator's fault, a skipped check, and every copy gone: each signing cosigner's, the SDK's and the verifier's.
+- **The auditor's reading of a pool link, on every `HASH` token with a pool:** the same marking, **asked 2026-12-30**. The
+  auditor's client keeps the proof of a link when it reads it in time.
+
+The sentence shown: on a `HASH` token an `msig` holder's own part whose tag fails, and the second auditor's reading on an own-key token without the opening, depend on a copy of the proof that the holder, the payer or the verifier kept, since the chain has none.
 
 **6. The layers.**
 
@@ -3018,7 +3048,9 @@ creation, in the SDK's and the console's review of a creation, and in the review
 | L0 vectors | the `TokenConfig` rows with the field; a `HASH` row beside each `OFFCHAIN` known answer of an entry: the same statement, auth and verdict, an empty `proof`; negatives: a non-empty proof, a zero hash, a hash the holder did not sign | SPECIFIED |
 | L1 cores, verifiers | nothing: a proof and its check do not change | no change |
 | L2 contracts | points 1 to 3; tests below | SPECIFIED |
-| L3 `ua-rs`, `clientkeys`, the bindings | they sign the same `PqzAuth` over the same `proofHash`; the review of a debit on a `HASH` token says the proof will not be on the chain; a holder keeps the proof of its own last debit of each account until a later one lands | SPECIFIED |
+| L3 `ua-rs`, `clientkeys`, the bindings | they sign the same `PqzAuth` over the same `proofHash`; `ua-rs` reads no chain, so the setting is a named input: byte 31 of the token's first `scaas.pqz` word, which the caller reads and `ua-rs` already takes for the other modes (`wallet/policy.rs`); the review of a debit on a `HASH` token says the proof will not be on the chain; a holder keeps the proof of its own last debit of each account until a later one lands; the record reader takes `proofStore` 2 and the third word | SPECIFIED |
+| the creation path, every layer | the config struct gains the field, so every encoder of a creation moves, old → new, with its pin: the `TokenConfig` vectors; `clientkeys` (`src/factory.js`) and `ua-c`; the node's typed row of the factory's creation and its ABI (`typed.rs`, `abi.rs`); the verifier service's copy of the struct (`scaas-pqz-verifier/src/abi.rs`). A creation job on the old shape is refused by name with zero sends: a note for operators with the release. No selector of a debit and no typehash of a debit moves | SPECIFIED |
+| the other families | PLANNED: no family but EVM has a PQZ token in `OFFCHAIN` mode in its tree today; where one gets it, the same setting and the same rule | PLANNED |
 | L4 SDK | [PQP-0171](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0171) | SPECIFIED |
 | node | [NODE-JOB](../node/job-api.md#pqz-proof-carry): a job names `proof` or `proof_hash` by the token's setting; no new allow-list row | SPECIFIED |
 | verifier service | VS-0081: the proof held before the verdict is signed, what is kept and for how long stated | SPECIFIED |
@@ -3030,8 +3062,10 @@ creation, in the SDK's and the console's review of a creation, and in the review
 `PRECOMPILE`, `HASH` with `LOG`, the field on another kind; `setProofStore(1)` on a `HASH` token refused, on a `PROOF` token
 accepted; every covered entry on a `HASH` token lands with an empty `proof` and writes the hash a view returns; with one
 byte of proof `PqzProofCarried()`; with a zero hash `PqzVerdictMismatch(4)`; with a hash other than the signed one
-`AuthRejected()`; a `HASH` token with an own key and no opening is created and lands (no refusal of that pair); an empty `proof` on a `PROOF` token refused as before; the transaction of each pool payout under
-131,072 B at the three pool sets; the layout and the `TokenConfig` pins old → new; no typehash moved.
+`AuthRejected()`; a `HASH` token with an own key and no opening is created and lands (no refusal of that pair); an empty `proof` on a `PROOF` token of the `OFFCHAIN` mode `PqzProofMissing()`, with the holder's and the verifier's signatures over
+the empty hash so that nothing else refuses it; on an unsigned pool entry a second live verdict with another hash lands and that
+hash is the one state holds; the bytes of each pool payout's transaction on a `HASH` token at the three pool sets logged in the
+run's summary beside 131,072, a figure and no assertion on a chain's limit; the layout and the `TokenConfig` pins old → new; no typehash moved.
 
 <a id="CTR-PQZ-0030"></a>**CTR-PQZ-0030** — **Keys in `OFFCHAIN` mode** (owner 2026-11-06, spec 3f AV-6; per version, 3g KV-12). Every key read of
 a PQZ op (sender, recipients, auditor, shields, op 7 legs, rollover and prepare: `_keyPtr`, `_creditKey`) and the auditor check at

@@ -1684,21 +1684,31 @@ balance's alike.
    what the token's verifier states it keeps and for how long ([VS-0081](2026-11-30-pqz-verifier-service.md#VS-0081)),
    or that it states nothing. The same statement is shown before a shield into such a token and at its creation.
    **The two accepted exposures** (owner 2026-12-30) are stated too: in the review of a creation of a `HASH` token
-   (the SDK's and the console's), and in the review before signing where they apply, an `msig` holder's debit and a
-   payment with a second auditor on an own-key token without the opening: an `msig` holder's own part whose tag fails, and the second auditor's reading on an own-key token without the opening, depend on a copy of the proof that the holder, the payer or the verifier kept, since the chain has none.
+   (the SDK's and the console's), and in the review before signing where they apply, an `msig` holder's debit, a
+   payment with a second auditor on an own-key token without the opening, and a pool operation of a token whose
+   auditor reads links. In plain words: an `msig` account whose own part has a wrong tag and of whose debit nobody kept the proof cannot spend that key version again: `PQZ_OWN_PART_UNPROVEN` is then final and the way out is MOK-0013's step 1; the auditor's reading of a pool link and the second auditor's
+   reading need a kept copy of the proof too. In short: an `msig` holder's own part whose tag fails, and the second auditor's reading on an own-key token without the opening, depend on a copy of the proof that the holder, the payer or the verifier kept, since the chain has none.
 6. **The SDK keeps the proof of what it landed** beside the committed row for as long as it keeps the row, and hands
    it out by its hash. The holder's signer keeps the proof of its own last debit of each account until a later debit
    of that account lands. No new store.
-7. **A reader that needs a past proof** takes the hash from state, asks the holder's own copy first and then the
-   verifier's route, compares the hash and verifies; none found is the reader's named refusal
-   (`PQZ_OWN_PART_UNPROVEN`, `ProofUnavailable`), never a decryption without it.
+7. **A reader that needs a past proof** takes the hash from state to find one: the holder's own copy first, then the
+   verifier's route. The hash only locates. A proof is accepted when it verifies against the statement rebuilt from
+   state and the call's arguments, also where its hash is not the one state holds (an unsigned pool entry landed with
+   another live verdict). So after a landing the SDK reads the landed hash back and keeps, beside the row, the proof
+   and the hash state holds. None found is the reader's named refusal (`PQZ_OWN_PART_UNPROVEN`, `ProofUnavailable`,
+   the link not read), never a decryption without it. The auditor's client keeps the proof of a link it read.
+8. **After an `msig` account's debit lands on a `HASH` token** the operator's client reads the own part back and
+   checks its tag at once; on a failure it takes the own part by the proof it still holds and writes a right tag with
+   a refresh before anything else (MOK-0017's Change).
 
 Tests: each operation on a `HASH` token builds an empty `proof` and lands (control: the same on a `PROOF` token with
 the proof); a failed read of the setting refuses before proving; the review carries the statement on a `HASH` token
 and not on a `PROOF` token; the creation's review carries the two exposures, and the signing review carries each
 only where it applies (an `msig` holder; a second auditor on an own-key token without the opening), a single key on
 an opening token as the control; the fit of a pool payout under 131,072 B on a `HASH` token that is over it on a `PROOF`
-token; the kept proof returned by its hash, and a reader refusing by name when no copy exists.
+token; the kept proof returned by its hash, and a reader refusing by name when no copy exists; a valid proof whose hash
+differs from state's is read (control: a proof that does not verify under the same hash as state's is refused); a
+planted wrong tag on an `msig` account is found right after the landing and repaired from the proof in hand.
 
 ## 27. The SDK's calls, records and quotes (SPECIFIED)
 

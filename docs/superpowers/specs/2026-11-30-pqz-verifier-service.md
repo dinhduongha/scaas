@@ -1041,24 +1041,39 @@ as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofC
    verified; it never signs over a hash it was given. Where `keep_proofs` is on, the kept item is committed to the
    store before the record becomes final `ok`, so no verdict of a `HASH` token is published whose proof the service
    meant to keep and has not stored.
-2. **What it keeps and for how long is stated.** The signed descriptor names, for `HASH` tokens, whether checked proofs
+2. **What it keeps and for how long is stated, and the software's default holds a landed item for that time.** The signed descriptor names, for `HASH` tokens, whether checked proofs
    are kept and the shortest time the operator states it keeps one (seconds; 0 means no statement). It is a statement
    of the operator and no check of any contract; VS-0027's rule stands, that a service may lose or drop what it keeps
    and that none is a normal answer. What changes is who is exposed: on a `HASH` token the chain has no copy, so a
    reader of CTR-PQZ-0082's point 5 that cannot do without the proof depends on this store or on the holder (accepted
    by the owner 2026-12-30). A client shows the statement before a signature
    ([PQP-0171](2026-11-30-pqz-anonymity-sdk.md#PQP-0171)).
+   **The default of the software, no duty of an operator** (controller call 2026-12-30; VS-0027's "a full store drops
+   its oldest items" changes for a `HASH` token's items only). Before it drops an item of a `HASH` token for room, the
+   service reads the word of state that would name it (CTR-PQZ-0082 point 3) and notes on the item that it landed and
+   when. Room is made first from items that never landed, the oldest first; a landed item leaves only after the stated
+   time since its landing, or by the operator's own act. When only landed items inside their time are left, a new
+   request for a `HASH` token is refused by name, `PROOF_STORE_FULL`, retryable, before any check and with nothing
+   signed; the items of other tokens follow VS-0027 unchanged. So about 10,000 valid requests that never land,
+   which cost their sender no fee, push no landed proof out. With a stated time of 0 nothing is held.
 3. **A kept proof of a `HASH` token is served by the hash state holds.** Every landing on such a token leaves
    `proofHash` in a word of state, so VS-0027's table row "by no route" does not hold for it: a route as the link's
-   answers `(token, proofHash)` with the item (chain id, token, entry, the call's named arguments, the proof), or none.
+   answers the one key of VS-0027's table, `(token, the state key of the record that names the hash, proofHash)`, as the
+   link's built route does, with the item (chain id, token, entry, the call's named arguments, the proof), or none.
    No authentication, rate limited, no chain read, no check, nothing signed, as the link's route. The reader compares
-   the hash with state and verifies the proof itself.
+   the hash with state and verifies the proof itself; verification, not the hash, is what accepts a proof
+   (CTR-PQZ-0082 point 3). **Privacy:** asking for a kept proof tells the verifier, and whoever sees its traffic,
+   which payment a reader (a second auditor, the auditor, a cosigner) looks at and when; on a `PROOF` token any node
+   serves the calldata. A reader that minds asks the holder or the payer first.
 
 A proof is a public object and travels in clear as before; that "everything a request carries goes on chain anyway"
 (the Change of 2026-12-01 that withdrew request encryption) no longer holds for the proof of a `HASH` token, and
 nothing follows from it: the proof opens no ciphertext and no key ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
 Tests: a `HASH` request with `keep_proofs` on whose store write fails gets no `ok` record; the descriptor's two
-fields present and signed; the route answers a kept item by `(token, proofHash)` and none for an unknown hash; a
+fields present and signed; the route answers a kept item by its key and none for an unknown hash; the flood: a
+store filled with unlanded items of a `HASH` token while one landed item is inside its time, then that item still
+served, and with only landed items left a new `HASH` request `PROOF_STORE_FULL` (control: after the stated time the
+landed item leaves and the request is taken); a
 `PROOF` token's request, record and kept item unchanged byte for byte.
 
 ## 10. Outside this spec

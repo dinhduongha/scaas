@@ -1784,6 +1784,8 @@ C's reader refuses `ProofUnavailable` when no copy is found and reads when the k
 <a id="SAU-0071"></a>**SAU-0071 — The payment request, the app cores, the CLI and bindings, the clients (L3 to
 L7).** SPECIFIED; built after the SDK option, each in its layer's order.
 
+- **A hidden fee that does not fit ([SAU-0070](#fee-fit)).** The second request, for the public-fee form, comes from the
+  person after the review; no flag, preset, stored choice or retry of a CLI, a binding or a client sends it by itself.
 - **The request (L3, L4).** A payee may name C in its [payment request](2026-11-28-qr-payloads.md#payment-requests):
   an optional field `second_auditor` (a UA). A request without it signs today's `PaymentRequest` type unchanged; a
   request with it signs a type of its own with the one further word, so no built request vector moves. The SDK
