@@ -593,7 +593,7 @@ contract PqzOffchainEntriesTest is PqzOffchainEntriesKit {
         );
         bytes32 sh = keccak256(
             bytes.concat(
-                abi.encode(SINGLE_TYPEHASH, u.from),
+                abi.encode(th, u.from),
                 abi.encode(target),
                 args,
                 abi.encode(u.batch, u.nonce, u.validUntil, u.mode, address(0), u.fee, address(0))
