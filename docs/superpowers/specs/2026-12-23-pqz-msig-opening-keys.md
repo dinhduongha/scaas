@@ -387,8 +387,8 @@ rebuilder. Second, the chain: the token's `PqzDebitProof` log where the token ke
 the body rebuilt from state. If neither verifies, the account is in the named state `PQZ_OWN_PART_UNPROVEN`: nothing is
 decrypted and no debit built until one is found; credits still arrive and are checked. With no proof (a quorum signed
 through the opaque call) that is final: the way out is MOK-0013's step 1.
-**Change (2026-12-30, controller call; SPECIFIED, nothing built).** On a token whose transactions carry the proof's hash
-alone ([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082)) the second source does not exist; the
+**Change (2026-12-30, controller call; SPECIFIED, nothing built).** For a debit that landed with the proof's hash alone, on a
+token that admits it ([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082)), the second source does not exist; the
 verifier's kept item by the hash in the debit's record stands in its place, and no archive node is a last resort. Two
 rules, for such a token. (1) The operator's client reads the own part back after its debit lands, at a final block
 under the agreed read, and checks the tag; a wrong one is repaired by a refresh from the proof it still holds, which

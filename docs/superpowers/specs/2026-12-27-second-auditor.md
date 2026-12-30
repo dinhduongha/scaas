@@ -1661,7 +1661,7 @@ everywhere.
 | W2, a public relayer fee in place of the hidden fee leg | step A's public fee for a pool, the envelope's fee from the public balance for a balance form; both exist today | no contract change | the fee is visible | **the first way** (owner 2026-12-30): where the form with a hidden fee is over a chain's limit and the public-fee form fits, the SDK proposes the public-fee form by name and never switches by itself ([SAU-0070](#fee-fit)) |
 | W3, two payments of fewer payees | a transfer split in two | no contract change | two proofs, two fees; the payees see no difference; a taxed payment cannot be split this way | studied; a caller's choice today |
 | W4, `u` packed in calldata on the balance forms | 5,632, 5,184, 4,480 or 3,520 B less a group at the four sets; the contract unpacks before the statement | the entry's encoding, and with it every client's bytes; no state saved | nothing | studied |
-| W5, an `OFFCHAIN` token's landing carries the proof's hash alone | the proof goes to the verifier and not into the transaction: 75,000 to 300,000 B less | a rule: the proof is no longer on the chain, so nobody can check it from the chain afterwards, and whoever needs it later depends on what the verifier or the holder kept | the public check of the proof after the fact | **ruled** (owner 2026-12-30): a setting of the token, fixed at creation, default the whole proof; a `PRECOMPILE` token always carries the proof ([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), [SAU-0076](#SAU-0076)) |
+| W5, an `OFFCHAIN` token's landing carries the proof's hash alone | the proof goes to the verifier and not into the transaction: 75,000 to 300,000 B less | a rule: the proof is no longer on the chain, so nobody can check it from the chain afterwards, and whoever needs it later depends on what the verifier or the holder kept | the public check of the proof after the fact | **ruled** (owner 2026-12-30): a setting of the token, fixed at creation, default the whole proof; on a `HASH` token the hash is always written and each transaction chooses whether it carries the proof too; a `PRECOMPILE` token always carries the proof ([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), [SAU-0076](#SAU-0076)) |
 
 | Form with C over a limit | Limit | What each way gives [derived] |
 |---|---|---|
@@ -1768,17 +1768,19 @@ control: (1) the hidden-fee form fits: it is built, nothing proposed; (2) it is 
 public-fee form built only on the second request (control: the same payment on a chain with room is built hidden);
 (3) neither fits: the named refusal, nothing drawn or signed (control: the limit raised by one step, case 2 or 1).
 
-<a id="SAU-0076"></a>**SAU-0076 — The entries with C on a token whose transactions carry the proof's hash alone**
+<a id="SAU-0076"></a>**SAU-0076 — The entries with C on a token whose transactions may carry the proof's hash alone**
 (owner 2026-12-30; SPECIFIED, nothing built, UNAUDITED). Every PQZ entry of this spec follows
-[CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082) as its twin does: one entry per operation, the
-`proof` parameter empty on a `HASH` token, the hash taken from the verdict, the hash written to state; SAU-0030's
+[CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082) as its twin does: one entry per operation, on a
+`HASH` token the hash required, the `proof` parameter carried or empty by the transaction's choice; and on every token the
+proof's hash written to state ([CTR-PQZ-0083](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0083)); SAU-0030's
 shape does not move. They are written once, with that rule, since none is written yet. C's reader on an own-key token
-without the opening has then no chain source for the proof ([§6](#6-cs-reader-arch-pos-0013-and-what-c-may-conclude--specified)):
+without the opening has, for a landing without the bytes, no chain source for the proof ([§6](#6-cs-reader-arch-pos-0013-and-what-c-may-conclude--specified)):
 the payer or spender, else the verifier's kept item by the hash in state, else `ProofUnavailable`; the SDK tells the
-payer before it proves, as SAU-0040 has it, and on such a token says that the chain will not hold the proof.
+payer before it proves, as SAU-0040 has it, and where the landing will carry no bytes says that the chain will not hold the proof.
 Accepted by the owner (2026-12-30): `HASH` is not refused on such a token; the exposure is stated at the token's
 creation and in the review before signing (CTR-PQZ-0082 point 5, PQP-0171). Zether is
-not concerned. Tests: each entry with C on a `HASH` token lands with an empty `proof` (control: a `PROOF` token);
+not concerned. Tests: each entry with C on a `HASH` token lands with an empty `proof` and with the proof, the hash in state both times
+(control: a `PROOF` token);
 C's reader refuses `ProofUnavailable` when no copy is found, reads with a proof that verifies against the rebuilt
 statement, also one whose hash is not state's, and refuses a proof that does not verify under state's hash (PQP-0171
 point 7).

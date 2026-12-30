@@ -734,7 +734,7 @@ holds.
 | Entry | The word of state that names the proof's hash | Kept under | Served |
 |---|---|---|---|
 | `mtxPoolLink` | `proofHash` of the link's record, which an `OFFCHAIN` token writes when the link lands ([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031)) | `(token, linkKey, proofHash)`, `linkKey` the state key of the link's record as the token computes it from the nullifier | by the route below |
-| every other entry of VS-0003 but the disclosure | none: no contract keeps a word of the proof; its hash stands only in the landed call (the proof itself, the verdict, `PqzAuth.proofHash`), which is calldata | `(token, zero, proofHash)` | by no route: nobody can name such an item from state, and whoever holds the calldata holds the proof. On a token whose transactions carry the hash alone, state names it and a route serves it ([VS-0081](#VS-0081), SPECIFIED) |
+| every other entry of VS-0003 but the disclosure | none: no contract keeps a word of the proof; its hash stands only in the landed call (the proof itself, the verdict, `PqzAuth.proofHash`), which is calldata | `(token, zero, proofHash)` | by no route: nobody can name such an item from state, and whoever holds the calldata holds the proof. Once every proof landing writes its hash to state ([CTR-PQZ-0083](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0083), SPECIFIED), state names it on every token and a route serves it ([VS-0081](#VS-0081)) |
 
 - **The route of a kept link proof stays as built:** `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`. `200` the
   item, `abi.encode` of `PqzPoolLinkProofWire(uint256 chainId,address token,PqzPoolLinkOpen l,PqzPoolLink link,bytes
@@ -1032,10 +1032,13 @@ lands once (`sendCounter`, `validUntilBlock`, the pool's consumed state), checke
 list), lists of RPC nodes everywhere (ARCH-POS-0015); a member offline costs nothing while the others reach the threshold. A
 store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
 
-<a id="VS-0081"></a>**VS-0081 — A token whose transactions carry the proof's hash alone
+<a id="VS-0081"></a>**VS-0081 — A token whose transactions may carry the proof's hash alone
 ([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), owner 2026-12-30).** SPECIFIED, nothing built,
 UNAUDITED. A request is the same for a `PROOF` and a `HASH` token: it carries the whole proof, and the service checks it
-as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofCarry()` at the pinned block.
+as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofCarry()` at the pinned block. A transaction of such a
+token may still carry the proof (the second ruling of 2026-12-30); the service cannot know at signing whether it
+will, and need not keep what the chain carries, but by default it keeps every checked proof all the same (owner
+2026-12-28).
 
 1. **The proof is held before the verdict is signed.** The service signs only over a proof it has in hand and has
    verified; it never signs over a hash it was given. Where `keep_proofs` is on, the kept item is committed to the
@@ -1044,7 +1047,7 @@ as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofC
 2. **What it keeps and for how long is stated, and the software's default holds a landed item for that time.** The signed descriptor names, for `HASH` tokens, whether checked proofs
    are kept and the shortest time the operator states it keeps one (seconds; 0 means no statement). It is a statement
    of the operator and no check of any contract; VS-0027's rule stands, that a service may lose or drop what it keeps
-   and that none is a normal answer. What changes is who is exposed: on a `HASH` token the chain has no copy, so a
+   and that none is a normal answer. What changes is who is exposed: where a landing of a `HASH` token carried no proof the chain has no copy, so a
    reader of CTR-PQZ-0082's point 5 that cannot do without the proof depends on this store or on the holder (accepted
    by the owner 2026-12-30). A client shows the statement before a signature
    ([PQP-0171](2026-11-30-pqz-anonymity-sdk.md#PQP-0171)).
@@ -1086,8 +1089,8 @@ as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofC
      has another hash than state's is not taken here (the reader keeps it itself, CTR-PQZ-0082 point 3).
    - **Before full:** a metric of the bytes used per token and for unlanded items against their shares, and the
      sizing rule, in [ops](../../node/ops.md#pqz-verifier). With a stated time of 0 nothing is held.
-3. **A kept proof of a `HASH` token is served by the hash state holds.** Every landing on such a token leaves
-   `proofHash` in a word of state, so VS-0027's table row "by no route" does not hold for it: a route as the link's
+3. **A kept proof is served by the hash state holds, on every token.** Every proof landing leaves
+   `proofHash` in a word of state (CTR-PQZ-0083), so VS-0027's table row "by no route" does not hold for it: a route as the link's
    answers the one key of VS-0027's table, `(token, the state key of the record that names the hash, proofHash)`, as the
    link's built route does, with the item (chain id, token, entry, the call's named arguments, the proof), or none.
    No authentication, rate limited, no chain read, no check, nothing signed, as the link's route. The reader compares
