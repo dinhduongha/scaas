@@ -10,8 +10,8 @@ tui-b3-chain | 8a8fd4086 | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
 tui-group | 8a8fd4086 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 docs | d6e01f2c4 | 0 | -
 mutants-check | d6e01f2c4 | 0 | -
-tui-clippy | d6e01f2c4 | 0 | -
 tui-test | d6e01f2c4 | 0 | 343 passed, 0 failed, 0 ignored (42 binaries)
 tui-b3-tokens | d6e01f2c4 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-vault | 18737313b | 0 | 195 passed, 0 failed, 0 ignored (22 binaries)
 tui-chat | 95b556cfe | 0 | 218 passed, 0 failed, 0 ignored (25 binaries)
+tui-clippy | 3f91be7e2 | 0 | -
