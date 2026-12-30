@@ -501,7 +501,7 @@ impl Key {
 }
 
 /// What a scoped handle's refusal is here: its own words are checked before, so a fault of this process, which says nothing of a copy.
-fn fault(e: Refused) -> Error {
+pub(crate) fn fault(e: Refused) -> Error {
     match e {
         Refused::Wallet(e) => e,
         Refused::KeyRevoked => Error::WalletLocked,

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! What one party signs for an operation of an `OFFCHAIN` PQZ token that another holds, through the binary (PQP-0143 point 4, PQP-0172): the
-//! request printed before the question, nothing signed at a no, and a refusal that prints nothing to confirm. UNAUDITED.
-use super::pqz_deposit_tests::asked;
+//! request printed before the question, nothing signed at a no, and a refusal that prints nothing to confirm; and the registration of a
+//! scoped key, whose writes another server posts (PQP-0143 point 7). UNAUDITED.
+use super::deposit_tests::row;
+use super::pqz_deposit_tests::{asked, key};
 use super::pqz_read_tests::scan_req;
 use super::pqz_withdraw_tests::{word, Ops};
 use super::pqz_world as pqz;
@@ -130,4 +132,57 @@ fn a_handed_step_two_of_another_is_refused_by_name() {
         "{}",
         err(&o)
     );
+}
+
+/// A scoped key's registration is shown with who has to post its writes and asked before it is signed; what the command prints is the
+/// call's own answer, read again by its id, and nothing is sent here.
+#[test]
+fn a_scoped_key_registration_is_shown_and_given() {
+    let w = World::new("pqz-oc-scoped");
+    let _r = registry(&w);
+    let zero = |n: usize| format!("0x{}", "0".repeat(64 * n));
+    let empty = format!("0x{:064x}{:064x}", 32, 0);
+    for (view, out) in [
+        ("isRegistered(bytes32)", format!("0x{:064x}", 1)),
+        ("pqzScopedKeyLatest(bytes32,address)", zero(1)),
+        ("pqzScopedKeyAt(bytes32,address,uint64)", zero(3)),
+        ("pqzScopedPopOf(bytes32,address,uint64)", empty),
+    ] {
+        let at = fake_chain::keccak_hex(view.as_bytes())[..10].to_owned() + &hex(&ua(MLDSA65))[2..];
+        w.chain
+            .lock()
+            .unwrap()
+            .answers
+            .push((World::REGISTRY.into(), at, out));
+    }
+    let r = json!({"signer": key(&w), "chain": "local", "valid_until_block": 100_000});
+    let run = |call: &str, r: &Value, a: &str| {
+        let mut c = vec!["account".to_owned(), call.to_owned()];
+        c.extend(as_flags(r));
+        w.run(&c.iter().map(String::as_str).collect::<Vec<_>>(), a)
+    };
+    let o = run("sign-pqz-scoped-key", &r, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    let shown = lines(&o);
+    assert_eq!(shown.len(), 1, "signed without a yes: {shown:?}");
+    let who = row(&shown[0]["review"], "postedBy");
+    assert!(
+        who.contains("your application's own server has to post"),
+        "{who}"
+    );
+    let o = run("sign-pqz-scoped-key", &r, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let made = lines(&o).pop().unwrap();
+    assert_eq!(
+        (&made["stage"], &made["job"]["entry"]),
+        (&json!("Record"), &json!("setPqzScopedKey"))
+    );
+    let o = run(
+        "pqz-scoped-key-registration",
+        &json!({"id": made["id"]}),
+        "",
+    );
+    assert_eq!(lines(&o).pop().unwrap(), made, "{}", err(&o));
+    let c = w.chain.lock().unwrap();
+    assert_eq!((c.sent.len(), c.bodies.len()), (0, 0));
 }

@@ -412,6 +412,9 @@ struct State {
     /// what a registration keeps until its writes land, by `chainUid:ua`
     #[serde(default)]
     registrations: std::collections::BTreeMap<String, KeptRegistration>,
+    /// what the registration of a scoped PQZ key keeps, by `chainUid:ua:scope:version`
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    scoped_keys: std::collections::BTreeMap<String, KeptScopedKey>,
     /// an item written before `registrations`: its proofs, named by the UA alone, are not used (which chain's each is, is
     /// not said), and not written again
     #[serde(default, rename = "pops", skip_serializing)]
@@ -671,6 +674,28 @@ pub(crate) struct KeptRegistration {
     /// each payment KEM entry's signature (`0x` hex) by family, version 1's, until its record is published
     #[serde(default)]
     pub entries: std::collections::BTreeMap<u8, String>,
+}
+
+/// A scoped PQZ key's registration (PQP-0143 point 7), kept from before its record is signed: public data.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct KeptScopedKey {
+    pub chain: String,
+    pub ua: String,
+    pub scope: String,
+    pub version: u64,
+    /// the registry both writes go to
+    pub to: String,
+    pub valid_until_block: u64,
+    /// the hedged proof (`0x` hex) until both writes are on the chain
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pop: Option<String>,
+    /// the signed record's arguments; `None`: not signed yet
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<Value>,
+    /// how a final block ended it
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Value>,
 }
 
 /// One hedged proof and what it proves (`0x` hex).
@@ -1053,6 +1078,28 @@ pub(crate) async fn keep_registration(
         if r != KeptRegistration::default() {
             st.registrations.insert(key.to_owned(), r);
         }
+    })
+    .await
+}
+
+/// What is kept of the scoped key's registration `id`.
+#[cfg(all(feature = "evm", feature = "pqz"))]
+pub(crate) async fn kept_scoped_key(
+    sdk: &Sdk,
+    id: &str,
+) -> Result<Option<KeptScopedKey>, SdkError> {
+    Ok(load(sdk).await?.1.scoped_keys.get(id).cloned())
+}
+
+/// Keeps `row` as the scoped key's registration `id`.
+#[cfg(all(feature = "evm", feature = "pqz"))]
+pub(crate) async fn keep_scoped_key(
+    sdk: &Sdk,
+    id: &str,
+    row: KeptScopedKey,
+) -> Result<(), SdkError> {
+    update(sdk, |st| {
+        st.scoped_keys.insert(id.to_owned(), row.clone());
     })
     .await
 }

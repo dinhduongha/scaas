@@ -1131,6 +1131,15 @@ calls! { cx;
     "account quote-registry-write" "Account::quote_registry_write" {write: H<Arc<RegistryWrite>>} => match crate::quote_write(cx, write.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => Out::Json(json!({"landed": true})) };
     "account submit-registry-write" "Account::submit_registry_write" {write: H<Arc<RegistryWrite>>, quote: H<SubmitQuote>} @sign => crate::submit_write(cx, write.0, quote.0).await?;
     "account registration-of" "Account::registration_of" {chain: String, ua: String} => js(sdk(cx)?.account().registration_of(chain, ua).await?);
+    "account review-pqz-scoped-key" "Account::review_pqz_scoped_key" (r: RegisterPqzScopedKey) => js(sdk(cx)?.account().review_pqz_scoped_key(r).await?);
+    // the review names who has to post the writes; what is given goes to that server, this program posts nothing (PQP-0143 point 7)
+    "account sign-pqz-scoped-key" "Account::sign_pqz_scoped_key" (r: RegisterPqzScopedKey) @sign => {
+        let acc = sdk(cx)?.account();
+        let v = acc.review_pqz_scoped_key(r.clone()).await?;
+        cx.confirm(json!({"review": review(&v.fields)}))?;
+        js(acc.sign_pqz_scoped_key(r, v).await?)
+    };
+    "account pqz-scoped-key-registration" "Account::pqz_scoped_key_registration" {id: String} => js(sdk(cx)?.account().pqz_scoped_key_registration(id).await?);
     "account prepare-kem-repair" "Account::prepare_kem_repair" {key: KeyRef, chain: String, payer: KeyRef} @op => sdk(cx)?.account().prepare_kem_repair(key, chain, payer).await?.into_iter().collect::<Vec<_>>();
     "account prepare-set-kem-key" "Account::prepare_set_kem_key" {key: KeyRef, chain: String, version: u64, payer: KeyRef} @op => sdk(cx)?.account().prepare_set_kem_key(key, chain, version, payer).await?.into_iter().collect::<Vec<_>>();
     "account marks" "Account::marks" {seed: String, chain: String} => js(sdk(cx)?.account().marks(seed, chain).await?);

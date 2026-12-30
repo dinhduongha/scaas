@@ -59,6 +59,9 @@ macro_rules! binding_list {
                 #[cfg(feature = "evm")] async quote_registry_write / quote_registry_write_blocking (write: Arc<RegistryWrite>) -> Option<SubmitQuote>;
                 #[cfg(feature = "evm")] async submit_registry_write / submit_registry_write_blocking (write: Arc<RegistryWrite>, quote: SubmitQuote) -> String;
                 #[cfg(feature = "evm")] async registration_of / registration_of_blocking (chain: String, ua: String) -> RegistrationState;
+                #[cfg(feature = "pqz")] async review_pqz_scoped_key / review_pqz_scoped_key_blocking (req: RegisterPqzScopedKey) -> PqzScopedKeyReview;
+                #[cfg(feature = "pqz")] async sign_pqz_scoped_key / sign_pqz_scoped_key_blocking (req: RegisterPqzScopedKey, review: PqzScopedKeyReview) -> PqzScopedKeyRegistration;
+                #[cfg(feature = "pqz")] async pqz_scoped_key_registration / pqz_scoped_key_registration_blocking (id: String) -> PqzScopedKeyRegistration;
                 #[cfg(feature = "evm")] async ua_line / ua_line_blocking (chain: String, ua: String) -> UaLine;
                 #[cfg(feature = "evm")] async register_target / register_target_blocking (chain: String, kind: u16) -> String;
                 #[cfg(feature = "evm")] async pqz_decoy_candidates / pqz_decoy_candidates_blocking (chain: String) -> Vec<String>;

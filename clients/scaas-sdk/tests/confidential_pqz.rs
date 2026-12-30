@@ -3113,6 +3113,59 @@ async fn a_tokens_own_key_is_used_under_the_holders_word() {
     assert_eq!(code(balance), "LegKeyMismatch");
 }
 
+/// PQP-0143 point 7: the key the registration's own write carries is the one the holder's next debit on that token opens with.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_debit_opens_with_the_key_it_registered() {
+    use scaas_sdk::account::RegisterPqzScopedKey;
+    let (s, seed, c, a, b, _) = debit_setup(true).await;
+    let slot = (REGISTRY.to_ascii_lowercase(), hx(&scoped(&b, 0).0));
+    assert!(c.lock().unwrap().storage.remove(&slot).is_some());
+    assert_ne!(
+        code(debit(&s, &seed, &a, 1, "100").await),
+        "Ok",
+        "no key registered"
+    );
+    for (view, out) in [
+        ("pqzScopedKeyLatest(bytes32,address)", hx(&[0; 32])),
+        ("pqzScopedKeyAt(bytes32,address,uint64)", hx(&[0; 96])),
+        (
+            "pqzScopedPopOf(bytes32,address,uint64)",
+            hx(&[be(32), be(0)].concat()),
+        ),
+    ] {
+        let sel = fake_chain::keccak_hex(view.as_bytes())[..10].to_owned();
+        c.lock().unwrap().answers.push((REGISTRY.into(), sel, out));
+    }
+    let r = RegisterPqzScopedKey {
+        signer: KeyRef::Ua {
+            seed: seed.clone(),
+            kind: KIND,
+            account: 0,
+            index: 1,
+        },
+        chain: "local".into(),
+        token: Some(TOKEN.into()),
+        valid_until_block: 1_000_000,
+        path: None,
+        accept_token_key_exposure: accepted(TOKEN),
+    };
+    let v = s.account().review_pqz_scoped_key(r.clone()).await.unwrap();
+    let made = s.account().sign_pqz_scoped_key(r, v).await.unwrap();
+    let args: Value = serde_json::from_str(&made.job.unwrap().args).unwrap();
+    assert_eq!(
+        (&args["version"], &args["ua"]),
+        (&"0".into(), &hx(&b).into())
+    );
+    scoped_key(
+        &c,
+        &b,
+        0,
+        &unhex(args["pqzKey"].as_str().unwrap()),
+        [0xd7; 20],
+    );
+    assert_eq!(code(debit(&s, &seed, &a, 1, "100").await), "Ok");
+}
+
 /// The public roll-over of an account of such a token: anyone's, it decrypts nothing, so no word is asked and none is shown.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_roll_over_on_a_token_of_its_own_key_asks_no_word() {
