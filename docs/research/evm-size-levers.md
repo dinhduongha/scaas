@@ -179,3 +179,6 @@ Two findings for C4:
 - A `constant` written `keccak256(bytes(string.concat(...)))` is not folded by the compiler: the concatenation runs at every use. Written as one string literal per typehash, the same eight constants freed 2,016 B on the wrapped kind and on the normal one.
 - A signed entry and its `ua*` twin share one private function that returns the struct words and the op's call. Two encoders per pair of entries would otherwise cost about 1,100 B on the wrapped kind.
 
+## 10. A gas lever left for later (2026-12-30)
+
+A UA-signed entry of the Zether tokens reads the allow-list `_isZetherOp` twice, in `_uaAllowed` and in `_mtxRule`, at 22 gas a selector each time: one read passed on would save about half of it (not measured; the second auditor's entries added up to 177 gas to the two reads together).

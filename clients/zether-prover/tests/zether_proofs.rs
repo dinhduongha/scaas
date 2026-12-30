@@ -1001,7 +1001,8 @@ fn gas_table_edges_bls12_381() {
 }
 
 /// The cap is the chain's: the dearest form (bundle, the auditor, relayed) at M = 15 is over 2^24 less 1 % and builds under a
-/// higher cap and under none, 16 too; under a lower cap fewer build. The figure of a refusal is the chain's cap.
+/// higher cap and under none, 16 too; under a lower cap fewer build (8.7 M, where the direct column would take one more). The
+/// figure of a refusal is the chain's cap.
 #[test]
 fn gas_cap_follows_the_chain() {
     type C = Bls12381;
@@ -1017,7 +1018,7 @@ fn gas_cap_follows_the_chain() {
             .map(|_| ())
     };
     let most = |cap| max_recipients::<C>(TransferMode::Bundle, true, true, cap);
-    for (cap, max) in [(Some(TX_GAS_CAP), 14), (Some(8_000_000), 6)] {
+    for (cap, max) in [(Some(TX_GAS_CAP), 14), (Some(8_700_000), 6)] {
         assert_eq!(most(cap), max as usize);
         assert!(go(max, cap).is_ok());
         match go(max + 1, cap) {

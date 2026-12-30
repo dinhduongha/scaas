@@ -517,7 +517,7 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 170000,
-      "measured": 169258,
+      "measured": 169280,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxDisableAuditor_fresh_zether",
       "ua_extra": {
         "gas": 1000,
@@ -526,7 +526,7 @@
       },
       "regular": {
         "gas": 72000,
-        "measured": 71338,
+        "measured": 71360,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxDisableAuditor_fresh_zether_regular"
       }
     },
@@ -535,7 +535,7 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 72000,
-      "measured": 71338,
+      "measured": 71360,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxDisableAuditor_used_zether",
       "ua_extra": {
         "gas": 1000,
@@ -544,7 +544,7 @@
       },
       "regular": {
         "gas": 72000,
-        "measured": 71338,
+        "measured": 71360,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxDisableAuditor_used_zether_regular"
       }
     },
@@ -697,7 +697,7 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 923000,
-      "measured": 922268,
+      "measured": 922356,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxEnrolAuditorKey_fresh_zether",
       "ua_extra": {
         "gas": 1000,
@@ -706,7 +706,7 @@
       },
       "regular": {
         "gas": 237000,
-        "measured": 236828,
+        "measured": 236916,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxEnrolAuditorKey_fresh_zether_regular"
       }
     },
@@ -715,7 +715,7 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 825000,
-      "measured": 824348,
+      "measured": 824436,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxEnrolAuditorKey_used_zether",
       "ua_extra": {
         "gas": 1000,
@@ -724,7 +724,7 @@
       },
       "regular": {
         "gas": 237000,
-        "measured": 236828,
+        "measured": 236916,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxEnrolAuditorKey_used_zether_regular"
       }
     },
@@ -1523,7 +1523,7 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 893000,
-      "measured": 892630,
+      "measured": 892674,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_fresh_zether",
       "ua_extra": {
         "gas": 1000,
@@ -1532,7 +1532,7 @@
       },
       "regular": {
         "gas": 306000,
-        "measured": 305110,
+        "measured": 305154,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_fresh_zether_regular"
       }
     },
@@ -1541,7 +1541,7 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 795000,
-      "measured": 794710,
+      "measured": 794754,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_used_zether",
       "ua_extra": {
         "gas": 1000,
@@ -1550,7 +1550,7 @@
       },
       "regular": {
         "gas": 306000,
-        "measured": 305110,
+        "measured": 305154,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_used_zether_regular"
       }
     },
@@ -2003,7 +2003,7 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 271000,
-      "measured": 270205,
+      "measured": 270227,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetGroupAuditor_fresh_zether",
       "ua_extra": {
         "gas": 1000,
@@ -2012,7 +2012,7 @@
       },
       "regular": {
         "gas": 75000,
-        "measured": 74365,
+        "measured": 74387,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetGroupAuditor_fresh_zether_regular"
       }
     },
@@ -2021,7 +2021,7 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 173000,
-      "measured": 172285,
+      "measured": 172307,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetGroupAuditor_used_zether",
       "ua_extra": {
         "gas": 1000,
@@ -2030,7 +2030,7 @@
       },
       "regular": {
         "gas": 75000,
-        "measured": 74365,
+        "measured": 74387,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetGroupAuditor_used_zether_regular"
       }
     },
@@ -2427,7 +2427,7 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 271000,
-      "measured": 270125,
+      "measured": 270147,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetUaAuditor_fresh_zether",
       "ua_extra": {
         "gas": 1000,
@@ -2436,7 +2436,7 @@
       },
       "regular": {
         "gas": 75000,
-        "measured": 74285,
+        "measured": 74307,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetUaAuditor_fresh_zether_regular"
       }
     },
@@ -2445,7 +2445,7 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 173000,
-      "measured": 172205,
+      "measured": 172227,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetUaAuditor_used_zether",
       "ua_extra": {
         "gas": 1000,
@@ -2454,7 +2454,7 @@
       },
       "regular": {
         "gas": 75000,
-        "measured": 74285,
+        "measured": 74307,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetUaAuditor_used_zether_regular"
       }
     },
@@ -2715,11 +2715,11 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 5268000,
-      "measured": 5267646,
+      "measured": 5267580,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271",
       "regular": {
         "gas": 5072000,
-        "measured": 5071806,
+        "measured": 5071740,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271_regular"
       },
       "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
@@ -2729,11 +2729,11 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 5170000,
-      "measured": 5169726,
+      "measured": 5169660,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271",
       "regular": {
         "gas": 5072000,
-        "measured": 5071806,
+        "measured": 5071740,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271_regular"
       },
       "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
