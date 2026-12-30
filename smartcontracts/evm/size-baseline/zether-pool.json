@@ -2,13 +2,15 @@
   "_forms": {
     "PoseidonBls": "library",
     "ZetherPoolLib": "library",
+    "ZetherPoolSecondAuditorTaxLib": "library",
     "ZetherPoolSpendLib": "library",
     "ZetherPoolTaxLib": "library",
     "ZetherPoolTaxVerifier": "plain"
   },
   "PoseidonBls": 35386,
   "ZetherPoolLib": 33771,
-  "ZetherPoolSpendLib": 22813,
-  "ZetherPoolTaxLib": 26335,
+  "ZetherPoolSecondAuditorTaxLib": 29437,
+  "ZetherPoolSpendLib": 22840,
+  "ZetherPoolTaxLib": 26357,
   "ZetherPoolTaxVerifier": 13852
 }

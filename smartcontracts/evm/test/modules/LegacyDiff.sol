@@ -304,16 +304,21 @@ abstract contract LegacyDiff is Test {
             return abi.encode(s2, c2, a2);
         }
         // ABS-0010: the Zether kinds' three payments under their new selectors (`_argsMovedSel`); on 10 and 11 last the taxed
-        // confidential payment (ZTX-0020): `mtxConfidentialPayWithTax`'s direct overload, `ABSOLUTE`
+        // confidential payment (ZTX-0020): `mtxConfidentialPayWithTax`'s direct overload, `ABSOLUTE`. SAU-0030: the second
+        // auditor's transfer after the base list, its taxed payment after the taxed one, the direct overloads, `ABSOLUTE`
         if (o.ok && bytes4(data) == bytes4(keccak256("mtxSelectors()")) && _zetherKind(_kindOf(token))) {
             (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = abi.decode(o.ret, (bytes4[], uint8[], uint8[]));
-            uint256 n = s.length + (_kindOf(token) >= 10 ? 1 : 0);
+            uint256 n = s.length + (_kindOf(token) >= 10 ? 3 : 1);
             (bytes4[] memory s2, uint8[] memory c2, uint8[] memory a2) =
                 (new bytes4[](n), new uint8[](n), new uint8[](n));
             for (uint256 i; i < s.length; ++i) {
                 (s2[i], c2[i], a2[i]) = (_argsMovedSel(s[i]), c[i], a[i]);
             }
-            if (n > s.length) (s2[n - 1], c2[n - 1]) = (0x0297f1c5, 1);
+            (s2[s.length], c2[s.length]) = (0xcdc07962, 1);
+            if (n > s.length + 1) {
+                (s2[n - 2], c2[n - 2]) = (0x0297f1c5, 1);
+                (s2[n - 1], c2[n - 1]) = (0x1dd82ecd, 1);
+            }
             return abi.encode(s2, c2, a2);
         }
         if (o.ok && o.ret.length == 32 && bytes4(data) == bytes4(0x7c4fa261)) {

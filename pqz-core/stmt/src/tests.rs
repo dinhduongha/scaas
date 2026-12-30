@@ -1884,7 +1884,11 @@ fn aud2_built_ids_keep_their_proof_limit() {
     }
     let d = build(Form::DiscloseAuditor2, &o, &aud2::PQZL_AUD2_ID);
     let at = |n: usize| decode_input(&input(5, &d, &vec![1; n])).err();
-    assert_eq!(at(aud2::MAX_PROOF_AUD2), None);
+    assert_eq!(
+        at(aud2::MAX_PROOF_AUD2),
+        None,
+        "C's disclosure at its limit"
+    );
     assert_eq!(at(aud2::MAX_PROOF_AUD2 + 1), Some(Reject::ProofLength));
 }
 
@@ -1922,7 +1926,8 @@ fn aud2_ids_serve_only_theirs() {
         }
     }
     let mut old: Vec<Word> = every.clone();
-    old.retain(|x| !aud2::is_aud2_id(x));
+    // by the constants: a codec that takes a built id for one of the two is what this looks for
+    old.retain(|x| ![aud2::PQZL_AUD2_ID, aud2::PQZL_AUD2_SPLIT_ID].contains(x));
     old.push([9; 32]);
     old.extend(retired());
     old.extend(ALL_IDS.iter().filter(|x| x.0 != SET).map(|x| x.2));

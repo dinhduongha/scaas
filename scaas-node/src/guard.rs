@@ -4463,7 +4463,11 @@ pub(crate) mod tests {
         ("deployTokenImplementation", "(uint8,", RELEASE_NOT_A_JOB),
         ("deployDexImplementation", "(uint64,", RELEASE_NOT_A_JOB),
         ("deployImplementation", "((uint16,", RELEASE_NOT_A_JOB),
+        ("mtxConfidentialTransferSecondAuditor", "(", SECOND_AUDITOR_NO_ROW),
+        ("mtxConfidentialPayWithTaxSecondAuditor", "(", SECOND_AUDITOR_NO_ROW),
     ];
+    /// The second auditor's entries of the Zether kinds before their node rows (SAU-0072): no job names them, the node refuses them.
+    const SECOND_AUDITOR_NO_ROW: &str = "the second auditor's payments: no node row yet (SAU-0072)";
     /// `addKey` -> `mtxAddKey`: the envelope entry that self-calls an operation.
     fn mtx_of(name: &str) -> String {
         let mut c = name.chars();
@@ -4718,6 +4722,8 @@ pub(crate) mod tests {
         };
         let taxed = kind.contains("Zether");
         const PAY: &str = "IZetherTaxToken.mtxConfidentialPayWithTax.selector";
+        const PAY2: &str =
+            "IZetherSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor.selector";
         for (f, args) in [
             ("_mtxSelectorsBody", "()"),
             ("_mtxRule", "(sel)"),
@@ -4733,9 +4739,14 @@ pub(crate) mod tests {
                     ],
                     "_mtxRule" => vec![
                         format!("if (sel == {PAY}) {{ return MtxRule(FEE_CLASS_ABSOLUTE, 0, 0)"),
+                        format!(
+                            "}} if (sel == {PAY2}) {{ return MtxRule(FEE_CLASS_ABSOLUTE, 0, 0)"
+                        ),
                         "} return super._mtxRule(sel)".into(),
                     ],
-                    _ => vec![format!("return sel == {PAY} || super._uaAllowed(sel)")],
+                    _ => vec![format!(
+                        "return sel == {PAY} || super._uaAllowed(sel) || sel == {PAY2}"
+                    )],
                 };
             }
             let o = body
@@ -4838,11 +4849,17 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
 ({g1},{g1},{g1},{g1},{g1},{g1},uint256,uint256,uint256,uint256,{pok}),bytes)"
         )];
         let pool_pay: &[String] = if taxed { &pool_pay } else { &[] };
-        // pqz-tax C10 (PTX-0030): + the two forms of `mtxConfidentialPayWithTax` on the kinds 12 and 13
-        if node_kind == "pqz" {
+        // pqz-tax C10 (PTX-0030): + the two forms of `mtxConfidentialPayWithTax` on the kinds 12 and 13; SAU-0030: + the two of
+        // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 10 and 11 (`NOT_ROWS` until SAU-0072's rows)
+        let two_forms = match (node_kind, taxed) {
+            ("pqz", _) => "mtxConfidentialPayWithTax(",
+            (_, true) => "mtxConfidentialPayWithTaxSecondAuditor(",
+            _ => "",
+        };
+        if !two_forms.is_empty() {
             let taxed: Vec<String> = signed(&k)
                 .into_iter()
-                .filter(|s| s.starts_with("mtxConfidentialPayWithTax("))
+                .filter(|s| s.starts_with(two_forms))
                 .collect();
             assert_eq!(taxed.len(), 2, "{kind}: the direct form and its twin");
             want.extend(taxed);
@@ -4862,6 +4879,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 // Zether pool's: `pool_pay`)
                 !b.contains_key(*s)
                     && !s.starts_with("mtxConfidentialPayWithTax(")
+                    && !(taxed && s.contains("PayWithTaxSecondAuditor("))
                     && !(node_kind == "pqz" && s.starts_with("mtxPoolPayWithTax("))
             })
             .collect();
@@ -4915,6 +4933,16 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 .collect(),
             "{kind}"
         );
+        // SAU-0030: the pool's taxed payment with a second auditor, open as its twin; no node row before SAU-0072's
+        let pool_second: Vec<&String> = k
+            .keys()
+            .filter(|s| s.starts_with("mtxPoolPayWithTaxSecondAuditor("))
+            .collect();
+        assert_eq!(pool_second.len(), usize::from(taxed), "{kind}");
+        for s in pool_second {
+            assert!(k[s].starts_with("PERMISSIONLESS("), "{kind}: {s}");
+            assert!(row(sel(s), "zether").is_none(), "{kind}: {s}");
+        }
         // unsigned and open, a plain `call` row of the Zether kinds
         for s in pool_pay {
             assert!(k[s].starts_with("PERMISSIONLESS("), "{kind}: {s}");
@@ -5742,7 +5770,9 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     // ABS-0003 to ABS-0006: ROWED 395 -> 402, the router's seven ops of the auditor list (SIGNED)
     const ROWED: usize = 402;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
-    const EXEMPT: usize = 214;
+    // second auditor (SAU-0030): EXEMPT 214 -> 226, `mtxConfidentialTransferSecondAuditor` on the four Zether kinds and
+    // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 10 and 11, signed and direct (NOT_ROWS until SAU-0072's rows)
+    const EXEMPT: usize = 226;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C4: GOVERNED 325 -> 329, `setConfMinAmt`, `setConfFeeFloors` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C6: GOVERNED 329 -> 333, `setConfTaxAccount`, `setTaxAccountOf` on the kinds 12 and 13 (no node row: their router ops)

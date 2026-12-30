@@ -10,7 +10,7 @@ def _moved(call):
     return [
         (_T, f'    ("{call}", "sign"),\n', ""),
         (_T, "const POOL_CONFIRMS: [(&str, &str); 32] = [", "const POOL_CONFIRMS: [(&str, &str); 31] = ["),
-        (_T, "const POOL_READS: [&str; 28] = [", f'const POOL_READS: [&str; 29] = [\n    "{call}",'),
+        (_T, "const POOL_READS: [&str; 30] = [", f'const POOL_READS: [&str; 31] = [\n    "{call}",'),
     ]
 
 

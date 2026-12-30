@@ -172,7 +172,7 @@ library ZetherPoolSpendLib {
         ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
         uint256 ctx,
         bytes calldata proof
-    ) private view {
+    ) internal view {
         bool assoc = l.associationMode != 0;
         uint256[] memory x = new uint256[](assoc ? 8 : 7);
         (x[0], x[1], x[2], x[3], x[4], x[5], x[6]) =
@@ -308,7 +308,7 @@ library ZetherPoolSpendLib {
         bytes32 aspRoot,
         ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
         ZetherPoolTypes.ZetherPoolAuditorLink calldata link
-    ) private view {
+    ) internal view {
         if (uint256(nullifier) >= R || uint256(changeLeaf) >= R || uint256(word) >= R) revert IZetherPool.NotAField();
         if (nullifier == 0) revert IZetherPool.NullifierZero(); // PFS-0007
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
@@ -351,7 +351,7 @@ library ZetherPoolSpendLib {
         bytes32 digest,
         ZetherPoolLib.Bases memory b,
         ZetherPoolTypes.ZetherPoolAuditorLink calldata link
-    ) private view {
+    ) internal view {
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
         uint32 epoch = z.auditorEpoch;
         ZetherPoolLib.Dom memory d = ZetherPoolLib._dom();
@@ -368,7 +368,7 @@ library ZetherPoolSpendLib {
         ZetherPoolLib.Bases memory b,
         ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
         bytes calldata proof
-    ) private {
+    ) internal {
         ZetherPoolLib.Dom memory d = ZetherPoolLib._dom();
         ZetherPoolTypes.ZetherPoolAuditorLink memory m = link;
         uint32 epoch = ZetherLib.$().auditorEpoch;

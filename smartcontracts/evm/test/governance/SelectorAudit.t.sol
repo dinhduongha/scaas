@@ -589,22 +589,24 @@ contract SelectorAuditZetherTest is SelectorAuditRows, ZetherFixture {
         string[4] memory faces =
             ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"];
         string memory open = "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority, ruling 5)";
-        // ZPX-0013: the taxed payment, kinds 10 and 11 only
+        // ZPX-0013: the taxed payment, kinds 10 and 11 only; SAU-0030: the two second-auditor twins, the taxed one there only
         string memory taxed = "PERMISSIONLESS(unsigned; the proof of the spend secret is the authority)";
-        string[8] memory names = [
+        string[10] memory names = [
             "mtxPoolDepositHidden",
             "mtxPoolDepositPublic",
             "mtxPoolWithdraw",
             "mtxPoolWithdrawHidden",
             "mtxPoolRagequit",
             "mtxPoolSetAspRoot",
+            "mtxPoolWithdrawHiddenSecondAuditor",
             "poolExclude",
-            "mtxPoolPayWithTax"
+            "mtxPoolPayWithTax",
+            "mtxPoolPayWithTaxSecondAuditor"
         ];
-        string[8] memory classes = ["SIGNED", "SIGNED", open, open, "SIGNED", "SIGNED", "BIT(5)", taxed];
+        string[10] memory classes = ["SIGNED", "SIGNED", open, open, "SIGNED", "SIGNED", taxed, "BIT(5)", taxed, taxed];
         for (uint256 f; f < 4; ++f) {
             AuditRow[] memory rows = _pin(faces[f]);
-            uint256 want = f >= 2 ? 8 : 6;
+            uint256 want = f >= 2 ? 10 : 7;
             uint256 seen;
             for (uint256 i; i < rows.length; ++i) {
                 string memory name = vm.split(rows[i].sig, "(")[0];
@@ -616,7 +618,7 @@ contract SelectorAuditZetherTest is SelectorAuditRows, ZetherFixture {
                 }
                 assertLt(k, want, string.concat(faces[f], ": a pool row outside ZAP-0084's table: ", name));
                 assertEq(rows[i].class, classes[k], string.concat(faces[f], ": ", name));
-                if (k == 6) assertEq(rows[i].error, "MissingRole(uint8,bytes32)", faces[f]);
+                if (k == 7) assertEq(rows[i].error, "MissingRole(uint8,bytes32)", faces[f]);
             }
             assertEq(seen, want, string.concat(faces[f], ": every row of ZAP-0084's table"));
         }

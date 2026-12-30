@@ -4,7 +4,7 @@
 //! the statement or the commitments when the challenge is drawn, every response honest, so one line fails and no other. Keys
 //! are the test seed's; nothing here is a secret. UNAUDITED.
 
-use ark_ff::{Field, Zero};
+use ark_ff::{BigInteger, Field, PrimeField, Zero};
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use serde_json::{json, Value};
@@ -103,6 +103,7 @@ pub fn payment(mode: TransferMode, auditor: bool, values: &[u64]) -> SecondPayme
         acc: acc_of(fr(balance)),
         balance: balance as u64,
         signer_gas: 0,
+        tx_gas_cap: None,
     }
 }
 
@@ -321,7 +322,37 @@ pub fn transfer_cases(g: &Gens<C>) -> Vec<Case> {
             Box::new(move |l| l[j][2] = delta),
         ));
     }
-    rows.into_iter()
+    for (id, i) in [
+        ("Y_a is the sender's key", 0),
+        ("Y_a is payee 0's key", 10),
+        ("Y_a is payee 1's key", 11),
+    ] {
+        rows.push((
+            id.into(),
+            By::Statement("AuditorKeyAsParty: the auditor key is the sender or a recipient"),
+            true,
+            SecondPayment {
+                y_a: key(i).y,
+                ..plain(true)
+            },
+            Box::new(|_, _| ()),
+            none(),
+        ));
+    }
+    for a in [true, false] {
+        let on = if a { "" } else { ", no state's copy" };
+        for j in 0..2usize {
+            rows.push((
+                format!("E7_{j}: V_v not opened{on}"),
+                By::Line("E7", j),
+                a,
+                plain(a),
+                Box::new(|_, _| ()),
+                Box::new(move |l| l[j][4] += delta),
+            ));
+        }
+    }
+    let mut cases: Vec<Case> = (rows.into_iter())
         .map(|(id, by, auditor, p, edit, commitments)| {
             let (statement, proof) = forge(g, &key(0), &p, edit, commitments, &mut rng(SEED))
                 .expect("the forging prover");
@@ -333,7 +364,27 @@ pub fn transfer_cases(g: &Gens<C>) -> Vec<Case> {
                 proof,
             }
         })
-        .collect()
+        .collect();
+    for (auditor, on) in [(true, ""), (false, ", no state's copy")] {
+        let (statement, mut proof) = forge(
+            g,
+            &key(0),
+            &plain(auditor),
+            |_, _| (),
+            |_| (),
+            &mut rng(SEED),
+        )
+        .expect("the forging prover");
+        proof.multi.z_gb += fr(1);
+        cases.push(Case {
+            id: format!("E8: V_b not opened{on}"),
+            by: By::Line("E8", 0),
+            auditor,
+            statement,
+            proof,
+        });
+    }
+    cases
 }
 
 /// The two controls of [`transfer_cases`], without and with the state's copies.
@@ -388,7 +439,7 @@ pub struct DomainCase {
     pub alone: bool,
 }
 
-/// SAU-0010: the built form's op tag, its id, 32 bytes more; per form.
+/// SAU-0010: the built form's op tag, its id, 32 bytes more; then a fee word every line reads as the honest one; per form.
 pub fn domain_cases(g: &Gens<C>) -> Vec<DomainCase> {
     type Bytes = fn(&mut Vec<u8>);
     let edits: [(&str, &str, Bytes); 3] = [
@@ -402,22 +453,29 @@ pub fn domain_cases(g: &Gens<C>) -> Vec<DomainCase> {
             b.extend([0; 32])
         }),
     ];
+    let fee: (&str, &str, Bytes) = ("the fee plus r", "word does not fit uint64", |b| {
+        let mut n = Fr::<C>::MODULUS;
+        n.add_with_carry(&fr(plain(true).header.fee.into()).into_bigint());
+        b[288..320].copy_from_slice(&n.to_bytes_be())
+    });
     let mut rows = Vec::new();
-    for auditor in [true, false] {
-        let on = if auditor { "" } else { ", no state's copy" };
-        for (id, refusal, edit) in edits {
-            let p = plain(auditor);
-            let (statement, st, proof) =
-                forge_bytes(g, &key(0), &p, edit, &mut rng(SEED)).expect("the forging prover");
-            let failed = failures_bytes(g, &statement, &st, &proof);
-            rows.push(DomainCase {
-                id: format!("{id}{on}"),
-                auditor,
-                refusal,
-                statement,
-                proof: proof.encode(),
-                alone: failed.is_ok_and(|l| l.is_empty()),
-            });
+    for edits in [&edits[..], &[fee]] {
+        for auditor in [true, false] {
+            let on = if auditor { "" } else { ", no state's copy" };
+            for &(id, refusal, edit) in edits {
+                let p = plain(auditor);
+                let (statement, st, proof) =
+                    forge_bytes(g, &key(0), &p, edit, &mut rng(SEED)).expect("the forging prover");
+                let failed = failures_bytes(g, &statement, &st, &proof);
+                rows.push(DomainCase {
+                    id: format!("{id}{on}"),
+                    auditor,
+                    refusal,
+                    statement,
+                    proof: proof.encode(),
+                    alone: failed.is_ok_and(|l| l.is_empty()),
+                });
+            }
         }
     }
     rows
@@ -588,7 +646,7 @@ fn negative_json(g: &Gens<C>) -> Value {
             "proof": hx(&c.proof), "control": usize::from(c.auditor)})
     });
     json!({
-        "_comment": "Z_TX2 negatives (SAU-0010, SAU-0011): each row a statement with a proof made over it, one value wrong when the challenge is drawn and every response honest. by = line: the reference verifier fails that line alone, on that leg; by = statement: every line holds and the verifier refuses the statement's points; by = ownWeight: E6'_j and E6''_j are off by opposite points, so a merged check that gives E6''_j the power of E6'_j accepts the row and the right one refuses it; its refusal is E6'_j, the first of the two that a verifier of each line alone meets. isolated: true in every row, each value wrong before the challenge and one rule alone refusing. domain (by = decoder): a proof made over the statement's bytes with the built form's op tag or id, or 32 bytes more, which the decoder alone refuses. control: the index of the same payment unchanged, drawn from the same seed. Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
+        "_comment": "Z_TX2 negatives (SAU-0010, SAU-0011): each row a statement with a proof made over it, one value wrong when the challenge is drawn and every response honest (E8's alone moves a response, z_gb, which no other line reads). by = line: the reference verifier fails that line alone, on that leg; by = statement: every line holds and the verifier refuses the statement's points; by = ownWeight: E6'_j and E6''_j are off by opposite points, so a merged check that gives E6''_j the power of E6'_j accepts the row and the right one refuses it; its refusal is E6'_j, the first of the two that a verifier of each line alone meets. isolated: true in every row, one rule alone refusing. domain (by = decoder): a proof made over the statement's bytes with the built form's op tag or id, or 32 bytes more, or the fee word plus r, which every line reads as the honest fee; the decoder alone refuses each. control: the index of the same payment unchanged, drawn from the same seed. Generated by zether-cli aud2-vectors; do not edit. UNAUDITED.",
         "curve": "bls12381",
         "controls": controls,
         "domain": domain.collect::<Vec<_>>(),

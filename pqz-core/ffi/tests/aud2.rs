@@ -15,8 +15,8 @@ use pqz_ffi::stmt::aud2::{aud2_form, AUD2_FORMS, OP_TRANSFER_TAX_AUD2, S_AUD2};
 use pqz_ffi::stmt::pool::{aud2_tax_shape, HAS_POOL};
 use pqz_ffi::stmt::{self, DELTA, Q, S_AUD};
 use pqz_ffi::tax::{
-    self, fingerprint_hook, hooks, open_opening_hook, Built, Group, GroupAuditor, GroupLeg, Party,
-    Payment, RefContext, Reference, Source,
+    self, fingerprint_hook, hooks, open_opening_hook, Built, Group, GroupAuditor, GroupLeg,
+    GroupSecond, Party, Payment, RefContext, Reference, Source,
 };
 use pqz_ffi::tax_enc::{balance_groups, grp_seed, pool_groups_aud2, Auditors, Leg};
 use sha2::Sha256;
@@ -285,18 +285,17 @@ fn split_openings_known_answers() {
             let info = [&b"SCAAS-PQZ-OPEN-AUD2-KEK-V1"[..], &[i as u8]].concat();
             assert_eq!(
                 aud2_hooks::inputs(&f.seed_leg, role, &f.kem[i]),
-                (coins, info.clone())
+                (coins, info.clone()),
+                "role {i}"
             );
             let mut aad = [&CHAIN[..], &TOKEN, &f.ua[i], &f.kv[i].to_be_bytes()].concat();
             aad.extend(keccak(&[&pack(&f.u[..]), &pack(&f.v[i])]));
             let want = hooks::seal_raw(&f.kem[i], &coins, &info, &f.seed_leg, &aad).unwrap();
             assert_eq!(want.len(), OPENING);
             assert_eq!(f.seal(&mut s, role).as_ref(), Ok(&want), "role {i}");
-            assert_ne!(
-                opening::seal(role, &c, &f.who(i), &f.seed_leg).as_ref(),
-                Some(&want),
-                "the built labels"
-            );
+            let built = opening::seal(role, &c, &f.who(i), &f.seed_leg);
+            assert_ne!(built.as_ref(), Some(&want), "the built labels");
+            assert_eq!(built.is_some(), i < 2, "C reads no built payment");
         }
         // read as a credit without C, the payee skips it (another expansion, another label)
         assert_eq!(check_recipient(&f.kem_seed[0], &c), Ok(None));
@@ -347,6 +346,14 @@ fn split_checks() {
         let mut g = f.clone();
         g.o[2] = aud2_hooks::seal(Role::Recipient, &g.credit(), &g.who(2), &g.seed_leg).unwrap();
         assert_eq!(g.reads(), c_alone, "O_c under the payee's role");
+        // it opens to the seed, and is not the seed's own opening byte for byte
+        let mut g = f.clone();
+        let (info, aad) = {
+            let info = aud2_hooks::inputs(&f.seed_leg, Role::SecondAuditor, &f.kem[2]).1;
+            (info, opening::aad(&f.credit(), &f.who(2)))
+        };
+        g.o[2] = hooks::seal_raw(&f.kem[2], &[7; 64], &info, &f.seed_leg, &aad).unwrap();
+        assert_eq!(g.reads(), c_alone, "O_c under other coins");
         // the payee's part: C does not read what the payee's wallet skips
         for (what, x) in [("one e2 more", 1), ("another digit", DELTA as u64)] {
             let mut g = f.clone();
@@ -452,7 +459,8 @@ fn split_guard_label() {
     let (u, v) = &f.own;
     s.seal_leg(&SEED, Role::Recipient, &g.credit(), u, v)
         .expect("the built credit");
-    assert_eq!(f.seal(&mut s, Role::Recipient), Err(SealError::SeedReused));
+    let r = f.seal(&mut s, Role::Recipient);
+    assert_eq!(r, Err(SealError::SeedReused), "after a built credit");
 }
 
 // --------------------------------------------------------------------------------------------- op 19 and op 22 (SAU-0024, 0028)
@@ -612,7 +620,8 @@ fn tax_every_form() {
         } else {
             balance_groups(sp, legs.len(), &auds)
         };
-        assert_eq!((c.v.len(), c.v_c.len()), (legs.len(), 1), "{name}");
+        let copies = (c.v.len(), c.v_c.len());
+        assert_eq!(copies, (legs.len(), 1), "{name}: C's one copy");
         for (g, js) in groups
             .into_iter()
             .enumerate()
@@ -723,7 +732,8 @@ fn tax_every_form() {
             assert_eq!(*PAY_ID, i.pay_id());
             let info = [&b"SCAAS-PQZ-TAX-AUD2-PAYREF-V1"[..], &ctx].concat();
             let own = rc(Some(&i.ua[4]));
-            assert_eq!(hooks::ref_key(&own, &seed1), hkdf(&seed1, &info));
+            let key = hooks::ref_key(&own, &seed1);
+            assert_eq!(key, hkdf(&seed1, &info), "{name}: the reference's key");
             let sealed = b.sealed_ref.as_ref().expect("a reference");
             let got = own.open(&r.seed, sealed).expect("C reads payNo");
             assert_eq!(got.pay_no, [0x9A; 32]);
@@ -751,6 +761,29 @@ fn tax_every_form() {
                 assert!(tax::check_second_auditor(&i.kem_seed[4], g)
                     .unwrap()
                     .is_none());
+                // C as a reader of the fee group, and named only in the payment group: no such group
+                let reads = Some(GroupSecond::Reads(s.reader_c()));
+                let r = tax::check_recipient(
+                    &i.kem_seed[2],
+                    &Group {
+                        second: reads,
+                        ..*g
+                    },
+                    2,
+                );
+                assert!(r.unwrap().is_none(), "the fee leg with a copy for C");
+            });
+            s.with(1, |g| {
+                let named = Some(GroupSecond::Named);
+                let r = tax::check_recipient(
+                    &i.kem_seed[0],
+                    &Group {
+                        second: named,
+                        ..*g
+                    },
+                    0,
+                );
+                assert!(r.unwrap().is_none(), "the payee's leg without C's copy");
             });
         }
     }
@@ -797,6 +830,14 @@ impl<'a> Stored<'a> {
         &o.expect("an opening").2
     }
 
+    fn reader_c(&self) -> GroupAuditor<'_> {
+        GroupAuditor {
+            who: self.i.party(4),
+            vs: &self.v_c,
+            opening: self.opening(Role::SecondAuditor, 1),
+        }
+    }
+
     fn with<R>(&self, g: u8, f: impl FnOnce(&Group) -> R) -> R {
         let i = self.i;
         let js = if g == 1 { 0..2 } else { 2..3 };
@@ -818,15 +859,9 @@ impl<'a> Stored<'a> {
                 vs: &self.v_a[js],
                 opening: self.opening(Role::Auditor, g),
             }),
-            // the fee group names C without a copy: the payment's labels
-            second: Some(GroupAuditor {
-                who: i.party(4),
-                vs: if g == 1 { &self.v_c } else { &[] },
-                opening: if g == 1 {
-                    self.opening(Role::SecondAuditor, 1)
-                } else {
-                    &[]
-                },
+            second: Some(match g {
+                1 => GroupSecond::Reads(self.reader_c()),
+                _ => GroupSecond::Named,
             }),
         })
     }
@@ -872,6 +907,14 @@ fn tax_second_auditor_check() {
         };
         let unpaid = (Some(Some(false)), false);
         assert_eq!(flip(Role::SecondAuditor, 1), unpaid, "O_c junk");
+        let mut t = s.clone();
+        let info = tax::opening_inputs_aud2(&[0; 32], Role::SecondAuditor, 1, &i.kem[4]).1;
+        let at = t.o.iter().position(|x| x.0 == Role::SecondAuditor).unwrap();
+        let mut aad = [&CHAIN[..], &TOKEN, &i.ua[4], &i.kv[4].to_be_bytes()].concat();
+        aad.extend(keccak(&[&pack(&t.u[0][..]), &pack(&t.v_c[0])]));
+        let seed = grp_seed(&SEED, 1, &i.legs()[..2]);
+        t.o[at].2 = hooks::seal_raw(&i.kem[4], &[7; 64], &info, &seed, &aad).unwrap();
+        assert_eq!(t.reads(), unpaid, "O_c under other coins");
         for x in [1, DELTA as u64] {
             let mut t = s.clone();
             add(&mut t.v_c[0], 1, x);
@@ -1016,6 +1059,255 @@ fn tax_guard() {
     assert_eq!(two.groups == 2, stmt::SET == "n2048-kmax1024");
 }
 
+// ------------------------------------------------------------------------------------ opening_aud2.json's `reads`, replayed
+
+/// A row: every value under its key in the file's order, those of its nested objects too.
+type Row = std::collections::BTreeMap<String, Vec<String>>;
+
+/// The rows of `section` of this set's opening_aud2.json; the generator writes one field a line, an array of values in one.
+fn rows(section: &str) -> Vec<Row> {
+    let set = match stmt::SET {
+        "n2048-kmax1024" => String::new(),
+        s => format!("{s}/"),
+    };
+    let p = format!(
+        "{}/../../smartcontracts/vectors/pqz/{set}opening_aud2.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(p).expect("opening_aud2.json");
+    let (mut out, mut row) = (vec![], Row::new());
+    let lines = text
+        .lines()
+        .skip_while(|l| *l != format!(" \"{section}\": ["));
+    for l in lines.skip(1).take_while(|l| !l.starts_with(" ]")) {
+        if l.starts_with("  }") {
+            out.push(std::mem::take(&mut row));
+        } else if let Some((k, v)) = l.trim().split_once("\": ") {
+            let v = v.trim_end_matches(',').trim_matches(['[', ']']);
+            let v = v.split(", ").filter(|x| !x.is_empty() && *x != "{");
+            let to = row.entry(k[1..].into()).or_default();
+            to.extend(v.map(|x| x.trim_matches('"').to_string()));
+        }
+    }
+    out
+}
+
+fn unhex(s: &str) -> Vec<u8> {
+    (0..s.len() / 2)
+        .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).expect("hex"))
+        .collect()
+}
+
+fn arr<const N: usize>(s: &str) -> [u8; N] {
+    unhex(s).try_into().expect("its length")
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// An entry's readers as a row names them: UA, key version, key, KEM seed, KEM key.
+struct Named([u8; 32], u64, Pk, [u8; 96], Vec<u8>);
+
+impl Named {
+    fn party(&self) -> Party<'_> {
+        Party {
+            ua: &self.0,
+            key_version: self.1,
+            pk: &self.2,
+            kem_pk: &self.4,
+        }
+    }
+}
+
+/// Every row of `reads`, from the file alone: the entry `of` rebuilt from its seeds (`u`, from its hash), the change put in, every
+/// reader's outcome that of the row. SAU-0023, SAU-0024: C reads when its own part and the payee's whole check pass.
+#[test]
+fn reads_replayed() {
+    let (legs, taxed, reads) = (rows("legs"), rows("taxed"), rows("reads"));
+    // op 18: a control, a changed opening and a changed `v` per reader; op 19: the tax account's too, the auditor's second copy
+    assert_eq!(
+        reads.len(),
+        (1 + 2 * 2) + (1 + 2 * 3) + (1 + 4 + 5) + (1 + 2 * 3)
+    );
+    for r in &reads {
+        let (of, at) = (&r["of"][0], format!("{}: {}", r["of"][0], r["case"][0]));
+        let one = of.strip_prefix("leg A");
+        let b = match one {
+            Some(a) => legs.iter().find(|x| x["auditorOn"][0] == a),
+            None => taxed.iter().find(|x| x["case"][0] == *of),
+        };
+        let b = b.expect("its entry");
+        let aud = b.contains_key("pk_a");
+        let fee = b.get("amounts").is_some_and(|a| a.len() == 3);
+        // the readers of the payment's first group, in the order of its openings
+        let mut who = vec![];
+        let first = 1 + one.is_none() as usize;
+        let keys = b.get("leg_keys").unwrap_or_else(|| &b["pk_t"]);
+        let uas = b.get("uas").unwrap_or_else(|| &b["toUA"]);
+        let mut named: Vec<_> = (0..first).map(|j| (&uas[j], &keys[j])).collect();
+        named.extend(aud.then(|| (&b["auditorUA"][0], &b["pk_a"][0])));
+        named.push((&b["secondAuditorUA"][0], &b["pk_c"][0]));
+        for (i, (ua, key)) in named.into_iter().enumerate() {
+            let seed: [u8; 96] = arr(&b["openKemSeed"][i]);
+            let pk = pqzl::keygen(&arr(key)).expect("keygen").pk.clone();
+            let kv = b["keyVersion"][i].parse().expect("a version");
+            who.push(Named(arr(ua), kv, pk, seed, open_kem_pk(&seed)));
+        }
+        let second = who.len() - 1;
+        let v = |k: &str| -> Vec<[u8; 128]> { b[k].iter().map(|x| arr(x)).collect() };
+        // what each opening covers
+        let mut vs: Vec<Vec<[u8; 128]>> = match one {
+            Some(_) => v("vs").into_iter().map(|v| vec![v]).collect(),
+            None => {
+                let mut x: Vec<_> = v("v")[..2].iter().map(|v| vec![*v]).collect();
+                x.extend(aud.then(|| v("v_a")[..2].to_vec()));
+                x.push(v("v_c"));
+                x
+            }
+        };
+        let mut o: Vec<Vec<u8>> = b["opening"][..=second].iter().map(|x| unhex(x)).collect();
+        // `u` depends on the group's seed and its keys, not on the amounts
+        let mut keys: Vec<&[u8; PK_BYTES]> = who.iter().map(|w| &*w.2).collect();
+        let mut win = vec![0; keys.len()];
+        if one.is_none() && aud {
+            keys.insert(3, keys[2]);
+            win.insert(3, 1);
+        }
+        let seed = &b.get("seed_leg").unwrap_or_else(|| &b["seed_grp"])[0];
+        let d = vec![[0; 16]; keys.len()];
+        let u = pqzl::try_enc_win(&keys, Some(&win), &d, &arr(seed)).unwrap();
+        let u = u.expect("the group").u.clone();
+        assert_eq!(hex(&keccak(&[&u[..]])), b["u_keccak"][0], "{at}: u");
+
+        if let Some(role) = r.get("role") {
+            let i = match (role[0].as_str(), r.get("leg")) {
+                ("2", _) => second,
+                ("1", _) => second - 1,
+                (_, None) => 0,
+                (_, Some(leg)) => leg[0].parse().unwrap(),
+            };
+            let new = unhex(&r["opening"][0]);
+            assert_ne!(new, o[i], "{at}: no change");
+            o[i] = new;
+            if let Some(x) = r.get("vs") {
+                let x: Vec<[u8; 128]> = x.iter().map(|x| arr(x)).collect();
+                assert_ne!(x, vs[i], "{at}: no change");
+                vs[i] = x;
+                // that reader's honest opening of the changed ciphertext, under the row's aad
+                let (role, kem) = (
+                    [Role::Recipient, Role::Auditor, Role::SecondAuditor],
+                    &who[i].4,
+                );
+                let role = role[r["role"][0].parse::<usize>().unwrap()];
+                let (coins, info) = match r.get("leg") {
+                    None => aud2_hooks::inputs(&arr(seed), role, kem),
+                    Some(leg) => {
+                        let leg = leg[0].parse().unwrap();
+                        tax::opening_inputs_aud2(&arr(seed), role, leg, kem)
+                    }
+                };
+                let own = hooks::seal_raw(kem, &coins, &info, &unhex(seed), &unhex(&r["aad"][0]));
+                assert_eq!(own.as_ref(), Some(&o[i]), "{at}: its opening");
+            }
+        }
+        let mut want = Row::new();
+        let mut put = |k: &str, v: Vec<String>| want.insert(k.into(), v);
+        let read = |d: &[u8; 16]| format!("read:{}", hex(d));
+        let accepted = |d: Option<[u8; 16]>| match d {
+            Some(d) => vec![format!("accepted:{}", hex(&d))],
+            None => vec!["skip".into()],
+        };
+        if one.is_some() {
+            let party = |i: usize| Reader {
+                ua: &who[i].0,
+                key_version: who[i].1,
+                pk: &who[i].2,
+                kem_pk: &who[i].4,
+                v: &vs[i][0],
+                opening: &o[i],
+            };
+            let c = Credit {
+                chain_uid: &CHAIN,
+                token: &TOKEN,
+                u: &u,
+                to: party(0),
+                auditor: aud.then(|| party(1)),
+            };
+            let s = party(second);
+            let x = check_second_auditor(&who[second].3, &c, &s).unwrap();
+            put("second", vec![x.as_ref().map_or("unreadable".into(), read)]);
+            let x = check_recipient_aud2(&who[0].3, &c, &s).unwrap();
+            put("payee", accepted(x.map(|x| x.0)));
+            if let Some(x) = x {
+                put("payee_second_reads", vec![x.1.to_string()]);
+            }
+            if aud {
+                let (x, y) = check_auditor_aud2(&who[1].3, &c, &s).unwrap();
+                let x = match x {
+                    AuditorOutcome::Read(d) => read(&d),
+                    AuditorOutcome::RecipientUnreadable => "recipient-unreadable".into(),
+                    AuditorOutcome::Unreadable => "unreadable".into(),
+                };
+                put("auditor", vec![x]);
+                put("auditor_second_reads", vec![y.to_string()]);
+            }
+        } else {
+            let legs: [GroupLeg; 2] = std::array::from_fn(|j| GroupLeg {
+                who: who[j].party(),
+                v: &vs[j][0],
+                opening: &o[j],
+            });
+            let reader = |i: usize| GroupAuditor {
+                who: who[i].party(),
+                vs: &vs[i],
+                opening: &o[i],
+            };
+            let g = Group {
+                chain_uid: &CHAIN,
+                token: &TOKEN,
+                u: &u,
+                legs: &legs,
+                auditor: aud.then(|| reader(2)),
+                second: Some(GroupSecond::Reads(reader(second))),
+            };
+            let x = tax::check_second_auditor(&who[second].3, &g).unwrap();
+            let both = |x: tax::Recipient| format!("{},{}", read(&x.d), hex(&x.other.unwrap()));
+            put("second", vec![x.map_or("unreadable".into(), both)]);
+            let x = tax::check_recipient(&who[0].3, &g, 0).unwrap();
+            put("payee", accepted(x.as_ref().map(|x| x.d)));
+            if let Some(x) = x {
+                put(
+                    "payee_second_reads",
+                    vec![x.second_reads.unwrap().to_string()],
+                );
+            }
+            let x = tax::check_recipient(&who[1].3, &g, 1).unwrap();
+            put("tax_account", accepted(x.map(|x| x.d)));
+            if aud {
+                let x = tax::check_auditor(&who[2].3, &g).unwrap();
+                let y = x.as_ref().is_some_and(|x| x.0[0].second_reads.unwrap());
+                put("auditor_second_reads", vec![y.to_string()]);
+                let leg = |x: &tax::AuditedLeg| match x.recipient_reads {
+                    true => read(&x.d.unwrap()),
+                    false => "recipient-unreadable".into(),
+                };
+                let legs = x.map(|x| x.0.iter().map(leg).collect());
+                put("auditor", legs.unwrap_or_else(|| vec!["unreadable".into()]));
+            }
+        }
+        assert_eq!(fee, of == "S1F1A1", "{at}");
+        let mut got = r.clone();
+        got.retain(|k, _| {
+            k == "second"
+                || ["payee", "tax_account", "auditor"]
+                    .iter()
+                    .any(|p| k.starts_with(p))
+        });
+        assert_eq!(got, want, "{at}");
+    }
+}
+
 // ------------------------------------------------------------------------------------------------------- the payouts' seeds
 
 /// SAU-0026, SAU-0028: the parent seeds from their preimages written here; every input moves them
@@ -1082,7 +1374,7 @@ fn proof_limits_by_id() {
         let c = pqz_ffi::fixture::aud2_case(i).expect(f.name);
         limit(f.name, f.op, &c.stmt, 147_456);
     }
-    for (_, c) in pqz_ffi::fixture::aud2_disclose_cases().unwrap() {
+    for (.., c) in pqz_ffi::fixture::aud2_disclose_cases().unwrap() {
         limit("C's disclosure", 5, &c.stmt, 147_456);
     }
     for c in pqz_ffi::fixture::cases(&stmt::PQZL_ID).unwrap() {
@@ -1141,9 +1433,13 @@ fn served_by_id() {
         _ => &[],
     };
     assert_eq!(same, want, "two forms of one length");
-    for (leg, c) in pqz_ffi::fixture::aud2_disclose_cases().unwrap() {
+    for (of, leg, c) in pqz_ffi::fixture::aud2_disclose_cases().unwrap() {
         let p = pqz_ffi::prove(5, &c.stmt, &c.wit, &[7; 32]).unwrap();
-        assert!(served(5, &c.stmt, &p), "C's disclosure of leg {leg}");
+        assert!(
+            served(5, &c.stmt, &p),
+            "C's disclosure of {} leg {leg}",
+            of.name
+        );
         let mut s = c.stmt.clone();
         s[32 * 8 + 30] ^= 1;
         assert!(!served(5, &s, &p), "another window");

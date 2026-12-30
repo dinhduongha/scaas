@@ -7,8 +7,9 @@
 //! here: the wallet library reads no single taxed credit of a registry key yet, and this SDK holds no scoped key. UNAUDITED.
 use super::pqz::holder_ua;
 use super::pqz_received::{walk, PqzReceivedFrom, PqzReceivedRequest, TAX_KINDS};
-use crate::op::{addr20, hex, unhex};
-use crate::tax::invoice::{InvoiceReference, TaxInvoice};
+use super::tax_offer::{sign, InvoiceSigner};
+use crate::op::{addr20, evm, hex, unhex, KeyRef};
+use crate::tax::invoice::{request, InvoiceReference, IssuedInvoice, TaxInvoice};
 use crate::tax::seller::{seller_match, TaxOpened, TaxReceived, TaxSellerMatch};
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::pqz::MainBlob;
@@ -30,6 +31,64 @@ pub struct PqzTaxReceivedPage {
     pub block: u64,
     /// the nodes that served the read, each by its digest
     pub sources: Vec<String>,
+}
+
+/// A seller's invoice to make on a PQZ token with tax classes.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PqzTaxInvoiceRequest {
+    /// the seller's own UA key, whose UA is the payee
+    pub signer: KeyRef,
+    pub chain: String,
+    pub token: String,
+    /// the price before tax, decimal public base units; `None`: the buyer's word
+    pub amount: Option<String>,
+    /// the tax as a rate or as an amount beside a price, or neither
+    pub tax_rate_ppm: Option<u32>,
+    pub tax_amount: Option<String>,
+    /// the seller's `payNo`, `0x` + 64 hex, committed to with a fresh salt; `None`: no reference
+    pub pay_no: Option<String>,
+    pub payer: Option<String>,
+    /// unix seconds
+    pub valid_until: Option<u64>,
+    /// sign it with `signer`, the key that also spends
+    pub sign: bool,
+}
+
+// CLI-SDK-0002: a log line never holds the hidden price, the reference or its salt
+crate::text::name_only!(PqzTaxInvoiceRequest);
+
+async fn invoice(sdk: &Sdk, r: PqzTaxInvoiceRequest) -> Result<IssuedInvoice, SdkError> {
+    let (ua, ..) = holder_ua(sdk, &r.signer)?;
+    let (chain_profile, chain_id, _) = evm(sdk, &r.chain)?;
+    let reference = r.pay_no.as_deref().map(super::tax_offer::reference);
+    let invoice = TaxInvoice {
+        chain_uid: chain_profile.chain_uid.clone(),
+        token: r.token,
+        to: hex(&ua),
+        payer: r.payer,
+        amount: r.amount,
+        tax_rate_ppm: r.tax_rate_ppm,
+        tax_amount: r.tax_amount,
+        reference: reference.transpose()?,
+        valid_until: r.valid_until,
+    };
+    let formed = request(&invoice, chain_id)?.digest();
+    formed.map_err(|_| SdkError::QrMalformed)?;
+    super::tax_offer::sold(sdk, &r.chain, &invoice, &TAX_KINDS).await?;
+    match r.sign {
+        true => sign(
+            sdk,
+            &r.chain,
+            &InvoiceSigner::Holder { key: r.signer },
+            invoice,
+        ),
+        false => Ok(IssuedInvoice {
+            invoice,
+            signed: None,
+        }),
+    }
 }
 
 async fn received(sdk: &Sdk, r: &PqzReceivedRequest) -> Result<PqzTaxReceivedPage, SdkError> {
@@ -109,6 +168,19 @@ impl super::Confidential {
         self.sdk
             .spawn(async move { received(&sdk, &r).await })
             .await
+    }
+
+    /// The seller's invoice of `r.signer`'s UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
+    /// states no class. Signed with that key where asked: an invoice without a signature is as good, the buyer's wallet
+    /// shows that it is not signed. It reads the token's catalogue row and its terms, naming the token alone, and refuses what a
+    /// buyer's wallet would: `QrMalformed`, `QrExpired`, `QrAmountNotScaled`, `QrFieldUnknown` (no live class),
+    /// `TAX_NO_MATCHING_CLASS`; `TokenUncatalogued`: no PQZ token with tax classes; `Argument`: a signer that is no PQZ holder's; the pool's codes.
+    pub async fn pqz_tax_invoice(
+        &self,
+        r: PqzTaxInvoiceRequest,
+    ) -> Result<IssuedInvoice, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk.spawn(async move { invoice(&sdk, r).await }).await
     }
 
     /// `received` against the seller's `invoice`, with what its key opened of it (`None`: the net is then not compared, and the

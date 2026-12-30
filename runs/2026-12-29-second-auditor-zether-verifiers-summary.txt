@@ -1,0 +1,48 @@
+# The four Solidity verifiers with a second auditor (plan 2026-12-27-second-auditor, Z4): gas, the largest M, sizes; UNAUDITED code
+# forge test --match-path 'test/zether/ZetherSecondAuditor*.t.sol' and 'test/zether/pool/PoolSecondAuditor*.t.sol' -vv, isolate, default set
+# The verifier alone, called as a token calls the linked library; no token, no storage, no calldata: Z6 measures the whole path.
+
+Z_TX2 (ZetherSecondAuditorVerifier.verifyTransfer), test_aud2_gas
+record mode | M | auditors | gas | statement B | proof B
+BUNDLE | 1 | both | 1,989,971 | 2,112 | 6,176
+BUNDLE | 1 | C alone | 1,989,113 | 2,112 | 6,176
+HASH | 1 | both | 1,989,957 | 2,112 | 6,176
+HASH | 1 | C alone | 1,989,099 | 2,112 | 6,176
+BUNDLE | 2 | both | 2,488,680 | 2,752 | 9,248
+BUNDLE | 2 | C alone | 2,486,643 | 2,752 | 9,248
+HASH | 3 | both | 2,993,662 | 3,392 | 12,320
+HASH | 3 | C alone | 2,990,154 | 3,392 | 12,320
+BUNDLE | 14 | both | 8,963,670 | 10,432 | 46,112
+HASH | 16 | both | 10,130,821 | 11,712 | 52,256
+
+First figure of the largest M per record mode, the verifier alone against 2^24 = 16,777,216 (EIP-7825):
+HASH | 16, the verifier's own bound | measured, 10,130,821 and 63,968 B of statement and proof, at most 1,023,488 more at 16 gas a byte
+BUNDLE | 16, by the row above | the verifier does the same work in both modes (14 gas apart at M = 1); the largest row measured is 14, the most the
+  prover makes in this mode; what the token stores for a BUNDLE is not in this figure and Z6 sets the bound
+
+Z_TX_TAX2 (verifyTransferTax), test_aud2Tax_gas
+M = 2, both auditors | 3,362,835
+M = 2, C alone, a public fee | 3,359,947
+M = 2, C alone, a range of rates (128-bit list) | 4,890,978
+M = 3, both auditors (128-bit list) | 5,602,820
+M = 3, C alone (128-bit list) | 5,597,671
+
+The pool's hidden withdraw with C (SAU-0013), its credit's link (ZetherPoolSecondAuditorVerifier.verifyCredit), test_aud2_gas
+both auditors | 272,283
+C alone | 229,922
+
+Z_POOL_OUT_TAX2's credit (ZetherPoolSecondAuditorTaxVerifier.verifyTaxLink), test_aud2PoolTax_gas; no plain proof in it
+two legs, C alone | 2,999,256
+two legs, both auditors | 2,970,338
+three legs, the fee's floor, C alone | 3,472,147
+three legs, the fee's floor, both auditors | 3,483,022
+three legs, the fee's rate, C alone (128-bit list) | 5,197,759
+
+library | runtime B | init B | size gate's bound for a library without a row
+ZetherSecondAuditorVerifier | 11,664 | 11,716 | 24,576
+ZetherPoolSecondAuditorVerifier | 5,335 | 5,387 | 24,576
+ZetherPoolSecondAuditorTaxVerifier | 14,020 | 14,072 | 24,576
+(from the compiler's output at the default set; the gate itself runs on CI)
+
+A point outside the group makes the precompile take all the gas it is given, as on the built verifiers: the call reverts BadPoint, and on the
+hidden credit BadCreditSigma.

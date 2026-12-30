@@ -11,8 +11,8 @@ TASKS["20-0"] = [
         [
             (
                 _CALLS,
-                "@sign => {\n        cx.confirm(json!({\"invoice\": r,",
-                "@sign => {\n        let v = js(sdk(cx)?.confidential().zether_tax_invoice(r.clone()).await?);\n"
+                "(r: ZetherTaxInvoiceRequest) @sign => {\n        cx.confirm(json!({\"invoice\": r,",
+                "(r: ZetherTaxInvoiceRequest) @sign => {\n        let v = js(sdk(cx)?.confidential().zether_tax_invoice(r.clone()).await?);\n"
                 "        if let Out::Json(v) = &v {\n            eprintln!(\"{v}\");\n        }\n"
                 "        cx.confirm(json!({\"invoice\": r,",
             )

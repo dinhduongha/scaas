@@ -3039,7 +3039,18 @@ CHECKERS = {
 sys.path.insert(0, _HERE)
 import pqz_aud2  # noqa: E402
 
-pqz_aud2.install(sys.modules[__name__])
+
+class _Here:
+    """this module's globals as attributes: a module loaded by its path has no entry in sys.modules"""
+
+    def __getattr__(self, name):
+        try:
+            return globals()[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+
+pqz_aud2.install(_Here())
 
 
 # Files another writer owns and another test checks (review 3w u5-1), with the one set whose directory holds them (T-05:

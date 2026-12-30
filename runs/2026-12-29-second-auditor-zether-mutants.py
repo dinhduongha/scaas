@@ -30,8 +30,13 @@ def pool(file, name):
     return f"cd {ZP}/pool && {CAPPED and '../../../' + CAPPED}cargo test --locked --release --features test-hooks --test {file} -- --exact {name}"
 
 
+def forge(path, name):
+    """One forge test at the default set, by its name in one file."""
+    return f"cd smartcontracts/evm && {CAPPED and '../../' + CAPPED}forge test --match-path '{path}' --match-test '^{name}\\('"
+
+
 TASKS = {}
-ORDER = ["Z1", "Z2", "Z3", "Z3t"]
+ORDER = ["Z1", "Z2", "Z3", "Z3t", "Z4", "Z5", "Z6", "Z7", "Z8", "Z8t", "Z9"]
 DEFS = Path(__file__).parent / "mutants" / "second-auditor-zether"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

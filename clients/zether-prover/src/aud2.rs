@@ -18,9 +18,9 @@ use crate::tax::Range;
 use crate::tax_proof::Fold;
 use crate::transcript::Transcript;
 use crate::zether::{
-    be32_u64, build_multi, cat, prove_sigma_multi, u64_of, witness_bytes, Binding, Header, Leg,
-    MultiTransferProof, MultiTransferStatement, MultiTransferWitness, Reader, SigmaPoints,
-    TransferMode, HEADER_LEN, MAX_RECIPIENTS, N_B, N_V,
+    be32_u64, build_multi, cat, fits_cap, prove_sigma_multi, u64_of, witness_bytes, Binding,
+    Header, Leg, MultiTransferProof, MultiTransferStatement, MultiTransferWitness, Reader,
+    SigmaPoints, TransferMode, HEADER_LEN, MAX_RECIPIENTS, N_B, N_V,
 };
 use crate::ZError;
 
@@ -77,14 +77,46 @@ pub(crate) fn check_second_key<C: ZCurve>(
     Ok(())
 }
 
-/// The most recipients a transfer with a second auditor takes, per record mode and state's copy, relayed or direct alike. It
-/// starts at the built transfer's ([`crate::zether::max_recipients`]) and is final only with the token's own measurement
-/// (the plan's Z6).
-pub fn max_recipients_aud2(mode: TransferMode, auditor: bool) -> usize {
+/// The regular gas of a transfer with a second auditor to `M = 1, 2, …, 16` recipients, BLS12-381, 2026-12-30:
+/// `ZetherSecondAuditorGasLimit.t.sol` with `ZETHER_GAS_PROBE=1`, the method of the built rows
+/// ([`crate::zether::transfer_gas`]): an isolated transaction, every account's first credit, an inner fee. One row a form, the
+/// dearest of its three ways (the signed entry; the direct call is at most 5 % cheaper). State gas is not in them.
+fn gas_row(mode: TransferMode, auditor: bool) -> &'static [u64; MAX_RECIPIENTS] {
     match (mode, auditor) {
-        (TransferMode::Bundle, true) => 14,
-        (TransferMode::Hash, _) | (TransferMode::Bundle, false) => MAX_RECIPIENTS,
+        (TransferMode::Hash, true) => &[
+            2_840_666, 3_602_802, 4_360_927, 5_127_491, 5_902_039, 6_687_327, 7_489_285, 8_290_688,
+            9_101_047, 9_933_215, 10_763_666, 11_604_489, 12_455_708, 13_329_850, 14_204_294,
+            15_090_587,
+        ],
+        (TransferMode::Hash, false) => &[
+            2_821_280, 3_579_737, 4_333_995, 5_096_531, 5_866_541, 6_647_176, 7_444_296, 8_240_362,
+            9_044_850, 9_871_272, 10_695_168, 11_529_730, 12_373_963, 13_241_771, 14_108_617,
+            14_987_329,
+        ],
+        (TransferMode::Bundle, true) => &[
+            3_085_219, 4_107_997, 5_138_393, 6_176_710, 7_223_221, 8_278_234, 9_341_709,
+            10_414_286, 11_495_384, 12_586_368, 13_686_757, 14_797_210, 15_917_971, 17_049_661,
+            18_192_442, 19_346_876,
+        ],
+        (TransferMode::Bundle, false) => &[
+            3_025_725, 4_004_956, 4_991_501, 5_985_626, 6_987_639, 7_997_846, 9_016_447,
+            10_043_530, 11_079_040, 12_123_936, 13_178_397, 14_242_326, 15_316_243, 16_400_670,
+            17_496_470, 18_602_738,
+        ],
     }
+}
+
+/// [`crate::zether::transfer_gas`] of the form with a second auditor, `1 ≤ m ≤ 16`.
+pub fn transfer_gas_aud2(mode: TransferMode, auditor: bool, m: usize) -> u64 {
+    gas_row(mode, auditor)[m - 1]
+}
+
+/// The most recipients a transfer with a second auditor takes on a chain whose per-transaction gas cap is `tx_gas_cap`, `None`
+/// for none: a figure of the chain's, not of the form's. The form itself takes [`MAX_RECIPIENTS`], as the contract, the
+/// statement's decoder and the verifier do.
+pub fn max_recipients_aud2(mode: TransferMode, auditor: bool, tx_gas_cap: Option<u64>) -> usize {
+    let row = gas_row(mode, auditor);
+    row.iter().take_while(|g| fits_cap(**g, tx_gas_cap)).count()
 }
 
 /// The statement of `Z_TX2`.
@@ -496,17 +528,15 @@ pub struct SecondPayment<C: ZCurve> {
     pub balance: u64,
     /// [`crate::zether::ua_signer_gas`] of a relayed build.
     pub signer_gas: u64,
+    /// The chain's cap on a transaction's regular gas (EIP-7825: 2^24), `None` on a chain without one: its chain profile's
+    /// `tx_gas_cap`. A build over it is refused by name ([`ZError::GasCap`]) before anything is drawn.
+    pub tx_gas_cap: Option<u64>,
 }
 
 impl<C: ZCurve> SecondPayment<C> {
     /// Every refusal of a build that is not the built transfer's, before anything is drawn or encrypted.
     fn check(&self, y_f: &G<C>) -> Result<(), ZError> {
         let m = self.recipients.len();
-        if m > max_recipients_aud2(self.mode, !self.y_a.is_zero()) {
-            return Err(ZError::BadStatement(
-                "more recipients than a transfer with a second auditor takes in this form",
-            ));
-        }
         if m == 1 && self.decoy_fee != 0 {
             return Err(ZError::BadStatement(
                 "DecoyFeeOutOfRange: one recipient has no decoy fee",
@@ -542,6 +572,7 @@ impl<C: ZCurve> SecondPayment<C> {
             self.acc,
             self.balance,
             self.signer_gas,
+            self.tx_gas_cap,
             Some((&self.y_c, &self.pay_id)),
             rng,
         )?;

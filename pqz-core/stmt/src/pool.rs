@@ -306,16 +306,56 @@ pub fn tax_variants() -> impl Iterator<Item = (PoolName, Flags)> {
 
 /// ops 20, 21 and 22's variants at this set (SAU-0025, SAU-0028: closed lists), the generated tables' order; empty without a pool
 pub fn aud2_variants() -> impl Iterator<Item = (PoolName, Flags)> {
-    let tags = set::POOL_AUD2.iter().map(|r| r.0);
-    let tags = tags.chain(set::POOL_TAX_AUD2.iter().map(|r| r.0));
-    tags.filter_map(|p| {
-        let names = PoolName::AUD2.into_iter().chain(PoolName::TAX_AUD2);
-        let mut all = names.flat_map(|n| (0..4).map(move |x| (n, x & 2 != 0, x & 1 != 0)));
-        all.find_map(|(n, c, u)| {
-            let f = flags(false, c, false, u);
-            (n.norm(f) == f && preimage(n, f) == p).then_some((n, f))
-        })
-    })
+    AUD2_VARIANTS.iter().copied()
+}
+
+/// [`aud2_variants`], read once, at compile time, from the preimages of the generated tables; a row of no variant stops the build
+const AUD2_VARIANTS: [(PoolName, Flags); set::POOL_AUD2.len() + set::POOL_TAX_AUD2.len()] = {
+    let mut out = [(PoolName::NoteOutAud2, flags(false, false, false, false));
+        set::POOL_AUD2.len() + set::POOL_TAX_AUD2.len()];
+    let mut i = 0;
+    while i < out.len() {
+        let k = set::POOL_AUD2.len();
+        out[i] = aud2_variant(if i < k {
+            set::POOL_AUD2[i].0
+        } else {
+            set::POOL_TAX_AUD2[i - k].0
+        });
+        i += 1;
+    }
+    out
+};
+
+/// the variant of ops 20 to 22 whose [`preimage`] `p` is
+const fn aud2_variant(p: &str) -> (PoolName, Flags) {
+    const HEAD: usize = "SCAAS-PQZ-OP-POOL-".len();
+    const TAIL: usize = "-A0C0L0U0-V1".len();
+    let b = p.as_bytes();
+    let end = b.len() - TAIL;
+    let f = flags(
+        b[end + 2] == b'1',
+        b[end + 4] == b'1',
+        b[end + 6] == b'1',
+        b[end + 8] == b'1',
+    );
+    let mut k = 0;
+    while k < PoolName::AUD2.len() + PoolName::TAX_AUD2.len() {
+        let n = if k < PoolName::AUD2.len() {
+            PoolName::AUD2[k]
+        } else {
+            PoolName::TAX_AUD2[k - PoolName::AUD2.len()]
+        };
+        let name = n.name().as_bytes();
+        let mut j = 0;
+        while HEAD + name.len() == end && j < name.len() && name[j] == b[HEAD + j] {
+            j += 1;
+        }
+        if j == name.len() {
+            return (n, f);
+        }
+        k += 1;
+    }
+    panic!("a generated tag of no variant")
 }
 
 /// whether `tag` is one of op 22's opening-only tags (SAU-0021, SAU-0028): a group over the set's hint count, taken on an
@@ -402,7 +442,14 @@ pub fn stmt_len(n: PoolName, f: Flags) -> usize {
             PoolName::WithdrawHiddenAud2 => spend + BE8 + 3 * nv + 2 * V + ua,
             // legs 2 + F, groups G: a key and a `v` per leg, `pk_a` and a copy per leg with the auditor, a `u` per group; op 22:
             // `pk_c` and the payee's leg's `v_c`
-            _ => {
+            PoolName::NoteOutTax
+            | PoolName::NoteOutTaxFee
+            | PoolName::NoteOutTaxFee2
+            | PoolName::NoteOutTaxAud2
+            | PoolName::NoteOutTaxFeeAud2
+            | PoolName::NoteOutTaxFee2Aud2
+            | PoolName::NoteOutTaxSplitAud2
+            | PoolName::NoteOutTaxFeeSplitAud2 => {
                 let g = n.leg_groups();
                 let (mut legs, mut i) = (0, 0);
                 while i < g.len() {
@@ -746,10 +793,11 @@ impl PoolStmt {
                 ),
             },
             Body::Link(_) => (PoolName::Link, flags(false, false, false, false)),
-            // the shape is the tag's: two of op 22's have the same legs and the same number of groups
+            // the shape is the tag's: two of op 22's have the same legs and the same number of groups. A tag of another op has none
             Body::NoteOutTax(o) | Body::NoteOutTaxAud2(o, _) => {
                 let g = tn.leg_groups();
-                if g.len() != o.u.len()
+                if g.is_empty()
+                    || g.len() != o.u.len()
                     || g.iter().sum::<usize>() != o.legs.len()
                     || tn.aud2() != self.body.second().is_some()
                 {
@@ -1139,7 +1187,14 @@ pub fn decode_pool(op: u8, b: &[u8]) -> Result<PoolStmt, Reject> {
             v_l: r.v()?,
         }),
         // ops 17 and 22
-        _ => {
+        PoolName::NoteOutTax
+        | PoolName::NoteOutTaxFee
+        | PoolName::NoteOutTaxFee2
+        | PoolName::NoteOutTaxAud2
+        | PoolName::NoteOutTaxFeeAud2
+        | PoolName::NoteOutTaxFee2Aud2
+        | PoolName::NoteOutTaxSplitAud2
+        | PoolName::NoteOutTaxFeeSplitAud2 => {
             let g = n.leg_groups();
             let legs = g.iter().sum::<usize>();
             let (pi, cw) = (r.fw()?, r.fw()?);
@@ -1231,8 +1286,12 @@ mod tests {
         assert_eq!(sorted, want, "the closed list of the set (SAU-0028)");
         let six = got.len() - op22.len();
         assert_eq!(six, if HAS_POOL { 6 } else { 0 }, "ops 20 and 21");
-        for &(n, f) in &got {
+        let rows = set::POOL_AUD2.iter().map(|r| r.0);
+        let rows = rows.chain(set::POOL_TAX_AUD2.iter().map(|r| r.0));
+        for (&(n, f), row) in got.iter().zip(rows) {
             let p = preimage(n, f);
+            assert_eq!(p, row, "a variant is the row's, letters and all");
+            assert_eq!(n.norm(f), f, "{p}");
             let len = layout(n, f).iter().map(|x| x.1).sum::<usize>();
             assert_eq!(stmt_len(n, f), len, "{p}");
             assert_eq!(from_op_tag(n.op(), &op_tag(n, f)), Some((n, f)), "{p}");
@@ -1262,6 +1321,43 @@ mod tests {
         for r in set::POOL_TAX_AUD2 {
             let (n, f) = from_op_tag(OP_POOL_NOTE_OUT_TAX_AUD2, &r.1).expect("a variant");
             assert_eq!((n.leg_groups(), f.u), (r.2, r.3), "{}", r.0);
+        }
+    }
+
+    /// a taxed body with no leg and no group is no variant's: refused under every tag, as the decoder refuses its bytes
+    #[test]
+    fn a_taxed_body_without_legs_has_no_tag() {
+        let w = [1u8; 32];
+        let mut words = [[0u8; 32]; 12];
+        (words[0], words[1]) = (w, w);
+        for (n, f) in variants() {
+            for second in [false, true] {
+                let b = NoteOutTax {
+                    pi: [0; 6],
+                    cw: [0; 8],
+                    block: tax_block(&words, false).expect("a block"),
+                    legs: Vec::new(),
+                    pk_a: None,
+                    u: Vec::new(),
+                };
+                let body = match second {
+                    false => Body::NoteOutTax(b),
+                    true => {
+                        let (pk_c, v_c) = (alloc::vec![0; 8 * crate::N], [0; 16].into());
+                        Body::NoteOutTaxAud2(b, SecondCopy { pk_c, v_c })
+                    }
+                };
+                let header = Header {
+                    op_tag: op_tag(n, f),
+                    psid: PQZH_POOL_ID_MDS,
+                    chain_id: w,
+                    token: [1; 20],
+                    chain_uid: w,
+                    ctx: w,
+                };
+                let got = PoolStmt { header, body }.variant();
+                assert_eq!(got, Err(Reject::OpTag), "{n:?} {f:?} {second}: encoded");
+            }
         }
     }
 

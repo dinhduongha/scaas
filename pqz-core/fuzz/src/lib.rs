@@ -26,7 +26,7 @@
 //!   passes the length and header checks; the summary counts per kind the verdicts 1 and the refusals after those checks;
 //! - mode `pqzl-diff`: every input that decodes as PQZL gets the C core's specialised verdict = the precompile's (the
 //!   Rust core's); every `pqz_test_mutate` (mutate mode 1, codec 4) gives the same bytes from both cores (decoded,
-//!   changed, re-encoded); the C arena's high-water mark stays ≤ `ARENA_BOUND` = `ARENA_SMALL` / 1.5 = 682 MiB (the
+//!   changed, re-encoded); the C arena's high-water mark stays ≤ `ARENA_BOUND` = `ARENA_SMALL` / 1.5 = 1,365 MiB (the
 //!   maximum seen is printed).
 //!
 //! The honest inputs (every form of both ids, the fee-0 forms, every built op 7 `(id, M, auditorOn)` and the inputs
@@ -436,12 +436,12 @@ pub unsafe extern "C" fn pqz_fuzz_init(target: *const std::ffi::c_char) {
             if pool.is_empty() { "" } else { "out" }
         ));
     }
-    // op 16 (proof_pqzl_tax.json), then ops 18 and 19 and C's two disclosures (proof_pqzl_aud2.json): the forms of PQZL_TAX_ID
+    // op 16 (proof_pqzl_tax.json), then ops 18 and 19 and C's four disclosures (proof_pqzl_aud2.json): the forms of PQZL_TAX_ID
     // and PQZL_AUD2_ID, valid on both paths as the pool's
     let path = std::env::var("PQZ_FUZZ_TAX").unwrap_or_else(|_| "tax_honest.bin".into());
     let taxed = records(&path);
     let forms = stmt::aud2::AUD2_FORMS;
-    let want = 4 + forms.iter().filter(|f| !f.split).count() + 2;
+    let want = 4 + forms.iter().filter(|f| !f.split).count() + 4;
     if taxed.len() != want {
         die(&format!("{path}: {} inputs, not {want}", taxed.len()));
     }

@@ -159,9 +159,11 @@ fn split_to(
     Ok((s.own.u != s.leg.u).then_some(s))
 }
 
-/// The opening's encapsulation coins (K3-0006): `m ‖ e`.
-pub fn coins(seed_leg: &[u8; 32], role: Role, kem_pk: &[u8]) -> [u8; 64] {
-    coins_under(b"SCAAS-PQZ-OPEN-COINS-V1", seed_leg, role, kem_pk)
+/// The opening's encapsulation coins (K3-0006): `m ‖ e`. `None` for the second auditor, which reads no payment under these labels
+/// (SAU-0023).
+pub fn coins(seed_leg: &[u8; 32], role: Role, kem_pk: &[u8]) -> Option<[u8; 64]> {
+    (role != Role::SecondAuditor)
+        .then(|| coins_under(b"SCAAS-PQZ-OPEN-COINS-V1", seed_leg, role, kem_pk))
 }
 
 fn coins_under(label: &[u8], seed_leg: &[u8; 32], role: Role, kem_pk: &[u8]) -> [u8; 64] {
@@ -363,7 +365,7 @@ pub fn aad(c: &Credit, p: &Party) -> Vec<u8> {
 }
 
 /// The opening of `seed_leg` to `p` (K3-0006), deterministic: `None` for a `kemPk` that is not scheme 1, not 1,601 bytes,
-/// has an `ek` coefficient >= q, or a small-order `pk_X`.
+/// has an `ek` coefficient >= q, or a small-order `pk_X`, and for the second auditor ([`coins`]).
 pub fn seal(role: Role, c: &Credit, p: &Party, seed_leg: &[u8; 32]) -> Option<Vec<u8>> {
     seal_under(role, c, p, seed_leg, false)
 }
@@ -377,7 +379,7 @@ fn seal_under(
     aud2: bool,
 ) -> Option<Vec<u8>> {
     let mut cn = match aud2 {
-        false => coins(seed_leg, role, p.kem_pk),
+        false => coins(seed_leg, role, p.kem_pk)?,
         true => coins_under(AUD2_COINS, seed_leg, role, p.kem_pk),
     };
     let info = kek_info(role, aud2);

@@ -33,7 +33,7 @@ contract PublicWrapsE2E is ZetherE2E {
     uint256 internal constant RATE = 1e4; // 10^(D - d), D = 6, d = 2
     uint256 internal constant RHO = 0xb6e1;
     uint256 internal constant STRANGER_PK = uint256(keccak256("scaas.e2e.public-wraps.stranger"));
-    uint256 internal constant ONE_CREATION = 9_500_000; // over one reserve (7,866,000), under two
+    uint256 internal constant ONE_CREATION = 9_500_000; // over one reserve (7,877,000), under two
 
     function wraps() external {
         uint256 pk = vm.envUint("PRIVATE_KEY");

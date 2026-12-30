@@ -33,6 +33,7 @@ import 'third_party/scaas_sdk/confidential/pool_deposit.dart';
 import 'third_party/scaas_sdk/confidential/pool_notes.dart';
 import 'third_party/scaas_sdk/confidential/pool_ragequit.dart';
 import 'third_party/scaas_sdk/confidential/pool_receive.dart';
+import 'third_party/scaas_sdk/confidential/pool_srs.dart';
 import 'third_party/scaas_sdk/confidential/pool_tax.dart';
 import 'third_party/scaas_sdk/confidential/pool_view.dart';
 import 'third_party/scaas_sdk/confidential/pool_withdraw.dart';
@@ -109,7 +110,7 @@ class ScaasSdk
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 945378024;
+  int get rustContentHash => 871192455;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -1175,6 +1176,18 @@ abstract class ScaasSdkApi extends BaseApi {
     required PqzTaxPayment r,
   });
 
+  Future<IssuedInvoice> scaasSdkConfidentialConfidentialPqzTaxInvoice({
+    required Confidential that,
+    required PqzTaxInvoiceRequest r,
+  });
+
+  Future<CheckedInvoice> scaasSdkConfidentialConfidentialPqzTaxInvoiceCheck({
+    required Confidential that,
+    required String chain,
+    required String buyer,
+    required IssuedInvoice invoice,
+  });
+
   Future<PqzTaxReceivedPage> scaasSdkConfidentialConfidentialPqzTaxReceived({
     required Confidential that,
     required PqzReceivedRequest r,
@@ -1343,6 +1356,31 @@ abstract class ScaasSdkApi extends BaseApi {
     required PqzVerdictRequest r,
   });
 
+  Future<InvoiceCarried> scaasSdkConfidentialConfidentialTaxInvoiceCarrier({
+    required Confidential that,
+    required String chain,
+    required IssuedInvoice invoice,
+  });
+
+  Future<CarriedInvoice> scaasSdkConfidentialConfidentialTaxInvoiceRead({
+    required Confidential that,
+    required String chain,
+    required InvoiceCarrier carrier,
+  });
+
+  Future<InvoiceCarried> scaasSdkConfidentialConfidentialTaxInvoiceRequest({
+    required Confidential that,
+    required String chain,
+    required TaxInvoice invoice,
+  });
+
+  Future<IssuedInvoice> scaasSdkConfidentialConfidentialTaxInvoiceSign({
+    required Confidential that,
+    required String chain,
+    required InvoiceSigner signer,
+    required TaxInvoice invoice,
+  });
+
   Future<ZetherAnonAudit> scaasSdkConfidentialConfidentialZetherAnonAuditScan({
     required Confidential that,
     required ZetherAnonAuditRequest r,
@@ -1481,6 +1519,12 @@ abstract class ScaasSdkApi extends BaseApi {
     required List<AnonReceiveTerm> terms,
   });
 
+  Future<ZetherAnonReference>
+  scaasSdkConfidentialConfidentialZetherAnonReference({
+    required Confidential that,
+    required String chain,
+  });
+
   Future<List<ZetherAnonRelayer>>
   scaasSdkConfidentialConfidentialZetherAnonRelayers({
     required Confidential that,
@@ -1563,6 +1607,11 @@ abstract class ScaasSdkApi extends BaseApi {
     required bool told,
   });
 
+  Future<String> scaasSdkConfidentialConfidentialZetherAnonViewKeyImportNotice({
+    required Confidential that,
+    required ZetherAnonViewScope scope,
+  });
+
   Future<ZetherAnonViewExport>
   scaasSdkConfidentialConfidentialZetherAnonViewKeyTerms({
     required Confidential that,
@@ -1629,6 +1678,13 @@ abstract class ScaasSdkApi extends BaseApi {
     required ZetherBalanceRequest req,
   });
 
+  Future<InvoiceOffer> scaasSdkConfidentialConfidentialZetherInvoiceOffer({
+    required Confidential that,
+    required String chain,
+    required String buyer,
+    required IssuedInvoice invoice,
+  });
+
   Future<ZetherKeyInfo> scaasSdkConfidentialConfidentialZetherKey({
     required Confidential that,
     required String seed,
@@ -1659,6 +1715,7 @@ abstract class ScaasSdkApi extends BaseApi {
   Future<CheckedInvoice> scaasSdkConfidentialConfidentialZetherTaxInvoiceCheck({
     required Confidential that,
     required String chain,
+    required String buyer,
     required IssuedInvoice i,
   });
 
@@ -10980,6 +11037,89 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<IssuedInvoice> scaasSdkConfidentialConfidentialPqzTaxInvoice({
+    required Confidential that,
+    required PqzTaxInvoiceRequest r,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_tax_invoice_request(r, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 188,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_issued_invoice,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzTaxInvoiceConstMeta,
+        argValues: [that, r],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzTaxInvoiceConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_tax_invoice",
+        argNames: ["that", "r"],
+      );
+
+  @override
+  Future<CheckedInvoice> scaasSdkConfidentialConfidentialPqzTaxInvoiceCheck({
+    required Confidential that,
+    required String chain,
+    required String buyer,
+    required IssuedInvoice invoice,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_String(buyer, serializer);
+          sse_encode_box_autoadd_issued_invoice(invoice, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 189,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_checked_invoice,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzTaxInvoiceCheckConstMeta,
+        argValues: [that, chain, buyer, invoice],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzTaxInvoiceCheckConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_tax_invoice_check",
+        argNames: ["that", "chain", "buyer", "invoice"],
+      );
+
+  @override
   Future<PqzTaxReceivedPage> scaasSdkConfidentialConfidentialPqzTaxReceived({
     required Confidential that,
     required PqzReceivedRequest r,
@@ -10996,7 +11136,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 188,
+            funcId: 190,
             port: port_,
           );
         },
@@ -11041,7 +11181,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 189,
+            funcId: 191,
             port: port_,
           );
         },
@@ -11084,7 +11224,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 190,
+            funcId: 192,
             port: port_,
           );
         },
@@ -11124,7 +11264,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 191,
+            funcId: 193,
             port: port_,
           );
         },
@@ -11163,7 +11303,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 192,
+            funcId: 194,
             port: port_,
           );
         },
@@ -11205,7 +11345,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 193,
+            funcId: 195,
             port: port_,
           );
         },
@@ -11246,7 +11386,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 194,
+            funcId: 196,
             port: port_,
           );
         },
@@ -11287,7 +11427,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 195,
+            funcId: 197,
             port: port_,
           );
         },
@@ -11329,7 +11469,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 196,
+            funcId: 198,
             port: port_,
           );
         },
@@ -11371,7 +11511,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 197,
+            funcId: 199,
             port: port_,
           );
         },
@@ -11413,7 +11553,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 198,
+            funcId: 200,
             port: port_,
           );
         },
@@ -11456,7 +11596,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 199,
+            funcId: 201,
             port: port_,
           );
         },
@@ -11498,7 +11638,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 200,
+            funcId: 202,
             port: port_,
           );
         },
@@ -11539,7 +11679,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 201,
+            funcId: 203,
             port: port_,
           );
         },
@@ -11581,7 +11721,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 202,
+            funcId: 204,
             port: port_,
           );
         },
@@ -11624,7 +11764,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 203,
+            funcId: 205,
             port: port_,
           );
         },
@@ -11667,7 +11807,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 204,
+            funcId: 206,
             port: port_,
           );
         },
@@ -11709,7 +11849,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 205,
+            funcId: 207,
             port: port_,
           );
         },
@@ -11752,7 +11892,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 206,
+            funcId: 208,
             port: port_,
           );
         },
@@ -11797,7 +11937,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 207,
+            funcId: 209,
             port: port_,
           );
         },
@@ -11842,7 +11982,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 208,
+            funcId: 210,
             port: port_,
           );
         },
@@ -11884,7 +12024,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 209,
+            funcId: 211,
             port: port_,
           );
         },
@@ -11928,7 +12068,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 210,
+            funcId: 212,
             port: port_,
           );
         },
@@ -11970,7 +12110,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 211,
+            funcId: 213,
             port: port_,
           );
         },
@@ -12013,7 +12153,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 212,
+            funcId: 214,
             port: port_,
           );
         },
@@ -12056,7 +12196,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 213,
+            funcId: 215,
             port: port_,
           );
         },
@@ -12098,7 +12238,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 214,
+            funcId: 216,
             port: port_,
           );
         },
@@ -12141,7 +12281,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 215,
+            funcId: 217,
             port: port_,
           );
         },
@@ -12183,7 +12323,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 216,
+            funcId: 218,
             port: port_,
           );
         },
@@ -12228,7 +12368,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 217,
+            funcId: 219,
             port: port_,
           );
         },
@@ -12251,6 +12391,174 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<InvoiceCarried> scaasSdkConfidentialConfidentialTaxInvoiceCarrier({
+    required Confidential that,
+    required String chain,
+    required IssuedInvoice invoice,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_box_autoadd_issued_invoice(invoice, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 220,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_invoice_carried,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialTaxInvoiceCarrierConstMeta,
+        argValues: [that, chain, invoice],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialTaxInvoiceCarrierConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_tax_invoice_carrier",
+        argNames: ["that", "chain", "invoice"],
+      );
+
+  @override
+  Future<CarriedInvoice> scaasSdkConfidentialConfidentialTaxInvoiceRead({
+    required Confidential that,
+    required String chain,
+    required InvoiceCarrier carrier,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_box_autoadd_invoice_carrier(carrier, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 221,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_carried_invoice,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialTaxInvoiceReadConstMeta,
+        argValues: [that, chain, carrier],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialTaxInvoiceReadConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_tax_invoice_read",
+        argNames: ["that", "chain", "carrier"],
+      );
+
+  @override
+  Future<InvoiceCarried> scaasSdkConfidentialConfidentialTaxInvoiceRequest({
+    required Confidential that,
+    required String chain,
+    required TaxInvoice invoice,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_box_autoadd_tax_invoice(invoice, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 222,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_invoice_carried,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialTaxInvoiceRequestConstMeta,
+        argValues: [that, chain, invoice],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialTaxInvoiceRequestConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_tax_invoice_request",
+        argNames: ["that", "chain", "invoice"],
+      );
+
+  @override
+  Future<IssuedInvoice> scaasSdkConfidentialConfidentialTaxInvoiceSign({
+    required Confidential that,
+    required String chain,
+    required InvoiceSigner signer,
+    required TaxInvoice invoice,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_box_autoadd_invoice_signer(signer, serializer);
+          sse_encode_box_autoadd_tax_invoice(invoice, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 223,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_issued_invoice,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialTaxInvoiceSignConstMeta,
+        argValues: [that, chain, signer, invoice],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialTaxInvoiceSignConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_tax_invoice_sign",
+        argNames: ["that", "chain", "signer", "invoice"],
+      );
+
+  @override
   Future<ZetherAnonAudit> scaasSdkConfidentialConfidentialZetherAnonAuditScan({
     required Confidential that,
     required ZetherAnonAuditRequest r,
@@ -12267,7 +12575,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 218,
+            funcId: 224,
             port: port_,
           );
         },
@@ -12314,7 +12622,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 219,
+            funcId: 225,
             port: port_,
           );
         },
@@ -12361,7 +12669,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 220,
+            funcId: 226,
             port: port_,
           );
         },
@@ -12405,7 +12713,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 221,
+            funcId: 227,
             port: port_,
           );
         },
@@ -12446,7 +12754,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 222,
+            funcId: 228,
             port: port_,
           );
         },
@@ -12498,7 +12806,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 223,
+            funcId: 229,
             port: port_,
           );
         },
@@ -12539,7 +12847,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 224,
+            funcId: 230,
             port: port_,
           );
         },
@@ -12584,7 +12892,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 225,
+            funcId: 231,
             port: port_,
           );
         },
@@ -12625,7 +12933,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 226,
+            funcId: 232,
             port: port_,
           );
         },
@@ -12666,7 +12974,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 227,
+            funcId: 233,
             port: port_,
           );
         },
@@ -12709,7 +13017,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 228,
+            funcId: 234,
             port: port_,
           );
         },
@@ -12750,7 +13058,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 229,
+            funcId: 235,
             port: port_,
           );
         },
@@ -12793,7 +13101,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 230,
+            funcId: 236,
             port: port_,
           );
         },
@@ -12839,7 +13147,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 231,
+            funcId: 237,
             port: port_,
           );
         },
@@ -12880,7 +13188,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 232,
+            funcId: 238,
             port: port_,
           );
         },
@@ -12922,7 +13230,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 233,
+            funcId: 239,
             port: port_,
           );
         },
@@ -12963,7 +13271,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 234,
+            funcId: 240,
             port: port_,
           );
         },
@@ -13003,7 +13311,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 235,
+            funcId: 241,
             port: port_,
           );
         },
@@ -13044,7 +13352,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 236,
+            funcId: 242,
             port: port_,
           );
         },
@@ -13086,7 +13394,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 237,
+            funcId: 243,
             port: port_,
           );
         },
@@ -13130,7 +13438,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 238,
+            funcId: 244,
             port: port_,
           );
         },
@@ -13174,7 +13482,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 239,
+            funcId: 245,
             port: port_,
           );
         },
@@ -13222,7 +13530,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 240,
+            funcId: 246,
             port: port_,
           );
         },
@@ -13247,6 +13555,48 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<ZetherAnonReference>
+  scaasSdkConfidentialConfidentialZetherAnonReference({
+    required Confidential that,
+    required String chain,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 247,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_zether_anon_reference,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialZetherAnonReferenceConstMeta,
+        argValues: [that, chain],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialZetherAnonReferenceConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_zether_anon_reference",
+        argNames: ["that", "chain"],
+      );
+
+  @override
   Future<List<ZetherAnonRelayer>>
   scaasSdkConfidentialConfidentialZetherAnonRelayers({
     required Confidential that,
@@ -13266,7 +13616,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 241,
+            funcId: 248,
             port: port_,
           );
         },
@@ -13306,7 +13656,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 242,
+            funcId: 249,
             port: port_,
           );
         },
@@ -13346,7 +13696,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 243,
+            funcId: 250,
             port: port_,
           );
         },
@@ -13389,7 +13739,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 244,
+            funcId: 251,
             port: port_,
           );
         },
@@ -13430,7 +13780,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 245,
+            funcId: 252,
             port: port_,
           );
         },
@@ -13471,7 +13821,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 246,
+            funcId: 253,
             port: port_,
           );
         },
@@ -13514,7 +13864,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 247,
+            funcId: 254,
             port: port_,
           );
         },
@@ -13556,7 +13906,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 248,
+            funcId: 255,
             port: port_,
           );
         },
@@ -13602,7 +13952,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 249,
+            funcId: 256,
             port: port_,
           );
         },
@@ -13649,7 +13999,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 250,
+            funcId: 257,
             port: port_,
           );
         },
@@ -13695,7 +14045,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 251,
+            funcId: 258,
             port: port_,
           );
         },
@@ -13744,7 +14094,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 252,
+            funcId: 259,
             port: port_,
           );
         },
@@ -13794,7 +14144,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 253,
+            funcId: 260,
             port: port_,
           );
         },
@@ -13820,6 +14170,47 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<String> scaasSdkConfidentialConfidentialZetherAnonViewKeyImportNotice({
+    required Confidential that,
+    required ZetherAnonViewScope scope,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_zether_anon_view_scope(scope, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 261,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialZetherAnonViewKeyImportNoticeConstMeta,
+        argValues: [that, scope],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialZetherAnonViewKeyImportNoticeConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_zether_anon_view_key_import_notice",
+        argNames: ["that", "scope"],
+      );
+
+  @override
   Future<ZetherAnonViewExport>
   scaasSdkConfidentialConfidentialZetherAnonViewKeyTerms({
     required Confidential that,
@@ -13842,7 +14233,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 254,
+            funcId: 262,
             port: port_,
           );
         },
@@ -13886,7 +14277,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 255,
+            funcId: 263,
             port: port_,
           );
         },
@@ -13936,7 +14327,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 256,
+            funcId: 264,
             port: port_,
           );
         },
@@ -13980,7 +14371,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 257,
+            funcId: 265,
             port: port_,
           );
         },
@@ -14020,7 +14411,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 258,
+            funcId: 266,
             port: port_,
           );
         },
@@ -14061,7 +14452,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 259,
+            funcId: 267,
             port: port_,
           );
         },
@@ -14107,7 +14498,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 260,
+            funcId: 268,
             port: port_,
           );
         },
@@ -14154,7 +14545,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 261,
+            funcId: 269,
             port: port_,
           );
         },
@@ -14196,7 +14587,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 262,
+            funcId: 270,
             port: port_,
           );
         },
@@ -14237,7 +14628,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 263,
+            funcId: 271,
             port: port_,
           );
         },
@@ -14276,7 +14667,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 264,
+            funcId: 272,
             port: port_,
           );
         },
@@ -14299,6 +14690,50 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<InvoiceOffer> scaasSdkConfidentialConfidentialZetherInvoiceOffer({
+    required Confidential that,
+    required String chain,
+    required String buyer,
+    required IssuedInvoice invoice,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_String(buyer, serializer);
+          sse_encode_box_autoadd_issued_invoice(invoice, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 273,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_invoice_offer,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialZetherInvoiceOfferConstMeta,
+        argValues: [that, chain, buyer, invoice],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialZetherInvoiceOfferConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_zether_invoice_offer",
+        argNames: ["that", "chain", "buyer", "invoice"],
+      );
+
+  @override
   Future<ZetherKeyInfo> scaasSdkConfidentialConfidentialZetherKey({
     required Confidential that,
     required String seed,
@@ -14317,7 +14752,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 265,
+            funcId: 274,
             port: port_,
           );
         },
@@ -14357,7 +14792,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 266,
+            funcId: 275,
             port: port_,
           );
         },
@@ -14398,7 +14833,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 267,
+            funcId: 276,
             port: port_,
           );
         },
@@ -14437,7 +14872,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 268,
+            funcId: 277,
             port: port_,
           );
         },
@@ -14477,7 +14912,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 269,
+            funcId: 278,
             port: port_,
           );
         },
@@ -14504,6 +14939,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   Future<CheckedInvoice> scaasSdkConfidentialConfidentialZetherTaxInvoiceCheck({
     required Confidential that,
     required String chain,
+    required String buyer,
     required IssuedInvoice i,
   }) {
     return handler.executeNormal(
@@ -14515,11 +14951,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
             serializer,
           );
           sse_encode_String(chain, serializer);
+          sse_encode_String(buyer, serializer);
           sse_encode_box_autoadd_issued_invoice(i, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 270,
+            funcId: 279,
             port: port_,
           );
         },
@@ -14530,7 +14967,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         ),
         constMeta:
             kScaasSdkConfidentialConfidentialZetherTaxInvoiceCheckConstMeta,
-        argValues: [that, chain, i],
+        argValues: [that, chain, buyer, i],
         apiImpl: this,
       ),
     );
@@ -14540,7 +14977,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   get kScaasSdkConfidentialConfidentialZetherTaxInvoiceCheckConstMeta =>
       const TaskConstMeta(
         debugName: "Confidential_zether_tax_invoice_check",
-        argNames: ["that", "chain", "i"],
+        argNames: ["that", "chain", "buyer", "i"],
       );
 
   @override
@@ -14562,7 +14999,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 271,
+            funcId: 280,
             port: port_,
           );
         },
@@ -14603,7 +15040,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 272,
+            funcId: 281,
             port: port_,
           );
         },
@@ -14642,7 +15079,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 273,
+            funcId: 282,
             port: port_,
           );
         },
@@ -14679,7 +15116,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 274,
+            funcId: 283,
           )!;
         },
         codec: SseCodec(
@@ -14717,7 +15154,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 275,
+            funcId: 284,
           )!;
         },
         codec: SseCodec(
@@ -14752,7 +15189,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 276,
+            funcId: 285,
           )!;
         },
         codec: SseCodec(
@@ -14788,7 +15225,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 277,
+            funcId: 286,
           )!;
         },
         codec: SseCodec(
@@ -14823,7 +15260,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 278,
+            funcId: 287,
           )!;
         },
         codec: SseCodec(
@@ -14859,7 +15296,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 279,
+            funcId: 288,
           )!;
         },
         codec: SseCodec(
@@ -14902,7 +15339,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 280,
+            funcId: 289,
           )!;
         },
         codec: SseCodec(
@@ -14941,7 +15378,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 281,
+            funcId: 290,
           )!;
         },
         codec: SseCodec(
@@ -14981,7 +15418,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 282,
+            funcId: 291,
           )!;
         },
         codec: SseCodec(
@@ -15018,7 +15455,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 283,
+            funcId: 292,
           )!;
         },
         codec: SseCodec(
@@ -15055,7 +15492,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 284,
+            funcId: 293,
           )!;
         },
         codec: SseCodec(
@@ -15096,7 +15533,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 285,
+            funcId: 294,
           )!;
         },
         codec: SseCodec(
@@ -15133,7 +15570,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 286,
+            funcId: 295,
           )!;
         },
         codec: SseCodec(
@@ -15171,7 +15608,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 287,
+            funcId: 296,
           )!;
         },
         codec: SseCodec(
@@ -15210,7 +15647,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 288,
+            funcId: 297,
           )!;
         },
         codec: SseCodec(
@@ -15247,7 +15684,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 289,
+            funcId: 298,
           )!;
         },
         codec: SseCodec(
@@ -15283,7 +15720,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 290,
+            funcId: 299,
           )!;
         },
         codec: SseCodec(
@@ -15321,7 +15758,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 291,
+            funcId: 300,
           )!;
         },
         codec: SseCodec(
@@ -15360,7 +15797,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 292,
+            funcId: 301,
           )!;
         },
         codec: SseCodec(
@@ -15400,7 +15837,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 293,
+            funcId: 302,
           )!;
         },
         codec: SseCodec(
@@ -15442,7 +15879,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 294,
+            funcId: 303,
           )!;
         },
         codec: SseCodec(
@@ -15482,7 +15919,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 295,
+            funcId: 304,
           )!;
         },
         codec: SseCodec(
@@ -15521,7 +15958,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 296,
+            funcId: 305,
           )!;
         },
         codec: SseCodec(
@@ -15562,7 +15999,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 297,
+            funcId: 306,
           )!;
         },
         codec: SseCodec(
@@ -15604,7 +16041,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 298,
+            funcId: 307,
           )!;
         },
         codec: SseCodec(
@@ -15646,7 +16083,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 299,
+            funcId: 308,
           )!;
         },
         codec: SseCodec(
@@ -15685,7 +16122,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 300,
+            funcId: 309,
             port: port_,
           );
         },
@@ -15727,7 +16164,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 301,
+            funcId: 310,
             port: port_,
           );
         },
@@ -15765,7 +16202,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 302,
+            funcId: 311,
             port: port_,
           );
         },
@@ -15803,7 +16240,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 303,
+            funcId: 312,
             port: port_,
           );
         },
@@ -15845,7 +16282,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 304,
+            funcId: 313,
             port: port_,
           );
         },
@@ -15886,7 +16323,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 305,
+            funcId: 314,
             port: port_,
           );
         },
@@ -15927,7 +16364,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 306,
+            funcId: 315,
             port: port_,
           );
         },
@@ -15963,7 +16400,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 307,
+            funcId: 316,
             port: port_,
           );
         },
@@ -16003,7 +16440,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 308,
+            funcId: 317,
             port: port_,
           );
         },
@@ -16043,7 +16480,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 309,
+            funcId: 318,
             port: port_,
           );
         },
@@ -16083,7 +16520,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 310,
+            funcId: 319,
             port: port_,
           );
         },
@@ -16123,7 +16560,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 311,
+            funcId: 320,
             port: port_,
           );
         },
@@ -16166,7 +16603,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 312,
+            funcId: 321,
             port: port_,
           );
         },
@@ -16206,7 +16643,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 313,
+            funcId: 322,
             port: port_,
           );
         },
@@ -16246,7 +16683,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 314,
+            funcId: 323,
             port: port_,
           );
         },
@@ -16289,7 +16726,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 315,
+            funcId: 324,
             port: port_,
           );
         },
@@ -16332,7 +16769,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 316,
+            funcId: 325,
             port: port_,
           );
         },
@@ -16369,7 +16806,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 317,
+            funcId: 326,
             port: port_,
           );
         },
@@ -16410,7 +16847,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 318,
+            funcId: 327,
             port: port_,
           );
         },
@@ -16445,7 +16882,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 319,
+            funcId: 328,
             port: port_,
           );
         },
@@ -16478,7 +16915,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 320,
+            funcId: 329,
             port: port_,
           );
         },
@@ -16512,7 +16949,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 321,
+            funcId: 330,
             port: port_,
           );
         },
@@ -16547,7 +16984,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 322,
+            funcId: 331,
             port: port_,
           );
         },
@@ -16588,7 +17025,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 323,
+            funcId: 332,
             port: port_,
           );
         },
@@ -16632,7 +17069,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 324,
+            funcId: 333,
             port: port_,
           );
         },
@@ -16674,7 +17111,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 325,
+            funcId: 334,
             port: port_,
           );
         },
@@ -16717,7 +17154,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 326,
+            funcId: 335,
             port: port_,
           );
         },
@@ -16759,7 +17196,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 327,
+            funcId: 336,
             port: port_,
           );
         },
@@ -16805,7 +17242,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 328,
+            funcId: 337,
             port: port_,
           );
         },
@@ -16840,7 +17277,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 329,
+            funcId: 338,
             port: port_,
           );
         },
@@ -16882,7 +17319,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 330,
+            funcId: 339,
             port: port_,
           );
         },
@@ -16923,7 +17360,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 331,
+            funcId: 340,
             port: port_,
           );
         },
@@ -16965,7 +17402,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 332,
+            funcId: 341,
             port: port_,
           );
         },
@@ -17012,7 +17449,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 333,
+            funcId: 342,
             port: port_,
           );
         },
@@ -17046,7 +17483,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 334,
+            funcId: 343,
             port: port_,
           );
         },
@@ -17090,7 +17527,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 335,
+            funcId: 344,
             port: port_,
           );
         },
@@ -17126,7 +17563,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 336,
+            funcId: 345,
             port: port_,
           );
         },
@@ -17167,7 +17604,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 337,
+            funcId: 346,
             port: port_,
           );
         },
@@ -17214,7 +17651,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 338,
+            funcId: 347,
             port: port_,
           );
         },
@@ -17263,7 +17700,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 339,
+            funcId: 348,
             port: port_,
           );
         },
@@ -17309,7 +17746,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 340,
+            funcId: 349,
             port: port_,
           );
         },
@@ -17345,7 +17782,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 341,
+            funcId: 350,
           )!;
         },
         codec: SseCodec(
@@ -17382,7 +17819,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 342,
+            funcId: 351,
           )!;
         },
         codec: SseCodec(
@@ -17419,7 +17856,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 343,
+            funcId: 352,
           )!;
         },
         codec: SseCodec(
@@ -17456,7 +17893,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 344,
+            funcId: 353,
           )!;
         },
         codec: SseCodec(
@@ -17493,7 +17930,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 345,
+            funcId: 354,
           )!;
         },
         codec: SseCodec(
@@ -17532,7 +17969,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 346,
+            funcId: 355,
           )!;
         },
         codec: SseCodec(
@@ -17571,7 +18008,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 347,
+            funcId: 356,
           )!;
         },
         codec: SseCodec(
@@ -17610,7 +18047,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 348,
+            funcId: 357,
           )!;
         },
         codec: SseCodec(
@@ -17649,7 +18086,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 349,
+            funcId: 358,
           )!;
         },
         codec: SseCodec(
@@ -17688,7 +18125,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 350,
+            funcId: 359,
           )!;
         },
         codec: SseCodec(
@@ -17729,7 +18166,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 351,
+            funcId: 360,
             port: port_,
           );
         },
@@ -17778,7 +18215,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 352,
+            funcId: 361,
             port: port_,
           );
         },
@@ -17823,7 +18260,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 353,
+            funcId: 362,
             port: port_,
           );
         },
@@ -17860,7 +18297,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 354,
+            funcId: 363,
             port: port_,
           );
         },
@@ -17897,7 +18334,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 355,
+            funcId: 364,
             port: port_,
           );
         },
@@ -17943,7 +18380,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 356,
+            funcId: 365,
             port: port_,
           );
         },
@@ -17998,7 +18435,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 357,
+            funcId: 366,
             port: port_,
           );
         },
@@ -18054,7 +18491,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 358,
+            funcId: 367,
             port: port_,
           );
         },
@@ -18091,7 +18528,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 359,
+            funcId: 368,
             port: port_,
           );
         },
@@ -18125,7 +18562,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 360,
+            funcId: 369,
             port: port_,
           );
         },
@@ -18172,7 +18609,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 361,
+            funcId: 370,
             port: port_,
           );
         },
@@ -18217,7 +18654,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 362,
+            funcId: 371,
             port: port_,
           );
         },
@@ -18269,7 +18706,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 363,
+            funcId: 372,
             port: port_,
           );
         },
@@ -18316,7 +18753,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 364,
+            funcId: 373,
             port: port_,
           );
         },
@@ -18353,7 +18790,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 365,
+            funcId: 374,
             port: port_,
           );
         },
@@ -18391,7 +18828,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 366,
+            funcId: 375,
             port: port_,
           );
         },
@@ -18427,7 +18864,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 367,
+            funcId: 376,
             port: port_,
           );
         },
@@ -18476,7 +18913,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 368,
+            funcId: 377,
             port: port_,
           );
         },
@@ -18523,7 +18960,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 369,
+            funcId: 378,
             port: port_,
           );
         },
@@ -18560,7 +18997,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 370,
+            funcId: 379,
           )!;
         },
         codec: SseCodec(
@@ -18605,7 +19042,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 371,
+            funcId: 380,
             port: port_,
           );
         },
@@ -18656,7 +19093,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 372,
+            funcId: 381,
             port: port_,
           );
         },
@@ -18700,7 +19137,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 373,
+            funcId: 382,
             port: port_,
           );
         },
@@ -18738,7 +19175,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 374,
+            funcId: 383,
             port: port_,
           );
         },
@@ -18776,7 +19213,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 375,
+            funcId: 384,
             port: port_,
           );
         },
@@ -18824,7 +19261,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 376,
+            funcId: 385,
             port: port_,
           );
         },
@@ -18874,7 +19311,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 377,
+            funcId: 386,
             port: port_,
           );
         },
@@ -18915,7 +19352,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 378,
+            funcId: 387,
             port: port_,
           );
         },
@@ -18955,7 +19392,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 379,
+            funcId: 388,
             port: port_,
           );
         },
@@ -18990,7 +19427,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 380,
+            funcId: 389,
           )!;
         },
         codec: SseCodec(
@@ -19021,7 +19458,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 381,
+            funcId: 390,
           )!;
         },
         codec: SseCodec(
@@ -19052,7 +19489,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 382,
+            funcId: 391,
           )!;
         },
         codec: SseCodec(
@@ -19086,7 +19523,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 383,
+            funcId: 392,
           )!;
         },
         codec: SseCodec(
@@ -19117,7 +19554,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 384,
+            funcId: 393,
           )!;
         },
         codec: SseCodec(
@@ -19147,7 +19584,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 385,
+            funcId: 394,
           )!;
         },
         codec: SseCodec(
@@ -19178,7 +19615,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 386,
+            funcId: 395,
             port: port_,
           );
         },
@@ -19210,7 +19647,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 387,
+            funcId: 396,
           )!;
         },
         codec: SseCodec(
@@ -19241,7 +19678,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 388,
+            funcId: 397,
           )!;
         },
         codec: SseCodec(
@@ -19272,7 +19709,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 389,
+            funcId: 398,
           )!;
         },
         codec: SseCodec(
@@ -19309,7 +19746,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 390,
+            funcId: 399,
             port: port_,
           );
         },
@@ -19345,7 +19782,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 391,
+            funcId: 400,
           )!;
         },
         codec: SseCodec(
@@ -19381,7 +19818,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 392,
+            funcId: 401,
           )!;
         },
         codec: SseCodec(
@@ -19417,7 +19854,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 393,
+            funcId: 402,
           )!;
         },
         codec: SseCodec(
@@ -19452,7 +19889,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 394,
+            funcId: 403,
           )!;
         },
         codec: SseCodec(
@@ -19487,7 +19924,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 395,
+            funcId: 404,
           )!;
         },
         codec: SseCodec(
@@ -19522,7 +19959,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 396,
+            funcId: 405,
           )!;
         },
         codec: SseCodec(
@@ -19557,7 +19994,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 397,
+            funcId: 406,
           )!;
         },
         codec: SseCodec(
@@ -19592,7 +20029,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 398,
+            funcId: 407,
           )!;
         },
         codec: SseCodec(
@@ -19628,7 +20065,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 399,
+            funcId: 408,
           )!;
         },
         codec: SseCodec(
@@ -19663,7 +20100,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 400,
+            funcId: 409,
           )!;
         },
         codec: SseCodec(
@@ -19699,7 +20136,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 401,
+            funcId: 410,
           )!;
         },
         codec: SseCodec(
@@ -19734,7 +20171,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 402,
+            funcId: 411,
           )!;
         },
         codec: SseCodec(
@@ -19769,7 +20206,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 403,
+            funcId: 412,
           )!;
         },
         codec: SseCodec(
@@ -19806,7 +20243,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 404,
+            funcId: 413,
           )!;
         },
         codec: SseCodec(
@@ -19844,7 +20281,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 405,
+            funcId: 414,
           )!;
         },
         codec: SseCodec(
@@ -19882,7 +20319,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 406,
+            funcId: 415,
           )!;
         },
         codec: SseCodec(
@@ -19919,7 +20356,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 407,
+            funcId: 416,
           )!;
         },
         codec: SseCodec(
@@ -19956,7 +20393,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 408,
+            funcId: 417,
           )!;
         },
         codec: SseCodec(
@@ -19993,7 +20430,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 409,
+            funcId: 418,
           )!;
         },
         codec: SseCodec(
@@ -20030,7 +20467,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 410,
+            funcId: 419,
           )!;
         },
         codec: SseCodec(
@@ -20067,7 +20504,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 411,
+            funcId: 420,
           )!;
         },
         codec: SseCodec(
@@ -20105,7 +20542,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 412,
+            funcId: 421,
           )!;
         },
         codec: SseCodec(
@@ -20142,7 +20579,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 413,
+            funcId: 422,
           )!;
         },
         codec: SseCodec(
@@ -20180,7 +20617,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 414,
+            funcId: 423,
           )!;
         },
         codec: SseCodec(
@@ -20217,7 +20654,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 415,
+            funcId: 424,
           )!;
         },
         codec: SseCodec(
@@ -20256,7 +20693,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 416,
+            funcId: 425,
           )!;
         },
         codec: SseCodec(
@@ -20288,7 +20725,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 417,
+            funcId: 426,
             port: port_,
           );
         },
@@ -20326,7 +20763,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 418,
+            funcId: 427,
             port: port_,
           );
         },
@@ -20361,7 +20798,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 419,
+            funcId: 428,
             port: port_,
           );
         },
@@ -20410,7 +20847,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 420,
+            funcId: 429,
             port: port_,
           );
         },
@@ -20449,7 +20886,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 421,
+            funcId: 430,
             port: port_,
           );
         },
@@ -20488,7 +20925,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 422,
+            funcId: 431,
             port: port_,
           );
         },
@@ -20530,7 +20967,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 423,
+            funcId: 432,
             port: port_,
           );
         },
@@ -20572,7 +21009,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 424,
+            funcId: 433,
             port: port_,
           );
         },
@@ -20611,7 +21048,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 425,
+            funcId: 434,
             port: port_,
           );
         },
@@ -20655,7 +21092,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 426,
+            funcId: 435,
             port: port_,
           );
         },
@@ -20701,7 +21138,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 427,
+            funcId: 436,
             port: port_,
           );
         },
@@ -20740,7 +21177,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 428,
+            funcId: 437,
             port: port_,
           );
         },
@@ -20779,7 +21216,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 429,
+            funcId: 438,
             port: port_,
           );
         },
@@ -20823,7 +21260,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 430,
+            funcId: 439,
             port: port_,
           );
         },
@@ -20862,7 +21299,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 431,
+            funcId: 440,
             port: port_,
           );
         },
@@ -20903,7 +21340,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 432,
+            funcId: 441,
             port: port_,
           );
         },
@@ -20938,7 +21375,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 433,
+            funcId: 442,
             port: port_,
           );
         },
@@ -20977,7 +21414,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 434,
+            funcId: 443,
             port: port_,
           );
         },
@@ -21008,7 +21445,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 435,
+            funcId: 444,
             port: port_,
           );
         },
@@ -21045,7 +21482,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 436,
+            funcId: 445,
             port: port_,
           );
         },
@@ -21091,7 +21528,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 437,
+            funcId: 446,
             port: port_,
           );
         },
@@ -21130,7 +21567,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 438,
+            funcId: 447,
             port: port_,
           );
         },
@@ -21176,7 +21613,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 439,
+            funcId: 448,
             port: port_,
           );
         },
@@ -21215,7 +21652,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 440,
+            funcId: 449,
             port: port_,
           );
         },
@@ -21253,7 +21690,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 441,
+            funcId: 450,
             port: port_,
           );
         },
@@ -21292,7 +21729,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 442,
+            funcId: 451,
             port: port_,
           );
         },
@@ -21324,7 +21761,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 443,
+            funcId: 452,
             port: port_,
           );
         },
@@ -21363,7 +21800,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 444,
+            funcId: 453,
             port: port_,
           );
         },
@@ -21405,7 +21842,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 445,
+            funcId: 454,
             port: port_,
           );
         },
@@ -21448,7 +21885,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 446,
+            funcId: 455,
             port: port_,
           );
         },
@@ -21490,7 +21927,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 447,
+            funcId: 456,
             port: port_,
           );
         },
@@ -21530,7 +21967,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 448,
+            funcId: 457,
             port: port_,
           );
         },
@@ -21569,7 +22006,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 449,
+            funcId: 458,
             port: port_,
           );
         },
@@ -21614,7 +22051,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 450,
+            funcId: 459,
             port: port_,
           );
         },
@@ -21655,7 +22092,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 451,
+            funcId: 460,
             port: port_,
           );
         },
@@ -21696,7 +22133,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 452,
+            funcId: 461,
             port: port_,
           );
         },
@@ -21734,7 +22171,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 453,
+            funcId: 462,
             port: port_,
           );
         },
@@ -21774,7 +22211,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 454,
+            funcId: 463,
             port: port_,
           );
         },
@@ -21814,7 +22251,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 455,
+            funcId: 464,
             port: port_,
           );
         },
@@ -21854,7 +22291,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 456,
+            funcId: 465,
             port: port_,
           );
         },
@@ -21894,7 +22331,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 457,
+            funcId: 466,
             port: port_,
           );
         },
@@ -21934,7 +22371,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 458,
+            funcId: 467,
             port: port_,
           );
         },
@@ -21973,7 +22410,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 459,
+            funcId: 468,
             port: port_,
           );
         },
@@ -22013,7 +22450,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 460,
+            funcId: 469,
             port: port_,
           );
         },
@@ -22053,7 +22490,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 461,
+            funcId: 470,
             port: port_,
           );
         },
@@ -22093,7 +22530,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 462,
+            funcId: 471,
             port: port_,
           );
         },
@@ -22133,7 +22570,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 463,
+            funcId: 472,
             port: port_,
           );
         },
@@ -22173,7 +22610,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 464,
+            funcId: 473,
             port: port_,
           );
         },
@@ -22213,7 +22650,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 465,
+            funcId: 474,
             port: port_,
           );
         },
@@ -22253,7 +22690,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 466,
+            funcId: 475,
             port: port_,
           );
         },
@@ -22293,7 +22730,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 467,
+            funcId: 476,
             port: port_,
           );
         },
@@ -22333,7 +22770,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 468,
+            funcId: 477,
             port: port_,
           );
         },
@@ -22373,7 +22810,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 469,
+            funcId: 478,
             port: port_,
           );
         },
@@ -22413,7 +22850,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 470,
+            funcId: 479,
             port: port_,
           );
         },
@@ -22453,7 +22890,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 471,
+            funcId: 480,
             port: port_,
           );
         },
@@ -22493,7 +22930,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 472,
+            funcId: 481,
             port: port_,
           );
         },
@@ -22533,7 +22970,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 473,
+            funcId: 482,
             port: port_,
           );
         },
@@ -22575,7 +23012,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 474,
+            funcId: 483,
             port: port_,
           );
         },
@@ -22614,7 +23051,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 475,
+            funcId: 484,
             port: port_,
           );
         },
@@ -22655,7 +23092,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 476,
+            funcId: 485,
             port: port_,
           );
         },
@@ -22688,7 +23125,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 477,
+            funcId: 486,
             port: port_,
           );
         },
@@ -22719,7 +23156,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 478,
+            funcId: 487,
           )!;
         },
         codec: SseCodec(
@@ -22745,7 +23182,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 479,
+            funcId: 488,
           )!;
         },
         codec: SseCodec(
@@ -22775,7 +23212,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 480,
+            funcId: 489,
           )!;
         },
         codec: SseCodec(
@@ -22806,7 +23243,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 481,
+            funcId: 490,
           )!;
         },
         codec: SseCodec(
@@ -22845,7 +23282,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 482,
+            funcId: 491,
           )!;
         },
         codec: SseCodec(
@@ -22875,7 +23312,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 483,
+            funcId: 492,
           )!;
         },
         codec: SseCodec(
@@ -22909,7 +23346,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 484,
+            funcId: 493,
           )!;
         },
         codec: SseCodec(
@@ -22939,7 +23376,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 485,
+            funcId: 494,
           )!;
         },
         codec: SseCodec(
@@ -22972,7 +23409,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 486,
+            funcId: 495,
           )!;
         },
         codec: SseCodec(
@@ -23006,7 +23443,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 487,
+            funcId: 496,
             port: port_,
           );
         },
@@ -23035,7 +23472,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 488,
+            funcId: 497,
           )!;
         },
         codec: SseCodec(
@@ -23061,7 +23498,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 489,
+            funcId: 498,
             port: port_,
           );
         },
@@ -23088,7 +23525,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 490,
+            funcId: 499,
             port: port_,
           );
         },
@@ -23116,7 +23553,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 491,
+            funcId: 500,
             port: port_,
           );
         },
@@ -23150,7 +23587,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 492,
+            funcId: 501,
           )!;
         },
         codec: SseCodec(
@@ -23180,7 +23617,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 493,
+            funcId: 502,
           )!;
         },
         codec: SseCodec(
@@ -23210,7 +23647,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 494,
+            funcId: 503,
           )!;
         },
         codec: SseCodec(
@@ -23242,7 +23679,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 495,
+            funcId: 504,
           )!;
         },
         codec: SseCodec(
@@ -23268,7 +23705,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 496,
+            funcId: 505,
             port: port_,
           );
         },
@@ -23302,7 +23739,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 497,
+            funcId: 506,
             port: port_,
           );
         },
@@ -23342,7 +23779,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 498,
+            funcId: 507,
             port: port_,
           );
         },
@@ -23374,7 +23811,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 499,
+            funcId: 508,
             port: port_,
           );
         },
@@ -23402,7 +23839,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 500,
+            funcId: 509,
           )!;
         },
         codec: SseCodec(
@@ -23430,7 +23867,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 501,
+            funcId: 510,
           )!;
         },
         codec: SseCodec(
@@ -23457,7 +23894,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 502,
+            funcId: 511,
             port: port_,
           );
         },
@@ -23484,7 +23921,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 503,
+            funcId: 512,
             port: port_,
           );
         },
@@ -23511,7 +23948,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 504,
+            funcId: 513,
           )!;
         },
         codec: SseCodec(
@@ -23542,7 +23979,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 505,
+            funcId: 514,
             port: port_,
           );
         },
@@ -23573,7 +24010,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 506,
+            funcId: 515,
             port: port_,
           );
         },
@@ -23606,7 +24043,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 507,
+            funcId: 516,
             port: port_,
           );
         },
@@ -23638,7 +24075,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 508,
+            funcId: 517,
             port: port_,
           );
         },
@@ -23666,7 +24103,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 509,
+            funcId: 518,
             port: port_,
           );
         },
@@ -23696,7 +24133,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 510,
+            funcId: 519,
             port: port_,
           );
         },
@@ -23729,7 +24166,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 511,
+            funcId: 520,
           )!;
         },
         codec: SseCodec(
@@ -23764,7 +24201,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 512,
+            funcId: 521,
             port: port_,
           );
         },
@@ -23801,7 +24238,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 513,
+            funcId: 522,
           )!;
         },
         codec: SseCodec(
@@ -23836,7 +24273,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 514,
+            funcId: 523,
           )!;
         },
         codec: SseCodec(
@@ -23862,7 +24299,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 515,
+            funcId: 524,
             port: port_,
           );
         },
@@ -23889,7 +24326,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 516,
+            funcId: 525,
             port: port_,
           );
         },
@@ -23927,7 +24364,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 517,
+            funcId: 526,
           )!;
         },
         codec: SseCodec(
@@ -23960,7 +24397,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 518,
+            funcId: 527,
           )!;
         },
         codec: SseCodec(
@@ -23990,7 +24427,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 519,
+            funcId: 528,
           )!;
         },
         codec: SseCodec(
@@ -24016,7 +24453,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 520,
+            funcId: 529,
             port: port_,
           );
         },
@@ -24046,7 +24483,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 521,
+            funcId: 530,
           )!;
         },
         codec: SseCodec(
@@ -24081,7 +24518,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 522,
+            funcId: 531,
           )!;
         },
         codec: SseCodec(
@@ -24171,7 +24608,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 523,
+            funcId: 532,
             port: port_,
           );
         },
@@ -24233,7 +24670,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 524,
+            funcId: 533,
             port: port_,
           );
         },
@@ -24263,7 +24700,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 525,
+            funcId: 534,
             port: port_,
           );
         },
@@ -24297,7 +24734,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 526,
+            funcId: 535,
             port: port_,
           );
         },
@@ -24328,7 +24765,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 527,
+            funcId: 536,
             port: port_,
           );
         },
@@ -24362,7 +24799,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 528,
+            funcId: 537,
           )!;
         },
         codec: SseCodec(
@@ -24389,7 +24826,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 529,
+            funcId: 538,
             port: port_,
           );
         },
@@ -24495,7 +24932,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 530,
+            funcId: 539,
             port: port_,
           );
         },
@@ -24564,7 +25001,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 531,
+            funcId: 540,
           )!;
         },
         codec: SseCodec(
@@ -24594,7 +25031,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 532,
+            funcId: 541,
           )!;
         },
         codec: SseCodec(
@@ -24621,7 +25058,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 533,
+            funcId: 542,
           )!;
         },
         codec: SseCodec(
@@ -24656,7 +25093,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 534,
+            funcId: 543,
             port: port_,
           );
         },
@@ -24696,7 +25133,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 535,
+            funcId: 544,
             port: port_,
           );
         },
@@ -24727,7 +25164,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 536,
+            funcId: 545,
             port: port_,
           );
         },
@@ -24757,7 +25194,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 537,
+            funcId: 546,
             port: port_,
           );
         },
@@ -24789,7 +25226,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 538,
+            funcId: 547,
             port: port_,
           );
         },
@@ -24817,7 +25254,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 539,
+            funcId: 548,
             port: port_,
           );
         },
@@ -24851,7 +25288,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 540,
+            funcId: 549,
           )!;
         },
         codec: SseCodec(
@@ -24886,7 +25323,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 541,
+            funcId: 550,
           )!;
         },
         codec: SseCodec(
@@ -24915,7 +25352,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 542,
+            funcId: 551,
             port: port_,
           );
         },
@@ -24942,7 +25379,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 543,
+            funcId: 552,
             port: port_,
           );
         },
@@ -24972,7 +25409,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 544,
+            funcId: 553,
             port: port_,
           );
         },
@@ -27578,6 +28015,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  InvoiceCarrier dco_decode_box_autoadd_invoice_carrier(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_invoice_carrier(raw);
+  }
+
+  @protected
   InvoiceChoice dco_decode_box_autoadd_invoice_choice(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_invoice_choice(raw);
@@ -27593,6 +28036,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   InvoiceSigned dco_decode_box_autoadd_invoice_signed(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_invoice_signed(raw);
+  }
+
+  @protected
+  InvoiceSigner dco_decode_box_autoadd_invoice_signer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_invoice_signer(raw);
   }
 
   @protected
@@ -27999,6 +28448,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PqzShield dco_decode_box_autoadd_pqz_shield(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_pqz_shield(raw);
+  }
+
+  @protected
+  PqzTaxInvoiceRequest dco_decode_box_autoadd_pqz_tax_invoice_request(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_tax_invoice_request(raw);
   }
 
   @protected
@@ -29204,6 +29661,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  CarriedInvoice dco_decode_carried_invoice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return CarriedInvoice(
+      invoice: dco_decode_issued_invoice(arr[0]),
+      signature: dco_decode_invoice_signature(arr[1]),
+      fromChat: dco_decode_bool(arr[2]),
+    );
+  }
+
+  @protected
   ChainProfile dco_decode_chain_profile(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -30043,6 +30513,34 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  InvoiceCarried dco_decode_invoice_carried(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return InvoiceCarried(
+      parts: dco_decode_list_String(arr[0]),
+      text: dco_decode_String(arr[1]),
+      readable: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
+  InvoiceCarrier dco_decode_invoice_carrier(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return InvoiceCarrier_Text(text: dco_decode_String(raw[1]));
+      case 1:
+        return InvoiceCarrier_File(text: dco_decode_String(raw[1]));
+      case 2:
+        return InvoiceCarrier_Chat(parts: dco_decode_list_String(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
   InvoiceChoice dco_decode_invoice_choice(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -30059,14 +30557,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   InvoiceOffer dco_decode_invoice_offer(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return InvoiceOffer(
       classes: dco_decode_list_tax_class_view(arr[0]),
-      untaxed: dco_decode_bool(arr[1]),
-      price: dco_decode_opt_String(arr[2]),
-      priceFixed: dco_decode_bool(arr[3]),
-      signed: dco_decode_bool(arr[4]),
+      retired: dco_decode_list_tax_class_view(arr[1]),
+      untaxed: dco_decode_bool(arr[2]),
+      price: dco_decode_opt_String(arr[3]),
+      priceFixed: dco_decode_bool(arr[4]),
+      signed: dco_decode_bool(arr[5]),
     );
   }
 
@@ -30099,6 +30598,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  InvoiceSignature dco_decode_invoice_signature(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return InvoiceSignature.values[raw as int];
+  }
+
+  @protected
   InvoiceSigned dco_decode_invoice_signed(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -30109,6 +30614,24 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       key: dco_decode_String(arr[1]),
       signature: dco_decode_String(arr[2]),
     );
+  }
+
+  @protected
+  InvoiceSigner dco_decode_invoice_signer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return InvoiceSigner_Zether(
+          seed: dco_decode_String(raw[1]),
+          account: dco_decode_u_32(raw[2]),
+        );
+      case 1:
+        return InvoiceSigner_Holder(
+          key: dco_decode_box_autoadd_key_ref(raw[1]),
+        );
+      default:
+        throw Exception("unreachable");
+    }
   }
 
   @protected
@@ -33456,6 +33979,26 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       item: dco_decode_String(arr[0]),
       was: dco_decode_String(arr[1]),
       now: dco_decode_String(arr[2]),
+    );
+  }
+
+  @protected
+  PqzTaxInvoiceRequest dco_decode_pqz_tax_invoice_request(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return PqzTaxInvoiceRequest(
+      signer: dco_decode_key_ref(arr[0]),
+      chain: dco_decode_String(arr[1]),
+      token: dco_decode_String(arr[2]),
+      amount: dco_decode_opt_String(arr[3]),
+      taxRatePpm: dco_decode_opt_box_autoadd_u_32(arr[4]),
+      taxAmount: dco_decode_opt_String(arr[5]),
+      payNo: dco_decode_opt_String(arr[6]),
+      payer: dco_decode_opt_String(arr[7]),
+      validUntil: dco_decode_opt_box_autoadd_u_64(arr[8]),
+      sign: dco_decode_bool(arr[9]),
     );
   }
 
@@ -36948,6 +37491,20 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ZetherAnonReference dco_decode_zether_anon_reference(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return ZetherAnonReference(
+      size: dco_decode_u_64(arr[0]),
+      received: dco_decode_u_64(arr[1]),
+      start: dco_decode_u_32(arr[2]),
+      loaded: dco_decode_bool(arr[3]),
+    );
+  }
+
+  @protected
   ZetherAnonRelayer dco_decode_zether_anon_relayer(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -40212,6 +40769,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  InvoiceCarrier sse_decode_box_autoadd_invoice_carrier(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_invoice_carrier(deserializer));
+  }
+
+  @protected
   InvoiceChoice sse_decode_box_autoadd_invoice_choice(
     SseDeserializer deserializer,
   ) {
@@ -40233,6 +40798,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_invoice_signed(deserializer));
+  }
+
+  @protected
+  InvoiceSigner sse_decode_box_autoadd_invoice_signer(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_invoice_signer(deserializer));
   }
 
   @protected
@@ -40719,6 +41292,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PqzShield sse_decode_box_autoadd_pqz_shield(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_pqz_shield(deserializer));
+  }
+
+  @protected
+  PqzTaxInvoiceRequest sse_decode_box_autoadd_pqz_tax_invoice_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_tax_invoice_request(deserializer));
   }
 
   @protected
@@ -42129,6 +42710,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  CarriedInvoice sse_decode_carried_invoice(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_invoice = sse_decode_issued_invoice(deserializer);
+    var var_signature = sse_decode_invoice_signature(deserializer);
+    var var_fromChat = sse_decode_bool(deserializer);
+    return CarriedInvoice(
+      invoice: var_invoice,
+      signature: var_signature,
+      fromChat: var_fromChat,
+    );
+  }
+
+  @protected
   ChainProfile sse_decode_chain_profile(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_key = sse_decode_String(deserializer);
@@ -43028,6 +43622,39 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  InvoiceCarried sse_decode_invoice_carried(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_parts = sse_decode_list_String(deserializer);
+    var var_text = sse_decode_String(deserializer);
+    var var_readable = sse_decode_opt_String(deserializer);
+    return InvoiceCarried(
+      parts: var_parts,
+      text: var_text,
+      readable: var_readable,
+    );
+  }
+
+  @protected
+  InvoiceCarrier sse_decode_invoice_carrier(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_text = sse_decode_String(deserializer);
+        return InvoiceCarrier_Text(text: var_text);
+      case 1:
+        var var_text = sse_decode_String(deserializer);
+        return InvoiceCarrier_File(text: var_text);
+      case 2:
+        var var_parts = sse_decode_list_String(deserializer);
+        return InvoiceCarrier_Chat(parts: var_parts);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
   InvoiceChoice sse_decode_invoice_choice(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_price = sse_decode_opt_String(deserializer);
@@ -43044,12 +43671,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   InvoiceOffer sse_decode_invoice_offer(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_classes = sse_decode_list_tax_class_view(deserializer);
+    var var_retired = sse_decode_list_tax_class_view(deserializer);
     var var_untaxed = sse_decode_bool(deserializer);
     var var_price = sse_decode_opt_String(deserializer);
     var var_priceFixed = sse_decode_bool(deserializer);
     var var_signed = sse_decode_bool(deserializer);
     return InvoiceOffer(
       classes: var_classes,
+      retired: var_retired,
       untaxed: var_untaxed,
       price: var_price,
       priceFixed: var_priceFixed,
@@ -43085,6 +43714,13 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  InvoiceSignature sse_decode_invoice_signature(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return InvoiceSignature.values[inner];
+  }
+
+  @protected
   InvoiceSigned sse_decode_invoice_signed(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_kind = sse_decode_u_16(deserializer);
@@ -43095,6 +43731,24 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       key: var_key,
       signature: var_signature,
     );
+  }
+
+  @protected
+  InvoiceSigner sse_decode_invoice_signer(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_seed = sse_decode_String(deserializer);
+        var var_account = sse_decode_u_32(deserializer);
+        return InvoiceSigner_Zether(seed: var_seed, account: var_account);
+      case 1:
+        var var_key = sse_decode_box_autoadd_key_ref(deserializer);
+        return InvoiceSigner_Holder(key: var_key);
+      default:
+        throw UnimplementedError('');
+    }
   }
 
   @protected
@@ -47832,6 +48486,35 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  PqzTaxInvoiceRequest sse_decode_pqz_tax_invoice_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_signer = sse_decode_key_ref(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_amount = sse_decode_opt_String(deserializer);
+    var var_taxRatePpm = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_taxAmount = sse_decode_opt_String(deserializer);
+    var var_payNo = sse_decode_opt_String(deserializer);
+    var var_payer = sse_decode_opt_String(deserializer);
+    var var_validUntil = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_sign = sse_decode_bool(deserializer);
+    return PqzTaxInvoiceRequest(
+      signer: var_signer,
+      chain: var_chain,
+      token: var_token,
+      amount: var_amount,
+      taxRatePpm: var_taxRatePpm,
+      taxAmount: var_taxAmount,
+      payNo: var_payNo,
+      payer: var_payer,
+      validUntil: var_validUntil,
+      sign: var_sign,
+    );
+  }
+
+  @protected
   PqzTaxPay sse_decode_pqz_tax_pay(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -52206,6 +52889,23 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ZetherAnonReference sse_decode_zether_anon_reference(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_size = sse_decode_u_64(deserializer);
+    var var_received = sse_decode_u_64(deserializer);
+    var var_start = sse_decode_u_32(deserializer);
+    var var_loaded = sse_decode_bool(deserializer);
+    return ZetherAnonReference(
+      size: var_size,
+      received: var_received,
+      start: var_start,
+      loaded: var_loaded,
+    );
+  }
+
+  @protected
   ZetherAnonRelayer sse_decode_zether_anon_relayer(
     SseDeserializer deserializer,
   ) {
@@ -56064,6 +56764,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_invoice_carrier(
+    InvoiceCarrier self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_invoice_carrier(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_invoice_choice(
     InvoiceChoice self,
     SseSerializer serializer,
@@ -56088,6 +56797,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_invoice_signed(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_invoice_signer(
+    InvoiceSigner self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_invoice_signer(self, serializer);
   }
 
   @protected
@@ -56646,6 +57364,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_pqz_shield(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_tax_invoice_request(
+    PqzTaxInvoiceRequest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_tax_invoice_request(self, serializer);
   }
 
   @protected
@@ -58220,6 +58947,17 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_carried_invoice(
+    CarriedInvoice self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_issued_invoice(self.invoice, serializer);
+    sse_encode_invoice_signature(self.signature, serializer);
+    sse_encode_bool(self.fromChat, serializer);
+  }
+
+  @protected
   void sse_encode_chain_profile(ChainProfile self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.key, serializer);
@@ -58947,6 +59685,36 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_invoice_carried(
+    InvoiceCarried self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_String(self.parts, serializer);
+    sse_encode_String(self.text, serializer);
+    sse_encode_opt_String(self.readable, serializer);
+  }
+
+  @protected
+  void sse_encode_invoice_carrier(
+    InvoiceCarrier self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case InvoiceCarrier_Text(text: final text):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(text, serializer);
+      case InvoiceCarrier_File(text: final text):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(text, serializer);
+      case InvoiceCarrier_Chat(parts: final parts):
+        sse_encode_i_32(2, serializer);
+        sse_encode_list_String(parts, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_invoice_choice(InvoiceChoice self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_opt_String(self.price, serializer);
@@ -58958,6 +59726,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   void sse_encode_invoice_offer(InvoiceOffer self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_tax_class_view(self.classes, serializer);
+    sse_encode_list_tax_class_view(self.retired, serializer);
     sse_encode_bool(self.untaxed, serializer);
     sse_encode_opt_String(self.price, serializer);
     sse_encode_bool(self.priceFixed, serializer);
@@ -58989,11 +59758,34 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_invoice_signature(
+    InvoiceSignature self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_invoice_signed(InvoiceSigned self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_16(self.kind, serializer);
     sse_encode_String(self.key, serializer);
     sse_encode_String(self.signature, serializer);
+  }
+
+  @protected
+  void sse_encode_invoice_signer(InvoiceSigner self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case InvoiceSigner_Zether(seed: final seed, account: final account):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(seed, serializer);
+        sse_encode_u_32(account, serializer);
+      case InvoiceSigner_Holder(key: final key):
+        sse_encode_i_32(1, serializer);
+        sse_encode_box_autoadd_key_ref(key, serializer);
+    }
   }
 
   @protected
@@ -62983,6 +63775,24 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_pqz_tax_invoice_request(
+    PqzTaxInvoiceRequest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_key_ref(self.signer, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_opt_String(self.amount, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.taxRatePpm, serializer);
+    sse_encode_opt_String(self.taxAmount, serializer);
+    sse_encode_opt_String(self.payNo, serializer);
+    sse_encode_opt_String(self.payer, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.validUntil, serializer);
+    sse_encode_bool(self.sign, serializer);
+  }
+
+  @protected
   void sse_encode_pqz_tax_pay(PqzTaxPay self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     switch (self) {
@@ -65953,6 +66763,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.depositor, serializer);
     sse_encode_String(self.value, serializer);
+  }
+
+  @protected
+  void sse_encode_zether_anon_reference(
+    ZetherAnonReference self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.size, serializer);
+    sse_encode_u_64(self.received, serializer);
+    sse_encode_u_32(self.start, serializer);
+    sse_encode_bool(self.loaded, serializer);
   }
 
   @protected
@@ -69172,8 +69994,10 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
       );
 
   /// What a seller's invoice offers a buyer on its token now: the classes it can be paid in, whether an untaxed payment is a
-  /// choice, the price and whether it may be edited. Nothing is chosen. The invoice's refusals; `TokenUncatalogued`; the
-  /// pool's codes.
+  /// choice, the price and whether it may be edited. Nothing is chosen. It reads the token's terms, and tells a node
+  /// that this address did: ask for it when the person goes on to pay, after [`Self::pqz_tax_invoice_check`] and the token
+  /// were shown, since a payee who names a token in one invoice alone learns from that read that the invoice was
+  /// opened and its signature good. The check's refusals, nothing read; `TokenUncatalogued`: no token with tax classes; the pool's codes.
   Future<InvoiceOffer> pqzInvoiceOffer({
     required String chain,
     required String buyer,
@@ -69220,6 +70044,32 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
       .instance
       .api
       .scaasSdkConfidentialConfidentialPqzTaxFit(that: this, r: r);
+
+  /// The seller's invoice of `r.signer`'s UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
+  /// states no class. Signed with that key where asked: an invoice without a signature is as good, the buyer's wallet
+  /// shows that it is not signed. It reads the token's catalogue row and its terms, naming the token alone, and refuses what a
+  /// buyer's wallet would: `QrMalformed`, `QrExpired`, `QrAmountNotScaled`, `QrFieldUnknown` (no live class),
+  /// `TAX_NO_MATCHING_CLASS`; `TokenUncatalogued`: no PQZ token with tax classes; `Argument`: a signer that is no PQZ holder's; the pool's codes.
+  Future<IssuedInvoice> pqzTaxInvoice({required PqzTaxInvoiceRequest r}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzTaxInvoice(
+        that: this,
+        r: r,
+      );
+
+  /// The invoice `invoice` of `chain` as `buyer` takes it, checked here and never the sender's word: its chain, what its signature
+  /// says, its fields, its expiry, its payer. Asks nothing. `QrSignatureInvalid`: a signature that is wrong or not the
+  /// payee's; `QrTokenNotAllowed`: another chain's; `QrMalformed`, `QrExpired`, `QrPayerMismatch`.
+  Future<CheckedInvoice> pqzTaxInvoiceCheck({
+    required String chain,
+    required String buyer,
+    required IssuedInvoice invoice,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzTaxInvoiceCheck(
+        that: this,
+        chain: chain,
+        buyer: buyer,
+        invoice: invoice,
+      );
 
   /// The taxed payments, from a balance or from the pool, whose payee is `r.signer`'s UA, among the credits after `r`'s place:
   /// each with its class, the words of its landing, and the reference out of the seller's envelope. It is
@@ -69521,6 +70371,56 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
       .api
       .scaasSdkConfidentialConfidentialRequestVerdict(that: this, r: r);
 
+  /// The carrier of an issued invoice, the same bytes for the same invoice: what a seller shows as QR symbols, writes to a file or
+  /// sends in a chat. It holds what the invoice holds, the salt of its reference included, and nothing of this device; it is
+  /// sent nowhere. `QrSignatureInvalid`: a signature that is wrong or not the payee's; `ChainProfileMismatch`; `QrMalformed`.
+  Future<InvoiceCarried> taxInvoiceCarrier({
+    required String chain,
+    required IssuedInvoice invoice,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialTaxInvoiceCarrier(
+    that: this,
+    chain: chain,
+    invoice: invoice,
+  );
+
+  /// The invoice `carrier` holds, by its named fields, on `chain`: one reader for a scanned or pasted text and for a chat's payment
+  /// request. Every field is the word of whoever made it, a text of it is bytes and is not followed. It says whether a
+  /// signature is there and never that one is good: the invoice's check does, against the buyer. Asks no node and no
+  /// store, opens no key, keeps nothing. Refused by the format's own names; `ChainProfileMismatch`: another chain's;
+  /// `QrDigestMismatch`: signed over other fields than it holds; `QrNotBuilt`: a public or an anonymous request, or another payload.
+  Future<CarriedInvoice> taxInvoiceRead({
+    required String chain,
+    required InvoiceCarrier carrier,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialTaxInvoiceRead(
+    that: this,
+    chain: chain,
+    carrier: carrier,
+  );
+
+  /// A payment request's carrier, not signed: [`Self::tax_invoice_carrier`] of `invoice` as its named fields say it. A payer is told
+  /// that nobody signed it. `QrExpired` beside that call's refusals.
+  Future<InvoiceCarried> taxInvoiceRequest({
+    required String chain,
+    required TaxInvoice invoice,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialTaxInvoiceRequest(
+    that: this,
+    chain: chain,
+    invoice: invoice,
+  );
+
+  /// `invoice` signed by its payee's own key, its every field as given here and shown before. `Argument`: a payee that is not the
+  /// signer's UA; `QrExpired`, `QrMalformed`; `QrTokenNotAllowed`: another chain's. Asks no node.
+  Future<IssuedInvoice> taxInvoiceSign({
+    required String chain,
+    required InvoiceSigner signer,
+    required TaxInvoice invoice,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialTaxInvoiceSign(
+    that: this,
+    chain: chain,
+    signer: signer,
+    invoice: invoice,
+  );
+
   /// The pool of `r`'s token as its auditor sees it, from position 0 at a final block: every deposit and spend in order.
   /// A failed read fails the scan with nothing recovered; a record the auditor's key does not read is `Refused` at its
   /// position. `Argument`: a table or a bound of a size there is none of; `WalletLocked`; the read's own refusals.
@@ -69807,6 +70707,15 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
         terms: terms,
       );
 
+  /// The size of the reference string `chain`'s pool proofs are made with, and how much of it a load has received so far: read
+  /// before a load to say what it fetches, and again while it runs. Asks nothing. `PoolTranscript`: the chain profile
+  /// has no release row.
+  Future<ZetherAnonReference> zetherAnonReference({required String chain}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialZetherAnonReference(
+        that: this,
+        chain: chain,
+      );
+
   /// The gateways a hidden deposit into `token`'s pool may go through, each with its payee and what it is paid there: the
   /// token's `confidentialFee`, nothing to a zero payee (CTR-ZTH-0005). `SubmitPathNone`: none.
   Future<List<ZetherAnonRelayer>> zetherAnonRelayers({
@@ -69955,9 +70864,8 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
         check: check,
       );
 
-  /// Imports a view key as `scope` names it (ZAP-0087). `ConfirmationMissing`, before any read, until the user was told
-  /// (`told`) that the nodes learn which UA this device watches, at each later scan too. `Argument`: the bytes are
-  /// not that key.
+  /// Imports a view key as `scope` names it (ZAP-0087). `ConfirmationMissing`, before any read, until the user was shown
+  /// [`Self::zether_anon_view_key_import_notice`] (`told`). `Argument`: the bytes are not that key.
   Future<ArcZetherAnonViewKey> zetherAnonViewKeyImport({
     required ArcSecretBytes bytes,
     required ZetherAnonViewScope scope,
@@ -69968,6 +70876,16 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
         bytes: bytes,
         scope: scope,
         told: told,
+      );
+
+  /// The notice to show before an import of `scope`, and before it alone (ZAP-0087): the nodes learn which UA this device
+  /// watches. Asks nothing. `Argument`: a scope no import takes.
+  Future<String> zetherAnonViewKeyImportNotice({
+    required ZetherAnonViewScope scope,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialZetherAnonViewKeyImportNotice(
+        that: this,
+        scope: scope,
       );
 
   /// The terms of the view key `scope` (ZAP-0087), exported by the spend handle of its set or by the wider imported
@@ -70112,6 +71030,24 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
         req: req,
       );
 
+  /// What a seller's invoice offers a buyer on its token now, for a payment from the balance and for one from a note of the
+  /// pool alike: the classes it can be paid in, whether an untaxed payment is a choice, the price and whether it may be edited.
+  /// Nothing is chosen. It reads the token's terms, and tells a node that this address did: ask for it when the person goes on to
+  /// pay, after [`Self::zether_tax_invoice_check`] and the token were shown, since a payee who names a token in one invoice
+  /// alone learns from that read that the invoice was opened and its signature good. The check's refusals, nothing read;
+  /// `TokenUncatalogued`: no token with tax classes; the pool's codes.
+  Future<InvoiceOffer> zetherInvoiceOffer({
+    required String chain,
+    required String buyer,
+    required IssuedInvoice invoice,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialZetherInvoiceOffer(
+        that: this,
+        chain: chain,
+        buyer: buyer,
+        invoice: invoice,
+      );
+
   /// The Zether key of `seed` / `account` (spec §9.1): its UA and `Y`. `WalletLocked`.
   Future<ZetherKeyInfo> zetherKey({
     required String seed,
@@ -70156,8 +71092,9 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
 
   /// The seller's invoice of its account's UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
   /// states no class. It claims no check. Signed with the account's Zether key
-  /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. `QrMalformed`: fields
-  /// no invoice has.
+  /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. It refuses what
+  /// [`Self::zether_tax_invoice_check`] would of the fields, signed or not: `QrMalformed`, `QrExpired`. It asks no node, so the
+  /// token's own terms are not looked at here.
   Future<IssuedInvoice> zetherTaxInvoice({
     required ZetherTaxInvoiceRequest r,
   }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialZetherTaxInvoice(
@@ -70165,15 +71102,18 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
     r: r,
   );
 
-  /// The invoice `i` of `chain` as a buyer takes it: with what its signature says, checked here and never the sender's word.
-  /// `QrSignatureInvalid`: a signature that is wrong or not the payee's, with nothing read and nothing built.
+  /// The invoice `i` of `chain` as `buyer` takes it, checked here and never the sender's word: its chain, what its signature says,
+  /// its fields, its expiry, its payer. Asks nothing. `QrSignatureInvalid`: a signature that is wrong or not the payee's;
+  /// `QrTokenNotAllowed`: another chain's; `QrMalformed`, `QrExpired`, `QrPayerMismatch`.
   Future<CheckedInvoice> zetherTaxInvoiceCheck({
     required String chain,
+    required String buyer,
     required IssuedInvoice i,
   }) => ScaasSdk.instance.api
       .scaasSdkConfidentialConfidentialZetherTaxInvoiceCheck(
         that: this,
         chain: chain,
+        buyer: buyer,
         i: i,
       );
 

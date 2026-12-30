@@ -112,7 +112,8 @@ async fn exclusion_by_the_router_and_its_stale_path() {
     d.r.c.lock().unwrap().requests.clear();
     let first = routed(&s, q.clone()).await.unwrap();
     let asked = serde_json::to_string(&log(&d.r.c)).unwrap();
-    assert!(!asked.contains(&hex(&label)[2..]), "the label is asked for");
+    let named = fake_chain::left_in(&asked, &hex(&label));
+    assert!(!named, "the label is asked for");
     siblings_hold(&d, 1, &first.t.message["siblings"]);
     let shown = |p: &Arc<Prepared>, n: &str| {
         let f = p.review().into_iter().find(|f| f.name == n);

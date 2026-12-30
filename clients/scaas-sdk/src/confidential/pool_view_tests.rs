@@ -168,9 +168,21 @@ async fn unconfirmed_check_issues_nothing() {
         .await
         .unwrap();
     forget(&t.c);
-    let r = api.zether_anon_view_key_import(b, s, false).await;
-    assert_eq!(code(r.map(|_| ())), "ConfirmationMissing");
+    let told = |s| api.zether_anon_view_key_import_notice(s);
+    let said = told(s.clone()).unwrap();
+    for q in [scope(&t, IN, None), scope(&t, IN, Some(1))] {
+        assert_eq!(told(q).unwrap(), said, "one notice, whatever the scope");
+    }
+    for word in ["this device watches", &s.ua, "every later scan"] {
+        assert!(said.contains(word), "{word}: {said}");
+    }
+    assert_eq!(code(told(scope(&t, FULL, Some(1)))), "Argument");
+    let r = api.zether_anon_view_key_import(b.clone(), s.clone(), false);
+    assert_eq!(code(r.await.map(|_| ())), "ConfirmationMissing");
     assert!(log(&t.c).is_empty(), "a read before the notice");
+    let r = api.zether_anon_view_key_import(b, s, true).await;
+    assert_eq!(code(r.map(|_| ())), "Ok", "control");
+    assert!(!log(&t.c).is_empty(), "control: the import reads");
 }
 
 /// ZAP-0087's Changes of 2026-12-14: a version published after the export refuses every request and every shared export of

@@ -13,6 +13,689 @@ part of 'confidential.dart';
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
+mixin _$InvoiceCarrier {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InvoiceCarrier);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'InvoiceCarrier()';
+}
+
+
+}
+
+/// @nodoc
+class $InvoiceCarrierCopyWith<$Res>  {
+$InvoiceCarrierCopyWith(InvoiceCarrier _, $Res Function(InvoiceCarrier) __);
+}
+
+
+/// Adds pattern-matching-related methods to [InvoiceCarrier].
+extension InvoiceCarrierPatterns on InvoiceCarrier {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( InvoiceCarrier_Text value)?  text,TResult Function( InvoiceCarrier_File value)?  file,TResult Function( InvoiceCarrier_Chat value)?  chat,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case InvoiceCarrier_Text() when text != null:
+return text(_that);case InvoiceCarrier_File() when file != null:
+return file(_that);case InvoiceCarrier_Chat() when chat != null:
+return chat(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( InvoiceCarrier_Text value)  text,required TResult Function( InvoiceCarrier_File value)  file,required TResult Function( InvoiceCarrier_Chat value)  chat,}){
+final _that = this;
+switch (_that) {
+case InvoiceCarrier_Text():
+return text(_that);case InvoiceCarrier_File():
+return file(_that);case InvoiceCarrier_Chat():
+return chat(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( InvoiceCarrier_Text value)?  text,TResult? Function( InvoiceCarrier_File value)?  file,TResult? Function( InvoiceCarrier_Chat value)?  chat,}){
+final _that = this;
+switch (_that) {
+case InvoiceCarrier_Text() when text != null:
+return text(_that);case InvoiceCarrier_File() when file != null:
+return file(_that);case InvoiceCarrier_Chat() when chat != null:
+return chat(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String text)?  text,TResult Function( String text)?  file,TResult Function( List<String> parts)?  chat,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case InvoiceCarrier_Text() when text != null:
+return text(_that.text);case InvoiceCarrier_File() when file != null:
+return file(_that.text);case InvoiceCarrier_Chat() when chat != null:
+return chat(_that.parts);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String text)  text,required TResult Function( String text)  file,required TResult Function( List<String> parts)  chat,}) {final _that = this;
+switch (_that) {
+case InvoiceCarrier_Text():
+return text(_that.text);case InvoiceCarrier_File():
+return file(_that.text);case InvoiceCarrier_Chat():
+return chat(_that.parts);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String text)?  text,TResult? Function( String text)?  file,TResult? Function( List<String> parts)?  chat,}) {final _that = this;
+switch (_that) {
+case InvoiceCarrier_Text() when text != null:
+return text(_that.text);case InvoiceCarrier_File() when file != null:
+return file(_that.text);case InvoiceCarrier_Chat() when chat != null:
+return chat(_that.parts);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class InvoiceCarrier_Text extends InvoiceCarrier {
+  const InvoiceCarrier_Text({required this.text}): super._();
+  
+
+ final  String text;
+
+/// Create a copy of InvoiceCarrier
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$InvoiceCarrier_TextCopyWith<InvoiceCarrier_Text> get copyWith => _$InvoiceCarrier_TextCopyWithImpl<InvoiceCarrier_Text>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InvoiceCarrier_Text&&(identical(other.text, text) || other.text == text));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,text);
+}
+
+@override
+String toString() {
+    return 'InvoiceCarrier.text(text: $text)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $InvoiceCarrier_TextCopyWith<$Res> implements $InvoiceCarrierCopyWith<$Res> {
+  factory $InvoiceCarrier_TextCopyWith(InvoiceCarrier_Text value, $Res Function(InvoiceCarrier_Text) _then) = _$InvoiceCarrier_TextCopyWithImpl;
+@useResult
+$Res call({
+ String text
+});
+
+
+
+
+}
+/// @nodoc
+class _$InvoiceCarrier_TextCopyWithImpl<$Res>
+    implements $InvoiceCarrier_TextCopyWith<$Res> {
+  _$InvoiceCarrier_TextCopyWithImpl(this._self, this._then);
+
+  final InvoiceCarrier_Text _self;
+  final $Res Function(InvoiceCarrier_Text) _then;
+
+/// Create a copy of InvoiceCarrier
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? text = null,}) {
+  return _then(InvoiceCarrier_Text(
+text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class InvoiceCarrier_File extends InvoiceCarrier {
+  const InvoiceCarrier_File({required this.text}): super._();
+  
+
+ final  String text;
+
+/// Create a copy of InvoiceCarrier
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$InvoiceCarrier_FileCopyWith<InvoiceCarrier_File> get copyWith => _$InvoiceCarrier_FileCopyWithImpl<InvoiceCarrier_File>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InvoiceCarrier_File&&(identical(other.text, text) || other.text == text));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,text);
+}
+
+@override
+String toString() {
+    return 'InvoiceCarrier.file(text: $text)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $InvoiceCarrier_FileCopyWith<$Res> implements $InvoiceCarrierCopyWith<$Res> {
+  factory $InvoiceCarrier_FileCopyWith(InvoiceCarrier_File value, $Res Function(InvoiceCarrier_File) _then) = _$InvoiceCarrier_FileCopyWithImpl;
+@useResult
+$Res call({
+ String text
+});
+
+
+
+
+}
+/// @nodoc
+class _$InvoiceCarrier_FileCopyWithImpl<$Res>
+    implements $InvoiceCarrier_FileCopyWith<$Res> {
+  _$InvoiceCarrier_FileCopyWithImpl(this._self, this._then);
+
+  final InvoiceCarrier_File _self;
+  final $Res Function(InvoiceCarrier_File) _then;
+
+/// Create a copy of InvoiceCarrier
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? text = null,}) {
+  return _then(InvoiceCarrier_File(
+text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class InvoiceCarrier_Chat extends InvoiceCarrier {
+  const InvoiceCarrier_Chat({required  List<String> parts}): _parts = parts,super._();
+  
+
+ final  List<String> _parts;
+ List<String> get parts {
+  if (_parts is EqualUnmodifiableListView) return _parts;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_parts);
+}
+
+
+/// Create a copy of InvoiceCarrier
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$InvoiceCarrier_ChatCopyWith<InvoiceCarrier_Chat> get copyWith => _$InvoiceCarrier_ChatCopyWithImpl<InvoiceCarrier_Chat>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InvoiceCarrier_Chat&&const DeepCollectionEquality().equals(other.parts, _parts));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_parts));
+}
+
+@override
+String toString() {
+    return 'InvoiceCarrier.chat(parts: $parts)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $InvoiceCarrier_ChatCopyWith<$Res> implements $InvoiceCarrierCopyWith<$Res> {
+  factory $InvoiceCarrier_ChatCopyWith(InvoiceCarrier_Chat value, $Res Function(InvoiceCarrier_Chat) _then) = _$InvoiceCarrier_ChatCopyWithImpl;
+@useResult
+$Res call({
+ List<String> parts
+});
+
+
+
+
+}
+/// @nodoc
+class _$InvoiceCarrier_ChatCopyWithImpl<$Res>
+    implements $InvoiceCarrier_ChatCopyWith<$Res> {
+  _$InvoiceCarrier_ChatCopyWithImpl(this._self, this._then);
+
+  final InvoiceCarrier_Chat _self;
+  final $Res Function(InvoiceCarrier_Chat) _then;
+
+/// Create a copy of InvoiceCarrier
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? parts = null,}) {
+  return _then(InvoiceCarrier_Chat(
+parts: null == parts ? _self._parts : parts // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+
+}
+
+/// @nodoc
+mixin _$InvoiceSigner {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InvoiceSigner);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'InvoiceSigner()';
+}
+
+
+}
+
+/// @nodoc
+class $InvoiceSignerCopyWith<$Res>  {
+$InvoiceSignerCopyWith(InvoiceSigner _, $Res Function(InvoiceSigner) __);
+}
+
+
+/// Adds pattern-matching-related methods to [InvoiceSigner].
+extension InvoiceSignerPatterns on InvoiceSigner {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( InvoiceSigner_Zether value)?  zether,TResult Function( InvoiceSigner_Holder value)?  holder,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case InvoiceSigner_Zether() when zether != null:
+return zether(_that);case InvoiceSigner_Holder() when holder != null:
+return holder(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( InvoiceSigner_Zether value)  zether,required TResult Function( InvoiceSigner_Holder value)  holder,}){
+final _that = this;
+switch (_that) {
+case InvoiceSigner_Zether():
+return zether(_that);case InvoiceSigner_Holder():
+return holder(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( InvoiceSigner_Zether value)?  zether,TResult? Function( InvoiceSigner_Holder value)?  holder,}){
+final _that = this;
+switch (_that) {
+case InvoiceSigner_Zether() when zether != null:
+return zether(_that);case InvoiceSigner_Holder() when holder != null:
+return holder(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String seed,  int account)?  zether,TResult Function( KeyRef key)?  holder,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case InvoiceSigner_Zether() when zether != null:
+return zether(_that.seed,_that.account);case InvoiceSigner_Holder() when holder != null:
+return holder(_that.key);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String seed,  int account)  zether,required TResult Function( KeyRef key)  holder,}) {final _that = this;
+switch (_that) {
+case InvoiceSigner_Zether():
+return zether(_that.seed,_that.account);case InvoiceSigner_Holder():
+return holder(_that.key);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String seed,  int account)?  zether,TResult? Function( KeyRef key)?  holder,}) {final _that = this;
+switch (_that) {
+case InvoiceSigner_Zether() when zether != null:
+return zether(_that.seed,_that.account);case InvoiceSigner_Holder() when holder != null:
+return holder(_that.key);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class InvoiceSigner_Zether extends InvoiceSigner {
+  const InvoiceSigner_Zether({required this.seed, required this.account}): super._();
+  
+
+ final  String seed;
+ final  int account;
+
+/// Create a copy of InvoiceSigner
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$InvoiceSigner_ZetherCopyWith<InvoiceSigner_Zether> get copyWith => _$InvoiceSigner_ZetherCopyWithImpl<InvoiceSigner_Zether>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InvoiceSigner_Zether&&(identical(other.seed, seed) || other.seed == seed)&&(identical(other.account, account) || other.account == account));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,seed,account);
+}
+
+@override
+String toString() {
+    return 'InvoiceSigner.zether(seed: $seed, account: $account)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $InvoiceSigner_ZetherCopyWith<$Res> implements $InvoiceSignerCopyWith<$Res> {
+  factory $InvoiceSigner_ZetherCopyWith(InvoiceSigner_Zether value, $Res Function(InvoiceSigner_Zether) _then) = _$InvoiceSigner_ZetherCopyWithImpl;
+@useResult
+$Res call({
+ String seed, int account
+});
+
+
+
+
+}
+/// @nodoc
+class _$InvoiceSigner_ZetherCopyWithImpl<$Res>
+    implements $InvoiceSigner_ZetherCopyWith<$Res> {
+  _$InvoiceSigner_ZetherCopyWithImpl(this._self, this._then);
+
+  final InvoiceSigner_Zether _self;
+  final $Res Function(InvoiceSigner_Zether) _then;
+
+/// Create a copy of InvoiceSigner
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? seed = null,Object? account = null,}) {
+  return _then(InvoiceSigner_Zether(
+seed: null == seed ? _self.seed : seed // ignore: cast_nullable_to_non_nullable
+as String,account: null == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class InvoiceSigner_Holder extends InvoiceSigner {
+  const InvoiceSigner_Holder({required this.key}): super._();
+  
+
+ final  KeyRef key;
+
+/// Create a copy of InvoiceSigner
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$InvoiceSigner_HolderCopyWith<InvoiceSigner_Holder> get copyWith => _$InvoiceSigner_HolderCopyWithImpl<InvoiceSigner_Holder>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is InvoiceSigner_Holder&&(identical(other.key, key) || other.key == key));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,key);
+}
+
+@override
+String toString() {
+    return 'InvoiceSigner.holder(key: $key)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $InvoiceSigner_HolderCopyWith<$Res> implements $InvoiceSignerCopyWith<$Res> {
+  factory $InvoiceSigner_HolderCopyWith(InvoiceSigner_Holder value, $Res Function(InvoiceSigner_Holder) _then) = _$InvoiceSigner_HolderCopyWithImpl;
+@useResult
+$Res call({
+ KeyRef key
+});
+
+
+$KeyRefCopyWith<$Res> get key;
+
+}
+/// @nodoc
+class _$InvoiceSigner_HolderCopyWithImpl<$Res>
+    implements $InvoiceSigner_HolderCopyWith<$Res> {
+  _$InvoiceSigner_HolderCopyWithImpl(this._self, this._then);
+
+  final InvoiceSigner_Holder _self;
+  final $Res Function(InvoiceSigner_Holder) _then;
+
+/// Create a copy of InvoiceSigner
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? key = null,}) {
+  return _then(InvoiceSigner_Holder(
+key: null == key ? _self.key : key // ignore: cast_nullable_to_non_nullable
+as KeyRef,
+  ));
+}
+
+/// Create a copy of InvoiceSigner
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$KeyRefCopyWith<$Res> get key {
+  
+  return $KeyRefCopyWith<$Res>(_self.key, (value) {
+    return _then(_self.copyWith(key: value));
+  });
+}
+}
+
+/// @nodoc
 mixin _$PqzAnonAmount {
 
 

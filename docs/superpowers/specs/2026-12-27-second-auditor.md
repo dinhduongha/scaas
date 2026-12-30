@@ -1657,11 +1657,11 @@ everywhere.
 
 | Way | What it is | What it changes | What the user pays or loses | Status |
 |---|---|---|---|---|
-| W1, outputs written ahead | the output's blobs (the `u`s, the copies, the openings) go to state in a transaction of their own; the landing names them by hash, bound into the statement it already checks | a new declared entry, the record of a written output, the read of a blob, the relayer's fee for the first transaction; the written output must be unusable by anyone else's landing. It moves 1,530 state gas and 64 regular gas a byte out of the landing | one more transaction and block, about 2 to 3 M regular more in all; bytes written and never landed are lost gas, not lost funds | **OPEN, the owner's** |
-| W2, a public relayer fee in place of the hidden fee leg | step A's public fee for a pool, the envelope's fee from the public balance for a balance form; both exist today | no contract change | the fee is visible | studied; a caller's choice today |
+| W1, outputs written ahead | the output's blobs (the `u`s, the copies, the openings) go to state in a transaction of their own; the landing names them by hash, bound into the statement it already checks | a new declared entry, the record of a written output, the read of a blob, the relayer's fee for the first transaction; the written output must be unusable by anyone else's landing. It moves 1,530 state gas and 64 regular gas a byte out of the landing | one more transaction and block, about 2 to 3 M regular more in all; bytes written and never landed are lost gas, not lost funds | **not now** (owner 2026-12-30, after weighing higher block limits): a transaction is not split, and W1 is not built or designed. Its cost: contracts are not upgraded, so a token deployed meanwhile never has it, and a form that only W1 would fit stays refused on that token on such a chain |
+| W2, a public relayer fee in place of the hidden fee leg | step A's public fee for a pool, the envelope's fee from the public balance for a balance form; both exist today | no contract change | the fee is visible | **the first way** (owner 2026-12-30): where the form with a hidden fee is over a chain's limit and the public-fee form fits, the SDK proposes the public-fee form by name and never switches by itself ([SAU-0070](#fee-fit)) |
 | W3, two payments of fewer payees | a transfer split in two | no contract change | two proofs, two fees; the payees see no difference; a taxed payment cannot be split this way | studied; a caller's choice today |
 | W4, `u` packed in calldata on the balance forms | 5,632, 5,184, 4,480 or 3,520 B less a group at the four sets; the contract unpacks before the statement | the entry's encoding, and with it every client's bytes; no state saved | nothing | studied |
-| W5, an `OFFCHAIN` token's landing carries the proof's hash alone | the proof goes to the verifier and not into the transaction: 75,000 to 300,000 B less | a rule: the proof is no longer on the chain, so nobody can check it from the chain afterwards, and whoever needs it later depends on what the verifier or the holder kept | the public check of the proof after the fact | **OPEN, the owner's** |
+| W5, an `OFFCHAIN` token's landing carries the proof's hash alone | the proof goes to the verifier and not into the transaction: 75,000 to 300,000 B less | a rule: the proof is no longer on the chain, so nobody can check it from the chain afterwards, and whoever needs it later depends on what the verifier or the holder kept | the public check of the proof after the fact | **ruled** (owner 2026-12-30): a setting of the token, fixed at creation, default the whole proof; on a `HASH` token the hash is always written and each transaction chooses whether it carries the proof too; a `PRECOMPILE` token always carries the proof ([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), [SAU-0076](#SAU-0076)) |
 
 | Form with C over a limit | Limit | What each way gives [derived] |
 |---|---|---|
@@ -1684,7 +1684,8 @@ everywhere.
 W2 and W3 need no contract work. They do not cover: the pool's taxed payout at `n2048-kmax1024` on a registry key
 with both auditors; an opening token at 60 M (`n2304-kmax4096` with both, the two larger sets, step B); the pool at
 `n2560-kmax16384` on an opening token with both auditors. A form that no way taken covers is refused by name at
-run time, as above. **Open, the owner's:** W1 and W5, each with what it changes and what is lost, in the table.
+run time, before anything is drawn or signed ([SAU-0070](#SAU-0070)). **Ruled (owner 2026-12-30):** W5 is a setting of an `OFFCHAIN` PQZ token;
+W2 is the first way for a form that does not fit; W1 is not built now. W3 and W4 stay as studied.
 
 ## 9. The layers — SPECIFIED
 
@@ -1744,9 +1745,51 @@ step A sent with no reference can carry no envelope and no sealed reference late
 from step A on ([SAU-0039](#SAU-0039)). On Zether one call. A taxed step B is never built on a step A made without C,
 nor the reverse.
 
+<a id="fee-fit"></a>**A hidden fee that does not fit: the public-fee form is proposed, never taken silently** (owner
+2026-12-30; W2 of [SAU-0061](#SAU-0061); SPECIFIED, nothing built). It holds only for a form that does not fit the
+connected chain; wherever the chosen form fits, nothing is proposed and the default stays as it is. The fit is read from
+the connected chain's own limits before anything is drawn, proved or signed (SAU-0061), for the form the user chose
+and, where that one has a hidden fee leg and is over a limit, for the same payment with the public fee in its place
+(step A's public fee for a pool, the envelope's fee from the public balance for a balance form).
+
+| The chosen form with a hidden fee | The same payment with a public fee | What the SDK does |
+|---|---|---|
+| fits | not looked at | builds the chosen form |
+| does not fit | fits | refuses the chosen form by name, `HiddenFeeUnfit`, and returns with it the public-fee form by its name, both figures and the limit; the review of that form states that the fee, its amount and its payee will be visible. It builds the public-fee form only when the caller asks for that form after the review |
+| does not fit | does not fit, or no such form exists | refuses by the name the table above gives the call (`TX_EXCEEDS_CHAIN_LIMIT`, the pool's own refusal), with the figures |
+
+The user chose a hidden fee, so the SDK never replaces it: no option, default or retry turns a hidden fee into a public
+one without the caller's new request. Every refusal here comes before any randomness is drawn and before any
+signature. **One rule for both schemes.** Zether's pool has a hidden relayer fee and a public-fee form too; every
+Zether form fits today (SAU-0060), so the proposal does not fire at today's figures, and the rule and its tests are
+Zether's all the same, run against a chain whose limit the test sets below the form. Tests, per scheme, each with its
+control: (1) the hidden-fee form fits: it is built, nothing proposed; (2) it is over and the public-fee form fits:
+`HiddenFeeUnfit` carrying the proposal, nothing drawn or signed, the review's visible-fee sentence present, and the
+public-fee form built only on the second request (control: the same payment on a chain with room is built hidden);
+(3) neither fits: the named refusal, nothing drawn or signed (control: the limit raised by one step, case 2 or 1).
+
+<a id="SAU-0076"></a>**SAU-0076 — The entries with C on a token whose transactions may carry the proof's hash alone**
+(owner 2026-12-30; SPECIFIED, nothing built, UNAUDITED). Every PQZ entry of this spec follows
+[CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082) as its twin does: one entry per operation, on a
+`HASH` token the hash required, the `proof` parameter carried or empty by the transaction's choice; and on every token the
+proof's hash written to state ([CTR-PQZ-0083](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0083)); SAU-0030's
+shape does not move. They are written once, with that rule, since none is written yet. C's reader on an own-key token
+without the opening has, for a landing without the bytes, no chain source for the proof ([§6](#6-cs-reader-arch-pos-0013-and-what-c-may-conclude--specified)):
+the payer or spender, else the verifier's kept item by the hash in state, else `ProofUnavailable`; the SDK tells the
+payer before it proves, as SAU-0040 has it, and where the landing will carry no bytes says that the chain will not hold the proof.
+Accepted by the owner (2026-12-30): `HASH` is not refused on such a token; the exposure is stated at the token's
+creation and in the review before signing (CTR-PQZ-0082 point 5, PQP-0171). Zether is
+not concerned. Tests: each entry with C on a `HASH` token lands with an empty `proof` and with the proof, the hash in state both times
+(control: a `PROOF` token);
+C's reader refuses `ProofUnavailable` when no copy is found, reads with a proof that verifies against the rebuilt
+statement, also one whose hash is not state's, and refuses a proof that does not verify under state's hash (PQP-0171
+point 7).
+
 <a id="SAU-0071"></a>**SAU-0071 — The payment request, the app cores, the CLI and bindings, the clients (L3 to
 L7).** SPECIFIED; built after the SDK option, each in its layer's order.
 
+- **A hidden fee that does not fit ([SAU-0070](#fee-fit)).** The second request, for the public-fee form, comes from the
+  person after the review; no flag, preset, stored choice or retry of a CLI, a binding or a client sends it by itself.
 - **The request (L3, L4).** A payee may name C in its [payment request](2026-11-28-qr-payloads.md#payment-requests):
   an optional field `second_auditor` (a UA). A request without it signs today's `PaymentRequest` type unchanged; a
   request with it signs a type of its own with the one further word, so no built request vector moves. The SDK

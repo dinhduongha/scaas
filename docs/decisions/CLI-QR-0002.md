@@ -16,7 +16,8 @@ field types are `ua-rs`'s, at the digest rebuild. One crypto object per byte str
 never a parameter. The URI form is `scaas:` and the strict unpadded base64url of the canonical bytes, accepted only if it
 re-encodes to itself; a symbol carries the canonical bytes as one byte-mode segment. Every info part but a `link` carries the
 chain pair `(chain_id, chain_uid)` of NET-ALL-0025 (`chain_id` where the family's chain profile names one); no payload carries a secret.
-**Status.** SPECIFIED, nothing built. UNAUDITED.
+**Status.** BUILT, UNAUDITED, for one kind: the format core's `pay-request` (`clients/scaas-qr`, its vectors `smartcontracts/vectors/qr/`,
+CI job `scaas-qr`); the other kinds SPECIFIED (`QrNotBuilt`).
 **Why.** Explicit parameters (AGENTS.md) in a form a QR holds densely: CBOR byte strings carry an ML-DSA-65 signature with its key
 in two QR parts where hex needs four; one canonical form gives every language the same bytes; printable ASCII keeps Unicode
 tables out of the core and control characters out of every review.

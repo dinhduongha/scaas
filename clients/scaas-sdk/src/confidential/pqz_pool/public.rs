@@ -414,7 +414,13 @@ fn signed(b: Built<'_>, signature: Value) -> Result<Arc<Prepared>, SdkError> {
         target: None,
     };
     // the call signs or signed this struct, no generic route does
-    let p = Op::build(b.at.sdk, d, Some((signature, b.kind)), b.reads, b.verdict)?;
+    let p = Op::build(
+        b.at.sdk,
+        d,
+        Some((signature, b.kind)),
+        b.reads.sealed(b.modes.opening),
+        b.verdict,
+    )?;
     let row = PoolRow {
         class: b.class,
         group: match b.place.group {

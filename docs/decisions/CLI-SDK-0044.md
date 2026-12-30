@@ -6,7 +6,8 @@
 it bounded and did not interpret. It runs no link, resolves no name, and fetches nothing a field names; no later
 SDK call does so because of an invoice's text either. Filtering for a screen is the client's
 ([CLI-TUI-0005](../clients/scaas-tui.md#CLI-TUI-0005)); the SDK neither filters nor trusts.
-**Status.** SPECIFIED, nothing built; built by [the SDK's client calls](../superpowers/plans/2026-12-28-sdk-client-calls.md).
+**Status.** BUILT, UNAUDITED (the format core's text rule, `clients/scaas-qr/src/cbor.rs`;
+`clients/scaas-sdk/tests/tax_invoice_carrier.rs`), by [the SDK's client calls](../superpowers/plans/2026-12-28-sdk-client-calls.md).
 **Why.** Every field of an invoice is written by the other party, signed or not.
 **Cost if wrong.** A payee's text makes the buyer's device call out, or changes what a review shows.
 **Source.** Controller call 2026-12-28 (owner: no, the owner may override), after review row S-4 of the L7 texts;

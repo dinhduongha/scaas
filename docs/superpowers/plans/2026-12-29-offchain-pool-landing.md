@@ -230,6 +230,29 @@ point 7). This plan keeps no copy. Task 14's test turns the check round: every f
 the statement view's arguments, `subject`) stands in "named" or in "hidden" of its row, else the test is red, one
 case for each class of entry.
 
+## The proof's hash (CTR-PQZ-0082): what it changes here
+
+Ruled 2026-12-30: an `OFFCHAIN` token chooses at creation whether its transactions carry the whole proof (the default)
+or names its hash always and carries the proof by each transaction's choice (the second ruling of that day). The contract side is the second auditor plan's Task PH; the SDK's rules are
+[PQP-0171](../specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0171). For the work of this plan:
+
+1. Nothing changes on a token of the default; every test of this plan keeps running there.
+2. The request to the verifier, `requestId`, `requestSig`, `PqzAuth` and the verdict do not change (Tasks 4, 5, 6a):
+   no signer work.
+3. Whatever builds the landing call must not assume that the request's proof is the call's proof: the proof is an
+   input of the request always, and of the call by the token's setting, read in the build read, and on a `HASH` token
+   by the fit of the whole transaction or the operation's named option (PQP-0171 point 3; Tasks 6 to 13).
+4. The fit and every quote count the call as sent for that token (Tasks 7 to 11, 15).
+5. The committed row keeps the proof as long as the row (Task 5), and gives it out by its hash.
+6. A prepared operation says, beside what the verifier learns, whether its transaction carries the proof and, where it does not, that the proof will not be on the chain and what the
+   verifier states it keeps (Task 14).
+7. A job for the node names `proof_hash` always and `proof` by the same choice on such a token.
+8. A new call or refusal enters PQP-0116's table only with its code (the surface test compares both ways).
+9. Task 15 measures a `HASH` row beside every `OFFCHAIN` row; Tasks 16 to 18 run one token of each setting.
+
+Each lands as a task of Part D or E once Task PH's contracts exist; until then points 3 and 8 are the two that
+constrain code written now.
+
 ## Global constraints
 
 - AGENTS.md in full; heavy commands through `scripts/capped`, foreground; one fixed slot for the work tree.
@@ -459,10 +482,16 @@ the record's write and its proof of possession (`setPqzScopedKey`, `storePqzScop
 where the class has one; reviewed, quoted from the gas table and confirmed write by write as a registration is; the
 quote makes no signer call and puts no signature on the wire (CLI-SDK-0030); for an own key without the opening the
 review carries the acceptance of Task 12; the version, the restart between the two writes, the first write's last
-block and the `msig` refusal as PQP-0143 point 7 states them; until Task 15 has the two entries' rows the registration
-goes relayed (fee 0 included) and a self-relay of either write is `GasUnquoted` by name; Task 16 registers through
-the relay, and its self-relay row waits for Task 15. **Tests:** a self-relay of either write refused `GasUnquoted` with
-nothing sent, the relayed one landing; the writes land on the chain double and the debit that follows
+block and the `msig` refusal as PQP-0143 point 7 states them; on confirm the call gives each write as the named fields of the job
+API's `registry` row for the application's own server to post (ruled 2026-12-30; PQP-0143 point 7): one object per
+write, in order, each with its deadline, the second only once the first one's record is read at a final block; it
+carries no credential and the SDK posts nothing; the review says before the signature who posts it and that nothing
+is sent until then; a gateway path is `SubmitPathNone` (NODE-GW-0003, NODE-GW-0010: no gateway route for a standalone
+registry write); a self-relay of either write is `GasUnquoted` by name until Task 15 has the two entries' rows; Task
+16 registers through the job API, and its self-relay row waits for Task 15. **Tests:** a self-relay of either write
+refused `GasUnquoted` with nothing sent, a gateway path refused `SubmitPathNone` with nothing sent, the objects posted
+by a job-API client landing; the second object not given before the first one's record is final (the control: given
+after); no credential in an object (a recorder); the review's sentence present before the signature; the writes land on the chain double and the debit that follows
 lands with the record they wrote; a key hash the registry has used refused by the registry's name; the quote
 makes no signer call (a recorder); the command's output equal to the call's. **Mutants:**
 `scoped-pop-of-another-scope`, `registration-signed-before-the-review`, `shared-scope-written-as-the-tokens`,

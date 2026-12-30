@@ -18,6 +18,7 @@ import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLayer} from "./ZetherLayer.sol";
 import {ZetherLib} from "./ZetherLib.sol";
+import {ZetherPoolStore} from "./pool/ZetherPoolStore.sol";
 import {ZetherWrappedLib} from "./ZetherWrappedLib.sol";
 import {IConfidentialToken, IConfidentialWrappedToken} from "../confidential/IConfidentialToken.sol";
 import {IZetherToken, IZetherWrappedToken} from "./IZetherToken.sol";
@@ -78,6 +79,11 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
 
     function _initRaw(bytes calldata initArgs) internal virtual override {
         ZetherWrappedLib.init(initArgs, _transferVerifier(), _registry(), kind(), _validBits(), _roleBits());
+        _initPool(initArgs);
+        // PWR-0011, the public creator only, once the pool is resolved (`ZetherWrappedLib.init` holds the other half)
+        if (TokenStore.$().creator == msg.sender && !ZetherPoolStore.$().poolOn) {
+            revert IZetherToken.PublicWrapNeedsPool();
+        }
     }
 
     // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-ZTH-0045)

@@ -9480,6 +9480,510 @@
    "expect": "0",
    "offchain": "0",
    "reason": "verify"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: unknown proofSystemId (zero word)",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [32, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "763bf119cf219c1593d3189e23a019681998ca37cc426688b239dd549d99acc6",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: PQZL proofSystemId",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [32, "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "5a8049110ae5f3912b4d9a6f5cb729041e5156c4edb1159e2b745ce79d97ec79",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: PQZL split proofSystemId",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [32, "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "511f20de10a0230c31cef4a42763bee2f4f47bc6324b80dfd294841d04811b57",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: PQZL tax proofSystemId",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [32, "c8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "a5dd787df5430fe1316ecb81c515e48d1b8ce855c9f758f7e0c46030cb309813",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: PQZL tax split proofSystemId",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [32, "10926cceddba4eda034865920179b3a312aa6ff50dd6ec1bb0e110fdd04ed0e6"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "29008e3cd303deca5ae1cb1e9638e466179b679cd4649ad7972222485fc81660",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: the other aud2 proofSystemId",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [32, "99ff810eff1e6f4082a378edc8c845c874cac26c9d4b2222d89a56297518cd27"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "8ddb5ce3ab997ef1c8ab22d7cc74fe88e257579fa83381ee35d27711c7209586",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: statement length - 1",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_resize": 37279
+    }
+   ],
+   "input_bytes": 68833,
+   "input_sha3": "6d650b25eabca40cb2cd503effabf00c01a4b40856dc2d2143ce42934484179f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: statement length + 1",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_resize": 37281
+    }
+   ],
+   "input_bytes": 68835,
+   "input_sha3": "cbe4c55d0c3ebf6916f76831d41650136dca96aff619889731b668a7214b9aee",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: header cut",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_resize": 200
+    }
+   ],
+   "input_bytes": 31754,
+   "input_sha3": "71528c749c15473502637ed6fec477ebc588359f4099f1f5cf7cbb9a50ec5025",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: last coefficient = q",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [37272, "000037bacbf07169"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "f4dd39d7bff16d3b710b73cff90c9e617aae87d5e2672bb48608f2dad7e20e4e",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Coefficient"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: empty proof",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "proof_resize": 0
+    }
+   ],
+   "input_bytes": 37285,
+   "input_sha3": "9a37f30eb5e3d74d51d73e9402a7481aaeaba5af3e557e2a24f1321d5ddea73f",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: MAX_PROOF + 1",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "proof_resize": 147457
+    }
+   ],
+   "input_bytes": 184742,
+   "input_sha3": "955a053458d24f8bb5542b39f871aa6c116a0725e47b093a1474ba12eaee70ee",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: proof middle byte bit 3 flipped",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "proof_flip": [15774, 3]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "62f80da95db1cb6d3c8c8a7ba884f09f4c17fadc568bcf20f11834fac3db21fe",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: the last object's low bit flipped",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_flip": [37279, 0]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "aae0a38a253fe62090e8f52d950bd856b0d8d19a2b4b6e02e8ab82934412d5f2",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: kind 3 of another window",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000003"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "337c58c708295217cbe70820810f22ede74976e0d4aa8d19537512c57604e021",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: kind window S_AUD",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000303"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "8de917cee958ce0de2f9dcfaa534d681a752d6cebd4a388c8348896f9d106478",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Kind"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: kind 2",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000002"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "ef061afa14876bd6627fec926141591bda946e5775d569dbd1c529b15cb4aa74",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Kind"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2m41-w1: amount + 1",
+   "case": "DISCLOSE-AUD2-aud2m41-w1",
+   "edits": [
+    {
+     "stmt_set": [224, "0000000000000000000000000000000000000000000000000000000000000001"]
+    }
+   ],
+   "input_bytes": 68834,
+   "input_sha3": "367ec7c650a14df4706c47ec63e70c440739a9ff37704eba448413e681314c34",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: unknown proofSystemId (zero word)",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [32, "0000000000000000000000000000000000000000000000000000000000000000"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "dc3e9573e11a5d22285a7351a21d808d1761626982c20805806bc1dd5709f743",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: PQZL proofSystemId",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [32, "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "51de6289bb39b012d82c50beccfe2efbd572296cedf91fb8d2faf450511088f7",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: PQZL split proofSystemId",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [32, "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "d095ae415fd9ba28cf96e6c1bda1ddd063b27bf4cd918267821ed126716f4c9c",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: PQZL tax proofSystemId",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [32, "c8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "138809a8b9ded9bbd03ce158013b3b9d626b583efe8539578f72f7aaf7430271",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: PQZL tax split proofSystemId",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [32, "10926cceddba4eda034865920179b3a312aa6ff50dd6ec1bb0e110fdd04ed0e6"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "28599c97b65d2abafe9a31a84957cb6f187aa083889240dc687840737825838d",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: the other aud2 proofSystemId",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [32, "99ff810eff1e6f4082a378edc8c845c874cac26c9d4b2222d89a56297518cd27"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "034c2eb3322ef6070becefec87ca391c209945b7bb1819f687f3197879428731",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofSystemId"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: statement length - 1",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_resize": 37279
+    }
+   ],
+   "input_bytes": 68845,
+   "input_sha3": "ef472070c863c45f4f8e5f9af154d0711beede140a9db7338a10d6929b6f7115",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: statement length + 1",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_resize": 37281
+    }
+   ],
+   "input_bytes": 68847,
+   "input_sha3": "4d69b6a011c61530abcab692b848fdaa58b06b751091875d6b8e4fbdf42edddf",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: header cut",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_resize": 200
+    }
+   ],
+   "input_bytes": 31766,
+   "input_sha3": "3504e483845a2d0c69dcabdfaa01688f6f7428ae15a84e29a00571441bf64c00",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Length"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: last coefficient = q",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [37272, "000037bacbf07169"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "e40257b8873237e438a4896b44fd707d5c166fd9f1319da65a8d9355aca5e7e2",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Coefficient"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: empty proof",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "proof_resize": 0
+    }
+   ],
+   "input_bytes": 37285,
+   "input_sha3": "b23e3629b16de319af7f05882e4d87fc038a0cc478767c4384f54f9155d1d262",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: MAX_PROOF + 1",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "proof_resize": 147457
+    }
+   ],
+   "input_bytes": 184742,
+   "input_sha3": "6ca7175bd7536b0d29837a87633efcdee5b4600fc84c7ca5ec3bab412d673aa0",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "ProofLength"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: proof middle byte bit 3 flipped",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "proof_flip": [15780, 3]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "12b3bf8157034435eb31f8057e4ec51fd8889f98932b481da822f29fa038a170",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: the last object's low bit flipped",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_flip": [37279, 0]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "52a874af91b8e18e24bdb15d97151ecdbdfd7fe2aee327ae8c998c27d2c33ab2",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: kind 3 of another window",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000103"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "4abc3c91198270d0339aa28b676db034bdbffd011e4daf92767a1b34a20cfff4",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: kind window S_AUD",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000303"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "37586cebc9f361b79392be60d76738762b0bbe955ab41489761599f5b51c23f0",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Kind"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: kind 2",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [256, "0000000000000000000000000000000000000000000000000000000000000002"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "423fcf73c276935a633eac534cb5ac7497b269beea1ba8a0893e6c1f62e53cc2",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "Kind"
+  },
+  {
+   "name": "DISCLOSE-AUD2-aud2t011-w0: amount + 1",
+   "case": "DISCLOSE-AUD2-aud2t011-w0",
+   "edits": [
+    {
+     "stmt_set": [224, "00000000000000000000000000000000000000000000000000000000000003e9"]
+    }
+   ],
+   "input_bytes": 68846,
+   "input_sha3": "70945aa7710f4314cd5a06c9486947d4ca7cf60176813fe592301efc44c6bd50",
+   "expect": "0",
+   "offchain": "0",
+   "reason": "verify"
   }
  ]
 }

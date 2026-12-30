@@ -341,6 +341,11 @@ export const STRUCTS = Object.fromEntries(
       "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo," +
       "ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor," +
       "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax",
+    // SAU-0030: the second auditor C's named arguments (calldata only: the signed structs hold their words flat, never C's copies, which the
+    // proof binds)
+    ZetherSecondAuditorArgs:
+      "G1[] cAud2,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA,bytes32 payId,uint8 recordMode",
+    ZetherTaxSecondAuditorArgs: "G1 cAud2,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA",
     Envelope: `address from,${E}`,
     UAEnvelope: `bytes32 from,${E}`,
     InnerSig: "uint16 index,bytes sig",
@@ -492,6 +497,11 @@ const zetherPayOp = (args) => (m) => [
   [args, m.args],
   ["bytes32", m.auditorUA],
   ["uint8", m.auditorCheck],
+  ["bytes", m.proof],
+];
+const zetherSecondPayOp = (args, second) => (m, x) => [
+  [args, m.args],
+  [second, { ...m, cAud2: required(x.cAud2, "C's copies (extra.cAud2)") }],
   ["bytes", m.proof],
 ];
 const PQZ_TAIL = "bytes proof,bytes accHint";
@@ -686,6 +696,20 @@ const OPS = {
     on: ZETHER,
     entry: "ConfidentialPayWithTax",
     args: zetherPayOp("ZetherTaxPay"),
+  },
+  // SAU-0030: the two signed payments with a second auditor; `x.cAud2` C's copies, unsigned. Their rows are in
+  // vectors/typed/typed_ops_second_auditor.json. The tax one lives on the regulated kinds 10 and 11, as its twin
+  UAZetherTransferSecondAuditor: {
+    fields: `ZetherMulti args,${AUDITOR_WORDS},bytes32 secondAuditorUA,bytes32 payId,uint8 recordMode,bytes proof`,
+    on: ZETHER,
+    entry: "ConfidentialTransferSecondAuditor",
+    args: zetherSecondPayOp("ZetherMulti", "ZetherSecondAuditorArgs"),
+  },
+  UAZetherPayWithTaxSecondAuditor: {
+    fields: `ZetherTaxPay args,${AUDITOR_WORDS},bytes32 secondAuditorUA,bytes proof`,
+    on: ZETHER,
+    entry: "ConfidentialPayWithTaxSecondAuditor",
+    args: zetherSecondPayOp("ZetherTaxPay", "ZetherTaxSecondAuditorArgs"),
   },
   UARollOverSigned: {
     fields: "bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock",

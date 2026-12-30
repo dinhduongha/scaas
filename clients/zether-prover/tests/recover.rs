@@ -371,6 +371,21 @@ fn a_relayed_build_names_its_signer_kind() {
     ok("proveTransferMulti", &req);
     req["uaSignerGas"] = json!(2_000_000);
     assert!(err("proveTransferMulti", &req).contains("EIP-7825"));
+    // the cap is the chain's: `txGasCap`, null on a chain without one, 2^24 where the caller names none
+    for (cap, fits) in [
+        (json!(1u64 << 24), false),
+        (json!("16777216"), false),
+        (json!(1u64 << 25), true),
+        (Value::Null, true),
+    ] {
+        req["txGasCap"] = cap;
+        if fits {
+            ok("proveTransferMulti", &req);
+        } else {
+            assert!(err("proveTransferMulti", &req).contains("gas cap 16777216"));
+        }
+    }
+    req.as_object_mut().unwrap().remove("txGasCap");
     req["uaSigner"] = json!("ecdsa");
     assert!(err("proveTransferMulti", &req).contains("not both"));
     req.as_object_mut().unwrap().remove("uaSignerGas");

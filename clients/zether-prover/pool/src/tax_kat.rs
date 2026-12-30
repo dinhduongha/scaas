@@ -123,7 +123,7 @@ pub fn reference() -> PayRef {
 type Pair<'a> = &'a dyn Fn(u8) -> Result<(ProvingKey, VerifyingKey), String>;
 
 /// `aud2_tax_proofs.json`: the taxed payout with a second auditor (SAU-0014) under circuits 9 and 12, with and without the state's
-/// copies and the fee leg; its key is account 8's.
+/// copies and the fee leg, and last a fee rate (d), whose range list is a 128-bit one; its key is account 8's.
 pub fn second_proofs(pair: Pair) -> Result<Value, String> {
     proofs_of(pair, true)
 }
@@ -156,15 +156,13 @@ fn proofs_of(pair: Pair, second: bool) -> Result<Value, String> {
     });
     let m = reference();
     let mut rows = vec![];
-    // with a second auditor the exact tax alone, with and without the fee leg: its part does not read the terms
-    let (taxes, fees) = if second {
-        (&taxes[..1], &fees[..2])
-    } else {
-        (&taxes[..], &fees[..])
-    };
     for (i, &(tax, (lo, floor, hi, cap), t)) in taxes.iter().enumerate() {
         for (j, &(fee, words, amount)) in fees.iter().enumerate() {
             for copies in [false, true] {
+                // with a second auditor the exact tax alone, and of the fee rate one row: its part does not read the terms
+                if second && (i > 0 || (j == 2 && copies)) {
+                    continue;
+                }
                 let n = rows.len();
                 let (id, (pk, vk)) = &keys[(i + j + usize::from(copies)) % 2];
                 let (fee_rate_lo, fee_floor) = words.unwrap_or((0, 0));

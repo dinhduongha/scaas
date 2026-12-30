@@ -136,7 +136,7 @@ once:
   the generic verifier compute a form's need first (`pqzl::relation_arena`, from its length): over the arena, `prove` gives
   `ProveError::PqzlArena`, which names the backend that proves it, and `verify_generic` a node fault, before anything is
   allocated; where only the keys and tables kept from other relations are in the way, the core starts again. Today that is one form at one set: `aud2m81` (op 18, `M` = 8 with an
-  auditor and a second one, eight groups) at n2048-kmax1024, computed 3,921 MB. The specialised verifier keeps the form
+  auditor and a second one, eight groups) at n2048-kmax1024, computed 4,117 MB (5 % over the fit). The specialised verifier keeps the form
   (peak 79 MB) and the Rust backend, the default, proves it (`tests/arena_refusal.rs`).
 - wasm32 has one 512 MiB arena for both. There, `prove` refuses PQZL multi-recipient transfers above the set's
   `[pqzl_c] wasm_max_legs` (`ProveError::Statement(Reject::Legs)`); larger M is for native clients. Measured: at

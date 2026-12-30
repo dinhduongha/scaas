@@ -28,8 +28,8 @@ use zether_prover::schnorr::{
 use zether_prover::tax_fixtures::{fr, key};
 use zether_prover::transcript::{hash_to_scalar, Transcript};
 use zether_prover::zether::{
-    derive_t, max_recipients, memo_len, prove_transfer_multi, verify_transfer_multi, Binding,
-    MultiTransferProof, MultiTransferStatement, TransferMode,
+    derive_t, memo_len, prove_transfer_multi, verify_transfer_multi, Binding, MultiTransferProof,
+    MultiTransferStatement, TransferMode, MAX_RECIPIENTS,
 };
 use zether_prover::ZError;
 
@@ -56,7 +56,7 @@ fn aud2_roundtrip() {
     let base = generator::<C>();
     for mode in MODES {
         for auditor in [true, false] {
-            for m in [1, 2, max_recipients_aud2(mode, auditor)] {
+            for m in [1, 2, MAX_RECIPIENTS] {
                 let values: Vec<u64> = (0..m as u64).map(|j| 100 * j).collect();
                 let p = payment(mode, auditor, &values);
                 let (st, pr, w) = prove_transfer_second(&g, &key(0), &p, &mut rng(7)).unwrap();
@@ -161,12 +161,12 @@ fn aud2_statement_and_transcript_order() {
     }
 }
 
-/// The built form's op tag, its id and a longer statement: the decoder alone refuses each, by name.
+/// The built form's op tag, its id, a longer statement and a fee of another name mod r: the decoder alone refuses each, by name.
 #[test]
 fn aud2_domain_negatives_alone() {
     let g = Gens::<C>::new();
     let cases = domain_cases(&g);
-    assert_eq!(cases.len(), 6);
+    assert_eq!(cases.len(), 8);
     for c in cases {
         assert!(c.alone, "{}: a line fails", c.id);
         let r = SecondTransferStatement::<C>::decode(&c.statement);
@@ -243,9 +243,9 @@ fn aud2_negatives_alone() {
     let cases = transfer_cases(&g);
     for c in &cases {
         only(&g, c).unwrap();
-        // drawn as its control is: but for another Y_c, which the salt covers, the row differs by its change alone
+        // drawn as its control is: but for another auditor's key, which the salt covers, the row differs by its change alone
         let of = &controls[usize::from(c.auditor)].0;
-        if c.statement.y_c == of.y_c {
+        if (c.statement.y_c, c.statement.multi.y_a) == (of.y_c, of.multi.y_a) {
             let salts = [&c.statement, of].map(|s| s.multi.header.salt);
             assert_eq!(
                 salts[0], salts[1],
@@ -257,9 +257,10 @@ fn aud2_negatives_alone() {
     let has = |by| cases.iter().any(|c| c.by == by && !c.auditor);
     for j in 0..2 {
         assert!(has(By::Line("E6''", j)) && has(By::Line("E6'", j)));
-        assert!(has(By::OwnWeight(j)));
+        assert!(has(By::OwnWeight(j)) && has(By::Line("E7", j)));
         assert!(has(By::Line("auditor off but A_aud != O", j)));
     }
+    assert!(has(By::Line("E8", 0)));
     // a wrong D_aud_j without the state's copy: C reads no amount of its copy
     let c = cases
         .iter()
@@ -405,20 +406,81 @@ fn aud2_builder_refusals() {
             "DecoyFeeOutOfRange",
         ),
         (
-            payment(TransferMode::Bundle, true, &[1; 15]),
-            "more recipients",
+            payment(TransferMode::Bundle, true, &[1; MAX_RECIPIENTS + 1]),
+            "recipient count",
         ),
     ] {
         let got = refused(&g, &p);
         assert!(got.contains(why), "{got} is not {why}");
     }
-    // the table starts at the built one, in both columns
-    for mode in MODES {
-        for (a, relayed) in [(true, true), (true, false), (false, true), (false, false)] {
-            let m = max_recipients_aud2(mode, a);
-            assert_eq!(m, max_recipients::<C>(mode, a, relayed));
+}
+
+/// The cap on `M` is the chain's: at 2^24 (EIP-7825) each form's measured largest builds and one payee more is refused by
+/// name; a higher cap, and none, take what the contract takes, 16 in every form; the decoder and the verifier read no cap.
+#[test]
+fn aud2_the_chains_cap() {
+    let g = Gens::<C>::new();
+    let of = |mode, a, m: usize, cap| {
+        let mut p = payment(mode, a, &vec![1; m]);
+        p.tx_gas_cap = cap;
+        p
+    };
+    let over = |p: &SecondPayment<C>| match prove_transfer_second(&g, &key(0), p, &mut rng(1)) {
+        Err(ZError::GasCap { m, max_m, cap, .. }) => (m, max_m, cap),
+        r => panic!("not GasCap: {:?}", r.map(|_| ()).err()),
+    };
+    const EIP_7825: Option<u64> = Some(1 << 24);
+    for (mode, a, largest) in [
+        (TransferMode::Hash, true, 16),
+        (TransferMode::Hash, false, 16),
+        (TransferMode::Bundle, true, 13),
+        (TransferMode::Bundle, false, 14),
+    ] {
+        assert_eq!(max_recipients_aud2(mode, a, EIP_7825), largest);
+        assert_eq!(max_recipients_aud2(mode, a, Some(1 << 25)), MAX_RECIPIENTS);
+        assert_eq!(max_recipients_aud2(mode, a, None), MAX_RECIPIENTS);
+        assert_eq!(max_recipients_aud2(mode, a, Some(1_000_000)), 0);
+        prove(&g, &of(mode, a, largest, EIP_7825), 2);
+        if largest < MAX_RECIPIENTS {
+            let p = of(mode, a, largest + 1, EIP_7825);
+            assert_eq!(over(&p), (largest + 1, largest, 1 << 24));
+        }
+        for cap in [None, Some(1 << 25)] {
+            let (st, pr) = prove(&g, &of(mode, a, MAX_RECIPIENTS, cap), 3);
+            assert!(SecondTransferStatement::<C>::decode(&st.encode()).unwrap() == st);
+            verify_transfer_second(&g, &st, &pr).unwrap();
+            // one leg more, and the count alone refuses it
+            let mut long = st.clone();
+            long.multi.legs.push(st.multi.legs[0].clone());
+            long.c_aud2.push(st.c_aud2[0]);
+            assert!(SecondTransferStatement::<C>::decode(&long.encode()).is_err());
+            let e = long.validate().unwrap_err().to_string();
+            assert!(e.contains("recipient count"), "{e}");
         }
     }
+    // 1 % of the cap stays free: a cap equal to a row does not take it
+    let exact = Some(16_400_670);
+    assert_eq!(max_recipients_aud2(TransferMode::Bundle, false, exact), 13);
+    // the least cap whose 99 % holds that row, and one gas less
+    for (cap, m) in [(16_566_333, 14), (16_566_332, 13)] {
+        assert_eq!(
+            max_recipients_aud2(TransferMode::Bundle, false, Some(cap)),
+            m
+        );
+    }
+    // what the build adds to a row counts: the relayer's signer and a decoy fee's legs
+    let row = |more: u64| {
+        let mut p = of(TransferMode::Bundle, true, 13, EIP_7825);
+        p.signer_gas = more;
+        p
+    };
+    prove(&g, &row(0), 4);
+    assert_eq!(over(&row(1 << 24)), (13, 0, 1 << 24));
+    assert!(refused(&g, &row(u64::MAX)).contains("overflows"));
+    let mut p = of(TransferMode::Bundle, false, 14, EIP_7825);
+    p.recipients[13].1 = 0;
+    p.decoy_fee = 1;
+    assert_eq!(over(&p), (14, 12, 1 << 24));
 }
 
 /// Row 4: in one statement every `(key, randomness point)` pair of a ciphertext is there once, and every `D_aud_j` is a point,

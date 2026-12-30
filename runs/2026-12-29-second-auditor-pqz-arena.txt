@@ -3,6 +3,11 @@
 # reference verifier and its specialised verifier. A memory figure, no timing. need = 7600 m1^2 + 25000 m1 K + 16 MiB (native)
 # fitted to n2048-kmax1024 (M <= 8, A = 0 and below), n2560-kmax16384 and R_TXM16 (3,830 MiB, m1 = 690); n2304-kmax4096 and n2816-kmax65536 are checks
 # pqz-ffi's C arena: 3,192 MiB = 3,347,054,592 B (set.toml prove_arena_mib, unchanged)
+# 2026-12-30, review C-7 / A-6: pqz_prove_arena_bytes answers 1.05 x the computed need below (native; wasm32's figure as it was), so the
+# smallest ratio, 0.9870 (n2048-kmax1024 aud2t011), is 1.0364; the column stays the fit. No form more is refused: the largest that fits
+# pqz-ffi's arena, n2816-kmax65536 aud2m81, needs 2,833,020,556 B of 3,347,054,592; n2048-kmax1024 aud2m81 (4,116,632,956) was refused before.
+# 2026-12-30: ten rows of n2048-kmax1024 said "below the need (not measured alone)"; that was false. Measured now, three of op 19 are over the
+# fit (ratios 0.9870, 0.9885, 0.9993) and under the 1.05 x. A peak counts what the arena held before the prove (2,719,760 B there); the test's assertion does not
 set | form | m1 | measured peak B | computed need B | need / peak
 n2048-kmax1024 | aud2m10 | 153 | 304,231,664 | 317,085,616 | 1.0423
 n2048-kmax1024 | aud2m11 | 155 | 310,467,280 | 323,367,216 | 1.0416
@@ -12,16 +17,16 @@ n2048-kmax1024 | aud2m40 | 234 | 599,466,016 | 620,122,816 | 1.0345
 n2048-kmax1024 | aud2m41 | 374 | 1,325,130,320 | 1,379,034,816 | 1.0407
 n2048-kmax1024 | aud2m80 | 386 | 1,402,077,120 | 1,457,946,816 | 1.0398
 n2048-kmax1024 | aud2m81 | 666 | over 3 GiB (C prover: not run at this form) | 3,920,602,816 | -
-n2048-kmax1024 | aud2s0 | 219 | below the need (not measured alone) | 556,480,816 | -
-n2048-kmax1024 | aud2s1 | 221 | below the need (not measured alone) | 564,768,816 | -
-n2048-kmax1024 | aud2t000 | 174 | below the need (not measured alone) | 386,074,816 | -
-n2048-kmax1024 | aud2t001 | 244 | below the need (not measured alone) | 664,450,816 | -
-n2048-kmax1024 | aud2t010 | 252 | below the need (not measured alone) | 701,007,616 | -
-n2048-kmax1024 | aud2t011 | 258 | below the need (not measured alone) | 729,063,616 | -
-n2048-kmax1024 | aud2t100 | 240 | below the need (not measured alone) | 646,537,216 | -
-n2048-kmax1024 | aud2t101 | 244 | below the need (not measured alone) | 664,450,816 | -
-n2048-kmax1024 | aud2t110 | 318 | below the need (not measured alone) | 1,039,719,616 | -
-n2048-kmax1024 | aud2t111 | 324 | below the need (not measured alone) | 1,073,794,816 | -
+n2048-kmax1024 | aud2s0 | 219 | 537,399,696 | 556,480,816 | 1.0355
+n2048-kmax1024 | aud2s1 | 221 | 545,378,576 | 564,768,816 | 1.0356
+n2048-kmax1024 | aud2t000 | 174 | 386,332,064 | 386,074,816 | 0.9993
+n2048-kmax1024 | aud2t001 | 244 | 658,114,608 | 664,450,816 | 1.0096
+n2048-kmax1024 | aud2t010 | 252 | 709,147,984 | 701,007,616 | 0.9885
+n2048-kmax1024 | aud2t011 | 258 | 738,630,464 | 729,063,616 | 0.9870
+n2048-kmax1024 | aud2t100 | 240 | 639,780,032 | 646,537,216 | 1.0106
+n2048-kmax1024 | aud2t101 | 244 | 658,114,608 | 664,450,816 | 1.0096
+n2048-kmax1024 | aud2t110 | 318 | 1,035,750,272 | 1,039,719,616 | 1.0038
+n2048-kmax1024 | aud2t111 | 324 | 1,070,430,672 | 1,073,794,816 | 1.0031
 n2304-kmax4096 | aud2m10 | 170 | 371,585,680 | 389,417,216 | 1.0480
 n2304-kmax4096 | aud2m11 | 172 | 378,449,408 | 396,415,616 | 1.0475
 n2304-kmax4096 | aud2m20 | 175 | 388,884,128 | 407,027,216 | 1.0467

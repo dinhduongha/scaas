@@ -679,6 +679,10 @@ run on that tree is the gate.
 - **Record:** copy the `summary` job's table (rows `step | commit | rc | time | parts`) and the run URL into
   `runs/<date>-pqz-gate-<sets>-summary.txt` (for example `runs/2026-11-27-pqz-gate-n2304-summary.txt`, kept in the same
   form), with the gate's tree id and its verdict per set.
+- **The local fallback's memory:** the steps `fnv`, `ct` and `diff` hold the second auditor's largest form (`aud2m81`) in the C
+  core: about 3.9 GB at `n2048-kmax1024` and 1.9 GB at `n2304-kmax4096`, more for the part of `ct` under valgrind (not measured). The
+  default cap of `scripts/capped`, 3 GB, does not hold them: `CAPPED_MEM=6G PQZ_SET=<set> scripts/capped pqz-core/gate.sh`, with no
+  other heavy job on the machine.
 
 <details>
 <summary><b>PQZL core (C)</b> — builds, bench, KAT, fix checks, keys</summary>

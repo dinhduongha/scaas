@@ -687,24 +687,33 @@ fn multi_of(s: crate::opening::Split) -> pqzl::EncMulti {
 }
 
 /// C's disclosure of its own copies (SAU-0050, op 5 under the second auditor's id, kind word `3 + 256·w`): the first and the last
-/// window of a group, of the eight-leg payment without the state's auditor. (the leg of that payment, the case)
-pub fn aud2_disclose_cases() -> Option<Vec<(usize, Case)>> {
+/// window of a group, of the eight-leg payment without the state's auditor; the last leg of four with that auditor; the payee's of a
+/// taxed payment with the fee leg and that auditor. (the payment's form, its leg, the case)
+pub fn aud2_disclose_cases() -> Option<Vec<(&'static aud2::Aud2Form, usize, Case)>> {
     let form = Form::DiscloseAuditor2;
     let kc = pqzl::keygen(&AUD2_SEED)?;
-    let at =
-        |f: &aud2::Aud2Form| (f.op, f.place.len(), f.aud) == (aud2::OP_TRANSFER_AUD2, 8, false);
-    let c = aud2_case(aud2::AUD2_FORMS.iter().position(at)?)?;
-    let s = aud2::parse_aud2(c.form.op, &c.stmt).ok()?;
-    [0, crate::stmt::S_AUD - 1]
-        .into_iter()
-        .map(|j| {
-            let kind = 3 + 256 * c.form.place[j].1 as u64;
-            let mut stmt = disc(form, &aud2::PQZL_AUD2_ID, kind, pk(&kc), s.u(j), s.v_c(j)?)?;
-            stmt[32 * DW_AMOUNT..][..32].copy_from_slice(&u64_word(AUD2_AMOUNTS[j]));
-            let wit = wit_key(&kc);
-            Some((j, Case { form, stmt, wit }))
-        })
-        .collect()
+    [
+        ("aud2m80", 0, AUD2_AMOUNTS[0]),
+        (
+            "aud2m80",
+            crate::stmt::S_AUD - 1,
+            AUD2_AMOUNTS[crate::stmt::S_AUD - 1],
+        ),
+        ("aud2m41", 3, AUD2_AMOUNTS[3]),
+        ("aud2t011", 0, TAX_AMOUNTS[0]),
+    ]
+    .into_iter()
+    .map(|(of, j, amount)| {
+        let i = aud2::AUD2_FORMS.iter().position(|f| f.name == of)?;
+        let (of, c) = (&aud2::AUD2_FORMS[i], aud2_case(i)?);
+        let s = aud2::parse_aud2(of.op, &c.stmt).ok()?;
+        let kind = 3 + 256 * of.place[j].1 as u64;
+        let mut stmt = disc(form, &aud2::PQZL_AUD2_ID, kind, pk(&kc), s.u(j), s.v_c(j)?)?;
+        stmt[32 * DW_AMOUNT..][..32].copy_from_slice(&u64_word(amount));
+        let wit = wit_key(&kc);
+        Some((of, j, Case { form, stmt, wit }))
+    })
+    .collect()
 }
 
 /// The four forms of a tax id (`split`: `PQZL_TAX_SPLIT_ID`), `(F, A)` ascending.

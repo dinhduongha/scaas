@@ -10,14 +10,15 @@
 //! Built for the tokens whose keys the registry checks (`PRECOMPILE`). A token of the off-chain verifier takes the payer's
 //! scoped key, which this SDK holds nowhere yet: `PqzOpeningUnsupported`, nothing proven. UNAUDITED.
 use super::pqz::{holder, read};
+use super::tax_offer::salt32;
 use super::tax_read::{build_read, reference_name, Ask, Record, Slot};
 use crate::op::follow;
 use crate::op::{
     dec, evm, field, hex, state, unhex, Draft, KeyRef, Op, OpState, Prepared, ReviewField, Source,
 };
-use crate::tax::invoice::{fields, invoice_offer, invoice_payment};
+use crate::tax::invoice::{fields, invoice_payment};
 use crate::tax::invoice::{
-    InvoiceChoice, InvoiceOffer, InvoicePayment, InvoiceToken, IssuedInvoice,
+    CheckedInvoice, InvoiceChoice, InvoiceOffer, InvoicePayment, InvoiceToken, IssuedInvoice,
 };
 use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
@@ -180,12 +181,6 @@ pub(super) fn num(s: &str) -> Result<u64, SdkError> {
     s.parse().map_err(|_| SdkError::Argument)
 }
 
-fn salt32() -> Result<W, SdkError> {
-    let mut b = [0u8; 32];
-    getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;
-    Ok(b)
-}
-
 /// `PayIdPaid`, naming all of `paid`, unless the person was shown each of them.
 pub(super) fn told_of(paid: &[String], shown: &[String]) -> Result<(), SdkError> {
     match paid.iter().all(|op| shown.contains(op)) {
@@ -227,9 +222,23 @@ pub(super) fn changed(row: &state::Row) -> bool {
 }
 
 impl super::Confidential {
+    /// The invoice `invoice` of `chain` as `buyer` takes it, checked here and never the sender's word: its chain, what its signature
+    /// says, its fields, its expiry, its payer. Asks nothing. `QrSignatureInvalid`: a signature that is wrong or not the
+    /// payee's; `QrTokenNotAllowed`: another chain's; `QrMalformed`, `QrExpired`, `QrPayerMismatch`.
+    pub async fn pqz_tax_invoice_check(
+        &self,
+        chain: String,
+        buyer: String,
+        invoice: IssuedInvoice,
+    ) -> Result<CheckedInvoice, SdkError> {
+        super::tax_offer::check(&self.sdk, &chain, &buyer, &invoice)
+    }
+
     /// What a seller's invoice offers a buyer on its token now: the classes it can be paid in, whether an untaxed payment is a
-    /// choice, the price and whether it may be edited. Nothing is chosen. The invoice's refusals; `TokenUncatalogued`; the
-    /// pool's codes.
+    /// choice, the price and whether it may be edited. Nothing is chosen. It reads the token's terms, and tells a node
+    /// that this address did: ask for it when the person goes on to pay, after [`Self::pqz_tax_invoice_check`] and the token
+    /// were shown, since a payee who names a token in one invoice alone learns from that read that the invoice was
+    /// opened and its signature good. The check's refusals, nothing read; `TokenUncatalogued`: no token with tax classes; the pool's codes.
     pub async fn pqz_invoice_offer(
         &self,
         chain: String,
@@ -239,31 +248,8 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let (chain_profile, chain_id, pool) = evm(&sdk, &chain)?;
-                let checked = invoice.checked(chain_id)?;
-                let invoice = &checked.invoice;
-                let to = crate::op::addr20(&invoice.token.to_ascii_lowercase())?;
-                let (p, to) = (&pool, alloy::primitives::Address::from(to));
-                let (classes, scale) = crate::line::read_one(
-                    p,
-                    scaas_rpc::pool::BlockChoice::Latest,
-                    scaas_rpc::Purpose::Plain,
-                    |at| async move {
-                        let c = crate::tax::terms::classes(p, &at, to).await?;
-                        let s =
-                            crate::line::view_at(p, &at, to, crate::tax::terms::shieldScaleCall {});
-                        Ok((c, s.await?))
-                    },
-                )
-                .await?;
-                let token = InvoiceToken {
-                    chain_uid: chain_profile.chain_uid.clone(),
-                    token: invoice.token.clone(),
-                    buyer,
-                    classes,
-                    shield_scale: scale.to_string(),
-                };
-                invoice_offer(&checked, &token, sdk.now())
+                let kinds = &super::pqz_received::TAX_KINDS;
+                super::tax_offer::offer(&sdk, &chain, buyer, &invoice, kinds).await
             })
             .await
     }

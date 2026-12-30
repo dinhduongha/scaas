@@ -943,6 +943,31 @@ def main():
         "is over max_input",
     )
     case(
+        "aud2: a form whose proof is over its id's limit: refused",
+        lambda t: edit(t, toml(g.N2048), "pqzl_aud2_max_proof = 147456", "pqzl_aud2_max_proof = 131072"),
+        lambda t: inline(t, f"print(g.bind({g.N2048!r}))"),
+        0,
+        r'^\["[^"]* pqz_aud2m81_params.h proof 140460: [^"]* over its id.s limit 131072 B"\]$',
+    )
+    case(
+        "aud2: a built form whose proof is over the built limit: refused, and the bench form of 16 legs never",
+        nothing,
+        lambda t: inline(t, f"g.MAX_PROOF_PQZL = 95_000\nprint(g.bind('n2816-kmax65536'))"),
+        0,
+        r'^\["[^"]* pqz_tax110_params.h proof 98512: [^"]*", "[^"]* pqz_tax111_params.h proof 99648: [^"]*"\]$',
+    )
+    case(
+        "aud2: one leg a group with both auditors where a group holds three legs: the contract's constant follows the forms",
+        lambda t: edit(t, toml("n2304-kmax4096"), "s_aud2 = 2", "s_aud2 = 1"),
+        lambda t: inline(
+            t,
+            "s = 'n2304-kmax4096'\ntwo = [f for f in g.aud2_forms(s) if f['op'] == 19 and f['place'][1] == (1, 0)]\n"
+            "print(len(two), g.re.search(r'TAX_AUD2_TWO_GROUPS = (\\w+);', g.sol_text(s))[1])",
+        ),
+        0,
+        "^0 false$",
+    )
+    case(
         "aud2: a form's e-s1.txt result line missing: refused",
         lambda t: edit(
             t, f"pqz-core/params/sets/{S}/e-s1.txt", "=> /set/aud2t101_params.sage", "-- /set/aud2t101_params.sage"

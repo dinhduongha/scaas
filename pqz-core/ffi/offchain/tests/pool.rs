@@ -171,7 +171,7 @@ fn same_answers_as_precompile() {
     );
 }
 
-/// PQP-0119's stored cheat proofs (the design set's 101, and the second auditor's 19) framed: both entries answer an ordinary refusal (final review
+/// PQP-0119's stored cheat proofs (the design set's 101, and the second auditor's 22) framed: both entries answer an ordinary refusal (final review
 /// B-6; pqz-ffi's tests/pool_vectors.rs gives them to the pool verify below the frame)
 #[test]
 fn cheats_refused_by_both_entries() {
@@ -190,7 +190,7 @@ fn cheats_refused_by_both_entries() {
         assert_eq!(precompile(&x), Ok([0; 32]), "{}", r["name"]);
         assert_eq!(verify_offchain(&x), Ok(false), "{}", r["name"]);
     }
-    assert_eq!(rows.map(Vec::len), [101, 19], "the cheat rows");
+    assert_eq!(rows.map(Vec::len), [101, 22], "the cheat rows");
 }
 
 /// op 15 (owner 2026-12-08: the self-test moved from op 13): `pool_selftest_digest()` is the native word for

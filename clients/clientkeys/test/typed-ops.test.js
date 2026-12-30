@@ -19,7 +19,7 @@ import * as reg from "../src/regulated.js";
 import { creationInitArgs, instanceInitCall } from "../src/factory.js";
 
 const {
-  TYPED_OPS,
+  TYPED_OPS, // the second auditor's two included
   hashTypedData,
   hashStruct,
   checkOp,
@@ -29,7 +29,13 @@ const {
   checkCancel,
   encodeType,
 } = evm;
-const V = JSON.parse(readFileSync(new URL("../../../smartcontracts/vectors/typed/typed_ops.json", import.meta.url)));
+const vectors = (f) => JSON.parse(readFileSync(new URL(`../../../smartcontracts/vectors/typed/${f}`, import.meta.url)));
+const V = vectors("typed_ops.json");
+// SAU-0030: the second auditor's rows are a file of their own (typed_ops.json as it was); every test below reads both
+const V2 = vectors("typed_ops_second_auditor.json");
+assert.deepEqual([V2.key, V2.context], [V.key, V.context]);
+assert.deepEqual(Object.keys(V2.ops), ["UAZetherTransferSecondAuditor", "UAZetherPayWithTaxSecondAuditor"]);
+V.ops = { ...V.ops, ...V2.ops };
 const builders = { ...evm.OP_BUILDERS, ...evm, ...zether };
 const sel = (sig) => hex(keccak_256(utf8ToBytes(sig)).subarray(0, 4));
 const ZERO = "0x" + "00".repeat(20);
@@ -109,6 +115,9 @@ const PLAN = {
   UAPayUnderMandate: "0xadbc54026c0db2f3af4387e08d6db8d717cb74af436468a089f09d377d6f0119",
   UADelegateRevoke: "0x774892773810b24a4c22164980cf38c17d181e11c99acc17c7229238a11035e0",
   UAExecute: "0x0d4d513cf9b5169c6422cb757a9af6c10be34ccd883caa3a1d18d165cf9ea413",
+  // SAU-0030: the second auditor's two; `cast keccak` of the type strings of ZetherSecondAuditorLib and ZetherSecondAuditorTaxLib
+  UAZetherTransferSecondAuditor: "0xa15d2da4c57b2f1ed86e438d4a78b74b04512e4958633ea84be7c52a6a650110",
+  UAZetherPayWithTaxSecondAuditor: "0x6fe456b3d9445591a0625e40e6eab7b620854fa6a1e7ffc731e9ef476de6690e",
   // pay-meta-tax T41: `UARelayFee` with batch, nonce (T38, RelayFeeRouter.t.sol's pin); `UAPayWithTax` (paytax.json, forge-written)
   UAPayWithTax: "0x4a5f25751af8f3abdc633328e8e9871ea0ebeb4084608bb83ae8140803a21857",
 };
@@ -302,8 +311,9 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // the three-key model (CTR-PQZ-0041): the PQZ kinds' `mtxRollOverSigned` carries the holder's own signature and is relayed on
   // the generic paths only; its row is the raw `PqzRollOver`, no envelope row
   const generic = (contract) => (/Pqz/.test(contract) ? 1 : 0);
-  // ZTX-0020: `mtxConfidentialPayWithTax` signs in the Zether domain and lives on the regulated kinds 10 and 11 only
-  const regulated = (contract) => (/Zether/.test(contract) ? 1 : 0);
+  // ZTX-0020, SAU-0030: `mtxConfidentialPayWithTax` and `mtxConfidentialPayWithTaxSecondAuditor` sign in the Zether domain and live on
+  // the regulated kinds 10 and 11 only
+  const regulated = (contract) => (/Zether/.test(contract) ? 2 : 0);
   for (const [contract, addressN] of Object.entries(ADDRESS_ENTRIES)) {
     assert.equal(
       count(contract, false) + count(contract, true) + generic(contract) - regulated(contract),
@@ -338,8 +348,9 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // pqz-tax C9, C10 (PTX-0030, PTX-0032): + `PqzTaxAuth`, `UAPqzPayWithTax`: 132, 114
   // CTR-GOV-0038: + the router's `UASetRoleHolderLevel`: 133, 115
   // ABS-0003 to ABS-0006: + the router's seven ops of the auditor list and the raw `AuditorListConsent`: 141, 122
-  assert.equal(Object.keys(TYPED_OPS).length, 141);
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 122);
+  // SAU-0030: + the second auditor's `UAZetherTransferSecondAuditor`, `UAZetherPayWithTaxSecondAuditor`: 143, 124
+  assert.equal(Object.keys(TYPED_OPS).length, 143);
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 124);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
     if (o.ua) assert.equal(o.fields[0].type, "bytes32", o.primary);
@@ -875,7 +886,12 @@ test("the `unbound` rows: a non-zero unbound relayer and feeRecipient are sent a
       assert.equal(hex(hashTypedData(td)), d.digest, `${name}: signed as 0`);
     }
   }
-  assert.deepEqual(seen.sort(), ["UASetRoleHolderLevel gov_router", "UAZetherPayWithTax zether"]);
+  assert.deepEqual(seen.sort(), [
+    "UASetRoleHolderLevel gov_router",
+    "UAZetherPayWithTax zether",
+    "UAZetherPayWithTaxSecondAuditor zether",
+    "UAZetherTransferSecondAuditor zether",
+  ]);
 });
 
 // CTR-GOV-0038: the role-holder level: the level and the word are signed.
@@ -1231,12 +1247,17 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   assert.equal(V.ops.UAZetherPayWithTax.message.mode, 0);
   // pqz-tax C10 (PTX-0030): the taxed payment's relayed form too
   assert.equal(V.ops.UAPqzPayWithTax.message.mode, 0);
+  // SAU-0030: the second auditor's two too (mode 0)
+  assert.deepEqual(
+    Object.values(V2.ops).map((x) => x.message.mode),
+    [0, 0],
+  );
   assert.equal(
     relayerOpen,
-    open3h + 12,
+    open3h + 14,
     "UASetRoleHolderLevel (CTR-GOV-38), the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee, the two cap " +
-      "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden, UAZetherPayWithTax, UAPqzPayWithTax and " +
-      "UAEnableAuditor leave the relayer open",
+      "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden, UAZetherPayWithTax, UAPqzPayWithTax, the second auditor's two " +
+      "payments (SAU-0030) and UAEnableAuditor leave the relayer open",
   );
 });
 

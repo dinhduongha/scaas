@@ -268,7 +268,8 @@ pub(super) fn note_out_tax<X: Val>(
                 let pk: Vec<Poly> = pk.iter().map(|p| xinv(p, 16 * win)).collect();
                 enc_leg(b, &pk, &polys_of(va)[0], &rv, e2a, &dj);
             }
-            if let (Some(c), Some(e2c)) = (c, &o.e2_c) {
+            if let Some(c) = c.filter(|_| j == 0) {
+                let e2c = o.e2_c.as_ref().expect("the second auditor's e2");
                 enc_leg(b, &polys_of(&c.pk_c), &polys_of(&c.v_c)[0], &rv, e2c, &dj);
             }
             d.push(dj);

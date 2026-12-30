@@ -1681,7 +1681,10 @@ aud2_rel (uint8_t op, const uint8_t *stmt, size_t stmt_len)
   uint64_t m, a;
   if (stmt == NULL || stmt_len < PQZ_HEADER_BYTES + PQZ_TAX_BLOCK_BYTES)
     return NULL;
-  const int S = aud2_split (stmt), okm = rd_word64 (&m, stmt + PQZ_HDR_LEGS);
+  const int S = aud2_split (stmt);
+  if (S < 0) /* the id before anything else is read (SAU-0025), as rel.rs */
+    return NULL;
+  const int okm = rd_word64 (&m, stmt + PQZ_HDR_LEGS);
   unsigned F = 0;
   for (unsigned j = 64; taxed && j < 96; j++)
     F |= stmt[PQZ_HEADER_BYTES + j];
@@ -1692,7 +1695,7 @@ aud2_rel (uint8_t op, const uint8_t *stmt, size_t stmt_len)
     m = 1;
   else if (!okm)
     return NULL;
-  if (S < 0 || !rd_word64 (&a, stmt + PQZ_HDR_AUDITOR_ON))
+  if (!rd_word64 (&a, stmt + PQZ_HDR_AUDITOR_ON))
     return NULL;
   for (unsigned t = 0; t < NAUD2; t++)
     if (AUD2[t].op == op && AUD2_F[t].S == S && AUD2_F[t].F == F && AUD2[t].legs == m && AUD2[t].aud == a)
@@ -1798,9 +1801,11 @@ witness (txst_t *T, const rel_t *R, const uint8_t *wit, size_t wit_len, polyvec_
 }
 
 /* The quadratic systems LaZer holds have about (2 m1)^2 / 2 polynomials each, of which a part grows with the lines of A
-   (K a block): a m1^2 + b m1 K + c, fitted from above to the peaks of every form of ops 18 and 19 at n2048-kmax1024 and
-   n2560-kmax16384 and of R_TXM16 (runs/2026-12-29-second-auditor-pqz-arena.txt); tests/aud2.rs holds every prove of the C
-   core to it. wasm32's structures are smaller: 0.77 of the native peak for R_TXM M = 2 at three sets. */
+   (K a block): a m1^2 + b m1 K + c, fitted to the peaks of op 18 at n2048-kmax1024, of ops 18 and 19 at n2560-kmax16384 and
+   of R_TXM16 (runs/2026-12-29-second-auditor-pqz-arena.txt), and 5 % over it: the fit alone is 1.3 % under the peak of
+   n2048-kmax1024's aud2t011, with the 5 % it is 3.6 % over it, and too small an arena stops the process. tests/aud2.rs holds every prove of the C
+   core to it. wasm32's structures are smaller: 0.77 of the native peak for R_TXM M = 2 at three sets, so 0.8 of the fit without the
+   5 % has its margin, and with them its 512 MiB would refuse forms that fit. */
 uint64_t
 pqz_prove_arena_bytes (uint8_t op, const uint8_t *stmt, size_t stmt_len)
 {
@@ -1808,7 +1813,7 @@ pqz_prove_arena_bytes (uint8_t op, const uint8_t *stmt, size_t stmt_len)
   if (R == NULL)
     return 0;
   const uint64_t m1 = R->P->tbox->m1, b = 7600 * m1 * m1 + 25000 * m1 * K + ((uint64_t)16 << 20);
-  return sizeof (void *) == 4 ? b / 5 * 4 : b;
+  return sizeof (void *) == 4 ? b / 5 * 4 : b + b / 20;
 }
 
 int

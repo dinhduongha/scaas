@@ -12,7 +12,9 @@ at a time, at most 256 frames and 128 files per import. Unknown or missing field
 trailing bytes are refused. A payload above a QR bound has no QR or `.scaasqr` form. Only a `signed-op` can
 fall back to the hand-off blob's JSON file within the import bounds.
 One fuzz target covers every decode path.
-**Status.** SPECIFIED, nothing built. UNAUDITED.
+**Status.** BUILT, UNAUDITED, for one kind: the format core's `pay-request` (`clients/scaas-qr`, its vectors `smartcontracts/vectors/qr/`,
+CI job `scaas-qr`) and its fuzz target; the
+image bounds SPECIFIED.
 **Why.** A QR or an image file is attacker-chosen input; a stack overflow or an unbounded allocation in a scanner aborts the app.
 **Cost if wrong.** A crafted QR or image that crashes or exhausts the scanning device; a writer and a reader that disagree on
 what a file may hold.

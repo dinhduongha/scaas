@@ -241,8 +241,9 @@ impl<T: Wipe> core::ops::DerefMut for Wiped<T> {
 /// built lazily at first use. No globals and no interior mutability: every call takes `&mut self`, so a `Ctx` per
 /// thread needs no lock, and one `Ctx` moves between threads (`Send`) behind whatever hands out the `&mut`. A call
 /// that fails (also on allocation failure) leaves the caches usable: the next call rebuilds what is missing.
-/// With feature `sv` a `Ctx` is about 41 KB inline (the specialised verifier's fixed tables): keep it in a `Box`, a
-/// static or a thread-local rather than on a small stack or moved by value.
+/// With feature `sv` a `Ctx` is up to 122 KB inline (the specialised verifier's fixed tables of the 42 relations: 121,560 B at
+/// n2048-kmax1024, 108,120 B at n2304-kmax4096; tests/threads.rs): keep it in a `Box`, a static or a thread-local rather than on
+/// a small stack or moved by value. The wasm32 stacks (8 MiB in pqz-ffi, 1 MiB in the bench) hold it.
 pub struct Ctx {
     /// A (K x K, NTT form), expanded at the first relation call
     a: Option<arith::polymat::PolyMat>,

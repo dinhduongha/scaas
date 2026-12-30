@@ -21,10 +21,11 @@ LIB = f"{PC}/stmt/src/lib.rs"
 REL, SV = f"{PC}/pqzl/rust/src/rel.rs", f"{PC}/pqzl/rust/src/sv.rs"
 CREL, CSV = f"{PC}/pqzl/src/pqz_rel.c", f"{PC}/pqzl/src/pqz_sv.c"
 PREL, PTAX = f"{PC}/pqzh/ligero/src/pool/rel.rs", f"{PC}/pqzh/ligero/src/pool/tax.rs"
-PSTMT = f"{PC}/stmt/src/pool.rs"
+POOL = f"{PC}/stmt/src/pool.rs"
 FFI = f"{PC}/ffi/src"
+OPEN, TAX = f"{FFI}/opening.rs", f"{FFI}/tax.rs"
 GEN = f"{PC}/params/sets/gen_set.py"
-DIFF, CDIFF, CVER = "verify_fast != verify", "C prove != Rust prove", "C's verifiers != verify"
+DIFF, CDIFF, CVER = "verify_fast != verify", "C prove != Rust prove", "C's verify_fast"
 RUN = "CARGO_INCREMENTAL=0 {up}scripts/capped cargo test -j2 --release --offline"
 
 
@@ -68,13 +69,61 @@ TASKS["P1"] = [
         "new-limit-for-a-built-id-codec",
         [(LIB, "        Some(MAX_PROOF_PQZL)\n", "        Some(aud2::MAX_PROOF_AUD2)\n")],
         stmt("aud2_built_ids_keep_their_proof_limit"),
-        "panicked",
+        "op 3",
     ),
     (
         "built-limit-for-a-new-id-codec",
         [(LIB, "        Some(aud2::MAX_PROOF_AUD2)\n", "        Some(MAX_PROOF_PQZL)\n")],
         stmt("aud2_built_ids_keep_their_proof_limit"),
-        "panicked",
+        "C's disclosure at its limit",
+    ),
+    (
+        "the-limit-of-op-5-from-the-op",
+        [
+            (
+                LIB,
+                "let max = max_proof(id).ok_or(Reject::ProofSystemId)?;",
+                "let max = max_proof(if op == 5 { &PQZL_ID } else { id }).ok_or(Reject::ProofSystemId)?;",
+            )
+        ],
+        stmt("aud2_built_ids_keep_their_proof_limit"),
+        "C's disclosure at its limit",
+    ),
+    (
+        "kind-3-under-the-built-id",
+        [
+            (
+                LIB,
+                "    if !forms(id).contains(&form) {",
+                "    if !forms(id).contains(&form) && !(*id == PQZL_ID && form == Form::DiscloseAuditor2) {",
+            )
+        ],
+        stmt("aud2_disclosure"),
+        "Some(ProofSystemId)",
+    ),
+    (
+        "a-taxed-body-without-legs-has-a-tag",
+        [(POOL, "                if g.is_empty()\n                    || ", "                if ")],
+        stmt("a_taxed_body_without_legs_has_no_tag"),
+        "Err(OpTag)",
+    ),
+    (
+        "a-proof-over-its-id-s-limit",
+        [(GEN, 'h["proof"] * 97 > top * 100', 'h["proof"] > 2 * top')],
+        f"python3 -I {PC}/params/sets/test_gen_set.py",
+        "BAD  aud2: a form whose proof is over its id's limit",
+    ),
+    (
+        "two-groups-from-s_aud2",
+        [
+            (
+                GEN,
+                'two = any(f["op"] == 19 and f["place"][1] == (1, 0) for f in aud2_forms(name))',
+                "two = s_aud2(name) == 1",
+            )
+        ],
+        f"python3 -I {PC}/params/sets/test_gen_set.py",
+        "BAD  aud2: one leg a group with both auditors",
     ),
     (
         "new-limit-for-a-built-id-rust",
@@ -99,7 +148,7 @@ TASKS["P1"] = [
             )
         ],
         stmt("aud2_ids_serve_only_theirs", N2048),
-        "aud2t",
+        "aud2s0",
     ),
     (
         "a-new-form-under-a-built-id",
@@ -151,14 +200,14 @@ def window0(cond, ccond):
     )
 
 
-def four(name, edits, test, gen_text, at="n2304-kmax4096"):
+def four(name, edits, test, gen_text, at="n2304-kmax4096", c_text=CDIFF):
     g, s, c, v = edits
     return many(
         name,
         [
             ("gen", g, pl(test, "gen", at), gen_text),
             ("sv", s, pl(test, "sv", at), DIFF),
-            ("c", c, pl(test, "c", at), CDIFF),
+            ("c", c, pl(test, "c", at), c_text),
             ("csv", v, pl(test, "c", at), CVER),
         ],
     )
@@ -221,9 +270,7 @@ _GROUPS = (
         (CSV, "(a2 != NULL ? (a2->win >> 4 * (j)) & 15", "(a2 != NULL && S->tax ? (a2->win >> 4 * (j)) & 15"),
     ],
 )
-_ARENA = cargo(
-    "ffi", f"--no-default-features --features pqzl-c,set-{N2048},prove,test-hooks --test arena_refusal"
-)
+_ARENA = cargo("ffi", f"--no-default-features --features pqzl-c,set-{N2048},prove,test-hooks --test arena_refusal")
 _C_RS = "pqz-core/ffi/src/pqzl/c.rs"
 TASKS["P1"] += [
     (
@@ -248,28 +295,36 @@ TASKS["P1"] += [
 
 TASKS["P2"] = (
     four("c-copies-at-window-0", window0("j > 0", "j > 0"), FORMS, "aud2m2")
-    + four("c-row-untied", _UNTIED, COPY, "another amount")
+    + four("c-row-untied", _UNTIED, COPY, "another amount", c_text="C's verify")
     + four("groups-of-S_AUD", _GROUPS, FORMS, "aud2m4")
     + [
         (
-            "equal-key-guard-without-c",
+            # one of the two alone changes nothing: every key has a ciphertext at window 0 of a group C has one in
+            "equal-keys-with-c-refused-by-neither-guard-nor-core",
             [
                 (
                     f"{FFI}/pqzl.rs",
                     "        .chain(pk_a)\n        .chain(pk_c)\n        .collect();",
                     "        .chain(pk_a)\n        .collect();",
-                )
+                ),
+                (
+                    f"{PC}/pqzl/rust/src/keys.rs",
+                    "w(j) == w(k) && pks[j] == pks[k]",
+                    "w(j) == w(k) && k < j && pks[j] == pks[k]",
+                ),
             ],
             ffi("multi_equal_keys"),
             "C is",
         ),
+        # C against the sender: the only comparison of the guard the cores do not make too. The leg is one Enc at window 0, where they
+        # refuse equal keys (pqzl/rust/src/keys.rs enc_seed, pqzl/src/pqz_keys.c), so C against the payee or the auditor is theirs as well
         (
             "equal-key-guard-without-c-opening-token",
             [
                 (
-                    f"{FFI}/opening.rs",
-                    "|| pks[..k].contains(&pks[k])",
-                    "|| k + 1 < pks.len() && pks[..k].contains(&pks[k])",
+                    OPEN,
+                    "any(|k| pks[k] == pk_f ||",
+                    "any(|k| (k + 1 < pks.len() && pks[k] == pk_f) ||",
                 )
             ],
             ffi("split_draws"),
@@ -339,7 +394,7 @@ TASKS["P3"] = [
             )
         ],
         ffi("tax_every_form"),
-        "panicked",
+        "C's one copy",
     ),
     (
         "c-named-on-the-tax-leg-too",
@@ -373,9 +428,24 @@ TASKS["P4"] = [
             )
         ],
         pool("pool_hidden", "second_auditor_positives"),
-        "op 10",
+        'the honest prover: "witness"',
     ),
 ]
+TASKS["P4"].append(
+    (
+        "v_c-without-the-norm-of-its-e2",
+        [
+            (
+                PREL,
+                "        enc_leg(b, &polys_of(&c.pk_c), &polys_of(&c.v_c)[0], r, e2c, dg);\n",
+                "        let e = b.sparse(e2c, BETA_2).0;\n"
+                "        enc_v(b, &polys_of(&c.pk_c), &polys_of(&c.v_c)[0], r, &e, dg);\n",
+            )
+        ],
+        pool("pool_hidden", "cheat_e2c_norm"),
+        "op 11",
+    )
+)
 TASKS["P4t"] = [
     (
         "v_cN-row-dropped",
@@ -388,6 +458,19 @@ TASKS["P4t"] = [
         ],
         pool("pool_tax", "a_lying_sender_is_refused"),
         "C's amount",
+    ),
+    (
+        "v_cN-without-the-norm-of-its-e2",
+        [
+            (
+                PTAX,
+                "                enc_leg(b, &polys_of(&c.pk_c), &polys_of(&c.v_c)[0], &rv, e2c, &dj);\n",
+                "                let e = b.sparse(e2c, crate::set::BETA_2).0;\n"
+                "                super::gadgets::enc_v(b, &polys_of(&c.pk_c), &polys_of(&c.v_c)[0], &rv, &e, &dj);\n",
+            )
+        ],
+        pool("pool_tax", "a_second_copy_over_its_norm_is_refused"),
+        "NoteOutTaxAud2",
     ),
     (
         "a-split-tag-where-the-whole-shape-fits",
@@ -408,9 +491,9 @@ TASKS["P5"] = [
         "built-label-for-role-2",
         [
             (
-                f"{FFI}/opening.rs",
+                OPEN,
                 "true => coins_under(AUD2_COINS, seed_leg, role, p.kem_pk),",
-                "true => coins_under(COINS, seed_leg, role, p.kem_pk),",
+                'true => coins_under(b"SCAAS-PQZ-OPEN-COINS-V1", seed_leg, role, p.kem_pk),',
             )
         ],
         ffi("split_openings_known_answers"),
@@ -418,13 +501,13 @@ TASKS["P5"] = [
     ),
     (
         "built-label-for-role-2-taxed",
-        [(f"{FFI}/tax.rs", 'coins: b"SCAAS-PQZ-OPEN-TAX-AUD2-COINS-V1"', 'coins: b"SCAAS-PQZ-OPEN-TAX-COINS-V1"')],
+        [(TAX, 'coins: b"SCAAS-PQZ-OPEN-TAX-AUD2-COINS-V1"', 'coins: b"SCAAS-PQZ-OPEN-TAX-COINS-V1"')],
         ffi("tax_every_form"),
-        "panicked",
+        ": C's opening",
     ),
     (
         "c-left-out-of-the-fingerprint",
-        [(f"{FFI}/opening.rs", "    if let Some(s) = second {\n        party(&mut h, s);\n    }\n", "")],
+        [(OPEN, "    if let Some(s) = second {\n        party(&mut h, s);\n    }\n", "")],
         ffi("split_guard"),
         "C's UA",
     ),
@@ -432,7 +515,7 @@ TASKS["P5"] = [
         "c-left-out-of-the-fingerprint-taxed",
         [
             (
-                f"{FFI}/tax.rs",
+                TAX,
                 "        party(&mut h, s);\n        c.v_c.iter()",
                 "        let _ = s;\n        c.v_c.iter()",
             )
@@ -442,22 +525,101 @@ TASKS["P5"] = [
     ),
     (
         "the-guard-label-of-a-built-credit",
-        [(f"{FFI}/opening.rs", 'Some(_) => b"SCAAS-PQZ-SEAL-GUARD-AUD2-V1"', 'Some(_) => b"SCAAS-PQZ-SEAL-GUARD-V1"')],
+        [(OPEN, 'Some(_) => b"SCAAS-PQZ-SEAL-GUARD-AUD2-V1"', 'Some(_) => b"SCAAS-PQZ-SEAL-GUARD-V1"')],
         ffi("split_guard_label"),
-        "panicked",
+        "after a built credit",
     ),
     (
         "the-state-copy-left-out-of-c-check-taxed",
         [
             (
-                f"{FFI}/tax.rs",
+                TAX,
                 "    let audited = c.auditor.is_some();\n    let read = legs[0]",
                 "    let audited = false;\n    let read = legs[0]",
             )
         ],
         ffi("tax_second_auditor_check"),
-        "panicked",
+        "O_a junk",
     ),
+    (
+        "the-state-copy-left-out-of-c-check",
+        [(OPEN, "        held(c, leg).filter(|&x| x == d)", "        leg.0.filter(|&x| leg.2 && x == d)")],
+        ffi("split_checks"),
+        "O_a junk",
+    ),
+    (
+        "c-own-opening-not-compared",
+        [(OPEN, "        let d = d_c.filter(|_| o_c)?;", "        let (d, _) = (d_c?, o_c);")],
+        ffi("split_checks"),
+        "O_c under other coins",
+    ),
+    (
+        "c-own-opening-not-compared-taxed",
+        [(TAX, "            d.filter(|_| opening)", "            d.filter(|_| opening || true)")],
+        ffi("tax_second_auditor_check"),
+        "O_c under other coins",
+    ),
+    (
+        "built-kek-label",
+        [(OPEN, 'b"SCAAS-PQZ-OPEN-AUD2-KEK-V1"', 'b"SCAAS-PQZ-OPEN-KEK-V1"')],
+        ffi("split_openings_known_answers"),
+        "role 0",
+    ),
+    (
+        "kek-without-the-role",
+        [(OPEN, "[AUD2_KEK, &[role as u8]].concat()", "[AUD2_KEK, &[0 * role as u8]].concat()")],
+        ffi("split_openings_known_answers"),
+        "role 2",
+    ),
+    (
+        "built-reference-label",
+        [(TAX, 'pay_ref: b"SCAAS-PQZ-TAX-AUD2-PAYREF-V1"', 'pay_ref: b"SCAAS-PQZ-TAX-PAYREF-V1"')],
+        ffi("tax_every_form"),
+        "the reference's key",
+    ),
+    (
+        "c-left-out-of-the-reference-context",
+        [(TAX, "self.second_auditor.map_or(&[][..], |c| c),", "&[],")],
+        ffi("tax_every_form"),
+        "the reference's key",
+    ),
+    (
+        "c-with-the-fee-payee-s-opening-key",
+        [(TAX, "|(c, (fee, _))| c.kem_pk != fee.kem_pk", "|(c, (fee, _))| c.kem_pk != fee.kem_pk || true")],
+        ffi("tax_guard"),
+        "C's opening KEM key is the fee payee's",
+    ),
+    (
+        "built-coins-for-c",
+        [(OPEN, "    (role != Role::SecondAuditor)\n", "    (role != Role::SecondAuditor || true)\n")],
+        ffi("split_openings_known_answers"),
+        "C reads no built payment",
+    ),
+    (
+        "c-named-only-in-the-payment-group",
+        [(TAX, "GroupSecond::Named => n == 1,", "GroupSecond::Named => true,")],
+        ffi("tax_every_form"),
+        "the payee's leg without C's copy",
+    ),
+    (
+        "c-a-reader-in-the-fee-group",
+        [(TAX, "GroupSecond::Reads(c) => n == 2 && c.vs.len() == 1,", "GroupSecond::Reads(c) => c.vs.len() == 1,")],
+        ffi("tax_every_form"),
+        "the fee leg with a copy for C",
+    ),
+]
+_SEEDS = f"{FFI}/payout_seed.rs"
+_ITS_OPENING = "        info.extend(keccak(&[second.kem_pk]));\n"
+TASKS["P5"] += [
+    (f"seed_{which}-without-{name}", [(_SEEDS, old, new)], ffi("payout_seeds"), f"seed_{which}")
+    for which, name, old, new in (
+        ("out", "the-auditor", "    info.extend(auditor.map_or(&[0; 32], |a| a.ua));\n", ""),
+        ("out", "c-s-opening-key", ".chain(auditor).chain([second]) {", ".chain(auditor) {"),
+        ("pay", "c-s-opening-key", _ITS_OPENING, ""),
+        ("pay", "the-legs-ua", "        info.extend(l.ua);\n", ""),
+    )
+]
+TASKS["P5"] += [
     (
         "an-opening-only-tag-served",
         [(f"{FFI}/lib.rs", _ONLY, _ONLY.replace("if pqz", "if false && pqz"))],

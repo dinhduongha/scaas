@@ -8,7 +8,7 @@
 #   address is not fixed),
 #   FOUNDRY_PROFILE (default release), FOUNDRY_OUT (default out/release), FOUNDRY_CACHE_PATH (default cache/release): the
 #   release build deploy.sh sends (controller call 21, owner 2026-12-13; script/release.sh builds it); each contract is
-#   verified under the compilation profile its artefact names (via-ir for a face of kinds 5 and 13, default for the rest)
+#   verified under the compilation profile its artefact names (via-ir for a face of kinds 5, 11 and 13, default for the rest)
 # Run after every SCaaS testnet reset or deploy. Broadcast: the CREATE / CREATE2 rows and the contracts they create
 # (additionalContracts: RelayFeeExecutor, the SmartKeyAccount implementation, the token / DEX implementations); the
 # constructor arguments are the tail of each init code after the artifact's creation bytecode. A child forge cannot

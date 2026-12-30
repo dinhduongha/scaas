@@ -15,6 +15,7 @@ import 'confidential/pool_deposit.dart';
 import 'confidential/pool_notes.dart';
 import 'confidential/pool_ragequit.dart';
 import 'confidential/pool_receive.dart';
+import 'confidential/pool_srs.dart';
 import 'confidential/pool_tax.dart';
 import 'confidential/pool_view.dart';
 import 'confidential/pool_withdraw.dart';
@@ -514,8 +515,10 @@ abstract class Confidential implements RustOpaqueInterface {
   Future<PqzBalanceAll> pqzBalanceAll({required PqzBalanceRequest r});
 
   /// What a seller's invoice offers a buyer on its token now: the classes it can be paid in, whether an untaxed payment is a
-  /// choice, the price and whether it may be edited. Nothing is chosen. The invoice's refusals; `TokenUncatalogued`; the
-  /// pool's codes.
+  /// choice, the price and whether it may be edited. Nothing is chosen. It reads the token's terms, and tells a node
+  /// that this address did: ask for it when the person goes on to pay, after [`Self::pqz_tax_invoice_check`] and the token
+  /// were shown, since a payee who names a token in one invoice alone learns from that read that the invoice was
+  /// opened and its signature good. The check's refusals, nothing read; `TokenUncatalogued`: no token with tax classes; the pool's codes.
   Future<InvoiceOffer> pqzInvoiceOffer({
     required String chain,
     required String buyer,
@@ -544,6 +547,22 @@ abstract class Confidential implements RustOpaqueInterface {
   /// [`PqzTaxReview::paid`]; one carries no warning, so where this answers
   /// `TaxReadUnconfirmed` an operation of the payment may still land, which the review after that read says.
   Future<PqzTaxReview> pqzTaxFit({required PqzTaxPayment r});
+
+  /// The seller's invoice of `r.signer`'s UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
+  /// states no class. Signed with that key where asked: an invoice without a signature is as good, the buyer's wallet
+  /// shows that it is not signed. It reads the token's catalogue row and its terms, naming the token alone, and refuses what a
+  /// buyer's wallet would: `QrMalformed`, `QrExpired`, `QrAmountNotScaled`, `QrFieldUnknown` (no live class),
+  /// `TAX_NO_MATCHING_CLASS`; `TokenUncatalogued`: no PQZ token with tax classes; `Argument`: a signer that is no PQZ holder's; the pool's codes.
+  Future<IssuedInvoice> pqzTaxInvoice({required PqzTaxInvoiceRequest r});
+
+  /// The invoice `invoice` of `chain` as `buyer` takes it, checked here and never the sender's word: its chain, what its signature
+  /// says, its fields, its expiry, its payer. Asks nothing. `QrSignatureInvalid`: a signature that is wrong or not the
+  /// payee's; `QrTokenNotAllowed`: another chain's; `QrMalformed`, `QrExpired`, `QrPayerMismatch`.
+  Future<CheckedInvoice> pqzTaxInvoiceCheck({
+    required String chain,
+    required String buyer,
+    required IssuedInvoice invoice,
+  });
 
   /// The taxed payments, from a balance or from the pool, whose payee is `r.signer`'s UA, among the credits after `r`'s place:
   /// each with its class, the words of its landing, and the reference out of the seller's envelope. It is
@@ -714,6 +733,39 @@ abstract class Confidential implements RustOpaqueInterface {
   /// unreachable, or the answer does not check (another signer, another statement, proof, epoch or token, past its
   /// `validUntil`); nothing is attached then.
   Future<Object?> requestVerdict({required PqzVerdictRequest r});
+
+  /// The carrier of an issued invoice, the same bytes for the same invoice: what a seller shows as QR symbols, writes to a file or
+  /// sends in a chat. It holds what the invoice holds, the salt of its reference included, and nothing of this device; it is
+  /// sent nowhere. `QrSignatureInvalid`: a signature that is wrong or not the payee's; `ChainProfileMismatch`; `QrMalformed`.
+  Future<InvoiceCarried> taxInvoiceCarrier({
+    required String chain,
+    required IssuedInvoice invoice,
+  });
+
+  /// The invoice `carrier` holds, by its named fields, on `chain`: one reader for a scanned or pasted text and for a chat's payment
+  /// request. Every field is the word of whoever made it, a text of it is bytes and is not followed. It says whether a
+  /// signature is there and never that one is good: the invoice's check does, against the buyer. Asks no node and no
+  /// store, opens no key, keeps nothing. Refused by the format's own names; `ChainProfileMismatch`: another chain's;
+  /// `QrDigestMismatch`: signed over other fields than it holds; `QrNotBuilt`: a public or an anonymous request, or another payload.
+  Future<CarriedInvoice> taxInvoiceRead({
+    required String chain,
+    required InvoiceCarrier carrier,
+  });
+
+  /// A payment request's carrier, not signed: [`Self::tax_invoice_carrier`] of `invoice` as its named fields say it. A payer is told
+  /// that nobody signed it. `QrExpired` beside that call's refusals.
+  Future<InvoiceCarried> taxInvoiceRequest({
+    required String chain,
+    required TaxInvoice invoice,
+  });
+
+  /// `invoice` signed by its payee's own key, its every field as given here and shown before. `Argument`: a payee that is not the
+  /// signer's UA; `QrExpired`, `QrMalformed`; `QrTokenNotAllowed`: another chain's. Asks no node.
+  Future<IssuedInvoice> taxInvoiceSign({
+    required String chain,
+    required InvoiceSigner signer,
+    required TaxInvoice invoice,
+  });
 
   /// The pool of `r`'s token as its auditor sees it, from position 0 at a final block: every deposit and spend in order.
   /// A failed read fails the scan with nothing recovered; a record the auditor's key does not read is `Refused` at its
@@ -896,6 +948,11 @@ abstract class Confidential implements RustOpaqueInterface {
     required List<AnonReceiveTerm> terms,
   });
 
+  /// The size of the reference string `chain`'s pool proofs are made with, and how much of it a load has received so far: read
+  /// before a load to say what it fetches, and again while it runs. Asks nothing. `PoolTranscript`: the chain profile
+  /// has no release row.
+  Future<ZetherAnonReference> zetherAnonReference({required String chain});
+
   /// The gateways a hidden deposit into `token`'s pool may go through, each with its payee and what it is paid there: the
   /// token's `confidentialFee`, nothing to a zero payee (CTR-ZTH-0005). `SubmitPathNone`: none.
   Future<List<ZetherAnonRelayer>> zetherAnonRelayers({
@@ -991,13 +1048,18 @@ abstract class Confidential implements RustOpaqueInterface {
     required String check,
   });
 
-  /// Imports a view key as `scope` names it (ZAP-0087). `ConfirmationMissing`, before any read, until the user was told
-  /// (`told`) that the nodes learn which UA this device watches, at each later scan too. `Argument`: the bytes are
-  /// not that key.
+  /// Imports a view key as `scope` names it (ZAP-0087). `ConfirmationMissing`, before any read, until the user was shown
+  /// [`Self::zether_anon_view_key_import_notice`] (`told`). `Argument`: the bytes are not that key.
   Future<ArcZetherAnonViewKey> zetherAnonViewKeyImport({
     required ArcSecretBytes bytes,
     required ZetherAnonViewScope scope,
     required bool told,
+  });
+
+  /// The notice to show before an import of `scope`, and before it alone (ZAP-0087): the nodes learn which UA this device
+  /// watches. Asks nothing. `Argument`: a scope no import takes.
+  Future<String> zetherAnonViewKeyImportNotice({
+    required ZetherAnonViewScope scope,
   });
 
   /// The terms of the view key `scope` (ZAP-0087), exported by the spend handle of its set or by the wider imported
@@ -1087,6 +1149,18 @@ abstract class Confidential implements RustOpaqueInterface {
   /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, the pool's codes.
   Future<ZetherBalance> zetherBalance({required ZetherBalanceRequest req});
 
+  /// What a seller's invoice offers a buyer on its token now, for a payment from the balance and for one from a note of the
+  /// pool alike: the classes it can be paid in, whether an untaxed payment is a choice, the price and whether it may be edited.
+  /// Nothing is chosen. It reads the token's terms, and tells a node that this address did: ask for it when the person goes on to
+  /// pay, after [`Self::zether_tax_invoice_check`] and the token were shown, since a payee who names a token in one invoice
+  /// alone learns from that read that the invoice was opened and its signature good. The check's refusals, nothing read;
+  /// `TokenUncatalogued`: no token with tax classes; the pool's codes.
+  Future<InvoiceOffer> zetherInvoiceOffer({
+    required String chain,
+    required String buyer,
+    required IssuedInvoice invoice,
+  });
+
   /// The Zether key of `seed` / `account` (spec §9.1): its UA and `Y`. `WalletLocked`.
   Future<ZetherKeyInfo> zetherKey({required String seed, required int account});
 
@@ -1117,14 +1191,17 @@ abstract class Confidential implements RustOpaqueInterface {
 
   /// The seller's invoice of its account's UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
   /// states no class. It claims no check. Signed with the account's Zether key
-  /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. `QrMalformed`: fields
-  /// no invoice has.
+  /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. It refuses what
+  /// [`Self::zether_tax_invoice_check`] would of the fields, signed or not: `QrMalformed`, `QrExpired`. It asks no node, so the
+  /// token's own terms are not looked at here.
   Future<IssuedInvoice> zetherTaxInvoice({required ZetherTaxInvoiceRequest r});
 
-  /// The invoice `i` of `chain` as a buyer takes it: with what its signature says, checked here and never the sender's word.
-  /// `QrSignatureInvalid`: a signature that is wrong or not the payee's, with nothing read and nothing built.
+  /// The invoice `i` of `chain` as `buyer` takes it, checked here and never the sender's word: its chain, what its signature says,
+  /// its fields, its expiry, its payer. Asks nothing. `QrSignatureInvalid`: a signature that is wrong or not the payee's;
+  /// `QrTokenNotAllowed`: another chain's; `QrMalformed`, `QrExpired`, `QrPayerMismatch`.
   Future<CheckedInvoice> zetherTaxInvoiceCheck({
     required String chain,
+    required String buyer,
     required IssuedInvoice i,
   });
 
@@ -1187,6 +1264,107 @@ abstract class PqzVerdictRequest implements RustOpaqueInterface {
   set statement(String statement);
 
   set token(String token);
+}
+
+/// An invoice as its carrier says it.
+class CarriedInvoice {
+  final IssuedInvoice invoice;
+  final InvoiceSignature signature;
+
+  /// it came as a chat's payment request. The chat's sender is not the invoice's signer
+  final bool fromChat;
+
+  const CarriedInvoice({
+    required this.invoice,
+    required this.signature,
+    required this.fromChat,
+  });
+
+  @override
+  int get hashCode => invoice.hashCode ^ signature.hashCode ^ fromChat.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CarriedInvoice &&
+          runtimeType == other.runtimeType &&
+          invoice == other.invoice &&
+          signature == other.signature &&
+          fromChat == other.fromChat;
+}
+
+/// An issued invoice's carrier, in each form the format has for it.
+class InvoiceCarried {
+  /// each part's canonical bytes, `0x` hex, in file order: a chat's payment request, or one QR symbol each
+  final List<String> parts;
+
+  /// the parts as a `.scaasqr` text, a line each
+  final String text;
+
+  /// the readable URI; `None`: the format has none for this invoice
+  final String? readable;
+
+  const InvoiceCarried({
+    required this.parts,
+    required this.text,
+    this.readable,
+  });
+
+  @override
+  int get hashCode => parts.hashCode ^ text.hashCode ^ readable.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InvoiceCarried &&
+          runtimeType == other.runtimeType &&
+          parts == other.parts &&
+          text == other.text &&
+          readable == other.readable;
+}
+
+@freezed
+sealed class InvoiceCarrier with _$InvoiceCarrier {
+  const InvoiceCarrier._();
+
+  /// what was scanned or pasted: a `scaas:` URI of either form, or a `.scaasqr` file's lines
+  const factory InvoiceCarrier.text({required String text}) =
+      InvoiceCarrier_Text;
+
+  /// a `.scaasqr` file's text, in which a readable URI is no line
+  const factory InvoiceCarrier.file({required String text}) =
+      InvoiceCarrier_File;
+
+  /// a chat's payment request: its parts' bytes, `0x` hex, as the chat core hands them
+  const factory InvoiceCarrier.chat({required List<String> parts}) =
+      InvoiceCarrier_Chat;
+}
+
+/// What a carrier holds in the place of the payee's signature: bytes there or not, never whether they are good.
+enum InvoiceSignature {
+  absent,
+
+  /// in the invoice's `signed`, for the invoice's check
+  present,
+
+  /// one this SDK has no check for (a group's, or a key whose UA under no kind is the payee): not in `signed`, so whoever goes on treats the invoice as
+  /// one that is not signed
+  uncheckable,
+}
+
+@freezed
+sealed class InvoiceSigner with _$InvoiceSigner {
+  const InvoiceSigner._();
+
+  /// the Zether key of an account
+  const factory InvoiceSigner.zether({
+    required String seed,
+    required int account,
+  }) = InvoiceSigner_Zether;
+
+  /// a PQZ holder's UA key
+  const factory InvoiceSigner.holder({required KeyRef key}) =
+      InvoiceSigner_Holder;
 }
 
 /// The envelope of an owner statement's relayed form (`UARollOverSigned`, `UASetRollOverMode`): the Zether UA's own lane.
@@ -4231,6 +4409,73 @@ class PqzTaxChange {
           item == other.item &&
           was == other.was &&
           now == other.now;
+}
+
+/// A seller's invoice to make on a PQZ token with tax classes.
+class PqzTaxInvoiceRequest {
+  /// the seller's own UA key, whose UA is the payee
+  final KeyRef signer;
+  final String chain;
+  final String token;
+
+  /// the price before tax, decimal public base units; `None`: the buyer's word
+  final String? amount;
+
+  /// the tax as a rate or as an amount beside a price, or neither
+  final int? taxRatePpm;
+  final String? taxAmount;
+
+  /// the seller's `payNo`, `0x` + 64 hex, committed to with a fresh salt; `None`: no reference
+  final String? payNo;
+  final String? payer;
+
+  /// unix seconds
+  final BigInt? validUntil;
+
+  /// sign it with `signer`, the key that also spends
+  final bool sign;
+
+  const PqzTaxInvoiceRequest({
+    required this.signer,
+    required this.chain,
+    required this.token,
+    this.amount,
+    this.taxRatePpm,
+    this.taxAmount,
+    this.payNo,
+    this.payer,
+    this.validUntil,
+    required this.sign,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      amount.hashCode ^
+      taxRatePpm.hashCode ^
+      taxAmount.hashCode ^
+      payNo.hashCode ^
+      payer.hashCode ^
+      validUntil.hashCode ^
+      sign.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzTaxInvoiceRequest &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          token == other.token &&
+          amount == other.amount &&
+          taxRatePpm == other.taxRatePpm &&
+          taxAmount == other.taxAmount &&
+          payNo == other.payNo &&
+          payer == other.payer &&
+          validUntil == other.validUntil &&
+          sign == other.sign;
 }
 
 @freezed

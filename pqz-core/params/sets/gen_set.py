@@ -459,9 +459,12 @@ def debit_shapes(name):
     return out
 
 
+MAX_PROOF_PQZL = 98_304  # the built PQZL ids' (pqzl/src/pqz.h PQZ_MAX_PROOF, stmt/src/lib.rs MAX_PROOF_PQZL)
+
+
 def aud2_max_proof(name):
     """MAX_PROOF of PQZL_AUD2_ID and PQZL_AUD2_SPLIT_ID (set.toml pqzl_aud2_max_proof, owner 2026-12-29: 147,456 B at every
-    set); the built PQZL ids keep the cores' MAX_PROOF, 98,304 B. The largest statement with it is inside MAX_INPUT"""
+    set); the built PQZL ids keep MAX_PROOF_PQZL. The largest statement with it is inside MAX_INPUT"""
     t = load(name)
     mp, top = t["pqzl_aud2_max_proof"], max(f["stmt"] for f in aud2_forms(name))
     assert 5 + top + mp <= t["max_input"], f"{name}: 5 + {top} + {mp} is over max_input {t['max_input']}"
@@ -1794,9 +1797,10 @@ def sol_text(name):
             f'    /// {what}: keccak256("{pre}")\n'
             f"    bytes32 internal constant {nm} = 0x{keccak256(pre.encode()).hex()};"
         )
+    two = any(f["op"] == 19 and f["place"][1] == (1, 0) for f in aud2_forms(name))
     out.append(
         "    /// whether R_TX_TAX2 with both auditors on a token without the opening is in two groups, the payee's leg alone (SAU-24)\n"
-        f"    bool internal constant TAX_AUD2_TWO_GROUPS = {'true' if s_aud2(name) == 1 else 'false'};"
+        f"    bool internal constant TAX_AUD2_TWO_GROUPS = {'true' if two else 'false'};"
     )
     has = "pqzh" in i
     out.append(
@@ -2144,8 +2148,8 @@ def bind(name):
     """problems binding the set's committed records to its specs (review 3w u5-3): each codegen header's comment block to
     its spec (q, m1, exact-l2 dimensions and bounds, nbin, the approximate bound Bprime, MLWE dimension = kmlwe_min, MSIS
     root Hermite factor <= pqz_delta) and every log2stdev < 24 (review 3w u1-2: from 24 the Gaussian sampler gives one
-    value for all coefficients); e-s1.txt's `=>` lines to set.toml and the headers (kmsis, m2, D, gamma, lambda, proof
-    size; every beta >= 450); codegen.txt's sizes and sha256 prefixes to the headers"""
+    value for all coefficients), its proof size under the limit of its id; e-s1.txt's `=>` lines to set.toml and the headers
+    (kmsis, m2, D, gamma, lambda, proof size; every beta >= 450); codegen.txt's sizes and sha256 prefixes to the headers"""
     t, d, out = load(name), os.path.join(HERE, name), []
     sp, hs = specs(name), {}
     rd = lambda f: open(os.path.join(d, f), encoding="utf-8").read() if os.path.exists(os.path.join(d, f)) else ""  # noqa: E731
@@ -2170,6 +2174,11 @@ def bind(name):
             out.append(f"pqz_{r}_params.h MSIS root Hermite factor {h['rhf']} > pqz_delta {t['pqz_delta']}")
         if max(h["log2stdev"]) >= 24:
             out.append(f"pqz_{r}_params.h log2stdev {max(h['log2stdev'])} >= 24 (the sampler's limit)")
+        # an honest proof over its id's limit is refused by its own prover, at run time only. The header states codegen's estimate:
+        # no proof of the vectors is over 0.9625 of it (120 rows, four sets), so 97 % of it is held to the limit
+        top = aud2_max_proof(name) if r in AUD2_RELS else MAX_PROOF_PQZL
+        if h["proof"] * 97 > top * 100 and r not in ("txm160", "txm16"):  # M = 16: bench only
+            out.append(f"pqz_{r}_params.h proof {h['proof']}: 97 % of it is over its id's limit {top} B")
     es1 = re.findall(
         r"^=> \S*?(\w+)_params\.sage: pqz_delta = ([\d.]+), kmlwe_min = (\d+) \(kmsis = (\d+), m2 = (\d+), "
         r"D = (\d+), gamma = (\d+), lambda = (\d+), MSIS beta (\d+), MLWE uSVP beta (\d+), dual_hybrid (\d+) "

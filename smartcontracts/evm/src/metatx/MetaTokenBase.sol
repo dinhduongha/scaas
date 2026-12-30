@@ -329,6 +329,29 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         }
     }
 
+    /// @dev `_forwardRaw` into a linked library under its own selector `sel` of the entry, as `_forwardAs`.
+    function _forwardRawAs(address lib, bytes4 sel) internal {
+        bytes memory cd = msg.data;
+        assembly ("memory-safe") {
+            mstore(add(cd, 32), or(sel, shr(32, shl(32, mload(add(cd, 32))))))
+        }
+        (bool ok, bytes memory ret) = lib.delegatecall(cd);
+        assembly ("memory-safe") {
+            if iszero(ok) { revert(add(ret, 32), mload(ret)) }
+            return(add(ret, 32), mload(ret))
+        }
+    }
+
+    /// @dev S2 of `_forwardAs`: a `view` entry whose body is a linked library's.
+    function _forwardViewAs(address lib, bytes4 sel) internal view {
+        function(address, bytes4) f = _forwardRawAs;
+        function(address, bytes4) view v;
+        assembly ("memory-safe") {
+            v := f
+        }
+        v(lib, sel);
+    }
+
     /// @dev S2: a `view` entry (the module's body writes nothing): `_forwardRaw` under the registry's R2 cast.
     function _forwardView(address module) internal view {
         function(address) f = _forwardRaw;

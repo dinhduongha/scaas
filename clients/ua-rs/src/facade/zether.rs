@@ -223,6 +223,7 @@ fn allowed(cmd: &str, field: &str) -> bool {
                     "minDecoyFee",
                     "uaSigner",
                     "uaSignerGas",
+                    "txGasCap",
                     "acc",
                     "balance",
                 ])

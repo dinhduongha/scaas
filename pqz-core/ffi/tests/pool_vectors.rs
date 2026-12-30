@@ -455,7 +455,8 @@ const AUD2_CHEATS: [&str; 2] = [
 ];
 
 /// `cheat-aud2.json` (n2304-kmax4096 only): the generator's rows in order, each refused by the verifier with its stored proof: C's copy
-/// of another amount in every op and shape, under another `r` (ops 20, 21), at another window (op 22), and its `e2` over the bound
+/// of another amount in every op and shape, under another `r` (ops 20, 21), at another window (op 22), its `e2` over the bound
+/// once an op, and another amount with a view key
 #[test]
 fn aud2_cheats_refused() {
     let path = vectors().join(SET).join("cheat-aud2.json");
@@ -476,9 +477,9 @@ fn aud2_cheats_refused() {
     let of = |case: &str| names.iter().filter(|n| n.ends_with(case)).count();
     assert_eq!(
         (of(": amount"), of(": r"), of(": window"), of(": e2 norm")),
-        (9, 4, 5, 1)
+        (10, 4, 5, 3)
     );
-    assert_eq!(rows.len(), 19);
+    assert_eq!(rows.len(), 22);
     for r in rows {
         let (stmt, pf) = (unhex(field(r, "stmt")), unhex(field(r, "proof")));
         assert_eq!(
