@@ -353,9 +353,10 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
         (bytes memory key, bytes memory pop, bytes32 w) = (ZetherKeys.pub(X_L, bls), _listPop(tok, X_L), _word());
         vm.prank(audHolder);
         tok.enrolAuditorKey(key, pop, w);
-        w = _word();
+        bytes32 off;
+        (off, w) = (_uaOfKey(X_L), _word());
         vm.prank(audHolder);
-        tok.disableAuditor(_uaOfKey(X_L), w);
+        tok.disableAuditor(off, w);
         for (uint256 i; i < 2; ++i) {
             audOut = i == 1;
             if (audOut) _choice(audUA, abi.encodeWithSelector(IZetherToken.AuditorForbidden.selector));
