@@ -67,7 +67,7 @@ impl PqzKeyHandle {
     }
 
     /// The `PqzRollOver` message of `r` after every test of [`Self::sign_roll_over`] but the key's.
-    pub(super) fn roll_message(&self, r: &RollOver, shown: &RollShown) -> Result<Value, Refused> {
+    pub(crate) fn roll_message(&self, r: &RollOver, shown: &RollShown) -> Result<Value, Refused> {
         self.live()?;
         let modes = opening_token(&r.token_slot0)?;
         if !self.token_ok(&r.token) || modes.own_key != (self.scope != [0; 20]) {

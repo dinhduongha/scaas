@@ -22,12 +22,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ("ZetherPoolPayWithTaxCtx", "zether"),
 ];
 
-/// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
-/// decisions CLI-SDK-0030, PLANNED); the router's role-holder level (CTR-GOV-0038) for its plan
+/// Pairs without an entry point yet: the router's role-holder level (CTR-GOV-0038) for its plan
 /// (2026-12-24-role-holder-level, RH5). Of the auditor list (ABS-0003 to ABS-0006) `UAEnrolAuditorUA` and the PQZ consent wait for
 /// the PQZ list's calls.
 pub const PLANNED: &[(&str, &str)] = &[
-    ("PqzRollOver", "pqz"),
     ("AuditorListConsent", "pqz"),
     ("UAEnrolAuditorUA", "gov_router"),
     ("UASetRoleHolderLevel", "gov_router"),
@@ -327,6 +325,12 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         module: "confidential",
         feature: "pqz",
         pairs: &[("UAPqzRollOver", "pqz")],
+    },
+    EntryPoint {
+        function: "prepare_pqz_owner_roll_over",
+        module: "confidential",
+        feature: "pqz",
+        pairs: &[("PqzRollOver", "pqz")],
     },
     EntryPoint {
         function: "prepare_pqz_prepare_acc",

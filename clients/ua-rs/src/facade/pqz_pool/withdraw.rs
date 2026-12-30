@@ -656,7 +656,7 @@ pub(super) fn openings_hash(to: &Value, auditor: &Value) -> Result<Word> {
 }
 
 /// `{mlkemCt, x25519Eph, sealedSeed}` of an opening's bytes; the empty form without one.
-pub(super) fn opening_fields(o: Option<&[u8]>) -> Result<Value> {
+pub(crate) fn opening_fields(o: Option<&[u8]>) -> Result<Value> {
     let (ct, eph, sealed) = match o {
         None => (&[][..], &[0; 32][..], &[][..]),
         Some(o) => {

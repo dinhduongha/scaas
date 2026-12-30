@@ -158,6 +158,7 @@ pub use viewkey::{
 #[cfg(feature = "vectors")]
 pub use wire::vectors_pqz_pool_wire_decodes;
 pub use wire::{PqzPoolBundle, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolResend};
+pub(crate) use withdraw::opening_fields;
 pub use withdraw::{
     pass_lines, PqzPoolNoteSpent, PqzPoolOpening, PqzPoolOutput, PqzPoolPass, PqzPoolPassLine,
     PqzPoolPassShown, PqzPoolPayTo, PqzPoolReaderKey, PqzPoolRules, PqzPoolSender,

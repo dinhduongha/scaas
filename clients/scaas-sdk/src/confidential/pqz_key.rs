@@ -3,7 +3,7 @@
 //! token, the key of the token's own scope on an `OFFCHAIN` one of its own key. The token's words choose it, never the caller; what the
 //! chain holds for the holder is compared by whoever read it (`LegKeyMismatch`). Under a key that the token's verifier can recover, an
 //! operation that decrypts takes the holder's acceptance with its own request, and its review says so. UNAUDITED.
-use super::pqz::{holder_ua, key_space};
+use super::pqz::{holder_ua, key_space, OwnPk};
 use super::pqz_pool::keys::KeySpace;
 use super::words::W;
 use crate::op::{field, KeyRef, Prepared, ReviewField, Source};
@@ -14,6 +14,7 @@ use scaas_ua::facade::pqz::{
     AcceptTokenKeyExposure, BuildRead, KeyCache, Mode, PqzHolderKey, PqzKey, PqzTokenKey,
     ProvenTax, TaxError, TaxPayment,
 };
+use scaas_ua::pqz3k::{PqzKeyHandle, Scope};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -89,6 +90,8 @@ pub(crate) fn told(p: &Prepared) -> Result<(), SdkError> {
 enum Of {
     Registry(PqzKey),
     Own(PqzTokenKey),
+    /// with the opening: the token's own, or the one its chain's shared-key tokens read
+    Opening(PqzKeyHandle),
 }
 
 /// Whose key a token reads and whether its holder accepted what decrypting under it exposes: asked of the token alone, before a word of
@@ -119,6 +122,11 @@ impl Opens {
             token,
             accept,
         })
+    }
+
+    /// Whether the token's payments carry a sealed opening for each reader.
+    pub(crate) fn opening(&self) -> bool {
+        self.space.opening
     }
 
     /// The UA of `signer` and its key of `version` as the token reads it.
@@ -152,8 +160,8 @@ pub(crate) struct HolderKey {
 }
 
 impl HolderKey {
-    /// The UA of `signer` and its key of `version` that the token `token` of `space` on `chain_uid` reads. `PqzOpeningUnsupported`: a key
-    /// with the opening; `Argument`: a signer that may hold none.
+    /// The UA of `signer` and its key of `version` that the token `token` of `space` on `chain_uid` reads. `TokenUncatalogued`: a
+    /// combination of key modes no token has (CTR-PQZ-0037); `Argument`: a signer that may hold none.
     pub(crate) fn open(
         sdk: &Sdk,
         (signer, version): (&KeyRef, u64),
@@ -167,7 +175,21 @@ impl HolderKey {
                 seed.wallet
                     .pqz_token_key_without_opening(account, index, chain_uid, token, version)?,
             ),
-            _ => return Err(SdkError::PqzOpeningUnsupported),
+            (n @ (2 | 3), true) => {
+                let KeyRef::Ua { kind, .. } = signer else {
+                    return Err(SdkError::Argument);
+                };
+                Of::Opening(seed.wallet.pqz_scoped_key(&Scope {
+                    account,
+                    index,
+                    ua,
+                    kind: *kind,
+                    chain_uid: *chain_uid,
+                    token: (n == 3).then_some(*token),
+                    version,
+                })?)
+            }
+            _ => return Err(SdkError::TokenUncatalogued),
         };
         Ok((ua, HolderKey::new(seed, of)))
     }
@@ -189,6 +211,18 @@ impl HolderKey {
         match &*self.of {
             Of::Registry(k) => k.into(),
             Of::Own(k) => k.into(),
+            Of::Opening(k) => k.into(),
+        }
+    }
+
+    /// What the registry must hold for this key.
+    pub(crate) fn own_pk(&self) -> OwnPk {
+        OwnPk {
+            pk: self.key().pk(),
+            open_kem: match &*self.of {
+                Of::Opening(k) => k.open_kem_pk(),
+                _ => vec![],
+            },
         }
     }
 
@@ -212,6 +246,8 @@ impl HolderKey {
                 let out = match &*k.of {
                     Of::Registry(of) => of.call(cmd, &body)?,
                     Of::Own(of) => of.call(cmd, &slot0, &psid, &body, k.accept.as_ref())?,
+                    // its words name the token's class and relation, which the key is held to
+                    Of::Opening(of) => of.call(cmd, &body)?,
                 };
                 Ok(zeroize::Zeroizing::new(out))
             })
@@ -219,11 +255,28 @@ impl HolderKey {
         serde_json::from_str(&out).map_err(|_| SdkError::Internal)
     }
 
+    /// The facade's `balance` of the account `words` under this key ([`Self::call`]).
+    pub(crate) async fn balance(
+        &self,
+        sdk: &Sdk,
+        slots: (W, W),
+        words: &Value,
+    ) -> Result<Value, SdkError> {
+        match &*self.of {
+            Of::Opening(_) => {
+                let req = json!({"account": words});
+                self.call(sdk, slots, "balance", &req).await
+            }
+            _ => self.call(sdk, slots, "balance", words).await,
+        }
+    }
+
     /// [`PqzKey::payment_tag`] of this key.
     pub(crate) fn payment_tag(&self, data: &[u8]) -> Result<[u8; 48], SdkError> {
         Ok(match &*self.of {
             Of::Registry(k) => k.payment_tag(data)?,
             Of::Own(k) => k.payment_tag(data)?,
+            Of::Opening(k) => k.payment_tag(data)?,
         })
     }
 
@@ -232,6 +285,7 @@ impl HolderKey {
         Ok(match &*self.of {
             Of::Registry(k) => k.is_payment_tag(tag, data)?,
             Of::Own(k) => k.is_payment_tag(tag, data)?,
+            Of::Opening(k) => k.is_payment_tag(tag, data)?,
         })
     }
 
@@ -251,6 +305,7 @@ impl HolderKey {
                 let accept = self.accept.as_ref();
                 k.prove_tax_payment(slot0, psid, debit, read, pay, mode, cache, accept)
             }
+            Of::Opening(k) => k.prove_tax_payment_of(debit, read, pay, mode, cache),
         }
     }
 }

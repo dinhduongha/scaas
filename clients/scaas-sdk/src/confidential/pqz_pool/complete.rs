@@ -255,7 +255,7 @@ impl Confidential {
     /// `Argument`: no signer, a deposit that is not this UA's hidden one in the last scan, or one whose credit does not open and encrypt
     /// again as its own; `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an
     /// endpoint for; `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs, both told
-    /// before the credit is opened; `GasAboveTxCap`: its transaction is above a cap of the chain, told there too, the step still owed; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet. It goes to the gateways that list
+    /// before the credit is opened; `GasAboveTxCap`: its transaction is above a cap of the chain, told there too, the step still owed. It goes to the gateways that list
     /// the entry, or from the user's own `own_account` once `own_link` names it (PQP-0093 "The own account"; `ConfirmationMissing`:
     /// nothing read), a choice of this call alone; `SubmitPathNone`, nothing proved: no gateway lists it and no account is named. The
     /// deposit loses nothing by a refusal: a step 2 has no deadline.

@@ -470,7 +470,7 @@ impl crate::confidential::Confidential {
     ///
     /// `HandoffMismatch`: a deposit that is not this UA's hidden one still without its step 2, another leaf, statement, hash, verifier
     /// or epoch; `ProofNotValid`: a proof longer than the relation's or that fails; `VerdictRefused`: the signers' limits leave no
-    /// time; `RecipientUnverified`: a token without a verifier; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet;
+    /// time; `RecipientUnverified`: a token without a verifier;
     /// `Argument`: no signer, or one that is no single key. Nothing is signed then, and a refusal is this call's caller's alone.
     pub async fn pqz_anon_request_auth(
         &self,

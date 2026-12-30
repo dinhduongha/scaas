@@ -83,6 +83,8 @@ mod pqz_debit;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz_key;
 #[cfg(feature = "pqz")]
+mod pqz_opening;
+#[cfg(feature = "pqz")]
 pub(crate) mod pqz_pool;
 #[cfg(feature = "pqz")]
 mod pqz_received;

@@ -503,3 +503,80 @@ pub fn verifier_read(c: &Fake, k: &scaas_ua::wallet::UaKey) {
     let rec = (0x0108u16, key).abi_encode_params();
     c.answers.push((REGISTRY.into(), call, hx(&rec)));
 }
+
+/// The wallet's key with the opening at version 0 of the holder of `index`: of the token's own scope (`own`), or of the shared one.
+pub fn opening_key(
+    words: &scaas_ua::wallet::Wallet,
+    index: u32,
+    own: bool,
+) -> scaas_ua::pqz3k::PqzKeyHandle {
+    let ua = words.ua_key(KIND, 0, index).unwrap().ua().unwrap();
+    words
+        .pqz_scoped_key(&scaas_ua::pqz3k::Scope {
+            account: 0,
+            index,
+            ua,
+            kind: KIND,
+            chain_uid: unhex(&uid()).try_into().unwrap(),
+            token: own.then(|| a20(TOKEN)),
+            version: 0,
+        })
+        .unwrap()
+}
+
+/// What the registry holds of `ua` at the scope: `pk` and its opening KEM key, version 0 the current one.
+pub fn opening_record(c: &Fake, own: bool, ua: &W, (pk, kem): (&[u8], &[u8]), at: u8) {
+    let mut scope = [0u8; 32];
+    if own {
+        scope[12..].copy_from_slice(&a20(TOKEN));
+    }
+    let of = |slot: u64| map(&scope, &map(ua, &be(slot)));
+    let ptr = |n: u8| {
+        let mut w = [0u8; 32];
+        w[12..].copy_from_slice(&[n; 20]);
+        w
+    };
+    let mut record = ptr(at);
+    record[11] = 1;
+    put(c, REGISTRY, &map(&be(0), &of(20)), &record);
+    put(c, REGISTRY, &of(24), &[0; 32]);
+    put(c, REGISTRY, &map(&be(0), &of(OPEN_KEM_SLOT)), &ptr(at + 1));
+    let mut c = c.lock().unwrap();
+    for (n, k) in [(at, pk), (at + 1, kem)] {
+        c.code.insert(hx(&[n; 20]), hx(&[&[0u8][..], k].concat()));
+    }
+}
+
+/// `UAStore.Layout.pqzScopedOpenKem`.
+const OPEN_KEM_SLOT: u64 = 23;
+
+/// The token `c` holds verifies off chain and keeps sealed openings, its holders' keys the token's own (`own`) or the shared ones.
+pub fn opening_token(c: &Fake, own: bool) {
+    let mut slot0 = [0u8; 32];
+    for byte in [Some(22), own.then_some(24), Some(25)]
+        .into_iter()
+        .flatten()
+    {
+        slot0[32 - byte - 1] = 1;
+    }
+    put(c, TOKEN, &root(), &slot0);
+    put(
+        c,
+        TOKEN,
+        &add(&root(), 2),
+        &scaas_ua::facade::pqz::PQZL_SPLIT_ID,
+    );
+}
+
+/// `ua` never debited there and has one public deposit of `amount` pending.
+pub fn one_shield(c: &Fake, ua: &W, amount: u8) {
+    let base = map(&be(0), &map(ua, &add(&root(), 8)));
+    for i in 0..7 {
+        put(c, TOKEN, &add(&base, i), &[0; 32]);
+    }
+    put(c, TOKEN, &map(ua, &add(&root(), 12)), &[0; 32]);
+    let mut shield = [0u8; 32];
+    (shield[19], shield[31]) = (amount, 1);
+    put(c, TOKEN, &map(&be(0), &add(&base, 4)), &shield);
+    put(c, TOKEN, &base, &be(1));
+}

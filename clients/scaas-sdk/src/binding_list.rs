@@ -154,6 +154,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async prepare_pqz_wrap_shield / prepare_pqz_wrap_shield_blocking (r: PqzWrapShield) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_prepare_acc / prepare_pqz_prepare_acc_blocking (r: PqzAccountOp) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_roll_over / prepare_pqz_roll_over_blocking (r: PqzAccountOp) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async prepare_pqz_owner_roll_over / prepare_pqz_owner_roll_over_blocking (r: PqzOwnerRollOver) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_transfer / prepare_pqz_transfer_blocking (r: PqzTransfer) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_transfer_compact / prepare_pqz_transfer_compact_blocking (r: PqzTransfer) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_transfer_multi / prepare_pqz_transfer_multi_blocking (r: PqzTransferMulti) -> Arc<Prepared>;

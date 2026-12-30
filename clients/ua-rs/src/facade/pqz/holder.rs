@@ -5,7 +5,8 @@
 //! [`PqzHolderKey::serves`] before any secret is used; it branches on the class only where the relation differs. UNAUDITED.
 use super::*;
 use crate::pqz3k::{
-    Accepted, AuditorKeys, Checked, Credit, Debit, EntryAuditor, Own, PqzKeyHandle,
+    Accepted, AuditorKeys, Checked, Credit, Debit, EntryAuditor, LandingAuditor, LegKeys, Own,
+    PqzKeyHandle, RollEntry, TaxCredit,
 };
 use crate::pqz3k::{DebitProof, Reads, Refused, WindowEntry, NOT_CHECKED};
 
@@ -162,7 +163,9 @@ impl Refused {
 /// `block`, `psid`, `pqzVerifyMode`, `pqzOwnKey`, `pqzOpening`, `ua`, `keyVersion`, `keyVersions` (the scope's), `sendCounter`,
 /// `lastDebit`, `pLast` (the last debit's cut), `own` `{u, vFrom, ownTag, proof?: {op, stmt, proof}}` (exactly when `lastDebit` is
 /// not 0; `proof` a group's, MOK-0017), `window` `[{index, slot, code?, auditor?: {epoch, current, entry?: {blob, ua}, version, ua,
-/// pqzKey, openKem}}]` (the entries from `pLast`; `code` a credit's blob), `finalized`, `strictMajority`.
+/// pqzKey, openKem}, tax?: {record, other?: {pqzKey, openKem}}}]` (the entries from `pLast`; `code` a credit's blob; `tax` of a taxed
+/// payment's credit: its blob's record, [`TaxedBlob::words`], and in the payment group the other party's keys), `finalized`,
+/// `strictMajority`.
 pub(crate) struct OpeningAccount {
     ua: Word,
     chain_uid: Word,
@@ -188,6 +191,27 @@ struct EntryWords {
     slot: Word,
     code: Option<Vec<u8>>,
     auditor: Option<AuditorWords>,
+    tax: Option<CreditTax>,
+}
+
+/// What a taxed payment's credit is checked with beside its blob.
+struct CreditTax {
+    record: TaxedBlob,
+    other: Option<(Vec<u8>, Vec<u8>)>,
+}
+
+impl CreditTax {
+    fn of(v: &Value) -> Result<Self> {
+        let f = object(v, &["record", "other"])?;
+        let other = |v| -> Result<_> {
+            let k = object(v, &["pqzKey", "openKem"])?;
+            Ok((k.bytes("pqzKey")?, k.bytes("openKem")?))
+        };
+        Ok(Self {
+            record: TaxedBlob::of_words(f.get("record")?)?,
+            other: f.0.get("other").map(other).transpose()?,
+        })
+    }
 }
 
 struct AuditorWords {
@@ -221,7 +245,7 @@ const ACCOUNT: &[&str] = &[
 ];
 
 /// `v`'s fields, all of `names`.
-fn object<'a>(v: &'a Value, names: &[&str]) -> Result<Fields<'a>> {
+pub(super) fn object<'a>(v: &'a Value, names: &[&str]) -> Result<Fields<'a>> {
     Fields::new(v.as_object().ok_or(Error::Argument)?, names)
 }
 
@@ -266,8 +290,16 @@ impl AuditorWords {
 }
 
 impl OpeningAccount {
-    /// The words `v`; no key used.
+    /// The words `v` for a debit that spends to another; no key used. `Argument` for a stale key version, which only refreshes (KV-8).
     pub(crate) fn of(v: &Value) -> Result<Self> {
+        if stale(&object(v, ACCOUNT)?)? {
+            return Err(Error::Argument);
+        }
+        Self::read(v)
+    }
+
+    /// The words `v` of any key version, for a read or a refresh; no key used.
+    pub(crate) fn read(v: &Value) -> Result<Self> {
         let f = object(v, ACCOUNT)?;
         let own = |v| -> Result<_> {
             let o = object(v, &["u", "vFrom", "ownTag", "proof"])?;
@@ -287,19 +319,16 @@ impl OpeningAccount {
             })
         };
         let entry = |v| -> Result<_> {
-            let e = object(v, &["index", "slot", "code", "auditor"])?;
+            let e = object(v, &["index", "slot", "code", "auditor", "tax"])?;
             Ok(EntryWords {
                 index: e.u64("index")?,
                 slot: e.word("slot")?,
                 code: e.has("code").then(|| e.bytes("code")).transpose()?,
                 auditor: e.0.get("auditor").map(AuditorWords::of).transpose()?,
+                tax: e.0.get("tax").map(CreditTax::of).transpose()?,
             })
         };
         let version = f.u64("keyVersion")?;
-        // a stale version only migrates or refreshes (KV-8)
-        if stale(&f)? {
-            return Err(Error::Argument);
-        }
         let window = f.list("window")?;
         if window.len() > K_MAX {
             return Err(Error::Argument);
@@ -323,19 +352,26 @@ impl OpeningAccount {
     }
 
     /// `f` over the debit of this account, each credit of its window put through the holder check of `k` first (CLI-SGN-0051): one
-    /// that fails and is not marked is `Window`, whatever it held.
-    pub(crate) fn debit<R>(
+    /// that fails and is not marked is `Window`, whatever it held; with `cut` the window ends before the first such one, and the cut
+    /// `p` shows it (K3-0007).
+    pub(crate) fn debit<R, E: From<Refused>>(
         &self,
         k: &PqzKeyHandle,
         shield_in: u64,
-        f: impl FnOnce(&Debit) -> core::result::Result<R, Refused>,
-    ) -> core::result::Result<R, Refused> {
+        cut: bool,
+        f: impl FnOnce(&Debit) -> core::result::Result<R, E>,
+    ) -> core::result::Result<R, E> {
         if !k.is_of(&self.ua, &self.chain_uid, &self.token, self.version) {
-            return Err(Refused::NotThisHandle);
+            return Err(Refused::NotThisHandle.into());
         }
         let mut accepted: Vec<Option<Accepted>> = Vec::with_capacity(self.window.len());
         for e in &self.window {
-            accepted.push(self.accepted(k, e)?);
+            match self.outcome(k, e)? {
+                None => accepted.push(None),
+                Some(Checked::Accepted(a, _)) => accepted.push(Some(a)),
+                Some(Checked::Skip(_)) if cut => break,
+                Some(Checked::Skip(_)) => return Err(Refused::Window.into()),
+            }
         }
         let window: Vec<WindowEntry> = self
             .window
@@ -371,16 +407,61 @@ impl OpeningAccount {
         })
     }
 
-    /// The acceptance of the window's entry `e`; `None` for one that takes no check.
-    fn accepted(
+    /// `f` over every entry of the window with its outcome, and how they were read: for a signed roll-over.
+    pub(crate) fn outcomes<R>(
+        &self,
+        k: &PqzKeyHandle,
+        f: impl FnOnce(&[RollEntry], Reads) -> core::result::Result<R, Refused>,
+    ) -> core::result::Result<R, Refused> {
+        if !k.is_of(&self.ua, &self.chain_uid, &self.token, self.version) {
+            return Err(Refused::NotThisHandle);
+        }
+        let outcomes: Vec<Option<Checked>> = self
+            .window
+            .iter()
+            .map(|e| self.outcome(k, e))
+            .collect::<core::result::Result<_, _>>()?;
+        let entries: Vec<RollEntry> = self
+            .window
+            .iter()
+            .zip(&outcomes)
+            .map(|(e, o)| RollEntry {
+                index: e.index,
+                slot: e.slot,
+                code: e.code.as_deref(),
+                outcome: o.as_ref(),
+            })
+            .collect();
+        f(&entries, self.reads)
+    }
+
+    /// The holder check of the window's entry `e`; `None` for one that takes none.
+    fn outcome(
         &self,
         k: &PqzKeyHandle,
         e: &EntryWords,
-    ) -> core::result::Result<Option<Accepted>, Refused> {
+    ) -> core::result::Result<Option<Checked>, Refused> {
         if crate::pqz3k::slot_marked(&e.slot) || crate::pqz3k::slot_trivial(&e.slot) {
             return Ok(None);
         }
         let auditor = e.auditor.as_ref().map(AuditorWords::keys);
+        if let Some(t) = &e.tax {
+            let other = t.other.as_ref();
+            let c = TaxCredit {
+                token: self.token,
+                index: e.index,
+                slot: e.slot,
+                code: e.code.as_deref().ok_or(Refused::Window)?,
+                record: &t.record,
+                other: other.map(|(pk, kem_pk)| LegKeys { pk, kem_pk }),
+                auditor: auditor.map(|a| LandingAuditor {
+                    version: a.version,
+                    keys: a.keys,
+                }),
+                reads: self.reads,
+            };
+            return Ok(Some(k.check_tax(&c)?.outcome));
+        }
         let c = Credit {
             token: self.token,
             index: e.index,
@@ -390,14 +471,10 @@ impl OpeningAccount {
             auditor: auditor.map(|a| a.keys).filter(|_| !k.is_group()),
             reads: self.reads,
         };
-        let checked = if k.is_group() {
+        Ok(Some(if k.is_group() {
             k.check_entry(&c, auditor.as_ref())?
         } else {
             k.check(&c)?
-        };
-        match checked {
-            Checked::Accepted(a, _) => Ok(Some(a)),
-            Checked::Skip(_) => Err(Refused::Window),
-        }
+        }))
     }
 }

@@ -18,7 +18,7 @@ use super::public::{
 use super::relay::said;
 use super::viewkey::PqzAnonViewKey;
 use crate::confidential::pool_shelf::open_set;
-use crate::confidential::pqz::{field as slot, read};
+use crate::confidential::pqz::{field as slot, read, OwnPk};
 use crate::confidential::pqz_debit::{binding_of, no_verdict, payer_key, salt_of, single_words};
 use crate::confidential::pqz_key::{self, AcceptPqzTokenKeyExposure, HolderKey};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
@@ -200,7 +200,8 @@ struct Ready<'a> {
     payee: Option<Value>,
     /// the depositor's account as the prover takes it
     account: Value,
-    auditor: Option<Vec<u8>>,
+    /// the auditor's key as the token's class has the prover take it: its name in the body, and its value
+    auditor: Option<(&'static str, Value)>,
     verifier_fee: u64,
     offchain: bool,
     binding: W,
@@ -219,7 +220,7 @@ async fn ready<'a, K>(
     at: At<'a>,
     r: &PqzAnonDepositHidden,
     by: By,
-    own: impl FnOnce(&Terms) -> Result<(Vec<u8>, K), SdkError>,
+    own: impl FnOnce(&Terms) -> Result<(OwnPk, K), SdkError>,
 ) -> Result<(Ready<'a>, K), SdkError> {
     let sdk = at.sdk;
     let v = u64::try_from(dec(&json!(r.amount))?).map_err(|_| SdkError::Argument)?;
@@ -312,6 +313,13 @@ async fn ready<'a, K>(
     for k in ["pqzOwnKey", "pqzOpening"] {
         set(&mut account, k, slot(&w.slot0, k).into())?;
     }
+    let auditor = match (&w.readers, w.auditor) {
+        (Some((_, a)), _) => match a {
+            Some(a) => Some(("auditor", reader(a, t.space.number())?)),
+            None => None,
+        },
+        (None, a) => a.map(|a| ("auditorKey", json!(hex(&a.2)))),
+    };
     let ready = Ready {
         at,
         by,
@@ -325,7 +333,7 @@ async fn ready<'a, K>(
         request,
         payee,
         account,
-        auditor: w.auditor.map(|a| a.2),
+        auditor,
         verifier_fee: w.verifier_fee,
         offchain,
         binding,
@@ -335,6 +343,18 @@ async fn ready<'a, K>(
         sends: [one, two],
     };
     Ok((ready, own))
+}
+
+/// The reader `a` of a debit's words with its registry record at the token's scope, as a pool's proof names a reader.
+fn reader(a: &Value, scope: u8) -> Result<Value, SdkError> {
+    let of = |k: &str| a.get(k).cloned().ok_or(SdkError::Internal);
+    let bytes = |k: &str| unhex(of(k)?.as_str().ok_or(SdkError::Internal)?);
+    let version = of("version")?.as_u64().ok_or(SdkError::Internal)?;
+    Ok(
+        json!({"ua": of("ua")?, "pqzKey": of("pqzKey")?, "openKem": of("openKem")?,
+        "record": {"scope": scope, "version": version.to_string(), "pqzKeyHash": hex(&pqz_key_hash(&bytes("pqzKey")?)?),
+            "openKemHash": hex(&scaas_ua::keccak256(&bytes("openKem")?))}}),
+    )
 }
 
 impl Ready<'_> {
@@ -364,6 +384,8 @@ struct Out {
     memo: String,
     commitment: String,
     delivery: Value,
+    /// on a token with the opening, the auditor's (empty without one)
+    opening: Option<Value>,
     /// the debit's own signature
     auth: Value,
 }
@@ -397,7 +419,6 @@ async fn prove(
     });
     for (k, x) in [
         ("payee", y.request.clone()),
-        ("auditorKey", y.auditor.as_ref().map(|a| json!(hex(a)))),
         ("by", key.as_ref().map(|_| json!({"ua": 0}))),
         (
             "acceptTokenKeyExposure",
@@ -407,6 +428,9 @@ async fn prove(
         if let Some(x) = x {
             set(&mut body, k, x)?;
         }
+    }
+    if let Some((k, x)) = &y.auditor {
+        set(&mut body, k, x.clone())?;
     }
     // the proof off the runtime's own threads
     let out = sdk
@@ -433,6 +457,7 @@ async fn prove(
             memo: s("memo")?,
             commitment: s("commitment")?,
             delivery: out.get("delivery").cloned().ok_or(SdkError::Internal)?,
+            opening: out.get("openingAuditor").filter(|_| y.t.opening).cloned(),
             auth: out.pointer("/signature/ua").cloned().unwrap_or_default(),
         },
         s("digest")?,
@@ -483,7 +508,7 @@ fn assemble(
     ] {
         args.insert(k.into(), x);
     }
-    single_words(&mut args, &o.stmt, audited, &sealed)?;
+    single_words(&mut args, &o.stmt, audited, &sealed, o.opening)?;
     let commitment = super::public::pair(&o.commitment)?;
     let for_other = delivery_hash(&o.delivery)?.is_some();
 
@@ -583,7 +608,7 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
     let own = |t: &Terms| {
         let at = (&t.token.pool.0, &t.token.pool.1);
         let (_, k) = HolderKey::open(sdk, (&r.key, r.key_version), &t.space, at)?;
-        Ok((k.key().pk(), k))
+        Ok((k.own_pk(), k))
     };
     let (y, own) = ready(at, &r, by, own).await?;
     // --- no read from here (CLI-SDK-0010) ---
@@ -631,7 +656,7 @@ async fn propose(
     let h = Handle::Spend(open_set(sdk, &r.seed)?.wallet.pqz_pool_spend(by.ua)?);
     let (y, own) = ready(at, &r, by, |t| {
         of_group(t)?;
-        Ok((own.key().pk(), own))
+        Ok((own.own_pk(), own))
     })
     .await?;
     // --- no read from here (CLI-SDK-0010) ---

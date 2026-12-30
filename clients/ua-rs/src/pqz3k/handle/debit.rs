@@ -157,7 +157,7 @@ impl PqzKeyHandle {
 
     /// The cut of a proven debit: the end of its window, which starts at `p_last` and has no gap (`Window`: the token sums every
     /// entry below the cut, so a proof over fewer is of another `T`).
-    pub(super) fn cut(d: &Debit, p_last: u64) -> Result<u64, Refused> {
+    pub(crate) fn cut(d: &Debit, p_last: u64) -> Result<u64, Refused> {
         d.window
             .iter()
             .try_fold(p_last, |at, e| {

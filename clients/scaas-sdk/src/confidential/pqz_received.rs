@@ -8,7 +8,9 @@ use super::pqz::{
     VERSIONS_MAX,
 };
 use super::pqz_key::{AcceptPqzTokenKeyExposure, Opens};
+use super::pqz_opening::Entry;
 use super::pqz_pool::pages::spend_slot;
+use super::pqz_tax_sent::Place;
 use super::words::{
     add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX,
     PURPOSE, W,
@@ -21,7 +23,7 @@ use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
-use scaas_ua::facade::pqz::{FeeBlob, MainBlob, TaxedBlob, STATE_LAYOUT};
+use scaas_ua::facade::pqz::{FeeBlob, MainBlob, TaxedBlob, PQZL_SPLIT_ID, STATE_LAYOUT};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_path::{bundle_shape, tail};
 use scaas_ua::pqz3k::Origin;
@@ -216,6 +218,8 @@ enum Of {
         taxed: Option<Box<(Taxed, Option<TaxLanding>)>>,
         /// the slot's own blob is that payment's fee blob, whose record this is
         fee: Option<TaxedBlob>,
+        /// what the holder's check of it takes, on a token with the opening
+        check: Option<Box<Entry>>,
     },
 }
 
@@ -347,7 +351,7 @@ async fn of_slot(
     p: &Plan,
     (version, index): (u64, u64),
     e: &W,
-    tax: bool,
+    (tax, place): (bool, Option<&Place<'_>>),
 ) -> Result<Of, ReadError> {
     // `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)`; `vOff` 0: a shield, its amount in the blob's low 64 bits, the number of its
     // records less one in `uOff`
@@ -372,6 +376,15 @@ async fn of_slot(
     let ptr = low_addr(e, 12);
     let blob = Address::from(ptr);
     let code = code_within(pool, at, blob, CODE_MAX).await?;
+    let check = match place {
+        Some(t) => {
+            let on = (p.chain_id, &p.chain_uid);
+            Some(Box::new(
+                t.credit(on, &p.ua, (index, *e), code.clone()).await?,
+            ))
+        }
+        None => None,
+    };
     let mut out = (None, None);
     if tax {
         let c = |blob| abi::taxedBlobCall { blob };
@@ -402,6 +415,7 @@ async fn of_slot(
         code,
         taxed: out.0,
         fee: out.1,
+        check,
     })
 }
 
@@ -433,6 +447,15 @@ async fn fetch(pool: &EvmPool, at: At, p: &Plan, short: &Short) -> Result<Raw, R
     let (_, home) = held_at(pool, at, Address::from(env.registry), &p.ua).await?;
     let versions = word(pool, at, home, &versions_of).await?;
     let latest = latest_of(&versions);
+    // a credit of a token with the opening is read with what the holder's check of it needs; a seller's walk opens none
+    let place = Place {
+        pool,
+        at,
+        token: p.token,
+        slot0,
+        registry: Address::from(env.registry),
+    };
+    let place = (field(&slot0, "pqzOpening") == 1 && !p.landings).then_some(&place);
     let mut out = Rest {
         slot0,
         versions,
@@ -476,7 +499,7 @@ async fn fetch(pool: &EvmPool, at: At, p: &Plan, short: &Short) -> Result<Raw, R
         let map = add(&base, pending);
         while index < count && out.slots.len() < SLOTS_MAX {
             let e = tok(map_slot(&be(index), &map)).await?;
-            let of = of_slot(pool, at, p, (version, index), &e, tax).await?;
+            let of = of_slot(pool, at, p, (version, index), &e, (tax, place)).await?;
             out.slots.push(Slot {
                 version,
                 index,
@@ -698,14 +721,13 @@ impl Walked {
         slots.collect()
     }
 
-    /// Whether `pqz_balance` opens a token's credits: of this build's set, without the opening, under the registry's key or the
-    /// token's own.
+    /// Whether `pqz_balance` opens a token's credits: of this build's set, by the relation its key class has.
     fn opens(&self) -> bool {
         let (pqzl, pqzh) = set_ids();
-        let f = |l| field(&self.rest.slot0, l);
-        (self.raw.psid == pqzl || Some(self.raw.psid) == pqzh)
-            && f("pqzOpening") == 0
-            && (f("pqzVerifyMode") == 0 || f("pqzOwnKey") == 1)
+        match self.opening() {
+            true => self.raw.psid == PQZL_SPLIT_ID,
+            false => self.raw.psid == pqzl || Some(self.raw.psid) == pqzh,
+        }
     }
 
     /// The amount of the credit `s`, opened by the UA's key of its version.
@@ -723,9 +745,27 @@ impl Walked {
         if !own || !(offchain || k.record[11] == 1) {
             return Ok(None);
         }
-        let words = alone(&self.plan, &self.raw, &self.rest, k, s);
         let of = (self.rest.slot0, self.raw.psid);
-        match key.call(sdk, of, "balance", &words).await {
+        let words = match &s.of {
+            Of::Blob { check: Some(e), .. } => {
+                // a marked credit counts for nothing
+                if s.word[24] & 0x80 != 0 {
+                    return Ok(None);
+                }
+                let (p, on) = (&self.plan, |k| field(&self.rest.slot0, k));
+                let mut v = json!({"chainUid": hex(&p.chain_uid), "token": hex(p.token.as_slice()), "block": self.raw.number,
+                    "psid": hex(&self.raw.psid), "pqzVerifyMode": 1, "pqzOwnKey": on("pqzOwnKey"), "pqzOpening": 1,
+                    "ua": hex(&p.ua), "keyVersion": s.version, "keyVersions": hex(&self.rest.versions), "sendCounter": 0});
+                for (k, x) in e.alone() {
+                    super::set(&mut v, k, x)?;
+                }
+                v
+            }
+            _ => alone(&self.plan, &self.raw, &self.rest, k, s),
+        };
+        match key.balance(sdk, of, &words).await {
+            // on a token with the opening, one that failed the holder's check is left out of the window
+            Ok(v) if v.get("p").and_then(Value::as_u64) == Some(s.index) => Ok(None),
             Ok(v) => {
                 let n = v.get("value").ok_or(SdkError::Internal)?;
                 Ok(Some(n.to_string().trim_matches('"').to_string()))
@@ -827,6 +867,7 @@ mod tests {
             code: vec![0xe7],
             taxed: None,
             fee: None,
+            check: None,
         };
         let key = Key {
             version: 1,

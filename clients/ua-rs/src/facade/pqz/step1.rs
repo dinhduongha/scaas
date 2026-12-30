@@ -268,10 +268,9 @@ impl<'a> PqzHolderKey<'a> {
         };
         let account = OpeningAccount::of(account)?;
         let (uid, scope) = (k.chain_uid(), k.scope());
-        let auditor = t.auditor.map(|(ua, version, pk, kem)| {
-            crate::wallet::kem_pk_check(kem)?;
-            ReaderKeys::unsigned(ua, &uid, &scope, version, pk, kem.to_vec())
-        });
+        let auditor = t
+            .auditor
+            .map(|(ua, version, pk, kem)| k.reader(ua, version, pk, kem));
         Ok(Step1::Opening(
             k,
             Box::new(OpeningStep1 {
@@ -390,7 +389,7 @@ impl Step1<'_> {
         };
         let (p, r) = s
             .account
-            .debit(k, s.shield_in, op1)
+            .debit(k, s.shield_in, false, op1)
             .map_err(|e| e.error())?;
         let openings: Vec<&[u8]> = r.openings.iter().map(|o| &o[..]).collect();
         Ok(Proved {

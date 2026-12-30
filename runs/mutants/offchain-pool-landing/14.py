@@ -39,7 +39,7 @@ TASKS["14"] = [
     ),
     (
         "request-field-missing-from-the-row",
-        [(_L, '"linkCommit", "linkHash", "minAmt",', '"linkCommit", "minAmt",')],
+        [(_L, '    "linkCommit",\n    "linkHash",\n    "minAmt",\n', '    "linkCommit",\n    "minAmt",\n')],
         sdk("every_field_of_a_request_has_a_place"),
         "without its one place",
     ),

@@ -408,7 +408,7 @@ debit: PQZ op 1, op 7 and unshield on a `PRECOMPILE` and an `OFFCHAIN` token, Ze
 Zether multi-transfer and unshield-unwrap at `afb013dca`). A call of `PqzKeyHandle::check`, `open_debit` or a prove entry of the
 handle counts as a facade call under this rule: an opening token's debit goes through the handle's gates only, its
 slot words, blobs and own part are `FeedsDecryption` reads made before those calls, and the handle proves inside (no
-seed leaves it); the layer that P-T16-7 adds over the handle is bound by the same order.
+seed leaves it); the SDK's layer over the handle (P-T16-7) keeps the same order.
 **The review quote sends nothing either** (owner 2026-12-05, [decisions](../decisions/CLI-SDK-0010.md) Change of that
 day; BUILT on `core-l0-spec`, UNAUDITED). The quote of a decrypting operation, shown to the holder before confirmation,
 makes no request: `prepare` reads its public inputs (gas limit, fee model, fees, the signer's cache line, and on an
@@ -681,13 +681,22 @@ and attached, relayed by a gateway (its job submission cap, NODE-GW-0008) or sel
 debit (asked, checked, attached) is SPECIFIED for a real holder: its tests run on a fake chain state whose scoped record holds
 the facade's registry key, and no real `OFFCHAIN` holder reaches it before P-T16-7 below (review 2026-11-20, F30). Under
 `strict_majority` verifiers agree on the verdict apart from `validUntil` (each sets it from its own clock), and of the agreeing answers
-the one with the median `validUntil` is taken, so no one replica decides (F14, M3). `pqz_balance_all` reads every key version at one final block (F3). An opening token
-is `PqzOpeningUnsupported`; so is an `msig`'s shield to its own UA there, before a slot signs it
+the one with the median `validUntil` is taken, so no one replica decides (F14, M3). `pqz_balance_all` reads every key version at one final block (F3). An `msig`'s
+shield to its own UA on an opening token is `PqzOpeningUnsupported` before a slot signs it
 ([MOK-0003](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0003)). A native-id verifier is checked (P-T16-3, `verdict_native_verifier`); `pqz_balance_all` sums the key
-versions (P-T16-5, `pqz_balance_all_versions`). PLANNED (P-T16-7): an `OFFCHAIN` holder's
-debits and `PqzRollOver` through the SDK. `ua-rs` proves and signs both ([CLI-SGN-0051](signers-clientkeys.md#pqz-opening-debits), BUILT);
-the SDK's reads of an opening token, its `prepare` / `submit` and its choice of `n` are not built, and until then such a holder is
-`LegKeyMismatch` here.
+versions (P-T16-5, `pqz_balance_all_versions`).
+
+**A token with the sealed opening** (P-T16-7; BUILT on `offchain-pool-landing`, UNAUDITED; `src/confidential/pqz_opening.rs`):
+its holder, of the shared key or of the token's own, reads its balance and its received credits, transfers, unshields, unwraps,
+refreshes and pays with a tax. The keys come from the registry's scoped records, the opening KEM key beside them, and must be the
+ones the wallet derives (`LegKeyMismatch`). `ua-rs` checks every pending credit against its opening before its amount counts
+([CLI-SGN-0051](signers-clientkeys.md#pqz-opening-debits)): the sum ends before the first credit that fails, and `pqz_received` lists that one as
+`NotOpened`. The token must name the split relation, and a token without the opening must not (`PqzSetMismatch`). A window of
+more than 256 credits is taken up to that many. `prepare_pqz_owner_roll_over` is the holder's own roll-over
+(`mtxRollOverSigned`): it folds up to `n` checked credits and marks the failing ones, shown in the review. A mark is for good, so it is made
+only on what a strict majority of at least three nodes said (`PolicyRefused` otherwise). The two public halves of a roll-over
+(`mtxPrepareAcc`) and the age the contract asks are not checked beforehand; the simulation shows them. No payment to several
+recipients exists on such a token (`PqzOpeningUnsupported`). A hidden deposit from it is `GasUnquoted` until its gas row is measured.
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
 
@@ -743,8 +752,8 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
 - **What a holder paid** ([PTX-0045](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0045)). `pqz_tax_sent` is the
   same list on a PQZ token, under the same limits as `zether_tax_sent`. The token's creation words choose the key that reads:
   the registry's, or the scoped handle where it keeps sealed openings; a debit's record names the key version. A token with its own
-  key and no opening is `PqzOpeningUnsupported`, as its payment is: only the holder accepts that key's exposure, and no call takes
-  the acceptance yet. The
+  key and no opening is `PqzOpeningUnsupported`: only the holder accepts that key's exposure, and this call does not take the
+  acceptance. The
   amounts are absent on a token without a memo; the reference is `Unavailable` where the key it was sealed to is another now.
 - **An order record** ([PFS-0021](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0021); BUILT, UNAUDITED). `Admin::order_record` reads what a regulated token keeps of a
   recorded order: its parties, limits, `order_id`, `document_hash` and, once revoked, `reason_ref`; `null` is "none given",
@@ -795,8 +804,7 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
     `GasUnquoted`, before step A.
   - Its commands and binding rows are BUILT with the pool's others.
 - **PLANNED:** the seller's opening of its own amount (the caller hands it in today: `ua-rs` reads no single taxed credit of
-  a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
-  sealed opening; a payment by an `msig`.
+  a registry key); a payment by an `msig`.
 
 **The PQZ pool's scans** (feature `pqz`; BUILT, UNAUDITED; the rule is
 [PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s, its Change of 2026-12-27 included).

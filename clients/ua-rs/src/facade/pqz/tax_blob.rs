@@ -66,7 +66,56 @@ pub struct TaxedBlob {
     pub other: [u8; 20],
 }
 
+/// The names of [`TaxedBlob::words`].
+const RECORD: [&str; 13] = [
+    "part",
+    "pool",
+    "feeShared",
+    "opening",
+    "auditorOn",
+    "feeLeg",
+    "envelope0",
+    "envelope1",
+    "sealedRef",
+    "taxClass",
+    "auditorEpoch",
+    "auditorUA",
+    "other",
+];
+
 impl TaxedBlob {
+    /// The record as the words of an opening token's account name it.
+    pub fn words(&self) -> Value {
+        json!({
+            "part": self.part, "pool": self.pool, "feeShared": self.fee_shared, "opening": self.opening,
+            "auditorOn": self.auditor_on, "feeLeg": self.fee_leg, "envelope0": self.envelope0,
+            "envelope1": self.envelope1, "sealedRef": self.sealed_ref, "taxClass": self.tax_class,
+            "auditorEpoch": self.auditor_epoch, "auditorUA": to_hex(&self.auditor_ua), "other": to_hex(&self.other),
+        })
+    }
+
+    /// [`Self::words`] back.
+    pub(super) fn of_words(v: &Value) -> Result<Self> {
+        let f = Fields::new(v.as_object().ok_or(Error::Argument)?, &RECORD)?;
+        let on = |k| f.get(k)?.as_bool().ok_or(Error::Argument);
+        let byte = |k| u8::try_from(f.u64(k)?).map_err(|_| Error::Argument);
+        Ok(Self {
+            part: byte("part")?,
+            pool: on("pool")?,
+            fee_shared: on("feeShared")?,
+            opening: on("opening")?,
+            auditor_on: on("auditorOn")?,
+            fee_leg: on("feeLeg")?,
+            envelope0: on("envelope0")?,
+            envelope1: on("envelope1")?,
+            sealed_ref: on("sealedRef")?,
+            tax_class: byte("taxClass")?,
+            auditor_epoch: u32::try_from(f.u64("auditorEpoch")?).map_err(|_| Error::Argument)?,
+            auditor_ua: f.word("auditorUA")?,
+            other: f.arr("other")?,
+        })
+    }
+
     /// Whether the flags are a form the token writes: the reference's two forms apart (PTX-0016), a shared fee leg only in a pool
     /// payout that has one, on a token without the opening (PPX-0012).
     fn formed(&self) -> BlobResult<()> {

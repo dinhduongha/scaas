@@ -1848,6 +1848,7 @@ calls! { cx;
     "confidential prepare-pqz-wrap-shield" "Confidential::prepare_pqz_wrap_shield" (r: PqzWrapShield) @op => sdk(cx)?.confidential().prepare_pqz_wrap_shield(r).await?;
     "confidential prepare-pqz-prepare-acc" "Confidential::prepare_pqz_prepare_acc" (r: PqzAccountOp) @op => sdk(cx)?.confidential().prepare_pqz_prepare_acc(r).await?;
     "confidential prepare-pqz-roll-over" "Confidential::prepare_pqz_roll_over" (r: PqzAccountOp) @op => sdk(cx)?.confidential().prepare_pqz_roll_over(r).await?;
+    "confidential prepare-pqz-owner-roll-over" "Confidential::prepare_pqz_owner_roll_over" (r: PqzOwnerRollOver) @op => sdk(cx)?.confidential().prepare_pqz_owner_roll_over(r).await?;
     "confidential prepare-pqz-transfer" "Confidential::prepare_pqz_transfer" (r: PqzTransfer) @op => sdk(cx)?.confidential().prepare_pqz_transfer(r).await?;
     "confidential prepare-pqz-transfer-compact" "Confidential::prepare_pqz_transfer_compact" (r: PqzTransfer) @op => sdk(cx)?.confidential().prepare_pqz_transfer_compact(r).await?;
     "confidential prepare-pqz-transfer-multi" "Confidential::prepare_pqz_transfer_multi" (r: PqzTransferMulti) @op => sdk(cx)?.confidential().prepare_pqz_transfer_multi(r).await?;

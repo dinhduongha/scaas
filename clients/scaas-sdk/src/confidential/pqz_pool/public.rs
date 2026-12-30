@@ -385,6 +385,7 @@ impl Terms {
             offchain: self.offchain,
             assoc_step: self.step,
             audited,
+            opening: self.opening,
             ..Priced::default()
         }
     }

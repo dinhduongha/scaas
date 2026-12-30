@@ -380,12 +380,7 @@ impl<'a> Words<'a> {
     /// An own hidden deposit's step 1 as the depositor's PQZ key reads it, and that key; none: the amount stays unknown.
     async fn credit(&self, d: &Deposit, no: u64) -> Result<Option<(Value, HolderKey)>, SdkError> {
         let f = self.f;
-        // an opening token's step 1 has no such read yet (`PqzOpeningUnsupported`)
-        if d.source != HIDDEN
-            || self.who.tier != Tier::Spend
-            || f.opening
-            || f.system == PQZL_SPLIT_ID
-        {
+        if d.source != HIDDEN || self.who.tier != Tier::Spend {
             return Ok(None);
         }
         let Some(signer) = self.who.signer else {
@@ -417,12 +412,12 @@ impl<'a> Words<'a> {
         Ok(Some((v, key)))
     }
 
-    /// The own hidden deposit `no` as `scaas-ua` rebuilds its step 2 from it, with the depositor's PQZ key. `PqzOpeningUnsupported`:
-    /// its step 1 has no read here.
+    /// The own hidden deposit `no` as `scaas-ua` rebuilds its step 2 from it, with the depositor's PQZ key. `Internal`: a
+    /// deposit of another kind or of another holder, or one whose words the chain does not have.
     pub(crate) async fn step_one(&self, no: u64) -> Result<(Value, HolderKey), SdkError> {
         let d = self.deposit(no).ok_or(SdkError::Internal)?;
         let of = self.credit(&d, no).await?;
-        let (credit, key) = of.ok_or(SdkError::PqzOpeningUnsupported)?;
+        let (credit, key) = of.ok_or(SdkError::Internal)?;
         let mut v = json!({"creator": self.f.creator, "depositor": hex(&self.who.ua),
             "commitment": hex(el(&d.commitment).as_slice()), "credit": credit});
         if let Some(memo) = self.memo(no) {

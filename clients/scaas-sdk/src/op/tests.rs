@@ -2072,17 +2072,13 @@ async fn a_known_transaction_still_goes_to_every_endpoint() {
 }
 
 /// OPL-0005: an operation in flight without a lane, whatever its entry, holds a debit of its account until its last block has
-/// passed or its own transaction is final, and never makes the debit an error. None of these is prepared by the SDK today, so
-/// each row is made by hand. The word at Zether's counters is moved: read for a PQZ row, it would end it.
+/// passed or its own transaction is final, and never makes the debit an error. Each row is made by hand; the holder's PQZ roll-over,
+/// which the SDK prepares, stops holding by its counter too (tests/confidential_pqz.rs). The word at Zether's counters is moved: read for a PQZ row, it would end it.
 #[cfg(all(feature = "pqz", feature = "zether"))]
 #[tokio::test(flavor = "multi_thread")]
 async fn a_row_without_a_lane_holds_until_its_last_block() {
     use super::row::{Ends, PoolRow};
     use crate::confidential::{hold, words};
-    // an entry without a lane that the SDK comes to prepare needs a counter of its own in `hold::counter` first, from PQZ's layout,
-    // and a test that a landed one stops holding
-    let planned = crate::surface::PLANNED.contains(&("PqzRollOver", "pqz"));
-    assert!(planned, "it is prepared now: give it its counter");
     let t = setup(0, |_, _| {}).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let path = SubmitPath::SelfRelay { payer: payer(&t) };
@@ -2116,7 +2112,7 @@ async fn a_row_without_a_lane_holds_until_its_last_block() {
     };
     let (one, until) = (hex(&ua), last.to_string());
     let roll = serde_json::json!({"ua": one, "keyVersion": "1", "n": "3"});
-    let signed = serde_json::json!({"ua": one, "keyVersion": "1", "n": "3", "skip": [], "validUntilBlock": until});
+    let signed = serde_json::json!({"ua": one, "keyVersion": "1", "rollSeq": "0", "n": "3", "skip": [], "validUntilBlock": until});
     let batch = serde_json::json!({"uas": [one]});
     for (kind, entry, message, pool, ends) in [
         ("pqz", "mtxRollOver", &roll, None, false),

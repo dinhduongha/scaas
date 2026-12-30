@@ -1287,7 +1287,7 @@ the bindings not built; UNAUDITED. Mandatory in `clientkeys`, `ua-rs` (the only 
   single key (`src/pqz3k/handle/{debit,sign,roll}.rs`, `src/facade/pqz/opening.rs`; tests `tests/pqz3k.rs`; run on a local chain
   copy, a single key only: `smartcontracts/evm/runs/2026-12-24-pqz-opening-debits-copy.txt`) and for an `msig` (`src/pqz3k/handle/propose*.rs`, `shield.rs`,
   `kept.rs`; tests `tests/handle/`). The SDK's reads, `prepare` and `submit` on these tokens
-  are PLANNED ([scaas-sdk.md](scaas-sdk.md), P-T16-7).
+  are BUILT for a holder with a single key ([scaas-sdk.md](scaas-sdk.md), P-T16-7) and PLANNED for an `msig`.
   - **Send, migrate, burn, unwrap, refresh** (`prove_transfer`, `prove_burn`, `prove_refresh`): one call takes the debit `open_debit`
     takes, the public terms by name and, for a send, each reader's keys from a scoped key record verified for that UA
     (`ReaderKeys`). The gates, `T`, the balance, the encryption, the openings and the proof run in one lease of the store. The

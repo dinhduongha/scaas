@@ -172,20 +172,19 @@ pub(crate) async fn debit(
     compared(sdk, &next).await
 }
 
-/// Of the owner's roll-over of `ua`, signed over the counters read after this; `batch`: its envelope's, none when it is sent
-/// directly.
-#[cfg(feature = "zether")]
+/// Of the owner's roll-over of `ua` on `contract` (`kind`: its domain), signed over the counters read after this; `batch`: its
+/// envelope's, none when it is sent directly.
 pub(crate) async fn own_roll(
     sdk: &Arc<Sdk>,
     chain: &str,
-    token: &[u8; 20],
+    (contract, kind): (&[u8; 20], &str),
     ua: &[u8; 32],
     batch: Option<U256>,
 ) -> Result<Held, SdkError> {
     let next = Next {
         chain: chain.into(),
-        contract: hex(token),
-        pqz: false,
+        contract: hex(contract),
+        pqz: kind == "pqz",
         class: Class::OwnRoll,
         accounts: vec![hex(ua)],
         lane: batch.map(|b| (hex(ua), b.to_string())),
@@ -301,9 +300,9 @@ async fn passed(sdk: &Sdk, row: &Row) -> Result<Option<u64>, SdkError> {
 }
 
 /// [`passed`] of a row without a lane, of any entry: nothing lands after its last block, and one sent directly ends by its own
-/// transaction. Only Zether's two such entries have a counter to ask instead of a nonce ([`counter`]); every other row, none of
-/// which the SDK prepares today, is held until one of the first two ends it, and one that names no last block until its
-/// transaction does.
+/// transaction. Zether's two such entries and the PQZ holder's roll-over have a counter to ask instead of a nonce ([`counter`]);
+/// every other row, none of which the SDK prepares today, is held until one of the first two ends it, and one that names no last
+/// block until its transaction does.
 async fn laneless(
     pool: &EvmPool,
     chain_profile: &ChainProfile,
@@ -339,19 +338,55 @@ async fn laneless(
     Ok(until.is_some_and(|last| now > last).then_some(0))
 }
 
-/// The final block's number, and whether at it the account's counter is past the one that `row`, without a lane, is made at. A
-/// pool's deposit goes out by a relayer: its proof's `sendCounter` stands for the nonce. The owner's direct roll-over signs
-/// `accSeq`; another's roll-over moves it too, so [`laneless`] asks it only where the row keeps no transaction. `None`: not one of
-/// these two, a PQZ row above all, whose words are not laid out as Zether's.
-#[cfg(feature = "zether")]
+/// The final block's number, and whether at it the account's counter is past the one that `row`, without a lane, is made at.
+/// `None`: a row with no counter.
 async fn counter(
     pool: &EvmPool,
     choice: scaas_rpc::pool::BlockChoice,
     row: &Row,
 ) -> Result<Option<(u64, bool)>, SdkError> {
-    if row.kind != "zether" {
+    match row.kind.as_str() {
+        #[cfg(feature = "zether")]
+        "zether" => of_zether(pool, choice, row).await,
+        #[cfg(feature = "pqz")]
+        "pqz" => of_pqz(pool, choice, row).await,
+        _ => Ok(None),
+    }
+}
+
+/// [`counter`] of a PQZ row: the holder's roll-over signs the account's `rollSeq`, which nothing but such a roll-over moves.
+#[cfg(feature = "pqz")]
+async fn of_pqz(
+    pool: &EvmPool,
+    choice: scaas_rpc::pool::BlockChoice,
+    row: &Row,
+) -> Result<Option<(u64, bool)>, SdkError> {
+    if row.entry != "mtxRollOverSigned" {
         return Ok(None);
     }
+    let of = |k: &str| row.message.get(k).ok_or(SdkError::Internal);
+    let num = |k: &str| u64::try_from(dec(of(k)?)?).map_err(|_| SdkError::Internal);
+    let ua = unhex(of("ua")?.as_str().ok_or(SdkError::Internal)?)?;
+    let ua: super::words::W = ua.try_into().map_err(|_| SdkError::Internal)?;
+    let contract: Address = row.contract.parse().map_err(|_| SdkError::Argument)?;
+    // `lastDebit ‖ rollSeq`, the third word of the account
+    let slot = &super::words::add(&super::pqz::acct_base(&ua, num("keyVersion")?), 2);
+    let read = |at| async move { super::words::word(pool, &at, contract, slot).await };
+    let a = pool.read_at_block(choice, PURPOSE, read).await?;
+    let moved = super::pqz::u64_at(&a.value, 8) > num("rollSeq")?;
+    Ok(Some((a.number, moved)))
+}
+
+/// [`counter`] of a Zether row. A
+/// pool's deposit goes out by a relayer: its proof's `sendCounter` stands for the nonce. The owner's direct roll-over signs
+/// `accSeq`; another's roll-over moves it too, so [`laneless`] asks it only where the row keeps no transaction. `None`: not one of
+/// these two.
+#[cfg(feature = "zether")]
+async fn of_zether(
+    pool: &EvmPool,
+    choice: scaas_rpc::pool::BlockChoice,
+    row: &Row,
+) -> Result<Option<(u64, bool)>, SdkError> {
     let (label, ua, was) = match row.pool.as_ref().map(|p| &p.ends) {
         Some(Ends::Deposit { ua, counter, .. }) => ("acct[U].sendCounter", ua.as_str(), *counter),
         Some(_) => return Ok(None),
@@ -372,17 +407,6 @@ async fn counter(
     let read = |at| async move { super::words::word(pool, &at, contract, slot).await };
     let a = pool.read_at_block(choice, PURPOSE, read).await?;
     Ok(Some((a.number, super::read::field(&a.value, label)? > was)))
-}
-
-/// Without Zether no row without a lane has a counter to ask.
-#[cfg(not(feature = "zether"))]
-#[allow(clippy::unused_async)] // the shape of the other
-async fn counter(
-    _: &EvmPool,
-    _: scaas_rpc::pool::BlockChoice,
-    _: &Row,
-) -> Result<Option<(u64, bool)>, SdkError> {
-    Ok(None)
 }
 
 #[cfg(test)]

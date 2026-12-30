@@ -27,7 +27,9 @@
 //!
 //! UNAUDITED.
 use super::pqz_key::{AcceptPqzTokenKeyExposure, HolderKey, Opens};
+use super::pqz_opening::Opening;
 use super::pqz_pool::keys::KeySpace;
+use super::pqz_tax_sent::Place;
 use super::words::{
     add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX,
     PURPOSE, W,
@@ -98,6 +100,12 @@ pub(super) fn low_addr(w: &W, byte: usize) -> [u8; 20] {
         .unwrap_or_default()
 }
 
+/// The 64-bit number at byte `byte` (from the low end) of `w`.
+pub(super) fn u64_at(w: &W, byte: usize) -> u64 {
+    let b = w.get(24 - byte..32 - byte).and_then(|b| b.try_into().ok());
+    b.map_or(0, u64::from_be_bytes)
+}
+
 /// `acct[ua][v]`: `keccak256(v ‖ keccak256(ua ‖ root + 8))`.
 pub(super) fn acct_base(ua: &W, v: u64) -> W {
     map_slot(&be(v), &map_slot(ua, &ns("acct[U][7].pendingCount")))
@@ -118,6 +126,9 @@ fn window_end(s0: &W, s1: &W, op7_pqzh: bool) -> (u64, u64) {
     };
     (rolled, count.min(rolled.saturating_add(inline.min(room))))
 }
+
+/// The most entries of one roll-over, and of its marks (`PqzSet.ROLL_MAX`, of every set).
+const ROLL_MAX: u64 = 64;
 
 /// The scope of an `OFFCHAIN` token's PQZ keys, as a word: the token, or 0.
 fn scope_of(slot0: &W, token: &Address) -> W {
@@ -170,9 +181,12 @@ pub(super) fn set_ids() -> (W, Option<W>) {
 struct Plan {
     factory: Address,
     token: Address,
+    chain_id: u64,
     ua: W,
     version: u64,
     op7: bool,
+    /// for a signed roll-over: an opening token's window from the account's own `rolled`
+    rolling: bool,
     /// `None`: an operation without another party, whose auditor's key is not read
     others: Option<Vec<W>>,
 }
@@ -194,6 +208,8 @@ struct Rest {
     keys: Vec<(W, u64, W, Vec<u8>)>,
     /// `verifierFee`'s word (read on an `OFFCHAIN` token only)
     verifier_fee: W,
+    /// on a token with the opening, in place of `acc`, the pending entries and their blobs
+    opening: Option<Opening>,
 }
 
 /// What one endpoint returned, unchecked (compared whole under `strict_majority`).
@@ -224,6 +240,14 @@ pub(crate) struct PqzRead {
     pub auditor: Option<(W, u64, Vec<u8>)>,
     /// the token's `verifierFee` (`OFFCHAIN`), else 0
     pub verifier_fee: u64,
+    /// on a token with the opening, each of the plan's `others` and the auditor as a debit's words name a reader
+    pub readers: Option<(Vec<Value>, Option<Value>)>,
+    /// the account's `rolled` and `rollSeq`
+    pub rolled: u64,
+    pub roll_seq: u64,
+    /// the credits the words hold and what they cost a debit: their number, and whether `acc` is materialised
+    pub credits: u64,
+    pub materialised: bool,
 }
 
 /// `ua`'s current key as the token of `slot0` names it (its key class, as `_creditKey`), at its PQZ home on the line of `reg`:
@@ -285,7 +309,8 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
     let (pqzl, pqzh) = set_ids();
     let env = scaas_ua::factory::clone_env(&code);
     // the set first: a token of another set (or not a clone) has no account word read
-    let (true, Some((_, env))) = (psid == pqzl || Some(psid) == pqzh, env) else {
+    let ours = [Some(pqzl), Some(PQZL_SPLIT_ID), pqzh].contains(&Some(psid));
+    let (true, Some((_, env))) = (ours, env) else {
         return Ok(Raw {
             rec,
             code,
@@ -312,7 +337,29 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
     );
     let mut acc_words = Vec::new();
     let mut ptrs = vec![low_addr(&key_record, 0)];
-    if field(&s1, "acct[U][7].flags") & MAT != 0 {
+    let (rolled, mut end) = window_end(&s0, &s1, p.op7 && Some(psid) == pqzh);
+    if p.rolling {
+        end = field(&s0, "acct[U][7].pendingCount").min(rolled.saturating_add(ROLL_MAX));
+    }
+    let map = add(&base, lay("acct[U][7].pending[3]").1);
+    let place = Place {
+        pool,
+        at,
+        token: p.token,
+        slot0,
+        registry: reg,
+    };
+    let mut opening = match field(&slot0, "pqzOpening") {
+        1 => {
+            let on = (p.chain_id, &env.chain_uid);
+            let of = (&account[..], &map);
+            Some(place.opening(on, &p.ua, of, (p.rolling, end)).await?)
+        }
+        _ => None,
+    };
+    if opening.is_some() {
+        // the account is its last debit's own part and the credits since, never `acc`
+    } else if field(&s1, "acct[U][7].flags") & MAT != 0 {
         let first = add(&base, lay("acct[U][7].accWords[0]").1);
         for i in 0..ACC_WORDS as u64 {
             acc_words.push(tok(add(&first, i)).await?);
@@ -320,10 +367,8 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
     } else {
         ptrs.push(low_addr(&s1, lay("acct[U][7].accBlob").2));
     }
-    let (rolled, end) = window_end(&s0, &s1, p.op7 && Some(psid) == pqzh);
-    let map = add(&base, lay("acct[U][7].pending[3]").1);
     let mut pending = Vec::new();
-    for i in rolled..end {
+    for i in rolled..if opening.is_some() { rolled } else { end } {
         let e = tok(map_slot(&be(i), &map)).await?;
         // `blob(160) ‖ uOff(16) ‖ vOff(16) ‖ block(64)`: a credit (`vOff ≠ 0`) has a blob, a TRIVIAL entry none
         if e[22..24] != [0, 0] {
@@ -337,8 +382,15 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
         names.push(tok(ns("auditorUA")).await?);
     }
     let mut keys = Vec::with_capacity(names.len());
+    if let Some(o) = &mut opening {
+        o.kems.push(place.open_kem(home, &p.ua, p.version).await?);
+    }
     for u in names {
         let (cur, record, code) = current_key(pool, at, reg, (&slot0, &p.token), &u).await?;
+        if let Some(o) = &mut opening {
+            let (_, home) = held_at(pool, at, reg, &u).await?;
+            o.kems.push(place.open_kem(home, &u, cur).await?);
+        }
         keys.push((u, cur, record, code));
     }
     let verifier_fee = if field(&slot0, "pqzVerifyMode") == 1 {
@@ -368,11 +420,20 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
             blobs,
             keys,
             verifier_fee,
+            opening,
         }),
     })
 }
 
-/// The checks of a fetched set (R2, R5, the set, R6) and the facade's words. `pk`: the handle's key.
+/// The public halves of a holder's key: `pk`, and the opening KEM key of a key with the opening (empty: none).
+#[derive(Clone, Debug)]
+pub(crate) struct OwnPk {
+    pub pk: Vec<u8>,
+    pub open_kem: Vec<u8>,
+}
+
+/// The checks of a fetched set (R2, R5, the set, R6) and the facade's words. `own`: the handle's key; `agreed`: a strict majority of
+/// nodes gave the set.
 #[allow(clippy::too_many_arguments)]
 fn check(
     r: Raw,
@@ -381,9 +442,8 @@ fn check(
     token: &[u8; 20],
     ua: &W,
     version: u64,
-    pk: &[u8],
-    op7: bool,
-    others: usize,
+    own: &OwnPk,
+    (op7, others, agreed): (bool, usize, bool),
 ) -> Result<PqzRead, SdkError> {
     // R5: catalogued by the chain profile's factory as a PQZ token, a clone of a chain-neutral release; R2: of the chain profile's chain
     let (class, kind) = class_kind(&r.rec);
@@ -394,22 +454,18 @@ fn check(
     if env.chain_uid != *chain_uid {
         return Err(SdkError::ChainProfileMismatch);
     }
-    // the set (spec §9.2), before any account word is parsed; a token with the sealed opening is the `pqz3k` handles'
-    // (P-T16-4)
-    if r.psid == PQZL_SPLIT_ID {
-        return Err(SdkError::PqzOpeningUnsupported);
-    }
+    // the set (spec §9.2), before any account word is parsed
+    let mismatch = || SdkError::from(scaas_ua::wallet::Error::PqzSetMismatch);
     let (pqzl, pqzh) = set_ids();
-    if r.psid != pqzl && Some(r.psid) != pqzh {
-        return Err(scaas_ua::wallet::Error::PqzSetMismatch.into());
+    if ![Some(pqzl), Some(PQZL_SPLIT_ID), pqzh].contains(&Some(r.psid)) {
+        return Err(mismatch());
     }
     let x = r.rest.ok_or(SdkError::Internal)?;
-    // XPQZ2-2 (core-l0): an `OFFCHAIN` token of the shared scope, or one with the opening, is the handles' too, whatever its
-    // id says (CTR-PQZ-0037: the shared key goes with the opening)
-    if (field(&x.slot0, "pqzVerifyMode") == 1 && field(&x.slot0, "pqzOwnKey") == 0)
-        || field(&x.slot0, "pqzOpening") == 1
-    {
-        return Err(SdkError::PqzOpeningUnsupported);
+    // XPQZ2-2 (core-l0, CTR-PQZ-0037): the split relation goes with the opening and with nothing else, and the shared key with
+    // both: a token whose words say otherwise is none of the factory's
+    let class = super::pqz_audit::class_of(&x.slot0)?;
+    if (r.psid == PQZL_SPLIT_ID) != class.opening() {
+        return Err(mismatch());
     }
     // R5 (T16-b): a release of 3h or later stores `proofStore` NONE or LOG (PFS-0015)
     if field(&x.slot0, "proofStore") > 1 {
@@ -423,11 +479,13 @@ fn check(
     let code = x.blobs.iter().find(|b| b.0 == ptr).map(|b| b.1.as_slice());
     if !(proven || offchain)
         || ptr == [0; 20]
-        || code.and_then(|c| c.split_first()) != Some((&0, pk))
+        || code.and_then(|c| c.split_first()) != Some((&0, &own.pk[..]))
+        // a key whose opening KEM key is another would fail every credit's check (K3-0007)
+        || x.opening.as_ref().and_then(|o| o.kems.first()).is_some_and(|k| *k != own.open_kem)
     {
         return Err(SdkError::LegKeyMismatch);
     }
-    let words = json!({"chainUid": hex(chain_uid), "token": hex(token), "block": block, "psid": hex(&r.psid),
+    let mut words = json!({"chainUid": hex(chain_uid), "token": hex(token), "block": block, "psid": hex(&r.psid),
         "keyRecord": hex(&x.key_record), "pqzVerifyMode": u64::from(offchain), "ua": hex(ua),
         "account": x.account.iter().map(|w| hex(w)).collect::<Vec<_>>(),
         "pending": x.pending.iter().map(|(i, w)| json!({"index": i, "word": hex(w)})).collect::<Vec<_>>(),
@@ -435,14 +493,37 @@ fn check(
         "sendCounterWord": hex(&x.send_counter), "keyVersion": version, "keyVersions": hex(&x.key_versions),
         "forOp7": op7,
         "blobs": x.blobs.iter().map(|(a, c)| json!({"address": hex(a), "code": hex(c)})).collect::<Vec<_>>()});
+    if let Some(o) = &x.opening {
+        let on = |k: &str| field(&x.slot0, k);
+        words = json!({"chainUid": hex(chain_uid), "token": hex(token), "block": block, "psid": hex(&r.psid),
+            "pqzVerifyMode": 1, "pqzOwnKey": on("pqzOwnKey"), "pqzOpening": 1, "ua": hex(ua), "keyVersion": version,
+            "keyVersions": hex(&x.key_versions), "sendCounter": field(&x.send_counter, "sendCounter[U]")});
+        let set = o.words(&mut words, &x.account, agreed);
+        set.ok_or(SdkError::Internal)?;
+    }
     // the second set: each named UA's current key usable as the token reads it (`_creditKey`: proven, or an `OFFCHAIN` token,
     // and `0x00 ‖ pk` of the set's length), else the recipient is unregistered
     let mut keys = Vec::with_capacity(x.keys.len());
-    for (_, _, record, code) in &x.keys {
+    let mut readers = vec![];
+    for (i, (of, cur, record, code)) in x.keys.iter().enumerate() {
         let key = usable(&x.slot0, record, code, Some(pqz_set().pk_len));
-        keys.push(key.ok_or(SdkError::ReceiverUnregistered)?.to_vec());
+        let key = key.ok_or(SdkError::ReceiverUnregistered)?;
+        if let Some(o) = &x.opening {
+            let kem = o.kems.get(i + 1).filter(|k| !k.is_empty());
+            let kem = kem.ok_or(SdkError::ReceiverUnregistered)?;
+            readers.push(
+                json!({"ua": hex(of), "version": cur, "pqzKey": hex(key), "openKem": hex(kem)}),
+            );
+        }
+        keys.push(key.to_vec());
     }
-    let auditor = (x.keys.len() > others && field(&x.slot0, "auditorMode") != 0)
+    let audited = x.keys.len() > others && field(&x.slot0, "auditorMode") != 0;
+    let readers = x.opening.as_ref().map(|_| {
+        let auditor = audited.then(|| readers.pop()).flatten();
+        (readers, auditor)
+    });
+    let word = |i: usize| x.account.get(i).copied().unwrap_or_default();
+    let auditor = audited
         .then(|| x.keys.last().zip(keys.pop()))
         .flatten()
         .map(|(a, k)| (a.0, a.1, k));
@@ -455,13 +536,21 @@ fn check(
         keys,
         auditor,
         verifier_fee: field(&x.verifier_fee, "verifierFee"),
+        readers,
+        rolled: field(&word(0), "acct[U][7].rolled"),
+        roll_seq: u64_at(&word(2), 8),
+        credits: match &x.opening {
+            Some(o) => o.len(),
+            None => x.pending.len() as u64,
+        },
+        materialised: !x.acc_words.is_empty(),
     })
 }
 
 /// The words of `ua`'s account of key version `version` on PQZ token `token`, at the chain profile's final block (R1 to R7), the
 /// handle's key `pk` checked against the registry's; with `others` (none of them registered: an empty list), each one's current key and the auditor's (a debit's
 /// second set). `ChainUnknown`; `Argument`: no factory in the chain profile; `TokenUncatalogued`, `ChainProfileMismatch`,
-/// `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`, `ReceiverUnregistered`; the pool's codes.
+/// `PqzSetMismatch`, `LegKeyMismatch`, `ReceiverUnregistered`; the pool's codes.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn read(
     sdk: &Sdk,
@@ -469,7 +558,7 @@ pub(crate) async fn read(
     token: &str,
     ua: W,
     version: u64,
-    pk: &[u8],
+    own: &OwnPk,
     op7: bool,
     others: Option<&[W]>,
 ) -> Result<PqzRead, SdkError> {
@@ -478,17 +567,31 @@ pub(crate) async fn read(
     let a = pool
         .read_at_block(choice, PURPOSE, |at| fetch(pool, at, plan))
         .await?;
-    check(
-        a.value,
-        a.number,
-        &uid,
-        &t,
-        &ua,
-        version,
-        pk,
-        op7,
-        others.map_or(0, <[W]>::len),
-    )
+    let of = (op7, others.map_or(0, <[W]>::len), false);
+    check(a.value, a.number, &uid, &t, &ua, version, own, of)
+}
+
+/// [`read`] of a token with the opening for its holder's roll-over: the window from the account's `rolled`. With three endpoints or
+/// more a strict majority of them must agree on the whole of it, which a skip mark needs (K3-0007).
+pub(crate) async fn read_rolling(
+    sdk: &Sdk,
+    (chain, token): (&str, &str),
+    (ua, version): (W, u64),
+    own: &OwnPk,
+) -> Result<PqzRead, SdkError> {
+    let (choice, pool, uid, t, plan) = setup(sdk, chain, token, ua, version, false, None)?;
+    let plan = &Plan {
+        rolling: true,
+        ..plan
+    };
+    let (pool, agreed) = (&pool, pool.pool().len() >= 3);
+    let read = |at| fetch(pool, at, plan);
+    let a = match agreed {
+        true => pool.read_at_block_agreed(choice, PURPOSE, read).await?,
+        false => pool.read_at_block(choice, PURPOSE, read).await?,
+    };
+    let of = (false, 0, agreed);
+    check(a.value, a.number, &uid, &t, &ua, version, own, of)
 }
 
 /// The token's auditor UA when its `auditorMode` is not `NONE` (the transfer then carries the auditor's copies), public
@@ -535,7 +638,7 @@ fn setup(
     ),
     SdkError,
 > {
-    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let (chain_profile, chain_id, pool) = evm(sdk, chain)?;
     let factory = addr20(
         &chain_profile
             .factory
@@ -550,9 +653,11 @@ fn setup(
     let plan = Plan {
         factory: Address::from(factory),
         token: Address::from(t),
+        chain_id,
         ua,
         version,
         op7,
+        rolling: false,
         others: others.map(<[W]>::to_vec),
     };
     Ok((final_block(&chain_profile), pool, uid, t, plan))
@@ -596,7 +701,7 @@ pub(crate) async fn read_all(
     token: &str,
     ua: W,
     max: u64,
-    pk: impl Fn(u64) -> Result<Vec<u8>, SdkError>,
+    pk: impl Fn(u64) -> Result<OwnPk, SdkError>,
 ) -> Result<Vec<Result<PqzRead, SdkError>>, SdkError> {
     let (choice, pool, uid, t, plan) = setup(sdk, chain, token, ua, 0, false, None)?;
     let (pool, plan) = (&pool, &plan);
@@ -628,7 +733,7 @@ pub(crate) async fn read_all(
     }
     let mut out = Vec::with_capacity(raws.len());
     for (v, r) in (0u64..).zip(raws) {
-        out.push(pk(v).and_then(|k| check(r, a.number, &uid, &t, &ua, v, &k, false, 0)));
+        out.push(pk(v).and_then(|k| check(r, a.number, &uid, &t, &ua, v, &k, (false, 0, false))));
     }
     Ok(out)
 }
@@ -741,7 +846,7 @@ impl super::Confidential {
                 let accept = r.accept_token_key_exposure.as_ref();
                 let opens = Opens::of(&sdk, &r.signer, on, accept).await?;
                 let (ua, key) = opens.key(&sdk, (&r.signer, r.key_version))?;
-                let pk = key.pk();
+                let pk = key.own_pk();
                 let w = read(
                     &sdk,
                     &r.chain,
@@ -761,9 +866,7 @@ impl super::Confidential {
 
 /// The facade's balance of a checked read `w` by its key, and the `latest` version of the `pqzVersions` word it read.
 async fn decrypt(sdk: &Sdk, key: &HolderKey, w: PqzRead) -> Result<(PqzBalance, u64), SdkError> {
-    let out = key
-        .call(sdk, (w.slot0, w.psid), "balance", &w.words)
-        .await?;
+    let out = key.balance(sdk, (w.slot0, w.psid), &w.words).await?;
     let n = |k: &str| out.get(k).and_then(Value::as_u64).ok_or(SdkError::Internal);
     let versions: W = w
         .words
@@ -816,7 +919,7 @@ impl super::Confidential {
                 let opens = Opens::of(&sdk, &r.signer, on, accept).await?;
                 let (ua, _) = opens.key(&sdk, (&r.signer, 0))?;
                 let key = |v: u64| opens.key(&sdk, (&r.signer, v)).map(|(_, k)| k);
-                let pk = |v: u64| key(v).map(|k| k.pk());
+                let pk = |v: u64| key(v).map(|k| k.own_pk());
                 let reads = read_all(&sdk, &r.chain, &r.token, ua, VERSIONS_MAX, pk).await?;
                 let mut versions = Vec::with_capacity(reads.len());
                 for (v, w) in (0u64..).zip(reads) {
@@ -886,6 +989,110 @@ pub struct PqzAccountOp {
     /// `half` for `UAPrepareAcc`, `n` for `UAPqzRollOver`
     pub value: String,
     pub envelope: crate::wallet::Envelope,
+}
+
+/// The holder's own roll-over on a token with the opening (`mtxRollOverSigned`, CTR-PQZ-0041): the first `n` credits past the
+/// account's `rolled` (0: none), at key version `key_version`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PqzOwnerRollOver {
+    /// the UA's key (`KeyRef::Ua`), the one that signs
+    pub signer: KeyRef,
+    pub chain: String,
+    pub token: String,
+    pub key_version: u64,
+    pub n: u64,
+    pub valid_until_block: u64,
+}
+
+impl super::Confidential {
+    /// Prepares `PqzRollOver` (the direct `mtxRollOverSigned`): every credit among the first 64 past the account's `rolled` is put
+    /// through the holder's check, and each that fails is marked with the call. **A mark is for good:** such a credit counts for
+    /// nothing from then on, and the review names each before the signature. Without a mark a credit that fails ends every debit's
+    /// sum before it. `Argument`: a token without the opening (its roll-over is anyone's: [`Self::prepare_pqz_roll_over`]), more
+    /// than the pending credits, nothing to roll or mark; `PolicyRefused`: a credit to mark, and no strict majority of three nodes or
+    /// more to say what it is; the reads' codes of [`Self::pqz_balance`].
+    pub async fn prepare_pqz_owner_roll_over(
+        &self,
+        r: PqzOwnerRollOver,
+    ) -> Result<Arc<crate::op::Prepared>, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { owner_roll_over(&sdk, r).await })
+            .await
+    }
+}
+
+async fn owner_roll_over(
+    sdk: &Arc<Sdk>,
+    r: PqzOwnerRollOver,
+) -> Result<Arc<crate::op::Prepared>, SdkError> {
+    use crate::op::{field as line, Draft, Op, Source};
+    if r.n > ROLL_MAX {
+        return Err(SdkError::Argument);
+    }
+    let (chain_profile, chain_id, _) = evm(sdk, &r.chain)?;
+    crate::op::kind_enabled(&chain_profile, "pqz")?;
+    let on = (r.chain.as_str(), r.token.as_str());
+    let opens = Opens::of(sdk, &r.signer, on, None).await?;
+    if !opens.opening() {
+        return Err(SdkError::Argument);
+    }
+    let (ua, key) = opens.key(sdk, (&r.signer, r.key_version))?;
+    let t = addr20(&r.token.to_ascii_lowercase())?;
+    // OPL-0005: what keeps the roll-over back, before the counters it signs
+    let held = super::hold::own_roll(sdk, &r.chain, (&t, "pqz"), &ua, None).await?;
+    let w = read_rolling(sdk, on, (ua, r.key_version), &key.own_pk()).await?;
+    let reads = Op::reads(sdk, &r.chain, "pqz", &r.signer, None).await?;
+    let reads = reads.held_by(held.over(w.block));
+    // --- nothing is asked of a node past this line ---
+    let req = json!({"account": w.words, "chainId": chain_id, "tokenSlot0": hex(&w.slot0), "rollSeq": w.roll_seq,
+        "rolled": w.rolled, "n": r.n, "validUntilBlock": r.valid_until_block});
+    let out = key.call(sdk, (w.slot0, w.psid), "rollOver", &req).await?;
+    let mut message = out.get("message").cloned().ok_or(SdkError::Internal)?;
+    let text = |v: &Value| v.as_u64().map(|n| n.to_string());
+    for k in ["keyVersion", "rollSeq", "rolled", "n", "validUntilBlock"] {
+        let n = message.get(k).and_then(text).ok_or(SdkError::Internal)?;
+        super::set(&mut message, k, n.into())?;
+    }
+    let skip = message.get("skip").and_then(Value::as_array);
+    let skip: Option<Vec<String>> = skip
+        .map(|s| s.iter().map(text).collect())
+        .unwrap_or_default();
+    let skip = skip.ok_or(SdkError::Internal)?;
+    let marks = match skip.is_empty() {
+        true => "none".to_owned(),
+        false => format!(
+            "{} (each fails your key's check: marked, it counts for nothing, for good)",
+            skip.join(", ")
+        ),
+    };
+    super::set(&mut message, "skip", json!(skip))?;
+    let n = r.n.to_string();
+    let review = vec![
+        line("request.n", &n, &n, Source::Request),
+        line("marked", &marks, &marks, Source::Derived),
+    ];
+    let d = Draft {
+        chain: r.chain,
+        name: "PqzRollOver",
+        kind: "pqz",
+        contract: t,
+        message,
+        extra: json!({}),
+        signer: r.signer,
+        expect: None,
+        review,
+        touched: vec![],
+        opaque: false,
+        ids: false,
+        relay_call: None,
+        owner: None,
+        key_index: alloy::primitives::U256::ZERO,
+        target: None,
+    };
+    Op::build(sdk, d, None, reads, None)
 }
 
 impl super::Confidential {

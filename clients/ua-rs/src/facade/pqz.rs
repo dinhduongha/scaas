@@ -97,6 +97,8 @@ mod holder;
 mod leg;
 /// The debits of a token with the opening (CTR-PQZ-0040), for the scoped handle.
 pub(crate) mod opening;
+/// The plain commands of a key with the opening.
+mod opening_call;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
 /// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).

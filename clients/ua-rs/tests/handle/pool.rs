@@ -726,3 +726,120 @@ fn an_msig_on_the_shared_scope_is_refused_by_name() {
     assert_eq!(e, Some(want));
     assert_eq!(counted(&c.key), before);
 }
+
+/// PQP-0142, CTR-PQZ-0037, K3-0007: the holder's calls on an opening token, both classes: the balance and every debit stop before the first
+/// credit that fails the holder check, whatever is wrong with it, with the cut alone to show it; op 1 and op 2 verify under the split relation over
+/// that cut; the signed roll-over marks that credit where a strict majority was asked, and none otherwise. A command of another class, another
+/// token's account and a stale version are refused, nothing proved.
+#[test]
+fn an_opening_tokens_holder_calls() {
+    let w = World::new();
+    let (to, aud) = (&w.aud, SHARED);
+    for c in cells(&w.w)
+        .into_iter()
+        .filter(|c| c.modes[2] == 1 && !c.msig)
+    {
+        let Held::Opening(h) = &c.key else {
+            panic!("a key with the opening")
+        };
+        let call = |cmd: &str, v: &Value| -> Result<Value, Error> {
+            h.call(cmd, v.to_string().as_bytes())
+                .map(|s| serde_json::from_str(&s).unwrap())
+        };
+        let slot = |i: u8| {
+            let mut s = SLOT;
+            s[0] ^= i;
+            s
+        };
+        let good = |v, i| credit_to(h, &c.ua, &CU, &T1, v, Plant::Honest, i);
+        let (one, last) = (good(50, 0x51), good(7, 0x52));
+        let debit = |account: &Value, more: Value| {
+            merged(
+                json!({"account": account, "chainId": CHAIN, "registry": hx(&[0x4e; 20]), "validUntilBlock": 900,
+                    "shieldIn": 0, "verifierFee": 3, "envelopeBinding": zero()}),
+                more,
+            )
+        };
+        let r = auditor(to, if c.modes == SHARED { aud } else { OWN_OPENING });
+        let party = json!({"ua": hx(&to.ua), "version": 0, "pqzKey": hx(&r.key.get().pk()), "openKem": hx(&r.kem)});
+        let pay = |a: &Value, amount: u64| {
+            let more = json!({"to": party, "amount": amount, "mode": "HASH"});
+            call("proveTransfer", &debit(a, more))
+        };
+        let burn = json!({"amount": 5, "recipient": hx(&[3; 32])});
+        for (i, plant) in [Plant::Junk, Plant::WrongSeed, Plant::CraftedV]
+            .into_iter()
+            .enumerate()
+        {
+            let bad = credit_to(h, &c.ua, &CU, &T1, 40, plant, 0x61 + i as u8);
+            let window = [
+                (slot(0), &one[..]),
+                (slot(1), &bad[..]),
+                (slot(2), &last[..]),
+            ];
+            let a = account(&c, c.modes, &window);
+            let got = call("balance", &json!({"account": a})).unwrap();
+            let want = json!({"value": 150, "p": 2, "sendCounter": 0});
+            assert_eq!(got, want, "{} {i}: what stands before it", c.name);
+            assert_eq!(pay(&a, 151), Err(Error::Argument), "{} {i}", c.name);
+            let marked = [
+                (slot(0), &one[..]),
+                (marked(slot(1)), &bad[..]),
+                (slot(2), &last[..]),
+            ];
+            let m = account(&c, c.modes, &marked);
+            let got = call("balance", &json!({"account": m})).unwrap();
+            assert_eq!(got["value"], 157, "{} {i}: once marked", c.name);
+
+            let roll = |a: &Value| {
+                let v = json!({"account": a, "chainId": CHAIN, "tokenSlot0": token_slot0(c.modes), "rollSeq": 4, "rolled": 0,
+                    "n": 2, "validUntilBlock": 900});
+                call("rollOver", &v)
+            };
+            let got = roll(&a).unwrap();
+            assert_eq!(got["message"]["skip"], json!([2]), "{} {i}", c.name);
+            let mut alone = a.clone();
+            alone["strictMajority"] = json!(false);
+            assert_eq!(roll(&alone), Err(Error::PolicyRefused), "{} {i}", c.name);
+            if i > 0 {
+                continue;
+            }
+            for (op, d) in [
+                (1, pay(&a, 150 - 3)),
+                (2, call("proveBurn", &debit(&a, burn.clone()))),
+                (2, call("proveRefresh", &debit(&a, json!({})))),
+            ] {
+                let d = d.unwrap();
+                let of = |k: &str| hex::decode(&d[k].as_str().unwrap()[2..]).unwrap();
+                assert!(pqzl::verify_fast(op, &of("stmt"), &of("proof")).unwrap());
+                assert_eq!(d["p"], 2, "{} op {op}", c.name);
+            }
+        }
+        let a = account(&c, c.modes, &[]);
+        let before = uses()[1];
+        assert_eq!(
+            call("proveMulti", &json!({"account": a})),
+            Err(Error::Argument)
+        );
+        let mut far = a.clone();
+        far["token"] = json!(hx(&T2));
+        assert!(call("balance", &json!({"account": far})).is_err() || c.modes == SHARED);
+        let mut old = a.clone();
+        old["keyVersions"] = json!(word(0, &1u64.to_be_bytes()));
+        assert!(
+            pay(&old, 1).is_err(),
+            "{}: a stale version pays no one",
+            c.name
+        );
+        assert_eq!(uses()[1], before, "nothing proved");
+    }
+}
+
+/// `scaas.pqz`'s slot 0 of a token of `modes`.
+fn token_slot0(modes: Modes) -> String {
+    let mut w = [0u8; 32];
+    for (byte, m) in [22, 24, 25].into_iter().zip(modes) {
+        w[32 - byte - 1] = m as u8;
+    }
+    hx(&w)
+}

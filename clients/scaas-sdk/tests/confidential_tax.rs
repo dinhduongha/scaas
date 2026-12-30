@@ -1851,7 +1851,7 @@ async fn taxpay_decided_row_is_small() {
 
 /// PQP-0143 point 7, OPL-0005 (b): on a token of its own key without the opening the buyer pays under that key and its word on the key's
 /// exposure, refused by name without it; the payment's `pqzAuth` authenticates its verdict's request, which leaves once it is submitted
-/// and is the operation's own fields. The same token with the sealed opening: refused by name, nothing proven.
+/// and is the operation's own fields. The same token with the sealed opening but the plain relation: refused by name, nothing proven.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     let w = measured().await;
@@ -1904,6 +1904,7 @@ async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     assert_eq!(sent[0]["proof"], m["proof"]);
     assert_eq!(sent[0]["pqzAuth"], row["verdict"]["extra"]["pqzAuth"]);
 
+    // with the sealed opening, the plain tax relation: none of the factory's tokens
     let w = one_node().await;
     w.all(|c| {
         own_key_token(c);
@@ -1915,7 +1916,71 @@ async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
         accept_token_key_exposure: accepted(TOKEN),
         ..w.pay("a")
     };
-    assert_eq!(code(pay(&w, r).await), "PqzOpeningUnsupported");
+    assert_eq!(code(pay(&w, r).await), "PqzSetMismatch");
+}
+
+/// PTX-0015, PQP-0142: the taxed payment of a token with the sealed opening, of its own key and of the shared one: built from the scoped records
+/// under the holder's key there, an opening for the payee and one for the tax account in the job, asked at its request like any other.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tax_payment_on_an_opening_token_seals_to_its_readers() {
+    use alloy::primitives::{Address, B256};
+    use alloy::sol_types::{SolCall, SolValue};
+    alloy::sol! {
+        struct Kem { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
+        function pqzOpenKemAt(bytes32 ua, address scope, uint64 version) external view returns (Kem);
+    }
+    for own in [false, true] {
+        let w = one_node().await;
+        let c = &w.nodes[0];
+        opening_token(c, own);
+        let scope: Address = match own {
+            true => TOKEN.parse().unwrap(),
+            false => Address::ZERO,
+        };
+        for i in 0..3u8 {
+            let (k, of) = (opening_key(&wallet(), i.into(), own), ua(i.into()));
+            let (at, kem) = (0xb0 + 2 * i, k.open_kem_pk());
+            opening_record(c, own, &of, (&k.pk(), &kem), at);
+            let of = B256::from(of);
+            let r = (0u64, Address::from([at; 20]), B256::ZERO, true).abi_encode();
+            answer(c, REGISTRY, pqzScopedKeyOfCall { ua: of, scope }, r);
+            let key = Kem {
+                scheme: kem[0],
+                mlkemEk: kem[1..1569].to_vec().into(),
+                x25519: B256::from_slice(&kem[1569..]),
+            };
+            let call = pqzOpenKemAtCall {
+                ua: of,
+                scope,
+                version: 0,
+            };
+            answer(c, REGISTRY, call, key.abi_encode());
+        }
+        one_shield(c, &ua(1), 250);
+        let (_w, k) = verifier_key(7);
+        name_verifier(c, 7);
+        verifier_read(c, &k);
+        let url = fake_chain::serve(c.clone()).await;
+        w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+        let p = pay(&w, w.pay("a")).await.unwrap();
+        assert_eq!(shown(&p, "exposure.tokenKey"), None, "own {own}");
+        assert_eq!(of(&p, "commitment"), "at-request");
+        let path = SubmitPath::Gateway;
+        let q = w.s.op().quote(p.clone(), path).await.unwrap();
+        w.s.op().submit(p, q).await.unwrap();
+        let v = stored(&w).await;
+        let a = &v["ops"][0]["message"]["args"];
+        for (k, some) in [
+            ("openingPayee", true),
+            ("openingTax", true),
+            ("openingAuditor", false),
+        ] {
+            let ct = a[k]["mlkemCt"]
+                .as_str()
+                .unwrap_or_else(|| panic!("{k}: {a}"));
+            assert_eq!(ct.len() > 2000, some, "own {own}: {k}");
+        }
+    }
 }
 
 /// The comparison alone: classes 1 = 8 %, 2 = 10 %, 3 = 5 % to 9 %, 4 = 5 % (a raise to 8 % pending at the landing).

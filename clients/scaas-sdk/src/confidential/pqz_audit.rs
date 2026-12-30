@@ -7,9 +7,8 @@
 //! which auditor's it is and under which version of its key; the token's own words say which class that key is of. It is used after
 //! the last request, whatever then opens or does not (ARCH-POS-0013). An entry recorded to an auditor of the token's list is
 //! refused: its reader is not built. The pool's auditor has a scan of its own. UNAUDITED.
-use super::pqz::{
-    auditor_list, field, holder_ua, key_maps, low_addr, ns, open_kem_slot, PQZ_KINDS,
-};
+use super::pqz::{auditor_list, field, holder_ua, key_maps, low_addr, ns, PQZ_KINDS};
+use super::pqz_opening::Registered;
 use super::pqz_tax::w32;
 use super::pqz_tax_sent::{of_set, Place};
 use super::words::{
@@ -133,18 +132,7 @@ pub struct PqzAuditRead {
 // CLI-SDK-0002: a log line never holds a hidden amount, a reference or a key version
 crate::text::name_only!(PqzAuditLeg, PqzAuditTax, PqzAuditRead);
 
-/// A registered key: its record's word, the code at its pointer, its opening KEM key on a token with the opening.
-#[derive(Clone, Debug, Default, PartialEq)]
-struct Registered {
-    record: W,
-    code: Vec<u8>,
-    open_kem: Vec<u8>,
-}
-
 impl Registered {
-    fn pk(&self) -> &[u8] {
-        self.code.get(1..).unwrap_or_default()
-    }
     fn leg(&self) -> LegKeys<'_> {
         LegKeys {
             pk: self.pk(),
@@ -346,18 +334,14 @@ impl TaxedRead<'_> {
 
 impl Place<'_> {
     /// `ua`'s key of `version` in the token's key class.
-    async fn registered(&self, ua: &W, version: u64) -> Result<Registered, ReadError> {
+    pub(super) async fn registered(&self, ua: &W, version: u64) -> Result<Registered, ReadError> {
         let (pool, at) = (self.pool, self.at);
         let (keys, _) = key_maps(&self.slot0, &self.token, ua);
         let (_, home) = held_at(pool, at, self.registry, ua).await?;
         let record = word(pool, at, home, &map_slot(&be(version), &keys)).await?;
         let code = self.behind(&record).await?;
         let open_kem = match field(&self.slot0, "pqzOpening") {
-            1 => {
-                let slot = open_kem_slot(&self.slot0, &self.token, ua, version);
-                let kem = self.behind(&word(pool, at, home, &slot).await?).await?;
-                kem.get(1..).unwrap_or_default().to_vec()
-            }
+            1 => self.open_kem(home, ua, version).await?,
             _ => vec![],
         };
         Ok(Registered {
@@ -449,7 +433,7 @@ async fn fetch(
 
 /// Which key of the auditor's reads a token's entries: by the token's creation words (CTR-PQZ-0037).
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Class {
+pub(super) enum Class {
     Registry,
     /// its own key without the opening
     TokenKey,
@@ -458,7 +442,13 @@ enum Class {
     },
 }
 
-fn class_of(slot0: &W) -> Result<Class, SdkError> {
+impl Class {
+    pub(super) fn opening(self) -> bool {
+        matches!(self, Class::Opening { .. })
+    }
+}
+
+pub(super) fn class_of(slot0: &W) -> Result<Class, SdkError> {
     let on = |k: &str| field(slot0, k);
     match (on("pqzVerifyMode"), on("pqzOwnKey"), on("pqzOpening")) {
         (0, 0, 0) => Ok(Class::Registry),

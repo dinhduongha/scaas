@@ -219,8 +219,8 @@ TASKS["6a"] = [
         [
             (
                 f"{_K}/holder.rs",
-                "            Checked::Skip(_) => Err(Refused::Window),\n",
-                "            Checked::Skip(_) => Ok(None),\n",
+                "                Some(Checked::Skip(_)) => return Err(Refused::Window.into()),\n",
+                "                Some(Checked::Skip(_)) => accepted.push(None),\n",
             ),
             # the gate asks the acceptance again: a defect of one of the two alone changes nothing
             (
