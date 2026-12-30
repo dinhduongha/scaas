@@ -242,12 +242,12 @@ def check_proofs(j, d):
         x = check_row(bad, at, r, st, wit)
         K.cmp(bad, f"{at} decoded form", x and x["form"], f)
         kept[at] = (f, e, am)
-    wins = []
+    wins, last = [], next(js for js in groups((OP, 0, 0, 1, 4)) if 3 in js)
     for r in j["disclosures"]:
         f, e, am = kept[r["of"]]
         at, leg = r["case"], r["leg"]
         g, w = next((i, leg - js.start) for i, js in enumerate(groups(f)) if leg in js)
-        wins.append(w)
+        wins.append((r["of"], leg, w, at))
         words = [hexd(x) for x in r["words"]]
         K.cmp(bad, f"{at} window", (r["window"], words[8]), (w, K.word(3 + 256 * w)))
         K.cmp(bad, f"{at} amount", words[7], K.word(am[leg]))
@@ -255,7 +255,15 @@ def check_proofs(j, d):
         st = b"".join(words) + K.key(r["pk_c"])[0] + e["us"][g] + e["v_cs"][leg]
         x = check_row(bad, at, r, st, K.key_wit(r["pk_c"]))
         K.cmp(bad, f"{at} decoded", x and x["op"], DISCLOSE)
-    K.cmp(bad, "disclosed windows", wins, [0, K.S_AUD - 1])
+    # both ends of a group, the last leg with both auditors, the payee's leg of a taxed payment
+    want = [
+        ("aud2m80", 0, 0),
+        ("aud2m80", K.S_AUD - 1, K.S_AUD - 1),
+        ("aud2m41", 3, 3 - last.start),
+        ("aud2t011", 0, 0),
+    ]
+    name = lambda of, w: f"DISCLOSE-AUD2-{'' if of == 'aud2m80' else of + '-'}w{w}"
+    K.cmp(bad, "disclosed copies", wins, [(of, leg, w, name(of, w)) for of, leg, w in want])
     return bad
 
 
@@ -363,21 +371,102 @@ def check_seal(bad, at, x, label, seed, named, ua, u, vs):
     K.cmp(bad, f"{at} length", len(x["opening"]), 2 * 1648)
 
 
+def read_outcomes(good, of, a):
+    """who reads an entry, from SAU-0023 and SAU-0024 alone. good: whether each opening opens (t, on a taxed payment x, a, c); of: the
+    amounts its ciphertexts encrypt. A recipient reads its leg when its own opening opens and, with the state's auditor, that
+    auditor's does and holds the same amount. C: its own part, then every such check, and the payee's amount is its own."""
+    legs = [k for k in "tx" if k in of]
+    hexa = lambda x: bytes(K.digits(x)).hex()
+    held = [good[k] and (not a or (good["a"] and of["a"][i] == of[k][0])) for i, k in enumerate(legs)]
+    skip = lambda i: f"accepted:{hexa(of[legs[i]][0])}" if held[i] else "skip"
+    reads = good["c"] and all(held) and of["c"] == of["t"]
+    o = {"second": "read:" + ",".join(hexa(of[k][0]) for k in legs) if reads else "unreadable", "payee": skip(0)}
+    if held[0]:
+        o["payee_second_reads"] = good["c"] and of["c"] == of["t"]
+    if len(legs) > 1:
+        o["tax_account"] = skip(1)
+    if a:
+        one = [f"read:{hexa(of['a'][i])}" if h else "recipient-unreadable" for i, h in enumerate(held)]
+        o["auditor"] = one if good["a"] else ["unreadable"]
+        o["auditor_second_reads"] = good["a"] and good["c"] and of["c"] == of["a"][:1]
+    return o
+
+
+def check_reads(bad, rows, entries):
+    """`reads`: of each entry the honest control, each opening with one bit flipped, each ciphertext of another amount, in order.
+    entries: (of, a, names: {opening: (role, leg)}, amounts, rebuild(amounts) -> (u, {opening: its vs}), openings, aad heads)"""
+    want = []
+    for of, a, names, amounts, rebuild, sealed, heads in entries:
+        u, vs = rebuild(amounts)
+        enc = {"t": amounts[:1], "x": amounts[1:2], "a": amounts[: 1 + ("x" in names)], "c": amounts[:1]}
+        enc = {k: enc[k] for k in names}
+        good = dict.fromkeys(names, True)
+        want.append((of, "control", None, None, {}, read_outcomes(good, enc, a)))
+        for k in names:
+            want.append((of, f"O_{k}: one bit", k, None, {}, read_outcomes(good | {k: False}, enc, a)))
+        # the leg whose amount a changed ciphertext encrypts
+        edits = [("t", "t", 0), ("x", "x", 1), ("a", "a", 0), ("c", "c", 0)]
+        if "x" in names:
+            edits[2:3] = [("a0", "a", 0), ("a1", "a", 1)]
+        for n, k, leg in edits:
+            if k not in names:
+                continue
+            am = [x + (i == leg) for i, x in enumerate(amounts)]
+            u2, vs2 = rebuild(am)
+            K.cmp(bad, f"reads {of} v_{n} u", u2, u)
+            now = enc | {k: am[: len(enc[k])] if k == "a" else [am[leg]]}
+            h = K.kec(K.pack_stored(u) + b"".join(K.pack_stored(v) for v in vs2[k]))
+            new = {"amounts": am, "vs": [v.hex() for v in vs2[k]], "aad": (heads[k] + h).hex()}
+            want.append((of, f"v_{n}: another amount, its opening honest", k, vs2[k], new, read_outcomes(good, now, a)))
+            K.cmp(bad, f"reads {of} v_{n} changed", vs2[k] != vs[k], True)
+        for w in want:
+            if w[0] == of and w[2]:
+                role, leg = names[w[2]]
+                w[4].update({"role": role} | ({} if leg is None else {"leg": leg}), honest=sealed[w[2]])
+    K.cmp(bad, "reads rows", len(rows), len(want))
+    for r, (of, case, k, vs, new, out) in zip(rows, want):
+        at, honest = f"reads {of} {case}", new.pop("honest", None)
+        got = {x: y for x, y in r.items() if x != "opening"}
+        for x in sorted(got.keys() | {"of", "case"} | new.keys() | out.keys()):
+            K.cmp(bad, f"{at} {x}", got.get(x), ({"of": of, "case": case} | new | out).get(x))
+        K.cmp(bad, f"{at} opening given", "opening" in r, k is not None)
+        if k is None or "opening" not in r:
+            continue
+        # the KEM and AES-256-GCM are the generator's: a flipped bit, or the honest opening but for the tag over the other aad
+        x, y = hexd(r["opening"]), hexd(honest)
+        K.cmp(bad, f"{at} opening length", len(x), len(y))
+        if vs is None:
+            diff = int.from_bytes(x, "big") ^ int.from_bytes(y, "big")
+            K.cmp(bad, f"{at} opening", diff.bit_count(), 1)
+        else:
+            K.cmp(bad, f"{at} opening", (x[:-16], x[-16:] != y[-16:]), (y[:-16], True))
+
+
 def check_opening(j, d):
-    bad = []
+    bad, entries = [], []
+
+    def entry(of, a, names, amounts, rebuild, openings, uas):
+        """for check_reads"""
+        head = lambda x, ua: CHAIN + TOKEN + hexd(ua) + x["keyVersion"].to_bytes(8, "big")
+        sealed = {k: x["opening"] for k, x in zip(names, openings)}
+        heads = {k: head(x, ua) for k, x, ua in zip(names, openings, uas)}
+        entries.append((of, a, names, amounts, rebuild, sealed, heads))
+
     for a, r in enumerate(j["legs"]):
         at, dg = f"leg A{a}", K.digits(r["amount"])
         K.cmp(bad, f"{at} auditorOn", r["auditorOn"], a)
         pk_t, pk_a = K.key(r["pk_t"])[0], K.key(r["pk_a"])[0] if a else None
-        e = encrypt(
+        pk_f, pk_c = K.key(r["pk_f"])[0], K.key(r["pk_c"])[0]
+        build = lambda dg, r=r, pks=(pk_t, pk_f, pk_a, pk_c), a=a: encrypt(
             (OP, 1, 0, a, 1),
-            [(hexd(r["toUA"]), pk_t, dg)],
-            K.key(r["pk_f"])[0],
+            [(hexd(r["toUA"]), pks[0], dg)],
+            pks[1],
             K.digits(r["new_balance"]),
-            pk_a,
-            K.key(r["pk_c"])[0],
+            pks[2],
+            pks[3],
             hexd(r["seed_enc"]),
         )
+        e = build(dg)
         vs = e["vs"] + e["v_as"] + e["v_cs"]
         K.cmp(bad, f"{at} seed_leg", r["seed_leg"], e["seeds"][0].hex())
         K.cmp(bad, f"{at} leg", (r["u_keccak"], r["vs"]), (K.kec(e["us"][0]).hex(), [v.hex() for v in vs]))
@@ -398,6 +487,13 @@ def check_opening(j, d):
                 e["us"][0],
                 [v],
             )
+
+        def rebuild(am, build=build, keys="tac" if a else "tc"):
+            e = build(K.digits(am[0]))
+            return e["us"][0], {k: [v] for k, v in zip(keys, e["vs"] + e["v_as"] + e["v_cs"])}
+
+        names = {"t": (0, None)} | ({"a": (1, None)} if a else {}) | {"c": (2, None)}
+        entry(f"leg A{a}", a, names, [r["amount"]], rebuild, r["openings"], uas)
     K.cmp(bad, "legs", len(j["legs"]), 2)
 
     cases = []
@@ -407,9 +503,9 @@ def check_opening(j, d):
         cases.append((pool, m == 3, bool(a)))
         pks = [K.key(x)[0] for x in r["leg_keys"]]
         f = (OP_TAXED, 1, m - 2, a, m)
-        e = encrypt(
+        build = lambda amounts, r=r, f=f, uas=uas, pks=pks, a=a, pool=pool: encrypt(
             f,
-            [(x, y, K.digits(z)) for x, y, z in zip(uas, pks, r["amounts"])],
+            [(x, y, K.digits(z)) for x, y, z in zip(uas, pks, amounts)],
             None if pool else K.key(r["pk_f"])[0],
             None if pool else K.digits(r["new_balance"]),
             K.key(r["pk_a"])[0] if a else None,
@@ -417,6 +513,7 @@ def check_opening(j, d):
             hexd(r["seed_pay" if pool else "seed_enc"]),
             pool,
         )
+        e = build(r["amounts"])
         us = e["us"] + ([] if pool else [e["u_f"]])
         K.cmp(bad, f"{at} seed_grp", r["seed_grp"], [x.hex() for x in e["seeds"]])
         K.cmp(bad, f"{at} u", r["u_keccak"], [K.kec(x).hex() for x in us])
@@ -433,6 +530,20 @@ def check_opening(j, d):
             check_seal(
                 bad, f"{at} {role} {leg}", x, b"SCAAS-PQZ-OPEN-TAX-AUD2", e["seeds"][g], named, ua, e["us"][g], vs
             )
+        if not pool:
+
+            def rebuild(am, build=build, a=a):
+                e = build(am)
+                return e["us"][0], {
+                    "t": e["vs"][:1],
+                    "x": e["vs"][1:2],
+                    **({"a": e["v_as"][:2]} if a else {}),
+                    "c": e["v_cs"],
+                }
+
+            names = {"t": (0, 0), "x": (0, 1)} | ({"a": (1, 1)} if a else {}) | {"c": (2, 1)}
+            ua4 = r["uas"][:2] + ([r["auditorUA"]] if a else []) + [r["secondAuditorUA"]]
+            entry(at, a, names, r["amounts"], rebuild, r["openings"], ua4)
         meta = hexd(r["payNo"]) + bytes(64) + K.word(128) + bytes(32)  # payNo, save, schema, an empty body
         pid = K.keccak256(b"scaas.pay.meta.v3" + hexd(r["payId_salt"]) + K.keccak256(meta))
         K.cmp(bad, f"{at} payId", r["payId"], pid.hex())
@@ -441,6 +552,7 @@ def check_opening(j, d):
         (p, *x) for p in [False, True][: 1 + K.pool_mods()[0].has_pool(K.SET)] for x in ((True, True), (False, False))
     ]
     K.cmp(bad, "taxed rows", cases, want)
+    check_reads(bad, j["reads"], entries)
 
     # the payout's parent seeds (SAU-0026, SAU-0028)
     seen = []

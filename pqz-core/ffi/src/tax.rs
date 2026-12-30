@@ -872,8 +872,17 @@ pub struct Group<'a> {
     /// the auditor of the landing (the blob record's, never the token's current one)
     pub auditor: Option<GroupAuditor<'a>>,
     /// the payment's second auditor (the entry's second-auditor words'), in every group of the payment: it chooses the openings'
-    /// labels. `vs` is its one copy, of the payee's leg, in the payment group; empty, as `opening`, in the fee group
-    pub second: Option<GroupAuditor<'a>>,
+    /// labels
+    pub second: Option<GroupSecond<'a>>,
+}
+
+/// The second auditor in a [`Group`] of its payment.
+#[derive(Clone, Copy)]
+pub enum GroupSecond<'a> {
+    /// the payment group: its one copy, of the payee's leg, and its opening
+    Reads(GroupAuditor<'a>),
+    /// the fee group: the payment has a second auditor, which reads nothing here
+    Named,
 }
 
 /// A leg of a [`Group`]: its reader, the ciphertext and the opening stored for it.
@@ -937,7 +946,10 @@ impl Group<'_> {
             return None;
         }
         let copies = self.auditor.is_none_or(|a| a.vs.len() == n)
-            && self.second.is_none_or(|c| c.vs.len() == n - 1);
+            && self.second.is_none_or(|c| match c {
+                GroupSecond::Reads(c) => n == 2 && c.vs.len() == 1,
+                GroupSecond::Named => n == 1,
+            });
         copies.then(|| 3 - n as u8)
     }
 
@@ -951,7 +963,10 @@ impl Group<'_> {
 
     /// C with its copy: the payment group's.
     fn reader_c(&self) -> Option<GroupAuditor<'_>> {
-        self.second.filter(|c| !c.vs.is_empty())
+        match self.second? {
+            GroupSecond::Reads(c) => Some(c),
+            GroupSecond::Named => None,
+        }
     }
 
     /// The seed in one stored opening; `None` for every failure. A seed alone accepts nothing: [`Group::verify`].
@@ -1115,7 +1130,7 @@ pub fn check_second_auditor(
     open_kem_seed: &[u8; 96],
     c: &Group,
 ) -> Result<Option<Recipient>, NodeFault> {
-    let (Some(g @ 1), Some(s)) = (c.number(), c.second) else {
+    let (Some(g @ 1), Some(s)) = (c.number(), c.reader_c()) else {
         return Ok(None);
     };
     let seed = c.unseal(
@@ -1236,11 +1251,7 @@ pub fn open_opening_hook(
         legs: &[],
         auditor: None,
         // the labels' choice; a hook's group has no copy of its own
-        second: p.second.map(|who| GroupAuditor {
-            who,
-            vs: &c.v_c,
-            opening: &[],
-        }),
+        second: p.second.map(|_| GroupSecond::Named),
     };
     let seed = group.unseal(open_kem_seed, o.role, o.leg, &who, vs, &o.bytes)?;
     Some(seed.0)

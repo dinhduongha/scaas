@@ -1208,7 +1208,7 @@ fn opening_file() -> (String, String) {
                 ("v_t", hx(&s.leg.vs[0])),
                 (
                     "coins_t",
-                    hx(&op::coins(&s.seed_leg, Role::Recipient, &kem_t)),
+                    hx(&op::coins(&s.seed_leg, Role::Recipient, &kem_t).expect("a reader")),
                 ),
                 ("aad_t", hx(&op::aad(&c, &c.to))),
                 ("opening_t", hx(&o_t)),
@@ -1218,7 +1218,7 @@ fn opening_file() -> (String, String) {
                     ("v_a", hx(&s.leg.vs[1])),
                     (
                         "coins_a",
-                        hx(&op::coins(&s.seed_leg, Role::Auditor, &kem_a)),
+                        hx(&op::coins(&s.seed_leg, Role::Auditor, &kem_a).expect("a reader")),
                     ),
                     (
                         "aad_a",
