@@ -348,10 +348,17 @@ fn second_transfer_refused() {
         y: &x.dave.y,
         ..payee(&x.bob, 1)
     }];
-    let holders: Vec<_> = (0..17)
-        .map(|i| holder(&x.w, &format!("payee {i}")))
+    let keys: Vec<_> = (0..17)
+        .map(|i| x.w.zether_key(60, 3, i).unwrap())
+        .map(|k| (k.ua(), k.y()))
         .collect();
-    let many: Vec<_> = holders.iter().map(|h| payee(h, 1)).collect();
+    let many: Vec<_> = (keys.iter())
+        .map(|(ua, y)| SecondPayee {
+            ua: *ua,
+            y,
+            amount: 1,
+        })
+        .collect();
     let twice = [payee(&x.bob, 300), payee(&x.bob, 1)];
     let zero = AuditorKey {
         ua: [0; 32],

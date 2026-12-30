@@ -213,7 +213,12 @@ async fn ztax_sent_walks_the_counter() {
         // index(64) | stateCopy(1) | pool(1) | legs(8) | form(8) | landedBlock(64), from the low bit
         let meta = (1u128 << 82) | (form << 74) | (legs << 66);
         let meta = [[0; 16], meta.to_be_bytes()].concat();
-        put(c, TOKEN, &map_slot(&r, &add(&ROOT, 27)), &w32(&hex(&meta)).unwrap());
+        put(
+            c,
+            TOKEN,
+            &map_slot(&r, &add(&ROOT, 27)),
+            &w32(&hex(&meta)).unwrap(),
+        );
     }
 
     let (s, mut q) = restored(&t, 0).await;
