@@ -184,8 +184,8 @@ TASKS["36ZC"] = [
     _lib(
         "S1-09-an-older-copy-takes-the-dead-mark-back",
         f"{_O}/state.rs",
-        "            *dead = true;\n",
-        "            _ = dead;\n",
+        "!std::mem::replace(dead, true)",
+        "!std::mem::replace(dead, false)",
         "a_dead_mark_stays_with_its_operation",
         "an older copy",
     ),
