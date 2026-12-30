@@ -64,7 +64,7 @@ async fn ev_of(w: &World, from: &Acc, s: &Signed, counter: u64, mxid: &str) -> R
 async fn in_use(w: &World, s: &Signed) -> Arc<OpenEpoch> {
     let ep = w.pq.use_epoch(&sref(&s.e), s.open()).await.unwrap();
     w.pq.confirm_stores(&ep).await.unwrap();
-    w.pq.accept(&sref(&s.e), true).await.unwrap();
+    w.pq.accept(&sref(&s.e), true, true).await.unwrap();
     ep
 }
 
@@ -537,7 +537,9 @@ async fn room_id_in_no_chain_write() {
         .await
         .unwrap();
     w.pq.confirm_stores(&ep).await.unwrap();
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, true, true)
+        .await
+        .unwrap();
     child(&w.net, HOME, &b.epoch_id, pqchat_core::model::ZERO32);
     let mut o = opts(&w);
     o.post = true;

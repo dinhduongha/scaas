@@ -166,7 +166,7 @@ async fn session(
         .await
         .unwrap();
     pa.confirm_stores(&ea).await.unwrap();
-    pa.consent_chain_spend(&sid, true).await.unwrap();
+    pa.consent_chain_spend(&sid, true, true).await.unwrap();
     s
 }
 
@@ -259,7 +259,7 @@ async fn chain_chainstore_over_matrix_and_pqchatstore() {
     // bob: accepted, in the room; opening the session reads the store (shown) and the room (its copy a duplicate)
     server.add_member(&room, &tb.user);
     pb.attach_matrix(tb.clone());
-    pb.accept(&s, false).await.unwrap();
+    pb.accept(&s, false, true).await.unwrap();
     let ob = pb.open_session(&s, &bob).await.unwrap();
     assert_eq!((ob.shown, ob.room), (1, RoomUse::Bound));
     assert!(ob.skipped.is_empty(), "{:?}", ob.skipped);

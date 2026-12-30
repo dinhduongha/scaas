@@ -26,6 +26,10 @@ pub(crate) struct Prefs {
     /// the store list the user last previewed while the session was pending: what an acceptance confirms (CLI-PQC-0006)
     #[serde(default)]
     pub seen: Vec<StoreEntry>,
+    /// the spend consent was asked with a gas figure, or asked again since one exists (message-cost, point 4); a consent kept
+    /// before this field was asked with none
+    #[serde(default)]
+    pub figure_shown: bool,
 }
 
 /// How one message goes on chain: the payer of its chain writes, and the user's choices for it.
@@ -112,9 +116,21 @@ impl PqChat {
         Ok(())
     }
 
-    /// The user's per-session consent to chain-store gas (asked with the figure per message at creation or acceptance).
-    pub async fn consent_chain_spend(&self, session: &str, yes: bool) -> Result<(), PqChatError> {
-        self.set_prefs(session, |p| p.chain_spend = yes).await
+    /// The user's per-session consent to chain-store gas (asked with the figure per message at creation or acceptance);
+    /// `figure_shown`: [`PqChat::message_cost`]'s figure was shown with the question for every chain store of the session. A
+    /// consent given without one is asked again, once, by the first [`PqChat::open_session`] that finds a figure.
+    pub async fn consent_chain_spend(
+        &self,
+        session: &str,
+        yes: bool,
+        figure_shown: bool,
+    ) -> Result<(), PqChatError> {
+        self.set_prefs(session, |p| {
+            p.chain_spend = yes;
+            // once asked again (message-cost, point 4) it stays asked
+            p.figure_shown |= figure_shown;
+        })
+        .await
     }
 
     /// The user's choice of read receipts for `session`.
@@ -131,7 +147,9 @@ impl PqChat {
             let later = !p.confirmed.is_empty();
             for s in &stores {
                 if !p.confirmed.contains(s) {
-                    p.chain_spend &= !(later && s.on_chain());
+                    if later && s.on_chain() {
+                        (p.chain_spend, p.figure_shown) = (false, false);
+                    }
                     p.confirmed.push(s.clone());
                 }
             }

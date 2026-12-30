@@ -10,6 +10,7 @@ use crate::model::{at, h};
 use crate::reads::SessionRef;
 use crate::session::Me;
 use crate::{DropReason, Items, PqChat, PqChatError};
+use scaas_sdk::op::KeyRef;
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -57,6 +58,9 @@ pub struct Opened {
     /// the chain stores read only in part (the page cap per read, or the failure in `skipped`), each by its index with the
     /// payloads left: read on with [`PqChat::read_chain_store`] or the next open, never a complete history (review R-3)
     pub behind: Vec<(u32, u64)>,
+    /// the chain-store spend consent, given while the release had no gas figure, was cleared since it has one now: the app asks
+    /// again with [`PqChat::message_cost`]'s, once; a send to a chain store waits for it (`ChainCostUnconfirmed`)
+    pub ask_spend: bool,
 }
 
 const KNOWN: &str = "sessions";
@@ -135,8 +139,13 @@ impl PqChat {
     /// The user's acceptance of `s` on this device, with the chain-store spend consent (local; the reads follow in
     /// [`PqChat::open_session`]): the store list of the epoch last shown by [`PqChat::preview`] is confirmed with it, so a
     /// later epoch's new store waits for the user's confirmation (CLI-PQC-0006). Accepted without a preview, the list of the
-    /// latest epoch at the first open is confirmed.
-    pub async fn accept(&self, s: &SessionRef, chain_spend: bool) -> Result<(), PqChatError> {
+    /// latest epoch at the first open is confirmed. `figure_shown` as [`PqChat::consent_chain_spend`]'s.
+    pub async fn accept(
+        &self,
+        s: &SessionRef,
+        chain_spend: bool,
+        figure_shown: bool,
+    ) -> Result<(), PqChatError> {
         self.set_consent(s, Consent::Accepted, true).await?;
         self.set_prefs(&s.session_id, |p| {
             for e in &p.seen.clone() {
@@ -146,7 +155,8 @@ impl PqChat {
             }
         })
         .await?;
-        self.consent_chain_spend(&s.session_id, chain_spend).await
+        self.consent_chain_spend(&s.session_id, chain_spend, figure_shown)
+            .await
     }
 
     /// The user declines `s`: recorded on this device, nothing written, nothing sent.
@@ -219,7 +229,8 @@ impl PqChat {
     /// first open here the stores it lists confirmed (the acceptance: a later epoch's new store waits for
     /// [`PqChat::confirm_stores`], CLI-PQC-0006); its room joined (an attached client) and the latest messages read from its
     /// chain stores (`storedRange`) and the room's history. A chain store that cannot be read is skipped with its code
-    /// ([`Opened::skipped`]), the others and the room read.
+    /// ([`Opened::skipped`]), the others and the room read. A spend consent given with no gas figure is asked again once the
+    /// release has one ([`Opened::ask_spend`]).
     pub async fn open_session(&self, s: &SessionRef, me: &Me) -> Result<Opened, PqChatError> {
         self.require_accepted(&s.session_id).await?;
         let latest = self.latest_epoch(s).await?;
@@ -232,6 +243,7 @@ impl PqChat {
             self.confirm_stores(&ep).await?;
         }
         let info = self.info_of(&ep)?;
+        let ask_spend = self.ask_spend_again(s, me, &info).await?;
         let (mut shown, mut skipped, mut behind) = (0, vec![], vec![]);
         for (i, e) in (0u32..).zip(&info.stores) {
             if e.on_chain() {
@@ -262,6 +274,29 @@ impl PqChat {
             shown,
             skipped,
             behind,
+            ask_spend,
         })
+    }
+
+    /// Message-cost, point 4: a chain-store spend consent given with no figure, on a session whose every chain store has one now,
+    /// cleared so that the user is asked again with it; once (no request: the gas rows alone).
+    async fn ask_spend_again(
+        &self,
+        s: &SessionRef,
+        me: &Me,
+        info: &crate::session::Info,
+    ) -> Result<bool, PqChatError> {
+        let p = self.prefs(&s.session_id).await?;
+        let KeyRef::Ua { kind, .. } = me.key else {
+            return Ok(false);
+        };
+        let again = p.chain_spend && !p.figure_shown && self.has_figure(&info.stores, kind);
+        if again {
+            self.set_prefs(&s.session_id, |p| {
+                (p.chain_spend, p.figure_shown) = (false, true);
+            })
+            .await?;
+        }
+        Ok(again)
     }
 }

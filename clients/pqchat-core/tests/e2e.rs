@@ -141,7 +141,7 @@ async fn creator_uses(
         .await
         .unwrap();
     pq.confirm_stores(&ep).await.unwrap();
-    pq.consent_chain_spend(sid, true).await.unwrap();
+    pq.consent_chain_spend(sid, true, true).await.unwrap();
     ep
 }
 
@@ -289,7 +289,7 @@ async fn run() {
     w.delivered(&r.stores[1].1).await;
     w.delivered(r.post.as_ref().unwrap()).await;
     // B accepts; the room cannot be joined without an invite, so B's client opens the session with Matrix detached
-    pb.accept(&s1, true).await.unwrap();
+    pb.accept(&s1, true, true).await.unwrap();
     pb.detach_matrix();
     let ob = pb.open_session(&s1, &b).await.unwrap();
     assert_eq!(ob.shown, 1);
@@ -391,7 +391,7 @@ async fn run() {
         .any(|f| f.s == s2 && f.consent == Consent::Pending));
     pb.preview(&s2, &b).await.unwrap();
     assert_eq!(tb.calls_of("join"), 0, "no join before acceptance");
-    pb.accept(&s2, false).await.unwrap();
+    pb.accept(&s2, false, true).await.unwrap();
     let o = pb.open_session(&s2, &b).await.unwrap();
     assert_eq!((o.room, o.shown), (RoomUse::Bound, 1));
     assert_eq!(tb.calls_of("join"), 1);
@@ -437,7 +437,7 @@ async fn run() {
         .unwrap();
     w.delivered(&r.stores[0].1).await;
     assert_eq!(pc.sessions(&c).await.unwrap().len(), 1);
-    pc.accept(&s3, true).await.unwrap();
+    pc.accept(&s3, true, true).await.unwrap();
     let oc = pc.open_session(&s3, &c).await.unwrap();
     assert_eq!(
         (oc.shown, texts(&pc, &sid3)),
@@ -599,8 +599,8 @@ async fn run() {
         (joins, hist),
         "the room neither joined nor read before accept"
     );
-    pb2.accept(&s1, true).await.unwrap();
-    pb2.accept(&s3, true).await.unwrap();
+    pb2.accept(&s1, true, true).await.unwrap();
+    pb2.accept(&s3, true, true).await.unwrap();
     let o1 = pb2.open_session(&s1, &b).await.unwrap();
     assert_eq!(o1.shown, 2);
     assert_eq!(
@@ -616,7 +616,7 @@ async fn run() {
     // S2 from the room's history: the room B's account joined before, used once its members check against the epoch
     // (attached now: S1's room never invited B, so a join of it would fail)
     pb2.attach_matrix(tb.clone());
-    pb2.accept(&s2, false).await.unwrap();
+    pb2.accept(&s2, false, true).await.unwrap();
     let o2 = pb2.open_session(&s2, &b).await.unwrap();
     assert_eq!(
         (o2.room, o2.shown),
@@ -689,7 +689,7 @@ async fn run() {
         "mutant 4: membership from the replica"
     );
     // B's first device, e0 in use, follows the home's slot: its next message goes under A's e1
-    pb.accept(&s3, true).await.unwrap();
+    pb.accept(&s3, true, true).await.unwrap();
     let e0b = pb
         .open_epoch(&s3, &sid3, &b.key, &b.ua, None)
         .await
@@ -1001,7 +1001,7 @@ async fn run() {
     }));
     let pb3 = w.device();
     pb3.start_device(Some("b-3x".into())).await.unwrap();
-    pb3.accept(&s2, false).await.unwrap();
+    pb3.accept(&s2, false, true).await.unwrap();
     let r = pb3.open_session(&s2, &b).await;
     *w.net.tamper.lock().unwrap() = None;
     assert_eq!(
@@ -1025,7 +1025,7 @@ async fn run() {
     let pb4 = w.device();
     pb4.start_device(Some("b-4".into())).await.unwrap();
     pb4.attach_matrix(tb.clone());
-    pb4.accept(&s21, false).await.unwrap();
+    pb4.accept(&s21, false, true).await.unwrap();
     let (joins, hist) = (tb.calls_of("join"), tb.calls_of("history"));
     let r = pb4.open_session(&s21, &b).await;
     assert_eq!(
@@ -1086,7 +1086,7 @@ async fn run() {
     let pbf = w.device_on(FINAL);
     pbf.start_device(Some("b-f".into())).await.unwrap();
     pbf.attach_matrix(tb.clone());
-    pbf.accept(&sf, false).await.unwrap();
+    pbf.accept(&sf, false, true).await.unwrap();
     assert_eq!(
         pbf.open_session(&sf, &b).await.unwrap().room,
         RoomUse::Bound
@@ -1156,7 +1156,7 @@ async fn run() {
         inner: tb.clone(),
         n: 10,
     }));
-    pb5.accept(&s2, false).await.unwrap();
+    pb5.accept(&s2, false, true).await.unwrap();
     let o = pb5.open_session(&s2, &b).await.unwrap();
     assert_eq!(
         (o.room, o.shown),
@@ -1430,7 +1430,7 @@ async fn instance_b(cfg: Value) {
     assert_eq!(found.len(), 1);
     // review C-4 (CLI-UPR-0006: no local side channel): the session B found on the chain is the one the pipe named
     assert_eq!(found[0].s.session_id, sid, "B's session from the chain");
-    ib.pq.accept(&s, true).await.unwrap();
+    ib.pq.accept(&s, true, true).await.unwrap();
     // as `e2e_run`'s S1: the room cannot be joined without an invite, so B opens with Matrix detached, then attaches its own
     // login (the parent owns the container) to reply: the room refused, H's chain store delivers
     let ob = ib.pq.open_session(&s, &b).await.unwrap();
@@ -1622,7 +1622,7 @@ async fn two_instances() {
                 .await
                 .unwrap();
             pq.confirm_stores(&ep).await.unwrap();
-            pq.consent_chain_spend(&sid, true).await.unwrap();
+            pq.consent_chain_spend(&sid, true, true).await.unwrap();
             ep
         }
     };

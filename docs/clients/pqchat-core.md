@@ -244,9 +244,10 @@ spend consent, asked again with the new figure (review chainstore E-3; controlle
 store it can and skips one it cannot (unserved, unconfirmed, an RPC failure), naming it by index and code (`Opened.skipped`);
 the room and the other stores are read (review chainstore A-1). The crate creates sessions only with stores it implements, at least one message store.
 
-<a id="message-cost"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, nothing built,
-UNAUDITED): the figure per message that the consent shows.** The rule above asks for it and nothing gave it: the
-SDK's release data has no row for `storeMessage` ([its row](scaas-sdk.md#gas-bytes-kept)), and the crate's quote of a
+<a id="message-cost"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; BUILT in the crate,
+`src/cost.rs` `PqChat::message_cost` (Rust-only, as the tree mode: its answer holds the SDK's quote) and `Opened.ask_spend`,
+`tests/message_cost.rs`, `tests/recovery.rs`; what a client draws SPECIFIED; UNAUDITED): the figure per message that the consent
+shows.** The rule above asks for it and nothing gave it: the SDK's release data had no row for `storeMessage` ([its row](scaas-sdk.md#gas-bytes-kept)), and the crate's quote of a
 write is inside a session.
 
 1. **One call for the cost of a message, with no session.** It takes the chain, the chain store's contract, the

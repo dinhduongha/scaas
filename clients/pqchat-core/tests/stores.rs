@@ -344,7 +344,7 @@ async fn alice_sends_on(w: &World, pq: &PqChat, stores: Vec<Value>) -> (Built, S
         .unwrap();
     pq.confirm_stores(&ep).await.unwrap();
     // accepted with the spend consent (CLI-PQC-0008)
-    pq.accept(&s, true).await.unwrap();
+    pq.accept(&s, true, true).await.unwrap();
     // its room (if listed) joined through the session and bound (CLI-PQC-0005), then the client detached again
     pq.attach_matrix(Arc::new(Room::default()));
     pq.join_room(&ep).await.unwrap();
@@ -445,7 +445,7 @@ async fn stored_range_paged_sixteen() {
             .unwrap();
     let ep = w.pq.use_epoch(&s, ep).await.unwrap();
     w.pq.confirm_stores(&ep).await.unwrap();
-    w.pq.accept(&s, false).await.unwrap();
+    w.pq.accept(&s, false, true).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let mut payloads = vec![];
     for c in 0..16u64 {
@@ -526,7 +526,7 @@ async fn chain_cost_unconfirmed() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
-    w.pq.consent_chain_spend(&s.session_id, false)
+    w.pq.consent_chain_spend(&s.session_id, false, true)
         .await
         .unwrap();
     let e =
@@ -538,7 +538,9 @@ async fn chain_cost_unconfirmed() {
         (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, true, true)
+        .await
+        .unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await
@@ -743,7 +745,7 @@ async fn hcs_listed_refused_before_signing() {
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
     bob.confirm_stores(&ep).await.unwrap();
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, false, true).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let m = sealed(
         &w,
@@ -846,7 +848,9 @@ async fn rekey_by_a_member_adds_an_unconfirmed_store() {
         w.pq.send_content(&s, &me(&w.alice), &txt("y"), None, &opts(&w))
             .await;
     assert_eq!(code(e), "ChainCostUnconfirmed");
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, true, true)
+        .await
+        .unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("y"), None, &opts(&w))
             .await
@@ -1071,7 +1075,7 @@ async fn bob_reads(
     if confirm {
         bob.confirm_stores(&ep).await.unwrap();
     }
-    bob.accept(s, false).await.unwrap();
+    bob.accept(s, false, true).await.unwrap();
     (bob, ep)
 }
 
@@ -1252,7 +1256,7 @@ async fn chainstore_cost_unconfirmed() {
     let w = ready().await;
     store_at(&w, STORE, true);
     let (b, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
-    w.pq.consent_chain_spend(&s.session_id, false)
+    w.pq.consent_chain_spend(&s.session_id, false, true)
         .await
         .unwrap();
     let e =
@@ -1264,7 +1268,9 @@ async fn chainstore_cost_unconfirmed() {
         (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, true, true)
+        .await
+        .unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await
@@ -1282,7 +1288,9 @@ async fn chainstore_unconfirmed_neither_read_nor_written() {
     store_at(&w, STORE, true);
     let (b, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
     let (bob, ep) = bob_reads(&w, &s, &b, false).await;
-    bob.consent_chain_spend(&s.session_id, true).await.unwrap();
+    bob.consent_chain_spend(&s.session_id, true, true)
+        .await
+        .unwrap();
     let st = entry(&chainstore(STORE));
     assert_eq!(
         code(bob.read_chain_store(&ep, &st).await),
@@ -1364,7 +1372,7 @@ async fn chainstore_code_hash_pinned() {
             .unwrap();
         let ep = carol.use_epoch(&s, ep).await.unwrap();
         carol.confirm_stores(&ep).await.unwrap();
-        carol.accept(&s, false).await.unwrap();
+        carol.accept(&s, false, true).await.unwrap();
         let e = carol
             .read_chain_store(&ep, &entry(&chainstore(STORE)))
             .await;
@@ -1475,7 +1483,7 @@ async fn read_position_per_chain() {
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
     bob.confirm_stores(&ep).await.unwrap();
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, false, true).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let m = sealed(
         &w,
@@ -1776,7 +1784,7 @@ async fn a_kept_envelope_survives_an_rpc_failure() {
         Arc::new(MemoryStore::new()),
         conf(),
     );
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, false, true).await.unwrap();
     let ep = bob
         .open_epoch(&s, &b.e.id, &w.bob.key, &w.bob.ua, None)
         .await
@@ -1986,7 +1994,7 @@ async fn a_store_fault_keeps_the_chain_store_position() {
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
     bob.confirm_stores(&ep).await.unwrap();
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, false, true).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let mut p = vec![];
     for c in 0..2u64 {

@@ -119,7 +119,7 @@ async fn chain_recovery_from_state() {
         session_id: b.session_id.clone(),
     };
     let d_alice = pa.start_device(Some("alice-anchor".into())).await.unwrap();
-    pa.accept(&s, true).await.unwrap();
+    pa.accept(&s, true, true).await.unwrap();
     pa.open_session(&s, &alice).await.unwrap();
     let o = SendOpts {
         payer: l.payer.clone(),
@@ -182,7 +182,7 @@ async fn chain_recovery_from_state() {
         ("t9".to_string(), alice.ua.as_str(), 1)
     );
     assert!(!net.reads.lock().unwrap().contains(&"IPqChat.storedRange"));
-    pb.accept(&s, false).await.unwrap();
+    pb.accept(&s, false, true).await.unwrap();
     let opened = pb.open_session(&s, &bob).await.unwrap();
     assert_eq!(opened.shown, 1);
     assert_eq!(pb.timeline(&s.session_id).len(), 1);

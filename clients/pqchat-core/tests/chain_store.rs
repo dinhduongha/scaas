@@ -117,7 +117,7 @@ async fn chain_store_post_and_read() {
         .await
         .unwrap();
     pa.confirm_stores(&ea).await.unwrap();
-    pa.consent_chain_spend(&sid, true).await.unwrap();
+    pa.consent_chain_spend(&sid, true, true).await.unwrap();
     // `receipt` is off by default with a chain store
     let rc = Content::Receipt {
         target: hex(&[0x42; 32]),
@@ -190,7 +190,7 @@ async fn chain_store_post_and_read() {
         .unwrap();
     let eb = pb.use_epoch(&s, eb).await.unwrap();
     pb.confirm_stores(&eb).await.unwrap();
-    pb.accept(&s, false).await.unwrap();
+    pb.accept(&s, false, true).await.unwrap();
     let p0 = pb.posted(&l.home, 0, &eb).await.unwrap();
     let p1 = pb.posted(&l.home, 1, &eb).await.unwrap();
     assert_eq!(

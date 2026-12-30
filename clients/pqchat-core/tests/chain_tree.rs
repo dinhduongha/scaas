@@ -385,7 +385,9 @@ async fn chain_tree_session() {
         .await
         .unwrap();
     pq.confirm_stores(&ea).await.unwrap();
-    pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    pq.consent_chain_spend(&s.session_id, true, true)
+        .await
+        .unwrap();
     let o = SendOpts {
         payer: l.payer.clone(),
         post: false,
@@ -405,7 +407,7 @@ async fn chain_tree_session() {
         .await
         .unwrap();
     pc.confirm_stores(&ec).await.unwrap();
-    pc.accept(&s, true).await.unwrap();
+    pc.accept(&s, true, true).await.unwrap();
     let store = info(&l).stores[0].clone();
     assert_eq!(pc.read_chain_store(&ec, &store).await.unwrap(), 1);
     assert!(pc

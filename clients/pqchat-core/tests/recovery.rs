@@ -25,8 +25,9 @@ use pqchat_core::model::{hex, Epoch};
 use pqchat_core::net::{Net, SdkNet};
 use pqchat_core::session::StoreEntry;
 use pqchat_core::stores::Delivery;
-use pqchat_core::{Event, MemoryStore, PqChat};
+use pqchat_core::{Event, Items, MemoryStore, PqChat};
 use serde_json::{json, Value};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 const ALICE: &str = "@alice:fake.local";
@@ -384,7 +385,7 @@ async fn accepted_reads_the_stores_and_the_room() {
     bob.attach_matrix(c.clone());
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, true, true).await.unwrap();
     let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
     assert_eq!((o.room, o.shown), (RoomUse::Bound, 3));
     assert_eq!(bob.timeline(&sr.session_id).len(), 3);
@@ -420,7 +421,7 @@ async fn open_skips_an_unservable_chain_store() {
     bob.attach_matrix(Client::new(&server, BOB));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, true, true).await.unwrap();
     let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
     assert_eq!((o.room, o.shown), (RoomUse::Bound, 2));
     assert_eq!(o.skipped, [(1, "InstanceUnlisted".to_string())]);
@@ -448,7 +449,7 @@ async fn open_does_not_confirm_a_rekeyed_store() {
     let bob = device(&w, Arc::new(MemoryStore::new()));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s0.e);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, true, true).await.unwrap();
     assert!(bob
         .open_session(&sr, &me(&w.bob))
         .await
@@ -482,6 +483,61 @@ async fn open_does_not_confirm_a_rekeyed_store() {
         .filter(|r| r.0 == REPLICA && r.1.starts_with("IPqChat.stored"))
         .count();
     assert_eq!(at_replica, 0, "nothing read at the unconfirmed store");
+}
+
+/// Message-cost, point 4: a chain-store spend consent given with no gas figure stands while the release has none, and is asked
+/// again at the first open that finds a figure for the session's stores, once: cleared (a send refused by
+/// `ChainCostUnconfirmed`, nothing written) until the user answers again; the next open asks nothing. One given with a figure is
+/// never asked again (the control), and one kept before the field existed reads as given with none.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_consent_without_a_figure_is_asked_again_once() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s = found_one(&w, vec![chain_entry(HOME)]).await;
+    nothing_at(&w, HOME, &s.k);
+    let (sr, b) = (sref(&s.e), me(&w.bob));
+    // (what the consent said was shown, a stored consent of before the field, whether a figure asks again)
+    for (shown, old, again) in [
+        (false, false, true),
+        (true, true, true),
+        (true, false, false),
+    ] {
+        let case = format!("shown {shown}, old {old}");
+        w.net.figure.store(false, Ordering::SeqCst);
+        let store = Arc::new(MemoryStore::new());
+        let bob = device(&w, store.clone());
+        bob.sessions(&b).await.unwrap();
+        bob.accept(&sr, true, shown).await.unwrap();
+        if old {
+            let key = format!("prefs/{}", sr.session_id);
+            let cut = |v: Option<Value>| {
+                let mut v = v.unwrap();
+                assert!(v.as_object_mut().unwrap().remove("figure_shown").is_some());
+                Ok(v)
+            };
+            Items(&*store).update(&key, cut).await.unwrap();
+        }
+        let open = || async { bob.open_session(&sr, &b).await.unwrap().ask_spend };
+        let write = || async {
+            let r = bob.send_content(&sr, &b, &txt("m"), None, &opts(&w)).await;
+            code(r)
+        };
+        assert!(!open().await, "{case}: no figure yet");
+        assert_eq!(write().await, "Ok", "{case}: the consent stands");
+        w.net.figure.store(true, Ordering::SeqCst);
+        assert_eq!(open().await, again, "{case}: a figure exists");
+        if again {
+            let before = w.net.writes();
+            assert_eq!(write().await, "ChainCostUnconfirmed", "{case}");
+            assert_eq!(w.net.writes(), before, "{case}: nothing written");
+            assert!(!open().await, "{case}: asked once, not answered yet");
+            assert_eq!(write().await, "ChainCostUnconfirmed", "{case}");
+            let sid = &sr.session_id;
+            bob.consent_chain_spend(sid, true, false).await.unwrap();
+        }
+        assert!(!open().await, "{case}: not again");
+        assert_eq!(write().await, "Ok", "{case}");
+    }
 }
 
 /// `k`'s hint holds nothing at `contract`.
@@ -521,7 +577,7 @@ async fn accept_confirms_the_previewed_list() {
     at_home(&w, &s0.e, 2, &s1.e.id);
     nothing_at(&w, HOME, &s1.k);
     nothing_at(&w, REPLICA, &s1.k);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, true, true).await.unwrap();
     let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
     assert_eq!(o.epoch.epoch.id, s1.e.id);
     assert_eq!(o.skipped, [(1, "StoreUnconfirmed".to_string())]);
@@ -548,7 +604,7 @@ async fn first_open_keeps_the_spend_consent() {
     let bob = device(&w, Arc::new(MemoryStore::new()));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, true, true).await.unwrap();
     assert!(bob
         .open_session(&sr, &me(&w.bob))
         .await
@@ -588,7 +644,7 @@ async fn bob_accepted(w: &World, s: &Signed) -> (Arc<PqChat>, pqchat_core::reads
     let bob = device(w, Arc::new(MemoryStore::new()));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, true, true).await.unwrap();
     (bob, sr)
 }
 
@@ -762,7 +818,7 @@ async fn fresh_device_asks_again() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let s = found_one(&w, vec![chain_entry(HOME)]).await;
-    w.pq.accept(&sref(&s.e), true).await.unwrap();
+    w.pq.accept(&sref(&s.e), true, true).await.unwrap();
     let kept = w.pq.sessions(&me(&w.alice)).await.unwrap();
     assert_eq!(
         (kept[0].consent, kept[0].info.as_deref().map(name_of)),
@@ -806,7 +862,7 @@ async fn device_bound_to_its_anchor() {
     let s = found_one(&w, vec![chain_entry(HOME)]).await;
     let mut ids = vec![];
     for pq in [&w.pq, &copied] {
-        pq.accept(&sref(&s.e), true).await.unwrap();
+        pq.accept(&sref(&s.e), true, true).await.unwrap();
         pq.use_epoch(&sref(&s.e), s.open()).await.unwrap();
         let out = pq
             .seal(&sref(&s.e), &me(&w.alice), &txt("x"), None)
@@ -840,7 +896,7 @@ async fn locked_events_kept_and_read_at_unlock() {
     let c = Client::new(&server, BOB);
     bob.attach_matrix(c.clone());
     bob.sessions(&me(&w.bob)).await.unwrap();
-    bob.accept(&sref(&s.e), false).await.unwrap();
+    bob.accept(&sref(&s.e), false, true).await.unwrap();
     assert_eq!(
         bob.open_session(&sref(&s.e), &me(&w.bob))
             .await
@@ -1017,7 +1073,7 @@ async fn a_rolled_back_session_list_is_rebuilt_from_the_chain() {
     let store = Arc::new(Rolling::default());
     let bob = PqChat::with_net(w.app.clone(), w.net.clone(), store.clone(), conf());
     bob.sessions(&me(&w.bob)).await.unwrap();
-    bob.accept(&sref(&s.e), true).await.unwrap();
+    bob.accept(&sref(&s.e), true, true).await.unwrap();
     assert_eq!(bob.consent(&s.e.id).await.unwrap(), Some(Consent::Accepted));
     let reset = |b: &PqChat| {
         b.events()
