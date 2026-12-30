@@ -232,6 +232,7 @@ library PqzCore {
     struct DebitRecord {
         uint256 w0;
         uint256 w1;
+        bytes32 proofHash;
     }
 
     /// @notice The token's immutables a call needs and the statement's `envelopeBinding` word (0 direct).

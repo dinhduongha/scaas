@@ -558,6 +558,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     error VerifierFeeNotReady(uint64 eta);
     error PqzProofCarryInvalid(uint8 pqzProofCarry);
     error ProofStoreNeedsProof();
+    error PqzProofMissing();
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();

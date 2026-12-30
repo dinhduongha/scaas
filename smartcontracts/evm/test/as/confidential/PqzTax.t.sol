@@ -362,6 +362,41 @@ abstract contract PqzTaxBase is PqzTaxFixture, TaxLanding {
         _everyForm(true);
     }
 
+    function _landWith(
+        IPqzTaxedPayment.PqzPayWithTaxArgs memory t,
+        bytes memory proof,
+        IPqzToken.PqzSignedVerdict memory v
+    ) internal returns (IPqzToken.DebitRecordView memory) {
+        uint64 k = tok.pqzAccount(alice, 0).sendCounter;
+        _tax().mtxConfidentialPayWithTax(t, proof, _pqAuth(), "", v);
+        return tok.pqzDebitRecord(alice, k);
+    }
+
+    /// CTR-PQZ-0082: a taxed payment leaves its proof's hash in the debit's record, on a `PRECOMPILE`, a `PROOF` and a `HASH`
+    /// token; the last takes it with the proof or without it.
+    function test_proofHash_everyToken() public {
+        assertEq(_landWith(_pay(false, true, true, 1), PROOF, noVerdict()).proofHash, keccak256(PROOF), "PRECOMPILE");
+        for (uint8 carry; carry < 2; ++carry) {
+            pCarry = carry;
+            _useOffchain(false, bytes32(uint256(0xCA00) + carry));
+            IPqzTaxedPayment x = _tax();
+            IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, true, true, 1);
+            IPqzToken.PqzSignedVerdict memory v = _verdictOf(t, 0);
+            uint256 snap = vm.snapshotState();
+            IPqzToken.DebitRecordView memory a = _landWith(t, PROOF, v);
+            assertEq(a.proofHash, keccak256(PROOF), "with the proof");
+            vm.revertToState(snap);
+            vm.expectRevert(abi.encodeWithSelector(IPqzToken.PqzVerdictMismatch.selector, uint8(4)));
+            x.mtxConfidentialPayWithTax(t, hex"0bad", _pqAuth(), "", v);
+            if (carry == 0) {
+                vm.expectRevert(IPqzToken.PqzProofMissing.selector);
+                x.mtxConfidentialPayWithTax(t, "", _pqAuth(), "", v);
+            } else {
+                assertEq(abi.encode(_landWith(t, "", v)), abi.encode(a), "without it: one record");
+            }
+        }
+    }
+
     /// `memoHash` with the openings is `keccak256(memo ‖ ownTag ‖ keccak256(O_payee ‖ O_tax ‖ O_aud ‖ O_fee ‖ O_audF))` in blob
     /// order: each opening swapped with its neighbour gives another word.
     function test_memoHash_openingsInBlobOrder() public {

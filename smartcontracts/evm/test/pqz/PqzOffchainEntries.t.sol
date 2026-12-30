@@ -31,13 +31,14 @@ import {PqzNamed} from "./helpers/PqzNamed.sol";
 using PqzNamed for NormalPqzToken;
 using PqzNamed for IPqzToken;
 
-/// Group 3f, T45 (PQZ verifier mode spec §5.3, §5.4, §4.2; CTR-PQZ-0029 draft): the verdict on every proof-carrying entry of
-/// kinds 4 and 5 (direct and signed: transfer, compact, single, single compact, unshield, refresh, unshield-unwrap), in both
-/// modes; the signed forms' typehashes unchanged (the verdict outside the struct); a relayer's verdict swap; the disclosure
-/// with and without a verdict; the three router ops; the allow-lists. The signed forms' subject is the derived `dId`
-/// (`mldsa65`, its precompile mocked: the registry path is real) or, where a typehash is the point, the native `nKey`
-/// (real ECDSA over the pre-3f type string). UNAUDITED.
-contract PqzOffchainEntriesTest is PqzOffchainBase {
+/// The calldata of every proof-carrying entry of kinds 4 and 5, direct and signed, with `callProof` in its `proof` field, and one
+/// funded token of each mode and kind: `PqzOffchainEntriesTest` and `PqzProofCarry.t.sol`. UNAUDITED.
+abstract contract PqzOffchainEntriesKit is PqzOffchainBase {
+    bytes internal callProof = VPROOF;
+    /// `UAPqzTransferSingle`'s type string as before the verdict was a parameter (`test_signedForms_typehashesUnchanged`)
+    bytes32 internal constant SINGLE_TYPEHASH = keccak256(
+        "UAPqzTransferSingle(bytes32 from,PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)"
+    );
     uint256 internal constant LANE = 7;
     uint256 internal constant NKEY = 0x5161E5;
     bytes32 internal dId;
@@ -47,7 +48,7 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
     WrappedPqzToken internal offW; // OFFCHAIN wrapped
     bytes32 internal constant TO = bytes32(uint256(0xD00D));
 
-    function setUp() public {
+    function setUp() public virtual {
         _offStack();
         _releaseWrapped();
         tok = _newToken("e-pre");
@@ -154,9 +155,11 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
             IPqzToken.PqzTransferArgs memory a = _singleA(t, op == SINGLE_COMPACT);
             if (!signed) {
                 return op == SINGLE
-                    ? abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, bytes32(0), 0, 0, VPROOF, pa, "", sv))
+                    ? abi.encodeCall(
+                        IPqzToken.mtxConfidentialTransferSingle, (a, bytes32(0), 0, 0, callProof, pa, "", sv)
+                    )
                     : abi.encodeCall(
-                        IPqzToken.mtxConfidentialTransferSingleCompact, (a, bytes32(0), 0, 0, VPROOF, pa, "", sv)
+                        IPqzToken.mtxConfidentialTransferSingleCompact, (a, bytes32(0), 0, 0, callProof, pa, "", sv)
                     );
             }
             return abi.encodeWithSignature(
@@ -168,7 +171,7 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
                 bytes32(0),
                 uint64(0),
                 uint8(0),
-                VPROOF,
+                callProof,
                 pa,
                 bytes(""),
                 _dAuth(),
@@ -179,9 +182,9 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
             IPqzToken.PqzMultiArgs memory m = _multiA(t, op == COMPACT);
             if (!signed) {
                 return op == MULTI
-                    ? abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, bytes32(0), 0, 0, VPROOF, pa, "", sv))
+                    ? abi.encodeCall(IPqzToken.mtxConfidentialTransfer, (m, bytes32(0), 0, 0, callProof, pa, "", sv))
                     : abi.encodeCall(
-                        IPqzToken.mtxConfidentialTransferCompact, (m, bytes32(0), 0, 0, VPROOF, pa, "", sv)
+                        IPqzToken.mtxConfidentialTransferCompact, (m, bytes32(0), 0, 0, callProof, pa, "", sv)
                     );
             }
             return abi.encodeWithSignature(
@@ -191,7 +194,7 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
                 bytes32(0),
                 uint64(0),
                 uint8(0),
-                VPROOF,
+                callProof,
                 pa,
                 bytes(""),
                 _dAuth(),
@@ -201,13 +204,13 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
         IPqzToken.PqzBurnArgs memory bb = _burnA(t);
         if (op == UNSHIELD || op == REFRESH) {
             (uint256 amt, bytes32 rcp) = op == UNSHIELD ? (uint256(5), TO) : (uint256(0), bytes32(0));
-            if (!signed) return abi.encodeCall(IPqzToken.mtxUnshield, (bb, amt, rcp, VPROOF, pa, "", sv));
+            if (!signed) return abi.encodeCall(IPqzToken.mtxUnshield, (bb, amt, rcp, callProof, pa, "", sv));
             return abi.encodeWithSignature(
                 string.concat("mtxUnshield", SIG_UNSHIELD),
                 u,
                 bb,
                 IPqzToken.Payout(amt, rcp),
-                VPROOF,
+                callProof,
                 pa,
                 bytes(""),
                 _dAuth(),
@@ -215,9 +218,9 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
             );
         }
         IConfidentialWrappedToken.Unwrap memory x = _unwrapX(t);
-        if (!signed) return abi.encodeCall(IPqzWrappedToken.mtxUnshieldUnwrap, (bb, x, VPROOF, pa, "", sv));
+        if (!signed) return abi.encodeCall(IPqzWrappedToken.mtxUnshieldUnwrap, (bb, x, callProof, pa, "", sv));
         return abi.encodeWithSignature(
-            string.concat("mtxUnshieldUnwrap", SIG_UNWRAP), u, bb, x, VPROOF, pa, bytes(""), _dAuth(), sv
+            string.concat("mtxUnshieldUnwrap", SIG_UNWRAP), u, bb, x, callProof, pa, bytes(""), _dAuth(), sv
         );
     }
 
@@ -251,7 +254,15 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
         VERDICT_T,
         ")"
     );
+}
 
+/// Group 3f, T45 (PQZ verifier mode spec §5.3, §5.4, §4.2; CTR-PQZ-0029 draft): the verdict on every proof-carrying entry of
+/// kinds 4 and 5 (direct and signed: transfer, compact, single, single compact, unshield, refresh, unshield-unwrap), in both
+/// modes; the signed forms' typehashes unchanged (the verdict outside the struct); a relayer's verdict swap; the disclosure
+/// with and without a verdict; the three router ops; the allow-lists. The signed forms' subject is the derived `dId`
+/// (`mldsa65`, its precompile mocked: the registry path is real) or, where a typehash is the point, the native `nKey`
+/// (real ECDSA over the pre-3f type string). UNAUDITED.
+contract PqzOffchainEntriesTest is PqzOffchainEntriesKit {
     /// Runs entry `op` on the matching token (direct, or signed by `dId`): an OFFCHAIN token with the verifier's verdict, after
     /// the same call with the empty verdict is refused; a PRECOMPILE token with the empty verdict (the precompile mocked 1).
     function _entry(uint8 op, bool signed, bool offchain) internal {
@@ -396,12 +407,9 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
         IPqzToken.PqzTransferArgs memory a = _singleA(off, false);
         MetaTxLib.UAEnvelope memory u = _u(nId, address(off));
         bytes memory st = off.transferSingleStatement(a, _tag(address(off), u));
-        bytes32 th = keccak256(
-            "UAPqzTransferSingle(bytes32 from,PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)"
-        );
         bytes32 sh = keccak256(
             bytes.concat(
-                abi.encode(th, u.from),
+                abi.encode(SINGLE_TYPEHASH, u.from),
                 abi.encode(_hashT(a), bytes32(0), uint64(0), uint8(0), keccak256(VPROOF), keccak256("")),
                 abi.encode(u.batch, u.nonce, u.validUntil, u.mode, address(0), u.fee, address(0))
             )
@@ -585,7 +593,7 @@ contract PqzOffchainEntriesTest is PqzOffchainBase {
         );
         bytes32 sh = keccak256(
             bytes.concat(
-                abi.encode(th, u.from),
+                abi.encode(SINGLE_TYPEHASH, u.from),
                 abi.encode(target),
                 args,
                 abi.encode(u.batch, u.nonce, u.validUntil, u.mode, address(0), u.fee, address(0))

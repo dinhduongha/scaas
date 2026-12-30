@@ -364,6 +364,7 @@ interface INormalPqzTokenAbi {
     error VerifierFeeNotReady(uint64 eta);
     error PqzProofCarryInvalid(uint8 pqzProofCarry);
     error ProofStoreNeedsProof();
+    error PqzProofMissing();
     error VersionsExhausted();
 }
 

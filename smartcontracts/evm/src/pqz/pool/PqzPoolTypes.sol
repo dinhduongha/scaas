@@ -292,6 +292,7 @@ struct PqzPoolDepositRecord {
     uint8 status;
     bool excluded;
     bytes32 excludeRef; // the reference of its exclusion (PFS-0023), 0 for none
+    bytes32 proofHash; // hidden: of step 2's proof (CTR-PQZ-0082), 0 before it
 }
 
 /// the nullifier record of `keccak256(abi.encode(nf))`
@@ -306,6 +307,7 @@ struct PqzPoolNullifierRecord {
     uint64[2] vMemo;
     bytes32 recipient;
     bytes32 feeRecipient;
+    bytes32 proofHash; // of the spend's proof, a step A's and not its step B's (CTR-PQZ-0082)
 }
 
 /// the step-A record of `keccak256(abi.encode(nf))`
@@ -316,6 +318,7 @@ struct PqzPoolStepARecord {
     uint64 feeB;
     uint32 auditorEpoch;
     bool consumed;
+    bytes32 proofHash; // of the proof that consumed it, step B's or the taxed payment's (CTR-PQZ-0082), 0 before it
 }
 
 /// the auditor link record of `keccak256(abi.encode(nf))`
@@ -326,8 +329,8 @@ struct PqzPoolLinkRecord {
     uint32 auditorEpoch;
     bool linked;
     uint64 keyVersion;
-    bytes32 proofHash; // PFS-0031: of the link's verdict on an `OFFCHAIN` token, with its verifier epoch; else 0
-    uint32 pqzVerifierEpoch;
+    bytes32 proofHash; // of the link's proof (PFS-0031, CTR-PQZ-0082)
+    uint32 pqzVerifierEpoch; // of its verdict on an `OFFCHAIN` token, else 0
 }
 
 /// a delivery record and its bytes as stored (PQP-0081, read back from its SSTORE2 pointer)

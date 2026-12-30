@@ -18,8 +18,8 @@ import {nid} from "../../helpers/Ids.sol";
 import {PqzPoolLinkBase} from "./PqzPoolLink.t.sol";
 
 /// @notice PFS-0031 (spec 2026-12-27-payment-from-state.md) on `OFFCHAIN` tokens: a landed link's record holds the hash of the
-///         proof its verdict was required for and that verdict's verifier epoch, no other pool operation writes either, and
-///         `verifierAt` names the verifier of every epoch. On a `PRECOMPILE` token both read 0:
+///         proof its verdict was required for and that verdict's verifier epoch, no other pool operation writes the link's record,
+///         and `verifierAt` names the verifier of every epoch. On a `PRECOMPILE` token the hash alone is kept (CTR-PQZ-0082):
 ///         `PqzPoolLink.t.sol:test_statement_rows`. UNAUDITED.
 contract PoolLinkProofHashTest is PqzPoolLinkBase {
     /// A verifier is transferred and revoked by the token's admin.

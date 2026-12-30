@@ -39,6 +39,7 @@ library PqzPoolStore {
         uint8 status; // 1 in the sink, 2 in the tree
         bool excluded;
         bytes32 excludeRef; // the exclusion's reference (PFS-0023)
+        bytes32 proofHash; // hidden: of step 2's proof (CTR-PQZ-0082)
     }
 
     /// PQP-0009's nullifier record, keyed by `keccak256(abi.encode(nf))`
@@ -53,6 +54,7 @@ library PqzPoolStore {
         uint64[2] vMemo; // CREATOR only (PQP-0033)
         bytes32 recipient; // with the link (PQP-0029)
         bytes32 feeRecipient; // with the link
+        bytes32 proofHash; // of the withdraw's, ragequit's or step A's proof (CTR-PQZ-0082)
     }
 
     /// PQP-0009's step A record (the two-step form), keyed by `keccak256(abi.encode(nf))`
@@ -63,6 +65,7 @@ library PqzPoolStore {
         uint64 feeB;
         uint32 auditorEpoch; // the obligation's auditor
         bool consumed;
+        bytes32 proofHash; // of the proof that consumed it, step B's or the taxed payment's (CTR-PQZ-0082)
     }
 
     /// PQP-0005's sink record of a hidden deposit (one slot): where step 1's `u`, `v_t` sit in its op blob, as a pending slot
@@ -88,8 +91,8 @@ library PqzPoolStore {
         uint32 auditorEpoch; // fixed at the withdraw / step A
         bool linked;
         uint64 keyVersion; // the auditor's key version the blob is encrypted to
-        uint32 pqzVerifierEpoch; // PFS-0031, on an `OFFCHAIN` token: the epoch and the `proofHash` of the link's verdict
-        bytes32 proofHash;
+        uint32 pqzVerifierEpoch; // PFS-0031, on an `OFFCHAIN` token: the epoch of the link's verdict
+        bytes32 proofHash; // of the link's proof (PFS-0031, CTR-PQZ-0082)
     }
 
     /// the fields a later task needs are appended, never inserted
