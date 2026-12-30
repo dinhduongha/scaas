@@ -8,6 +8,7 @@ use crate::pool::hash::{self as h, PoolMatrix};
 use crate::pool::rel::Wit;
 use crate::pool::tax::{NoteOutTaxWit, TaxGroupWit, TaxLegWit};
 use crate::ring::{digits, encrypt, polys, xinv, Poly, N};
+use crate::set::BETA_2;
 use pqz_stmt::pool::{Body, Flags, NoteOutTax, PoolName, PoolStmt, SecondCopy, TaxLeg};
 use pqz_stmt::tax::TaxBlock;
 
@@ -29,6 +30,8 @@ pub enum Lie {
     Second,
     /// op 22: that copy is made at window 1
     SecondWindow,
+    /// op 22: that copy's `e2` is `(BETA_2, x, 0, …)`: at `x` = 0 at the bound, else over it
+    SecondE2(i64),
 }
 
 /// a taxed payout: its variant, its terms (the parties and references are [`terms`]'s) and its amounts `N, T[, F]`
@@ -119,7 +122,10 @@ impl Tax {
                     v16(&encrypt(&[pk], &[d], &polys(&r), &polys(&e1), e).1[0])
                 };
                 let (e, ea) = (e2(9), e2(-11));
-                let ec = (self.name.aud2() && j == 0).then(|| e2(13));
+                let ec = (self.name.aud2() && j == 0).then(|| match lie {
+                    Lie::SecondE2(x) => [&[BETA_2 as i64, x][..], &[0; 14]].concat(),
+                    _ => e2(13),
+                });
                 if let Some(ec) = &ec {
                     let win = 16 * usize::from(lie == Lie::SecondWindow);
                     let pk: Vec<Poly> = at.pk_c.iter().map(|p| xinv(p, win)).collect();

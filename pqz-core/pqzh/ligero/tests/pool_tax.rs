@@ -296,6 +296,17 @@ fn a_lying_sender_is_refused() {
     }
 }
 
+/// SAU-0020: the `e2` of C's copy at `BETA_2` is proved, one unit over it is not
+#[test]
+fn a_second_copy_over_its_norm_is_refused() {
+    for (n, aud) in all().into_iter().filter(|x| x.0.aud2()) {
+        let t = Tax::new(n, aud, Mds);
+        let at = build(&t, Lie::SecondE2(0));
+        assert_eq!(honest_run(&at), Ok(()), "{n:?} U{}: at it", aud as u8);
+        assert!(!hooked(&build(&t, Lie::SecondE2(1)), None), "{n:?}");
+    }
+}
+
 /// PPX-0012: the copy of leg `j` stands at the window of `j`'s index in its group, never another
 #[test]
 fn auditor_windows() {
@@ -414,6 +425,41 @@ fn a_proof_serves_its_own_relation() {
                 i == j || !rel::verify(y.op, &st, pf, &p),
                 "{i} {j}: op byte"
             );
+        }
+    }
+}
+
+/// SAU-0025: `U1` without C and `U0` with C have one circuit and one layout, the one auditor's key and copy in the same place, so only
+/// the op byte, the tag and the id part them: a proof of either is none of the other, whose statement decodes
+#[test]
+fn one_auditors_proof_is_not_the_others() {
+    let p = Params::proven();
+    for (one, two, c) in [
+        (PoolName::NoteOut, PoolName::NoteOutAud2, false),
+        (
+            PoolName::WithdrawHidden,
+            PoolName::WithdrawHiddenAud2,
+            false,
+        ),
+        (PoolName::WithdrawHidden, PoolName::WithdrawHiddenAud2, true),
+    ] {
+        let f = |u| Flags {
+            a: false,
+            c,
+            l: false,
+            u,
+        };
+        let (x, y) = (honest(one, f(true), Mds), honest(two, f(false), Mds));
+        for (from, to) in [(&x, &y), (&y, &x)] {
+            let (st, mut other) = (from.bytes(), to.bytes());
+            assert_eq!(st.len(), other.len());
+            let pf = rel::prove(from.op, &st, &from.wit, [3; 32], &p).expect("proves");
+            assert!(rel::verify(from.op, &st, &pf, &p), "{one:?}: the control");
+            other[64..].copy_from_slice(&st[64..]);
+            assert!(pqz_stmt::pool::decode_pool(to.op, &other).is_ok());
+            let what = format!("op {} C{} as op {}", from.op, c as u8, to.op);
+            assert!(!rel::verify(to.op, &other, &pf, &p), "{what}");
+            assert!(!rel::verify(to.op, &st, &pf, &p), "{what}: the op alone");
         }
     }
 }

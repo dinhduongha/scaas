@@ -90,8 +90,8 @@ fn second_auditor_positives() {
 fn cheat_second_auditor_copy() {
     let p = Params::proven();
     for u1 in [false, true] {
-        for op in [OP_H, OP_O] {
-            let mut ok = Fx::new(false, u1);
+        for (op, c1) in [(OP_H, false), (OP_H, true), (OP_O, false)] {
+            let mut ok = Fx::new(c1, u1);
             ok.c2 = true;
             assert!(!refused(op, &ok), "op {op}: the control");
             let mut amount = ok.clone();
@@ -115,9 +115,12 @@ fn cheat_e2c_norm() {
     f.c2 = true;
     f.e2_c = vec![0; 16];
     f.e2_c[0] = BETA_2 as i64;
-    assert!(honest(OP_O, &f));
-    f.e2_c[1] = 1;
-    assert!(refused(OP_O, &f));
+    for op in [OP_O, OP_H] {
+        let mut f = f.clone();
+        assert!(honest(op, &f), "op {op}: at the bound");
+        f.e2_c[1] = 1;
+        assert!(refused(op, &f), "op {op}");
+    }
 }
 
 /// the controls of the norm cheats: the auditor leg's `e2` at `BETA_2`, `r`'s whole norm in L3's remainder
