@@ -922,6 +922,132 @@ async fn every_fee_of_a_withdraw_in_two_transactions_is_shown() {
     }
 }
 
+/// CLI-SDK-0009, PQP-0116, by a gateway on a chain profile without any gas row: what owes a second transaction nobody can price, and a
+/// hidden exit, are refused by name with nothing proved, sent or kept. With the reference rows opted in the same calls are prepared (the
+/// deposit goes on past its price: this pool has no balance to debit; `tests/confidential_pqz_pool.rs` prepares it).
+#[tokio::test(flavor = "multi_thread")]
+async fn without_a_gas_row_no_gateway_is_given_what_owes_a_second_transaction() {
+    use super::super::ragequit::PqzAnonRagequit;
+    use crate::confidential::PqzAnonDepositHidden;
+    use crate::wallet::ops::Envelope;
+    let (mut w, key) = World::signing(false, KIND).await;
+    w.sim.public(V);
+    w.land();
+    w.keyed(1);
+    // the shape that has its rows: a named association list, the spender's change, an auditor
+    w.audited([0xa0; 32], None);
+    w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
+    let g = fake();
+    let urls = vec![serve(g.clone()).await];
+    let pool = json!({"token": low(TOKEN), "design": "pqz", "relayers": [hex(&lane(0))],
+        "fee_min": {"fee": "2", "feeA": "2", "feeB": "3", "feeL": "4"}, "release_margin_blocks": 8,
+        "fee0_entries": ["mtxPoolRagequit", "mtxPoolDepositComplete"]});
+    g.lock().unwrap().gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337",
+        "chain_uid": hex(&token().chain_uid), "family": "evm", "routes": ["ops"], "fee_recipient": hex(&TREASURY),
+        "pool_tokens": [pool]}]});
+    w.over(&urls).await;
+    let note = named(one(&w.scan().await));
+    let mut o = Ops {
+        w,
+        at: vec![g],
+        urls,
+        note,
+    };
+    let deposit = PqzAnonDepositHidden {
+        seed: o.w.r.seed.clone(),
+        key: key.clone(),
+        key_version: 1,
+        chain: "local".into(),
+        token: low(TOKEN),
+        amount: "5".into(),
+        payee: None,
+        confirmed: None,
+        batch: None,
+        valid_until_block: 950,
+        envelope: Envelope {
+            valid_until: 1 << 40,
+            mode: 0,
+            relayer: None,
+            fee: "0".into(),
+            fee_recipient: None,
+        },
+        payer: None,
+        own_steps: None,
+        own_link: None,
+        submitter: false,
+        group: None,
+        attestation: None,
+        accept_token_key_exposure: None,
+    };
+    let exit = PqzAnonRagequit {
+        scan: o.w.r.clone(),
+        key,
+        note: o.note.0,
+        value: V.to_string(),
+        hidden: true,
+        valid_blocks: 100,
+        own_account: None,
+        own_link: None,
+    };
+    let spend = |o: &Ops, hidden: bool| {
+        let mut by = o.by(0, 2);
+        if let PqzAnonCarrier::Relayer { relayer } = &mut by {
+            relayer.fee_b = hidden.then(|| "3".into());
+            relayer.fee_l = (!hidden).then(|| "4".into());
+        }
+        let mut r = o.ask(by);
+        if hidden {
+            r.payout = PqzAnonPayout::Hidden {
+                request: payout_request(),
+            };
+        }
+        r
+    };
+    // the token without the link for the payout in two steps alone
+    let linked = |o: &Ops, on: bool| o.w.node.s.lock().unwrap().unlinked = !on;
+    for priced in [false, true] {
+        let urls = o.urls.clone();
+        let edit = |p: &mut crate::ChainProfile| {
+            if priced {
+                p.gas_opt_in = vec![crate::op::gas::REFERENCE.into()];
+            }
+            // the exit's key is checked in software here
+            p.tx_gas_cap = Some(1 << 25);
+        };
+        o.w.over_edited(&urls, Default::default(), edit).await;
+        o.w.scan().await;
+        let c = o.w.sdk.confidential();
+        let (kept, before) = (o.w.mem.items().clone(), o.now().await);
+        let got = c.pqz_anon_deposit_hidden(deposit.clone()).await;
+        match priced {
+            false => o.nothing(got, "GasUnquoted", &before, "deposit").await,
+            true => assert_ne!(code(got), "GasUnquoted", "deposit"),
+        }
+        for (what, entry) in [
+            ("in two steps", "mtxPoolWithdrawStepA"),
+            ("with the link", "mtxPoolWithdraw"),
+            ("a hidden exit", "mtxPoolRagequit"),
+        ] {
+            linked(&o, what != "in two steps");
+            let got = match entry {
+                "mtxPoolRagequit" => c.pqz_anon_ragequit(exit.clone()).await,
+                _ => o.prepare(spend(&o, entry != "mtxPoolWithdraw")).await,
+            };
+            if !priced {
+                o.nothing(got, "GasUnquoted", &before, what).await;
+                continue;
+            }
+            let p = got.unwrap_or_else(|e| panic!("{what}: {e:?}"));
+            assert_eq!(p.entry(), entry, "{what}");
+            let q = o.w.sdk.op().quote(p, SubmitPath::Gateway).await;
+            assert_eq!(q.unwrap().gateways, [0], "{what}");
+        }
+        if !priced {
+            assert!(*o.w.mem.items() == kept, "written to the store");
+        }
+    }
+}
+
 /// CLI-SDK-0042 in this pool: a first spend above the cap is refused before the pages, on a gateway's path and on the own account's, and
 /// so is its next attempt. Under the cap it is built on both, though its figure with the margin is above it: the margin is on the gas
 /// limit alone, which the total cap cuts.

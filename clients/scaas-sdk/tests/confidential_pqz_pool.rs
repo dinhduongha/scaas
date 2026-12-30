@@ -515,6 +515,23 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     assert_eq!(cut.sent(), 0);
 }
 
+/// CLI-SDK-0009, by a gateway: without a gas row nobody can price the step 2 a deposit owes, so step 1 is refused by name with nothing kept
+/// or sent. The control is the reference table opted in.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_deposit_without_a_gas_row_is_refused() {
+    for (rows, want) in [(false, "GasUnquoted"), (true, "Ok")] {
+        let edit = |c: &mut ChainProfile| c.gas_opt_in.retain(|_| rows);
+        let w = World::new(1, edit).await;
+        let kept = async || {
+            let i = w.store.get("sdk.state".into(), "test".into()).await;
+            i.unwrap().map(|i| i.bytes)
+        };
+        let before = kept().await;
+        assert_eq!(code(w.prepare(w.deposit(None)).await), want);
+        assert_eq!((kept().await, w.sent()), (before, 0));
+    }
+}
+
 /// The depositor on a token of its own key ([`pqz_world::own_key`]). The verifier of index 7 is reached and answers.
 fn own_key(w: &World) {
     let (_w, k) = verifier_key(7);

@@ -136,6 +136,8 @@ pub(super) struct Served {
     /// ([`World::audited`])
     pub auditor: Option<W>,
     pub scope: Option<Address>,
+    /// a token with an auditor that was created without the link
+    pub unlinked: bool,
     /// the link records by nullifier key, and the transactions it serves by hash
     pub links: BTreeMap<W, PqzPoolLinkRecord>,
     pub txs: BTreeMap<String, Value>,
@@ -411,7 +413,7 @@ impl Served {
                 ragequitMode: if self.creator { 1 } else { 2 },
                 associationMode: self.association,
                 // PQP-0003: a token whose hidden withdraw is one transaction has no link
-                auditorLink: self.auditor.is_some() && self.form == 2,
+                auditorLink: self.auditor.is_some() && self.form == 2 && !self.unlinked,
                 ..Default::default()
             }),
             poolPsidCall::SELECTOR => token().pool_psid.to_vec(),
