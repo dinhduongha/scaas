@@ -734,7 +734,7 @@ holds.
 | Entry | The word of state that names the proof's hash | Kept under | Served |
 |---|---|---|---|
 | `mtxPoolLink` | `proofHash` of the link's record, which an `OFFCHAIN` token writes when the link lands ([PFS-0031](2026-12-27-payment-from-state.md#PFS-0031)) | `(token, linkKey, proofHash)`, `linkKey` the state key of the link's record as the token computes it from the nullifier | by the route below |
-| every other entry of VS-0003 but the disclosure | none: no contract keeps a word of the proof; its hash stands only in the landed call (the proof itself, the verdict, `PqzAuth.proofHash`), which is calldata | `(token, zero, proofHash)` | by no route: nobody can name such an item from state, and whoever holds the calldata holds the proof |
+| every other entry of VS-0003 but the disclosure | none: no contract keeps a word of the proof; its hash stands only in the landed call (the proof itself, the verdict, `PqzAuth.proofHash`), which is calldata | `(token, zero, proofHash)` | by no route: nobody can name such an item from state, and whoever holds the calldata holds the proof. On a token whose transactions carry the hash alone, state names it and a route serves it ([VS-0081](#VS-0081), SPECIFIED) |
 
 - **The route of a kept link proof stays as built:** `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`. `200` the
   item, `abi.encode` of `PqzPoolLinkProofWire(uint256 chainId,address token,PqzPoolLinkOpen l,PqzPoolLink link,bytes
@@ -1031,6 +1031,87 @@ lands once (`sendCounter`, `validUntilBlock`, the pool's consumed state), checke
 <a id="VS-0065"></a>**9.6 Availability.** Lists of endpoints and stores (client configuration, or the operator's published
 list), lists of RPC nodes everywhere (ARCH-POS-0015); a member offline costs nothing while the others reach the threshold. A
 store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
+
+<a id="VS-0081"></a>**VS-0081 — A token whose transactions carry the proof's hash alone
+([CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082), owner 2026-12-30).** SPECIFIED, nothing built,
+UNAUDITED. A request is the same for a `PROOF` and a `HASH` token: it carries the whole proof, and the service checks it
+as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofCarry()` at the pinned block.
+
+1. **The proof is held before the verdict is signed.** The service signs only over a proof it has in hand and has
+   verified; it never signs over a hash it was given. Where `keep_proofs` is on, the kept item is committed to the
+   store before the record becomes final `ok`, so no verdict of a `HASH` token is published whose proof the service
+   meant to keep and has not stored.
+2. **What it keeps and for how long is stated, and the software's default holds a landed item for that time.** The signed descriptor names, for `HASH` tokens, whether checked proofs
+   are kept and the shortest time the operator states it keeps one (seconds; 0 means no statement). It is a statement
+   of the operator and no check of any contract; VS-0027's rule stands, that a service may lose or drop what it keeps
+   and that none is a normal answer. What changes is who is exposed: on a `HASH` token the chain has no copy, so a
+   reader of CTR-PQZ-0082's point 5 that cannot do without the proof depends on this store or on the holder (accepted
+   by the owner 2026-12-30). A client shows the statement before a signature
+   ([PQP-0171](2026-11-30-pqz-anonymity-sdk.md#PQP-0171)).
+   **The default of the software, no duty of an operator** (controller calls 2026-12-30; VS-0027's "a full store drops
+   its oldest items" changes for a `HASH` token's items only). **A full store never stops a token:** the service
+   checks and signs as always, and where it kept nothing its answer says so in a named field, `kept: false` with the
+   reason `PROOF_STORE_FULL` (a reason, never a refusal); `kept: true` otherwise. The client shows that before it
+   submits and keeps its own copy (PQP-0171).
+   - **Landed items.** Before it drops an item of a `HASH` token for room, the service reads the word of state that
+     would name it (CTR-PQZ-0082 point 3) and notes on the item that it landed and when. A landed item leaves only
+     after the stated time since its landing, or by the operator's own act; it is never dropped for an unlanded one.
+   - **Unlanded items** stand in a bounded share of the bound (`keep_proofs_unlanded_share`, default one eighth). One
+     is held while its verdict is still valid and is the first to leave after; inside the share, when all are still
+     valid, a new one is not kept (`kept: false`) and none is pushed out. So a flood of valid requests that never
+     land, which cost their sender no fee, pushes out neither a landed proof nor an honest item between its verdict
+     and its landing.
+   - **A share per token** (`keep_proofs_token_share`, default one quarter of the bound): one token's landings, cheap
+     ones bought on purpose included, fill at most that share; then that token's new items are not kept, and every
+     token is still signed for. A share is a cap on one token and no reserved room: with a quarter each, the shares
+     of five or more tokens overlap, and four filled ones leave a fifth with `kept: false`. That is a degraded
+     answer, shown to the client, never a stop.
+   - **The second hand-over.** After the landing the client asks whether the item is kept (the route of point 3) and,
+     if it is not, hands over again the request as it was sent (its canonical content with the call's named
+     arguments, VS-0007) and the proof. No authentication: only a preimage of a landed hash is taken. In this order:
+     the body is within the size bound of a request of that entry and the proof within the id's `MAX_PROOF`, else
+     refused; `keccak256(proof)` is computed; only then one read of the record's word at a final block, and the
+     hand-over goes on only when the hash is that word, inside the token's share, rate limited as the other routes.
+     **The arguments are checked before anything is kept**, since the hash in state covers the proof alone and a
+     true proof beside wrong arguments would be a kept item that no reader can verify. The check is a comparison,
+     not a proof verification: the service recomputes the request's id from the handed content and keeps the item
+     only when its own record of that id is final `ok` with this `proofHash`, which says that these are the
+     arguments it checked this proof against. That costs one hash and one lookup, so wrong arguments buy no work and
+     may be tried without limit, and they never close the door to the right ones. Where the service holds no such
+     record (its retention passed, or another signer of an earlier epoch gave the verdict) it verifies the proof
+     against the statement of the handed arguments, rebuilt as a reader rebuilds a past statement; failed
+     verifications are bounded per landed hash and time (default four an hour), a later right hand-over is taken
+     when the hour has passed, and a success is never bounded. **A kept item is never replaced:** a hand-over for a
+     hash that is kept is answered as kept and changes nothing. A handed proof that is valid for the statement but
+     has another hash than state's is not taken here (the reader keeps it itself, CTR-PQZ-0082 point 3).
+   - **Before full:** a metric of the bytes used per token and for unlanded items against their shares, and the
+     sizing rule, in [ops](../../node/ops.md#pqz-verifier). With a stated time of 0 nothing is held.
+3. **A kept proof of a `HASH` token is served by the hash state holds.** Every landing on such a token leaves
+   `proofHash` in a word of state, so VS-0027's table row "by no route" does not hold for it: a route as the link's
+   answers the one key of VS-0027's table, `(token, the state key of the record that names the hash, proofHash)`, as the
+   link's built route does, with the item (chain id, token, entry, the call's named arguments, the proof), or none.
+   No authentication, rate limited, no chain read, no check, nothing signed, as the link's route. The reader compares
+   the hash with state and verifies the proof itself; verification, not the hash, is what accepts a proof
+   (CTR-PQZ-0082 point 3). **Privacy:** asking for a kept proof tells the verifier, and whoever sees its traffic,
+   which payment a reader (a second auditor, the auditor, a cosigner) looks at and when; on a `PROOF` token any node
+   serves the calldata. A reader that minds asks the holder or the payer first.
+
+A proof is a public object and travels in clear as before; that "everything a request carries goes on chain anyway"
+(the Change of 2026-12-01 that withdrew request encryption) no longer holds for the proof of a `HASH` token, and
+nothing follows from it: the proof opens no ciphertext and no key ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
+Tests: a `HASH` request with `keep_proofs` on whose store write fails gets no `ok` record; the descriptor's two
+fields present and signed; the route answers a kept item by its key and none for an unknown hash; the full store still signs: with
+no room left a `HASH` request gets its verdict with `kept: false` and `PROOF_STORE_FULL` (control: with room, `kept:
+true`); the flood between verdict and landing: an honest unlanded item with a valid verdict is still served after the
+unlanded share was filled, and a landed item inside its time after any flood; one token's landings fill its share and
+another token's item is still kept while fewer than four shares are full; with four full a fifth token gets its verdict
+with `kept: false`; the second hand-over: an item that was not kept is taken after its landing when
+its hash is state's and its request is the one of the service's `ok` record, and refused when the hash is not state's or
+nothing landed, with no chain read for a body over its bound or a proof over its limit; the true proof with one
+argument changed is not kept and costs no proof verification, any number of times, and the right hand-over after it
+is kept (both sides); with no record, the fifth wrong hand-over of an hour is refused unverified and a right one is
+taken in the next hour; a hand-over for a kept hash changes nothing; a
+`PROOF` token's request, record and kept item unchanged byte for byte.
 
 ## 10. Outside this spec
 
