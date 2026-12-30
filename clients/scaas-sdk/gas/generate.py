@@ -47,6 +47,8 @@ import time
 
 # The counts a row's `item` may name: the SDK's `GAS_ITEMS` (src/config.rs), which reads each from the operation.
 ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders", "wraps", "paid_legs", "slots")
+# The per-byte inputs whose bytes the entry keeps in state: the SDK's `GAS_KEPT_INPUTS` (src/config.rs).
+KEPT = ("args.env",)
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 
@@ -440,6 +442,7 @@ def table(inputs, m):
                         pkeys = variants(m, f"{kind}_{entry}_per_byte_")
                         if not pkeys:
                             raise SystemExit(f"no per-byte measurement for {kind} {entry}")
+                        not_kept(m, kind, entry)
                         row["per_byte"] = {
                             "input": inputs["per_byte"][entry],
                             "gas": max(m[k] for k in pkeys),
@@ -472,6 +475,8 @@ def table(inputs, m):
     base += taxed_rows(inputs, m, src)
     without_check(inputs, m, base)
     base += derived_rows(inputs)
+    base += kept_rows(inputs, m, src)
+    paired(base)
     verify = [
         {
             "signer": 0,
@@ -556,6 +561,71 @@ def without_check(inputs, m, base):
         row["stand_in"] += "; " + spec["note"]
     if left:
         raise SystemExit(f"holder_check: no row of {sorted(left)}")
+
+
+def kept_rows(inputs, m, src):
+    """docs/clients/scaas-sdk.md#gas-bytes-kept: the row of an app call whose bytes argument is kept in state (`inputs`'
+    `kept_bytes`: `<kind>:<entry>` -> the `input` and its measured `points`, a length -> its pin): its per-byte part the
+    steepest slope between two neighbouring points, whole (`gas`) and regular (`regular`) apart, both rounded up, and
+    `measured_max` the largest length; its figure and its regular one the largest point less slope x length, so the line is
+    at or above every point. A contract call has no lane: the row is not fresh."""
+    out = []
+    for key, k in inputs.get("kept_bytes", {}).items():
+        kind, entry = key.split(":")
+        pts = sorted((int(n), pin) for n, pin in k["points"].items())
+        if len(pts) < 2:
+            raise SystemExit(f"{key}: one length is no line")
+
+        def line(part):
+            v = [(n, m[pin + part]) for n, pin in pts]
+            slope = max(0, *(-(-(h - g) // (b - a)) for (a, g), (b, h) in zip(v, v[1:])))
+            return slope, max(1, *(g - slope * n for n, g in v))
+
+        (whole, at), (reg, reg_at) = line(""), line("_regular")
+        source = f"{INPUTS}#kept_bytes.{key} ({src}#{','.join(pin for _, pin in pts)})"
+        out.append(
+            {
+                "entry": entry,
+                "kind": kind,
+                "fresh": False,
+                "gas": ceil1000(at),
+                "measured": at,
+                "source": source,
+                "per_byte": {
+                    "input": k["input"],
+                    "gas": whole,
+                    "source": source,
+                    "regular": reg,
+                    "measured_max": pts[-1][0],
+                },
+                "regular": {"gas": ceil1000(reg_at), "measured": reg_at, "source": source},
+            }
+        )
+    return out
+
+
+def paired(base):
+    """The SDK's parse refuses the same (`GasItemUnpaired`): a per-byte part's regular figure without the row's, and of an
+    input kept in state (KEPT) either without the other."""
+    for row in base:
+        p = row.get("per_byte")
+        if p is None:
+            continue
+        split, own = "regular" in p, "regular" in row
+        if split and not own or p["input"] in KEPT and split != own:
+            raise SystemExit(f"{row['kind']} {row['entry']}: the per-byte part and the row must both name `regular`")
+
+
+def not_kept(m, kind, entry):
+    """A per-byte part of one figure stands for bytes that are not kept: two measured lengths of the input
+    (`<kind>_<entry>_body<N>_<variant>`) have one state gas."""
+    pat = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_body\d+_(.+)_state$")
+    state = {}
+    for k in m:
+        if hit := pat.match(k):
+            state.setdefault(hit[1], set()).add(m[k])
+    if any(len(v) > 1 for v in state.values()):
+        raise SystemExit(f"{kind} {entry}: its bytes are kept in state, its per-byte part needs the two parts")
 
 
 def pool_rows(inputs, m, src):

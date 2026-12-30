@@ -389,6 +389,33 @@ def main():
         moved = copy.deepcopy(inputs)
         moved["derived"]["app_3:rekey"]["line"][0][i] = bad
         assert refused(lambda m=moved: generate.derived_rows(m)), ("a point off its forge pin", i)
+    # gas-bytes-kept: the row of storeMessage, its whole and regular gas a byte apart, at or above every pinned length and
+    # within its slopes' rounding and bend, its range the largest length
+    (r,) = generate.kept_rows(inputs, real, "pins")
+    p, k = r["per_byte"], inputs["kept_bytes"]["app_3:storeMessage"]
+    assert (r["kind"], r["entry"], r["fresh"]) == ("app_3", "storeMessage", False), r
+    assert (p["input"], p["regular"], p["measured_max"]) == ("args.env", 2, 24_416), p
+    for n, pin in k["points"].items():
+        n = int(n)
+        whole, reg = r["gas"] + p["gas"] * n, r["regular"]["gas"] + p["regular"] * n
+        assert real[pin] <= whole <= real[pin] + 1_000 + 10 * n, (n, whole)
+        assert real[pin + "_regular"] <= reg <= real[pin + "_regular"] + 1_000 + 2 * n, (n, reg)
+    one = copy.deepcopy(inputs)
+    one["kept_bytes"]["app_3:storeMessage"]["points"] = {"64": k["points"]["64"]}
+    assert refused(lambda: generate.kept_rows(one, real, "pins"), "one length"), "a line through one length"
+    # every row whose per-byte input is kept in state has both regular figures: each stripped in turn is refused
+    whole = generate.table(inputs, real)["base"]
+    kept = [b for b in whole if b.get("per_byte", {}).get("input") in generate.KEPT]
+    assert [b["entry"] for b in kept] == ["storeMessage"], kept
+    generate.paired(whole)
+    row = dict(kept[0])
+    del row["regular"]
+    assert refused(lambda: generate.paired([row]), "regular"), "the row's regular figure stripped"
+    row = dict(kept[0], per_byte={x: v for x, v in p.items() if x != "regular"})
+    assert refused(lambda: generate.paired([row]), "regular"), "the part's regular figure stripped"
+    # a PayMeta body is not kept: its state gas is one at every measured length; a pin that moves it refuses the table
+    moved = "token_mtxPay_body1024_normal_state"
+    assert refused(lambda: generate.table(inputs, dict(real, **{moved: real[moved] + 1})), "kept in state")
     # ARCH-POS-0041: the table split by measured contract and merged back is the same table, row for row; an unmapped row
     # refuses the split
     import tempfile

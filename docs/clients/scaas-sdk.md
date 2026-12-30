@@ -377,8 +377,8 @@ never the SDK's clock (`a_transfer_ends_on_its_expiry_ledger_not_on_the_clock`, 
 
 ## 6. Confidential tokens
 
-<a id="gas-bytes-kept"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, nothing built,
-UNAUDITED): a row whose bytes are kept in state.** One rule for every base row with a per-byte part whose input is
+<a id="gas-bytes-kept"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; BUILT, `src/config.rs`,
+`src/op/gas.rs`, `gas/generate.py`, `gas/inputs.json` `kept_bytes`; UNAUDITED): a row whose bytes are kept in state.** One rule for every base row with a per-byte part whose input is
 written to state. `storeMessage`'s envelope is the only such row today. A saved record's body is not one: the pins
 show no state part that moves with it (a token's `mtxPay` saved with a body of 0, 256 and 1,024 B: 489,600 state each
 time; the mandate wallet's, 685,440 each time), and its 9 to 10 gas a byte is regular alone, so the body rows stay as

@@ -1895,6 +1895,59 @@ mod tests {
         assert_eq!(at(65, 0, true), Err("GasCountUnknown"));
     }
 
+    /// docs/clients/scaas-sdk.md#gas-bytes-kept, point 5: the reference table quotes `storeMessage` (class 3) at each length
+    /// forge pins, regular and state apart: never under the pin, the regular part over it by its rounding alone (the row to the
+    /// next 1,000, a slope to the next gas a byte), the whole within 10 gas a byte (the steepest slope of the line); the largest message fits a chain whose regular cap is 2^24, which the same row with its
+    /// whole slope counted as regular does not (the control); above the largest length measured `GasCountUnknown`.
+    #[test]
+    fn store_message_quoted_to_its_pins() {
+        let mut t = GasTable::parse(reference_file()).unwrap();
+        let reference = [REFERENCE.to_string()];
+        let empty = GasRows::default();
+        let pins = sdk_gas_pins();
+        let pin = |k: &str| pins[k].as_u64().unwrap_or_else(|| panic!("{k}"));
+        let key = ("storeMessage", "app_3", NATIVE_EVM, false);
+        let at = |t: &GasTable, n: u64| {
+            let len = move |i: &str| (i == "args.env").then_some(n);
+            let op = OpGas {
+                len: &len,
+                ..OpGas::PLAIN
+            };
+            // the calldata of an envelope of `n` bytes: its selector, four words and the padded bytes
+            let data = Calldata::Signed(usize::try_from(4 + 128 + n.div_ceil(32) * 32).unwrap());
+            let t = std::slice::from_ref(t);
+            let x = lookup_in(&empty, &reference, t, None, key, &op).map_err(|e| e.code())?;
+            let f = quoted(&empty, &reference, t, None, key, data, &op).unwrap();
+            Ok::<_, &str>((x.unwrap(), f.unwrap()))
+        };
+        for (n, k) in [
+            (64, "app_storeMessage_used_pqchat"),
+            (5_100, "app_storeMessage_size5100_pqchat"),
+            (24_416, "app_storeMessage_size24416_pqchat"),
+        ] {
+            let (x, _) = at(&t, n).unwrap();
+            let (regular, state) = (pin(&format!("{k}_regular")), pin(&format!("{k}_state")));
+            assert_eq!(pin(k), regular + state);
+            for (got, pin, over) in [(x.regular, regular, 2), (x.total, regular + state, 10)] {
+                assert!(
+                    pin <= got && got <= pin + 1_000 + over * n,
+                    "{n} B: {got} for the pin {pin}"
+                );
+            }
+        }
+        // what a regular cap of 2^24 is compared with (`above_caps`)
+        let (_, largest) = at(&t, 24_416).unwrap();
+        assert!(largest.regular < 1 << 24 && largest.whole > 1 << 24);
+        assert_eq!(at(&t, 24_417).map(|x| x.1), Err("GasCountUnknown"));
+        // the control: the whole slope as regular gas
+        let row = |b: &&mut crate::GasBase| b.key() == ("storeMessage", "app_3", false);
+        let p = t.rows.base.iter_mut().find(row).unwrap();
+        let p = p.per_byte.as_mut().unwrap();
+        assert_eq!((p.gas, p.measured_max), (1_538, Some(24_416)));
+        p.regular = Some(p.gas);
+        assert!(at(&t, 24_416).unwrap().1.regular > 1 << 24);
+    }
+
     /// Wave-2 review B-1: the rows' figure against an estimate above it: the gas the estimate's, the excess added to the regular
     /// bound (at most the gas), the base `Estimate`; an estimate at or below the figure changes nothing.
     #[test]
@@ -2675,6 +2728,19 @@ mod tests {
                     &r["margin"],
                     &inputs["margin"][sg.to_string()],
                     "margin {r}"
+                );
+                continue;
+            }
+            // gas-bytes-kept: a line over pinned lengths, held point by point in `store_message_quoted_to_its_pins`
+            if let Some(k) = r["source"]
+                .as_str()
+                .unwrap()
+                .strip_prefix("clients/scaas-sdk/gas/inputs.json#kept_bytes.")
+            {
+                let key = |k: &str| r[k].as_str().unwrap().to_string();
+                assert_eq!(
+                    k.split(' ').next(),
+                    Some(&*format!("{}:{}", key("kind"), key("entry")))
                 );
                 continue;
             }
