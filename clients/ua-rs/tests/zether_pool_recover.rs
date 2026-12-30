@@ -274,6 +274,7 @@ impl Set {
                 nf,
                 record: self.word(&at(&nf, &field(69))),
                 w_memo: self.word(&at(&nf, &field(70))),
+                second: None,
             })
             .collect();
         Records { deposits, spends }
@@ -784,8 +785,10 @@ fn recover_returns_no_secret() {
             change_index: _,
             w: _,
             fee: _,
+            second,
         } in spends
         {
+            assert!(second.is_none());
             words.push(*nf);
         }
     }
@@ -2318,6 +2321,7 @@ fn recover_repeats_the_scan_bounds() {
         nf: [0; 32],
         record,
         w_memo: [0; 32],
+        second: None,
     };
     let (short, long) = (vec![0u8; code_max], vec![0u8; code_max + 1]);
     let run = |versions: usize, deliveries: usize, code: &[u8], deposits: usize, spends: usize| {
@@ -2922,7 +2926,7 @@ fn recover_named_words_bounds() {
     let mut beyond = x.clone();
     beyond[0].record[27..31].copy_from_slice(&u32::try_from(s.next).unwrap().to_be_bytes());
     let mut kind = x.clone();
-    kind[0].record[31] = 7; // 5 and 6: with a second auditor (SAU-0036)
+    kind[0].record[31] = 7; // 5 and 6: with a second auditor (SAU-0033)
     let entry = good
         .iter()
         .find(|(i, _)| *i == k.position)

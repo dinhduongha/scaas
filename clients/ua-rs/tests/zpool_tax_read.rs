@@ -102,6 +102,7 @@ fn spend_record(nf: Word, kind: u8, ci: u32, w: u64, fee: u64, w_memo: Word) -> 
         nf,
         record: r,
         w_memo,
+        second: None,
     }
 }
 

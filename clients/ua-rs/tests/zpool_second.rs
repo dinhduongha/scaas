@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The payments from the pool with a second auditor (SAU-0013, SAU-0014, SAU-0033, SAU-0036): the statements of the pinned rows, both
+//! The payments from the pool with a second auditor (SAU-0013, SAU-0014, SAU-0033, SAU-0039): the statements of the pinned rows, both
 //! payments built, held to the pool crate's verifier and to their own statements, and read back by C, the payee, the tax account and
 //! the payer's recovery (spend kinds 5 and 6). UNAUDITED.
 #[path = "support/second.rs"]
@@ -10,6 +10,7 @@ mod zpool_tax;
 mod ztax;
 use scaas_ua::facade::tax_read::*;
 use scaas_ua::facade::zether::{vectors_key_uses, ZetherKey};
+use scaas_ua::facade::zether_pool::cmd::PoolHandles;
 use scaas_ua::facade::zether_pool::tree::TreeState;
 use scaas_ua::facade::zether_pool::typed::{
     pay_with_tax_second_auditor, withdraw_hidden_second_auditor, PoolDomain,
@@ -31,6 +32,8 @@ use zether_pool::sigma::{verify_withdraw_second_bytes, SecondAuditorBytes, Secon
 use zether_pool::tax_bytes::{
     verify_tax_withdraw_second_bytes, TaxSecondBytes, TaxWithdrawSecondBytes,
 };
+use zether_prover::curve::{decode_point, Bls12381};
+use zether_prover::schnorr::{verify_second_opening, SecondEntry};
 use zether_prover::state::POOL_ROOT;
 use zpool_tax::*;
 use ztax::*;
@@ -255,6 +258,7 @@ fn spend_record(nf: Word, kind: u8, ci: u32, fee: u64, w_memo: Word) -> PoolSpen
         nf,
         record: r,
         w_memo,
+        second: None,
     }
 }
 fn recover(
@@ -321,11 +325,73 @@ fn c_words(x: &World, c: &ZetherKey, nf: &Word, land: &Value) -> Value {
 }
 fn refused(k: &ZetherKey, v: &Value) {
     assert_eq!(refusals(v).len(), 11, "every change is on this request");
-    // a payout's reference is its nullifier, which names no token: the location is the reading layer's word
-    let named = |what: &str| !matches!(what, "another token" | "another chain");
-    for (what, bad) in refusals(v).into_iter().filter(|(w, _)| named(w)) {
+    let without = |k: &str| {
+        let mut v = v.clone();
+        v.as_object_mut().unwrap().remove(k).unwrap();
+        v
+    };
+    let unnamed = [
+        ("no chain named", without("chainUid")),
+        ("no token named", without("token")),
+    ];
+    let good = k.read_second_auditor(&bytes(v)).unwrap();
+    for (what, bad) in refusals(v).into_iter().chain(unnamed) {
         let b = bytes(&bad);
         let (r, n) = uses(|| (k.read_second_auditor(&b), check_second_auditor(&k.y(), &b)));
+        // SAU-0077: a payout's reference is its nullifier, which names no token: the words of one token read under another's name, and
+        // the answer says whose word the location is
+        if let "another token" | "another chain" = what {
+            let (read, member) = (r.0.unwrap(), r.1.unwrap());
+            let at = |v: &Value, k: &str| h(&v[k]);
+            let given = (at(&bad, "chainUid"), at(&bad, "token"));
+            assert_eq!((read.chain_uid.to_vec(), read.token.to_vec()), given);
+            assert_ne!((read.chain_uid, read.token), (good.chain_uid, good.token));
+            assert_eq!(read.legs, good.legs, "{what}");
+            assert!(read.location_as_given, "{what}: whose word it is");
+            // a member learns the location, the entry and its copies, and no amount: every field by its name
+            let SecondChecked {
+                chain_uid,
+                token,
+                location_as_given,
+                entry_ref,
+                landed_block: _,
+                payer: None,
+                pay_id: _,
+                copies,
+            } = member
+            else {
+                panic!("a payout names no payer")
+            };
+            assert_eq!((chain_uid.to_vec(), token.to_vec()), given);
+            assert!(location_as_given, "{what}: whose word it is");
+            assert_eq!(entry_ref, good.entry_ref);
+            let [SecondCopy { payee: _, c, d }] = copies.as_slice() else {
+                panic!("one copy")
+            };
+            // what C proves to another binds the location: made under one name it proves nothing under the other
+            let opened = |v: &Value| {
+                let one = with(v, &json!({"index": 0}));
+                k.disclose_second_auditor(&bytes(&one)).unwrap()
+            };
+            let holds = |chain_uid, token, o: &SecondAuditorDisclosure| {
+                let e = SecondEntry::<Bls12381> {
+                    chain_id: 31337,
+                    chain_uid,
+                    token,
+                    entry_ref: o.entry_ref,
+                    index: o.index,
+                    c_aud2: decode_point(c).unwrap(),
+                    d_aud: decode_point(d).unwrap(),
+                    second_auditor: k.ua(),
+                };
+                verify_second_opening(&e, o.amount, &o.opening).is_ok()
+            };
+            let (real, other) = (opened(v), opened(&bad));
+            assert!(holds(good.chain_uid, good.token, &real), "the control");
+            assert!(!holds(chain_uid, token, &real), "{what}");
+            assert!(!holds(good.chain_uid, good.token, &other), "{what}");
+            continue;
+        }
         assert_eq!(r.0.err(), Some(Error::Argument), "{what}");
         assert_eq!(r.1.err(), Some(Error::Argument), "{what}");
         assert_eq!(n, 0, "{what}: the key unused");
@@ -454,7 +520,14 @@ fn second_withdraw_built_and_read() {
             state_copy: copy,
             pay_id: PAY_ID,
         });
-        let s = spend_record(nf, 5, 1, 5, w.out.wmemo);
+        let mut s = spend_record(nf, 5, 1, 5, w.out.wmemo);
+        let of = |k: &str| -> Word { ztax::h(&two[k]).try_into().unwrap() };
+        let beside = [
+            of("entrySecondAuditor"),
+            of("entrySecondAuditorMeta"),
+            PAY_ID,
+        ];
+        s.second = Some(beside);
         let v = payout(&x, &x.bob.k, &s, &two, json!({"creditWords": credit}));
         let got = x.bob.k.read_credits(3, &[bytes(&v)]).unwrap().remove(0);
         let hidden = ZetherCredit::PoolHidden {
@@ -490,6 +563,7 @@ fn second_withdraw_built_and_read() {
         // the spend's kind and the record's words say the same, or nothing is read
         let mut three = s;
         three.record[31] = 3;
+        three.second = None;
         let (r, n) = uses(|| by(&three, &v));
         assert_eq!(
             (r.err(), n),
@@ -519,6 +593,60 @@ fn second_withdraw_built_and_read() {
             (line.end, line.live_v),
             (LineEnd::Live(1), PoolAmount::Value(V - 605))
         );
+        assert_eq!(line.spends[0].second, want, "who the payer named");
+        // the command says the same of the spend, and of the credit to the payee
+        let run = |h: &ZetherPoolSpend, k: &ZetherKey, credits: &[Value], words: Value| {
+            let spend = json!({"nf": hw(&nf), "record": hw(&s.record), "wMemo": hw(&s.w_memo)});
+            let reference = [&V.to_be_bytes()[..], &l.salt, &[0; 8]].concat();
+            let body = json!({"creator": false, "group": false,
+                "run": {"start": 0, "pages": [[hw(&l.leaf), hw(&w.out.change_leaf)]], "nextIndex": 2, "deliveries": []},
+                "deliveryFirst": 0, "deliveryCount": 0,
+                "deposits": [{"label": hw(&l.label), "depositor": hw(&x.alice.ua()), "reference": hw(&reference),
+                    "leafIndex": 0, "source": 2}],
+                "spends": [with(&spend, &words)], "publicNonces": 8, "transfers": [], "credits": credits, "versions": [1],
+                "entries": []});
+            let handles = PoolHandles {
+                signers: &[],
+                ua: None,
+                zether: Some(k),
+                payment_kem: None,
+            };
+            h.pool_call("poolRecover", &bytes(&body), &handles)
+                .map(|r| serde_json::from_str::<Value>(&r).unwrap())
+        };
+        let words = json!({"entrySecondAuditor": two["entrySecondAuditor"],
+            "entrySecondAuditorMeta": two["entrySecondAuditorMeta"], "entrySecondAuditorPayId": hw(&PAY_ID)});
+        let told = json!({"ua": hw(&c.ua), "stateCopy": copy, "payId": hw(&PAY_ID)});
+        let got = run(&h, &x.alice, &[], words.clone()).unwrap();
+        assert_eq!(got["lines"][0]["spends"][0]["secondAuditor"], told);
+        let got = run(&own, &x.bob.k, std::slice::from_ref(&v), words.clone()).unwrap();
+        assert_eq!(got["credits"][0]["secondAuditor"], told);
+        let mut two_of_three = words;
+        let gone = two_of_three.as_object_mut().unwrap();
+        gone.remove("entrySecondAuditorPayId").unwrap();
+        let bad = run(&h, &x.alice, &[], two_of_three);
+        assert_eq!(bad.err(), Some(Error::Argument), "a word not supplied");
+        // the words beside the record are a kind-5 record's, and a hidden payout's
+        let taxed = two_words(&c.ua, copy, true, 2, 5);
+        let taxed = [
+            c.ua,
+            ztax::h(&taxed["entrySecondAuditorMeta"])
+                .try_into()
+                .unwrap(),
+            PAY_ID,
+        ];
+        for (what, kind, second) in [
+            ("kind 5 without its words", 5, None),
+            ("kind 5 of another form", 5, Some(taxed)),
+            ("kind 5 with none named", 5, Some([[0; 32]; 3])),
+            ("kind 3 with the words", 3, Some(beside)),
+            ("kind 6 with the words", 6, Some(beside)),
+        ] {
+            let mut bad = s;
+            (bad.record[31], bad.second) = (kind, second);
+            let (r, n) = uses(|| recover(&x, &h, &x.alice, &l, w.out.change_leaf, &bad, &[]));
+            assert_eq!((r.err(), n), (Some(Error::Argument), 0), "{what}");
+        }
     }
 }
 

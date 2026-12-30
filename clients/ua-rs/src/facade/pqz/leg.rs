@@ -485,6 +485,7 @@ mod debug_holds_no_amount {
             change_index: u64::from(n),
             w,
             fee: 3,
+            second: None,
         };
         assert_eq!(format!("{:?}", spend(1)), "RecoveredSpend { .. }");
         let line = RecoveredLine {
@@ -615,6 +616,7 @@ mod debug_holds_no_amount {
                 change_index: 0,
                 w,
                 fee: 0,
+                second: None,
             };
             none_in("RecoveredSpend", format!("{spend:?}"));
             let line = RecoveredLine {

@@ -204,15 +204,28 @@ async fn ztax_sent_walks_the_counter() {
     record_origin(c, &other, 4, &ua(BUYER));
     at_counter(c, 70);
 
+    // SAU-0038: the same record beside a second auditor's two words, a plain payment's (form 1) and, at 6 and 7, a taxed one's
+    // (form 3, two legs) and words no payment writes: the last two are named, with the class in no word of the built record
+    for (n, form, legs) in [(4, 1, 1), (6, 3, 2), (7, 3, 1)] {
+        let r = zether_prover::schnorr::entry_ref(CHAIN_ID, &uid, &addr(TOKEN), &ua(BUYER), n);
+        record_origin(c, &r, n, &ua(BUYER));
+        put(c, TOKEN, &map_slot(&r, &add(&ROOT, 26)), &ua(LISTED));
+        // index(64) | stateCopy(1) | pool(1) | legs(8) | form(8) | landedBlock(64), from the low bit
+        let meta = (1u128 << 82) | (form << 74) | (legs << 66);
+        let meta = [[0; 16], meta.to_be_bytes()].concat();
+        put(c, TOKEN, &map_slot(&r, &add(&ROOT, 27)), &w32(&hex(&meta)).unwrap());
+    }
+
     let (s, mut q) = restored(&t, 0).await;
     let one = list(&s, &q).await;
     assert_eq!(one.payments, [plain.want, whole.want], "the first call");
+    assert_eq!(one.refused, [6, 7], "with a second auditor");
     assert_eq!((one.next, one.complete), (64, false));
     q.from = one.next;
     let two = list(&s, &q).await;
     assert_eq!(two.payments, [listed.want, unaudited.want]);
     assert_eq!((two.next, two.complete), (70, true));
-    assert!(one.refused.is_empty() && two.refused.is_empty());
+    assert!(two.refused.is_empty());
     q.from = 70;
     let end = list(&s, &q).await;
     assert_eq!((end.payments.len(), end.next, end.complete), (0, 70, true));

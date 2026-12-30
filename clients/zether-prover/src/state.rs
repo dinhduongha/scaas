@@ -2284,6 +2284,8 @@ pub struct TaxedSent {
     pub hidden_fee: u64,
     /// By role.
     pub references: [SentReference; 2],
+    /// The payment's second auditor, whose copy the record was rebuilt with; `None` for one without.
+    pub second: Option<Second>,
 }
 
 /// The payment a `taxedSent` prepared names: every amount and party as [`run`]'s `recoverTransfer` rebuilds the record from the
@@ -2335,6 +2337,7 @@ pub fn taxed_sent<Rn: RngCore + CryptoRng>(
         tax,
         hidden_fee: fee.map_or(0, |f| f.1),
         references: [reference(Role::Payee), reference(Role::TaxAccount)],
+        second: p.second,
     })
 }
 
