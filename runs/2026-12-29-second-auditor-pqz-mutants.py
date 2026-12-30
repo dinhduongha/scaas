@@ -22,6 +22,8 @@ REL, SV = f"{PC}/pqzl/rust/src/rel.rs", f"{PC}/pqzl/rust/src/sv.rs"
 CREL, CSV = f"{PC}/pqzl/src/pqz_rel.c", f"{PC}/pqzl/src/pqz_sv.c"
 PREL, PTAX = f"{PC}/pqzh/ligero/src/pool/rel.rs", f"{PC}/pqzh/ligero/src/pool/tax.rs"
 POOL = f"{PC}/stmt/src/pool.rs"
+PMOD, CODER = f"{PC}/pqzh/ligero/src/pool/mod.rs", f"{PC}/pqzl/rust/src/coder.rs"
+_BOUND = "    rel::rows(n, f, m, p.ell).map_or(0, |r| p.max_len_rows(r))\n"
 FFI = f"{PC}/ffi/src"
 OPEN, TAX = f"{FFI}/opening.rs", f"{FFI}/tax.rs"
 GEN = f"{PC}/params/sets/gen_set.py"
@@ -645,6 +647,47 @@ TASKS["P5"] += [
         ],
         _AUD2,
         "SPLIT-AUD2 U1",
+    ),
+]
+
+# ---------------------------------------------------------------- W: the older tests, widened to every form (2026-12-30)
+_CORE = "--features c-oracle,test-hooks,bench --test"
+TASKS["W"] = [
+    (
+        "op-19-read-as-op-20",
+        [(LIB, "    let op = b[0];\n", "    let op = if b[0] == 19 { 20 } else { b[0] };\n")],
+        ffi("op_byte_changed", "pool_precompile"),
+        "as op 19",
+    ),
+    (
+        "op-19-read-as-op-20-offchain",
+        [(LIB, "    let op = b[0];\n", "    let op = if b[0] == 19 { 20 } else { b[0] };\n")],
+        cargo("ffi/offchain", "--features test-hooks --test pool same_answers_as_precompile"),
+        "as op 19",
+    ),
+    (
+        "an-aud2-pool-bound-off-its-row",
+        [(PMOD, _BOUND, _BOUND.replace("|r| p.max_len_rows(r)", "|r| p.max_len_rows(r) + 8 * n.aud2() as usize"))],
+        pool("pool_bounds", "bounds_are_the_vectors"),
+        "NOTE-OUT-AUD2",
+    ),
+    (
+        "a-codec-that-refuses-ops-18-and-19",
+        [(CODER, "            MAX_PROOF_AUD2\n", "            MAX_PROOF / 4\n")],
+        cargo("pqzl/rust", f"{_CORE} oracle_codec malformed_eq_c"),
+        "honest: Rust None C Some",
+    ),
+    (
+        "a-verifier-that-accepts-ops-18-and-19",
+        [
+            (
+                REL,
+                "        tbox::verify(&mut hash, &mut f, keys, &mut s)\n",
+                "        tbox::verify(&mut hash, &mut f, keys, &mut s).map(|ok| ok || r.aud2.is_some())\n",
+            )
+        ],
+        cargo("pqzl/rust", f"{_CORE} vectors negative_rows_reject"),
+        "aud2",
     ),
 ]
 
