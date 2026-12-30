@@ -1453,3 +1453,4 @@ route.fetch()	removed	the end-user dApp left clients/app.md for scaas-app (owner
 abi.mjs	removed	the end-user dApp left clients/app.md for scaas-app (owner 2026-12-30); the text as it stood is history/specs/2026-12-30-app-console-and-dapp.md, where each rule went is clients/app.md#moved
 families/registry.ts	removed	the end-user dApp left clients/app.md for scaas-app (owner 2026-12-30); the text as it stood is history/specs/2026-12-30-app-console-and-dapp.md, where each rule went is clients/app.md#moved
 src/features/accounts/	removed	the end-user dApp left clients/app.md for scaas-app (owner 2026-12-30); the text as it stood is history/specs/2026-12-30-app-console-and-dapp.md, where each rule went is clients/app.md#moved
+same passkey, two origins ⇒ 1 key	renamed	clients/scaas-sdk.md#CLI-APP-0014: "1 passkey, 2 origins" counts as one key; the app's document left it with the dApp (owner 2026-12-30)
