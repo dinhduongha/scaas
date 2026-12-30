@@ -1551,6 +1551,116 @@ async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
     }
 }
 
+/// docs/clients/pqchat-core.md, message-cost (the SDK's half): `quote_app_class_calls` prices calls of the scope's own class from
+/// the gas rows alone, no contract named: each in its place, its regular gas with the regular part of a byte only, so that a call
+/// whose state gas is above 2^24 fits a chain with that regular cap; the same row with a byte's largest regular part does not
+/// (`GasAboveTxCap`), a length above the measured one is `GasCountUnknown`, an entry without a row `GasUnquoted`. One read for
+/// both sizes, and no request where nothing has a figure or the question is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_class_call_is_quoted_without_its_contract() {
+    let row = |entry: &str, kind: &str, gas: u64| scaas_sdk::GasBase {
+        variant: None,
+        per_item_also: None,
+        entry: entry.into(),
+        kind: kind.into(),
+        fresh: false,
+        gas,
+        per_byte: Some(scaas_sdk::GasPerByte {
+            input: "calldata".into(),
+            gas: 64,
+            regular: None,
+            measured_max: None,
+        }),
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+        regular: None,
+    };
+    let rows = |byte: u64| {
+        let mut put = row("putBlob", "app_7", 624_000);
+        put.regular = Some(47_000);
+        put.per_byte = Some(scaas_sdk::GasPerByte {
+            input: "args.env".into(),
+            gas: 1_538,
+            regular: Some(byte),
+            measured_max: Some(24_416),
+        });
+        scaas_sdk::GasRows {
+            base: vec![put, row("transaction", "evm", 21_000)],
+            verify: vec![scaas_sdk::GasVerify {
+                signer: 0,
+                gas: 0,
+                sig_bytes: 65,
+                margin: 0,
+                per_item: None,
+                line: Default::default(),
+            }],
+        }
+    };
+    let entry = |name: &str| {
+        json!({"type": "function", "name": name, "stateMutability": "nonpayable", "outputs": [],
+            "inputs": [{"name": "env", "type": "bytes"}]})
+        .to_string()
+    };
+    let env = |n: usize| json!({"env": format!("0x{}", "00".repeat(n))}).to_string();
+    // the rows' regular part of a byte, and what the largest call answers for it
+    for (byte, largest) in [(2, "Ok"), (1_000, "GasAboveTxCap")] {
+        let cap = Some(1 << 24);
+        let (s, seed, chain) = on_fake_gas(None, scaas_rpc::Class::Named, rows(byte), cap).await;
+        chain.lock().unwrap().block_gas_limit = 1 << 27;
+        let mut d = desc(Some(APP_ID), &["scaas/quote/v1/"]);
+        d.class = Some(7);
+        let a = AppCore::new(s.clone(), d).unwrap();
+        let payer = KeyRef::Native {
+            seed: seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        };
+        let ask = |name: &str, args: Vec<String>, payer: &KeyRef| {
+            let (a, e, p) = (a.clone(), entry(name), payer.clone());
+            async move { a.quote_app_class_calls("local".into(), e, args, p).await }
+        };
+        let quiet = chain.lock().unwrap().requests.len();
+        let none = ask("putOther", vec![env(64)], &payer).await.unwrap();
+        assert_eq!(code(none.into_iter().next().unwrap()), "GasUnquoted");
+        let over = ask("putBlob", vec![env(24_417)], &payer).await.unwrap();
+        assert_eq!(code(over.into_iter().next().unwrap()), "GasCountUnknown");
+        let ua = KeyRef::Ua {
+            seed,
+            kind: 0x0131,
+            account: 0,
+            index: 0,
+        };
+        assert_eq!(code(ask("putBlob", vec![env(64)], &ua).await), "Argument");
+        let odd = vec![json!({"env": "0x0"}).to_string()];
+        assert_eq!(code(ask("putBlob", odd, &payer).await), "Argument");
+        assert!(a.app_class_call_measured("local", &entry("putBlob"), &env(64)));
+        assert!(!a.app_class_call_measured("local", &entry("putBlob"), &env(24_417)));
+        assert!(!a.app_class_call_measured("local", &entry("putOther"), &env(64)));
+        assert_eq!(chain.lock().unwrap().requests.len(), quiet, "no request");
+
+        let sizes = [64usize, 24_417, 24_416];
+        let got = ask("putBlob", sizes.map(env).to_vec(), &payer).await;
+        let mut got = got.unwrap().into_iter();
+        let q = got.next().unwrap().unwrap();
+        // the selector, two words and the bytes at 64 gas each, the intrinsic cost, the row's regular part
+        let regular = 21_000 + 64 * (4 + 64 + 64) + 47_000 + byte * 64;
+        let whole = regular + 577_000 + (1_538 - byte) * 64;
+        assert_eq!((q.regular_gas, q.gas), (regular, Some(whole + whole / 2)));
+        assert_eq!(code(got.next().unwrap()), "GasCountUnknown");
+        assert_eq!(
+            code(got.next().unwrap()),
+            largest,
+            "{byte} regular gas a byte"
+        );
+        let requests = chain.lock().unwrap().requests.clone();
+        let fees = requests.iter().filter(|r| r.contains("eth_feeHistory"));
+        assert_eq!(fees.count(), 1, "one read for every size");
+        assert!(!requests.iter().any(|r| r.contains("eth_call")));
+    }
+}
+
 /// Controller call 2026-11-30 (owner: no; the EIP-8037 gas ruling's rule for an operation with rows, as a registry write's
 /// quote): `prepare_app_call` reads the rows `quote_app_call` reads (`(entry, "app_<class>", signer kind, not fresh)`, the
 /// signer's verify row, the transaction row): the gas limit the larger of the estimate and the rows' figure, the regular bound

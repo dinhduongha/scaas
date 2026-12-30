@@ -551,7 +551,7 @@ fn probe(n: usize) -> Vec<u8> {
     out
 }
 
-#[cfg(any(feature = "pqz", feature = "zether"))]
+#[cfg(any(feature = "pqz", feature = "zether", feature = "app-core"))]
 /// [`QuoteInputs`] of an operation signed by a key of kind `signer` (an `msig`'s by its `slots`) and sent to `to` on `chain`.
 pub(crate) async fn quote_inputs(
     sdk: &Sdk,

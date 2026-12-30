@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use pqchat_core::net::{Net, Signature, Unsigned};
 use pqchat_core::PqChatError;
 use scaas_sdk::app_core::{AppCall, AppQuote, AppRelay};
-use scaas_sdk::op::KeyRef;
+use scaas_sdk::op::{KeyRef, SubmitQuote};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -36,6 +36,8 @@ pub struct FakeNet {
     pub measured: Mutex<Vec<(String, scaas_sdk::pqchat_tree::PqGas)>>,
     /// the quotes asked before a signature: (contract, item, arguments)
     pub quotes: Mutex<Vec<(String, String, Value)>>,
+    /// the gas rows give a message a figure (`cost`, `measured`): message-cost, point 4
+    pub figure: AtomicBool,
     /// the writes relayed by the gateways: (contract, item, arguments)
     pub relayed: Mutex<Vec<(String, String, Value)>>,
     /// contract → its runtime code hash (`code_hash`); another address answers the empty code's
@@ -49,7 +51,7 @@ pub const NO_CODE: &str = "0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bf
 
 /// A prepared write as the fake answers it: nothing in it is sent.
 pub fn call(chain: &str, contract: &str, payer: &KeyRef) -> AppCall {
-    use scaas_sdk::op::{SubmitPath, SubmitQuote};
+    use scaas_sdk::op::SubmitPath;
     AppCall {
         review: vec![],
         quote: scaas_sdk::wallet::NativeQuote {
@@ -289,6 +291,10 @@ impl Net for FakeNet {
             quote: None,
         })
     }
+    fn measured(&self, _chain: &str, item: &'static str, _args: Value) -> bool {
+        assert_eq!(item, "IPqChat.storeMessage");
+        self.figure.load(Ordering::SeqCst)
+    }
     async fn sign(&self, u: Unsigned) -> Result<Signature, PqChatError> {
         self.signs.fetch_add(1, Ordering::SeqCst);
         pqchat_core::net::sign_now(u).await
@@ -416,6 +422,18 @@ impl Net for Counting {
         payer: &KeyRef,
     ) -> Result<AppQuote, PqChatError> {
         self.inner.review(chain, contract, item, args, payer).await
+    }
+    async fn cost(
+        &self,
+        chain: &str,
+        item: &'static str,
+        args: Vec<Value>,
+        payer: &KeyRef,
+    ) -> Result<Vec<Result<SubmitQuote, PqChatError>>, PqChatError> {
+        self.inner.cost(chain, item, args, payer).await
+    }
+    fn measured(&self, chain: &str, item: &'static str, args: Value) -> bool {
+        self.inner.measured(chain, item, args)
     }
     async fn sign(&self, u: Unsigned) -> Result<Signature, PqChatError> {
         self.signs.fetch_add(1, Ordering::SeqCst);

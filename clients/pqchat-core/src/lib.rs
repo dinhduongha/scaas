@@ -27,6 +27,8 @@ pub mod check;
 pub mod confirm;
 pub mod consent;
 pub mod content;
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+pub mod cost;
 pub mod device;
 pub mod drops;
 pub mod error;
