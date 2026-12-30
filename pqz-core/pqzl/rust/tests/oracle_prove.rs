@@ -22,14 +22,11 @@ fn both(
 
 #[test]
 fn prove_eq_c() {
-    let mut ctx = Ctx::new();
-    let mut seen = Vec::new();
+    let rows = common::per_code();
+    common::c_arena_for(&rows);
     let mut outcomes = std::collections::BTreeMap::new();
-    for r in common::pqzl_rows() {
-        if seen.contains(&r.code) {
-            continue;
-        }
-        seen.push(r.code);
+    for r in &rows {
+        let mut ctx = Ctx::new();
         let n = r.wit.len();
         let mut cases = vec![
             ("honest", r.wit.clone()),
@@ -44,7 +41,7 @@ fn prove_eq_c() {
             ));
         }
         for (case, w) in cases {
-            let (rust, c) = both(&mut ctx, &r, &w);
+            let (rust, c) = both(&mut ctx, r, &w);
             assert!(
                 rust == c,
                 "{} {case}: Rust {:?}, C {:?}",
@@ -64,9 +61,8 @@ fn prove_eq_c() {
                 .or_insert(0) += 1;
         }
     }
-    assert_eq!(seen.len(), common::ncodes());
     eprintln!(
         "prove_eq_c: {} relation codes, Rust = C on every case; outcomes {outcomes:?}",
-        seen.len()
+        rows.len()
     );
 }
