@@ -76,8 +76,8 @@ TASKS["19-0"] = [
         [
             (
                 f"{CLI}/src/calls.rs",
-                '&["amount", "tax_amount", "pay_no"]',
-                '&["amount", "pay_no"]',
+                '"confidential zether-tax-invoice",\n        &["amount", "tax_amount", "pay_no"]',
+                '"confidential zether-tax-invoice",\n        &["amount", "pay_no"]',
             )
         ],
         cli_test("amount_flags_name_the_process_list"),

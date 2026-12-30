@@ -27,6 +27,7 @@ use crate::tax::terms::{
     confFeeFloorsAtCall, confFeeFloorsCall, confMinAmtAtCall, confMinAmtCall, confTaxClassAtCall,
     confTaxClassesCall, shieldScaleCall, taxAccountOfCall, ConfTaxClass, TaxTerms,
 };
+use crate::tax::TaxClassView;
 use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::{
     ChainProfile, EndpointConfig, Family, Finality, GasBase, GasPerByte, GasRows, GasVerify,
@@ -2006,10 +2007,23 @@ async fn ztax_invoice_signature_wallet_only() {
         valid_until: Some(now() + 60),
         sign: true,
     };
+    // what every buyer's wallet refuses is not made, with a signature or without
+    for sign in [true, false] {
+        let made = |f: fn(&mut ZetherTaxInvoiceRequest)| {
+            let mut q = ZetherTaxInvoiceRequest { sign, ..q.clone() };
+            f(&mut q);
+            api.zether_tax_invoice(q)
+        };
+        let late = made(|q| q.valid_until = Some(now() - 1)).await;
+        assert_eq!(code(late), "QrExpired", "a seller's late invoice, {sign}");
+        let rate = made(|q| q.tax_rate_ppm = Some(1_000_001)).await;
+        assert_eq!(code(rate), "QrMalformed", "over the whole price, {sign}");
+        assert!(made(|_| ()).await.is_ok(), "the control");
+    }
     let i = api.zether_tax_invoice(q.clone()).await.unwrap();
     assert_eq!(i.invoice.to, hex(&ua(SELLER)));
     t.forget();
-    let check = |i| api.zether_tax_invoice_check("local".into(), i);
+    let check = |i| api.zether_tax_invoice_check("local".into(), hex(&ua(BUYER)), i);
     let good = check(i.clone()).await.unwrap();
     assert!(good.signed && good.invoice == i.invoice);
     let mut bad = i.clone();
@@ -2064,6 +2078,121 @@ async fn ztax_invoice_signature_wallet_only() {
     }
     let v = t.review(&r).await.unwrap();
     assert_eq!(of(&v, "payment.taxClass"), Some("2".into()));
+}
+
+/// CLI-SDK-0046: the check asks nothing, whatever it says; the offer asks after the check alone, the same of every invoice on a
+/// token, its classes are the review's, and a class changed in between is one the review names.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_offer_reads_after_the_check() {
+    let t = T::one().await;
+    let api = t.s.confidential();
+    let invoice = |to: u32| TaxInvoice {
+        chain_uid: uid(),
+        token: TOKEN.into(),
+        to: hex(&ua(to)),
+        payer: None,
+        amount: Some("500".into()),
+        tax_rate_ppm: Some(100_000),
+        tax_amount: None,
+        reference: None,
+        valid_until: Some(now() + 600),
+    };
+    let good = issued(SELLER, invoice(SELLER));
+    let check = |i: &IssuedInvoice, buyer: u32| {
+        api.zether_tax_invoice_check("local".into(), hex(&ua(buyer)), i.clone())
+    };
+    let offer =
+        |i: &IssuedInvoice| api.zether_invoice_offer("local".into(), hex(&ua(BUYER)), i.clone());
+    let set = |rows: &[(u8, u32, bool)]| {
+        let rows: Vec<_> = rows
+            .iter()
+            .map(|(i, r, x)| (*i, terms_of(*r), *x))
+            .collect();
+        t.all(|c| set_classes(c, &rows));
+    };
+    let with = |f: &dyn Fn(&mut TaxInvoice)| {
+        let mut i = invoice(SELLER);
+        f(&mut i);
+        issued(SELLER, i)
+    };
+    let mut forged = good.clone();
+    forged.invoice.amount = Some("499".into());
+    let mut elsewhere = good.clone();
+    elsewhere.invoice.chain_uid = hex(&[7; 32]);
+    let late = with(&|i| i.valid_until = Some(now() - 1));
+    let to_other = with(&|i| i.payer = Some(hex(&ua(RELAYER))));
+    t.forget();
+    assert!(check(&good, BUYER).await.unwrap().signed);
+    assert!(check(&to_other, RELAYER).await.is_ok(), "whom it names");
+    for (i, why) in [
+        (&forged, "QrSignatureInvalid"),
+        (&elsewhere, "QrTokenNotAllowed"),
+        (&late, "QrExpired"),
+        (&to_other, "QrPayerMismatch"),
+    ] {
+        assert_eq!(code(check(i, BUYER).await), why);
+        assert_eq!(code(offer(i).await), why);
+    }
+    assert_eq!(t.requests(|_| true), 0, "nothing asked");
+    // several classes, a retired one apart, in the token's order; nothing chosen
+    set(&[
+        (2, 100_000, false),
+        (3, 100_000, true),
+        (1, 100_000, false),
+        (4, 80_000, false),
+    ]);
+    // the first offer's may hold the session's own
+    offer(&good).await.unwrap();
+    t.forget();
+    let trace = || {
+        let c = t.nodes[0].lock().unwrap();
+        let one = |r: &String| {
+            let v: Value = serde_json::from_str(r).unwrap();
+            json!([v["method"], v["params"]])
+        };
+        c.requests.iter().map(one).collect::<Vec<_>>()
+    };
+    let o = offer(&good).await.unwrap();
+    let ids = |c: &[TaxClassView]| c.iter().map(|c| c.id).collect::<Vec<_>>();
+    assert_eq!((ids(&o.classes), ids(&o.retired)), (vec![2, 1], vec![3]));
+    assert!(!o.untaxed && !o.price_fixed && o.signed);
+    let first = trace();
+    assert!(!first.is_empty(), "the control: it asks");
+    t.forget();
+    let other = with(&|i| i.amount = Some("7".into()));
+    let mut other = other;
+    other.invoice.to = hex(&ua(RELAYER));
+    other.signed = None;
+    offer(&other).await.unwrap();
+    assert_eq!(first, trace(), "the same requests");
+    // a rate no class has, an amount, and neither
+    let none = with(&|i| i.tax_rate_ppm = Some(90_000));
+    assert_eq!(code(offer(&none).await), "TAX_NO_MATCHING_CLASS");
+    let fixed = with(&|i| {
+        i.tax_rate_ppm = None;
+        i.tax_amount = Some("40".into());
+    });
+    let o = offer(&fixed).await.unwrap();
+    assert_eq!((ids(&o.classes), o.price_fixed), (vec![4], true));
+    let bare = with(&|i| i.tax_rate_ppm = None);
+    let o = offer(&bare).await.unwrap();
+    assert_eq!((ids(&o.classes), o.untaxed), (vec![2, 1, 4], true));
+    // the review's own read: the one class offered, then changed since
+    set(&[(1, 100_000, false)]);
+    assert_eq!(ids(&offer(&good).await.unwrap().classes), [1]);
+    let pay = |id: &str| {
+        let mut r = t.pay(id);
+        r.pay = ZetherTaxPay::Invoice {
+            invoice: good.clone(),
+            choice: InvoiceChoice::default(),
+        };
+        r
+    };
+    let v = t.review(&pay("a")).await.unwrap();
+    assert_eq!(of(&v, "payment.taxClass"), Some("1".into()));
+    set(&[(1, 90_000, false)]);
+    let r = t.review(&pay("b")).await;
+    assert_eq!(code(r), "TAX_NO_MATCHING_CLASS", "the review names it");
 }
 
 /// OPL-0010, 6: the review and the prepare check an invoice's signature themselves, before anything is read. A payee put in its

@@ -9,6 +9,7 @@
 //! from the kept record only what the word names, and answers a prepared operation as every other Zether debit.
 //!
 //! The order is CLI-SDK-0010's: every request precedes the prove call. UNAUDITED.
+use super::tax_offer::salt32;
 use super::zether::{binding, ZetherAuditorChoice, ZetherAuditorOf};
 use super::zether_tax_fit::{bounds, TaxForm};
 use super::zether_tax_read::{
@@ -183,12 +184,6 @@ pub(super) fn w32(s: &str) -> Result<W, SdkError> {
 
 pub(super) fn num(s: &str) -> Result<u64, SdkError> {
     s.parse().map_err(|_| SdkError::Argument)
-}
-
-pub(super) fn salt32() -> Result<W, SdkError> {
-    let mut b = [0u8; 32];
-    getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;
-    Ok(b)
 }
 
 fn meta_of((salt, pay_no): (W, W)) -> PayMeta {

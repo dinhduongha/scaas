@@ -367,6 +367,14 @@ macro_rules! exports {
 exports!(scaas_ua::wallet::ZetherPoolSpend);
 exports!(ZetherPoolViewHandle);
 
+/// The notice before an import reads anything (ZAP-0087): its reads, and those of the scans after it, name the watched UA.
+fn before_import(ua: &W) -> String {
+    format!(
+        "the nodes read learn that this device watches {}, now and at every later scan of a shared or a full key",
+        hex(ua)
+    )
+}
+
 /// ZAP-0077's import: `bytes` as the handle `s` names, its versions held to the registry's at one final block.
 async fn import(
     sdk: &Sdk,
@@ -514,9 +522,18 @@ impl super::Confidential {
             .await
     }
 
-    /// Imports a view key as `scope` names it (ZAP-0087). `ConfirmationMissing`, before any read, until the user was told
-    /// (`told`) that the nodes learn which UA this device watches, at each later scan too. `Argument`: the bytes are
-    /// not that key.
+    /// The notice to show before an import of `scope`, and before it alone (ZAP-0087): the nodes learn which UA this device
+    /// watches. Asks nothing. `Argument`: a scope no import takes.
+    pub fn zether_anon_view_key_import_notice(
+        &self,
+        scope: ZetherAnonViewScope,
+    ) -> Result<String, SdkError> {
+        let (ua, _, _) = named(&self.sdk, &scope)?;
+        Ok(before_import(&ua))
+    }
+
+    /// Imports a view key as `scope` names it (ZAP-0087). `ConfirmationMissing`, before any read, until the user was shown
+    /// [`Self::zether_anon_view_key_import_notice`] (`told`). `Argument`: the bytes are not that key.
     pub async fn zether_anon_view_key_import(
         &self,
         bytes: Arc<SecretBytes>,

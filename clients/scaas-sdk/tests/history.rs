@@ -11,7 +11,7 @@
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
 
-use fake_chain::{fake, hash_of, keccak_hex, serve, uid, Fake, CHAIN_ID};
+use fake_chain::{fake, hash_of, keccak_hex, left_in, serve, uid, Fake, CHAIN_ID};
 use scaas_sdk::account::AddWatch;
 use scaas_sdk::vault::{ImportWords, MemoryStore, SecureStore};
 use scaas_sdk::wallet::Cursor;
@@ -544,7 +544,7 @@ async fn no_hidden_set_cursor() {
     sdk.poll().await.unwrap();
     let s = state().await.unwrap();
     assert!(s.contains(&format!("local|{ACC}|{}", token_addr(0))), "{s}");
-    assert!(!s.contains(&OTHER[2..]), "{s}");
+    assert!(!left_in(&s, OTHER), "{s}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

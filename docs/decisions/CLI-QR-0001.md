@@ -7,7 +7,9 @@ types, the canonical bytes and the `scaas:` URI, the split into info, signature 
 coder, the digest-recompute inputs and every bounded decode; it has no image library and no dependency on `scaas-sdk`, and
 builds for `wasm32`; the SDK depends on it, never the reverse. The image layer holds QR symbol encoding, PNG / SVG / APNG
 writing and PNG / JPEG decoding.
-**Status.** SPECIFIED, nothing built; built after the pre-freeze tag, before the freeze. UNAUDITED.
+**Status.** BUILT, UNAUDITED, for one kind: the format core's `pay-request` (`clients/scaas-qr`, its vectors `smartcontracts/vectors/qr/`,
+CI job `scaas-qr`); the image layer, the fountain coder and the
+other kinds SPECIFIED, built after the pre-freeze tag, before the freeze.
 **Why.** One format in one place keeps the front-ends byte-equal; the dependency pointing one way keeps image crates out of the
 SDK.
 **Cost if wrong.** Front-ends that drift apart in bytes; image crates in the SDK's tree.

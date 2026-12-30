@@ -1560,6 +1560,54 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<IssuedInvoice> pqzTaxInvoice(PqzTaxInvoiceRequest r){
+        return pqzTaxInvoice(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<IssuedInvoice> pqzTaxInvoice(PqzTaxInvoiceRequest r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_invoice(
+                uniffiHandle,
+                FfiConverterTypePqzTaxInvoiceRequest.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeIssuedInvoice.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<CheckedInvoice> pqzTaxInvoiceCheck(java.lang.String chain, java.lang.String buyer, IssuedInvoice invoice){
+        return pqzTaxInvoiceCheck(chain, buyer, invoice, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<CheckedInvoice> pqzTaxInvoiceCheck(java.lang.String chain, java.lang.String buyer, IssuedInvoice invoice, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_tax_invoice_check(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterString.INSTANCE.lower(buyer), FfiConverterTypeIssuedInvoice.INSTANCE.lower(invoice)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeCheckedInvoice.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<PqzTaxReceivedPage> pqzTaxReceived(PqzReceivedRequest r){
         return pqzTaxReceived(r, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<PqzTaxReceivedPage> pqzTaxReceived(PqzReceivedRequest r, java.util.concurrent.Executor uniffiExecutor
@@ -2279,6 +2327,138 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
     }
 
   
+    /**
+     * The carrier of an issued invoice, in each form the format has for it.
+     */
+    @Override
+    public InvoiceCarried taxInvoiceCarrier(java.lang.String chain, IssuedInvoice invoice) throws SdkException {
+            try {
+                return FfiConverterTypeInvoiceCarried.INSTANCE.lift(
+    callWithHandle(uniffiHandle -> {
+        try {
+    
+            return
+    UniffiHelpers.uniffiRustCallWithError(new SdkExceptionErrorHandler(), (_allocator, _status) -> {
+        return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_tax_invoice_carrier(_allocator, uniffiHandle,
+            FfiConverterString.INSTANCE.lower(chain), FfiConverterTypeIssuedInvoice.INSTANCE.lower(invoice), _status);
+    });
+    
+        } catch (java.lang.Exception _uniffi_ex) {
+            throw new java.lang.RuntimeException(_uniffi_ex);
+        }
+    })
+    );
+            } catch (java.lang.RuntimeException _uniffi_ex) {
+                
+                if (SdkException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (SdkException)_uniffi_ex.getCause();
+                }
+                
+                if (InternalException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (InternalException)_uniffi_ex.getCause();
+                }
+                throw _uniffi_ex;
+            }
+    }
+    
+
+  
+    /**
+     * The invoice a scanned text or a chat's payment request holds; it says whether a signature is there, never that it is good.
+     */
+    @Override
+    public CarriedInvoice taxInvoiceRead(java.lang.String chain, InvoiceCarrier carrier) throws SdkException {
+            try {
+                return FfiConverterTypeCarriedInvoice.INSTANCE.lift(
+    callWithHandle(uniffiHandle -> {
+        try {
+    
+            return
+    UniffiHelpers.uniffiRustCallWithError(new SdkExceptionErrorHandler(), (_allocator, _status) -> {
+        return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_tax_invoice_read(_allocator, uniffiHandle,
+            FfiConverterString.INSTANCE.lower(chain), FfiConverterTypeInvoiceCarrier.INSTANCE.lower(carrier), _status);
+    });
+    
+        } catch (java.lang.Exception _uniffi_ex) {
+            throw new java.lang.RuntimeException(_uniffi_ex);
+        }
+    })
+    );
+            } catch (java.lang.RuntimeException _uniffi_ex) {
+                
+                if (SdkException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (SdkException)_uniffi_ex.getCause();
+                }
+                
+                if (InternalException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (InternalException)_uniffi_ex.getCause();
+                }
+                throw _uniffi_ex;
+            }
+    }
+    
+
+  
+    /**
+     * The carrier of a payment request nobody signed.
+     */
+    @Override
+    public InvoiceCarried taxInvoiceRequest(java.lang.String chain, TaxInvoice invoice) throws SdkException {
+            try {
+                return FfiConverterTypeInvoiceCarried.INSTANCE.lift(
+    callWithHandle(uniffiHandle -> {
+        try {
+    
+            return
+    UniffiHelpers.uniffiRustCallWithError(new SdkExceptionErrorHandler(), (_allocator, _status) -> {
+        return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_tax_invoice_request(_allocator, uniffiHandle,
+            FfiConverterString.INSTANCE.lower(chain), FfiConverterTypeTaxInvoice.INSTANCE.lower(invoice), _status);
+    });
+    
+        } catch (java.lang.Exception _uniffi_ex) {
+            throw new java.lang.RuntimeException(_uniffi_ex);
+        }
+    })
+    );
+            } catch (java.lang.RuntimeException _uniffi_ex) {
+                
+                if (SdkException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (SdkException)_uniffi_ex.getCause();
+                }
+                
+                if (InternalException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (InternalException)_uniffi_ex.getCause();
+                }
+                throw _uniffi_ex;
+            }
+    }
+    
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<IssuedInvoice> taxInvoiceSign(java.lang.String chain, InvoiceSigner signer, TaxInvoice invoice){
+        return taxInvoiceSign(chain, signer, invoice, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<IssuedInvoice> taxInvoiceSign(java.lang.String chain, InvoiceSigner signer, TaxInvoice invoice, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_tax_invoice_sign(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterTypeInvoiceSigner.INSTANCE.lower(signer), FfiConverterTypeTaxInvoice.INSTANCE.lower(invoice)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeIssuedInvoice.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
     @Override
     public java.util.concurrent.CompletableFuture<ZetherAnonAudit> zetherAnonAuditScan(ZetherAnonAuditRequest r){
         return zetherAnonAuditScan(r, java.util.concurrent.ForkJoinPool.commonPool());
@@ -2837,6 +3017,42 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
     }
 
   
+    /**
+     * The size of the reference string `chain`'s pool proofs are made with, and how much of it a load has received so far.
+     */
+    @Override
+    public ZetherAnonReference zetherAnonReference(java.lang.String chain) throws SdkException {
+            try {
+                return FfiConverterTypeZetherAnonReference.INSTANCE.lift(
+    callWithHandle(uniffiHandle -> {
+        try {
+    
+            return
+    UniffiHelpers.uniffiRustCallWithError(new SdkExceptionErrorHandler(), (_allocator, _status) -> {
+        return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_reference(_allocator, uniffiHandle,
+            FfiConverterString.INSTANCE.lower(chain), _status);
+    });
+    
+        } catch (java.lang.Exception _uniffi_ex) {
+            throw new java.lang.RuntimeException(_uniffi_ex);
+        }
+    })
+    );
+            } catch (java.lang.RuntimeException _uniffi_ex) {
+                
+                if (SdkException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (SdkException)_uniffi_ex.getCause();
+                }
+                
+                if (InternalException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (InternalException)_uniffi_ex.getCause();
+                }
+                throw _uniffi_ex;
+            }
+    }
+    
+
+  
     @Override
     public java.util.concurrent.CompletableFuture<java.util.List<ZetherAnonRelayer>> zetherAnonRelayers(java.lang.String chain, java.lang.String token){
         return zetherAnonRelayers(chain, token, java.util.concurrent.ForkJoinPool.commonPool());
@@ -3157,6 +3373,42 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
     }
 
   
+    /**
+     * The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+     */
+    @Override
+    public java.lang.String zetherAnonViewKeyImportNotice(ZetherAnonViewScope scope) throws SdkException {
+            try {
+                return FfiConverterString.INSTANCE.lift(
+    callWithHandle(uniffiHandle -> {
+        try {
+    
+            return
+    UniffiHelpers.uniffiRustCallWithError(new SdkExceptionErrorHandler(), (_allocator, _status) -> {
+        return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_view_key_import_notice(_allocator, uniffiHandle,
+            FfiConverterTypeZetherAnonViewScope.INSTANCE.lower(scope), _status);
+    });
+    
+        } catch (java.lang.Exception _uniffi_ex) {
+            throw new java.lang.RuntimeException(_uniffi_ex);
+        }
+    })
+    );
+            } catch (java.lang.RuntimeException _uniffi_ex) {
+                
+                if (SdkException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (SdkException)_uniffi_ex.getCause();
+                }
+                
+                if (InternalException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (InternalException)_uniffi_ex.getCause();
+                }
+                throw _uniffi_ex;
+            }
+    }
+    
+
+  
     @Override
     public java.util.concurrent.CompletableFuture<ZetherAnonViewExport> zetherAnonViewKeyTerms(ZetherAnonViewScope scope, ZetherAnonViewKey from){
         return zetherAnonViewKeyTerms(scope, from, java.util.concurrent.ForkJoinPool.commonPool());
@@ -3422,6 +3674,30 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<InvoiceOffer> zetherInvoiceOffer(java.lang.String chain, java.lang.String buyer, IssuedInvoice invoice){
+        return zetherInvoiceOffer(chain, buyer, invoice, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<InvoiceOffer> zetherInvoiceOffer(java.lang.String chain, java.lang.String buyer, IssuedInvoice invoice, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_invoice_offer(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterString.INSTANCE.lower(buyer), FfiConverterTypeIssuedInvoice.INSTANCE.lower(invoice)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeInvoiceOffer.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<ZetherKeyInfo> zetherKey(java.lang.String seed, int account){
         return zetherKey(seed, account, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<ZetherKeyInfo> zetherKey(java.lang.String seed, int account, java.util.concurrent.Executor uniffiExecutor
@@ -3542,16 +3818,16 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
 
   
     @Override
-    public java.util.concurrent.CompletableFuture<CheckedInvoice> zetherTaxInvoiceCheck(java.lang.String chain, IssuedInvoice i){
-        return zetherTaxInvoiceCheck(chain, i, java.util.concurrent.ForkJoinPool.commonPool());
-    }public java.util.concurrent.CompletableFuture<CheckedInvoice> zetherTaxInvoiceCheck(java.lang.String chain, IssuedInvoice i, java.util.concurrent.Executor uniffiExecutor
+    public java.util.concurrent.CompletableFuture<CheckedInvoice> zetherTaxInvoiceCheck(java.lang.String chain, java.lang.String buyer, IssuedInvoice i){
+        return zetherTaxInvoiceCheck(chain, buyer, i, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<CheckedInvoice> zetherTaxInvoiceCheck(java.lang.String chain, java.lang.String buyer, IssuedInvoice i, java.util.concurrent.Executor uniffiExecutor
     ){
         return UniffiAsyncHelpers.uniffiRustCallAsync(
         uniffiExecutor,
         callWithHandle(uniffiHandle -> {
             return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice_check(
                 uniffiHandle,
-                FfiConverterString.INSTANCE.lower(chain), FfiConverterTypeIssuedInvoice.INSTANCE.lower(i)
+                FfiConverterString.INSTANCE.lower(chain), FfiConverterString.INSTANCE.lower(buyer), FfiConverterTypeIssuedInvoice.INSTANCE.lower(i)
             );
         }),
         (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),

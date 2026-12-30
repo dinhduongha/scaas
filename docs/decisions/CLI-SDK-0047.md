@@ -7,7 +7,9 @@ own call, asks a node nothing that names the buyer, the price, the tax or the re
 nowhere; at most it reads the token's own public rows. The reference's `salt` is drawn fresh from the system's
 randomness for every invoice and is answered to the caller alone. The invoice names no class
 ([PTX-0015](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0015)).
-**Status.** SPECIFIED, nothing built; built by [the SDK's client calls](../superpowers/plans/2026-12-28-sdk-client-calls.md).
+**Status.** BUILT, UNAUDITED (PQZ: `clients/scaas-sdk/src/confidential/tax_seller.rs` `pqz_tax_invoice`,
+`clients/scaas-sdk/tests/confidential_tax.rs` `tax_seller_issues_its_invoice`; Zether:
+`clients/scaas-sdk/src/confidential/zether_tax_seller.rs`), by [the SDK's client calls](../superpowers/plans/2026-12-28-sdk-client-calls.md).
 **Why.** An invoice is an off-chain message between two parties; the chain and its nodes learn of a sale only
 from the payment.
 **Cost if wrong.** A node links a seller's address to a price or a buyer before any payment; a repeated `salt` links two

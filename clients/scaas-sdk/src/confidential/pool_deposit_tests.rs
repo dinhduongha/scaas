@@ -11,7 +11,7 @@ use super::*;
 use crate::confidential::pool_notes::{
     scan, ZetherAnonAmount, ZetherAnonNoteState, ZetherAnonScanRequest,
 };
-use crate::confidential::pool_read::tests::fake_chain::{Fake, CHAIN_ID};
+use crate::confidential::pool_read::tests::fake_chain::{left_in, Fake, CHAIN_ID};
 use crate::confidential::pool_read::tests::{
     forget, gateway_asked, get, keyed, log, note_root, pin_row, pin_slot, publish, put as put_word,
     register, serve, trace,
@@ -434,7 +434,7 @@ async fn confirmation_shows_the_request_kem_hash_and_k() {
     forget(&d.r.c);
     let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
     let asked = serde_json::to_string(&log(&d.r.c)).unwrap();
-    assert!(!asked.contains(&hx(&ua)[2..]), "a read keyed by the payee");
+    assert!(!left_in(&asked, &hx(&ua)), "a read keyed by the payee");
     assert_eq!(line(&p, "payee.k").as_deref(), Some("3"));
     assert_eq!(line(&p, "payee.kemPkHash"), Some(shown.kem_pk_hash.clone()));
     assert_eq!(line(&p, "payee.recipient"), Some(hx(&ua)));

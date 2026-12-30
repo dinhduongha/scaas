@@ -16,7 +16,8 @@ _STDIN = _vk("a_large_pqz_key_never_answers_its_own_notice")
 _ASK = '        cx.ask(json!({"export": pqz_view_export(&scope, &terms), "file": out_file}), "no key was exported")?;\n'
 _ROW = "{scope: PqzAnonViewScope, file: Option<String>}"
 _SOURCE = '        let source = cx.key_source("view-key", file)?;\n        let c = sdk(cx)?.confidential();\n'
-_TOLD = "        let notice = c.pqz_anon_view_key_import_notice(scope.clone())?;\n        // `told` is this answer\n"
+_ASKED = "        let notice = c.pqz_anon_view_key_import_notice(scope.clone())?;\n"
+_TOLD = _ASKED + "        // `told` is this answer\n"
 _TOLD += '        let told = cx.ask(json!({"import": scope, "notice": notice}), "nothing was read").map(|()| true)?;\n'
 _READ = "        let key = source.read(scaas_ua::facade::pqz_pool::POOL_VIEW_KEY_MAX)?;\n"
 _KEY = "        let key = c.pqz_anon_view_key_export(scope.clone(), from, terms.check.clone()).await?;\n"
@@ -88,10 +89,10 @@ TASKS["9"] = [
             (_CALLS, _ROW, "{scope: PqzAnonViewScope, file: Option<String>, view_key: Option<String>}"),
             (
                 _CALLS,
-                _SOURCE,
+                _SOURCE + _ASKED,
                 "        let source = match &view_key {\n            Some(_) => None,\n"
                 '            None => Some(cx.key_source("view-key", file)?),\n        };\n'
-                "        let c = sdk(cx)?.confidential();\n",
+                "        let c = sdk(cx)?.confidential();\n" + _ASKED,
             ),
             (
                 _CALLS,
