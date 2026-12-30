@@ -25,7 +25,7 @@ POOL = f"{PC}/stmt/src/pool.rs"
 FFI = f"{PC}/ffi/src"
 OPEN, TAX = f"{FFI}/opening.rs", f"{FFI}/tax.rs"
 GEN = f"{PC}/params/sets/gen_set.py"
-DIFF, CDIFF, CVER = "verify_fast != verify", "C prove != Rust prove", "C's verifiers != verify"
+DIFF, CDIFF, CVER = "verify_fast != verify", "C prove != Rust prove", "C's verify_fast"
 RUN = "CARGO_INCREMENTAL=0 {up}scripts/capped cargo test -j2 --release --offline"
 
 
@@ -148,7 +148,7 @@ TASKS["P1"] = [
             )
         ],
         stmt("aud2_ids_serve_only_theirs", N2048),
-        "aud2t",
+        "aud2s0",
     ),
     (
         "a-new-form-under-a-built-id",
@@ -200,14 +200,14 @@ def window0(cond, ccond):
     )
 
 
-def four(name, edits, test, gen_text, at="n2304-kmax4096"):
+def four(name, edits, test, gen_text, at="n2304-kmax4096", c_text=CDIFF):
     g, s, c, v = edits
     return many(
         name,
         [
             ("gen", g, pl(test, "gen", at), gen_text),
             ("sv", s, pl(test, "sv", at), DIFF),
-            ("c", c, pl(test, "c", at), CDIFF),
+            ("c", c, pl(test, "c", at), c_text),
             ("csv", v, pl(test, "c", at), CVER),
         ],
     )
@@ -295,17 +295,23 @@ TASKS["P1"] += [
 
 TASKS["P2"] = (
     four("c-copies-at-window-0", window0("j > 0", "j > 0"), FORMS, "aud2m2")
-    + four("c-row-untied", _UNTIED, COPY, "another amount")
+    + four("c-row-untied", _UNTIED, COPY, "another amount", c_text="C's verify")
     + four("groups-of-S_AUD", _GROUPS, FORMS, "aud2m4")
     + [
         (
-            "equal-key-guard-without-c",
+            # one of the two alone changes nothing: every key has a ciphertext at window 0 of a group C has one in
+            "equal-keys-with-c-refused-by-neither-guard-nor-core",
             [
                 (
                     f"{FFI}/pqzl.rs",
                     "        .chain(pk_a)\n        .chain(pk_c)\n        .collect();",
                     "        .chain(pk_a)\n        .collect();",
-                )
+                ),
+                (
+                    f"{PC}/pqzl/rust/src/keys.rs",
+                    "w(j) == w(k) && pks[j] == pks[k]",
+                    "w(j) == w(k) && k < j && pks[j] == pks[k]",
+                ),
             ],
             ffi("multi_equal_keys"),
             "C is",
@@ -422,7 +428,7 @@ TASKS["P4"] = [
             )
         ],
         pool("pool_hidden", "second_auditor_positives"),
-        "op 10",
+        'the honest prover: "witness"',
     ),
 ]
 TASKS["P4"].append(
