@@ -5549,7 +5549,7 @@ async fn a_held_nonce_takes_its_retry_and_a_cancel_alone() {
     }
 }
 
-/// A write over a row read earlier is made where the row still stands as it was read: its state, its attached verdict and its payer
+/// A write over a row read earlier is made where the row still stands as it was read: its state, its attached verdict, its path and its payer
 /// transaction; a reason written meanwhile moves nothing.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
@@ -5557,7 +5557,7 @@ async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
     let (done, _) = sent_op(&t).await;
     let base = state::row(&t.sdk, &done).await.unwrap();
     type Edit = fn(&mut state::Row);
-    let edits: [(&str, Edit, state::Held); 4] = [
+    let edits: [(&str, Edit, state::Held); 5] = [
         (
             "reason",
             |r| r.refusal = Some("PreparedStale".into()),
@@ -5574,6 +5574,11 @@ async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
             |r| r.raw = Some("0x01".into()),
             state::Held::Moved,
         ),
+        (
+            "another way",
+            |r| r.path = "self".into(),
+            state::Held::Moved,
+        ),
     ];
     for (what, edit, want) in edits {
         // one row each: a state never goes back
@@ -5582,7 +5587,7 @@ async fn a_held_copy_is_written_over_an_unmoved_row_alone() {
         mine.refusal = Some("VerdictRefused".into());
         let mut now = read.clone();
         edit(&mut now);
-        state::put(&t.sdk, &now).await.unwrap();
+        state::put_over(&t.sdk, &now, &read).await.unwrap();
         let got = state::put_held(&t.sdk, &mine, &read).await.unwrap();
         assert_eq!(got, want, "{what}");
         let stored = state::row(&t.sdk, what).await.unwrap();
@@ -5626,6 +5631,83 @@ async fn a_stale_copy_never_takes_a_state_back() {
         let kept = state::row(&t.sdk, &r.op).await.unwrap().state;
         assert_eq!(kept, if stays { now } else { late }, "{}", r.op);
     }
+}
+
+/// A gateway operation's first send goes on after `submit`; the user self-relays it before that send has written its answer. The late
+/// write, made of the row as it was before, leaves the payer's transaction and its nonce on the row: without them the next resend
+/// would sign another transaction at a further nonce, and the first be followed by nothing. A copy that a poll holds is the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_send_cut_across_by_a_resend_leaves_its_transaction() {
+    let t = setup(1, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let (g, own) = (gateway_quote(&t, &p).await, payer(&t));
+    let path = SubmitPath::SelfRelay { payer: own };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, g).await.unwrap();
+    let before = row_state(&t.sdk, &op, "sent").await;
+    assert!(before.raw.is_none(), "control: the gateway's");
+    t.sdk.op().resend(op.clone(), q.clone()).await.unwrap();
+    let signed = state::row(&t.sdk, &op).await.unwrap();
+    assert!(signed.raw.is_some() && signed.tx_nonce.is_some());
+    // the first send, of its own copy of the row, answered now
+    let posts = bodies(&t, 1).await.len();
+    crate::op::submit::send(&t.sdk, before.clone()).await;
+    assert_eq!(bodies(&t, posts + 1).await.len(), posts + 1, "control");
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap(), signed);
+    // a poll's copy, that ended by it or not
+    for state in ["sent", "expired"] {
+        let mut late = before.clone();
+        late.state = state.into();
+        assert!(!state::put(&t.sdk, &late).await.unwrap(), "{state}");
+        let held = state::put_held(&t.sdk, &late, &before).await.unwrap();
+        assert_eq!(held, state::Held::Moved, "{state}");
+    }
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap(), signed);
+    // so the next one sends the same transaction
+    t.sdk.op().resend(op.clone(), q).await.unwrap();
+    let sent = sent_txs(&t, 2).await;
+    assert_eq!(sent[0], sent[1], "one transaction, one nonce");
+    // the gateway's job landed: the poll that saw it ends the row, which still names the payer's transaction
+    let now = state::row(&t.sdk, &op).await.unwrap();
+    let mut late = before;
+    (late.state, late.detail) = ("landed".into(), "spent".into());
+    (late.landed, late.ended_at) = (Some((7, "0x07".into())), Some(t.sdk.now()));
+    assert!(state::put(&t.sdk, &late).await.unwrap(), "a landing");
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    assert_eq!((&row.state, &row.landed), (&late.state, &late.landed));
+    assert_eq!((&row.path, row.tx_nonce), (&now.path, now.tx_nonce));
+    assert_eq!(row.tx_id, now.tx_id);
+    // and what its send answers after takes nothing back
+    assert!(!state::put(&t.sdk, &now).await.unwrap());
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap(), row);
+}
+
+/// Of two self-relays of one gateway operation at a time the row holds the first, and the other's transaction goes nowhere.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_resend_that_another_overtook_sends_nothing() {
+    let t = setup(1, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let g = gateway_quote(&t, &p).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path).await.unwrap();
+    let op = t.sdk.op().submit(p, g).await.unwrap();
+    let row = row_state(&t.sdk, &op, "sent").await;
+    let mut first = row.clone();
+    (first.path, first.raw) = ("self".into(), Some("0x01".into()));
+    // written right after this resend read the row
+    let item = t.store.get("sdk.state".into(), String::new()).await;
+    let mut item: Value = serde_json::from_slice(&item.unwrap().unwrap().bytes).unwrap();
+    item["ops"] = json!([first]);
+    *t.store.late.lock().unwrap() = Some(serde_json::to_vec(&item).unwrap());
+    let again = t.sdk.op().resend(op.clone(), q.clone()).await;
+    assert_eq!(code(again), "Argument");
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap(), first);
+    assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
+    // its nonce is the payer's next one still
+    state::force(&t.sdk, &row).await.unwrap();
+    t.sdk.op().resend(op.clone(), q.clone()).await.unwrap();
+    let kept = state::row(&t.sdk, &op).await.unwrap();
+    assert_eq!(kept.tx_nonce, Some(q.tx_nonce), "control: it is sent");
 }
 
 /// PTX-0015's own record of what is paid: past the most kept build reads, one that no kept row was built from gives way, never the
