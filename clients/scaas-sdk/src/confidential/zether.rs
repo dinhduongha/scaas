@@ -906,7 +906,8 @@ impl super::Confidential {
         );
         fields.insert("uaSignerGas".into(), json!(ua_gas));
         // the chain's own cap, null on a chain without one: the prover refuses by name what does not fit it. Never under 2^24:
-        // the prover's table is forge's, and below that cap the chain's own gas rows decide, before the proof too
+        // the prover's table is a reference (forge's), so on a chain with a lower cap the chain's own gas rows refuse, by name
+        // and before the proof
         let cap = (chain_profile.tx_gas_cap)
             .map(|c| c.max(zether_prover::zether::TX_GAS_CAP).to_string());
         fields.insert("txGasCap".into(), json!(cap));

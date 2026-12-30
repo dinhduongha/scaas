@@ -1183,13 +1183,25 @@ pub fn build_gas<C: ZCurve>(
     decoy: bool,
     signer_gas: u64,
 ) -> Result<u64, ZError> {
+    let row = transfer_gas::<C>(mode, auditor, relayed, m);
+    gas_over(row, relayed, m, decoy, signer_gas)
+}
+
+/// [`build_gas`] over the form's measured `row`.
+fn gas_over(
+    row: u64,
+    relayed: bool,
+    m: usize,
+    decoy: bool,
+    signer_gas: u64,
+) -> Result<u64, ZError> {
     let decoy_gas = if decoy {
         (m as u64).checked_mul(DECOY_LEG_GAS)
     } else {
         Some(0)
     };
     decoy_gas
-        .and_then(|d| transfer_gas::<C>(mode, auditor, relayed, m).checked_add(d))
+        .and_then(|d| row.checked_add(d))
         .and_then(|g| g.checked_add(if relayed { signer_gas } else { 0 }))
         .ok_or(ZError::BadStatement(
             "gas estimate overflows u64 (uaSignerGas)",
@@ -1199,7 +1211,9 @@ pub fn build_gas<C: ZCurve>(
 /// Refuse a build over the chain's cap, naming the estimate, the most recipients this form takes and the cheaper forms that
 /// fit at this `M` (leaving the auditor out is the sender's choice on an `OPTIONAL` token only; `bundle`
 /// need a `BUNDLE` token). `relayed`: the build carries a binding, so the relayed column applies; `decoy`:
-/// it pays a `decoyFee` ([`build_gas`]).
+/// it pays a `decoyFee` ([`build_gas`]). `second`: the transfer has a second auditor, whose form has rows of its own
+/// ([`crate::aud2::transfer_gas_aud2`]).
+#[allow(clippy::too_many_arguments)]
 fn check_gas<C: ZCurve>(
     mode: TransferMode,
     auditor: bool,
@@ -1208,11 +1222,18 @@ fn check_gas<C: ZCurve>(
     decoy: bool,
     signer_gas: u64,
     tx_gas_cap: Option<u64>,
+    second: bool,
 ) -> Result<(), ZError> {
-    let fits = |f, a, n| {
-        build_gas::<C>(f, a, relayed, n, decoy, signer_gas).is_ok_and(|g| fits_cap(g, tx_gas_cap))
+    let of = |f, a, n| {
+        let row = if second {
+            crate::aud2::transfer_gas_aud2(f, a, n)
+        } else {
+            transfer_gas::<C>(f, a, relayed, n)
+        };
+        gas_over(row, relayed, n, decoy, signer_gas)
     };
-    let gas = build_gas::<C>(mode, auditor, relayed, m, decoy, signer_gas)?;
+    let fits = |f, a, n| of(f, a, n).is_ok_and(|g| fits_cap(g, tx_gas_cap));
+    let gas = of(mode, auditor, m)?;
     let Some(cap) = tx_gas_cap.filter(|_| !fits_cap(gas, tx_gas_cap)) else {
         return Ok(());
     };
@@ -1228,17 +1249,18 @@ fn check_gas<C: ZCurve>(
         .flat_map(|f| [(f, true), (f, false)])
         .filter(|&(f, a)| (a <= auditor) && (f, a) != (mode, auditor))
         .filter_map(|(f, a)| {
-            let g = build_gas::<C>(f, a, relayed, m, decoy, signer_gas).ok()?;
+            let g = of(f, a, m).ok()?;
             fits(f, a, m).then(|| format!("{} {} (~{g})", f.name(), aud(a)))
         })
         .collect::<Vec<_>>()
         .join(", ");
     Err(ZError::GasCap {
         what: format!(
-            "{} {} {}, {}",
+            "{} {} {}{}, {}",
             C::NAME,
             mode.name(),
             aud(auditor),
+            if second { " and a second auditor" } else { "" },
             if relayed { "relayed" } else { "direct" }
         ),
         m,
@@ -2235,6 +2257,7 @@ pub(crate) fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
         decoy_fee != 0,
         signer_gas,
         tx_gas_cap,
+        second.is_some(),
     )?;
     let ctx = match second {
         None => salt_context::<C>(&header, &acc, &[&y_aud], recipients),

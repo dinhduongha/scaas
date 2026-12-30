@@ -22,18 +22,21 @@ interface ISecondSigned {
 
 /// @notice SAU-0030 (plan Task Z6): the largest number of payees of a transfer with C per record mode, by `ZetherGasLimit.t.sol`'s
 ///         method: each call an isolated transaction, every account's first credit, an inner fee to `carol`, the longest record
-///         form of the mode; regular gas within 2^24 less 1 %, state gas out of the limit above it. The prover's table is
-///         `aud2::max_recipients_aud2`. `ZETHER_GAS_PROBE=1` with `--match-test test_measure --gas-limit
+///         form of the mode; regular gas within 2^24 less 1 %, state gas out of the limit above it. 2^24 is one chain's cap
+///         (EIP-7825): the contract takes sixteen in every form, and the prover's `aud2::max_recipients_aud2` takes its chain's
+///         cap and reads the rows this file measures. `ZETHER_GAS_PROBE=1` with `--match-test test_measure --gas-limit
 ///         9000000000000000000 -vv` prints every `M`. UNAUDITED.
 /// forge-config: default.isolate = true
 contract ZetherSecondAuditorGasLimitTest is ZetherSecondAuditorFixture {
     uint256 private constant CAP = 1 << 24;
     uint256 private constant MARGIN = CAP / 100;
-    uint256 private constant LIMIT = CAP + 60_000_000;
+    /// The limit above the regular cap pays state gas: 54.3 M at fifteen payees with the full record and both auditors, 57.9 M at
+    /// sixteen, whose regular gas is over 2^24 too.
+    uint256 private constant LIMIT = CAP + 70_000_000;
 
-    /// As `max_recipients_aud2(mode, auditor)`.
+    /// As `max_recipients_aud2(mode, auditor, Some(2^24))`.
     function _largest(uint8 mode, bool copy) private pure returns (uint256) {
-        return mode == 1 && copy ? 14 : 16;
+        return mode == 0 ? 16 : copy ? 13 : 14;
     }
 
     function setUp() public {
@@ -94,6 +97,11 @@ contract ZetherSecondAuditorGasLimitTest is ZetherSecondAuditorFixture {
             assertTrue(ok, "the largest form settles");
             assertLe(regular, CAP - MARGIN, "regular gas within the cap less the margin");
         }
+        if (_largest(mode, copy) == 16) return;
+        (, uint256 next,) = _run(_largest(mode, copy) + 1, mode, 2);
+        assertGt(next, CAP - MARGIN, "one payee more is over that cap");
+        (bool all,,) = _run(16, mode, 2);
+        assertTrue(all, "a chain with more gas a transaction settles sixteen: the contract has no lower bound");
     }
 
     function test_edge_commitReveal_both() public {
@@ -122,15 +130,15 @@ contract ZetherSecondAuditorGasLimitTest is ZetherSecondAuditorFixture {
         }
     }
 
-    /// The contract takes no more than 16 whatever the gas.
+    /// The rows of `aud2.rs`'s gas table, over a chain's cap too; the contract takes no more than 16 whatever the gas.
     function test_measure_everyM() public {
         vm.skip(!vm.envOr("ZETHER_GAS_PROBE", false));
         for (uint256 c; c < 4; ++c) {
             audOut = c & 1 == 1;
             for (uint256 way; way < 3; ++way) {
                 for (uint256 m = 1; m <= 16; ++m) {
-                    (, uint256 regular,) = _run(m, uint8(c >> 1), way);
-                    if (regular + MARGIN > CAP) break;
+                    (bool ok,,) = _run(m, uint8(c >> 1), way);
+                    assertTrue(ok);
                 }
             }
         }
