@@ -43,7 +43,7 @@ through the SDK, and no key reaches an app core ([CLI-PQC-0003](pqchat-core.md#C
 (the login with the password in a secret field, the room list with pending PqChat sessions first, a room's timeline and compose,
 the device verification by SAS, the recovery key in a secret field; their Synapse end-to-end run is part B3, whose multi-PTY harness is BUILT, UNAUDITED: part B3a, `tests/group.rs` over `tests/support/group.rs`, two instances signed in to one Synapse on one anvil, both byte streams scanned, gate `tui-group`); BUILT for the PqChat
 sessions of `groupMode` 0, UNAUDITED: part B2, `tests/sessions.rs` (found from state, previewed, accepted or declined, opened,
-written, created, rekeyed, a member removed, left, the wraps left sent), [decisions.md](../decisions.md) §42, the B2 calls; BUILT for `groupMode` 1 in the view, its forms and the `Topics` layer, UNAUDITED: part B2c, `tests/chat.rs` (tree rows offer tree actions only, the compromise warning drawn on preview and open), every commit with its path (decisions §42, the B2c calls); its anvil run, `tests/group.rs` `tree_session`, is red on anvil 1.9.0 at the first PqChat write until the gas round's SDK): the TUI chats over plain Matrix too, its list holding Matrix rooms and
+written, created, rekeyed, a member removed, left, the wraps left sent), [decisions.md](../decisions.md) §42, the B2 calls; BUILT for `groupMode` 1 in the view, its forms and the `Topics` layer, UNAUDITED: part B2c, `tests/chat.rs` (tree rows offer tree actions only, the compromise warning drawn on preview and open), every commit with its path (decisions §42, the B2c calls); its anvil run, `tests/group.rs` `tree_session`, gate `tui-tree-chain`, green at `f9c87acc7`): the TUI chats over plain Matrix too, its list holding Matrix rooms and
 PqChat sessions as two row kinds that never mix ([CLI-PQC-0019](../decisions/CLI-PQC-0019.md)). Its Matrix client is the crate
 `scaas-matrix` of this repository ([scaas-matrix.md](scaas-matrix.md), [CLI-PQC-0020](../decisions/CLI-PQC-0020.md)), under the feature `pqchat` (one Matrix stack, [decisions.md](../decisions.md) §42, the B1 calls (g)), with Matrix end-to-end encryption, device
 verification and recovery, every secret in a secret field; it replaces the spec's dependency on scaas-app's `app-matrix`. Each user
@@ -58,7 +58,7 @@ pseudo-terminals over local nodes, every byte stream scanned. BUILT, UNAUDITED, 
 refused by name) with a chain-profile switch while running (`tests/group.rs` `b3_node_list`) and a PQ UA's registration through
 the TUI (`b3_register`: FN-DSA-512 with its KEM key, the second ask refused by name), gate `tui-b3-chain`, and a Normal token's
 admin and holder sides through the admin forms (`b3_tokens`: mint to a UA, a holder's mint refused at the payer's simulation, a
-role granted and revoked, a mint, a burn and a transfer on ids by a native admin; gate `tui-b3-tokens`, feature `admin`);
+role granted and revoked, a mint, a burn and a transfer on ids by a native admin; gate `tui-b3-tokens`, feature `admin`; red since the merge of `dev` at the revoke, refused at the payer's simulation: the SDK's gas row for `mtxRevokeRole` was measured on an account that never held the role);
 SPECIFIED for the rest (decisions §42, the B3 Changes: what waits, and on what; the router's creation and a PQ UA's own token
 writes wait for the SDK's gas rows, Change (j)).
 

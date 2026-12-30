@@ -9,7 +9,7 @@ tui-features | 4bf223edd | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
 tui-e2e | 2eaaece5c | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; the SDK's Zether fixture quotes by an app gas figure the TUI does not offer
 tui-e2e-vault | 2eaaece5c | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-b3-chain | 2eaaece5c | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
-tui-b3-tokens | 2eaaece5c | 101 | 0 passed, 1 failed, 0 ignored (1 binaries); red at mtxRevokeRole, refused at the simulation: the SDK's gas row was measured on an account that never held the role (dev's fixture `_grGov`; mended in dev)
+tui-b3-tokens | 2eaaece5c | 101 | 0 passed, 1 failed, 0 ignored (1 binaries); red at mtxRevokeRole, refused at the simulation: the SDK's gas row was measured on an account that never held the role (dev's fixture `_grGov`; to be mended in dev)
 tui-group | 2eaaece5c | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-clippy | f9c87acc7 | 0 | -
 tui-tree-chain | f9c87acc7 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)

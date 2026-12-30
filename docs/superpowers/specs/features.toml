@@ -883,7 +883,7 @@ plans = [
   "2026-12-28-taxed-payment-clients.md",
   "2026-12-28-sdk-client-calls.md",
 ]
-note = "Built on branch `scaas-tui`, not merged"
+note = "Built on branch `scaas-tui`, `dev` of 2026-12-30 merged into it, not merged into `dev`; no figure per chat message yet"
 
 [[feature.part]]
 s = "F◐C–"
