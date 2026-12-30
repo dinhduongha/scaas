@@ -37,6 +37,10 @@ NM = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(os.path.dirname(NM))
 SET = os.environ.get("PQZ_SET", "n2304-kmax4096")
 LABEL = f"taxcal-{SET}"
+# what a later round's calibration sets on this module and reuses (2026-12-30-aud2-calib.py): its rows, its file name, its
+# dry selection
+NAME, POOL_OPS, ORDINARY, ORDINARY_ROWS = "tax", (17,), "16", 4
+priced = lambda r: r["op"] in (16, 17)
 RUNS = os.path.join(NM, "runs")
 LOCKS = os.path.expanduser("~/.cache/r3-locks")
 LOAD, PASSES, N, MARGIN = 3.0, (1, 2), 1000, 0.12
@@ -70,15 +74,21 @@ def not_quiet(locks=None, loadavg="/proc/loadavg"):
 
 
 def pool_rows():
-    """{matrix: (control selector, [op 17 selectors])} from the set's pool vectors; {} for a set without a pool"""
+    """{matrix: (control selector, [the POOL_OPS' selectors])} from the set's pool vectors; {} for a set without a pool"""
     f = os.path.join(ROOT, "smartcontracts/vectors/pqz-pool", SET, "stmts.json")
     if not os.path.exists(f):
         return {}
     rows, out = json.load(open(f))["rows"], {}
+    if NAME != "tax":
+        rows += [
+            r
+            for r in json.load(open(os.path.join(os.path.dirname(f), f"stmts-{NAME}.json")))["rows"]
+            if not r["openingOnly"]
+        ]
     sel = lambda r: f"{r['op']}:{r['psid'][2:10]}:{r['stmtLen']}"
     for m in ("mds", "p2"):
         of = lambda op: [r for r in rows if r["op"] == op and r["matrix"] == m]
-        out[m] = (sel(max(of(11), key=lambda r: r["stmtLen"])), sorted({sel(r) for r in of(17)}))
+        out[m] = (sel(max(of(11), key=lambda r: r["stmtLen"])), sorted({sel(r) for op in POOL_OPS for r in of(op)}))
     return out
 
 
@@ -101,10 +111,16 @@ def want_rows():
     ]
 
 
+def names():
+    """{"<an id's name>_id": id hex} of the set"""
+    j = json.load(open(os.path.join(ROOT, "pqz-core/params/sets", SET, "set.json")))
+    return {k: v for k, v in j.items() if k.endswith("_id") and isinstance(v, str) and v}
+
+
 def parse(txt):
     """a pass' text: ({(op, id8, stmtLen): {p50, adv, t, gas}}, t_ecMul ms); the columns by the table's own header (the
     saved passes have no p95), the ordinary table names its id by name"""
-    rows, names = {}, json.load(open(os.path.join(ROOT, "pqz-core/params/sets", SET, "set.json")))
+    rows, named = {}, names()
     head = []
     for line in txt.splitlines():
         c = [x.strip() for x in line.strip().strip("|").split("|")]
@@ -112,9 +128,9 @@ def parse(txt):
             head = c
         elif len(c) == len(head) and re.fullmatch(r"\d+", c[0]):
             r = dict(zip(head, c))
-            if c[0] == "17" and "via dearest" in r["valid inputs"]:
-                sys.exit(f"op 17 {c[1]} {c[2]}: no proof of its own in the image ({r['valid inputs']})")
-            rows[(int(c[0]), names.get(f"{c[1]}_id", c[1])[:8], int(c[2].split()[0]))] = {
+            if int(c[0]) in POOL_OPS and "via dearest" in r["valid inputs"]:
+                sys.exit(f"op {c[0]} {c[1]} {c[2]}: no proof of its own in the image ({r['valid inputs']})")
+            rows[(int(c[0]), named.get(f"{c[1]}_id", c[1])[:8], int(c[2].split()[0]))] = {
                 "p50": float(r["p50 valid ms"]),
                 "adv": float(r["p99 adversarial ms"]),
                 "t": float(r["t_row ms"]),
@@ -240,17 +256,25 @@ def dry():
         os.remove(f)
     pool = pool_rows()
     args = (
-        ["--ops", "11,13,16,17", "--pool-rows", ",".join(s for c, t in pool.values() for s in [c, *t])]
+        [
+            "--ops",
+            ",".join(["11", "13", ORDINARY, *map(str, POOL_OPS)]),
+            "--pool-rows",
+            ",".join(s for c, t in pool.values() for s in [c, *t]),
+        ]
         if pool
-        else ["--ops", "16"]
+        else ["--ops", ORDINARY]
     )
     rc, _ = launch(9, "dry", args + ["--dry"], ESTIMATE)
     if rc:
         return rc
     txt = open(glob.glob(os.path.join(ESTIMATE, f"*-{LABEL}-pass9-dry.txt"))[0]).read()
-    got = [ln for ln in txt.splitlines() if re.match(r"\| 1[67] \|", ln)]
-    via = [ln for ln in got if "| 17 |" in ln and "via dearest" in ln]
-    say(f"{len(got)} taxed rows of {len(want_rows())}, {len(via)} without a proof of their own")
+    ids = {i for _, i, _ in want_rows()} | {
+        n.removesuffix("_id") for n, i in names().items() if i[:8] in {w[1] for w in want_rows()}
+    }
+    got = [ln for ln in txt.splitlines() if (m := re.match(r"\| \d+ \| (\w+) \|", ln)) and m[1] in ids]
+    via = [ln for ln in got if "via dearest" in ln]
+    say(f"{len(got)} {NAME} rows of {len(want_rows())}, {len(via)} without a proof of their own")
     print("\n".join(ln for ln in txt.splitlines() if "dry:" in ln or ln.startswith("corpus inputs") or "sha256" in ln))
     return int(len(got) != len(want_rows()) or bool(via))
 
@@ -313,7 +337,7 @@ def price():
     ids = {x["id"][2:10]: x["id"] for step in steps() for x in written(done(1, step))}
     rows = [{"op": o, "id": ids[i], "stmtLen": n, "gas": v[1]} for (o, i, n), v in fig.items()]
     # `install` reads *-prices.json: with a row or a control for the owner the file is held
-    out = os.path.join(RUNS, f"{time.strftime('%F')}-tax-{SET}-prices{'-held' if rc else ''}.json")
+    out = os.path.join(RUNS, f"{time.strftime('%F')}-{NAME}-{SET}-prices{'-held' if rc else ''}.json")
     with open(out, "w") as o:
         o.write(json.dumps({"schedules": [{"timestamp": "0x0", "pqz": rows}]}, indent=2) + "\n")
     print(f"{len(rows)} prices: {os.path.relpath(out, ROOT)}{'; held for the owner, not installed' if rc else ''}")
@@ -321,7 +345,7 @@ def price():
 
 
 def install_text(text, prices):
-    """the schedule file with every op 16 / 17 row at its price, `provisional` gone, nothing else changed"""
+    """the schedule file with every `priced` row at its price, `provisional` gone, nothing else changed"""
     j = json.loads(text)
     end = text[len(text.rstrip("\n")) :]
     if json.dumps(j, indent=2) + end != text:
@@ -330,20 +354,20 @@ def install_text(text, prices):
     n = 0
     for s in j["schedules"]:
         for r in s["pqz"]:
-            if r["op"] in (16, 17):
+            if priced(r):
                 if key(r) not in p:
                     sys.exit(f"no price for {key(r)}")
                 r["gas"] = p[key(r)]
                 r.pop("provisional", None)
                 n += 1
-        pool = [r["gas"] for r in s["pqz"] if r["op"] in (8, 9, 10, 11, 12, 14, 17)]
+        pool = [r["gas"] for r in s["pqz"] if r["op"] in (8, 9, 10, 11, 12, 14, 17, 20, 21, 22)]
         if pool and min(pool) != s["poolSelftestGas"]:
             sys.exit(f"poolSelftestGas {s['poolSelftestGas']} is not the smallest pool row {min(pool)}: to the owner")
     return json.dumps(j, indent=2) + end, n
 
 
 def install():
-    f = sorted(glob.glob(os.path.join(RUNS, f"*-tax-{SET}-prices.json")))
+    f = sorted(glob.glob(os.path.join(RUNS, f"*-{NAME}-{SET}-prices.json")))
     if not f:
         sys.exit("no prices file: `price` first")
     name = "engine-pqz.json" if SET == "n2304-kmax4096" else f"engine-pqz-provisional-{SET.split('-')[0]}.json"
@@ -395,7 +419,7 @@ def self_test():
     assert n, "no saved row parsed"
     # every step's control has a saved p50; the rows are the schedule's own
     want = want_rows()
-    assert len(set(want)) == len(want) and sum(r[0] == 16 for r in want) == 4
+    assert len(set(want)) == len(want) and sum(r[0] in map(int, ORDINARY.split(",")) for r in want) == ORDINARY_ROWS
     # install on the set's own file: only taxed rows change; a missing price refused
     for name in (
         {"engine-pqz.json", f"engine-pqz-provisional-{SET.split('-')[0]}.json"}
@@ -403,16 +427,14 @@ def self_test():
         else {f"engine-pqz-provisional-{SET.split('-')[0]}.json"}
     ):
         text = open(os.path.join(NM, "chain", name)).read()
-        rows = {key(r): r for s in json.loads(text)["schedules"] for r in s["pqz"] if r["op"] in (16, 17)}
+        rows = {key(r): r for s in json.loads(text)["schedules"] for r in s["pqz"] if priced(r)}
         assert {(o, i[2:10], n) for o, i, n in rows} <= set(want), name
         new, n = install_text(text, [dict(r, gas=9_000_001) for r in rows.values()])
         a, b = json.loads(text), json.loads(new)
         for x, y in zip(a["schedules"], b["schedules"]):
             for r, q in zip(x["pqz"], y["pqz"]):
                 assert q == (
-                    {**{k: v for k, v in r.items() if k != "provisional"}, "gas": 9_000_001}
-                    if r["op"] in (16, 17)
-                    else r
+                    {**{k: v for k, v in r.items() if k != "provisional"}, "gas": 9_000_001} if priced(r) else r
                 )
             assert {k: v for k, v in x.items() if k != "pqz"} == {k: v for k, v in y.items() if k != "pqz"}
         assert n >= 4
@@ -425,8 +447,12 @@ def self_test():
     return 0
 
 
-if __name__ == "__main__":
+def main(doc):
     cmds = {"run": run, "estimate": estimate, "dry": dry, "price": price, "install": install, "--self-test": self_test}
     if len(sys.argv) != 2 or sys.argv[1] not in cmds:
-        sys.exit(__doc__)
+        sys.exit(doc)
     sys.exit(cmds[sys.argv[1]]())
+
+
+if __name__ == "__main__":
+    main(__doc__)

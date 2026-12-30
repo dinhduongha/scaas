@@ -1,0 +1,8 @@
+# tools mutants at commit c15272301 (name | outcome | test)
+a-provisional-row-in-a-first-activation | killed | python3 -I pqz-core/nethermind/chain/patch-chainspec.py --check
+a-reset-of-any-chain | killed | python3 -I pqz-core/nethermind/chain/patch-chainspec.py --check
+a-provisional-row-added-on-any-chain | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+a-provisional-row-refused-on-the-testnet | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+an-opening-only-tag-priced | killed | python3 -I pqz-core/nethermind/chain/provisional-rows.py --check
+an-opening-only-tag-in-the-ceilings | killed | python3 -I test_pool_ceilings.py
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
