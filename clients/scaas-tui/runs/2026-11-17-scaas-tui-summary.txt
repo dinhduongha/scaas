@@ -2,7 +2,6 @@ tui-e2e | 08f1aaba4 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: s
 tui-e2e-vault | 08f1aaba4 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-deny | 9b172eef8 | 0 | -
 tui-min | 9b172eef8 | 0 | 142 passed, 0 failed, 0 ignored (21 binaries)
-tui-vault | 9b172eef8 | 0 | 192 passed, 0 failed, 0 ignored (22 binaries)
 tui-chat | 9b172eef8 | 0 | 211 passed, 0 failed, 0 ignored (25 binaries)
 tui-features | 9b172eef8 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 sdk-test | 9b172eef8 | 0 | 528 passed, 0 failed, 18 ignored (42 binaries)
@@ -15,3 +14,4 @@ mutants-check | d6e01f2c4 | 0 | -
 tui-clippy | d6e01f2c4 | 0 | -
 tui-test | d6e01f2c4 | 0 | 343 passed, 0 failed, 0 ignored (42 binaries)
 tui-b3-tokens | d6e01f2c4 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-vault | 18737313b | 0 | 195 passed, 0 failed, 0 ignored (22 binaries)

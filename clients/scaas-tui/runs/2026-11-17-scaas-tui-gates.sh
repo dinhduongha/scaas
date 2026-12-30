@@ -14,6 +14,9 @@ cd "$W" || exit 2
 R=clients/scaas-tui/runs
 SUMMARY=$R/2026-11-17-scaas-tui-summary.txt
 export PATH="$HOME/.foundry/bin:$PATH"
+# the machine's build settings: with debug info a test binary is 1.9 GB and its link needs more than capped's 3 GB
+export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}" CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
+export CARGO_PROFILE_DEV_CODEGEN_UNITS="${CARGO_PROFILE_DEV_CODEGEN_UNITS:-256}"
 C="--locked --offline ${J:--j2}"
 cap="$W/scripts/capped"
 # the SDK plan's `sdk-test` feature set (regression only)
