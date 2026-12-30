@@ -79,7 +79,7 @@ The common oracle is in `src/lib.rs`. A violation aborts, which libFuzzer report
 - **Arena bound (mode `pqzl-diff`; the Rust core has no arena).** The C core runs on the verify-only arena, as in a
   long-running node: `ARENA_SMALL` = 2 GiB since ops 18 and 19 (1 GiB from op 16, 512 MiB from P6-ANON S3, 144 MiB in the P6e campaigns below). A warm-up pass
   first builds the keys and tables of every form and every multi-recipient shape. The arena's high-water mark must
-  then stay ≤ `ARENA_SMALL` / 1.5, the margin the arena was sized with: 682 MiB = 715,827,882 B now, 341 MiB from P6-ANON S3,
+  then stay ≤ `ARENA_SMALL` / 1.5, the margin the arena was sized with: 1,365 MiB = 1,431,655,764 B now, 682 MiB from op 16, 341 MiB from P6-ANON S3,
   96 MiB in the P6e campaigns. The run prints the maximum seen, because the peak depends on the input (`STATUS.md` Open 2).
 
 ## Mode `pqzl-diff`
@@ -143,7 +143,7 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   target `offchain`'s. Honest inputs: the four of `<build>/tax_honest.bin` (`proof_pqzl_tax.json`), checked valid at init; seeds: one
   decodable statement per form, the eight honest inputs and `negative.json`'s `tax_rows`. `run.sh tax_op16 <seconds>`.
 - **Targets `aud2_op18` and `aud2_op19`** (the payments with the second auditor, spec 2026-12-27-second-auditor; UNAUDITED): as
-  `tax_op16`, with the op bytes 18 and 19. Honest inputs: `proof_pqzl_aud2.json`'s rows of `PQZL_AUD2_ID` with C's two disclosures,
+  `tax_op16`, with the op bytes 18 and 19. Honest inputs: `proof_pqzl_aud2.json`'s rows of `PQZL_AUD2_ID` with C's four disclosures,
   in `<build>/tax_honest.bin`; the split id's are the target `offchain`'s. Seeds: one decodable statement per form, those rows and
   `negative_aud2.json`'s. `run.sh aud2_op18 <seconds>`, `run.sh aud2_op19 <seconds>`.
 - **Target `pool_merkle`** (the Merkle hash plan's Task 7, PQP-0054 / PQP-0111; UNAUDITED): op 13

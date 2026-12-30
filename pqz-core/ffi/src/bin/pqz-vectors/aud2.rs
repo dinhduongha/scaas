@@ -246,6 +246,8 @@ fn negatives(bases: &[Base]) -> Vec<(String, usize, Vec<E>)> {
             "proof middle byte bit 3 flipped",
             vec![E::ProofFlip(pl / 2, 3)],
         );
+        // on every payment form this is the edit of a `v_c{j}` below too, under a second name: one input fewer than names;
+        // it goes at the next change of the file's rows (review O-5)
         add(
             "the last object's low bit flipped",
             vec![E::StmtFlip(n - 1, 0)],

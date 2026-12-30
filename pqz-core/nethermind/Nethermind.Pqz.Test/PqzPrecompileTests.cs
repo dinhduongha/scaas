@@ -80,7 +80,7 @@ public class PqzPrecompileTests
         PqzSchedule s = Schedule();
         List<CorpusRow> honest = Corpus.Rows.Where(r => r.Id == "pqzl_aud2" && r.Kind == "honest").ToList();
         List<CorpusRow> split = Corpus.Rows.Where(r => r.Id == "pqzl_aud2_split" && r.Kind == "split").ToList();
-        Assert.That(new[] { 18, 19, 5 }.Select(op => (honest.Count(r => r.Op == op), split.Count(r => r.Op == op))), Is.EqualTo(new[] { (8, 2), (4, 4), (2, 0) }), "the forms and the two disclosures");
+        Assert.That(new[] { 18, 19, 5 }.Select(op => (honest.Count(r => r.Op == op), split.Count(r => r.Op == op))), Is.EqualTo(new[] { (8, 2), (4, 4), (4, 0) }), "the forms and the four disclosures");
         Assert.That(honest.Select(r => Convert.ToHexStringLower(r.Input.AsSpan(37, 32))).Distinct(), Is.EqualTo(new[] { PqzSetIds.PqzlAud2Id }));
         List<JsonNode> rows = Corpus.ScheduleRows().Where(o => (string)o!["id"]! == "0x" + PqzSetIds.PqzlAud2Id).ToList()!;
         Assert.That(rows.Select(o => (int)o["op"]!).GroupBy(x => x).Select(g => (g.Key, g.Count())), Is.EquivalentTo(new[] { (5, 1), (18, 8), (19, 4) }), "one row per form, one for the disclosure");
