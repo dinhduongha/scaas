@@ -19,12 +19,13 @@ contract PqzPoolProofCarryTest is PqzPoolOffchainEoaTest {
     }
 
     /// Every entry lands with the proof or without it and keeps the same hash; one byte of a carried proof changed, or a verdict
-    /// that names no hash, is `PqzVerdictMismatch(4)`.
+    /// that names no hash, is `PqzVerdictMismatch(4)` (the former on a ragequit: `AuthRejected`).
     function test_proofHash_everyEntry() public override {
         for (uint8 e; e < 6; ++e) {
             bytes memory st = _st(e);
             IPqzToken.PqzSignedVerdict memory sv = _pool(L, st);
-            vm.expectRevert(_mismatch(4));
+            // the ragequit's holder signs the hash too, and that is asked first
+            vm.expectRevert(e == RAGEQUIT ? abi.encodeWithSelector(IPqzToken.AuthRejected.selector) : _mismatch(4));
             this.sendExt(e, OTHER_PROOF, sv);
             sv = _zeroHash(st);
             vm.expectRevert(_mismatch(4));

@@ -337,7 +337,8 @@ library PqzTaxLib {
     // ------------------------------------------------------------------ the authorization and the proof
 
     /// @dev The buyer's `PqzTaxAuth` under its own purpose, then the proof: `PQZ(16, statement ‖ proof)`, or on an `OFFCHAIN` token
-    ///      the verifier's verdict on this statement and proof under the tax id (PTX-0021).
+    ///      the verifier's verdict on this statement and proof under the tax id (PTX-0021); the proof's hash into the debit's
+    ///      record, as `PqzCore._check` (CTR-PQZ-0082).
     function _check(
         PqzCore.Op memory o,
         Form memory f,
@@ -347,12 +348,17 @@ library PqzTaxLib {
         IUARegistry.UASig calldata authSig,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) private {
-        bytes32 ph = keccak256(proof);
+        bool offchain = PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN;
+        bytes32 ph = offchain ? PqzCore.offchainProofHash(proof, pqzVerdict) : keccak256(proof);
         _signed(o, buf, taxClass, ph, authSig);
-        if (PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN) return _verdict(o, f, buf, ph, pqzVerdict);
-        uint256 len = o.stLen;
-        assembly ("memory-safe") { calldatacopy(add(add(buf, 37), len), proof.offset, proof.length) }
-        if (!PqzCore.verdict(PqzCore.$().pqz, buf)) revert IPqzToken.ProofRejected();
+        if (offchain) {
+            _verdict(o, f, buf, ph, pqzVerdict);
+        } else {
+            uint256 len = o.stLen;
+            assembly ("memory-safe") { calldatacopy(add(add(buf, 37), len), proof.offset, proof.length) }
+            if (!PqzCore.verdict(PqzCore.$().pqz, buf)) revert IPqzToken.ProofRejected();
+        }
+        PqzCore.$().debitRec[o.from][o.sendCounter].proofHash = ph;
     }
 
     function _verdict(

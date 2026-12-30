@@ -23,6 +23,7 @@ import {IMetaTx} from "../../metatx/IMetaTx.sol";
 import {
     PqzPoolAspRoot,
     PqzPoolDigest,
+    PqzPoolDigestLib,
     PqzPoolDelivery,
     PqzPoolDeliveryRecord,
     PqzPoolDepositRecord,
@@ -256,7 +257,8 @@ abstract contract PqzPoolLayer is PqzLayer {
     ) internal {
         _poolCommon(n.chainUid, n.token, n.validUntilBlock);
         address h = _poolHash(PqzPoolStore.layout().config.hashMatrix);
-        _poolVerify(PqzPoolStmtLib.OP_NOTE_IN, PqzPoolDepositLib.noteInStatement(n, h), proof, pqzVerdict);
+        PqzPoolStore.layout().deposits[n.depositNo].proofHash =
+            _poolVerify(PqzPoolStmtLib.OP_NOTE_IN, PqzPoolDepositLib.noteInStatement(n, h), proof, pqzVerdict);
         PqzPoolDepositLib.complete(n.depositNo, n.leaf, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, h);
         if (PqzPoolStore.layout().assocStep == 2) {
             PqzPoolExitLib.assocInsert(n.depositNo, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, h);
@@ -372,7 +374,9 @@ abstract contract PqzPoolLayer is PqzLayer {
         if (w.amount != 0 || link) _regReceiver(w.recipient);
         if (!link) _regFeeTo(w.feeRecipient, w.fee);
         PqzPoolDepositLib.requireDelivery(w.delivery);
-        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.withdraw(w), proof, pqzVerdict);
+        _keepSpendProof(
+            w.nullifier, _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.withdraw(w), proof, pqzVerdict)
+        );
         PqzPoolWithdrawLib.spend(
             w, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
@@ -407,7 +411,10 @@ abstract contract PqzPoolLayer is PqzLayer {
         _regReceiver(w.recipient);
         _regFeeTo(w.feeRecipient, w.fee);
         PqzPoolDepositLib.requireDelivery(w.delivery);
-        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW_HIDDEN, PqzPoolStmtLib.withdrawHidden(w, out), proof, pqzVerdict);
+        _keepSpendProof(
+            w.nullifier,
+            _poolVerify(PqzPoolStmtLib.OP_WITHDRAW_HIDDEN, PqzPoolStmtLib.withdrawHidden(w, out), proof, pqzVerdict)
+        );
         PqzPoolWithdrawLib.spendHidden(
             w, out, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
@@ -444,7 +451,9 @@ abstract contract PqzPoolLayer is PqzLayer {
         _regReceiver(w.recipient);
         if (!PqzPoolStore.layout().config.auditorLink) _regFeeTo(w.feeRecipient, w.fee);
         PqzPoolDepositLib.requireDelivery(w.delivery);
-        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.stepA(w), proof, pqzVerdict);
+        _keepSpendProof(
+            w.nullifier, _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.stepA(w), proof, pqzVerdict)
+        );
         PqzPoolWithdrawLib.spendStepA(
             w, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
@@ -472,7 +481,9 @@ abstract contract PqzPoolLayer is PqzLayer {
         _poolCommon(b.chainUid, b.token, b.validUntilBlock);
         (uint64 feeB, bytes32 to) = PqzPoolWithdrawLib.checkStepB(b, out);
         bool r = _deferred(to, true, b.feeRecipient, feeB);
-        _poolVerify(PqzPoolStmtLib.OP_NOTE_OUT, PqzPoolStmtLib.stepB(b, out), proof, pqzVerdict);
+        _keepStepAProof(
+            b.nullifier, _poolVerify(PqzPoolStmtLib.OP_NOTE_OUT, PqzPoolStmtLib.stepB(b, out), proof, pqzVerdict)
+        );
         PqzPoolWithdrawLib.spendStepB(b, out);
         _payFee(b.nullifier, b.feeRecipient, feeB, to, r);
     }
@@ -507,9 +518,8 @@ abstract contract PqzPoolLayer is PqzLayer {
         bool r = _refused(feeTo, fee);
         bool rL = _deferred(to, amount != 0 || r, o.feeRecipient, feeL);
         if (keccak256(abi.encode(link)) != o.linkHash) revert IPqzToken.BadPayload(0);
-        _poolVerify(PqzPoolStmtLib.OP_LINK, PqzPoolStmtLib.link(o, link), proof, pqzVerdict);
-        // PFS-0031: on an `OFFCHAIN` token the proof's hash, as `_poolVerify` checked
-        PqzPoolWithdrawLib.spendLink(o, link, pqzVerdict.pqzVerdict.proofHash);
+        bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_LINK, PqzPoolStmtLib.link(o, link), proof, pqzVerdict);
+        PqzPoolWithdrawLib.spendLink(o, link, ph);
         _fromPool(to, amount);
         _payFee(o.nullifier, feeTo, fee, to, r);
         _payFee(o.nullifier, o.feeRecipient, feeL, to, rL);
@@ -543,15 +553,15 @@ abstract contract PqzPoolLayer is PqzLayer {
     ) internal {
         _poolCommon(r.chainUid, r.token, r.validUntilBlock);
         PqzCore.Env memory e = _envOf(0);
-        bytes32 digest = PqzPoolExitLib.check(r, out, e.domainSeparator, keccak256(proof));
+        bool offchain = PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN;
+        bytes32 ph = offchain ? PqzCore.offchainProofHash(proof, pqzVerdict) : keccak256(proof);
+        bytes32 digest = PqzPoolExitLib.check(r, out, e.domainSeparator, ph);
         if (r.payout == 2) _regReceiver(r.depositor);
         _poolAuth(e.registry, r.depositor, digest, poolAuth);
-        _poolVerify(
-            PqzPoolStmtLib.OP_RAGEQUIT,
-            PqzPoolStmtLib.ragequit(r, out, _poolHash(PqzPoolStore.layout().config.hashMatrix)),
-            proof,
-            pqzVerdict
-        );
+        bytes memory st = PqzPoolStmtLib.ragequit(r, out, _poolHash(PqzPoolStore.layout().config.hashMatrix));
+        if (offchain) _poolVerdict(PqzPoolStmtLib.OP_RAGEQUIT, st, ph, pqzVerdict);
+        else _poolPrecompile(PqzPoolStmtLib.OP_RAGEQUIT, st, proof);
+        _keepSpendProof(r.nullifier, ph);
         PqzPoolExitLib.exit(r, out);
         if (r.payout == 1) _fromPool(r.depositor, r.amount);
     }
@@ -680,21 +690,51 @@ abstract contract PqzPoolLayer is PqzLayer {
     ///         `pqzVerdict`: the word 1 accepts, any other word is `ProofRejected()`, a failed call or an answer that is no
     ///         word `UAVerifyGas` (op 1's rule, `PqzCore.verdict`). An `OFFCHAIN` token never calls it: the verdict of its
     ///         verifier over the statement's and the proof's hashes, field 2 compared with `_poolPsidOf(op)` (PQP-0061).
+    ///         Returns the proof's hash, which every landing keeps in its record (CTR-PQZ-0082).
     function _poolVerify(
         uint8 op,
         bytes memory statement,
         bytes calldata proof,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
-    ) internal {
-        PqzCore.PqzStorage storage s = PqzCore.$();
-        if (s.pqzVerifyMode == PqzCore.OFFCHAIN) {
-            PqzCore.Env memory e = _envOf(0);
-            PqzPoolStmtLib.requireVerdict(
-                keccak256(statement), keccak256(proof), pqzVerdict, _poolPsidOf(op), e.registry, e.domainSeparator
-            );
-            return;
+    ) internal returns (bytes32 ph) {
+        if (PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN) {
+            ph = PqzCore.offchainProofHash(proof, pqzVerdict);
+            _poolVerdict(op, statement, ph, pqzVerdict);
+        } else {
+            bytes memory buf = _poolPrecompile(op, statement, proof);
+            assembly ("memory-safe") {
+                ph := keccak256(add(add(buf, 37), mload(statement)), proof.length) // the proof where the precompile read it
+            }
         }
-        bytes memory buf = bytes.concat(bytes1(op), bytes4(uint32(statement.length)), statement, proof);
-        if (!PqzCore.verdict(s.pqz, buf)) revert IPqzToken.ProofRejected();
+    }
+
+    /// @dev `_poolVerify`'s `OFFCHAIN` half over the proof's hash.
+    function _poolVerdict(uint8 op, bytes memory statement, bytes32 ph, IPqzToken.PqzSignedVerdict calldata pqzVerdict)
+        private
+    {
+        PqzCore.Env memory e = _envOf(0);
+        PqzPoolStmtLib.requireVerdict(
+            keccak256(statement), ph, pqzVerdict, _poolPsidOf(op), e.registry, e.domainSeparator
+        );
+    }
+
+    /// @dev `_poolVerify`'s `PRECOMPILE` half; the input it built.
+    function _poolPrecompile(uint8 op, bytes memory statement, bytes calldata proof)
+        private
+        view
+        returns (bytes memory buf)
+    {
+        buf = bytes.concat(bytes1(op), bytes4(uint32(statement.length)), statement, proof);
+        if (!PqzCore.verdict(PqzCore.$().pqz, buf)) revert IPqzToken.ProofRejected();
+    }
+
+    /// @dev CTR-PQZ-0082: a spend's proof hash into its nullifier record.
+    function _keepSpendProof(PqzPoolDigest calldata nf, bytes32 ph) private {
+        PqzPoolStore.layout().spends[PqzPoolDigestLib.nfKey(nf)].proofHash = ph;
+    }
+
+    /// @dev CTR-PQZ-0082: step B's or the taxed payment's, into the step A record it consumes; step A's own stays in the spend's.
+    function _keepStepAProof(PqzPoolDigest calldata nf, bytes32 ph) internal {
+        PqzPoolStore.layout().stepA[PqzPoolDigestLib.nfKey(nf)].proofHash = ph;
     }
 }
