@@ -864,14 +864,15 @@ pub(super) fn every_shape(dear: &[u16]) -> crate::GasRows {
     let row = row.unwrap().clone();
     g.base.retain(|b| b.kind != "pqz");
     let mut seen = BTreeSet::new();
-    for n in 0..48u8 {
+    for n in 0..96u8 {
         let on = |i: u8| n >> i & 1 == 1;
         let m = Modes {
             association: on(0),
             creator: on(1),
             link: on(2),
             audited: on(3),
-            assoc_step: n >> 4,
+            assoc_step: n % 48 >> 4,
+            offchain: n >= 48,
             ..Modes::default()
         };
         let sent = |d| {
@@ -1663,13 +1664,29 @@ impl SecureStore for Failing {
 
 /// A request of a hidden payout, the vector's with a key the lattice encryption takes in place of its filler.
 pub(super) fn payout_request() -> String {
+    payout_request_to(None)
+}
+/// [`payout_request`], and with `own` to that UA on an `OFFCHAIN` token of its own key.
+pub(super) fn payout_request_to(own: Option<W>) -> String {
     use super::fixture::{row, vectors, SET};
     let hex = |b: &[u8]| Value::from(hex::encode_prefixed(b));
     let all = vectors(&format!("pqz-pool/{SET}/requests.json"));
-    let mut q = row(&all["requests"], "genuine/registry")["fields"].clone();
+    let name = match own {
+        Some(_) => "genuine/offchain-no-opening",
+        None => "genuine/registry",
+    };
+    let mut q = row(&all["requests"], name)["fields"].clone();
     q["token"] = low(TOKEN).into();
     q["chainUid"] = hex(&token().chain_uid);
-    let pk = wallet(PAYEE).pqz_key(0, 0).unwrap().pk();
+    let (of, t) = (wallet(PAYEE), token());
+    let pk = match own {
+        Some(ua) => {
+            q["recipient"] = hex(&ua);
+            let k = of.pqz_token_key_without_opening(0, 0, &t.chain_uid, &t.token, 1);
+            k.unwrap().pk()
+        }
+        None => of.pqz_key(0, 0).unwrap().pk(),
+    };
     let hash = scaas_ua::key_hash_of(0x0142, &pk).unwrap().unwrap();
     q["bundle"]["pqzKey"] = hex(&pk);
     q["bundle"]["pqzKeyHash"] = hex(&hash);

@@ -38,8 +38,6 @@ pub(crate) enum By {
 
 /// The party that signs the request of a payout to `recipient` and how: `own`, an account of the caller's that is its `relayer`; else the
 /// recipient, by the key of `r` where that is its UA. Never the note's owner as such (VS-0003).
-// its first callers: the spends' own calls (the landing plan's Tasks 8, 9 and 11)
-#[cfg_attr(not(test), expect(dead_code))]
 pub(super) fn party(
     own: bool,
     relayer: &[u8; 20],

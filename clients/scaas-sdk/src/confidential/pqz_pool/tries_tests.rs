@@ -2,6 +2,7 @@
 //! PQZ anonymity L4 Task 31 over the scripted pool and fake gateways: an operation over its attempts, each proved for one relayer
 //! and posted to its gateway alone, and told by the pool's records. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::super::handoff::tests::VERIFIER;
 use super::super::ops::{Class, Ends};
 use super::super::owed::{PqzAnonOwed, PqzAnonOwedBy};
 use super::super::scan::PqzAnonNoteId;
@@ -13,6 +14,7 @@ use super::super::world::*;
 use super::*;
 use crate::confidential::receive::AnonPayee;
 use crate::events::InFlight;
+use crate::op::tests::committed::{configure, Shelf};
 use crate::op::{KeyRef, SubmitPath};
 use scaas_rpc::Policy;
 use scaas_ua::facade::pqz_pool::PqzPoolSpendWords;
@@ -20,6 +22,7 @@ use serde_json::{json, Value};
 use std::sync::atomic::Ordering::SeqCst;
 use std::time::Duration;
 
+const KIND: u16 = 0x0131;
 const LANE: [u8; 20] = [0xaa; 20];
 const TREASURY: [u8; 20] = [0xfe; 20];
 /// The note, the payout.
@@ -966,4 +969,177 @@ async fn a_first_spend_above_the_cap_is_refused_before_the_pages() {
         o.nothing(r, "GasAboveTxCap", &before, "the next attempt")
             .await;
     }
+}
+
+/// Who asks the verdict of a spend's transaction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Asks {
+    /// the caller's own account, which sends it
+    Own,
+    /// the recipient, a UA of the wallet
+    Recipient,
+    /// a recipient elsewhere
+    Handed,
+}
+
+/// [`Ops`] on an `OFFCHAIN` token of its own key over one gateway, its wallet's UA signing by `key`, its verifier reached by a store
+/// alone.
+struct Asked {
+    o: Ops,
+    shelf: Arc<Shelf>,
+    key: KeyRef,
+}
+
+impl Asked {
+    async fn new() -> Asked {
+        let (mut w, key) = World::signing(false, KIND).await;
+        w.sim.public(V);
+        w.land();
+        w.offchain(VERIFIER);
+        let g = fake();
+        let urls = vec![serve(g.clone()).await];
+        w.over_at(&urls, every_shape(&[])).await;
+        let shelf = Shelf::over(w.store.clone(), Some(token().pool_psid));
+        configure(&w.sdk, &shelf);
+        let note = named(one(&w.scan().await));
+        let at = vec![g];
+        let o = Ops { w, at, urls, note };
+        Asked { o, shelf, key }
+    }
+    fn payer(&self) -> KeyRef {
+        native(&self.o.w.r.seed, 0)
+    }
+    /// The withdraw that `who` asks for, `hidden` or not, and how it is sent.
+    fn withdraw(&self, who: Asks, hidden: bool) -> (PqzAnonWithdraw, SubmitPath) {
+        let o = &self.o;
+        match hidden {
+            true => o.takes_two(0, 2, 0),
+            false => o.takes(0, 2),
+        }
+        let fee_b = hidden.then(|| "0".to_owned());
+        let (mut by, mut path) = (o.by(0, 2), SubmitPath::Gateway);
+        if let PqzAnonCarrier::Relayer { relayer } = &mut by {
+            relayer.fee_b = fee_b.clone();
+        }
+        if who == Asks::Own {
+            by = PqzAnonCarrier::Own {
+                account: own_account(&o.w.sdk, &o.w.r.seed).0.unwrap(),
+                linked: true,
+                fee_b,
+                fee_l: None,
+            };
+            path = SubmitPath::SelfRelay {
+                payer: self.payer(),
+            };
+        }
+        let mut r = o.ask(by);
+        let to = match who {
+            Asks::Recipient => crate::text::unhex(&o.w.r.ua).unwrap().try_into().unwrap(),
+            _ => OTHER,
+        };
+        r.scan.signer = (who == Asks::Recipient).then(|| self.key.clone());
+        r.payout = match hidden {
+            true => PqzAnonPayout::Hidden {
+                request: payout_request_to(Some(to)),
+            },
+            false => PqzAnonPayout::Public {
+                recipient: hex(&to),
+            },
+        };
+        (r, path)
+    }
+    async fn submit(&self, p: &Arc<Prepared>, path: SubmitPath) -> String {
+        let op = self.o.w.sdk.op();
+        let q = op.quote(p.clone(), path).await.unwrap();
+        op.submit(p.clone(), q).await.unwrap()
+    }
+    fn sent(&self) -> usize {
+        self.o.posts()[0] + self.o.w.node.c.lock().unwrap().sent.len()
+    }
+    async fn why(&self, op: &str) -> Option<String> {
+        let o = self.o.w.sdk.op();
+        o.refusal(op.to_owned()).await.unwrap()
+    }
+    /// `op`, asked by `who` once it was submitted, waits with nothing sent; answered, it leaves with that verdict.
+    async fn lands(&self, op: &str, (entry, who): (&str, Asks), what: &str) {
+        let put = self.shelf.put.lock().unwrap().clone();
+        assert_eq!(self.sent(), 0, "{what}: sent without a verdict");
+        if who == Asks::Handed {
+            assert!(put.is_empty(), "{what}");
+            assert_eq!(
+                self.why(op).await.as_deref(),
+                Some("RequestAuthDue"),
+                "{what}"
+            );
+            let c = self.o.w.sdk.confidential();
+            let h = c.pqz_anon_payout_handoff(op.to_owned()).await.unwrap();
+            assert_eq!(h.entry, entry, "{what}");
+            return;
+        }
+        assert_eq!(put.len(), 1, "{what}: {:?}", self.why(op).await);
+        let r = &put[0].0["request"];
+        let account = own_account(&self.o.w.sdk, &self.o.w.r.seed).0.unwrap();
+        let subject = match who {
+            Asks::Own => format!("0x{:0>64}", account[2..].to_ascii_lowercase()),
+            _ => self.o.w.r.ua.clone(),
+        };
+        assert_eq!(
+            (&r["subject"], &r["op"]["entry"]),
+            (&json!(subject), &json!(entry)),
+            "{what}"
+        );
+        self.shelf.answers.store(true, SeqCst);
+        assert_eq!(self.o.w.sdk.op().resume().await.unwrap(), 1, "{what}");
+        for _ in 0..200 {
+            if self.sent() > 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(self.sent(), 1, "{what}: {:?}", self.why(op).await);
+        let row = state::row(&self.o.w.sdk, op).await.unwrap();
+        let args = &row.op_json["args"];
+        assert_eq!(args["proof"], r["proof"], "{what}");
+        let v = &args["pqzVerdict"]["pqzVerdict"];
+        assert_eq!(v["validUntil"], r["verdictValidUntil"], "{what}");
+        assert_eq!(self.o.w.sdk.proofs.load(SeqCst), 1, "{what}");
+    }
+}
+
+/// VS-0003, PQP-0143 points 1 and 4: a first spend on an `OFFCHAIN` token, public or its step A, asks its verdict once it is submitted, by
+/// the account that sends it or by the payout's recipient; a recipient elsewhere is waited for. Nothing leaves without the verdict.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offchain_first_spend_is_asked_by_its_party() {
+    for hidden in [false, true] {
+        for who in [Asks::Own, Asks::Recipient, Asks::Handed] {
+            let what = format!("{who:?}, hidden {hidden}");
+            let a = Asked::new().await;
+            let (r, path) = a.withdraw(who, hidden);
+            let p = a.o.prepare(r).await;
+            let p = p.unwrap_or_else(|e| panic!("{what}: {}", e.code()));
+            assert_eq!(
+                shown(&p, "commitment").as_deref(),
+                Some("at-request"),
+                "{what}"
+            );
+            let op = a.submit(&p, path).await;
+            let entry = match hidden {
+                true => "mtxPoolWithdrawStepA",
+                false => "mtxPoolWithdraw",
+            };
+            a.lands(&op, (entry, who), &what).await;
+        }
+    }
+}
+
+/// The merged form is a `PRECOMPILE` token's alone: a node that gives it for an `OFFCHAIN` one gets no proof.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_merged_spend_is_built_for_an_offchain_token() {
+    let mut a = Asked::new().await;
+    let (r, _) = a.withdraw(Asks::Own, true);
+    a.o.w.one_step();
+    let before = a.o.now().await;
+    let lie = code::<()>(Err(super::super::pages::node_fault()));
+    a.o.nothing(a.o.prepare(r).await, lie, &before, "merged")
+        .await;
 }
