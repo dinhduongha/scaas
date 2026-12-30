@@ -122,6 +122,11 @@ interface IFactoryToken {
         /// `offchain-token`). Any other combination: `PqzVerifyConfigInvalid`.
         bool pqzOwnKey;
         bool pqzOpening;
+        /// `*_PQZ` kinds in `OFFCHAIN` mode only (CTR-PQZ-0082; every other kind and `PRECOMPILE` require 0), immutable: 0 `PROOF` (the
+        /// default): every proof-carrying transaction carries the proof; 1 `HASH`: each may carry it or leave `proof` empty, and the
+        /// verdict's `proofHash` then names it. The proof's hash is in state either way (CTR-PQZ-0083).
+        /// Any other value `PqzProofCarryInvalid`; `HASH` with `proofStore` `LOG` `ProofStoreNeedsProof`.
+        uint8 pqzProofCarry;
         /// The two anonymity designs' pool fields (PQP-0001, ZAP-0001; review X-4: `pqzPool` then `zetherPool`), each read by its
         /// own design's kinds only; the other design's must be empty (`ConfigFieldForOtherKind(4)`). On this release neither
         /// pool is built: a kind's own field in `DEFAULT` or `OFF` resolves to off, `CUSTOM` is `ConfigFieldForOtherKind(4)`.

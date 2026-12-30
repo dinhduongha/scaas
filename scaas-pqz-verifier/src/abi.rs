@@ -738,7 +738,9 @@ pub fn tax_statement_call(
 
 /// The errors the token's and the registry's interfaces declare (`IPqzToken`, `IPqzTaxedPayment`, `IUARegistry`, `UAKinds`), the
 /// pool's, and the language's own two. `UAVerifyGas` is not one of them: it speaks of the call's gas, never of a word of the call; nor are
-/// the pool's three that speak of a hash the node did not answer, a length and a relation its own code fixes.
+/// the pool's three that speak of a hash the node did not answer, a length and a relation its own code fixes, and the three of how a
+/// token takes a proof (CTR-PQZ-0082): `PqzProofCarryInvalid` and `ProofStoreNeedsProof` of a creation or `setProofStore`,
+/// `PqzProofMissing` of a landing, none of which the service calls.
 pub const ERRORS: &str = "Error(string) Panic(uint256) \
     BadInit() PublicWrapNeedsPool() PublicWrapNeedsKeyKind(uint16) PublicWrapNeedsPqzl() \
     UnderlyingConfidential(address) PublishEnvVerifierNoPrecompile() PublishPrecompileUnread() \

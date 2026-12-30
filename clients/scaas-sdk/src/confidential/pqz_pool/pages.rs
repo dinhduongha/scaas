@@ -64,16 +64,17 @@ pub(crate) mod abi {
         struct PqzPoolDepositRecord {
             bytes32 depositor; bytes32 entryRef; PqzPoolDigest commitment; bytes16 salt; uint64 sendCounter; uint64 keyVersion;
             uint64 denomination; uint32 leafIndex; uint8 source; uint8 status; bool excluded;
-            bytes32 excludeRef;
+            bytes32 excludeRef; bytes32 proofHash;
         }
         #[derive(Debug, Default, PartialEq, Eq)]
         struct PqzPoolNullifierRecord {
             address outBlob; uint32 auditorEpoch; uint64 w; bytes16 salt; uint64 fee; uint32 changeIndex; uint8 kind;
-            uint64[2] vMemo; bytes32 recipient; bytes32 feeRecipient;
+            uint64[2] vMemo; bytes32 recipient; bytes32 feeRecipient; bytes32 proofHash;
         }
         #[derive(Debug, Default, PartialEq, Eq)]
         struct PqzPoolStepARecord {
             PqzPoolDigest cw; bytes32 recipient; bytes8 wMemo; uint64 feeB; uint32 auditorEpoch; bool consumed;
+            bytes32 proofHash;
         }
         #[derive(Debug, Default, PartialEq, Eq)]
         struct PqzPoolLinkRecord {

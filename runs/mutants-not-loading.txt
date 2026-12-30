@@ -262,8 +262,6 @@ runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-assoc | finished round
 runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-link | finished round, moved before 2026-12-27
 runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-matrix | finished round, moved before 2026-12-27
 runs/2026-12-05-pqz-pool-l2-mutants.py | 7 | form-ignores-offchain | finished round, moved before 2026-12-27
-runs/2026-12-05-pqz-pool-l2-mutants.py | 9 | verdict-id-is-pqzl | finished round, moved before 2026-12-27
-runs/2026-12-05-pqz-pool-l2-mutants.py | 9 | verdict-skips-proof-hash | finished round, moved before 2026-12-27
 runs/2026-12-05-pqz-pool-l2-mutants.py | U3 | dp-one-flag | finished round, moved before 2026-12-27
 runs/2026-12-05-pqz-pool-l2-mutants.py | U4 | sd-0142-first | finished round, moved before 2026-12-27
 runs/2026-12-05-pqz-pool-l2-mutants.py | review1 | n3-pqzpop-row-pin-lowered | finished round, moved before 2026-12-27

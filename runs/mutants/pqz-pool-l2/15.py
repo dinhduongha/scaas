@@ -22,7 +22,7 @@ CONSUMED = "        r.consumed = true;\n"
 A_FEES = "        _feeAmounts(w.fee, w.feeB, w.feeL);\n"
 B_FEE = "        _payFee(b.nullifier, b.feeRecipient, feeB, to, r);\n"
 A_DELIVERY = "        PqzPoolDepositLib.requireDelivery(w.delivery);\n"
-A_VERIFY = "        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.stepA(w), proof, pqzVerdict);\n"
+A_VERIFY = "        _keepSpendProof(\n            w.nullifier, _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.stepA(w), proof, pqzVerdict)\n        );\n"
 B_OUT = "        s = bytes.concat(s, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));\n"
 C1 = "    /// `C1`'s words (PQP-0008, PQP-0033)"
 # the expansion without the length and the canonical checks

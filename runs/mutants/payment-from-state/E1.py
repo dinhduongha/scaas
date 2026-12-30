@@ -8,21 +8,11 @@ PQZ_STATE = f"{EVM}/src/pqz/PqzStateLib.sol"
 HASH = "test/pqz/pool/PoolLinkProofHash.t.sol"
 
 TASKS["E1"] = [
-    (
-        "the-hash-on-a-precompile-token",
-        [
-            (
-                POOL_WITHDRAW,
-                "if (c.pqzVerifyMode == PqzCore.OFFCHAIN) (r.proofHash,",
-                "(r.proofHash,",
-            )
-        ],
-        forge("test/pqz/pool/PqzPoolLink.t.sol", "test_statement_rows"),
-        "nothing on PRECOMPILE",
-    ),
+    # "the-hash-on-a-precompile-token" is withdrawn: every token keeps the hash (CTR-PQZ-0083; the link rows of
+    # runs/2026-12-30-pqz-proof-hash-mutants.py)
     (
         "the-statements-hash",
-        [(POOL_LAYER, "pqzVerdict.pqzVerdict.proofHash", "pqzVerdict.pqzVerdict.statementHash")],
+        [(POOL_LAYER, "PqzPoolWithdrawLib.spendLink(o, link, ph);", "PqzPoolWithdrawLib.spendLink(o, link, pqzVerdict.pqzVerdict.statementHash);")],
         forge(HASH, "test_link_keepsProofHash_noOtherOpDoes"),
         "the record keeps the proof's hash",
     ),

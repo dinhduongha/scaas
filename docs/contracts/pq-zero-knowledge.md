@@ -2723,7 +2723,8 @@ unreachable unless accounting is broken), `RollOverRange`, `CapReached`, `RollTo
 `InlineMismatch`, `RefreshRequired`, `PlainOverdraw`, `CiphertextOffState`. Group 3f: `PqzVerifyModeInvalid`,
 `PqzVerifyConfigInvalid`, `PqzVerifierUnregistered`, `PqzVerifierKind`, `PqzVerifierFixed`, `PqzVerifierSame`,
 `PqzVerifierChanged`, `PqzVerifierRevoked`, `PqzVerifierNotReady`, `PqzVerifierPending`, `PqzVerdictRequired`,
-`PqzVerdictRejected`, `PqzVerdictMismatch` ([§9.5](#pqz-verifier-mode)). Round 3t ([CTR-PQZ-0036](#CTR-PQZ-0036)):
+`PqzVerdictRejected`, `PqzVerdictMismatch` ([§9.5](#pqz-verifier-mode)). [CTR-PQZ-0082](../decisions/CTR-PQZ-0082.md):
+`PqzProofMissing`, `PqzProofCarryInvalid(carry)`, `ProofStoreNeedsProof`. Round 3t ([CTR-PQZ-0036](#CTR-PQZ-0036)):
 `VerifierFeeAboveMax(fee, max)`, `VerifierFeePending(pending)`, `VerifierFeeSame()`, `VerifierFeeNotReady(eta)`; the entry
 `setVerifierFee(uint64, bytes32 chainUid_)` (kinds 4, 5, 12, 13: module Q on 4, 12, S on 5, 13; the word [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)), the events `VerifierFeeProposed(current, next,
 eta)`, `VerifierFeeSet(previous, next)`, and `pqzVerifyConfig()`'s four appended fields `verifierFee`, `verifierFeeMax`,
@@ -2818,7 +2819,7 @@ bound it. The form of the PQZ holder's debit bound ([CTR-UA-0016](accounts.md#CT
 | `W` | the verdict's signature check at its worst: a single key's `verifyCap(kind)` on this chain; a native id the registry's native cap; an `msig` the sum of its members' caps over the dearest minimal authorizing set, as the registry's `msig` bound counts it; a key, member or `msig` that **another generation of the registry line holds** (`holderOf`) its holder's own worst there, + `⌊w / 63⌋` + 5,000 and 13,100 a generation walked, and, where this generation carries the kind verify-only, + its cap here + 60,000 (the holder is then the fallback), as the registry's `_slotCap` counts them: `verifyCap` answers for this generation only, `kindOf` for the line; an `msig` also + 6,000 for every slot of its structure, enabled or not (`MSIG_SLOT_GAS`: the shape read each verdict repeats, which the registry's bound does not know; re-review R2-1, [decisions](../decisions/CTR-PQZ-0028.md#verifier-msig-slots)) |
 | `⌊W / 63⌋ + 5,000` | the hold of the call into the registry |
 | `A` | the verdict signature's calldata bytes, as CTR-UA-0016 counts a signature (an `msig`: the largest `MemberSig[]` a quorum signs); 21 a byte on line 1: 16 of calldata and 5 (`SIG_EXEC_GAS`) for the signature's copies through the token, the clone and the registry (re-review R2-1) |
-| `REST`, `REST_FLOOR` | per parameter set, generated (never hand-edited; `PQZ_VERIFIER_REST_GAS`, `PQZ_VERIFIER_REST_FLOOR_GAS`): over the full transactions a relayer sends (`mtxExecute` with a classical envelope signer for the debits, a direct call for the proof-authorized pool entries) of every verdict-carrying entry of an `OFFCHAIN` token at that set, each at its smallest form and in its dearest state variant, with a native EOA verifier and the holder's check at `PQZ_DEBIT_MIN_GAS`'s figure: `REST` = its measured part (`PQZ_VERIFIER_REST_MEASURED_GAS`: the largest standard term, 15,000 intrinsic + calldata 4 / 16 + execution, rounded up to 1,000) + `PQZ_VERIFIER_RETENTION_GAS` 327,000 (the 63/64 retention a chain's nested frames add, measured on a chain copy) + `PQZ_VERIFIER_REST_MARGIN_GAS` 50,000; `REST_FLOOR` the largest floor term (15,000 intrinsic + 64 a calldata byte), rounded up to 1,000 with nothing added; the intrinsic once in each. `REST` / `REST_FLOOR`: 9,864,000 / 14,108,000 (`n2048-kmax1024`), 10,078,000 / 14,897,000 (`n2304-kmax4096`), 10,740,000 / 16,275,000 (`n2560-kmax16384`), 5,042,000 / 8,195,000 (`n2816-kmax65536`); the parts and the chain measurement: [the decision's Change](../decisions/CTR-PQZ-0028.md#verifier-rest-parts); the variants, the states, the release build's faces and the limits left outside: [its Change of 2026-12-19](../decisions/CTR-PQZ-0028.md#verifier-rest-figures) |
+| `REST`, `REST_FLOOR` | per parameter set, generated (never hand-edited; `PQZ_VERIFIER_REST_GAS`, `PQZ_VERIFIER_REST_FLOOR_GAS`): over the full transactions a relayer sends (`mtxExecute` with a classical envelope signer for the debits, a direct call for the proof-authorized pool entries) of every verdict-carrying entry of an `OFFCHAIN` token at that set, each at its smallest form and in its dearest state variant, with a native EOA verifier and the holder's check at `PQZ_DEBIT_MIN_GAS`'s figure: `REST` = its measured part (`PQZ_VERIFIER_REST_MEASURED_GAS`: the largest standard term, 15,000 intrinsic + calldata 4 / 16 + execution, rounded up to 1,000) + `PQZ_VERIFIER_RETENTION_GAS` 327,000 (the 63/64 retention a chain's nested frames add, measured on a chain copy) + `PQZ_VERIFIER_REST_MARGIN_GAS` 50,000; `REST_FLOOR` the largest floor term (15,000 intrinsic + 64 a calldata byte), rounded up to 1,000 with nothing added; the intrinsic once in each. `REST` / `REST_FLOOR`: 9,876,000 / 14,108,000 (`n2048-kmax1024`), 10,091,000 / 14,897,000 (`n2304-kmax4096`), 10,752,000 / 16,275,000 (`n2560-kmax16384`), 5,055,000 / 8,195,000 (`n2816-kmax65536`); the parts and the chain measurement: [the decision's Change](../decisions/CTR-PQZ-0028.md#verifier-rest-parts); the variants, the states, the release build's faces and the limits left outside: [its Change of 2026-12-19](../decisions/CTR-PQZ-0028.md#verifier-rest-figures) |
 
 The read that is not strict (every `OFFCHAIN` check) applies no kind list and no bound. At the measured figures every listed
 single key at its cap passes at every set but cached `mldsa87` at the three sets with a pool and, at `n2560-kmax16384`,
@@ -3095,11 +3096,16 @@ call, a log, the holder, a cosigner, a verifier's store) finds it by that word, 
 | a pool link | the `Link` record's `proofHash`, built for `OFFCHAIN` tokens ([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)), now written on every token; the verifier's epoch beside it stays `OFFCHAIN` only | `poolLink(nf)` |
 
 
-- **A reader that holds no nullifier.** A pool payout's payee, the auditor and a second auditor hold the entry's `ref` and its
-  blob, never `nf`: `ref` is a hash over `nf`, and the views above are keyed by `nf`. They reach the word by the spend pages:
-  `poolSpends(from, count)` returns, per spend, its key (`keccak256(abi.encode(nf))`) with the `Spend`, `StepA` and `Link`
-  records under it, the grown fields included, and the reader takes the row whose `Spend.outBlob` is its entry's blob. That is
-  a walk over the pages, not a lookup: no state maps a `ref` or a blob to its spend.
+- **A reader that starts from a payout's blob.** A pool payout's payee, the auditor and a second auditor hold the entry's
+  blob, and the blob ends with its nullifier: the origin of kind 2 directly before the count byte
+  ([PFS-0003](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0003); every payout blob has it, since a payout
+  always names at least one key version). The reader takes `nf` from that tail and calls `poolNullifier(nf)`,
+  `poolStepA(nf)` and `poolLink(nf)` directly: one read each, no walk. The nullifier, the blob and the records are all
+  public, so the read tells nobody anything new. The spend pages (`poolSpends(from, count)`: per spend its key
+  `keccak256(abi.encode(nf))` with the `Spend`, `StepA` and `Link` records, the grown fields included) are for a reader
+  that holds no blob yet, an auditor going through every spend; none of this rule's readers needs them to reach the word.
+  Test: from the blob's bytes alone, each of the three views returns the landing's word, for a hidden withdraw, a step B and
+  op 17, main and fee blob.
 - **The views' structs gain the field.** `poolDeposits` and `poolSpends` return arrays of the grown records, so their readers
   change in the same release. No record has two writers of its field: a public deposit and an exclusion carry no proof.
 - **The debit record** keeps its two built words and `w0`'s `proofStore` field its two values; the third word is always

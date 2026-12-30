@@ -229,7 +229,8 @@ contract PqzPoolStandInGasTest is Test, PqzPoolPrecompileKit {
 ///         calldata; `GasMeter` where the floor binds), `<key>_state` its EIP-8037 state gas, `<key>` their sum,
 ///         `<key>_calldata` and `<key>_calldataGas` the call's bytes and their standard gas. Pinned in
 ///         `test/vectors/pqz-pool-gas/<set>.json` (`POOL_GAS_WRITE=true` writes) and, at the design set, in the SDK's
-///         `test/vectors/sdk_gas/PqzToken.json` (`sgPinKey`). UNAUDITED.
+///         `test/vectors/sdk_gas/PqzToken.json` (`sgPinKey`). CTR-PQZ-0083's landing code moved the public deposit by +13 and
+///         +51 and the ASP root by +61 regular, state unmoved: read as module O's code layout, no control build. UNAUDITED.
 abstract contract PqzPoolGasBase is PqzPoolLinkBase, PqzPoolPins {
     uint256 internal constant VKEY = 0xA77E57;
     /// the holder's and the depositor's ML-DSA-65 at the precompile's figure (`PQZ_DEBIT_MIN_GAS`'s, controller call

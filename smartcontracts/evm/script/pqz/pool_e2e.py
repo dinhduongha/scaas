@@ -210,7 +210,7 @@ def create_pool(
     denominations, maxFee). PRECOMPILE verifying (or `off`: OFFCHAIN, the deployer EOA its verifier UA, its own key:
     class offchain-token, as the forge fixture's `_make`), proofStore NONE, no fee."""
     conf = [aud.ua if amode else b"", E.SCALE, MAX_SHIELDED, E.FEE, 0, amode, E.MIN_DECOY]
-    conf += [1, E.pad(sd.addr), 0, 0, 0, 0, 1, 0] if off else [0] * 8
+    conf += [1, E.pad(sd.addr), 0, 0, 0, 0, 1, 0, 0] if off else [0] * 9
     p = [
         pool["mode"],
         pool["hashMatrix"],

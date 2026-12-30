@@ -30,8 +30,8 @@ MUTANTS = [
         "offchain-ragequit-no-verdict-needed",
         (
             LAYER,
-            "        _poolVerify(\n            PqzPoolStmtLib.OP_RAGEQUIT,",
-            "        " + OFF + "_poolVerify(\n            PqzPoolStmtLib.OP_RAGEQUIT,",
+            "        if (offchain) _poolVerdict(PqzPoolStmtLib.OP_RAGEQUIT, st, ph, pqzVerdict);\n        else ",
+            "        if (!offchain) ",
         ),
         T_OFF,
         "test_ragequit_needsVerdict",
@@ -40,8 +40,8 @@ MUTANTS = [
         "offchain-link-verdict-skipped",
         (
             LAYER,
-            "        _poolVerify(PqzPoolStmtLib.OP_LINK,",
-            "        " + OFF + "_poolVerify(PqzPoolStmtLib.OP_LINK,",
+            "        bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_LINK,",
+            "        bytes32 ph;\n        " + OFF + "ph = _poolVerify(PqzPoolStmtLib.OP_LINK,",
         ),
         T_OFF,
         "test_mtxPoolLink_withoutVerdict_refused",
@@ -63,8 +63,8 @@ MUTANTS = [
             (CORE, CORE_IMPORT, CORE_IMPORT + 'import {PqzPoolStore} from "./pool/PqzPoolStore.sol";\n'),
             (
                 CORE,
-                "        PqzPoolStmtLib.requireVerdict(sh, ph, pqzVerdict, $().psid, o.registry, o.domainSeparator);\n",
-                "        PqzPoolStmtLib.requireVerdict(sh, ph, pqzVerdict, PqzPoolStore.layout().psid, o.registry, o.domainSeparator);\n",
+                "        PqzPoolStmtLib.requireVerdict(sh, o.proofHash, pqzVerdict, $().psid, o.registry, o.domainSeparator);\n",
+                "        PqzPoolStmtLib.requireVerdict(sh, o.proofHash, pqzVerdict, PqzPoolStore.layout().psid, o.registry, o.domainSeparator);\n",
             ),
         ],
         T_OFF,

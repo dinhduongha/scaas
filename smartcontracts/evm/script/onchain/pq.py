@@ -279,7 +279,7 @@ def create_cfg(sd, fac, kind, name, sym, legs, feat, salt, conf=None, reg=None, 
         0,
         legs,
         [0, 0],
-        (conf or [b""] + [0] * 14) + E.NO_POOLS,  # PQP-0001, ZAP-0001: both pools off
+        (conf or [b""] + [0] * 15) + E.NO_POOLS,  # PQP-0001, ZAP-0001: both pools off
         0,
         0,
         0,
@@ -324,6 +324,7 @@ def mine(pq, sd, sr, U, aud, DEC, tusd, fac, D):
             dmode,
             amode,
             E.MIN_DECOY,
+            0,
             0,
             0,
             0,
@@ -723,8 +724,8 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
             records(pq, sd, D.addr[k], HOLDERS)
 
     def conf(fixed):
-        # proofStore, verifierFee, verifierFeeMax 0; pqzOwnKey 1, pqzOpening 0: OFFCHAIN as e2e's --zero-dep tokens (CTR-PQZ-0037)
-        return [aud.ua, E.SCALE, E.MAXS, E.FEE, 0, 2, E.MIN_DECOY, 1, E.pad(sd.addr), fixed, 0, 0, 0, 1, 0]
+        # proofStore, verifierFee, verifierFeeMax 0; pqzOwnKey 1, pqzOpening 0, pqzProofCarry 0: OFFCHAIN as e2e's --zero-dep tokens (CTR-PQZ-0037)
+        return [aud.ua, E.SCALE, E.MAXS, E.FEE, 0, 2, E.MIN_DECOY, 1, E.pad(sd.addr), fixed, 0, 0, 0, 1, 0, 0]
 
     def life(tok, nm, C, transfers=True):
         sd.send(
@@ -1166,7 +1167,8 @@ def verifier_fee(pq, sd, sr, s3, alice, bob, DEC, aud, tusd, fac, fac2, N, D, li
             VMAX,
             1,
             0,
-        ]  # own key, CTR-PQZ-0037
+            0,
+        ]  # own key, CTR-PQZ-0037; pqzProofCarry PROOF
 
     def vcfg(t):
         """`pqzVerifyConfig()`'s round-3t words: verifierFee, verifierFeeMax, verifierFeePending, verifierFeeEta."""

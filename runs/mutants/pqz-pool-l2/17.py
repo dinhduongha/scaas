@@ -15,7 +15,7 @@ AUTH = (
     "        if (r.payout == 2) _regReceiver(r.depositor);\n"
     "        _poolAuth(e.registry, r.depositor, digest, poolAuth);\n"
 )
-CHECK = "PqzPoolExitLib.check(r, out, e.domainSeparator, keccak256(proof))"
+CHECK = "PqzPoolExitLib.check(r, out, e.domainSeparator, ph)"
 PAY = "        if (r.payout == 1) _fromPool(r.depositor, r.amount);\n"
 RECORD = "        (s.kind, s.w, s.salt) = (2, r.amount, r.salt);\n"
 EPOCH = "(s.outBlob, s.auditorEpoch) = (c.entryPtr[ref].blob, c.entryAuditorMeta[ref].epoch);"
@@ -53,7 +53,7 @@ MUTANTS = [
       "test_authOverProofHash_required"),
     m("rq-poolauth-check-dropped-coop", (LAYER, AUTH, "        if (r.payout == 2) _regReceiver(r.depositor);\n"),
       "test_cooperativeExit_lineage"),
-    m("rq-auth-omits-proofHash", (LAYER, CHECK, CHECK.replace("keccak256(proof)", "bytes32(0)")),
+    m("rq-auth-omits-proofHash", (LAYER, CHECK, CHECK.replace("ph)", "bytes32(0))")),
       "test_authOverProofHash_required"),
     m("rq-depositor-from-calldata-unchecked",
       (EXIT, "        if (d.depositor != r.depositor) revert IPqzPool.PoolNotDepositor();\n", ""), "test_otherDepositor"),

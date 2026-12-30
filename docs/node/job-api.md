@@ -564,7 +564,8 @@ node's, for every consumer. **UNAUDITED.**
   `PqzVerifierChanged`, `PqzVerifierNotReady(eta)`, `PqzVerifierPending(next)`, `PqzVerifierUnregistered(ua)`, and a revoked
   verifier at the pre-check) are `PQZ_VERDICT_REFUSED: <error>`, back in the queue, never `dead` while the op may land with another
   verdict; the final ones (`PqzVerifierFixed`, `PqzVerifierSame`, `PqzVerifierKind(kind)`, `PqzVerifierGas` (Task 24c), `PqzVerdictRequired`,
-  `PqzVerifyModeInvalid(mode)`, `PqzVerifyConfigInvalid`) are `dead` under their own name; group 3t: the fee setter's
+  `PqzVerifyModeInvalid(mode)`, `PqzVerifyConfigInvalid`; of [CTR-PQZ-0082](../decisions/CTR-PQZ-0082.md) `PqzProofMissing`,
+  `PqzProofCarryInvalid(carry)`, `ProofStoreNeedsProof`, `ProofStoreInvalid(mode)`) are `dead` under their own name; group 3t: the fee setter's
 `VerifierFeeNotReady(eta)` and `VerifierFeePending(pending)` liftable, `VerifierFeeAboveMax(fee, max)` and `VerifierFeeSame` final. A `PqzVerdictMismatch` after an indexed
   `UAPqzKeyCurrent` of a party is `PQZ_KEY_ROTATED` ([NODE-JOB-0023](#NODE-JOB-0023)).
 - **Shield refusal** (opt-in, `[pqz_verifier] refuse_shield_when_unserved = true`, default `false`): shield and wrap-shield jobs
@@ -2209,7 +2210,7 @@ lane, `batch` usually the factory's address) and `UASig`:
 `{entry: "mtxCreateToken", args: {target: <OpenFactory>, kind, version, salt, config: {TokenConfig}}}` or
 `{entry: "mtxCreateDex", args: {target, version, salt, config: {DexConfig}}}`. `config` is `IFactoryToken.TokenConfig`
 (`name, symbol, decimals, features, lockedFeatures, admin, roles{minter, rateAdmin, guardian, issuer, compliance, burner}, initialSupply,
-initialHolder, legs[{underlying, num, den}] (at most 8), rate{rateDelay, maxRateStepBps}, conf{…15 fields, `pqzOwnKey` and `pqzOpening` last}, grantDelay, rescueTo,
+initialHolder, legs[{underlying, num, den}] (at most 8), rate{rateDelay, maxRateStepBps}, conf{…18 fields, `pqzProofCarry` ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082)), `pqzPool` and `zetherPool` last}, grantDelay, rescueTo,
 maxSupply, maxWrapSupply, reg{complianceRegistry, requiredFlags, deniedFlags, termsHash, taxRecipient}`; `roles.burner` and
 `maxWrapSupply` since build 3zb + 3zc, SPECIFIED, [CTR-GOV-0029](../decisions/CTR-GOV-0029.md) / [CTR-GOV-0030](../decisions/CTR-GOV-0030.md):
 no default, a job of the old shape is refused by name, `BAD_PAYLOAD: args.config.roles.burner: missing` or

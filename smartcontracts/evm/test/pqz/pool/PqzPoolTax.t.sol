@@ -152,12 +152,21 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
             assertEq(abi.encode(b.auditorUA, b.auditorEpoch), abi.encode(v.auditorUA, epoch), "the fee blob's epoch");
         }
         _discs(p, ref, f, own);
+        _hashesFrom(main);
+        if (own) _hashesFrom(v.other);
         assertEq(_pool().poolNullifier(p.b.nullifier).outBlob, main, "outBlob");
         assertEq(_pool().poolNullifier(p.b.nullifier).auditorEpoch, epoch, "the nullifier record's epoch");
         assertTrue(_pool().poolStepA(p.b.nullifier).consumed);
         (PqzPoolSpendRecord[] memory log, uint64 n) = _pool().poolSpends(0, 100);
         assertEq(log[n - 1].spendEvent, 6);
         assertEq(log[n - 1].key, keccak256(abi.encode(p.b.nullifier)));
+    }
+
+    /// CTR-PQZ-0083: from a payout blob's bytes alone, step A's and the taxed payment's proof hashes.
+    function _hashesFrom(address blob) private view {
+        bytes32[3] memory h = PqzOrigin.proofHashes(_read(blob), address(tok));
+        assertEq(h[0], keccak256(PROOF), "step A's, from the blob");
+        assertEq(h[1], keccak256(PROOF), "the taxed payment's, from the blob");
     }
 
     /// Disclosure of each leg by kind 0 on every token; on a registry-key token also by kind 1 and, of its auditor copy, by
@@ -271,6 +280,45 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
     }
 
     /// The verdict names the pool's tax id of the token's matrix: `poolPsid`, the other matrix's and the token's own refused.
+    function _xverdict(bytes memory st, bytes32 psid, bytes memory proof)
+        internal
+        view
+        returns (IPqzToken.PqzSignedVerdict memory)
+    {
+        IPqzToken.PqzVerdict memory v = _verdict(tok, st, proof);
+        v.proofSystemId = psid;
+        return _sign(tok, VKEY, v);
+    }
+
+    /// CTR-PQZ-0083: step A's hash stays in the nullifier's record and the taxed payment's goes into the step A record, each
+    /// under its own view, on a `PRECOMPILE` token and on both `OFFCHAIN` ones; a `HASH` token takes it without the proof too.
+    function test_proofHash_stepA_thenTaxed() public {
+        bytes memory other = hex"0b5e";
+        for (uint8 m; m < 3; ++m) {
+            if (m != 0) {
+                pCarry = m - 1;
+                _useOffchain(false, bytes32(uint256(0xCB00) + m));
+            }
+            _stepA(1, 0);
+            assertEq(_pool().poolStepA(_nf(1)).proofHash, 0, "none before");
+            Pay memory p = _pp(false, false, true, 1);
+            IPqzPoolTax x = _ptax();
+            IPqzToken.PqzSignedVerdict memory v;
+            if (m != 0) v = _xverdict(x.poolPayWithTaxStatement(p.b, p.o), x.poolTaxPsid(), other);
+            if (m == 1) {
+                vm.expectRevert(IPqzToken.PqzProofMissing.selector);
+                x.mtxPoolPayWithTax(p.b, p.o, "", v);
+            }
+            for (uint256 i = m == 2 ? 0 : 1; i < 2; ++i) {
+                uint256 snap = vm.snapshotState();
+                x.mtxPoolPayWithTax(p.b, p.o, i == 0 ? bytes("") : other, v);
+                assertEq(_pool().poolStepA(_nf(1)).proofHash, keccak256(other), "the taxed payment's");
+                assertEq(_pool().poolNullifier(_nf(1)).proofHash, keccak256(PROOF), "step A's, unchanged");
+                vm.revertToState(snap);
+            }
+        }
+    }
+
     function test_verdict_idBound() public {
         _useOffchain(false, "verdict");
         _stepA(2, FEEB);

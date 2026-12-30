@@ -603,7 +603,9 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
   with and without the bytes, by one code path with no branch on the mode or the setting; the link's `proofHash` on
   every token, its verifier epoch `OFFCHAIN` only; the debit record's field stays 0 or 1; every gas pin that moves,
   the verifier's `REST` figures among them, old → new per set; a form that comes near 2^24 or the block limit reported with its numbers, no ceiling raised. P8 to P12 write the
-  word in the entries with C too.
+  word in the entries with C too. A reader of a pool payout takes the nullifier from the end of the payout's blob
+  (PFS-0003, kind 2) and reads the word by the keyed views, never by a walk of the spend pages: tested from the blob's
+  bytes alone, main and fee blob; P13 and P14 read it so.
 - [ ] **Size:** the faces before and after through the size gate, old → new in the commit; a move to the linked
   library first if a face grows over its line.
 - [ ] **Mutants** through `scripts/mutant_guard.py`: the comparison of a carried proof's hash removed; `PqzProofMissing` removed; the hash word skipped when
