@@ -344,6 +344,8 @@ PQZ_LIB_ERRORS = [
         "VerifierFeePending(uint64 pending)",
         "VerifierFeeSame()",
         "VerifierFeeNotReady(uint64 eta)",
+        "PqzProofCarryInvalid(uint8 pqzProofCarry)",  # CTR-PQZ-0082, with the next one
+        "ProofStoreNeedsProof()",
     ]
 ]
 ZETHER_LIB_ERRORS = [

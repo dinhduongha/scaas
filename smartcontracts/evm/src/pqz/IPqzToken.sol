@@ -279,6 +279,10 @@ interface IPqzToken is IConfidentialToken {
     error DebitRecordUnknown(bytes32 ua, uint64 counter);
     /// @notice Group 3h (PP-4): a `proofStore` other than 0 `NONE` and 1 `LOG`.
     error ProofStoreInvalid(uint8 proofStore);
+    /// @notice CTR-PQZ-0082: a `pqzProofCarry` other than 0 `PROOF` and 1 `HASH`.
+    error PqzProofCarryInvalid(uint8 pqzProofCarry);
+    /// @notice CTR-PQZ-0082: `proofStore` `LOG` on a `HASH` token (at creation or by its setter): it never sees a proof to log.
+    error ProofStoreNeedsProof();
     /// @notice Group 3h (spec §4.2, PP-4, C7): under `proofStore` `LOG`, each debit's verified statement header (its first 640
     ///         bytes; a taxed payment's 1,024, PTX-0034) and the calldata proof, `blob` the debit's op blob, `sendCounter` its counter (the record's key).
     event PqzDebitProof(
@@ -420,6 +424,9 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Group 3h (PP-4): the `proofStore` the next debit runs under, 0 `NONE` or 1 `LOG` (absent before 3h: the release
     ///         probe, C9).
     function proofStore() external view returns (uint8);
+    /// @notice CTR-PQZ-0082: 0 `PROOF`, a proof-carrying transaction carries the proof; 1 `HASH`, `proof` is empty and the verdict's
+    ///         `proofHash` is kept in state. Fixed at creation.
+    function pqzProofCarry() external view returns (uint8);
     /// @notice Group 3h (spec §5, O10): a holder of bit 24 `PQZ_PROOF` sets the mode the next debit runs under, `NONE`
     ///         or `LOG`; the current value is a no-op (no event). Through the router as `mtxSetProofStore`.
     function setProofStore(uint8 next, bytes32 chainUid_) external;

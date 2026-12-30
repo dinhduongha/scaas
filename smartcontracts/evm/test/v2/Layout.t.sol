@@ -170,6 +170,7 @@ contract NamespaceProbe is UAMetaTxBase {
         q.verifierFeeRows[7] = PqzCore.VerifierFeeRow(0xa1aa, 0xa1b6, 0xa1b7);
         // the auditor by sender (ABS-0003, ABS-0004, ABS-0008): byte 30 of slot 0, the meta word in place, the rest appended
         q.auditorList = true;
+        q.pqzProofCarry = 1; // CTR-PQZ-0082: byte 31 of slot 0
         q.listedAuditors[U] = PqzCore.ListedAuditor(true, true, 0xa1ac, 0xa1ad);
         (q.auditorKeyOwner[V], q.uaAuditors[U]) = (bytes32(uint256(0xa1ae)), bytes32(uint256(0xa1af)));
         (q.uaGroups[U], q.groupAuditors[7]) = (0xa1b0, bytes32(uint256(0xa1b1)));
@@ -703,6 +704,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("shieldPayers[U][7][9][2].amount", u, 9, 0xa1b9, 8));
         f = _more(f, F("shieldPayerUAs[U][7][9][2]", u, 9, 0xa1ba, 32));
         f = _more(f, F("verifierUAs[E]", 7, 0, 0xa1bb, 32));
+        f = _more(f, F("pqzProofCarry", 0, 0, 1, 1));
         _ns(address(p), "pqz", "scaas.pqz", f);
         f = new F[](25);
         f[0] = F("verifier", 0, 0, a, 20);

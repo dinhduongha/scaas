@@ -2207,7 +2207,7 @@ lane, `batch` usually the factory's address) and `UASig`:
 `{entry: "mtxCreateToken", args: {target: <OpenFactory>, kind, version, salt, config: {TokenConfig}}}` or
 `{entry: "mtxCreateDex", args: {target, version, salt, config: {DexConfig}}}`. `config` is `IFactoryToken.TokenConfig`
 (`name, symbol, decimals, features, lockedFeatures, admin, roles{minter, rateAdmin, guardian, issuer, compliance, burner}, initialSupply,
-initialHolder, legs[{underlying, num, den}] (at most 8), rate{rateDelay, maxRateStepBps}, conf{…15 fields, `pqzOwnKey` and `pqzOpening` last}, grantDelay, rescueTo,
+initialHolder, legs[{underlying, num, den}] (at most 8), rate{rateDelay, maxRateStepBps}, conf{…18 fields, `pqzProofCarry` ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082)), `pqzPool` and `zetherPool` last}, grantDelay, rescueTo,
 maxSupply, maxWrapSupply, reg{complianceRegistry, requiredFlags, deniedFlags, termsHash, taxRecipient}`; `roles.burner` and
 `maxWrapSupply` since build 3zb + 3zc, SPECIFIED, [CTR-GOV-0029](../decisions/CTR-GOV-0029.md) / [CTR-GOV-0030](../decisions/CTR-GOV-0030.md):
 no default, a job of the old shape is refused by name, `BAD_PAYLOAD: args.config.roles.burner: missing` or

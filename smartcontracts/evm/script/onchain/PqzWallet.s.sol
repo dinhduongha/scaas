@@ -218,6 +218,7 @@ contract PqzWalletSetup is PqzWalletKit {
             verifierFeeMax: 3,
             pqzOwnKey: own,
             pqzOpening: true,
+            pqzProofCarry: 0,
             pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
             zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
         });

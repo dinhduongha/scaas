@@ -143,11 +143,13 @@ library PqzStateLib {
         uint8 m = c.pqzVerifyMode;
         if (m > PqzCore.OFFCHAIN) revert IPqzToken.PqzVerifyModeInvalid(m);
         bool off = m == PqzCore.OFFCHAIN;
-        // CTR-PQZ-0037: `PRECOMPILE` neither flag; `OFFCHAIN` the shared key with the opening, or its own key either way
+        if (c.pqzProofCarry > PqzCore.HASH) revert IPqzToken.PqzProofCarryInvalid(c.pqzProofCarry); // CTR-PQZ-0082
+        // CTR-PQZ-0037: `PRECOMPILE` neither flag; `OFFCHAIN` the shared key with the opening, or its own key either way;
+        // CTR-PQZ-0082: `PRECOMPILE` needs the proof's bytes, never `HASH`
         if (off
                 ? (c.pqzVerifierUA == 0 || (!c.pqzOwnKey && !c.pqzOpening))
                 : (c.pqzVerifierUA != 0 || c.pqzVerifierFixed || c.verifierFee != 0 || c.verifierFeeMax != 0
-                        || c.pqzOwnKey || c.pqzOpening)) {
+                        || c.pqzOwnKey || c.pqzOpening || c.pqzProofCarry != 0)) {
             revert IPqzToken.PqzVerifyConfigInvalid();
         }
         if (c.verifierFee > c.verifierFeeMax) revert IPqzToken.VerifierFeeAboveMax(c.verifierFee, c.verifierFeeMax);
@@ -156,8 +158,9 @@ library PqzStateLib {
         s.pqzVerifyMode = m;
         // group 3h (PP-4): `NONE` or `LOG`, any other value refused
         if (c.proofStore > PqzCore.LOG) revert IPqzToken.ProofStoreInvalid(c.proofStore);
+        if (c.pqzProofCarry == PqzCore.HASH && c.proofStore == PqzCore.LOG) revert IPqzToken.ProofStoreNeedsProof();
         s.proofStore = c.proofStore;
-        (s.pqzOwnKey, s.pqzOpening) = (c.pqzOwnKey, c.pqzOpening);
+        (s.pqzOwnKey, s.pqzOpening, s.pqzProofCarry) = (c.pqzOwnKey, c.pqzOpening, c.pqzProofCarry);
         // C2-3 / C2-4: an auditor is required whenever the mode is not NONE, and its key must be usable (`_keyPtr`, the
         // mode's check by the token's class; the zero id is never registered). Class `offchain-token`: no record of the token
         // can exist before its creation, so only the zero id is refused here (CTR-UA-0043; a transfer refuses until the
@@ -347,10 +350,11 @@ library PqzStateLib {
     /// @notice Group 3h (PQZ proof path spec §5, O10): the body of bit 24's power, after the token's `use(24)` (in
     ///         `PqzLayer`, so this library makes no DELEGATECALL into `GovernanceLib`): `next` 0 `NONE` or 1 `LOG`
     ///         (`ProofStoreInvalid` otherwise), slot 0 byte 23, read by the next debit in either direction; the current value
-    ///         is a no-op without an event.
+    ///         is a no-op without an event. CTR-PQZ-0082: a `HASH` token refuses `LOG` (`ProofStoreNeedsProof`).
     function setProofStore(uint8 next) public {
         if (next > PqzCore.LOG) revert IPqzToken.ProofStoreInvalid(next);
         PqzCore.PqzStorage storage s = PqzCore.$();
+        if (next == PqzCore.LOG && s.pqzProofCarry == PqzCore.HASH) revert IPqzToken.ProofStoreNeedsProof();
         uint8 previous = s.proofStore;
         if (previous == next) return;
         s.proofStore = next;

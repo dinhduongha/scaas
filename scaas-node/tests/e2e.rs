@@ -3430,7 +3430,7 @@ async fn router_creations_signed_by_an_eoa() {
                 "initialSupply": "1000", "initialHolder": format!("{:#x}", owner.address()), "legs": [], "rate": {"rateDelay": 0, "maxRateStepBps": 0},
                 "conf": {"auditorKey": "0x", "shieldScale": "0", "maxShielded": "0", "confidentialFee": "0", "disclosureMode": 0, "auditorMode": 0,
                     "minDecoyFee": "0", "pqzVerifyMode": 0, "pqzVerifierUA": z(0), "pqzVerifierFixed": false, "proofStore": 0, "verifierFee": "0",
-                    "verifierFeeMax": "0", "pqzOwnKey": false, "pqzOpening": false,
+                    "verifierFeeMax": "0", "pqzOwnKey": false, "pqzOpening": false, "pqzProofCarry": 0,
                     "pqzPool": pqz_pool, "zetherPool": zether_pool},
                 "grantDelay": "0", "rescueTo": a(0), "maxSupply": "0", "maxWrapSupply": "0",
                 "reg": {"complianceRegistry": a(0), "requiredFlags": "0", "deniedFlags": "0", "termsHash": z(0), "taxRecipient": z(0)}}},
@@ -3737,6 +3737,7 @@ alloy::sol! {
         uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA; bool pqzVerifierFixed; uint8 proofStore;
         uint64 verifierFee; uint64 verifierFeeMax; // round 3t (CTR-PQZ-0036): the verifier fee and its cap (0 off)
         bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-0037): the key class (false, false off PQZ)
+        uint8 pqzProofCarry; // CTR-PQZ-0082: 0 PROOF, 1 HASH (0 off PQZ)
         PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-0001, ZAP-0001: both pools off until built (all zero)
     #[derive(Default)]
     struct PqzPoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode; bytes32 aspUA;

@@ -76,6 +76,7 @@ contract ZetherHandler is ZetherFixture {
             verifierFeeMax: 0,
             pqzOwnKey: false,
             pqzOpening: false,
+            pqzProofCarry: 0,
             pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
             zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
         });

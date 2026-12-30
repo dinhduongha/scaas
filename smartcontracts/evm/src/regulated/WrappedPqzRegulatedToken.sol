@@ -556,6 +556,8 @@ interface IWrappedPqzRegulatedTokenAbi {
     error VerifierFeePending(uint64 pending);
     error VerifierFeeSame();
     error VerifierFeeNotReady(uint64 eta);
+    error PqzProofCarryInvalid(uint8 pqzProofCarry);
+    error ProofStoreNeedsProof();
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();
@@ -1479,6 +1481,10 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function proofStore() external view returns (uint8 _p0) {
+        _forwardView(_MS);
+    }
+
+    function pqzProofCarry() external view returns (uint8 _p0) {
         _forwardView(_MS);
     }
 

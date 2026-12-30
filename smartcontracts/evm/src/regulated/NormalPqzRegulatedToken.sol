@@ -469,6 +469,8 @@ interface INormalPqzRegulatedTokenAbi {
     error VerifierFeePending(uint64 pending);
     error VerifierFeeSame();
     error VerifierFeeNotReady(uint64 eta);
+    error PqzProofCarryInvalid(uint8 pqzProofCarry);
+    error ProofStoreNeedsProof();
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();
@@ -1289,6 +1291,11 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function proofStore() external view returns (uint8 _p0) {
+        _forwardView(_MS);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function pqzProofCarry() external view returns (uint8 _p0) {
         _forwardView(_MS);
         assembly ("memory-safe") { revert(0, 0) }
     }

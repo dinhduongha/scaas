@@ -1073,6 +1073,7 @@ its own value and replaces it, restarting the clock. Before proposing another va
 | a hybrid with bit 26 `WRAP_LIST` | turn the wrapper list on (applies at once) |
 | a hybrid with a minter | `revokeRole(1, minter, chainUid_)` or narrow its grant (at once), or `disableFeature(1, chainUid_)` |
 | any wrapped kind with bit 4 `WRAP_DISABLEABLE` | the guardian's `disableWrap(u, reason, chainUid_)` of a leg: one-way; a pure wrap has no bits 25 / 26, so this is its only answer |
+| Branch `pqz-proof-hash` (BUILT for the config field; [CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082); UNAUDITED): **job shape change**. `ConfidentialConfig` gains `pqzProofCarry` (`uint8`, 0 `PROOF`, 1 `HASH`) after `pqzOpening`, before `pqzPool`; the `TokenConfig` encoding moves for every kind. A `mtxCreateToken` job names it under `args.config.conf`; a config without it is refused by name (`BAD_PAYLOAD: args.config.conf.pqzProofCarry: missing`), never read as 0. It is 0 on every kind but 4, 5, 12 and 13 (`ConfigFieldForOtherKind(4)` otherwise) | token creators, the wizard, `mtxCreateToken` job producers | send `"pqzProofCarry": 0`; update `clientkeys` / `ua-rs` and the node together |
 
 To lower `maxSupply` under the current `maxWrapSupply`, lower `maxWrapSupply` first (both may be pending together); a raise of
 both applies `maxSupply` first. No cancel entry: propose the current value to replace an unwanted pending.

@@ -83,6 +83,7 @@ library PqzCore {
         uint32 auditorEpoch;
         /// @dev Created with bit 32 (ABS-0008), fixed at `init`; slot 0 byte 30. Disabling the bit later does not clear it.
         bool auditorList;
+        uint8 pqzProofCarry; // CTR-PQZ-0082: byte 31 of slot 0, the last free one: `PROOF` 0 / `HASH` 1, written by `init` only
         address verifier;
         bytes32 psid;
         uint256 shieldScale;
@@ -397,6 +398,9 @@ library PqzCore {
     /// @notice `pqzVerifyMode` (spec §3, AV-2): the precompile's verdict, or a verdict signed by the token's verifier UA.
     uint8 internal constant PRECOMPILE = 0;
     uint8 internal constant OFFCHAIN = 1;
+    /// @notice `pqzProofCarry` (CTR-PQZ-0082): the transactions of an `OFFCHAIN` token carry the proof (0, `PROOF`, the default), or
+    ///         its hash alone.
+    uint8 internal constant HASH = 1;
     /// @notice Spec §5.1 (AV-5): the verifier's typed struct, in the token's domain, purpose `pqz-verdict`.
     bytes32 internal constant VERDICT_TYPEHASH = keccak256(
         "PqzVerdict(address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil)"

@@ -454,6 +454,8 @@ interface IWrappedPqzTokenAbi {
     error VerifierFeePending(uint64 pending);
     error VerifierFeeSame();
     error VerifierFeeNotReady(uint64 eta);
+    error PqzProofCarryInvalid(uint8 pqzProofCarry);
+    error ProofStoreNeedsProof();
     error VersionsExhausted();
     error PayToZero();
     error UAKindNotAccepted(bytes32 ua, uint16 kind);
@@ -1288,6 +1290,10 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function proofStore() external view returns (uint8 _p0) {
+        _forwardView(_MS);
+    }
+
+    function pqzProofCarry() external view returns (uint8 _p0) {
         _forwardView(_MS);
     }
 

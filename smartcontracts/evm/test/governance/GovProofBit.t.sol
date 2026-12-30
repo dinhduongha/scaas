@@ -274,6 +274,7 @@ contract GovProofBitTest is PqzOffchainBase {
             verifierFeeMax: 0,
             pqzOwnKey: false,
             pqzOpening: false,
+            pqzProofCarry: 0,
             pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
             zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
         });
@@ -371,6 +372,45 @@ contract GovProofBitTest is PqzOffchainBase {
         vm.expectRevert(abi.encodeWithSelector(IPqzToken.ProofStoreInvalid.selector, uint8(2)));
         t.setProofStore(2, EnvKit.codeUidOf(address(t)));
         assertEq(t.proofStore(), PqzCore.NONE);
+    }
+
+    /// CTR-PQZ-0082: `LOG` on a `HASH` token, direct and through the router, on the four kinds; the same two calls on an `OFFCHAIN`
+    /// `PROOF` token land. `NONE` stays the no-op, a value above keeps its own refusal, and a stranger learns nothing.
+    function test_setProofStore_logOnHashToken() public {
+        (vMode, vUA, vOwnKey) = (PqzCore.OFFCHAIN, vA, true);
+        uint8[4] memory kinds = [4, 5, 12, 13];
+        for (uint256 i; i < 4; ++i) {
+            pCarry = PqzCore.HASH;
+            NormalPqzToken h = _tok24(kinds[i], nId, true, 0);
+            pCarry = 0;
+            NormalPqzToken p = _tok24(kinds[i], nId, true, 1 hours); // the delay: another salt
+            vm.prank(address(0x5742));
+            vm.expectRevert(abi.encodeWithSelector(IGovernance.MissingRole.selector, BIT, nid(address(0x5742))));
+            h.setProofStore(PqzCore.LOG, EnvKit.codeUidOf(address(h)));
+            vm.prank(vm.addr(NKEY));
+            vm.expectRevert(IPqzToken.ProofStoreNeedsProof.selector);
+            h.setProofStore(PqzCore.LOG, EnvKit.codeUidOf(address(h)));
+            vm.prank(vm.addr(NKEY));
+            vm.expectRevert(abi.encodeWithSelector(IPqzToken.ProofStoreInvalid.selector, uint8(2)));
+            h.setProofStore(2, EnvKit.codeUidOf(address(h)));
+            uint256 nonce = router.mtxNonce(nId, LANE);
+            (bool ok, bytes memory r) = address(this).call(abi.encodeCall(this.routerSetExt, (address(h), PqzCore.LOG)));
+            assertFalse(ok, "relayed");
+            assertEq(r, abi.encodeWithSelector(IPqzToken.ProofStoreNeedsProof.selector), "relayed: the token's refusal");
+            assertEq(router.mtxNonce(nId, LANE), nonce, "the nonce not spent");
+            _routerSet(nId, address(h), PqzCore.NONE);
+            assertEq(h.proofStore(), PqzCore.NONE);
+            vm.prank(vm.addr(NKEY));
+            p.setProofStore(PqzCore.LOG, EnvKit.codeUidOf(address(p)));
+            assertEq(p.proofStore(), PqzCore.LOG, "direct");
+            _routerSet(nId, address(p), PqzCore.NONE);
+            _routerSet(nId, address(p), PqzCore.LOG);
+            assertEq(p.proofStore(), PqzCore.LOG, "relayed");
+        }
+    }
+
+    function routerSetExt(address target, uint8 next) external {
+        _routerSet(nId, target, next);
     }
 
     /// The current value: no write, no event; a change: `ProofStoreSet(previous, next)`.
