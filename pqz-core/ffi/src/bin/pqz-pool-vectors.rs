@@ -22,6 +22,7 @@
 //!                                        then notes.json regenerated in memory, byte for byte; exit 1 on a difference;
 //!                                        the same for merkle-op.json and the proofs stage's files (`--check notes`,
 //!                                        `--check merkle`: that stage alone)
+//!   pqz-pool-vectors aud2 [--dir DIR]    write the files of ops 20 to 22 (pqz-pool-vectors/aud2.rs); a full `--check` checks them
 //!   pqz-pool-vectors entries [--tokens V,V] [--dir DIR]  write DIR/<set>/entries.json and entries/: the entry-bound
 //!                                        rows of the forge fixture's tokens (L2 Task 9 Step 3b; `--tokens` the rows
 //!                                        of those fixture variants only, for the tests); a full `--check` checks them
@@ -31,7 +32,7 @@ use std::process::ExitCode;
 
 use pqz_stmt::pool::{
     op_tag, stmt_len, variants, Amount, Body, Flags, Payout, PoolName, OP_POOL_NOTE_OUT,
-    OP_POOL_NOTE_OUT_TAX, OP_TAGS,
+    OP_POOL_NOTE_OUT_TAX,
 };
 use pqz_stmt::SET;
 use pqzh_ligero::fq::{Fq, Q};
@@ -45,6 +46,9 @@ use pqzh_ligero::pool::hash::{self as h, empty_subtrees, PoolMatrix, Tree, D8, D
 use pqzh_ligero::ring::{centre, encrypt, polys, Poly, N};
 use sha2::{Digest, Sha256};
 use sha3::Sha3_256;
+
+#[path = "pqz-pool-vectors/aud2.rs"]
+mod aud2;
 
 /// the pqz vectors of this set beside the pool directory `dir`: smartcontracts/vectors/pqz/<set>/, n2048-kmax1024's
 /// at pqz/ itself (pqz_kat.py's layout since plan 5h Task 8d)
@@ -422,12 +426,13 @@ fn salt16() -> String {
     hex(&SALT16)
 }
 
-/// every variant and matrix, the stages' row order: the 31 per matrix, then op 17's per matrix
+/// every variant and matrix, the stages' row order: the 31 per matrix, then op 17's per matrix; those of ops 20 to 22 have files
+/// of their own (SAU-0074)
 fn cases() -> impl Iterator<Item = (PoolMatrix, &'static str, PoolName, Flags)> {
     let of = |tax: bool| {
         MATRICES.into_iter().flat_map(move |(m, mname)| {
             variants()
-                .filter(move |(n, _)| n.tax_form().is_some() == tax)
+                .filter(move |(n, _)| !n.aud2() && n.tax_form().is_some() == tax)
                 .map(move |(n, f)| (m, mname, n, f))
         })
     };
@@ -487,15 +492,15 @@ fn fixture_rows() -> Vec<String> {
                     r.push(("depositNo", N_DEP.to_string()));
                 }
             }
-            Body::WithdrawHidden(w) => {
+            Body::WithdrawHidden(w) | Body::WithdrawHiddenAud2(w, _) => {
                 r.push(("root", digest(&w.root)));
                 r.push(("nullifier", digest(&w.nf)));
                 r.push(("changeLeaf", digest(&w.change_leaf)));
                 memo(&mut r, &w.v_memo_salt);
                 r.push(("fee", q(&w.fee.to_string())));
             }
-            Body::NoteOut(no) => r.push(("cw", digest(&no.cw))),
-            Body::NoteOutTax(t) => {
+            Body::NoteOut(no) | Body::NoteOutAud2(no, _) => r.push(("cw", digest(&no.cw))),
+            Body::NoteOutTax(t) | Body::NoteOutTaxAud2(t, _) => {
                 r.push(("cw", digest(&t.cw)));
                 let b = &t.block;
                 for (k, w) in [
@@ -1376,6 +1381,10 @@ fn flags_name(f: Flags) -> String {
 /// constraints (quadratic triples and linear rows; the rows tie for the ragequit's C0 / C1 at n2304-kmax4096, where
 /// C0's key chain adds constraints)
 fn dearest(op: u8, m: PoolMatrix) -> (PoolName, Flags) {
+    dearest_of(m, |n, _| n.op() == op)
+}
+
+fn dearest_of(m: PoolMatrix, of: impl Fn(PoolName, Flags) -> bool) -> (PoolName, Flags) {
     let p = pqzh_ligero::Params::proven();
     let cost = |n, f| {
         let b =
@@ -1384,7 +1393,7 @@ fn dearest(op: u8, m: PoolMatrix) -> (PoolName, Flags) {
         (stmt_len(n, f), b.m(), b.triples.len() + b.lin.len())
     };
     variants()
-        .filter(|(n, _)| n.op() == op)
+        .filter(|&(n, f)| of(n, f))
         .max_by_key(|&(n, f)| cost(n, f))
         .expect("an op of the table")
 }
@@ -2052,25 +2061,36 @@ const POOL_OPS: [u8; 7] = [8, 9, 10, 11, 12, 14, OP_POOL_NOTE_OUT_TAX];
 /// the kind (a) mutations of one positive: dispatch (PQP-0119), the pre-checks (PQP-0050) and the transcript binding
 fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
     use pqz_stmt::pool::{
+        OP_POOL_NOTE_OUT_AUD2, OP_POOL_NOTE_OUT_TAX_AUD2, OP_POOL_WITHDRAW_HIDDEN_AUD2,
+        PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2, PQZH_POOL_TAX_AUD2_ID_MDS,
+        PQZH_POOL_TAX_AUD2_ID_P2,
+    };
+    use pqz_stmt::pool::{
         PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
     };
-    let tax = op == OP_POOL_NOTE_OUT_TAX;
-    // the six ops of one pool id in a ring; op 17's neighbour is the untaxed step B
+    let tax = [OP_POOL_NOTE_OUT_TAX, OP_POOL_NOTE_OUT_TAX_AUD2].contains(&op);
+    // the six ops of one pool id in a ring; op 17's neighbour is the untaxed step B, that of an op with the second auditor its
+    // twin without
     let next = match op {
-        OP_POOL_NOTE_OUT_TAX => OP_POOL_NOTE_OUT,
+        OP_POOL_NOTE_OUT_TAX | OP_POOL_NOTE_OUT_AUD2 => OP_POOL_NOTE_OUT,
+        OP_POOL_WITHDRAW_HIDDEN_AUD2 => 10,
+        OP_POOL_NOTE_OUT_TAX_AUD2 => OP_POOL_NOTE_OUT_TAX,
         14 => 8,
         _ => POOL_OPS[POOL_OPS.iter().position(|&o| o == op).unwrap() + 1],
     };
-    let (on, of) = OP_TAGS
-        .iter()
-        .copied()
-        .find(|(m, _)| m.op() == next)
-        .unwrap();
+    let (on, of) = variants().find(|(m, _)| m.op() == next).unwrap();
     let psid: [u8; 32] = st[32..64].try_into().unwrap();
-    let ids = if tax {
-        [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2]
-    } else {
-        [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2]
+    let (plain, taxed) = (
+        [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2],
+        [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2],
+    );
+    let ids = match op {
+        OP_POOL_NOTE_OUT_TAX => taxed,
+        OP_POOL_NOTE_OUT_AUD2 | OP_POOL_WITHDRAW_HIDDEN_AUD2 => {
+            [PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2]
+        }
+        OP_POOL_NOTE_OUT_TAX_AUD2 => [PQZH_POOL_TAX_AUD2_ID_MDS, PQZH_POOL_TAX_AUD2_ID_P2],
+        _ => plain,
     };
     let other = ids[usize::from(psid == ids[0])];
     // the first field word: `π`'s first lane (after the depositor word in a ragequit)
@@ -2178,7 +2198,7 @@ fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
         ] {
             v.push(e(what, vec![Edit::StmtSet(at(field) + 23, vec![1])]));
         }
-        v.push(if n == PoolName::NoteOutTax {
+        v.push(if offs.iter().all(|x| x.0 != "pk_fee") {
             e(
                 "a fee payee without a fee leg",
                 vec![Edit::StmtSet(at("feePayee"), vec![1])],
@@ -2199,6 +2219,18 @@ fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
             ("another envHash", "envHash"),
         ] {
             v.push(e(what, vec![Edit::StmtFlip(at(field) + 31, 0)]));
+        }
+    }
+    if n.aud2() {
+        // the twin's id for this matrix, and one unit in each of the second auditor's two fields
+        let twin = if tax { taxed } else { plain }[usize::from(psid == ids[1])];
+        v.push(e(
+            "the id of the payout without the second auditor",
+            vec![Edit::StmtSet(32, twin.to_vec())],
+        ));
+        for (what, field) in [("another pk_c", "pk_c"), ("another v_c", "v_c")] {
+            let at = off(&|x| x.starts_with(field)).expect("the second auditor's field");
+            v.push(e(what, vec![Edit::StmtFlip(at + 7, 0)]));
         }
     }
     v
@@ -2977,8 +3009,8 @@ fn takes(t: &Tok, n: PoolName) -> bool {
         PoolName::WithdrawHidden => t.form == 1,
         PoolName::WithdrawCommit | PoolName::NoteOut => t.form == 2,
         PoolName::Link => t.f.l,
-        // op 17's rows are their own section's
-        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => false,
+        // op 17's rows are their own section's; ops 20 to 22 have none yet
+        n if n.aud2() || n.tax_form().is_some() => false,
         _ => true,
     }
 }
@@ -4803,6 +4835,23 @@ fn main() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
+        Some("aud2") => match aud2::files() {
+            Ok(files) => {
+                fs::create_dir_all(dir.join("proofs-aud2")).expect("the directory");
+                for (path, text) in &files {
+                    fs::write(dir.join(path), text).expect("write a file of the stage");
+                }
+                println!(
+                    "pqz-pool-vectors aud2: wrote {} files under {SET}/",
+                    files.len()
+                );
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                println!("pqz-pool-vectors aud2: {e}");
+                ExitCode::FAILURE
+            }
+        },
         Some("proofs") => match proofs(&dir) {
             Ok(files) => {
                 fs::create_dir_all(dir.join("proofs")).expect("the proofs directory");
@@ -4895,6 +4944,8 @@ fn main() -> ExitCode {
                 if SET == "n2304-kmax4096" {
                     done.extend(["cheat.json", "cheats/"]);
                 }
+                bad.extend(aud2::check(&dir));
+                done.push("the files of stage aud2");
                 // stage entries (L2 Task 9 Step 3b): from the forge fixture of this set
                 bad.extend(check_entries(&dir));
                 done.extend(["entries.json", "entries/"]);
@@ -4912,7 +4963,7 @@ fn main() -> ExitCode {
         }
         _ => {
             eprintln!(
-                "usage: pqz-pool-vectors notes | merkle | proofs | entries [--tokens V,V] [--script FILE] | dearest | --check [notes | merkle] [--dir DIR]"
+                "usage: pqz-pool-vectors notes | merkle | proofs | aud2 | entries [--tokens V,V] [--script FILE] | dearest | --check [notes | merkle] [--dir DIR]"
             );
             ExitCode::from(2)
         }

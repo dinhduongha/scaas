@@ -1,6 +1,6 @@
 {
  "generator": "pqz-core/nethermind/pool_ceilings.py",
- "rule": "PQP-0053 / L1 plan call 14, per shape: floor = 15,000 + 64 B; 7825-margin (floor <= 2^24 - 1,000,000) = 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge; floor-bound (floor <= 2^24) = 48 B - E - lengthCharge; over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass delivery; a shape with an execution input lacking a value is unresolved; a ragequit per depositor kind: E + the kind's verifier cap + the registry's overhead at its signature bytes, an msig's figure before its w (owner 2026-12-13); n2560-kmax16384 bytes and kind only",
+ "rule": "PQP-0053 / L1 plan call 14, per shape: floor = 15,000 + 64 B; 7825-margin (floor <= 2^24 - 1,000,000) = 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge; floor-bound (floor <= 2^24) = 48 B - E - lengthCharge; over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass delivery; a shape with an execution input lacking a value is unresolved; a ragequit per depositor kind: E + the kind's verifier cap + the registry's overhead at its signature bytes, an msig's figure before its w (owner 2026-12-13); n2560-kmax16384 bytes and kind only; noCeiling: the price rows of the ops whose entry fixes no ABI figure yet (17, 20 to 22)",
  "sets": {
   "n2048-kmax1024": {
    "rows": [
@@ -561,6 +561,296 @@
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 33200,
      "maxProofLen": 191184
+    }
+   ],
+   "noCeiling": [
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0xbc8efe1ca33488f8fa239d2f44c3332890193856d6f60d59772819f279578411",
+     "stmtLen": 50096,
+     "maxProofLen": 192636
+    },
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0xbc8efe1ca33488f8fa239d2f44c3332890193856d6f60d59772819f279578411",
+     "stmtLen": 66736,
+     "maxProofLen": 192636
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0xbc8efe1ca33488f8fa239d2f44c3332890193856d6f60d59772819f279578411",
+     "stmtLen": 66608,
+     "maxProofLen": 193362
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0xbc8efe1ca33488f8fa239d2f44c3332890193856d6f60d59772819f279578411",
+     "stmtLen": 82992,
+     "maxProofLen": 236196
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0xbc8efe1ca33488f8fa239d2f44c3332890193856d6f60d59772819f279578411",
+     "stmtLen": 99760,
+     "maxProofLen": 236922
+    },
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x51aa1a0f436e96a36ecb29c290b1a13a64940e008788d26456918996c312a80d",
+     "stmtLen": 50096,
+     "maxProofLen": 192636
+    },
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x51aa1a0f436e96a36ecb29c290b1a13a64940e008788d26456918996c312a80d",
+     "stmtLen": 66736,
+     "maxProofLen": 192636
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x51aa1a0f436e96a36ecb29c290b1a13a64940e008788d26456918996c312a80d",
+     "stmtLen": 66608,
+     "maxProofLen": 193362
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x51aa1a0f436e96a36ecb29c290b1a13a64940e008788d26456918996c312a80d",
+     "stmtLen": 82992,
+     "maxProofLen": 236196
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x51aa1a0f436e96a36ecb29c290b1a13a64940e008788d26456918996c312a80d",
+     "stmtLen": 99760,
+     "maxProofLen": 236922
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 20,
+     "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+     "stmtLen": 49712,
+     "maxProofLen": 191184
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 20,
+     "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+     "stmtLen": 66224,
+     "maxProofLen": 191184
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+     "stmtLen": 49848,
+     "maxProofLen": 219498
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+     "stmtLen": 66360,
+     "maxProofLen": 220224
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U0",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+     "stmtLen": 49880,
+     "maxProofLen": 219498
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U1",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+     "stmtLen": 66392,
+     "maxProofLen": 220224
+    },
+    {
+     "relation": "NOTE-OUT-TAX-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336",
+     "stmtLen": 66608,
+     "maxProofLen": 192636
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336",
+     "stmtLen": 83120,
+     "maxProofLen": 193362
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336",
+     "stmtLen": 99504,
+     "maxProofLen": 236922
+    },
+    {
+     "relation": "NOTE-OUT-TAX-SPLIT-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336",
+     "stmtLen": 99632,
+     "maxProofLen": 236196
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE-SPLIT-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336",
+     "stmtLen": 116272,
+     "maxProofLen": 236922
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 20,
+     "id": "0xb6e40a0248fc4e463a3690f38fe02b4e83981143074f32c121c78736a8e4aa1f",
+     "stmtLen": 49712,
+     "maxProofLen": 191184
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 20,
+     "id": "0xb6e40a0248fc4e463a3690f38fe02b4e83981143074f32c121c78736a8e4aa1f",
+     "stmtLen": 66224,
+     "maxProofLen": 191184
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0xb6e40a0248fc4e463a3690f38fe02b4e83981143074f32c121c78736a8e4aa1f",
+     "stmtLen": 49848,
+     "maxProofLen": 228210
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0xb6e40a0248fc4e463a3690f38fe02b4e83981143074f32c121c78736a8e4aa1f",
+     "stmtLen": 66360,
+     "maxProofLen": 228936
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U0",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0xb6e40a0248fc4e463a3690f38fe02b4e83981143074f32c121c78736a8e4aa1f",
+     "stmtLen": 49880,
+     "maxProofLen": 228210
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U1",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0xb6e40a0248fc4e463a3690f38fe02b4e83981143074f32c121c78736a8e4aa1f",
+     "stmtLen": 66392,
+     "maxProofLen": 228936
+    },
+    {
+     "relation": "NOTE-OUT-TAX-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x53761a84c8b79728abec4b1da77b6e05b0ff51628d9cfac5852255bc200937d7",
+     "stmtLen": 66608,
+     "maxProofLen": 192636
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x53761a84c8b79728abec4b1da77b6e05b0ff51628d9cfac5852255bc200937d7",
+     "stmtLen": 83120,
+     "maxProofLen": 193362
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x53761a84c8b79728abec4b1da77b6e05b0ff51628d9cfac5852255bc200937d7",
+     "stmtLen": 99504,
+     "maxProofLen": 236922
+    },
+    {
+     "relation": "NOTE-OUT-TAX-SPLIT-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x53761a84c8b79728abec4b1da77b6e05b0ff51628d9cfac5852255bc200937d7",
+     "stmtLen": 99632,
+     "maxProofLen": 236196
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE-SPLIT-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x53761a84c8b79728abec4b1da77b6e05b0ff51628d9cfac5852255bc200937d7",
+     "stmtLen": 116272,
+     "maxProofLen": 236922
     }
    ],
    "keys": [
@@ -4735,6 +5025,314 @@
      "maxProofLen": 206248
     }
    ],
+   "noCeiling": [
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+     "stmtLen": 56240,
+     "maxProofLen": 207688
+    },
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+     "stmtLen": 74928,
+     "maxProofLen": 207688
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+     "stmtLen": 74800,
+     "maxProofLen": 208408
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+     "stmtLen": 93616,
+     "maxProofLen": 208408
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+     "stmtLen": 93232,
+     "maxProofLen": 248728
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa",
+     "stmtLen": 112048,
+     "maxProofLen": 249448
+    },
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+     "stmtLen": 56240,
+     "maxProofLen": 207688
+    },
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+     "stmtLen": 74928,
+     "maxProofLen": 207688
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+     "stmtLen": 74800,
+     "maxProofLen": 208408
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+     "stmtLen": 93616,
+     "maxProofLen": 208408
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+     "stmtLen": 93232,
+     "maxProofLen": 248728
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2",
+     "stmtLen": 112048,
+     "maxProofLen": 249448
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 20,
+     "id": "0x9270e2653845e58d59f6590d910f8e0a3dbcb0ba192b2ee3e9ae9cf6e4e06a55",
+     "stmtLen": 55856,
+     "maxProofLen": 206248
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 20,
+     "id": "0x9270e2653845e58d59f6590d910f8e0a3dbcb0ba192b2ee3e9ae9cf6e4e06a55",
+     "stmtLen": 74416,
+     "maxProofLen": 206248
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0x9270e2653845e58d59f6590d910f8e0a3dbcb0ba192b2ee3e9ae9cf6e4e06a55",
+     "stmtLen": 55992,
+     "maxProofLen": 230728
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0x9270e2653845e58d59f6590d910f8e0a3dbcb0ba192b2ee3e9ae9cf6e4e06a55",
+     "stmtLen": 74552,
+     "maxProofLen": 230728
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U0",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0x9270e2653845e58d59f6590d910f8e0a3dbcb0ba192b2ee3e9ae9cf6e4e06a55",
+     "stmtLen": 56024,
+     "maxProofLen": 230728
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U1",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0x9270e2653845e58d59f6590d910f8e0a3dbcb0ba192b2ee3e9ae9cf6e4e06a55",
+     "stmtLen": 74584,
+     "maxProofLen": 230728
+    },
+    {
+     "relation": "NOTE-OUT-TAX-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x8de180ceea9e9211b735d5ed6aff97631595bd22d5f93ec55b42c3b794bfa608",
+     "stmtLen": 74800,
+     "maxProofLen": 207688
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x8de180ceea9e9211b735d5ed6aff97631595bd22d5f93ec55b42c3b794bfa608",
+     "stmtLen": 93360,
+     "maxProofLen": 208408
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x8de180ceea9e9211b735d5ed6aff97631595bd22d5f93ec55b42c3b794bfa608",
+     "stmtLen": 111792,
+     "maxProofLen": 248728
+    },
+    {
+     "relation": "NOTE-OUT-TAX-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x8de180ceea9e9211b735d5ed6aff97631595bd22d5f93ec55b42c3b794bfa608",
+     "stmtLen": 93488,
+     "maxProofLen": 207688
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x8de180ceea9e9211b735d5ed6aff97631595bd22d5f93ec55b42c3b794bfa608",
+     "stmtLen": 130608,
+     "maxProofLen": 249448
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 20,
+     "id": "0x3de73af7affe5520c806f98d65bbff05b73ccb4bf6fa8b31df071cf2fb1acc95",
+     "stmtLen": 55856,
+     "maxProofLen": 206248
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 20,
+     "id": "0x3de73af7affe5520c806f98d65bbff05b73ccb4bf6fa8b31df071cf2fb1acc95",
+     "stmtLen": 74416,
+     "maxProofLen": 206248
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0x3de73af7affe5520c806f98d65bbff05b73ccb4bf6fa8b31df071cf2fb1acc95",
+     "stmtLen": 55992,
+     "maxProofLen": 237208
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0x3de73af7affe5520c806f98d65bbff05b73ccb4bf6fa8b31df071cf2fb1acc95",
+     "stmtLen": 74552,
+     "maxProofLen": 237208
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U0",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0x3de73af7affe5520c806f98d65bbff05b73ccb4bf6fa8b31df071cf2fb1acc95",
+     "stmtLen": 56024,
+     "maxProofLen": 239368
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U1",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0x3de73af7affe5520c806f98d65bbff05b73ccb4bf6fa8b31df071cf2fb1acc95",
+     "stmtLen": 74584,
+     "maxProofLen": 239368
+    },
+    {
+     "relation": "NOTE-OUT-TAX-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0xd5f080e63c7d820c003104624ec16b4e5fa4271b523cbded3f822fc00dabe4c0",
+     "stmtLen": 74800,
+     "maxProofLen": 207688
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0xd5f080e63c7d820c003104624ec16b4e5fa4271b523cbded3f822fc00dabe4c0",
+     "stmtLen": 93360,
+     "maxProofLen": 208408
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0xd5f080e63c7d820c003104624ec16b4e5fa4271b523cbded3f822fc00dabe4c0",
+     "stmtLen": 111792,
+     "maxProofLen": 248728
+    },
+    {
+     "relation": "NOTE-OUT-TAX-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0xd5f080e63c7d820c003104624ec16b4e5fa4271b523cbded3f822fc00dabe4c0",
+     "stmtLen": 93488,
+     "maxProofLen": 207688
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0xd5f080e63c7d820c003104624ec16b4e5fa4271b523cbded3f822fc00dabe4c0",
+     "stmtLen": 130608,
+     "maxProofLen": 249448
+    }
+   ],
    "keys": [
     {
      "op": 8,
@@ -8905,6 +9503,332 @@
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 41392,
      "maxProofLen": 231676
+    }
+   ],
+   "noCeiling": [
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x310065904d2f6b16650f2f3aa159a17dc1360b0171d184a1c4bdc59e2d551d94",
+     "stmtLen": 62384,
+     "maxProofLen": 233384
+    },
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x310065904d2f6b16650f2f3aa159a17dc1360b0171d184a1c4bdc59e2d551d94",
+     "stmtLen": 83120,
+     "maxProofLen": 233384
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x310065904d2f6b16650f2f3aa159a17dc1360b0171d184a1c4bdc59e2d551d94",
+     "stmtLen": 82992,
+     "maxProofLen": 234238
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x310065904d2f6b16650f2f3aa159a17dc1360b0171d184a1c4bdc59e2d551d94",
+     "stmtLen": 103856,
+     "maxProofLen": 235092
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x310065904d2f6b16650f2f3aa159a17dc1360b0171d184a1c4bdc59e2d551d94",
+     "stmtLen": 103472,
+     "maxProofLen": 296580
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 17,
+     "id": "0x310065904d2f6b16650f2f3aa159a17dc1360b0171d184a1c4bdc59e2d551d94",
+     "stmtLen": 124336,
+     "maxProofLen": 297434
+    },
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x8220f1e9e3256efc2bc35ee9fdd8bf42a1bff63b13618f3b20fdcaa9c2baa767",
+     "stmtLen": 62384,
+     "maxProofLen": 233384
+    },
+    {
+     "relation": "NOTE-OUT-TAX",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x8220f1e9e3256efc2bc35ee9fdd8bf42a1bff63b13618f3b20fdcaa9c2baa767",
+     "stmtLen": 83120,
+     "maxProofLen": 233384
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x8220f1e9e3256efc2bc35ee9fdd8bf42a1bff63b13618f3b20fdcaa9c2baa767",
+     "stmtLen": 82992,
+     "maxProofLen": 234238
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x8220f1e9e3256efc2bc35ee9fdd8bf42a1bff63b13618f3b20fdcaa9c2baa767",
+     "stmtLen": 103856,
+     "maxProofLen": 235092
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x8220f1e9e3256efc2bc35ee9fdd8bf42a1bff63b13618f3b20fdcaa9c2baa767",
+     "stmtLen": 103472,
+     "maxProofLen": 296580
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 17,
+     "id": "0x8220f1e9e3256efc2bc35ee9fdd8bf42a1bff63b13618f3b20fdcaa9c2baa767",
+     "stmtLen": 124336,
+     "maxProofLen": 297434
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 20,
+     "id": "0x44c99e3af8ec4c176e8510962b8e54eee8ef3ccad1574cd19e23dac82315e918",
+     "stmtLen": 62000,
+     "maxProofLen": 231676
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 20,
+     "id": "0x44c99e3af8ec4c176e8510962b8e54eee8ef3ccad1574cd19e23dac82315e918",
+     "stmtLen": 82608,
+     "maxProofLen": 231676
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0x44c99e3af8ec4c176e8510962b8e54eee8ef3ccad1574cd19e23dac82315e918",
+     "stmtLen": 62136,
+     "maxProofLen": 264982
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0x44c99e3af8ec4c176e8510962b8e54eee8ef3ccad1574cd19e23dac82315e918",
+     "stmtLen": 82744,
+     "maxProofLen": 264982
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U0",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0x44c99e3af8ec4c176e8510962b8e54eee8ef3ccad1574cd19e23dac82315e918",
+     "stmtLen": 62168,
+     "maxProofLen": 267544
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U1",
+     "matrix": "mds",
+     "op": 21,
+     "id": "0x44c99e3af8ec4c176e8510962b8e54eee8ef3ccad1574cd19e23dac82315e918",
+     "stmtLen": 82776,
+     "maxProofLen": 267544
+    },
+    {
+     "relation": "NOTE-OUT-TAX-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x23edb21b29a15ce84c537d72684e25e9c1fece699415db5ca863978735fafe74",
+     "stmtLen": 82992,
+     "maxProofLen": 233384
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x23edb21b29a15ce84c537d72684e25e9c1fece699415db5ca863978735fafe74",
+     "stmtLen": 103600,
+     "maxProofLen": 234238
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x23edb21b29a15ce84c537d72684e25e9c1fece699415db5ca863978735fafe74",
+     "stmtLen": 124080,
+     "maxProofLen": 296580
+    },
+    {
+     "relation": "NOTE-OUT-TAX-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x23edb21b29a15ce84c537d72684e25e9c1fece699415db5ca863978735fafe74",
+     "stmtLen": 103728,
+     "maxProofLen": 234238
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x23edb21b29a15ce84c537d72684e25e9c1fece699415db5ca863978735fafe74",
+     "stmtLen": 124464,
+     "maxProofLen": 235092
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "mds",
+     "op": 22,
+     "id": "0x23edb21b29a15ce84c537d72684e25e9c1fece699415db5ca863978735fafe74",
+     "stmtLen": 144944,
+     "maxProofLen": 297434
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 20,
+     "id": "0xb175f8f5b97b2b08b28288dc578004673baca9d61e62c93bc0b2685a2e68882f",
+     "stmtLen": 62000,
+     "maxProofLen": 231676
+    },
+    {
+     "relation": "NOTE-OUT-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 20,
+     "id": "0xb175f8f5b97b2b08b28288dc578004673baca9d61e62c93bc0b2685a2e68882f",
+     "stmtLen": 82608,
+     "maxProofLen": 231676
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0xb175f8f5b97b2b08b28288dc578004673baca9d61e62c93bc0b2685a2e68882f",
+     "stmtLen": 62136,
+     "maxProofLen": 275230
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0xb175f8f5b97b2b08b28288dc578004673baca9d61e62c93bc0b2685a2e68882f",
+     "stmtLen": 82744,
+     "maxProofLen": 275230
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U0",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0xb175f8f5b97b2b08b28288dc578004673baca9d61e62c93bc0b2685a2e68882f",
+     "stmtLen": 62168,
+     "maxProofLen": 277792
+    },
+    {
+     "relation": "WITHDRAW-HIDDEN-AUD2",
+     "flags": "A0C1L0U1",
+     "matrix": "p2",
+     "op": 21,
+     "id": "0xb175f8f5b97b2b08b28288dc578004673baca9d61e62c93bc0b2685a2e68882f",
+     "stmtLen": 82776,
+     "maxProofLen": 277792
+    },
+    {
+     "relation": "NOTE-OUT-TAX-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x81f342559c3e895f4a418055d8fb0a3604fb3000327f98cb12f06c3fb27196f5",
+     "stmtLen": 82992,
+     "maxProofLen": 233384
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x81f342559c3e895f4a418055d8fb0a3604fb3000327f98cb12f06c3fb27196f5",
+     "stmtLen": 103600,
+     "maxProofLen": 234238
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2-AUD2",
+     "flags": "A0C0L0U0",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x81f342559c3e895f4a418055d8fb0a3604fb3000327f98cb12f06c3fb27196f5",
+     "stmtLen": 124080,
+     "maxProofLen": 296580
+    },
+    {
+     "relation": "NOTE-OUT-TAX-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x81f342559c3e895f4a418055d8fb0a3604fb3000327f98cb12f06c3fb27196f5",
+     "stmtLen": 103728,
+     "maxProofLen": 234238
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x81f342559c3e895f4a418055d8fb0a3604fb3000327f98cb12f06c3fb27196f5",
+     "stmtLen": 124464,
+     "maxProofLen": 235092
+    },
+    {
+     "relation": "NOTE-OUT-TAX-FEE2-AUD2",
+     "flags": "A0C0L0U1",
+     "matrix": "p2",
+     "op": 22,
+     "id": "0x81f342559c3e895f4a418055d8fb0a3604fb3000327f98cb12f06c3fb27196f5",
+     "stmtLen": 144944,
+     "maxProofLen": 297434
     }
    ],
    "keys": [

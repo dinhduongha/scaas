@@ -19,6 +19,7 @@ Stdlib + numpy; in the pinned Sage image (numpy pinned with it):
 """
 
 import glob
+import json
 import math
 import os
 import re
@@ -92,8 +93,9 @@ def rel(spec):
 
 
 RELS = [rel(p) for p in sorted(glob.glob(os.path.join(SD, "*_params.sage")))]
-if len(RELS) != 24:  # reg, tx, tx0, txs, txs0 (K3-0004), burn, ds, dr, the R_TXM shapes, the eight forms of R_TX_TAX
-    print(f"the set has {len(RELS)} relation specs, not 24: MISS")
+WANT = json.load(open(os.path.join(SD, "set.json"), encoding="utf-8"))["relations"]  # gen_set.py's count
+if len(RELS) != WANT:
+    print(f"the set has {len(RELS)} relation specs, not {WANT}: MISS")
     ok = False
 
 hr(f"0. Set {SET}: n = {k * d}, K_MAX = {K_MAX:,}, q = {q} (pqz_set.h; pq-zero-knowledge.md §4.3)")

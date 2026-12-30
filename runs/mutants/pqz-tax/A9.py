@@ -14,7 +14,7 @@ def _field(name, old, new, case):
 
 _PARTY = "        party(&mut h, w);\n"
 _AUD = "        party(&mut h, a);\n"
-_HEAD = '    h.put(b"SCAAS-PQZ-SEAL-GUARD-TAX-V1")\n        .put(p.chain_uid)\n        .put(p.token);\n'
+_HEAD = '    h.put(labels(p.second.is_some()).guard)\n        .put(p.chain_uid)\n        .put(p.token);\n'
 _PU = "    for g in &c.groups[..n] {\n"
 
 
@@ -126,19 +126,13 @@ TASKS["A9"] = [
     ),
     (
         "kek-without-the-leg",
-        [
-            (
-                TAX,
-                '"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &[role as u8, leg]]',
-                '"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &[role as u8]]',
-            )
-        ],
+        [(TAX, "[l.kek, &[role as u8, leg]]", "[l.kek, &[role as u8]]")],
         ffi(_G, "equal_kem_keys_separate_coins_and_kek"),
         "the kek info",
     ),
     (
         "kek-without-the-role",
-        [(TAX, '"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &[role as u8, leg]]', '"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &[leg]]')],
+        [(TAX, "[l.kek, &[role as u8, leg]]", "[l.kek, &[leg]]")],
         ffi(_G, "equal_kem_keys_separate_coins_and_kek"),
         "the kek info",
     ),
@@ -182,8 +176,8 @@ TASKS["A9"] = [
         [
             (
                 TAX,
-                "let mut cn = coins(seed, role, leg, who.kem_pk);",
-                "let mut cn = coins(&[0; 32], role, leg, who.kem_pk);",
+                "let mut cn = coins(l, seed, role, leg, who.kem_pk);",
+                "let mut cn = coins(l, &[0; 32], role, leg, who.kem_pk);",
             )
         ],
         ffi(_G, "guard_seals_whole_payment"),
@@ -240,7 +234,11 @@ TASKS["A9"] = [
                 [(TAX, "        if !shape_ok(p) {", "        if false && !shape_ok(p) {")],
                 "a fee leg to UA 0",
             ),
-            ("opening-key-length-not-checked", [(TAX, "&& (!p.split\n", "&& (true\n")], "a short opening KEM key"),
+            (
+                "opening-key-length-not-checked",
+                [(TAX, "&& (!p.split\n            || p.legs\n", "&& (true\n            || p.legs\n")],
+                "a short opening KEM key",
+            ),
             (
                 "envelope-count-not-checked",
                 [(TAX, "p.envelopes.len() <= 2", "p.envelopes.len() <= 3")],

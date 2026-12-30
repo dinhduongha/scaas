@@ -224,6 +224,16 @@ part of a pass and its output directory for `calibrate.sh`; `Calibrate --no-pq` 
 installed at `n2304-kmax4096` on 2026-12-26, the rows and the passes:
 [CTR-PQZ-0011](../../docs/decisions/CTR-PQZ-0011.md#tax-calibration); the other three sets are not measured.
 
+**The payments with the second auditor (ops 18 to 22 and op 5 under `PQZL_AUD2_ID`; spec 2026-12-27-second-auditor SAU-0025,
+UNAUDITED).** Ops 18 and 19 and the second auditor's disclosure are rows of `corpus.jsonl` like ops 1 to 7 and 16, the
+disclosure's apart from the auditor's (a row is keyed by op, id and length); ops 20 to 22 are pool ops with their own two
+pairs of ids, part of the one complete pool row set. What an opening token alone uses has no row and answers zero: the
+forms under `PQZL_AUD2_SPLIT_ID` and, at `n2048-kmax1024`, two tags of op 22 (one pays the row of a split shape of its
+length). **No price of theirs is measured yet:** every such row carries `provisional`, 1.3 times its nearest built op's
+price (`chain/provisional-rows.py --new`). A node starts on marked rows and names each of them in one `PQZ-WARN` line, on
+every chain; `patch-chainspec.py` takes them only with `--testnet-reset`, which is chain 22779's alone, and
+`add-schedule.py` on that chain alone (`PQ_PROVISIONAL_ROW` otherwise). The calibrated rows replace them before the reset.
+
 **Another parameter set (plan 5h Task 8d part 1b).** The plugin is built for the set of the library it loads: the
 MSBuild property `PqzSet` (`Directory.Build.props`, default `n2304-kmax4096`) selects `SelfTest.ExpectedHash` (the
 set's `selftest.json` hash) and an unknown set does not compile. The tests of another set, e.g. `n2816-kmax65536`

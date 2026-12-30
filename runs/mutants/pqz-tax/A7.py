@@ -72,7 +72,7 @@ TASKS["A7"] = [
         _CP,
     ),
     ("rel-window", [(CR, "((j) == 2 ? 0 : (j))", "0")], _FORMS, _CP),
-    ("rel-own-group", [(CR, "H->own = split || S ? G - 1 : 0;", "H->own = split ? G - 1 : 0;")], _FORMS, _CP),
+    ("rel-own-group", [(CR, "a2->own : split || S ? G - 1 : 0;", "a2->own : split ? G - 1 : 0;")], _FORMS, _CP),
     ("sv-million-off-by-one", [(CS, "sg * (SVT_PPM << b)", "sg * ((SVT_PPM + 1) << b)")], _FORMS, _CV),
     ("sv-kappa-dropped", [(CS, "c = (t == 1 ? 0 :", "c = (t < 9 ? 0 :")], _FORMS, _CV),
     (
@@ -86,7 +86,7 @@ TASKS["A7"] = [
     ("sv-end-carry-F-free", free_sv("t == 2 && i == SVT_POS - 1"), _REJ, _CV),
     ("sv-row-U-left-out", free_sv("t == 1"), _REJ, _CV),
     ("sv-min-ignored", [(CS, "(int64_t)digit (x[4], i)", "(int64_t)digit (x[4] * 0, i)")], _FORMS, _CV),
-    ("sv-window", [(CS, "S->tax ? (j == 2 ? 0 : j) : j % lpg", "S->tax ? 0 : j % lpg")], _FORMS, _CV),
+    ("sv-window", [(CS, "S->tax ? ((j) == 2 ? 0 : (j)) : (j) % lpg", "S->tax ? 0 : (j) % lpg")], _FORMS, _CV),
     ("sv-own-group", [(CS, "if (S->split || (S->tax && tf >> 2))", "if (S->split)")], _FORMS, _CV),
     # a slack digit's range one bit wider (T1-2), in each of C's verifiers
     (

@@ -4,6 +4,24 @@
 pub(crate) use super::{Abdlop, Dcomp, Int, QuadEval, Ring, Tbox};
 
 pub(crate) mod set;
+pub(crate) mod aud2m10;
+pub(crate) mod aud2m11;
+pub(crate) mod aud2m20;
+pub(crate) mod aud2m21;
+pub(crate) mod aud2m40;
+pub(crate) mod aud2m41;
+pub(crate) mod aud2m80;
+pub(crate) mod aud2m81;
+pub(crate) mod aud2s0;
+pub(crate) mod aud2s1;
+pub(crate) mod aud2t000;
+pub(crate) mod aud2t001;
+pub(crate) mod aud2t010;
+pub(crate) mod aud2t011;
+pub(crate) mod aud2t100;
+pub(crate) mod aud2t101;
+pub(crate) mod aud2t110;
+pub(crate) mod aud2t111;
 pub(crate) mod burn;
 pub(crate) mod dr;
 pub(crate) mod ds;

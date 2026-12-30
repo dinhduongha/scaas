@@ -298,7 +298,12 @@ abstract contract PqzPoolPrecompileKit {
             if (op == 7 || op >= below) continue;
             bytes32 id = VM.parseJsonBytes32(j, string.concat(r, ".id"));
             uint32 len = uint32(VM.parseJsonUint(j, string.concat(r, ".stmtLen")));
-            s.setRow(op, id, len, VM.parseJsonUint(j, string.concat(r, ".gas")));
+            uint256 gas = VM.parseJsonUint(j, string.concat(r, ".gas"));
+            // Under `isolate` each call raises its sender's nonce, so one more row here moves the address of every contract the
+            // test then creates, and with it the pinned figures (calldata bytes, a token's own creation), no code changed.
+            // The second auditor's op 5 row therefore has a sender of its own; a further row below op 8 needs the same.
+            if (id == PqzSet.PQZL_AUD2_ID) VM.prank(address(s));
+            s.setRow(op, id, len, gas);
             scheduled[keccak256(abi.encodePacked(op, len, id))] = true;
         }
     }

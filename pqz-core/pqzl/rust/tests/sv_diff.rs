@@ -2,7 +2,7 @@
 //! and against the C core's `pqz_verify_fast`, on the cases of `pqzl/test/pqz_sv_diff.c` (ported below: the same
 //! xorshift stream, statements, witnesses, proofs and mutations), with the sample of `pqzl/sv/rel3.sh`
 //! (`4 4 2 1 10 12 12 12 12 2`: 3,484 cases over the six forms + every built R_TXM shape + R_TXS / R_TXS0 with n_tx
-//! proofs each); `PQZL_SV_DIFF` takes other arguments (`n_reg n_tx muts seed fuzz n_burn n_ds n_dr n_tx0 n_txm
+//! proofs each, and one per form of R_TX_TAX and of ops 18 and 19); `PQZL_SV_DIFF` takes other arguments (`n_reg n_tx muts seed fuzz n_burn n_ds n_dr n_tx0 n_txm
 //! [n_txs]`, n_txs defaulting to n_tx). Where C evaluates two `rnd ()` calls
 //! unsequenced, the port follows clang's order (the C build's compiler): an assignment's right side first, operands
 //! and arguments left to right. The case count does not depend on that order.
@@ -41,8 +41,9 @@ fn vectors_verify_fast() {
 #[allow(clippy::needless_range_loop)] // the index loops follow pqz_sv_diff.c's
 mod harness {
     use pqzl::{
-        encrypt, keypair_from_secret, test_mutate, Ctx, MAX_PROOF, POLYVEC_BYTES as PV,
-        PROOF_SYSTEM_ID, PROOF_SYSTEM_SPLIT_ID, V_BYTES as VB,
+        encrypt, keypair_from_secret, test_mutate, Ctx, MAX_PROOF, MAX_PROOF_AUD2,
+        POLYVEC_BYTES as PV, PROOF_SYSTEM_AUD2_ID, PROOF_SYSTEM_AUD2_SPLIT_ID, PROOF_SYSTEM_ID,
+        PROOF_SYSTEM_SPLIT_ID, V_BYTES as VB,
     };
 
     const Q: u64 = pqzl::Q;
@@ -130,7 +131,13 @@ mod harness {
     const TXS_REL: usize = 6 + TXD.len();
     /// the eight forms (S, F, A) of R_TX_TAX, on the bench's honest statements (feature `bench`)
     const TAX_REL: usize = 8 + TXD.len();
-    pub const NREL: usize = TAX_REL + if cfg!(feature = "bench") { 8 } else { 0 };
+    /// the forms of ops 18 and 19, likewise
+    const AUD2_REL: usize = TAX_REL + 8;
+    pub const NREL: usize = if cfg!(feature = "bench") {
+        AUD2_REL + pqzl::AUD2_FORMS.len()
+    } else {
+        TAX_REL
+    };
 
     /// relation names (R_TX0 is op 1 with the 66,560-byte statement: relations are named by index, not by op)
     pub fn name(rel: usize) -> String {
@@ -143,6 +150,7 @@ mod harness {
             5 => "R_TX0".into(),
             r if r == TXS_REL => "R_TXS".into(),
             r if r == TXS_REL + 1 => "R_TXS0".into(),
+            r if r >= AUD2_REL => pqzl::AUD2_FORMS[r - AUD2_REL].name.into(),
             r if r >= TAX_REL => format!("R_TAX{:03b}", r - TAX_REL),
             _ => format!(
                 "R_TXM{}{}",
@@ -152,6 +160,9 @@ mod harness {
         }
     }
     fn op(rel: usize) -> u8 {
+        if rel >= AUD2_REL {
+            return pqzl::AUD2_FORMS[rel - AUD2_REL].op;
+        }
         if rel >= TAX_REL {
             return 16;
         }
@@ -167,6 +178,7 @@ mod harness {
             5 => 0x81,
             r if r == TXS_REL => 0x41,
             r if r == TXS_REL + 1 => 0xc1,
+            r if r >= AUD2_REL => pqzl::AUD2_FORMS[r - AUD2_REL].code,
             r if r >= TAX_REL => 0x10 | (r - TAX_REL) as u8,
             0..=4 => op(rel),
             _ => 0x70 | (TXD[rel - 6].1 as u8) << 3 | TXD[rel - 6].2,
@@ -177,6 +189,7 @@ mod harness {
         match rel {
             0 => (PREFIX + 32, pqzl::N),
             3 | 4 => (DISC_PK, (DISC_STMT - DISC_PK) / 8),
+            r if r >= AUD2_REL && op(r) == 18 => (HEADER + 32, (stlen - HEADER - 32) / 8),
             r if r >= TAX_REL => (HEADER + 384, (stlen - HEADER - 384) / 8),
             _ => (HEADER, (stlen - HEADER) / 8),
         }
@@ -198,7 +211,7 @@ mod harness {
         pk: Box<[u8; PV]>,
     }
 
-    /// the bench's honest statement and witness of a form of R_TX_TAX
+    /// the bench's honest statement and witness of a form of R_TX_TAX or of ops 18 and 19
     fn make_tax(form: usize) -> (Vec<u8>, Vec<u8>) {
         #[cfg(feature = "bench")]
         {
@@ -683,7 +696,7 @@ mod harness {
                 // fee, R_BURN fee / amount, disclosure amount
                 let mut st2 = st.to_vec();
                 let w = match op {
-                    1 | 7 | 16 => HDR_FEE,
+                    1 | 7 | 16 | 18 | 19 => HDR_FEE,
                     2 => {
                         if self.rnd() & 1 == 1 {
                             HDR_FEE
@@ -737,7 +750,29 @@ mod harness {
                 st2[i + j] ^= (1 + self.rnd() % 255) as u8;
                 check(K_LEGS, Some(st2), pf.to_vec());
             }
-            if op == 1 || op == 7 || op == 16 {
+            if op == 18 || op == 19 {
+                // the other id of its op, a byte of the block after the header, and of a form with M the M word
+                let mut st2 = st.to_vec();
+                st2[32..64].copy_from_slice(if st[32..64] == PROOF_SYSTEM_AUD2_ID {
+                    &PROOF_SYSTEM_AUD2_SPLIT_ID
+                } else {
+                    &PROOF_SYSTEM_AUD2_ID
+                });
+                check(K_LEGS, Some(st2), pf.to_vec());
+                let mut st2 = st.to_vec();
+                let at = (self.rnd() % (p0 - HEADER) as u64) as usize;
+                st2[HEADER + at] ^= (1 + self.rnd() % 255) as u8;
+                check(K_LEGS, Some(st2), pf.to_vec());
+                if st[HDR_LEGS + 31] != 0 {
+                    let mut st2 = st.to_vec();
+                    st2[HDR_LEGS + 31] = 1 << (self.rnd() % 4);
+                    if st2[HDR_LEGS + 31] == st[HDR_LEGS + 31] {
+                        st2[HDR_LEGS + 31] ^= 3;
+                    }
+                    check(K_LEGS, Some(st2), pf.to_vec());
+                }
+            }
+            if matches!(op, 1 | 7 | 16 | 18 | 19) {
                 // the auditorOn word: the other form's value, 2, or a random high byte set
                 let mut st2 = st.to_vec();
                 match self.rnd() % 3 {
@@ -756,11 +791,11 @@ mod harness {
             let mut bad = pf.to_vec();
             bad[len / 2..].fill(0xff);
             check(12, None, bad);
-            // decoded fields, re-encoded (C's output buffer: MAX_PROOF + 64 bytes)
+            // decoded fields, re-encoded (C's output buffer: MAX_PROOF_AUD2 + 64 bytes)
             for k in 0..14 {
                 let (r1, r2) = (self.rnd(), self.rnd());
                 if let Some(b) = test_mutate(mop(rel), pf, k, r1, r2).unwrap() {
-                    if b.len() <= MAX_PROOF + 64 {
+                    if b.len() <= MAX_PROOF_AUD2 + 64 {
                         check(K_M0 + k as usize, None, b);
                     }
                 }
@@ -788,7 +823,12 @@ mod harness {
                         }
                         3 => {
                             // insert a byte
-                            if (l as usize) < MAX_PROOF {
+                            let cap = if matches!(op, 18 | 19) {
+                                MAX_PROOF_AUD2
+                            } else {
+                                MAX_PROOF
+                            };
+                            if (l as usize) < cap {
                                 let i = (self.rnd() % l) as usize;
                                 bad.insert(i, self.rnd() as u8);
                             }
@@ -870,7 +910,7 @@ mod harness {
                 }];
                 let (r1, r2) = (g.rnd(), g.rnd());
                 if let Some(b) = test_mutate(mop(rel), &pf, 99, r1, r2).unwrap() {
-                    if b.len() <= MAX_PROOF + 64 {
+                    if b.len() <= MAX_PROOF_AUD2 + 64 {
                         cases.push(Case {
                             kind: 1,
                             stmt: None,
@@ -927,7 +967,7 @@ mod harness {
                 );
             }
         }
-        /// one honest proof of each of the eight forms of R_TX_TAX, accepted by both, with its mutations, whenever n_tx > 0
+        /// one honest proof of each form of R_TX_TAX and of ops 18 and 19, accepted by both, with its mutations, whenever n_tx > 0
         /// (T1-5: a comparison that ran no taxed proof said nothing of it)
         pub fn assert_tax(&self, a: &[u64; 10]) {
             let n = a[1].min(1) as usize;
@@ -942,7 +982,7 @@ mod harness {
                 assert!(all >= n * (1 + 14 * a[2] as usize), "{what}: {all} cases");
                 eprintln!("{what}: {all} cases");
             }
-            assert_eq!(NREL - TAX_REL, 8);
+            assert_eq!(NREL - TAX_REL, 8 + 18);
         }
         /// prints the JSON lines; returns (cases of the six forms, all cases, mismatches)
         pub fn report(&self, label: &str) -> (usize, usize, usize) {

@@ -20,6 +20,9 @@
 //! Op 16 `OP_TRANSFER_TAX` (`R_TX_TAX`, the taxed confidential payment) has its own decoder and builder in [`tax`], under two
 //! ids of its own that serve nothing else (PTX-0021); no other id serves it.
 //!
+//! Ops 18 and 19, the payments with the second auditor (spec 2026-12-27-second-auditor), have theirs in [`aud2`], under two ids
+//! of their own (SAU-0025), one of which also serves that auditor's disclosure (op 5, `kind` 3).
+//!
 //! `no_std` + `alloc`, no dependencies, no `unsafe`, no floats; parsing borrows (no allocation), only the builders
 //! allocate. Hashes (`ctHash`, `authDigest`, `entryRef`) need Keccak and stay with the callers.
 
@@ -167,25 +170,30 @@ fn is_pqzh(id: &[u8]) -> bool {
     HAS_PQZH && id == PQZH_ID
 }
 
-/// whether `id` is one of the ids this codec knows (PQZL, PQZL split, this set's PQZH)
+/// whether `id` is one of the ids this codec knows for ops 1 to 5 (PQZL, PQZL split, this set's PQZH; the second auditor's id
+/// for its disclosure)
 fn known(id: &[u8]) -> bool {
-    id == PQZL_ID || id == PQZL_SPLIT_ID || is_pqzh(id)
+    id == PQZL_ID || id == PQZL_SPLIT_ID || id == aud2::PQZL_AUD2_ID || is_pqzh(id)
 }
 
 /// The forms `id` serves (K3-0004): [`SPLIT_FORMS`] for `PQZL_SPLIT_ID`, [`FORMS`] for `PQZL_ID` and this set's PQZH id
-/// (op 7 too: `built_legs`), none for another id (the tax ids serve op 16 only, which has no `Form`).
+/// (op 7 too: `built_legs`), [`AUD2_DISCLOSE_FORMS`] for `PQZL_AUD2_ID`, none for another id (the tax ids serve op 16 only,
+/// the second auditor's two ids ops 18 and 19, which have no `Form`).
 pub fn forms(id: &Word) -> &'static [Form] {
     if *id == PQZL_SPLIT_ID {
         &SPLIT_FORMS
     } else if *id == PQZL_ID || is_pqzh(id) {
         &FORMS
+    } else if *id == aud2::PQZL_AUD2_ID {
+        &AUD2_DISCLOSE_FORMS
     } else {
         &[]
     }
 }
 
 /// `MAX_PROOF(id)`; `None` for an id this codec does not know. A pool id (ops 8-12, 14) has PQZH's outer tier,
-/// `MAX_PROOF_PQZH` (PQP-0050; the inner tier is the variant's `max_proof_len`, checked by the pool verify)
+/// `MAX_PROOF_PQZH` (PQP-0050; the inner tier is the variant's `max_proof_len`, checked by the pool verify). The two PQZL ids of
+/// the second auditor have their own, [`aud2::MAX_PROOF_AUD2`] (owner 2026-12-29)
 pub fn max_proof(id: &Word) -> Option<usize> {
     if [
         PQZL_ID,
@@ -196,7 +204,14 @@ pub fn max_proof(id: &Word) -> Option<usize> {
     .contains(id)
     {
         Some(MAX_PROOF_PQZL)
-    } else if is_pqzh(id) || pool::is_pool_id(id) || pool::is_pool_tax_id(id) {
+    } else if aud2::is_aud2_id(id) {
+        Some(aud2::MAX_PROOF_AUD2)
+    } else if is_pqzh(id)
+        || pool::is_pool_id(id)
+        || pool::is_pool_tax_id(id)
+        || pool::is_pool_aud2_id(id)
+        || pool::is_pool_tax_aud2_id(id)
+    {
         Some(MAX_PROOF_PQZH)
     } else {
         None
@@ -220,6 +235,9 @@ pub enum Form {
     DiscloseSender,
     DiscloseReceiver,
     DiscloseAuditor,
+    /// the second auditor's disclosure (SAU-0050): `DiscloseAuditor`'s statement under its own opTag and kind 3;
+    /// `PQZL_AUD2_ID` only
+    DiscloseAuditor2,
 }
 
 /// the forms of `PQZL_ID` and `PQZH_ID`
@@ -233,6 +251,9 @@ pub const FORMS: [Form; 8] = [
     Form::DiscloseReceiver,
     Form::DiscloseAuditor,
 ];
+
+/// the form of `PQZL_AUD2_ID` (SAU-0025; its payments are ops 18 and 19, [`aud2`])
+pub const AUD2_DISCLOSE_FORMS: [Form; 1] = [Form::DiscloseAuditor2];
 
 /// the forms of `PQZL_SPLIT_ID` (K3-0004: `R_TXS`, `R_BURN` / refresh, `R_DS`; no register, no receiver or auditor
 /// disclosure, no op 7)
@@ -253,7 +274,9 @@ impl Form {
             Form::Burn | Form::Refresh => OP_BURN,
             Form::Register => OP_REGISTER,
             Form::DiscloseSender => OP_DISCLOSE_SENDER,
-            Form::DiscloseReceiver | Form::DiscloseAuditor => OP_DISCLOSE_RECEIVER,
+            Form::DiscloseReceiver | Form::DiscloseAuditor | Form::DiscloseAuditor2 => {
+                OP_DISCLOSE_RECEIVER
+            }
         }
     }
     /// `keccak256("SCAAS-PQZ-OP-<NAME>-V1")`
@@ -278,6 +301,7 @@ impl Form {
             Form::DiscloseAuditor => {
                 hex32("d6019aa47e04fe91c11df386ddc5bda2178a3f2506c46cdd59b16ef1d21daf81")
             }
+            Form::DiscloseAuditor2 => set::AUD2_DISCLOSE_TAG.1,
         }
     }
     /// statement bytes (the comments: set n2048-kmax1024)
@@ -289,7 +313,10 @@ impl Form {
             Form::TransferSplit0 => Form::Transfer0.stmt_len() + PK_BYTES, // 82,944
             Form::Burn | Form::Refresh => HEADER_BYTES + PK_BYTES + 2 * CT_BYTES, // 50,048
             Form::Register => 3 * 32 + PK_BYTES,                         // 16,480
-            Form::DiscloseSender | Form::DiscloseReceiver | Form::DiscloseAuditor => {
+            Form::DiscloseSender
+            | Form::DiscloseReceiver
+            | Form::DiscloseAuditor
+            | Form::DiscloseAuditor2 => {
                 DISC_WORDS * 32 + 2 * PK_BYTES + V_BYTES // 33,184
             }
         }
@@ -305,7 +332,7 @@ impl Form {
             Form::Burn | Form::Refresh => 6 * N + 32 + 16,
             Form::Register => 3 * N,
             Form::DiscloseSender => 3 * N + 32,
-            Form::DiscloseReceiver | Form::DiscloseAuditor => 3 * N,
+            Form::DiscloseReceiver | Form::DiscloseAuditor | Form::DiscloseAuditor2 => 3 * N,
         }
     }
     fn debit(self) -> bool {
@@ -327,20 +354,18 @@ impl Form {
         matches!(self, Form::TransferSplit | Form::TransferSplit0)
     }
     /// the disclosure `kind` word's low byte (`ITransferDisclosure.OpeningKind`; T-36): SENDER_S 0, RECEIVER_X 1,
-    /// AUDITOR 2; `None` for a form that is no disclosure
+    /// AUDITOR 2, the second auditor 3 (SAU-0050); `None` for a form that is no disclosure
     pub const fn opening_kind(self) -> Option<u64> {
         match self {
             Form::DiscloseSender => Some(0),
             Form::DiscloseReceiver => Some(1),
             Form::DiscloseAuditor => Some(2),
+            Form::DiscloseAuditor2 => Some(3),
             _ => None,
         }
     }
     fn disclose(self) -> bool {
-        matches!(
-            self,
-            Form::DiscloseSender | Form::DiscloseReceiver | Form::DiscloseAuditor
-        )
+        self.opening_kind().is_some()
     }
 }
 
@@ -543,6 +568,8 @@ pub enum Stmt<'a> {
     Multi(Multi<'a>),
     /// op 16 `R_TX_TAX` ([`tax::parse_tax`])
     Tax(tax::Tax<'a>),
+    /// ops 18 and 19, the payments with the second auditor
+    Aud2(aud2::Aud2<'a>),
     /// op 6, empty statement
     SelfTest,
     /// ops 8-12 and 14, the anonymity pool's statements (`pool::decode_pool`; pqz-pool L1 Task 22, PQP-0050)
@@ -589,7 +616,7 @@ impl<'a> Stmt<'a> {
             Stmt::Register(_) => Some(Form::Register),
             Stmt::Debit(d) => Some(d.form),
             Stmt::Disclose(d) => Some(d.form),
-            Stmt::Multi(_) | Stmt::Tax(_) | Stmt::SelfTest | Stmt::Pool(_) => None,
+            Stmt::Multi(_) | Stmt::Tax(_) | Stmt::Aud2(_) | Stmt::SelfTest | Stmt::Pool(_) => None,
         }
     }
     pub fn proof_system_id(&self) -> Option<&Word> {
@@ -599,6 +626,7 @@ impl<'a> Stmt<'a> {
             Stmt::Disclose(d) => Some(&d.words[1]),
             Stmt::Multi(m) => Some(&m.header[H_ID]),
             Stmt::Tax(t) => Some(&t.header[H_ID]),
+            Stmt::Aud2(t) => Some(&t.header[H_ID]),
             Stmt::Pool(p) => Some(&p.header.psid),
             Stmt::SelfTest => None,
         }
@@ -620,6 +648,7 @@ impl<'a> Stmt<'a> {
             Stmt::SelfTest => {}
             Stmt::Multi(m) => return m.encode(),
             Stmt::Tax(t) => return t.encode(),
+            Stmt::Aud2(t) => return t.encode(),
             Stmt::Pool(p) => return p.encode(),
             Stmt::Register(r) => {
                 out.reserve(Form::Register.stmt_len());
@@ -669,7 +698,8 @@ impl<'a> Stmt<'a> {
 
 /// Decode the statement of `op` with every D15 / R6 rule, in the order of `pqz_kat.py parse` (opTag, a known id, op 1's
 /// form by length under that id, the id serves the form, length, scalars, kind, salt, auditorOn, zero words,
-/// coefficients), so both name the same reason; op 7 by `parse_multi`, op 16 by `tax::parse_tax`. Borrows `stmt`; allocates nothing.
+/// coefficients), so both name the same reason; op 7 by `parse_multi`, op 16 by `tax::parse_tax`, ops 18 and 19 by
+/// `aud2::parse_aud2`. Borrows `stmt`; allocates nothing.
 pub fn parse(op: u8, stmt: &[u8]) -> Result<Stmt<'_>, Reject> {
     if op == OP_SELFTEST {
         return if stmt.is_empty() {
@@ -684,6 +714,9 @@ pub fn parse(op: u8, stmt: &[u8]) -> Result<Stmt<'_>, Reject> {
     if op == tax::OP_TRANSFER_TAX {
         return tax::parse_tax(stmt).map(Stmt::Tax);
     }
+    if op == aud2::OP_TRANSFER_AUD2 || op == aud2::OP_TRANSFER_TAX_AUD2 {
+        return aud2::parse_aud2(op, stmt).map(Stmt::Aud2);
+    }
     if !(OP_TRANSFER..=OP_DISCLOSE_RECEIVER).contains(&op) {
         return Err(Reject::Op);
     }
@@ -691,6 +724,7 @@ pub fn parse(op: u8, stmt: &[u8]) -> Result<Stmt<'_>, Reject> {
     let tag = &stmt[..n.min(32)];
     let form = FORMS
         .iter()
+        .chain(&AUD2_DISCLOSE_FORMS)
         .copied()
         .find(|f| f.op() == op && f.op_tag()[..] == *tag && *f != Form::Transfer0)
         .ok_or(Reject::OpTag)?;
@@ -706,7 +740,7 @@ pub fn parse(op: u8, stmt: &[u8]) -> Result<Stmt<'_>, Reject> {
         Form::Transfer if n == Form::Transfer0.stmt_len() => Form::Transfer0,
         f => f,
     };
-    // K3-0004: PQZL_SPLIT_ID serves SPLIT_FORMS only, the other ids FORMS only
+    // K3-0004: PQZL_SPLIT_ID serves SPLIT_FORMS only, PQZL_AUD2_ID its disclosure only (SAU-0025), the other ids FORMS only
     let id: &Word = id.try_into().map_err(|_| Reject::ProofSystemId)?;
     if !forms(id).contains(&form) {
         return Err(Reject::ProofSystemId);
@@ -725,7 +759,10 @@ pub fn parse(op: u8, stmt: &[u8]) -> Result<Stmt<'_>, Reject> {
                 pk,
             }))
         }
-        Form::DiscloseSender | Form::DiscloseReceiver | Form::DiscloseAuditor => {
+        Form::DiscloseSender
+        | Form::DiscloseReceiver
+        | Form::DiscloseAuditor
+        | Form::DiscloseAuditor2 => {
             let mut words = [[0u8; 32]; DISC_WORDS];
             for (i, w) in words.iter_mut().enumerate() {
                 *w = word_at(stmt, i);
@@ -733,9 +770,9 @@ pub fn parse(op: u8, stmt: &[u8]) -> Result<Stmt<'_>, Reject> {
             if word_u64(&words[DW_AMOUNT]).is_none() {
                 return Err(Reject::Amount);
             }
-            // kind = OpeningKind + 256 w < 2^16: the form's OpeningKind (T-36); w = 0 but for AUDITOR, w < S_AUD
-            // there (R0-1)
-            let wmax = if form == Form::DiscloseAuditor {
+            // kind = OpeningKind + 256 w < 2^16: the form's OpeningKind (T-36); w = 0 but for the two auditors,
+            // w < S_AUD there (R0-1, SAU-0050)
+            let wmax = if matches!(form, Form::DiscloseAuditor | Form::DiscloseAuditor2) {
                 S_AUD
             } else {
                 1
@@ -1192,7 +1229,7 @@ pub fn input(op: u8, stmt: &[u8], proof: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The precompile's decoder (D5, D15, R6): `≤ MAX_INPUT`, the statement as `parse` (ops 8-12, 14 and 17 as
+/// The precompile's decoder (D5, D15, R6): `≤ MAX_INPUT`, the statement as `parse` (ops 8-12, 14, 17 and 20-22 as
 /// `pool::decode_pool`, PQP-0050: the opTag of the op, a pool id of this set, the variant's length, every word canonical),
 /// `1 ≤ len(proof) ≤ MAX_PROOF(id)`; SELFTEST is exactly `06 00000000` (op 15, the pool's, is pqz-ffi's: exactly
 /// `0f 00000000`, refused here as an unknown op). Op 13, the Merkle hash (PQP-0054), has no frame: byte 0 = 13 is
@@ -1237,6 +1274,8 @@ pub fn decode_input(b: &[u8]) -> Result<Input<'_>, Reject> {
     })
 }
 
+/// the payments with the second auditor
+pub mod aud2;
 /// the anonymity pool's statements (core section 7)
 pub mod pool;
 /// the taxed confidential payment's statement

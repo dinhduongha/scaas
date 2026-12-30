@@ -78,6 +78,8 @@ pub mod merkle;
 pub mod multi;
 #[cfg(feature = "prove")]
 pub mod opening;
+#[cfg(feature = "prove")]
+pub mod payout_seed;
 pub mod pool;
 #[cfg_attr(not(feature = "pqzh"), path = "pqzh_none.rs")]
 pub mod pqzh;
@@ -184,20 +186,32 @@ pub fn decode(input: &[u8]) -> Result<Input<'_>, Reject> {
     pqz_stmt::decode_input(input)
 }
 
-/// Decode and verify one input of op 1..5, 7, 8..12, 14, 16 or 17: true only for a canonical input whose proof the id's
-/// verifier accepts; a pool statement (ops 8-12, 14, 17) after the decoder's pre-checks (PQP-0050) goes to the one pool
+/// Decode and verify one input of op 1..5, 7, 8..12, 14 or 16..22: true only for a canonical input whose proof the id's
+/// verifier accepts; a pool statement (ops 8-12, 14, 17, 20-22) after the decoder's pre-checks (PQP-0050) goes to the one pool
 /// verify ([`pool::verify`], its inner tier `max_proof_len`; pqz-pool L1 Task 22). Op 16, the taxed payment, is
-/// served under `PQZL_TAX_ID` only: its split id is an opening token's and, as `PQZL_SPLIT_ID`, never the precompile's. Op 6 and op 15 (the self-tests)
+/// served under `PQZL_TAX_ID` only: its split id is an opening token's and, as `PQZL_SPLIT_ID`, never the precompile's; so are
+/// ops 18 and 19 and C's disclosure under `PQZL_AUD2_ID` only (SAU-0025), and op 22's opening-only tags are not (SAU-0028). Op 6 and op 15 (the self-tests)
 /// and anything undecodable is false. Panics propagate (callers: [`precompile`] catches them).
 pub fn verify_input(input: &[u8]) -> Result<bool, NodeFault> {
     let Ok(inp) = decode(input) else {
         return Ok(false);
     };
-    if let pqz_stmt::Stmt::Pool(_) = inp.stmt {
+    if let pqz_stmt::Stmt::Pool(p) = &inp.stmt {
+        // by the tag, never by a length: a split shape has the same one (SAU-0028)
+        if pqz_stmt::pool::opening_only(&p.header.op_tag) {
+            return Ok(false);
+        }
         return pool::verify(inp.op, inp.stmt_bytes, inp.proof);
     }
     match inp.stmt.proof_system_id() {
-        Some(id) if *id == PQZL_ID || *id == pqz_stmt::tax::PQZL_TAX_ID => {
+        Some(id)
+            if [
+                PQZL_ID,
+                pqz_stmt::tax::PQZL_TAX_ID,
+                pqz_stmt::aud2::PQZL_AUD2_ID,
+            ]
+            .contains(id) =>
+        {
             pqzl::verify_fast(inp.op, inp.stmt_bytes, inp.proof)
         }
         Some(id) if *id == PQZH_ID => pqzh::verify(inp.op, inp.stmt_bytes, inp.proof),
@@ -469,6 +483,9 @@ pub enum ProveError {
     Statement(Reject),
     /// PQZL: the core's error code (pqz_rt.h: 1 internal, 2 arena / memory, 3 input, 4 rejection cap; -1 node fault)
     Pqzl(i32),
+    /// PQZL, C backend: the core's arena does not hold this form's prover (its text names the backend that proves it);
+    /// decided from the statement's form alone, before anything is allocated
+    PqzlArena(&'static str),
     /// PQZH: Ligero's message (every decryption-dependent failure is the one `pqzh_ligero::cs::NOT_DECRYPTABLE`)
     Pqzh(&'static str),
     /// a panic below (caught)
@@ -477,7 +494,8 @@ pub enum ProveError {
 
 /// Prove `stmt` (op `op`) with the prover-API witness `wit` (pqz.h layouts, [`fixture`]) and 32 bytes of CSPRNG
 /// output; the proof system is the statement's `proofSystemId`. On wasm32 a PQZL op 7 statement with M >
-/// `pqzl::WASM_PQZL_MAX_LEGS` is refused (`Statement(Reject::Legs)`). Deterministic in its inputs (both provers hedge
+/// `pqzl::WASM_PQZL_MAX_LEGS` is refused (`Statement(Reject::Legs)`); the C backend (`pqzl-c`) refuses a form whose prover its
+/// arena does not hold (`PqzlArena`). Deterministic in its inputs (both provers hedge
 /// `rnd32` with the statement and the witness, CTR-PQZ-0019). Panics are caught on native builds; wasm32 builds with
 /// `panic = "abort"`, so there a panic traps the instance and the cores' clearing guards (`Wiped`) do not run: the
 /// embedder must drop the instance and its memory after a trap (review 3w u3-7).
@@ -493,24 +511,29 @@ pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8
         .proof_system_id()
         .ok_or(ProveError::Statement(Reject::Op))?;
     // wasm32: PQZL op 7 up to WASM_PQZL_MAX_LEGS (C backend per set, set.toml [pqzl_c]: the one client arena; Rust backend 8)
-    if let pqz_stmt::Stmt::Multi(m) = &st {
-        if cfg!(target_arch = "wasm32") && id == PQZL_ID && m.m > pqzl::WASM_PQZL_MAX_LEGS {
-            return Err(ProveError::Statement(Reject::Legs));
-        }
+    let legs = match &st {
+        pqz_stmt::Stmt::Multi(m) if id == PQZL_ID => m.m,
+        pqz_stmt::Stmt::Aud2(x) => x.legs(),
+        _ => 0,
+    };
+    if cfg!(target_arch = "wasm32") && legs > pqzl::WASM_PQZL_MAX_LEGS {
+        return Err(ProveError::Statement(Reject::Legs));
     }
     catch_unwind(|| {
-        // PQZL_SPLIT_ID (three-key spec K3-0004) and the two tax ids (PTX-0021): the PQZL library, their own forms
-        // (pqz-stmt ties forms to the id)
-        use pqz_stmt::{tax, PQZL_SPLIT_ID};
+        // PQZL_SPLIT_ID (three-key spec K3-0004), the two tax ids (PTX-0021) and the two with the second auditor (SAU-0025): the
+        // PQZL library, their own forms (pqz-stmt ties forms to the id)
+        use pqz_stmt::{aud2, tax, PQZL_SPLIT_ID};
         if [
             PQZL_ID,
             PQZL_SPLIT_ID,
             tax::PQZL_TAX_ID,
             tax::PQZL_TAX_SPLIT_ID,
+            aud2::PQZL_AUD2_ID,
+            aud2::PQZL_AUD2_SPLIT_ID,
         ]
         .contains(&id)
         {
-            pqzl::prove(op, stmt, wit, rnd32).map_err(ProveError::Pqzl)
+            pqzl::prove(op, stmt, wit, rnd32)
         } else {
             pqzh::prove(op, stmt, wit, rnd32).map_err(ProveError::Pqzh)
         }

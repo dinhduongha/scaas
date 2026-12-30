@@ -6,8 +6,8 @@ use pqzl::bench::{Bench, NAMES, NREL};
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let arg = |i: usize, d: u32| a.get(i).map_or(d, |s| s.parse().expect("a number"));
-    let (rels, np, nk) = (arg(1, 1), arg(2, 1), arg(3, 0));
+    let arg = |i: usize, d: u64| a.get(i).map_or(d, |s| s.parse().expect("a number"));
+    let (rels, np, nk) = (arg(1, 1), arg(2, 1) as u32, arg(3, 0) as u32);
     let mut b = Bench::new().expect("init");
     let mut fails = 0;
     for tx in (0..NREL).filter(|&t| rels >> t & 1 == 1) {

@@ -314,7 +314,7 @@ MUTANTS = [
     # code review round 2 B-4: the cached replay reads no cheat row
     (
         "b4-cheats-empty",
-        [(RWC, 'for (const row of P("cheat.json").rows) refuse(', 'for (const row of P("cheat.json").rows.slice(0, 0)) refuse(')],
+        [(RWC, '...P("cheat-aud2.json").rows])', '...P("cheat-aud2.json").rows].slice(0, 0))')],
         WASMC,
         '"cheats":0',
     ),

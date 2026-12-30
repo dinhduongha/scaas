@@ -1920,6 +1920,7 @@ mod handle {
                         pay_id: &[0; 32],
                         reference: None,
                         envelopes: &[],
+                        second: None,
                     },
                 )
                 .unwrap_or_else(|e| panic!("{}: {e:?}", r["case"]));

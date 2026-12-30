@@ -24,7 +24,8 @@ B=build${PQZ_BUILD_TAG:+/$PQZ_BUILD_TAG}
 if [ "$PQZ_SET" = n2304-kmax4096 ]; then RF="--features ctgrind"; else RF="--no-default-features --features sv,set-$PQZ_SET,ctgrind"; fi
 RT=target/$PQZ_SET
 mkdir -p test/runs $B/ct
-VG="valgrind --tool=memcheck --error-limit=no --num-callers=12 --track-origins=no --max-stackframe=4000000"
+VG="valgrind --tool=memcheck --error-limit=no --num-callers=12 --track-origins=no --max-stackframe=16777216 --main-stacksize=16777216"
+ulimit -s 16384 # the C core's stack (test/pqz_stack.h); one frame has two arrays of several MiB
 count() { grep -c "Conditional jump or move depends\|Use of uninitialised value\|Syscall param" "$1"; }
 fail=0
 # the tree: HEAD and a hash of the uncommitted diff of this directory (empty diff: e3b0c442...)

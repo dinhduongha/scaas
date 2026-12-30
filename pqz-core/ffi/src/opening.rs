@@ -56,7 +56,14 @@ const EK: usize = 1568;
 pub enum Role {
     Recipient = 0,
     Auditor = 1,
+    /// the payer's second auditor C (SAU-0023): on a payment that names one, and no other
+    SecondAuditor = 2,
 }
+
+/// What a payment with the second auditor seals under of its own (SAU-0023), so that no opening of it is one of a built payment
+/// or the reverse; the role is in its `kek` too, since three readers share one seed.
+const AUD2_COINS: &[u8] = b"SCAAS-PQZ-OPEN-AUD2-COINS-V1";
+const AUD2_KEK: &[u8] = b"SCAAS-PQZ-OPEN-AUD2-KEK-V1";
 
 pub fn keccak(parts: &[&[u8]]) -> [u8; 32] {
     let mut h = Keccak256::new();
@@ -100,14 +107,44 @@ pub fn enc_split(
     pk_a: Option<&[u8; PK_BYTES]>,
     seed_enc: &[u8; 32],
 ) -> Result<Option<Split>, NodeFault> {
-    if pk_f == pk_t || pk_a.is_some_and(|a| a == pk_f || a == pk_t) {
+    split_to(pk_f, d_f, to_ua, pk_t, d, [pk_a, None], seed_enc)
+}
+
+/// [`enc_split`] with the second auditor's key (SAU-0023, op 18 on an opening token): `leg.vs` = `[v_t, (v_a), v_c]`, every copy
+/// at window 0, `e2_c` drawn last from `seed_leg`, whose inputs are the built ones.
+#[allow(clippy::too_many_arguments)] // `enc_split`'s, plus one key
+pub fn enc_split_aud2(
+    pk_f: &[u8; PK_BYTES],
+    d_f: [u8; 16],
+    to_ua: &[u8; 32],
+    pk_t: &[u8; PK_BYTES],
+    d: [u8; 16],
+    pk_a: Option<&[u8; PK_BYTES]>,
+    pk_c: &[u8; PK_BYTES],
+    seed_enc: &[u8; 32],
+) -> Result<Option<Split>, NodeFault> {
+    split_to(pk_f, d_f, to_ua, pk_t, d, [pk_a, Some(pk_c)], seed_enc)
+}
+
+fn split_to(
+    pk_f: &[u8; PK_BYTES],
+    d_f: [u8; 16],
+    to_ua: &[u8; 32],
+    pk_t: &[u8; PK_BYTES],
+    d: [u8; 16],
+    auditors: [Option<&[u8; PK_BYTES]>; 2],
+    seed_enc: &[u8; 32],
+) -> Result<Option<Split>, NodeFault> {
+    let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(pk_t)
+        .chain(auditors.into_iter().flatten())
+        .collect();
+    if (0..pks.len()).any(|k| pks[k] == pk_f || pks[..k].contains(&pks[k])) {
         return Ok(None);
     }
     let Some(own) = pl::try_enc_win(&[pk_f], None, &[d_f], seed_enc)? else {
         return Ok(None);
     };
     let mut seed_leg = leg_seed(seed_enc, to_ua, pk_t);
-    let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(pk_t).chain(pk_a).collect();
     let mut msgs = vec![d; pks.len()];
     let leg = pl::try_enc_win(&pks, None, &msgs, &seed_leg);
     msgs.iter_mut().for_each(|m| pl::clear(m)); // the amount's digits (review 3w-delta U2-1)
@@ -122,16 +159,17 @@ pub fn enc_split(
     Ok((s.own.u != s.leg.u).then_some(s))
 }
 
-/// The opening's encapsulation coins (K3-0006): `m ‖ e`.
-pub fn coins(seed_leg: &[u8; 32], role: Role, kem_pk: &[u8]) -> [u8; 64] {
+/// The opening's encapsulation coins (K3-0006): `m ‖ e`. `None` for the second auditor, which reads no payment under these labels
+/// (SAU-0023).
+pub fn coins(seed_leg: &[u8; 32], role: Role, kem_pk: &[u8]) -> Option<[u8; 64]> {
+    (role != Role::SecondAuditor)
+        .then(|| coins_under(b"SCAAS-PQZ-OPEN-COINS-V1", seed_leg, role, kem_pk))
+}
+
+fn coins_under(label: &[u8], seed_leg: &[u8; 32], role: Role, kem_pk: &[u8]) -> [u8; 64] {
     let mut c = [0u8; 64];
     shake(
-        &[
-            b"SCAAS-PQZ-OPEN-COINS-V1",
-            seed_leg,
-            &[role as u8],
-            &keccak(&[kem_pk]),
-        ],
+        &[label, seed_leg, &[role as u8], &keccak(&[kem_pk])],
         &mut c,
     );
     c
@@ -221,6 +259,15 @@ fn combine(ss_m: &[u8], ss_x: &[u8; 32], e: &[u8; 32], pk_x: &[u8]) -> [u8; 32] 
 }
 
 const KEK_INFO: &[u8] = b"PQZ/opening/kek/v1";
+
+/// `info` of an opening's `kek`: the built label, or with a second auditor `"SCAAS-PQZ-OPEN-AUD2-KEK-V1" ‖ u8(role)`
+fn kek_info(role: Role, aud2: bool) -> Vec<u8> {
+    if aud2 {
+        [AUD2_KEK, &[role as u8]].concat()
+    } else {
+        KEK_INFO.to_vec()
+    }
+}
 
 /// `HKDF-SHA256(ikm = ss, salt = ∅, info)`, 32 B
 fn kek(ss: &[u8; 32], info: &[u8]) -> [u8; 32] {
@@ -318,10 +365,25 @@ pub fn aad(c: &Credit, p: &Party) -> Vec<u8> {
 }
 
 /// The opening of `seed_leg` to `p` (K3-0006), deterministic: `None` for a `kemPk` that is not scheme 1, not 1,601 bytes,
-/// has an `ek` coefficient >= q, or a small-order `pk_X`.
+/// has an `ek` coefficient >= q, or a small-order `pk_X`, and for the second auditor ([`coins`]).
 pub fn seal(role: Role, c: &Credit, p: &Party, seed_leg: &[u8; 32]) -> Option<Vec<u8>> {
-    let mut cn = coins(seed_leg, role, p.kem_pk);
-    let out = seal_to(p.kem_pk, &cn, KEK_INFO, seed_leg, &aad(c, p));
+    seal_under(role, c, p, seed_leg, false)
+}
+
+/// [`seal`], under the labels of a payment with the second auditor (`aud2`): every opening of such a payment, whoever reads it.
+fn seal_under(
+    role: Role,
+    c: &Credit,
+    p: &Party,
+    seed_leg: &[u8; 32],
+    aud2: bool,
+) -> Option<Vec<u8>> {
+    let mut cn = match aud2 {
+        false => coins(seed_leg, role, p.kem_pk)?,
+        true => coins_under(AUD2_COINS, seed_leg, role, p.kem_pk),
+    };
+    let info = kek_info(role, aud2);
+    let out = seal_to(p.kem_pk, &cn, &info, seed_leg, &aad(c, p));
     pl::clear(&mut cn);
     out
 }
@@ -455,17 +517,43 @@ impl Sealer {
         own_u: &[u8; PK_BYTES],
         own_v: &[u8; 128],
     ) -> Result<Vec<u8>, SealError> {
+        self.seal_credit(seed_enc, role, c, None, own_u, own_v)
+    }
+
+    /// [`Sealer::seal_leg`] of a credit with the second auditor `second` (SAU-0023): its fingerprint names C (UA, key, version,
+    /// opening KEM key, `v_c`) under a label of its own, in the one table, so another C, version or KEM key under a used
+    /// `seed_enc` is [`SealError::SeedReused`], and so is a built credit under it and the reverse. `role` may be C.
+    pub fn seal_leg_aud2(
+        &mut self,
+        seed_enc: &[u8; 32],
+        role: Role,
+        c: &Credit,
+        second: &Party,
+        own_u: &[u8; PK_BYTES],
+        own_v: &[u8; 128],
+    ) -> Result<Vec<u8>, SealError> {
+        self.seal_credit(seed_enc, role, c, Some(second), own_u, own_v)
+    }
+
+    fn seal_credit(
+        &mut self,
+        seed_enc: &[u8; 32],
+        role: Role,
+        c: &Credit,
+        second: Option<&Party>,
+        own_u: &[u8; PK_BYTES],
+        own_v: &[u8; 128],
+    ) -> Result<Vec<u8>, SealError> {
         let p = match role {
             Role::Recipient => c.to,
             Role::Auditor => c.auditor.ok_or(SealError::Refused)?,
+            Role::SecondAuditor => *second.ok_or(SealError::Refused)?,
         };
-        let fp = credit_fingerprint(c, own_u, own_v);
+        let fp = credit_fingerprint(c, second, own_u, own_v);
         let key = self.admit(seed_enc, &fp)?;
         let mut seed_leg = leg_seed(seed_enc, c.to.ua, c.to.pk);
         // F-8: the seed must give the credit's u (K3-0007 step 6), else the recipient skips the credit
-        let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(c.to.pk)
-            .chain(c.auditor.map(|a| a.pk))
-            .collect();
+        let pks = readers(c, second);
         let zero = vec![[0u8; 16]; pks.len()];
         let gives_u = pl::try_enc_win(&pks, None, &zero, &seed_leg).map(|e| {
             e.is_some_and(|mut e| {
@@ -475,7 +563,9 @@ impl Sealer {
             })
         });
         let out = match gives_u {
-            Ok(true) => seal(role, c, &p, &seed_leg).ok_or(SealError::Refused),
+            Ok(true) => {
+                seal_under(role, c, &p, &seed_leg, second.is_some()).ok_or(SealError::Refused)
+            }
             Ok(false) => Err(SealError::Refused),
             Err(NodeFault) => Err(SealError::NodeFault),
         };
@@ -507,31 +597,42 @@ impl Sealer {
 /// The credit's fingerprint (3zh Fable F-2): every input of the build `seed_enc` fixes, so its reuse with any other is
 /// a repeat: `keccak256("SCAAS-PQZ-SEAL-GUARD-V1" ‖ chainUid ‖ token ‖ P(u) ‖ party(to) ‖ [party(auditor)] ‖ P(u_f) ‖
 /// P(v_f))`, `party(p) = ua ‖ be8(keyVersion) ‖ keccak256(pk) ‖ keccak256(kemPk) ‖ P(v)` (each reader's AAD inputs and
-/// its key). Both roles of one credit share it.
-fn credit_fingerprint(c: &Credit, own_u: &[u8; PK_BYTES], own_v: &[u8; 128]) -> [u8; 32] {
+/// its key). Both roles of one credit share it. With a second auditor the label is `"SCAAS-PQZ-SEAL-GUARD-AUD2-V1"` and `party(C)`
+/// follows the auditor's (SAU-0023): a payee and an auditor, and a payee and C alone, are else one encoding.
+fn credit_fingerprint(
+    c: &Credit,
+    second: Option<&Party>,
+    own_u: &[u8; PK_BYTES],
+    own_v: &[u8; 128],
+) -> [u8; 32] {
     let mut h = Hasher::new();
     let party = |h: &mut Hasher, p: &Party| {
         h.put(p.ua).put(&p.key_version.to_be_bytes());
         h.put(&keccak(&[&p.pk[..]])).put(&keccak(&[p.kem_pk]));
         h.packed(&p.v[..]);
     };
-    h.put(b"SCAAS-PQZ-SEAL-GUARD-V1")
-        .put(c.chain_uid)
-        .put(c.token);
+    let label: &[u8] = match second {
+        None => b"SCAAS-PQZ-SEAL-GUARD-V1",
+        Some(_) => b"SCAAS-PQZ-SEAL-GUARD-AUD2-V1",
+    };
+    h.put(label).put(c.chain_uid).put(c.token);
     h.packed(&c.u[..]);
     party(&mut h, &c.to);
     if let Some(a) = &c.auditor {
         party(&mut h, a);
     }
+    if let Some(s) = second {
+        party(&mut h, s);
+    }
     h.packed(&own_u[..]).packed(&own_v[..]).done()
 }
 
 /// K3-0007 steps 3–4: decapsulate `p.opening` with the opening KEM seed and open the sealed seed.
-fn open(seed: &[u8; 96], c: &Credit, p: &Party) -> Option<[u8; 32]> {
+fn open(seed: &[u8; 96], c: &Credit, p: &Party, info: &[u8]) -> Option<[u8; 32]> {
     if p.opening.len() != OPENING {
         return None;
     }
-    let mut pt = open_from(seed, p.kem_pk, p.opening, KEK_INFO, &aad(c, p))?;
+    let mut pt = open_from(seed, p.kem_pk, p.opening, info, &aad(c, p))?;
     let out = pt.as_slice().try_into().ok();
     pl::clear(&mut pt);
     out
@@ -595,15 +696,34 @@ pub(crate) fn digits(v: &[u8; 128], v0: &[u8; 128]) -> Option<[u8; 16]> {
     ok.then_some(d)
 }
 
+/// the keys a leg is encrypted to, in the draws' order: the recipient, the auditor, C last
+fn readers<'a>(c: &Credit<'a>, second: Option<&Party<'a>>) -> Vec<&'a [u8; PK_BYTES]> {
+    std::iter::once(c.to.pk)
+        .chain(c.auditor.map(|a| a.pk))
+        .chain(second.map(|s| s.pk))
+        .collect()
+}
+
 type Leg = (Option<[u8; 16]>, Option<[u8; 16]>, bool, bool);
+
+/// [`verify_leg_aud2`] of a credit without a second auditor.
+fn verify_leg(c: &Credit, seed_leg: &[u8; 32]) -> Result<Option<Leg>, NodeFault> {
+    Ok(verify_leg_aud2(c, None, seed_leg)?.map(|(leg, _)| leg))
+}
+
+/// The digits of `v_c` and whether `O_c` is the seed's; `(None, false)` on a credit without C.
+type SecondLeg = (Option<[u8; 16]>, bool);
 
 /// Steps 5–9 on a known `seed_leg`: `(digits of v_t, digits of v_a, O_t good, O_a good)`; `None` when the expansion
 /// fails on the credit's bytes or its `P(u)` is not byte-equal to the stored `u` (step 6); `Err` when the expansion
 /// did not run (a fault of this process: no verdict, never a skip; early audit 2026-12-02, PQH-1).
-fn verify_leg(c: &Credit, seed_leg: &[u8; 32]) -> Result<Option<Leg>, NodeFault> {
-    let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(c.to.pk)
-        .chain(c.auditor.map(|a| a.pk))
-        .collect();
+fn verify_leg_aud2(
+    c: &Credit,
+    second: Option<&Party>,
+    seed_leg: &[u8; 32],
+) -> Result<Option<(Leg, SecondLeg)>, NodeFault> {
+    let pks = readers(c, second);
+    let aud2 = second.is_some();
     // step 5: the pinned sampler (resampled to the relation's norm bounds) with zero messages
     let Some(mut exp) = pl::try_enc_win(&pks, None, &vec![[0u8; 16]; pks.len()], seed_leg)? else {
         return Ok(None);
@@ -611,15 +731,19 @@ fn verify_leg(c: &Credit, seed_leg: &[u8; 32]) -> Result<Option<Leg>, NodeFault>
     // step 6: packed bytes, not values mod q
     let r = (exp.u[..] == c.u[..]).then(|| {
         let d_t = digits(c.to.v, &exp.vs[0]); // step 7
-        let o_t = seal(Role::Recipient, c, &c.to, seed_leg).is_some_and(|o| o == c.to.opening); // step 8
+        let sealed = |role, p: &Party| {
+            seal_under(role, c, p, seed_leg, aud2).is_some_and(|o| o == p.opening)
+        };
+        let o_t = sealed(Role::Recipient, &c.to); // step 8
         let (d_a, o_a) = match c.auditor {
-            Some(a) => (
-                digits(a.v, &exp.vs[1]),
-                seal(Role::Auditor, c, &a, seed_leg).is_some_and(|o| o == a.opening),
-            ),
+            Some(a) => (digits(a.v, &exp.vs[1]), sealed(Role::Auditor, &a)),
             None => (None, true),
         };
-        (d_t, d_a, o_t, o_a)
+        let own = second.map_or((None, false), |s| {
+            let v0 = &exp.vs[pks.len() - 1];
+            (digits(s.v, v0), sealed(Role::SecondAuditor, s))
+        });
+        ((d_t, d_a, o_t, o_a), own)
     });
     // the zero-message encryptions are the credit's masks (v - v0 = Δ·d): cleared on every exit (review 3w-delta
     // U2-1); `Enc`'s drop clears r, e1, e2
@@ -634,17 +758,63 @@ pub fn check_recipient(
     open_kem_seed: &[u8; 96],
     c: &Credit,
 ) -> Result<Option<[u8; 16]>, NodeFault> {
-    let Some(mut seed_leg) = open(open_kem_seed, c, &c.to) else {
+    let Some(mut seed_leg) = open(open_kem_seed, c, &c.to, KEK_INFO) else {
         return Ok(None);
     };
     let r = verify_leg(c, &seed_leg);
     pl::clear(&mut seed_leg);
-    let Some((d_t, d_a, o_t, o_a)) = r? else {
-        return Ok(None);
-    };
+    Ok(r?.and_then(|leg| held(c, leg)))
+}
+
+/// The recipient's verdict on its own leg (steps 7 to 9): the digits of a credit it accepts.
+fn held(c: &Credit, (d_t, d_a, o_t, o_a): Leg) -> Option<[u8; 16]> {
     let d = d_t.filter(|_| o_t);
     // step 9: with the auditor on, v_a carries the same digits and O_a is the deterministic opening
-    Ok(d.filter(|&d| c.auditor.is_none() || (d_a == Some(d) && o_a)))
+    d.filter(|&d| c.auditor.is_none() || (d_a == Some(d) && o_a))
+}
+
+/// [`check_recipient`] of a payment with the second auditor (SAU-0023): the same check, decided by the same values under that
+/// payment's labels, and beside the digits whether C can read the payment (`v_c` the same digits and `O_c` the seed's on C's
+/// public keys), which decides nothing here.
+pub fn check_recipient_aud2(
+    open_kem_seed: &[u8; 96],
+    c: &Credit,
+    second: &Party,
+) -> Result<Option<([u8; 16], bool)>, NodeFault> {
+    let r = read_aud2(open_kem_seed, Role::Recipient, c, &c.to, second)?;
+    Ok(r.and_then(|(leg, own)| held(c, leg).map(|d| (d, own == (Some(d), true)))))
+}
+
+/// What C itself checks, with its opening KEM seed and without its PQZ secret (SAU-0023): its own part first (`u`, `v_c` and `O_c`,
+/// byte for byte), then the payee's whole holder check, every comparison of which needs the seed and public keys only. The
+/// digits when both pass; `Ok(None)` (`unreadable`) for every failure alike: to C the payment did not happen.
+/// `Err(NodeFault)`: the check did not run, no outcome.
+pub fn check_second_auditor(
+    open_kem_seed: &[u8; 96],
+    c: &Credit,
+    second: &Party,
+) -> Result<Option<[u8; 16]>, NodeFault> {
+    let r = read_aud2(open_kem_seed, Role::SecondAuditor, c, second, second)?;
+    Ok(r.and_then(|(leg, (d_c, o_c))| {
+        let d = d_c.filter(|_| o_c)?;
+        held(c, leg).filter(|&x| x == d)
+    }))
+}
+
+/// The seed in `who`'s opening of a payment with C, and what it gives of the leg.
+fn read_aud2(
+    open_kem_seed: &[u8; 96],
+    role: Role,
+    c: &Credit,
+    who: &Party,
+    second: &Party,
+) -> Result<Option<(Leg, SecondLeg)>, NodeFault> {
+    let Some(mut seed_leg) = open(open_kem_seed, c, who, &kek_info(role, true)) else {
+        return Ok(None);
+    };
+    let r = verify_leg_aud2(c, Some(second), &seed_leg);
+    pl::clear(&mut seed_leg);
+    r
 }
 
 /// The auditor tool's outcome per credit (K3-0007; spec review C-4). `unreadable, taken` is read from state: [`taken`].
@@ -664,17 +834,42 @@ pub fn check_auditor(open_kem_seed: &[u8; 96], c: &Credit) -> Result<AuditorOutc
     let Some(a) = c.auditor else {
         return Ok(AuditorOutcome::Unreadable);
     };
-    let Some(mut seed_leg) = open(open_kem_seed, c, &a) else {
+    let Some(mut seed_leg) = open(open_kem_seed, c, &a, KEK_INFO) else {
         return Ok(AuditorOutcome::Unreadable);
     };
     let r = verify_leg(c, &seed_leg);
     pl::clear(&mut seed_leg);
-    Ok(match r? {
+    Ok(audited(r?))
+}
+
+fn audited(r: Option<Leg>) -> AuditorOutcome {
+    match r {
         Some((d_t, Some(d), o_t, true)) => match d_t == Some(d) && o_t {
             true => AuditorOutcome::Read(d),
             false => AuditorOutcome::RecipientUnreadable,
         },
         _ => AuditorOutcome::Unreadable,
+    }
+}
+
+/// [`check_auditor`] of a payment with the second auditor: the outcome decided by the same values under that payment's labels,
+/// and whether C can read it (as [`check_recipient_aud2`]; `false` where this auditor reads nothing).
+pub fn check_auditor_aud2(
+    open_kem_seed: &[u8; 96],
+    c: &Credit,
+    second: &Party,
+) -> Result<(AuditorOutcome, bool), NodeFault> {
+    let Some(a) = c.auditor else {
+        return Ok((AuditorOutcome::Unreadable, false));
+    };
+    let r = read_aud2(open_kem_seed, Role::Auditor, c, &a, second)?;
+    let own = r.map_or((None, false), |(_, own)| own);
+    Ok(match audited(r.map(|(leg, _)| leg)) {
+        AuditorOutcome::Unreadable => (AuditorOutcome::Unreadable, false),
+        o => (
+            o,
+            own.1 && own.0.is_some() && own.0 == r.and_then(|(leg, _)| leg.1),
+        ),
     })
 }
 
@@ -693,7 +888,7 @@ pub fn check_auditor_sink(
     if c.to.opening.len() != OPENING || c.to.opening.iter().any(|&b| b != 0) {
         return Ok(None);
     }
-    let Some(mut seed_leg) = open(open_kem_seed, c, &a) else {
+    let Some(mut seed_leg) = open(open_kem_seed, c, &a, KEK_INFO) else {
         return Ok(None);
     };
     let r = verify_leg(c, &seed_leg);
@@ -708,4 +903,19 @@ pub fn check_auditor_sink(
 /// and that the recipient's own rollover or debit has taken (index below the account's `rolled` or `floor`).
 pub fn taken(index: u64, rolled: u64, floor: u64, marked: bool) -> bool {
     !marked && (index < rolled || index < floor)
+}
+
+/// Test hooks of a payment with the second auditor: an opening outside the guard, and its coins and `kek` info.
+#[cfg(feature = "test-hooks")]
+pub mod aud2_hooks {
+    use super::*;
+    pub fn seal(role: Role, c: &Credit, p: &Party, seed_leg: &[u8; 32]) -> Option<Vec<u8>> {
+        seal_under(role, c, p, seed_leg, true)
+    }
+    pub fn inputs(seed_leg: &[u8; 32], role: Role, kem_pk: &[u8]) -> ([u8; 64], Vec<u8>) {
+        (
+            coins_under(AUD2_COINS, seed_leg, role, kem_pk),
+            kek_info(role, true),
+        )
+    }
 }

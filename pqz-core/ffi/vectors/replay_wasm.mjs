@@ -104,6 +104,26 @@ for (const r of TAX)
     proof: r.proof,
     split: r.split === 1,
   });
+// the payments with the second auditor and C's disclosures (ops 18, 19 and 5; spec 2026-12-27-second-auditor), the same way
+const AUD2 = J("proof_pqzl_aud2.json");
+const AUD2_ROWS = [...AUD2.rows, ...AUD2.disclosures];
+for (const r of AUD2_ROWS)
+  cases.push({
+    id: r.id,
+    form: r.case,
+    op: r.op,
+    stmt: hex(r.stmt),
+    wit: hex(r.wit),
+    rnd: hex(r.rnd32),
+    proof: r.proof,
+    split: r.split === 1,
+    pqzlM: r.leg_keys ? r.leg_keys.length : 0,
+  });
+const ANEG = J("negative_aud2.json").rows; // required the same way
+if (!Array.isArray(ANEG) || ANEG.length === 0) {
+  console.error(`${dir}: no rows in negative_aud2.json`);
+  process.exit(1);
+}
 const w = J("worstcase_noise.json");
 // the register statement: opTag || id || message || pk; pk comes from the receiver's R_REG witness only in C, so take
 // it from the bound debit's statement (pk_f at 640)
@@ -181,10 +201,11 @@ for (const c of cases) {
     ms: Math.round(performance.now() - t),
   });
 }
-// negative.json split_rows and tax_rows through the off-chain entry (PQP-0003): each row's input from its edits, as pqz_kat.py builds it
+const BY_CASE = [...TAX, ...AUD2_ROWS];
+// negative.json split_rows and tax_rows and negative_aud2.json through the off-chain entry (PQP-0003): each row's input from its edits, as pqz_kat.py builds it
 const base = (r) => {
-  if (r.form === "TRANSFER-TAX") {
-    const s = TAX.find((x) => x.case === r.case);
+  if (!r.form || r.form === "TRANSFER-TAX") {
+    const s = BY_CASE.find((x) => x.case === r.case); // the two files' case names differ
     return [s.op, hex(s.stmt), hex(s.proof)];
   }
   if (r.id === "pqzl_split") {
@@ -195,14 +216,14 @@ const base = (r) => {
   return [pr.op, withId(stmts[r.form], "pqzl"), hex(pr.proof)];
 };
 let negFails = 0;
-for (const r of [...NEG, ...TNEG]) {
+for (const r of [...NEG, ...TNEG, ...ANEG]) {
   let [op, s, p] = base(r);
   s = Array.from(s);
   p = Array.from(p);
   for (const e of r.edits) {
     const [[k, v]] = Object.entries(e);
     if (k === "op") op = v;
-    else if (k === "tax_proof_from") p = Array.from(hex(TAX.find((x) => x.case === v).proof));
+    else if (k === "tax_proof_from") p = Array.from(hex(BY_CASE.find((x) => x.case === v).proof));
     else if (k === "stmt_set") s.splice(v[0], v[1].length / 2, ...hex(v[1]));
     else if (k === "stmt_resize" || k === "proof_resize") {
       const a = k === "stmt_resize" ? s : p;
@@ -272,7 +293,10 @@ if (hasPool !== poolRows > 0) {
       ),
     );
   }
-  const want = new Set(P("stmts.json").rows.map((r) => rowKey(Number(r.op), r.psid, Number(r.stmtLen))));
+  // the payouts with the second auditor (ops 20 to 22) in files of their own; the precompile refuses the opening-only ones
+  const stmts = [...P("stmts.json").rows, ...P("stmts-aud2.json").rows];
+  const served = stmts.filter((r) => !r.openingOnly);
+  const want = new Set(served.map((r) => rowKey(Number(r.op), r.psid, Number(r.stmtLen))));
   if (
     wrote !== 37 * poolRows ||
     got.size !== poolRows ||
@@ -283,11 +307,11 @@ if (hasPool !== poolRows > 0) {
     out({ pool_table: `${wrote} bytes, ${got.size} distinct rows of ${poolRows}; stmts.json keys ${want.size}` });
   }
   const pos = {};
-  for (const r of P("stmts.json").rows.filter((r) => r.proofFile)) {
-    pos[key(r)] = [r.op, h0(r.stmt), h0(P(r.proofFile).proof)];
+  for (const r of stmts.filter((r) => r.proofFile)) {
+    pos[r.proofFile] = pos[key(r)] = [r.op, h0(r.stmt), h0(P(r.proofFile).proof)];
     const [pre, off] = both(input(...pos[key(r)]));
     pool.positives++;
-    if (pre !== 1 || off !== 1) {
+    if (pre !== (r.openingOnly ? 0 : 1) || off !== 1) {
       pool.fails++;
       out({ pool_positive: key(r), wasm_precompile: pre, wasm_offchain: off });
     }
@@ -300,8 +324,8 @@ if (hasPool !== poolRows > 0) {
       out({ pool_forced: r.circuit, wasm_precompile: pre, wasm_offchain: off });
     }
   }
-  for (const r of P("negatives.json").rows) {
-    let [op, s, p] = pos[key(r)];
+  for (const r of [...P("negatives.json").rows, ...P("negatives-aud2.json").rows]) {
+    let [op, s, p] = pos[r.proofFile ?? key(r)];
     s = Array.from(s);
     p = Array.from(p);
     for (const e of r.edits) {
@@ -326,9 +350,9 @@ if (hasPool !== poolRows > 0) {
     }
   }
   if (existsSync(`${POOL}/cheat.json`)) {
-    const rows = P("cheat.json").rows;
+    const rows = [...P("cheat.json").rows, ...P("cheat-aud2.json").rows];
     for (const r of rows) {
-      const [pre, off] = both(input(Number(r.op), h0(r.stmt), h0(P(r.proofFile).proof)));
+      const [pre, off] = both(input(Number(r.op), h0(r.stmt), h0(r.proof ?? P(r.proofFile).proof)));
       pool.cheats++;
       if (pre !== 0 || off !== 0) {
         pool.fails++;
@@ -392,6 +416,7 @@ out({
   split: SPLIT.length,
   split_rows: NEG.length,
   tax_rows: TNEG.length,
+  aud2_rows: ANEG.length,
   split_row_fails: negFails,
   verify_only: verifyOnly,
   pqzl_max_legs: maxLegs,
