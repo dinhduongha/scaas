@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+
 import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
 import {IZetherSecondAuditor} from "../../src/zether/IZetherSecondAuditor.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
@@ -43,6 +45,7 @@ contract ZetherSecondAuditorDisclosureTest is ZetherSecondAuditorFixture {
             // the same relation under another holder's key: its opening is good for it, and the entry's word is not its UA
             o = _open(ref, j, q.v[j], X_AUD, yA, d);
             assertFalse(_vta(tok, ref, j, q.v[j], K, o), "another key");
+            _forged(ref, j, q.v[j] + 1, _tAud(k.s, j), d);
         }
     }
 
@@ -58,6 +61,15 @@ contract ZetherSecondAuditorDisclosureTest is ZetherSecondAuditorFixture {
         assertFalse(_vta(tok, ref, j, v, K, o));
         _malformed(ref, j, v, abi.encode(chloe.y, a1, a2, ver.groupOrder()));
         _malformed(ref, j, v, abi.encode(new bytes(96), a1, a2, z));
+    }
+
+    /// Whoever knows C's key and the copy's randomness `t` (C and the payer together) makes a key that opens the copy to any amount:
+    /// with the true amount `v − 1`, `M = [v − 1]G + [x_C]D = [v]G + [x_C − 1/t]D`. Both equations hold; only the entry's word refuses it.
+    function _forged(bytes32 ref, uint256 j, uint256 v, uint256 t, bytes memory d) private {
+        uint256 r = ver.groupOrder();
+        uint256 x = addmod(X_C, r - Math.invMod(t, r), r);
+        bytes memory o = _open(ref, j, v, x, ZetherKeys.pub(x, bls), d);
+        assertFalse(_vta(tok, ref, j, v, K, o), "a key made for another amount");
     }
 
     function _malformed(bytes32 ref, uint256 j, uint256 v, bytes memory o) private {

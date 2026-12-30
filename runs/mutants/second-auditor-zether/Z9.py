@@ -32,7 +32,7 @@ TASKS["Z9"] = [
         "key-of-the-opening-not-held",
         _d9("        if (ZetherTypes.UA.unwrap(ZetherTypes.toUA(yc)) != l.secondAuditorUA) return false;\n", ""),
         _each9,
-        "another key",
+        "a key made for another amount",
     ),
     (
         "a-key-source-of-today-read",
@@ -65,7 +65,7 @@ TASKS["Z9"] = [
             "",
         ),
         _taxed9,
-        _ERR,
+        "did not revert as expected",
     ),
     (
         "an-entry-without-c",
@@ -73,7 +73,12 @@ TASKS["Z9"] = [
         forge(_T9, "test_entryWithoutC"),
         "NoSecondAuditorCopy",
     ),
-    ("a-leg-past-the-last", _d9("        if (index >= c.legs) revert BadRecipientIndex(index);\n", ""), _kinds9, _ERR),
+    (
+        "a-leg-past-the-last",
+        _d9("        if (index >= c.legs) revert BadRecipientIndex(index);\n", ""),
+        _kinds9,
+        "did not revert as expected",
+    ),
     (
         "a-taxed-leg-at-a-transfers-place",
         _d9("(!taxed ? 6 * index : index == 0 ? 0 : 5 * index + 1)", "(6 * index)"),
