@@ -3847,6 +3847,78 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
     gate.lands(&sdk, "mtxPoolRagequit", p.await.unwrap()).await;
 }
 
+/// CLI-SDK-0009: the quote of a role's grant and of a real holder's revoke, each by the reference table alone, is what `anvil` needs:
+/// each is self-relayed at its quote and lands, in a fresh lane and in a used one. The revoke of a holder writes the holder's epoch and
+/// clears its grant; the row was once measured on an account that held nothing.
+#[cfg(all(feature = "zether", feature = "account", feature = "admin"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
+async fn e2e_a_holders_revoke_lands_at_its_quote_on_anvil() {
+    use scaas_sdk::admin::{UaGrantRole, UaRevokeRole};
+    const MINTABLE: &str = "1";
+    let (_anvil, rpc) = anvil().await;
+    let rpc = rpc.as_str();
+    let port = rpc.rsplit(':').next().unwrap();
+    let holder = funded_holder(rpc);
+    let name = format!("local-31337-{port}-testnet");
+    let dep = deploy(rpc, &name, &[("DEPLOY_ZETHER", "true")]);
+    let at = |k: &str| dep[k].as_str().unwrap().to_ascii_lowercase();
+    let mut chain_profile = registry_profile(rpc, &at("zether_registry"), Some(1 << 24));
+    chain_profile.router = Some(at("governance_router"));
+    chain_profile.gas = with_tx(GasRows::default());
+    let (sdk, seed) = sdk_on(chain_profile).await;
+
+    // PAYABLE, MINTABLE; the holder's own key is the admin
+    let z = format!("0x{}", "00".repeat(32));
+    let off = format!("(2,[],0,false,0,{z},0)");
+    let reg = format!("(0x{},0,0,{z},{z})", "00".repeat(20));
+    let of = ["2", "3", &padded(&holder), &z, &off, &reg];
+    let target = zether_token_of(rpc, &at("token_factory"), &holder, of);
+
+    let envelope = || Envelope {
+        valid_until: now() + 600,
+        mode: 0,
+        relayer: None,
+        fee: "0".into(),
+        fee_recipient: None,
+    };
+    let holds = |who: &str| {
+        let call = "hasRole(uint8,bytes32)(bool)";
+        cast(&["call", "--rpc-url", rpc, &target, call, MINTABLE, who]) == "true"
+    };
+    let admin = sdk.admin();
+    // the grants use lane 1; the first revoke opens lane 2, the second finds it used
+    for who in ["a1", "a2"] {
+        let account = format!("0x{}{}", "00".repeat(12), who.repeat(20));
+        let grant = admin.admin_ua_grant_role(UaGrantRole {
+            signer: key0(&seed),
+            chain: "anvil".into(),
+            batch: "1".into(),
+            target: target.clone(),
+            bit: MINTABLE.into(),
+            account: account.clone(),
+            chain_uid: None,
+            envelope: envelope(),
+        });
+        let s = self_relay(&sdk, &seed, grant.await.unwrap()).await;
+        assert!(matches!(s, OpState::Landed { .. }), "the grant: {s:?}");
+        assert!(holds(&account), "the revoke is a holder's");
+        let revoke = admin.admin_ua_revoke_role(UaRevokeRole {
+            signer: key0(&seed),
+            chain: "anvil".into(),
+            batch: "2".into(),
+            target: target.clone(),
+            bit: MINTABLE.into(),
+            account: account.clone(),
+            chain_uid: None,
+            envelope: envelope(),
+        });
+        let s = self_relay(&sdk, &seed, revoke.await.unwrap()).await;
+        assert!(matches!(s, OpState::Landed { .. }), "the revoke: {s:?}");
+        assert!(!holds(&account));
+    }
+}
+
 /// ZTX-0005 and ZTX-0033 on `anvil`, from the review to the landing: a regulated Zether token with a tax class of 10 % and a public
 /// tax account, three Zether UAs registered through the SDK, the seller and the tax account with their payment KEM key. The buyer
 /// shields 2000 and pays 500 with 50 of tax, the reference sealed to both receivers. The seller and the tax account read their own
