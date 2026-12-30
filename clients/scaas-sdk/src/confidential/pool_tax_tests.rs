@@ -459,7 +459,7 @@ impl T {
             auditor_link: false,
             auditor: Some(WithdrawAuditor {
                 key: key(AUDITOR),
-                epoch: u32::from_be_bytes(self.epoch()),
+                epoch: u32::from_be_bytes(self.epoch()).into(),
                 full: false,
             }),
             index: u32::try_from(at).unwrap(),
@@ -936,7 +936,10 @@ async fn second_auditor_payouts_stop_no_scan() {
 
     // the state's auditor
     let got = t.audit(AUDITOR).await.unwrap();
-    let kinds: Vec<u8> = got.spends.iter().map(|s| s.kind).collect();
+    // the world's own spends come first
+    let before = got.spends.len() - nf.len();
+    let spends = &got.spends[before..];
+    let kinds: Vec<u8> = spends.iter().map(|s| s.kind).collect();
     assert_eq!(kinds, [4, 5, 6, 5, 6, 4]);
     let v = |v: u64| ZetherAnonAuditAmount::Value {
         amount: v.to_string(),
@@ -957,7 +960,7 @@ async fn second_auditor_payouts_stop_no_scan() {
         legs(vec![(PAYEE, none()), (TAX, none()), (FEE, none())]),
         legs(vec![(PAYEE, v(200)), (TAX, v(20))]),
     ];
-    for (i, (s, want)) in got.spends.iter().zip(want).enumerate() {
+    for (i, (s, want)) in spends.iter().zip(want).enumerate() {
         assert_eq!(s.payout, want, "spend {i}");
         assert_eq!(
             s.link,
@@ -968,7 +971,7 @@ async fn second_auditor_payouts_stop_no_scan() {
     // another key reads none of the copies, and where there is none it is told the same as the auditor
     let other = t.audit(FEE).await.unwrap();
     for i in [0, 1, 2, 5] {
-        assert_eq!(other.spends[i].payout, ZetherAnonAuditAmount::Refused);
+        assert_eq!(other.spends[before + i].payout, ZetherAnonAuditAmount::Refused);
     }
 
     // a kind above the last one an entry of the listed releases writes

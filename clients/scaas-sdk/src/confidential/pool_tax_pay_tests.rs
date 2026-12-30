@@ -547,6 +547,7 @@ impl S {
             class: 1,
             words: ["payee", "taxAccount", "feePayee", "payId"].map(|k| b32(&w[k])),
             split: bytes(&a["splitMemo"]),
+            second: None,
         }
     }
 

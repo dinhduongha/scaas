@@ -897,8 +897,11 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   proves its total alone; the parties, `payId` and what each envelope holds), `taxed` each
   leg that credits the UA's Zether account, by its own key and with its own envelope's reference. The requests are the pages',
   every taxed payment's records and one `paymentKemAt` an envelope, whoever reads. A note found after its spend was read
-  shows its payment without `detail`; `zether_anon_replay`, a whole read from position 0, recovers it. The audit scan
-  answers every leg. A token of a release this SDK does not list is refused before any page, `PoolReleaseUnsupported`.
+  shows its payment without `detail`; `zether_anon_replay`, a whole read from position 0, recovers it. A payout with a
+  second auditor (spend kinds 5 and 6) is one spend more, read with the words of its own form
+  ([SAU-0039](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0039)); its line does not name the second auditor
+  yet. The audit scan answers every leg. A token of a release this SDK does not list is refused before any page,
+  `PoolReleaseUnsupported`.
 - **A taxed payment from a note** (kinds 10 and 11; [ZPX-0003 to ZPX-0015](../superpowers/specs/2026-12-22-zether-pool-taxed-payment.md);
   `src/confidential/pool_tax.rs`): `zether_anon_tax_review`, then `zether_anon_tax_pay` with its word, the two calls of
   the payment from the balance over the same rules (the read made once for a payment, the refresh rule, the fit). It is a withdraw:
