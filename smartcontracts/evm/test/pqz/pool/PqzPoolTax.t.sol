@@ -152,12 +152,21 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
             assertEq(abi.encode(b.auditorUA, b.auditorEpoch), abi.encode(v.auditorUA, epoch), "the fee blob's epoch");
         }
         _discs(p, ref, f, own);
+        _hashesFrom(main);
+        if (own) _hashesFrom(v.other);
         assertEq(_pool().poolNullifier(p.b.nullifier).outBlob, main, "outBlob");
         assertEq(_pool().poolNullifier(p.b.nullifier).auditorEpoch, epoch, "the nullifier record's epoch");
         assertTrue(_pool().poolStepA(p.b.nullifier).consumed);
         (PqzPoolSpendRecord[] memory log, uint64 n) = _pool().poolSpends(0, 100);
         assertEq(log[n - 1].spendEvent, 6);
         assertEq(log[n - 1].key, keccak256(abi.encode(p.b.nullifier)));
+    }
+
+    /// CTR-PQZ-0083: from a payout blob's bytes alone, step A's and the taxed payment's proof hashes.
+    function _hashesFrom(address blob) private view {
+        bytes32[3] memory h = PqzOrigin.proofHashes(_read(blob), address(tok));
+        assertEq(h[0], keccak256(PROOF), "step A's, from the blob");
+        assertEq(h[1], keccak256(PROOF), "the taxed payment's, from the blob");
     }
 
     /// Disclosure of each leg by kind 0 on every token; on a registry-key token also by kind 1 and, of its auditor copy, by

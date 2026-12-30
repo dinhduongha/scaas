@@ -301,6 +301,7 @@ contract PqzPoolRagequitTest is PqzPoolRagequitBase {
         _allow(r.depositor, _rqDigest(t, r, keccak256(proof)));
         IPqzPool(t).mtxPoolRagequit(r, x.o, proof, _pqAuth(), noVerdict());
         assertEq(_kind(t, r.nullifier), 2, "the row lands");
+        assertEq(IPqzPool(t).poolNullifier(r.nullifier).proofHash, keccak256(proof), "CTR-PQZ-0083 on PRECOMPILE");
         return true;
     }
 

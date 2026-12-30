@@ -23,12 +23,18 @@ TAXLAYER = f"{SRC}/PqzTaxLayer.sol"
 LINK = f"{SRC}/pool/PqzPoolWithdrawLib.sol"
 DEPOSIT = f"{SRC}/pool/PqzPoolDepositLib.sol"
 
+FACADE = "clients/ua-rs/src/facade/pqz.rs"
+
 SETTING = "test/pqz/PqzProofCarry.t.sol"
 OFF = "test/pqz/pool/PqzPoolOffchain.t.sol"
 CARRY = "test/pqz/pool/PqzPoolProofCarry.t.sol"
 PTAX = "test/pqz/pool/PqzPoolTax.t.sol"
 CTAX = "test/as/confidential/PqzTax.t.sol"
 ROWS = "test/pqz/pool/PqzPoolLink.t.sol"
+HID = "test/pqz/pool/PqzPoolWithdrawHidden.t.sol"
+WD = "test/pqz/pool/PqzPoolWithdraw.t.sol"
+RQ = "test/pqz/pool/PqzPoolRagequit.t.sol"
+COMPLETE = "test/pqz/pool/PqzPoolDepositComplete.t.sol"
 GOV = "test/governance/GovProofBit.t.sol"
 
 
@@ -36,6 +42,12 @@ def forge(path, name, contract=""):
     """One forge test at the default set, by its name in one file."""
     c = f" --match-contract '^{contract}$'" if contract else ""
     return f"cd {EVM} && {CAPPED}forge test --match-path '{path}'{c} --match-test '^{name}\\('"
+
+
+def client(name, edits, text):
+    """A mutant of ua-rs's slot 0 readers, by their unit test at the default features."""
+    cmd = f"cd clients/ua-rs && {CAPPED}cargo test --locked -j 2 --lib -- slot_0_takes_the_proof_carry_the_contract_writes"
+    return (name, [(FACADE, *e) for e in edits], cmd, text)
 
 
 def row(name, edits, path, test, text, contract=""):
@@ -46,9 +58,14 @@ DEBIT = "        $().debitRec[o.from][o.sendCounter].proofHash = ph;\n"
 TDEBIT = "        PqzCore.$().debitRec[o.from][o.sendCounter].proofHash = ph;\n"
 SPEND = "        PqzPoolStore.layout().spends[PqzPoolDigestLib.nfKey(nf)].proofHash = ph;\n"
 STEPA = "        PqzPoolStore.layout().stepA[PqzPoolDigestLib.nfKey(nf)].proofHash = ph;\n"
+HIDDEN = (
+    "        _keepSpendProof(\n            w.nullifier,\n"
+    "            _poolVerify(PqzPoolStmtLib.OP_WITHDRAW_HIDDEN, PqzPoolStmtLib.withdrawHidden(w, out), proof, pqzVerdict)\n        );\n"
+)
+VHIDDEN = "        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW_HIDDEN, PqzPoolStmtLib.withdrawHidden(w, out), proof, pqzVerdict);\n"
 STEP2 = "        PqzPoolStore.layout().deposits[n.depositNo].proofHash =\n            _poolVerify("
 LINKW = "        r.proofHash = proofHash;\n"
-HASHONLY = "if (PqzCore.$().pqzProofCarry == PqzCore.HASH) "
+HASHONLY = "if (PqzCore.$().pqzProofCarry == PqzCore.CARRY_HASH) "
 OFFONLY = "if (PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN) "
 ONE = "test_carry_single_direct"
 EACH = "test_proofHash_everyEntry"
@@ -56,6 +73,7 @@ SPLIT = "test_proofHash_stepsApart_pages"
 EOA = "PqzPoolOffchainEoaTest"
 K12 = "PqzPoolTax12Test"
 T12 = "PqzTax12Test"
+ARMS = "        (0, _) | (1, 1) => Ok(()),"
 # a mutant that removes a refusal: the call lands
 LANDS = "next call did not revert as expected"
 
@@ -68,18 +86,18 @@ MUTANTS = [
     # which hash
     row(
         "empty-proof-accepted-on-a-PROOF-token",
-        [(CORE, "        if ($().pqzProofCarry != HASH) revert IPqzToken.PqzProofMissing();\n", "")],
+        [(CORE, "        if ($().pqzProofCarry != CARRY_HASH) revert IPqzToken.PqzProofMissing();\n", "")],
         SETTING, ONE, "refused by name",
     ),
     row(
         "empty-proof-refused-on-a-HASH-token",
-        [(CORE, "        if ($().pqzProofCarry != HASH) revert", "        revert")],
-        SETTING, ONE, "lands",
+        [(CORE, "        if ($().pqzProofCarry != CARRY_HASH) revert", "        revert")],
+        SETTING, ONE, "refused by name",
     ),
     row(
         "a-carried-proof-not-hashed",
         [(CORE, "        if (proof.length != 0) return keccak256(proof);\n        if ($().pqzProofCarry",
-          "        if (proof.length != 0 && $().pqzProofCarry != HASH) return keccak256(proof);\n        if ($().pqzProofCarry")],
+          "        if (proof.length != 0 && $().pqzProofCarry != CARRY_HASH) return keccak256(proof);\n        if ($().pqzProofCarry")],
         SETTING, ONE, "refused by name",
     ),
     row(
@@ -101,7 +119,7 @@ MUTANTS = [
     row("debit-write-dropped", [(CORE, DEBIT, "")], SETTING, ONE, "the proof's hash"),
     row(
         "debit-write-on-HASH-only",
-        [(CORE, DEBIT, guarded(DEBIT, "if ($().pqzProofCarry == HASH) "))],
+        [(CORE, DEBIT, guarded(DEBIT, "if ($().pqzProofCarry == CARRY_HASH) "))],
         SETTING, ONE, "a PROOF token's",
     ),
     row(
@@ -145,8 +163,35 @@ MUTANTS = [
         PTAX, "test_proofHash_stepA_thenTaxed", "the taxed payment's", K12,
     ),
     row("deposit-write-dropped", [(LAYER, STEP2, "        _poolVerify(")], OFF, "test_proofHash_depositSteps", "step 2's", EOA),
+    row(
+        "deposit-write-on-OFFCHAIN-only",
+        [(LAYER, STEP2, "        bytes32 dh = _poolVerify("),
+         (LAYER, "        PqzPoolDepositLib.complete(n.depositNo,",
+          f"        {OFFONLY}PqzPoolStore.layout().deposits[n.depositNo].proofHash = dh;\n        PqzPoolDepositLib.complete(n.depositNo,")],
+        COMPLETE, "test_step2_needsItsOp13Row", "CTR-PQZ-0083 on PRECOMPILE",
+    ),
+    row(
+        "hidden-withdraw-write-dropped",
+        [(LAYER, HIDDEN, VHIDDEN)],
+        HID, "test_statement_rows", "from the payout's blob",
+    ),
+    row(
+        "public-withdraw-write-on-OFFCHAIN-only",
+        [(LAYER, SPEND, guarded(SPEND, OFFONLY))],
+        WD, "test_statement_rows", "CTR-PQZ-0083 on PRECOMPILE",
+    ),
+    row(
+        "ragequit-write-on-OFFCHAIN-only",
+        [(LAYER, "        _keepSpendProof(r.nullifier, ph);\n", "        if (offchain) _keepSpendProof(r.nullifier, ph);\n")],
+        RQ, "test_statement_rows", "CTR-PQZ-0083 on PRECOMPILE",
+    ),
+    row(
+        "step-b-write-on-OFFCHAIN-only",
+        [(LAYER, STEPA, guarded(STEPA, OFFONLY))],
+        ROWS, "test_statement_rows", "step B's, from the payout's blob",
+    ),
     row("link-write-dropped", [(LINK, LINKW, "")], OFF, EACH, "the proof's", EOA),
-    row("link-write-on-HASH-only", [(LINK, LINKW, guarded(LINKW, "if (c.pqzProofCarry == PqzCore.HASH) "))], OFF, EACH, "the proof's", EOA),
+    row("link-write-on-HASH-only", [(LINK, LINKW, guarded(LINKW, "if (c.pqzProofCarry == PqzCore.CARRY_HASH) "))], OFF, EACH, "the proof's", EOA),
     row(
         "link-write-on-OFFCHAIN-only",
         [(LINK, LINKW, guarded(LINKW, "if (c.pqzVerifyMode == PqzCore.OFFCHAIN) "))],
@@ -183,7 +228,7 @@ MUTANTS = [
         "pool-precompile-hash-off-the-proof",
         [(LAYER, "                ph := keccak256(add(add(buf, 37), mload(statement)), proof.length)",
           "                ph := keccak256(add(add(buf, 36), mload(statement)), proof.length)")],
-        PTAX, "test_proofHash_stepA_thenTaxed", "step A's, unchanged", K12,
+        PTAX, "test_proofHash_stepA_thenTaxed", "the taxed payment's", K12,
     ),
     row(
         "ragequit-signs-the-bytes-hash",
@@ -194,17 +239,17 @@ MUTANTS = [
     # the setting
     row(
         "log-accepted-at-creation",
-        [(STATE, "        if (c.pqzProofCarry == PqzCore.HASH && c.proofStore == PqzCore.LOG) revert IPqzToken.ProofStoreNeedsProof();\n", "")],
+        [(STATE, "        if (c.pqzProofCarry == PqzCore.CARRY_HASH && c.proofStore == PqzCore.LOG) {\n            revert IPqzToken.ProofStoreNeedsProof();\n        }\n", "")],
         SETTING, "test_proofCarry_hashWithLog", LANDS,
     ),
     row(
         "log-accepted-by-the-setter",
-        [(STATE, "        if (next == PqzCore.LOG && s.pqzProofCarry == PqzCore.HASH) revert IPqzToken.ProofStoreNeedsProof();\n", "")],
+        [(STATE, "        if (next == PqzCore.LOG && s.pqzProofCarry == PqzCore.CARRY_HASH) revert IPqzToken.ProofStoreNeedsProof();\n", "")],
         GOV, "test_setProofStore_logOnHashToken", LANDS,
     ),
     row(
         "a-third-value-accepted",
-        [(STATE, "        if (c.pqzProofCarry > PqzCore.HASH) revert IPqzToken.PqzProofCarryInvalid(c.pqzProofCarry); // CTR-PQZ-0082\n", "")],
+        [(STATE, "        if (c.pqzProofCarry > PqzCore.CARRY_HASH) revert IPqzToken.PqzProofCarryInvalid(c.pqzProofCarry); // CTR-PQZ-0082\n", "")],
         SETTING, "test_proofCarry_invalid", LANDS,
     ),
     row(
@@ -212,6 +257,12 @@ MUTANTS = [
         [(STATE, "c.pqzOwnKey || c.pqzOpening || c.pqzProofCarry != 0)) {", "c.pqzOwnKey || c.pqzOpening)) {")],
         SETTING, "test_proofCarry_hashOnPrecompile", LANDS,
     ),
+    # ua-rs's readers of slot 0: one check, each side of it, and each reader without it
+    client("client-refuses-HASH", [(ARMS, "        (0, _) => Ok(()),")], "pqzVerifyMode 1, pqzProofCarry 1"),
+    client("client-takes-HASH-on-PRECOMPILE", [(ARMS, "        (0 | 1, _) => Ok(()),")], "pqzVerifyMode 0, pqzProofCarry 1"),
+    client("client-takes-a-third-value", [(ARMS, "        (0, _) | (_, 1) => Ok(()),")], "pqzVerifyMode 1, pqzProofCarry 2"),
+    client("client-modes-without-the-check", [("        proof_carry(slot0)?;\n", "")], "pqzVerifyMode 0, pqzProofCarry 1"),
+    client("client-auditor-slot-without-the-check", [("    proof_carry(w)?;\n", "")], "the auditor's slot"),
 ]
 
 if __name__ == "__main__":

@@ -357,6 +357,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
         IPqzPool(t).mtxPoolDepositComplete(w.n, w.proof, noVerdict());
         assertEq(_failedFlag(), 0);
         assertEq(_pw(t, S_RING + 2), w.root.w0, "the row's root");
+        assertEq(IPqzPool(t).poolDeposit(w.n.depositNo).proofHash, keccak256(w.proof), "CTR-PQZ-0083 on PRECOMPILE");
     }
 
     /// A `PRECOMPILE` token's step 2 makes the one `APPEND` call its row records and no call into the hash library's

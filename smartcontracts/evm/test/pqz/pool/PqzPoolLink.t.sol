@@ -27,6 +27,7 @@ import {
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
+import {PqzOrigin} from "../helpers/PqzOrigin.sol";
 import {PqzPoolTwoStepBase} from "./PqzPoolTwoStep.t.sol";
 import {PqzPoolPackedCases} from "./PqzPoolPackedCases.sol";
 
@@ -244,7 +245,19 @@ contract PqzPoolLinkTest is PqzPoolLinkBase {
             IPqzPool(x.t).mtxPoolWithdrawStepB(b, y.o, proofB, noVerdict());
             (,,, bool c) = _rec(x.t, b.nullifier);
             assertTrue(c, "step B's row lands after the link");
+            _threeHashes(x, _name(vs[i]), keccak256(proofB));
         }
+    }
+
+    /// CTR-PQZ-0083: from step B's payout blob alone, step A's, step B's and the link's proof hashes.
+    function _threeHashes(LRow memory x, string memory n, bytes32 stepB) internal view {
+        (,,, bytes memory proofA) = _rowAt(n, 3, "mtxPoolWithdrawStepA");
+        bytes32 ref = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", x.o.chainUid, x.t, x.o.nullifier));
+        bytes32[3] memory h = PqzOrigin.proofHashes(IPqzToken(x.t).pqzEntryBlob(ref), x.t);
+        assertEq(h[0], keccak256(proofA), "step A's, from the payout's blob");
+        assertEq(h[1], stepB, "step B's, from the payout's blob");
+        assertEq(h[2], keccak256(x.proof), "the link's, from the payout's blob");
+        assertTrue(h[0] != h[1] && h[1] != h[2] && h[0] != h[2], "three proofs");
     }
 
     /// `linkHash = keccak256(abi.encode(link))` over the packed fields: the link row's `linkHash` is that hash of the fields
