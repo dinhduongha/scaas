@@ -1100,7 +1100,7 @@ would apply its secret to a ciphertext made for another key ([ARCH-POS-0013](../
 
 | `form` | Op blob |
 |---|---|
-| 1 transfer | `R2 ‖ P(v_f) ‖ ownTag(32) ‖ kv(8·n) ‖ origin ‖ u8(0x80 ∣ n)`, `R2 = salt(16) ‖ P(u_0 … u_{G−1}) ‖ (P(v_j) ‖ [P(v_{a,j})] ‖ P(v_{c,j}) ‖ toUA_j)_{j<M}`, `n = M + A + 1`: the payees' versions in leg order, the state's auditor's when `A = 1`, C's last |
+| 1 transfer (in two blobs where it does not fit one, [SAU-0078](#SAU-0078)) | `R2 ‖ P(v_f) ‖ ownTag(32) ‖ kv(8·n) ‖ origin ‖ u8(0x80 ∣ n)`, `R2 = salt(16) ‖ P(u_0 … u_{G−1}) ‖ (P(v_j) ‖ [P(v_{a,j})] ‖ P(v_{c,j}) ‖ toUA_j)_{j<M}`, `n = M + A + 1`: the payees' versions in leg order, the state's auditor's when `A = 1`, C's last |
 | 2 transfer, opening token | `R2 ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ O_c ‖ ownTag(32) ‖ kv(8·n) ‖ origin ‖ u8(0x80 ∣ n)`, `M = 1` |
 | 3 taxed | the main blob and the fee blob below the table |
 | 4 pool payout | form 1 or 2 with `M = 1` and the pool payout's zero `u_f`, `v_f`, as the built payout uses the single transfer's layout |
@@ -1346,6 +1346,80 @@ the entries of this spec, which is the owner's call
 ([CTR-TOK-0030](../../decisions/CTR-TOK-0030.md)). No `size-baseline/` row moves without its reason.
 
 ## 6. C's reader, ARCH-POS-0013 and what C may conclude — SPECIFIED
+
+<a id="SAU-0078"></a>**SAU-0078 — A payment that does not fit one blob is stored in two; no offset is ever cut**
+(ruled 2026-12-30, found by the writer of P9 before any code of it; a controller call the owner may override;
+SPECIFIED, UNAUDITED). A pending slot and the account's reference hold a blob's two offsets in 16 bits each
+(`PqzCore._credit`, `_debit`), and a blob is contract code, one byte longer than its data. The transfer with C to
+eight payees with both auditors (form 1, `M = 8`, `A = 1`) passes both at three sets; as first specified `_debit`
+would cut the offset and `_credit` would write into the neighbouring field, with no revert.
+
+- **The bound, one at every set and chain:** `PQZ_BLOB_MAX = 65,535` B of data in one blob. Every offset inside such
+  a blob fits its 16 bits, and with the store's leading byte the code is 65,536 B, the code limit of EIP-7954. It is
+  a constant of the contract and no value of a set.
+- **When a payment splits:** by its length alone. A transfer with C whose one-blob form (SAU-0038, form 1) is longer
+  than `PQZ_BLOB_MAX` is stored in two blobs; one that fits is stored in one, as specified. No set's name and no
+  chain decides. Lengths [derived from the layouts, not measured], at `n2048-kmax1024` / `n2304-kmax4096` /
+  `n2560-kmax16384` / `n2816-kmax65536`:
+
+  | Form | One blob | Stored as |
+  |---|---|---|
+  | 1, `M = 8`, `A = 1` | 88,542 / 55,718 / 66,926 / 79,158 | two / one / two / two |
+  | 1, `M = 4`, `A = 1` | 44,366 / 27,958 / 33,566 / 39,686 | one |
+  | 1, `M = 8`, `A = 0` | 44,854 / 41,726 / 34,118 / 40,270 | one |
+  | 3 taxed, main; its fee blob or `other` | 28,898 / 33,938 / 39,490 / 45,554; 14,306 / 16,818 / 19,586 / 22,610 | as specified |
+  | 4 pool payout (step B's and the merged one's blob) | 26,954 / 31,978 / 37,514 / no pool | one |
+  | 5 taxed pool payout, main; its second blob | 18,338 / 20,890 / 23,698 / no pool; 14,330 / 16,842 / 19,610 / no pool | as specified |
+
+  Form 2, the opening token's transfer, is shorter than form 3's main blob. A step A writes no blob. **No built form
+  comes near the bound:** the longest built blob is the audited transfer to eight payees at `n2048-kmax1024`, about
+  44,900 B, and the built taxed main blob on an opening token at `n2816-kmax65536`, about 45,600 B; the built taxed
+  split form's two blobs are shorter still.
+- **The two blobs.** A group is never cut: `u_g` and every leg of group `g` are in one blob. With `h = ⌈G / 2⌉`:
+
+  ```text
+  main  = salt(16) ‖ P(u_0 … u_{h−1}) ‖ the legs of groups 0 … h−1, as form 1 ‖ P(v_f) ‖ ownTag(32) ‖ kv(8·n)
+            ‖ origin ‖ u8(0x80 ∣ n)
+  other = P(u_h … u_{G−1}) ‖ the legs of groups h … G−1, as form 1 ‖ kv(8·m) ‖ origin ‖ u8(0x80 ∣ m)
+  ```
+
+  `kv` of each blob: its own payees' versions in leg order, the state's auditor's, C's last. Both carry the same
+  origin. The longer of the two is 44,366 / 27,958 / 33,566 / 39,686 B (not stored so at `n2304-kmax4096`, where one
+  blob fits). A set at which a half would pass the bound is refused when the set is generated; none exists.
+- **Nothing that is proven or signed moves.** `R2` stays the one byte string of form 1; the statement, `bodyHash`,
+  the proof, `secondAuditorCiphertextHash(ref)` and the commit-reveal record are over it, computed before it is
+  stored. The split is storage only: no id, typehash, selector, built vector or built blob changes.
+- **Where the second pointer lives.** One word in a mapping of this spec under `ref`, written only by a split
+  payment, and the bit `split` in the meta word (147 of its 256 bits then). Cost of a split over the same payment in
+  one blob: a new account (183,600 state gas), a slot (97,920), the second tail (`kv`, origin and count byte, about
+  90 B, about 0.14 M), and the regular gas of a second creation: about 0.42 M of state gas [derived, not measured].
+  The form's fit does not change by it: it is over 60 M and 131,072 B of transaction at every set and under 200 M
+  as [SAU-0060](#SAU-0060) has it, and its regular gas rises by one creation; the measured rows are P9's, old → new.
+- **What each reader sees.**
+  - A payee's pending slot names the blob that holds its own leg, with that blob's offsets; the leg's `u` is in the
+    same blob, so a payee reads one blob. The account's reference of the sender names `main` (`u_0`, `v_f`).
+  - A reader that starts from either blob takes `ref` from its origin, then the two words, and requires that the
+    entry names this blob as its main or its second one (SAU-0038's rule, for both addresses). `split` and the two
+    addresses come from state by named fields, never from a length.
+  - The state's auditor, C, the sender's recovery and a wallet restored from its seed take leg `j` from `main` when
+    `⌊j / s⌋ < h`, else from `other`; the views of SAU-0038 return a leg's fields, `R2` whole and each blob's bytes
+    for a split entry as for one blob. The SDK, `ua-rs` and every binding read by these rules; a build that does not
+    know `split` refuses the entry by its meta word, before any secret.
+- **The general guard.** `_credit`, `_debit` and the pool's equals revert by name, before any write, on an offset
+  above 65,535; every writer of a blob reverts by name on data above `PQZ_BLOB_MAX`. No built form reaches either,
+  so no built behaviour changes; a gas pin of a built entry that moves by the comparison is the one exception to
+  [SAU-0080](#SAU-0080) row 1, named old → new in the commit, per set.
+
+*Tests:* at every set, form 1 with `M = 8`, `A = 1` lands and every one of the eight credits, the sender's
+reference, the state's auditor's and C's reads return the amounts sent (the control: `M = 4`, one blob, `split`
+0); at each set the stored shape is the table's, by the length and not by the set (a harness bound moved by one
+byte flips it); no group in two blobs; `keccak256(R2)` from the two blobs equals the statement's; a payee reads with
+one blob fetched (a recorder); a slot's blob that the entry does not name is refused before any secret; a reader
+handed `split` 0 for a split entry refuses; a wallet restored from its seed reads a split payment as sender and as
+payee; every built vector and built blob byte-identical; the guard: an offset of 65,536 into `_credit`, into
+`_debit` and into each pool equal, and a blob of 65,536 B, each reverting by its name with nothing written (the
+controls: 65,535). *Mutants:* the offset check removed in each of the four places; the split point inside a group;
+the second pointer not written; `split` read from a length; `v_f` put into `other`.
 
 <a id="SAU-0040"></a>**SAU-0040 — C's reader acts only on a ciphertext that cannot ask a question about its key.** C's
 action (a ship leaves port) is a public reaction to a decryption, exactly what

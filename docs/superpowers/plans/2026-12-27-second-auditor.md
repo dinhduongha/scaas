@@ -669,6 +669,13 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
   token; each new word of the auth struct (`secondAuditorUA`, `secondAuditorKeyVersion`, `payId`, `recordMode`) left
   out of the signed struct or the binding, one at a time.
 
+- [ ] **Added 2026-12-30 ([SAU-0078](../specs/2026-12-27-second-auditor.md#SAU-0078)).** P9: the bound as one
+  contract constant; a transfer with C longer than it stored in two blobs at a group boundary, the second pointer
+  and the `split` bit written only then; the guard in `_credit`, `_debit`, the pool's equals and every blob writer;
+  the views for a split entry; the layout pin's new rows; the gas rows of the split form and any built pin the guard
+  moves, old → new per set. P13 and P14: the readers, the recovery and the restore of a split payment. Tests and
+  mutants: SAU-0078's, each negative beside its control.
+
 ### P10 — L2: the taxed entry (SAU-0024, SAU-0030, SAU-0031)
 
 - [ ] As P9 on kinds 12 and 13 with `PqzTaxSecondAuditorAuth`; the taxed records in their own mapping; the second
