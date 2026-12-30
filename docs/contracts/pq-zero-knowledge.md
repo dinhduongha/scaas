@@ -3095,11 +3095,16 @@ call, a log, the holder, a cosigner, a verifier's store) finds it by that word, 
 | a pool link | the `Link` record's `proofHash`, built for `OFFCHAIN` tokens ([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)), now written on every token; the verifier's epoch beside it stays `OFFCHAIN` only | `poolLink(nf)` |
 
 
-- **A reader that holds no nullifier.** A pool payout's payee, the auditor and a second auditor hold the entry's `ref` and its
-  blob, never `nf`: `ref` is a hash over `nf`, and the views above are keyed by `nf`. They reach the word by the spend pages:
-  `poolSpends(from, count)` returns, per spend, its key (`keccak256(abi.encode(nf))`) with the `Spend`, `StepA` and `Link`
-  records under it, the grown fields included, and the reader takes the row whose `Spend.outBlob` is its entry's blob. That is
-  a walk over the pages, not a lookup: no state maps a `ref` or a blob to its spend.
+- **A reader that starts from a payout's blob.** A pool payout's payee, the auditor and a second auditor hold the entry's
+  blob, and the blob ends with its nullifier: the origin of kind 2 directly before the count byte
+  ([PFS-0003](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0003); every payout blob has it, since a payout
+  always names at least one key version). The reader takes `nf` from that tail and calls `poolNullifier(nf)`,
+  `poolStepA(nf)` and `poolLink(nf)` directly: one read each, no walk. The nullifier, the blob and the records are all
+  public, so the read tells nobody anything new. The spend pages (`poolSpends(from, count)`: per spend its key
+  `keccak256(abi.encode(nf))` with the `Spend`, `StepA` and `Link` records, the grown fields included) are for a reader
+  that holds no blob yet, an auditor going through every spend; none of this rule's readers needs them to reach the word.
+  Test: from the blob's bytes alone, each of the three views returns the landing's word, for a hidden withdraw, a step B and
+  op 17, main and fee blob.
 - **The views' structs gain the field.** `poolDeposits` and `poolSpends` return arrays of the grown records, so their readers
   change in the same release. No record has two writers of its field: a public deposit and an exclusion carry no proof.
 - **The debit record** keeps its two built words and `w0`'s `proofStore` field its two values; the third word is always
