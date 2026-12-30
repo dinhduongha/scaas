@@ -117,6 +117,13 @@ impl PqChat {
         self.set_prefs(session, |p| p.chain_spend = yes).await
     }
 
+    /// Whether a send of `ep` needs the user's spend consent and has none (a chain store is listed): the front-end asks,
+    /// since the send would be refused (`ChainCostUnconfirmed`; CLI-PQC-0006).
+    pub async fn chain_spend_asked(&self, ep: &OpenEpoch) -> Result<bool, PqChatError> {
+        let listed = self.info_of(ep)?.stores.iter().any(StoreEntry::on_chain);
+        Ok(listed && !self.prefs(&ep.epoch.session_id).await?.chain_spend)
+    }
+
     /// The user's choice of read receipts for `session`.
     pub async fn set_receipts(&self, session: &str, on: bool) -> Result<(), PqChatError> {
         self.set_prefs(session, |p| p.receipts = Some(on)).await

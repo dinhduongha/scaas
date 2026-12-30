@@ -54,6 +54,10 @@ pub const NAME: &str = "name";
 pub const TOPIC: &str = "topic";
 /// Notes.
 pub const ACCEPTED: &str = "accepted on this device: Enter opens it";
+pub const SPEND_KEPT: &str = "the answer is kept on this device";
+/// The open session's question on the gas of a message (none given, or its store failed when a creation was signed).
+pub const ASKS_SPEND: &str =
+    "its messages go to a chain and are refused until you agree to pay their gas: o, then answer on the gas";
 pub const DECLINED: &str = "declined on this device: nothing written";
 pub const NO_PREVIEW: &str =
     "preview it first (o, then preview): the acceptance confirms the stores it showed";
@@ -93,6 +97,9 @@ pub struct Preview {
 pub struct Tree {
     pub head: u64,
     pub followed: bool,
+    /// the epoch at which this device's range ended before the head (a removed member's): its messages stay readable, nothing
+    /// is written
+    pub ended: Option<u64>,
     pub closed: bool,
     pub unconfirmed: bool,
     pub pin_replaced: bool,
@@ -132,13 +139,28 @@ impl std::fmt::Debug for Said {
     }
 }
 
+/// An open session as read: its messages, and whether it writes to a chain without the user's yes to the gas (asked then).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Timeline {
+    pub said: Vec<Said>,
+    pub asks_spend: bool,
+}
+
 /// A PqChat session open in the view: a pending one's preview, or an accepted one's timeline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pane {
     pub s: Session,
     pub preview: Option<R<Preview>>,
     pub messages: Option<R<Vec<Said>>>,
+    pub asks_spend: bool,
     pub note: Option<&'static str>,
+}
+
+impl Pane {
+    /// The epoch at which the session ended for this device (a removed member's).
+    pub fn ended(&self) -> Option<u64> {
+        self.preview.as_ref()?.as_ref().ok()?.tree.as_ref()?.ended
+    }
 }
 
 /// A row of the chat list: a PqChat session or a Matrix room, never both (G1).
@@ -170,6 +192,8 @@ pub enum ChatOp {
     SessionPreview,
     SessionAccept,
     SessionDecline,
+    /// the gas of a message answered again, while the open session asks for it
+    SessionSpend,
     /// a message in the open session (its chain stores paid by the payer)
     SessionCompose,
     /// a new session of `groupMode` 0 at the chain's newest PqChat instance (reviewed, signed on the confirm)
@@ -215,6 +239,7 @@ impl ChatOp {
             ChatOp::SessionPreview => "PqChat: preview this pending session",
             ChatOp::SessionAccept => "PqChat: accept this session",
             ChatOp::SessionDecline => "PqChat: decline this session",
+            ChatOp::SessionSpend => "PqChat: answer on the gas of this session's messages",
             ChatOp::SessionCompose => "PqChat: write a message to this session",
             ChatOp::SessionCreate => "PqChat: create a session (groupMode 0)",
             ChatOp::SessionRekey => "PqChat: rekey this session (a fresh key, the same members)",
@@ -238,6 +263,7 @@ impl ChatOp {
             ChatOp::SessionPreview
                 | ChatOp::SessionAccept
                 | ChatOp::SessionDecline
+                | ChatOp::SessionSpend
                 | ChatOp::SessionCompose
                 | ChatOp::SessionRekey
                 | ChatOp::SessionRemove
@@ -262,7 +288,7 @@ impl ChatOp {
             ChatOp::Login => vec![(HOMESERVER, false), (USER, false), (PASSWORD, true)],
             ChatOp::Recover => vec![(RECOVERY_KEY, true)],
             ChatOp::Compose => vec![(MESSAGE, false)],
-            ChatOp::SessionAccept => vec![(CHAIN_SPEND, false)],
+            ChatOp::SessionAccept | ChatOp::SessionSpend => vec![(CHAIN_SPEND, false)],
             ChatOp::SessionCompose => vec![(MESSAGE, false), (crate::vm::send::PAYER, false)],
             ChatOp::SessionCreate | ChatOp::TreeCreate => vec![
                 (MEMBERS, false),
@@ -481,7 +507,12 @@ impl Chat {
             Client::Open { .. } => {
                 let mut v = match (&self.room, &self.pane, self.row()) {
                     (Some(_), _, _) => vec![ChatOp::Compose],
-                    (None, Some(p), _) if p.s.accepted => accepted_ops(&p.s),
+                    (None, Some(p), _) if p.s.accepted && p.ended().is_some() => vec![],
+                    (None, Some(p), _) if p.s.accepted => {
+                        let mut v = accepted_ops(&p.s);
+                        v.extend(p.asks_spend.then_some(ChatOp::SessionSpend));
+                        v
+                    }
                     (None, Some(p), _) => offers(&Row::PqChat(p.s.clone())),
                     (None, None, Some(r)) => offers(r),
                     (None, None, None) => vec![],

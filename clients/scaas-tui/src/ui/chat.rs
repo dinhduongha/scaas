@@ -12,7 +12,7 @@ use super::topics::utc;
 use super::Look;
 use crate::ui::text::inert_value;
 use crate::vm::chat::{
-    Chat, Client, Pane, Preview, Room, Row, Sas, Tree, Warn, HEAD, NOT_SIGNED_IN,
+    Chat, Client, Pane, Preview, Room, Row, Sas, Tree, Warn, ASKS_SPEND, HEAD, NOT_SIGNED_IN,
 };
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -144,11 +144,13 @@ fn room(doc: &mut Doc, r: &Room, look: Look, w: usize, bold: Style) {
 /// still in the tree, with what a refresh does not end; the leaves under review.
 fn tree(doc: &mut Doc, t: &Tree, w: usize) {
     let mut head = format!("  TreeKEM (groupMode 1): head epoch {}", t.head);
-    head.push_str(if t.followed {
-        ", followed"
-    } else {
-        ", not followed: nothing is sent"
-    });
+    match (t.ended, t.followed) {
+        (Some(n), _) => head.push_str(&format!(
+            ", ENDED for this device at epoch {n}: its earlier messages stay readable, nothing is written"
+        )),
+        (None, true) => head.push_str(", followed"),
+        (None, false) => head.push_str(", not followed: nothing is sent"),
+    }
     if t.unconfirmed {
         head.push_str(", not confirmed by a strict majority");
     }
@@ -271,7 +273,12 @@ fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
         None => doc.push(Line::from("  reading its messages...")),
         Some(Err(code)) => put(doc, "  not read: ".into(), &said(code), look, w),
         Some(Ok(ms)) => {
-            doc.push(Line::from("  o: write a message"));
+            if p.ended().is_none() {
+                doc.push(Line::from("  o: write a message"));
+                if p.asks_spend {
+                    say(doc, &format!("  {ASKS_SPEND}"), w);
+                }
+            }
             if ms.is_empty() {
                 doc.push(Line::from("  no messages yet"));
             }

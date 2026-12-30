@@ -1363,12 +1363,14 @@ impl Runner {
                     accept,
                     chain_spend,
                 } => Msg::MatrixDone {
-                    op: if accept {
-                        crate::vm::chat::ChatOp::SessionAccept
-                    } else {
-                        crate::vm::chat::ChatOp::SessionDecline
+                    op: match (accept, s.accepted) {
+                        (true, true) => crate::vm::chat::ChatOp::SessionSpend,
+                        (true, false) => crate::vm::chat::ChatOp::SessionAccept,
+                        _ => crate::vm::chat::ChatOp::SessionDecline,
                     },
                     r: match &topics {
+                        // an accepted session: only its answer on the gas
+                        Some(t) if accept && s.accepted => t.spend(&s.session, chain_spend).await,
                         Some(t) => t.consent(&sref(&s), accept, chain_spend).await,
                         None => Err("AppLabelRefused"),
                     },

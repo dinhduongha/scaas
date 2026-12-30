@@ -228,7 +228,7 @@ async fn tree_session() {
     assert_eq!((sent.sent, sent.failed), (1, None));
     let mut read = false;
     for _ in 0..120 {
-        let said = tc.open(&s, &carol, true).await.unwrap();
+        let said = tc.open(&s, &carol, true).await.unwrap().said;
         if said
             .iter()
             .any(|x| x.text.as_deref() == Some("under the tree"))
@@ -239,7 +239,7 @@ async fn tree_session() {
         tokio::time::sleep(std::time::Duration::from_millis(250)).await;
     }
     assert!(read, "carol never read alice's message");
-    // alice removes bob by a commit; bob follows nothing after it
+    // alice removes bob by a commit; bob keeps what he was in, and writes nothing after it
     let Change::Commit(w, sr, payer) = ta
         .exit(
             &s,
@@ -255,16 +255,27 @@ async fn tree_session() {
     };
     let first = ta.confirm(Write::Commit(w, sr, payer)).await.unwrap();
     land_commit(&l, &ta, &s, &alice, first).await;
-    let gone = tb.preview(&s, &bob, true).await;
-    assert!(
-        gone.as_ref()
-            .map_or(true, |p| !p.tree.as_ref().unwrap().followed),
-        "bob still follows the head"
+    let gone = tb.preview(&s, &bob, true).await.unwrap().tree.unwrap();
+    assert_eq!(
+        (gone.head, gone.followed, gone.ended),
+        (2, false, Some(1)),
+        "ended for bob at the epoch before his removal"
     );
+    let kept = tb.open(&s, &bob, true).await.unwrap().said;
     assert!(
-        tb.open(&s, &bob, true).await.is_err(),
-        "bob opened the head"
+        kept.iter()
+            .any(|x| x.text.as_deref() == Some("under the tree")),
+        "bob lost the messages of an epoch he was in"
     );
+    let sent = tb
+        .send(&s, &bob, "after".into(), l.payer.clone())
+        .await
+        .err();
+    assert_eq!(sent, Some("EpochIncomplete"), "a write");
+    for x in [Exit::Leave, Exit::Refresh(true)] {
+        let r = tb.exit(&s, &bob, &x, l.payer.clone(), true).await.err();
+        assert_eq!(r, Some("EpochIncomplete"), "{x:?}");
+    }
     // carol leaves: her `treeLeave` naming the head
     let Change::Record(w) = tc
         .exit(&s, &carol, &Exit::Leave, l.payer.clone(), true)

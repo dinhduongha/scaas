@@ -8,7 +8,7 @@
 //! one (`Confirmed::within_review`), else after a second review. The only value the TUI picks is a record's nonce (P36): 8
 //! bytes of the OS generator. An error crosses as its code only. UNAUDITED.
 
-use crate::vm::chat::{Preview, Said, Tree, Warn};
+use crate::vm::chat::{Preview, Said, Timeline, Tree, Warn};
 use crate::vm::topics::{Answer, Read, Score, PAGE};
 use pqchat_core::confirm::{Path, Sent};
 use pqchat_core::content::Content;
@@ -135,6 +135,8 @@ pub struct Topics {
     /// plan B2c: each tree session's commit this process signed whose transactions are not all sent, by session id (with its
     /// session); each next one goes by [`Topics::exit`] (`Exit::Next`), its own review. In memory, as `built`.
     pub commits: std::sync::Mutex<std::collections::HashMap<String, (SessionRef, TreeBuilt)>>,
+    /// the tree sessions opened here whose device's range ended before the head (a removed member's): read, never written.
+    ended: std::sync::Mutex<std::collections::HashSet<String>>,
 }
 
 fn c(e: PqChatError) -> &'static str {
@@ -169,6 +171,7 @@ impl Topics {
             pq,
             built: Default::default(),
             commits: Default::default(),
+            ended: Default::default(),
         }
     }
 
@@ -280,7 +283,7 @@ impl Topics {
             // plan B2c: a tree session's creation, as a session's (its one transaction within the review, else a second)
             Write::Tree(w, spend) => {
                 let k = self.pq.confirm(*w).await.map_err(c)?;
-                self.spend(&k.out.session_id, spend).await?;
+                self.spend_signed(&k.out.session_id, spend).await;
                 let call = Box::new(k.out.call.clone());
                 return Ok(if k.within_review(&call) {
                     Next::Send(call)
@@ -304,7 +307,7 @@ impl Topics {
             Write::Session(w, spend) => {
                 let k = self.pq.confirm(*w).await.map_err(c)?;
                 if let Some(yes) = spend {
-                    self.spend(&k.out.session_id, yes).await?;
+                    self.spend_signed(&k.out.session_id, yes).await;
                 }
                 let call = Box::new(k.out.call.clone());
                 let next = if k.within_review(&call) {
@@ -330,10 +333,15 @@ impl Topics {
         })
     }
 
-    /// The creator's answer on chain-store gas, kept once the creation is signed: without it the creator's own messages are
-    /// refused (`ChainCostUnconfirmed`).
-    async fn spend(&self, session: &str, yes: bool) -> R<()> {
+    /// The user's answer on chain-store gas for `session`: without a yes its messages are refused (`ChainCostUnconfirmed`).
+    pub async fn spend(&self, session: &str, yes: bool) -> R<()> {
         self.pq.consent_chain_spend(session, yes).await.map_err(c)
+    }
+
+    /// The creator's answer, kept once the creation is signed. A fault of the device's store never holds back a signed
+    /// creation: it goes on to its send, and the answer that is missing is asked at the next open ([`Timeline::asks_spend`]).
+    async fn spend_signed(&self, session: &str, yes: bool) {
+        let _ = self.spend(session, yes).await;
     }
 
     /// The pending session `s`'s preview for `me` (`pqchat-core`'s `preview`: its latest epoch opened on this device, no
@@ -372,14 +380,22 @@ impl Topics {
     }
 
     /// The accepted session `s` opened for `me` (its latest epoch in use, its chain stores and room read) and its timeline
-    /// in the crate's order; a text's body as text, another kind `None`. A tree session (`tree`, plan B2c): opened at its
-    /// head as this device replays it.
-    pub async fn open(&self, s: &SessionRef, me: &Me, tree: bool) -> R<Vec<Said>> {
+    /// in the crate's order; a text's body as text, another kind `None`. A tree session (`tree`, plan B2c): opened at the
+    /// last epoch this device was in (its head, or where its range ended: read only).
+    pub async fn open(&self, s: &SessionRef, me: &Me, tree: bool) -> R<Timeline> {
         if tree {
             return self.tree_open(s, me).await;
         }
-        self.pq.open_session(s, me).await.map_err(c)?;
-        Ok(self.said(s))
+        let o = self.pq.open_session(s, me).await.map_err(c)?;
+        Ok(self.timeline(s, &o.epoch).await)
+    }
+
+    /// `s`'s timeline, and whether the user is to be asked for its gas (a choice that cannot be read: asked).
+    async fn timeline(&self, s: &SessionRef, ep: &pqchat_core::message::OpenEpoch) -> Timeline {
+        Timeline {
+            asks_spend: self.pq.chain_spend_asked(ep).await.unwrap_or(true),
+            said: self.said(s),
+        }
     }
 
     /// `s`'s timeline in the crate's order; a text's body as text, another kind `None`.
@@ -408,6 +424,14 @@ impl Topics {
     /// A text sent by `me` to every store of `s`'s current epoch, its chain stores paid by `payer` (CLI-PQC-0004: the send
     /// is its confirm); how many stores took it and the first refusal's code.
     pub async fn send(&self, s: &SessionRef, me: &Me, text: String, payer: KeyRef) -> R<Sent2> {
+        if self
+            .ended
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(&s.session_id)
+        {
+            return Err("EpochIncomplete");
+        }
         let content = Content::Text {
             media_type: None,
             body: text,
@@ -628,6 +652,12 @@ pub fn commit_rows(w: &TreeWrite) -> Vec<ReviewField> {
     v
 }
 
+/// A removed member's last epoch, where this device's range ended (the epoch before the one that removed its leaf); `None`:
+/// it is in the tree.
+fn ended_at(st: &TreeState) -> Option<u64> {
+    st.replay.end_epoch.map(|e| e.saturating_sub(1))
+}
+
 /// A tree session's `(ua, keyId)` per leaf at its head (`None`: blank).
 fn roster(st: &TreeState) -> R<&Vec<Option<(String, u64)>>> {
     st.replay.rosters.get(&st.head).ok_or("EpochIncomplete")
@@ -660,6 +690,7 @@ pub fn tree_view(st: &TreeState) -> Tree {
     Tree {
         head: st.head,
         followed,
+        ended: ended_at(st),
         closed: st.closed,
         unconfirmed: st.unconfirmed,
         pin_replaced: st.pin_replaced,
@@ -677,7 +708,8 @@ impl Topics {
     }
 
     /// A tree session's preview: its head as `me` replays it, the members and admins there, its name and topic from the
-    /// info in force (none taken from a flagged one), the warnings. Nothing written, nothing sent.
+    /// info in force (none taken from a flagged one), the warnings; where the device's range ended before the head, all of it
+    /// as of that epoch. Nothing written, nothing sent.
     async fn tree_preview(&self, s: &SessionRef, me: &Me) -> R<Preview> {
         let st = self.tree_state(s, me).await?;
         let r = &st.replay;
@@ -693,12 +725,19 @@ impl Topics {
                 .first()
                 .map(|e| e.author.clone())
                 .unwrap_or_default(),
-            members: roster(&st)?
+            members: st
+                .replay
+                .rosters
+                .get(&ended_at(&st).unwrap_or(st.head))
+                .ok_or("EpochIncomplete")?
                 .iter()
                 .flatten()
                 .map(|(u, _)| u.clone())
                 .collect(),
-            admins: r.head_admins.clone(),
+            admins: match (ended_at(&st), r.epochs.last()) {
+                (Some(_), Some(e)) => e.admins.clone(),
+                _ => r.head_admins.clone(),
+            },
             name: info.as_ref().map(|i| i.name.clone()).unwrap_or_default(),
             topic: info.as_ref().map(|i| i.topic.clone()).unwrap_or_default(),
             chain_stores: info.as_ref().map_or(0, |i| {
@@ -712,11 +751,20 @@ impl Topics {
         })
     }
 
-    /// A tree session opened at its head for `me` (C22: an epoch not followed is refused by the crate, nothing sent): its
-    /// stores confirmed, each chain store of the info in force read, its timeline.
-    async fn tree_open(&self, s: &SessionRef, me: &Me) -> R<Vec<Said>> {
+    /// A tree session opened for `me` at the last epoch it was in (C22: an epoch not followed is refused by the crate, nothing
+    /// sent): its stores confirmed, each chain store of the info in force read, its timeline. Where that epoch is not the
+    /// session's head the session has ended for this device: noted, so that a send is refused.
+    async fn tree_open(&self, s: &SessionRef, me: &Me) -> R<Timeline> {
         let st = self.tree_state(s, me).await?;
-        let head = tree_head(&st)?.epoch_id.clone();
+        let last = st.replay.epochs.last().ok_or("EpochIncomplete")?;
+        let head = last.epoch_id.clone();
+        {
+            let mut ended = self.ended.lock().unwrap_or_else(PoisonError::into_inner);
+            match ended_at(&st) {
+                Some(_) => ended.insert(s.session_id.clone()),
+                None => ended.remove(&s.session_id),
+            };
+        }
         let pq = &self.pq;
         let ep = pq
             .use_epoch(s, pq.tree_open(s, &st, &head).map_err(c)?)
@@ -735,7 +783,7 @@ impl Topics {
         {
             pq.read_chain_store(&ep, x).await.map_err(c)?;
         }
-        Ok(self.said(s))
+        Ok(self.timeline(s, &ep).await)
     }
 
     /// A tree session's change built for its review (nothing signed): an Add, a removal or a key refresh is a commit on the

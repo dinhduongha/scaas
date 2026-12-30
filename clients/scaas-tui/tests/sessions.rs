@@ -28,7 +28,7 @@ use scaas_tui::config::Keymap;
 use scaas_tui::runner::Runner;
 use scaas_tui::ui::Look;
 use scaas_tui::vm::accounts::{Chain, View};
-use scaas_tui::vm::chat::{ChatOp, Row, NO_GAS_FIGURE};
+use scaas_tui::vm::chat::{ChatOp, Row, ASKS_SPEND, NO_GAS_FIGURE};
 use scaas_tui::vm::ops::Op;
 use scaas_tui::vm::seeds::Dialog;
 use serde_json::json;
@@ -568,6 +568,86 @@ fn session_declined_not_listed() {
     });
 }
 
+/// The answer on the gas of a message that the device's store did not take (it fails once the creation is signed): the
+/// creation is not lost, it goes on to its send (here its second review, the fake's quote holding no figure) with its wraps
+/// kept; no answer stands, so the session asks. The control: the same store took the epoch.
+#[test]
+fn a_signed_creation_outlives_its_answer() {
+    run(async {
+        let mut w = ready().await;
+        let store = Arc::new(common::Locking::default());
+        w.pq = pqchat_core::PqChat::with_net(
+            w.app.clone(),
+            w.net.clone(),
+            store.clone(),
+            common::sdk::conf(),
+        );
+        let carol = w.carol.ua.clone();
+        let i = json!({"addr": HOME, "creatorId": hex(&[0; 32]), "contractClass": "3", "kind": "0",
+            "version": "1", "createdBlock": "1", "createdAt": "1"});
+        w.net.answer(
+            FACTORY,
+            "IOpenFactory.contractsPage",
+            json!({"contractClass": "3", "from": "0", "n": "64"}),
+            json!({"page": [i], "total": "1"}),
+        );
+        *w.net.wrap_cap.lock().unwrap() = Some(1);
+        let mut d = D::new(w).await;
+        d.app
+            .chat_chains
+            .insert(CHAIN.into(), (31337, common::sdk::uid()));
+        d.open_chat().await;
+        d.op(ChatOp::SessionCreate).await;
+        d.submit(&[&carol, "ours", "plan B2", "yes"]).await;
+        d.pay_enter().await;
+        let first = d.app.review().unwrap().prepared.id.clone();
+        store.arm(Some("prefs/"));
+        d.confirm().await;
+        store.arm(None);
+        assert_eq!(d.signs(), 1, "signed");
+        let again = d.app.review().map(|r| r.prepared.id.clone());
+        assert!(
+            again.as_ref().is_some_and(|id| *id != first),
+            "the signed creation goes on: {again:?} after {first}, {:?}",
+            d.app.dialog
+        );
+        let sid = d.topics.built.lock().unwrap().keys().next().cloned();
+        let sid = sid.expect("the epoch kept: a wrap left");
+        let prefs: Option<serde_json::Value> = pqchat_core::Items(&*store)
+            .get(&format!("prefs/{sid}"))
+            .await
+            .unwrap();
+        assert!(prefs.is_none(), "no answer stands: {prefs:?}");
+    });
+}
+
+/// An open session that writes to a chain without a yes to its gas asks for it (a no, or an answer its store lost): the
+/// question drawn, answered from its list, asked no more after a yes; the control: a session answered yes never asks.
+#[test]
+fn an_open_session_asks_for_its_gas() {
+    run(async {
+        let (mut d, _) = bobs_open_session().await;
+        d.op(ChatOp::SessionAccept).await;
+        d.submit(&["no"]).await;
+        d.key(KeyCode::Enter).await;
+        let f = d.frame(200, 40);
+        assert!(f.contains(ASKS_SPEND), "asked at the open: {f}");
+        let c = d.op(ChatOp::SessionSpend).await;
+        assert!(names(&c).is_empty(), "a form first: {:?}", names(&c));
+        let c = d.submit(&["yes"]).await;
+        assert_eq!(
+            names(&c),
+            ["pqchat chain-spend", "pqchat open-session"],
+            "answered, read again"
+        );
+        let f = d.frame(200, 40);
+        assert!(!f.contains(ASKS_SPEND), "asked no more: {f}");
+        let ops = d.offered().await;
+        assert!(!ops.contains(&Op::Chat(ChatOp::SessionSpend)), "{ops:?}");
+        assert_eq!(d.signs(), 0, "nothing signed");
+    });
+}
+
 /// alice's session with bob, accepted and opened on bob's device.
 async fn bobs_open_session() -> (D, Signed) {
     let w = ready().await;
@@ -734,6 +814,7 @@ fn session_wraps_left_after_creation() {
                 },
                 preview: None,
                 messages: None,
+                asks_spend: false,
                 note: None,
             });
         }

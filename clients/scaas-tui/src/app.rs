@@ -460,6 +460,10 @@ impl Cmd {
             #[cfg(feature = "pqchat")]
             Cmd::ChatPreview { .. } => "pqchat preview",
             #[cfg(feature = "pqchat")]
+            Cmd::ChatConsent {
+                s, accept: true, ..
+            } if s.accepted => "pqchat chain-spend",
+            #[cfg(feature = "pqchat")]
             Cmd::ChatConsent { accept: true, .. } => "pqchat accept",
             #[cfg(feature = "pqchat")]
             Cmd::ChatConsent { .. } => "pqchat decline",
@@ -708,7 +712,7 @@ pub enum Msg {
     #[cfg(feature = "pqchat")]
     ChatTimeline {
         session: String,
-        r: R<Vec<crate::vm::chat::Said>>,
+        r: R<crate::vm::chat::Timeline>,
     },
     /// a message's send: the stores that took it, the first refusal
     #[cfg(feature = "pqchat")]

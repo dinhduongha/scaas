@@ -310,7 +310,9 @@ fn intro(kind: Kind) -> &'static [&'static str] {
         }
         // a PqChat session's forms: the two that ask for the gas of a message say what is known of its cost
         #[cfg(feature = "pqchat")]
-        Kind::Op(Op::Chat(crate::vm::chat::ChatOp::SessionAccept)) => &[
+        Kind::Op(Op::Chat(
+            crate::vm::chat::ChatOp::SessionAccept | crate::vm::chat::ChatOp::SessionSpend,
+        )) => &[
             "Kept on this device, nothing signed. A message goes to the chain; its cost:",
             crate::vm::chat::NO_GAS_FIGURE,
         ],

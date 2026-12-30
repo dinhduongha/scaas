@@ -13,7 +13,8 @@ use crate::input::Action;
 use crate::topics::Exit;
 use crate::vm::accounts::View;
 use crate::vm::chat::{
-    Chat, ChatOp, Client, Pane, Room, Row, Sas, Session, ACCEPTED, DECLINED, RECOVERED, SENT, TEXT,
+    Chat, ChatOp, Client, Pane, Room, Row, Sas, Session, ACCEPTED, DECLINED, RECOVERED, SENT,
+    SPEND_KEPT, TEXT,
 };
 use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind};
@@ -100,6 +101,7 @@ impl App {
                         s: x.clone(),
                         preview: None,
                         messages: None,
+                        asks_spend: false,
                         note: None,
                     });
                     // plan B2c: an accepted tree session's state read beside its timeline (the compromise warning on open)
@@ -179,6 +181,7 @@ impl App {
                         s: s.clone(),
                         preview: None,
                         messages: None,
+                        asks_spend: false,
                         note: None,
                     });
                 }
@@ -387,6 +390,25 @@ impl App {
                         }
                         vec![Cmd::MatrixRooms]
                     }
+                    // the session read again: it asks no more after a yes
+                    (ChatOp::SessionSpend, Ok(())) => {
+                        let Some(c) = self.chat_mut() else {
+                            return Ok(vec![]);
+                        };
+                        let (key, ua) = (c.key.clone(), c.ua.clone());
+                        c.pane
+                            .as_mut()
+                            .map(|p| {
+                                p.note = Some(SPEND_KEPT);
+                                Cmd::ChatOpen {
+                                    s: p.s.clone(),
+                                    key,
+                                    ua,
+                                }
+                            })
+                            .into_iter()
+                            .collect()
+                    }
                     (ChatOp::Compose | ChatOp::Recover, _) => vec![],
                     (_, Err(code)) => {
                         if let Some(c) = self.chat_mut() {
@@ -427,7 +449,8 @@ impl App {
             }
             Msg::ChatTimeline { session, r } => {
                 if let Some(p) = self.chat_pane(&session) {
-                    p.messages = Some(r);
+                    p.asks_spend = r.as_ref().is_ok_and(|t| t.asks_spend);
+                    p.messages = Some(r.map(|t| t.said));
                 }
                 vec![]
             }
@@ -616,6 +639,11 @@ fn chat_cmd(
         // plan B2: the acceptance with its chain-spend answer; a message (its chain stores paid by the payer); a creation
         ChatOp::SessionAccept => Cmd::ChatConsent {
             s: session.filter(|s| !s.accepted).ok_or(send::EMPTY)?,
+            accept: true,
+            chain_spend: send::yes_no(f, CHAIN_SPEND)?,
+        },
+        ChatOp::SessionSpend => Cmd::ChatConsent {
+            s: session.filter(|s| s.accepted).ok_or(send::EMPTY)?,
             accept: true,
             chain_spend: send::yes_no(f, CHAIN_SPEND)?,
         },

@@ -22,7 +22,9 @@ use scaas_tui::config::Keymap;
 use scaas_tui::input::Mode;
 use scaas_tui::ui::Look;
 use scaas_tui::vm::accounts::{Chain, View};
-use scaas_tui::vm::chat::{offers, ChatOp, Client, Preview, Row, Session, Tree, Warn, TREE_OPS};
+use scaas_tui::vm::chat::{
+    offers, ChatOp, Client, Preview, Row, Said, Session, Timeline, Tree, Warn, ASKS_SPEND, TREE_OPS,
+};
 use scaas_tui::vm::ops::Op;
 use scaas_tui::vm::seeds::Dialog;
 use std::time::{Duration, Instant};
@@ -991,6 +993,79 @@ fn tree_compromise_warning_drawn() {
         names,
         ["pqchat preview", "pqchat open-session"],
         "{names:?}"
+    );
+}
+
+/// A removed member's session: drawn as ended for this device at its last epoch, never as current, its messages readable, no
+/// write offered; the control: the same session followed at its head offers its writes.
+#[test]
+fn a_removed_members_session_is_ended_and_readable() {
+    let shown = |ended: Option<u64>| {
+        let mut a = A::new();
+        a.rooms(
+            vec![Session {
+                session: "0x7ee5".into(),
+                accepted: true,
+                tree: true,
+                ..Default::default()
+            }],
+            vec![],
+        );
+        a.key(KeyCode::Enter);
+        a.msg(Msg::ChatPreview {
+            session: "0x7ee5".into(),
+            r: Ok(Preview {
+                creator: UA.into(),
+                members: vec![UA.into()],
+                admins: vec![UA.into()],
+                name: "tree".into(),
+                topic: "t".into(),
+                chain_stores: 1,
+                matrix: false,
+                tree: Some(Tree {
+                    head: 3,
+                    followed: ended.is_none(),
+                    ended,
+                    ..Default::default()
+                }),
+            }),
+        });
+        a.msg(Msg::ChatTimeline {
+            session: "0x7ee5".into(),
+            r: Ok(Timeline {
+                said: vec![Said {
+                    id: "0x1".into(),
+                    sender: UA.into(),
+                    ts: Some(1),
+                    text: Some("before the removal".into()),
+                    edited: false,
+                }],
+                asks_spend: true,
+            }),
+        });
+        (squeezed(&a.frame(120, 60)), a.chat().ops())
+    };
+    let (s, ops) = shown(Some(2));
+    assert!(
+        s.contains(&squeeze("head epoch 3, ENDED for this device at epoch 2")),
+        "{s}"
+    );
+    assert!(s.contains(&squeeze("before the removal")), "{s}");
+    assert!(
+        !s.contains("followed") && !s.contains(&squeeze("o: write a message")),
+        "{s}"
+    );
+    assert!(!s.contains(&squeeze(ASKS_SPEND)), "{s}");
+    let writes = |ops: &[ChatOp]| {
+        ops.iter()
+            .any(|o| TREE_OPS.contains(o) || *o == ChatOp::SessionSpend)
+    };
+    assert!(!writes(&ops), "{ops:?}");
+    let (s, ops) = shown(None);
+    assert!(s.contains(&squeeze("head epoch 3, followed")), "{s}");
+    assert!(
+        s.contains(&squeeze(ASKS_SPEND)) && writes(&ops),
+        "{ops:?}\n{s}"
     );
 }
 

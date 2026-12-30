@@ -45,6 +45,13 @@ MUTANTS = [
      [("clients/scaas-tui/src/ui/backup.rs", "Kept on this device, nothing signed. A message goes to the chain; its cost:\",\n            crate::vm::chat::NO_GAS_FIGURE,\n",
        "Kept on this device, nothing signed. A message goes to the chain; its cost:\",\n")],
      T + "session_found_previewed_accepted_opened"),
+    ("a signed creation stopped by its answer's store",
+     [("clients/scaas-tui/src/topics.rs", "                    self.spend_signed(&k.out.session_id, yes).await;\n",
+       "                    self.spend(&k.out.session_id, yes).await?;\n")],
+     T + "a_signed_creation_outlives_its_answer"),
+    ("an open session never asks for its gas",
+     [("clients/scaas-tui/src/app/chat.rs", "r.as_ref().is_ok_and(|t| t.asks_spend)", "r.as_ref().is_ok_and(|_| false)")],
+     T + "an_open_session_asks_for_its_gas"),
 ]
 
 if __name__ == "__main__":
