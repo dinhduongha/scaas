@@ -237,10 +237,6 @@ fn built(kind: &str) -> bool {
 #[test]
 fn every_receiver_is_classified() {
     let (mut seen, mut checked) = (vec![], vec![]);
-    // a build without a kind's feature signs none of its shields
-    let built = |kind: &str| {
-        (kind != "zether" || cfg!(feature = "zether")) && (kind != "pqz" || cfg!(feature = "pqz"))
-    };
     for (name, kinds, words) in structs() {
         for at in words {
             let leaf = at.rsplit('/').next().unwrap();

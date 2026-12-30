@@ -58,11 +58,9 @@ fn first(f: First, kind: u8, link: Option<&Linked>) -> Spend {
 pub(super) fn word(s: &Spend, slot: &W) -> Option<W> {
     // a word's fields, the first one lowest
     let packed = |fields: &[&[u8]]| {
-        let (mut w, mut end) = ([0; 32], 32);
-        for f in fields {
-            w[end - f.len()..end].copy_from_slice(f);
-            end -= f.len();
-        }
+        let mut w = [0; 32];
+        let low = fields.iter().flat_map(|f| f.iter().rev());
+        w.iter_mut().rev().zip(low).for_each(|(w, b)| *w = *b);
         w
     };
     let (n, a, l) = (&s.nullifier, &s.stepA, &s.link);
@@ -111,8 +109,8 @@ pub(super) fn word(s: &Spend, slot: &W) -> Option<W> {
     ];
     let of = |map: u64, words: &[W]| {
         let at = map_slot(&s.key.0, &add(&POOL_ROOT, map));
-        let i = (0..words.len()).find(|i| add(&at, *i as u64) == *slot)?;
-        Some(words[i])
+        let mut all = words.iter().zip(0..);
+        all.find(|(_, i)| add(&at, *i) == *slot).map(|(w, _)| *w)
     };
     of(SPENDS, &spend)
         .or_else(|| of(STEPS_A, &step_a))
