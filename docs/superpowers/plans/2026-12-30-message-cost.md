@@ -39,14 +39,16 @@ be written against M3's answer of "none" before M2 lands: the words are shown to
   `scripts/mutant_guard.py`.
 - [ ] **Shows it:** the SDK's suite and clippy at the default set, through `scripts/capped`.
 
-### M2: The row of `storeMessage`, and the rows that already keep bytes (SDK, contracts' gas test)
+### M2: The row of `storeMessage`, and the generator's check of the other rows (SDK, contracts' gas test)
 
 - [ ] **Required:** point 5: a third pinned point at the largest envelope a client sends to a chain store, in
   forge's SDK gas test, old to new in the commit; the generator writes the row with both parts and its measured
-  range; every existing row whose per-byte input is kept in state (a saved record's body) is regenerated with both
-  parts from the pins that exist, and where a pin lacks the split that row is named in the commit as waiting, never
-  guessed.
-- [ ] **Tests:** the generator's pairing test; the reference table's quotes at the three points equal the pins.
+  range. `storeMessage` is the only row whose bytes are kept today: the body rows stay as they are (no regular
+  part, no measured range). The generator checks from the pins that the state gas of a row without a state part
+  does not move with the length, and refuses the table if it does.
+- [ ] **Tests:** the generator's pairing test; a body row whose pinned state gas differs between two lengths is
+  refused with nothing written (control: the pins as they are write the table, the body rows unchanged); the
+  reference table's quotes at the three points equal the pins. **Mutant:** the constant-state check removed.
 - [ ] **Shows it:** `forge test` for the gas test's directory at the default set, isolated as `foundry.toml` sets it;
   the SDK's suite. No per-set run: no contract changes.
 

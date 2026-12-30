@@ -379,12 +379,18 @@ never the SDK's clock (`a_transfer_ends_on_its_expiry_ledger_not_on_the_clock`, 
 
 <a id="gas-bytes-kept"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, nothing built,
 UNAUDITED): a row whose bytes are kept in state.** One rule for every base row with a per-byte part whose input is
-written to state (a chat message's envelope by `storeMessage`, a saved record's body, any later one):
+written to state. `storeMessage`'s envelope is the only such row today. A saved record's body is not one: the pins
+show no state part that moves with it (a token's `mtxPay` saved with a body of 0, 256 and 1,024 B: 489,600 state each
+time; the mandate wallet's, 685,440 each time), and its 9 to 10 gas a byte is regular alone, so the body rows stay as
+they are, with no regular part and no measured range.
 
 1. **The per-byte part holds its two parts apart**, as a counted row's `per_item` does: `gas`, whole gas a byte, and
    `regular`, the regular part of it (EIP-8037). Such a row carries its own `regular` figure too; a row with one and
    a per-byte part without one, or the other way round, is refused at the parse by the pairing's name
-   (`GasItemUnpaired`), as a count's is. The generator (`gas/generate.py`) refuses the same before it writes.
+   (`GasItemUnpaired`), as a count's is. The generator (`gas/generate.py`) refuses the same before it writes. **It
+   also checks, from the pins, that a row without a state part has none:** where a per-byte part carries no regular
+   part, the state gas pinned at each of its lengths is one figure; if it moves with the length, the table is
+   refused and nothing is written, so a kept input cannot pass as a regular one.
 2. **Why apart, and not the bound raised.** A quote holds regular gas to the regular cap and the whole to the block
    ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md)). A whole slope alone would count the state gas of the bytes
    against the regular cap and refuse a message that fits (`GasAboveTxCap`), or, counted as state alone, pass one
@@ -407,10 +413,11 @@ written to state (a chat message's envelope by `storeMessage`, a saved record's 
 regular and state each; a length above the measured one is `GasCountUnknown`; a part with one of the two figures
 alone is refused by name; a regular part of 1,001 a byte is refused (1,000 parses: the control); on a chain whose
 regular cap is 2^24, the largest message is quoted and fits (control: the same row with its whole slope given as
-regular is `GasAboveTxCap`); every row of the table that names a per-byte input kept in state has both parts (the
-generator's own test, with one row stripped as the negative). *Mutants:* the whole slope counted as regular; the
+regular is `GasAboveTxCap`); the generator's own tests: `storeMessage`'s row stripped of its regular part is refused;
+a body row whose pinned state gas is made to differ between two lengths is refused with nothing written (control:
+the pins as they are, 489,600 and 685,440 at every length, write the table with the body rows unchanged). *Mutants:* the whole slope counted as regular; the
 state part dropped from the sum; the range not checked; the pairing accepted one-sided; the regular bound applied to
-the whole.
+the whole; the generator's check of a constant state gas removed.
 
 <a id="CLI-SDK-0010"></a>**CLI-SDK-0010** — **The SDK is a reading layer under the seven requirements; a decryption failure never reaches
 a source; a verdict comes before a send** (ARCH-POS-0013 and ARCH-POS-0015 as stated; BUILT: plan T15, T16, as the two paragraphs
