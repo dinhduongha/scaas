@@ -612,7 +612,7 @@ mod with_pool {
 #[cfg(not(feature = "pqzh"))]
 #[test]
 fn no_pool_every_call_false() {
-    for op in 8..=17u8 {
+    for op in 0..=u8::MAX {
         assert!(matches!(
             pqz_ffi::pool::verify(op, &[0; 300], &[1; 64]),
             Ok(false)
