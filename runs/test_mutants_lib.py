@@ -663,6 +663,29 @@ class FndsaRunner(unittest.TestCase):
         for t in fuzz:
             self.assertIn(apt, r.PREPARE[t] or "", t)
 
+    def test_pool_runner_prepares_what_its_commands_read(self):
+        # run 52688525519: p1bp2's wasm32 target and rereview's plugin library were on no fresh runner (baselines red)
+        spec = importlib.util.spec_from_file_location("pool_runner", ROOT / "runs/2026-12-02-pqz-pool-l0-l1-mutants.py")
+        r = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(r)
+        needs = {
+            "--target wasm32-unknown-unknown": ("wasm32-unknown-unknown", {"p1bp2"}),
+            "--target wasm32-wasip1": ("wasm32-wasip1", {"rereview"}),
+            "nethermind/run-tests.sh": ("libpqz_ffi_fault_hooks.so", {"rereview"}),
+            "fuzz/build.sh": ("clang-18", {"merkle-7"}),
+            "PQZ_BUILD_TAG=rev10": ("PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 pqz-core/fuzz/build.sh", {"merkle-fndsa-rev10"}),
+            "ligero/runs/ct.sh": ("valgrind", {"26a", "rxcore", "rxr11"}),
+            "wallet-wasm/run.sh": ("wasm32-unknown-unknown", {"rv15"}),
+            "prove_cost.wasm": ("--target-dir target/n2304-kmax4096-wasm", {"wasm-peak"}),
+        }
+        for cmd, (part, known) in needs.items():
+            tasks = {t for t, ms in r.TASKS.items() if any(cmd in m[2] for m in ms)}
+            self.assertLessEqual(known, tasks, cmd)
+            for t in tasks:
+                self.assertIn(part, r.PREPARE[t] or "", t)
+        docker = {t for t, ms in r.TASKS.items() if any("cb_vendor_control.sh" in m[2] for m in ms)}
+        self.assertEqual(docker, r.LOCAL_ONLY)
+
     def test_docs_job_installs_the_runners_vendor_groups(self):
         # fndsa-multi CI docs: test_every_task_loads reads the runner's targets under vendor/; ci.yml's docs job (which
         # runs this suite) installs every vendor.sh group holding one (no group named: all)
