@@ -217,7 +217,7 @@ TASKS["NOTHING"] = [
     ),
     (
         "any-kind-goes-to-the-walk",
-        [(RECOVER, "!(1..=6).contains(&kind) || ", "")],
+        [(RECOVER, "!(1..=6).contains(&kind)\n                || ", "")],
         ua("recover_named_words_bounds"),
         "a kind the contract writes none of",
     ),
