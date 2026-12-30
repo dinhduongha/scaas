@@ -57,14 +57,7 @@ TASKS["36R"] = [
         "Some(_) => s.nullifier.auditorEpoch,",
         "a_record_says_what_it_owes",
     ),
-    _lib(
-        "E-1-a-step-one-whose-step-two-no-build-makes",
-        f"{_P}/availability.rs",
-        "Availability::Available(_) if !self.held =>",
-        "Availability::Available(_) if self.held =>",
-        "pqz_signers_absent_is_named",
-        "AnonDepositUnavailable",
-    ),
+    # removed 2026-12-30: "E-1-a-step-one-whose-step-two-no-build-makes": this build makes step 2 for every class of a token's key
     _lib(
         "E-2-a-contradiction-is-the-nodes-fault",
         f"{_P}/pages.rs",

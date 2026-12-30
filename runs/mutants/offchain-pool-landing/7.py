@@ -73,18 +73,7 @@ TASKS["7"] = [
         _STEP_ONE,
         _ONE,
     ),
-    (
-        "deposit-of-a-key-not-held",
-        [
-            (
-                f"{POOL}/pages.rs",
-                "            held: space.scope.is_none() || space.exposed(),\n",
-                "            held: true,\n",
-            )
-        ],
-        sdk("pqz_signers_absent_is_named"),
-        "pqz_signers_absent_is_named",
-    ),
+    # removed with Task 13: "deposit-of-a-key-not-held": this build holds the key of every class
     (
         "registry-key-opens-the-credit",
         [

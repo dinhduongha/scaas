@@ -398,7 +398,7 @@ TASKS["LEARNS"] = [
     ),
     (
         "an-entry-of-the-map-forgotten",
-        [(_LEARNS, '        | "mtxPoolLink" => match', "        => match")],
+        [(_LEARNS, '        "mtxPoolLink" => spend(&["auditor-ciphertext-content"]),\n', "")],
         _WORDS + "every_entry_with_a_request_has_a_sentence",
         "no sentence",
     ),

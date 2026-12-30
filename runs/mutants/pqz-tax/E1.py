@@ -49,15 +49,16 @@ TASKS["E1"] = [
         "tax_read_once_per_payment",
     ),
     (
-        "opening-token-built",
+        # an opening token's payment is built since 2026-12-30: this one builds it as a plain token's
+        "opening-token-built-as-a-plain-one",
         [
             (
                 _PAY,
-                "if record.read.class().opening() {",
-                "if record.read.class().opening() && r.payment.is_empty() {",
+                "let opening = record.read.class().opening();",
+                "let opening = record.read.class().opening() && r.payment.is_empty();",
             )
         ],
-        _pay("a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request"),
-        "PqzOpeningUnsupported",
+        _pay("a_tax_payment_on_an_opening_token_seals_to_its_readers"),
+        "a_tax_payment_on_an_opening_token_seals_to_its_readers",
     ),
 ]

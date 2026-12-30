@@ -440,7 +440,7 @@ TASKS["HOLD"] = [
     ),
     (
         "pqz-row-read-by-zether-s-words",
-        [(_H, '    if row.kind != "zether" {\n', "    if false {\n")],
+        [(_H, '"pqz" => of_pqz(', '"pqz" => of_zether(')],
         hold("op::tests::a_row_without_a_lane_holds_until_its_last_block", "--lib"),
         "pqz mtxPoolDepositHidden: in flight",
     ),
