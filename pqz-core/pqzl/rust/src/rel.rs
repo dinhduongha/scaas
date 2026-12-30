@@ -320,7 +320,9 @@ pub(crate) fn max_proof(stmt: &[u8]) -> usize {
     }
 }
 
-/// the proof limit of relation `code`'s statements ([`max_proof`] by the relation)
+/// the proof limit of relation `code`'s statements ([`max_proof`] by the relation). The kit's functions have no statement, so for
+/// op 5, which two ids serve, it is the built id's: C's disclosure has the larger limit of its own id, tested with the statement
+/// (pqz-ffi tests/aud2.rs `proof_limits_by_id`)
 #[allow(dead_code)] // the test kit
 pub(crate) fn max_proof_of(code: u8) -> usize {
     match by_code(code) {

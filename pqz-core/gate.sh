@@ -176,8 +176,8 @@ for l in sys.stdin:
 # the core's relations as two bit masks, a process each (the arena holds one half's keys and tables; a wasm32 memory ends at
 # 4 GiB): the 24 before the second auditor, then its 18 forms (PQZ_AUD2_FORMS)
 RELS="16777215 4398029733888"
-# the native C core's arena (capacity: the pages used are the forms' own): R_TXM2 M = 8, A = 1 at n2048-kmax1024 needs up to
-# 4.0 GB (pqz_prove_arena_bytes), so at that set fnv, ct and diff run where a process may hold it (CI; here CAPPED_MEM=6G)
+# the native C core's arena (capacity: the pages used are the forms' own): R_TXM2 M = 8, A = 1 at n2048-kmax1024 needs about
+# 3.9 GB (pqz_prove_arena_bytes says 4.1 GB, 5 % over the fit), so at that set fnv, ct and diff run where a process may hold it (CI; here CAPPED_MEM=6G)
 ARENA_MB=6144
 # C = Rust = wasm32 on the bench proofs: the C core's pqz_bench, the Rust bench and the Rust bench in wasm32 (node) print
 # the same proofs_fnv per relation (2 proofs of each of the 42 relations: R_TXS / R_TXS0, the eight forms of R_TX_TAX and the
