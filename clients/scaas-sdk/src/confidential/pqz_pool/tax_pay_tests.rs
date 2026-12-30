@@ -1543,10 +1543,12 @@ async fn an_offchain_taxed_payment_is_asked_by_its_party() {
                 fee_recipient: None,
             },
         });
-        let b = p
-            .pay(anew(p.next(next).await.unwrap()), true)
-            .await
-            .unwrap();
+        let next = p.next(next).await.unwrap();
+        let b = match own {
+            // the account the payment was confirmed with
+            true => ready(next),
+            false => p.pay(anew(next), true).await.unwrap(),
+        };
         let n = sent(&p);
         let id = p.commits(&b).await;
         assert_eq!(sent(&p), n, "step B left");
