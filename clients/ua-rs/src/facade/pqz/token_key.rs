@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The key of one `OFFCHAIN` token with its own key and WITHOUT the opening (class `offchain-token`, CTR-PQZ-0037; owner
-//! 2026-11-13: an exposure the holder accepts per token): the facade's debits under that key, no second prover. The seed is the
+//! 2026-11-13: an exposure the holder accepts per token): the facade's debits and the holder's reads under that key, no second prover. The seed is the
 //! same with and without the opening, so the token's raw words decide at every call, before any key use: nothing here decrypts
 //! for a token with the opening, whose key is [`crate::pqz3k::PqzKeyHandle`]'s; neither handle is made from the other.
 //! UNAUDITED.
@@ -17,12 +17,14 @@ pub struct AcceptTokenKeyExposure {
     pub token: [u8; 20],
 }
 
-/// The commands of [`PqzTokenKey::call`].
-const DEBITS: [&str; 4] = [
+/// The commands of [`PqzTokenKey::call`] that decrypt.
+const DECRYPTS: [&str; 6] = [
     "proveTransfer",
     "proveTransferMulti",
     "proveBurn",
     "proveRefresh",
+    "balance",
+    "openMemo",
 ];
 
 /// See the module. Made by [`crate::wallet::Wallet::pqz_token_key_without_opening`] only, bound to its chain and token.
@@ -79,7 +81,8 @@ impl PqzTokenKey {
         }
     }
 
-    /// [`PqzKey::call`] of `proveTransfer`, `proveTransferMulti`, `proveBurn` or `proveRefresh` on this handle's token.
+    /// [`PqzKey::call`] of `proveTransfer`, `proveTransferMulti`, `proveBurn`, `proveRefresh`, `balance` or `openMemo` on this handle's
+    /// token; `pickDecoys`, which is of no token and uses no key, as [`PqzKey::call`] runs it.
     /// `slot0` and `slot2` are the token's raw storage words, read at the request's block. Before any key use: `Argument` unless
     /// `slot0` says `OFFCHAIN`, own key and no opening and the request's `token` and `chainUid` are the handle's;
     /// `PqzSetMismatch` unless `slot2` and the request's `psid` are `PQZL_ID`; `TokenKeyExposureNotAccepted` without `accept`.
@@ -91,7 +94,10 @@ impl PqzTokenKey {
         request_json: &[u8],
         accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<String> {
-        if !DEBITS.contains(&cmd) {
+        if cmd == "pickDecoys" {
+            return self.key.call(cmd, request_json);
+        }
+        if !DECRYPTS.contains(&cmd) {
             return Err(Error::Argument);
         }
         let c = self.admit(cmd, slot0, slot2, request_json)?;
@@ -128,6 +134,16 @@ impl PqzTokenKey {
             return Err(Error::Argument);
         }
         Ok(c)
+    }
+
+    /// [`PqzKey::payment_tag`] of this key: it decrypts nothing.
+    pub fn payment_tag(&self, data: &[u8]) -> Result<[u8; 48]> {
+        self.key.payment_tag(data)
+    }
+
+    /// [`PqzKey::is_payment_tag`] of this key: it decrypts nothing.
+    pub fn is_payment_tag(&self, tag: &[u8], data: &[u8]) -> Result<bool> {
+        self.key.is_payment_tag(tag, data)
     }
 
     /// Whether this is the key of `token` on `chain_uid` (public words).

@@ -682,6 +682,22 @@ impl Cx {
         Ok(true)
     }
 
+    /// The holder's word on the exposure of its own key of the token `accept` names, before a read under that key: asked in what it is
+    /// exposed to. Left out nothing is asked, and the SDK refuses such a token by name; an operation shows it in its own review.
+    pub fn exposed(
+        &mut self,
+        accept: Option<&scaas_sdk::confidential::AcceptPqzTokenKeyExposure>,
+    ) -> Result<(), Fail> {
+        let Some(a) = accept else {
+            return Ok(());
+        };
+        self.ask(
+            json!({"accept_token_key_exposure": a,
+                "exposed": "where this token has its own key and no opening, its verifier can recover your key of this token, and whoever holds that key reads every amount you hold, receive and send in this token"}),
+            "nothing was read",
+        )
+    }
+
     /// [`Self::confirm_link`] of the account chosen by a command's `--own-account`, before the command reads or proves. Outside a
     /// session the operation goes by `--path`: a path that does not name that account is `Argument`, nothing asked.
     pub async fn own_link(

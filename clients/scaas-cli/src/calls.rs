@@ -561,6 +561,7 @@ pub fn confirms(cmd: &str) -> bool {
 
 const EXPOSURE: Option<&str> = Some("accept_token_key_exposure");
 const EXPOSED: &str = "asks when --accept-token-key-exposure is true";
+const GIVEN: &str = "asks when --accept-token-key-exposure names a token";
 
 /// The commands of no confirm class that ask in one case, and what `scaas commands` says of it: the flag that makes the case, or
 /// `None` where a field of the request does.
@@ -573,6 +574,10 @@ const ASKS: &[(&str, Option<&str>, &str)] = &[
     ("confidential pqz-anon-audit-scan", EXPOSURE, EXPOSED),
     ("confidential pqz-anon-audit-import", EXPOSURE, EXPOSED),
     ("confidential pqz-audit-read", EXPOSURE, EXPOSED),
+    ("confidential pqz-balance", EXPOSURE, GIVEN),
+    ("confidential pqz-balance-all", EXPOSURE, GIVEN),
+    ("confidential pqz-tax-fit", EXPOSURE, GIVEN),
+    ("confidential pqz-received", EXPOSURE, GIVEN),
 ];
 
 /// When command `cmd` of no confirm class asks.
@@ -1787,10 +1792,19 @@ calls! { cx;
         let r = PqzAuditReadRequest { auditor, chain, token, from_ua, send_counter, accept_token_key_exposure };
         js(sdk(cx)?.confidential().pqz_audit_read(r).await?)
     };
-    "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
-    "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
+    "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => {
+        cx.exposed(r.accept_token_key_exposure.as_ref())?;
+        js(sdk(cx)?.confidential().pqz_balance(r).await?)
+    };
+    "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => {
+        cx.exposed(r.accept_token_key_exposure.as_ref())?;
+        js(sdk(cx)?.confidential().pqz_balance_all(r).await?)
+    };
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
-    "confidential pqz-tax-fit" "Confidential::pqz_tax_fit" (r: PqzTaxPayment) => js(sdk(cx)?.confidential().pqz_tax_fit(r).await?);
+    "confidential pqz-tax-fit" "Confidential::pqz_tax_fit" (r: PqzTaxPayment) => {
+        cx.exposed(r.accept_token_key_exposure.as_ref())?;
+        js(sdk(cx)?.confidential().pqz_tax_fit(r).await?)
+    };
     "confidential pqz-tax-invoice" "Confidential::pqz_tax_invoice" (r: PqzTaxInvoiceRequest) @sign => {
         cx.confirm(json!({"invoice": r, "key": "`sign` true: signed with the seller's own UA key, the key that also spends"}))?;
         js(sdk(cx)?.confidential().pqz_tax_invoice(r).await?)
@@ -1801,7 +1815,10 @@ calls! { cx;
     "confidential pqz-tax-confirm" "Confidential::pqz_tax_confirm" {signer: KeyRef, payment: String, payee: String, confirm: String} => js(sdk(cx)?.confidential().pqz_tax_confirm(signer, payment, payee, confirm).await?);
     "confidential pqz-tax-sent" "Confidential::pqz_tax_sent" (r: PqzTaxSentRequest) => js(sdk(cx)?.confidential().pqz_tax_sent(r).await?);
     "confidential pqz-tax-received" "Confidential::pqz_tax_received" (r: PqzReceivedRequest) => js(sdk(cx)?.confidential().pqz_tax_received(r).await?);
-    "confidential pqz-received" "Confidential::pqz_received" (r: PqzReceivedRequest) => js(sdk(cx)?.confidential().pqz_received(r).await?);
+    "confidential pqz-received" "Confidential::pqz_received" (r: PqzReceivedRequest) => {
+        cx.exposed(r.accept_token_key_exposure.as_ref())?;
+        js(sdk(cx)?.confidential().pqz_received(r).await?)
+    };
     "confidential pqz-tax-seller-match" "Confidential::pqz_tax_seller_match" {received: TaxReceived, invoice: TaxInvoice, opened: Option<TaxOpened>} => js(sdk(cx)?.confidential().pqz_tax_seller_match(received, invoice, opened).await?);
     "confidential request-verdict" "Confidential::request_verdict" (r: PqzVerdictRequest) => js(sdk(cx)?.confidential().request_verdict(r).await?);
     "confidential prepare-pqz-shield" "Confidential::prepare_pqz_shield" (r: PqzShield) @op => sdk(cx)?.confidential().prepare_pqz_shield(r).await?;

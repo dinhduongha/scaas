@@ -422,6 +422,7 @@ pub async fn two_chains() -> World {
 /// 100 net and 10 tax to key 0 in class 1, no fee.
 pub fn payment(seed: &str, id: &str) -> PqzTaxPayment {
     PqzTaxPayment {
+        accept_token_key_exposure: None,
         signer: signer(seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),

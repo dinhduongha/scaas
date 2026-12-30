@@ -19,7 +19,8 @@ mod pqz_world;
 use fake_chain::{fake, fake_verifier, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
 use scaas_sdk::confidential::{
-    PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest, PqzShieldPayer, PqzTaxRole, PqzUnread,
+    PqzBalanceRequest, PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest, PqzShieldPayer,
+    PqzTaxRole, PqzUnread,
 };
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::MemoryStore;
@@ -920,30 +921,10 @@ async fn debit_on(
             .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     }
     if offchain {
-        // `pqzVerifyMode` 1 and `pqzOwnKey` 1 (the token's own scope, CTR-PQZ-0037; XPQZ2-2: a shared-scope token has the
-        // opening, which the SDK refuses)
-        let mut slot0 = [0u8; 32];
-        slot0[32 - 22 - 1] = 1;
-        slot0[32 - 24 - 1] = 1;
-        put(&c, TOKEN, &root(), &slot0);
-        for (ua, r) in [(&a, row("A v1")), (&b, row("B:"))] {
-            let q = &r["request"];
-            let v = q["keyVersion"].as_u64().unwrap();
-            let mut scope = [0u8; 32];
-            scope[12..].copy_from_slice(&a20(TOKEN));
-            put(
-                &c,
-                REGISTRY,
-                &map(&be(v), &map(&scope, &map(ua, &be(20)))),
-                &w(&q["keyRecord"]),
-            );
-            put(
-                &c,
-                REGISTRY,
-                &map(&scope, &map(ua, &be(24))),
-                &w(&q["keyVersions"]),
-            );
-        }
+        // each holder's record at the token's own scope is the key its wallet derives for this token (CTR-PQZ-0037)
+        own_key_token(&c);
+        own_key(&c, 0, "A v1", 700);
+        own_key(&c, 1, "B:", 250);
         name_verifier(&c, 7);
         verifier_read(&c, &verifier_key(7).1);
         c.lock().unwrap().verdict_fn = Some(verifier_answers);
@@ -1047,6 +1028,7 @@ fn pqz_auth_ok(op: &Value, digest: &W) {
 
 fn transfer(seed: &str, to: &W, amount: &str) -> scaas_sdk::confidential::PqzTransfer {
     scaas_sdk::confidential::PqzTransfer {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -1164,6 +1146,7 @@ async fn pqz_transfer_multi_pairs() {
     let (s, seed, c, a, b, store) = debit_setup(false).await;
     let cf = s.confidential();
     let r = || PqzTransferMulti {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(&seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -1231,6 +1214,7 @@ async fn pqz_op7_draws_its_decoys_from_the_line() {
         }
     }
     let r = |decoys| PqzTransferMulti {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(&seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -1299,6 +1283,7 @@ async fn pqz_unshield_pairs() {
     let cf = s.confidential();
     let to = hx(&[3u8; 32]);
     let p = cf.prepare_pqz_unshield(PqzUnshield {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(&seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -1311,6 +1296,7 @@ async fn pqz_unshield_pairs() {
     });
     let under = "0x5ca00000000000000000000000000000000000a1";
     let pu = cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(&seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -1896,23 +1882,18 @@ async fn pqz_recipient_in_predecessor_read_at_home() {
 #[tokio::test(flavor = "multi_thread")]
 async fn offchain_holder_key_need_not_be_proven() {
     let (s, seed, c, a, b, _) = debit_setup(true).await;
-    let q = &row("B:")["request"];
-    let mut k = w(&q["keyRecord"]);
+    let at = scoped(&b, 0).0;
+    let slot = (REGISTRY.to_ascii_lowercase(), hx(&at));
+    let mut k: W = unhex(&c.lock().unwrap().storage[&slot]).try_into().unwrap();
+    assert_eq!(k[11], 1);
     k[11] = 0;
-    let v = q["keyVersion"].as_u64().unwrap();
-    // the token's own scope, the record the token reads
-    let mut scope = [0u8; 32];
-    scope[12..].copy_from_slice(&a20(TOKEN));
-    put(
-        &c,
-        REGISTRY,
-        &map(&be(v), &map(&scope, &map(&b, &be(20)))),
-        &k,
-    );
-    put(&c, REGISTRY, &map(&be(0), &map(&b, &be(2))), &k);
+    put(&c, REGISTRY, &at, &k);
     assert_eq!(
         s.confidential()
-            .pqz_balance(req(&seed, 1, 0))
+            .pqz_balance(PqzBalanceRequest {
+                accept_token_key_exposure: accepted(TOKEN),
+                ..req(&seed, 1, 0)
+            })
             .await
             .unwrap()
             .amount,
@@ -1994,11 +1975,24 @@ async fn debit(
     op: u8,
     amount: &str,
 ) -> Result<Arc<scaas_sdk::op::Prepared>, SdkError> {
+    debit_with(s, seed, to, op, amount, accepted(TOKEN)).await
+}
+
+/// [`debit`] with `accept` as the holder's word on the exposure of its key of the token.
+async fn debit_with(
+    s: &Arc<Sdk>,
+    seed: &str,
+    to: &W,
+    op: u8,
+    amount: &str,
+    accept: Option<scaas_sdk::confidential::AcceptPqzTokenKeyExposure>,
+) -> Result<Arc<scaas_sdk::op::Prepared>, SdkError> {
     use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield, PqzUnshieldUnwrap};
     let cf = s.confidential();
     match op {
         3 => {
             cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
+                accept_token_key_exposure: accept,
                 signer: signer(seed, 1),
                 chain: "local".into(),
                 token: TOKEN.into(),
@@ -2013,13 +2007,19 @@ async fn debit(
             })
             .await
         }
-        1 => cf.prepare_pqz_transfer(transfer(seed, to, amount)).await,
-        11 => {
-            let t = transfer(seed, to, amount);
-            cf.prepare_pqz_transfer_compact(t).await
+        1 | 11 => {
+            let t = scaas_sdk::confidential::PqzTransfer {
+                accept_token_key_exposure: accept,
+                ..transfer(seed, to, amount)
+            };
+            match op {
+                1 => cf.prepare_pqz_transfer(t).await,
+                _ => cf.prepare_pqz_transfer_compact(t).await,
+            }
         }
         7 | 17 => {
             let t = PqzTransferMulti {
+                accept_token_key_exposure: accept,
                 signer: signer(seed, 1),
                 chain: "local".into(),
                 token: TOKEN.into(),
@@ -2042,6 +2042,7 @@ async fn debit(
         }
         _ => {
             cf.prepare_pqz_unshield(PqzUnshield {
+                accept_token_key_exposure: accept,
                 signer: signer(seed, 1),
                 chain: "local".into(),
                 token: TOKEN.into(),
@@ -2523,6 +2524,7 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
     let p = s
         .confidential()
         .prepare_pqz_unshield(PqzUnshield {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -3038,35 +3040,120 @@ async fn offchain_shared_scope_or_opening_refused() {
     }
 }
 
-/// CTR-PQZ-0037: the scoped record of a token's own scope holds the key the wallet derives for that token, never the holder's registry
-/// key (`UAKeyInUse`). The debits and the balance hold the registry-class key alone, so on such a record each is `LegKeyMismatch`,
-/// nothing proven or sent. Control: [`debit_on`]'s record, the registry key's bytes, which no registry of the chain takes twice.
+/// PQP-0142, PQP-0143 point 7: on a token of its own key without the opening every debit and every read of the holder takes the holder's
+/// word on that key's exposure for this token on this chain: without it, or with another's, refused by name before a word of the holder is
+/// read; with it served, a debit's review naming the token and the chain. What the registry holds at that scope is still compared: the
+/// holder's registry key there is `LegKeyMismatch`, nothing proven.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_debit_under_the_tokens_own_key_is_not_made_yet() {
+async fn a_tokens_own_key_is_used_under_the_holders_word() {
     let (s, seed, c, a, b, _) = debit_setup(true).await;
-    assert_eq!(code(debit(&s, &seed, &a, 1, "100").await), "Ok", "control");
-    let q = &row("B:")["request"];
-    let v = q["keyVersion"].as_u64().unwrap();
-    let uid: W = unhex(&uid()).try_into().unwrap();
-    let wallet = scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "").unwrap();
-    let own = wallet
-        .pqz_token_key_without_opening(0, 1, &uid, &a20(TOKEN), v)
-        .unwrap()
-        .pk();
-    assert_ne!(own, wallet.pqz_key_version(0, 1, v).unwrap().pk());
-    let (ptr, mut scope) = ([0xd7; 20], [0u8; 32]);
-    scope[12..].copy_from_slice(&a20(TOKEN));
-    let mut record = [0u8; 32];
-    record[11] = 1;
-    record[12..].copy_from_slice(&ptr);
-    let slot = map(&be(v), &map(&scope, &map(&b, &be(20))));
-    put(&c, REGISTRY, &slot, &record);
-    let stored = hx(&[&[0u8][..], &own].concat());
-    c.lock().unwrap().code.insert(hx(&ptr), stored);
-    assert_eq!(code(debit(&s, &seed, &a, 1, "100").await), "LegKeyMismatch");
-    let balance = s.confidential().pqz_balance(req(&seed, 1, 0)).await;
-    assert_eq!(code(balance), "LegKeyMismatch");
+    // the words of the holder: its versions and its key's code
+    let named = [hx(&scoped(&b, 0).1), hx(&[0xd7; 20])].map(|x| x[2..].to_owned());
+    let mut elsewhere = accepted(TOKEN);
+    elsewhere.as_mut().unwrap().chain_uid = hx(&[7; 32]);
+    let not = "TokenKeyExposureNotAccepted";
+    for (accept, want) in [
+        (None, not),
+        (accepted(REGISTRY), not),
+        (elsewhere, not),
+        (accepted(TOKEN), "Ok"),
+    ] {
+        for op in [1u8, 11, 7, 17, 2, 3] {
+            c.lock().unwrap().requests.clear();
+            let p = debit_with(&s, &seed, &a, op, "100", accept.clone()).await;
+            assert_eq!(p.as_ref().map_or_else(|e| e.code(), |_| "Ok"), want, "{op}");
+            let read = |c: &Fake| {
+                let c = c.lock().unwrap();
+                named
+                    .iter()
+                    .all(|x| c.requests.iter().any(|r| r.contains(x)))
+            };
+            assert_eq!(read(&c), want == "Ok", "{op}: a word of the holder");
+            if let Ok(p) = p {
+                let r = p.review();
+                let f = r.iter().find(|f| f.name == "exposure.tokenKey").unwrap();
+                assert!(f.value.contains(TOKEN) && f.value.contains(&uid()), "{op}");
+            }
+        }
+        let cf = s.confidential();
+        let ask = |v| PqzBalanceRequest {
+            accept_token_key_exposure: accept.clone(),
+            ..req(&seed, 1, v)
+        };
+        c.lock().unwrap().requests.clear();
+        let one = cf.pqz_balance(ask(0)).await;
+        let all = cf.pqz_balance_all(ask(0)).await;
+        assert_eq!(code(one.map(|b| assert_eq!(b.amount, "257"))), want);
+        assert_eq!(code(all), want);
+        let came = cf.pqz_received(PqzReceivedRequest {
+            accept_token_key_exposure: accept.clone(),
+            ..from(&seed, 1, (0, 0), 0)
+        });
+        let first = |p: PqzReceivedPage| p.credits[0].amount.clone();
+        let came = came
+            .await
+            .map(|p| assert_eq!(first(p).as_deref(), Some("250")));
+        assert_eq!(code(came), want);
+        let r = c.lock().unwrap().requests.clone();
+        assert_eq!(r.iter().any(|r| r.contains(&named[0])), want == "Ok");
+    }
     assert!(c.lock().unwrap().bodies.is_empty());
+    let wallet = scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let registry = wallet.pqz_key_version(0, 1, 0).unwrap().pk();
+    scoped_key(&c, &b, 0, &registry, [0xe7; 20]);
+    for op in [1u8, 7, 2, 3] {
+        let e = debit(&s, &seed, &a, op, "100").await;
+        assert_eq!(code(e), "LegKeyMismatch", "{op}");
+    }
+    let of = PqzBalanceRequest {
+        accept_token_key_exposure: accepted(TOKEN),
+        ..req(&seed, 1, 0)
+    };
+    let balance = s.confidential().pqz_balance(of).await;
+    assert_eq!(code(balance), "LegKeyMismatch");
+}
+
+/// The public roll-over of an account of such a token: anyone's, it decrypts nothing, so no word is asked and none is shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_roll_over_on_a_token_of_its_own_key_asks_no_word() {
+    let (s, seed, c, _, b, _) = debit_setup(true).await;
+    fake_chain::holds(&c, REGISTRY, &hx(&b), Some(KIND));
+    let roll = scaas_sdk::confidential::PqzAccountOp {
+        signer: signer(&seed, 1),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        ua: hx(&b),
+        key_version: 0,
+        value: "2".into(),
+        envelope: env(),
+    };
+    let p = s.confidential().prepare_pqz_roll_over(roll).await.unwrap();
+    assert_eq!(p.entry(), "mtxRollOver");
+    assert!(p.review().iter().all(|f| f.name != "exposure.tokenKey"));
+}
+
+/// ARCH-POS-0015: which key a token reads feeds a decryption too, so a discovered node alone answers neither that nor the balance under the
+/// token's own key; the same node named by the user does.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tokens_own_key_is_not_read_from_a_discovered_node_alone() {
+    for (class, want) in [
+        (scaas_rpc::Class::Discovered, "EndpointAllFailed"),
+        (scaas_rpc::Class::Named, "Ok"),
+    ] {
+        let (c, mut pr) = debit_chain(true, None).await;
+        pr.rpc[0].class = class;
+        let (s, seed, c, ..) = debit_on(c, pr, true).await;
+        let of = PqzBalanceRequest {
+            accept_token_key_exposure: accepted(TOKEN),
+            ..req(&seed, 1, 0)
+        };
+        c.lock().unwrap().requests.clear();
+        assert_eq!(code(s.confidential().pqz_balance(of).await), want);
+        let asked = hx(&root())[2..].to_owned();
+        let r = c.lock().unwrap().requests.clone();
+        assert_eq!(r.iter().any(|r| r.contains(&asked)), want == "Ok");
+    }
 }
 
 /// core-l0 F-2 (CZT-8's PQZ twin): with the auditor copies on, an op 7 never draws the token's auditor as a decoy
@@ -3155,6 +3242,7 @@ async fn pqz_auditor_never_a_decoy() {
     let cf = s.confidential();
     let one = |rebuilds: Option<&str>, decoys| {
         cf.prepare_pqz_transfer_multi(PqzTransferMulti {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -3242,6 +3330,7 @@ async fn pqz_rebuild_keeps_its_legs_and_their_order() {
     let cf = s.confidential();
     let build = |rebuilds: Option<&str>, decoys| {
         cf.prepare_pqz_transfer_multi(PqzTransferMulti {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -3392,6 +3481,7 @@ async fn pqz_audited_token_every_form() {
             "single, compact {compact}"
         );
         let m = PqzTransferMulti {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -3420,6 +3510,7 @@ async fn pqz_audited_token_every_form() {
     let to = hx(&[3u8; 32]);
     let p = cf
         .prepare_pqz_unshield(PqzUnshield {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -3435,6 +3526,7 @@ async fn pqz_audited_token_every_form() {
     let (auth, _) = auth_of(&p);
     named_auditor(&auth, &auth, &[0; 32], 0);
     cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(&seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -4506,6 +4598,7 @@ async fn pqz_rebuild_is_the_refused_payment_only() {
                 amount: amount.into(),
             };
             let m = PqzTransferMulti {
+                accept_token_key_exposure: accepted(TOKEN),
                 signer: signer(&seed, 1),
                 chain: "local".into(),
                 token: TOKEN.into(),
@@ -4767,6 +4860,7 @@ async fn pqz_rebuild_above_a_cap_refused_before_the_proof() {
             amount: "100".into(),
         };
         let m = PqzTransferMulti {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -4806,6 +4900,7 @@ fn from(
     payers: u32,
 ) -> PqzReceivedRequest {
     PqzReceivedRequest {
+        accept_token_key_exposure: None,
         signer: signer(seed, index),
         chain: "local".into(),
         token: TOKEN.into(),

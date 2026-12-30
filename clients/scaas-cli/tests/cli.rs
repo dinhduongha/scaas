@@ -1510,6 +1510,13 @@ fn set_settings_weakening_takes_the_open_passphrase() {
         "{}",
         err(&o)
     );
+    // PQP-0143 point 7: no setting gives the holder's word on a key's exposure
+    let o = set(r#"{"accept_token_key_exposure":true}"#);
+    let said = err(&o);
+    assert!(
+        said.contains("unknown field `accept_token_key_exposure`"),
+        "{said}"
+    );
     let o = set(r#"{"caps":{"max_gs":1}}"#);
     assert!(err(&o).contains("unknown field `max_gs`"), "{}", err(&o));
     let o = set(r#"{"caps":{"max_gas":16777216}}"#);
@@ -3545,6 +3552,7 @@ fn a_command_that_asks_in_one_case_says_when() {
         "cx.ask(",
         "cx.confirm",
         "cx.exposure(",
+        "cx.exposed(",
         "cx.own_",
         "cx.pqz_",
     ];
@@ -3565,7 +3573,7 @@ fn a_command_that_asks_in_one_case_says_when() {
         }
     }
     assert!(said.contains(&"confidential pqz-anon-tax-review"));
-    assert_eq!(said.len(), 4, "{said:?}");
+    assert_eq!(said.len(), 8, "{said:?}");
 }
 
 /// A value of `T` with every field at its zero (false, 0, "", empty, absent, an enum's first variant): a signing command

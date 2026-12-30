@@ -864,15 +864,7 @@ impl Reader<'_> {
         }
         let config = view_at(pool, at, token, poolConfigCall {}).await?;
         let slot0 = word(pool, at, token, &ns("disclosureMode")).await?;
-        let own = field(&slot0, "pqzOwnKey") == 1;
-        let space = KeySpace {
-            registry: Address::from(env.registry),
-            scope: (field(&slot0, "pqzVerifyMode") == 1).then_some(match own {
-                true => token,
-                false => Address::ZERO,
-            }),
-            opening: field(&slot0, "pqzOpening") == 1,
-        };
+        let space = KeySpace::of(&slot0, token, Address::from(env.registry));
         Ok(Ok((config, slot0, space)))
     }
 

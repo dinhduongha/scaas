@@ -3,14 +3,17 @@
 //! token, the key of the token's own scope on an `OFFCHAIN` one of its own key. The token's words choose it, never the caller; what the
 //! chain holds for the holder is compared by whoever read it (`LegKeyMismatch`). Under a key that the token's verifier can recover, an
 //! operation that decrypts takes the holder's acceptance with its own request, and its review says so. UNAUDITED.
-use super::pqz::holder_ua;
+use super::pqz::{holder_ua, key_space};
 use super::pqz_pool::keys::KeySpace;
 use super::words::W;
 use crate::op::{field, KeyRef, Prepared, ReviewField, Source};
 use crate::text::{hex, unhex};
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
-use scaas_ua::facade::pqz::{AcceptTokenKeyExposure, PqzHolderKey, PqzKey, PqzTokenKey};
+use scaas_ua::facade::pqz::{
+    AcceptTokenKeyExposure, BuildRead, KeyCache, Mode, PqzHolderKey, PqzKey, PqzTokenKey,
+    ProvenTax, TaxError, TaxPayment,
+};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -88,10 +91,64 @@ enum Of {
     Own(PqzTokenKey),
 }
 
+/// Whose key a token reads and whether its holder accepted what decrypting under it exposes: asked of the token alone, before a word of
+/// the holder is read and before its key is opened.
+pub(crate) struct Opens {
+    space: KeySpace,
+    chain_uid: W,
+    token: [u8; 20],
+    accept: Option<AcceptTokenKeyExposure>,
+}
+
+impl Opens {
+    /// `TokenKeyExposureNotAccepted` where `token` reads a key its verifier can recover and `accept` is none or another token's;
+    /// `Argument`: a `signer` that may hold no PQZ key; the wallet's and the pool's codes.
+    pub(crate) async fn of(
+        sdk: &Sdk,
+        signer: &KeyRef,
+        (chain, token): (&str, &str),
+        accept: Option<&AcceptPqzTokenKeyExposure>,
+    ) -> Result<Opens, SdkError> {
+        // a locked wallet asks nothing of a node
+        holder_ua(sdk, signer)?;
+        let (space, chain_uid, token) = key_space(sdk, chain, token).await?;
+        let accept = accepted(&space, (&chain_uid, &token), accept)?;
+        Ok(Opens {
+            space,
+            chain_uid,
+            token,
+            accept,
+        })
+    }
+
+    /// The UA of `signer` and its key of `version` as the token reads it.
+    pub(crate) fn key(&self, sdk: &Sdk, by: (&KeyRef, u64)) -> Result<(W, HolderKey), SdkError> {
+        let of = (&self.chain_uid, &self.token);
+        let (ua, mut key) = HolderKey::open(sdk, by, &self.space, of)?;
+        key.accept = self.accept;
+        Ok((ua, key))
+    }
+
+    /// What the review says of the acceptance, where the operation needed one.
+    pub(crate) fn shown(&self) -> Option<ReviewField> {
+        self.accept.as_ref().map(shown)
+    }
+
+    /// `p`, which decrypts or decrypted under this token's key: its review is held to say so before it is signed ([`told`]).
+    pub(crate) fn mark(&self, p: &Prepared) {
+        if self.accept.is_some() {
+            let _ = p.t.exposed.set(());
+        }
+    }
+}
+
 /// The holder's key, its seed kept open with it.
+#[derive(Clone)]
 pub(crate) struct HolderKey {
-    _seed: Arc<OpenSeed>,
-    of: Of,
+    pub(crate) seed: Arc<OpenSeed>,
+    of: Arc<Of>,
+    /// given with each call that decrypts under a token's own key ([`Opens`])
+    accept: Option<AcceptTokenKeyExposure>,
 }
 
 impl HolderKey {
@@ -112,21 +169,88 @@ impl HolderKey {
             ),
             _ => return Err(SdkError::PqzOpeningUnsupported),
         };
-        Ok((ua, HolderKey { _seed: seed, of }))
+        Ok((ua, HolderKey::new(seed, of)))
     }
 
     /// The registry key `k` of a group's open set.
     pub(crate) fn registry(seed: Arc<OpenSeed>, k: PqzKey) -> HolderKey {
+        HolderKey::new(seed, Of::Registry(k))
+    }
+
+    fn new(seed: Arc<OpenSeed>, of: Of) -> HolderKey {
         HolderKey {
-            _seed: seed,
-            of: Of::Registry(k),
+            seed,
+            of: Arc::new(of),
+            accept: None,
         }
     }
 
     pub(crate) fn key(&self) -> PqzHolderKey<'_> {
-        match &self.of {
+        match &*self.of {
             Of::Registry(k) => k.into(),
             Of::Own(k) => k.into(),
+        }
+    }
+
+    pub(crate) fn pk(&self) -> Vec<u8> {
+        self.key().pk()
+    }
+
+    /// `cmd` of the PQZ facade on `req` under this key, off the async workers under `Limits::max_concurrent_heavy`; `slot0`, `psid`: the
+    /// token's own words of the read `req` is of, to which a token's own key is held before it is used.
+    pub(crate) async fn call(
+        &self,
+        sdk: &Sdk,
+        (slot0, psid): (W, W),
+        cmd: &'static str,
+        req: &Value,
+    ) -> Result<Value, SdkError> {
+        let body = super::json_bytes(req)?;
+        let k = self.clone();
+        let out = sdk
+            .heavy(move || {
+                let out = match &*k.of {
+                    Of::Registry(of) => of.call(cmd, &body)?,
+                    Of::Own(of) => of.call(cmd, &slot0, &psid, &body, k.accept.as_ref())?,
+                };
+                Ok(zeroize::Zeroizing::new(out))
+            })
+            .await?;
+        serde_json::from_str(&out).map_err(|_| SdkError::Internal)
+    }
+
+    /// [`PqzKey::payment_tag`] of this key.
+    pub(crate) fn payment_tag(&self, data: &[u8]) -> Result<[u8; 48], SdkError> {
+        Ok(match &*self.of {
+            Of::Registry(k) => k.payment_tag(data)?,
+            Of::Own(k) => k.payment_tag(data)?,
+        })
+    }
+
+    /// [`PqzKey::is_payment_tag`] of this key.
+    pub(crate) fn is_payment_tag(&self, tag: &[u8], data: &[u8]) -> Result<bool, SdkError> {
+        Ok(match &*self.of {
+            Of::Registry(k) => k.is_payment_tag(tag, data)?,
+            Of::Own(k) => k.is_payment_tag(tag, data)?,
+        })
+    }
+
+    /// [`PqzKey::prove_tax_payment`] of this key, `slot0` and `psid` as [`Self::call`] takes them.
+    pub(crate) fn prove_tax_payment(
+        &self,
+        (slot0, psid): (&W, &W),
+        debit: &[u8],
+        read: &BuildRead,
+        pay: &TaxPayment,
+        mode: Mode,
+    ) -> Result<ProvenTax, TaxError> {
+        let cache = &mut KeyCache::default();
+        match &*self.of {
+            Of::Registry(k) => k.prove_tax_payment(debit, read, pay, mode, cache),
+            Of::Own(k) => {
+                let accept = self.accept.as_ref();
+                k.prove_tax_payment(slot0, psid, debit, read, pay, mode, cache, accept)
+            }
         }
     }
 }

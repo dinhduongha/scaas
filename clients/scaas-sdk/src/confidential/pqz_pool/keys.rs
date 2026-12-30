@@ -58,6 +58,19 @@ pub(crate) struct KeySpace {
 }
 
 impl KeySpace {
+    /// By the token's slot 0 (CTR-PQZ-0037).
+    pub(crate) fn of(slot0: &W, token: Address, registry: Address) -> KeySpace {
+        let on = |k| crate::confidential::pqz::field(slot0, k) == 1;
+        KeySpace {
+            registry,
+            scope: on("pqzVerifyMode").then_some(match on("pqzOwnKey") {
+                true => token,
+                false => Address::ZERO,
+            }),
+            opening: on("pqzOpening"),
+        }
+    }
+
     /// As `scaas-ua` numbers it: 1 the registry's, 2 the shared scope's, 3 the token's own.
     pub(crate) fn number(&self) -> u8 {
         match self.scope {

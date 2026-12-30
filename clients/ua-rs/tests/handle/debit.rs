@@ -1591,7 +1591,7 @@ fn a_token_key_without_the_opening() {
         }
         assert_eq!(uses(), before, "{cmd}: refused before any key use");
     }
-    // a well-formed `balance` request: the command alone is refused
+    // an auditor's read of a well-formed `balance` request: the command alone is refused
     let r = req("proveRefresh");
     let mut read = r.clone();
     read.as_object_mut().unwrap().retain(|k, _| {
@@ -1606,8 +1606,8 @@ fn a_token_key_without_the_opening() {
         .contains(&k.as_str())
     });
     read["forOp7"] = false.into();
-    let e = run(&k, "balance", s0, &st::PQZL_ID, &read).err();
-    assert_eq!(e, Some(Error::Argument), "balance: not a debit");
+    let e = run(&k, "auditRead", s0, &st::PQZL_ID, &read).err();
+    assert_eq!(e, Some(Error::Argument), "auditRead: not the holder's");
     alice.w.lock();
     let e = run(&k, "proveRefresh", s0, &st::PQZL_ID, &r).err();
     assert_eq!(e, Some(Error::KeyRevoked));

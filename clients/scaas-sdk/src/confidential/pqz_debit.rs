@@ -27,7 +27,8 @@
 //! shuffles every leg's position, both draws by the facade's CSPRNG (`pickDecoys`) on public data only; the facade refuses a
 //! leg count outside the set's built ones.
 //! UNAUDITED.
-use super::pqz::{call, field as sfield, holder, read};
+use super::pqz::{field as sfield, read};
+use super::pqz_key::{AcceptPqzTokenKeyExposure, HolderKey, Opens};
 use super::pqz_pool::ask;
 use super::verdict::PqzVerdictRequest;
 use crate::op::rebuild::{self, attempt, payment_words, reopened, Owed};
@@ -77,6 +78,11 @@ pub struct PqzTransfer {
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[serde(default)]
     pub rebuilds: Option<String>,
+    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+    /// is decrypted under that key. Shown to the holder before; none: not given
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub accept_token_key_exposure: Option<AcceptPqzTokenKeyExposure>,
 }
 
 /// One leg of an op 7: a registered PQZ holder and its amount (`"0"`: a decoy).
@@ -110,6 +116,11 @@ pub struct PqzTransferMulti {
     #[cfg_attr(feature = "uniffi", uniffi(default = None))]
     #[serde(default)]
     pub rebuilds: Option<String>,
+    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+    /// is decrypted under that key. Shown to the holder before; none: not given
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub accept_token_key_exposure: Option<AcceptPqzTokenKeyExposure>,
 }
 
 /// `UAPqzUnshield`: `amount` out of the holder's account to `recipient` (a 32-byte id: a padded address or a registered UA).
@@ -126,6 +137,11 @@ pub struct PqzUnshield {
     pub amount: String,
     pub valid_until_block: u64,
     pub envelope: Envelope,
+    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+    /// is decrypted under that key. Shown to the holder before; none: not given
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub accept_token_key_exposure: Option<AcceptPqzTokenKeyExposure>,
 }
 
 /// `UAPqzUnshieldUnwrap` (`WRAPPED_PQZ`): `amount` out, unwrapped by leg `underlying` to `recipient`, at least `min_out`.
@@ -144,6 +160,11 @@ pub struct PqzUnshieldUnwrap {
     pub min_out: String,
     pub valid_until_block: u64,
     pub envelope: Envelope,
+    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+    /// is decrypted under that key. Shown to the holder before; none: not given
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub accept_token_key_exposure: Option<AcceptPqzTokenKeyExposure>,
 }
 
 /// What the proof proves beside the holder's account.
@@ -182,6 +203,7 @@ struct Debit {
     review: Vec<ReviewField>,
     /// of a payment: the refused one it builds again
     rebuilds: Option<String>,
+    accept: Option<AcceptPqzTokenKeyExposure>,
 }
 
 /// The structs of a payment that may be built again (OPL-0005): in either form, as one leg or several.
@@ -279,6 +301,42 @@ pub(crate) fn single_words(
     Ok(())
 }
 
+/// The verdict's request of an `OFFCHAIN` debit as its row keeps it, and what the review says of when it leaves (OPL-0005): the entry
+/// with the envelope's binding, its `args` and the words `rest` beside them; `proved`: the statement and the proof.
+pub(crate) fn requested(
+    commitment: ask::Commitment,
+    (chain, token): (&str, &str),
+    (entry, binding, args, mut rest): (&str, &W, Map<String, Value>, Map<String, Value>),
+    (stmt, proof): (&[u8], &str),
+    ua: &W,
+    review: &mut Vec<ReviewField>,
+) -> Result<Value, SdkError> {
+    let mut say = |k: &str, v: &str| review.push(field(k, v, v, Source::Derived));
+    if commitment == ask::Commitment::Request {
+        // OPL-0005 (b): the request carries `pqzAuth`, so what lands the debit leaves with it
+        say("commitment", "at-request");
+        // VS-0007: every integer of 64 bits a decimal string, as the job names them
+        rest.insert("entry".into(), json!(entry));
+        rest.insert("binding".into(), json!(hex(binding)));
+        rest.insert("args".into(), Value::Object(args));
+        let op = Value::Object(rest);
+        return Ok(ask::stored((chain, token), op, (stmt, proof), ua));
+    }
+    // the verifier's direct endpoint, nothing that lands leaving before the send
+    say("commitment", "at-send");
+    if commitment == ask::Commitment::SendUnpathed {
+        say("commitment.reason", "signer-path-unconfigured");
+    }
+    let q = PqzVerdictRequest {
+        chain: chain.into(),
+        token: token.into(),
+        op: super::verdict::verifier_op(entry, &hex(binding), args, rest)?,
+        statement: hex(stmt),
+        proof: proof.into(),
+    };
+    serde_json::to_value(q).map_err(|_| SdkError::Internal)
+}
+
 /// The empty `PqzSignedVerdict`: a `PRECOMPILE` token never reads it; an `OFFCHAIN` debit carries it until `submit` attaches
 /// the checked one.
 pub(crate) fn no_verdict() -> Value {
@@ -337,6 +395,7 @@ impl super::Confidential {
             key_version: r.key_version,
             valid_until_block: r.valid_until_block,
             envelope: r.envelope,
+            accept: r.accept_token_key_exposure,
             form,
             review: vec![],
             rebuilds: None,
@@ -365,6 +424,7 @@ impl super::Confidential {
             key_version: r.key_version,
             valid_until_block: r.valid_until_block,
             envelope: r.envelope,
+            accept: r.accept_token_key_exposure,
             form,
             review: vec![],
             rebuilds: None,
@@ -394,6 +454,7 @@ impl super::Confidential {
             key_version: r.key_version,
             valid_until_block: r.valid_until_block,
             envelope: r.envelope,
+            accept: r.accept_token_key_exposure,
             form,
             review,
             rebuilds: r.rebuilds,
@@ -446,6 +507,7 @@ impl super::Confidential {
             key_version: r.key_version,
             valid_until_block: r.valid_until_block,
             envelope: r.envelope,
+            accept: r.accept_token_key_exposure,
             form,
             review,
             rebuilds: r.rebuilds,
@@ -460,7 +522,10 @@ impl super::Confidential {
             .spawn(async move {
                 // a chain profile disabling `pqz` refuses before any read, proof or verdict request (T26 B2-11)
                 crate::op::kind_enabled(&evm(&sdk, &d.chain)?.0, "pqz")?;
-                let (ua, key) = holder(&sdk, &d.signer, d.key_version)?;
+                let on = (d.chain.as_str(), d.token.as_str());
+                let opens = Opens::of(&sdk, &d.signer, on, d.accept.as_ref()).await?;
+                let (ua, key) = opens.key(&sdk, (&d.signer, d.key_version))?;
+                d.review.extend(opens.shown());
                 let batch = dec(&json!(d.batch))?;
                 // an unshield's or an unwrap leg's recipient, before the balance is read: the token's one receiver rule, the leg's
                 // own `transferToUA` alike (CTR-UA-0028), on the registry of the token that pays it
@@ -506,10 +571,10 @@ impl super::Confidential {
                     *legs = match &kept {
                         // ABS-0007 with CTR-UA-0029: who saw two draws would read the payees as the legs both have
                         Some(k) => owing(k, legs),
-                        None => drawn(&sdk, (&d.signer, d.key_version), of, legs, *decoys).await?,
+                        None => drawn(&sdk, &key, of, legs, *decoys).await?,
                     };
                 }
-                let pk = key.1.pk();
+                let pk = key.pk();
                 let (chain_profile, chain_id, _) = evm(&sdk, &d.chain)?;
                 let t = addr20(&d.token.to_ascii_lowercase())?;
                 let uid: W = unhex(&chain_profile.chain_uid)?.try_into().map_err(|_| SdkError::Argument)?;
@@ -540,7 +605,6 @@ impl super::Confidential {
                     true => Some(ask::commitment(&sdk, &d.chain, &d.token, entry).await?),
                     false => None,
                 };
-                let at_request = commitment == Some(ask::Commitment::Request);
                 // the envelope's binding over the lane's next nonce (`PqzLayer._uaEnvelopeBinding`)
                 let e = &d.envelope;
                 // the read half last (the chain's time with the nonce), before the facade proves: nothing is read after it
@@ -554,10 +618,10 @@ impl super::Confidential {
                     }
                     None => None,
                 };
-                let tag = what.as_ref().map(|w| key.1.payment_tag(w)).transpose()?;
+                let tag = what.as_ref().map(|w| key.payment_tag(w)).transpose()?;
                 let (reads, beside) = match (&earlier, &what) {
                     (Some(e), Some(w)) => {
-                        let same = |t: &[u8]| Ok(key.1.is_payment_tag(t, w)?);
+                        let same = |t: &[u8]| key.is_payment_tag(t, w);
                         reopened(&sdk, e, reads, same, |_| false).await?
                     }
                     _ => (reads, vec![]),
@@ -646,7 +710,7 @@ impl super::Confidential {
                 o.insert("fee".into(), json!(fee));
                 o.insert("envelopeBinding".into(), json!(hex(&env_word)));
                 // the proof, off the async workers
-                let proved = call(&sdk, key, cmd, &req).await?;
+                let proved = key.call(&sdk, (r.slot0, r.psid), cmd, &req).await?;
                 let s = |k: &str| proved.get(k).and_then(Value::as_str).ok_or(SdkError::Internal);
                 let stmt = unhex(s("stmt")?)?;
                 let proof = s("proof")?.to_string();
@@ -738,43 +802,19 @@ impl super::Confidential {
                         vop.insert(k.into(), message.get(k).cloned().unwrap_or_default());
                     }
                 }
-                let vop = if at_request {
-                    // VS-0007: every integer of 64 bits a decimal string, as the job names them
-                    vop.insert("entry".into(), json!(entry));
-                    vop.insert("binding".into(), json!(hex(&binding)));
-                    vop.insert("args".into(), Value::Object(args));
-                    Value::Object(vop)
-                } else {
-                    super::verdict::verifier_op(entry, &hex(&binding), args, vop)?
-                };
                 message.insert("proof".into(), json!(proof));
                 message.insert("accHint".into(), json!("0x"));
                 put_envelope(&mut message, &d.batch, e);
                 message.insert("nonce".into(), json!(nonce.to_string()));
                 // the verdict on an `OFFCHAIN` token: `submit`'s, after the holder signed (CTR-PQZ-0081); the request kept, no
                 // request made here
-                let verdict = if at_request {
-                    // OPL-0005 (b): the request carries `pqzAuth`, so what lands the debit leaves with it
-                    d.review.push(field("commitment", "at-request", "at-request", Source::Derived));
-                    let of = (d.chain.as_str(), d.token.as_str());
-                    Some(ask::stored(of, vop, (&stmt, &proof), &ua))
-                } else if offchain {
-                    let q = PqzVerdictRequest {
-                        chain: d.chain.clone(),
-                        token: d.token.clone(),
-                        op: vop,
-                        statement: hex(&stmt),
-                        proof: proof.clone(),
-                    };
-                    // the verifier's direct endpoint, nothing that lands leaving before the send
-                    d.review.push(field("commitment", "at-send", "at-send", Source::Derived));
-                    if commitment == Some(ask::Commitment::SendUnpathed) {
-                        let why = "signer-path-unconfigured";
-                        d.review.push(field("commitment.reason", why, why, Source::Derived));
+                let verdict = match commitment {
+                    Some(c) => {
+                        let of = (d.chain.as_str(), d.token.as_str());
+                        let op = (entry, &binding, args, vop);
+                        Some(requested(c, of, op, (&stmt, &proof), &ua, &mut d.review)?)
                     }
-                    Some(serde_json::to_value(q).map_err(|_| SdkError::Internal)?)
-                } else {
-                    None
+                    None => None,
                 };
                 let auth = pqz_auth_message(op, &stmt, &unhex(&proof)?, &named)?;
                 // round 3t (CTR-PQZ-0036): an `OFFCHAIN` debit names its proved fee word for the node
@@ -816,6 +856,7 @@ impl super::Confidential {
                     let set = prepared.t.attempt.set(attempt);
                     set.map_err(|_| SdkError::Internal)?;
                 }
+                opens.mark(&prepared);
                 Ok(prepared)
             })
             .await
@@ -829,7 +870,7 @@ impl super::Confidential {
 /// A payment built again draws nothing: its legs are its earlier attempt's ([`drawn`]'s caller).
 async fn drawn(
     sdk: &Sdk,
-    (signer, version): (&KeyRef, u64),
+    key: &HolderKey,
     (chain, token, ua): (&str, &str, &W),
     legs: &[(W, u64)],
     decoys: u32,
@@ -843,9 +884,9 @@ async fn drawn(
         exclude.extend(&real);
         exclude.extend(super::pqz::auditor_party(sdk, chain, token).await?);
         let count = usize::try_from(decoys).map_err(|_| SdkError::Argument)?;
-        all.extend(picked(sdk, (signer, version), &cands, &exclude, count).await?);
+        all.extend(picked(sdk, key, &cands, &exclude, count).await?);
     }
-    let order = picked(sdk, (signer, version), &all, &[], all.len()).await?;
+    let order = picked(sdk, key, &all, &[], all.len()).await?;
     Ok(owing(&order, legs))
 }
 
@@ -858,7 +899,7 @@ fn owing(order: &[W], legs: &[(W, u64)]) -> Vec<(W, u64)> {
 /// `count` of `from` but `exclude`, in a drawn order; none asked of the facade for 0.
 async fn picked(
     sdk: &Sdk,
-    (signer, version): (&KeyRef, u64),
+    key: &HolderKey,
     from: &[W],
     exclude: &[W],
     count: usize,
@@ -868,7 +909,9 @@ async fn picked(
     }
     let hx = |v: &[W]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
     let req = json!({"candidates": hx(from), "exclude": hx(exclude), "count": count});
-    let d = call(sdk, holder(sdk, signer, version)?.1, "pickDecoys", &req).await?;
+    // a draw is of no token and uses no key
+    let none = ([0; 32], [0; 32]);
+    let d = key.call(sdk, none, "pickDecoys", &req).await?;
     let l = d.get("decoys").and_then(Value::as_array);
     let l = l.filter(|l| l.len() == count).ok_or(SdkError::Internal)?;
     l.iter()

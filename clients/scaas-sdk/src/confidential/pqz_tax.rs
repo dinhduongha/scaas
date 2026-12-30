@@ -7,9 +7,12 @@
 //!
 //! The order is CLI-SDK-0010's: every request precedes the prove call, and nothing is encrypted under a refusal of this file.
 //!
-//! Built for the tokens whose keys the registry checks (`PRECOMPILE`). A token of the off-chain verifier takes the payer's
-//! scoped key, which this SDK holds nowhere yet: `PqzOpeningUnsupported`, nothing proven. UNAUDITED.
-use super::pqz::{holder, read};
+//! The payer's key is of the class the token reads: the registry's, or on a token of the off-chain verifier with its own key that key,
+//! under the payer's acceptance ([`super::pqz_key`]). A token with the sealed opening: `PqzOpeningUnsupported`, nothing proven. UNAUDITED.
+use super::pqz::read;
+use super::pqz_debit::requested;
+use super::pqz_key::{AcceptPqzTokenKeyExposure, HolderKey, Opens};
+use super::pqz_pool::ask;
 use super::tax_offer::salt32;
 use super::tax_read::{build_read, reference_name, Ask, Record, Slot};
 use crate::op::follow;
@@ -24,8 +27,8 @@ use crate::wallet::{put_envelope, Envelope};
 use crate::{Sdk, SdkError};
 use alloy::primitives::U256;
 use scaas_ua::facade::pqz::{
-    bind_mode, envelope_binding, HiddenFee, KeyCache, Mode, PayReference, PqzEnvelope, ProvenTax,
-    SealTo, TaxError, TaxPayment, TokenKeyClass, Verification,
+    bind_mode, envelope_binding, HiddenFee, Mode, PayReference, PqzEnvelope, ProvenTax, SealTo,
+    TaxError, TaxPayment, Verification,
 };
 use scaas_ua::pay::{meta_pay_id_v3, PayMeta};
 use scaas_ua::pqz3k::Refused;
@@ -127,6 +130,11 @@ pub struct PqzTaxPayment {
     /// the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
     /// goes on
     pub paid_confirmed: Vec<String>,
+    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+    /// is decrypted under that key. Shown to the holder before; none: not given
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub accept_token_key_exposure: Option<AcceptPqzTokenKeyExposure>,
 }
 
 // CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt
@@ -265,7 +273,8 @@ impl super::Confidential {
     /// payment is then made under a new id. An expiry frees nothing until a review writes it. `PaymentNonceSpent`: the
     /// nonce of one is spent and it was not seen to land, which no confirmation opens. The names of the tax rule, of the invoice
     /// and of the read (`TAX_…`, `PAY_…`, `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side;
-    /// `PqzOpeningUnsupported` on a token of the off-chain verifier.
+    /// `PqzOpeningUnsupported` on a token with the sealed opening. On a token of the off-chain verifier with its own key,
+    /// `TokenKeyExposureNotAccepted` without the payer's acceptance; its verdict is asked once it is submitted, by its own statement.
     pub async fn prepare_pqz_tax_payment(
         &self,
         r: PqzTaxPayment,
@@ -313,7 +322,10 @@ struct Ready {
     /// `(salt, payNo)`
     meta: Option<(W, W)>,
     ua: W,
-    key: (Arc<crate::vault::OpenSeed>, scaas_ua::facade::pqz::PqzKey),
+    opens: Opens,
+    key: HolderKey,
+    /// on a token of the off-chain verifier: when the request of its verdict leaves
+    commitment: Option<ask::Commitment>,
     words: super::pqz::PqzRead,
     reads: crate::op::Reads,
     batch: U256,
@@ -583,14 +595,17 @@ async fn before_proof(
     if let PqzTaxPay::Invoice { invoice, .. } = &r.pay {
         invoice.checked(chain_id)?;
     }
-    let (ua, key) = holder(sdk, &r.signer, r.key_version)?;
+    let on = (r.chain.as_str(), r.token.as_str());
+    let accept = r.accept_token_key_exposure.as_ref();
+    let opens = Opens::of(sdk, &r.signer, on, accept).await?;
+    let (ua, key) = opens.key(sdk, (&r.signer, r.key_version))?;
     let t = crate::op::addr20(&r.token.to_ascii_lowercase())?;
     let batch = dec(&json!(r.batch))?;
     let payee = payee_of(&r.pay, sdk.now())?;
     let fee = fee_leg(&r.hidden_fee)?;
     let ask = asked(payee, fee, &r.reference, (&r.read_with, r.read_agreed))?;
     // the record before the rows: a build sent in between is among the rows, and its write is what the slot is held to
-    let (mut slot, held) = Slot::load(sdk, (&key.0, ua), &r.payment, &payee).await?;
+    let (mut slot, held) = Slot::load(sdk, (&key.seed, ua), &r.payment, &payee).await?;
     // one of another token or chain is a lost one, as one that does not open: what was sent there answers below, by its rows
     let held = held.filter(|k| (k.read.chain.as_str(), k.read.token) == (r.chain.as_str(), t));
     let lost = slot.was.is_some() && held.is_none();
@@ -639,7 +654,7 @@ async fn before_proof(
         let v = "what this payment was built from was lost and is read anew";
         warn("warning.record", v);
     }
-    if record.read.class() != TokenKeyClass::Registry {
+    if record.read.class().opening() {
         return Err(SdkError::PqzOpeningUnsupported);
     }
     let pay = amounts(
@@ -653,7 +668,7 @@ async fn before_proof(
     let meta = meta_of(&r.pay, &r.reference)?;
     let (pay_id, reference) = referenced(meta, r.reference.seal, false)?;
     let token = hex(&t);
-    let name = reference_name(&key.0, (&w32(&chain_profile.chain_uid)?, &t), &pay_id)?;
+    let name = reference_name(&key.seed, (&w32(&chain_profile.chain_uid)?, &t), &pay_id)?;
     let at = (r.chain.as_str(), token.as_str());
     let told = state::same_reference(&rows, &stubs, &slot.name, at, &hex(&pay_id), name);
     // one whose rows are pruned by the payment's own name
@@ -667,7 +682,7 @@ async fn before_proof(
     // OPL-0005: what keeps it back, then the holder's own words, the lane's nonce, the chain's time and its limits: the last
     // requests before the proof
     let held = super::hold::debit(sdk, &r.chain, (&t, "pqz"), &ua, Some(batch)).await?;
-    let pk = key.1.pk();
+    let pk = key.pk();
     let words = read(sdk, &r.chain, &r.token, ua, r.key_version, &pk, false, None).await?;
     let mut reads = Op::reads(sdk, &r.chain, "pqz", &r.signer, Some((t, &ua, batch, None)))
         .await?
@@ -678,6 +693,10 @@ async fn before_proof(
     }
     let mut reads = reads.with_quote(sdk, &r.chain, &r.signer, t).await?;
     let offchain = super::pqz::field(&words.slot0, "pqzVerifyMode") == 1;
+    let commitment = match offchain {
+        true => Some(ask::commitment(sdk, &r.chain, &r.token, ENTRY).await?),
+        false => None,
+    };
     if offchain {
         reads = reads.with_check(sdk, &r.chain, &t).await?;
     }
@@ -715,7 +734,9 @@ async fn before_proof(
         reference,
         meta,
         ua,
+        opens,
         key,
+        commitment,
         words,
         reads,
         batch,
@@ -733,7 +754,9 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
         reference,
         meta,
         ua,
+        opens,
         key,
+        commitment,
         words,
         reads,
         batch,
@@ -765,7 +788,14 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
         Mode::Bundle
     };
     // the statement's envelope word: the token folds its mode into the binding (`PqzCore._bindMode`)
-    let binding = bind_mode(&binding, mode, Verification::Precompile);
+    let (verification, public_fee) = match commitment {
+        Some(_) => {
+            let verifier_fee = words.verifier_fee;
+            (Verification::Offchain { verifier_fee }, verifier_fee)
+        }
+        None => (Verification::Precompile, 0),
+    };
+    let bound = bind_mode(&binding, mode, verification);
     let mut debit = words.words.clone();
     let o = debit.as_object_mut().ok_or(SdkError::Internal)?;
     o.remove("forOp7");
@@ -773,8 +803,8 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
     o.insert("registry".into(), json!(hex(&words.registry)));
     o.insert("validUntilBlock".into(), json!(r.valid_until_block));
     o.insert("shieldIn".into(), json!(0));
-    o.insert("fee".into(), json!(0));
-    o.insert("envelopeBinding".into(), json!(hex(&binding)));
+    o.insert("fee".into(), json!(public_fee));
+    o.insert("envelopeBinding".into(), json!(hex(&bound)));
     let debit = serde_json::to_vec(&debit).map_err(|_| SdkError::Internal)?;
     let hidden_fee = match &r.hidden_fee {
         Some(f) => Some(HiddenFee {
@@ -797,13 +827,42 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
     // off the async workers; the seed stays open meanwhile
     let proven: ProvenTax = sdk
         .heavy(move || {
-            let (_seed, k) = key;
-            let cache = &mut KeyCache::default();
-            let p = kept.with(|b| k.prove_tax_payment(&debit, b, &payment, mode, cache))?;
+            let of = (&words.slot0, &words.psid);
+            let p = kept.with(|b| key.prove_tax_payment(of, &debit, b, &payment, mode))?;
             Ok(p?)
         })
         .await?;
-    build(
+    warnings.extend(opens.shown());
+    let verdict = match commitment {
+        Some(c) => {
+            let shown = proven.shown();
+            let words = [
+                ("auditorUA", json!(hex(&shown.auditor))),
+                (
+                    "auditorKeyVersion",
+                    json!(shown.auditor_key_version.to_string()),
+                ),
+                ("auditorCheck", json!(0)),
+            ];
+            let rest = words.map(|(k, v)| (k.to_owned(), v)).into_iter().collect();
+            let Value::Object(args) = proven.args()? else {
+                return Err(SdkError::Internal);
+            };
+            let of = (r.chain.as_str(), r.token.as_str());
+            let made = (proven.stmt(), hex(proven.proof()));
+            let made = (made.0, made.1.as_str());
+            Some(requested(
+                c,
+                of,
+                (ENTRY, &binding, args, rest),
+                made,
+                &ua,
+                &mut warnings,
+            )?)
+        }
+        None => None,
+    };
+    let p = build(
         sdk,
         r,
         (record, slot, past, told),
@@ -812,7 +871,10 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
         proven,
         nonce,
         reads,
-    )
+        (verdict, public_fee),
+    )?;
+    opens.mark(&p);
+    Ok(p)
 }
 
 /// The prepared operation of a proven payment: its named arguments, the buyer's statement with the terms it is checked against,
@@ -827,6 +889,7 @@ fn build(
     proven: ProvenTax,
     nonce: U256,
     reads: crate::op::Reads,
+    (verdict, public_fee): (Option<Value>, u64),
 ) -> Result<Arc<Prepared>, SdkError> {
     let shown = proven.shown();
     let args = proven.args()?;
@@ -892,6 +955,10 @@ fn build(
         .ok_or(SdkError::Internal)?;
     let mut extra = Map::new();
     extra.insert("pqzVerdict".into(), super::pqz_debit::no_verdict());
+    if verdict.is_some() {
+        // CTR-PQZ-0036: an `OFFCHAIN` debit names its proved fee word for the node
+        extra.insert("pqz_fee".into(), json!(public_fee.to_string()));
+    }
     let p = Op::build(
         sdk,
         Draft {
@@ -914,7 +981,7 @@ fn build(
         },
         None,
         reads,
-        None,
+        verdict,
     )?;
     // the one route that signs this statement is the builder's own, over exactly the terms shown (PTX-0042)
     p.t.tax.set(proven).map_err(|_| SdkError::Internal)?;

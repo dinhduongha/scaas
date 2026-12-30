@@ -4,9 +4,10 @@
 //! of. No event and no transaction is read. Which words are read follows from public words alone; the key is used after the last
 //! request, one slot at a time, by the opener of [`super::pqz`]'s balance (ARCH-POS-0013). UNAUDITED.
 use super::pqz::{
-    acct_base, call, field, holder, holder_ua, key_maps, latest_of, low_addr, ns, set_ids,
-    PQZ_KINDS, VERSIONS_MAX,
+    acct_base, field, holder_ua, key_maps, latest_of, low_addr, ns, set_ids, PQZ_KINDS,
+    VERSIONS_MAX,
 };
+use super::pqz_key::{AcceptPqzTokenKeyExposure, Opens};
 use super::pqz_pool::pages::spend_slot;
 use super::words::{
     add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX,
@@ -65,6 +66,11 @@ pub struct PqzReceivedRequest {
     pub handled: u64,
     /// how many payers of a shield slot to read, at most 256
     pub payers: u32,
+    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+    /// is decrypted under that key. Shown to the holder before; none: not given
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub accept_token_key_exposure: Option<AcceptPqzTokenKeyExposure>,
 }
 
 /// Who shielded, and how much, in shielded units.
@@ -706,19 +712,20 @@ impl Walked {
     async fn amount(
         &self,
         sdk: &Sdk,
-        signer: &KeyRef,
+        (opens, signer): (&Opens, &KeyRef),
         s: &Slot,
     ) -> Result<Option<String>, SdkError> {
         let k = self.rest.keys.iter().find(|k| k.version == s.version);
         let k = k.ok_or(SdkError::Internal)?;
-        let (_, key) = holder(sdk, signer, s.version)?;
+        let (_, key) = opens.key(sdk, (signer, s.version))?;
         let offchain = field(&self.rest.slot0, "pqzVerifyMode") == 1;
-        let own = k.code.split_first() == Some((&0, &key.1.pk()[..]));
+        let own = k.code.split_first() == Some((&0, &key.pk()[..]));
         if !own || !(offchain || k.record[11] == 1) {
             return Ok(None);
         }
         let words = alone(&self.plan, &self.raw, &self.rest, k, s);
-        match call(sdk, key, "balance", &words).await {
+        let of = (self.rest.slot0, self.raw.psid);
+        match key.call(sdk, of, "balance", &words).await {
             Ok(v) => {
                 let n = v.get("value").ok_or(SdkError::Internal)?;
                 Ok(Some(n.to_string().trim_matches('"').to_string()))
@@ -738,6 +745,9 @@ fn block(e: &W) -> u64 {
 
 async fn received(sdk: &Sdk, r: &PqzReceivedRequest) -> Result<PqzReceivedPage, SdkError> {
     use PqzUnread::{NoReader, NotOpened};
+    let on = (r.chain.as_str(), r.token.as_str());
+    let accept = r.accept_token_key_exposure.as_ref();
+    let opens = Opens::of(sdk, &r.signer, on, accept).await?;
     let w = walk(sdk, r, &PQZ_KINDS, false).await?;
     // --- nothing is asked of a node past this line ---
     let mut credits = Vec::with_capacity(w.rest.slots.len());
@@ -764,7 +774,7 @@ async fn received(sdk: &Sdk, r: &PqzReceivedRequest) -> Result<PqzReceivedPage, 
                 }
                 Some(from) if !w.opens() => (None, Some(NoReader), from),
                 Some(from) => {
-                    let n = w.amount(sdk, &r.signer, s).await?;
+                    let n = w.amount(sdk, (&opens, &r.signer), s).await?;
                     let unread = n.is_none().then_some(NotOpened);
                     (n, unread, from)
                 }
@@ -795,7 +805,8 @@ impl super::Confidential {
     /// block, where it came from (a transfer's sender, a shield's payers, a pool payout's nullifier) and the amount of the UA's own
     /// leg. From contract state alone: no event and no transaction is asked for. `TokenUncatalogued`: no PQZ token; `Argument`: a
     /// place past the UA's last credit at every node of one block, more than 64 key versions, `payers` above 256; the pool's codes, of
-    /// which `EndpointAllFailed` with a failure of the kind `BehindHead`: the node asked ends below the place, and may be behind.
+    /// which `EndpointAllFailed` with a failure of the kind `BehindHead`: the node asked ends below the place, and may be behind;
+    /// `TokenKeyExposureNotAccepted`: before a word of the holder is read.
     pub async fn pqz_received(&self, r: PqzReceivedRequest) -> Result<PqzReceivedPage, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk

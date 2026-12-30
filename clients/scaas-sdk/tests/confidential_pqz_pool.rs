@@ -18,8 +18,7 @@ use alloy::sol_types::SolCall;
 use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
 use scaas_sdk::confidential::{
-    AcceptPqzTokenKeyExposure, AnonPayee, AnonPayeeTerms, PqzAnonDepositHidden, PqzAnonOwnSteps,
-    PqzUnshield,
+    AnonPayee, AnonPayeeTerms, PqzAnonDepositHidden, PqzAnonOwnSteps, PqzUnshield,
 };
 use scaas_sdk::op::{ConfirmPayerLink, KeyRef, OpState, Prepared, SubmitPath};
 use scaas_sdk::vault::{MemoryStore, SecureStore};
@@ -270,6 +269,7 @@ impl World {
     /// A debit of the same account that is no deposit, on lane `batch`.
     async fn unshield_on(&self, batch: &str) -> Result<Arc<Prepared>, scaas_sdk::SdkError> {
         let r = PqzUnshield {
+            accept_token_key_exposure: None,
             signer: signer(&self.seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -515,43 +515,11 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     assert_eq!(cut.sent(), 0);
 }
 
-/// The token verifies off chain and reads each UA's key of its own scope, the depositor's registered there; its account holds one trivial
-/// credit. The verifier of index 7 is reached and answers.
+/// The depositor on a token of its own key ([`pqz_world::own_key`]). The verifier of index 7 is reached and answers.
 fn own_key(w: &World) {
     let (_w, k) = verifier_key(7);
-    let words = Wallet::from_mnemonic(PQ_KAT, "").unwrap();
-    let ua = words.ua_key(KIND, 0, 1).unwrap().ua().unwrap();
-    let mut r = row("B:");
-    let q = &mut r["request"];
-    let (zero, len) = (hx(&[0; 32]), q["accWords"].as_array().unwrap().len());
-    let (mut slot0, mut credit) = ([0u8; 32], [0u8; 32]);
-    slot0[31] = 1;
-    credit[12..20].copy_from_slice(&5_000_000u64.to_be_bytes());
-    credit[31] = 1;
-    q["account"] = json!([hx(&slot0), zero, zero, zero]);
-    q["pending"] = json!([{"index": 0, "word": hx(&credit)}]);
-    q["accWords"] = vec![zero.clone(); len].into();
-    q["sendCounterWord"] = zero.into();
-    pqz_state(&w.c, &ua, &r);
-    let mut modes = [0u8; 32];
-    modes[32 - 22 - 1] = 1;
-    modes[32 - 24 - 1] = 1;
-    put(&w.c, TOKEN, &root(), &modes);
-    let own = words
-        .pqz_token_key_without_opening(0, 1, &unhex(&uid()).try_into().unwrap(), &a20(TOKEN), 0)
-        .unwrap()
-        .pk();
-    let (ptr, mut scope) = ([0xd7; 20], [0u8; 32]);
-    scope[12..].copy_from_slice(&a20(TOKEN));
-    let mut record = [0u8; 32];
-    record[11] = 1;
-    record[12..].copy_from_slice(&ptr);
-    let slot = map(&be(0), &map(&scope, &map(&ua, &be(20))));
-    put(&w.c, REGISTRY, &slot, &record);
-    let versions = pqz_world::w(&r["request"]["keyVersions"]);
-    put(&w.c, REGISTRY, &map(&scope, &map(&ua, &be(24))), &versions);
-    let code = hx(&[&[0u8][..], &own].concat());
-    w.c.lock().unwrap().code.insert(hx(&ptr), code);
+    own_key_token(&w.c);
+    pqz_world::own_key(&w.c, 1, "B:", 5_000_000);
     name_verifier(&w.c, 7);
     verifier_read(&w.c, &k);
     let mut c = w.c.lock().unwrap();
@@ -559,13 +527,6 @@ fn own_key(w: &World) {
     let auth = "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
     let auth = fake_chain::keccak_hex(auth.as_bytes())[..10].to_owned();
     c.answers.push((REGISTRY.into(), auth, "0x".into()));
-}
-
-fn accepted(token: &str) -> Option<AcceptPqzTokenKeyExposure> {
-    Some(AcceptPqzTokenKeyExposure {
-        chain_uid: uid(),
-        token: token.into(),
-    })
 }
 
 /// PQP-0143 points 1 and 7: step 1 of an `OFFCHAIN` token of its own key. Its proof decrypts the depositor's balance under a key the
@@ -624,13 +585,26 @@ async fn an_offchain_step_one_is_accepted_shown_and_asked() {
     let n = w.sent();
     w.s.verify_at("local", [0x5e; 32], &url).unwrap();
     assert_eq!(code(ask(accepted(TOKEN)).await), "SignerPathUnconfigured");
-    let tight = World::new(1, |c| c.tx_gas_cap = Some(5_000_000)).await;
+    const CAP: u64 = 12_000_000;
+    // step 1 itself fits that cap: the calldata sent above (its text, above two characters a byte) on the floor and on the standard side
+    let bytes = op.to_string().len() as u64 / 2 + 2_000;
+    let (floor, standard) = (21_000 + 64 * bytes, 1_500_000 + 16 * bytes);
+    assert!(floor.max(standard) < CAP, "{bytes} bytes");
+    let tight = World::new(1, |c| c.tx_gas_cap = Some(CAP)).await;
     own_key(&tight);
     let url = serve(tight.c.clone()).await;
     tight.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
     let mut r = tight.deposit(None);
     r.accept_token_key_exposure = accepted(TOKEN);
-    assert_eq!(code(tight.prepare(r).await), "AnonDepositUnavailable");
+    tight.c.lock().unwrap().requests.clear();
+    let got = code(tight.prepare(r).await);
+    assert_eq!(got, "AnonDepositUnavailable", "step 1 without its step 2");
+    let read = tight.c.lock().unwrap().requests.concat();
+    let of_holder = read.contains(&holder) || read.contains(&scoped);
+    assert!(
+        !of_holder,
+        "the holder read for a deposit that has no step 2"
+    );
     assert_eq!((w.sent(), tight.sent()), (n, 0));
 }
 

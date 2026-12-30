@@ -26,6 +26,8 @@
 //!   failed decryption goes back to the holder only.
 //!
 //! UNAUDITED.
+use super::pqz_key::{AcceptPqzTokenKeyExposure, HolderKey, Opens};
+use super::pqz_pool::keys::KeySpace;
 use super::words::{
     add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX,
     PURPOSE, W,
@@ -212,8 +214,7 @@ pub(crate) struct PqzRead {
     pub words: Value,
     /// the token's slot 0 (`disclosureMode`, `auditorMode`, `pqzVerifyMode`, `proofStore`, `auditorEpoch`)
     pub slot0: W,
-    #[allow(dead_code)]
-    // the verdict's and the proof path's (the token's `proofSystemId` at the read's block)
+    /// the token's `proofSystemId` at the read's block
     pub psid: W,
     /// the registry the token's `ChainEnv` names
     pub registry: [u8; 20],
@@ -557,6 +558,27 @@ fn setup(
     Ok((final_block(&chain_profile), pool, uid, t, plan))
 }
 
+/// Whose key `token` reads a holder's from, by its own slot 0 at the chain profile's final block, with the chain's id and the token;
+/// no word of a holder is asked. No registry is named in it.
+pub(crate) async fn key_space(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+) -> Result<(KeySpace, W, [u8; 20]), SdkError> {
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let t = addr20(&token.to_ascii_lowercase())?;
+    let uid = unhex(&chain_profile.chain_uid)?;
+    let uid = uid.try_into().map_err(|_| SdkError::Argument)?;
+    let (of, pool) = (Address::from(t), &pool);
+    let slot0 = pool
+        .read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
+            word(pool, &at, of, &ns("disclosureMode")).await
+        })
+        .await?
+        .value;
+    Ok((KeySpace::of(&slot0, of, Address::ZERO), uid, t))
+}
+
 /// The latest key version a `pqzVersions` word names.
 pub(super) fn latest_of(versions: &W) -> u64 {
     versions
@@ -612,8 +634,8 @@ pub(crate) async fn read_all(
 }
 
 /// A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
-/// version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
-/// index (spec §7).
+/// version `key_version`, whose PQZ key is the wallet's of the same account, index and version (spec §7), of the class the token
+/// reads (CTR-PQZ-0037).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -623,6 +645,11 @@ pub struct PqzBalanceRequest {
     /// the token, `0x` + 40 hex
     pub token: String,
     pub key_version: u64,
+    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+    /// is decrypted under that key. Shown to the holder before; none: not given
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub accept_token_key_exposure: Option<AcceptPqzTokenKeyExposure>,
 }
 
 // CLI-SDK-0002: a log line never holds a balance
@@ -700,7 +727,7 @@ impl super::Confidential {
     /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the chain profile's final block under R1 to R7, then
     /// decrypted by the facade; the amount goes to the caller only. A word set the facade refuses is `Argument` and nothing is
     /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
-    /// the pool's codes.
+    /// `TokenKeyExposureNotAccepted` (before a word of the holder is read), the pool's codes.
     pub async fn pqz_balance(&self, r: PqzBalanceRequest) -> Result<PqzBalance, SdkError> {
         Ok(self.balance_of(r).await?.0)
     }
@@ -710,8 +737,11 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let (ua, key) = holder(&sdk, &r.signer, r.key_version)?;
-                let pk = key.1.pk();
+                let on = (r.chain.as_str(), r.token.as_str());
+                let accept = r.accept_token_key_exposure.as_ref();
+                let opens = Opens::of(&sdk, &r.signer, on, accept).await?;
+                let (ua, key) = opens.key(&sdk, (&r.signer, r.key_version))?;
+                let pk = key.pk();
                 let w = read(
                     &sdk,
                     &r.chain,
@@ -723,19 +753,17 @@ impl super::Confidential {
                     None,
                 )
                 .await?;
-                decrypt(&sdk, key, w).await
+                decrypt(&sdk, &key, w).await
             })
             .await
     }
 }
 
 /// The facade's balance of a checked read `w` by its key, and the `latest` version of the `pqzVersions` word it read.
-async fn decrypt(
-    sdk: &Sdk,
-    key: (Arc<OpenSeed>, PqzKey),
-    w: PqzRead,
-) -> Result<(PqzBalance, u64), SdkError> {
-    let out = call(sdk, key, "balance", &w.words).await?;
+async fn decrypt(sdk: &Sdk, key: &HolderKey, w: PqzRead) -> Result<(PqzBalance, u64), SdkError> {
+    let out = key
+        .call(sdk, (w.slot0, w.psid), "balance", &w.words)
+        .await?;
     let n = |k: &str| out.get(k).and_then(Value::as_u64).ok_or(SdkError::Internal);
     let versions: W = w
         .words
@@ -783,12 +811,16 @@ impl super::Confidential {
         self.sdk
             .spawn(async move {
                 // every version's words at one final block (F3)
-                let (ua, _) = holder(&sdk, &r.signer, 0)?;
-                let pk = |v: u64| holder(&sdk, &r.signer, v).map(|(_, k)| k.1.pk());
+                let on = (r.chain.as_str(), r.token.as_str());
+                let accept = r.accept_token_key_exposure.as_ref();
+                let opens = Opens::of(&sdk, &r.signer, on, accept).await?;
+                let (ua, _) = opens.key(&sdk, (&r.signer, 0))?;
+                let key = |v: u64| opens.key(&sdk, (&r.signer, v)).map(|(_, k)| k);
+                let pk = |v: u64| key(v).map(|k| k.pk());
                 let reads = read_all(&sdk, &r.chain, &r.token, ua, VERSIONS_MAX, pk).await?;
                 let mut versions = Vec::with_capacity(reads.len());
                 for (v, w) in (0u64..).zip(reads) {
-                    versions.push(decrypt(&sdk, holder(&sdk, &r.signer, v)?.1, w?).await?.0);
+                    versions.push(decrypt(&sdk, &key(v)?, w?).await?.0);
                 }
                 let mut sum: u128 = 0;
                 for b in &versions {

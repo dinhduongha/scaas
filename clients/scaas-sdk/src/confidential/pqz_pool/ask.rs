@@ -176,8 +176,9 @@ pub(crate) enum Commitment {
     SendUnpathed,
 }
 
-/// The entries whose own signature authenticates their request. The taxed payment's row does not ask here yet: it stays `at-send`.
-const AT_REQUEST: [&str; 8] = [
+/// The entries whose own signature authenticates their request.
+const AT_REQUEST: [&str; 9] = [
+    "mtxConfidentialPayWithTax",
     "mtxConfidentialTransferSingle",
     "mtxConfidentialTransferSingleCompact",
     "mtxConfidentialTransfer",

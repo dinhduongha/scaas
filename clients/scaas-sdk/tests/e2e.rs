@@ -2686,6 +2686,7 @@ async fn e2e_pqz_debit_on_a_node() {
     let block: u64 = cast(&["block-number", "--rpc-url", &rpc]).parse().unwrap();
     let debit = conf
         .prepare_pqz_transfer(PqzTransfer {
+            accept_token_key_exposure: None,
             signer: ua_key(1),
             chain: "copy".into(),
             token: token.clone(),
@@ -2713,6 +2714,7 @@ async fn e2e_pqz_debit_on_a_node() {
         let block: u64 = cast(&["block-number", "--rpc-url", &rpc]).parse().unwrap();
         let debit = || {
             conf.prepare_pqz_transfer(PqzTransfer {
+                accept_token_key_exposure: None,
                 signer: ua_key(2),
                 chain: "copy".into(),
                 token: token.clone(),
