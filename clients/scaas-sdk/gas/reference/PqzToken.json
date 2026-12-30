@@ -877,10 +877,10 @@
       },
       "item": "entries",
       "per_item": {
-        "gas": 5574,
+        "gas": 69416,
         "base_count": 0,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_per_item_normal,pqz_mtxRollOver_per_item_normal_reg,pqz_mtxRollOver_per_item_wrapped,pqz_mtxRollOver_per_item_wrapped_reg",
-        "regular": 5574,
+        "regular": 69416,
         "measured_max": 64
       },
       "regular": {
@@ -908,10 +908,10 @@
       },
       "item": "entries",
       "per_item": {
-        "gas": 5574,
+        "gas": 69416,
         "base_count": 0,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_per_item_normal,pqz_mtxRollOver_per_item_normal_reg,pqz_mtxRollOver_per_item_wrapped,pqz_mtxRollOver_per_item_wrapped_reg",
-        "regular": 5574,
+        "regular": 69416,
         "measured_max": 64
       },
       "regular": {

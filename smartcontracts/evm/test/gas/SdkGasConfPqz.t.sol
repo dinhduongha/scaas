@@ -17,7 +17,11 @@ import {transferJson, burnJson, multiJson, T_TRANSFER, T_BURN, T_UNWRAP, T_LEG, 
 import {n, a, h} from "../metatx/NamedEntry.t.sol";
 import {typedDigest} from "../zether/ZetherTyped.t.sol";
 import {noVerdict} from "../pqz/helpers/PqzVerdicts.sol";
-import {GasBurner} from "../pqz/PqzStateGas.t.sol";
+import {GasBurner, _qm1BlobCode} from "../pqz/PqzStateGas.t.sol";
+import {PqzSlots} from "../pqz/PqzState.t.sol";
+import {PqzFixture} from "../pqz/helpers/PqzFixture.sol";
+import {SdkGasPqzFix} from "./SdkGasFixtures.sol";
+import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {PqzNamed, T_NAMED} from "../pqz/helpers/PqzNamed.sol";
 
 /// The enveloped (relayed) forms of the `pqz` kind's non-debit entries the SDK prepares (`entries/pqz.rs`, `zether.rs`'s
@@ -60,7 +64,8 @@ interface ISdkGasPqz {
 /// halves (`<variant>` half 0, `<variant>_half1`). G2: the derived reference signer
 /// (`SdkGasPqzBase`, on the fixture's registry made again as a deploy makes it) holds `signer`'s public units in its run.
 /// I1 part 2 (owner 2026-11-19, P3: at the bound): `mtxRollOver` at 1, 2, 4, …, `ROLL_MAX` entries
-/// (`test_sdkGas_pqzConfRoll…`), of `more[3]`, both halves prepared, `ROLL_MAX` pending entries old enough, no `acc` yet.
+/// (`test_sdkGas_pqzConfRoll…`), of `more[3]`, both halves prepared, `ROLL_MAX` pending entries old enough, each a received payment
+/// (`_pCredits`), no `acc` yet.
 ///
 /// I2 (owner 2026-11-19): the single debits (`mtxConfidentialTransferSingle`, `…SingleCompact`, `mtxUnshield`,
 /// `mtxUnshieldUnwrap`, `test_sdkGas_pqzConfDebit…`) with stand-ins (`stand_in`) for what the fixture mocks: the `PQZ`
@@ -74,7 +79,7 @@ interface ISdkGasPqz {
 /// the same stand-ins, the `PQZ` precompile at the count's own calibrated row (`M<legs>-on`) and the proof of that row's
 /// length. The price steps with the auditor's randomness groups, and one line over the four counts would refuse a transfer that
 /// fits, so each entry has a line a band of the legs, keyed `<entry>_le2` (1 and 2) and `<entry>_le8` (4 and 8).
-contract SdkGasConfPqzTest is SdkGasPqzBase {
+contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     /// The SDK's gas table (`test/vectors/sdk_gas/`, `clients/scaas-sdk/gas/reference/`) is measured at the committed
     /// set, the one every generated `PqzSet.sol` names ("The committed one is <set>;", `gen_set.py`). At another set
     /// (`script/pqz/at-set.sh`) every row runs and nothing is pinned: the proof, the window (`ROLL_MAX`) and the precompile's
@@ -99,6 +104,10 @@ contract SdkGasConfPqzTest is SdkGasPqzBase {
         super.setUp();
         sgPk = PK; // the fixture's debit builders sign by `signer`
         _proofs(1);
+    }
+
+    function _fixtureSka() internal view override(PqzFixture, SdkGasPqzFix) returns (address) {
+        return super._fixtureSka();
     }
 
     // ------------------------------------------------------------------ fixture
@@ -156,15 +165,24 @@ contract SdkGasConfPqzTest is SdkGasPqzBase {
         }
     }
 
+    /// `k` received payments waiting at `ua` and nothing else: each entry points into its own op blob, a cold account, every
+    /// coefficient `q - 1` (as `PqzStateGas._seed`). A shield's entry adds one number and reads no blob: the cheaper state.
+    function _pCredits(bytes32 ua, uint256 k) internal {
+        bytes memory code = _qm1BlobCode();
+        for (uint256 i; i < k; ++i) {
+            address b = address(uint160(0x5EED0000 + i));
+            vm.etch(b, code);
+            uint256 e = uint256(uint160(b)) << 96 | uint256(16) << 80 | uint256(16 + PqzCt.PKP) << 64 | block.number;
+            vm.store(address(tok), _pendingSlot(ua, i), bytes32(e));
+        }
+        vm.store(address(tok), bytes32(_acctSlot(ua)), bytes32(k));
+    }
+
     /// I1 part 2: `mtxRollOver` of `more[3]` at each count, on the Normal (`wrapped` false) or the Wrapped token.
     function _pRollRows(bool reg, bool wrapped) internal {
         if (reg) _pAttest();
         (address t, string memory v) = _pToken(wrapped, reg);
-        _pPub(t, wrapped, address(this), PqzSet.ROLL_MAX * SCALE);
-        for (uint256 i = 1; i < PqzSet.ROLL_MAX; ++i) {
-            vm.roll(block.number + 1); // an entry a block
-            tok.mtxShield(more[3], 1);
-        }
+        _pCredits(more[3], PqzSet.ROLL_MAX);
         assertEq(tok.pqzAccount(more[3], 0).pendingCount, PqzSet.ROLL_MAX, "ROLL_MAX entries");
         tok.mtxPrepareAcc(more[3], 0, 0);
         tok.mtxPrepareAcc(more[3], 0, 1);
