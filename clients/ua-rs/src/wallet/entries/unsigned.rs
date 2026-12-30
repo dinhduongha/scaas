@@ -18,6 +18,12 @@ const ZETHER: &[(&str, &str, &str)] = &[
     ("ZetherPoolPayWithTaxCtx", "mtxPoolPayWithTax", "ZetherPoolPayWithTax p,ZetherPoolTaxCredit credit,ZetherPoolTaxSigma sigma,bytes rangeProofs,bytes envelopePayee,bytes envelopeTax,bytes splitMemo,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
 ];
 
+/// SAU-0030: the same with a second auditor, apart from [`ZETHER`] until the node has their rows (SAU-0072).
+const SECOND_AUDITOR: &[(&str, &str, &str)] = &[
+    ("ZetherPoolWithdrawHiddenSecondAuditorCtx", "mtxPoolWithdrawHiddenSecondAuditor", "ZetherPoolWithdrawHidden w,ZetherPoolCredit credit,ZetherPoolWithdrawHiddenSecondAuditorArgs a,ZetherPoolCreditSigma sigma,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+    ("ZetherPoolPayWithTaxSecondAuditorCtx", "mtxPoolPayWithTaxSecondAuditor", "ZetherPoolPayWithTax p,ZetherPoolTaxCredit credit,ZetherPoolPayWithTaxSecondAuditorArgs a,ZetherPoolTaxSigma sigma,bytes rangeProofs,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+];
+
 /// The same on the `pqz` kind, the verdict last wherever a proof is (the empty one on a `PRECOMPILE` token); the job's id is
 /// of the calldata (PQP-0129).
 const PQZ: &[(&str, &str, &str)] = &[
@@ -62,23 +68,36 @@ impl UnsignedRow {
 pub fn unsigned_rows() -> Vec<UnsignedRow> {
     [("zether", ZETHER), ("pqz", PQZ)]
         .into_iter()
-        .flat_map(|(kind, l)| l.iter().map(move |r| (kind, r)))
-        .map(|(kind, (name, entry, fields))| UnsignedRow {
-            name,
-            entry,
-            kind,
-            fields,
-        })
+        .flat_map(|(kind, l)| rows_of(kind, l))
         .collect()
+}
+
+/// The two pool payments with a second auditor: no node row yet, so not in [`unsigned_rows`] and without a job `op`.
+pub fn unsigned_second_auditor_rows() -> Vec<UnsignedRow> {
+    rows_of("zether", SECOND_AUDITOR).collect()
+}
+
+fn rows_of(
+    kind: &'static str,
+    l: &'static [(&'static str, &'static str, &'static str)],
+) -> impl Iterator<Item = UnsignedRow> {
+    l.iter().map(move |(name, entry, fields)| UnsignedRow {
+        name,
+        entry,
+        kind,
+        fields,
+    })
 }
 
 /// The entry of the statement struct `name` on the token `contract` from its arguments by name. `Built::message` is the
 /// canonical `args`. `Argument`: no such row (a PQZ pool's in a build without `pqz`), an argument missing or unknown, a value
 /// its type refuses.
 pub fn unsigned_entry(name: &str, contract: &[u8; 20], args: &Value) -> Result<Built> {
-    let r = unsigned_rows()
-        .into_iter()
-        .find(|r| r.name == name)
+    let node = unsigned_rows().into_iter().map(|r| (r, true));
+    let second = unsigned_second_auditor_rows().into_iter();
+    let (r, node) = node
+        .chain(second.map(|r| (r, false)))
+        .find(|(r, _)| r.name == name)
         .ok_or(Error::Argument)?;
     let fields = fields_of(r.fields)?;
     let vals = take(&fields, args.as_object().ok_or(Error::Argument)?)?;
@@ -96,9 +115,9 @@ pub fn unsigned_entry(name: &str, contract: &[u8; 20], args: &Value) -> Result<B
     let args = Value::Object(args);
     Ok(Built {
         calldata,
-        op: Some(
-            json!({"entry": r.entry, "contract": r.kind, "token": to_hex(contract), "args": args}),
-        ),
+        op: node.then(|| {
+            json!({"entry": r.entry, "contract": r.kind, "token": to_hex(contract), "args": args})
+        }),
         message: args,
     })
 }

@@ -333,6 +333,7 @@ impl Set {
                 let mut v = json!({"family": "evm", "chainId": 31337, "chainUid": h32(&c),
                     "token": format!("0x{}", hex::encode(t)), "block": 0, "psid": h32(&self.word(&z(6))),
                     "ua": h32(ua), "fromUA": h32(ua), "sendCounter": nonce,
+                    "entrySecondAuditor": h32(&[0; 32]), "entrySecondAuditorMeta": h32(&[0; 32]),
                     "entryWords": self.bytes_words(&at(&e, &z(9))), "entryPtr": h32(&ptr),
                     "modes": h32(&modes), "entryAuditorMeta": h32(&epoch), "entryAuditorUA": h32(&aud), "auditorKeyWords": self.bytes_words(&key),
                     "tableBits": 18, "boundBits": h["boundBits"].as_u64().unwrap_or(20)});
@@ -373,6 +374,7 @@ impl Set {
                 let mut v = json!({"family": "evm", "chainId": 31337, "chainUid": h32(&c),
                     "token": format!("0x{}", hex::encode(t)), "block": 0,
                     "psid": h32(&self.word(&field_of("zether", 6))), "ua": h32(ua), "nf": h32(&s.nf),
+                    "entrySecondAuditor": h32(&[0; 32]), "entrySecondAuditorMeta": h32(&[0; 32]),
                     "creditWords": words, "tableBits": 18, "boundBits": h["boundBits"].as_u64().unwrap_or(20)});
                 if ptr != [0; 20] {
                     v["blob"] = json!({"address": format!("0x{}", hex::encode(ptr)),
@@ -787,7 +789,8 @@ fn recover_returns_no_secret() {
             words.push(*nf);
         }
     }
-    for ReceivedCredit { nf, w: _ } in credits {
+    for ReceivedCredit { nf, w: _, second } in credits {
+        assert!(second.is_none());
         words.push(*nf);
     }
     for k in kept {
@@ -2919,7 +2922,7 @@ fn recover_named_words_bounds() {
     let mut beyond = x.clone();
     beyond[0].record[27..31].copy_from_slice(&u32::try_from(s.next).unwrap().to_be_bytes());
     let mut kind = x.clone();
-    kind[0].record[31] = 5;
+    kind[0].record[31] = 7; // 5 and 6: with a second auditor (SAU-0036)
     let entry = good
         .iter()
         .find(|(i, _)| *i == k.position)

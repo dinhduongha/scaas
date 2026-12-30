@@ -13,13 +13,16 @@ use crate::facade::zether_pool::keys::PoolKeys;
 use crate::facade::zether_pool::tree::{AspPath, TreeState};
 use crate::facade::zether_pool::typed::{delivery_hash, PoolDomain};
 use crate::facade::zether_pool::wire::PaymentRequest;
+use crate::facade::zether_second::second_key;
 use crate::facade::zether_tax::{
-    refused, terms_json, Plan, ZetherBuildRead, ZetherTaxError, ZetherTaxShown,
+    refused, terms_json, AuditorKey, Plan, ZetherBuildRead, ZetherTaxError, ZetherTaxShown,
 };
 use crate::tax::TaxRefusal;
 use crate::wallet::{from_hex, to_hex, Error, Result, WithdrawArgs, WithdrawPayout};
 use ::zether_pool::sigma::{Domain, SigmaError};
-use ::zether_pool::tax_bytes::{prove_tax_withdraw_bytes, TaxLegBytes};
+use ::zether_pool::tax_bytes::{
+    prove_tax_withdraw_bytes, prove_tax_withdraw_second_bytes, TaxLegBytes, TaxSecondBytes,
+};
 pub use ::zether_pool::tax_bytes::{TaxWithdrawBytes, TaxWithdrawStmtBytes};
 use ::zether_pool::tax_ctx::Payment;
 use rand_core::OsRng;
@@ -126,6 +129,34 @@ impl PoolTaxPayment {
     }
 }
 
+/// A proven taxed payment from the pool with a second auditor, which has a copy of the payee's leg alone (SAU-0002).
+#[derive(Clone, Debug)]
+pub struct PoolTaxSecondPayment {
+    /// The payment itself: its proof is this entry's, not the built entry's.
+    pub payment: PoolTaxPayment,
+    pub second_auditor: Word,
+    /// C's copy of the payee's leg and its commitment in the link.
+    pub c_a2: [u8; 128],
+    pub a7: [u8; 128],
+}
+
+impl PoolTaxSecondPayment {
+    /// `mtxPoolPayWithTaxSecondAuditor`'s arguments by name (`wallet::entries::unsigned_entry`): the envelopes and the split memo are
+    /// members of its own argument `a`.
+    pub fn entry_args(&self) -> Value {
+        let mut v = self.payment.entry_args();
+        let mut a = json!({"secondAuditorUA": to_hex(&self.second_auditor), "cA2": g1_value(&self.c_a2),
+            "a7": g1_value(&self.a7)});
+        if let (Some(v), Some(a)) = (v.as_object_mut(), a.as_object_mut()) {
+            for k in ["envelopePayee", "envelopeTax", "splitMemo"] {
+                a.extend(v.remove(k).map(|x| (k.to_string(), x)));
+            }
+        }
+        v["a"] = a;
+        v
+    }
+}
+
 fn key(y: &G<Bls12381>) -> Result<[u8; 128]> {
     encode_point::<Bls12381>(y)
         .try_into()
@@ -156,7 +187,53 @@ impl ZetherPoolSpend {
         cache: &mut KemCache,
         shown: Option<&TransferShown>,
     ) -> core::result::Result<PoolTaxPayment, ZetherTaxError> {
+        Ok(self.tax_payment(keys, args, r, pay, None, cache, shown)?.0)
+    }
+
+    /// [`ZetherPoolSpend::pay_with_tax`] with a copy of the payee's leg for `second` (SAU-0014). Its refusals, then `Input`, before the
+    /// note is opened, for a key that is not C's UA's and for C among the payment's parties (SAU-0004); the payer is not compared: a payout
+    /// names none.
+    #[allow(clippy::too_many_arguments)]
+    pub fn pay_with_tax_second_auditor(
+        &self,
+        keys: &PoolKeys,
+        args: &PoolTaxArgs<'_>,
+        r: &ZetherBuildRead<'_>,
+        pay: &TaxPayment,
+        second: &AuditorKey<'_>,
+        cache: &mut KemCache,
+        shown: Option<&TransferShown>,
+    ) -> core::result::Result<PoolTaxSecondPayment, ZetherTaxError> {
+        let (payment, copy) = self.tax_payment(keys, args, r, pay, Some(second), cache, shown)?;
+        let [c_a2, a7] = copy.ok_or(Error::InternalFault)?;
+        Ok(PoolTaxSecondPayment {
+            payment,
+            second_auditor: second.ua,
+            c_a2,
+            a7,
+        })
+    }
+
+    /// The one path of both; with a second auditor, its copy and that copy's commitment.
+    #[allow(clippy::too_many_arguments)]
+    fn tax_payment(
+        &self,
+        keys: &PoolKeys,
+        args: &PoolTaxArgs<'_>,
+        r: &ZetherBuildRead<'_>,
+        pay: &TaxPayment,
+        second: Option<&AuditorKey<'_>>,
+        cache: &mut KemCache,
+        shown: Option<&TransferShown>,
+    ) -> core::result::Result<(PoolTaxPayment, Option<[[u8; 128]; 2]>), ZetherTaxError> {
         let plan = Plan::new(r, pay, cache, None, args.fee)?;
+        let second = match second {
+            None => None,
+            Some(c) => Some(TaxSecondBytes {
+                y_c: key(&second_key(c, &plan.parties())?)?,
+                ua: c.ua,
+            }),
+        };
         let y_a = plan.auditor.map(|a| key(&a.1)).transpose()?;
         if args.auditor_link && y_a.is_none() {
             return Err(ZetherTaxError::Input("an auditor link without an auditor"));
@@ -226,21 +303,27 @@ impl ZetherPoolSpend {
             reference: plan.reference.as_ref(),
             envelopes: &plan.envelopes,
         };
-        let out = prove_tax_withdraw_bytes(keys.key(id)?, id, &statement, &wit, &payment);
-        let out = out.map_err(|e| match e {
+        let pk = keys.key(id)?;
+        let proved = match second {
+            None => prove_tax_withdraw_bytes(pk, id, &statement, &wit, &payment).map(|o| (o, None)),
+            Some(c) => prove_tax_withdraw_second_bytes(pk, id, &statement, &c, &wit, &payment)
+                .map(|o| (o.withdraw, Some([o.c_a2, o.a7]))),
+        };
+        let (out, copy) = proved.map_err(|e| match e {
             SigmaError::Tax(name) => refused(name),
             e => super::withdraw::pool_error(e).into(),
         })?;
         if sealed.as_ref().is_some_and(|s| s.leaf != out.change_leaf) {
             return Err(Error::Argument.into());
         }
-        Ok(PoolTaxPayment {
+        let payment = PoolTaxPayment {
             circuit_id: id,
             statement,
             out,
             delivery: sealed.map(|s| s.delivery),
             shown: plan.shown(0),
             change,
-        })
+        };
+        Ok((payment, copy))
     }
 }

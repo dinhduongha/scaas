@@ -70,6 +70,9 @@ fn words(x: &World, k: &ZetherKey, p: &PoolTaxPayment) -> Value {
         .collect();
     let mut v = x.location(k);
     v["nf"] = json!(hw(&o.nf));
+    for n in ["entrySecondAuditor", "entrySecondAuditorMeta"] {
+        v[n] = json!(hw(&[0; 32]));
+    }
     v["creditWords"] = json!([word(slot(&o.nf, 171, 0), &w)]);
     v["blob"] = blob(&credit_at, &record);
     v["taxWords"] = tax.into();
@@ -753,7 +756,8 @@ fn zpool_credits_from_the_index() {
     assert!(
         c == Ok(ZetherCredit::PoolHidden {
             nullifier: nf,
-            amount: 41
+            amount: 41,
+            second: None,
         })
     );
     assert_eq!(n, 1);

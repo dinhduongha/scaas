@@ -340,6 +340,17 @@ pub(crate) fn read(r: &SecondRead, k: &ZetherKey<B>, f: &Value) -> R<Value> {
     )
 }
 
+/// The leg `index` of the request `v` and C's copy on it; [`crate::state::prepare`] asks too, so a leg without one is refused before the key.
+pub(crate) fn copy_on<'a>(r: &'a SecondRead, v: &Value) -> R<(u64, &'a Ciphertext<B>)> {
+    let index = v.get("index").and_then(Value::as_u64).ok_or("`index`")?;
+    let j = usize::try_from(index).map_err(|_| "`index`")?;
+    let c = r.copies.get(j);
+    Ok((
+        index,
+        &c.ok_or("no copy of the second auditor's on this leg")?.1,
+    ))
+}
+
 /// `secondAuditorDisclose`'s answer: C's opening (SAU-0050) of its copy on leg `index`.
 pub(crate) fn disclose<Rn: RngCore + CryptoRng>(
     r: &SecondRead,
@@ -348,11 +359,7 @@ pub(crate) fn disclose<Rn: RngCore + CryptoRng>(
     f: &Value,
     rng: &mut Rn,
 ) -> R<Value> {
-    let index = f.get("index").and_then(Value::as_u64).ok_or("`index`")?;
-    let (_, ct) = usize::try_from(index)
-        .ok()
-        .and_then(|j| r.copies.get(j))
-        .ok_or("no copy of the second auditor's on this leg")?;
+    let (index, ct) = copy_on(r, f)?;
     let amount = amount_of_copy(ct, k, f)?;
     let e = SecondEntry {
         chain_id: at.chain_id,

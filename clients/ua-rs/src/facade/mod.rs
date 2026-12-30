@@ -28,6 +28,8 @@ pub mod zether;
 pub mod zether_pool;
 /// The taxed payment from a Zether balance (ZTX-0003 to ZTX-0005, ZTX-0016, ZTX-0023).
 #[cfg(feature = "zether")]
+pub mod zether_second;
+#[cfg(feature = "zether")]
 pub mod zether_tax;
 /// Test-only: the pool hash and the encryptions a consumer's tests write their histories with, without a second pin of the crate.
 #[cfg(all(feature = "pqz", any(feature = "vectors", feature = "test-hooks")))]

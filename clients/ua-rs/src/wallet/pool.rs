@@ -71,7 +71,9 @@ pub use kept::{
     POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
     POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
 };
-pub use pay_tax::{PoolTaxArgs, PoolTaxPayment, TaxWithdrawBytes, TaxWithdrawStmtBytes};
+pub use pay_tax::{
+    PoolTaxArgs, PoolTaxPayment, PoolTaxSecondPayment, TaxWithdrawBytes, TaxWithdrawStmtBytes,
+};
 #[cfg(feature = "vectors")]
 pub use ragequit::vectors_ragequit_row;
 pub use ragequit::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
@@ -93,7 +95,8 @@ pub use view::{
 #[cfg(feature = "vectors")]
 pub use withdraw::{vectors_withdraw_row, DrawBytes, RowProver, WithdrawRow};
 pub use withdraw::{
-    CreditBytes, LinkBytes, NoteOpening, TransferShown, WithdrawArgs, WithdrawAuditor,
+    CreditBytes, LinkBytes, NoteOpening, SecondWithdrawal, TransferShown, WithdrawArgs,
+    WithdrawAuditor, WithdrawSecondAuditor,
     WithdrawBytes, WithdrawPayout, WithdrawStmtBytes, Withdrawal,
 };
 

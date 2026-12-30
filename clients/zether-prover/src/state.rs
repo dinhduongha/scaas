@@ -1934,7 +1934,11 @@ fn prepared(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
         }
         "secondAuditorRead" | "secondAuditorDisclose" => {
             let at = token_at(&p);
-            p.second_read = Some(aud2_state::second_read(v, &at, y)?);
+            let r = aud2_state::second_read(v, &at, y)?;
+            if cmd == "secondAuditorDisclose" {
+                aud2_state::copy_on(&r, v)?;
+            }
+            p.second_read = Some(r);
         }
         "poolTaxed" => {
             let t = pool_taxed(v, &wordf(v, "nf")?, p.second.as_ref(), y, true)?;
