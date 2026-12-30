@@ -131,6 +131,13 @@ TASKS = {
             nm(DRY),
             f"  Failed {DRY}",
         ),
+        # the op keeps its other rows: only the comparison with the schedule's rows sees it
+        (
+            "one-form-of-op-19-out-of-the-calibration",
+            [(CAL, "keys.Where(k => IsOrdinary(k.k.op)", "keys.Where(k => k != keys[^1] && IsOrdinary(k.k.op)")],
+            nm(DRY),
+            f"  Failed {DRY}",
+        ),
         (
             "a-named-op-without-a-row-skipped",
             [(CAL, "is { Count: > 0 } none)", "is { Count: > 99 } none)")],
