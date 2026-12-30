@@ -3028,15 +3028,16 @@ console's review of a creation, and in the review before signing where it applie
 
 - **The second auditor on an own-key token without the opening:** accepted by the owner (2026-12-30). C concludes nothing it
   acts on without the proof.
-- **An `msig` holder, on every `HASH` token:** accepted by the owner on 2026-12-30 as a risk of reading; **asked again
-  2026-12-30**, since the facts are these. A cosigner cannot check `ownTag`, which is keyed from `seed32`
+- **An `msig` holder, on every `HASH` token:** **accepted by the owner (2026-12-30)**, asked again with the full
+  facts, which are these. A cosigner cannot check `ownTag`, which is keyed from `seed32`
   ([MOK-0010](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0010)), so an honest quorum can sign and land an own
   part with a wrong tag by the operator's fault alone. Then an `msig` account whose own part has a wrong tag and of whose debit nobody kept the proof cannot spend that key version again: `PQZ_OWN_PART_UNPROVEN` is then final and the way out is MOK-0013's step 1.
   Two rules keep that from happening without a second fault (MOK-0017's Change, no contract change): the operator's client
   checks the tag of the own part right after its debit lands and, on a failure, repairs it at once with the proof it still
   holds; a cosigner keeps the container until a later debit of that account lands and drops it for no other reason. The loss
   then needs the operator's fault, a skipped check, and every copy gone: each signing cosigner's, the SDK's and the verifier's.
-- **The auditor's reading of a pool link, on every `HASH` token with a pool:** the same marking, **asked 2026-12-30**. The
+- **The auditor's reading of a pool link, on every `HASH` token with a pool:** **accepted by the owner (2026-12-30)**: the token's
+  auditor cannot read a pool link once its proof is lost; a check is lost, no money. The
   auditor's client keeps the proof of a link when it reads it in time.
 
 The sentence shown: on a `HASH` token an `msig` holder's own part whose tag fails, and the second auditor's reading on an own-key token without the opening, depend on a copy of the proof that the holder, the payer or the verifier kept, since the chain has none.

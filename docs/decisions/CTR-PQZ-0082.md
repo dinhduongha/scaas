@@ -21,10 +21,11 @@ maximum loss is the one an `OFFCHAIN` token already states (CTR-PQZ-0027).
 exposure is stated at the token's creation (the SDK's and the console's review of a creation) and in the review before
 signing where it applies.
 - The second auditor's reader on an own-key token without the opening: accepted by the owner (2026-12-30).
-- An `msig` holder's own part whose tag fails, on every `HASH` token: accepted by the owner on 2026-12-30 as put then, a
-  risk of reading. **Asked again 2026-12-30:** an `msig` account whose own part has a wrong tag and of whose debit nobody kept the proof cannot spend that key version again: `PQZ_OWN_PART_UNPROVEN` is then final and the way out is MOK-0013's step 1; no cosigner can check the tag,
+- An `msig` holder's own part whose tag fails, on every `HASH` token: **accepted by the owner (2026-12-30; owner: yes)**, asked
+  again with the full facts, the two client rules in force: an `msig` account whose own part has a wrong tag and of whose debit nobody kept the proof cannot spend that key version again: `PQZ_OWN_PART_UNPROVEN` is then final and the way out is MOK-0013's step 1; no cosigner can check the tag,
   so an honest quorum does not prevent it. Two client rules lower it (MOK-0017's Change).
-- The auditor's reading of a pool link, on every `HASH` token with a pool: found in review; **asked 2026-12-30**. A check
+- The auditor's reading of a pool link, on every `HASH` token with a pool: **accepted by the owner (2026-12-30; owner: yes)**: the
+  token's auditor cannot read a pool link once its proof is lost. A check
   is lost, no money.
 **Further controller calls** (2026-12-30, owner: no): by default the verifier software drops kept items that never
 landed first and a landed `HASH` item only after the stated time or by the operator's act, refusing a new `HASH` request
