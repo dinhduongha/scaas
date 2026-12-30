@@ -178,7 +178,7 @@ contract PqzDebitRecordTest is PqzFixture {
     /// The view against `want`, and the words in state against spec §2.2's layout: `w0 = prevBlob(160) ‖ p(64) ‖ Δp(16) ‖
     /// proofStore(8) ‖ flags(8)` (RECORD 1, WIDE 2), `w1 = shieldIn(64) ‖ keyVersion(64) ‖ prevCounter(64) ‖ 0` exactly when
     /// `shieldIn ≠ 0`, `keyVersion ≠ 0` or the predecessor is not `k − 1` (R1), else the slot never written; then the proof's
-    /// hash, always (CTR-PQZ-0082).
+    /// hash, always (CTR-PQZ-0083).
     function _expect(bytes32 ua, uint64 k, IPqzToken.DebitRecordView memory w, string memory what) internal view {
         assertEq(abi.encode(tok.pqzDebitRecord(ua, k)), abi.encode(w), what);
         uint256 s = _recSlot(ua, k);

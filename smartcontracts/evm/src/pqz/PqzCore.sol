@@ -228,7 +228,7 @@ library PqzCore {
     /// @dev Group 3h (pqz-proof-path spec §2.2, PP-2): `w0 = prevBlob(160) ‖ p(64) ‖ Δp(16) ‖ proofStore(8) ‖ flags(8)`
     ///      (`flags` bit 0 `RECORD` always, so a written record is never the zero word; bit 1 `WIDE` = `w1` written);
     ///      `w1 = shieldIn(64) ‖ keyVersion(64) ‖ prevCounter(64) ‖ 0(64)`, written only when `shieldIn ≠ 0`, `keyVersion
-    ///      ≠ 0` or the account's previous debit is not `k − 1` (R1); `proofHash` the hash of the debit's proof, always (CTR-PQZ-0082).
+    ///      ≠ 0` or the account's previous debit is not `k − 1` (R1); `proofHash` the hash of the debit's proof, always (CTR-PQZ-0083).
     struct DebitRecord {
         uint256 w0;
         uint256 w1;
@@ -1443,7 +1443,7 @@ library PqzCore {
     ///      `UAVerifyGas`, or its frame out of gas (no revert data, at most the 1/64 kept here; review M5). The proof
     ///      (group 3f, spec §5.3): `PRECOMPILE` the precompile's verdict, `pqzVerdict` never read;
     ///      `OFFCHAIN` the verdict of the token's verifier over this statement and this proof (`requireVerdict`), the
-    ///      precompile never called. The proof's hash goes into the debit's record on every token (CTR-PQZ-0082: calldata is no
+    ///      precompile never called. The proof's hash goes into the debit's record on every token (CTR-PQZ-0083: calldata is no
     ///      state, and by the hash a proof from any other source is matched); `_record` writes the record's other words.
     function _check(
         Op memory o,

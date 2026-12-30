@@ -253,7 +253,7 @@ abstract contract PqzPoolOffchainCases is PqzPoolTwoStepBase {
         _bound(RAGEQUIT);
     }
 
-    // ------------------------------------------------------------------ the proof's hash in state (CTR-PQZ-0082)
+    // ------------------------------------------------------------------ the proof's hash in state (CTR-PQZ-0083)
 
     /// Entry `e`'s proof hash as its record's view gives it.
     function _kept(uint8 e) internal view returns (bytes32) {
@@ -277,8 +277,10 @@ abstract contract PqzPoolOffchainCases is PqzPoolTwoStepBase {
 
     /// On this `PROOF` token every entry needs its proof, and keeps that proof's hash.
     function test_proofHash_everyEntry() public virtual {
+        _allow(rq.depositor, _rqDigest(L, rq, keccak256("")));
         for (uint8 e; e < 6; ++e) {
-            IPqzToken.PqzSignedVerdict memory sv = _pool(L, _st(e));
+            // the verdict over the empty bytes' hash: nothing else refuses
+            IPqzToken.PqzSignedVerdict memory sv = _signed(L, IPqzPool(L).poolPsid(), _st(e), "");
             vm.expectRevert(IPqzToken.PqzProofMissing.selector);
             this.sendExt(e, "", sv);
             assertEq(_landsAs(e, P, P), keccak256(P), "the proof's");

@@ -238,7 +238,7 @@ contract PqzPoolLinkTest is PqzPoolLinkBase {
             IPqzPool(x.t).mtxPoolLink(x.o, x.k, x.proof, v);
             assertTrue(_linked(x.t, x.o.nullifier), "the link row lands");
             PqzPoolLinkRecord memory rec = IPqzPool(x.t).poolLink(x.o.nullifier);
-            assertEq(rec.proofHash, keccak256(x.proof), "CTR-PQZ-0082: the proof's hash on PRECOMPILE too");
+            assertEq(rec.proofHash, keccak256(x.proof), "CTR-PQZ-0083: the proof's hash on PRECOMPILE too");
             assertEq(rec.pqzVerifierEpoch, 0, "PFS-0031: no epoch on PRECOMPILE");
             assertEq(IPqzToken(x.t).verifierAt(0), 0, "no verifier's row on PRECOMPILE");
             IPqzPool(x.t).mtxPoolWithdrawStepB(b, y.o, proofB, noVerdict());

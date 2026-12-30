@@ -372,7 +372,7 @@ abstract contract PqzTaxBase is PqzTaxFixture, TaxLanding {
         return tok.pqzDebitRecord(alice, k);
     }
 
-    /// CTR-PQZ-0082: a taxed payment leaves its proof's hash in the debit's record, on a `PRECOMPILE`, a `PROOF` and a `HASH`
+    /// CTR-PQZ-0083: a taxed payment leaves its proof's hash in the debit's record, on a `PRECOMPILE`, a `PROOF` and a `HASH`
     /// token; the last takes it with the proof or without it.
     function test_proofHash_everyToken() public {
         assertEq(_landWith(_pay(false, true, true, 1), PROOF, noVerdict()).proofHash, keccak256(PROOF), "PRECOMPILE");

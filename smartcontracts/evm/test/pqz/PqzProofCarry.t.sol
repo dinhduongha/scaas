@@ -88,7 +88,7 @@ contract PqzProofCarrySettingTest is PqzOffchainBase {
     }
 }
 
-/// CTR-PQZ-0082, points 2 and 3, on every debit entry of kinds 4 and 5, direct and signed (the pool's entries:
+/// CTR-PQZ-0082 point 2 and CTR-PQZ-0083 on every debit entry of kinds 4 and 5, direct and signed (the pool's entries:
 /// `pool/PqzPoolProofCarry.t.sol`). Every landing leaves its proof's hash in the debit's record, on every token. On a `HASH` token
 /// an entry lands with the proof or without it and leaves the same record; on a `PROOF` token an empty proof is refused. The envelope of a signed form binds
 /// whether the proof is there; the holder's `PqzAuth` binds its hash alone, so a third party may land a direct debit without
@@ -176,8 +176,9 @@ contract PqzProofCarryEntriesTest is PqzOffchainEntriesKit {
         assertEq(b.proofStore, 0, "the token's setting");
 
         t = _t(op, false);
-        sv = _sv(t, _stOf(op, t, signed));
+        sv = _sign(t, VKEY, _verdict(t, _stOf(op, t, signed), "")); // over the empty bytes' hash: nothing else refuses
         _refusedWith(op, t, signed, "", sv, abi.encodeWithSelector(IPqzToken.PqzProofMissing.selector));
+        sv = _sv(t, _stOf(op, t, signed));
         b = _land(op, t, signed, VPROOF, sv);
         assertEq(abi.encode(b.proofHash, b.p), abi.encode(PH, a.p), "a PROOF token's");
         b = _land(op, _pre(op), signed, VPROOF, noVerdict());

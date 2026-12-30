@@ -283,7 +283,7 @@ library PqzPoolWithdrawLib {
     /// @notice PQP-0029's effects after the proof: `link`'s two fields by SSTORE2 as received (`u ‖ v`, the stored form), the
     ///         key version of the record's epoch auditor it is encrypted to, `linked`, the spend log entry (event 4),
     ///         `totalShielded −= amount + fee + feeL` (a public withdraw's; step A's `w` is 0), `PoolLinked`. The token pays.
-    ///         PFS-0031, CTR-PQZ-0082: `proofHash` (`_poolVerify`'s) is kept, and on an `OFFCHAIN` token its verifier's epoch.
+    ///         PFS-0031, CTR-PQZ-0083: `proofHash` (`_poolVerify`'s) is kept, and on an `OFFCHAIN` token its verifier's epoch.
     function spendLink(PqzPoolLinkOpen calldata o, PqzPoolLink calldata link, bytes32 proofHash) public {
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         bytes32 k = PqzPoolDigestLib.nfKey(o.nullifier);

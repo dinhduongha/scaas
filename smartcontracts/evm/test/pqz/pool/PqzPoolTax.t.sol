@@ -281,7 +281,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         return _sign(tok, VKEY, v);
     }
 
-    /// CTR-PQZ-0082: step A's hash stays in the nullifier's record and the taxed payment's goes into the step A record, each
+    /// CTR-PQZ-0083: step A's hash stays in the nullifier's record and the taxed payment's goes into the step A record, each
     /// under its own view, on a `PRECOMPILE` token and on both `OFFCHAIN` ones; a `HASH` token takes it without the proof too.
     function test_proofHash_stepA_thenTaxed() public {
         bytes memory other = hex"0b5e";

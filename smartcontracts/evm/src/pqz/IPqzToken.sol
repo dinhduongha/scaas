@@ -166,7 +166,7 @@ interface IPqzToken is IConfidentialToken {
     ///         p_prev` (`p_prev` that debit's `p`, 0 for the first), the `proofStore` in force, `shieldIn`, the debited
     ///         `keyVersion`, `prevCounter` the counter of that previous debit (`hasPrev` false: none, `prevCounter` 0).
     ///         `T` of the debit is `prevBlob`'s `(u, v_f)` + `pending[ua][keyVersion][p − deltaP, p)` +
-    ///         `Trivial(digits(shieldIn))` (spec §2.3). CTR-PQZ-0082: `proofHash` the hash of the debit's proof, on every
+    ///         `Trivial(digits(shieldIn))` (spec §2.3). CTR-PQZ-0083: `proofHash` the hash of the debit's proof, on every
     ///         token.
     struct DebitRecordView {
         address prevBlob;

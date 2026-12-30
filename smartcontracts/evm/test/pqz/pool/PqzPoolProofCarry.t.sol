@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {Vm} from "forge-std/Vm.sol";
+import {console2} from "forge-std/console2.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
+import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
@@ -48,6 +51,28 @@ contract PqzPoolProofCarryTest is PqzPoolOffchainEoaTest {
             uint64(block.timestamp + 600)
         );
         sv.sig.signature = _sigOf(L, _verdictDigest(sv.pqzVerdict));
+    }
+
+    /// The calldata of each entry without its proof, logged for the run's summary beside the 131,072 B a public node takes by
+    /// default (a figure, no assertion on a chain's limit).
+    function test_calldataWithoutProof_logged() public {
+        string[6] memory n = ["step 2", "public withdraw", "step A", "step B", "link", "ragequit"];
+        for (uint8 e; e < 6; ++e) {
+            IPqzToken.PqzSignedVerdict memory sv = _pool(L, _st(e));
+            uint256 snap = vm.snapshotState();
+            vm.startStateDiffRecording();
+            _send(e, "", sv);
+            Vm.AccountAccess[] memory a = vm.stopAndReturnStateDiff();
+            vm.revertToState(snap);
+            uint256 most;
+            for (uint256 i; i < a.length; ++i) {
+                if (a[i].account == L && a[i].accessor == address(this) && a[i].data.length > most) {
+                    most = a[i].data.length;
+                }
+            }
+            assertTrue(most != 0, "control: recorded");
+            console2.log(string.concat("CARRY ", PqzSet.NAME, " | ", n[e], ", calldata without the proof"), most);
+        }
     }
 
     /// An entry that nobody signs keeps the hash of whichever live verdict landed it (stated in the rule).

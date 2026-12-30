@@ -331,7 +331,7 @@ contract PqzPoolProbe {
         d.status = 1;
         d.excluded = true;
         d.excludeRef = bytes32(uint256(0x44));
-        // CTR-PQZ-0082: every landing's proof hash
+        // CTR-PQZ-0083: every landing's proof hash
         (d.proofHash, sp.proofHash, a.proofHash) =
         (bytes32(uint256(0x45)), bytes32(uint256(0x46)), bytes32(uint256(0x47)));
         l.depositsOf[U].push(1);
@@ -1224,7 +1224,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("deposits[7].excludeRef", 7, 0, 0x44, 32));
         f = _more(f, F("links[U].pqzVerifierEpoch", u, 0, 0xa6, 4));
         f = _more(f, F("links[U].proofHash", u, 0, 0xa7, 32));
-        // CTR-PQZ-0082: a new slot at the end of each record
+        // CTR-PQZ-0083: a new slot at the end of each record
         f = _more(f, F("deposits[7].proofHash", 7, 0, 0x45, 32));
         f = _more(f, F("spends[U].proofHash", u, 0, 0x46, 32));
         f = _more(f, F("stepA[U].proofHash", u, 0, 0x47, 32));

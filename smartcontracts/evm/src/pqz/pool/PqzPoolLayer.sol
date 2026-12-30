@@ -517,12 +517,22 @@ abstract contract PqzPoolLayer is PqzLayer {
         (bytes32 to, uint64 amount, bytes32 feeTo, uint64 fee, uint64 feeL) = PqzPoolWithdrawLib.checkLink(o);
         bool r = _refused(feeTo, fee);
         bool rL = _deferred(to, amount != 0 || r, o.feeRecipient, feeL);
-        if (keccak256(abi.encode(link)) != o.linkHash) revert IPqzToken.BadPayload(0);
-        bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_LINK, PqzPoolStmtLib.link(o, link), proof, pqzVerdict);
-        PqzPoolWithdrawLib.spendLink(o, link, ph);
+        _landLink(o, link, proof, pqzVerdict);
         _fromPool(to, amount);
         _payFee(o.nullifier, feeTo, fee, to, r);
         _payFee(o.nullifier, o.feeRecipient, feeL, to, rL);
+    }
+
+    /// @dev The link's proof and `spendLink`, out of the body's stack.
+    function _landLink(
+        PqzPoolLinkOpen calldata o,
+        PqzPoolLink calldata link,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) private {
+        if (keccak256(abi.encode(link)) != o.linkHash) revert IPqzToken.BadPayload(0);
+        bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_LINK, PqzPoolStmtLib.link(o, link), proof, pqzVerdict);
+        PqzPoolWithdrawLib.spendLink(o, link, ph);
     }
 
     /// @notice PQP-0061: the link's statement, `link` through the entry's decoder; no other check.
@@ -690,7 +700,7 @@ abstract contract PqzPoolLayer is PqzLayer {
     ///         `pqzVerdict`: the word 1 accepts, any other word is `ProofRejected()`, a failed call or an answer that is no
     ///         word `UAVerifyGas` (op 1's rule, `PqzCore.verdict`). An `OFFCHAIN` token never calls it: the verdict of its
     ///         verifier over the statement's and the proof's hashes, field 2 compared with `_poolPsidOf(op)` (PQP-0061).
-    ///         Returns the proof's hash, which every landing keeps in its record (CTR-PQZ-0082).
+    ///         Returns the proof's hash, which every landing keeps in its record (CTR-PQZ-0083).
     function _poolVerify(
         uint8 op,
         bytes memory statement,
@@ -728,12 +738,12 @@ abstract contract PqzPoolLayer is PqzLayer {
         if (!PqzCore.verdict(PqzCore.$().pqz, buf)) revert IPqzToken.ProofRejected();
     }
 
-    /// @dev CTR-PQZ-0082: a spend's proof hash into its nullifier record.
+    /// @dev CTR-PQZ-0083: a spend's proof hash into its nullifier record.
     function _keepSpendProof(PqzPoolDigest calldata nf, bytes32 ph) private {
         PqzPoolStore.layout().spends[PqzPoolDigestLib.nfKey(nf)].proofHash = ph;
     }
 
-    /// @dev CTR-PQZ-0082: step B's or the taxed payment's, into the step A record it consumes; step A's own stays in the spend's.
+    /// @dev CTR-PQZ-0083: step B's or the taxed payment's, into the step A record it consumes; step A's own stays in the spend's.
     function _keepStepAProof(PqzPoolDigest calldata nf, bytes32 ph) internal {
         PqzPoolStore.layout().stepA[PqzPoolDigestLib.nfKey(nf)].proofHash = ph;
     }

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The mutants of CTR-PQZ-0082's contract half (`pqzProofCarry` and the proof's hash in every landing's record): record
+"""The mutants of CTR-PQZ-0082's and CTR-PQZ-0083's contract halves (`pqzProofCarry`; the proof's hash in every landing's record): record
 runs/2026-12-30-pqz-proof-hash-contracts-mutants.txt (full output in the git-ignored .log beside it). runs/mutants_lib.py on
 scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: python3 runs/2026-12-30-pqz-proof-hash-mutants.py check | run [name ...]
@@ -21,6 +21,7 @@ STATE = f"{SRC}/PqzStateLib.sol"
 LAYER = f"{SRC}/pool/PqzPoolLayer.sol"
 TAXLAYER = f"{SRC}/PqzTaxLayer.sol"
 LINK = f"{SRC}/pool/PqzPoolWithdrawLib.sol"
+DEPOSIT = f"{SRC}/pool/PqzPoolDepositLib.sol"
 
 SETTING = "test/pqz/PqzProofCarry.t.sol"
 OFF = "test/pqz/pool/PqzPoolOffchain.t.sol"
@@ -82,6 +83,11 @@ MUTANTS = [
         SETTING, ONE, "refused by name",
     ),
     row(
+        "the-comparison-removed",
+        [(CORE, "        if (pv.proofHash != ph) return 20;\n", "")],
+        SETTING, ONE, "refused by name",
+    ),
+    row(
         "the-hash-of-the-empty-bytes",
         [(CORE, "        ph = pqzVerdict.pqzVerdict.proofHash;\n", "        ph = keccak256(proof);\n")],
         SETTING, ONE, "lands",
@@ -107,6 +113,11 @@ MUTANTS = [
         "debit-write-skipped-when-carried",
         [(CORE, DEBIT, guarded(DEBIT, "if (proof.length == 0) "))],
         SETTING, ONE, "one record, with the proof or without",
+    ),
+    row(
+        "debit-hash-of-another-string",
+        [(CORE, DEBIT, DEBIT.replace("= ph;", "= keccak256(buf);"))],
+        SETTING, ONE, "the proof's hash",
     ),
     row("taxed-debit-write-dropped", [(TAX, TDEBIT, "")], CTAX, "test_proofHash_everyToken", "PRECOMPILE", T12),
     row(
@@ -153,6 +164,12 @@ MUTANTS = [
           "        PqzPoolStore.Layout storage pl = PqzPoolStore.layout();\n        bytes32 nk = keccak256(abi.encode(b.nullifier));\n"
           "        pl.spends[nk].proofHash = pl.stepA[nk].proofHash;\n        _poolTaxLib(PqzPoolTaxLib.spend.selector);\n")],
         PTAX, "test_proofHash_stepA_thenTaxed", "step A's, unchanged", K12,
+    ),
+    row(
+        "step-1-into-the-deposit",
+        [(DEPOSIT, "        l.depositsOf[o.from].push(uint32(n));\n",
+          "        d.proofHash = PqzCore.$().debitRec[o.from][o.sendCounter].proofHash;\n        l.depositsOf[o.from].push(uint32(n));\n")],
+        OFF, "test_proofHash_depositSteps", "none before step 2", EOA,
     ),
     row(
         "step-2-into-the-debit",
