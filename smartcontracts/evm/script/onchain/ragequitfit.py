@@ -103,8 +103,9 @@ def new_rows(set_):
 def engine(set_):
     """engine.Pqz of a copy at the set, from block 0: the set's base rows and ML-DSA prices (engine-pqz.json's first
     schedule at its own set, else chain/engine-pqz-provisional-<n>.json), the record's pool rows and prices, Falcon's
-    prices and, at its own set, the taxed payments' rows (ops 16 and 17) of engine-pqz.json's pool schedule; a provisional
-    file carries op 16 itself, and op 17 is priced at no other set. A ragequit pays a pool row alone (op 12)."""
+    prices and, at its own set, every row of engine-pqz.json's pool schedule that neither holds (the taxed payments' and
+    the second auditor's, ops 16 to 22 and that auditor's op 5); a provisional file carries the payments' itself, and the
+    pool's are priced at no other set. A ragequit pays a pool row alone (op 12)."""
     own = "engine-pqz" if set_ == "n2304-kmax4096" else f"engine-pqz-provisional-{set_.split('-')[0]}"
     with open(os.path.join(NM, f"chain/{own}.json")) as f:
         base = json.load(f)["schedules"][0]
@@ -112,9 +113,11 @@ def engine(set_):
         pool = json.load(f)["schedules"][0]
     with open(os.path.join(NM, "chain/engine-pqz.json")) as f:
         fn = json.load(f)["schedules"][1]
-    tax = [r for r in fn["pqz"] if r["op"] in (16, 17)] if own == "engine-pqz" else []
+    key = lambda r: (r["op"], r["id"].lower(), r["stmtLen"], r.get("legs"), r.get("auditorOn"))  # noqa: E731
+    held = {key(r) for r in base["pqz"] + pool["pqz"]}
+    late = [r for r in fn["pqz"] if key(r) not in held] if own == "engine-pqz" else []
     return {"schedules": [base | pool | {k: fn[k] for k in ("fndsa512Gas", "fndsa1024Gas")}
-                          | {"timestamp": "0x0", "pqz": base["pqz"] + pool["pqz"] + tax}]}  # fmt: skip
+                          | {"timestamp": "0x0", "pqz": base["pqz"] + pool["pqz"] + late}]}  # fmt: skip
 
 
 def pad32(n):
