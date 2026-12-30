@@ -481,10 +481,16 @@ the record's write and its proof of possession (`setPqzScopedKey`, `storePqzScop
 where the class has one; reviewed, quoted from the gas table and confirmed write by write as a registration is; the
 quote makes no signer call and puts no signature on the wire (CLI-SDK-0030); for an own key without the opening the
 review carries the acceptance of Task 12; the version, the restart between the two writes, the first write's last
-block and the `msig` refusal as PQP-0143 point 7 states them; until Task 15 has the two entries' rows the registration
-goes relayed (fee 0 included) and a self-relay of either write is `GasUnquoted` by name; Task 16 registers through
-the relay, and its self-relay row waits for Task 15. **Tests:** a self-relay of either write refused `GasUnquoted` with
-nothing sent, the relayed one landing; the writes land on the chain double and the debit that follows
+block and the `msig` refusal as PQP-0143 point 7 states them; on confirm the call gives each write as the named fields of the job
+API's `registry` row for the application's own server to post (ruled 2026-12-30; PQP-0143 point 7): one object per
+write, in order, each with its deadline, the second only once the first one's record is read at a final block; it
+carries no credential and the SDK posts nothing; the review says before the signature who posts it and that nothing
+is sent until then; a gateway path is `SubmitPathNone` (NODE-GW-0003, NODE-GW-0010: no gateway route for a standalone
+registry write); a self-relay of either write is `GasUnquoted` by name until Task 15 has the two entries' rows; Task
+16 registers through the job API, and its self-relay row waits for Task 15. **Tests:** a self-relay of either write
+refused `GasUnquoted` with nothing sent, a gateway path refused `SubmitPathNone` with nothing sent, the objects posted
+by a job-API client landing; the second object not given before the first one's record is final (the control: given
+after); no credential in an object (a recorder); the review's sentence present before the signature; the writes land on the chain double and the debit that follows
 lands with the record they wrote; a key hash the registry has used refused by the registry's name; the quote
 makes no signer call (a recorder); the command's output equal to the call's. **Mutants:**
 `scoped-pop-of-another-scope`, `registration-signed-before-the-review`, `shared-scope-written-as-the-tokens`,

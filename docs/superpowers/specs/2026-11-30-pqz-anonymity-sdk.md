@@ -1639,10 +1639,11 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
      a new proof (its hash would not be the record's, `UAPqzPopHash`); (iii) **the first write's last block** is
      shown in the review and ends its row by [OPL-0003](2026-12-08-confidential-op-lifecycle.md#OPL-0003)'s Change;
      (iv) **an `msig` on the chain's shared scope** is refused by name before the proof is made, as the registry
-     refuses it (`UAPqzHolder`). Anyone sends either write, with no fee; the node carries both. **The quote:** the
+     refuses it (`UAPqzHolder`). A signed write is public data, anyone's to land. **Who sends** (ruled 2026-12-30; it
+     replaces "the registration goes relayed", which met the gateway's rule): on confirm the call gives each write as the named fields of the job API's `registry` row ([NODE-JOB-0028](../../node/job-api.md#NODE-JOB-0028)), for the application's own server to post: one object per write, in order, each with its deadline, the second given only once the first one's record is read at a final block. The object carries no credential, and the SDK posts nothing itself. The review says before the signature who posts the writes and that nothing is sent until then. A gateway path is `SubmitPathNone`: the gateway has no route for a standalone registry write ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), NODE-GW-0010). **The quote:** the
      gas table has no row of either entry today (the plan's Task 15 lists them, with and without the opening KEM
-     key, per set); until it has (controller call 2026-12-29), **the registration goes relayed**: both writes are relayable with
-     any fee, 0 included, a relayed operation needs no figure of the client, and the node carries both; **a
+     key, per set); until it has (controller call 2026-12-29), the writes go by the job API as above, where the node's lane pays and
+     no figure of the client is needed; **a
      self-relay of either write is refused `GasUnquoted`**, by name and with nothing sent, never quoted by another
      entry's row or by an estimate (the first write's signature check is its last check, so its unsigned form
      reverts and gives no figure). The self-relay opens with Task 15's rows.
