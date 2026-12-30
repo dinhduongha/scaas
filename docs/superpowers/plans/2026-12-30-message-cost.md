@@ -66,6 +66,9 @@ be written against M3's answer of "none" before M2 lands: the words are shown to
   consent of today reads as given with no figure.
 - [ ] **Tests:** the three cases above, the last as the migration's test (nothing is live with value, so no
   compatibility beyond reading what a development device holds). **Mutant:** the old consent read as shown.
+- [ ] **Required, the read of [the answer that stands](../../clients/pqchat-core.md#gas-answer-standing):** its five
+  points, with the reason named in the answer and the read narrowed to confirmed stores; its tests and mutants as
+  listed there. The read exists on branch `scaas-tui`; this task brings it to that text.
 
 ### M5: The creation and the acceptance show it (`scaas-tui`)
 

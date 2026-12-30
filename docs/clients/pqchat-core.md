@@ -285,6 +285,38 @@ required; the short text's figure shown for both sizes; an estimate used where t
 names the store; none drawn as 0; the consent taken as given when no figure was shown and one appears; the size left
 out of the answer.
 
+<a id="gas-answer-standing"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, the read written on
+branch `scaas-tui` and not yet built, UNAUDITED): the question on the gas of a session's messages is asked again
+while no answer stands.** The consent of the rule above is the core's fact, so its rule stands here and a client
+keeps only its screen.
+
+1. **One public read tells a client that a session wants the answer and has none** (on branch `scaas-tui`:
+   `PqChat::chain_spend_asked`): true when the session lists a chain store the user has confirmed and no yes stands
+   for it. No yes stands when the question was never answered, when the answer was lost (the device's store failed
+   at the creation), after a no, and after a newly confirmed chain store cleared the consent (the rule above). As
+   read on that branch, the read counts every chain store the open epoch lists, a store not yet confirmed too: the
+   build narrows it to confirmed stores, since nothing is sent to an unconfirmed one (`Delivery::Unconfirmed`).
+2. **The answer never confirms a store list.** A store a later epoch added is confirmed first, with its author
+   shown, as the rule above says; only then is the gas of the session asked, with the figure of
+   [the message's cost](#message-cost). One step does not do both.
+3. **A creation's answer is kept once the creation is signed, and a failure to keep it never holds the signed
+   creation back.** The creation goes on to its send; the session then has no answer and point 1 says so.
+4. **Until a yes, a send to a chain store is refused before any signature** (`ChainCostUnconfirmed`), as today;
+   the Matrix room is not held back by it. A no is an answer the user may change: a client says on the open session
+   that its chain stores are not written to and offers the question, and does not stop the user with it at every
+   open. The question is local and signs nothing.
+5. **The second asking of [the message's cost](#message-cost), point 4** (a yes given with no figure, asked once
+   more when a figure exists) is this read's too: one place tells a client to ask, whatever the reason, and names
+   the reason.
+
+*Tests:* a session with a confirmed chain store and no answer: the read is true and a send is
+`ChainCostUnconfirmed` with no signing call (control: after a yes, false, and the send goes); after a no: true,
+and no send; a session of Matrix only: false; a store added by a later epoch and not confirmed: false, and the
+yes given then does not confirm it (its sends stay `Delivery::Unconfirmed`); that store confirmed: true again; a
+creation whose answer could not be stored is still sent, and its session reads true. *Mutants:* the read true for
+an unconfirmed store; a yes confirming the list; the creation held back by the store's failure; a no read as a
+yes; the reason left out.
+
 <a id="CLI-PQC-0007"></a>**CLI-PQC-0007** — **Every record read is checked before it is shown or used; a record that fails is dropped
 silently, and nothing sent depends on whether anything opened or checked** (UA-7 P25, P49, P12; [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)
 as amended on 2026-11-13; BUILT).
