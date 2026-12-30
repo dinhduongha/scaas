@@ -786,25 +786,38 @@ public class CalibrateTests
         }
     }
 
-    /// <summary>The calibration rows of the taxed payments (plan 2026-12-22-pqz-taxed-payment B1) and of those with the second auditor
-    /// (SAU-0025): --ops 5,13,16 .. 22 covers op 16's four S = 0 forms, the forms of PQZL_AUD2_ID (8 of op 18, 4 of op 19, C's
-    /// op 5) and every row of ops 17 and 20 to 22 of the library, no clock. An op 17 row without a corpus proof is "via dearest"
-    /// until fresh.jsonl holds a proof of its key, and a fresh proof that answers 0 fails the run (the negative control). A
-    /// set without a pool: the ordinary ops alone. --no-pq without --ops is refused.</summary>
+    /// <summary>The rows a calibration must give, from the set's committed schedule: the last of chain/engine-pqz.json at the
+    /// default set; another set has its ordinary rows in chain/engine-pqz-provisional-&lt;n…&gt;.json and its pool rows in the
+    /// library's table, which start-up holds a schedule to.</summary>
+    static List<(int op, string row)> ScheduledRows()
+    {
+        bool whole = Repo.Set == "n2304-kmax4096";
+        JsonNode file = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "chain", whole ? "engine-pqz.json" : $"engine-pqz-provisional-{Repo.Set.Split('-')[0]}.json")))!;
+        JsonArray rows = file["schedules"]!.AsArray()[^1]!["pqz"]!.AsArray();
+        var want = rows.Select(r => ((int)r!["op"]!, $"| {r["op"]} | {((string)r["id"]!)[2..10]} | {r["stmtLen"]}{(r["legs"] is { } m ? $" [{m}, {r["auditorOn"]}]" : "")} |")).ToList();
+        if (!whole && SpecTests.PoolIds.Length != 0) want.AddRange(Pool.LibKeys().Select(k => (k.op, $"| {k.op} | {k.id[..8]} | {k.len} |")));
+        return want;
+    }
+
+    /// <summary>Every row of the set's schedule has its calibration row and no other row is there (plan
+    /// 2026-12-22-pqz-taxed-payment B1; SAU-0025): --ops names the schedule's own ops (with 13, the pool group's), no clock. An
+    /// op 17 row without a corpus proof is "via dearest" until fresh.jsonl holds a proof of its key, and a fresh proof that
+    /// answers 0 fails the run (the negative control). A named op without a row is refused, and so is --no-pq without --ops.</summary>
     [Test]
-    public void Calibrate_dry_covers_the_taxed_rows()
+    public void Calibrate_dry_covers_every_scheduled_row()
     {
         bool hasPool = SpecTests.PoolIds.Length != 0;
+        List<(int op, string row)> want = ScheduledRows();
         string tmp = Directory.CreateTempSubdirectory("pqz-calibrate-").FullName;
         Func<long> clock = Cal.Clock;
         Cal.Clock = () => throw new InvalidOperationException("a clock read in --dry");
         string fresh = Path.Combine(tmp, "fresh.jsonl"), pool = Path.Combine(tmp, "pool.jsonl");
-        (int rc, string[] log) Run(string freshLines)
+        (int rc, string[] log) Run(string corpus, string freshLines, params string[] sel)
         {
             File.WriteAllText(fresh, freshLines);
-            int rc = Cal.Exec(["run", Repo.CorpusPath, fresh, tmp, tmp, "--dry", "--label", "dry", "--ops", hasPool ? "5,13,16,17,18,19,20,21,22" : "5,16,18,19", "--pool", pool,
-                "--ceilings", Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json"),
-                .. hasPool ? new[] { "--pool-rows", string.Join(",", Pool.LibKeys().Where(k => k.op >= 17).Select(k => $"{k.op}:{k.id[..8]}:{k.len}")) } : []]);
+            int rc = Cal.Exec(["run", corpus, fresh, tmp, tmp, "--dry", "--label", "dry", "--pool", pool,
+                "--ceilings", Repo.Path_("pqz-core", "nethermind", "pool-ceilings.json"), "--ops", .. sel]);
+            if (rc == 2) return (rc, []);
             // the log is the process': this run's part starts at the last header
             string log = File.ReadAllText(Path.Combine(tmp, "dry.txt"));
             return (rc, log[log.LastIndexOf("# dry run (")..].Split('\n'));
@@ -812,6 +825,13 @@ public class CalibrateTests
         try
         {
             Assert.That(Cal.Exec(["run", "none", "none", tmp, tmp, "--no-pq"]), Is.EqualTo(2));
+            string one = Path.Combine(tmp, "one.jsonl");
+            File.WriteAllText(one, File.ReadLines(Repo.CorpusPath).First(l => l.StartsWith("{\"kind\": \"honest\"")) + "\n");
+            int has = (int)JsonNode.Parse(File.ReadAllText(one))!["op"]!;
+            Assert.That(Run(one, "", $"{has}").rc, Is.EqualTo(0), "a corpus of one op (positive control)");
+            foreach (int op in want.Select(r => r.op).Distinct().Where(o => o != has && !PqzSchedule.IsPoolOp(o)))
+                Assert.That(Run(one, "", $"{has},{op}").rc, Is.EqualTo(2), $"op {op} named and without a row");
+
             JsonObject? moved = null;
             if (hasPool)
             {
@@ -822,21 +842,22 @@ public class CalibrateTests
                 if (i >= 0) { moved = JsonNode.Parse(lines[i])!.AsObject(); lines.RemoveAt(i); }
                 File.WriteAllLines(pool, lines);
             }
-            var (rc, log) = Run("");
+            var (rc, log) = Run(Repo.CorpusPath, "", string.Join(",", want.Select(r => r.op).Concat(hasPool ? [PqzSchedule.OpPoolMerkleHash] : []).Distinct()));
             Assert.That(rc, Is.EqualTo(0), string.Join("\n", log.Where(l => l.Contains("WRONG"))));
-            Assert.That(log.Count(l => l.StartsWith("| 16 | pqzl_tax | ")), Is.EqualTo(4), "op 16's rows");
-            foreach ((int op, int n) in new[] { (5, 1), (18, 8), (19, 4) })
-                Assert.That(log.Count(l => l.StartsWith($"| {op} | pqzl_aud2 | ")), Is.EqualTo(n), $"op {op}'s rows under PQZL_AUD2_ID");
-            foreach (int op in new[] { 17, 20, 21, 22 })
-                Assert.That(log.Count(l => l.StartsWith($"| {op} | ")), Is.EqualTo(hasPool ? Pool.LibKeys().Count(k => k.op == op) : 0), $"op {op}'s rows");
+            // an ordinary row names its id, a pool row gives the id's first 8 digits; op 13 has its own cases and no row
+            Dictionary<string, string> name = Corpus.Ids.ToDictionary(k => k.Key, k => k.Value[..8]);
+            List<string> got = log.Where(l => Regex.IsMatch(l, @"^\| \d+ \| \w+ \| \d+( \[\d+, \d\])? \|")).Select(l => l.Split('|')).Where(c => c[1] != " 13 ")
+                .Select(c => $"|{c[1]}| {name.GetValueOrDefault(c[2].Trim(), c[2].Trim())} |{c[3]}|").ToList();
+            Assert.That(got, Is.EquivalentTo(want.Select(r => r.row)), "the calibration's rows are the schedule's");
             if (moved is null) return;
-            string row = $"| 17 | {((string)moved["id"]!)[2..10]} | {(int)moved["stmt_len"]!} | ", input = (string)moved["input"]!;
+            string id = ((string)moved["id"]!)[2..10], row = $"| 17 | {id} | {(int)moved["stmt_len"]!} | ", input = (string)moved["input"]!;
+            string[] only = ["13,17", "--pool-rows", $"17:{id}:{(int)moved["stmt_len"]!}"];
             string Line(string hex) => new JsonObject { ["id"] = "pqzh_pool_tax", ["form"] = "own", ["op"] = 17, ["input"] = hex }.ToJsonString() + "\n";
             Assert.That(log.Single(l => l.StartsWith(row)), Does.Contain("via dearest"), "no proof of the key");
-            (rc, log) = Run(Line(input));
+            (rc, log) = Run(one, Line(input), only);
             Assert.That(rc, Is.EqualTo(0));
             Assert.That(log.Single(l => l.StartsWith(row)), Does.StartWith(row + "own | 1 | "), "the fresh proof of the key");
-            (rc, log) = Run(Line(input[..^2] + (input.EndsWith("00") ? "01" : "00")));
+            (rc, log) = Run(one, Line(input[..^2] + (input.EndsWith("00") ? "01" : "00")), only);
             Assert.That(rc, Is.EqualTo(1), "a fresh proof that does not verify");
         }
         finally

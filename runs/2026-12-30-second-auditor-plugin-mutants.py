@@ -17,6 +17,7 @@ NM = "pqz-core/nethermind"
 PARAMS, PLUGIN = f"{NM}/Nethermind.Pqz/PqzChainSpecEngineParameters.cs", f"{NM}/Nethermind.Pqz/PqzPlugin.cs"
 PATCH, ADD, ROWS = (f"{NM}/chain/{f}.py" for f in ("patch-chainspec", "add-schedule", "provisional-rows"))
 CORPUS, CEIL = f"{NM}/corpus.py", f"{NM}/pool_ceilings.py"
+CAL, ORDINARY = f"{NM}/Calibrate/Program.cs", "op is not (PqzSchedule.OpPoolMerkleHash or PqzSchedule.OpPoolSelftest);"
 # a mutant of corpus.py writes a file of its own: the shared one stays what the next mutant's tests read
 OWN = f"{NM}/bin/corpus-mutant.jsonl"
 
@@ -29,7 +30,7 @@ def nm(test, corpus=""):
 
 
 GROUPS = "Pool_schedule_missing_an_aud2_row_or_under_another_group_refused"
-WARN, AUD2, DRY = "Provisional_rows_are_named", "Aud2_rows_under", "Calibrate_dry_covers_the_taxed_rows"
+WARN, AUD2, DRY = "Provisional_rows_are_named", "Aud2_rows_under", "Calibrate_dry_covers_every_scheduled_row"
 TASKS = {
     "tools": [
         (
@@ -120,7 +121,19 @@ TASKS = {
         ),
         (
             "ops-18-and-19-out-of-the-calibration",
-            [(f"{NM}/Calibrate/Program.cs", "(>= 0 and <= 7) or 16 or 18 or 19;", "(>= 0 and <= 7) or 16;")],
+            [(CAL, ORDINARY, ORDINARY.replace(");", " or 18 or 19);"))],
+            nm(DRY),
+            f"  Failed {DRY}",
+        ),
+        (
+            "op-7-out-of-the-calibration",
+            [(CAL, ORDINARY, ORDINARY.replace(");", " or 7);"))],
+            nm(DRY),
+            f"  Failed {DRY}",
+        ),
+        (
+            "a-named-op-without-a-row-skipped",
+            [(CAL, "is { Count: > 0 } none)", "is { Count: > 99 } none)")],
             nm(DRY),
             f"  Failed {DRY}",
         ),
