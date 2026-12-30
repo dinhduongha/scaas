@@ -1048,14 +1048,30 @@ as VS-0018 says. Three things are added for a `HASH` token, read from `pqzProofC
    reader of CTR-PQZ-0082's point 5 that cannot do without the proof depends on this store or on the holder (accepted
    by the owner 2026-12-30). A client shows the statement before a signature
    ([PQP-0171](2026-11-30-pqz-anonymity-sdk.md#PQP-0171)).
-   **The default of the software, no duty of an operator** (controller call 2026-12-30; VS-0027's "a full store drops
-   its oldest items" changes for a `HASH` token's items only). Before it drops an item of a `HASH` token for room, the
-   service reads the word of state that would name it (CTR-PQZ-0082 point 3) and notes on the item that it landed and
-   when. Room is made first from items that never landed, the oldest first; a landed item leaves only after the stated
-   time since its landing, or by the operator's own act. When only landed items inside their time are left, a new
-   request for a `HASH` token is refused by name, `PROOF_STORE_FULL`, retryable, before any check and with nothing
-   signed; the items of other tokens follow VS-0027 unchanged. So about 10,000 valid requests that never land,
-   which cost their sender no fee, push no landed proof out. With a stated time of 0 nothing is held.
+   **The default of the software, no duty of an operator** (controller calls 2026-12-30; VS-0027's "a full store drops
+   its oldest items" changes for a `HASH` token's items only). **A full store never stops a token:** the service
+   checks and signs as always, and where it kept nothing its answer says so in a named field, `kept: false` with the
+   reason `PROOF_STORE_FULL` (a reason, never a refusal); `kept: true` otherwise. The client shows that before it
+   submits and keeps its own copy (PQP-0171).
+   - **Landed items.** Before it drops an item of a `HASH` token for room, the service reads the word of state that
+     would name it (CTR-PQZ-0082 point 3) and notes on the item that it landed and when. A landed item leaves only
+     after the stated time since its landing, or by the operator's own act; it is never dropped for an unlanded one.
+   - **Unlanded items** stand in a bounded share of the bound (`keep_proofs_unlanded_share`, default one eighth). One
+     is held while its verdict is still valid and is the first to leave after; inside the share, when all are still
+     valid, a new one is not kept (`kept: false`) and none is pushed out. So a flood of valid requests that never
+     land, which cost their sender no fee, pushes out neither a landed proof nor an honest item between its verdict
+     and its landing.
+   - **A share per token** (`keep_proofs_token_share`, default one quarter of the bound): one token's landings, cheap
+     ones bought on purpose included, fill only that token's share; then that token's new items are not kept, and
+     every token is still signed for.
+   - **The second hand-over.** After the landing the client asks whether the item is kept (the route of point 3) and,
+     if it is not, hands the call's named arguments and the proof over again. The service takes it with no
+     authentication and no proof check, because the hash stands in the state: it reads the record's word at a final
+     block and keeps the item only when `keccak256(proof)` is that word, inside the token's share, rate limited as
+     the other routes. A handed proof that is valid for the statement but has another hash than state's is not taken
+     here (the reader keeps it itself, CTR-PQZ-0082 point 3).
+   - **Before full:** a metric of the bytes used per token and for unlanded items against their shares, and the
+     sizing rule, in [ops](../../node/ops.md#pqz-verifier). With a stated time of 0 nothing is held.
 3. **A kept proof of a `HASH` token is served by the hash state holds.** Every landing on such a token leaves
    `proofHash` in a word of state, so VS-0027's table row "by no route" does not hold for it: a route as the link's
    answers the one key of VS-0027's table, `(token, the state key of the record that names the hash, proofHash)`, as the
@@ -1070,10 +1086,12 @@ A proof is a public object and travels in clear as before; that "everything a re
 (the Change of 2026-12-01 that withdrew request encryption) no longer holds for the proof of a `HASH` token, and
 nothing follows from it: the proof opens no ciphertext and no key ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
 Tests: a `HASH` request with `keep_proofs` on whose store write fails gets no `ok` record; the descriptor's two
-fields present and signed; the route answers a kept item by its key and none for an unknown hash; the flood: a
-store filled with unlanded items of a `HASH` token while one landed item is inside its time, then that item still
-served, and with only landed items left a new `HASH` request `PROOF_STORE_FULL` (control: after the stated time the
-landed item leaves and the request is taken); a
+fields present and signed; the route answers a kept item by its key and none for an unknown hash; the full store still signs: with
+no room left a `HASH` request gets its verdict with `kept: false` and `PROOF_STORE_FULL` (control: with room, `kept:
+true`); the flood between verdict and landing: an honest unlanded item with a valid verdict is still served after the
+unlanded share was filled, and a landed item inside its time after any flood; one token's landings fill its share and
+another token's item is still kept; the second hand-over: an item that was not kept is taken after its landing when
+its hash is state's, and refused when the hash is not (control) or nothing landed; a
 `PROOF` token's request, record and kept item unchanged byte for byte.
 
 ## 10. Outside this spec

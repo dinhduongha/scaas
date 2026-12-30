@@ -794,7 +794,7 @@ All ciphertext bytes an account needs are in contract state; logs and calldata a
 | `accHash` | bytes32 | rollover | `keccak256` of the materialised `acc`'s packed stream (`CTP` bytes); the check of the optional calldata hint (that stream), meaningful only while `flags & 1` |
 | `sendCounter` | uint64 | debit (+1) | in the statement; replay protection; [CTR-PQZ-0019](#CTR-PQZ-0019) |
 | `lastDebit` | uint64 (account inner slot 2; `accHash` 3, pending 4, `accWords` 5) | debit | the `sendCounter` of the account's last debit (3h, [CTR-PQZ-0033](#CTR-PQZ-0033)) |
-| `debitRec[ua][k]` | `PqzStorage` slot 19, `w0`, and `w1` at +1 when wide | debit | one record per debit `k`: `w0 = prevBlob(160) ‖ p(64) ‖ Δp(16) ‖ proofStore(8) ‖ flags(8)` (RECORD = 1, WIDE = 2), `w1 = shieldIn(64) ‖ keyVersion(64) ‖ prevCounter(64) ‖ 0` only when wide (a `shieldIn`, a key version other than 0, or a predecessor other than `k − 1`) ([CTR-PQZ-0033](#CTR-PQZ-0033)) |
+| `debitRec[ua][k]` | `PqzStorage` slot 19, `w0`, and `w1` at +1 when wide | debit | one record per debit `k`: `w0 = prevBlob(160) ‖ p(64) ‖ Δp(16) ‖ proofStore(8) ‖ flags(8)` (RECORD = 1, WIDE = 2; the `proofStore(8)` field is the place of that debit's proof, 0 the call, 1 the log and, SPECIFIED, 2 off the chain with its hash in a third word at +2, [CTR-PQZ-0082](#CTR-PQZ-0082)), `w1 = shieldIn(64) ‖ keyVersion(64) ‖ prevCounter(64) ‖ 0` only when wide (a `shieldIn`, a key version other than 0, or a predecessor other than `k − 1`) ([CTR-PQZ-0033](#CTR-PQZ-0033)) |
 | `proofStore` | uint8, slot 0 byte 23 (beside `pqzVerifyMode` at 22) | `init`, `setProofStore` | NONE (0) or LOG (1) ([CTR-PQZ-0035](#CTR-PQZ-0035)); with `pqzProofCarry` `HASH` only NONE ([CTR-PQZ-0082](#CTR-PQZ-0082), SPECIFIED) |
 | `entryPtr[entryRef]`, `memos[entryRef]` | address, bytes | transfer | the **op blob** of the transfer (both storage modes) and, on commit-reveal, the sender memo ([CTR-PQZ-0023](#CTR-PQZ-0023)) |
 
@@ -1720,7 +1720,8 @@ moved), `pq_kat.json`'s `ownTag` and `memoHash` rows.
 <a id="CTR-PQZ-0035"></a>**CTR-PQZ-0035** — **`proofStore`: NONE or LOG** (owner 2026-11-07). `ConfidentialConfig.proofStore` (after
 `pqzVerifierFixed`): 0 NONE, 1 LOG, 2 and above `ProofStoreInvalid(uint8)`; LOG on a token whose `pqzProofCarry` is `HASH` `ProofStoreNeedsProof()`, at `init` and at the setter
 ([CTR-PQZ-0082](#CTR-PQZ-0082), SPECIFIED); stored at slot 0 byte 23. The record keeps the mode
-its debit ran under. Under LOG every debit (op 1, op 7, burn, refresh, unwrap; PQZL and PQZH; `PRECOMPILE` and `OFFCHAIN`) emits
+its debit ran under: its field says where that debit's proof is, and takes a third value, 2, for a debit of a `HASH` token,
+which the token's setting never takes (CTR-PQZ-0082 point 3, SPECIFIED). Under LOG every debit (op 1, op 7, burn, refresh, unwrap; PQZL and PQZH; `PRECOMPILE` and `OFFCHAIN`) emits
 one `PqzDebitProof` (the verified header and the calldata proof). A non-PQZ kind refuses a set value (`ConfigFieldForOtherKind(4)`;
 on the Zether kinds a one-condition check, +37 B of `ZetherLib`, the Zether statement, vectors and gas pins unchanged). The
 issuer changes it by `setProofStore(uint8 next, bytes32 chainUid_)` under governance bit 24 `PQZ_PROOF` (the holder's chain word: BUILT, build 3zb + 3zc; the router's `UASetProofStore` signs `bytes32 chainUid`)
@@ -2968,7 +2969,7 @@ landing writes, which a built view returns from a key the party already holds:
 
 | Landing | The word | The view |
 |---|---|---|
-| a debit of an account: every entry that writes a debit record, the taxed payment and a hidden deposit's step 1 included | a third word of `debitRec[ua][k]`, at +2. `w0` is full and `w1`'s low 64 bits stay 0, so neither holds it; `w0`'s `proofStore(8)` field is 2 for a debit of a `HASH` token and says that the word is there | `pqzDebitRecord(ua, counter)` |
+| a debit of an account: every entry that writes a debit record, the taxed payment and a hidden deposit's step 1 included | a third word of `debitRec[ua][k]`, at +2. `w0` is full and `w1`'s low 64 bits stay 0, so neither holds it; `w0`'s `proofStore(8)` field is 2 for a debit of a `HASH` token and says that the word is there. That field of a record is the place of the debit's proof: 0 the call, 1 the log, 2 off the chain with its hash in the record. It is not the token's `proofStore` setting, which stays 0 or 1; no new flag bit is spent | `pqzDebitRecord(ua, counter)` |
 | a pool withdraw, public or hidden, a ragequit, a step A, the pool's taxed payment | a field appended to the nullifier's `Spend` record | `poolNullifier(nf)` |
 | a step B | a field appended to the nullifier's `StepA` record | `poolStepA(nf)` |
 | a hidden deposit's step 2 | a field appended to the `Deposit` record | `poolDeposit(n)` |
@@ -3040,7 +3041,7 @@ console's review of a creation, and in the review before signing where it applie
   auditor cannot read a pool link once its proof is lost; a check is lost, no money. The
   auditor's client keeps the proof of a link when it reads it in time.
 
-The sentence shown: on a `HASH` token an `msig` holder's own part whose tag fails, and the second auditor's reading on an own-key token without the opening, depend on a copy of the proof that the holder, the payer or the verifier kept, since the chain has none.
+The sentence shown, one for the three: on a `HASH` token the chain holds no proof, so three readers depend on a copy that the holder, the payer, a cosigner, the auditor or the verifier kept: an `msig` account whose own part has a wrong tag and of whose debit no copy is left cannot spend that key version again; the token's auditor cannot read a pool link whose proof is lost; a second auditor on an own-key token without the opening concludes nothing without the proof.
 
 **6. The layers.**
 

@@ -27,7 +27,7 @@ signing where it applies.
 - The auditor's reading of a pool link, on every `HASH` token with a pool: **accepted by the owner (2026-12-30; owner: yes)**: the
   token's auditor cannot read a pool link once its proof is lost. A check
   is lost, no money.
-**Further controller calls** (2026-12-30, owner: no): by default the verifier software drops kept items that never
-landed first and a landed `HASH` item only after the stated time or by the operator's act, refusing a new `HASH` request
-by name when no room is left (VS-0081); a `PROOF` token of the `OFFCHAIN` mode refuses an empty proof by name; a `HASH`
+**Further controller calls** (2026-12-30, owner: no): the verifier software's default at a full store: it still checks and signs and says in its answer that
+it kept nothing, never refuses a token for room, drops no landed `HASH` item inside its stated time for an unlanded one,
+and takes a proof handed over again after the landing (VS-0081); a `PROOF` token of the `OFFCHAIN` mode refuses an empty proof by name; a `HASH`
 job of the node carries its own verdict.

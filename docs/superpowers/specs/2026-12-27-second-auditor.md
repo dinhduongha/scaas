@@ -1779,7 +1779,9 @@ payer before it proves, as SAU-0040 has it, and on such a token says that the ch
 Accepted by the owner (2026-12-30): `HASH` is not refused on such a token; the exposure is stated at the token's
 creation and in the review before signing (CTR-PQZ-0082 point 5, PQP-0171). Zether is
 not concerned. Tests: each entry with C on a `HASH` token lands with an empty `proof` (control: a `PROOF` token);
-C's reader refuses `ProofUnavailable` when no copy is found and reads when the kept item's hash equals state's.
+C's reader refuses `ProofUnavailable` when no copy is found, reads with a proof that verifies against the rebuilt
+statement, also one whose hash is not state's, and refuses a proof that does not verify under state's hash (PQP-0171
+point 7).
 
 <a id="SAU-0071"></a>**SAU-0071 — The payment request, the app cores, the CLI and bindings, the clients (L3 to
 L7).** SPECIFIED; built after the SDK option, each in its layer's order.

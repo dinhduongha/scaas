@@ -602,7 +602,7 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
   from a key the party holds; a `PROOF` token writes no new word (gas pin unmoved, or old → new if it moves).
 - [ ] **Size:** the faces before and after through the size gate, old → new in the commit; a move to the linked
   library first if a face grows over its line.
-- [ ] **Mutants** through `scripts/mutant_guard.py`: the emptiness check removed; the hash taken from the bytes on a
+- [ ] **Mutants** through `scripts/mutant_guard.py`: the emptiness check removed; `PqzProofMissing` removed; the hash taken from the bytes on a
   `HASH` token; the `LOG` refusal removed at `init` and at the setter; the state write dropped.
 - [ ] **P8 to P12** carry the same four tests per entry with C (SAU-0076), and P11, P11t the byte count of each pool
   payout's transaction on a `HASH` token, logged in the run's summary beside 131,072 B: a figure, no assertion on a
@@ -611,10 +611,12 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
   operators' note.
 - [ ] **P13** (L3): the setting as a named input from the token's first storage word; the review's sentence on a `HASH` token, the holder's kept proof of its last debit per account;
   no signed byte changes (the vectors show it).
-- [ ] **P14** (L4): PQP-0171's seven points with its tests, the two accepted exposures in the creation's review and
+- [ ] **P14** (L4): PQP-0171's eight points with its tests (the repair proposed and signed once, its two named
+  states, the read-back at a final block; `kept` shown; the second hand-over), the sentence of the three accepted exposures in the creation's review and
   in the signing review where they apply; **C2:** the console's review of a creation shows them.
 - [ ] **N1:** the job's `proof_hash` and the two refusals (job-api, "A `HASH` token's job"); a note for operators.
-- [ ] **V1:** VS-0081's three points with its tests.
+- [ ] **V1:** VS-0081's three points with its tests: the full store still signs, the flood between verdict and
+  landing, the shares, the second hand-over; the metric and the sizing rule in the node's ops page.
 - [ ] **X1:** the vectors' `HASH` rows, generated, read by every client; **X2:** the wizard's field and sentence, the
   catalogue's column, a `HASH` gas row beside every `OFFCHAIN` row (measured only on the owner's word).
 - [ ] **C1, C2:** the setting shown and the review's sentence passed through; no rule of their own.
