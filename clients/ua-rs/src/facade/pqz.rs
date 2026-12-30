@@ -400,7 +400,7 @@ pub const COMMANDS: &[&str] = &[
 /// - `accWords`: with `flags & 1` the `ACC_WORDS` slots from `acct + 5` as stored (`not()` of the packed stream), else none;
 /// - `sendCounterWord`: `sendCounter[ua]` (slot 12, `keccak256(ua ‖ root + 12)`), the UA's, advanced by a debit of any version;
 /// - path (B): `lastRecord` and a credit's `record`, `debitRec[ua][k]` (slot 19, `keccak256(k ‖ keccak256(ua ‖ root + 19))`, `w0`
-///   then `w1` at `+ 1`); `confidentialFee` (slot 5), a NONE header's fee;
+///   then `w1` at `+ 1`; the proof's hash at `+ 2` is not read here, CTR-PQZ-0083); `confidentialFee` (slot 5), a NONE header's fee;
 /// - `blobs`: `{address, code}` by `eth_getCode` of every SSTORE2 pointer used: the `acc` reference's (without `flags & 1`),
 ///   each pending credit's, the entry's (`entryPtr`) and the key's;
 /// - `keyRecord`: the registry's `pqzKey[ua][v]` word (`UAStore.Layout` slot 2, per version: `keccak256(v ‖ keccak256(ua ‖ 2))`,

@@ -5543,7 +5543,7 @@ mod pqz3f {
         function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external;
         // group 3h (T58, T63): the debit record's view
         struct DebitRecordView { address prevBlob; uint64 p; uint16 deltaP; uint8 proofStore; uint64 shieldIn; uint64 keyVersion;
-            uint64 prevCounter; bool hasPrev; }
+            uint64 prevCounter; bool hasPrev; bytes32 proofHash; }
         function pqzDebitRecord(bytes32 ua, uint64 counter) external view returns (DebitRecordView memory);
     }
 }
@@ -7241,7 +7241,7 @@ async fn pqz_debit_with_own_tag_on_anvil() {
             .unwrap_or_default()
     };
     let tag = B256::repeat_byte(0x7a);
-    let (j, _, _) = st.transfer_job_tagged(1, 0, tag).await;
+    let (j, _, proof) = st.transfer_job_tagged(1, 0, tag).await;
     assert_eq!(
         j["op"]["args"]["args"]["ownTag"],
         json!(format!("{tag:#x}")),
@@ -7299,6 +7299,7 @@ async fn pqz_debit_with_own_tag_on_anvil() {
         (0, false, 0, 0),
         "a narrow first record under NONE"
     );
+    assert_eq!(rec.proofHash, keccak256(&proof), "CTR-PQZ-0083");
     let head = pr.get_block_number().await.unwrap();
     let logs = pr
         .get_logs(
