@@ -162,6 +162,73 @@ fn feature_tree() {
     assert!(bad.iter().any(|l| l.contains("\"raw-native\"")), "{bad:?}");
 }
 
+/// The `.rs` files at or under `p` whose text names a log subscriber.
+fn subscribers(p: &Path, found: &mut Vec<PathBuf>) {
+    if p.is_dir() {
+        for e in std::fs::read_dir(p).unwrap() {
+            subscribers(&e.unwrap().path(), found);
+        }
+    } else if p.extension().is_some_and(|x| x == "rs") {
+        let t = std::fs::read_to_string(p).unwrap();
+        if t.contains("tracing_subscriber") || t.contains("set_global_default") {
+            found.push(p.into());
+        }
+    }
+}
+
+/// RUSTSEC-2025-0055's reason in deny.toml: neither the TUI nor an in-repo crate of its widest build installs a log
+/// subscriber, so tracing-subscriber 0.2.25 (in the graph through ark-relations) formats nothing for the terminal.
+#[test]
+fn no_log_subscriber() {
+    let t = tree(
+        &Path::new(DIR).join("Cargo.toml"),
+        &[
+            "pqvault",
+            "pqchat",
+            "admin",
+            "dev-chain-profiles",
+            "test-hooks",
+        ],
+    );
+    // an in-repo crate's line carries its path: `scaas-sdk v0.1.0 (/…/clients/scaas-sdk)`
+    let mut crates: Vec<(&str, &Path)> = t
+        .lines()
+        .filter_map(|l| {
+            let path = l[l.find(" (/")? + 2..].split(')').next()?;
+            Some((l.split_whitespace().next()?, Path::new(path)))
+        })
+        .collect();
+    crates.sort();
+    crates.dedup();
+    for name in [
+        "scaas-tui",
+        "scaas-sdk",
+        "scaas-rpc",
+        "scaas-ua",
+        "zether-pool",
+        "pqvault-core",
+        "pqchat-core",
+        "scaas-matrix",
+    ] {
+        assert!(
+            crates.iter().any(|(n, _)| *n == name),
+            "{name} is not in the tree"
+        );
+    }
+    let mut found = Vec::new();
+    for (_, dir) in &crates {
+        assert!(dir.join("src").is_dir(), "{dir:?}");
+        subscribers(&dir.join("src"), &mut found);
+        if dir.join("build.rs").exists() {
+            subscribers(&dir.join("build.rs"), &mut found);
+        }
+    }
+    assert_eq!(found, Vec::<PathBuf>::new());
+    // the control: this file names both
+    subscribers(&Path::new(DIR).join("tests/feature_tree.rs"), &mut found);
+    assert_eq!(found.len(), 1);
+}
+
 /// This crate's manifest with `extra` added to the SDK's features, every path absolute, in `dir` (with the lockfile).
 fn scratch_manifest(dir: &Path, extra: &str) -> PathBuf {
     let abs = |p: &str| Path::new(DIR).join(p).to_string_lossy().into_owned();

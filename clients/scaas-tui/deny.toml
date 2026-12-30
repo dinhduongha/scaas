@@ -27,16 +27,21 @@ ignore = [
   # user's device, so an attacker needs precise per-signature timing of it; no crate outside ua-rs calls FROST yet. Dated
   # accept: remove when ZF publishes a frost-secp256k1 release on k256 >= 0.14 and ua-rs moves to it (deps-weekly.yml
   # reports a new release); review by 2027-02-28.
-  # scaas-sdk T1: `pin-utils` 0.1.1 (unmaintained, archived 2026-10-01; no advisory against its code) reaches the graph only on
-  # wasm32, through `wasmtimer` 0.4.3 of alloy 1.6 (scaas-rpc's `evm`). Remove when alloy's timer drops it.
-  { id = "RUSTSEC-2026-0441", reason = "wasm32 only, via wasmtimer 0.4.3 of alloy 1.6 (scaas-rpc evm); unmaintained, no vulnerability" },
-  # node-deps review 2026-11-28: crypto-bigint 0.5.5 also reaches the graph through alloy 1.6 (scaas-rpc's `evm`:
-  # alloy-signer / alloy-primitives -> k256 0.13.4); every alloy release still requires k256 ^0.13
-  # (checked on crates.io 2026-11-28: alloy 2.6.1 of 2026-11-16, alloy-primitives 1.7.3), so alloy 2 is no exit.
-  { id = "RUSTSEC-2026-0387", reason = "via ZF frost-secp256k1 =3.0.0 (feature signers: the FROST key share and nonces, signed locally; owner 2026-11-28) and alloy 1.6 (k256 0.13.4); exit a frost-secp256k1 release on k256 >= 0.14 and alloy on k256 >= 0.14; review by 2027-02-28" },
-  # dev 0db2bc1e0 (2026-11-30): curve25519-dalek 4.1.3 (ua-rs, the SDK) and 5.0.0 (feature `pqchat`: matrix-sdk 0.20.0's
-  # vodozemac), the same reasons as clients/scaas-sdk/deny.toml and clients/scaas-matrix/deny.toml
-  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 (ed25519-dalek 2 / x25519-dalek 2 require ^4; the fix is 5.1.0 only, 2026-11-29): 4.x selects the AVX-512 backend only on a nightly compiler, every build here is stable (rust-toolchain.toml); 5.0.0 (feature pqchat, scaas-matrix): the AVX-512 backend needs --cfg curve25519_dalek_backend or target_feature avx512ifma/avx512vl, set nowhere here; review by 2026-12-13" },
+  # node-deps review 2026-11-28: crypto-bigint 0.5.5 also reaches the graph through alloy 2.8 (scaas-rpc's `evm`:
+  # alloy-signer 2.8.0 / alloy-primitives 1.7.3 -> k256 0.13.4); every alloy release still requires k256 ^0.13 (checked on
+  # crates.io 2026-12-28, clients/scaas-sdk/deny.toml).
+  { id = "RUSTSEC-2026-0387", reason = "via ZF frost-secp256k1 =3.0.0 (feature signers: the FROST key share and nonces, signed locally; owner 2026-11-28) and alloy 2.8.0 (k256 0.13.4); exit a frost-secp256k1 release on k256 >= 0.14 and alloy on k256 >= 0.14; review by 2027-02-28" },
+  # curve25519-dalek 4.1.3 only (scaas-ua, pqz-ffi, zether-prover, ed25519-dalek 2); matrix-sdk 0.20.1's (feature `pqchat`) is
+  # 5.1.0, which has the fix. Checked 2026-12-30: 4.1.3 compiles its AVX-512 backend under cfg(nightly) alone, which its build.rs
+  # sets for a nightly rustc; rust-toolchain.toml and every workflow pin 1.100.1 (ci.yml's manual input `rust_toolchain` builds
+  # nothing that ships); no build script, .cargo/config.toml or RUSTFLAGS here sets --cfg nightly or --cfg curve25519_dalek_backend;
+  # RUSTC_BOOTSTRAP (the ASan smoke of clients/ua-c, test only) leaves the channel build.rs reads at stable.
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 (ed25519-dalek 2 / x25519-dalek 2 require ^4; the fix is 5.1.0): 4.x compiles the AVX-512 backend only on a nightly compiler, every build here is stable (checked 2026-12-30); remove when off 4.x; review by 2027-01-15" },
+  # controller call 2026-12-30: the SDK's two rows for the Zether pool crate (clients/scaas-sdk/deny.toml), no wider. They reach the
+  # graph through arkworks 0.5, held by Jellyfish (scaas-ua's feature `zether`; ARCH-POS-0030 `ark-*`).
+  { id = "RUSTSEC-2024-0388", reason = "derivative: proc macro of ark-crypto-primitives 0.5 and jf-pcs, build-time only; exit a Jellyfish release on arkworks 0.6 (ARCH-POS-0030 `ark-*`); review by 2027-02-28" },
+  # its own reason: the defect prints escape sequences of logged text to a terminal, which this program owns
+  { id = "RUSTSEC-2025-0055", reason = "tracing-subscriber 0.2.25 via ark-relations 0.5.1 alone, which only defines a Layer; the TUI and its in-repo crates install no subscriber, so nothing it formats reaches the terminal (held by tests/feature_tree.rs no_log_subscriber); exit a Jellyfish release on arkworks 0.6 (ARCH-POS-0030 `ark-*`); review by 2027-02-28" },
   # feature `pqchat` (plan T14 part B1): scaas-matrix's matrix-sdk 0.20.0 stack (clients/scaas-matrix/deny.toml, same reason)
   { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no vulnerability; via oauth2 5.0.0 of matrix-sdk 0.20.0 (feature pqchat, scaas-matrix)" },
 ]
@@ -143,3 +148,10 @@ skip = [
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# controller call 2026-12-30: exactly the pinned git sources of clients/scaas-sdk/deny.toml, no other (Jellyfish is published from git
+# only; its crates pull two git crates; scaas-ua's feature `zether`, the pool crate).
+allow-git = [
+  "https://github.com/EspressoSystems/jellyfish",
+  "https://github.com/espressosystems/espresso-systems-common",
+  "https://github.com/arkworks-rs/spongefish.git",
+]

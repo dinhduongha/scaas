@@ -39,6 +39,9 @@ MUTANTS = [
      T + "--test config config_refuses"),
     ("feature-bit check skipped", [("clients/scaas-tui/src/lib.rs", "if mask & bit != 0 {", "if mask & bit != 0 && false {")],
      T + "--test term start_refuses_feature_bits"),
+    ("an in-repo crate names a log subscriber", [("clients/pqchat-core/src/drops.rs", "pub enum DropReason {\n",
+                                                  "// tracing_subscriber::fmt::init();\npub enum DropReason {\n")],
+     T + "--test feature_tree no_log_subscriber"),
 ]
 
 if __name__ == "__main__":
