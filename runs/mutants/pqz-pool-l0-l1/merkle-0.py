@@ -47,20 +47,20 @@ MUTANTS = [
         [
             (
                 SPEC,
-                "    public static bool IsPoolOp(int op) => op is 8 or 9 or 10 or 11 or 12 or 14;",
-                "    public static bool IsPoolOp(int op) => op is >= 8 and <= 14 and not OpPoolSelftest;",
+                "op switch { >= 8 and <= 12 or 14 => 0,",
+                "op switch { >= 8 and <= 14 => 0,",
             )
         ],
-        run_tests("Pool_proof_rows_are_exactly_8_to_12_and_14"),
-        "Pool_proof_rows_are_exactly_8_to_12_and_14",
+        run_tests("Pool_proof_rows_are_exactly_8_to_12_14_17_and_20_to_22"),
+        "Pool_proof_rows_are_exactly_8_to_12_14_17_and_20_to_22",
     ),
     # pool_op15.c sends byte 13
     ("sel-fuzz-byte-13", [(FZT, "#define POOL_OP 15", "#define POOL_OP 13")], FUZZ, "pool_op15_seed_digest: FAILED"),
     # Calibrate's pool selection left at 14
     (
         "sel-cal-14",
-        [(CAL, "ops.Any(o => o is (>= 8 and <= 12) or 14 or 15)", "ops.Any(o => o is >= 8 and <= 14)")],
-        run_tests("Calibrate_singleton_15_runs_pool_dry"),
-        "Calibrate_singleton_15_runs_pool_dry",
+        [(CAL, "ops.Any(o => PqzSchedule.IsPoolOp(o) || o == 15)", "ops.Any(o => PqzSchedule.IsPoolOp(o) || o == 13)")],
+        run_tests("MerkleHash_selector_incomplete_writes_nothing"),
+        "MerkleHash_selector_incomplete_writes_nothing",
     ),
 ]

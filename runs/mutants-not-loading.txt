@@ -241,27 +241,6 @@ runs/2026-12-02-chain-uid-derived-t7a-mutants.py | t7a | Soroban compared withou
 runs/2026-12-02-chain-uid-derived-t7a-mutants.py | t7a | a profile without its params accepted | finished round, moved before 2026-12-27
 runs/2026-12-02-chain-uid-derived-t7a-mutants.py | t7a | chain id 1 instead of 0 | finished round, moved before 2026-12-27
 runs/2026-12-02-core-l0-zether-mutants.py | zether | M11: the nonce input without G, K, B, M (the 205-byte prefix before them) | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 20 | v-notes-label-depositno | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 20 | v-proofs-ctx-zero | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 26a | ct-pool-branch-on-beta | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | 8 | cs-sbox-square | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | circuit_cache | circuit-cache-key-ignores-l | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | circuit_cache | circuit-cache-no-salt | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | final | fr-c2-no-assoc-leaf | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-0 | sel-cal-14 | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-0 | sel-pool-op-13 | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-11a | pc-copy-over-engine | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-13 | t13-installed-fndsa-off-table | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-13 | t13-installed-swap | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-6 | lk-notes-packed | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | as-rise-written | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | ks-alloc-mldsa-only | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | ks-keep-skipped | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-9b | ks-mldsa87-exempt | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | merkle-fndsa-rev10 | cs-log-only | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | rv1 | rv1-builder-rows-kept | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | rv15 | rv15-js-backend-back | finished round, moved before 2026-12-27
-runs/2026-12-02-pqz-pool-l0-l1-mutants.py | rvb | rv10-fixture-wrong-chain | finished round, moved before 2026-12-27
 runs/2026-12-03-chain-uid-derived-t7b-mutants.py | t7b | T2-1: the CometBFT list's head-below arm (Ok(false)) removed | finished round, moved before 2026-12-27
 runs/2026-12-04-public-wraps-mutants.py | A3 | M25-reserve-not-latest | finished round, moved before 2026-12-27
 runs/2026-12-04-public-wraps-mutants.py | A7 | PW-A7-M35-expiry-not-checked | finished round, moved before 2026-12-27

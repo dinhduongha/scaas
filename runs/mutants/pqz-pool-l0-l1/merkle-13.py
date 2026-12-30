@@ -5,6 +5,8 @@ non-minimum pool prices of the real run exchanged; a Falcon key off the table), 
 passes of runs/2026-12-13-t13-pool.py and check-provisional-ids.py's pool ids. Run after the task's commit, with the
 design set's artifacts. runs/2026-12-02-pqz-pool-l0-l1-mutants.py loads this directory."""
 
+from pathlib import Path
+
 from _common import run_tests
 
 ENGINE = "pqz-core/nethermind/chain/engine-pqz.json"
@@ -23,18 +25,23 @@ OP8 = (
     '          "gas": {}'
 )
 
+# the schedule the test reads (1); schedule 2, the fndsa-multi plan's, repeats its rows and its Falcon keys
+FN1, FN2 = '"fndsa1024Gas": 21904\n    }', '"fndsa1024Gas": 21904,\n      "fndsaMulti"'
+_t = (Path(__file__).parents[3] / ENGINE).read_text()
+S1 = _t[_t.index(OP8.format(6981000, 6421000)) : _t.index(FN1) + len(FN1)]
+
 MUTANTS = [
     # Step 3's control: op 8's two pool prices (6,981,000 and 6,421,000, neither the smallest) exchanged
     (
         "t13-installed-swap",
-        [(ENGINE, OP8.format(6981000, 6421000), OP8.format(6421000, 6981000))],
+        [(ENGINE, S1, S1.replace(OP8.format(6981000, 6421000), OP8.format(6421000, 6981000)))],
         T_INSTALLED,
-        "the pool proof rows: the saved run's",
+        "the pool proof rows: the two saved runs'",
     ),
-    # a Falcon key one gas off the price table
+    # a Falcon key one gas off the price table, in both schedules (in the first alone it is a raised price, refused before)
     (
         "t13-installed-fndsa-off-table",
-        [(ENGINE, '"fndsa1024Gas": 21904', '"fndsa1024Gas": 21903')],
+        [(ENGINE, x, x.replace("21904", "21903")) for x in (FN1, FN2)],
         T_INSTALLED,
         "fndsa1024Gas: 21903 != the table's 21904",
     ),

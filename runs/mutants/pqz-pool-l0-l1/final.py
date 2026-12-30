@@ -156,7 +156,7 @@ MUTANTS = [
     # C-2: the association leaf's hash missing from step 2
     (
         "fr-c2-no-assoc-leaf",
-        [(PC, "(LABEL, ASSOC_LEAF)", "(LABEL,)")],
+        [(PC, "(LABEL, LABEL, ASSOC_LEAF)", "(LABEL, LABEL)")],
         ceilings("test_solidity_hashes_in_execution"),
         "assoc-step-2",
     ),
