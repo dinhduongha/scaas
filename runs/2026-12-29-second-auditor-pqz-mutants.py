@@ -287,7 +287,13 @@ TASKS["P1"] += [
     ),
     (
         "the-arena-bound-under-the-need",
-        [("pqz-core/pqzl/src/pqz_rel.c", "b = 7600 * m1 * m1", "b = 5600 * m1 * m1")],
+        [("pqz-core/pqzl/src/pqz_rel.c", "b = 7750 * m1 * m1", "b = 5600 * m1 * m1")],
+        pl(FORMS, "c"),
+        "of the arena, computed",
+    ),
+    (
+        "the-arena-bound-without-its-5-percent",
+        [("pqz-core/pqzl/src/pqz_rel.c", "return b + b / 20;", "return b;")],
         pl(FORMS, "c"),
         "of the arena, computed",
     ),
