@@ -41,7 +41,7 @@ def rows(path):
 
 
 NAME = re.compile(r"2026-11-17-scaas-tui-(.+)-mutants\.py$")
-TASKS = {NAME.search(p.name)[1]: rows(p) for p in sorted((ROOT / "clients/scaas-tui/runs").glob("*-mutants.py"))}
+LISTS = {NAME.search(p.name)[1]: rows(p) for p in sorted((ROOT / "clients/scaas-tui/runs").glob("*-mutants.py"))}
 
 LOCAL_ONLY = {"b3a"}
 
@@ -55,11 +55,13 @@ HELD = {
 def held(row):
     return next((why for test, why in HELD.items() if f" {test} " in f" {row[2]} "), None)
 
+
+# what the sweep plans (`--plan`) and what a run judges: the same rows
+TASKS = {t: [m for m in ms if not held(m)] for t, ms in LISTS.items()}
+
 if __name__ == "__main__":
     task = os.environ.get("TUI_TASK", "all")
+    for m in [m for t, ms in LISTS.items() if task in ("all", t) for m in ms if held(m)]:
+        print(f"not judged: {m[0]}: {held(m)}")
     rows_of = [m for ms in TASKS.values() for m in ms] if task == "all" else TASKS[task]
-    for m in rows_of:
-        if held(m):
-            print(f"not judged: {m[0]}: {held(m)}")
-    rows_of = [m for m in rows_of if not held(m)]
     L.main(task, rows_of, prefix="2026-12-30-scaas-tui", local_only=LOCAL_ONLY)
