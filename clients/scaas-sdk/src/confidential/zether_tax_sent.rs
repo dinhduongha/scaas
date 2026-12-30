@@ -23,7 +23,7 @@ use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use zether_prover::aud2_state::{second, Form};
+use zether_prover::aud2_state::{second, Form, Second};
 use zether_prover::schnorr::entry_ref;
 use zether_prover::state::{device_bits, SentReference, TaxedSent};
 use zether_prover::tax_build::ENVELOPE_LEN;
@@ -71,6 +71,9 @@ pub struct ZetherTaxSentPayment {
     /// what the envelopes to the payee and to the tax account hold
     pub payee_reference: TaxSentReference,
     pub tax_reference: TaxSentReference,
+    /// the UA of the payment's second auditor, which reads the net; `None`: none
+    #[serde(default)]
+    pub second_auditor: Option<String>,
 }
 
 /// The taxed payments between `from` and `next`, a payment from the pool not among them.
@@ -79,8 +82,7 @@ pub struct ZetherTaxSentPayment {
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxSent {
     pub payments: Vec<ZetherTaxSentPayment>,
-    /// counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
-    /// this list does not read yet: named, never a value
+    /// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
     pub refused: Vec<u64>,
     /// what the next call takes as `from`
     pub next: u64,
@@ -117,7 +119,7 @@ struct Raw {
     last: u64,
     next: u64,
     sent: Vec<Sent>,
-    /// taxed payments with a second auditor, and entries whose second-auditor words are none a payment writes
+    /// entries whose second-auditor words are none a payment writes
     unread: Vec<u64>,
     number: u64,
     hash: W,
@@ -131,6 +133,8 @@ pub(super) struct EntryWords {
     blob: Option<Vec<u8>>,
     memo: Words,
     second: SecondWords,
+    /// a taxed payment's record where it has a second auditor
+    apart: Apart,
     /// the entry's auditor: its epoch, check and shared bit, its UA, and the key they name
     auditor: (W, W, Words),
 }
@@ -150,6 +154,9 @@ impl EntryWords {
             set(v, k, x)?;
         }
         set_second(v, &self.second)?;
+        if let Apart::Tax(_) = &self.apart {
+            self.apart.set(v)?;
+        }
         // an inline entry has neither
         if let Some(c) = &self.blob {
             set(v, "blob", code_of(&self.ptr, c))?;
@@ -166,9 +173,78 @@ const SECOND: [(&str, &str); 2] = [
     ("entrySecondAuditorMeta", "entrySecondAuditorMeta[V]"),
 ];
 
-/// SAU-0038: the words every reader of the entry `key` takes, 0 at one without a second auditor. One with a second auditor is not
-/// read by this SDK yet: its record is in slots of its own, which no read here asks for, so `ua-rs` refuses the request. A reader that
-/// passes over an entry by its built record alone asks for them first: a taxed payment's class is in that record of its own too.
+/// What a payment with a second auditor keeps in a mapping of its own beside its entry (SAU-0034, SAU-0038).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Apart {
+    /// no second auditor, or a payout of the pool
+    None,
+    /// the tax record of a taxed payment, whose own record has its payer alone
+    Tax([Words2; 2]),
+    /// the word of a transfer's reference
+    PayId(Words2),
+}
+
+impl Apart {
+    pub(super) fn set(&self, v: &mut Value) -> Result<(), SdkError> {
+        match self {
+            Apart::None => Ok(()),
+            Apart::Tax(w) => set(v, "secondTaxWords", slots(w)),
+            Apart::PayId(w) => set(v, "payIdWords", slots(&[*w])),
+        }
+    }
+
+    /// The word of the class, the flags and the envelopes' pointer, of the same fields in both records: `record` without a tax
+    /// record apart.
+    pub(super) fn terms<'a>(&'a self, record: &'a W) -> &'a W {
+        match self {
+            Apart::Tax([(_, w), _]) => w,
+            _ => record,
+        }
+    }
+}
+
+/// The mappings of a payment's pointer, record and memo.
+pub(super) fn layout_of(second: Option<&Second>) -> [&'static str; 3] {
+    match second {
+        None => ["entryPtrs[V]", "entries[V]", "memos[V]"],
+        Some(_) => [
+            "secondAuditorPtrs[V]",
+            "secondAuditorRecords[V]",
+            "secondAuditorMemos[V]",
+        ],
+    }
+}
+
+/// [`Apart`] of the entry `key` from a balance.
+pub(super) async fn apart_at(
+    pool: &EvmPool,
+    at: &At,
+    token: Address,
+    key: &W,
+    second: Option<&Second>,
+) -> Result<Apart, ReadError> {
+    let read = |l: &'static str, i: u64| async move {
+        let s = ns(l).map_err(|_| malformed(at, "the token's layout"))?;
+        let s = add(&map_slot(key, &s), i);
+        Ok::<_, ReadError>((s, word(pool, at, token, &s).await?))
+    };
+    let record = "secondAuditorTaxRecords[V].envelopes";
+    Ok(match second.map(|s| s.form) {
+        Some(Form::Taxed) => Apart::Tax([read(record, 0).await?, read(record, 1).await?]),
+        Some(Form::Transfer) => Apart::PayId(read("entrySecondAuditorPayId[V]", 0).await?),
+        _ => Apart::None,
+    })
+}
+
+/// The two words of an entry, parsed; `None`: none, or words no payment writes, which `ua-rs` refuses.
+pub(super) fn parsed(words: &SecondWords) -> Option<Second> {
+    let mut v = json!({});
+    set_second(&mut v, words).ok()?;
+    second(&v).ok().flatten()
+}
+
+/// SAU-0038: the words every reader of the entry `key` takes first, 0 at one without a second auditor: they name the mappings the rest
+/// of it is in ([`layout_of`], [`apart_at`]).
 pub(super) async fn second_at(
     pool: &EvmPool,
     at: &At,
@@ -217,11 +293,14 @@ pub(super) async fn entry_at(
 ) -> Result<EntryWords, ReadError> {
     let slot = |l: &str| ns(l).map_err(|_| malformed(at, "the token's layout"));
     let of = |l: &str| slot(l).map(|s| map_slot(key, &s));
-    let entry = bytes_at(pool, at, token, of("entries[V]")?).await?;
-    let ptr = word(pool, at, token, &of("entryPtrs[V]")?).await?;
-    let blob = pointed(pool, at, &ptr).await?;
-    let memo = bytes_at(pool, at, token, of("memos[V]")?).await?;
     let second = second_at(pool, at, token, key).await?;
+    let named = parsed(&second);
+    let [ptrs, records, memos] = layout_of(named.as_ref());
+    let entry = bytes_at(pool, at, token, of(records)?).await?;
+    let ptr = word(pool, at, token, &of(ptrs)?).await?;
+    let blob = pointed(pool, at, &ptr).await?;
+    let memo = bytes_at(pool, at, token, of(memos)?).await?;
+    let apart = apart_at(pool, at, token, key, named.as_ref()).await?;
     // the epoch is the low four bytes of the word that holds `auditorCheck` and `shared` too
     let meta = word(pool, at, token, &of("entryAuditorEpoch[V]")?).await?;
     let named = word(pool, at, token, &of("entryAuditorUA[V]")?).await?;
@@ -241,6 +320,7 @@ pub(super) async fn entry_at(
         blob,
         memo,
         second,
+        apart,
         auditor,
     })
 }
@@ -253,7 +333,7 @@ pub(super) fn low20(w: &W) -> [u8; 20] {
 
 /// The recipient and the KEM version of the payee's and the tax account's envelope, from the payment's public words; `None`:
 /// no such envelope, or words that name none.
-fn sealed(record: &W, envelopes: &[u8], blob: &[u8]) -> [Option<(W, u64)>; 2] {
+fn sealed(record: &W, envelopes: &[u8], blob: &[u8], second: bool) -> [Option<(W, u64)>; 2] {
     let flags = field(record, "entryRecords[V].flags").unwrap_or_default();
     let mut stored = envelopes
         .get(1..)
@@ -266,7 +346,9 @@ fn sealed(record: &W, envelopes: &[u8], blob: &[u8]) -> [Option<(W, u64)>; 2] {
             return None;
         }
         let version = u64::from_be_bytes(*stored.next()?.last_chunk::<8>()?);
-        let y = 1 + SALT + leg * 5 * POINT;
+        // a layout byte, and the payee's leg a point longer (SAU-0034)
+        let more = if second { 1 + leg * POINT } else { 0 };
+        let y = 1 + SALT + leg * 5 * POINT + more;
         let ua = scaas_ua::derive_ua(ZETHER_KIND, blob.get(y..y + POINT)?, false).ok()?;
         Some((ua, version))
     })
@@ -276,10 +358,16 @@ impl Sent {
     fn sealed(&self) -> [Option<(W, u64)>; 2] {
         let bytes = |b: &Option<Vec<u8>>| b.clone().unwrap_or_default();
         sealed(
-            &self.record[0].1,
+            &self.terms(),
             &bytes(&self.envelopes),
             &bytes(&self.entry.blob),
+            matches!(self.entry.apart, Apart::Tax(_)),
         )
+    }
+
+    /// The word of the class, the flags and the envelopes' pointer.
+    fn terms(&self) -> W {
+        *self.entry.apart.terms(&self.record[0].1)
     }
 }
 
@@ -326,24 +414,26 @@ async fn fetch(
         if field(&record[0].1, "entryRecords[V].taxClass").map_err(|_| malformed(at, "layout"))?
             == 0
         {
-            let mut two = json!({});
-            set_second(&mut two, &second_at(pool, at, token, &key).await?)
-                .map_err(|_| malformed(at, "layout"))?;
-            return Ok(match second(&two).map(|s| s.map(|s| s.form)) {
+            // a payment's class is in a record of its own where it has a second auditor
+            let words = second_at(pool, at, token, &key).await?;
+            match parsed(&words).map(|s| s.form) {
+                Some(Form::Taxed) => {}
                 // another payment than a taxed one, or none
-                Ok(None | Some(Form::Transfer)) => None,
-                _ => Some(Err(counter)),
-            });
+                Some(Form::Transfer) => return Ok(None),
+                None if words == [[0; 32]; 2] => return Ok(None),
+                _ => return Ok(Some(Err(counter))),
+            }
         }
-        let envelopes = pointed(pool, at, &record[0].1).await?;
         let entry = entry_at(pool, at, token, &key, &modes).await?;
-        Ok(Some(Ok(Sent {
+        let mut s = Sent {
             counter,
             record,
-            envelopes,
+            envelopes: None,
             entry,
             kem: [None, None],
-        })))
+        };
+        s.envelopes = pointed(pool, at, &s.terms()).await?;
+        Ok(Some(Ok(s)))
     });
     for s in read.await?.into_iter().flatten() {
         match s {
@@ -418,6 +508,7 @@ fn opened(
             hidden_fee: s.hidden_fee.to_string(),
             payee_reference: reference(payee_reference),
             tax_reference: reference(tax_reference),
+            second_auditor: s.second.map(|c| hex(&c.ua)),
         });
     }
     Ok((out, refused))
@@ -478,7 +569,7 @@ pub(super) async fn sent(
             }
         }
         if let Some(c) = &s.envelopes {
-            set(&mut v, "envelopeBlob", code_of(&s.record[0].1, c))?;
+            set(&mut v, "envelopeBlob", code_of(&s.terms(), c))?;
         }
         for (k, pk) in ["kemPkPayee", "kemPkTax"].iter().zip(&s.kem) {
             if let Some(pk) = pk {

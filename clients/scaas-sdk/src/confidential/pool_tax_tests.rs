@@ -971,7 +971,10 @@ async fn second_auditor_payouts_stop_no_scan() {
     // another key reads none of the copies, and where there is none it is told the same as the auditor
     let other = t.audit(FEE).await.unwrap();
     for i in [0, 1, 2, 5] {
-        assert_eq!(other.spends[before + i].payout, ZetherAnonAuditAmount::Refused);
+        assert_eq!(
+            other.spends[before + i].payout,
+            ZetherAnonAuditAmount::Refused
+        );
     }
 
     // a kind above the last one an entry of the listed releases writes
@@ -1213,7 +1216,7 @@ async fn zpool_tax_landed_predicate() {
     };
     let row = |p: &PoolTaxPayment| PoolRow {
         paid: None,
-        ends: ends(p, None, none.clone()).unwrap(),
+        ends: ends(p, None, None, none.clone()).unwrap(),
         from: (0, 0),
         until: 1 << 40,
         attempt: None,

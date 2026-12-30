@@ -30,6 +30,7 @@ use super::words::{
     add, be, bytes_at, class_kind, code_within, held_at, map_slot, pointed, rec_slot, word, Words,
     CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
+use super::zether_second::{RawSecond, Second};
 use super::zether_tax_sent::{second_at, set_second, SecondWords};
 use crate::line::{each, malformed, AHEAD};
 use crate::op::{addr20, evm, final_block, unhex};
@@ -112,12 +113,12 @@ const CREATOR_MEMO_LEN: usize = 49;
 /// A deposit record's `source` of a hidden deposit (ZAP-0010).
 pub(crate) const HIDDEN: u8 = 1;
 /// A spend record's kind of a hidden-amount withdraw, its credit in `poolCredits[nf]` (ZAP-0013).
-const KIND_CREDIT: u8 = 3;
+pub(crate) const KIND_CREDIT: u8 = 3;
 /// A taxed payment's, its credits in `poolTaxCredits[nf]` and its terms in `poolTaxRecords[nf]` (ZPX-0012).
 pub(crate) const KIND_TAX: u8 = 4;
 /// The same two with a second auditor (SAU-0033, SAU-0039), in `poolCreditsSecondAuditor[nf]` and in `poolTaxCreditsSecondAuditor[nf]` with
 /// `poolTaxRecordsSecondAuditor[nf]`. No entry of the releases below writes a kind after them.
-const KIND_CREDIT_SECOND: u8 = 5;
+pub(crate) const KIND_CREDIT_SECOND: u8 = 5;
 const KIND_TAX_SECOND: u8 = 6;
 
 /// Whether the spend record `rec` is a hidden-amount withdraw's; whether a taxed payment's; whether either has a second auditor.
@@ -1187,28 +1188,56 @@ pub(crate) struct Audited {
     pub key: Option<(Vec<u8>, u64)>,
 }
 
-/// [`Audited`] of `token` at the head.
-pub(crate) async fn audited(sdk: &Sdk, chain: &str, token: [u8; 20]) -> Result<Audited, SdkError> {
+/// [`Audited`] of `token` at the head, and at the same block the key of the payout's second auditor `second` where it has one
+/// (SAU-0004): [`RawSecond::resolve`]'s refusals.
+pub(crate) async fn audited(
+    sdk: &Sdk,
+    chain: &str,
+    token: [u8; 20],
+    second: Option<W>,
+) -> Result<(Audited, Option<Second>), SdkError> {
     let (_, _, pool) = evm(sdk, chain)?;
     let t = Address::from(token);
     let slots = [ns("auditorLink")?, zslot("auditorMode", None)?];
-    let (pool, slots) = (&pool, &slots);
+    let lists = (
+        super::read::ListSlots::new()?,
+        super::read::ns("auditorKey")?,
+    );
+    let (pool, slots, lists) = (&pool, &slots, &lists);
     let a = pool
         .read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
             let modes = word(pool, &at, t, &slots[1]).await?;
             let key = auditor_key(pool, &at, t, &modes, &modes[6..10]).await?;
-            Ok::<_, ReadError>((word(pool, &at, t, &slots[0]).await?, modes, key))
+            let config = word(pool, &at, t, &slots[0]).await?;
+            let Some(ua) = second else {
+                return Ok::<_, ReadError>((config, modes, key, None));
+            };
+            let code = code_within(pool, &at, t, CODE_MAX).await?;
+            let reg = scaas_ua::factory::clone_env(&code).map(|(_, e)| Address::from(e.registry));
+            let shared = super::read::point_words(pool, &at, t, &lists.1).await?;
+            let raw = RawSecond::fetch(pool, &at, (t, reg), &lists.0, ua).await?;
+            Ok((config, modes, key, Some((shared, raw))))
         })
         .await?;
-    let (config, modes, key) = a.value;
+    let (config, modes, key, second) = a.value;
+    let second = match second {
+        None => None,
+        Some((shared, raw)) => {
+            let shared = super::read::auditor_key(&shared)?;
+            let none = super::read::RawList::default();
+            let all = super::read::Auditors::new(shared.as_deref(), none)?;
+            Some(raw.resolve(all.shared())?)
+        }
+    };
     let mode = zfield(&modes, "auditorMode")?;
     let key: Vec<u8> = key.iter().skip(1).flat_map(|(_, w)| *w).collect();
     let epoch = zfield(&modes, "auditorEpoch")?;
-    Ok(Audited {
+    let audited = Audited {
         link: field(&config, "auditorLink")? != 0,
         full: mode == 1,
         key: (mode != 0 && !key.is_empty()).then_some((key, epoch)),
-    })
+    };
+    Ok((audited, second))
 }
 
 /// The byte field `label` of the `scaas.zether` word `w`.

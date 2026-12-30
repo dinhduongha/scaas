@@ -5133,6 +5133,7 @@ async fn a_pool_quote_reads_no_recipient() {
             PoolEntry::WithdrawHidden {
                 delivery: false,
                 link: false,
+                second: false,
             },
             6_800_000,
             3_950_000,

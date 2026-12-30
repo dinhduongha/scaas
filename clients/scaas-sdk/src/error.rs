@@ -22,6 +22,14 @@ macro_rules! own_codes {
             /// The PQZ key a registration carries belongs to another UA, this one (`0x` hex): another kind of the same seed, account
             /// and index among them. The way out is another account index (spec §7; CTR-UA-0016).
             RegistrationPqzKeyInUse(String),
+            /// The token's own name (SAU-0004): no registered, listed or shared Zether key of the second auditor, this UA (`0x` hex).
+            SecondAuditorKeyMissing(String),
+            /// The token's own name (SAU-0004): the second auditor, this UA (`0x` hex), is a party of the payment.
+            SecondAuditorAsParty(String),
+            /// A payment with a hidden fee above a limit of the connected chain that the same payment with a public fee is under: refused,
+            /// never replaced, before anything is drawn or signed (SAU-0070).
+            #[cfg(feature = "zether")]
+            HiddenFeeUnfit(Box<crate::confidential::HiddenFeeFit>),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -42,6 +50,10 @@ macro_rules! own_codes {
                     SdkError::TxExceedsChainLimit(e) => ("TxExceedsChainLimit", e),
                     SdkError::PayIdPaid(e) => ("PayIdPaid", e),
                     SdkError::RegistrationPqzKeyInUse(e) => ("RegistrationPqzKeyInUse", e),
+                    SdkError::SecondAuditorKeyMissing(e) => ("SecondAuditorKeyMissing", e),
+                    SdkError::SecondAuditorAsParty(e) => ("SecondAuditorAsParty", e),
+                    #[cfg(feature = "zether")]
+                    SdkError::HiddenFeeUnfit(e) => ("HiddenFeeUnfit", e),
                     SdkError::Ua(e) => ("Ua", e),
                     SdkError::Rpc(e) => ("Rpc", e),
                     #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -65,6 +77,10 @@ macro_rules! own_codes {
                     SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
                     SdkError::PayIdPaid(_) => "PayIdPaid",
                     SdkError::RegistrationPqzKeyInUse(_) => "RegistrationPqzKeyInUse",
+                    SdkError::SecondAuditorKeyMissing(_) => "SecondAuditorKeyMissing",
+                    SdkError::SecondAuditorAsParty(_) => "SecondAuditorAsParty",
+                    #[cfg(feature = "zether")]
+                    SdkError::HiddenFeeUnfit(_) => "HiddenFeeUnfit",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                     #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -383,6 +399,10 @@ own_codes! {
     TokenKeyExposureNotAccepted,
     /// a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
     QrDigestMismatch,
+    /// SAU-0004: a payment asked for with a second auditor that names the zero UA.
+    SecondAuditorRequired,
+    /// SAU-0070: a call that has no form with a second auditor (a pool deposit, a burn, an unshield, a public withdraw).
+    SecondAuditorFormUnsupported,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

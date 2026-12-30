@@ -272,6 +272,7 @@ fn figure_of_the_variant_that_runs() {
     let h = PoolEntry::WithdrawHidden {
         delivery: false,
         link: false,
+        second: false,
     };
     let name = |s: &str| format!("all.lineage.no-link.no-delivery.bundle.{s}");
     let rows = |of: &[(&str, u64, u64)]| {
@@ -332,7 +333,11 @@ fn reference_pool_rows_are_variants_that_run() {
             delivery,
             link,
         },
-        |delivery, link, _| PoolEntry::WithdrawHidden { delivery, link },
+        |delivery, link, _| PoolEntry::WithdrawHidden {
+            delivery,
+            link,
+            second: false,
+        },
         |hidden, _, _| PoolEntry::Ragequit { hidden },
         |_, _, _| PoolEntry::SetAspRoot,
     ];

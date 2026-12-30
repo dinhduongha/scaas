@@ -1,0 +1,941 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! A payment from a balance with a second auditor C (SAU-0080 rows 10, 13, 24 and 25; SAU-0077), on the fake nodes of
+//! `zether_tax_tests.rs`: shown, built, landed in C's own mappings as `ZetherSecondAuditorLib` stores it, then read by C and by the
+//! payee. C is the account `LISTED`, of no part in the token. UNAUDITED.
+use super::super::super::zether_second::TransferForm;
+use super::super::super::zether_second_read::read as read_with;
+use super::super::super::*;
+use super::sent::asked;
+use super::*;
+use scaas_ua::facade::zether::ZetherKey;
+use std::sync::atomic::Ordering::SeqCst;
+
+const TRANSFER: &str = "mtxConfidentialTransferSecondAuditor";
+const TAXED: &str = "mtxConfidentialPayWithTaxSecondAuditor";
+/// The chain's limits of the fake node.
+const FITS: u64 = 9_000_000;
+
+fn rows() -> Vec<GasBase> {
+    let mut out = vec![];
+    for legs in 1..=3 {
+        for copy in ["audited", "no-copy"] {
+            for how in ["inline", "commit"] {
+                let v = Some(format!("legs-{legs}.{copy}.{how}"));
+                out.push(row(TRANSFER, "zether", v, FITS, Some(4_000_000)));
+            }
+        }
+    }
+    for (legs, wide) in [(2, 0), (3, 0), (3, 1)] {
+        for env in 0..3 {
+            let v = fit_form(legs, wide, env);
+            out.push(row(TAXED, "zether", v, FITS, Some(4_000_000)));
+        }
+    }
+    out
+}
+
+/// A world whose chain has the forms' rows, and C with a registry record.
+async fn world() -> T {
+    let t = T::over(1, Class::Named, Policy::Failover, rows()).await;
+    t.all(|c| register(c, LISTED));
+    t
+}
+
+fn named(a: u32) -> Option<ZetherSecondAuditor> {
+    Some(ZetherSecondAuditor {
+        ua: hex(&ua(a)),
+        pay_id: None,
+        confirm: None,
+    })
+}
+
+fn transfer(t: &T, to: &[(u32, u64)]) -> ZetherTransferMulti {
+    let p = t.pay("");
+    ZetherTransferMulti {
+        seed: p.seed,
+        account: BUYER,
+        chain: p.chain,
+        token: p.token,
+        batch: p.batch,
+        recipients: to
+            .iter()
+            .map(|(a, n)| ZetherLeg {
+                to_ua: hex(&ua(*a)),
+                amount: n.to_string(),
+            })
+            .collect(),
+        decoys: 0,
+        decoy_fee: "0".into(),
+        ua_signer_gas: 0,
+        valid_until_block: 1_000,
+        envelope: p.envelope,
+        table_bits: Some(18),
+        bound_bits: Some(18),
+        auditor: None,
+        auditor_of: None,
+        auditor_check: 0,
+        rebuilds: None,
+        second_auditor: named(LISTED),
+    }
+}
+
+async fn shown(t: &T, r: &ZetherTransferMulti) -> Result<ZetherSecondReview, SdkError> {
+    let c = t.s.confidential();
+    c.zether_transfer_second_auditor_review(r.clone(), false)
+        .await
+}
+
+async fn sent(t: &T, r: &ZetherTransferMulti) -> Result<Arc<Prepared>, SdkError> {
+    let c = t.s.confidential();
+    c.prepare_zether_transfer_multi(r.clone()).await
+}
+
+fn confirmed(mut r: ZetherTransferMulti, v: &ZetherSecondReview) -> ZetherTransferMulti {
+    r.second_auditor.as_mut().unwrap().confirm = Some(v.confirm.clone());
+    r
+}
+
+/// The transfer shown, then built as it was shown.
+async fn built(t: &T, r: &ZetherTransferMulti) -> Result<Arc<Prepared>, SdkError> {
+    let v = shown(t, r).await?;
+    sent(t, &confirmed(r.clone(), &v)).await
+}
+
+/// The row `p` is priced by, its calldata as long as the fit took it for.
+fn priced(p: &Prepared, legs: usize) -> String {
+    let form = TransferForm {
+        legs,
+        audited: x(&p.t.message["auditorUA"]).iter().any(|b| *b != 0),
+        inline: x(&p.t.message["args"]["sealedMemo"]).is_empty(),
+        paid: false,
+    };
+    assert_eq!(form.calldata(), unsigned_len(p), "{}", form.variant());
+    assert_eq!(p.t.gas_variants.get().unwrap(), &[form.variant()]);
+    form.variant()
+}
+
+fn line<'a>(v: &'a [ReviewField], k: &str) -> &'a str {
+    let f = v.iter().find(|f| f.name == k);
+    &f.unwrap_or_else(|| panic!("no {k}")).value
+}
+
+/// Nothing signed and nothing proved, by the SDK's own counters.
+fn idle(t: &T) {
+    let of = [&t.s.signs, &t.s.proofs].map(|n| n.load(SeqCst));
+    assert_eq!(of, [0, 0], "signs, proofs");
+}
+
+fn x(v: &Value) -> Vec<u8> {
+    unhex(v.as_str().unwrap()).unwrap()
+}
+
+/// `entrySecondAuditorMeta`, from the low bit: index(64) | stateCopy(1) | pool(1) | legs(8) | form(8) | landedBlock(64).
+pub(in crate::confidential) fn meta_word(
+    index: u64,
+    copy: bool,
+    pool: bool,
+    legs: u8,
+    form: u8,
+    block: u64,
+) -> W {
+    use alloy::primitives::U256;
+    let at = |n: u64, s: usize| U256::from(n) << s;
+    let w = at(index, 0)
+        | at(copy.into(), 64)
+        | at(pool.into(), 65)
+        | at(legs.into(), 66)
+        | at(form.into(), 74)
+        | at(block, 82);
+    w.to_be_bytes()
+}
+
+/// `r` at the end of `c`'s list with its two words; its position.
+fn name_second(c: &Fake, r: &W, who_: u32, copy: bool, legs: usize, form: u8) -> u64 {
+    let list = map_slot(&ua(who_), &add(&ROOT, 29));
+    let n = u64::from(get(c, TOKEN, &list)[31]);
+    put(c, TOKEN, &list, &be(n + 1));
+    put(c, TOKEN, &add(&scaas_ua::keccak256(&list), n), r);
+    put(c, TOKEN, &map_slot(r, &add(&ROOT, 26)), &ua(who_));
+    let meta = meta_word(n, copy, false, legs as u8, form, 77);
+    put(c, TOKEN, &map_slot(r, &add(&ROOT, 27)), &meta);
+    n
+}
+
+/// Writes what the token stores for `p`, the buyer's payment to `receivers` with a second auditor, and the credits.
+fn land_second(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
+    let (m, extra) = (&p.t.message, &p.t.extra);
+    let a = &m["args"];
+    let taxed = p.entry() == TAXED;
+    if taxed {
+        land(c, p, receivers);
+    }
+    let point = |v: &Value| ["x0", "x1", "y0", "y1"].map(|k| x(&v[k])).concat();
+    let n = dec(&a["sendCounter"]).unwrap().to::<u64>();
+    let (uid, token, from) = (w32(&uid()).unwrap(), addr(TOKEN), ua(BUYER));
+    let r = zether_prover::schnorr::entry_ref(CHAIN_ID, &uid, &token, &from, n);
+    let legs: Vec<&Value> = match taxed {
+        true => ["net", "tax", "relayFee"][..receivers.len()]
+            .iter()
+            .map(|k| &a[*k])
+            .collect(),
+        false => a["legs"].as_array().unwrap().iter().collect(),
+    };
+    let mut record = x(&a["salt"]);
+    record.push(if taxed { 3 } else { 2 });
+    for (j, l) in legs.iter().enumerate() {
+        for p in [&l["yTo"], &l["cOut"], &a["dOut"], &l["cAud"], &l["dAud"]] {
+            record.extend(point(p));
+        }
+        match (&extra["cAud2"], taxed) {
+            (Value::Array(all), false) => record.extend(point(&all[j])),
+            (one, true) if j == 0 => record.extend(point(one)),
+            _ => {}
+        }
+    }
+    let copy = x(&m["auditorUA"]).iter().any(|b| *b != 0);
+    let who_ = [LISTED, RELAYER2, AUDITOR]
+        .into_iter()
+        .find(|a| hex(&ua(*a)) == m["secondAuditorUA"].as_str().unwrap())
+        .unwrap();
+    name_second(c, &r, who_, copy, legs.len(), if taxed { 3 } else { 1 });
+    let origin = map_slot(&r, &add(&ROOT, 18));
+    let at = |field| map_slot(&r, &add(&ROOT, field));
+    let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
+    let ptr = {
+        let mut p = [0xe7; 20];
+        p[12..].copy_from_slice(&n.to_be_bytes());
+        p
+    };
+    if !taxed {
+        record_origin(c, &r, n, &from);
+        put(
+            c,
+            TOKEN,
+            &at(28),
+            &w32(m["payId"].as_str().unwrap()).unwrap(),
+        );
+        for a in receivers {
+            credited(c, *a, &r);
+        }
+        if m["recordMode"].to_string().contains('1') {
+            put_bytes(c, &at(30), &record);
+            return r;
+        }
+        put(c, TOKEN, &at(31), &pad(&ptr));
+    } else {
+        // the built writer's words, moved: the origin alone stays, the class, the flags, the envelopes and `payId` are C's record's
+        let (first, pay_id) = (get(c, TOKEN, &origin), get(c, TOKEN, &add(&origin, 2)));
+        let mut tax = [0; 32];
+        tax[10..].copy_from_slice(&first[10..]);
+        put(c, TOKEN, &at(33), &tax);
+        put(c, TOKEN, &add(&at(33), 1), &pay_id);
+        put(c, TOKEN, &add(&origin, 2), &[0; 32]);
+        record_origin(c, &r, n, &from);
+        put(c, TOKEN, &at(31), &versioned(&ptr, receivers.len() == 3));
+        put(c, TOKEN, &at(10), &[0; 32]);
+        put_bytes(c, &at(11), &[]);
+        put(c, TOKEN, &at(11), &[0; 32]);
+        // the token's built view answers this entry no more, the one of the second auditor's does
+        let old = hex(&taxedEntryCall { entryRef: r.into() }.abi_encode());
+        let mut c = c.lock().unwrap();
+        let i = c.answers.iter().position(|(_, d, _)| *d == old).unwrap();
+        let sel = scaas_ua::keccak256(b"secondAuditorTaxedEntry(bytes32)");
+        c.answers[i].1 = hex(&[&sel[..4], &r].concat());
+    }
+    put_bytes(c, &at(32), &memo);
+    let code = [&[0u8][..], &record].concat();
+    c.lock().unwrap().code.insert(hex(&ptr), hex(&code));
+    r
+}
+
+/// Another token of the same factory.
+pub(in crate::confidential) const OTHER: &str = "0x5ca00000000000000000000000000000000000c7";
+
+/// The factory's words of `token` and of [`OTHER`], for `twin`.
+pub(in crate::confidential) fn records(token: &str) -> [String; 2] {
+    [token, OTHER].map(|t| hex(&crate::confidential::words::rec_slot(&addr(t))))
+}
+
+/// The addresses whose storage the requests `all` read, sorted: every one of them, and of every code, at the one block.
+pub(in crate::confidential) fn one_read(all: &[Value]) -> Vec<String> {
+    let of = |m: &str, i: usize| -> Vec<String> {
+        let some = all.iter().filter(|r| r["method"] == m);
+        some.map(|r| r["params"][i].to_string().to_ascii_lowercase())
+            .collect()
+    };
+    let mut blocks = [of("eth_getStorageAt", 2), of("eth_getCode", 1)].concat();
+    blocks.sort();
+    blocks.dedup();
+    assert_eq!(blocks.len(), 1, "one block: {blocks:?}");
+    let mut from = of("eth_getStorageAt", 0);
+    from.sort();
+    from.dedup();
+    from.iter()
+        .map(|a| a.trim_matches('"').to_owned())
+        .collect()
+}
+
+fn list_q(a: u32, from: u64) -> ZetherSecondAuditorListRequest {
+    ZetherSecondAuditorListRequest {
+        chain: "local".into(),
+        token: TOKEN.into(),
+        ua: hex(&ua(a)),
+        from,
+    }
+}
+
+fn read_q(t: &T, a: u32, r: &W) -> ZetherSecondAuditorReadRequest {
+    ZetherSecondAuditorReadRequest {
+        seed: t.seed.clone(),
+        account: a,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        entry_ref: hex(r),
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    }
+}
+
+fn credits_q(t: &T, a: u32) -> ZetherTaxCreditsRequest {
+    ZetherTaxCreditsRequest {
+        seed: t.seed.clone(),
+        account: a,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        handled: 0,
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    }
+}
+
+/// Row 24: every statement owed to the payer, each alone, before anything is proved; the payment is the one shown; the SDK names nobody by
+/// itself. Row 13: the figure is of the form's own row and the calldata's own length. Then C and the payee read what landed.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_transfer_shown_built_and_read() {
+    let t = world().await;
+    let mut r = transfer(&t, &[(SELLER, 120)]);
+    r.auditor = Some(ZetherAuditorChoice::Include);
+    let id = hex(&[0x5a; 32]);
+    r.second_auditor.as_mut().unwrap().pay_id = Some(id.clone());
+    let v = shown(&t, &r).await.unwrap();
+    idle(&t);
+    for (k, want) in [
+        ("secondAuditor.ua", &*hex(&ua(LISTED))),
+        ("secondAuditor.payId", &id),
+        ("payment.from", &hex(&ua(BUYER))),
+    ] {
+        assert_eq!(line(&v.fields, k), want, "{k}");
+    }
+    for (k, says) in [
+        ("secondAuditor.key", "from the registry"),
+        ("secondAuditor.key", "it has no version"),
+        ("secondAuditor.public", "in public"),
+        ("secondAuditor.reads", "the amount"),
+        ("secondAuditor.group", "no decryption of its own"),
+    ] {
+        assert!(line(&v.fields, k).contains(says), "{k}: {says}");
+    }
+    assert!(!v.fields.iter().any(|f| f.name == "secondAuditor.cost"));
+
+    // the word is of this payment alone
+    assert_eq!(code(sent(&t, &r).await), "ConfirmationMissing", "no word");
+    let ok = confirmed(r.clone(), &v);
+    let mut other = ok.clone();
+    other.recipients[0].amount = "121".into();
+    assert_eq!(code(sent(&t, &other).await), "ConfirmationMissing");
+    let mut other = ok.clone();
+    other.second_auditor.as_mut().unwrap().pay_id = None;
+    assert_eq!(code(sent(&t, &other).await), "ConfirmationMissing");
+    idle(&t);
+
+    let p = sent(&t, &ok).await.unwrap();
+    assert_eq!(p.entry(), TRANSFER);
+    assert_eq!(p.t.message["secondAuditorUA"], hex(&ua(LISTED)));
+    assert_eq!(p.t.message["payId"], id);
+    assert_eq!(priced(&p, 1), "legs-1.audited.inline");
+    let q = t.s.op().quote(p.clone(), SubmitPath::Gateway).await;
+    let sent_by = match q {
+        Err(e) => Err(e),
+        Ok(q) => t.s.op().submit(p.clone(), q).await,
+    };
+    assert_eq!(code(sent_by), "SubmitPathNone", "the node has no such job");
+    // control: without C the built form, and nothing says a second auditor
+    let mut plain = r.clone();
+    plain.second_auditor = None;
+    let plain = sent(&t, &plain).await.unwrap();
+    assert_eq!(plain.entry(), "mtxConfidentialTransfer");
+    assert!(!plain
+        .review()
+        .iter()
+        .any(|f| f.name.contains("econdAuditor")));
+
+    let c = &t.nodes[0];
+    let of = land_second(c, &p, &[SELLER]);
+    let cf = t.s.confidential();
+    let got = cf
+        .zether_second_auditor_list(list_q(LISTED, 0))
+        .await
+        .unwrap();
+    assert_eq!((got.next, got.complete, got.refused.len()), (1, true, 0));
+    let e = &got.entries[0];
+    assert_eq!((&e.entry_ref, e.landed_block), (&hex(&of), 77));
+    assert_eq!(e.form, ZetherSecondAuditorForm::Transfer);
+    assert!(e.state_copy);
+
+    let got = cf.zether_second_auditor_read(read_q(&t, LISTED, &of)).await;
+    let got = got.unwrap();
+    let paid = |a: u32, n: &str| ZetherAuditLeg {
+        to: ZetherAuditPaid::Account { ua: hex(&ua(a)) },
+        amount: Some(n.into()),
+    };
+    assert_eq!(got.legs, [paid(SELLER, "120")]);
+    assert_eq!(got.pay_id, id);
+    assert_eq!(got.payer.unwrap().ua, hex(&ua(BUYER)));
+    assert_eq!((&*got.place.token, got.place.of_the_read), (TOKEN, false));
+    assert_eq!(got.place.chain_uid, uid());
+
+    // the member's check: the payee, and no amount in the answer
+    let q = ZetherSecondAuditorCheckRequest {
+        y: hex(&who(LISTED).1),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        entry_ref: hex(&of),
+    };
+    let checked = cf.zether_second_auditor_check(q).await.unwrap();
+    assert_eq!(checked.payees, [hex(&ua(SELLER))]);
+    assert!(!serde_json::to_string(&checked).unwrap().contains("120"));
+
+    let d = |index| ZetherSecondAuditorDisclosureRequest {
+        entry: read_q(&t, LISTED, &of),
+        index,
+    };
+    let open = cf.zether_second_auditor_disclose(d(0)).await.unwrap();
+    assert_eq!((&*open.amount, open.kind, open.index), ("120", 4, 0));
+    let none = cf.zether_second_auditor_disclose(d(1)).await;
+    assert_eq!(code(none), "Argument", "no such leg");
+
+    // the token's own auditor beside it: its copy, out of the same record
+    let own = ZetherAuditReadRequest {
+        seed: t.seed.clone(),
+        account: AUDITOR,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        from_ua: hex(&ua(BUYER)),
+        send_counter: dec(&p.t.message["args"]["sendCounter"]).unwrap().to(),
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    let own = cf.zether_audit_read(own).await.unwrap();
+    assert_eq!(own.legs, [paid(SELLER, "120")]);
+
+    // the payee: which C the payment names, before it delivers
+    let got = cf.zether_received(credits_q(&t, SELLER)).await.unwrap();
+    assert_eq!(got.credits[0].amount.as_deref(), Some("120"));
+    let c2 = got.credits[0].second_auditor.as_ref().unwrap();
+    assert_eq!(
+        (&c2.ua, &c2.pay_id, c2.state_copy),
+        (&hex(&ua(LISTED)), &id, true)
+    );
+}
+
+/// Row 25: each refusal by its own name before anything is signed or proved, beside its control.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_transfer_refused_first() {
+    let t = world().await;
+    let r = transfer(&t, &[(SELLER, 120)]);
+    shown(&t, &r).await.unwrap();
+    let with = |a: u32| {
+        let mut r = r.clone();
+        r.second_auditor = named(a);
+        r
+    };
+    let mut zero = r.clone();
+    zero.second_auditor.as_mut().unwrap().ua = hex(&[0; 32]);
+    let mut unknown = r.clone();
+    unknown.second_auditor.as_mut().unwrap().ua = hex(&[7; 32]);
+    for (what, r, want) in [
+        ("nobody", &zero, "SecondAuditorRequired"),
+        ("no key", &unknown, "SecondAuditorKeyMissing"),
+        ("the payer", &with(BUYER), "SecondAuditorAsParty"),
+        ("a payee", &with(SELLER), "SecondAuditorAsParty"),
+        (
+            "the token's auditor",
+            &with(AUDITOR),
+            "SecondAuditorAsParty",
+        ),
+    ] {
+        assert_eq!(code(shown(&t, r).await), want, "{what}");
+        let mut r = r.clone();
+        r.second_auditor.as_mut().unwrap().confirm = Some(hex(&[1; 32]));
+        assert_eq!(code(sent(&t, &r).await), want, "{what}, built");
+    }
+    // a token whose payer may leave its auditor out: that auditor is no party then, and its key is the shared one
+    t.all(|c| set_auditor(c, 2, AUDITOR, false));
+    let mut out = with(AUDITOR);
+    out.auditor = Some(ZetherAuditorChoice::Omit);
+    let v = shown(&t, &out).await.unwrap();
+    assert!(line(&v.fields, "secondAuditor.key").contains("shared"));
+    out.auditor = Some(ZetherAuditorChoice::Include);
+    assert_eq!(code(shown(&t, &out).await), "SecondAuditorAsParty");
+    t.all(|c| set_auditor(c, 1, AUDITOR, false));
+
+    // the two limits of the chain, one gas apart
+    let at = |n: u64| block(&t, n);
+    let f = {
+        at(1_000_000);
+        limits(shown(&t, &r).await.unwrap_err())
+    };
+    assert!(f.total_gas > FITS && f.fits.is_empty());
+    at(f.total_gas - 1);
+    assert_eq!(code(shown(&t, &r).await), "TX_EXCEEDS_CHAIN_LIMIT");
+    at(f.total_gas);
+    shown(&t, &r).await.unwrap();
+    // a form this chain has no row of
+    let bare = T::one().await;
+    bare.all(|c| register(c, LISTED));
+    let q = transfer(&bare, &[(SELLER, 120)]);
+    assert_eq!(code(shown(&bare, &q).await), "GasUnquoted");
+    let mut plain = q.clone();
+    plain.second_auditor = None;
+    idle(&t);
+    idle(&bare);
+    sent(&bare, &plain).await.unwrap();
+}
+
+/// Row 24, several payees: C reads every leg, decoys too, and the payer is told so.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_transfer_every_leg() {
+    let t = world().await;
+    let r = transfer(&t, &[(SELLER, 120), (TAX, 30)]);
+    let v = shown(&t, &r).await.unwrap();
+    assert!(line(&v.fields, "secondAuditor.reads").contains("EVERY payee"));
+    assert!(line(&v.fields, "secondAuditor.payId").contains("none"));
+    let p = built(&t, &r).await.unwrap();
+    assert!(unhex(p.t.message["payId"].as_str().unwrap())
+        .unwrap()
+        .iter()
+        .all(|b| *b == 0));
+    assert_eq!(priced(&p, 2), "legs-2.audited.inline");
+    // every other column of the form: three legs, the record in a contract of its own, no copy for the token's auditor
+    let cf = t.s.confidential();
+    let mut c3 = r.clone();
+    c3.decoys = 1;
+    let v = cf.zether_transfer_second_auditor_review(c3.clone(), true);
+    let c3 = confirmed(c3, &v.await.unwrap());
+    // the registry's list of keys is what decoys are drawn from: C is none (SAU-0004)
+    let listed = |all: &[u32]| {
+        let kind = be(u64::from(ZETHER_KIND));
+        t.all(|c| {
+            all.iter().for_each(|a| register(c, *a));
+            put(c, REGISTRY, &map_slot(&kind, &be(4)), &be(all.len() as u64));
+            for (i, a) in all.iter().enumerate() {
+                let at = map_slot(&be(i as u64), &map_slot(&kind, &be(5)));
+                put(c, REGISTRY, &at, &ua(*a));
+            }
+        });
+    };
+    listed(&[LISTED]);
+    let none = cf.prepare_zether_transfer_compact(c3.clone()).await;
+    assert_eq!(code(none), "Argument", "nobody to draw but C");
+    listed(&[LISTED, AUDITOR, RELAYER]);
+    let c3 = cf.prepare_zether_transfer_compact(c3).await.unwrap();
+    assert_eq!(priced(&c3, 3), "legs-3.audited.commit");
+    t.all(|c| set_auditor(c, 0, AUDITOR, false));
+    let bare = built(&t, &r).await.unwrap();
+    assert_eq!(priced(&bare, 2), "legs-2.no-copy.inline");
+    t.all(|c| set_auditor(c, 1, AUDITOR, false));
+
+    let of = land_second(&t.nodes[0], &p, &[SELLER, TAX]);
+    let got = cf.zether_second_auditor_read(read_q(&t, LISTED, &of)).await;
+    let mut legs: Vec<_> = got.unwrap().legs;
+    legs.sort_by_key(|l| l.amount.clone());
+    let amounts: Vec<_> = legs.iter().map(|l| l.amount.as_deref()).collect();
+    assert_eq!(amounts, [Some("120"), Some("30")]);
+}
+
+/// The taxed payment: shown with C beside the seller's side, landed in its own tax record, read by C (the net alone), by the seller and by
+/// the payer that lists it again.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_tax_shown_built_and_read() {
+    let t = world().await;
+    let c = &t.nodes[0];
+    for a in [SELLER, TAX] {
+        publish(c, a, &[1], a);
+    }
+    let mut r = t.pay("a");
+    r.second_auditor = Some(hex(&ua(LISTED)));
+    r.reference = ZetherTaxReference {
+        pay_no: Some(hex(&[9; 32])),
+        seal: ZetherTaxSeal::PayeeAndTaxAccount,
+        without: false,
+    };
+    let v = t.review(&r).await.unwrap();
+    assert_eq!(line(&v.fields, "secondAuditor.ua"), hex(&ua(LISTED)));
+    for (k, says) in [
+        ("secondAuditor.key", "from the registry"),
+        ("secondAuditor.public", "in public"),
+        ("secondAuditor.reads", "the net amount"),
+        ("secondAuditor.reads", "it has no copy"),
+        ("secondAuditor.group", "no decryption of its own"),
+    ] {
+        assert!(line(&v.fields, k).contains(says), "{k}: {says}");
+    }
+    let mut other = r.clone();
+    other.second_auditor = None;
+    assert_eq!(code(t.prepare(&other, &v.confirm).await), CHANGED);
+    idle(&t);
+    let p = t.prepare(&r, &v.confirm).await.unwrap();
+    assert_eq!(p.entry(), TAXED);
+    let form = TaxForm {
+        entry: TAXED,
+        bounds: [2, 0],
+        fee_leg: false,
+        fee_rate: false,
+        envelopes: 2,
+        ..form()
+    };
+    assert_eq!(form.calldata(), unsigned_len(&p));
+    assert_eq!(p.t.gas_variants.get().unwrap(), &[form.variant()]);
+
+    let of = land_second(c, &p, &[SELLER, TAX]);
+    let cf = t.s.confidential();
+    let got = cf.zether_second_auditor_read(read_q(&t, LISTED, &of)).await;
+    let got = got.unwrap();
+    let legs: Vec<_> = got.legs.iter().map(|l| l.amount.as_deref()).collect();
+    assert_eq!(legs, [Some("500")], "the net alone");
+    assert_eq!(got.pay_id, arg(&p, "args.payId"));
+
+    let got = cf.zether_tax_credits(credits_q(&t, SELLER)).await.unwrap();
+    assert!(got.refused.is_empty());
+    let k = &got.credits[0];
+    assert_eq!((&*k.amount, k.tax_class), ("500", 1));
+    assert_eq!(k.second_auditor.as_ref().unwrap().ua, hex(&ua(LISTED)));
+    assert_eq!(k.reference.as_ref().unwrap().pay_no, hex(&[9; 32]));
+    // its landing by the versions beside its own pointer
+    assert_eq!(k.landing.terms.id, 1);
+
+    let q = ZetherTaxSentRequest {
+        seed: t.seed.clone(),
+        account: BUYER,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        from: 0,
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    let counters = add(&account(BUYER), 4);
+    let mut w = get(c, TOKEN, &counters);
+    let n = dec(&p.t.message["args"]["sendCounter"])
+        .unwrap()
+        .to::<u64>();
+    w[..8].copy_from_slice(&(n + 1).to_be_bytes());
+    put(c, TOKEN, &counters, &w);
+    let got = cf.zether_tax_sent(q).await.unwrap();
+    assert!(got.refused.is_empty());
+    let s = &got.payments[0];
+    assert_eq!((&*s.net, &*s.tax, &*s.entry_ref), ("500", "50", &*hex(&of)));
+    assert_eq!(s.second_auditor.as_deref(), Some(&*hex(&ua(LISTED))));
+}
+
+/// SAU-0070, the hidden fee beside the chain's limit: it fits and nothing is proposed; it does not and the public one does: refused with
+/// both figures, and built only as the payment asked for next; neither fits: the limit's own refusal. Nothing signed or proved before.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_tax_hidden_fee_unfit() {
+    let mut rows = rows();
+    rows.retain(|r| r.entry != TAXED);
+    let of = |legs, wide, gas| {
+        row(
+            TAXED,
+            "zether",
+            fit_form(legs, wide, 0),
+            gas,
+            Some(4_000_000),
+        )
+    };
+    rows.extend([of(2, 0, 10_000_000), of(3, 1, 14_000_000)]);
+    let t = T::over(1, Class::Named, Policy::Failover, rows).await;
+    t.all(|c| register(c, LISTED));
+    let mut r = t.pay("a");
+    r.second_auditor = Some(hex(&ua(LISTED)));
+    r.hidden_fee = fee(RELAYER, "5");
+    let unfit = |e: SdkError| match e {
+        SdkError::HiddenFeeUnfit(f) => *f,
+        e => panic!("{e:?}"),
+    };
+    block(&t, 12_500_000);
+    let f = unfit(t.review(&r).await.unwrap_err());
+    assert_eq!(f.hidden.block_gas_limit, 12_500_000);
+    assert!(f.hidden.total_gas > 12_500_000 && f.public_total_gas <= 12_500_000);
+    // each limit one gas apart
+    block(&t, f.hidden.total_gas);
+    let v = t.review(&r).await.unwrap();
+    assert!(!v.fields.iter().any(|f| f.name == "warning.fee"), "hidden");
+    block(&t, f.hidden.total_gas - 1);
+    unfit(t.review(&r).await.unwrap_err());
+    block(&t, f.public_total_gas);
+    unfit(t.review(&r).await.unwrap_err());
+    block(&t, f.public_total_gas - 1);
+    let neither = limits(t.review(&r).await.unwrap_err());
+    assert_eq!(neither.total_gas, f.hidden.total_gas);
+    idle(&t);
+    // the second request, the caller's own: a public fee, which the review says is visible, with its amount and its payee
+    block(&t, f.public_total_gas);
+    let mut public = r.clone();
+    public.hidden_fee = None;
+    public.envelope.fee = "5".into();
+    public.envelope.fee_recipient = Some(hex(&ua(RELAYER)));
+    let v = t.review(&public).await.unwrap();
+    let said = line(&v.fields, "warning.fee");
+    assert!(said.contains("PUBLIC") && said.contains("5 to"), "{said}");
+    assert!(said.contains(&hex(&ua(RELAYER))));
+    idle(&t);
+}
+
+/// SAU-0004 on the taxed payment: the parties C may not be, each by the one name, and none of them signed for.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_tax_refused_first() {
+    let t = world().await;
+    let mut r = t.pay("a");
+    r.hidden_fee = fee(RELAYER, "5");
+    for a in [BUYER, SELLER, TAX, RELAYER, AUDITOR] {
+        r.second_auditor = Some(hex(&ua(a)));
+        assert_eq!(code(t.review(&r).await), "SecondAuditorAsParty", "{a}");
+    }
+    r.second_auditor = Some(hex(&[0; 32]));
+    assert_eq!(code(t.review(&r).await), "SecondAuditorRequired");
+    r.second_auditor = Some(hex(&[7; 32]));
+    assert_eq!(code(t.review(&r).await), "SecondAuditorKeyMissing");
+    r.second_auditor = Some(hex(&ua(LISTED)));
+    t.review(&r).await.unwrap();
+    idle(&t);
+}
+
+/// SAU-0042: one position is one payment, whatever reference two of them carry; a position whose reference stands elsewhere, or in
+/// another's list, is told and never counted. Paged by the caller.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_list_counts_each_reference_once() {
+    let t = world().await;
+    let c = &t.nodes[0];
+    let refs: Vec<W> = (1..=66).map(|i| [i; 32]).collect();
+    for r in &refs {
+        name_second(c, r, LISTED, true, 1, 1);
+        // the same reference of the payer's on each
+        put(c, TOKEN, &map_slot(r, &add(&ROOT, 28)), &[0x5a; 32]);
+    }
+    let cf = t.s.confidential();
+    let get_ = |from| cf.zether_second_auditor_list(list_q(LISTED, from));
+    let one = get_(0).await.unwrap();
+    assert_eq!((one.entries.len(), one.next, one.complete), (64, 64, false));
+    let two = get_(one.next).await.unwrap();
+    assert_eq!((two.entries.len(), two.next, two.complete), (2, 66, true));
+    let all = one.entries.iter().chain(&two.entries);
+    let got: Vec<_> = all.map(|e| e.entry_ref.clone()).collect();
+    assert_eq!(got, refs.iter().map(|r| hex(r)).collect::<Vec<_>>());
+    // the first payment's reference again at the second position, and a third one that names another
+    let list = scaas_ua::keccak256(&map_slot(&ua(LISTED), &add(&ROOT, 29)));
+    put(c, TOKEN, &add(&list, 1), &refs[0]);
+    put(
+        c,
+        TOKEN,
+        &map_slot(&refs[2], &add(&ROOT, 26)),
+        &ua(RELAYER2),
+    );
+    let one = get_(0).await.unwrap();
+    assert_eq!((one.entries.len(), one.refused), (62, vec![1, 2]));
+    assert_eq!(code(get_(67).await), "Argument");
+    assert_eq!(get_(66).await.unwrap().entries.len(), 0, "the end");
+}
+
+/// Row 10, SAU-0040: what C's reader refuses it refuses before its key, and it asks the same of a node whoever asks and whatever comes of
+/// it, and nothing after.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_read_refuses_before_the_key() {
+    let t = world().await;
+    let c = &t.nodes[0];
+    let p = built(&t, &transfer(&t, &[(SELLER, 120)])).await.unwrap();
+    let of = land_second(c, &p, &[SELLER]);
+    let uses = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let read = |q: ZetherSecondAuditorReadRequest| {
+        let (s, uses) = (t.s.clone(), uses.clone());
+        async move {
+            read_with(&s, &q, move |k: &ZetherKey, w: &[u8]| {
+                uses.fetch_add(1, SeqCst);
+                k.read_second_auditor(w)
+            })
+            .await
+        }
+    };
+    let q = read_q(&t, LISTED, &of);
+    read(q.clone()).await.unwrap();
+    asked(c);
+    read(q.clone()).await.unwrap();
+    let good = asked(c);
+    // another account of the same seed: the same requests, and a refusal
+    assert_eq!(code(read(read_q(&t, RELAYER2, &of)).await), "Argument");
+    assert_eq!(asked(c), good, "who asks shows to no node");
+    // the amount above the caller's bound is an outcome, and asks nothing more
+    let mut low = q.clone();
+    low.bound_bits = Some(6);
+    let got = read(low).await.unwrap();
+    assert_eq!(got.legs[0].amount, None);
+    assert_eq!(asked(c), good, "what opens shows to no node");
+    let n = uses.load(SeqCst);
+
+    let at = |field| map_slot(&of, &add(&ROOT, field));
+    let list = scaas_ua::keccak256(&map_slot(&ua(LISTED), &add(&ROOT, 29)));
+    for (what, slot) in [
+        ("no second auditor", at(26)),
+        ("its meta word", at(27)),
+        ("the origin", at(18)),
+        ("the payer", add(&at(18), 1)),
+        ("not in the list", list),
+    ] {
+        let was = get(c, TOKEN, &slot);
+        // the origin of the account's first payment: its counter is 0, so another one
+        let mut other = [0; 32];
+        other[9] = u8::from(was == other);
+        put(c, TOKEN, &slot, &other);
+        assert!(read(q.clone()).await.is_err(), "{what}");
+        put(c, TOKEN, &slot, &was);
+        read(q.clone()).await.unwrap();
+    }
+    assert_eq!(code(read(read_q(&t, LISTED, &[8; 32])).await), "Argument");
+    assert!(uses.load(SeqCst) > n);
+    // a table there is none of is the caller's own fault, before anything is asked
+    asked(c);
+    let mut bad = q.clone();
+    bad.table_bits = Some(99);
+    assert_eq!(code(read(bad).await), "Argument");
+    assert!(asked(c).is_empty());
+}
+
+/// SAU-0077 on a payment from a balance: the same words on another token are another reference, refused before the key; a chain that is
+/// not the chain profile's is refused before any word of the entry is asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_read_of_its_own_place() {
+    let t = world().await;
+    let c = &t.nodes[0];
+    let p = built(&t, &transfer(&t, &[(SELLER, 120)])).await.unwrap();
+    let of = land_second(c, &p, &[SELLER]);
+    let cf = t.s.confidential();
+    let q = read_q(&t, LISTED, &of);
+    cf.zether_second_auditor_read(q.clone()).await.unwrap();
+    // one read of one block, of the token and its factory's record of it alone
+    asked(c);
+    cf.zether_second_auditor_read(q.clone()).await.unwrap();
+    let of_read: Vec<Value> = asked(c)
+        .into_iter()
+        .map(|(m, p)| json!({"method": m, "params": p}))
+        .collect();
+    let mut want = vec![FACTORY.to_owned(), TOKEN.to_owned()];
+    want.sort();
+    assert_eq!(one_read(&of_read), want, "no word from a third address");
+    fake_chain::twin(c, TOKEN, OTHER, (FACTORY, records(TOKEN)));
+    let mut there = q.clone();
+    there.token = OTHER.into();
+    let got = cf.zether_second_auditor_read(there).await;
+    assert_eq!(code(got), "Argument", "its reference is of the first token");
+
+    // a node of the chain whose token names another chain in its own code
+    let was = c.lock().unwrap().code[TOKEN].clone();
+    let other = was.replace(&uid()[2..], &"77".repeat(32));
+    assert_ne!(was, other);
+    let code_of = |text: String| c.lock().unwrap().code.insert(TOKEN.into(), text);
+    code_of(other);
+    let got = cf.zether_second_auditor_read(q.clone()).await;
+    assert_eq!(code(got), "ChainProfileMismatch", "the token's own chain");
+    code_of(was);
+    cf.zether_second_auditor_read(q).await.unwrap();
+
+    let far = T::over(1, Class::Named, Policy::Failover, vec![]).await;
+    let c = &far.nodes[0];
+    let _ = fake_chain::elsewhere(c);
+    asked(c);
+    let got = far.s.confidential();
+    let got = got
+        .zether_second_auditor_read(read_q(&far, LISTED, &of))
+        .await;
+    assert!(got.is_err());
+    assert!(
+        !asked(c)
+            .iter()
+            .any(|(m, _)| m == "eth_getStorageAt" || m == "eth_getCode"),
+        "nothing of a token is asked of another chain's node"
+    );
+}
+
+/// SAU-0070: a payment the token refused for its second auditor is built again on its own nonce, after a new read and a new review, and
+/// nothing is sent in between; another reference is another payment.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_transfer_built_again() {
+    let t = world().await;
+    let mut r = transfer(&t, &[(SELLER, 120)]);
+    let p = built(&t, &r).await.unwrap();
+    let payer = KeyRef::Native {
+        seed: t.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let op = t.s.op();
+    let path = SubmitPath::SelfRelay { payer };
+    let q = op.quote(p.clone(), path).await.unwrap();
+    let first = op.submit(p.clone(), q).await.unwrap();
+    state::when(&t.s, &first, |r| r.state == "sent").await;
+    let sends = || t.nodes[0].lock().unwrap().sent.len();
+    let before = sends();
+    r.valid_until_block += 1;
+    r.rebuilds = Some(first.clone());
+    assert_eq!(code(built(&t, &r).await), "LaneCommitted", "in flight");
+    for why in [
+        "SecondAuditorKeyMissing(bytes32)",
+        "SecondAuditorAsParty(bytes32)",
+    ] {
+        t.refused(&first, why).await;
+        let again = built(&t, &r).await.unwrap();
+        assert_eq!(again.t.message["nonce"], p.t.message["nonce"], "{why}");
+        assert_ne!(again.id(), p.id());
+    }
+    let mut other = r.clone();
+    other.second_auditor.as_mut().unwrap().pay_id = Some(hex(&[1; 32]));
+    assert_eq!(
+        code(built(&t, &other).await),
+        "LaneCommitted",
+        "another reference"
+    );
+    // the key gone meanwhile: the new read says so
+    let mut gone = r.clone();
+    gone.second_auditor = named(LISTED);
+    let at = map_slot(&ua(LISTED), &be(0));
+    let was = get(&t.nodes[0], REGISTRY, &at);
+    put(&t.nodes[0], REGISTRY, &at, &[0; 32]);
+    assert_eq!(code(shown(&t, &gone).await), "SecondAuditorKeyMissing");
+    put(&t.nodes[0], REGISTRY, &at, &was);
+    assert_eq!(sends(), before, "nothing sent in between");
+}
+
+/// SAU-0070: an unshield has no form with a second auditor and says so, with nothing read.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_auditor_of_an_unshield_is_unsupported() {
+    let t = world().await;
+    let p = t.pay("");
+    let of = |second_auditor| ZetherUnshield {
+        seed: p.seed.clone(),
+        account: BUYER,
+        chain: p.chain.clone(),
+        token: p.token.clone(),
+        batch: p.batch.clone(),
+        recipient: hex(&ua(BUYER)),
+        amount: "5".into(),
+        valid_until_block: 1_000,
+        envelope: p.envelope.clone(),
+        table_bits: Some(18),
+        bound_bits: Some(18),
+        second_auditor,
+    };
+    let cf = t.s.confidential();
+    asked(&t.nodes[0]);
+    let got = cf.prepare_zether_unshield(of(Some(hex(&ua(LISTED))))).await;
+    assert_eq!(code(got), "SecondAuditorFormUnsupported");
+    assert!(asked(&t.nodes[0]).is_empty(), "nothing read");
+    cf.prepare_zether_unshield(of(None)).await.unwrap();
+}

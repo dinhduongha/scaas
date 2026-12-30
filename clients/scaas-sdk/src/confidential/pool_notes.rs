@@ -47,6 +47,7 @@ use super::pool_store::{
     Checkpoint, Commit, Kept, Name, Scope, Shelf, Stored,
 };
 use super::words::be;
+use super::zether_second_read::ZetherSecondAuditorOf;
 use super::ZetherTaxReceiver;
 use crate::tax::invoice::InvoiceReference;
 use crate::vault::OpenSeed;
@@ -310,6 +311,9 @@ pub struct ZetherAnonCredit {
     /// `0x` + 64 hex
     pub nf: String,
     pub amount: ZetherAnonAmount,
+    /// the second auditor the payment names; `None`: none
+    #[serde(default)]
+    pub second_auditor: Option<ZetherSecondAuditorOf>,
 }
 
 // CLI-SDK-0002: a log line never holds a taxed payment's amounts or its reference, nor what tells which records are the wallet's
@@ -338,6 +342,9 @@ pub struct ZetherAnonTaxCredit {
     pub pay_id: String,
     /// out of the envelope sealed to this account; `None` without one it can open
     pub reference: Option<InvoiceReference>,
+    /// the second auditor the payment names; `None`: none
+    #[serde(default)]
+    pub second_auditor: Option<ZetherSecondAuditorOf>,
 }
 
 /// A taxed payment made from a note of these lines.
@@ -374,6 +381,9 @@ pub struct ZetherAnonTaxDetail {
     /// what the envelopes to the payee and to the tax account hold
     pub payee_reference: ZetherAnonTaxReference,
     pub tax_reference: ZetherAnonTaxReference,
+    /// the second auditor the payment names; `None`: none
+    #[serde(default)]
+    pub second_auditor: Option<ZetherSecondAuditorOf>,
 }
 
 /// A sent envelope, opened again by its payer.
@@ -811,6 +821,19 @@ fn reference_of(v: &Value) -> Result<InvoiceReference, SdkError> {
     })
 }
 
+/// The second auditor of one of `poolRecover`'s credits or payments.
+fn second_of(v: &Value) -> Result<Option<ZetherSecondAuditorOf>, SdkError> {
+    let s = fld(v, "secondAuditor");
+    if s.is_null() {
+        return Ok(None);
+    }
+    Ok(Some(ZetherSecondAuditorOf {
+        ua: text_of(s, "ua")?,
+        state_copy: fld(s, "stateCopy").as_bool().ok_or(SdkError::Internal)?,
+        pay_id: text_of(s, "payId")?,
+    }))
+}
+
 /// `poolRecover`'s `paid` as shown.
 fn detail(v: &Value) -> Result<ZetherAnonTaxDetail, SdkError> {
     let sent = |i: usize| {
@@ -836,6 +859,7 @@ fn detail(v: &Value) -> Result<ZetherAnonTaxDetail, SdkError> {
         hidden_fee: part(2),
         payee_reference: sent(0)?,
         tax_reference: sent(1)?,
+        second_auditor: second_of(v)?,
     })
 }
 
@@ -859,6 +883,7 @@ fn leg(v: &Value) -> Result<ZetherAnonTaxCredit, SdkError> {
             true => None,
             false => Some(reference_of(reference)?),
         },
+        second_auditor: second_of(v)?,
     })
 }
 
@@ -2302,9 +2327,7 @@ async fn attempt<H: Door>(
             let rec = if i < passed {
                 kept.spends.get(i as usize).copied()
             } else {
-                p.spends
-                    .get((i - passed) as usize)
-                    .map(SpendRow::words)
+                p.spends.get((i - passed) as usize).map(SpendRow::words)
             }
             .ok_or(SdkError::Internal)?;
             let Some((root, _)) = st.open.get(&rec[0]).copied().filter(|(_, f)| *f <= i) else {
@@ -2369,6 +2392,7 @@ async fn attempt<H: Door>(
             let c = ZetherAnonCredit {
                 nf: fld(&c, "nf").as_str().ok_or(SdkError::Internal)?.to_owned(),
                 amount: amount(fld(&c, "w")),
+                second_auditor: second_of(&c)?,
             };
             st.write(nf_name(CREDIT, &c.nf), seal(*h, LINE_RECORD, &c)?);
             paid.insert(c.nf.clone(), c);
@@ -2394,8 +2418,7 @@ async fn attempt<H: Door>(
             .filter(|at| *at >= first)
             .or(last);
         kept.leaves.extend_from_slice(&p.leaves);
-        kept.spends
-            .extend(p.spends.iter().map(SpendRow::words));
+        kept.spends.extend(p.spends.iter().map(SpendRow::words));
         // those read again behind the cursor (another `assocEpoch`) are kept already
         let behind = (kept.deposits.len() as u64).saturating_sub(p.deposit_from) as usize;
         let new = p.deposits.iter().skip(behind);

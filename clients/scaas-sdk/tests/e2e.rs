@@ -3472,6 +3472,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         dummy: false,
         group: None,
         attestation: None,
+        second_auditor: None,
     };
     let value = |v: &str| ZetherAnonAmount::Value { amount: v.into() };
 
@@ -3535,6 +3536,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         auditor: None,
         table_bits: Some(18),
         bound_bits: Some(20),
+        second_auditor: None,
     });
     gate.lands(&sdk, "mtxPoolDepositHidden", p.await.unwrap())
         .await;
@@ -3588,6 +3590,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         confirmed: None,
         change: None,
         valid_blocks: 256,
+        second_auditor: None,
     };
     let w = spend(
         &me,
@@ -3634,6 +3637,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         confirmed: None,
         change: None,
         valid_blocks: 256,
+        second_auditor: None,
     });
     gate.lands(&sdk, "mtxPoolWithdrawHidden", p.await.unwrap())
         .await;
@@ -3791,6 +3795,7 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
         dummy: false,
         group: None,
         attestation: None,
+        second_auditor: None,
     });
     gate.lands(&sdk, "mtxPoolDepositPublic", p.await.unwrap())
         .await;
@@ -3988,6 +3993,7 @@ async fn e2e_zether_tax_payment_on_anvil() {
         read_with: vec![],
         table_bits: Some(18),
         bound_bits: Some(18),
+        second_auditor: None,
     };
     let v = conf.zether_tax_review(r.clone(), None).await.unwrap();
     let p = conf.prepare_zether_tax_payment(r, v.confirm).await.unwrap();
