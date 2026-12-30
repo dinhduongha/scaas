@@ -598,12 +598,16 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
   taxed ones included, on a `HASH` token lands with an empty `proof` and with the proof, refuses a carried proof of another hash, a zero hash
   and a hash the holder did not sign, each by its name beside a landing control; unchanged on a `PROOF` token (an empty proof
   still refused); no entry added, no typehash moved (the pins), every entry relayable at fee 0.
-- [ ] **L2, the hash in state** (point 3): each landing on a `HASH` token leaves the hash where a view returns it
-  from a key the party holds; a `PROOF` token writes no new word (gas pin unmoved, or old → new if it moves).
+- [ ] **L2, the hash in state** (CTR-PQZ-0083): every proof landing of kinds 4, 5, 12 and 13 leaves the hash where a
+  view returns it from a key the party holds, on a `PRECOMPILE` token, an `OFFCHAIN` `PROOF` token and a `HASH` token
+  with and without the bytes, by one code path with no branch on the mode or the setting; the link's `proofHash` on
+  every token, its verifier epoch `OFFCHAIN` only; the debit record's field stays 0 or 1; every gas pin that moves,
+  old → new per set; a form that comes near 2^24 reported with its numbers, no ceiling raised. P8 to P12 write the
+  word in the entries with C too.
 - [ ] **Size:** the faces before and after through the size gate, old → new in the commit; a move to the linked
   library first if a face grows over its line.
 - [ ] **Mutants** through `scripts/mutant_guard.py`: the comparison of a carried proof's hash removed; `PqzProofMissing` removed; the hash word skipped when
-  the bytes are carried; the `LOG` refusal removed at `init` and at the setter; the state write dropped.
+  the bytes are carried, and on a `PRECOMPILE` token; the `LOG` refusal removed at `init` and at the setter; the state write dropped.
 - [ ] **P8 to P12** carry the same four tests per entry with C (SAU-0076), and P11, P11t the byte count of each pool
   payout's transaction on a `HASH` token, logged in the run's summary beside 131,072 B: a figure, no assertion on a
   chain's limit (the spec's wording).

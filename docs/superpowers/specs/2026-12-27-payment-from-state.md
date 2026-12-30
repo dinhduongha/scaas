@@ -794,6 +794,9 @@ token computes from the calldata proof for the verdict (the `proofHash` of `PqzV
 `PqzVerified`), and beside it the verifier's epoch of that verdict (`pqzVerifierEpoch`, 32 bits). Today both are in
 the event and the call only.
 
+- **Change (owner 2026-12-30; SPECIFIED, nothing built).** Every proof landing of every PQZ token writes its proof's hash to
+  state ([CTR-PQZ-0083](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0083)): the link's `proofHash` is then written on a
+  `PRECOMPILE` token too, the verifier's epoch stays `OFFCHAIN` only, and the scope below is the built one.
 - **Scope: op 14 alone,** on an `OFFCHAIN` token. On a `PRECOMPILE` token the chain checked the proof: nothing is
   written and both read 0. No other operation stores a proof hash, because no other read needs a proof (read in the
   code at `086167e43`): the link's is the one ciphertext the auditor reads after verifying the operation's proof

@@ -1771,7 +1771,8 @@ public-fee form built only on the second request (control: the same payment on a
 <a id="SAU-0076"></a>**SAU-0076 — The entries with C on a token whose transactions may carry the proof's hash alone**
 (owner 2026-12-30; SPECIFIED, nothing built, UNAUDITED). Every PQZ entry of this spec follows
 [CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082) as its twin does: one entry per operation, on a
-`HASH` token the hash required and written to state, the `proof` parameter carried or empty by the transaction's choice; SAU-0030's
+`HASH` token the hash required, the `proof` parameter carried or empty by the transaction's choice; and on every token the
+proof's hash written to state ([CTR-PQZ-0083](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0083)); SAU-0030's
 shape does not move. They are written once, with that rule, since none is written yet. C's reader on an own-key token
 without the opening has, for a landing without the bytes, no chain source for the proof ([§6](#6-cs-reader-arch-pos-0013-and-what-c-may-conclude--specified)):
 the payer or spender, else the verifier's kept item by the hash in state, else `ProofUnavailable`; the SDK tells the

@@ -2,9 +2,9 @@
 - old: — · status: current · owner: yes · date: 2026-12-30 · normative: contracts/pq-zero-knowledge.md#CTR-PQZ-0082 · superseded-by: —
 
 **Rule.** A PQZ token in `OFFCHAIN` mode chooses at creation, for its life: `PROOF` (the default, as built), every
-transaction carries the proof; or `HASH`, every proof landing names the proof's hash, which is required and written to
-state, and each transaction chooses whether it also carries the proof (owner 2026-12-30, second ruling of that day: the
-choice at creation is kept, the hash is always written). A `PRECOMPILE` token always carries the proof.
+transaction carries the proof; or `HASH`, every proof landing names the proof's hash, which is required, and each transaction chooses whether it also carries the proof (owner 2026-12-30, second ruling of that day: the
+choice at creation is kept, the hash is always written; the writing is its own rule, on every token,
+[CTR-PQZ-0083](CTR-PQZ-0083.md)). A `PRECOMPILE` token always carries the proof.
 **Weighed and not taken.** No choice at creation: then no `OFFCHAIN` token could promise its proofs on the chain.
 Refusing a carried proof on a `HASH` token (this rule's first text, `PqzProofCarried`): dropped.
 **Accepted by the owner.** Where a landing carries the hash alone nobody can check the proof from chain data afterwards; whoever needs it
@@ -13,8 +13,7 @@ service keeps the proofs it checked by default.
 **Controller calls** (owner: no, the owner may override each): the setting's name and place (`pqzProofCarry`, `PROOF` 0
 and `HASH` 1); no new entry; on a `HASH` token an empty `proof` takes the hash from the verdict's own field and a carried one must hash to
 it; the SDK carries the proof when the whole transaction fits the chain's size and gas limits, a named option forcing
-either; `proofStore` `LOG` with `HASH` refused by name at creation and at `setProofStore`; the
-hash written to state at every landing of a `HASH` token; the verifier's descriptor stating what it keeps and for how
+either; `proofStore` `LOG` with `HASH` refused by name at creation and at `setProofStore`; the verifier's descriptor stating what it keeps and for how
 long; the SDK's review sentence.
 **Status.** SPECIFIED, nothing built, UNAUDITED.
 **Why.** A pool payout is 198,000 to 346,000 B of transaction, over the 131,072 B a public node takes by default; the

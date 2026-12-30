@@ -786,7 +786,8 @@ build a verifier's request from, so it asks no endpoint and no store and renews 
 pool entries have it ([NODE-JOB-0022](#NODE-JOB-0022)). A job on an old shape for such a token goes `dead` with the name above:
 operators are told with the release that carries it. Tests: a `HASH` job lands with `proof_hash` alone and with `proof` beside it;
 a carried proof of another hash and the two field mismatches refused with their names and nothing sent, beside the control; a `HASH` job with an expired verdict is `PQZ_VERDICT_MISSING` with no request to any verifier
-(control: the same job on a `PROOF` token is renewed); a `PROOF` token's job unchanged byte for byte. The creation job of
+(control: the same job on a `PROOF` token is renewed); a `PROOF` token's job unchanged byte for byte. The node's index may read the hash word of a landing on every token
+([CTR-PQZ-0083](../contracts/pq-zero-knowledge.md#CTR-PQZ-0083)); it indexes no proof. The creation job of
 a PQZ token moves with the config's new field ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082) point 6).
 
 <a id="NODE-JOB-0023"></a>**NODE-JOB-0023** — **A PQZ job names the key version it debits; the node refuses a stale, reused or

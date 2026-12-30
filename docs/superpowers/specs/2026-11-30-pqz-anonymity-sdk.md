@@ -1699,7 +1699,7 @@ balance's alike.
    it out by its hash. After the landing is final it asks the verifier whether the item is kept and, if not, hands the
    proof over again (VS-0081's second hand-over); the answer is noted on the row and shown. The holder's signer keeps the proof of its own last debit of each account until a later debit
    of that account lands. No new store.
-7. **A reader that needs a past proof** takes the hash from state to find one: the holder's own copy first, then the
+7. **A reader that needs a past proof** takes the hash from state to find one, on every token (CTR-PQZ-0083): the holder's own copy first, then the
    verifier's route. The hash only locates. A proof is accepted when it verifies against the statement rebuilt from
    state and the call's arguments, also where its hash is not the one state holds (an unsigned pool entry landed with
    another live verdict). So after a landing the SDK reads the landed hash back and keeps, beside the row, the proof
