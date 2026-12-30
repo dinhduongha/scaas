@@ -485,13 +485,16 @@ pub fn cheating_dir() -> PathBuf {
 
 /// the evaluation-row cheating proofs (M8, `tests/eval_cheat.rs`: cheat mode 5 on a vector row with one public word
 /// changed) with their ops
-pub const EVAL_CHEATS: [(&str, u8); 6] = [
+pub const EVAL_CHEATS: [(&str, u8); 9] = [
     ("eval_overspend", 1),
     ("eval_burn_amount", 2),
     ("eval_disclose_sender_amount", 4),
     ("eval_disclose_receiver_amount", 5),
     ("eval_auditor_window", 5),
     ("eval_txm_leg_sum", 7),
+    ("eval_tax_overspend", 16),
+    ("eval_aud2_overspend", 18),
+    ("eval_tax_aud2_overspend", 19),
 ];
 
 /// the bound cheats on the TRANSFER vector row (early audit 2026-12-02, Fable PQL-1 (a), (c), (e); `tests/bound_cheat.rs`):

@@ -691,6 +691,16 @@ TASKS["W"] = [
     ),
 ]
 
+# the evaluation-row cheats of ops 16, 18 and 19 (tests/eval_cheat.rs): the verifier edit of W's last mutant, seen by this test
+TASKS["W2"] = [
+    (
+        "a-verifier-that-accepts-a-false-aud2-row",
+        TASKS["W"][-1][1],
+        cargo("pqzl/rust", f"{_CORE} eval_cheat"),
+        "eval_aud2_overspend: verify ",
+    )
+]
+
 # what a fresh CI runner lacks (runs/mutants_lib.py --prepare, .github/workflows/mutants.yml installs the core group alone):
 # test_gen_set.py runs make.sh over the LaZer and estimator checkouts' pins; its docker and capped are stubs
 PREPARE = {
