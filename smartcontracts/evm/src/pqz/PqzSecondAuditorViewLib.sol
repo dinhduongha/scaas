@@ -27,7 +27,7 @@ library PqzSecondAuditorViewLib {
         (r.index, r.stateCopy, r.pool) = (uint64(w), w >> 64 & 1 != 0, w >> 65 & 1 != 0);
         (r.legs, r.form, r.landedBlock) = (uint8(w >> 66), uint8(w >> 74), uint64(w >> 82));
         PqzSecondAuditorStore.Main memory m = PqzSecondAuditorStore.mainOf(ref);
-        r.blob = m.blob;
+        (r.blob, r.other, r.split) = (m.blob, m.other, m.other != address(0));
         r.keyVersion = _version(m.blob, m.kv + 8 * (m.n - 1));
         if (r.form == PqzSecondAuditorStore.TAXED) r.payId = bytes32(SSTORE2.read(m.blob, m.payId, 32));
     }
@@ -64,8 +64,9 @@ library PqzSecondAuditorViewLib {
         return r.length == 0 ? bytes32(0) : keccak256(r);
     }
 
-    function secondAuditorEntryBlob(bytes32 ref) external view returns (bytes memory) {
-        return SSTORE2.read(PqzCore.$().secondAuditorPtrs[ref].blob);
+    function secondAuditorEntryBlob(bytes32 ref) external view returns (bytes memory main, bytes memory other) {
+        PqzCore.PqzStorage storage s = PqzCore.$();
+        (main, other) = (SSTORE2.read(s.secondAuditorPtrs[ref].blob), SSTORE2.read(s.secondAuditorOther[ref]));
     }
 
     function secondAuditorLeg(bytes32 ref, uint256 leg)
@@ -174,7 +175,15 @@ library PqzSecondAuditorViewLib {
     function _r(bytes32 ref) private view returns (bytes memory) {
         if (PqzCore.$().entrySecondAuditor[ref] == 0) return "";
         PqzSecondAuditorStore.Main memory m = PqzSecondAuditorStore.mainOf(ref);
-        return SSTORE2.read(m.blob, 0, m.r);
+        if (m.other == address(0)) return SSTORE2.read(m.blob, 0, m.r);
+        // SAU-0078: `R2` whole again, each blob's `u` before both blobs' legs
+        PqzSecondAuditorStore.Main memory x = PqzSecondAuditorStore.otherOf(m);
+        return bytes.concat(
+            SSTORE2.read(m.blob, 0, m.at),
+            SSTORE2.read(x.blob, 0, x.at),
+            SSTORE2.read(m.blob, m.at, m.r - m.at),
+            SSTORE2.read(x.blob, x.at, x.r - x.at)
+        );
     }
 
     function _part(address blob, uint256 at, uint256 len) private view returns (bytes memory) {

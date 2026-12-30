@@ -138,8 +138,8 @@ library PqzViewLib {
                     keccak256(t.vAuditor),
                     keccak256(t.uFrom),
                     keccak256(t.sealedMemo),
-                    _hashOpening(t.openingTo),
-                    _hashOpening(t.openingAuditor)
+                    hashOpening(t.openingTo),
+                    hashOpening(t.openingAuditor)
                 )
             )
         );
@@ -147,11 +147,11 @@ library PqzViewLib {
 
     bytes32 private constant TH_OPENING = keccak256("PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)");
 
-    function _hashOpening(IPqzToken.PqzOpening calldata x) private pure returns (bytes32) {
+    function hashOpening(IPqzToken.PqzOpening calldata x) internal pure returns (bytes32) {
         return keccak256(abi.encode(TH_OPENING, keccak256(x.mlkemCt), x.x25519Eph, keccak256(x.sealedSeed)));
     }
 
-    function _hashMulti(IPqzToken.PqzMultiArgs calldata t) private pure returns (bytes32) {
+    function hashMulti(IPqzToken.PqzMultiArgs calldata t) internal pure returns (bytes32) {
         return keccak256(
             bytes.concat(
                 abi.encode(
@@ -166,7 +166,7 @@ library PqzViewLib {
                     t.salt,
                     t.ownTag
                 ),
-                abi.encode(_hashParts(t.u), _hashLegs(t.legs), keccak256(t.vFrom), keccak256(t.sealedMemo))
+                abi.encode(hashParts(t.u), _hashLegs(t.legs), keccak256(t.vFrom), keccak256(t.sealedMemo))
             )
         );
     }
@@ -204,7 +204,7 @@ library PqzViewLib {
         bytes calldata accHint
     ) public pure returns (bytes32[6] memory) {
         return [
-            _hashMulti(t),
+            hashMulti(t),
             auditorUA,
             bytes32(uint256(auditorKeyVersion)),
             bytes32(uint256(auditorCheck)),
@@ -252,7 +252,7 @@ library PqzViewLib {
         );
     }
 
-    function _hashParts(bytes[] calldata u) private pure returns (bytes32) {
+    function hashParts(bytes[] calldata u) internal pure returns (bytes32) {
         bytes32[] memory h = new bytes32[](u.length);
         for (uint256 g; g < u.length; ++g) {
             h[g] = keccak256(u[g]);

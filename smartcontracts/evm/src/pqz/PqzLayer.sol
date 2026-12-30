@@ -14,6 +14,8 @@ import {PqzBurnLib} from "./PqzBurnLib.sol";
 import {PqzStateLib} from "./PqzStateLib.sol";
 import {PqzTransferLib} from "./PqzTransferLib.sol";
 import {PqzViewLib} from "./PqzViewLib.sol";
+import {IPqzSecondAuditor} from "./IPqzSecondAuditor.sol";
+import {PqzSecondAuditorLib} from "./PqzSecondAuditorLib.sol";
 import {PqzAuditorLib} from "./PqzAuditorLib.sol";
 import {ENV_PQZ_VERIFIER} from "../factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
@@ -580,19 +582,72 @@ abstract contract PqzLayer is MetaTokenBase {
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) private returns (bytes32 r) {
+        _multiOpen(t);
+        PqzCore.Paid memory f;
+        (r, f) = PqzTransferLib.transferMulti(e, named, t, accHint, proof, pqzAuth, pqzVerdict);
+        _multiPay(t, f);
+    }
+
+    /// @dev What the token checks and pulls before a payment to several, and what it pays after it: a transfer with a second
+    ///      auditor's too.
+    function _multiOpen(IPqzToken.PqzMultiArgs calldata t) private {
         _regSender(t.fromUA);
         if (t.shieldIn != 0) _regPayer();
         _regName(t.beneficiaryUA);
         _regName(PqzCore.verifierPayee());
         _pullShieldIn(t.shieldIn);
-        PqzCore.Paid memory f;
-        (r, f) = PqzTransferLib.transferMulti(e, named, t, accHint, proof, pqzAuth, pqzVerdict);
+    }
+
+    function _multiPay(IPqzToken.PqzMultiArgs calldata t, PqzCore.Paid memory f) private {
         _payFees(f, f.fee - f.verifierFee - f.legs * f.decoyFee);
         if (f.decoyFee != 0) {
             for (uint256 j; j < f.legs; ++j) {
                 _fromPool(t.legs[j].ua, f.decoyFee);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ the transfer with a second auditor (SAU-0030)
+
+    /// @notice The transfer with C: `_multi`'s hooks, the rest in `PqzSecondAuditorLib`. C is checked against no hook: it is no
+    ///         party of the money (SAU-0036).
+    function _mtxConfidentialTransferSecondAuditorBody(
+        IPqzToken.PqzMultiArgs calldata t,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal returns (bytes32 r) {
+        _multiOpen(t);
+        PqzCore.Paid memory f;
+        (r, f) = PqzSecondAuditorLib.transferSecondAuditor(_env(), t, a, accHint, proof, pqzAuth, pqzVerdict);
+        _multiPay(t, f);
+    }
+
+    /// @notice Its signed form (`UAPqzTransferSecondAuditor`): the library hashes the call's own calldata and builds the self-call.
+    function _mtxConfidentialTransferSecondAuditorBody(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata
+    ) internal returns (bytes32) {
+        return _payAnswer(
+            _libAnswer(address(PqzSecondAuditorLib), PqzSecondAuditorLib.uaTransferCall.selector), e, auth
+        );
+    }
+
+    /// @dev `_payUA` of what a library answered: the typehash, the struct's words and the self-call.
+    function _payAnswer(bytes memory answer, MetaTxLib.UAEnvelope calldata e, IUARegistry.UASig calldata auth)
+        internal
+        returns (bytes32)
+    {
+        (bytes32 th, bytes memory words, bytes memory data) = abi.decode(answer, (bytes32, bytes, bytes));
+        return _payUA(data, words, e, th, auth);
     }
 
     /// @dev A signed payment's self-call and the entry reference it returned. The order of the parameters keeps every caller,
@@ -900,7 +955,8 @@ abstract contract PqzLayer is MetaTokenBase {
             || sel == IPqzToken.mtxConfidentialTransferSingle.selector
             || sel == IPqzToken.mtxConfidentialTransferSingleCompact.selector || sel == IPqzToken.mtxUnshield.selector
             || sel == IPqzToken.mtxRollOver.selector || sel == IPqzToken.mtxPrepareAcc.selector
-            || sel == IPqzToken.mtxRollOverSigned.selector || sel == IPqzPool.mtxPoolDepositHidden.selector;
+            || sel == IPqzToken.mtxRollOverSigned.selector || sel == IPqzPool.mtxPoolDepositHidden.selector
+            || sel == IPqzSecondAuditor.mtxConfidentialTransferSecondAuditor.selector;
     }
 
     function _batchable(bytes4 sel) internal view virtual override returns (bool) {

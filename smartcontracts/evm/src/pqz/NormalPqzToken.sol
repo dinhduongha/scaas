@@ -16,6 +16,7 @@ import "./IPqzSecondAuditor.sol";
 import "./IPqzToken.sol";
 import "./NormalPqzTokenCore.sol";
 import "./PqzAuditorLib.sol";
+import "./PqzSecondAuditorLib.sol";
 import "./PqzSecondAuditorViewLib.sol";
 import "./PqzSet.sol";
 import "./PqzViewLib.sol";
@@ -372,6 +373,12 @@ interface INormalPqzTokenAbi {
     error ProofStoreNeedsProof();
     error PqzProofMissing();
     error VersionsExhausted();
+    error SecondAuditorRequired();
+    error SecondAuditorKeyMissing(bytes32 secondAuditorUA);
+    error SecondAuditorAsParty(bytes32 secondAuditorUA);
+    error RecordModeUnsupported(uint8 recordMode);
+    error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);
+    error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);
 }
 
 /// @title NormalPqzToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -383,20 +390,27 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     address private immutable _MA;
     address private immutable _MQ;
     address private immutable _MO;
+    uint256 private immutable _BOTH_MAX;
 
-    /// @param implArgs `abi.encode(ImplArgs(...))`: the modules in the order P, T, A, Q, O (`modules()`).
+    /// @notice SAU-0022: a deployment names 1, 2, 4 or 8.
+    error SecondAuditorBothMaxPayeesInvalid(uint256 value);
+
+    /// @param implArgs `abi.encode(PqzImplArgs(...))`: the modules in the order P, T, A, Q, O (`modules()`).
     constructor(address factory_, bytes memory implArgs) NormalPqzTokenCore(factory_, _coreArgs(implArgs)) {
-        ImplArgs memory a = abi.decode(implArgs, (ImplArgs));
+        PqzImplArgs memory a = abi.decode(implArgs, (PqzImplArgs));
         if (a.modules.length != 5) revert ModuleMissing(a.modules.length);
         _MP = _module(a.modules, 0, 1);
         _MT = _module(a.modules, 1, 2);
         _MA = _module(a.modules, 2, 3);
         _MQ = _module(a.modules, 3, 6);
         _MO = _module(a.modules, 4, 13);
+        uint256 cap = a.secondAuditorBothMaxPayees;
+        if (cap != 1 && cap != 2 && cap != 4 && cap != 8) revert SecondAuditorBothMaxPayeesInvalid(cap);
+        _BOTH_MAX = cap;
     }
 
     function _coreArgs(bytes memory implArgs) private pure returns (bytes memory) {
-        ImplArgs memory a = abi.decode(implArgs, (ImplArgs));
+        PqzImplArgs memory a = abi.decode(implArgs, (PqzImplArgs));
         a;
         return "";
     }
@@ -435,6 +449,11 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     function modules() external view returns (address[] memory m) {
         m = new address[](5);
         (m[0], m[1], m[2], m[3], m[4]) = (_MP, _MT, _MA, _MQ, _MO);
+    }
+
+    /// @notice `IPqzSecondAuditor.secondAuditorBothMaxPayees` (SAU-0022).
+    function secondAuditorBothMaxPayees() external view returns (uint256) {
+        return _BOTH_MAX;
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
@@ -1649,7 +1668,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         assembly ("memory-safe") { revert(0, 0) }
     }
 
-    function secondAuditorEntryBlob(bytes32) external view returns (bytes memory _p0) {
+    function secondAuditorEntryBlob(bytes32) external view returns (bytes memory main, bytes memory other) {
         _forwardView(address(PqzSecondAuditorViewLib));
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -1684,6 +1703,42 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function poolSecondAuditorPsid() external view returns (bytes32 _p0) {
         _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function transferSecondAuditorStatement(
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        bytes32
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(address(PqzSecondAuditorLib), PqzSecondAuditorLib.transferSecondAuditorStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 }

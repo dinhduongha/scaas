@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IPqzPool} from "../../src/pqz/pool/IPqzPool.sol";
+import {IPqzSecondAuditor} from "../../src/pqz/IPqzSecondAuditor.sol";
 import {IPqzTaxedPayment} from "../../src/pqz/IPqzTaxedPayment.sol";
 import {Test, Vm} from "forge-std/Test.sol";
 import {VmSafe} from "forge-std/Vm.sol";
@@ -277,11 +278,12 @@ abstract contract LegacyDiff is Test {
             return bytes.concat(o.ret, new bytes(32));
         }
         // the three-key model (CTR-PQZ-0041): the PQZ kinds' allow-list appends `mtxRollOverSigned`, `ABSOLUTE` (fee class 1);
-        // then the pool's hidden deposit (PQP-0020): `mtxPoolDepositHidden`'s direct overload, `ABSOLUTE`; on 12 and 13 last the
-        // taxed confidential payment (PTX-0030): `mtxConfidentialPayWithTax`'s direct overload, `ABSOLUTE`
+        // then the pool's hidden deposit (PQP-0020): `mtxPoolDepositHidden`'s direct overload, `ABSOLUTE`; the transfer
+        // with a second auditor (SAU-0030), its direct overload, `ABSOLUTE`; on 12 and 13 last the taxed confidential payment
+        // (PTX-0030): `mtxConfidentialPayWithTax`'s direct overload, `ABSOLUTE`
         if (o.ok && bytes4(data) == bytes4(keccak256("mtxSelectors()")) && _pqzKind(_kindOf(token))) {
             (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = abi.decode(o.ret, (bytes4[], uint8[], uint8[]));
-            uint256 more = uint8(_kindOf(token)) >= 12 ? 3 : 2;
+            uint256 more = uint8(_kindOf(token)) >= 12 ? 4 : 3;
             bytes4[] memory s2 = new bytes4[](s.length + more);
             uint8[] memory c2 = new uint8[](s.length + more);
             uint8[] memory a2 = new uint8[](s.length + more);
@@ -298,8 +300,9 @@ abstract contract LegacyDiff is Test {
                 1
             );
             (s2[s.length + 1], c2[s.length + 1]) = (IPqzPool.mtxPoolDepositHidden.selector, 1);
-            if (more == 3) {
-                (s2[s.length + 2], c2[s.length + 2]) = (IPqzTaxedPayment.mtxConfidentialPayWithTax.selector, 1);
+            (s2[s.length + 2], c2[s.length + 2]) = (IPqzSecondAuditor.mtxConfidentialTransferSecondAuditor.selector, 1);
+            if (more == 4) {
+                (s2[s.length + 3], c2[s.length + 3]) = (IPqzTaxedPayment.mtxConfidentialPayWithTax.selector, 1);
             }
             return abi.encode(s2, c2, a2);
         }

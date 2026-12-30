@@ -9,6 +9,7 @@ import {RegulatedLib} from "../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../src/regulated/ConfTaxLib.sol";
 import {FaceLedgerLib} from "../src/metatx/FaceLedgerLib.sol";
 import {PqzAuditorLib} from "../src/pqz/PqzAuditorLib.sol";
+import {PqzSecondAuditorLib} from "../src/pqz/PqzSecondAuditorLib.sol";
 import {PqzSecondAuditorViewLib} from "../src/pqz/PqzSecondAuditorViewLib.sol";
 import {PqzTaxLib} from "../src/pqz/PqzTaxLib.sol";
 import {PqzPoolTaxLib} from "../src/pqz/pool/PqzPoolTaxLib.sol";
@@ -34,11 +35,11 @@ import {PqzPoolHashP2} from "../src/pqz/pool/PqzPoolHashP2.sol";
 ///         in every PQZ kind (module O's spends, Task 13); `PqzPoolExitLib` in every PQZ kind (module O's ragequit,
 ///         Task 17); `PqzPoolViewLib` in every PQZ kind (module O's views, Task 21); `PqzAuditorLib` in every
 ///         PQZ kind and `FaceLedgerLib` in the wrapped ones (CTR-GOV-0037); `PqzSecondAuditorViewLib` in every PQZ kind (the
-///         face's views of the payments with a second auditor, SAU-0035). One list for `DeployBase` and the on-chain
+///         face's views of the payments with a second auditor, SAU-0035) and `PqzSecondAuditorLib` (the transfer, SAU-0030). One list for `DeployBase` and the on-chain
 ///         run's own releases (`WrapLimits.s.sol`, `PqzKeys.s.sol`), whose modules link the same libraries whether the token
 ///         has a pool or not (`LinkClosure.t.sol` holds both to `closureLibs`).
 function pqzLibs(bool underlying) pure returns (address[] memory l) {
-    l = new address[](underlying ? 21 : 18);
+    l = new address[](underlying ? 22 : 19);
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
     l[3] = address(RoleHolderLevelLib);
     uint256 n = 4;
@@ -54,9 +55,10 @@ function pqzLibs(bool underlying) pure returns (address[] memory l) {
     l[n + 11] = address(PqzPoolViewLib); // module O's link reference (PQP-0042's views, Task 21)
     l[n + 12] = address(PqzAuditorLib); // the face's and the payment libraries' link reference (CTR-GOV-0037)
     l[n + 13] = address(PqzSecondAuditorViewLib); // the face's link reference (SAU-0035)
+    l[n + 14] = address(PqzSecondAuditorLib); // the face's and module Q's (SAU-0030)
     if (underlying) {
-        l[n + 14] = address(PqzWrappedLib);
-        l[n + 15] = address(FaceLedgerLib); // the two faces' at their size line
+        l[n + 15] = address(PqzWrappedLib);
+        l[n + 16] = address(FaceLedgerLib); // the two faces' at their size line
     }
 }
 

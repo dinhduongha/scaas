@@ -166,6 +166,8 @@ library PqzCore {
         mapping(bytes32 => bytes) secondAuditorMemos;
         /// @dev A taxed payment's record, by `ref` (its twin's is by blob); `other` the fee blob or the second group's.
         mapping(bytes32 => TaxedBlob) secondAuditorTaxedBlobs;
+        /// @dev SAU-0078: a split transfer's second blob, by `ref`; unwritten for every other entry.
+        mapping(bytes32 => address) secondAuditorOther;
     }
 
     /// @notice One word: the op blob, and for a taxed payment from a balance (op 16) the versions of the words it was proven
@@ -406,6 +408,9 @@ library PqzCore {
     uint8 internal constant NONE = 0;
     uint8 internal constant LOG = 1;
     uint8 internal constant WIDE = 2; // a debit record's `flags`: `w1` written
+    /// @dev SAU-0078: the most data of one op blob of a payment with a second auditor, `SSTORE2`'s length field less the STOP
+    ///      byte and one more. A length of the code's own, no chain's limit.
+    uint256 internal constant PQZ_BLOB_MAX = 65_534;
     uint256 internal constant MAX_TOTAL_SHIELDED = 1 << 62;
     uint256 internal constant VALUE_BOUND = 1 << 64;
     uint256 internal constant HEADER = 640;
@@ -724,13 +729,20 @@ library PqzCore {
     }
 
     /// @dev `pending[ua][v] ← (blob, uOff, vOff, block)` (D2), `v` the receiver's current version read with its key
-    ///      (KV-7); never refused (D7).
+    ///      (KV-7); never refused (D7). SAU-0078: an offset past its 16 bits would name other bytes: `BadPayload`.
     function _credit(bytes32 ua, uint64 v, address ptr, uint256 uOff, uint256 vOff, bytes32 ref) internal {
+        _offsets(uOff, vOff);
         Account storage b = $().acct[ua][v];
         uint64 i = b.pendingCount;
         b.pending[i] = uint256(uint160(ptr)) << 96 | uOff << 80 | vOff << 64 | block.number;
         b.pendingCount = i + 1;
         emit IPqzToken.Credited(ua, i, v, ref);
+    }
+
+    /// @dev Both offsets of a stored `(u, v)` fit the 16 bits they are kept in.
+    function _offsets(uint256 uOff, uint256 vOff) internal pure {
+        if (uOff > type(uint16).max) revert IPqzToken.BadPayload(uOff);
+        if (vOff > type(uint16).max) revert IPqzToken.BadPayload(vOff);
     }
 
     /// @notice CTR-PQZ-0041: the one reader of a pending slot's `block` field: the creation block and the skip mark (bit 63).
@@ -1813,8 +1825,9 @@ library PqzCore {
     ///      (a debit with `p < rolled` un-rolls `[p, rolled)`: pending again, rolled again later); no slot is deleted
     ///      (group 3h PP-1); the debit record and `lastDebit` (PP-2, `_record`); `totalShielded += shieldIn − fee −
     ///      amount` (D19: the token moves the same public units into and out of `SHIELD_POOL`; checked, so a fee or burn
-    ///      above it reverts).
+    ///      above it reverts). SAU-0078: `_offsets`, as `_credit`.
     function _debit(Op memory o, address ptr, uint256 uOff, uint256 vOff) internal {
+        _offsets(uOff, vOff);
         PqzStorage storage s = $();
         Account storage a = s.acct[o.from][o.kv];
         uint64 p = o.p;

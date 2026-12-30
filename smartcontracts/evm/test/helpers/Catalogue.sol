@@ -53,6 +53,7 @@ import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
 import {FaceLedgerLib} from "../../src/metatx/FaceLedgerLib.sol";
 import {PqzAuditorLib} from "../../src/pqz/PqzAuditorLib.sol";
+import {PqzSecondAuditorLib} from "../../src/pqz/PqzSecondAuditorLib.sol";
 import {PqzSecondAuditorViewLib} from "../../src/pqz/PqzSecondAuditorViewLib.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
 import {PqzPoolTaxLib} from "../../src/pqz/pool/PqzPoolTaxLib.sol";
@@ -166,7 +167,7 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     bool zwr = kind == IOpenFactory.TokenKind.WRAPPED_ZETHER;
     bool pwr = kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
     // T66b: the face and its body modules; `TradeLib` is no longer in it (module T compiles its code in, rule 4)
-    l = new address[](4 + (und ? 1 : 0) + (zth ? 10 : 0) + (zwr ? 1 : 0) + (pqz ? 14 : 0) + (pwr ? 2 : 0));
+    l = new address[](4 + (und ? 1 : 0) + (zth ? 10 : 0) + (zwr ? 1 : 0) + (pqz ? 15 : 0) + (pwr ? 2 : 0));
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
     l[3] = address(RoleHolderLevelLib); // module A's link reference (CTR-GOV-0038)
     uint256 n = 4;
@@ -196,7 +197,8 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
         l[n + 11] = address(PqzPoolViewLib); // module O's link reference (the views, PQP-0042; Task 21)
         l[n + 12] = address(PqzAuditorLib); // the face's and the payment libraries' link reference (CTR-GOV-0037)
         l[n + 13] = address(PqzSecondAuditorViewLib); // the face's (SAU-0035)
-        n += 14;
+        l[n + 14] = address(PqzSecondAuditorLib); // the face's and module Q's (SAU-0030)
+        n += 15;
     }
     if (pwr) (l[n], l[n + 1]) = (address(PqzWrappedLib), address(FaceLedgerLib)); // the second the face's, at its size line
 }

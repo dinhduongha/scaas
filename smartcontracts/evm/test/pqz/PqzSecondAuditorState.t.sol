@@ -54,7 +54,16 @@ contract PqzSecondAuditorToken {
     }
 
     function land(bytes32 ref, bytes32 c, bool a, uint256 legs, uint256 form) external {
-        PqzSecondAuditorStore.land(ref, c, a, legs, form);
+        PqzSecondAuditorStore.land(ref, c, a, legs, form, address(0));
+    }
+
+    /// A transfer in two blobs (SAU-0078).
+    function landSplit(bytes32 ref, bytes32 c, bool a, uint256 legs, bytes memory other) external returns (address p) {
+        PqzSecondAuditorStore.land(ref, c, a, legs, PqzSecondAuditorStore.TRANSFER, p = SSTORE2.write(other));
+    }
+
+    function setOther(bytes32 ref, bytes memory other) external {
+        PqzCore.$().secondAuditorOther[ref] = SSTORE2.write(other);
     }
 
     function payId(bytes32 ref, bytes32 id) external {
@@ -103,7 +112,7 @@ contract PqzSecondAuditorToken {
         return PqzSecondAuditorViewLib.secondAuditorCiphertextHash(ref);
     }
 
-    function blob(bytes32 ref) external view returns (bytes memory) {
+    function blob(bytes32 ref) external view returns (bytes memory, bytes memory) {
         return PqzSecondAuditorViewLib.secondAuditorEntryBlob(ref);
     }
 
@@ -269,7 +278,7 @@ contract PqzSecondAuditorStateTest is Test {
         for (uint256 j; j < c.m; ++j) {
             r = bytes.concat(r, _leg(c, j, true));
         }
-        b = r;
+        b = c.split ? _firstHalf(c) : r;
         if (c.s) b = bytes.concat(b, _pool(c) ? new bytes(U) : _x("uf", 0, U));
         b = bytes.concat(b, _pool(c) ? new bytes(V) : _x("vf", 0, V));
         if (c.s) {
@@ -278,11 +287,42 @@ contract PqzSecondAuditorStateTest is Test {
             b = bytes.concat(b, _x("oc", 0, O));
         }
         b = bytes.concat(b, _x("tag", 0, 32));
-        for (uint256 j; j < c.m; ++j) {
+        b = bytes.concat(b, _versions(c, 0, c.split ? _half(c) : c.m));
+    }
+
+    /// `kv_j … ‖ [kv_a] ‖ kv_c ‖ origin ‖ count` of the legs `j` to `j1`.
+    function _versions(Case memory c, uint256 j, uint256 j1) internal view returns (bytes memory b) {
+        uint256 k = j1 - j + (c.a ? 2 : 1);
+        for (; j < j1; ++j) {
             b = bytes.concat(b, _kv(j));
         }
-        if (c.a) b = bytes.concat(b, _kv(50));
-        b = bytes.concat(b, _kv(99), _origin(c), bytes1(uint8(0x80 | (c.m + (c.a ? 2 : 1)))));
+        b = bytes.concat(b, c.a ? _kv(50) : bytes(""), _kv(99), _origin(c), bytes1(uint8(0x80 | k)));
+    }
+
+    /// SAU-0078: the legs of the first `⌈G/2⌉` groups, and the two blobs' bytes of `R2`.
+    function _half(Case memory c) internal pure returns (uint256) {
+        return (_groupOf(c, c.m - 1) + 2) / 2 * (c.a ? PqzSet.S_AUD2 : PqzSet.S_AUD);
+    }
+
+    function _firstHalf(Case memory c) internal view returns (bytes memory r) {
+        r = bytes.concat(_x("salt", 0, 16), _us(0, _groupOf(c, _half(c))), _legs(c, 0, _half(c)));
+    }
+
+    function _transferOther(Case memory c) internal view returns (bytes memory) {
+        uint256 h = _half(c);
+        return bytes.concat(_us(_groupOf(c, h), _groupOf(c, c.m - 1) + 1), _legs(c, h, c.m), _versions(c, h, c.m));
+    }
+
+    function _us(uint256 g, uint256 g1) internal view returns (bytes memory r) {
+        for (; g < g1; ++g) {
+            r = bytes.concat(r, _x("u", g, U));
+        }
+    }
+
+    function _legs(Case memory c, uint256 j, uint256 j1) internal view returns (bytes memory r) {
+        for (; j < j1; ++j) {
+            r = bytes.concat(r, _leg(c, j, true));
+        }
     }
 
     function _envelopes(Case memory c) internal view returns (bytes memory b) {
@@ -349,7 +389,12 @@ contract PqzSecondAuditorStateTest is Test {
         if (_taxed(c)) t.versions(ref, 11, 12, 13, 3, true);
         if (c.a) t.stateAuditor(ref, AUD);
         if (c.form != 3) t.payId(ref, PAY);
-        t.land(ref, C, c.a, _taxed(c) ? (c.fee ? 3 : 2) : c.m, c.form);
+        if (_taxed(c) || !c.split) {
+            t.land(ref, C, c.a, _taxed(c) ? (c.fee ? 3 : 2) : c.m, c.form);
+        } else {
+            other = _transferOther(c);
+            t.landSplit(ref, C, c.a, c.m, other);
+        }
     }
 
     // ------------------------------------------------------------------ rows 1 and 15: every form, every view
@@ -370,7 +415,12 @@ contract PqzSecondAuditorStateTest is Test {
         assertEq(q.blob.code, bytes.concat(hex"00", b), what);
         assertEq(t.entry(ref), r, string.concat(what, ": R2"));
         assertEq(t.hash(ref), keccak256(r), what);
-        assertEq(t.blob(ref), b, what);
+        (bytes memory main, bytes memory second) = t.blob(ref);
+        bool two = c.split && !_taxed(c);
+        assertEq(main, b, what);
+        assertEq(second, two ? other : bytes(""), what);
+        assertEq(q.split, two, what);
+        assertEq(q.other.code, two ? bytes.concat(hex"00", other) : bytes(""), what);
         for (uint256 j; j < q.legs; ++j) {
             _checkLeg(c, ref, j, what);
         }
@@ -449,13 +499,44 @@ contract PqzSecondAuditorStateTest is Test {
             for (uint256 a; a < 2; ++a) {
                 uint256 g = a == 1 ? (m + PqzSet.S_AUD2 - 1) / PqzSet.S_AUD2 : (m + PqzSet.S_AUD - 1) / PqzSet.S_AUD;
                 uint256 len = 16 + U * g + m * (V * (2 + a) + 32) + V + 32 + 8 * (m + a + 1) + 42;
-                if (len > 0xfffe) continue; // no blob holds it: SAU-0061's cap of payees
                 Case memory c;
-                (c.form, c.m, c.a) = (1, m, a == 1);
+                (c.form, c.m, c.a, c.split) = (1, m, a == 1, len > PqzCore.PQZ_BLOB_MAX);
+                _check(c);
+                if (g == 1 || c.split) continue;
+                c.split = true; // the readers go by the meta word alone: every shape of two groups or more in two blobs
                 _check(c);
             }
         }
-        assertGe(n, 7, "the cases ran");
+        assertGe(n, 16, "the cases ran");
+    }
+
+    /// SAU-0078: an entry in two blobs is read by its meta word: without `split` neither blob is this payment's, and a second blob
+    /// one byte short or long, of another count or another origin, is refused by every reader that needs it.
+    function test_twoBlobs_onlyTheExactForm() public {
+        Case memory c;
+        (c.form, c.m, c.a, c.split) = (1, 8, true, true);
+        (bytes32 ref,, bytes memory b, bytes memory other) = _store(c);
+        t.leg(ref, 7); // the control
+        uint256 l = other.length;
+        for (uint256 i; i < 5; ++i) {
+            bytes memory x = bytes.concat(other);
+            if (i == 0) x = _cut(x, l - 1);
+            if (i == 1) x = bytes.concat(x, x[l - 1]);
+            if (i == 2) x[l - 1] = bytes1(uint8(x[l - 1]) ^ 1);
+            if (i == 3) x[l - 2] = bytes1(uint8(x[l - 2]) ^ 3);
+            if (i == 4) x = b;
+            t.setOther(ref, x);
+            t.leg(ref, 0); // the main blob's own
+            _refused(ref, 8, "the second blob");
+            vm.expectPartialRevert(IPqzToken.BadPayload.selector);
+            t.entry(ref);
+            vm.expectPartialRevert(IPqzToken.BadPayload.selector);
+            t.hash(ref);
+        }
+        t.setOther(ref, other);
+        t.leg(ref, 7);
+        t.land(ref, C, true, 8, 1); // the same blobs, `split` 0
+        _main(ref, "split");
     }
 
     function test_transferOnAnOpeningTokenAndPoolPayout() public {
@@ -603,7 +684,8 @@ contract PqzSecondAuditorStateTest is Test {
             ref = keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", UID, address(t), _word(b, l - 66), _word(b, l - 34)));
         }
         (,, IPqzTaxedPayment.TaxedBlobView memory v,) = t.taxedEntry2(ref);
-        assertTrue(t.secondAuditorOf(ref).blob == p || v.other == p, "the entry names the blob");
+        IPqzSecondAuditor.SecondAuditorRecord memory r = t.secondAuditorOf(ref);
+        assertTrue(r.blob == p || r.other == p || v.other == p, "the entry names the blob");
     }
 
     function _word(bytes memory b, uint256 i) internal pure returns (bytes32 w) {
@@ -611,6 +693,11 @@ contract PqzSecondAuditorStateTest is Test {
     }
 
     function test_everyReaderReachesTheEntryFromTheBlob() public {
+        Case memory two;
+        (two.form, two.m, two.a, two.split) = (1, 8, true, true);
+        (bytes32 at,,,) = _store(two);
+        assertEq(_fromBlob(t.secondAuditorOf(at).blob), at);
+        assertEq(_fromBlob(t.secondAuditorOf(at).other), at, "a payee of the later groups");
         for (uint256 i; i < 8; ++i) {
             Case memory c;
             (c.form, c.m, c.a) = ([uint256(1), 2, 4, 4, 3, 3, 5, 5][i], 1, true);
@@ -631,8 +718,8 @@ contract PqzSecondAuditorStateTest is Test {
     function test_anEntryWithoutCAnswersEmpty() public {
         bytes32 ref = keccak256("built");
         t.payId(ref, 0);
-        assertEq(abi.encode(t.secondAuditorOf(ref)), new bytes(320));
-        assertTrue(t.entry(ref).length == 0 && t.blob(ref).length == 0 && t.hash(ref) == 0);
+        assertEq(abi.encode(t.secondAuditorOf(ref)), new bytes(384));
+        assertTrue(t.entry(ref).length == 0 && t.hash(ref) == 0);
         (address p, bool split, IPqzTaxedPayment.TaxedBlobView memory v,) = t.taxedEntry2(ref);
         assertTrue(p == address(0) && !split && v.part == 0);
         vm.expectRevert(abi.encodeWithSelector(IPqzToken.UnknownEntry.selector, ref));

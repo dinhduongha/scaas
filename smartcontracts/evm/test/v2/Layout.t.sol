@@ -180,7 +180,7 @@ contract NamespaceProbe is UAMetaTxBase {
         q.shieldPayers[U][7][9][2] = PqzCore.ShieldRecord(B, 0xa1b9);
         q.shieldPayerUAs[U][7][9][2] = bytes32(uint256(0xa1ba));
         q.verifierUAs[7] = bytes32(uint256(0xa1bb));
-        // the second auditor (SAU-0034, SAU-0038): seven maps, appended
+        // the second auditor (SAU-0034, SAU-0038): eight maps, appended
         (q.entrySecondAuditor[V], q.entrySecondAuditorMeta[V]) = (U, 0xa1c0);
         q.entrySecondAuditorPayId[V] = bytes32(uint256(0xa1c1));
         q.secondAuditorEntries[U] = [bytes32(uint256(0xa1c2)), bytes32(uint256(0xa1c3))];
@@ -194,6 +194,7 @@ contract NamespaceProbe is UAMetaTxBase {
         });
         q.secondAuditorMemos[V] = NamespaceProbeIds.blob(57);
         q.secondAuditorTaxedBlobs[V] = PqzCore.TaxedBlob(B, 0xa1ca, 0xcb, 0xcc, true, true, true, true, true, true);
+        q.secondAuditorOther[V] = B; // SAU-0078
         q.entryPtr[V] = PqzCore.EntryPtr({
             blob: A,
             verifierFeeVersion: 0xa1b8,
@@ -742,7 +743,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("verifierUAs[E]", 7, 0, 0xa1bb, 32));
         f = _more(f, F("pqzProofCarry", 0, 0, 1, 1));
         f = _more(f, F("debitRec[U][7].proofHash", u, 0, 0xa1be, 32));
-        // the second auditor (SAU-0034, SAU-0038): seven maps, appended
+        // the second auditor (SAU-0034, SAU-0038): eight maps, appended
         f = _more(f, F("entrySecondAuditor[V]", v, 0, u, 32));
         f = _more(f, F("entrySecondAuditorMeta[V]", v, 0, 0xa1c0, 32));
         f = _more(f, F("entrySecondAuditorPayId[V]", v, 0, 0xa1c1, 32));
@@ -764,6 +765,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("secondAuditorTaxedBlobs[V].envelope0", v, 0, 1, 1));
         f = _more(f, F("secondAuditorTaxedBlobs[V].envelope1", v, 0, 1, 1));
         f = _more(f, F("secondAuditorTaxedBlobs[V].sealedRef", v, 0, 1, 1));
+        f = _more(f, F("secondAuditorOther[V]", v, 0, b, 20));
         _ns(address(p), "pqz", "scaas.pqz", f);
         f = new F[](25);
         f[0] = F("verifier", 0, 0, a, 20);

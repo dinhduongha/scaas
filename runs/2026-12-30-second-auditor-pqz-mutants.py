@@ -23,7 +23,7 @@ def forge(path, name):
 
 
 TASKS = {}
-ORDER = ["P8"]
+ORDER = ["P8", "P9"]
 DEFS = Path(__file__).parent / "mutants" / "second-auditor-pqz"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

@@ -342,6 +342,16 @@ contract WrappedTest is V2Fixture {
         _requireErrorsIn("ZetherPoolSecondAuditorTaxLib", "WrappedZetherRegulatedToken");
     }
 
+    function test_secondAuditorErrorsAreInTheFaceAbi_pqz() public view {
+        _requireErrorsIn("PqzSecondAuditorLib", "NormalPqzToken");
+        _requireErrorsIn("PqzSecondAuditorLib", "WrappedPqzToken");
+    }
+
+    function test_secondAuditorErrorsAreInTheFaceAbi_pqzRegulated() public view {
+        _requireErrorsIn("PqzSecondAuditorLib", "NormalPqzRegulatedToken");
+        _requireErrorsIn("PqzSecondAuditorLib", "WrappedPqzRegulatedToken");
+    }
+
     /// The four libraries of the taxed payments, each against both faces it runs behind (review S3-02).
     function test_taxLibraryErrorsAreInTheFaceAbi_zether() public view {
         _requireErrorsIn("ZetherTaxLib", "NormalZetherRegulatedToken");

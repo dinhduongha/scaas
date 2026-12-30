@@ -14,6 +14,7 @@ import "../../src/pqz/IPqzSecondAuditor.sol";
 import "../../src/pqz/IPqzTaxedPayment.sol";
 import "../../src/pqz/IPqzToken.sol";
 import "../../src/pqz/PqzAuditorLib.sol";
+import "../../src/pqz/PqzSecondAuditorLib.sol";
 import "../../src/pqz/PqzSecondAuditorViewLib.sol";
 import "../../src/pqz/PqzTaxLib.sol";
 import "../../src/pqz/PqzViewLib.sol";

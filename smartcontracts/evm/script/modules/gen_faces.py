@@ -407,8 +407,12 @@ ZETHER_AUD2_ERRORS = [
 ZETHER_AUD2_EVENTS = [
     "    event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);",
 ]
-# the same event on a PQZ payment (`PqzSecondAuditorStore`)
+# the same event on a PQZ payment (`PqzSecondAuditorStore`), and its refusals (`PqzSecondAuditorLib`)
 PQZ_AUD2_EVENTS = ZETHER_AUD2_EVENTS
+PQZ_AUD2_ERRORS = ZETHER_AUD2_ERRORS + [
+    "    error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);",
+    "    error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);",
+]
 
 # The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
 # what the kinds 12 and 13 emit
@@ -477,6 +481,7 @@ def abi_iface(k):
     if "Pqz" in k:
         er += PQZ_LIB_ERRORS + ([] if REG(k) else VERSION_ERRORS)  # the verifier fee's versions (PFS-0015)
         ev += PQZ_AUD2_EVENTS
+        er += PQZ_AUD2_ERRORS
     if "Zether" in k:
         er += ZETHER_LIB_ERRORS + POOL_PROOF_ERRORS + ZETHER_AUD2_ERRORS
         ev += ZETHER_AUD2_EVENTS
@@ -586,7 +591,7 @@ def face(k):
     by_pos = k in BY_POS
     path = f"{KFILE[k]}/{k}.sol"
     imm = "\n".join(f"    address private immutable _M{g};" for g in gs)
-    args = "RegulatedImplArgs" if REG(k) else "ImplArgs"
+    args = ("Regulated" if REG(k) else "") + ("PqzImplArgs" if PQZ(k) else "ImplArgs")
     core_args = "abi.encode(a.complianceRegistryCodehash)" if REG(k) else '""'
     sets = "\n".join(f"        _M{g} = _module(a.modules, {i}, {GROUP_ID[g]});" for i, g in enumerate(gs))
     lst = ", ".join(f"_M{g}" for g in gs)
@@ -625,6 +630,17 @@ def face(k):
             f"    function {e['name']}({p}) external{mut(e)}{ret(e)} {{\n        {body}{END if e['returns'] and k not in VIA_IR else ''}\n    }}"
         )
     n = len(gs)
+    # SAU-0022: a PQZ release's most payees with both auditors, in the implementation alone (no module, no library)
+    cap = ("", "", "", "")
+    if PQZ(k):
+        cap = (
+            "\n    uint256 private immutable _BOTH_MAX;",
+            "\n    /// @notice SAU-0022: a deployment names 1, 2, 4 or 8.\n    error SecondAuditorBothMaxPayeesInvalid(uint256 value);\n",
+            "\n        uint256 cap = a.secondAuditorBothMaxPayees;"
+            "\n        if (cap != 1 && cap != 2 && cap != 4 && cap != 8) revert SecondAuditorBothMaxPayeesInvalid(cap);"
+            "\n        _BOTH_MAX = cap;",
+            "\n    /// @notice `IPqzSecondAuditor.secondAuditorBothMaxPayees` (SAU-0022).\n    function secondAuditorBothMaxPayees() external view returns (uint256) {\n        return _BOTH_MAX;\n    }\n",
+        )
     chain = (
         "\n".join(f"        if (g == {i if by_pos else GROUP_ID[g]}) return _M{g};" for i, g in enumerate(gs[:-1]))
         + f"\n        return _M{gs[-1]};"
@@ -656,13 +672,13 @@ def face(k):
 ///        ledger and the identity views (`{k}Core`); every other entry forwards its calldata to the module of its group by
 ///        DELEGATECALL ({", ".join(f"{g} {GROUP_DOC[g]}" for g in gs)}). UNAUDITED.
 contract {k} is {k}Core, I{k}Abi {{
-{imm}
-
+{imm}{cap[0]}
+{cap[1]}
     /// @param implArgs `abi.encode({args}(...))`: the modules in the order {", ".join(gs)} (`modules()`).
     constructor(address factory_, bytes memory implArgs) {k}Core(factory_, _coreArgs(implArgs)) {{
         {args} memory a = abi.decode(implArgs, ({args}));
         if (a.modules.length != {n}) revert ModuleMissing(a.modules.length);
-{sets}
+{sets}{cap[2]}
     }}
 
     function _coreArgs(bytes memory implArgs) private pure returns (bytes memory) {{
@@ -698,7 +714,7 @@ contract {k} is {k}Core, I{k}Abi {{
         m = new address[]({n});
         {fill}
     }}
-{ledger(k)}
+{cap[3]}{ledger(k)}
 """
         + "\n\n".join(stubs)
         + "\n}\n",
@@ -786,7 +802,7 @@ def helper():
         HDR
         + """
 import {Vm} from "forge-std/Vm.sol";
-import {ImplArgs, RegulatedImplArgs} from "../src/metatx/ITokenModule.sol";
+import {ImplArgs, PqzImplArgs, RegulatedImplArgs, RegulatedPqzImplArgs} from "../src/metatx/ITokenModule.sol";
 
 /// @notice The body-module artifacts of token kind `kind` (0-5, 8-13), in the order its `implArgs` lists them.
 function kindModuleNames(uint8 kind) pure returns (string[] memory n) {
@@ -797,9 +813,28 @@ function kindModuleNames(uint8 kind) pure returns (string[] memory n) {
 }
 
 /// @notice The `implArgs` of a release of `kind` whose modules are at `modules` (`coreArgs`: "" on 0-5, `abi.encode(bytes32)` on 8-13).
-function kindImplArgs(uint8 kind, address[] memory modules, bytes memory coreArgs) pure returns (bytes memory) {
-    if (kind >= 8) return abi.encode(RegulatedImplArgs(abi.decode(coreArgs, (bytes32)), modules));
-    return abi.encode(ImplArgs(modules));
+function kindImplArgs(uint8 kind, address[] memory modules, bytes memory coreArgs) view returns (bytes memory) {
+    return kindImplArgs(kind, modules, coreArgs, secondAuditorBothMaxPayees());
+}
+
+/// @notice SAU-0022: the most payees with both auditors of the PQZ releases a run deploys, `SECOND_AUDITOR_BOTH_MAX_PAYEES` (default
+///         4); the implementation refuses any value but 1, 2, 4 and 8.
+function secondAuditorBothMaxPayees() view returns (uint256) {
+    return Vm(address(uint160(uint256(keccak256("hevm cheat code")))))
+        .envOr("SECOND_AUDITOR_BOTH_MAX_PAYEES", uint256(4));
+}
+
+/// @notice The same with that value named (`bothMax`, read on the PQZ kinds alone).
+function kindImplArgs(uint8 kind, address[] memory modules, bytes memory coreArgs, uint256 bothMax)
+    pure
+    returns (bytes memory)
+{
+    bool pqz = kind == 4 || kind == 5 || kind == 12 || kind == 13;
+    if (kind >= 8) {
+        bytes32 h = abi.decode(coreArgs, (bytes32));
+        return pqz ? abi.encode(RegulatedPqzImplArgs(h, modules, bothMax)) : abi.encode(RegulatedImplArgs(h, modules));
+    }
+    return pqz ? abi.encode(PqzImplArgs(modules, bothMax)) : abi.encode(ImplArgs(modules));
 }
 
 /// @notice Deploys `kind`'s modules for `factory` (each `vm.deployCode`, so a test contract does not embed their init code) and

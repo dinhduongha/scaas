@@ -19739,7 +19739,7 @@
     "names": [
      "ref"
     ],
-    "returns": "bytes memory _p0",
+    "returns": "bytes memory main, bytes memory other",
     "ifaces": [
      "IPqzSecondAuditor"
     ],
@@ -19859,6 +19859,102 @@
     "domain": "pool",
     "group": "O",
     "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "292655fe",
+    "sig": "mtxConfidentialTransferSecondAuditor((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "eaa3c49a",
+    "sig": "mtxConfidentialTransferSecondAuditor((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "8271bdee",
+    "sig": "transferSecondAuditorStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,bytes32)",
+    "name": "transferSecondAuditorStatement",
+    "decl": "PqzSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata accHint",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "accHint",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorLib",
+    "libsel": true
    }
   ],
   "WrappedPqzToken": [
@@ -25997,7 +26093,7 @@
     "names": [
      "ref"
     ],
-    "returns": "bytes memory _p0",
+    "returns": "bytes memory main, bytes memory other",
     "ifaces": [
      "IPqzSecondAuditor"
     ],
@@ -26117,6 +26213,102 @@
     "domain": "pool",
     "group": "O",
     "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "292655fe",
+    "sig": "mtxConfidentialTransferSecondAuditor((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "eaa3c49a",
+    "sig": "mtxConfidentialTransferSecondAuditor((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "8271bdee",
+    "sig": "transferSecondAuditorStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,bytes32)",
+    "name": "transferSecondAuditorStatement",
+    "decl": "PqzSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata accHint",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "accHint",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorLib",
+    "libsel": true
    }
   ],
   "NormalRegulatedToken": [
@@ -51288,7 +51480,7 @@
     "names": [
      "ref"
     ],
-    "returns": "bytes memory _p0",
+    "returns": "bytes memory main, bytes memory other",
     "ifaces": [
      "IPqzSecondAuditor"
     ],
@@ -51450,6 +51642,102 @@
     "domain": "pool",
     "group": "O",
     "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "292655fe",
+    "sig": "mtxConfidentialTransferSecondAuditor((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "eaa3c49a",
+    "sig": "mtxConfidentialTransferSecondAuditor((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "8271bdee",
+    "sig": "transferSecondAuditorStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,bytes32)",
+    "name": "transferSecondAuditorStatement",
+    "decl": "PqzSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata accHint",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "accHint",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorLib",
+    "libsel": true
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -58802,7 +59090,7 @@
     "names": [
      "ref"
     ],
-    "returns": "bytes memory _p0",
+    "returns": "bytes memory main, bytes memory other",
     "ifaces": [
      "IPqzSecondAuditor"
     ],
@@ -58964,6 +59252,102 @@
     "domain": "pool",
     "group": "O",
     "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "292655fe",
+    "sig": "mtxConfidentialTransferSecondAuditor((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "eaa3c49a",
+    "sig": "mtxConfidentialTransferSecondAuditor((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialTransferSecondAuditor",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "8271bdee",
+    "sig": "transferSecondAuditorStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,bytes32)",
+    "name": "transferSecondAuditorStatement",
+    "decl": "PqzSecondAuditorLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzToken.PqzMultiArgs calldata t",
+     "IPqzSecondAuditor.PqzSecondAuditorArgs calldata a",
+     "bytes calldata accHint",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "accHint",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorLib",
+    "libsel": true
    }
   ]
  },
@@ -59237,6 +59621,7 @@
   "ConfTaxLib": "src/regulated/ConfTaxLib.sol",
   "IPqzSecondAuditor": "src/pqz/IPqzSecondAuditor.sol",
   "IPqzSecondAuditorTax": "src/pqz/IPqzSecondAuditor.sol",
-  "PqzSecondAuditorViewLib": "src/pqz/PqzSecondAuditorViewLib.sol"
+  "PqzSecondAuditorViewLib": "src/pqz/PqzSecondAuditorViewLib.sol",
+  "PqzSecondAuditorLib": "src/pqz/PqzSecondAuditorLib.sol"
  }
 }

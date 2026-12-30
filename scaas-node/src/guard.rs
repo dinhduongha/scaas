@@ -4466,7 +4466,7 @@ pub(crate) mod tests {
         ("mtxConfidentialTransferSecondAuditor", "(", SECOND_AUDITOR_NO_ROW),
         ("mtxConfidentialPayWithTaxSecondAuditor", "(", SECOND_AUDITOR_NO_ROW),
     ];
-    /// The second auditor's entries of the Zether kinds before their node rows (SAU-0072): no job names them, the node refuses them.
+    /// The second auditor's entries of the Zether and of the PQZ kinds before their node rows (SAU-0072): no job names them, the node refuses them.
     const SECOND_AUDITOR_NO_ROW: &str = "the second auditor's payments: no node row yet (SAU-0072)";
     /// `addKey` -> `mtxAddKey`: the envelope entry that self-calls an operation.
     fn mtx_of(name: &str) -> String {
@@ -5771,8 +5771,9 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     const ROWED: usize = 402;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     // second auditor (SAU-0030): EXEMPT 214 -> 226, `mtxConfidentialTransferSecondAuditor` on the four Zether kinds and
-    // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 10 and 11, signed and direct (NOT_ROWS until SAU-0072's rows)
-    const EXEMPT: usize = 226;
+    // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 10 and 11, signed and direct (NOT_ROWS until SAU-0072's rows); 226 -> 234,
+    // `mtxConfidentialTransferSecondAuditor` on the four PQZ kinds, signed and direct (NOT_ROWS until SAU-0072's rows)
+    const EXEMPT: usize = 234;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C4: GOVERNED 325 -> 329, `setConfMinAmt`, `setConfFeeFloors` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C6: GOVERNED 329 -> 333, `setConfTaxAccount`, `setTaxAccountOf` on the kinds 12 and 13 (no node row: their router ops)

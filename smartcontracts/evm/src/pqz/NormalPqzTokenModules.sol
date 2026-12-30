@@ -15,6 +15,7 @@ import "./IPqzSecondAuditor.sol";
 import "./IPqzToken.sol";
 import "./NormalPqzTokenCore.sol";
 import "./PqzAuditorLib.sol";
+import "./PqzSecondAuditorLib.sol";
 import "./PqzSecondAuditorViewLib.sol";
 import "./PqzSet.sol";
 import "./PqzViewLib.sol";
@@ -1013,6 +1014,30 @@ contract NormalPqzTokenQ is NormalPqzTokenCore {
 
     function verifier() external view onlyDelegated returns (address _p0) {
         return _verifierBody();
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzToken.PqzMultiArgs calldata t,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferSecondAuditorBody(e, t, a, proof, pqzAuth, accHint, auth, pqzVerdict);
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        IPqzToken.PqzMultiArgs calldata t,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferSecondAuditorBody(t, a, proof, pqzAuth, accHint, pqzVerdict);
     }
 }
 

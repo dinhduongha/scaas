@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {IUARegistry} from "../ua/IUARegistry.sol";
 import {IPqzTaxedPayment} from "./IPqzTaxedPayment.sol";
+import {IPqzToken} from "./IPqzToken.sol";
 import {PqzPoolDigest, PqzPoolStepARecord} from "./pool/PqzPoolTypes.sol";
 
 /// @title A second auditor C on a PQZ payment (spec 2026-12-27-second-auditor.md; kinds 4, 5, 12 and 13): the payer names one UA per
@@ -9,11 +11,42 @@ import {PqzPoolDigest, PqzPoolStepARecord} from "./pool/PqzPoolTypes.sol";
 /// @notice **UNAUDITED.** Every reader of an entry takes `secondAuditorOf` first: a stored form with C is no built one's, and
 ///         no reader tells the two apart by a length (SAU-0038).
 interface IPqzSecondAuditor {
+    /// @notice What a transfer with C adds to `IPqzToken.PqzMultiArgs` (SAU-0030). `auditorUA`, `auditorKeyVersion`,
+    ///         `auditorCheck`: the token's auditor as the built entries name it. `vSecondAuditor`: C's copy of each leg, in leg
+    ///         order. On an opening token (one payee) `uFrom` and the readers' openings, `openingAuditor` with the auditor's copy
+    ///         alone; every one empty elsewhere. `payId`: the reference's commitment, 0 for none; `recordMode`: the record mode
+    ///         signed, `ZetherTypes.TransferMode`.
+    struct PqzSecondAuditorArgs {
+        bytes32 auditorUA;
+        uint64 auditorKeyVersion;
+        uint8 auditorCheck;
+        bytes32 secondAuditorUA;
+        uint64 secondAuditorKeyVersion;
+        bytes[] vSecondAuditor;
+        bytes uFrom;
+        IPqzToken.PqzOpening openingTo;
+        IPqzToken.PqzOpening openingAuditor;
+        IPqzToken.PqzOpening openingSecondAuditor;
+        bytes32 payId;
+        uint8 recordMode;
+    }
+
+    /// @notice No C named; C has no key of the token's class and scope; the key C has now is not the version signed; C is the sender, a
+    ///         payee or the token's auditor of the same payment (SAU-0004).
+    error SecondAuditorRequired();
+    error SecondAuditorKeyMissing(bytes32 secondAuditorUA);
+    error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);
+    error SecondAuditorAsParty(bytes32 secondAuditorUA);
+    error RecordModeUnsupported(uint8 recordMode);
+    /// @notice More payees with both auditors than this release was deployed for (SAU-0022).
+    error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);
+
     /// @notice SAU-0035: what state keeps of C on the entry `ref`, every field 0 for an entry without C; `payId` alone between the two
     ///         steps of a pool payout with a reference. `index`: the entry's place in C's list; `stateCopy`: the token's auditor
     ///         has its copy; `pool`: a pool payout; `legs`: the recipients (a taxed payment: 2, or 3 with a hidden fee);
     ///         `form`: 1 transfer, 2 transfer on an opening token, 3 taxed, 4 pool payout, 5 taxed pool payout;
-    ///         `landedBlock`: the landing's block; `keyVersion`: C's; `blob`: the op blob.
+    ///         `landedBlock`: the landing's block; `keyVersion`: C's; `blob`: the op blob; `split`: a transfer in two blobs, the
+    ///         later legs in `other` (SAU-0078).
     struct SecondAuditorRecord {
         bytes32 secondAuditorUA;
         uint64 index;
@@ -25,6 +58,8 @@ interface IPqzSecondAuditor {
         bytes32 payId;
         uint64 keyVersion;
         address blob;
+        bool split;
+        address other;
     }
 
     /// @notice One leg as stored, each ciphertext in its packed form: `v` of the recipient `ua`, `vAuditor` of the token's
@@ -55,6 +90,32 @@ interface IPqzSecondAuditor {
     /// @notice A payment with C landed as entry `index` of C's list, under the entry reference `ref`; `pool`: a pool payout.
     event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);
 
+    // ------------------------------------------------------------------ the transfer (SAU-0030)
+
+    /// @notice A transfer to `t.legs.length` payees, 1, 2, 4 or 8 (one on an opening token), with C's copy on every leg; returns the
+    ///         `entryRef`. `pqzAuth` is the holder's signature over `PqzSecondAuditorAuth`; relayed by the signed overload or
+    ///         `executeMetaTransaction`. The token's auditor's copies follow the token's auditor mode, C having its own beside
+    ///         them or alone. One payee: `t.decoyFee` 0, whatever `minDecoyFee` is.
+    function mtxConfidentialTransferSecondAuditor(
+        IPqzToken.PqzMultiArgs calldata t,
+        PqzSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external returns (bytes32 entryRef);
+
+    /// @notice The statement the token builds for that call at this block, after its checks; `binding` 0 for a direct call.
+    function transferSecondAuditorStatement(
+        IPqzToken.PqzMultiArgs calldata t,
+        PqzSecondAuditorArgs calldata a,
+        bytes calldata accHint,
+        bytes32 binding
+    ) external view returns (bytes memory);
+
+    /// @notice The most payees of a transfer with both auditors on this release, 1, 2, 4 or 8 (SAU-0022).
+    function secondAuditorBothMaxPayees() external view returns (uint256);
+
     // ------------------------------------------------------------------ C's records and list (SAU-0034, SAU-0035)
 
     function secondAuditorOf(bytes32 ref) external view returns (SecondAuditorRecord memory);
@@ -74,8 +135,8 @@ interface IPqzSecondAuditor {
     function secondAuditorEntry(bytes32 ref) external view returns (bytes memory);
     /// @notice `keccak256(R2)`, 0 for any other entry.
     function secondAuditorCiphertextHash(bytes32 ref) external view returns (bytes32);
-    /// @notice The op blob whole; empty for any other entry.
-    function secondAuditorEntryBlob(bytes32 ref) external view returns (bytes memory);
+    /// @notice The op blob whole, and of a split transfer its second blob; empty for any other entry.
+    function secondAuditorEntryBlob(bytes32 ref) external view returns (bytes memory main, bytes memory other);
     /// @notice Leg `leg`, in the order of the payment's own (a taxed one: the payee, the tax account, the fee payee).
     ///         `UnknownEntry` for an entry without C, `BadPayload` for a leg it does not have.
     function secondAuditorLeg(bytes32 ref, uint256 leg) external view returns (SecondAuditorLeg memory);

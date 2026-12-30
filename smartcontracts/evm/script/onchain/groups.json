@@ -128,6 +128,7 @@
       {"label": "PqzStateLib", "artifact": "PqzStateLib.sol/PqzStateLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzViewLib", "artifact": "PqzViewLib.sol/PqzViewLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzAuditorLib", "artifact": "PqzAuditorLib.sol/PqzAuditorLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzSecondAuditorLib", "artifact": "PqzSecondAuditorLib.sol/PqzSecondAuditorLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzSecondAuditorViewLib", "artifact": "PqzSecondAuditorViewLib.sol/PqzSecondAuditorViewLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzWrappedLib", "artifact": "PqzWrappedLib.sol/PqzWrappedLib", "via": ["WrappedPqzToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzBurnLib", "artifact": "PqzBurnLib.sol/PqzBurnLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},

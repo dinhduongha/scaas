@@ -649,6 +649,16 @@
    "sig": "wrapToUA(address,uint256,bytes32)",
    "class": "OWN_BALANCE",
    "error": ""
+  },
+  {
+   "sig": "mtxConfidentialTransferSecondAuditor((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxConfidentialTransferSecondAuditor((uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],(bytes32,bytes,bytes)[],bytes,bytes),(bytes32,uint64,uint8,bytes32,uint64,bytes[],bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes32,uint8),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+   "class": "SIGNED",
+   "error": ""
   }
  ]
 }

@@ -16,6 +16,7 @@ import "../pqz/IPqzSecondAuditor.sol";
 import "../pqz/IPqzTaxedPayment.sol";
 import "../pqz/IPqzToken.sol";
 import "../pqz/PqzAuditorLib.sol";
+import "../pqz/PqzSecondAuditorLib.sol";
 import "../pqz/PqzSecondAuditorViewLib.sol";
 import "../pqz/PqzSet.sol";
 import "../pqz/PqzTaxLib.sol";
@@ -481,6 +482,12 @@ interface INormalPqzRegulatedTokenAbi {
     error PqzProofCarryInvalid(uint8 pqzProofCarry);
     error ProofStoreNeedsProof();
     error PqzProofMissing();
+    error SecondAuditorRequired();
+    error SecondAuditorKeyMissing(bytes32 secondAuditorUA);
+    error SecondAuditorAsParty(bytes32 secondAuditorUA);
+    error RecordModeUnsupported(uint8 recordMode);
+    error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);
+    error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();
@@ -506,10 +513,14 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     address private immutable _MS;
     address private immutable _MR;
     address private immutable _MO;
+    uint256 private immutable _BOTH_MAX;
 
-    /// @param implArgs `abi.encode(RegulatedImplArgs(...))`: the modules in the order P, T, A, Q, S, R, O (`modules()`).
+    /// @notice SAU-0022: a deployment names 1, 2, 4 or 8.
+    error SecondAuditorBothMaxPayeesInvalid(uint256 value);
+
+    /// @param implArgs `abi.encode(RegulatedPqzImplArgs(...))`: the modules in the order P, T, A, Q, S, R, O (`modules()`).
     constructor(address factory_, bytes memory implArgs) NormalPqzRegulatedTokenCore(factory_, _coreArgs(implArgs)) {
-        RegulatedImplArgs memory a = abi.decode(implArgs, (RegulatedImplArgs));
+        RegulatedPqzImplArgs memory a = abi.decode(implArgs, (RegulatedPqzImplArgs));
         if (a.modules.length != 7) revert ModuleMissing(a.modules.length);
         _MP = _module(a.modules, 0, 1);
         _MT = _module(a.modules, 1, 2);
@@ -518,10 +529,13 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         _MS = _module(a.modules, 4, 8);
         _MR = _module(a.modules, 5, 12);
         _MO = _module(a.modules, 6, 13);
+        uint256 cap = a.secondAuditorBothMaxPayees;
+        if (cap != 1 && cap != 2 && cap != 4 && cap != 8) revert SecondAuditorBothMaxPayeesInvalid(cap);
+        _BOTH_MAX = cap;
     }
 
     function _coreArgs(bytes memory implArgs) private pure returns (bytes memory) {
-        RegulatedImplArgs memory a = abi.decode(implArgs, (RegulatedImplArgs));
+        RegulatedPqzImplArgs memory a = abi.decode(implArgs, (RegulatedPqzImplArgs));
         a;
         return abi.encode(a.complianceRegistryCodehash);
     }
@@ -563,6 +577,11 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     function modules() external view returns (address[] memory m) {
         m = new address[](7);
         (m[0], m[1], m[2], m[3], m[4], m[5], m[6]) = (_MP, _MT, _MA, _MQ, _MS, _MR, _MO);
+    }
+
+    /// @notice `IPqzSecondAuditor.secondAuditorBothMaxPayees` (SAU-0022).
+    function secondAuditorBothMaxPayees() external view returns (uint256) {
+        return _BOTH_MAX;
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
@@ -2071,7 +2090,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         assembly ("memory-safe") { revert(0, 0) }
     }
 
-    function secondAuditorEntryBlob(bytes32) external view returns (bytes memory _p0) {
+    function secondAuditorEntryBlob(bytes32) external view returns (bytes memory main, bytes memory other) {
         _forwardView(address(PqzSecondAuditorViewLib));
         assembly ("memory-safe") { revert(0, 0) }
     }
@@ -2125,6 +2144,42 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
 
     function poolTaxSecondAuditorPsid() external view returns (bytes32 _p0) {
         _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function transferSecondAuditorStatement(
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        bytes32
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(address(PqzSecondAuditorLib), PqzSecondAuditorLib.transferSecondAuditorStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 }

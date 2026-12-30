@@ -1102,10 +1102,12 @@ def kind_modules(kind):
 
 def impl_args(kind, modules):
     """A release's `implArgs` (T66b §4.5, one named struct): `abi.encode(ImplArgs(modules))` on 0-5,
-    `abi.encode(RegulatedImplArgs(COMPLIANCE_REGISTRY_CODEHASH, modules))` on 8-13."""
-    if kind >= 8:
-        return encs([("t", ["w", ("a", "w")])], [[compliance_registry_codehash(), modules]])
-    return encs([("t", [("a", "w")])], [[modules]])
+    `abi.encode(RegulatedImplArgs(COMPLIANCE_REGISTRY_CODEHASH, modules))` on 8-13; on the PQZ kinds each one's last field is
+    the most payees with both auditors (SAU-0022, `SECOND_AUDITOR_BOTH_MAX_PAYEES`, default 4)."""
+    t, v = ([("a", "w")], [modules]) if kind < 8 else (["w", ("a", "w")], [compliance_registry_codehash(), modules])
+    if kind in (4, 5, 12, 13):
+        t, v = t + ["w"], v + [int(os.environ.get("SECOND_AUDITOR_BOTH_MAX_PAYEES", "4"))]
+    return encs([("t", t)], [v])
 
 
 def link_names(name, src=None, seen=None):

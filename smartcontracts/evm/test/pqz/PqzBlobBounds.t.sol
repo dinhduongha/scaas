@@ -2,11 +2,16 @@
 pragma solidity ^0.8.24;
 
 import {Test, Vm} from "forge-std/Test.sol";
+import {SSTORE2} from "../../src/common/SSTORE2.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../src/pqz/PqzCt.sol";
+import {PqzSecondAuditorStore} from "../../src/pqz/PqzSecondAuditorStore.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
+import {PqzPoolDepositLib} from "../../src/pqz/pool/PqzPoolDepositLib.sol";
+import {PqzPoolStore} from "../../src/pqz/pool/PqzPoolStore.sol";
+import {PqzPoolDelivery} from "../../src/pqz/pool/PqzPoolTypes.sol";
 
 /// @dev The transfers' own blob writers.
 contract BlobWriters {
@@ -28,13 +33,34 @@ contract BlobWriters {
         (b,, vf) = PqzCore._transferBlob(o, t);
         len = b.length;
     }
+
+    /// A credit and a debit's reference at any offsets.
+    function credit(uint256 u, uint256 v) external returns (uint256 slot) {
+        PqzCore._credit(bytes32(uint256(1)), 0, address(this), u, v, 0);
+        return PqzCore.$().acct[bytes32(uint256(1))][0].pending[0];
+    }
+
+    function debit(uint256 u, uint256 v) external returns (uint16, uint16) {
+        PqzCore.Op memory o;
+        o.from = bytes32(uint256(1));
+        PqzCore._debit(o, address(this), u, v);
+        PqzCore.Account storage a = PqzCore.$().acct[o.from][0];
+        return (a.accU, a.accV);
+    }
+
+    /// The pool's delivery, the PQZ writer whose length is the caller's.
+    function deliver(PqzPoolDelivery calldata d) external returns (address) {
+        PqzPoolDepositLib._deliver(d, 0, 0);
+        return PqzPoolStore.layout().deliveries[0].pointer;
+    }
 }
 
 /// @title The blobs of the built forms against the 16 bits a pending slot and an account's reference keep an offset in
-/// @notice **UNAUDITED.** Set-sensitive. `PqzCore._credit` and `_debit` do not check an offset, so no built form may have one past
-///         65,535. Held on the whole blob, at most the 65,534 B `SSTORE2.write` stores (SAU-0078), which bounds every offset in
-///         it. The sizes come from the set's constants: a set that grows past the bound turns this red, and so does a new call of
-///         either function, by the last test.
+/// @notice **UNAUDITED.** Set-sensitive. `PqzCore._credit` and `_debit` refuse an offset past 65,535, so no form may have one: it
+///         could not land. Held on the whole blob, at most the 65,534 B `SSTORE2.write` stores (SAU-0078), which bounds every
+///         offset in it. The sizes come from the set's constants: a set that grows past the bound turns this red, and so does a
+///         new call of either function, by the last test. The pool's hidden deposit keeps its credit's offsets itself: constants,
+///         held below.
 contract PqzBlobBoundsTest is Test {
     uint256 private constant BOUND = 65_534;
     uint256 private constant U = PqzCt.PKP;
@@ -99,18 +125,67 @@ contract PqzBlobBoundsTest is Test {
         assertLe(U + 2 * V + 32 + 2 * PqzCore.OPEN + pool + 16, BOUND, "taxed pool payout, the fee blob");
     }
 
-    /// The control: the same sum with C's copy passes the bound for eight payees and both auditors at three sets of four, so the
+    /// op 18 (SAU-0078): each blob of every shape of the transfer with C. The opening token's has one payee.
+    function test_transferWithASecondAuditor() public pure {
+        for (uint256 m = 1; m <= 8; m *= 2) {
+            for (uint256 a; a < 2; ++a) {
+                uint256 g = PqzSecondAuditorStore.groups(m, a);
+                uint256 one = _several(m, 2 + a, g, m + a + 1);
+                uint256 h = PqzSecondAuditorStore.mainGroups(g, one, PqzCore.PQZ_BLOB_MAX);
+                uint256 mh = h == g ? m : h * PqzSecondAuditorStore.groupLegs(a);
+                assertLe(_several(mh, 2 + a, h, mh + a + 1), BOUND, "op 18, main");
+                if (h == g) continue;
+                assertLe(_several(m - mh, 2 + a, g - h, m - mh + a + 1), BOUND, "op 18, the second blob, and more");
+            }
+        }
+        assertLe(_several(1, 3, 1, 3) + U + 3 * PqzCore.OPEN, BOUND, "op 18, an opening token");
+    }
+
+    /// The guard itself: 65,535 is the last offset either write takes; past it both refuse by name and write nothing.
+    function test_theOffsetGuard() public {
+        uint256 top = type(uint16).max;
+        for (uint256 i; i < 4; ++i) {
+            (uint256 u, uint256 v) = i % 2 == 0 ? (top + 1, uint256(7)) : (uint256(7), top + 1);
+            vm.record();
+            vm.expectRevert(abi.encodeWithSelector(IPqzToken.BadPayload.selector, top + 1));
+            if (i < 2) w.credit(u, v);
+            else w.debit(u, v);
+            (, bytes32[] memory writes) = vm.accesses(address(w));
+            assertEq(writes.length, 0, "nothing written");
+        }
+        assertEq(w.credit(top, top), uint256(uint160(address(w))) << 96 | top << 80 | top << 64 | block.number);
+        (uint16 a, uint16 b) = w.debit(top, top);
+        assertTrue(a == top && b == top);
+        assertLe(16 + U, top, "the hidden deposit's `sinkCredit`");
+    }
+
+    /// 65,534 B is the longest blob, through the PQZ writer whose length is the caller's; one more is refused by the store.
+    function test_theLongestBlob() public {
+        PqzPoolDelivery memory d;
+        d.kemScheme = 1;
+        d.kemCt = new bytes(BOUND + 1 - abi.encodePacked(d.kemScheme).length);
+        vm.record();
+        vm.expectRevert(SSTORE2.SSTORE2WriteFailed.selector);
+        w.deliver(d);
+        (, bytes32[] memory writes) = vm.accesses(address(w));
+        assertEq(writes.length, 0, "nothing written");
+        d.kemCt = new bytes(d.kemCt.length - 1);
+        assertEq(w.deliver(d).code.length, BOUND + 1);
+    }
+
+    /// The control: the same sum in one blob passes the bound for eight payees and both auditors at three sets of four, so the
     /// bound can be missed.
     function test_theBoundCanBeMissed() public pure {
         uint256 len = _several(8, 3, (7 + PqzSet.S_AUD2) / PqzSet.S_AUD2, 10);
         assertEq(len <= BOUND, keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096"), "eight with both");
     }
 
-    /// Every call of the two unchecked writes, by file, their definitions counted: a new one is a new form, which gets its line
+    /// Every call of the two writes, by file, their definitions counted: a new one is a new form, which gets its line
     /// above.
     function test_everyWriterIsCounted() public view {
         assertEq(_calls("PqzCore.sol"), 7);
         assertEq(_calls("PqzTaxLib.sol"), 4);
+        assertEq(_calls("PqzSecondAuditorLib.sol"), 2);
         assertEq(_calls("pool/PqzPoolDepositLib.sol"), 1);
         assertEq(_calls("pool/PqzPoolWithdrawLib.sol"), 1);
         assertEq(_calls("pool/PqzPoolTaxLib.sol"), 4);
@@ -119,7 +194,7 @@ contract PqzBlobBoundsTest is Test {
         for (uint256 i; i < d.length; ++i) {
             if (!d[i].isDir) all += _count(vm.readFile(d[i].path));
         }
-        assertEq(all, 17, "a call in another file");
+        assertEq(all, 19, "a call in another file");
     }
 
     function _several(uint256 m, uint256 copies, uint256 groups, uint256 versions) private pure returns (uint256) {
