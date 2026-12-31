@@ -89,7 +89,7 @@ impl Target {
     /// The note when the open view does not hold it any more.
     pub fn gone(&self, v: &View) -> Option<&'static str> {
         let (held, note) = match (self, v) {
-            (Target::Account, _) => return None,
+            (Target::Account, _) => (true, ""),
             #[cfg(feature = "pqchat")]
             (Target::Room { id, .. }, View::Chat(c)) => (c.holds_room(id), ROOM_GONE),
             #[cfg(feature = "pqchat")]
