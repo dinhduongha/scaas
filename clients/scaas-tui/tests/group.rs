@@ -100,6 +100,29 @@ async fn two_ptys() {
 /// A chain store a later epoch lists: no contract is there, and nothing may ask it.
 const ADDED_STORE: &str = "0x00000000000000000000000000000000000ab1e5";
 
+/// The chain profile of the same chain over three named endpoints: a changed info is built only where a strict majority of
+/// three serves the head (R13). One node behind three names here: the precondition met, no disagreement tried.
+const THREE: &str = "anvil-three";
+
+/// Another port to the node at `rpc`, for as long as the test runs.
+fn port_to(rpc: &str) -> String {
+    let to = rpc.trim_start_matches("http://").to_string();
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    l.set_nonblocking(true).unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    let l = tokio::net::TcpListener::from_std(l).unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut from, _)) = l.accept().await {
+            let to = to.clone();
+            tokio::spawn(async move {
+                let mut node = tokio::net::TcpStream::connect(to).await?;
+                tokio::io::copy_bidirectional(&mut from, &mut node).await
+            });
+        }
+    });
+    url
+}
+
 /// The call a confirm or a change leaves to send (its own review is the App's; here sent as reviewed).
 fn call_of(n: Next) -> scaas_sdk::app_core::AppCall {
     match n {
@@ -136,11 +159,22 @@ async fn land_commit(
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-tree-chain)"]
 async fn tree_session() {
-    let (l, m) = chain::local(&[(0, true), (1, true), (2, true)]).await;
+    let three = |rpc: &str, uid: &str, registry: &str, factory: &str| {
+        let (a, b) = (port_to(rpc), port_to(rpc));
+        let named = [rpc, &a, &b].map(|u| (u, scaas_rpc::Class::Named));
+        let last = scaas_sdk::Finality::Depth(0);
+        vec![chain::profile_of(
+            THREE, &named, uid, registry, factory, last,
+        )]
+    };
+    let accounts = [0, 1, 2].map(|n| (n, true, chain::KIND));
+    let (l, m, _) = chain::local_with_extra(&accounts, 0, &three).await;
     let (alice, bob, carol) = (m[0].clone(), m[1].clone(), m[2].clone());
     // one live PqChat scope: three devices over it, each its own store
     let app = pqchat_core::scope(&l.sdk).unwrap();
-    let device = || {
+    let device_on = |chain: &str| {
+        let mut conf = l.conf();
+        conf.chains[0].chain = chain.into();
         Topics::with(PqChat::with_net(
             app.clone(),
             Arc::new(pqchat_core::net::SdkNet {
@@ -148,9 +182,10 @@ async fn tree_session() {
                 app: app.clone(),
             }),
             Arc::new(MemoryStore::new()),
-            l.conf(),
+            conf,
         ))
     };
+    let device = || device_on(chain::CHAIN);
     let (ta, tb, tc) = (device(), device(), device());
     // created small: alice and bob in one transaction
     let (w, _) = ta
@@ -287,7 +322,10 @@ async fn tree_session() {
     late.preview(&s, &carol, true).await.unwrap();
     late.consent(&s, true, true).await.unwrap();
     // alice's next epoch lists a second chain store: carol's open neither confirms nor reads it, the first is still read
-    let st = ta.pq.tree_state(&s, &alice, 0, None).await.unwrap();
+    let (t3, mut s3) = (device_on(THREE), s.clone());
+    s3.chain = THREE.into();
+    t3.consent(&s3, true, true).await.unwrap();
+    let st = t3.pq.tree_state(&s3, &alice, 0, None).await.unwrap();
     let mut info: serde_json::Value =
         serde_json::from_str(st.replay.info_to_seal.as_ref().expect("the info in force")).unwrap();
     let mut added = info["stores"][0].clone();
@@ -305,10 +343,10 @@ async fn tree_session() {
         refresh: true,
         review_acknowledged: false,
     };
-    let w = ta.pq.tree_commit(&s, &st, commit, 0).await.unwrap();
-    let w = Write::Commit(Box::new(w), Box::new(s.clone()), l.payer.clone());
-    let first = ta.confirm(w).await.unwrap();
-    land_commit(&l, &ta, &s, &alice, first).await;
+    let w = t3.pq.tree_commit(&s3, &st, commit, 0).await.unwrap();
+    let w = Write::Commit(Box::new(w), Box::new(s3.clone()), l.payer.clone());
+    let first = t3.confirm(w).await.unwrap();
+    land_commit(&l, &t3, &s3, &alice, first).await;
     ta.open(&s, &alice, true).await.unwrap();
     let sent = ta
         .send(&s, &alice, "two stores".into(), l.payer.clone())
