@@ -978,7 +978,9 @@ abstract contract PqzLayer is MetaTokenBase {
             || sel == IPqzPool.mtxPoolWithdrawStepB.selector || sel == IPqzPool.mtxPoolLink.selector
             || sel == IPqzPool.mtxPoolRagequit.selector || sel == IPqzPool.mtxPoolDepositPublic.selector
             || sel == IPqzPool.mtxPoolPostAspRoot.selector || sel == IPqzPool.poolExclude.selector
-            || sel == POOL_STEP1_TWIN;
+            || sel == IPqzSecondAuditor.mtxPoolWithdrawHiddenSecondAuditor.selector
+            || sel == IPqzSecondAuditor.mtxPoolWithdrawStepASecondAuditor.selector
+            || sel == IPqzSecondAuditor.mtxPoolWithdrawStepBSecondAuditor.selector || sel == POOL_STEP1_TWIN;
     }
 
     /// @dev Static shapes: `mtxShield` 68 bytes, `mtxRollOver` / `mtxPrepareAcc` 100 (group 3g: `keyVersion`); the others

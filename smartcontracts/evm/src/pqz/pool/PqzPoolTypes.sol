@@ -340,8 +340,9 @@ struct PqzPoolDeliveryRecord {
     PqzPoolDelivery delivery;
 }
 
-/// a spend log position: its full key, its event (1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed, 6 taxed step B landed) and the
-/// records under the key as of the block read
+/// a spend log position: its full key, its event (1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed, 6 taxed step B
+/// landed; with a second auditor 7 step A, 8 step B landed, 9 merged hidden withdraw, 10 taxed step B landed) and the records under the
+/// key as of the block read
 struct PqzPoolSpendRecord {
     bytes32 key;
     uint8 spendEvent;

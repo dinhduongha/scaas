@@ -4,7 +4,15 @@ pragma solidity ^0.8.24;
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {IPqzTaxedPayment} from "./IPqzTaxedPayment.sol";
 import {IPqzToken} from "./IPqzToken.sol";
-import {PqzPoolDigest, PqzPoolStepARecord} from "./pool/PqzPoolTypes.sol";
+import {PqzPoolPayWithTaxSecondAuditor, PqzPoolTaxSecondAuditorOutput} from "./pool/PqzPoolSecondAuditorTypes.sol";
+import {
+    PqzPoolDigest,
+    PqzPoolOutput,
+    PqzPoolStepARecord,
+    PqzPoolWithdrawHidden,
+    PqzPoolWithdrawStepA,
+    PqzPoolWithdrawStepB
+} from "./pool/PqzPoolTypes.sol";
 
 /// @title A second auditor C on a PQZ payment (spec 2026-12-27-second-auditor.md; kinds 4, 5, 12 and 13): the payer names one UA per
 ///        payment, which reads that payment's amount beside the token's own auditor or without it.
@@ -29,6 +37,30 @@ interface IPqzSecondAuditor {
         IPqzToken.PqzOpening openingSecondAuditor;
         bytes32 payId;
         uint8 recordMode;
+    }
+
+    /// @notice What the merged payout with C adds to `PqzPoolWithdrawHidden` and `PqzPoolOutput` (SAU-0030, SAU-0033): C, the version
+    ///         of its key the copy is made for, the reference's commitment (0 for none), C's copy of the payout in the packed form, and
+    ///         on an opening token C's opening. `openingsHash` is then over the three openings, C's last.
+    struct PqzPoolWithdrawHiddenSecondAuditorArgs {
+        bytes32 secondAuditorUA;
+        uint64 secondAuditorKeyVersion;
+        bytes32 payId;
+        bytes vSecondAuditor;
+        IPqzToken.PqzOpening openingSecondAuditor;
+    }
+
+    /// @notice What step A with C adds to `PqzPoolWithdrawStepA`: C and the reference's commitment, both fixed here for step B.
+    struct PqzPoolWithdrawStepASecondAuditorArgs {
+        bytes32 secondAuditorUA;
+        bytes32 payId;
+    }
+
+    /// @notice What step B with C adds to `PqzPoolWithdrawStepB` and `PqzPoolOutput`; C itself is step A's.
+    struct PqzPoolWithdrawStepBSecondAuditorArgs {
+        uint64 secondAuditorKeyVersion;
+        bytes vSecondAuditor;
+        IPqzToken.PqzOpening openingSecondAuditor;
     }
 
     /// @notice No C named; C has no key of the token's class and scope; the key C has now is not the version signed; C is the sender, a
@@ -185,6 +217,55 @@ interface IPqzSecondAuditor {
 
     // ------------------------------------------------------------------ the pool (SAU-0033, SAU-0038)
 
+    /// @notice The merged hidden payout with C's copy. As `IPqzPool.mtxPoolWithdrawHidden`: unsigned, sent by anyone or by
+    ///         `w.relayer` alone; `ctx` binds C, the version of its key and the reference, so nobody who sees the call changes them.
+    ///         An `OFFCHAIN` verdict names `poolSecondAuditorPsid()`.
+    function mtxPoolWithdrawHiddenSecondAuditor(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata out,
+        PqzPoolWithdrawHiddenSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+    /// @notice The statement that call verifies; no state check.
+    function poolWithdrawHiddenSecondAuditorStatement(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata out,
+        PqzPoolWithdrawHiddenSecondAuditorArgs calldata a
+    ) external view returns (bytes memory);
+
+    /// @notice Step A of a payout with C, as `IPqzPool.mtxPoolWithdrawStepA`. Its proof is the built step A's, under the built id
+    ///         `poolPsid()`, over another `ctx`. C is public from here on and has no entry in its list before step B; only the two
+    ///         steps B with C end this record. A reference of 0 allows no envelope at a taxed step B.
+    function mtxPoolWithdrawStepASecondAuditor(
+        PqzPoolWithdrawStepA calldata w,
+        PqzPoolWithdrawStepASecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+    /// @notice The statement that call verifies; no state check.
+    function poolStepASecondAuditorStatement(
+        PqzPoolWithdrawStepA calldata w,
+        PqzPoolWithdrawStepASecondAuditorArgs calldata a
+    ) external view returns (bytes memory);
+
+    /// @notice Step B of that payout, as `IPqzPool.mtxPoolWithdrawStepB`: C and the reference are the record's. A key that moved
+    ///         (`StaleKeyVersion`, `SecondAuditorKeyMoved`) or equal key bytes (`KeyReused`) consume nothing: prove step B again.
+    ///         `PoolStepAUnknown` for a step A without C. An `OFFCHAIN` verdict names `poolSecondAuditorPsid()`.
+    function mtxPoolWithdrawStepBSecondAuditor(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata out,
+        PqzPoolWithdrawStepBSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+    /// @notice The statement that call verifies over the record of `b.nullifier`; no state check.
+    function poolStepBSecondAuditorStatement(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata out,
+        PqzPoolWithdrawStepBSecondAuditorArgs calldata a
+    ) external view returns (bytes memory);
+
     /// @notice The step-A records made with C at `poolSpends`'s positions `from` .. `from + count` (at most 100, `PageTooLarge`), an
     ///         empty element where the spend is of another kind; and `spendCount`. A wallet's recovery reads this page: a read
     ///         by its own nullifier tells the node which spend is its own.
@@ -241,6 +322,21 @@ interface IPqzSecondAuditorTax {
         IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
         PqzTaxSecondAuditorArgs calldata a,
         bytes32 binding
+    ) external view returns (bytes memory);
+
+    /// @notice The taxed step B of a payout whose step A named C (SAU-0039), as `IPqzPoolTax.mtxPoolPayWithTax`: the payee, C and the
+    ///         reference are the record's. The shape is the token's: `out.uFee` with a fee leg of its own group, `out.uTax` in a split
+    ///         one, each empty elsewhere (`BadPayload`). An `OFFCHAIN` verdict names `poolTaxSecondAuditorPsid()`.
+    function mtxPoolPayWithTaxSecondAuditor(
+        PqzPoolPayWithTaxSecondAuditor calldata b,
+        PqzPoolTaxSecondAuditorOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external;
+    /// @notice The statement that call verifies over the record of `b.nullifier`; no state check.
+    function poolPayWithTaxSecondAuditorStatement(
+        PqzPoolPayWithTaxSecondAuditor calldata b,
+        PqzPoolTaxSecondAuditorOutput calldata out
     ) external view returns (bytes memory);
 
     /// @notice A taxed payment with C (`form` 3 or 5): its main blob, the twin's record (`record.other` the second blob) and the

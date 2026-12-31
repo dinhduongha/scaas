@@ -345,6 +345,8 @@ contract WrappedTest is V2Fixture {
     function test_secondAuditorErrorsAreInTheFaceAbi_pqz() public view {
         _requireErrorsIn("PqzSecondAuditorLib", "NormalPqzToken");
         _requireErrorsIn("PqzSecondAuditorLib", "WrappedPqzToken");
+        _requireErrorsIn("PqzPoolSecondAuditorLib", "NormalPqzToken");
+        _requireErrorsIn("PqzPoolSecondAuditorLib", "WrappedPqzToken");
     }
 
     function test_secondAuditorErrorsAreInTheFaceAbi_pqzRegulated() public view {
@@ -352,6 +354,10 @@ contract WrappedTest is V2Fixture {
         _requireErrorsIn("PqzSecondAuditorLib", "WrappedPqzRegulatedToken");
         _requireErrorsIn("PqzSecondAuditorTaxLib", "NormalPqzRegulatedToken");
         _requireErrorsIn("PqzSecondAuditorTaxLib", "WrappedPqzRegulatedToken");
+        _requireErrorsIn("PqzPoolSecondAuditorLib", "NormalPqzRegulatedToken");
+        _requireErrorsIn("PqzPoolSecondAuditorLib", "WrappedPqzRegulatedToken");
+        _requireErrorsIn("PqzPoolSecondAuditorTaxLib", "NormalPqzRegulatedToken");
+        _requireErrorsIn("PqzPoolSecondAuditorTaxLib", "WrappedPqzRegulatedToken");
     }
 
     /// The four libraries of the taxed payments, each against both faces it runs behind (review S3-02).

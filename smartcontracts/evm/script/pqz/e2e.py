@@ -1730,7 +1730,8 @@ def verdict_rows():
 
 def release_rows():
     """ua-mtx-merge T33 (regulated-kinds spec §6.1): the releases `run` publishes, the regulated PQZ kinds 12 and 13 among
-    them: `RegulatedLib`, `ConfTaxLib` (PTX-0006), `PqzTaxLib` (PTX-0030) and `PqzPoolTaxLib` (PPX-0040) linked in each regulated one's init code (so in its env's link closure)
+    them: `RegulatedLib`, `ConfTaxLib` (PTX-0006), `PqzTaxLib` (PTX-0030), `PqzPoolTaxLib` (PPX-0040), `PqzSecondAuditorTaxLib` (SAU-0030) and
+    `PqzPoolSecondAuditorTaxLib` (SAU-0039) linked in each regulated one's init code (so in its env's link closure)
     and in no base kind's, and
     each regulated release's `implArgs` the `ComplianceRegistry` runtime's code hash, the pin of test/as/Registry.t.sol."""
     check([k for k, _ in RELEASES] == [0, 4, 5, 12, 13], f"releases: kinds {[k for k, _ in RELEASES]}")
@@ -1744,20 +1745,25 @@ def release_rows():
     for kind, name in RELEASES:
         mods = kind_modules(kind)
         closure = release_closure(kind, name)
-        reg, tax = "RegulatedLib" in closure, {"ConfTaxLib", "PqzTaxLib", "PqzPoolTaxLib"} <= set(closure)
+        reg = "RegulatedLib" in closure
+        named = {"ConfTaxLib", "PqzTaxLib", "PqzPoolTaxLib", "PqzSecondAuditorTaxLib", "PqzPoolSecondAuditorTaxLib"}
+        tax = named <= set(closure) if reg else bool(named & set(closure))
         check(
             len(mods) >= 3 and reg == tax == (kind >= 8),
             f"{name} (kind {kind}): {len(mods)} modules, closure {len(closure)} contracts, RegulatedLib "
-            f"{'in it' if reg else 'not in it'}, ConfTaxLib, PqzTaxLib and PqzPoolTaxLib {'in it' if tax else 'not in it'}",
+            f"{'in it' if reg else 'not in it'}, the five libraries of the taxed payments {'in it' if tax else 'not in it'}",
         )
         ms = ["0x" + f"{i + 1:040x}" for i in range(len(mods))]
         a = impl_args(kind, ms)
-        head = 2 if kind >= 8 else 1  # struct offset, [registry hash,] array offset, length, the modules
+        # struct offset, [registry hash,] array offset, [the most payees with both auditors, SAU-0022,] length, the modules
+        cap = kind in (4, 5, 12, 13)
+        head = (2 if kind >= 8 else 1) + cap
         w = [a[i : i + 32] for i in range(0, len(a), 32)]
         check(
             len(core_args(kind)) == (32 if kind >= 8 else 0)
             and len(w) == 3 + head + len(ms) - 1
             and int.from_bytes(w[head + 1], "big") == len(ms)
+            and (not cap or int.from_bytes(w[head], "big") in (1, 2, 4, 8))
             and [x.hex()[24:] for x in w[head + 2 :]] == [m[2:] for m in ms]
             and (kind < 8 or w[1] == compliance_registry_codehash()),
             f"{name} (kind {kind}): implArgs {len(a)} B, the module list",

@@ -21,3 +21,6 @@ S1F1A1  | 9,946,008 | 6,831,208     | 79,667,100 | 89,613,108      | over 29,613
 3. The regular figure of S = 0 is under the twin's: op 19's calibrated price is under op 16's of 2026-12-26, and the library holds one buffer
    (PqzSecondAuditorTaxOneBuffer.t.sol). On an opening token the calldata floor binds (EIP-7976), not the execution.
 Not measured: payment envelopes, kind 13, the other three sets.
+
+Moved on the tree that joins the pool's entries with a second auditor (P11, P11t), so the table above is before it: the four forms of S = 0 -44 each (6,765,971 ->
+6,765,927 to 9,137,703 -> 9,137,659), the opening forms unmoved on their calldata floor; the twin's eight rows of S = 0 -22 each. State unmoved.

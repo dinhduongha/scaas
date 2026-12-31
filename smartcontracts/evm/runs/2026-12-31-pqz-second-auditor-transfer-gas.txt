@@ -29,3 +29,6 @@ paid by its peak; same bytes, PqzSecondAuditorOneBuffer.t.sol). Regular, old -> 
 eight, both    direct 17,134,263 -> 16,802,064 (-332,199); relayed 18,715,929 -> 17,807,106 (-908,823); with a fee 18,757,934 -> 17,849,111 (-908,823)
 eight, C alone direct 13,434,893 -> 13,194,585 (-240,308); relayed 14,621,682 -> 13,995,441 (-626,241); with a fee 14,663,687 -> 14,037,446 (-626,241)
 four, both     direct 10,024,769 -> 9,870,801 (-153,968); relayed 10,875,664 -> 10,487,935 (-387,729); with a fee 10,917,669 -> 10,529,940 (-387,729)
+
+Moved again on the tree that joins the pool's entries with a second auditor (P11, P11t), three entries more on this face, so the table above is before it: every direct row
++66, every relayed row +88, state unmoved (eight with both, direct 16,802,064 -> 16,802,130, over 24,914; four with both, relayed 10,487,935 -> 10,488,023).

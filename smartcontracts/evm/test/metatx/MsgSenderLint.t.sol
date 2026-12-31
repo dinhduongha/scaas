@@ -289,6 +289,14 @@ contract MsgSenderLintTest is Test {
             1,
             "PqzPoolTaxLib: the relayer named by the open struct, as the untaxed step B's"
         );
+        assertEq(
+            _count("src/pqz/pool/PqzPoolSecondAuditorLib.sol", "msg.sender", false),
+            1,
+            "PqzPoolSecondAuditorLib: the relayer named by the open struct, one check for its three entries and the taxed one"
+        );
+        assertEq(
+            _count("src/pqz/pool/PqzPoolSecondAuditorTaxLib.sol", "msg.sender", false), 0, "PqzPoolSecondAuditorTaxLib"
+        );
         assertEq(_count("src/regulated/WrappedRegulatedTokenCore.sol", "msg.sender", false), 0, "WrappedRegulatedToken");
         assertEq(
             _count("src/regulated/WrappedPqzRegulatedTokenCore.sol", "msg.sender", false), 0, "WrappedPqzRegulatedToken"

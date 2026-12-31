@@ -342,7 +342,8 @@ contract GroupsTest is Test {
     /// CTR-TOK-0030's Change): step 1's signed twin leaves O for Q (kinds 5, 12, 13) and P (kind 4), so O keeps one
     /// `mtxPoolDepositHidden`, the direct overload; 44 -> 43. The twin is checked by its selector (`_twinIn`).
     /// SAU-0037: six statement views left O for the face's forward to the pool's libraries; 43 -> 37.
-    string[37] internal pqzONames = [
+    /// SAU-0033: the three payouts with a second auditor, their statement views the face's; 37 -> 40.
+    string[40] internal pqzONames = [
         "poolOn",
         "poolConfig",
         "poolConstant",
@@ -379,10 +380,15 @@ contract GroupsTest is Test {
         "poolAspRoots",
         "poolDeposits",
         "poolCompletions",
-        "poolSpends"
+        "poolSpends",
+        "mtxPoolWithdrawHiddenSecondAuditor",
+        "mtxPoolWithdrawStepASecondAuditor",
+        "mtxPoolWithdrawStepBSecondAuditor"
     ];
     /// `poolExclude`, then the pool's taxed payment (PPX-0040): 1 -> 4; its statement view the face's (SAU-0037): 4 -> 3.
-    string[] internal pqzORegNames = ["poolExclude", "mtxPoolPayWithTax", "poolTaxPsid"];
+    /// SAU-0039: + the taxed one with a second auditor; 3 -> 4.
+    string[] internal pqzORegNames =
+        ["poolExclude", "mtxPoolPayWithTax", "poolTaxPsid", "mtxPoolPayWithTaxSecondAuditor"];
 
     /// O holds exactly the pool's rows on 2, 3, 10, 11 (Zether) and on 4, 5, 12, 13 (PQZ), and no other module of those kinds
     /// holds one; no other kind has O. On the PQZ kinds step 1's signed twin (`POOL_STEP1_TWIN`) is no O row: it runs in Q on

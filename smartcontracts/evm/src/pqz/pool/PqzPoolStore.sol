@@ -50,7 +50,7 @@ library PqzPoolStore {
         bytes16 salt;
         uint64 fee;
         uint32 changeIndex;
-        uint8 kind; // 1 withdraw, 2 ragequit, 3 step A
+        uint8 kind; // 1 withdraw, 2 ragequit, 3 step A; with a second auditor (SAU-0033): 4 step A, 5 merged hidden withdraw
         uint64[2] vMemo; // CREATOR only (PQP-0033)
         bytes32 recipient; // with the link (PQP-0029)
         bytes32 feeRecipient; // with the link
@@ -118,7 +118,9 @@ library PqzPoolStore {
         mapping(bytes32 => StepA) stepA;
         uint32[] completedDeposit; // the completion log, 8 to a slot
         bytes32[] spendKey; // the spend log
-        uint8[] spendEvent; // 32 to a slot: 1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed, 6 taxed step B landed
+        // 32 to a slot: 1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed, 6 taxed step B landed; with a second
+        // auditor: 7 step A, 8 step B landed, 9 merged hidden withdraw, 10 taxed step B landed
+        uint8[] spendEvent;
         mapping(uint256 => Delivery) deliveries;
         mapping(bytes32 => Link) links;
         // the association tree (CHAIN_DERIVED): a frontier (step 1) or the stored nodes (step 2), keyed by level and index
