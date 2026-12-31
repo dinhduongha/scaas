@@ -5,12 +5,15 @@ import {Test} from "forge-std/Test.sol";
 import {stdJson} from "forge-std/StdJson.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
-import {IPqzSecondAuditor} from "../../src/pqz/IPqzSecondAuditor.sol";
+import {IPqzSecondAuditor, IPqzSecondAuditorTax} from "../../src/pqz/IPqzSecondAuditor.sol";
+import {IPqzTaxedPayment} from "../../src/pqz/IPqzTaxedPayment.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {PqzSecondAuditorLib} from "../../src/pqz/PqzSecondAuditorLib.sol";
+import {PqzSecondAuditorTaxLib} from "../../src/pqz/PqzSecondAuditorTaxLib.sol";
 import {IPqzSecondAuditorSigned} from "./helpers/PqzSecondAuditorKit.sol";
+import {IPqzSecondAuditorTaxSigned} from "../as/confidential/PqzSecondAuditorTax.t.sol";
 
-/// @notice The rows of `typed_ops_second_auditor_pqz.json` (written by clientkeys, SAU-0030) on the library's own function: what the token
+/// @notice The rows of `typed_ops_second_auditor_pqz.json` (written by clientkeys, SAU-0030) on the libraries' own functions: what the token
 ///         hashes of a row's calldata and runs for it is the row's struct hash, digest and direct call; the same calldata with a
 ///         non-zero unbound relayer and fee recipient gives the same. UNAUDITED.
 contract PqzSecondAuditorTypedTest is Test {
@@ -32,6 +35,16 @@ contract PqzSecondAuditorTypedTest is Test {
         );
     }
 
+    function test_taxRow() public view {
+        _row(
+            "UAPqzPayWithTaxSecondAuditor",
+            IPqzSecondAuditorTaxSigned.mtxConfidentialPayWithTaxSecondAuditor.selector,
+            this.taxRun.selector,
+            address(PqzSecondAuditorTaxLib),
+            PqzSecondAuditorTaxLib.uaPayCall.selector
+        );
+    }
+
     /// The signed entry's arguments: its envelope, and the direct call of the same payment.
     function transferRun(
         MetaTxLib.UAEnvelope calldata e,
@@ -47,6 +60,24 @@ contract PqzSecondAuditorTypedTest is Test {
             e,
             abi.encodeCall(
                 IPqzSecondAuditor.mtxConfidentialTransferSecondAuditor, (t, a, proof, pqzAuth, accHint, pqzVerdict)
+            )
+        );
+    }
+
+    function taxRun(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external pure returns (MetaTxLib.UAEnvelope memory, bytes memory) {
+        return (
+            e,
+            abi.encodeCall(
+                IPqzSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor, (t, a, proof, pqzAuth, accHint, pqzVerdict)
             )
         );
     }

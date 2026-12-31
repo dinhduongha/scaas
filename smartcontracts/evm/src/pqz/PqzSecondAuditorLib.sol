@@ -60,6 +60,7 @@ library PqzSecondAuditorLib {
     ) public returns (bytes32 ref, PqzCore.Paid memory paid) {
         (PqzCore.Op memory o, Second memory c, bytes memory buf) = _prepare(e, t, a, hint, proof.length);
         _check(o, c, buf, proof, authSig, pqzVerdict);
+        _shrink(buf, PqzCore.HEADER);
         ref = _settle(o, c, t, a);
         PqzCore._logProof(o, buf, proof);
         paid = PqzCore._paid(o);
@@ -88,13 +89,32 @@ library PqzSecondAuditorLib {
         IUARegistry.UASig calldata,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) public pure returns (bytes32, bytes memory, bytes memory) {
-        return (
-            UA_TYPEHASH,
-            abi.encode(PqzViewLib.hashMulti(t), _hashArgs(a), keccak256(proof), keccak256(accHint)),
+        bytes memory head = _answerHead(
+            UA_TYPEHASH, PqzViewLib.hashMulti(t), _hashArgs(a), keccak256(proof), keccak256(accHint)
+        );
+        _answer(
+            head,
             abi.encodeCall(
                 IPqzSecondAuditor.mtxConfidentialTransferSecondAuditor, (t, a, proof, pqzAuth, accHint, pqzVerdict)
             )
         );
+    }
+
+    /// @dev The ABI answer `(bytes32, bytes, bytes)` of a relayed form up to its last member, the self-call, which the caller encodes
+    ///      next in memory: `_answer` returns the two as they stand. The call is so held once here, not twice.
+    function _answerHead(bytes32 typehash, bytes32 a, bytes32 b, bytes32 c, bytes32 d)
+        internal
+        pure
+        returns (bytes memory)
+    {
+        return abi.encode(typehash, uint256(0x60), uint256(0x100), uint256(0x80), a, b, c, d);
+    }
+
+    function _answer(bytes memory head, bytes memory data) internal pure {
+        assembly ("memory-safe") {
+            if iszero(eq(data, add(head, 0x120))) { revert(0, 0) } // allocated one after the other
+            return(add(head, 0x20), add(0x120, and(add(mload(data), 31), not(31))))
+        }
     }
 
     function _hashArgs(IPqzSecondAuditor.PqzSecondAuditorArgs calldata a) private pure returns (bytes32) {
@@ -262,7 +282,7 @@ library PqzSecondAuditorLib {
     }
 
     /// @dev KV-9 widened by C's key; the others among themselves are `PqzCore._distinct`'s.
-    function _distinct(PqzCore.Op memory o, Second memory c) private view {
+    function _distinct(PqzCore.Op memory o, Second memory c) internal view {
         bytes32 h = c.key.codehash;
         bool same = h == o.keyF.codehash || (o.auditorOn == 1 && h == o.keyA.codehash);
         for (uint256 j; j < o.legs; ++j) {
@@ -284,10 +304,10 @@ library PqzSecondAuditorLib {
         uint256 proofLen
     ) private view returns (bytes memory buf) {
         _canonical(o, c, t, a);
-        bytes memory sum = PqzCore._total(o, hint);
         uint256 off = PqzCore.HEADER + 32;
-        o.stLen = off + (2 + o.legs + o.auditorOn) * PqzCt.PK + PqzCt.CT + o.outLen;
-        buf = PqzCore._buffer(OP, o.stLen, proofLen);
+        uint256 keys = (2 + o.legs + o.auditorOn) * PqzCt.PK;
+        o.stLen = off + keys + PqzCt.CT + o.outLen;
+        buf = _bufferOver(PqzCore._total(o, hint), OP, o.stLen, proofLen, off + keys);
         PqzCore._header(buf, o, e);
         PqzCore._mem(buf, 32, abi.encode(c.id)); // `_header` wrote the token's own
         PqzCore._mem(buf, PqzCore.HEADER, abi.encode(c.payId));
@@ -302,9 +322,33 @@ library PqzSecondAuditorLib {
             off += PqzCt.PK;
         }
         PqzCore._key(buf, off, c.key);
-        off += PqzCt.PK;
-        PqzCore._mem(buf, off, sum);
-        _out(o, buf, off + PqzCt.CT, t, a);
+        _out(o, buf, off + PqzCt.PK + PqzCt.CT, t, a); // the sum between them stands since `_bufferOver`
+    }
+
+    /// @dev `PqzCore._buffer` in the memory of the sum `sum` and of its scratch, both dead after it, the sum moved to `off` of the
+    ///      statement: memory is paid by its peak. Not zeroed: the caller writes every other byte.
+    function _bufferOver(bytes memory sum, uint8 op, uint256 stLen, uint256 proofLen, uint256 off)
+        internal
+        pure
+        returns (bytes memory buf)
+    {
+        assembly ("memory-safe") {
+            buf := sum
+            mcopy(add(add(buf, 37), off), add(sum, 32), mload(sum)) // before the words below, which overwrite it
+            let n := add(add(5, stLen), proofLen)
+            mstore(buf, n)
+            mstore(add(buf, 32), or(shl(248, op), shl(216, stLen)))
+            mstore(0x40, and(add(add(buf, n), 63), not(31)))
+        }
+    }
+
+    /// @dev Cuts a verified buffer to its first `head` statement bytes and gives the rest back: the blobs, their init code and the
+    ///      event's bytes take its place. Nothing allocated after the buffer is read after this.
+    function _shrink(bytes memory buf, uint256 head) internal pure {
+        assembly ("memory-safe") {
+            mstore(buf, add(5, head))
+            mstore(0x40, and(add(add(buf, head), 68), not(31)))
+        }
     }
 
     /// @dev Every coefficient below `q`, every `u` not zero.
@@ -362,15 +406,17 @@ library PqzSecondAuditorLib {
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) private {
         bool offchain = PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN;
-        o.proofHash = offchain ? PqzCore.offchainProofHash(proof, pqzVerdict) : keccak256(proof);
+        o.proofHash = offchain && proof.length == 0
+            ? PqzCore.offchainProofHash(proof, pqzVerdict)
+            : _putProof(o.stLen, buf, proof);
         PqzCore.requireHolder(o.registry, o.from, _digest(o, c, buf), authSig);
         if (offchain) _verdict(o, c.id, buf, pqzVerdict);
-        else _proof(o.stLen, buf, proof);
+        else _proof(buf);
         PqzCore.$().debitRec[o.from][o.sendCounter].proofHash = o.proofHash;
     }
 
     function _verdict(PqzCore.Op memory o, bytes32 id, bytes memory buf, IPqzToken.PqzSignedVerdict calldata pqzVerdict)
-        private
+        internal
     {
         uint256 len = o.stLen;
         bytes32 sh;
@@ -378,8 +424,16 @@ library PqzSecondAuditorLib {
         PqzPoolStmtLib.requireVerdict(sh, o.proofHash, pqzVerdict, id, o.registry, o.domainSeparator);
     }
 
-    function _proof(uint256 len, bytes memory buf, bytes calldata proof) private view {
-        assembly ("memory-safe") { calldatacopy(add(add(buf, 37), len), proof.offset, proof.length) }
+    /// @dev The proof in its place after the statement, hashed there: `keccak256(proof)` would copy it once more.
+    function _putProof(uint256 len, bytes memory buf, bytes calldata proof) internal pure returns (bytes32 h) {
+        assembly ("memory-safe") {
+            let p := add(add(buf, 37), len)
+            calldatacopy(p, proof.offset, proof.length)
+            h := keccak256(p, proof.length)
+        }
+    }
+
+    function _proof(bytes memory buf) internal view {
         if (!PqzCore.verdict(PqzCore.$().pqz, buf)) revert IPqzToken.ProofRejected();
     }
 

@@ -350,6 +350,8 @@ contract WrappedTest is V2Fixture {
     function test_secondAuditorErrorsAreInTheFaceAbi_pqzRegulated() public view {
         _requireErrorsIn("PqzSecondAuditorLib", "NormalPqzRegulatedToken");
         _requireErrorsIn("PqzSecondAuditorLib", "WrappedPqzRegulatedToken");
+        _requireErrorsIn("PqzSecondAuditorTaxLib", "NormalPqzRegulatedToken");
+        _requireErrorsIn("PqzSecondAuditorTaxLib", "WrappedPqzRegulatedToken");
     }
 
     /// The four libraries of the taxed payments, each against both faces it runs behind (review S3-02).

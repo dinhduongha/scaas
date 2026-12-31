@@ -170,6 +170,39 @@ interface IPqzSecondAuditor {
 /// @title The same on the taxed payments (kinds 12 and 13).
 /// @notice **UNAUDITED.** C has a copy of the payee's leg alone (SAU-0002).
 interface IPqzSecondAuditorTax {
+    /// @notice What a taxed payment with C adds to `IPqzTaxedPayment.PqzPayWithTaxArgs` (SAU-0030). The token's auditor as the
+    ///         built entries name it; C, its key version, its copy of the payee's leg and, on an opening token alone, its opening.
+    ///         `uTax`: the `u` of the second group of the form in two groups (SAU-0024), which carries the fee leg too: `uFee` is
+    ///         empty there, and `uTax` in every other form. The reference is the args' `payId`, the record mode the token's.
+    struct PqzTaxSecondAuditorArgs {
+        bytes32 auditorUA;
+        uint64 auditorKeyVersion;
+        uint8 auditorCheck;
+        bytes32 secondAuditorUA;
+        uint64 secondAuditorKeyVersion;
+        bytes vNetSecondAuditor;
+        bytes uTax;
+        IPqzToken.PqzOpening openingSecondAuditor;
+    }
+
+    /// @notice `IPqzTaxedPayment.mtxConfidentialPayWithTax` with C: op 19, the same hooks, terms and event; `pqzAuth` signs
+    ///         `PqzTaxSecondAuditorAuth` (SAU-0031) under the twin's purpose. Relayed by its signed overload or `mtxExecute`; in no
+    ///         batch.
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        PqzTaxSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external returns (bytes32);
+    /// @notice The statement that call proves at this block; `binding` 0 for a direct call, else the relaying envelope's.
+    function taxSecondAuditorStatement(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        PqzTaxSecondAuditorArgs calldata a,
+        bytes32 binding
+    ) external view returns (bytes memory);
+
     /// @notice A taxed payment with C (`form` 3 or 5): its main blob, the twin's record (`record.other` the second blob) and the
     ///         versions of its landing, as `IPqzTaxedPayment.taxedEntry`; `split`: the second blob holds the tax leg too, under a
     ///         `u` of its own. Every field is 0 for any other entry.

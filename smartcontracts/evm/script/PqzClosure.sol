@@ -10,6 +10,7 @@ import {ConfTaxLib} from "../src/regulated/ConfTaxLib.sol";
 import {FaceLedgerLib} from "../src/metatx/FaceLedgerLib.sol";
 import {PqzAuditorLib} from "../src/pqz/PqzAuditorLib.sol";
 import {PqzSecondAuditorLib} from "../src/pqz/PqzSecondAuditorLib.sol";
+import {PqzSecondAuditorTaxLib} from "../src/pqz/PqzSecondAuditorTaxLib.sol";
 import {PqzSecondAuditorViewLib} from "../src/pqz/PqzSecondAuditorViewLib.sol";
 import {PqzTaxLib} from "../src/pqz/PqzTaxLib.sol";
 import {PqzPoolTaxLib} from "../src/pqz/pool/PqzPoolTaxLib.sol";
@@ -71,16 +72,17 @@ function withRegulatedLib(address[] memory libs) pure returns (address[] memory 
     l[libs.length] = address(RegulatedLib);
 }
 
-/// @notice `withRegulatedLib`, then `ConfTaxLib`, `PqzTaxLib` and `PqzPoolTaxLib`: the closure of a kind that offers the taxed
+/// @notice `withRegulatedLib`, then `ConfTaxLib`, `PqzTaxLib`, `PqzPoolTaxLib` and `PqzSecondAuditorTaxLib`: the closure of a kind that offers the taxed
 ///         confidential payment (module R's and module O's link references; the first links only `GovernanceLib`, the second
-///         `PqzAuditorLib`, `PqzPoolStmtLib`, already in `libs`, and `ConfTaxLib`, the third `ConfTaxLib`). The PQZ kinds 12, 13.
+///         `PqzAuditorLib`, `PqzPoolStmtLib`, already in `libs`, and `ConfTaxLib`, the third `ConfTaxLib`, the fourth as the second). The PQZ kinds 12, 13.
 function withConfTaxLib(address[] memory libs) pure returns (address[] memory l) {
     address[] memory r = withRegulatedLib(libs);
-    l = new address[](r.length + 3);
+    l = new address[](r.length + 4);
     for (uint256 i; i < r.length; ++i) {
         l[i] = r[i];
     }
     l[r.length] = address(ConfTaxLib);
     l[r.length + 1] = address(PqzTaxLib);
     l[r.length + 2] = address(PqzPoolTaxLib);
+    l[r.length + 3] = address(PqzSecondAuditorTaxLib); // SAU-0030
 }

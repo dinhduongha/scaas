@@ -5772,8 +5772,9 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     // second auditor (SAU-0030): EXEMPT 214 -> 226, `mtxConfidentialTransferSecondAuditor` on the four Zether kinds and
     // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 10 and 11, signed and direct (NOT_ROWS until SAU-0072's rows); 226 -> 234,
-    // `mtxConfidentialTransferSecondAuditor` on the four PQZ kinds, signed and direct (NOT_ROWS until SAU-0072's rows)
-    const EXEMPT: usize = 234;
+    // `mtxConfidentialTransferSecondAuditor` on the four PQZ kinds, signed and direct (NOT_ROWS until SAU-0072's rows); 234 -> 238,
+    // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 12 and 13, signed and direct (the same)
+    const EXEMPT: usize = 238;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C4: GOVERNED 325 -> 329, `setConfMinAmt`, `setConfFeeFloors` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C6: GOVERNED 329 -> 333, `setConfTaxAccount`, `setTaxAccountOf` on the kinds 12 and 13 (no node row: their router ops)

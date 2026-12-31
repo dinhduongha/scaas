@@ -646,7 +646,14 @@ abstract contract PqzLayer is MetaTokenBase {
         internal
         returns (bytes32)
     {
-        (bytes32 th, bytes memory words, bytes memory data) = abi.decode(answer, (bytes32, bytes, bytes));
+        (bytes32 th, bytes memory words, bytes memory data) = (0, answer, answer);
+        // read where it stands, the self-call is most of a block's memory: the answer is the linked library's own encoding
+        assembly ("memory-safe") {
+            let p := add(answer, 0x20)
+            th := mload(p)
+            words := add(p, mload(add(p, 0x20)))
+            data := add(p, mload(add(p, 0x40)))
+        }
         return _payUA(data, words, e, th, auth);
     }
 

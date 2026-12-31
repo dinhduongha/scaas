@@ -6,6 +6,12 @@ _LIB = f"{EVM}/src/pqz/PqzTaxLib.sol"
 _LAYER = f"{EVM}/src/pqz/PqzTaxLayer.sol"
 _T = "test/as/confidential/PqzTax.t.sol"
 
+# the end of the twin's body, which tells it from the payment with a second auditor beside it
+_TERMS = "        _requireTerms();\n"
+_PAY = "        _pullShieldIn(t.shieldIn);\n        PqzCore.Paid memory f;\n        (r, f) = PqzTaxLib.pay("
+_FEE = "        _regName(t.feePayee);\n"
+_ACC = "        _regName(t.taxAccount);\n"
+
 TASKS["C16"] = [
     (
         "class-left-unsigned",
@@ -27,7 +33,7 @@ TASKS["C16"] = [
     ),
     (
         "no-seat-for-the-tax-account",
-        [(_LAYER, "        _regName(t.taxAccount);\n", "")],
+        [(_LAYER, _ACC + _FEE + _TERMS + _PAY, _FEE + _TERMS + _PAY)],
         forge(_T, "test_creditSeats"),
         "test_creditSeats",
     ),
@@ -39,7 +45,7 @@ TASKS["C16"] = [
     ),
     (
         "terms-not-compared",
-        [(_LAYER, "        _requireTerms();\n        _pullShieldIn(", "        _pullShieldIn(")],
+        [(_LAYER, _TERMS + _PAY, _PAY)],
         forge(_T, "test_terms_eachWord"),
         "test_terms_eachWord",
     ),

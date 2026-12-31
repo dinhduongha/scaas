@@ -18,6 +18,7 @@ import "../pqz/IPqzTaxedPayment.sol";
 import "../pqz/IPqzToken.sol";
 import "../pqz/PqzAuditorLib.sol";
 import "../pqz/PqzSecondAuditorLib.sol";
+import "../pqz/PqzSecondAuditorTaxLib.sol";
 import "../pqz/PqzSecondAuditorViewLib.sol";
 import "../pqz/PqzSet.sol";
 import "../pqz/PqzTaxLib.sol";
@@ -1445,6 +1446,30 @@ contract WrappedPqzRegulatedTokenR is WrappedPqzRegulatedTokenCore {
 
     function freezeOf(bytes32 account) external view onlyDelegated returns (IRegulatedToken.FreezeState memory _p0) {
         return _freezeOfBody(account);
+    }
+
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxSecondAuditorBody(e, t, a, proof, pqzAuth, accHint, auth, pqzVerdict);
+    }
+
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxSecondAuditorBody(t, a, proof, pqzAuth, accHint, pqzVerdict);
     }
 
     function isFrozen(bytes32 account) external view onlyDelegated returns (bool _p0) {

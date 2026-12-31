@@ -11,6 +11,7 @@ import {PQZ_UID} from "../pqz/helpers/PqzRegistryBase.sol";
 import {PqzLayer} from "../../src/pqz/PqzLayer.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {IPqzTaxedPayment} from "../../src/pqz/IPqzTaxedPayment.sol";
+import {IPqzSecondAuditorTax} from "../../src/pqz/IPqzSecondAuditor.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
@@ -506,9 +507,10 @@ contract GovProofBitTest is PqzOffchainBase {
             }
             assertEq(keccak256(abi.encode(s)), pin[i], vm.toString(ks[i]));
             if (i < 2) continue;
-            // the regulated kinds: the base kind's list, then the taxed payment
-            assertEq(s[s.length - 1], IPqzTaxedPayment.mtxConfidentialPayWithTax.selector);
-            assembly ("memory-safe") { mstore(s, sub(mload(s), 1)) }
+            // the regulated kinds: the base kind's list, then the taxed payment, then its form with a second auditor
+            assertEq(s[s.length - 2], IPqzTaxedPayment.mtxConfidentialPayWithTax.selector);
+            assertEq(s[s.length - 1], IPqzSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor.selector);
+            assembly ("memory-safe") { mstore(s, sub(mload(s), 2)) }
             assertEq(keccak256(abi.encode(s)), pin[i - 2], "the base kind's list before it");
         }
     }
@@ -522,8 +524,10 @@ contract GovProofBitTest is PqzOffchainBase {
     // 4 0xa4971055… -> 0x44f83839…, 5 0x2b101408… -> 0x54fb2572…, 12 0x3355ad38… -> 0xe7c3c51a…, 13 0x20f1cbac… -> 0xcca0a5e1…
     // SAU-0030 appends `mtxConfidentialTransferSecondAuditor` to the base kinds' lists, 13 / 21 (12 and 13: before the taxed payment):
     // 4 0x44f83839… -> 0xb580ef62…, 5 0x54fb2572… -> 0x3289db40…, 12 0xe7c3c51a… -> 0x6bdda781…, 13 0xcca0a5e1… -> 0x74d50a08…
+    // its taxed form `mtxConfidentialPayWithTaxSecondAuditor` last on 12 and 13 only, 15 / 23: 12 0x6bdda781… -> 0xa5b32d09…,
+    // 13 0x74d50a08… -> 0xcbf81b9d…
     bytes32 internal constant MTX_SELECTORS_4 = 0xb580ef6216075c26cf62e4f2d50ac402addbd572e924ec1351e7648694df60eb;
     bytes32 internal constant MTX_SELECTORS_5 = 0x3289db40e53fa45ab043b2065be971eb54b6c83a2b9ffec67401482ef256b4e4;
-    bytes32 internal constant MTX_SELECTORS_12 = 0x6bdda78102e20d95df2928014e6b03c4780cffee78a9af4bf4257bbeee54ed18;
-    bytes32 internal constant MTX_SELECTORS_13 = 0x74d50a08ee5659595199b2c262c4c1b77ba47c538fd409a92c57505dbb1cf1b0;
+    bytes32 internal constant MTX_SELECTORS_12 = 0xa5b32d090c3604266a46e9d20404eb64c86dced9abf15af789f55dcd9ab1d5db;
+    bytes32 internal constant MTX_SELECTORS_13 = 0xcbf81b9dcb0c9c5488b60bfdbbb66870da398226f79093d735fbec8742ea9946;
 }

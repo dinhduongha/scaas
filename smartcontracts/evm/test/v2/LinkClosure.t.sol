@@ -57,6 +57,7 @@ import {ZetherPoolSecondAuditorTaxLib} from "../../src/zether/pool/ZetherPoolSec
 import {ZetherPoolSecondAuditorTaxVerifier} from "../../src/zether/pool/ZetherPoolSecondAuditorTaxVerifier.sol";
 import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
 import {ZetherPoolTaxLib} from "../../src/zether/pool/ZetherPoolTaxLib.sol";
+import {PqzSecondAuditorTaxLib} from "../../src/pqz/PqzSecondAuditorTaxLib.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
 import {PqzPoolTaxLib} from "../../src/pqz/pool/PqzPoolTaxLib.sol";
 import {ZetherPoolKeys} from "../../src/zether/pool/keys/ZetherPoolKeys.sol";
@@ -166,7 +167,8 @@ contract LinkClosureTest is Test {
         "ZetherPoolSecondAuditorTaxLib",
         "ZetherPoolSecondAuditorTaxVerifier",
         "PqzSecondAuditorViewLib",
-        "PqzSecondAuditorLib"
+        "PqzSecondAuditorLib",
+        "PqzSecondAuditorTaxLib"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -200,6 +202,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("ZetherTaxLib")) return address(ZetherTaxLib);
         if (h == keccak256("ZetherPoolTaxLib")) return address(ZetherPoolTaxLib);
         if (h == keccak256("PqzTaxLib")) return address(PqzTaxLib);
+        if (h == keccak256("PqzSecondAuditorTaxLib")) return address(PqzSecondAuditorTaxLib);
         if (h == keccak256("PqzPoolTaxLib")) return address(PqzPoolTaxLib);
         if (h == keccak256("ZetherPoolKeys")) return address(ZetherPoolKeys);
         if (h == keccak256("ZetherPoolKeysPart0")) return address(ZetherPoolKeysPart0);
@@ -613,7 +616,7 @@ contract LinkClosureTest is Test {
             // `ZetherSecondAuditorTaxLib` 6 (its verifier, five to `ConfTaxLib` as the twin), `ZetherPoolSecondAuditorLib` 2 (its
             // verifier, `PoseidonBls`), `ZetherPoolSecondAuditorTaxLib` 3 (its verifier, `PoseidonBls`, `ConfTaxLib`); the three
             // verifiers' libraries none; `PqzSecondAuditorViewLib` none; `PqzSecondAuditorLib` 2, as `PqzTransferLib` (the verdict's check and
-            // the named auditor's landing)
+            // the named auditor's landing); `PqzSecondAuditorTaxLib` 4 (those two, `ConfTaxLib.requireTerms` and `versionsNow`)
             // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
             uint256 want = h == keccak256("ZetherPoolLib")
                 ? 7
@@ -633,7 +636,9 @@ contract LinkClosureTest is Test {
                         : h == keccak256("ZetherTaxLib") || h == keccak256("ZetherPoolTaxLib")
                             || h == keccak256("ZetherSecondAuditorTaxLib") || h == keccak256("PqzTaxLib")
                             ? 6
-                            : h == keccak256("ZetherPoolSecondAuditorTaxLib") ? 3 : 0;
+                            : h == keccak256("PqzSecondAuditorTaxLib")
+                                ? 4
+                                : h == keccak256("ZetherPoolSecondAuditorTaxLib") ? 3 : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
         }
     }
