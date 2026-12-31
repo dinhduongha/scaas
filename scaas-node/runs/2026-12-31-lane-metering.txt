@@ -1,0 +1,24 @@
+lane-metering: the review mends of ton-forward-cap (NET-TON-0013, NET-TON-0014), then tx_fee and lane_balance for Hedera, Sui, Cosmos and GRAM and
+the billed Rejected (NODE-LANE-0013, NET-HED-0012). UNAUDITED. Single tests and modules only; the whole suite and clippy are CI's.
+
+step | commit | rc | counts
+lib, adapter + adapters + breaker + gateway | d07790a7c without the last change of ton.rs | 0 | 608 passed
+lib, adapters::ton + adapters::hedera + gateway | d07790a7c | 0 | 138 passed
+e2e_ton on the sandbox shim | d07790a7c | 0 | 1 passed: the metered cost equals what left the lane wallet
+red: the four families' tx_fee and lane_balance taken out | cd171bab9 | 101 | 10 failed, 7 passed: 2 or more of each family
+
+mutant (one change each, on cd171bab9; older-*: rows of runs/2026-12-26-node-generic-lane-mutants.py with a new anchor) | test | result
+ton-wallet-address-not-compared | a_plain_job_goes_to_a_registered_contract_alone | killed
+ton-delegate-not-checked | a_mandate_pay_is_signed_by_its_delegate | killed
+ton-hinted-leg-at-the-resting-floor | a_forward_over_the_cap_is_refused_by_name | killed
+rejected-not-metered | requeue_loop_of_a_billed_failure | killed
+met-transaction-spent-again | requeue_loop_of_a_billed_failure | killed
+never-landed-counted-unread | a_job_whose_transactions_epoch_ended | killed
+earlier-send-not-metered | requeue_loop_of_a_billed_failure | killed
+hedera-fee-without-the-price | requeue_loop_of_a_billed_failure | killed
+sui-rebate-ignored | sui_tx_fee | killed
+cosmos-fee-of-any-event | cosmos_tx_fee | killed
+ton-value-sent-not-counted | ton_tx_fee | killed
+older-gate-passes-a-landed-one | a_claim_asks_for_what_was_sent_before_it_builds | killed
+older-gate-ends-on-the-first-failed-one | a_claim_asks_for_what_was_sent_before_it_builds | killed
+older-unread-job-not-followed-beside | an_unreadable_sent_job_does_not_hold_its_lane | killed
