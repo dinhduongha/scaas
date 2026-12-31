@@ -10,6 +10,7 @@ SPEC = "pqz-core/nethermind/Nethermind.Pqz/PqzChainSpecEngineParameters.cs"
 CAL = "pqz-core/nethermind/Calibrate/Program.cs"
 FZT = "pqz-core/fuzz/targets/pool_op15.c"
 T0 = T18.replace("--test pool_vectors", "--test pool_precompile") + " selftest_moved_to_op15"
+HASH13 = "            return Ok(merkle::hash(input).unwrap_or_else(|| INVALID.to_vec()));\n"
 SELF = "        } else if input == [15, 0, 0, 0, 0] {"
 # the fuzz runner's replay at the design set: build.sh, then run.sh (it runs the binary built last)
 FUZZ = (
@@ -20,10 +21,17 @@ FUZZ = (
 MUTANTS = [
     # the library still answers the self-test at op 13 and not at 15
     ("sel-still-13", [(FFI, SELF, "        } else if input == [13, 0, 0, 0, 0] {")], T0, "selftest_moved_to_op15"),
-    # it answers at 13 and 15
+    # it answers at 13 and 15 (op 13, the Merkle hash since, is dispatched first, so the edit is there)
     (
         "sel-both",
-        [(FFI, SELF, "        } else if input == [15, 0, 0, 0, 0] || input == [13, 0, 0, 0, 0] {")],
+        [
+            (
+                FFI,
+                HASH13,
+                "            if input == [13, 0, 0, 0, 0] {\n                return selftest::pool_digest().map(|w| w.to_vec());\n"
+                "            }\n" + HASH13,
+            )
+        ],
         T0,
         "selftest_moved_to_op15",
     ),
