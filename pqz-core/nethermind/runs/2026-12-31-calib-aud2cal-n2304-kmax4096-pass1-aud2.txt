@@ -1,0 +1,29 @@
+# P6f calibration (2026-12-31-calib-aud2cal-n2304-kmax4096-pass1-aud2) 2026-12-31 00:48:19Z  host 5f2e02ff8fef  cpus 4  .NET 10.0.13
+# libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 6d9a7ebbb8ea12c2266a7459b66e69274ddccf941e69e57be278f57f926b61f0; n = 1000 per set; cold self-test 0 processes
+# model name	: AMD Ryzen 5 7235HS
+t_ecMul median 0.016 ms (p99 0.032, n 10000) ⇒ 0.372 M gas per ms; min of 5 medians after 2 s warm-up: 0.016 0.016 0.016 0.016 0.016
+# rows 15: op 5 pqzh 37280; op 5 pqzl 37280; op 5 pqzl_aud2 37280; op 18 pqzl_aud2 298912; op 18 pqzl_aud2 261024; op 18 pqzl_aud2 186784; op 18 pqzl_aud2 167840; op 18 pqzl_aud2 130720; op 18 pqzl_aud2 112032; op 18 pqzl_aud2 111904; op 18 pqzl_aud2 93344; op 19 pqzl_aud2 168064; op 19 pqzl_aud2 149248; op 19 pqzl_aud2 130944; op 19 pqzl_aud2 112256
+
+| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p95 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5 | pqzh | 37280 | DISCLOSE-RECEIVER+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-RECEIVER+DISCLOSE-AUDITOR | 47 (40 fresh) | 7.032 | 8.997 | 10.087 | 1.298 | proof bit flips (1000) | 10.087 | 3,755,000 | 9,404,320 (242,701 B) |
+| 5 | pqzl | 37280 | DISCLOSE-RECEIVER+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-AUDITOR+DISCLOSE-RECEIVER+DISCLOSE-AUDITOR | 47 (40 fresh) | 4.228 | 6.043 | 7.988 | 5.926 | stmt last word (47) | 7.988 | 2,974,000 | 3,982,627 (68,865 B) |
+| 5 | pqzl_aud2 | 37280 | DISCLOSE-AUDITOR2+DISCLOSE-AUDITOR2+DISCLOSE-AUDITOR2+DISCLOSE-AUDITOR2 | 84 (80 fresh) | 4.196 | 4.762 | 5.345 | 6.198 | negative.json (36) | 6.198 | 2,308,000 | 3,316,292 (68,860 B) |
+| 18 | pqzl_aud2 | 298912 | TRANSFER-AUD2 | 21 (20 fresh) | 18.360 | 20.252 | 22.435 | 30.340 | negative.json (37) | 30.340 | 11,293,000 | 16,745,103 (395,018 B) |
+| 18 | pqzl_aud2 | 261024 | TRANSFER-AUD2 | 21 (20 fresh) | 14.847 | 17.678 | 23.286 | 20.129 | stmt last word (21) | 23.286 | 8,668,000 | 13,373,515 (341,379 B) |
+| 18 | pqzl_aud2 | 186784 | TRANSFER-AUD2 | 21 (20 fresh) | 11.676 | 13.776 | 16.065 | 17.482 | stmt last word (21) | 17.482 | 6,508,000 | 10,005,061 (252,126 B) |
+| 18 | pqzl_aud2 | 167840 | TRANSFER-AUD2 | 21 (20 fresh) | 12.126 | 15.396 | 17.794 | 17.469 | proof bit flips (1000) | 17.794 | 6,623,000 | 9,850,205 (231,774 B) |
+| 18 | pqzl_aud2 | 130720 | TRANSFER-AUD2 | 21 (20 fresh) | 8.672 | 9.820 | 10.649 | 11.455 | proof bit flips (1000) | 11.455 | 4,264,000 | 6,755,376 (178,922 B) |
+| 18 | pqzl_aud2 | 112032 | TRANSFER-AUD2 | 21 (20 fresh) | 8.390 | 9.405 | 10.700 | 11.173 | proof bit flips (1000) | 11.173 | 4,159,000 | 6,395,909 (159,571 B) |
+| 18 | pqzl_aud2 | 111904 | TRANSFER-AUD2 | 21 (20 fresh) | 8.382 | 11.025 | 13.010 | 12.449 | proof bit flips (1000) | 13.010 | 4,843,000 | 7,070,489 (158,944 B) |
+| 18 | pqzl_aud2 | 93344 | TRANSFER-AUD2 | 21 (20 fresh) | 8.178 | 9.789 | 11.659 | 12.723 | proof bit flips (1000) | 12.723 | 4,736,000 | 6,715,631 (140,037 B) |
+| 19 | pqzl_aud2 | 168064 | TRANSFER-TAX-AUD2 | 21 (20 fresh) | 11.557 | 12.215 | 13.085 | 13.342 | proof bit flips (1000) | 13.342 | 4,967,000 | 8,264,740 (236,387 B) |
+| 19 | pqzl_aud2 | 149248 | TRANSFER-TAX-AUD2 | 21 (20 fresh) | 11.289 | 12.628 | 14.965 | 14.768 | proof bit flips (1000) | 14.965 | 5,570,000 | 8,601,839 (216,327 B) |
+| 19 | pqzl_aud2 | 130944 | TRANSFER-TAX-AUD2 | 21 (20 fresh) | 8.569 | 9.270 | 10.762 | 11.642 | stmt last word (21) | 11.642 | 4,334,000 | 6,871,192 (182,000 B) |
+| 19 | pqzl_aud2 | 112256 | TRANSFER-TAX-AUD2 | 21 (20 fresh) | 8.264 | 9.143 | 10.314 | 11.454 | stmt last word (21) | 11.454 | 4,264,000 | 6,545,941 (162,630 B) |
+
+OP_SELFTEST warm (cached): p50 0.000 ms, p99 0.001 ms; selftestGas = the smallest row = 2,308,000 (D6, R3)
+
+NOTE op 18 pqzl_aud2 stmtLen 298912: an input at MAX_PROOF (446,373 B, all non-zero) as a direct tx needs 18,497,818 gas > 16,777,216 (P6g note; honest proofs: 16,745,103)
+# image scaas/nethermind-pqz:2.2.0-aud2cal-n2304-kmax4096-calib sha256:c6d5235c8f79e54d019ff31608aae17f473e41a0e15828dc3190b7dc2348f6a7; host load before: 2.98 2.86 1.72, after: 3.10 3.17 2.35
+# quiet (CTR-PQZ-0011 #calibration-passes): start 1-minute load 2.98; capped slots held at the start: none; at the end: none
