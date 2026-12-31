@@ -356,7 +356,11 @@ written to without the user.
    its homeserver sees the room, the Matrix ids in it, and each message's time and size, and the network address
    this device reaches it from; a **chain store**: each message's sealed envelope is kept in that chain's public
    state for good, under the session's id, and each of this user's messages is a transaction of the payer's, public
-   with its time and size, paid in gas; the nodes this device reads it from see which session it follows. No store
+   with its time and size, paid in gas; the nodes this device reads it from see which session it follows; a **store
+   of a kind this build does not use** (HCS or Waku in this round): "This build uses no store of this kind:
+   confirmed, it stays unused here." (controller call 2026-12-31; BUILT in scaas-tui), which is all that can be
+   said of it: the build has no code that would read or write it, and the refusal of a send while the list names
+   such a kind (`StoreUnsupported`, above) stands whether it is confirmed or not. No store
    reads a message's text. The kind and the chain or host are drawn inert: they come from a member's rekey.
 
 *Tests, for a flat and for a tree session each:* a later epoch adds a store; every open after it leaves the store
