@@ -32,7 +32,7 @@ RANGE = "        if (uint256(w.amount) + w.fee + w.feeL >= 1 << 64) revert IPqzP
 LINEAGE = "if (vMemo.w0 != 0 || vMemo.w1 != 0 || kemScheme != 0) revert IPqzPool.PoolFieldForMode();"
 CREATOR = "} else if (uint128(vMemo.w0) != 0 || vMemo.w1 != 0) {"
 DELIVERY = "        PqzPoolDepositLib.requireDelivery(w.delivery);\n"
-VERIFY = "        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.withdraw(w), proof, pqzVerdict);\n"
+VERIFY = "        _keepSpendProof(\n            w.nullifier, _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.withdraw(w), proof, pqzVerdict)\n        );\n"
 PAUSE = "        _poolPaused();\n"
 
 

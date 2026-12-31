@@ -221,6 +221,7 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
                     || c.verifierFeeMax != 0
                     || c.pqzOwnKey
                     || c.pqzOpening
+                    || c.pqzProofCarry != 0
                     || !poolsEmpty(c))
         ) {
             revert IFactoryToken.ConfigFieldForOtherKind(4);

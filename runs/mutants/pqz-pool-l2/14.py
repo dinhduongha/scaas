@@ -25,7 +25,10 @@ RECORD = (
 )
 FROM_POOL = "        _fromPool(w.feeRecipient, w.fee);\n    }\n\n    /// @notice PQP-0061: the merged hidden"
 DELIVERY = "        PqzPoolDepositLib.requireDelivery(w.delivery);\n"
-VERIFY = "        _poolVerify(PqzPoolStmtLib.OP_WITHDRAW_HIDDEN, PqzPoolStmtLib.withdrawHidden(w, out), proof, pqzVerdict);\n"
+VERIFY = (
+    "        _keepSpendProof(\n            w.nullifier,\n"
+    "            _poolVerify(PqzPoolStmtLib.OP_WITHDRAW_HIDDEN, PqzPoolStmtLib.withdrawHidden(w, out), proof, pqzVerdict)\n        );\n"
+)
 LENGTH = "        if (f.length != k * PqzCt.GROUP) revert IPqzToken.BadPayload(f.length);\n"
 EXPAND = "        PqzCt.expandAt(p, k);\n"
 LOOP = "for { let e := add(p, shl(5, k)) } lt(p, e)"

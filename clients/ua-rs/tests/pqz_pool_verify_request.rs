@@ -2156,6 +2156,17 @@ fn disclose_subject_read_from_the_blob_and_the_auditor_record() {
     });
     with(1, 2, &|w| w.spend_slot[0] ^= 1);
     with(1, 2, &|w| w.nullifier_key[0] ^= 1);
+    // CTR-PQZ-0082: `pqzProofCarry` past `HASH`, and `HASH` on a `PRECOMPILE` token; a `HASH` token's payout is disclosed
+    with(1, 2, &|w| w.auditor.mode[0] = 2);
+    with(1, 2, &|w| (w.auditor.mode[0], w.auditor.mode[9]) = (1, 0));
+    let (q, mut of) = d.ask(1, 2);
+    if let PqzPoolVerifyOf::Disclose(w) = &mut of {
+        w.auditor.mode[0] = 1;
+    }
+    assert!(
+        ask(&spends().t, &q, &of, &VERIFIER, &shown(&q), &d.p.to).is_ok(),
+        "a HASH token"
+    );
     // the registry is no subject: a word of the statement
     let (q, mut of) = d.ask(1, 2);
     if let PqzPoolVerifyOf::Disclose(w) = &mut of {

@@ -839,7 +839,7 @@ pub(super) fn priced(kind: u16, check: u64, verdict: Option<u64>) -> crate::GasR
 pub(super) const LOW: u64 = 1_000_000;
 
 /// Every shape of an entry whose `prepare` is held to the caps before the pages, at the figure of the dearest measured withdraw:
-/// 11,446,000 regular gas, under 2^24 as it is and above it with the margin. The check of each kind a depositor may have is cheap, of a
+/// 11,500,000 regular gas, under 2^24 as it is and above it with the margin. The check of each kind a depositor may have is cheap, of a
 /// `dear` one above every cap.
 pub(super) fn every_shape(dear: &[u16]) -> crate::GasRows {
     use super::gas::{Entry, Modes};
@@ -860,7 +860,7 @@ pub(super) fn every_shape(dear: &[u16]) -> crate::GasRows {
         ..one.clone()
     });
     let mut rows = g.base.iter();
-    let row = rows.find(|b| b.entry == "mtxPoolWithdraw" && b.regular == Some(11_446_000));
+    let row = rows.find(|b| b.entry == "mtxPoolWithdraw" && b.regular == Some(11_500_000));
     let row = row.unwrap().clone();
     g.base.retain(|b| b.kind != "pqz");
     let mut seen = BTreeSet::new();

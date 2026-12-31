@@ -11,12 +11,14 @@ import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {
+    PqzPoolDepositRecord,
     PqzPoolDigest,
     PqzPoolLink,
     PqzPoolLinkOpen,
     PqzPoolNoteIn,
     PqzPoolOutput,
     PqzPoolRagequit,
+    PqzPoolSpendRecord,
     PqzPoolWithdraw,
     PqzPoolWithdrawHidden,
     PqzPoolWithdrawStepA,
@@ -61,10 +63,17 @@ abstract contract PqzPoolOffchainCases is PqzPoolTwoStepBase {
 
     bytes32 internal vOff;
 
+    /// `L`'s `pqzProofCarry` (CTR-PQZ-0082): `PROOF`
+    function _carryOfL() internal pure virtual returns (uint8) {
+        return 0;
+    }
+
     function setUp() public virtual override {
         super.setUp();
         vOff = _verifierUA();
+        pCarry = _carryOfL();
         L = _make(V(4, true, 0, ALL, false, true, true));
+        pCarry = 0;
         assertEq(IPqzToken(L).pqzVerifyConfig().verifier, vOff, "the verifier");
         // the history, through the fixture's helpers (the registry answering their verdicts)
         (uint64 d0, uint32 i0) = (_depositCount(L), uint32(IPqzPool(L).poolNextIndex()));
@@ -122,9 +131,11 @@ abstract contract PqzPoolOffchainCases is PqzPoolTwoStepBase {
             IPqzToken(t).pqzVerifyConfig().pqzVerifierEpoch,
             uint64(block.timestamp + 600)
         );
-        bytes32 d =
-            MessageHashUtils.toTypedDataHash(_sep(t), keccak256(abi.encode(PqzCore.VERDICT_TYPEHASH, sv.pqzVerdict)));
-        sv.sig.signature = _sigOf(t, d);
+        sv.sig.signature = _sigOf(t, _verdictDigest(sv.pqzVerdict));
+    }
+
+    function _verdictDigest(IPqzToken.PqzVerdict memory v) internal view returns (bytes32) {
+        return MessageHashUtils.toTypedDataHash(_sep(v.token), keccak256(abi.encode(PqzCore.VERDICT_TYPEHASH, v)));
     }
 
     function _pool(address t, bytes memory st) internal view returns (IPqzToken.PqzSignedVerdict memory) {
@@ -240,6 +251,87 @@ abstract contract PqzPoolOffchainCases is PqzPoolTwoStepBase {
 
     function test_mtxPoolRagequit_verdictBound() public {
         _bound(RAGEQUIT);
+    }
+
+    // ------------------------------------------------------------------ the proof's hash in state (CTR-PQZ-0083)
+
+    /// Entry `e`'s proof hash as its record's view gives it.
+    function _kept(uint8 e) internal view returns (bytes32) {
+        if (e == STEP2) return IPqzPool(L).poolDeposit(n2.depositNo).proofHash;
+        if (e == WITHDRAW) return IPqzPool(L).poolNullifier(w9.nullifier).proofHash;
+        if (e == STEPA) return IPqzPool(L).poolNullifier(a9.nullifier).proofHash;
+        if (e == STEPB) return IPqzPool(L).poolStepA(b11.nullifier).proofHash;
+        if (e == LINK) return IPqzPool(L).poolLink(lo.nullifier).proofHash;
+        return IPqzPool(L).poolNullifier(rq.nullifier).proofHash;
+    }
+
+    /// Entry `e` with `proof` under a verdict naming `named`'s hash, undone after: the hash its record keeps.
+    function _landsAs(uint8 e, bytes memory proof, bytes memory named) internal returns (bytes32 r) {
+        IPqzToken.PqzSignedVerdict memory sv = _signed(L, IPqzPool(L).poolPsid(), _st(e), named);
+        assertEq(_kept(e), 0, "none before");
+        uint256 snap = vm.snapshotState();
+        _send(e, proof, sv);
+        r = _kept(e);
+        vm.revertToState(snap);
+    }
+
+    /// On this `PROOF` token every entry needs its proof, and keeps that proof's hash.
+    function test_proofHash_everyEntry() public virtual {
+        _allow(rq.depositor, _rqDigest(L, rq, keccak256("")));
+        for (uint8 e; e < 6; ++e) {
+            // the verdict over the empty bytes' hash: nothing else refuses
+            IPqzToken.PqzSignedVerdict memory sv = _signed(L, IPqzPool(L).poolPsid(), _st(e), "");
+            vm.expectRevert(IPqzToken.PqzProofMissing.selector);
+            this.sendExt(e, "", sv);
+            assertEq(_landsAs(e, P, P), keccak256(P), "the proof's");
+        }
+    }
+
+    /// A hidden deposit's two steps: step 1's hash in the depositor's debit record, step 2's in the deposit's.
+    function test_proofHash_depositSteps() public {
+        IPqzToken.PqzTransferArgs memory a = _sinkArgs(L, 3600, true);
+        PqzPoolDigest memory c = _c(3600);
+        IPqzToken.PqzSignedVerdict memory sv =
+            _signed(L, NormalPqzToken(L).proofSystemId(), _stmt(L, a, c, _dEmpty()), OTHER_PROOF);
+        uint64 k = NormalPqzToken(L).pqzAccount(a.fromUA, a.keyVersion).sendCounter;
+        n2 = _n(L, _depositCount(L), _c(3610));
+        IPqzPool(L).mtxPoolDepositHidden(a, c, _dEmpty(), OTHER_PROOF, _pqAuth(), "", sv);
+        assertEq(_kept(STEP2), 0, "none before step 2");
+        _send(STEP2, P, _pool(L, _st(STEP2)));
+        assertEq(_kept(STEP2), keccak256(P), "step 2's");
+        assertEq(NormalPqzToken(L).pqzDebitRecord(a.fromUA, k).proofHash, keccak256(OTHER_PROOF), "step 1's");
+    }
+
+    /// Step A's hash and its step B's stay apart, each under its own view; the two page views name the same fields as the
+    /// record views, for a record that has its hash and for one that has none.
+    function test_proofHash_stepsApart_pages() public {
+        IPqzToken.PqzSignedVerdict memory sv = _signed(L, IPqzPool(L).poolPsid(), _st(STEPB), OTHER_PROOF);
+        _send(STEPB, OTHER_PROOF, sv);
+        assertEq(IPqzPool(L).poolStepA(b11.nullifier).proofHash, keccak256(OTHER_PROOF), "step B's");
+        assertEq(IPqzPool(L).poolNullifier(b11.nullifier).proofHash, keccak256(P), "step A's, unchanged");
+        _send(STEPA, P, _pool(L, _st(STEPA)));
+        _send(STEP2, P, _pool(L, _st(STEP2)));
+        (PqzPoolSpendRecord[] memory r,) = IPqzPool(L).poolSpends(0, 100);
+        uint256 seen;
+        for (uint256 i; i < r.length; ++i) {
+            for (uint256 j; j < 2; ++j) {
+                PqzPoolDigest memory nf = j == 0 ? a9.nullifier : b11.nullifier;
+                if (r[i].key != keccak256(abi.encode(nf))) continue;
+                assertEq(
+                    abi.encode(r[i].nullifier, r[i].stepA, r[i].link),
+                    abi.encode(IPqzPool(L).poolNullifier(nf), IPqzPool(L).poolStepA(nf), IPqzPool(L).poolLink(nf))
+                );
+                assertEq(r[i].stepA.proofHash, j == 0 ? bytes32(0) : keccak256(OTHER_PROOF), "none before step B");
+                seen |= 1 << j;
+            }
+        }
+        assertEq(seen, 3, "both read");
+        PqzPoolDepositRecord[] memory d = IPqzPool(L).poolDeposits(0, 100);
+        for (uint256 i; i < d.length; ++i) {
+            assertEq(abi.encode(d[i]), abi.encode(IPqzPool(L).poolDeposit(uint64(i))));
+        }
+        assertEq(d[n2.depositNo].proofHash, keccak256(P), "step 2's");
+        assertEq(d[0].proofHash, 0, "a public deposit has no proof");
     }
 
     // ------------------------------------------------------------------ apart
