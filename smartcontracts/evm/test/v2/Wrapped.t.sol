@@ -352,6 +352,8 @@ contract WrappedTest is V2Fixture {
     function test_secondAuditorErrorsAreInTheFaceAbi_pqzRegulated() public view {
         _requireErrorsIn("PqzSecondAuditorLib", "NormalPqzRegulatedToken");
         _requireErrorsIn("PqzSecondAuditorLib", "WrappedPqzRegulatedToken");
+        _requireErrorsIn("PqzSecondAuditorTaxLib", "NormalPqzRegulatedToken");
+        _requireErrorsIn("PqzSecondAuditorTaxLib", "WrappedPqzRegulatedToken");
         _requireErrorsIn("PqzPoolSecondAuditorLib", "NormalPqzRegulatedToken");
         _requireErrorsIn("PqzPoolSecondAuditorLib", "WrappedPqzRegulatedToken");
         _requireErrorsIn("PqzPoolSecondAuditorTaxLib", "NormalPqzRegulatedToken");

@@ -15,7 +15,7 @@ TASKS["C17"] = [
     ),
     (
         "no-seat-for-the-verifiers-payee",
-        [(_LAYER, "        _regName(PqzCore.verifierPayee());\n", "")],
+        [(_LAYER, "        _regName(PqzCore.verifierPayee());\n" + _ACC + _FEE + _TERMS + _PAY, _ACC + _FEE + _TERMS + _PAY)],
         forge(_T, "test_verifierSeat"),
         "test_verifierSeat",
     ),

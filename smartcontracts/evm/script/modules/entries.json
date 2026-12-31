@@ -46366,6 +46366,72 @@
     "group": "A"
    },
    {
+    "sel": "c3d68f42",
+    "sig": "mtxConfidentialPayWithTaxSecondAuditor((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,uint8,bytes32,uint64,bytes,bytes,(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialPayWithTaxSecondAuditor",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "33142c8d",
+    "sig": "mtxConfidentialPayWithTaxSecondAuditor((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,uint8,bytes32,uint64,bytes,bytes,(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialPayWithTaxSecondAuditor",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
     "sel": "76b38a77",
     "sig": "roleHolderLevel()",
     "name": "roleHolderLevel",
@@ -48409,6 +48475,34 @@
     "vis": "external",
     "domain": "pqz",
     "group": "Q"
+   },
+   {
+    "sel": "bb62bb38",
+    "sig": "taxSecondAuditorStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,uint8,bytes32,uint64,bytes,bytes,(bytes,bytes32,bytes)),bytes32)",
+    "name": "taxSecondAuditorStatement",
+    "decl": "PqzSecondAuditorTaxLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R",
+    "lib": "PqzSecondAuditorTaxLib",
+    "libsel": true
    },
    {
     "sel": "78607627",
@@ -53197,6 +53291,72 @@
     "group": "A"
    },
    {
+    "sel": "c3d68f42",
+    "sig": "mtxConfidentialPayWithTaxSecondAuditor((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,uint8,bytes32,uint64,bytes,bytes,(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialPayWithTaxSecondAuditor",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "33142c8d",
+    "sig": "mtxConfidentialPayWithTaxSecondAuditor((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,uint8,bytes32,uint64,bytes,bytes,(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialPayWithTaxSecondAuditor",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "a",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
     "sel": "76b38a77",
     "sig": "roleHolderLevel()",
     "name": "roleHolderLevel",
@@ -55681,6 +55841,34 @@
     "vis": "external",
     "domain": "pqz",
     "group": "Q"
+   },
+   {
+    "sel": "bb62bb38",
+    "sig": "taxSecondAuditorStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,uint8,bytes32,uint64,bytes,bytes,(bytes,bytes32,bytes)),bytes32)",
+    "name": "taxSecondAuditorStatement",
+    "decl": "PqzSecondAuditorTaxLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "a",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R",
+    "lib": "PqzSecondAuditorTaxLib",
+    "libsel": true
    },
    {
     "sel": "78607627",
@@ -60411,6 +60599,7 @@
   "IPqzSecondAuditorTax": "src/pqz/IPqzSecondAuditor.sol",
   "PqzSecondAuditorViewLib": "src/pqz/PqzSecondAuditorViewLib.sol",
   "PqzSecondAuditorLib": "src/pqz/PqzSecondAuditorLib.sol",
+  "PqzSecondAuditorTaxLib": "src/pqz/PqzSecondAuditorTaxLib.sol",
   "PqzPoolPayWithTaxSecondAuditor": "src/pqz/pool/PqzPoolSecondAuditorTypes.sol",
   "PqzPoolTaxSecondAuditorOutput": "src/pqz/pool/PqzPoolSecondAuditorTypes.sol",
   "PqzPoolSecondAuditorLib": "src/pqz/pool/PqzPoolSecondAuditorLib.sol",

@@ -292,3 +292,57 @@ TASKS["P9h"] = [
     ("payees-not-paid-their-fee", _y9("        if (f.decoyFee != 0) {\n            for (uint256 j; j < f.legs; ++j) {", "        if (f.decoyFee != 0) {\n            for (uint256 j = 1; j < f.legs; ++j) {"), _decoy9, "test_onePayee_noDecoyFee"),
     ("entry-in-a-batch", _y9("            || sel == IPqzSecondAuditor.mtxConfidentialTransferSecondAuditor.selector;", ";"), _t9("test_executeAndBatch"), "test_executeAndBatch"),
 ]
+
+_O9 = "test/pqz/PqzSecondAuditorOneBuffer.t.sol"
+
+# one buffer for the sum, the statement, the proof and the blobs; the relayed call held once
+TASKS["P9b"] = [
+    (
+        "the-sum-not-moved",
+        _l9("            mcopy(add(add(buf, 37), off), add(sum, 32), mload(sum))", "            //"),
+        forge(_O9, "test_everyShape"),
+        "1 C alone",
+    ),
+    (
+        "the-sum-moved-a-word-too-far",
+        _l9("mcopy(add(add(buf, 37), off), add(sum, 32)", "mcopy(add(add(buf, 69), off), add(sum, 32)"),
+        forge(_O9, "test_everyShape"),
+        "1 C alone",
+    ),
+    (
+        "the-header-given-back",
+        _l9("        _shrink(buf, PqzCore.HEADER);", "        _shrink(buf, 0);"),
+        forge(_O9, "test_logged"),
+        "logged",
+    ),
+    (
+        "the-buffer-not-given-back",
+        _l9("        _shrink(buf, PqzCore.HEADER);\n", ""),
+        forge("test/pqz/PqzSecondAuditorGas.t.sol", "test_4_both_direct"),
+        "regular",
+    ),
+    (
+        "the-hash-of-another-part",
+        _l9("            h := keccak256(p, proof.length)", "            h := keccak256(add(p, 1), proof.length)"),
+        forge(_O9, "test_everyShape"),
+        "1 C alone",
+    ),
+    (
+        "the-hash-token-asked-for-its-proof",
+        _l9("offchain && proof.length == 0\n", "offchain && proof.length == 1\n"),
+        _t9("test_hashTokenNeedsNoProof"),
+        "test_hashTokenNeedsNoProof",
+    ),
+    (
+        "the-words-from-another-place",
+        _y9("            words := add(p, mload(add(p, 0x20)))", "            words := add(p, mload(add(p, 0x40)))"),
+        _signed9,
+        "test_signedEntry_andItsFields",
+    ),
+    (
+        "the-answers-words-swapped",
+        _l9("uint256(0x80), a, b, c, d)", "uint256(0x80), b, a, c, d)"),
+        forge(_O9, "test_everyShape"),
+        "the answer",
+    ),
+]

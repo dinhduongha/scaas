@@ -55,6 +55,7 @@ import {FaceLedgerLib} from "../../src/metatx/FaceLedgerLib.sol";
 import {PqzAuditorLib} from "../../src/pqz/PqzAuditorLib.sol";
 import {PqzSecondAuditorLib} from "../../src/pqz/PqzSecondAuditorLib.sol";
 import {PqzSecondAuditorViewLib} from "../../src/pqz/PqzSecondAuditorViewLib.sol";
+import {PqzSecondAuditorTaxLib} from "../../src/pqz/PqzSecondAuditorTaxLib.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
 import {PqzPoolTaxLib} from "../../src/pqz/pool/PqzPoolTaxLib.sol";
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
@@ -136,13 +137,13 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
         // a regulated kind 8-13: its base kind's closure and `RegulatedLib` (regulated-kinds spec §6.1); the kinds that offer
         // the taxed confidential payment (10 to 13) also `ConfTaxLib` (module R's link reference), then 10 and 11
         // `ZetherTaxLib` (the face's and module Z's) and `ZetherPoolTaxLib` (module O's; CTR-ZTH-0094) and the second auditor's (SAU-0030), 12 and 13 `PqzTaxLib`
-        // (module R's) and `PqzPoolTaxLib` (module O's)
+        // (module R's), `PqzPoolTaxLib` (module O's) and `PqzSecondAuditorTaxLib` (the face's and module R's; SAU-0030)
         address[] memory base = closureLibs(IOpenFactory.TokenKind(uint8(kind) - 8));
         bool ztax = kind == IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED
             || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED;
         bool ptax =
             kind == IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
-        l = new address[](base.length + (ztax ? 7 : ptax ? 4 : 1));
+        l = new address[](base.length + (ztax ? 7 : ptax ? 5 : 1));
         for (uint256 i; i < base.length; ++i) {
             l[i] = base[i];
         }
@@ -158,6 +159,7 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
             );
         }
         if (ptax) (l[base.length + 2], l[base.length + 3]) = (address(PqzTaxLib), address(PqzPoolTaxLib));
+        if (ptax) l[base.length + 4] = address(PqzSecondAuditorTaxLib);
         return l;
     }
     bool und = kind == IOpenFactory.TokenKind.WRAPPED || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER

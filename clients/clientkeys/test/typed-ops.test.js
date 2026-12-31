@@ -31,11 +31,14 @@ const {
 } = evm;
 const vectors = (f) => JSON.parse(readFileSync(new URL(`../../../smartcontracts/vectors/typed/${f}`, import.meta.url)));
 const V = vectors("typed_ops.json");
-// SAU-0030: the second auditor's rows are a file of their own (typed_ops.json as it was); every test below reads both
+// SAU-0030: the second auditor's rows are files of their own, Zether's and PQZ's (typed_ops.json as it was); every test below reads all
 const V2 = vectors("typed_ops_second_auditor.json");
 assert.deepEqual([V2.key, V2.context], [V.key, V.context]);
 assert.deepEqual(Object.keys(V2.ops), ["UAZetherTransferSecondAuditor", "UAZetherPayWithTaxSecondAuditor"]);
-V.ops = { ...V.ops, ...V2.ops };
+const V3 = vectors("typed_ops_second_auditor_pqz.json");
+assert.deepEqual([V3.key, V3.context], [V.key, V.context]);
+assert.deepEqual(Object.keys(V3.ops), ["UAPqzTransferSecondAuditor", "UAPqzPayWithTaxSecondAuditor"]);
+V.ops = { ...V.ops, ...V2.ops, ...V3.ops };
 const builders = { ...evm.OP_BUILDERS, ...evm, ...zether };
 const sel = (sig) => hex(keccak_256(utf8ToBytes(sig)).subarray(0, 4));
 const ZERO = "0x" + "00".repeat(20);
@@ -118,6 +121,9 @@ const PLAN = {
   // SAU-0030: the second auditor's two; `cast keccak` of the type strings of ZetherSecondAuditorLib and ZetherSecondAuditorTaxLib
   UAZetherTransferSecondAuditor: "0xa15d2da4c57b2f1ed86e438d4a78b74b04512e4958633ea84be7c52a6a650110",
   UAZetherPayWithTaxSecondAuditor: "0x6fe456b3d9445591a0625e40e6eab7b620854fa6a1e7ffc731e9ef476de6690e",
+  // and `cast keccak` of PqzSecondAuditorLib's and PqzSecondAuditorTaxLib's
+  UAPqzPayWithTaxSecondAuditor: "0x08160b7fa6cb6786253dea365d229d8a9c44734085baf9cef4b1f84ea13e9681",
+  UAPqzTransferSecondAuditor: "0x6022ef54b0ff57032d95aad1e7fc7b2414916de20e1af1e16c44f03b0d4186dc",
   // pay-meta-tax T41: `UARelayFee` with batch, nonce (T38, RelayFeeRouter.t.sol's pin); `UAPayWithTax` (paytax.json, forge-written)
   UAPayWithTax: "0x4a5f25751af8f3abdc633328e8e9871ea0ebeb4084608bb83ae8140803a21857",
 };
@@ -349,8 +355,9 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // CTR-GOV-0038: + the router's `UASetRoleHolderLevel`: 133, 115
   // ABS-0003 to ABS-0006: + the router's seven ops of the auditor list and the raw `AuditorListConsent`: 141, 122
   // SAU-0030: + the second auditor's `UAZetherTransferSecondAuditor`, `UAZetherPayWithTaxSecondAuditor`: 143, 124
-  assert.equal(Object.keys(TYPED_OPS).length, 143);
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 124);
+  // SAU-0030: + PQZ's `UAPqzTransferSecondAuditor`, `UAPqzPayWithTaxSecondAuditor`: 145, 126
+  assert.equal(Object.keys(TYPED_OPS).length, 145);
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 126);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
     if (o.ua) assert.equal(o.fields[0].type, "bytes32", o.primary);
@@ -887,6 +894,8 @@ test("the `unbound` rows: a non-zero unbound relayer and feeRecipient are sent a
     }
   }
   assert.deepEqual(seen.sort(), [
+    "UAPqzPayWithTaxSecondAuditor pqz",
+    "UAPqzTransferSecondAuditor pqz",
     "UASetRoleHolderLevel gov_router",
     "UAZetherPayWithTax zether",
     "UAZetherPayWithTaxSecondAuditor zether",
@@ -1247,16 +1256,16 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   assert.equal(V.ops.UAZetherPayWithTax.message.mode, 0);
   // pqz-tax C10 (PTX-0030): the taxed payment's relayed form too
   assert.equal(V.ops.UAPqzPayWithTax.message.mode, 0);
-  // SAU-0030: the second auditor's two too (mode 0)
+  // SAU-0030: the second auditor's four too (mode 0)
   assert.deepEqual(
-    Object.values(V2.ops).map((x) => x.message.mode),
-    [0, 0],
+    Object.values({ ...V2.ops, ...V3.ops }).map((x) => x.message.mode),
+    [0, 0, 0, 0],
   );
   assert.equal(
     relayerOpen,
-    open3h + 14,
+    open3h + 16,
     "UASetRoleHolderLevel (CTR-GOV-38), the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee, the two cap " +
-      "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden, UAZetherPayWithTax, UAPqzPayWithTax, the second auditor's two " +
+      "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden, UAZetherPayWithTax, UAPqzPayWithTax, the second auditor's four " +
       "payments (SAU-0030) and UAEnableAuditor leave the relayer open",
   );
 });
@@ -1674,7 +1683,13 @@ test("calldata refuses what the entry cannot verify: the missing signature, an e
     const d = one(name);
     return builders[`${bld(name)}TypedData`]({ ...domainOf(row(name), d), message: row(name).message });
   };
-  for (const name of ["UAPqzTransferSingle", "UAPqzTransfer", "UAPqzUnshield", "UAPqzUnshieldUnwrap"]) {
+  for (const name of [
+    "UAPqzTransferSingle",
+    "UAPqzTransfer",
+    "UAPqzTransferSecondAuditor",
+    "UAPqzUnshield",
+    "UAPqzUnshieldUnwrap",
+  ]) {
     assert.throws(
       () => builders[`${bld(name)}Calldata`](tdOf(name), one(name).signature),
       /Refusing to sign: pqzAuth is required/,

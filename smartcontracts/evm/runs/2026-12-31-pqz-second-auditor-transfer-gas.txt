@@ -1,0 +1,31 @@
+A PQZ transfer with a second auditor C (SAU-0030) as a whole transaction at n2304-kmax4096. UNAUDITED.
+
+test/pqz/PqzSecondAuditorGas.t.sol holds every figure. The built entry of kind 4, a release with the payee cap 8; op 18 at its calibrated price (CTR-PQZ-0011
+#aud2-calibration, 2026-12-31) and the proof at the length calibrated: eight with both 11,293,000 and 96,101 B, eight with C alone 8,668,000 and
+80,350 B, four with both 6,508,000 and 65,337 B; ML-DSA-65 at its measured 151,718; uniform ciphertexts; the payer never debited, one shield pending. Limit:
+2^24 = 16,777,216 regular gas a transaction (EIP-7825). Execution binds in every row, not the calldata floor.
+
+payees, auditors        | path            | regular    | against 2^24     | state      | calldata
+8, both                 | direct          | 16,802,064 | over 24,848      | 88,077,510 | 181,060 B
+8, both                 | relayed, fee 0  | 17,807,106 | over 1,029,890   | 88,175,430 | 184,868 B
+8, both                 | relayed, a fee  | 17,849,111 | over 1,071,895   | 88,273,350 | 184,868 B
+8, C alone              | direct          | 13,194,585 | under 3,582,631  | 66,669,750 | 145,764 B
+8, C alone              | relayed, fee 0  | 13,995,441 | under 2,781,775  | 66,767,670 | 149,572 B
+8, C alone              | relayed, a fee  | 14,037,446 | under 2,739,770  | 66,865,590 | 149,572 B
+4, both                 | direct          | 9,870,801  | under 6,906,415  | 44,821,350 | 110,724 B
+4, both                 | relayed, fee 0  | 10,487,935 | under 6,289,281  | 44,919,270 | 114,532 B
+4, both                 | relayed, a fee  | 10,529,940 | under 6,247,276  | 45,017,190 | 114,532 B
+
+1. Eight payees with both auditors do not fit. Owner 2026-12-31: the SCaaS testnet's cap is 4 (it was to be 8); a payment to eight is two of four. The contract
+   still takes 1, 2, 4 or 8 as a release's cap.
+2. Eight with C alone fit, and the cap does not cover them (SAU-0022).
+3. Regular + state against the block limit (EIP-8037): four with both, relayed with a fee, 55,547,130, which leaves 4,452,870 of 60 M; eight with C alone
+   79.9 to 80.9 M; eight with both 104.9 to 106.1 M.
+4. A public node's transaction pool takes 131,072 B by default: every row of eight is over it, every row of four under it.
+Not measured: the other three sets, and an opening token (one payee).
+
+Moved the same day by one buffer for the sum, the statement, the proof and the blobs, and the relayed call held once in the library and once in the module (memory is
+paid by its peak; same bytes, PqzSecondAuditorOneBuffer.t.sol). Regular, old -> new, state unmoved:
+eight, both    direct 17,134,263 -> 16,802,064 (-332,199); relayed 18,715,929 -> 17,807,106 (-908,823); with a fee 18,757,934 -> 17,849,111 (-908,823)
+eight, C alone direct 13,434,893 -> 13,194,585 (-240,308); relayed 14,621,682 -> 13,995,441 (-626,241); with a fee 14,663,687 -> 14,037,446 (-626,241)
+four, both     direct 10,024,769 -> 9,870,801 (-153,968); relayed 10,875,664 -> 10,487,935 (-387,729); with a fee 10,917,669 -> 10,529,940 (-387,729)

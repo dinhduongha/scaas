@@ -282,6 +282,7 @@ contract MsgSenderLintTest is Test {
         assertEq(_count("src/regulated/RegulatedLib.sol", "msg.sender", false), 0, "RegulatedLib");
         assertEq(_count("src/regulated/ConfTaxLib.sol", "msg.sender", false), 0, "ConfTaxLib");
         assertEq(_count("src/pqz/PqzTaxLib.sol", "msg.sender", false), 0, "PqzTaxLib");
+        assertEq(_count("src/pqz/PqzSecondAuditorTaxLib.sol", "msg.sender", false), 0, "PqzSecondAuditorTaxLib");
         assertEq(_count("src/pqz/PqzTaxLayer.sol", "msg.sender", false), 0, "PqzTaxLayer");
         assertEq(
             _count("src/pqz/pool/PqzPoolTaxLib.sol", "msg.sender", false),

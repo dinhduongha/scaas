@@ -20,6 +20,7 @@ import "../pqz/IPqzTaxedPayment.sol";
 import "../pqz/IPqzToken.sol";
 import "../pqz/PqzAuditorLib.sol";
 import "../pqz/PqzSecondAuditorLib.sol";
+import "../pqz/PqzSecondAuditorTaxLib.sol";
 import "../pqz/PqzSecondAuditorViewLib.sol";
 import "../pqz/PqzSet.sol";
 import "../pqz/PqzTaxLib.sol";
@@ -849,6 +850,30 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forwardView(_MA);
     }
 
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MR);
+    }
+
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MR);
+    }
+
     function roleHolderLevel() external view returns (uint8 level, uint8 pendingLevel, uint64 eta) {
         _forwardView(_MA);
     }
@@ -1463,6 +1488,14 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         returns (IPqzToken.ShieldPayer[] memory _p0)
     {
         _forwardView(_MS);
+    }
+
+    function taxSecondAuditorStatement(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata,
+        bytes32
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(address(PqzSecondAuditorTaxLib), PqzSecondAuditorTaxLib.taxSecondAuditorStatement.selector);
     }
 
     function verifierAt(uint32) external view returns (bytes32 _p0) {

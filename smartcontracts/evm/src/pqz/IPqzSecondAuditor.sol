@@ -145,7 +145,9 @@ interface IPqzSecondAuditor {
         bytes32 binding
     ) external view returns (bytes memory);
 
-    /// @notice The most payees of a transfer with both auditors on this release, 1, 2, 4 or 8 (SAU-0022).
+    /// @notice The most payees of a transfer with both auditors on this release, 1, 2, 4 or 8 (SAU-0022); C alone is not capped. A
+    ///         release may name 8, but at `n2304-kmax4096` eight do not fit the 2^24 regular gas of a transaction (EIP-7825; measured
+    ///         2026-12-31: direct 17.1 M, relayed 18.7 M): pay four and four.
     function secondAuditorBothMaxPayees() external view returns (uint256);
 
     // ------------------------------------------------------------------ C's records and list (SAU-0034, SAU-0035)
@@ -249,6 +251,39 @@ interface IPqzSecondAuditor {
 /// @title The same on the taxed payments (kinds 12 and 13).
 /// @notice **UNAUDITED.** C has a copy of the payee's leg alone (SAU-0002).
 interface IPqzSecondAuditorTax {
+    /// @notice What a taxed payment with C adds to `IPqzTaxedPayment.PqzPayWithTaxArgs` (SAU-0030). The token's auditor as the
+    ///         built entries name it; C, its key version, its copy of the payee's leg and, on an opening token alone, its opening.
+    ///         `uTax`: the `u` of the second group of the form in two groups (SAU-0024), which carries the fee leg too: `uFee` is
+    ///         empty there, and `uTax` in every other form. The reference is the args' `payId`, the record mode the token's.
+    struct PqzTaxSecondAuditorArgs {
+        bytes32 auditorUA;
+        uint64 auditorKeyVersion;
+        uint8 auditorCheck;
+        bytes32 secondAuditorUA;
+        uint64 secondAuditorKeyVersion;
+        bytes vNetSecondAuditor;
+        bytes uTax;
+        IPqzToken.PqzOpening openingSecondAuditor;
+    }
+
+    /// @notice `IPqzTaxedPayment.mtxConfidentialPayWithTax` with C: op 19, the same hooks, terms and event; `pqzAuth` signs
+    ///         `PqzTaxSecondAuditorAuth` (SAU-0031) under the twin's purpose. Relayed by its signed overload or `mtxExecute`; in no
+    ///         batch.
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        PqzTaxSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external returns (bytes32);
+    /// @notice The statement that call proves at this block; `binding` 0 for a direct call, else the relaying envelope's.
+    function taxSecondAuditorStatement(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        PqzTaxSecondAuditorArgs calldata a,
+        bytes32 binding
+    ) external view returns (bytes memory);
+
     /// @notice The taxed step B of a payout whose step A named C (SAU-0039), as `IPqzPoolTax.mtxPoolPayWithTax`: the payee, C and the
     ///         reference are the record's. The shape is the token's: `out.uFee` with a fee leg of its own group, `out.uTax` in a split
     ///         one, each empty elsewhere (`BadPayload`). An `OFFCHAIN` verdict names `poolTaxSecondAuditorPsid()`.

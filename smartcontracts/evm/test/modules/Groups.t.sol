@@ -85,7 +85,14 @@ contract GroupsTest is Test {
     ];
     /// The taxed PQZ payment (PTX-0030 to PTX-0035), both forms and its id: R too, on kinds 12 and 13 only. Its three other
     /// views are the face's forwards to `PqzTaxLib` (SAU-0037): 6 -> 3.
-    string[3] internal pqzTaxNames = ["mtxConfidentialPayWithTax", "mtxConfidentialPayWithTax", "proofSystemIdTax"];
+    /// SAU-0030: + both forms with a second auditor, its statement view the face's; 3 -> 5.
+    string[5] internal pqzTaxNames = [
+        "mtxConfidentialPayWithTax",
+        "mtxConfidentialPayWithTax",
+        "proofSystemIdTax",
+        "mtxConfidentialPayWithTaxSecondAuditor",
+        "mtxConfidentialPayWithTaxSecondAuditor"
+    ];
     /// S on 5, 12 and 13: the PQZ state, the four setters and the views but `verifyTransferAmount`; on 13 without `underlyings`
     /// (kind 13 restates it from the wrapped layer: its W holds it); on 12 (owner 2026-11-13) without the two wrap-only
     /// entries at the end (`unwrapBinding`, `underlyings`).
