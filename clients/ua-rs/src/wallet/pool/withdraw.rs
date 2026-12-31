@@ -21,11 +21,14 @@ use crate::facade::zether_pool::keys::PoolKeys;
 use crate::facade::zether_pool::tree::{note_tree, AspPath, PathFollow, TreeState};
 use crate::facade::zether_pool::typed::{delivery_hash, PayeeTerms, PoolDomain};
 use crate::facade::zether_pool::wire::PaymentRequest;
+use crate::facade::zether_second::second_key;
+use crate::facade::zether_tax::AuditorKey;
 use crate::wallet::{from_hex, to_hex, Error, Result};
 use ::zether_pool::plonk::ProvingKey;
 use ::zether_pool::poseidon::tag;
 use ::zether_pool::sigma::{
-    prove_withdraw_bytes, withdraw_variant, Domain, SigmaError, WithdrawWitBytes,
+    prove_withdraw_bytes, prove_withdraw_second_bytes, withdraw_variant, Domain,
+    SecondAuditorBytes, SigmaError, WithdrawWitBytes,
 };
 pub use ::zether_pool::sigma::{CreditBytes, LinkBytes, WithdrawBytes, WithdrawStmtBytes};
 use rand_core::{OsRng, RngCore};
@@ -577,6 +580,83 @@ impl ZetherPoolSpend {
             statement: st,
             out,
             delivery: sealed.map(|s| s.delivery),
+        })
+    }
+}
+
+/// The second auditor C of a hidden-amount withdraw (SAU-0013): C, its Zether key as read, and `metaPayId` of the payment's
+/// reference, 0 for none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WithdrawSecondAuditor<'a> {
+    pub auditor: AuditorKey<'a>,
+    pub pay_id: Word,
+}
+
+/// A proved hidden-amount withdraw with C's copy of the credit.
+#[derive(Clone)]
+pub struct SecondWithdrawal {
+    pub withdrawal: Withdrawal,
+    pub second_auditor: Word,
+    pub pay_id: Word,
+    /// C's copy and its commitment in the credit's link.
+    pub c_wa2: [u8; 128],
+    pub a6: [u8; 128],
+}
+
+name_alone!(SecondWithdrawal);
+
+impl SecondWithdrawal {
+    /// `mtxPoolWithdrawHiddenSecondAuditor`'s arguments by name (`wallet::entries::unsigned_entry`).
+    pub fn entry_args(&self) -> Value {
+        let mut v = self.withdrawal.entry_args();
+        let a = json!({"secondAuditorUA": to_hex(&self.second_auditor), "payId": to_hex(&self.pay_id),
+            "cWa2": g1_value(&self.c_wa2), "a6": g1_value(&self.a6)});
+        if let Some(v) = v.as_object_mut() {
+            v.insert("a".into(), a);
+        }
+        v
+    }
+}
+
+impl ZetherPoolSpend {
+    /// [`ZetherPoolSpend::withdraw`] of a hidden amount with a copy of the credit for `second`. The same refusals, and `Argument`, before
+    /// the note is opened, for a public payout, a key that is not C's UA's, and C the recipient or, where the credit has its copy, the
+    /// token's auditor (SAU-0004). The payer is not compared: a payout names none.
+    pub fn withdraw_second_auditor(
+        &self,
+        keys: &PoolKeys,
+        args: &WithdrawArgs<'_>,
+        second: &WithdrawSecondAuditor<'_>,
+        shown: Option<&TransferShown>,
+    ) -> Result<SecondWithdrawal> {
+        let WithdrawPayout::Hidden { auditor_copy, .. } = args.payout else {
+            return Err(Error::Argument);
+        };
+        let mut parties = vec![args.recipient];
+        if let Some(a) = args.auditor.filter(|a| a.full || auditor_copy) {
+            parties.push(crate::derive_ua(0x0141, a.key, false)?);
+        }
+        let _ = second_key(&second.auditor, &parties).map_err(|_| Error::Argument)?;
+        let c = SecondAuditorBytes {
+            y_c: second.auditor.y.try_into().map_err(|_| Error::Argument)?,
+            ua: second.auditor.ua,
+            pay_id: second.pay_id,
+        };
+        let copy = std::cell::Cell::new(None);
+        let prover = |pk: &ProvingKey, id: u8, st: &WithdrawStmtBytes, wit: &WithdrawWitBytes| {
+            let out = prove_withdraw_second_bytes(pk, id, st, &c, wit)?;
+            copy.set(Some((out.c_wa2, out.a6)));
+            Ok(out.withdraw)
+        };
+        let withdrawal =
+            self.withdraw_with(keys, args, shown, &mut OsRng, &prover, &no_memo_change)?;
+        let (c_wa2, a6) = copy.get().ok_or(Error::InternalFault)?;
+        Ok(SecondWithdrawal {
+            withdrawal,
+            second_auditor: c.ua,
+            pay_id: c.pay_id,
+            c_wa2,
+            a6,
         })
     }
 }

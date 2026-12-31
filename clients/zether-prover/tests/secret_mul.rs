@@ -186,7 +186,8 @@ fn every_x_multiplication_on_a_supplied_point_is_secret_mul() {
             with(
                 base(k),
                 json!({"fromUA": e["fromUA"], "sendCounter": e["sendCounter"], "entryWords": e["entryWords"],
-        "entryPtr": e["entryPtr"], "index": 0}),
+        "entryPtr": e["entryPtr"], "index": 0,
+        "entrySecondAuditor": format!("0x{}", "00".repeat(32)), "entrySecondAuditorMeta": format!("0x{}", "00".repeat(32))}),
             ),
             bsgs.clone(),
         )

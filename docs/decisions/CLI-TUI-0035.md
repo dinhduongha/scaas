@@ -27,3 +27,5 @@ note; the export on a device without a file picker left to scaas-app, a synchron
 operation in the console and dApp; the verifier's knowledge of an `OFFCHAIN` token in the review only; the
 reference string fetched at the first use, its progress shown. How each reads for a screen, and the controller
 calls that fill what the rulings leave open: the two specs' §23.14 and §28.14.
+
+**Change (owner 2026-12-30).** The end-user dApp left [app.md](../clients/app.md) for scaas-app; point 6 reads for the node console, which offers no pool operation. Nothing else changes.

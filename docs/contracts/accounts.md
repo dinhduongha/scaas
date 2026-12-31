@@ -686,7 +686,7 @@ Open for the owner, stated as open: an `msig` whose `pop` has a `G…` member's 
 `UARegistry.kindName(uint16 kind) external pure returns (string)` is `UAKinds.name(kind)`. Every id of the kind table answers, enabled or
 not: it is a name table, not an enablement view (`kindEnabled` is that). An unknown id reverts `UAKindUnknown(kind)`, which an app reads as
 "unknown" (owner 2026-10-31). The records a user signs carry the `uint16` only ([CTR-UA-0007](#CTR-UA-0007)); this view, or the kind table, gives
-the name a review shows ([CLI-APP-0009](../clients/app.md#CLI-APP-0009)). Every family with a UA registry offers the same view
+the name a review shows ([CLI-SDK-0035](../decisions/CLI-SDK-0035.md)). Every family with a UA registry offers the same view
 ([NET-ALL-0084](../networks/README.md#NET-ALL-0084)).
 
 <a id="CTR-UA-0036"></a>**CTR-UA-0036** — **The registry's ABI is explicit: named typed parameters, no packed blob of several fields** (owner
@@ -1721,9 +1721,9 @@ signer's PoP covers; the `R_REG` proof over the portable digest ([CTR-UA-0007](#
 every other kind, `slhdsa128s` and Zether included, reverts `UAPqzHolder`. **Change (owner 2026-11-15, MD-13 / F-1; BUILT on
 `3zh-mldsa`):** the debit bound below covers **every** holder kind: a single key counts its kind's cap `w` (`cfg >> 160`; gen 1's
 for a record gen 1 holds) and its signature's calldata (192 + the signature in words), `UAPqzHolder` where `w + w / 63 + margin
-+ PQZ_DEBIT_MIN_GAS + PQZ_DEBIT_RETENTION_GAS + 16 × bytes > 2^24` (the retention term since the owner's ruling of 2026-12-19, [decision entry](../decisions/CTR-UA-0016.md#debit-retention): 935,000, measured on a chain copy), so a kind that can receive PQZ credits can spend them. Arithmetic at the cached
++ PQZ_DEBIT_MIN_GAS + PQZ_DEBIT_RETENTION_GAS + 16 × bytes > 2^24` (the retention term since the owner's ruling of 2026-12-19, [decision entry](../decisions/CTR-UA-0016.md#debit-retention); each set its own since 2026-12-31, measured on a chain copy, [the figures](../decisions/CTR-UA-0016.md#debit-retention-per-set)), so a kind that can receive PQZ credits can spend them. Arithmetic at the cached
 `mldsa87` cap 8,850,000: 16.37 / 16.59 / 16.80 / 17.04 M at the four sets, so a cached `mldsa87` is a signing kind everywhere but
-a PQZ holder only at `n2048-kmax1024` and `n2304-kmax4096`, and since the retention term (owner 2026-12-19) at `n2304-kmax4096` alone, 16,366,788 there (`UARegistryPqzBound.t.sol` `test_register_cachedHolders_thisSet`
+a PQZ holder only at `n2048-kmax1024` and `n2304-kmax4096`, and since the retention term (owner 2026-12-19) at `n2304-kmax4096` alone, 16,379,788 there (`UARegistryPqzBound.t.sol` `test_register_cachedHolders_thisSet`
 per set); on its precompile (cap 250,000) and the cached `mldsa65` / `mldsa44` it is one at every set. Measured with a cached
 `mldsa87` holder (`PqzRollSignedGas.t.sol` `PqzRollSignedGasSol87Test`, stand-ins at the worst accepting gas): a signed rollover
 of 1–16 entries costs 14.68–16.04 M by `mtxExecute`, under 2^24 but over the 0.75 · 2^24 that sizes `ROLL_MAX`, and 20.6–22.0 M
@@ -3336,7 +3336,7 @@ destruction.
 - **Clients**: derivation, `UAKey` and the signers ([CLI-SGN-0029](../clients/signers-clientkeys.md#CLI-SGN-0029),
   [CLI-SGN-0030](../clients/signers-clientkeys.md#CLI-SGN-0030)); the typed portable digests, the PQZ key record, the KEM record and the
   registry-argument builders in the UA libraries ([ua-libraries.md](../clients/ua-libraries.md)); the app's default "create account" makes a
-  `webauthn-p256` UA and registers it gaslessly ([clients/app.md](../clients/app.md)).
+  `webauthn-p256` UA and registers it gaslessly ([CLI-SDK-0008](../clients/scaas-sdk.md#CLI-SDK-0008)).
 - **ERP**: UAs are stored as addresses of a new kind, never as off-chain policy ([integration.md](../integration.md#accounts)).
 
 ### 1.13 Migration from the legacy registry

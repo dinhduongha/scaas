@@ -725,8 +725,10 @@ abstract contract ConfTaxSuite is Test, TaxVersions {
             "no field of the taxed payment in the config"
         );
         IFactoryToken.ConfidentialConfig memory empty;
-        // 37 words: the offset, the 17 fields, the empty key, and the two pool properties of 10 and 8 words
-        assertEq(abi.encode(empty).length, 37 * 32, "the built encoding");
+        // 38 words: the offset, the 18 fields (`pqzProofCarry` the last before the pools, CTR-PQZ-0082: one struct for every kind,
+        // refused if not 0 on any kind but the four PQZ ones, `PoolConfigField.t.sol`), the empty key, and the two pool
+        // properties of 10 and 8 words
+        assertEq(abi.encode(empty).length, 38 * 32, "the built encoding");
         for (uint256 i = 9; i <= 11; ++i) {
             assertEq(vm.load(_s.token, bytes32(uint256(REGULATED_SLOT) + i)), 0);
         }

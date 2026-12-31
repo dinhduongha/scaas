@@ -38,7 +38,7 @@ contract rules) never depend on any of them. A relayer can refuse or delay a req
 and the subject can always go to another relayer, or submit itself.
 
 **The parts.** Contract families: gasless meta-transactions, tokens, accounts, mandates, a DEX, tenders, an asset
-suite and the confidential layer. The node (`scaas-node`). Clients: signers, wallet connectors, a console and dApp.
+suite and the confidential layer. The node (`scaas-node`). Clients: signers, wallet connectors, the SDK, the node console.
 
 **The EVM token model.** One base tree serves every token.
 
@@ -89,7 +89,7 @@ suite and the confidential layer. The node (`scaas-node`). Clients: signers, wal
 | The node | Job API for server-side clients, a public gateway, finality-gated event feeds, gas breakers, sponsorship policies, an admin API with built-in users or OIDC | [node/README.md](node/README.md) |
 | Relayer mesh | Relayers that share intents with admitted partners or an open gossip network; private chains never leave the admitted set | [node/mesh.md](node/mesh.md), [node/gossip.md](node/gossip.md) |
 | Operations | SLOs, metrics and alerts, FinOps usage reports, incident runbooks, backup and disaster recovery | [node/ops.md](node/ops.md), [node/runbooks.md](node/runbooks.md) |
-| Client software | Passkey and seed-vault signers, wallet connectors, a console and dApp | [clients/signers-clientkeys.md](clients/signers-clientkeys.md), [clients/app.md](clients/app.md) |
+| Client software | Passkey and seed-vault signers, wallet connectors, the node console (the end-user app is scaas-app, its own repository) | [clients/signers-clientkeys.md](clients/signers-clientkeys.md), [clients/app.md](clients/app.md) |
 | ERP integration | Outbox, push and sync, payment references, reconciliation, data protection by design | [integration.md](integration.md) |
 
 What SCaaS is **not**: a custodian, a mixer, a database replacement, an upgradeable platform, a token gatekeeper or a
@@ -114,7 +114,7 @@ See [architecture.md](architecture.md#chain-profiles).
    |---|---|
    | Integrating an ERP or back office | [integration.md](integration.md) — onboarding, pushing jobs, feeds, reconciliation, the integration checklist; one worked connector in [integration-odoo-example.md](integration-odoo-example.md) |
    | Running a node | [node/README.md](node/README.md) → [node/store.md](node/store.md) (configuration) → [node/runbooks.md](node/runbooks.md) (production gates, backup, incidents) |
-   | Building a wallet or app | [clients/signers-clientkeys.md](clients/signers-clientkeys.md) and [clients/app.md](clients/app.md) |
+   | Building a wallet or app | [clients/signers-clientkeys.md](clients/signers-clientkeys.md) and [clients/scaas-sdk.md](clients/scaas-sdk.md) |
    | Reviewing or deploying contracts | [contracts/README.md](contracts/README.md) (immutability, admin powers, production gates) and the network page of your chain under [networks/](networks/README.md) |
 
 3. **Check the status tags** — every section says whether it is BUILT, SPECIFIED or PLANNED
@@ -203,7 +203,7 @@ One table per area; ids in brackets are the rule prefixes each area owns.
 |---|---|
 | [signers-clientkeys.md](clients/signers-clientkeys.md) | Signers, key vault, what a wallet checks before signing |
 | [ua-libraries.md](clients/ua-libraries.md) | UA identity layer in Solidity, JS, Rust, Python, Go, C#; C, C++, QML and Dart bindings |
-| [app.md](clients/app.md) | Console and dApp |
+| [app.md](clients/app.md) | The node console |
 | [stack.md](clients/stack.md) | Client stack: which client crate depends on which (graph and the rules it keeps) |
 | [scaas-rpc.md](clients/scaas-rpc.md) | The shared network crate: endpoint lists, failover and strict-majority reads, sends to several nodes, the scaas-node client (BUILT on branch `scaas-sdk`: EVM, the verifier, the node's families; the rest SPECIFIED) |
 | [scaas-sdk.md](clients/scaas-sdk.md) | The one API apps call: several seeds in a vault v1 keystore, accounts, operations, confidential tokens, chat, generated bindings (SPECIFIED) |

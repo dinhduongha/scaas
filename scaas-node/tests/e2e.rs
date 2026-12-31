@@ -9229,7 +9229,7 @@ async fn public_wraps_row_on_hook_release_creates_the_zether_wraps() {
     let state = Arc::new(Mutex::new(FakeExternalPull::default()));
     let mut cfg = chain_cfg(chain_id, &rpc, None);
     cfg.token_factory = Some(factory);
-    // the lane's cap enters PWR-0013's direct-send limit: chain_cfg's 3 M is under one reserve (7,877,000), which the
+    // the lane's cap enters PWR-0013's direct-send limit: chain_cfg's 3 M is under one reserve (7,880,000), which the
     // node refuses by the simulated `PublicWrapGasLow` (as designed); a lane that creates public wraps allows 2^24
     cfg.max_gas_per_tx = 1 << 24;
     let relayer = key(RELAYER);
@@ -9323,7 +9323,7 @@ async fn public_wraps_relayed_with_a_fee_creates_on_the_token_factory() {
     }));
     let mut cfg = chain_cfg(chain_id, &rpc, None);
     cfg.token_factory = Some(factory);
-    // one creation needs a reserve of 7,877,000 inside the relayed call: chain_cfg's 3 M would refuse it
+    // one creation needs a reserve of 7,880,000 inside the relayed call: chain_cfg's 3 M would refuse it
     cfg.max_gas_per_tx = 1 << 24;
     cfg.params = toml::toml! { relay_fee = {} };
     let rf = cfg.params["relay_fee"].as_table_mut().unwrap();

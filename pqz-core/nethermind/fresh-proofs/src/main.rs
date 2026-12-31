@@ -1,6 +1,7 @@
 //! `pqz-fresh-proofs <n>`: JSON lines {"id", "form", "op", "input"} — n fresh proofs (rnd32 = i ‖ 0x7f…) of every
-//! fixture form and every built op 7 shape of both ids and of op 16's four S = 0 forms, and one proof of each op 17
-//! variant per matrix (a set with a pool), each checked valid through the precompile.
+//! fixture form and every built op 7 shape of both ids, of op 16's four S = 0 forms and of the second auditor's (ops 18, 19
+//! and 5), and one proof of each variant of ops 17 and 20 to 22 per matrix (a set with a pool), each checked valid
+//! through the precompile.
 use pqz_ffi::*;
 
 /// one line of the output, its input checked valid
@@ -26,19 +27,32 @@ fn fresh(n: u8, id: &str, form: &str, op: u8, stmt: &[u8], wit: &[u8]) {
     eprintln!("{id} {form}: {n} fresh proofs");
 }
 
-/// op 17 (plan 2026-12-22-pqz-taxed-payment B1): the vectors prove each matrix' dearest variant (and the design set's
-/// mds ones), and a row is priced on its own proof
+/// op 17 (plan 2026-12-22-pqz-taxed-payment B1) and ops 20 to 22 (the second auditor's), but op 22's opening-only tags, never
+/// the precompile's (SAU-0028): the vectors prove each matrix' dearest variant (and the mds ones), and a row is priced
+/// on its own proof
 #[cfg(not(feature = "set-n2816-kmax65536"))]
-fn pool_tax() {
+fn pool_fresh() {
     use pool::{fixture::honest, PoolMatrix};
-    for (name, flags) in stmt::pool::tax_variants() {
+    use stmt::pool::{aud2_variants, op_tag, opening_only, tax_variants};
+    let aud2 = aud2_variants().filter(|&(n, f)| !opening_only(&op_tag(n, f)));
+    for (name, flags) in tax_variants().chain(aud2) {
         for m in [PoolMatrix::Mds, PoolMatrix::P2] {
             let x = honest(name, flags, m);
             let st = x.bytes();
             let proof = pool::prove_seeded(x.op, &st, &x.wit, [0x7f; 32]).expect("prove");
-            let form = format!("{} A0C0L0U{} {m:?}", name.name(), flags.u as u8);
-            emit("pqzh_pool_tax", &form, x.op, &st, &proof);
-            eprintln!("pqzh_pool_tax {form}: 1 fresh proof");
+            let id = if x.op == stmt::pool::OP_POOL_NOTE_OUT_TAX {
+                "pqzh_pool_tax"
+            } else {
+                "pqzh_pool_aud2"
+            };
+            let form = format!(
+                "{} A0C{}L0U{} {m:?}",
+                name.name(),
+                flags.c as u8,
+                flags.u as u8
+            );
+            emit(id, &form, x.op, &st, &proof);
+            eprintln!("{id} {form}: 1 fresh proof");
         }
     }
 }
@@ -73,6 +87,30 @@ fn main() {
             &c.wit,
         );
     }
+    // ops 18 and 19 under PQZL_AUD2_ID (the split id's forms have no row), and C's disclosure
+    for (i, form) in stmt::aud2::AUD2_FORMS.iter().enumerate() {
+        if form.split {
+            continue;
+        }
+        let c = fixture::aud2_case(i).unwrap();
+        let name = format!(
+            "M{}F{}A{}",
+            form.place.len(),
+            form.fee as u8,
+            form.aud as u8
+        );
+        fresh(n, "pqzl_aud2", &name, form.op, &c.stmt, &c.wit);
+    }
+    for (_, _, c) in fixture::aud2_disclose_cases().unwrap() {
+        fresh(
+            n,
+            "pqzl_aud2",
+            &format!("{:?}", c.form),
+            c.op(),
+            &c.stmt,
+            &c.wit,
+        );
+    }
     #[cfg(not(feature = "set-n2816-kmax65536"))]
-    pool_tax();
+    pool_fresh();
 }

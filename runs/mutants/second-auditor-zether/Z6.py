@@ -26,7 +26,6 @@ def _hooks(file, block):
     return lambda line: [(file, block, block.replace(line, "", 1))]
 
 
-
 def _hash6(word):
     return _s5(f"                {word},\n", "                bytes32(0),\n")
 
@@ -200,7 +199,12 @@ TASKS["Z6"] = [
     ("envelope-without-c", _hash6("a.secondAuditorUA"), _signed6, _BADSIG),
     ("envelope-without-the-reference", _hash6("a.payId"), _signed6, _BADSIG),
     ("envelope-without-the-states-auditor", _hash6("a.auditorUA"), _signed6, _BADSIG),
-    ("envelope-without-the-flag", _hash6("a.auditorCheck"), _signed6, _ERR),
+    (
+        "envelope-without-the-flag",
+        _hash6("a.auditorCheck"),
+        _signed6,
+        "next call did not revert as expected] test_signedEntry_andItsFields",
+    ),
     ("envelope-without-the-record-mode", _hash6("a.recordMode"), _signed6, _ERR),
     ("reference-not-stored", _s5("        _storePayId(entryRef, a.payId);\n", ""), _mode6, "test_everyMode"),
     (
@@ -262,7 +266,13 @@ TASKS["Z6"] = [
     ),
     (
         "the-signers-gas-left-out",
-        [(f"{SRC}/zether.rs", "if relayed { signer_gas } else { 0 }", "if relayed { signer_gas / signer_gas.max(1) } else { 0 }")],
+        [
+            (
+                f"{SRC}/zether.rs",
+                "if relayed { signer_gas } else { 0 }",
+                "if relayed { signer_gas / signer_gas.max(1) } else { 0 }",
+            )
+        ],
         zp("aud2_transfer", "aud2_the_chains_cap"),
         "FAILED",
     ),
@@ -274,7 +284,13 @@ TASKS["Z6"] = [
     ),
     (
         "the-provers-count-apart",
-        [(f"{SRC}/zether.rs", "recipients.is_empty() || recipients.len() > MAX_RECIPIENTS {", "recipients.is_empty() || recipients.len() > MAX_RECIPIENTS + 1 {")],
+        [
+            (
+                f"{SRC}/zether.rs",
+                "recipients.is_empty() || recipients.len() > MAX_RECIPIENTS {",
+                "recipients.is_empty() || recipients.len() > MAX_RECIPIENTS + 1 {",
+            )
+        ],
         zp("aud2_transfer", "aud2_builder_refusals"),
         "FAILED",
     ),
@@ -286,7 +302,13 @@ TASKS["Z6"] = [
     ),
     (
         "the-verifiers-count-apart",
-        [(f"{SRC}/zether.rs", "self.legs.is_empty() || self.legs.len() > MAX_RECIPIENTS", "self.legs.is_empty() || self.legs.len() > MAX_RECIPIENTS + 1")],
+        [
+            (
+                f"{SRC}/zether.rs",
+                "self.legs.is_empty() || self.legs.len() > MAX_RECIPIENTS",
+                "self.legs.is_empty() || self.legs.len() > MAX_RECIPIENTS + 1",
+            )
+        ],
         zp("aud2_transfer", "aud2_the_chains_cap"),
         "FAILED",
     ),

@@ -124,7 +124,7 @@ fn record_slots(words: &Words, d0: u64, s0: u64) -> BTreeSet<String> {
     let mut s = BTreeSet::new();
     // `scaas.zether`'s slots by number (`namespaces.json`): 0 modes, 5 auditorKey, 6 psid, 9 entries, 10 entryPtrs,
     // 11 memos, 16 auditorKeys, 17 entryAuditorMeta (its low four bytes the epoch),
-    // 20 listedAuditors (`key` at inner 1), 24 entryAuditorUA
+    // 20 listedAuditors (`key` at inner 1), 24 entryAuditorUA, 26 entrySecondAuditor, 27 entrySecondAuditorMeta
     let z = |n: u64| add(&zether_prover::state::ROOT, n);
     let zat = |n: u64, k: &W| scaas_ua::keccak256(&[&k[..], &z(n)[..]].concat());
     let bytes = |s: &mut BTreeSet<String>, slot: W| {
@@ -163,7 +163,7 @@ fn record_slots(words: &Words, d0: u64, s0: u64) -> BTreeSet<String> {
         if get(&keyed("deposits[V].excluded", &label))[23] == 1 {
             let e = get(&keyed("deposits[V].ref", &label));
             bytes(&mut s, zat(9, &e));
-            s.extend([hx(&zat(10, &e)), hx(&zat(17, &e)), hx(&zat(24, &e))]);
+            s.extend([10, 17, 24, 26, 27].map(|n| hx(&zat(n, &e))));
             let mut epoch = [0; 32];
             epoch[28..].copy_from_slice(&get(&zat(17, &e))[28..]);
             let current = epoch[28..] == get(&z(0))[6..10];
@@ -183,6 +183,7 @@ fn record_slots(words: &Words, d0: u64, s0: u64) -> BTreeSet<String> {
         if get(&keyed("nullifiers[V]", &nf))[31] == 3 {
             let c = keyed("poolCredits[V].pointer", &nf);
             s.insert(hx(&c));
+            s.extend([26, 27].map(|n| hx(&zat(n, &nf))));
             bytes(&mut s, add(&c, 1));
         }
     }
