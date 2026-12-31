@@ -22,3 +22,5 @@ of a platform's libm is not correctly rounded, so two clients could order a near
 **Cost if wrong.** A front-end that cannot follow the API; two clients that order one feed differently; a reader that reads
 an unbounded number of versions a node claims.
 **Source.** Controller calls 2026-11-28 under the owner rulings of 2026-11-27 (CLI-SDK-0036, CLI-PQC-0018).
+
+**Change (controller call 2026-12-31, the review of `scaas-tui` of that day; owner: no, the owner may override; SPECIFIED: its code is written on branch `scaas-tui-fixes` and not yet merged, its suites not yet reported; UNAUDITED).** Where the next `addWraps` of a record starts is read from contract state at home (the wraps in state from the first with none missing, the last of them final, else `EpochNotFinal`), never from the process's own count. The text: [pqchat-core.md](../clients/pqchat-core.md#wraps-from-state).
