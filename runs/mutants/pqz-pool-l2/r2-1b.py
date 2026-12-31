@@ -19,8 +19,8 @@ MUTANTS = [
     m(
         "rest-without-its-retention",
         SET,
-        "PQZ_VERIFIER_REST_GAS = 10_091_000;",
-        "PQZ_VERIFIER_REST_GAS = 9_764_000;",
+        "PQZ_VERIFIER_REST_GAS = 10_168_000;",
+        "PQZ_VERIFIER_REST_GAS = 9_840_000;",
         GAP,
         REST,
         "pqz/pool",
@@ -28,8 +28,8 @@ MUTANTS = [
     m(
         "retention-under-its-measure",
         SET,
+        "PQZ_VERIFIER_RETENTION_GAS = 328_000;",
         "PQZ_VERIFIER_RETENTION_GAS = 327_000;",
-        "PQZ_VERIFIER_RETENTION_GAS = 326_000;",
         GAP,
         REST,
         "pqz/pool",

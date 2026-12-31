@@ -10,6 +10,9 @@ REST_FLOOR and the debit terms from the set's PqzSet.sol; nothing is written by 
 webauthn-p256 (400,000 gas each). UNAUDITED tooling.
   python3 -I script/pqz/verifier_admission.py <set> <old REST>                 from smartcontracts/evm; prints the list
   python3 -I script/pqz/verifier_admission.py <set> <old REST> --check <file>  rc 1 unless <file> is that list
+  python3 -I script/pqz/verifier_admission.py --moved <set>=<old REST>,<old REST_FLOOR> ... [--check <file>]
+                                                                               both lines moved: today's bound at the old pair
+                                                                               against the set's, 2-of-3 shapes and n-of-n quorums
   python3 -I script/pqz/verifier_admission.py --self-test                      R3-2's two-member regression"""
 
 import collections
@@ -95,6 +98,69 @@ def lines(ks, quorum, single=False, today=True):
     return w + w // 63 + MARGIN + (16 + (SIGEXEC if today else 0)) * a, 64 * a
 
 
+def fits(ks, members, k, rest, floor):
+    """PqzCore.verifierStrict of a k-of-n `msig` of equal weights: `_verifierWorst` takes the k dearest caps and, apart from
+    them, the k longest signatures."""
+    caps = sorted((ks[m][0] for m in members), reverse=True)
+    w = sum(caps[:k]) + k * MEMBER + ACCEPTED + len(members) * SLOT + max(0, caps[0] - NATIVE) // 63
+    a = sum(sorted((ks[m][1] for m in members), reverse=True)[:k])
+    return w + w // 63 + MARGIN + rest + (16 + SIGEXEC) * a <= CAP and floor + 64 * a <= CAP
+
+
+def named(q):
+    c = collections.Counter(q)
+    return " + ".join(f"{c[k]} {k}" for k in sorted(c))
+
+
+def moved(name, rest, floor):
+    """The lines of one set: its verifiers at the old (REST, REST_FLOOR) and at PqzSet.sol's."""
+    s = src(f"../../pqz-core/params/sets/{name}/PqzSet.sol")
+    now = const(s, "PQZ_VERIFIER_REST_GAS"), const(s, "PQZ_VERIFIER_REST_FLOOR_GAS")
+    was = rest, floor
+    out = ["", f"==== {name}: REST {rest:,} -> {now[0]:,}, REST_FLOOR {floor:,} -> {now[1]:,}"]
+    word = ("refused", "accepted")
+    for label, pre in CONFIGS:
+        ks = kinds(pre)
+        out.append(f"== {label}")
+        for k in sorted(ks):
+            one, two = lines(ks, (k,), True)
+            ok = [one + p[0] <= CAP and two + p[1] <= CAP for p in (was, now)]
+            big = [max([n for n in range(1, 17) if fits(ks, (k,) * n, n, *p)], default=0) for p in (was, now)]
+            out.append(f"single {k}: {word[ok[0]]} -> {word[ok[1]]}; largest n-of-n of it to 16: {big[0]} -> {big[1]}")
+        q = ("classical", "classical", "fndsa1024")
+        for k in (3, 2):
+            ok = [fits(ks, q, k, *p) for p in (was, now)]
+            out.append(f"2 classical + 1 fndsa1024, {k}-of-3: {word[ok[0]]} -> {word[ok[1]]}")
+        three = [q for q in itertools.combinations_with_replacement(sorted(ks), 3) if fits(ks, q, 2, *was)]
+        gone = [q for q in three if not fits(ks, q, 2, *now)]
+        out.append(f"2-of-3 shapes accepted: {len(three)} -> {len(three) - len(gone)}; turned away: {len(gone)}")
+        out += [f"  2-of-3 | {named(q)}" for q in gone]
+        every = [
+            q
+            for n in range(1, MEMBERS + 1)
+            for q in itertools.combinations_with_replacement(sorted(ks), n)
+            if fits(ks, q, n, *was)
+        ]
+        gone = [q for q in every if not fits(ks, q, len(q), *now)]
+        out.append(f"n-of-n quorums accepted: {len(every):,} -> {len(every) - len(gone):,}; turned away: {len(gone)}")
+        out += [f"  {len(q)}-of-{len(q)} | {named(q)}" for q in gone]
+    return out
+
+
+def moved_report(args):
+    out = [
+        "CTR-PQZ-0028 R5: the verifiers a move of REST and REST_FLOOR turns away (accepted -> PqzVerifierGas)",
+        f"script/pqz/verifier_admission.py --moved {' '.join(args)}",
+        f"cap {CAP:,}, the deployed caps; line 1 = W + W/63 + {MARGIN:,} + REST + {16 + SIGEXEC} A, line 2 = REST_FLOOR + 64 A; an msig's",
+        f"W takes {SLOT:,} a slot; n-of-n quorums to {MEMBERS} members. Computed from the sources, not measured. UNAUDITED.",
+    ]
+    for x in args:
+        name, pair = x.split("=")
+        rest, floor = map(int, pair.split(","))
+        out += moved(name, rest, floor)
+    return "\n".join(out) + "\n"
+
+
 def holder_quorums(ks, debit, keep):
     """(registrable before, [(n, line 1 after, quorum)] turned away) of the n-of-n holder quorums with a PQ member."""
     before, gone = 0, []
@@ -177,6 +243,14 @@ def self_test():
 
     assert at(lo, keep) <= CAP < at(lo + 1, keep) and at(hi, 0) <= CAP < at(hi + 1, 0), "the band's edges are exact"
     assert all(len(v) == len(set(v)) for v in groups.values()) and "bip340" in groups["secp256k1"]
+    # an n-of-n quorum in `fits` is `lines`'; a 2-of-3 counts the dearest caps and the longest signatures of different pairs
+    ks = kinds(True)
+    q = ("classical", "fndsa1024", "mldsa87")
+    one, two = lines(ks, q)
+    for rest, floor in ((CAP - one, CAP - two), (CAP - one + 1, 0), (0, CAP - two + 1)):
+        assert fits(ks, q, 3, rest, floor) == (one + rest <= CAP and two + floor <= CAP), (rest, floor)
+    a = ks["mldsa87"][1] + ks["fndsa1024"][1]
+    assert fits(ks, q, 2, 0, CAP - 64 * a) and not fits(ks, q, 2, 0, CAP - 64 * a + 1), "the two longest signatures"
     print("verifier_admission.py self-test: ok")
 
 
@@ -255,13 +329,19 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a == ["--self-test"]:
         sys.exit(self_test())
-    if len(a) not in (2, 4) or (len(a) == 4 and a[2] != "--check"):
+    held = a.pop() if len(a) > 2 and a[-2] == "--check" else None
+    if held:
+        a.pop()
+    if len(a) > 1 and a[0] == "--moved":
+        text = moved_report(a[1:])
+    elif len(a) == 2:
+        text = report(a[0], int(a[1].replace("_", "").replace(",", "")))
+    else:
         sys.exit(__doc__)
-    text = report(a[0], int(a[1].replace("_", "").replace(",", "")))
-    if len(a) == 2:
+    if held is None:
         print(text, end="")
     else:
-        with open(a[3]) as f:
+        with open(held) as f:
             if f.read() != text:
-                sys.exit(f"verifier_admission.py: {a[3]} is not the generator's output")
+                sys.exit(f"verifier_admission.py: {held} is not the generator's output")
         print("verifier_admission.py: ok")

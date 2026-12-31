@@ -20,7 +20,7 @@ def t(name, old, new):
 
 MUTANTS = [
     m(
-        "rest-one-step-low", SET, "PQZ_VERIFIER_REST_MEASURED_GAS = 9_714_000;", "PQZ_VERIFIER_REST_MEASURED_GAS = 9_713_000;"
+        "rest-one-step-low", SET, "PQZ_VERIFIER_REST_MEASURED_GAS = 9_790_000;", "PQZ_VERIFIER_REST_MEASURED_GAS = 9_789_000;"
     ),
     m(
         "rest-floor-one-step-low",
@@ -31,7 +31,7 @@ MUTANTS = [
     m(
         "rest-before-the-review",
         SET,
-        "PQZ_VERIFIER_REST_GAS = 10_091_000;",
+        "PQZ_VERIFIER_REST_GAS = 10_168_000;",
         "PQZ_VERIFIER_REST_GAS = 9_309_000;",
         "test_offchainRest_coversTheFirstInserts",
     ),
@@ -39,16 +39,17 @@ MUTANTS = [
     m(
         "rest-forge-build-alone",
         SET,
-        "PQZ_VERIFIER_REST_MEASURED_GAS = 9_714_000;",
-        "PQZ_VERIFIER_REST_MEASURED_GAS = 9_710_000;",
+        "PQZ_VERIFIER_REST_MEASURED_GAS = 9_790_000;",
+        "PQZ_VERIFIER_REST_MEASURED_GAS = 9_786_000;",
     ),
     m(
         "release-pin-too-small",
         PINS,
-        '"pqz_pool_release_rest_standard": 9713005',
+        '"pqz_pool_release_rest_standard": 9789194',
         '"pqz_pool_release_rest_standard": 9704000',
     ),
-    t("measure-without-the-linkless-token", '        _all(2, "kind 12, CHAIN_DERIVED, no link");\n', ""),
+    t("measure-without-the-linkless-token", '        _all(1, "kind 12, CHAIN_DERIVED, no link");\n', ""),
+    t("measure-without-the-second-auditor", "e <= STEPB_C; ++e", "e < STEPA_C; ++e"),
     t("measure-native-payees", "        a.feeRecipient = more[3];\n", "        a.feeRecipient = _feeTo();\n"),
     t("measure-without-the-controls", "        if (v.kind == 12 || v.kind == 13) _regulate();\n", ""),
     t("measure-zero-bytes", "_dense(_aOf(3220, v.l, v.c), v.l));", "_aOf(3220, v.l, v.c));"),

@@ -41,7 +41,8 @@ if [ "$1" = --in-lane ]; then
         }
     done
     rc=0
-    POOL_REST_RELEASE=$REL FOUNDRY_OUT=out/t-pqz FOUNDRY_CACHE_PATH=cache/t-pqz cap forge test \
+    # four cases' rows pass foundry.toml's 2^33 of test gas; a row does not depend on what is left of it
+    FOUNDRY_GAS_LIMIT=34359738368 POOL_REST_RELEASE=$REL FOUNDRY_OUT=out/t-pqz FOUNDRY_CACHE_PATH=cache/t-pqz cap forge test \
         --match-path test/pqz/pool/PqzPoolRest.t.sol --match-test "$TEST" -vv >"$log" 2>&1 </dev/null || rc=$?
     cat "$log"
     [ "$rc" = 0 ] || exit 1

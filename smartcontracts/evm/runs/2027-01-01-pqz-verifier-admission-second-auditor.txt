@@ -1,0 +1,318 @@
+CTR-PQZ-0028 R5: the verifiers a move of REST and REST_FLOOR turns away (accepted -> PqzVerifierGas)
+script/pqz/verifier_admission.py --moved n2048-kmax1024=9876000,14108000 n2304-kmax4096=10091000,14897000 n2560-kmax16384=10752000,16275000 n2816-kmax65536=5055000,8195000
+cap 16,777,216, the deployed caps; line 1 = W + W/63 + 5,000 + REST + 21 A, line 2 = REST_FLOOR + 64 A; an msig's
+W takes 6,000 a slot; n-of-n quorums to 8 members. Computed from the sources, not measured. UNAUDITED.
+
+==== n2048-kmax1024: REST 9,876,000 -> 9,954,000, REST_FLOOR 14,108,000 -> 14,112,000
+== ML-DSA checked in Solidity
+single classical: accepted -> accepted; largest n-of-n of it to 16: 14 -> 14
+single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single mldsa44: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single mldsa65: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single mldsa87: refused -> refused; largest n-of-n of it to 16: 0 -> 0
+single secp256k1: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single slhdsa128s: accepted -> accepted; largest n-of-n of it to 16: 4 -> 4
+2 classical + 1 fndsa1024, 3-of-3: accepted -> accepted
+2 classical + 1 fndsa1024, 2-of-3: accepted -> accepted
+2-of-3 shapes accepted: 32 -> 32; turned away: 0
+n-of-n quorums accepted: 288 -> 281; turned away: 7
+  3-of-3 | 1 classical + 1 mldsa65 + 1 secp256k1
+  5-of-5 | 1 classical + 1 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 3 classical + 2 fndsa512 + 1 secp256k1
+  6-of-6 | 2 classical + 1 fndsa1024 + 3 secp256k1
+  6-of-6 | 2 secp256k1 + 4 slhdsa128s
+  7-of-7 | 4 classical + 3 slhdsa128s
+  8-of-8 | 5 classical + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+== ML-DSA on its precompile
+single classical: accepted -> accepted; largest n-of-n of it to 16: 14 -> 14
+single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single mldsa44: accepted -> accepted; largest n-of-n of it to 16: 15 -> 15
+single mldsa65: accepted -> accepted; largest n-of-n of it to 16: 11 -> 11
+single mldsa87: accepted -> accepted; largest n-of-n of it to 16: 8 -> 8
+single secp256k1: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single slhdsa128s: accepted -> accepted; largest n-of-n of it to 16: 4 -> 4
+2 classical + 1 fndsa1024, 3-of-3: accepted -> accepted
+2 classical + 1 fndsa1024, 2-of-3: accepted -> accepted
+2-of-3 shapes accepted: 99 -> 99; turned away: 0
+n-of-n quorums accepted: 4,402 -> 4,327; turned away: 75
+  4-of-4 | 2 classical + 1 fndsa1024 + 1 mldsa87
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  5-of-5 | 1 classical + 1 fndsa512 + 1 mldsa87 + 2 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa87
+  5-of-5 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87
+  5-of-5 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87
+  5-of-5 | 1 fndsa1024 + 3 mldsa65 + 1 mldsa87
+  5-of-5 | 1 fndsa1024 + 3 mldsa87 + 1 secp256k1
+  6-of-6 | 3 classical + 2 fndsa512 + 1 secp256k1
+  6-of-6 | 2 classical + 1 fndsa1024 + 3 secp256k1
+  6-of-6 | 2 classical + 2 fndsa512 + 2 mldsa44
+  6-of-6 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65
+  6-of-6 | 2 classical + 2 fndsa512 + 2 mldsa65
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 2 secp256k1
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 2 secp256k1
+  6-of-6 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa87
+  6-of-6 | 1 classical + 2 fndsa512 + 1 mldsa65 + 2 mldsa87
+  6-of-6 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 4 mldsa44 + 1 secp256k1
+  6-of-6 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 1 secp256k1
+  6-of-6 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 secp256k1
+  6-of-6 | 2 fndsa512 + 4 mldsa87
+  6-of-6 | 1 fndsa512 + 3 mldsa44 + 2 slhdsa128s
+  6-of-6 | 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  6-of-6 | 1 fndsa512 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 2 secp256k1 + 4 slhdsa128s
+  7-of-7 | 4 classical + 3 slhdsa128s
+  7-of-7 | 2 classical + 2 fndsa512 + 1 mldsa87 + 2 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 4 secp256k1
+  7-of-7 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1
+  7-of-7 | 1 classical + 2 fndsa512 + 3 mldsa65 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 3 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 3 secp256k1
+  7-of-7 | 1 fndsa1024 + 3 mldsa65 + 3 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 mldsa87 + 4 secp256k1
+  7-of-7 | 2 fndsa512 + 4 mldsa44 + 1 mldsa65
+  7-of-7 | 2 fndsa512 + 3 mldsa44 + 2 mldsa65
+  7-of-7 | 2 fndsa512 + 2 mldsa44 + 3 mldsa65
+  7-of-7 | 2 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 secp256k1
+  7-of-7 | 2 fndsa512 + 1 mldsa44 + 4 mldsa65
+  7-of-7 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  7-of-7 | 2 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa512 + 2 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 5 classical + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa512 + 2 mldsa44 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa512 + 2 mldsa65 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 3 classical + 1 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 4 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 3 mldsa44 + 3 slhdsa128s
+  8-of-8 | 2 classical + 2 mldsa44 + 1 mldsa65 + 3 slhdsa128s
+  8-of-8 | 2 classical + 1 mldsa44 + 2 mldsa65 + 3 slhdsa128s
+  8-of-8 | 2 classical + 2 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 1 classical + 2 mldsa44 + 2 mldsa87 + 3 slhdsa128s
+  8-of-8 | 1 classical + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 3 slhdsa128s
+  8-of-8 | 1 classical + 3 mldsa65 + 1 mldsa87 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 5 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 5 secp256k1
+  8-of-8 | 2 fndsa512 + 3 mldsa44 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 2 fndsa512 + 4 mldsa65 + 2 secp256k1
+  8-of-8 | 2 fndsa512 + 3 mldsa87 + 3 secp256k1
+  8-of-8 | 1 fndsa512 + 1 mldsa87 + 4 secp256k1 + 2 slhdsa128s
+
+==== n2304-kmax4096: REST 10,091,000 -> 10,168,000, REST_FLOOR 14,897,000 -> 14,897,000
+== ML-DSA checked in Solidity
+single classical: accepted -> accepted; largest n-of-n of it to 16: 13 -> 13
+single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single mldsa44: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single mldsa65: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single mldsa87: refused -> refused; largest n-of-n of it to 16: 0 -> 0
+single secp256k1: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single slhdsa128s: accepted -> accepted; largest n-of-n of it to 16: 3 -> 3
+2 classical + 1 fndsa1024, 3-of-3: accepted -> accepted
+2 classical + 1 fndsa1024, 2-of-3: accepted -> accepted
+2-of-3 shapes accepted: 30 -> 30; turned away: 0
+n-of-n quorums accepted: 264 -> 257; turned away: 7
+  3-of-3 | 1 classical + 1 mldsa44 + 1 slhdsa128s
+  4-of-4 | 1 mldsa65 + 3 secp256k1
+  6-of-6 | 1 classical + 1 fndsa512 + 2 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 mldsa44 + 4 secp256k1 + 1 slhdsa128s
+  7-of-7 | 4 classical + 1 mldsa44 + 2 secp256k1
+  7-of-7 | 2 classical + 2 fndsa512 + 3 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 5 secp256k1
+== ML-DSA on its precompile
+single classical: accepted -> accepted; largest n-of-n of it to 16: 13 -> 13
+single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single mldsa44: accepted -> accepted; largest n-of-n of it to 16: 11 -> 11
+single mldsa65: accepted -> accepted; largest n-of-n of it to 16: 8 -> 8
+single mldsa87: accepted -> accepted; largest n-of-n of it to 16: 6 -> 6
+single secp256k1: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single slhdsa128s: accepted -> accepted; largest n-of-n of it to 16: 3 -> 3
+2 classical + 1 fndsa1024, 3-of-3: accepted -> accepted
+2 classical + 1 fndsa1024, 2-of-3: accepted -> accepted
+2-of-3 shapes accepted: 99 -> 99; turned away: 0
+n-of-n quorums accepted: 3,567 -> 3,517; turned away: 50
+  4-of-4 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65
+  4-of-4 | 1 classical + 1 fndsa1024 + 2 mldsa65
+  4-of-4 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87
+  4-of-4 | 1 fndsa1024 + 1 mldsa65 + 2 mldsa87
+  5-of-5 | 2 classical + 2 fndsa512 + 1 mldsa87
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 2 secp256k1
+  5-of-5 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1
+  5-of-5 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  5-of-5 | 1 fndsa1024 + 3 mldsa65 + 1 secp256k1
+  5-of-5 | 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  5-of-5 | 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  6-of-6 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 secp256k1
+  6-of-6 | 2 classical + 2 fndsa512 + 1 mldsa65 + 1 secp256k1
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 3 secp256k1
+  6-of-6 | 1 classical + 2 fndsa512 + 3 mldsa44
+  6-of-6 | 1 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  6-of-6 | 1 classical + 1 fndsa512 + 2 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1
+  6-of-6 | 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87
+  6-of-6 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87
+  6-of-6 | 2 fndsa512 + 3 mldsa65 + 1 mldsa87
+  6-of-6 | 2 fndsa512 + 3 mldsa87 + 1 secp256k1
+  7-of-7 | 4 classical + 1 fndsa512 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 2 classical + 2 fndsa512 + 3 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 5 secp256k1
+  7-of-7 | 1 classical + 2 fndsa512 + 2 mldsa44 + 2 secp256k1
+  7-of-7 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1
+  7-of-7 | 1 classical + 2 fndsa512 + 2 mldsa65 + 2 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 4 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 4 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 mldsa65 + 4 secp256k1
+  7-of-7 | 2 fndsa512 + 4 mldsa44 + 1 secp256k1
+  7-of-7 | 2 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 secp256k1
+  7-of-7 | 2 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 secp256k1
+  7-of-7 | 2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 secp256k1
+  7-of-7 | 2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 secp256k1
+  7-of-7 | 1 fndsa512 + 1 mldsa44 + 3 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa65 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa512 + 3 mldsa44 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 3 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa87 + 4 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 mldsa87 + 6 secp256k1
+  8-of-8 | 2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 3 secp256k1
+  8-of-8 | 2 fndsa512 + 3 mldsa65 + 3 secp256k1
+
+==== n2560-kmax16384: REST 10,752,000 -> 10,829,000, REST_FLOOR 16,275,000 -> 16,324,000
+== ML-DSA checked in Solidity
+single classical: accepted -> accepted; largest n-of-n of it to 16: 6 -> 5
+single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single mldsa44: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single mldsa65: refused -> refused; largest n-of-n of it to 16: 0 -> 0
+single mldsa87: refused -> refused; largest n-of-n of it to 16: 0 -> 0
+single secp256k1: accepted -> accepted; largest n-of-n of it to 16: 6 -> 5
+single slhdsa128s: refused -> refused; largest n-of-n of it to 16: 0 -> 0
+2 classical + 1 fndsa1024, 3-of-3: refused -> refused
+2 classical + 1 fndsa1024, 2-of-3: accepted -> refused
+2-of-3 shapes accepted: 16 -> 14; turned away: 2
+  2-of-3 | 2 classical + 1 fndsa1024
+  2-of-3 | 1 classical + 1 fndsa1024 + 1 secp256k1
+n-of-n quorums accepted: 76 -> 62; turned away: 14
+  2-of-2 | 1 classical + 1 fndsa1024
+  5-of-5 | 2 classical + 1 mldsa44 + 2 secp256k1
+  5-of-5 | 1 classical + 2 fndsa512 + 2 secp256k1
+  5-of-5 | 1 classical + 1 mldsa44 + 3 secp256k1
+  5-of-5 | 1 fndsa1024 + 4 secp256k1
+  5-of-5 | 1 mldsa44 + 4 secp256k1
+  6-of-6 | 6 classical
+  6-of-6 | 5 classical + 1 secp256k1
+  6-of-6 | 4 classical + 2 secp256k1
+  6-of-6 | 3 classical + 3 secp256k1
+  6-of-6 | 2 classical + 4 secp256k1
+  6-of-6 | 1 classical + 5 secp256k1
+  6-of-6 | 6 secp256k1
+  7-of-7 | 2 fndsa512 + 5 secp256k1
+== ML-DSA on its precompile
+single classical: accepted -> accepted; largest n-of-n of it to 16: 6 -> 5
+single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single mldsa44: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single mldsa65: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single mldsa87: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single secp256k1: accepted -> accepted; largest n-of-n of it to 16: 6 -> 5
+single slhdsa128s: refused -> refused; largest n-of-n of it to 16: 0 -> 0
+2 classical + 1 fndsa1024, 3-of-3: refused -> refused
+2 classical + 1 fndsa1024, 2-of-3: accepted -> refused
+2-of-3 shapes accepted: 56 -> 48; turned away: 8
+  2-of-3 | 2 classical + 1 fndsa1024
+  2-of-3 | 1 classical + 1 fndsa1024 + 1 mldsa44
+  2-of-3 | 1 classical + 1 fndsa1024 + 1 secp256k1
+  2-of-3 | 1 classical + 1 mldsa44 + 1 mldsa87
+  2-of-3 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa87
+  2-of-3 | 1 fndsa512 + 1 mldsa44 + 1 mldsa87
+  2-of-3 | 2 mldsa44 + 1 mldsa87
+  2-of-3 | 1 mldsa44 + 1 mldsa87 + 1 secp256k1
+n-of-n quorums accepted: 142 -> 104; turned away: 38
+  2-of-2 | 1 classical + 1 fndsa1024
+  2-of-2 | 1 mldsa44 + 1 mldsa87
+  3-of-3 | 2 classical + 1 mldsa87
+  3-of-3 | 1 classical + 1 mldsa44 + 1 mldsa65
+  3-of-3 | 1 classical + 1 mldsa87 + 1 secp256k1
+  3-of-3 | 1 fndsa1024 + 1 mldsa65 + 1 secp256k1
+  3-of-3 | 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  3-of-3 | 1 mldsa87 + 2 secp256k1
+  4-of-4 | 3 classical + 1 mldsa65
+  4-of-4 | 2 classical + 2 mldsa44
+  4-of-4 | 2 classical + 1 mldsa65 + 1 secp256k1
+  4-of-4 | 1 classical + 1 fndsa512 + 2 mldsa44
+  4-of-4 | 1 classical + 2 mldsa44 + 1 secp256k1
+  4-of-4 | 1 classical + 1 mldsa65 + 2 secp256k1
+  4-of-4 | 2 fndsa512 + 1 mldsa87 + 1 secp256k1
+  4-of-4 | 1 fndsa512 + 2 mldsa44 + 1 secp256k1
+  4-of-4 | 2 mldsa44 + 2 secp256k1
+  4-of-4 | 1 mldsa65 + 3 secp256k1
+  5-of-5 | 4 classical + 1 mldsa44
+  5-of-5 | 3 classical + 1 fndsa512 + 1 mldsa44
+  5-of-5 | 3 classical + 1 mldsa44 + 1 secp256k1
+  5-of-5 | 2 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1
+  5-of-5 | 2 classical + 1 mldsa44 + 2 secp256k1
+  5-of-5 | 1 classical + 2 fndsa512 + 2 secp256k1
+  5-of-5 | 1 classical + 1 fndsa512 + 1 mldsa44 + 2 secp256k1
+  5-of-5 | 1 classical + 1 mldsa44 + 3 secp256k1
+  5-of-5 | 1 fndsa1024 + 4 secp256k1
+  5-of-5 | 2 fndsa512 + 1 mldsa65 + 2 secp256k1
+  5-of-5 | 1 fndsa512 + 1 mldsa44 + 3 secp256k1
+  5-of-5 | 1 mldsa44 + 4 secp256k1
+  6-of-6 | 6 classical
+  6-of-6 | 5 classical + 1 secp256k1
+  6-of-6 | 4 classical + 2 secp256k1
+  6-of-6 | 3 classical + 3 secp256k1
+  6-of-6 | 2 classical + 4 secp256k1
+  6-of-6 | 1 classical + 5 secp256k1
+  6-of-6 | 6 secp256k1
+  7-of-7 | 2 fndsa512 + 5 secp256k1
+
+==== n2816-kmax65536: REST 5,055,000 -> 5,056,000, REST_FLOOR 8,195,000 -> 8,374,000
+== ML-DSA checked in Solidity
+single classical: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 4 -> 4
+single mldsa44: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single mldsa65: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single mldsa87: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
+single secp256k1: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single slhdsa128s: accepted -> accepted; largest n-of-n of it to 16: 7 -> 7
+2 classical + 1 fndsa1024, 3-of-3: accepted -> accepted
+2 classical + 1 fndsa1024, 2-of-3: accepted -> accepted
+2-of-3 shapes accepted: 82 -> 82; turned away: 0
+n-of-n quorums accepted: 1,014 -> 1,014; turned away: 0
+== ML-DSA on its precompile
+single classical: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
+single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 4 -> 4
+single mldsa44: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single mldsa65: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single mldsa87: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single secp256k1: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
+single slhdsa128s: accepted -> accepted; largest n-of-n of it to 16: 7 -> 7
+2 classical + 1 fndsa1024, 3-of-3: accepted -> accepted
+2 classical + 1 fndsa1024, 2-of-3: accepted -> accepted
+2-of-3 shapes accepted: 120 -> 120; turned away: 0
+n-of-n quorums accepted: 8,432 -> 8,431; turned away: 1
+  8-of-8 | 4 fndsa512 + 4 mldsa44
