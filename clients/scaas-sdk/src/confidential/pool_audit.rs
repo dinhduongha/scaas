@@ -211,7 +211,7 @@ impl Read {
         let taxed = match &s.taxed {
             Some(t) => {
                 let mut v = v.clone();
-                taxed_words(&mut v, &s.nf, t)?;
+                taxed_words(&mut v, s, t)?;
                 set(&mut v, "modes", json!(hex(&p.zether_modes)))?;
                 if let Some(k) = key {
                     set(&mut v, "auditorKeyWords", words_json(k))?;
@@ -229,6 +229,7 @@ impl Read {
             set(&mut v, "linkBlob", blob)?;
         }
         credit_words(&mut v, credit)?;
+        s.set_second(&mut v)?;
         set(&mut v, "modes", json!(hex(&p.zether_modes)))?;
         if let Some(k) = key {
             set(&mut v, "auditorKeyWords", words_json(k))?;

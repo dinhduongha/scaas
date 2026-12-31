@@ -80,7 +80,8 @@ fn req(k: &K, nf: &W, rw: &[u8], ptr: Option<[u8; 20]>) -> Value {
     }
     let mut v = json!({"curve": "bls12381", "family": "evm", "chainId": 31337, "chainUid": h(&[7u8; 32]),
         "token": h(&[9u8; 20]), "block": 1, "psid": h(&proof_system_id::<Bls12381>()), "ua": h(&k.ua()),
-        "nf": h(nf), "creditWords": words, "tableBits": 18, "boundBits": 20});
+        "nf": h(nf), "creditWords": words, "entrySecondAuditor": h(&[0; 32]), "entrySecondAuditorMeta": h(&[0; 32]),
+        "tableBits": 18, "boundBits": 20});
     if let Some(p) = ptr {
         v["blob"] = json!({"address": h(&p), "code": h(&[&[0u8][..], rw].concat())});
     }
@@ -281,6 +282,7 @@ fn link_req(
     let mut v = json!({"curve": "bls12381", "family": "evm", "chainId": 31337, "chainUid": h(&[7u8; 32]),
         "token": h(&[9u8; 20]), "block": 1, "psid": h(&proof_system_id::<Bls12381>()), "ua": h(&k.ua()),
         "index": IX, "spendWords": [{"slot": h(&map(&idx(IX), 71)), "word": h(&NF)}],
+        "entrySecondAuditor": h(&[0; 32]), "entrySecondAuditorMeta": h(&[0; 32]),
         "tableBits": 18, "boundBits": 20, "labels": [h(&idx(76)), h(&idx(77))]});
     if let Some((e, label)) = link {
         lw[8..12].copy_from_slice(&e.to_be_bytes());

@@ -203,7 +203,7 @@ pub fn reopen<C: ZCurve>(
 }
 
 /// What a derivation from the sender's key reads of a header.
-fn seed_header(at: &TokenAt, send_counter: u64) -> Header {
+pub(crate) fn seed_header(at: &TokenAt, send_counter: u64) -> Header {
     Header {
         chain_id: at.chain_id,
         chain_uid: at.chain_uid,

@@ -622,7 +622,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
 - **What an account paid** ([ZTX-0033](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0033)). `zether_tax_sent` lists
   its own taxed payments made from a balance by its `sendCounter`, at most 64 counters a call, all read at one final block before
   the key is used: for a holder restored from its seed, whose store holds no row of them. A counter whose words do not hold
-  together is in `refused`; a fault ends the call. Up to 32 counters are asked for at once, then the keys that their references
+  together is in `refused`, and so is a payment with a second auditor, which this list does not read yet
+  ([SAU-0038](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0038)); a fault ends the call. Up to 32 counters are asked for at once, then the keys that their references
   name, each once. The call after `next` starts on the app's own clock, not when the last one returns. It writes nothing.
 - **An auditor's read** ([ABS-0016](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0016),
   [ZTX-0032](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0032); L6 Task 25). `zether_audit_read` opens one balance entry
