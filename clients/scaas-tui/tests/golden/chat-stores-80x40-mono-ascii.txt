@@ -1,0 +1,41 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
++ Review ----------------------------------------------------------------------+
+|Stores of this session that wait for you                                      |
+|Not used until you confirm them. Confirming is local: nothing is signed or sen|
+|    t.                                                                        |
+|session 0x5e55                                                                |
+|                                                                              |
+|store 2: a chain store on chain 22779 (scaas-testnet)                         |
+|  added in epoch 4 by 0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df2132|
+|                      6126a8c3c7                                              |
+|    NOT an admin at that time                                                 |
+|  Each message's sealed envelope is kept in that chain's public state for good|
+|  , under the session's id. Each of your messages is a transaction of the paye|
+|  r's, public with its time and size, paid in gas. The nodes this device reads|
+|   it from see which session it follows.                                      |
+|                                                                              |
+|store 3: a Matrix room at hs\u{202E}.example                                  |
+|  this device cannot tell who added it                                        |
+|  Its homeserver sees the room, the Matrix ids in it, each message's time and |
+|  size, and the network address this device reaches it from.                  |
+|                                                                              |
+|No store reads a message's text.                                              |
+|                                                                              |
+|Ctrl-Y: use these stores from now on.  Esc: leave them unused.                |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
++------------------------------------------------------------------------------+
+[confirm]  Up/k up  Down/j down  PgUp page up  PgDn/Space page down  ^Y confirm
+Esc back  ? help
+-- styles
