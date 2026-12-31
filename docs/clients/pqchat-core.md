@@ -859,6 +859,8 @@ under CLI-SDK-0036 and CLI-PQC-0018; the owner may override; BUILT on branch `pq
 | `resolve_ref`: a pinned hash `HashUnchecked` | checked: `VerifiedVersion(v)`, `HashMismatch` or `HashUnchecked` (past 64 versions) |
 | — | `entry_rows`, `page_newest`, `ranked`, `rank`, `content_hash_at`; `Net::quote`, `Net::sign`, `Net::relay` (defaults: unquoted, the SDK's signature, `RelayUnavailable`) |
 
+<a id="wraps-from-state"></a>**Change (controller call 2026-12-31, the review of `scaas-tui` of that day; owner: no, the owner may override; SPECIFIED: its code is written on branch `scaas-tui-fixes` and not yet merged, its suites not yet reported; UNAUDITED).** **Where the next `addWraps` starts is read from contract state.** A record whose wraps go in several calls (a creation, a rekey, an exit) continues from the number of its wraps that are in state at home, counted from the first with none missing (`wrapAt`), not from the count the process kept: after a restart, a lost answer or a call that landed late the two differ, and a call built on the kept count would repeat wraps or leave a gap. The count is read at the latest block and its last wrap is then asked at the final block (`EpochNotFinal` while it is not there), so no call is built on a write that can still go. The read is public (`SessionStore::wraps_landed` on the branch). Tests (required): a continuation after a restart starts at the state's count; a wrap not yet final is `EpochNotFinal` and nothing is prepared (the control: final, the next call is prepared). Mutants: the kept count used; the final read dropped.
+
 ## 5. Vectors and tests
 
 Status: **BUILT** (`tests/vectors.rs` over `smartcontracts/vectors/pqchat/`; the local real-crypto e2e `tests/e2e.rs`, gate

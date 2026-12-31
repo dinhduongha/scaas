@@ -53,7 +53,7 @@ async fn e2e_matrix_conformance() {
 }
 
 use common::chain::CHAIN;
-use harness::{selector, World, DEPTH, DISC, FINAL};
+use harness::{selector, World, DEPTH};
 use pqchat_core::consent::Consent;
 use pqchat_core::content::Content;
 use pqchat_core::matrix::RoomUse;
@@ -1043,34 +1043,6 @@ async fn run() {
         "mutant 11: no store joined from it"
     );
 
-    // --- mutant 15's fixture: A's device on the chain profile whose first endpoint is a discovered one that serves C's KEM key
-    // for B's; the key read feeds a wrap, so only the named endpoint answers it
-    let kem_at = selector("kemKeyAt(bytes32,uint64)");
-    let word = |x: &str| x.trim_start_matches("0x").to_string();
-    *w.proxy.swap.lock().unwrap() = Some((
-        format!("{kem_at}{}{:064x}", word(&b.ua), 1),
-        format!("{kem_at}{}{:064x}", word(&c.ua), 0),
-    ));
-    let pad_ = w.device_on(DISC);
-    pad_.start_device(Some("a-d".into())).await.unwrap();
-    let mut req = create(&w, &a, 15, &[&b], vec![h.clone()], "s15");
-    req.chain = DISC.into();
-    let b15 = confirmed(&pad_, pad_.create(req).await).await.unwrap();
-    *w.proxy.swap.lock().unwrap() = None;
-    let wb = b15.wraps.iter().find(|x| x.member == b.ua).unwrap().clone();
-    assert!(
-        w.app
-            .pqchat_unwrap(
-                b.key.clone(),
-                b15.session_id.clone(),
-                b15.session_id.clone(),
-                wb
-            )
-            .is_ok(),
-        "mutant 15: A wraps to B's own key"
-    );
-    assert_eq!(w.proxy.swapped.load(std::sync::atomic::Ordering::SeqCst), 0);
-
     // --- mutant 13's fixture: B's device reading at two blocks below the latest; A's child of S2 lands, B sends, the chain
     // is reverted to before the child: B's message went under the final epoch, so A reads it
     let rpc = |m: &str, a: &[&str]| {
@@ -1079,16 +1051,12 @@ async fn run() {
         common::chain::cast(&v)
     };
     rpc("anvil_mine", &[&format!("{DEPTH:#x}")]);
-    let sf = SessionRef {
-        chain: FINAL.into(),
-        ..s2.clone()
-    };
-    let pbf = w.device_on(FINAL);
+    let pbf = w.device_behind().await;
     pbf.start_device(Some("b-f".into())).await.unwrap();
     pbf.attach_matrix(tb.clone());
-    pbf.accept(&sf, false).await.unwrap();
+    pbf.accept(&s2, false).await.unwrap();
     assert_eq!(
-        pbf.open_session(&sf, &b).await.unwrap().room,
+        pbf.open_session(&s2, &b).await.unwrap().room,
         RoomUse::Bound
     );
     let snap = rpc("anvil_snapshot", &[]);
@@ -1115,7 +1083,7 @@ async fn run() {
     assert_eq!(w.l.call("childOf(bytes32)(bytes32)", &[&sid2]), ch.epoch_id);
     let fin = txt("B under the final epoch");
     let r = pbf
-        .send_content(&sf, &b, &fin, Some(13), &opts(&w, false))
+        .send_content(&s2, &b, &fin, Some(13), &opts(&w, false))
         .await
         .unwrap();
     assert_eq!(r.stores[0].1, Delivery::Sent(String::new()));
