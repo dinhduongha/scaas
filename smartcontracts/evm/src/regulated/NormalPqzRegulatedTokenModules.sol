@@ -1063,6 +1063,10 @@ contract NormalPqzRegulatedTokenS is NormalPqzRegulatedTokenCore {
         return _proofStoreBody();
     }
 
+    function pqzProofCarry() external view onlyDelegated returns (uint8 _p0) {
+        return _pqzProofCarryBody();
+    }
+
     function proofSystemId() external view onlyDelegated returns (bytes32 _p0) {
         return _proofSystemIdBody();
     }

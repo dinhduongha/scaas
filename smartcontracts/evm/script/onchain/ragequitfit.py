@@ -894,11 +894,10 @@ def self_test():
          and dk["fndsa1024"] == (5_250_000, 1_280, True) and set(SIGNED) <= set(dk) and len(dk) == 20,
          f"deployed_kinds: the caps of DeployBase.sol, {len(dk)} member kinds")  # fmt: skip
     for s, signed, every in (
-        ("n2304-kmax4096", (9_195_484, ["bls12381-minsig", "bls12381-minsig", "bls12381-minsig", "fndsa1024", "fndsa512",
-                                        "p256", "secp256k1"]),
-         (9_210_484, ["bip340", "bls12381-multi", "bls12381-multi", "fndsa1024", "fndsa512", "p256"])),
-        ("n2048-kmax1024", (8_165_484, ["bls12381-minsig", "fndsa1024", "fndsa512"]),
-         (8_165_484, ["bls12381-minsig", "fndsa1024", "fndsa512"])),
+        ("n2304-kmax4096", (9_194_611, ["mldsa44", "mldsa44", "p256", "secp256k1"]),
+         (9_200_484, ["bls-bn254-minsig", "fndsa1024", "fndsa512", "p256", "p256"])),
+        ("n2048-kmax1024", (8_116_833, ["fndsa512", "fndsa512", "fndsa512", "p256"]),
+         (8_116_833, ["fndsa512", "fndsa512", "fndsa512", "p256"])),
     ):  # fmt: skip
         want(
             msig_row(s) == signed, f"{s}: the largest msig of the kinds signed here: w {msig_row(s)[0]:,}, {signed[1]}"

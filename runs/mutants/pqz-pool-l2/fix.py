@@ -109,7 +109,7 @@ MUTANTS = [
     # R3-1: a coherent regeneration with a smaller margin (margin and REST both 1,000 lower)
     ("r3-1-margin-and-rest-lower", [("smartcontracts/evm/src/pqz/PqzSet.sol", "PQZ_VERIFIER_REST_MARGIN_GAS = 50_000;",
       "PQZ_VERIFIER_REST_MARGIN_GAS = 49_000;"), ("smartcontracts/evm/src/pqz/PqzSet.sol",
-      "PQZ_VERIFIER_REST_GAS = 10_078_000;", "PQZ_VERIFIER_REST_GAS = 10_077_000;")],
+      "PQZ_VERIFIER_REST_GAS = 10_091_000;", "PQZ_VERIFIER_REST_GAS = 10_090_000;")],
      forge("test/pqz/pool/PqzPoolRest.t.sol", "test_offchainRest_holdsTheChainGap", "pqz/pool"),
      "test_offchainRest_holdsTheChainGap"),
     # C-1: a pool row fetched like a debit; C-2: the pool's errors undecoded
@@ -162,8 +162,8 @@ MUTANTS = [
       "        );\n        _assoc(0);\n    }", "        );\n    }")],
      forge("test/pqz/pool/PqzPoolAssoc.t.sol", "test_op13Order_isTheRows", "pqz/pool"), "test_op13Order_isTheRows"),
     # D-1: the two-leg work under its measured pin
-    ("d-1-two-leg-work-under-the-pin", [("pqz-core/nethermind/pool_ceilings.py", '("WITHDRAW-HIDDEN", 2): 1_075_000',
-      '("WITHDRAW-HIDDEN", 2): 1_050_000')], "cd pqz-core/nethermind && python3 -m unittest test_pool_ceilings",
+    ("d-1-two-leg-work-under-the-pin", [("pqz-core/nethermind/pool_ceilings.py", '("WITHDRAW-HIDDEN", 2): 1_135_000',
+      '("WITHDRAW-HIDDEN", 2): 1_110_000')], "cd pqz-core/nethermind && python3 -m unittest test_pool_ceilings",
      "FAILED"),
     # G-2: env 1 published again on a continuation; a differing env 1 kept
     fm("g-2-env-republished", "smartcontracts/evm/script/DeployBase.sol", "if (f.latestTokenEnvVersion(kind) == 0) {",

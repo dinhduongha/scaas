@@ -65,6 +65,7 @@ mod t {
             uint8 disclosureMode; uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA;
             bool pqzVerifierFixed; uint8 proofStore; uint64 verifierFee; uint64 verifierFeeMax;
             bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-0037)
+            uint8 pqzProofCarry; // CTR-PQZ-0082: 0 PROOF, 1 HASH
             PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-0001, ZAP-0001: both pools off (all zero)
         #[derive(Default)]
         struct PqzPoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode;

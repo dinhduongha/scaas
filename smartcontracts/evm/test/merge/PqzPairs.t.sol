@@ -751,7 +751,8 @@ contract PqzPairsTest is PqzNamedBase {
         // PFS-0009: 0x4b3cfc02 -> 0x03ad673f (+ `pqzShieldPayers`)
         // PFS-0015: 0x03ad673f -> 0x2ccb0187 (+ `verifierFeeVersion`, `verifierFeeAt`)
         // PFS-0031: 0x2ccb0187 -> 0x54ab77a0 (+ `verifierAt`)
-        assertEq(type(IPqzToken).interfaceId, bytes4(0x54ab77a0), "IPqzToken");
+        // CTR-PQZ-0082: 0x54ab77a0 -> 0x32e97b5a (+ `pqzProofCarry`, 0x66420cfa)
+        assertEq(type(IPqzToken).interfaceId, bytes4(0x32e97b5a), "IPqzToken");
         assertEq(type(IConfidentialToken).interfaceId, IConfidentialToken.mtxShield.selector, "IConfidentialToken");
         assertEq(type(IPqzWrappedToken).interfaceId, IPqzWrappedToken.mtxUnshieldUnwrap.selector, "IPqzWrappedToken");
     }

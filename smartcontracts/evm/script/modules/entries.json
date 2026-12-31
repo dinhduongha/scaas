@@ -17450,6 +17450,24 @@
     "group": "Q"
    },
    {
+    "sel": "66420cfa",
+    "sig": "pqzProofCarry()",
+    "name": "pqzProofCarry",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
     "sel": "1f3b28f2",
     "sig": "proofSystemId()",
     "name": "proofSystemId",
@@ -22820,6 +22838,24 @@
     "sel": "c1a6f065",
     "sig": "proofStore()",
     "name": "proofStore",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "66420cfa",
+    "sig": "pqzProofCarry()",
+    "name": "pqzProofCarry",
     "decl": "PqzLayer",
     "kept": false,
     "mut": "view",
@@ -47448,6 +47484,24 @@
     "group": "Q"
    },
    {
+    "sel": "66420cfa",
+    "sig": "pqzProofCarry()",
+    "name": "pqzProofCarry",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
     "sel": "1f3b28f2",
     "sig": "proofSystemId()",
     "name": "proofSystemId",
@@ -54051,6 +54105,24 @@
     "sel": "c1a6f065",
     "sig": "proofStore()",
     "name": "proofStore",
+    "decl": "PqzLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 _p0",
+    "ifaces": [
+     "IPqzToken"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q"
+   },
+   {
+    "sel": "66420cfa",
+    "sig": "pqzProofCarry()",
+    "name": "pqzProofCarry",
     "decl": "PqzLayer",
     "kept": false,
     "mut": "view",

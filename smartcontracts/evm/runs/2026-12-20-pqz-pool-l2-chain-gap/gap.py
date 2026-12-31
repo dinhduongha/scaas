@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Replay one dumped entry (a probe beside this file writes <name>-state.json, -cd.bin and -env.json into the lane's
 cache/test-fixtures/) on a Nethermind copy with eth_simulateV1 and state overrides: the largest cost the burner may take
-for the entry to run offered 60,000,000 gas (2^24 regular, the rest state), against what the bound admits. The verifier
-entries as written; the holder debit's bisection (its env names the ML-DSA-65 stand-in as the burned account) ran `run`
-by hand with the PQZ and ML-DSA precompiles moved aside (`movePrecompileToAddress`) for the stand-ins; that driver was
-not kept. UNAUDITED research tooling.
+for the entry to run offered 60,000,000 gas (2^24 regular, the rest state), against what the bound admits. The holder debit
+(`gap-debit`: its env has `cap` and names the ML-DSA-65 stand-in as the burned account) runs with the PQZ and ML-DSA
+precompiles moved aside (`movePrecompileToAddress`) for the stand-ins, and prints the retention term its edge needs. The
+2026-12-20 figure of that entry came from a driver that was not kept; this one, written 2026-12-31, gives the same on the
+tree of that day (edge 9,274,850, term 934,827). UNAUDITED research tooling.
   GAP_RPC=<follower url> GAP_FIXTURES=<dir> python3 -I gap.py <name> [W]"""
 
 import json, os, sys, urllib.request
@@ -30,6 +31,10 @@ for a, v in acc.items():
     if st:
         o["state"] = {k: ("0x" + format(int(x, 16), "064x")) for k, x in st.items()}
     base[a.lower()] = o
+DEBIT = "cap" in env
+if DEBIT:  # PqzSafety.PQZ and ML-DSA-65: the stand-ins' code stands where the precompiles were
+    for i, a in enumerate(("0x000000000000000000000000000000005caa0f01", env["reg"].lower())):
+        base[a]["movePrecompileToAddress"] = f"0x{0xC0DE00 + i:040x}"
 
 
 def rpc(m, p):
@@ -92,7 +97,7 @@ if __name__ == "__main__":
     if not ok:
         print(json.dumps(c)[:2000])
         sys.exit(1)
-    lo, hi = 1_000_000, 9_000_000
+    lo, hi = 1_000_000, 11_000_000 if DEBIT else 9_000_000
     while hi - lo > 64:
         m = (lo + hi) // 2
         if run(m)[0]:
@@ -106,7 +111,7 @@ if __name__ == "__main__":
     while adm + adm // 63 > room:
         adm -= 1
     print(f"{name}: W admitted by line 1 {adm:,}, largest W that runs {lo:,}, gap {adm - lo:,}")
-    a, b = 0, 30_000_000
+    a, b = 0, 0 if DEBIT else 30_000_000  # the threshold is the verifier burner's
     while b - a > 1:
         m = (a + b) // 2
         if run(1_000_000, th=m)[0]:
@@ -119,6 +124,9 @@ if __name__ == "__main__":
         lo2 += 1  # refine to the gas
     hi3 = lo2 + 1
     print(f"  largest W that runs (to the gas) {lo2:,}")
+    if DEBIT:
+        e = lo2 + 2_900  # the burner's balance and the cost around it: the holder's check, as the bound counts it
+        print(f"  holder edge {e:,}; the retention term it needs: {room - (e + e // 63):,} (debit_min_gas {env['rest']:,})")
     for w in (lo2, hi3, adm):
         ok, c = run(w)
         print("  W", w, ok, int(c["gasUsed"], 16), c.get("error", {}).get("message", "") if not ok else "")

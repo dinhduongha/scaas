@@ -35,6 +35,7 @@ contract CreateConfigKatTest is Test {
         (c.conf.pqzVerifyMode, c.conf.pqzVerifierUA, c.conf.pqzVerifierFixed) = (1, _w(0x99), true);
         (c.conf.proofStore, c.conf.verifierFee, c.conf.verifierFeeMax) = (1, 7, 9);
         (c.conf.pqzOwnKey, c.conf.pqzOpening) = (true, true); // the three-key model (CTR-PQZ-0037)
+        c.conf.pqzProofCarry = 1; // CTR-PQZ-0082 (an encoding row: `init` refuses it beside `LOG`)
         // PQP-0001, ZAP-0001: both pool fields, every field non-zero and distinct, so a swapped or dropped field shows
         uint64[] memory pd = new uint64[](2);
         (pd[0], pd[1]) = (100, 1000);
@@ -142,6 +143,7 @@ contract CreateConfigKatTest is Test {
         assertEq(vm.parseJsonUint(j, string.concat(p, "conf.verifierFeeMax")), c.conf.verifierFeeMax);
         assertEq(vm.parseJsonBool(j, string.concat(p, "conf.pqzOwnKey")), c.conf.pqzOwnKey);
         assertEq(vm.parseJsonBool(j, string.concat(p, "conf.pqzOpening")), c.conf.pqzOpening);
+        assertEq(vm.parseJsonUint(j, string.concat(p, "conf.pqzProofCarry")), c.conf.pqzProofCarry);
         _namedPools(j, string.concat(p, "conf."), c.conf);
         assertEq(vm.parseJsonUint(j, string.concat(p, "grantDelay")), c.grantDelay);
         assertEq(vm.parseJsonAddress(j, string.concat(p, "rescueTo")), c.rescueTo);

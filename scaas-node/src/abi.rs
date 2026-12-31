@@ -586,6 +586,11 @@ sol! {
         error PqzVerdictRequired();
         error PqzVerdictRejected();
         error PqzVerdictMismatch(uint8 field);
+        // CTR-PQZ-0082: an empty proof on a token whose `pqzProofCarry` is `PROOF`, and the refusals of the two proof settings
+        error PqzProofMissing();
+        error PqzProofCarryInvalid(uint8 pqzProofCarry);
+        error ProofStoreNeedsProof();
+        error ProofStoreInvalid(uint8 mode);
         // ---- the three-key model (CTR-PQZ-0040, -0041): a form refused with the opening on, the public rollover there, the marks
         error OpUnsupported();
         error RollOverSignedOnly();
@@ -1027,12 +1032,18 @@ pub fn pqz_verdict_refusal(reason: &str) -> Option<(&'static str, bool)> {
         "VerifierFeeNotReady",
         "VerifierFeePending",
     ];
-    const FINAL: [&str; 9] = [
+    // CTR-PQZ-0082: `pqzProofCarry` is fixed at creation, so a job without its proof on a `PROOF` token never lands, nor `LOG` on a
+    // `HASH` token
+    const FINAL: [&str; 13] = [
         "PqzVerifierFixed",
         "PqzVerifierSame",
         "PqzVerifierKind",
         "PqzVerifierGas",
         "PqzVerdictRequired",
+        "PqzProofMissing",
+        "PqzProofCarryInvalid",
+        "ProofStoreNeedsProof",
+        "ProofStoreInvalid",
         "PqzVerifyModeInvalid",
         "PqzVerifyConfigInvalid",
         "VerifierFeeAboveMax",
@@ -1501,8 +1512,8 @@ mod tests {
         assert_eq!(pqz_refusal("KeyReusedX(..)"), None);
     }
 
-    /// Group 3f (spec §11.1): the thirteen PQZ verifier mode errors decode by name; the seven a later verdict, epoch, `eta` or
-    /// registration may lift are back in the queue (never `dead`), the six of the op's own shape are not.
+    /// Group 3f (spec §11.1): the PQZ verifier mode errors decode by name; the seven a later verdict, epoch, `eta` or registration may
+    /// lift are back in the queue (never `dead`), those of the op's own shape are not, the proof's of CTR-PQZ-0082 with them.
     #[test]
     fn pqz_verdict_refusals_are_named() {
         let a = alloy::primitives::B256::repeat_byte(0xa1);
@@ -1565,6 +1576,26 @@ mod tests {
             (
                 IPqzToken::PqzVerdictRequired {}.abi_encode(),
                 "PqzVerdictRequired",
+                false,
+            ),
+            (
+                IPqzToken::PqzProofMissing {}.abi_encode(),
+                "PqzProofMissing",
+                false,
+            ),
+            (
+                IPqzToken::PqzProofCarryInvalid { pqzProofCarry: 2 }.abi_encode(),
+                "PqzProofCarryInvalid",
+                false,
+            ),
+            (
+                IPqzToken::ProofStoreNeedsProof {}.abi_encode(),
+                "ProofStoreNeedsProof",
+                false,
+            ),
+            (
+                IPqzToken::ProofStoreInvalid { mode: 2 }.abi_encode(),
+                "ProofStoreInvalid",
                 false,
             ),
             (

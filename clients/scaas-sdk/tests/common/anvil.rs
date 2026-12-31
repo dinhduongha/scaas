@@ -250,14 +250,14 @@ pub fn zether_token_of(rpc: &str, factory: &str, holder: &str, of: [&str; 6]) ->
     let a = format!("0x{}", "00".repeat(20));
     let cfg = format!(
         "(Zether e2e,zE2E,6,{features},0,{admin},({z},{z},{z},{issuer},{z},{z}),1000000,{holder},[],(0,0),\
-         (0x,1,1099511627776,0,0,0,0,0,{z},false,0,0,0,false,false,(0,0,0,0,0,{z},false,[],0),\
+         (0x,1,1099511627776,0,0,0,0,0,{z},false,0,0,0,false,false,0,(0,0,0,0,0,{z},false,[],0),\
          {pool}),0,{a},0,0,{reg})"
     );
     let init = cast(&[
         "abi-encode",
         "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,address,\
          (address,uint256,uint256)[],(uint32,uint16),(bytes,uint256,uint256,uint256,uint8,uint8,uint256,uint8,bytes32,bool,\
-         uint8,uint64,uint64,bool,bool,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
+         uint8,uint64,uint64,bool,bool,uint8,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
          (uint8,uint64[],uint8,bool,uint8,bytes32,uint8)),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,bytes32)))",
         &cfg,
     ]);

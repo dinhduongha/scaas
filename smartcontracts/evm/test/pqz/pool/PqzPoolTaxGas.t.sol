@@ -38,10 +38,10 @@ contract PqzPoolTaxGasTest is PqzPoolTaxFixture {
     /// The registry-key token's forms.
     function test_twoLimits_perForm() public {
         Row[] memory r = new Row[](4);
-        r[0] = Row(false, 0, 207_688, 14_375_832, 22_324_230);
-        r[1] = Row(false, 2, 207_688, 14_592_920, 27_489_510);
-        r[2] = Row(true, 0, 208_408, 14_433_176, 22_764_870);
-        r[3] = Row(true, 2, 208_408, 14_650_264, 27_930_150);
+        r[0] = Row(false, 0, 207_688, 14_375_832, 22_422_150);
+        r[1] = Row(false, 2, 207_688, 14_592_920, 27_587_430);
+        r[2] = Row(true, 0, 208_408, 14_433_176, 22_862_790);
+        r[3] = Row(true, 2, 208_408, 14_650_264, 28_028_070);
         _limits(false, true, r);
     }
 
@@ -49,8 +49,8 @@ contract PqzPoolTaxGasTest is PqzPoolTaxFixture {
         aMode = 0;
         _fresh("gas");
         Row[] memory r = new Row[](2);
-        r[0] = Row(false, 0, 207_688, 14_363_544, 22_030_470);
-        r[1] = Row(true, 0, 208_408, 14_414_744, 22_330_350);
+        r[0] = Row(false, 0, 207_688, 14_363_544, 22_128_390);
+        r[1] = Row(true, 0, 208_408, 14_414_744, 22_428_270);
         _limits(false, false, r);
     }
 
@@ -58,10 +58,10 @@ contract PqzPoolTaxGasTest is PqzPoolTaxFixture {
     function test_twoLimits_perForm_opening() public {
         _useOffchain(true, "gas");
         Row[] memory r = new Row[](4);
-        r[0] = Row(false, 0, 207_688, 14_695_320, 29_888_550);
-        r[1] = Row(false, 1, 207_688, 14_701_464, 30_010_950);
-        r[2] = Row(true, 0, 249_448, 18_437_016, 56_037_780);
-        r[3] = Row(true, 1, 249_448, 18_443_160, 56_160_180);
+        r[0] = Row(false, 0, 207_688, 14_695_320, 29_986_470);
+        r[1] = Row(false, 1, 207_688, 14_701_464, 30_108_870);
+        r[2] = Row(true, 0, 249_448, 18_437_016, 56_135_700);
+        r[3] = Row(true, 1, 249_448, 18_443_160, 56_258_100);
         _limits(true, true, r);
     }
 

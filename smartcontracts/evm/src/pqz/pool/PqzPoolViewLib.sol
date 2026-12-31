@@ -112,6 +112,7 @@ library PqzPoolViewLib {
         (d.depositor, d.entryRef, d.commitment, d.salt, d.sendCounter, d.keyVersion);
         (r.denomination, r.leafIndex, r.source, r.status, r.excluded, r.excludeRef) =
         (d.denomination, d.leafIndex, d.source, d.status, d.excluded, d.excludeRef);
+        r.proofHash = d.proofHash;
     }
 
     function poolDepositCount() public view returns (uint64) {
@@ -205,13 +206,14 @@ library PqzPoolViewLib {
         PqzPoolStore.Spend storage s = PqzPoolStore.layout().spends[k];
         (r.outBlob, r.auditorEpoch, r.w, r.salt, r.fee, r.changeIndex, r.kind) =
         (s.outBlob, s.auditorEpoch, s.w, s.salt, s.fee, s.changeIndex, s.kind);
-        (r.vMemo, r.recipient, r.feeRecipient) = (s.vMemo, s.recipient, s.feeRecipient);
+        (r.vMemo, r.recipient, r.feeRecipient, r.proofHash) = (s.vMemo, s.recipient, s.feeRecipient, s.proofHash);
     }
 
     function _stepA(bytes32 k) private view returns (PqzPoolStepARecord memory r) {
         PqzPoolStore.StepA storage s = PqzPoolStore.layout().stepA[k];
         (r.cw, r.recipient, r.wMemo, r.feeB, r.auditorEpoch, r.consumed) =
         (s.cw, s.recipient, s.wMemo, s.feeB, s.auditorEpoch, s.consumed);
+        r.proofHash = s.proofHash;
     }
 
     function _link(bytes32 k) private view returns (PqzPoolLinkRecord memory r) {

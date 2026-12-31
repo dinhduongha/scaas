@@ -21,7 +21,7 @@ contract PqzDebitGap is PqzProofStoreGasTest {
         vm.roll(vm.envUint("GAP_BLOCK"));
         vm.warp(vm.envUint("GAP_TIME"));
         uint256 a = 192 + 3_328; // the bound's calldata bytes for one `mldsa65` signature (`_slotBytes`)
-        uint256 room = (1 << 24) - 5_000 - PqzSet.PQZ_DEBIT_MIN_GAS - 16 * a;
+        uint256 room = (1 << 24) - 5_000 - vm.envOr("GAP_DEBIT", PqzSet.PQZ_DEBIT_MIN_GAS) - 16 * a;
         uint256 w = room * 63 / 64 + 63;
         while (w + w / 63 > room) --w;
         capMl = uint64(w);
@@ -34,7 +34,8 @@ contract PqzDebitGap is PqzProofStoreGasTest {
         k[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(pqv), CAP_PQZ, false, 0);
         k[2] = UARegistry.KindConfig(UAKinds.SLHDSA128S, address(new SlhStandIn(790_000)), 1_400_000, false, 0);
         k[3] = UARegistry.KindConfig(UAKinds.FNDSA512, address(new SlhStandIn(2_300_000)), 2_500_000, false, 0);
-        reg = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k);
+        // twice the transaction cap: the registration's bound, which holds the term measured here, lets the edge without it in
+        reg = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 25, address(0), true, k);
     }
 
     mapping(address => bool) internal seenA;
@@ -67,7 +68,8 @@ contract PqzDebitGap is PqzProofStoreGasTest {
                 }
             }
         }
-        string memory out = "{\"accounts\":{";
+        // a line a piece: the codes in one string run out of memory
+        vm.writeFile(f, "{\"accounts\":{");
         for (uint256 i; i < accts.length; ++i) {
             address a = accts[i];
             string memory st = "{";
@@ -75,12 +77,16 @@ contract PqzDebitGap is PqzProofStoreGasTest {
                 bytes32 k = slotsOf[a][j];
                 st = string.concat(st, j == 0 ? "" : ",", "\"", vm.toString(k), "\":\"", vm.toString(pre[a][k]), "\"");
             }
-            out = string.concat(
-                out, i == 0 ? "" : ",", "\"", vm.toString(a), "\":{\"code\":\"", vm.toString(a.code), "\",\"balance\":\"",
-                vm.toString(bytes32(a.balance)), "\",\"nonce\":", vm.toString(vm.getNonce(a)), ",\"storage\":", st, "}}"
+            vm.writeLine(f, string.concat(i == 0 ? "" : ",", "\"", vm.toString(a), "\":{\"code\":"));
+            vm.writeLine(f, string.concat("\"", vm.toString(a.code), "\""));
+            vm.writeLine(
+                f,
+                string.concat(
+                    ",\"balance\":\"", vm.toString(bytes32(a.balance)), "\",\"nonce\":", vm.toString(vm.getNonce(a)), ",\"storage\":", st, "}}"
+                )
             );
         }
-        vm.writeFile(f, string.concat(out, "}}"));
+        vm.writeLine(f, "}}");
         console2.log("DEBIT pre-state accounts", accts.length);
     }
 
@@ -96,7 +102,7 @@ contract PqzDebitGap is PqzProofStoreGasTest {
         (viaUA, path) = (true, "uaExecute");
         bytes memory data = _burnP(1, address(0xD00D), _pf("pqzl", "BURN"));
         _setMode(address(tok), 1); // LOG
-        uint256 row = vm.parseJsonUint(gj, ".pqzl['BURN'].row");
+        uint256 row = vm.parseJsonUint(gj, ".pqzl['BURN'].row") + vm.envOr("GAP_ROW_ADD", uint256(0));
         vm.clearMockedCalls();
         vm.etch(PQZ, address(new RowBurner(row)).code);
         vm.etch(ML65, address(new HolderBurner(151_718 - 2_900)).code);
@@ -116,7 +122,7 @@ contract PqzDebitGap is PqzProofStoreGasTest {
             string.concat(
                 '{"t":"', vm.toString(address(tok)), '","from":"', vm.toString(RELAYER), '","reg":"', vm.toString(ML65),
                 '","time":', vm.toString(block.timestamp), ',"block":', vm.toString(block.number), ',"rest":',
-                vm.toString(PqzSet.PQZ_DEBIT_MIN_GAS), ',"room":', vm.toString(uint256(capMl) + uint256(capMl) / 63), ',"cap":',
+                vm.toString(vm.envOr("GAP_DEBIT", PqzSet.PQZ_DEBIT_MIN_GAS)), ',"room":', vm.toString(uint256(capMl) + uint256(capMl) / 63), ',"cap":',
                 vm.toString(uint256(capMl)), "}"
             )
         );

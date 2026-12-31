@@ -1,7 +1,7 @@
 {
-  "zether_createToken_fresh_pool": 5308916,
-  "zether_createToken_fresh_pool_calldata": 2372,
-  "zether_createToken_fresh_pool_regular": 1918436,
+  "zether_createToken_fresh_pool": 5309440,
+  "zether_createToken_fresh_pool_calldata": 2404,
+  "zether_createToken_fresh_pool_regular": 1918960,
   "zether_createToken_fresh_pool_state": 3390480,
   "zether_mtxAddReserve_fee_wrapped": 346943,
   "zether_mtxAddReserve_fee_wrapped_reg": 371304,

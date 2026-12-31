@@ -362,6 +362,9 @@ interface INormalPqzTokenAbi {
     error VerifierFeePending(uint64 pending);
     error VerifierFeeSame();
     error VerifierFeeNotReady(uint64 eta);
+    error PqzProofCarryInvalid(uint8 pqzProofCarry);
+    error ProofStoreNeedsProof();
+    error PqzProofMissing();
     error VersionsExhausted();
 }
 
@@ -1095,6 +1098,11 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
     }
 
     function proofStore() external view returns (uint8 _p0) {
+        _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function pqzProofCarry() external view returns (uint8 _p0) {
         _forwardView(_MQ);
         assembly ("memory-safe") { revert(0, 0) }
     }
