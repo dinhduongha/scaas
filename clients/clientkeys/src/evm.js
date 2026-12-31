@@ -475,6 +475,7 @@ const pqzAuthOf = (x) => ["UASig", uaSigOf(x.pqzAuth, "pqzAuth")];
 // ABS-0010: a confidential payment names its auditor (0 for none), that auditor's key version and which side's assignment the token
 // checks it against
 const PQZ_AUDITOR_WORDS = "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck";
+const PQZ_SECOND_WORDS = "bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion";
 const pqzPayOp = (args) => (m, x) => [
   [args, m.args],
   ["bytes32", m.auditorUA],
@@ -1225,6 +1226,26 @@ const OPS = {
       "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId," +
       "bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash," +
       PQZ_AUDITOR_WORDS,
+    on: PQZ_REGULATED,
+  },
+  // SAU-0031: the payer's authorization of a payment with a second auditor (`pqzAuth` of the two entries): the twin's words, then C's;
+  // the transfer's purpose is `zether-auth`, the taxed payment's `pqz-tax-auth`
+  PqzSecondAuditorAuth: {
+    raw:
+      "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary," +
+      "uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn," +
+      "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash," +
+      `${PQZ_AUDITOR_WORDS},${PQZ_SECOND_WORDS},bytes32 payId,uint8 recordMode`,
+    on: PQZ,
+  },
+  PqzTaxSecondAuditorAuth: {
+    raw:
+      "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary," +
+      "uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn," +
+      "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee," +
+      "uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId," +
+      "bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash," +
+      `${PQZ_AUDITOR_WORDS},${PQZ_SECOND_WORDS}`,
     on: PQZ_REGULATED,
   },
 };

@@ -307,6 +307,7 @@ fn tax_statement_rebuild_chain() {
         predecessor: Some(Predecessor {
             code: &l0.main,
             record: Some(&l0.rec),
+            second: None,
         }),
         window: &state,
         main: (&l1.main, &l1.rec),
@@ -342,6 +343,7 @@ fn tax_statement_rebuild_chain() {
         predecessor: Some(Predecessor {
             code: &u_pay,
             record: Some(&l0.rec),
+            second: None,
         }),
         ..base
     };
@@ -398,6 +400,7 @@ fn tax_statement_rebuild_chain() {
             predecessor: Some(Predecessor {
                 code: &l0.main,
                 record: None,
+                second: None,
             }),
             ..base
         },
@@ -499,6 +502,7 @@ fn tax_statement_rebuild_chain_without_the_opening() {
         predecessor: Some(Predecessor {
             code: &l0.main,
             record: Some(&l0.rec),
+            second: None,
         }),
         ..rebuild_first(&l1, b.ua, &k, HeaderFrom::Call(from(&l1)), (7, 0))
     };
@@ -510,6 +514,7 @@ fn tax_statement_rebuild_chain_without_the_opening() {
         predecessor: Some(Predecessor {
             code: &wrong,
             record: Some(&l0.rec),
+            second: None,
         }),
         ..base
     };

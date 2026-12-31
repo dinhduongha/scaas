@@ -99,7 +99,10 @@ pub(crate) mod opening;
 mod proven;
 /// An entry with a second auditor as stored, and C's reader (SAU-0040).
 pub(crate) mod second_build;
+mod second_disclose;
 pub(crate) mod second_read;
+pub(crate) mod second_rebuild;
+pub(crate) mod second_sent;
 pub(crate) mod second_tax;
 /// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
 mod step1;
@@ -125,10 +128,13 @@ pub use leg::{LegCheck, OwnLeg};
 /// `salt ‖ payNo`: what a payment's reference opens to.
 pub use pqz_ffi::tax::Reference;
 pub use second_build::{ProvenSecond, SecondShown, SecondTransfer};
+pub use second_disclose::PqzSecondDisclosure;
 pub use second_read::{
-    PqzSecondDisclosure, PqzSecondRead, SecondAt, SecondCopy, SecondEntry, SecondForm, SecondKey,
+    PqzSecondNamed, PqzSecondRead, SecondAt, SecondCopy, SecondEntry, SecondForm, SecondKey,
     SecondLeg, SecondTax, SecondWords, SECOND_AUDITOR_KIND,
 };
+pub use second_rebuild::{SecondLanded, SecondOutcome, SecondProof, SecondProven};
+pub use second_sent::SecondSentAt;
 pub use second_tax::{ProvenSecondTax, SecondTaxShown};
 #[cfg(feature = "vectors")]
 pub use step1::Step1Drawn;

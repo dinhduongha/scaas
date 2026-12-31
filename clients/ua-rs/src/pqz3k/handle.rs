@@ -56,7 +56,9 @@ pub use propose_record::{
     RecordProposal, RecordRead, RecordShown, RotationRisk, PURPOSE_RECORD, RECORD_KEYS_ON_WORD,
 };
 pub use roll::{RollEntry, RollOver, RollShown};
-pub use second::{PqzSecondOpened, SecondKeys};
+pub use second::{
+    PqzSecondOpened, SecondAudited, SecondChecked, SecondCredit, SecondGroup, SecondKeys,
+};
 pub use shield::{GroupShield, SHIELD_KEY_ON_WORD};
 pub(crate) use sign::single_key_of;
 pub use tax::{LandingAuditor, LegKeys, TaxAudited, TaxChecked, TaxCredit};

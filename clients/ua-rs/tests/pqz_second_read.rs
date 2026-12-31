@@ -18,9 +18,10 @@ use scaas_ua::facade::pqz::{
     vectors_key_uses, PqzKey, SecondAt, SecondCopy, SecondForm, SecondKey, SecondTax, TaxedBlob,
 };
 use scaas_ua::facade::pqz_pack::{PKP, VP};
-use scaas_ua::facade::pqz_path::entry_ref;
+use scaas_ua::facade::pqz_path::{entry_ref, tail};
 use scaas_ua::pqz3k::{
-    AuditorKeys, LandingAuditor, LegKeys, PqzKeyHandle, Refused, Scope, SecondKeys, NOT_CHECKED,
+    AuditorKeys, Checked, Credit, LandingAuditor, LegKeys, PqzKeyHandle, Reads, Refused, Scope,
+    SecondCredit, SecondGroup, SecondKeys, NOT_CHECKED,
 };
 use scaas_ua::wallet::{Error, Wallet};
 use serde_json::Value;
@@ -120,7 +121,8 @@ impl Stored {
             second_auditor: word(&r["entrySecondAuditor"]),
             second_auditor_meta: word(&r["entrySecondAuditorMeta"]),
             pay_id: word(&r["entrySecondAuditorPayId"]),
-            list_word: word(&r["listWord"]),
+            list_word: Some(word(&r["listWord"])),
+            auditor_ua: None,
             code: &self.main,
             other: self.other.as_deref(),
             tax: self.record.as_ref().map(|record| SecondTax {
@@ -224,7 +226,7 @@ fn each_condition_is_refused_alone() {
         refused(
             "the list",
             SecondAt {
-                list_word: [7; 32],
+                list_word: Some([7; 32]),
                 ..at
             },
             &c,
@@ -232,7 +234,7 @@ fn each_condition_is_refused_alone() {
         );
         let moved = SecondAt {
             entry_ref: [7; 32],
-            list_word: [7; 32],
+            list_word: Some([7; 32]),
             ..at
         };
         refused("another reference", moved, &c, C_VERSION);
@@ -268,6 +270,23 @@ fn each_condition_is_refused_alone() {
                 &c,
                 C_VERSION,
             );
+        }
+        // a reader that starts from either blob finds the entry by it; no reader of a payment without C takes one
+        for code in [Some(&s.main), s.other.as_ref()].into_iter().flatten() {
+            let of = |code: &[u8], token| {
+                SecondAt::reference_of(code, at.chain_id, &at.chain_uid, token)
+            };
+            assert_eq!(of(code, &at.token), Ok(Some(at.entry_ref)));
+            assert_ne!(of(code, &[7; 20]), Ok(Some(at.entry_ref)));
+            assert_eq!(tail(&code[1..]).err(), Some(Error::Argument));
+            let mut unmarked = code.clone();
+            *unmarked.last_mut().unwrap() &= 0x7f;
+            assert_eq!(of(&unmarked, &at.token), Ok(None));
+            let mut no_stop = code.clone();
+            no_stop[0] = 1;
+            for bad in [&[][..], &no_stop, &[0, 0x81]] {
+                assert_eq!(of(bad, &at.token), Err(Error::Argument));
+            }
         }
         // the blobs: a byte short, a byte more, no STOP, the count without its mark, another count, another kind of origin
         let n = s.main.len();
@@ -380,6 +399,7 @@ fn each_condition_is_refused_alone() {
 const CHAIN: (u64, Word, [u8; 20]) = (31337, [0x71; 32], [0x72; 20]);
 const FROM: Word = [0xF0; 32];
 const C: Word = [0xC0; 32];
+const AUD: Word = [0xAD; 32];
 const COUNTER: u64 = 9;
 
 fn meta(legs: usize, aud: bool, split: bool) -> Word {
@@ -479,7 +499,8 @@ fn c_reads_every_leg_with_its_registry_key() {
             second_auditor: C,
             second_auditor_meta: meta(m, aud, split),
             pay_id: [0x99; 32],
-            list_word: entry,
+            list_word: Some(entry),
+            auditor_ua: aud.then_some(AUD),
             code: &code,
             other: other.as_deref(),
             tax: None,
@@ -511,7 +532,10 @@ fn c_reads_every_leg_with_its_registry_key() {
             assert!(!holds(&more), "another amount");
             let e = c.disclose_second_auditor(&at, &named, &registry, m);
             assert_eq!(e.err(), Some(Error::Argument), "no such leg");
-            let list = SecondAt { list_word: C, ..at };
+            let list = SecondAt {
+                list_word: None,
+                ..at
+            };
             let e = c.disclose_second_auditor(&list, &named, &registry, 0);
             assert_eq!(
                 e.err(),
@@ -520,7 +544,83 @@ fn c_reads_every_leg_with_its_registry_key() {
             );
         }
 
+        // the state's auditor: every leg's copy, whatever C's list says, and nothing of an entry without its copies
+        let (a, pk_a) = (w.pqz_key(1, 21).unwrap(), w.pqz_key(1, 21).unwrap().pk());
+        let auditor = SecondKey {
+            ua: AUD,
+            version: 104,
+            registered: &pk_a,
+        };
+        let unlisted = SecondAt {
+            list_word: None,
+            ..at
+        };
+        let got = a.audit_second_auditor_entry(&unlisted, &auditor);
+        if aud {
+            let all: Vec<_> = amounts[..m].iter().map(|a| Some(*a)).collect();
+            assert_eq!(got, Ok(all), "{m} {split}");
+        }
         let used = vectors_key_uses();
+        let argument = Some(Error::Argument);
+        if !aud {
+            assert_eq!(got.err(), argument, "no copy for the state's auditor");
+        }
+        for (what, k, at, of) in [
+            (
+                "no auditor named",
+                &a,
+                SecondAt {
+                    auditor_ua: None,
+                    ..at
+                },
+                auditor,
+            ),
+            (
+                "another auditor's",
+                &a,
+                SecondAt {
+                    auditor_ua: Some(C),
+                    ..at
+                },
+                auditor,
+            ),
+            (
+                "another version",
+                &a,
+                at,
+                SecondKey {
+                    version: 105,
+                    ..auditor
+                },
+            ),
+            ("another key", &c, at, auditor),
+            (
+                "an opening token",
+                &a,
+                SecondAt {
+                    slot0: slot0(true),
+                    ..at
+                },
+                auditor,
+            ),
+            (
+                "another reference",
+                &a,
+                SecondAt { entry_ref: C, ..at },
+                auditor,
+            ),
+        ] {
+            assert_eq!(
+                k.audit_second_auditor_entry(&at, &of).err(),
+                argument,
+                "{what}"
+            );
+        }
+        let n = at.named().unwrap();
+        let shown = (n.second_auditor, n.state_copy, n.pay_id, n.landed_block);
+        assert_eq!(shown, (C, aud, [0x99; 32], 77));
+        assert_eq!(vectors_key_uses(), used, "the key unused");
+
         let refused = |what: &str, k: &PqzKey, at: SecondAt, c: SecondKey, e: Error| {
             assert_eq!(k.read_second_auditor(&at, &c).err(), Some(e), "{what}");
         };
@@ -555,7 +655,10 @@ fn c_reads_every_leg_with_its_registry_key() {
         refused(
             "the list",
             &c,
-            SecondAt { list_word: C, ..at },
+            SecondAt {
+                list_word: Some(C),
+                ..at
+            },
             named,
             Error::Argument,
         );
@@ -643,6 +746,7 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
     let p = format!("{root}/../../smartcontracts/vectors/pqz/{dir}opening_aud2.json");
     let file: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
     let (mut read, mut unreadable) = (0, 0);
+    let (mut accepted, mut skipped) = (0, 0);
     let hexes = |v: &Value| -> Vec<Vec<u8>> { v.as_array().unwrap().iter().map(hex).collect() };
     for r in file["reads"].as_array().unwrap() {
         let of = r["of"].as_str().unwrap();
@@ -753,8 +857,15 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
         let fee = b["amounts"].as_array().is_some_and(|a| a.len() == 3);
         let other = fee.then(|| {
             let a = usize::from(aud);
-            let body = PKP + VP * (1 + a) + 32 + (OPENING + 8) * (1 + a);
-            [&vec![0; 1 + body][..], &origin, &[0x80 | (1 + a) as u8]].concat()
+            let body = PKP + VP * (1 + a) + 32 + OPENING * (1 + a) + 8;
+            let kv = who[c - 1].version.to_be_bytes();
+            [
+                &vec![0; 1 + body][..],
+                &kv[..8 * a],
+                &origin,
+                &[0x80 | (1 + a) as u8],
+            ]
+            .concat()
         });
         let record = TaxedBlob {
             part: 1,
@@ -787,7 +898,8 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
             second_auditor: who[c].ua,
             second_auditor_meta: m,
             pay_id: [0; 32],
-            list_word: entry,
+            list_word: Some(entry),
+            auditor_ua: (aud && one.is_some()).then(|| who[c - 1].ua),
             code: &main,
             other: other.as_deref(),
             tax: one.is_none().then_some(SecondTax {
@@ -795,18 +907,19 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
                 split: false,
             }),
         };
-        let handle = |version| {
+        let handle_of = |i: usize, version| {
             let scope = Scope {
                 account: 0,
                 index: 0,
-                ua: who[c].ua,
+                ua: who[i].ua,
                 kind: 0x0130,
                 chain_uid: UID,
                 token: None,
                 version,
             };
-            PqzKeyHandle::vectors_from_secrets(&who[c].seed, &who[c].kem_seed, &scope).unwrap()
+            PqzKeyHandle::vectors_from_secrets(&who[i].seed, &who[i].kem_seed, &scope).unwrap()
         };
+        let handle = |version| handle_of(c, version);
         let h = handle(who[c].version);
         let auditor = aud.then(|| LandingAuditor {
             version: who[c - 1].version,
@@ -817,9 +930,11 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
             },
         });
         let keys = SecondKeys {
-            payee: who[0].keys(),
+            payee: Some(who[0].keys()),
             tax_account: one.is_none().then(|| who[1].keys()),
             auditor,
+            second_auditor: Some(who[c].keys()),
+            ..SecondKeys::default()
         };
         let digits = |s: &str| {
             (0..16)
@@ -850,6 +965,144 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
                 read += 1;
             }
         }
+        // the holders of the row's credits, each from its own slot, and the state's auditor: decided as the core decides
+        let blob = [0xB1; 20];
+        let slot = |u: usize, v: usize| -> Word {
+            let mut w = [0; 32];
+            w[..20].copy_from_slice(&blob);
+            w[20..22].copy_from_slice(&(u as u16).to_be_bytes());
+            w[22..24].copy_from_slice(&(v as u16).to_be_bytes());
+            w[31] = 9;
+            w
+        };
+        let reads = Reads {
+            block: 9,
+            finalized: true,
+            strict_majority: true,
+        };
+        let credit = |j: usize| SecondCredit {
+            index: 4,
+            slot: slot(16, [16 + PKP, 48 + PKP + (2 + usize::from(aud)) * VP][j]),
+            // C's list is no input of theirs
+            at: SecondAt {
+                list_word: None,
+                ..at
+            },
+            blobs: [blob, [0xB2; 20]],
+            reads,
+        };
+        for j in 0..legs {
+            let (h, mut q) = (handle_of(j, who[j].version), credit(j));
+            let got = h.check_second_auditor_credit(&q, &keys).expect(&what);
+            let want = r[["payee", "tax_account"][j]].as_str().unwrap();
+            assert_eq!(usize::from(got.leg), j, "{what}");
+            let n = got.named;
+            assert_eq!(
+                (n.second_auditor, n.state_copy, n.pay_id),
+                (who[c].ua, aud, pay_id),
+                "{what}"
+            );
+            match (&got.outcome, want.strip_prefix("accepted:")) {
+                (Checked::Accepted(a, amount), Some(d)) => {
+                    assert_eq!((*amount, a.index()), (digits(d), 4), "{what}");
+                    let sealed = one
+                        .is_none()
+                        .then(|| (word(&b["payId_salt"]), word(&b["payNo"])));
+                    let reference = got.reference.as_ref().map(|x| (x.salt, x.pay_no));
+                    assert_eq!(reference, sealed, "{what}");
+                    if j == 0 {
+                        assert_eq!(
+                            got.second_reads,
+                            r["payee_second_reads"].as_bool(),
+                            "{what}"
+                        );
+                    }
+                    accepted += 1;
+                }
+                (Checked::Skip(s), None) => {
+                    assert_eq!((want, s.index(), s.reads()), ("skip", 4, reads), "{what}");
+                    let none = (got.second_reads, got.other, got.reference.is_some());
+                    assert_eq!(none, (None, None, false), "{what}");
+                    skipped += 1;
+                }
+                x => panic!("{what}: {x:?} for {want}"),
+            }
+            // no outcome, so no mark, for whatever is not this entry's credit
+            let input = |q: &SecondCredit, keys: &SecondKeys, what: &str| {
+                let e = h.check_second_auditor_credit(q, keys).err();
+                assert!(matches!(e, Some(Refused::Input(_))), "{what}: {e:?}");
+            };
+            let mut other = q;
+            other.blobs = [[0xB3; 20], [0xB2; 20]];
+            input(&other, &keys, "a blob the reference's entry does not name");
+            other = q;
+            other.slot[23] ^= 1;
+            input(&other, &keys, "another place");
+            other = q;
+            other.slot[..20].fill(0);
+            other.blobs = [[0; 20]; 2];
+            input(&other, &keys, "no blob");
+            let second_auditor = None;
+            input(
+                &q,
+                &SecondKeys {
+                    second_auditor,
+                    ..keys
+                },
+                "C without its keys",
+            );
+            let late = handle_of(j, who[j].version + 1);
+            let e = late.check_second_auditor_credit(&q, &keys).err();
+            assert_eq!(e, Some(Refused::NotThisHandle), "{what}");
+            q.at.entry_ref = C;
+            let e = h.check_second_auditor_credit(&q, &keys).err();
+            assert_eq!(e, Some(Refused::Wallet(Error::Argument)), "{what}");
+            // the readers of an entry without C take none of its bytes
+            let built = h.check(&Credit {
+                token: TOKEN,
+                index: 4,
+                slot: q.slot,
+                code: &main,
+                auditor: auditor.map(|a| a.keys),
+                reads,
+            });
+            assert!(matches!(built, Err(Refused::Input(_))), "{what}: {built:?}");
+        }
+        let group = SecondGroup::Payment;
+        if aud {
+            let h = handle_of(c - 1, who[c - 1].version);
+            let got = h.audit_second_auditor_entry(&credit(0).at, &keys, group);
+            let want: Vec<&str> = r["auditor"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_str().unwrap())
+                .collect();
+            match got.expect(&what) {
+                None => assert_eq!(want, ["unreadable"], "{what}"),
+                Some(a) => {
+                    for ((d, ok), w) in a.legs.iter().zip(&want) {
+                        match w.strip_prefix("read:") {
+                            Some(x) => assert_eq!((*d, *ok), (Some(digits(x)), true), "{what}"),
+                            None => {
+                                assert_eq!((*w, *ok), ("recipient-unreadable", false), "{what}")
+                            }
+                        }
+                    }
+                    assert_eq!(a.legs.len(), legs, "{what}");
+                    assert_eq!(
+                        a.second_reads,
+                        r["auditor_second_reads"].as_bool(),
+                        "{what}"
+                    );
+                    assert_eq!(a.reference.is_some(), one.is_none(), "{what}");
+                }
+            }
+        }
+        // C itself, and any key of an entry without the state's auditor's copies, is not that auditor
+        let e = h.audit_second_auditor_entry(&credit(0).at, &keys, group);
+        assert_eq!(e.err(), Some(Refused::NotThisHandle), "{what}");
+
         // no verdict: what the entry is not, or keys that are not the entry's
         let refused = |what: &str, h: &PqzKeyHandle, at: SecondAt, keys: SecondKeys, e: Refused| {
             assert_eq!(h.read_second_auditor(&at, &keys).err(), Some(e), "{what}");
@@ -885,7 +1138,10 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
         refused(
             "the list",
             &h,
-            SecondAt { list_word: C, ..at },
+            SecondAt {
+                list_word: Some(C),
+                ..at
+            },
             keys,
             argument,
         );
@@ -897,10 +1153,10 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
                 ..at
             },
             keys,
-            argument,
+            Refused::NoOpening,
         );
         if let Some(a) = auditor {
-            let none = Refused::Input("an audited entry without the auditor's keys");
+            let none = Refused::Input("a reader of the entry without its keys");
             refused(
                 "no auditor",
                 &h,
@@ -921,10 +1177,10 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
             );
         }
         // a wrong public key of another reader is that reader's to answer for: no amount
-        let payee = LegKeys {
+        let payee = Some(LegKeys {
             pk: &who[c].pk,
-            ..keys.payee
-        };
+            ..who[0].keys()
+        });
         assert_eq!(
             h.read_second_auditor(&at, &SecondKeys { payee, ..keys }),
             Ok(None),
@@ -932,5 +1188,6 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
         );
     }
     assert_eq!(read + unreadable, 29);
+    assert!(accepted >= 20 && skipped >= 10, "{accepted} {skipped}");
     assert!(read >= 4 && unreadable >= 20, "{read} {unreadable}");
 }

@@ -177,14 +177,18 @@ fn typed_ops_json_rows() {
 /// `relayer` and `feeRecipient` are not 0.
 #[test]
 fn typed_ops_second_auditor_rows() {
-    second_auditor_rows("typed/typed_ops_second_auditor.json", "zether");
-    // a PQZ payment signs C's named arguments whole
-    second_auditor_rows("typed/typed_ops_second_auditor_pqz.json", "pqz");
+    second_auditor_rows("typed/typed_ops_second_auditor.json", "zether", 2);
+    // a PQZ payment signs C's named arguments whole; + the payer's authorization of each, which no relayer changes
+    second_auditor_rows("typed/typed_ops_second_auditor_pqz.json", "pqz", 4);
 }
 
-fn second_auditor_rows(path: &str, kind: &str) {
-    assert_eq!(typed_rows(path), (2, 2));
-    for (name, op) in load(path)["ops"].as_object().unwrap() {
+fn second_auditor_rows(path: &str, kind: &str, rows: usize) {
+    assert_eq!(typed_rows(path), (rows, rows));
+    let file = load(path);
+    let relayed = file["ops"].as_object().unwrap().iter();
+    let relayed: Vec<_> = relayed.filter(|(n, _)| n.starts_with("UA")).collect();
+    assert_eq!(relayed.len(), 2);
+    for (name, op) in relayed {
         let d = &op["domains"][kind];
         let (dom, sent) = (&d["domain"], &d["unbound"]["message"]);
         for k in ["relayer", "feeRecipient"] {

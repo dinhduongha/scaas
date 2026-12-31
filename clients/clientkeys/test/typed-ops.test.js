@@ -37,7 +37,12 @@ assert.deepEqual([V2.key, V2.context], [V.key, V.context]);
 assert.deepEqual(Object.keys(V2.ops), ["UAZetherTransferSecondAuditor", "UAZetherPayWithTaxSecondAuditor"]);
 const V3 = vectors("typed_ops_second_auditor_pqz.json");
 assert.deepEqual([V3.key, V3.context], [V.key, V.context]);
-assert.deepEqual(Object.keys(V3.ops), ["UAPqzTransferSecondAuditor", "UAPqzPayWithTaxSecondAuditor"]);
+assert.deepEqual(Object.keys(V3.ops), [
+  "UAPqzTransferSecondAuditor",
+  "UAPqzPayWithTaxSecondAuditor",
+  "PqzSecondAuditorAuth",
+  "PqzTaxSecondAuditorAuth",
+]);
 V.ops = { ...V.ops, ...V2.ops, ...V3.ops };
 const builders = { ...evm.OP_BUILDERS, ...evm, ...zether };
 const sel = (sig) => hex(keccak_256(utf8ToBytes(sig)).subarray(0, 4));
@@ -124,6 +129,9 @@ const PLAN = {
   // and `cast keccak` of PqzSecondAuditorLib's and PqzSecondAuditorTaxLib's
   UAPqzPayWithTaxSecondAuditor: "0x08160b7fa6cb6786253dea365d229d8a9c44734085baf9cef4b1f84ea13e9681",
   UAPqzTransferSecondAuditor: "0x6022ef54b0ff57032d95aad1e7fc7b2414916de20e1af1e16c44f03b0d4186dc",
+  // SAU-0031: the payer's authorizations; `cast keccak` of AUTH_TYPEHASH's strings in the same two libraries
+  PqzSecondAuditorAuth: "0x426e778cbb7dde1063cc08a2172a5e3ee65dc449079e2e46bb880f06ef985ada",
+  PqzTaxSecondAuditorAuth: "0x16c428b0028bec99a913e787e6f518a509e09d570776a373775993f606066b81",
   // pay-meta-tax T41: `UARelayFee` with batch, nonce (T38, RelayFeeRouter.t.sol's pin); `UAPayWithTax` (paytax.json, forge-written)
   UAPayWithTax: "0x4a5f25751af8f3abdc633328e8e9871ea0ebeb4084608bb83ae8140803a21857",
 };
@@ -356,7 +364,8 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // ABS-0003 to ABS-0006: + the router's seven ops of the auditor list and the raw `AuditorListConsent`: 141, 122
   // SAU-0030: + the second auditor's `UAZetherTransferSecondAuditor`, `UAZetherPayWithTaxSecondAuditor`: 143, 124
   // SAU-0030: + PQZ's `UAPqzTransferSecondAuditor`, `UAPqzPayWithTaxSecondAuditor`: 145, 126
-  assert.equal(Object.keys(TYPED_OPS).length, 145);
+  // SAU-0031: + the payer's two authorizations, no envelope: 147, 126
+  assert.equal(Object.keys(TYPED_OPS).length, 147);
   assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 126);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
@@ -411,7 +420,15 @@ test("calldata decodes to the message: selector of the full signature, every par
     for (const [kind, d] of domains(r)) {
       if (!d.abi) {
         assert.ok(
-          ["PqzAuth", "PqzTaxAuth", "AuditorConsent", "AuditorListConsent", "ZetherPoolPayWithTaxCtx"].includes(name),
+          [
+            "PqzAuth",
+            "PqzTaxAuth",
+            "PqzSecondAuditorAuth",
+            "PqzTaxSecondAuditorAuth",
+            "AuditorConsent",
+            "AuditorListConsent",
+            "ZetherPoolPayWithTaxCtx",
+          ].includes(name),
           name,
         );
         assert.equal(d.calldata, undefined);
@@ -1256,9 +1273,10 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   assert.equal(V.ops.UAZetherPayWithTax.message.mode, 0);
   // pqz-tax C10 (PTX-0030): the taxed payment's relayed form too
   assert.equal(V.ops.UAPqzPayWithTax.message.mode, 0);
-  // SAU-0030: the second auditor's four too (mode 0)
+  // SAU-0030: the second auditor's four too (mode 0); the payer's two authorizations have no envelope
+  const second = Object.entries({ ...V2.ops, ...V3.ops }).filter(([name]) => TYPED_OPS[name].envelope);
   assert.deepEqual(
-    Object.values({ ...V2.ops, ...V3.ops }).map((x) => x.message.mode),
+    second.map(([, x]) => x.message.mode),
     [0, 0, 0, 0],
   );
   assert.equal(

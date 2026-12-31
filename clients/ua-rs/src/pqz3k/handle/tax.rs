@@ -100,21 +100,30 @@ pub(super) fn keys_of(pk: &[u8], kem_pk: &[u8]) -> Result<Pk, Refused> {
 /// The auditor and its copies, in leg order.
 pub(super) type Auditor<'a> = (Reader<'a>, Vec<[u8; 128]>);
 
-/// A group as stored, unpacked: the legs' `(UA, version, PQZ key, KEM key, v, opening)`, the auditor's part, and of the payment group of
-/// a payment with a second auditor that reader's.
+/// The second auditor in a group of its payment (SAU-0024).
+pub(super) enum StoredSecond<'a> {
+    /// The payment has none.
+    No,
+    /// The payment group: its part, one copy of the payee's leg.
+    Reads(Auditor<'a>),
+    /// The fee group: it reads nothing there.
+    Named,
+}
+
+/// A group as stored, unpacked: the legs' `(UA, version, PQZ key, KEM key, v, opening)`, the auditor's part, and the second auditor's.
 pub(super) struct Stored<'a> {
     pub(super) u: Pk,
     pub(super) legs: Vec<Reader<'a>>,
     pub(super) auditor: Option<Auditor<'a>>,
-    pub(super) second: Option<Auditor<'a>>,
+    pub(super) second: StoredSecond<'a>,
 }
 pub(super) struct Reader<'a> {
-    ua: [u8; 32],
-    version: u64,
-    pk: Pk,
-    kem_pk: &'a [u8],
-    v: Box<[u8; 128]>,
-    opening: &'a [u8],
+    pub(super) ua: [u8; 32],
+    pub(super) version: u64,
+    pub(super) pk: Pk,
+    pub(super) kem_pk: &'a [u8],
+    pub(super) v: Box<[u8; 128]>,
+    pub(super) opening: &'a [u8],
 }
 impl Reader<'_> {
     fn party(&self) -> Party<'_> {
@@ -173,7 +182,11 @@ impl Stored<'_> {
             u: &self.u,
             legs: &legs,
             auditor: self.auditor.as_ref().map(copies),
-            second: self.second.as_ref().map(|c| GroupSecond::Reads(copies(c))),
+            second: match &self.second {
+                StoredSecond::No => None,
+                StoredSecond::Reads(c) => Some(GroupSecond::Reads(copies(c))),
+                StoredSecond::Named => Some(GroupSecond::Named),
+            },
         })
     }
 }
@@ -242,7 +255,7 @@ fn payment_group<'a>(
         u: lanes::<PK_BYTES>(b.pu_pay, "P(u)")?,
         legs,
         auditor: auditor_part(r, auditor, &b.pv_a, b.tail.kv.get(2), b.openings.get(2))?,
-        second: None,
+        second: StoredSecond::No,
     })
 }
 
@@ -261,7 +274,7 @@ fn fee_group<'a>(
         u: lanes::<PK_BYTES>(b.pu_fee, "P(u)")?,
         legs: vec![leg],
         auditor: auditor_part(r, auditor, &[b.pv_a], b.kv.get(1), b.openings.get(1))?,
-        second: None,
+        second: StoredSecond::No,
     })
 }
 

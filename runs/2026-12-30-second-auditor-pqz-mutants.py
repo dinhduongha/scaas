@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The second auditor plan's PQZ contract mutants (docs/superpowers/plans/2026-12-27-second-auditor.md, P8 to P12): one list per
+"""The second auditor plan's PQZ contract mutants (docs/superpowers/plans/2026-12-27-second-auditor.md, P8 to P13): one list per
 part of a task, chosen by SAP_TASK=<id>, each defined in runs/mutants/second-auditor-pqz/<file>.py (run in this module's
 namespace, in ORDER); record runs/2026-12-30-second-auditor-pqz-<id>-mutants.txt (full output in the git-ignored .log beside
 it). runs/mutants_lib.py on scripts/mutant_guard.py (baseline first, every file restored byte for byte, a target differing from
@@ -23,7 +23,7 @@ def forge(path, name):
 
 
 TASKS = {}
-ORDER = ["P8", "P9", "P10", "P12"]
+ORDER = ["P8", "P9", "P10", "P12", "P13"]
 DEFS = Path(__file__).parent / "mutants" / "second-auditor-pqz"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

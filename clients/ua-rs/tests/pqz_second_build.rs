@@ -4,22 +4,33 @@
 //! contract's names, every refusal comes before the key is used, and the signature is over what the wallet showed. UNAUDITED.
 #![cfg(feature = "vectors")]
 mod pqz_chain;
+#[path = "support/pqz_second.rs"]
+mod stored;
 use pqz_chain::{hx, merge, Chain, CHAIN_ID, REG, TOKEN, UID};
 use pqz_ffi::pqzl;
 use pqz_ffi::stmt::aud2::{
     parse_aud2, OP_TRANSFER_AUD2, OP_TRANSFER_TAX_AUD2, PQZL_AUD2_ID, PQZL_AUD2_SPLIT_ID,
 };
 use pqz_ffi::stmt::tax::TAX_BLOCK_BYTES;
-use pqz_ffi::stmt::{self as st, Word, H_ENVELOPE, H_MEMO_HASH, H_SALT, H_TO, PQZL_ID};
+use pqz_ffi::stmt::{
+    self as st, Word, H_ENVELOPE, H_MEMO_HASH, H_SALT, H_TO, PQZL_ID, PQZL_SPLIT_ID,
+};
 use scaas_ua::facade::pqz::{
     bind_mode, vectors_key_uses, vectors_prover_calls, AcceptTokenKeyExposure, AuditorRead,
-    BuildRead, HiddenFee, KeyCache, KeyRecord, Mode, PartyRead, PayReference, PqzKey, ProvenSecond,
-    ProvenSecondTax, SealTo, SecondTransfer, Served, TaxError, TaxPayment, TermsRead,
-    TokenKeyClass, Verification,
+    BuildRead, HiddenFee, KeyAt, KeyCache, KeyRecord, LandedFee, LandedTerms, Mode, PartyRead,
+    PayReference, PendingAt, PqzKey, Predecessor, ProvenSecond, ProvenSecondTax, ReferenceKeys,
+    SealTo, SecondAt, SecondKey, SecondLanded, SecondOutcome, SecondProof, SecondProven,
+    SecondSentAt, SecondTransfer, Served, TaxError, TaxPayment, TermsRead, TokenKeyClass,
+    Verification,
 };
+use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::{vectors_seals, vectors_unlock, TestOnly};
 use scaas_ua::pay::PayMeta;
-use scaas_ua::pqz3k::{opening_memo_hash, Debit, DebitTerms, PqzKeyHandle, Refused, Scope};
+use scaas_ua::pqz3k::{
+    opening_memo_hash, AuditorKeys, Checked, Debit, DebitTerms, LandingAuditor, LegKeys, Own,
+    PqzKeyHandle, Reads, Refused, Scope, SecondCredit, SecondGroup, SecondKeys, WindowEntry,
+    NOT_CHECKED,
+};
 use scaas_ua::tax::{StatedTax, TaxClass, TaxRefusal, TaxWords};
 use scaas_ua::wallet::{sign_scaas, Error, Expect, UaKey, Wallet};
 use scaas_ua::{derive_ua, keccak256, pqz_pool_sink};
@@ -794,5 +805,785 @@ fn a_taxed_payment_is_signed_under_the_tax_purpose() {
         }
         let not_shown = Some(TaxError::Sender(Refused::NotShown));
         assert_eq!(p.sign(&s, &b.key).err(), not_shown, "{i}");
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ the entry it leaves
+
+/// The version of a party's keys, one byte that makes its PQZ key and its opening KEM key too ([`party`]).
+fn version(ua: &Word) -> u64 {
+    let byte = |j: usize| 0x40 + j as u64;
+    match ua {
+        &AUD => 0x7C,
+        &C => 0x7D,
+        &TAX => 0x7A,
+        &FEE => 0x7B,
+        ua => byte((0..8).position(|j| payee(j) == *ua).unwrap()),
+    }
+}
+/// `OFFCHAIN`, the token's own key and the opening.
+fn slot0(opening: bool) -> Word {
+    let mut w = [0; 32];
+    (w[9], w[7], w[6]) = (1, 1, opening.into());
+    w
+}
+/// The party `ua`'s handle of the opening token.
+fn holder(ua: Word) -> PqzKeyHandle {
+    holder_of(ua, 0x0130)
+}
+fn holder_of(ua: Word, kind: u16) -> PqzKeyHandle {
+    let b = version(&ua) as u8;
+    let scope = Scope {
+        account: 0,
+        index: 0,
+        ua,
+        kind,
+        chain_uid: UID,
+        token: Some(TOKEN),
+        version: b.into(),
+    };
+    PqzKeyHandle::vectors_from_secrets(&[b; 32], &[b; 96], &scope).unwrap()
+}
+fn leg_keys(ua: &Word) -> (Vec<u8>, Vec<u8>) {
+    let b = version(ua) as u8;
+    (pk(b), pqz_ffi::opening::open_kem_pk(&[b; 96]).to_vec())
+}
+
+/// A payment on an opening token, stored as the contract stores it: whoever holds a credit of it accepts its own from its own slot and
+/// spends it, the state's auditor reads each group, C the payment and the tax.
+#[test]
+fn every_reader_takes_what_the_builder_left() {
+    let b = payer(1);
+    let h = b.handle();
+    let uas = [payee(0), TAX, FEE, AUD, C];
+    let held: Vec<_> = uas.iter().map(leg_keys).collect();
+    let key = |i: usize| {
+        Some(LegKeys {
+            pk: &held[i].0,
+            kem_pk: &held[i].1,
+        })
+    };
+    let keys = SecondKeys {
+        payee: key(0),
+        tax_account: key(1),
+        fee_payee: key(2),
+        auditor: Some(LandingAuditor {
+            version: version(&AUD),
+            keys: AuditorKeys {
+                ua: AUD,
+                pk: &held[3].0,
+                kem_pk: &held[3].1,
+            },
+        }),
+        second_auditor: key(4),
+    };
+    let reads = Reads {
+        block: 80,
+        finalized: true,
+        strict_majority: true,
+    };
+    for i in 0..6 {
+        let (taxed, fee, aud) = (i < 4, i < 2, i % 2 == 0);
+        let what = format!("taxed {taxed}, fee leg {fee}, the token's auditor {aud}");
+        let mut r = tax_read(OPEN);
+        if !aud {
+            r.auditor = Some(AuditorRead::Off);
+        }
+        let landed = |op, stmt: &[u8], legs: &[Word], own_tag, openings: &[Vec<u8>], sealed| {
+            let parts = stored::Parts {
+                chain_id: CHAIN_ID,
+                slot0: slot0(true),
+                slot2: PQZL_SPLIT_ID,
+                legs,
+                auditor: aud.then_some(AUD),
+                second_auditor: C,
+                version: &version,
+                own_tag,
+                openings,
+                sealed_ref: sealed,
+            };
+            stored::Landed::of(op, stmt, &parts)
+        };
+        let memo;
+        let (l, amounts) = if taxed {
+            let mut q = tax_pay(fee);
+            q.reference = sealed_reference();
+            let p = open_tax(&h, &r, &q, &C).unwrap();
+            let legs = &uas[..if fee { 3 } else { 2 }];
+            memo = p.memo()[16..].to_vec();
+            let (tag, sealed) = (p.own_tag(), p.sealed_ref());
+            let l = landed(
+                OP_TRANSFER_TAX_AUD2,
+                p.stmt(),
+                legs,
+                tag,
+                p.openings(),
+                sealed,
+            );
+            (l, vec![1000, 100, 13])
+        } else {
+            let p = open(&h, 5000, &r, &pay(&legs(1)), Mode::Hash).unwrap();
+            memo = p.memo()[16..].to_vec();
+            let (tag, o) = (p.own_tag(), p.openings());
+            let l = landed(OP_TRANSFER_AUD2, p.stmt(), &uas[..1], tag, o, None);
+            (l, vec![100])
+        };
+        let at = l.at();
+        let of_legs = if fee {
+            3
+        } else if taxed {
+            2
+        } else {
+            1
+        };
+        for j in 0..of_legs {
+            let v = [16 + PKP, 48 + PKP + (2 + usize::from(aud)) * VP, PKP][j];
+            let u = if j == 2 { 0 } else { 16 };
+            let blobs = [[0xB1; 20], [0xB2; 20]];
+            let mut slot = [0; 32];
+            slot[..20].copy_from_slice(&blobs[j / 2]);
+            slot[20..22].copy_from_slice(&(u as u16).to_be_bytes());
+            slot[22..24].copy_from_slice(&(v as u16).to_be_bytes());
+            slot[31] = 77;
+            let c = SecondCredit {
+                index: 3,
+                slot,
+                at: SecondAt {
+                    list_word: None,
+                    ..at
+                },
+                blobs,
+                reads,
+            };
+            let own = holder(uas[j]);
+            let got = own.check_second_auditor_credit(&c, &keys).expect(&what);
+            let Checked::Accepted(a, n) = &got.outcome else {
+                panic!("{what}: leg {j} is skipped");
+            };
+            assert_eq!((*n, usize::from(got.leg)), (amounts[j], j), "{what}");
+            assert_eq!(got.second_reads, (j < 2).then_some(true), "{what}");
+            let other = [amounts.get(1), amounts.first(), None][j].copied();
+            assert_eq!(got.other, other, "{what}");
+            assert_eq!(got.reference.is_some(), taxed && j < 2, "{what}");
+            assert_eq!(got.named.second_auditor, C, "{what}");
+            // the acceptance is of these bytes, and the credit is spent as any other
+            let code = if j == 2 {
+                l.other.as_deref()
+            } else {
+                Some(&l.main[..])
+            };
+            let window = [WindowEntry {
+                token: TOKEN,
+                index: 3,
+                slot,
+                code,
+                accepted: Some(a),
+            }];
+            let d = Debit {
+                token: TOKEN,
+                last_debit: 0,
+                own: None,
+                window: &window,
+                shield_in: 1,
+            };
+            assert_eq!(
+                own.open_debit(&d).unwrap().balance,
+                amounts[j] + 1,
+                "{what}"
+            );
+            // a group's audited credit needs final reads of a strict majority: else no outcome (MOK-0006)
+            let group = holder_of(uas[j], MSIG);
+            let mut loose = c;
+            loose.reads.strict_majority = false;
+            let got = group.check_second_auditor_credit(&loose, &keys);
+            match aud {
+                true => assert_eq!(got, Err(Refused::Input(NOT_CHECKED)), "{what}"),
+                false => assert!(got.is_ok(), "{what}"),
+            }
+            let got = group.check_second_auditor_credit(&c, &keys).unwrap();
+            assert!(matches!(got.outcome, Checked::Accepted(_, n) if n == amounts[j]));
+            // the same credit in the other blob's slot, or without the blob its leg stands in
+            let mut moved = c;
+            moved.slot[..20].copy_from_slice(&blobs[1 - j / 2]);
+            assert!(
+                own.check_second_auditor_credit(&moved, &keys).is_err(),
+                "{what}"
+            );
+        }
+        let a = holder(AUD);
+        for (group, of) in [
+            (SecondGroup::Payment, 0..of_legs.min(2)),
+            (SecondGroup::Fee, 2..3),
+        ] {
+            let got = a.audit_second_auditor_entry(&at, &keys, group);
+            if !aud {
+                assert_eq!(got.err(), Some(Refused::NotThisHandle), "{what}");
+            } else if of.start < of_legs {
+                let got = got.unwrap().expect(&what);
+                let want: Vec<_> = of.map(|j| (Some(amounts[j]), true)).collect();
+                assert_eq!(got.legs, want, "{what}");
+                let payment = group == SecondGroup::Payment;
+                assert_eq!(got.second_reads, payment.then_some(true), "{what}");
+                assert_eq!(got.reference.is_some(), payment && taxed, "{what}");
+            } else {
+                assert!(
+                    matches!(got, Err(Refused::Input(_))),
+                    "{what}: no such group"
+                );
+            }
+        }
+        let got = holder(C)
+            .read_second_auditor(&at, &keys)
+            .unwrap()
+            .expect(&what);
+        // a group named as C reads through its operator's wallet, the same (MOK-0004)
+        let group = holder_of(C, MSIG).read_second_auditor(&at, &keys).unwrap();
+        assert_eq!(group.expect(&what).read, got.read, "{what}");
+        assert_eq!(got.read.legs, [(payee(0), Some(amounts[0]))], "{what}");
+        assert_eq!(got.tax, amounts.get(1).copied(), "{what}");
+        assert_eq!(got.read.payer, Some((b.ua, 0)), "{what}");
+
+        // the payer: the past debit opened again, and the next one from what it left
+        let amounts = amounts[..of_legs].to_vec();
+        let left = 5000 - 5 - amounts.iter().sum::<u64>();
+        let sent = SecondSentAt {
+            at,
+            sealed_memo: Some(&memo),
+            reference: ReferenceKeys::Group {
+                pk_payee: &held[0].0,
+                pk_tax: &held[1].0,
+            },
+        };
+        let got = h.read_sent_second_auditor(&sent).unwrap();
+        assert_eq!((got.balance, got.amounts), (left, Some(amounts)), "{what}");
+        assert_eq!(got.reference.is_some(), taxed, "{what}");
+        let another = holder(payee(0)).read_sent_second_auditor(&sent).err();
+        assert_eq!(another, Some(Refused::Wallet(Error::Argument)), "{what}");
+        let own = at.own_part().unwrap();
+        let next = Debit {
+            token: TOKEN,
+            last_debit: 1,
+            own: Some(own),
+            window: &[],
+            shield_in: 9,
+        };
+        assert_eq!(h.open_debit(&next).unwrap().balance, left + 9, "{what}");
+        let other = Own {
+            own_tag: [1; 32],
+            ..own
+        };
+        let next = Debit {
+            own: Some(other),
+            ..next
+        };
+        assert_eq!(h.open_debit(&next).err(), Some(Refused::OwnTag), "{what}");
+    }
+}
+
+/// The payer's own past payments of a token without the opening, a transfer to several and a taxed one, by its registry key.
+#[test]
+fn the_payer_opens_its_past_payments_again() {
+    let b = payer(5000);
+    let r = tax_read(TokenKeyClass::Registry);
+    let l = legs(4);
+    let p = b.build(&r, &pay(&l)).unwrap();
+    let q = b.build_tax(&r, &tax_pay(true), &C).unwrap();
+    let four: Vec<Word> = l.iter().map(|x| x.0).collect();
+    for (op, stmt, own_tag, memo, legs, amounts) in [
+        (
+            OP_TRANSFER_AUD2,
+            p.stmt(),
+            p.own_tag(),
+            p.memo(),
+            four,
+            vec![100, 101, 102, 103],
+        ),
+        (
+            OP_TRANSFER_TAX_AUD2,
+            q.stmt(),
+            q.own_tag(),
+            q.memo(),
+            vec![payee(0), TAX, FEE],
+            vec![1000, 100, 13],
+        ),
+    ] {
+        let parts = stored::Parts {
+            chain_id: CHAIN_ID,
+            slot0: [0; 32],
+            slot2: PQZL_ID,
+            legs: &legs,
+            auditor: Some(AUD),
+            second_auditor: C,
+            version: &version,
+            own_tag,
+            openings: &[],
+            sealed_ref: None,
+        };
+        let stored = stored::Landed::of(op, stmt, &parts);
+        let sent = SecondSentAt {
+            at: stored.at(),
+            sealed_memo: Some(&memo[16..]),
+            reference: ReferenceKeys::None,
+        };
+        let got = b.k.read_sent_second_auditor(&sent).unwrap();
+        let left = 5000 - 7 - amounts.iter().sum::<u64>();
+        assert_eq!((got.balance, got.amounts), (left, Some(amounts)));
+        let used = vectors_key_uses();
+        let another = b.w.pqz_key(0, 1).unwrap();
+        let argument = Some(Error::Argument);
+        assert_eq!(another.read_sent_second_auditor(&sent).err(), argument);
+        let mut opening = sent;
+        opening.at.slot0 = slot0(true);
+        assert_eq!(b.k.read_sent_second_auditor(&opening).err(), argument);
+        assert_eq!(vectors_key_uses(), used, "nothing decrypted");
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ the excepted class (SAU-0040)
+
+/// C's key of a token without the opening reads an entry only by the proof of the statement state gives: a transfer, then a taxed payment
+/// that starts from what the transfer left. Each word of the source changed alone, and no proof at all, is `ProofUnavailable`; each word of the
+/// state changed alone is no answer; C's key is not used for any of them.
+#[test]
+fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
+    let mut b = payer(1);
+    let exposed = AcceptTokenKeyExposure;
+    let w = &b.w;
+    let token_key = |i| {
+        w.pqz_token_key_without_opening(0, i, &UID, &TOKEN, 0, exposed)
+            .unwrap()
+    };
+    let (k, kc) = (token_key(0), token_key(1));
+    b.c = Chain::new();
+    b.c.register(b.ua, &k.pk());
+    let mut r = tax_read(PLAIN);
+    r.parties[9].key = Some(kc.pk());
+    let l = legs(2);
+    let mut keys: Vec<(Word, u64, Vec<u8>)> = [payee(0), payee(1), TAX, FEE, AUD]
+        .iter()
+        .map(|ua| (*ua, version(ua), leg_keys(ua).0))
+        .collect();
+    keys.push((b.ua, 0, k.pk()));
+    let keys: Vec<KeyAt> = (keys.iter())
+        .map(|(ua, version, pk)| KeyAt {
+            ua: *ua,
+            version: *version,
+            pk,
+        })
+        .collect();
+    let pk_c = kc.pk();
+    let c = SecondKey {
+        ua: C,
+        version: version(&C),
+        registered: &pk_c,
+    };
+    let landed = SecondLanded {
+        fee: LandedFee {
+            fee: 7,
+            verifier_fee: 0,
+        },
+        terms: LandedTerms {
+            words: r.terms.as_ref().unwrap().classes[0].words,
+            min_amt: 500,
+            fee_rate_lo: 10_000,
+            fee_floor: 0,
+        },
+    };
+    let mut before: Option<stored::Landed> = None;
+    for op in [OP_TRANSFER_AUD2, OP_TRANSFER_TAX_AUD2] {
+        b.c.shield(&b.ua, 5000);
+        let acct = b.c.acct(&b.ua).clone();
+        let (at, slot) = acct
+            .pending
+            .last_key_value()
+            .map(|(i, s)| (*i, *s))
+            .unwrap();
+        let debit = merge(b.debit(7), json!({"pqzVerifyMode": 1})).to_string();
+        let (s0, cache) = (slot0(false), &mut KeyCache::default());
+        let (stmt, proof, own_tag, of_legs, amounts) = if op == OP_TRANSFER_AUD2 {
+            let p = k.prove_transfer_second_auditor(
+                &s0,
+                &PQZL_ID,
+                debit.as_bytes(),
+                &r,
+                &pay(&l),
+                Mode::Hash,
+                cache,
+            );
+            let p = p.unwrap();
+            let legs = vec![payee(0), payee(1)];
+            (
+                p.stmt().to_vec(),
+                p.proof().to_vec(),
+                p.own_tag(),
+                legs,
+                vec![100, 101],
+            )
+        } else {
+            let p = k.prove_tax_payment_second_auditor(
+                &s0,
+                &PQZL_ID,
+                debit.as_bytes(),
+                &r,
+                &tax_pay(true),
+                &C,
+                Mode::Hash,
+                cache,
+            );
+            let p = p.unwrap();
+            let legs = vec![payee(0), TAX, FEE];
+            // C has no copy of the tax leg nor of the fee leg
+            (
+                p.stmt().to_vec(),
+                p.proof().to_vec(),
+                p.own_tag(),
+                legs,
+                vec![1000],
+            )
+        };
+        let parts = stored::Parts {
+            chain_id: CHAIN_ID,
+            slot0: s0,
+            slot2: PQZL_ID,
+            legs: &of_legs,
+            auditor: Some(AUD),
+            second_auditor: C,
+            version: &version,
+            own_tag,
+            openings: &[],
+            sealed_ref: None,
+        };
+        let entry = stored::Landed::of(op, &stmt, &parts);
+        // the debit as the chain records it
+        let t = parse_aud2(op, &stmt).unwrap();
+        let num = |i: usize| st::word_u64(&t.header[i]).unwrap();
+        let v_f = pqz_chain::pack(t.v_f);
+        let v_at = entry
+            .main
+            .windows(v_f.len())
+            .position(|x| x == v_f)
+            .unwrap()
+            - 1;
+        let ptr = b.c.put(entry.main[1..].to_vec());
+        let (p, shield_in) = (num(st::H_P), num(st::H_SHIELD_IN));
+        b.c.debit(&b.ua, 0, ptr, 16, v_at, p, shield_in);
+        let words = b.c.recs[&(b.ua, num(st::H_SEND_COUNTER))];
+        let window = [PendingAt {
+            index: at,
+            slot,
+            code: None,
+        }];
+        let source = SecondProof {
+            proof: &proof,
+            beneficiary_ua: t.header[st::H_BENEFICIARY],
+            fee: 7,
+            valid_until_block: num(st::H_VALID_UNTIL),
+            memo_hash: t.header[H_MEMO_HASH],
+            envelope_binding: t.header[H_ENVELOPE],
+        };
+        let prev_at = before.as_ref().map(stored::Landed::at);
+        let good = SecondProven {
+            at: entry.at(),
+            registry: REG,
+            record: [words.0, words.1],
+            predecessor: prev_at.as_ref().map(|at| Predecessor {
+                code: at.code,
+                record: None,
+                second: Some(at),
+            }),
+            window: &window,
+            keys: &keys,
+            landed: (op == OP_TRANSFER_TAX_AUD2).then_some(landed),
+            source: Some(source),
+        };
+        let SecondOutcome::Read(got) = kc.read_second_auditor(&good, &c).unwrap() else {
+            panic!("op {op}: the proof is refused");
+        };
+        let want: Vec<_> = of_legs
+            .iter()
+            .copied()
+            .zip(amounts.iter().map(|a| Some(*a)))
+            .collect();
+        assert_eq!(got.legs, want, "op {op}");
+        let shown = kc.disclose_second_auditor(&good, &c, 0).unwrap().unwrap();
+        assert_eq!(shown.amount, amounts[0]);
+
+        let used = vectors_key_uses();
+        let unavailable = |what: &str, p: SecondProven| {
+            let got = kc.read_second_auditor(&p, &c);
+            assert_eq!(got, Ok(SecondOutcome::ProofUnavailable), "op {op}: {what}");
+            assert_eq!(kc.disclose_second_auditor(&p, &c, 0), Ok(None), "{what}");
+        };
+        let with = |source| SecondProven {
+            source: Some(source),
+            ..good
+        };
+        unavailable(
+            "no source",
+            SecondProven {
+                source: None,
+                ..good
+            },
+        );
+        let mut bad = proof.clone();
+        bad[proof.len() / 2] ^= 1;
+        unavailable(
+            "another proof",
+            with(SecondProof {
+                proof: &bad,
+                ..source
+            }),
+        );
+        unavailable(
+            "an empty proof",
+            with(SecondProof {
+                proof: &[],
+                ..source
+            }),
+        );
+        let other = [1; 32];
+        unavailable(
+            "the beneficiary",
+            with(SecondProof {
+                beneficiary_ua: other,
+                ..source
+            }),
+        );
+        unavailable(
+            "the memo",
+            with(SecondProof {
+                memo_hash: other,
+                ..source
+            }),
+        );
+        unavailable(
+            "the binding",
+            with(SecondProof {
+                envelope_binding: other,
+                ..source
+            }),
+        );
+        let valid_until_block = source.valid_until_block + 1;
+        unavailable(
+            "the bound",
+            with(SecondProof {
+                valid_until_block,
+                ..source
+            }),
+        );
+        if op == OP_TRANSFER_AUD2 {
+            unavailable("the fee", with(SecondProof { fee: 8, ..source }));
+        } else {
+            // the landing's fee is the state's: what the source says of it is not read
+            let more = with(SecondProof { fee: 8, ..source });
+            assert!(matches!(
+                kc.read_second_auditor(&more, &c),
+                Ok(SecondOutcome::Read(_))
+            ));
+        }
+        // a crafted copy for C, which the token's verifier let in: the proof is not of it
+        let mut crafted = entry.main.clone();
+        let copy = pqz_chain::pack(t.v_c(0).unwrap());
+        let i = crafted.windows(copy.len()).position(|x| x == copy).unwrap();
+        crafted[i + 9] ^= 1;
+        let at = SecondAt {
+            code: &crafted,
+            ..entry.at()
+        };
+        unavailable("a crafted copy", SecondProven { at, ..good });
+        let mut record = good.record;
+        record[0][27] ^= 2;
+        let argument = |what: &str, p: SecondProven| {
+            let got = kc.read_second_auditor(&p, &c);
+            assert_eq!(got.err(), Some(Error::Argument), "op {op}: {what}");
+        };
+        argument("another rolled count", SecondProven { record, ..good });
+        argument(
+            "no window",
+            SecondProven {
+                window: &[],
+                ..good
+            },
+        );
+        argument(
+            "no keys",
+            SecondProven {
+                keys: &keys[1..],
+                ..good
+            },
+        );
+        let at = SecondAt {
+            slot0: slot0(true),
+            ..entry.at()
+        };
+        argument("an opening token", SecondProven { at, ..good });
+        let at = SecondAt {
+            slot0: [0; 32],
+            ..entry.at()
+        };
+        argument("a token the chain verifies", SecondProven { at, ..good });
+        let at = SecondAt {
+            list_word: None,
+            ..entry.at()
+        };
+        argument("the list", SecondProven { at, ..good });
+        let landed = if good.landed.is_some() {
+            None
+        } else {
+            Some(landed)
+        };
+        argument("another form's landing", SecondProven { landed, ..good });
+        if let Some(p) = good.predecessor {
+            let another = Predecessor {
+                code: &entry.main,
+                ..p
+            };
+            let p = SecondProven {
+                predecessor: Some(another),
+                ..good
+            };
+            argument("a predecessor that is not its entry's blob", p);
+        }
+        let mut spent = window;
+        spent[0].slot[19] ^= 1;
+        let got = kc.read_second_auditor(
+            &SecondProven {
+                window: &spent,
+                ..good
+            },
+            &c,
+        );
+        assert_eq!(
+            got,
+            Ok(SecondOutcome::ProofUnavailable),
+            "another pending amount"
+        );
+        let wrong = SecondKey {
+            registered: keys[0].pk,
+            ..c
+        };
+        assert_eq!(
+            kc.read_second_auditor(&good, &wrong).err(),
+            Some(Error::Argument)
+        );
+        assert_eq!(
+            vectors_key_uses() - used,
+            usize::from(op == OP_TRANSFER_TAX_AUD2)
+        );
+        before = Some(entry);
+    }
+}
+
+/// SAU-0050: on a registry-key token the payer, every payee, the state's auditor and C each open the leg they can read, a transfer's and a
+/// taxed payment's, in one blob and in two; nobody opens another's, and no refusal uses a key.
+#[test]
+fn every_party_opens_its_leg() {
+    let b = payer(5000);
+    let l = legs(4);
+    let four: Vec<Word> = l.iter().map(|x| x.0).collect();
+    let taxed = [payee(0), TAX, FEE];
+    let key = |ua: &Word| PqzKey::vectors_from_seed32(&[version(ua) as u8; 32]).unwrap();
+    let argument = Some(Error::Argument);
+    for i in 0..4 {
+        let (tax, aud) = (i < 2, i % 2 == 0);
+        let mut r = tax_read(TokenKeyClass::Registry);
+        let mut transfer = pay(&l);
+        if !aud {
+            r.auditor = Some(AuditorRead::Off);
+            transfer.audited = false;
+        }
+        let (op, stmt, own_tag, legs, amounts) = if tax {
+            let p = b.build_tax(&r, &tax_pay(true), &C).unwrap();
+            let stmt = p.stmt().to_vec();
+            let amounts = vec![1000, 100, 13];
+            (OP_TRANSFER_TAX_AUD2, stmt, p.own_tag(), &taxed[..], amounts)
+        } else {
+            let p = b.build(&r, &transfer).unwrap();
+            let stmt = p.stmt().to_vec();
+            let amounts = vec![100, 101, 102, 103];
+            (OP_TRANSFER_AUD2, stmt, p.own_tag(), &four[..], amounts)
+        };
+        let parts = stored::Parts {
+            chain_id: CHAIN_ID,
+            slot0: [0; 32],
+            slot2: PQZL_ID,
+            legs,
+            auditor: aud.then_some(AUD),
+            second_auditor: C,
+            version: &version,
+            own_tag,
+            openings: &[],
+            sealed_ref: None,
+        };
+        let stored = stored::Landed::of(op, &stmt, &parts);
+        let at = stored.at();
+        let sent = SecondSentAt {
+            at,
+            sealed_memo: None,
+            reference: ReferenceKeys::None,
+        };
+        let keys: Vec<_> = legs.iter().map(|ua| pk(version(ua) as u8)).collect();
+        let (pk_a, pk_c) = (pk(0x7C), pk(0x7D));
+        let named = |ua: Word, registered| SecondKey {
+            ua,
+            version: version(&ua),
+            registered,
+        };
+        let (a, c) = (named(AUD, &pk_a), named(C, &pk_c));
+        for (j, ua) in legs.iter().enumerate() {
+            let what = format!("taxed {tax}, the token's auditor {aud}, leg {j}");
+            let me = named(*ua, &keys[j]);
+            let made = [
+                b.k.disclose_sent_second_auditor(&sent, &keys[j], &REG, j),
+                key(ua).disclose_received_second_auditor(&at, &me, &REG, j),
+                key(&AUD).disclose_audited_second_auditor(&at, &a, &REG, j),
+                key(&C).disclose_second_auditor(&at, &c, &REG, j),
+            ];
+            for (kind, got) in made.into_iter().enumerate() {
+                // the state's auditor's copies are of every leg or of none, C's of a taxed payment's payee alone
+                if (kind == 2 && !aud) || (kind == 3 && tax && j > 0) {
+                    assert_eq!(got.err(), argument, "{what}: kind {kind}");
+                    continue;
+                }
+                let d = got.unwrap_or_else(|e| panic!("{what}: kind {kind}: {e:?}"));
+                assert_eq!((d.amount, d.kind), (amounts[j], kind as u8), "{what}");
+                let of = [ua, ua, &AUD, &C][kind];
+                assert_eq!((d.leg, d.key_version), (j, version(of)), "{what}");
+                let holds = |stmt: &[u8]| pqzl::verify_fast([4, 5, 5, 5][kind], stmt, &d.proof);
+                assert_eq!(holds(&d.statement), Ok(true), "{what}: kind {kind}");
+                let word = |w: usize| &d.statement[32 * w..32 * (w + 1)];
+                let id = [&PQZL_ID, &PQZL_AUD2_ID][kind / 3];
+                assert_eq!((word(1), word(6)), (&id[..], &stored.entry_ref[..]));
+                assert!(d.statement[288..].starts_with(&pk(version(of) as u8)));
+                let mut more = d.statement.clone();
+                more[32 * 8 - 1] ^= 1;
+                assert_eq!(
+                    holds(&more),
+                    Ok(false),
+                    "{what}: kind {kind}: another amount"
+                );
+            }
+
+            let used = vectors_key_uses();
+            let next = (j + 1) % legs.len();
+            let e = key(ua).disclose_received_second_auditor(&at, &me, &REG, next);
+            assert_eq!(e.err(), argument, "{what}: another's leg");
+            let old = SecondKey { version: 1, ..me };
+            let e = key(ua).disclose_received_second_auditor(&at, &old, &REG, j);
+            assert_eq!(e.err(), argument, "{what}: another version");
+            let e = key(&C).disclose_received_second_auditor(&at, &me, &REG, j);
+            assert_eq!(e.err(), argument, "{what}: another key");
+            let mut opening = sent;
+            opening.at.slot0 = slot0(true);
+            let e =
+                b.k.disclose_sent_second_auditor(&opening, &keys[j], &REG, j);
+            assert_eq!(e.err(), argument, "{what}: another token class");
+            let e = key(ua).disclose_sent_second_auditor(&sent, &keys[j], &REG, j);
+            assert_eq!(e.err(), argument, "{what}: another payer");
+            assert_eq!(vectors_key_uses(), used, "{what}: no key used");
+            let e =
+                b.k.disclose_sent_second_auditor(&sent, &keys[next], &REG, j);
+            assert_eq!(e.err(), argument, "{what}: another leg's key");
+        }
     }
 }

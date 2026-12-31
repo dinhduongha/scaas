@@ -9,9 +9,10 @@
 //! origin gives its reference over the chain and the token named, a pool payout's too, so no word of another place is read under this
 //! name. That the words are the chain's at a final block, and that enough nodes agree on them, is the reading layer's duty. UNAUDITED.
 use super::tax_blob::{BlobRefusal, BlobResult, Cut, LandedTerms, StoredEnvelope, TaxedBlob};
+use super::token_key::PqzTokenKey;
 use super::*;
-use pqz_ffi::stmt::aud2::{PQZL_AUD2_ID, S_AUD2};
-use pqz_ffi::stmt::{DW_KIND, S_AUD};
+use pqz_ffi::stmt::aud2::S_AUD2;
+use pqz_ffi::stmt::S_AUD;
 use pqz_ffi::tax::SEALED_REF;
 
 /// The count byte's mark of every blob of a payment with a second auditor.
@@ -381,8 +382,10 @@ pub struct SecondAt<'a> {
     pub second_auditor: Word,
     pub second_auditor_meta: Word,
     pub pay_id: Word,
-    /// The word of C's list at the meta word's index.
-    pub list_word: Word,
+    /// The word of C's list at the meta word's index: C's own reader refuses without it, no other reader takes it.
+    pub list_word: Option<Word>,
+    /// `auditorUAOf` of the reference, of a transfer the state's auditor has its copies of; a taxed entry's record names its own.
+    pub auditor_ua: Option<Word>,
     /// The code of the main blob, and of the second one where the entry has it.
     pub code: &'a [u8],
     pub other: Option<&'a [u8]>,
@@ -391,29 +394,105 @@ pub struct SecondAt<'a> {
 }
 
 impl<'a> SecondAt<'a> {
-    /// The entry of `ua` as C, with a copy for its key of `version`: every condition of SAU-0040 on public words. `Argument`: a word that
-    /// is absent or another UA's, an entry the list does not name at its index, bytes that are not the form's, an origin that does
-    /// not give the reference on this chain and token, a copy under another key version.
-    pub(crate) fn checked(&self, ua: &Word, version: u64) -> Result<SecondEntry<'a>> {
+    /// The entry for any of its readers: the words, its form and its origin, which must give the reference on this chain and token.
+    /// `Argument`: a word that is absent, bytes that are not the form's, an origin of another entry.
+    pub(crate) fn entry(&self) -> Result<SecondEntry<'a>> {
         let words = SecondWords::of(&self.second_auditor, &self.second_auditor_meta)?;
         let words = words.ok_or(Error::Argument)?;
-        if words.ua != *ua || self.list_word != self.entry_ref {
-            return Err(Error::Argument);
-        }
         let opening = TokenModes::of(&self.slot0)?.opening;
         let e = SecondEntry::parse(words, opening, self.pay_id, self.code, self.other, self.tax)
             .map_err(|_| Error::Argument)?;
         let named = e
             .origin
             .entry_ref(self.chain_id, &self.chain_uid, &self.token);
+        (named == self.entry_ref)
+            .then_some(e)
+            .ok_or(Error::Argument)
+    }
+
+    /// The reference to ask `secondAuditorOf` for, of a reader that starts from a blob's `code` (a pending slot's, a nullifier record's
+    /// `outBlob`): its origin's on this chain and token. `None`: no blob of a payment with a second auditor. It is a place to look and no
+    /// proof of one: the entry read there must name this blob, which every reader checks before it uses a key (SAU-0038).
+    pub fn reference_of(
+        code: &[u8],
+        chain_id: u64,
+        chain_uid: &Word,
+        token: &[u8; 20],
+    ) -> Result<Option<Word>> {
+        let Some((0, d)) = code.split_first() else {
+            return Err(Error::Argument);
+        };
+        let (count, d) = d.split_last().ok_or(Error::Argument)?;
+        if usize::from(*count) & MARK == 0 {
+            return Ok(None);
+        }
+        let (_, origin) = Origin::split(d).ok_or(Error::Argument)?;
+        Ok(Some(origin.entry_ref(chain_id, chain_uid, token)))
+    }
+
+    /// The entry of `ua` as C, with a copy for its key of `version`: every condition of SAU-0040 on public words. `Argument`: what
+    /// [`Self::entry`] refuses, another UA's entry, one the list does not name at its index, a copy under another key version.
+    pub(crate) fn checked(&self, ua: &Word, version: u64) -> Result<SecondEntry<'a>> {
+        let e = self.entry()?;
         let copies = || e.legs.iter().filter_map(|l| l.second);
-        if named != self.entry_ref
+        if e.words.ua != *ua
+            || self.list_word != Some(self.entry_ref)
             || copies().next().is_none()
             || copies().any(|c| c.key_version != version)
         {
             return Err(Error::Argument);
         }
         Ok(e)
+    }
+
+    /// The state's auditor of the landing. `None`: it has no copy of the entry. `Argument`: it has one and the words do not name it.
+    pub(crate) fn state_auditor(&self, e: &SecondEntry) -> Result<Option<Word>> {
+        let ua = match self.tax {
+            Some(t) => Some(t.record.auditor_ua),
+            None => self.auditor_ua,
+        };
+        if !e.words.state_copy {
+            return Ok(None);
+        }
+        ua.filter(|ua| *ua != [0; 32])
+            .ok_or(Error::Argument)
+            .map(Some)
+    }
+
+    /// The state's auditor `a`'s copies of the entry, every leg's.
+    pub(super) fn audited(&self, a: &SecondKey) -> Result<Vec<(Vec<u8>, usize)>> {
+        let e = self.entry()?;
+        let its = |l: &SecondLeg| l.auditor.map(|c| c.key_version) == Some(a.version);
+        if self.state_auditor(&e)? != Some(a.ua) || !e.legs.iter().all(its) {
+            return Err(Error::Argument);
+        }
+        copies(&e, |l| l.auditor)
+    }
+
+    /// What the words say of the entry to whoever is paid by it, before it delivers (SAU-0070): no key, no amount.
+    pub fn named(&self) -> Result<PqzSecondNamed> {
+        Ok(PqzSecondNamed::of(&self.entry()?))
+    }
+}
+
+/// Whom a payment named as its second auditor, from its public words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzSecondNamed {
+    pub second_auditor: Word,
+    /// The state's auditor has its copies too.
+    pub state_copy: bool,
+    /// 0: the payer gave no reference.
+    pub pay_id: Word,
+    pub landed_block: u64,
+}
+impl PqzSecondNamed {
+    pub(crate) fn of(e: &SecondEntry) -> Self {
+        Self {
+            second_auditor: e.words.ua,
+            state_copy: e.words.state_copy,
+            pay_id: e.pay_id,
+            landed_block: e.words.landed_block,
+        }
     }
 }
 
@@ -483,35 +562,22 @@ impl PqzSecondRead {
 /// The kind of C's opening among a PQZ token's disclosures (SAU-0050).
 pub const SECOND_AUDITOR_KIND: u8 = 3;
 
-/// C's opening of one copy: what `verifyTransferAmountSecondAuditor` takes, and the statement it is a proof of. Its `Debug` shows nothing.
-#[derive(Clone, PartialEq, Eq)]
-pub struct PqzSecondDisclosure {
-    pub entry_ref: Word,
-    pub leg: usize,
-    pub amount: u64,
-    /// The version of C's key the entry records.
-    pub key_version: u64,
-    pub statement: Vec<u8>,
-    pub proof: Vec<u8>,
-}
-impl core::fmt::Debug for PqzSecondDisclosure {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str("PqzSecondDisclosure { .. }")
-    }
+/// One reader's copies as ciphertexts and the window each stands at.
+fn copies<'a>(
+    e: &SecondEntry<'a>,
+    of: impl Fn(&SecondLeg<'a>) -> Option<SecondCopy<'a>>,
+) -> Result<Vec<(Vec<u8>, usize)>> {
+    let copies = e.legs.iter().filter_map(|l| Some((l, of(l)?)));
+    copies
+        .map(|(l, c)| Ok((ciphertext(l, &c)?, l.window)))
+        .collect()
 }
 
-/// C's copies as ciphertexts and the window each stands at. `Argument` for a coefficient the contract stores none of.
-fn copies(e: &SecondEntry) -> Result<Vec<(Vec<u8>, usize)>> {
+/// `u ‖ v` of one reader's part of a leg. `Argument` for a coefficient the contract stores none of.
+pub(super) fn ciphertext(l: &SecondLeg, c: &SecondCopy) -> Result<Vec<u8>> {
     let part = |p: &[u8]| unpack(p).ok_or(Error::Argument);
-    let copies = e.legs.iter().filter_map(|l| Some((l, l.second?)));
-    copies
-        .map(|(l, c)| {
-            let ct = [part(l.pu)?, part(c.pv)?].concat();
-            coeffs_ok(&ct)
-                .then_some((ct, l.window))
-                .ok_or(Error::Argument)
-        })
-        .collect()
+    let ct = [part(l.pu)?, part(c.pv)?].concat();
+    coeffs_ok(&ct).then_some(ct).ok_or(Error::Argument)
 }
 
 impl PqzKey {
@@ -520,84 +586,43 @@ impl PqzKey {
     /// another class and a registered key that is not this one. The caller answers for `at`'s chain and token as for its words.
     pub fn read_second_auditor(&self, at: &SecondAt, c: &SecondKey) -> Result<PqzSecondRead> {
         let e = self.registry_entry(at, c)?;
-        let amounts = self.second_amounts(&copies(&e)?)?;
-        Ok(PqzSecondRead::of(at, &e, amounts))
+        self.second_read(at, &e)
     }
 
-    fn registry_entry<'a>(&self, at: &SecondAt<'a>, c: &SecondKey) -> Result<SecondEntry<'a>> {
+    /// C's answer of an entry that passed its class's checks.
+    pub(super) fn second_read(&self, at: &SecondAt, e: &SecondEntry) -> Result<PqzSecondRead> {
+        let amounts = self.second_amounts(&copies(e, |l| l.second)?)?;
+        Ok(PqzSecondRead::of(at, e, amounts))
+    }
+
+    /// What this key, as the state's auditor `a` of the landing, learns of the entry `at` on a registry-key token: the amount of its copy of
+    /// each leg, in leg order; `None`: that copy decrypts to no amount, never a 0. `Argument`, before the key is used: an entry without its copies
+    /// (SAU-0038), another auditor's, another key version, and every condition of [`SecondAt`] but the list, which is C's.
+    pub fn audit_second_auditor_entry(
+        &self,
+        at: &SecondAt,
+        a: &SecondKey,
+    ) -> Result<Vec<Option<u64>>> {
+        self.registry_token(at, a)?;
+        self.second_amounts(&at.audited(a)?)
+    }
+
+    pub(super) fn registry_token(&self, at: &SecondAt, c: &SecondKey) -> Result<()> {
         system(&at.slot2)?;
         let m = TokenModes::of(&at.slot0)?;
         if m.offchain || m.own_key || m.opening || c.registered != self.pk {
             return Err(Error::Argument);
         }
-        at.checked(&c.ua, c.version)
+        Ok(())
     }
 
-    /// C's opening of its copy of the leg `leg` (SAU-0050) for the token's `verifyTransferAmountSecondAuditor`, kind
-    /// [`SECOND_AUDITOR_KIND`]: made after every refusal of [`PqzKey::read_second_auditor`]. `Argument` also for a leg without a copy for C and for a
-    /// copy that decrypts to no amount. `registry`: the token's.
-    pub fn disclose_second_auditor(
+    pub(super) fn registry_entry<'a>(
         &self,
-        at: &SecondAt,
+        at: &SecondAt<'a>,
         c: &SecondKey,
-        registry: &[u8; 20],
-        leg: usize,
-    ) -> Result<PqzSecondDisclosure> {
-        let e = self.registry_entry(at, c)?;
-        self.second_disclosure(at, &e, registry, leg)
-    }
-
-    /// [`Self::disclose_second_auditor`] of an entry that passed its class's checks.
-    fn second_disclosure(
-        &self,
-        at: &SecondAt,
-        e: &SecondEntry,
-        registry: &[u8; 20],
-        leg: usize,
-    ) -> Result<PqzSecondDisclosure> {
-        let l = e.legs.get(leg).ok_or(Error::Argument)?;
-        let copy = l.second.ok_or(Error::Argument)?;
-        // C's copies are of the first legs, in leg order
-        let (ct, window) = copies(e)?.into_iter().nth(leg).ok_or(Error::Argument)?;
-        let (u, v) = ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
-        let form = Form::DiscloseAuditor2;
-        let mut words = Disclose::words(form, &PQZL_AUD2_ID);
-        let place = [
-            u64_word(at.chain_id),
-            at.chain_uid,
-            addr(&at.token),
-            addr(registry),
-            at.entry_ref,
-        ];
-        for (w, x) in words.iter_mut().skip(2).zip(place) {
-            *w = x;
-        }
-        let kind = u64::from(SECOND_AUDITOR_KIND) + 256 * window as u64;
-        *words.get_mut(DW_KIND).ok_or(Error::Argument)? = u64_word(kind);
-        let d = Draw::os()?;
-        self.with_sk(|_, sk| {
-            let amount = audit::copy(sk, &ct, window)?.ok_or(Error::Argument)?;
-            *words.get_mut(DW_AMOUNT).ok_or(Error::Argument)? = u64_word(amount);
-            let stmt = Stmt::Disclose(Disclose {
-                form,
-                words,
-                pk: &self.pk,
-                u,
-                v,
-            });
-            let stmt = stmt.encode().map_err(|_| Error::InternalFault)?;
-            let wit = Zeroizing::new(wit_key(&sk.0));
-            let proof =
-                prove(form.op(), &stmt, &wit, &d.rnd32).map_err(|_| Error::InternalFault)?;
-            Ok(PqzSecondDisclosure {
-                entry_ref: at.entry_ref,
-                leg,
-                amount,
-                key_version: copy.key_version,
-                statement: stmt,
-                proof,
-            })
-        })
+    ) -> Result<SecondEntry<'a>> {
+        self.registry_token(at, c)?;
+        at.checked(&c.ua, c.version)
     }
 
     /// The amounts of checked copies, each at its window.
@@ -608,5 +633,23 @@ impl PqzKey {
                 .map(|(ct, window)| audit::copy(sk, ct, *window))
                 .collect()
         })
+    }
+}
+
+impl PqzTokenKey {
+    /// [`PqzKey::audit_second_auditor_entry`] on this handle's token, one with its own key and without the opening. The state's auditor reads
+    /// there without a proof, as it does an entry without C (ABS-0017).
+    pub fn audit_second_auditor_entry(
+        &self,
+        at: &SecondAt,
+        a: &SecondKey,
+    ) -> Result<Vec<Option<u64>>> {
+        let key = self.own(&at.chain_uid, &at.token)?;
+        system(&at.slot2)?;
+        let m = TokenModes::of(&at.slot0)?;
+        if !m.offchain || !m.own_key || m.opening || a.registered != key.pk {
+            return Err(Error::Argument);
+        }
+        key.second_amounts(&at.audited(a)?)
     }
 }

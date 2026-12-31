@@ -276,7 +276,8 @@ fn sources(of: &str) -> String {
 }
 
 /// The no-oracle table of the `msig` spec: a credit's bytes reach a key handle in the wallet's own read structure (`Credit`,
-/// `TaxCredit`, each with its `Reads`) only, these three entries alone give an outcome, and no container's purpose asks for one.
+/// `TaxCredit`, `SecondCredit` of a payment with a second auditor, each with its `Reads`) only, these four entries alone give an outcome,
+/// and no container's purpose asks for one.
 #[test]
 fn no_entry_takes_foreign_credit_bytes() {
     let all = sources("pqz3k") + include_str!("../src/pqz3k.rs");
@@ -288,8 +289,18 @@ fn no_entry_takes_foreign_credit_bytes() {
         .map(|f| f.split(['(', '<']).next().unwrap())
         .collect();
     checks.sort_unstable();
-    assert_eq!(checks, ["check", "check_entry", "check_tax"]);
-    for read in ["pub struct Credit<'a> {", "pub struct TaxCredit<'a> {"] {
+    let entries = [
+        "check",
+        "check_entry",
+        "check_second_auditor_credit",
+        "check_tax",
+    ];
+    assert_eq!(checks, entries);
+    for read in [
+        "pub struct Credit<'a> {",
+        "pub struct TaxCredit<'a> {",
+        "pub struct SecondCredit<'a> {",
+    ] {
         let fields = all.split(read).nth(1).unwrap().split("\n}").next();
         assert!(fields.unwrap().contains("pub reads: Reads,"), "{read}");
     }
