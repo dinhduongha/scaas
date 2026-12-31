@@ -65,6 +65,13 @@ fn answer(out: &mut Vec<Line<'static>>, title: &'static str, l: &Lines, look: Lo
     out.push(Line::from(""));
 }
 
+/// The rows an answer held past the cap, said.
+fn more(doc: &mut Vec<Line<'static>>, n: usize, what: &str) {
+    if n > 0 {
+        doc.push(Line::from(format!("  ... {n} more {what}, not listed")));
+    }
+}
+
 /// The view into `area`: the document lines drawn and its length.
 pub fn draw(f: &mut Frame, area: Rect, d: &Dex, look: Look) -> (Range<usize>, usize) {
     let w = usize::from(area.width);
@@ -101,6 +108,7 @@ pub fn draw(f: &mut Frame, area: Rect, d: &Dex, look: Look) -> (Range<usize>, us
             keep = at..doc.len();
         }
     }
+    more(&mut doc, d.more.0, "markets");
     doc.push(Line::from(""));
     answer(&mut doc, "Markets: the answer", &d.markets, look, w);
     if let Some(m) = d.market {
@@ -121,6 +129,7 @@ pub fn draw(f: &mut Frame, area: Rect, d: &Dex, look: Look) -> (Range<usize>, us
             keep = at..doc.len();
         }
     }
+    more(&mut doc, d.more.1, "orders");
     if d.open.is_empty() {
         answer(&mut doc, "Orders: the answer", &d.orders, look, w);
     }

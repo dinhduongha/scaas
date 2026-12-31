@@ -64,6 +64,10 @@ pub const WRITE_PROMPT: &str = "Ctrl-Y: send this write.  Esc: stop here, this w
 /// The write before it is not final yet: no quote is asked (its simulation would revert).
 pub const WAITS: &str = "waiting for the write before this one to land; then its quote is asked";
 pub const SIGNING: &str = "signing: waiting for the SDK";
+/// A PqChat session's stores (CLI-TUI-0031): kept on this device.
+pub const STORES_PROMPT: &str = "Ctrl-Y: use these stores from now on.  Esc: leave them unused.";
+pub const NOT_CONFIRMED: &str = "nothing was confirmed:";
+pub const KEEPING: &str = "keeping your answer on this device";
 /// A registration's signing that did not finish.
 pub const NOT_ALL_SIGNED: &str = "not signed whole: no signature is kept and nothing was sent:";
 /// The third outcome's lines.
@@ -283,6 +287,25 @@ pub fn doc(
 ) -> (Vec<Line<'static>>, bool) {
     let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
     let warn = look.style(Style::new().fg(Color::Yellow));
+    #[cfg(feature = "pqchat")]
+    if let Some(x) = &r.stores {
+        let mut out = super::chat::stores(x, look, width);
+        out.push(Line::from(""));
+        let last = match (r.note, r.busy) {
+            (Some(Note::NotConfirmed(c)), _) => Err(format!("{NOT_CONFIRMED} {}", said(c))),
+            (_, true) => Err(KEEPING.into()),
+            _ => Ok(()),
+        };
+        let prompt = last.is_ok();
+        let (text, style) =
+            last.map_or_else(|t: String| (t, warn), |()| (STORES_PROMPT.into(), bold));
+        out.extend(
+            indented(&text, 0, width)
+                .into_iter()
+                .map(|l| l.style(style)),
+        );
+        return (out, prompt);
+    }
     let p = &r.prepared;
     let v = |s: &str| inert_value(s);
     let mut out = match &r.resend {
@@ -381,6 +404,7 @@ pub fn doc(
         (Some(Note::NothingSent(c)), ..) => Err(format!("{NOTHING_SENT} {}", said(c))),
         (None, true, ..) => Err(OPAQUE.into()),
         (Some(Note::NotAllSigned(c)), ..) => Err(format!("{NOT_ALL_SIGNED} {}", said(c))),
+        (Some(Note::NotConfirmed(c)), ..) => Err(format!("{NOT_CONFIRMED} {}", said(c))),
         (None, false, false, _) if waits => Err(WAITS.into()),
         (None, false, false, _) => Err(WAITING.into()),
         (None, false, true, true) if r.whole() => Err(SIGNING.into()),

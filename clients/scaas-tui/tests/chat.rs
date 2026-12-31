@@ -23,10 +23,11 @@ use scaas_tui::input::Mode;
 use scaas_tui::ui::Look;
 use scaas_tui::vm::accounts::{Chain, View};
 use scaas_tui::vm::chat::{
-    offers, ChatOp, Client, Preview, Row, Said, Session, Timeline, Tree, Warn, ASKS_SPEND, TREE_OPS,
+    offers, ChatOp, Client, Preview, Row, Said, Session, StoreAdded, Timeline, Tree, Waiting,
+    Waits, Warn, ASKS_SPEND, STORES_CONFIRMED, TREE_OPS,
 };
 use scaas_tui::vm::ops::Op;
-use scaas_tui::vm::seeds::Dialog;
+use scaas_tui::vm::seeds::{Dialog, Kind};
 use std::time::{Duration, Instant};
 
 const LOOK: Look = Look {
@@ -51,6 +52,10 @@ const RECOVERY: &str = "EsTa 1234 rc-canary-Kp4 abcd efgh ijkl mnop";
 /// ESC sequences, U+202E, an OSC 52 sequence and a link, in Markdown and HTML
 const BAD: &str =
     "# head **bold** <b>x</b> a\u{202e}b \u{1b}[2J\u{1b}]52;c;Zm9v\u{7} [x](https://x.example)";
+
+fn ctrl_y() -> Event {
+    Event::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL))
+}
 
 fn press(c: KeyCode) -> Event {
     Event::Key(KeyEvent::new(c, KeyModifiers::NONE))
@@ -1095,6 +1100,7 @@ fn a_removed_members_session_is_ended_and_readable() {
                 }],
                 asks_spend: true,
                 unread: vec![],
+                waits: Waits::default(),
             }),
         });
         (squeezed(&a.frame(120, 60)), a.chat().ops())
@@ -1518,7 +1524,118 @@ fn timeline(session: &str, n: usize, unread: Vec<String>) -> Msg {
                 .collect(),
             asks_spend: false,
             unread,
+            waits: Waits::default(),
         }),
+    }
+}
+
+/// CLI-TUI-0031 (a) to (d), a flat and a tree session alike: the pane names each store that waits (a member who was no admin
+/// flagged, an adder this device cannot tell said so); the review lists them with what each sees (golden), under the confirm
+/// gate; `Esc` leaves them unused; `Ctrl-Y` confirms the read it drew and no other; a list that changed is drawn again and
+/// every line of it is to be seen again; the gas is asked at once where the core says so.
+#[test]
+fn the_stores_that_wait_are_reviewed_on_the_pane() {
+    let chain = |by_admin| Waiting {
+        index: 1,
+        kind: "chain",
+        place: "22779".into(),
+        chain: Some("scaas-testnet".into()),
+        added: StoreAdded::By {
+            epoch: 4,
+            author: UA.into(),
+            by_admin,
+        },
+    };
+    let room = Waiting {
+        index: 2,
+        kind: "matrix",
+        place: "hs\u{202e}.example".into(),
+        chain: None,
+        added: StoreAdded::Unknown,
+    };
+    for tree in [false, true] {
+        let mut a = A::new();
+        a.rooms(
+            vec![Session {
+                tree,
+                ..a_session("0x5e55", true)
+            }],
+            vec![],
+        );
+        a.key(KeyCode::Enter);
+        let open = |a: &mut A, read, list: Vec<Waiting>| {
+            let mut m = timeline("0x5e55", 1, vec![]);
+            if let Msg::ChatTimeline { r: Ok(t), .. } = &mut m {
+                t.waits = Waits { read, list };
+            }
+            a.msg(m)
+        };
+        open(&mut a, 1, vec![]);
+        assert!(!a.chat().ops().contains(&ChatOp::SessionStores));
+        open(&mut a, 2, vec![chain(false), room.clone()]);
+        let f = squeezed(&a.frame(120, 60));
+        for x in [
+            "epoch 4 added a store that is not used until you confirm it: a chain store on chain 22779 (scaas-testnet); ADDED BY A MEMBER WHO WAS NO ADMIN",
+            "a store was added that is not used until you confirm it; this device cannot tell who added it: a Matrix room at hs",
+        ] {
+            assert!(f.contains(&squeeze(x)), "missing {x:?}: {f}");
+        }
+        assert!(!f.contains('\u{202e}'), "{f:?}");
+        // the review: its frames, then left: nothing confirmed, the pane still says it
+        assert!(a.op(ChatOp::SessionStores).is_empty());
+        for (look, name) in [(COLOUR, ""), (MONO_ASCII, "-mono-ascii")] {
+            let f = a.golden_frame(look, 80, 40);
+            golden::check(&format!("chat-stores-80x40{name}"), &f).unwrap();
+        }
+        assert!(a.key(KeyCode::Esc).is_empty());
+        assert!(squeezed(&a.frame(120, 60)).contains(&squeeze("cannot tell who added it")));
+        // an admin's change carries no flag
+        open(&mut a, 3, vec![chain(true)]);
+        assert!(!a.frame(120, 60).contains("NO ADMIN"));
+        a.op(ChatOp::SessionStores);
+        assert!(!squeezed(&a.frame(120, 60)).contains(&squeeze("NOT an admin")));
+        // a key before the settle interval confirms nothing (the gate of every review)
+        assert!(a.input(&[ctrl_y()]).is_empty());
+        let yes = |a: &mut A| {
+            a.frame(120, 60);
+            a.ms += 1200;
+            match &a.input(&[ctrl_y()])[..] {
+                [Cmd::ChatStores { s, read }] if s.session == "0x5e55" => Some(*read),
+                [] => None,
+                c => panic!("{c:?}"),
+            }
+        };
+        assert_eq!(yes(&mut a), Some(3));
+        // refused, the list has changed: read again, drawn again, confirmed as drawn now
+        let r = Err("StoreListChanged");
+        let session = || "0x5e55".to_string();
+        let c = a.msg(Msg::ChatStores {
+            session: session(),
+            r,
+        });
+        assert_eq!(names(&c), ["pqchat open-session"]);
+        assert_eq!(yes(&mut a), None, "nothing to confirm before the new list");
+        open(&mut a, 4, vec![room.clone()]);
+        let f = squeezed(&a.frame(120, 60));
+        assert!(f.contains(&squeeze("The list has changed")), "{f}");
+        assert!(!f.contains("22779"), "{f}");
+        assert_eq!(yes(&mut a), Some(4));
+        // confirmed, the gas not asked, then asked
+        let c = a.msg(Msg::ChatStores {
+            session: session(),
+            r: Ok(false),
+        });
+        assert_eq!(names(&c), ["pqchat open-session"]);
+        assert!(a.app.dialog.is_none() && a.frame(120, 60).contains(STORES_CONFIRMED));
+        open(&mut a, 5, vec![chain(true)]);
+        a.op(ChatOp::SessionStores);
+        assert_eq!(yes(&mut a), Some(5));
+        a.msg(Msg::ChatStores {
+            session: session(),
+            r: Ok(true),
+        });
+        let spend = Kind::Op(Op::Chat(ChatOp::SessionSpend));
+        assert!(matches!(&a.app.dialog, Some(Dialog::Form(f)) if f.kind == spend));
     }
 }
 

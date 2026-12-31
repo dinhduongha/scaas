@@ -11,6 +11,7 @@
 
 use super::target::Target;
 use crate::input::Action;
+pub use pqchat_core::stores::StoreAdded;
 use scaas_matrix::{Flow, RoomRow, Step, TimelineItem};
 use scaas_sdk::op::KeyRef;
 
@@ -62,6 +63,8 @@ pub const SPEND_KEPT: &str = "the answer is kept on this device";
 /// The open session's question on the gas of a message (none given, or its store failed when a creation was signed).
 pub const ASKS_SPEND: &str =
     "its messages go to a chain and are refused until you agree to pay their gas: o, then answer on the gas";
+pub const STORES_CONFIRMED: &str =
+    "confirmed on this device: these stores are read and written to from now on";
 pub const DECLINED: &str = "declined on this device: nothing written";
 pub const NO_PREVIEW: &str =
     "preview it first (o, then preview): the acceptance confirms the stores it showed";
@@ -172,6 +175,32 @@ impl<T> Held<T> {
     }
 }
 
+/// A store of an open session that waits for the user (CLI-PQC-0006 #store-confirmed), as `pqchat-core` names it: its kind and
+/// its chain id or host (a member's text), the chain profile that serves it, who added it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Waiting {
+    pub index: u32,
+    pub kind: &'static str,
+    pub place: String,
+    pub chain: Option<String>,
+    pub added: StoreAdded,
+}
+
+/// The stores that wait as one read gave them; `read` names that list to the Runner, so that a confirmation is of these.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Waits {
+    pub read: u64,
+    pub list: Vec<Waiting>,
+}
+
+/// The review of a session's waiting stores (CLI-TUI-0031): `changed` once the core refused an earlier list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoresReview {
+    pub session: Session,
+    pub waits: Waits,
+    pub changed: bool,
+}
+
 /// An open session as read: its messages, and whether it writes to a chain without the user's yes to the gas (asked then).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Timeline {
@@ -179,6 +208,8 @@ pub struct Timeline {
     pub asks_spend: bool,
     /// what of its stores was not read, each in words: the messages above are then not all of them
     pub unread: Vec<String>,
+    /// its stores the user has not confirmed: not used
+    pub waits: Waits,
 }
 
 /// A PqChat session open in the view: a pending one's preview, or an accepted one's timeline.
@@ -189,6 +220,7 @@ pub struct Pane {
     pub messages: Option<R<Vec<Said>>>,
     pub asks_spend: bool,
     pub unread: Vec<String>,
+    pub waits: Waits,
     pub note: Option<&'static str>,
 }
 
@@ -214,6 +246,7 @@ impl Pane {
             messages: None,
             asks_spend: false,
             unread: vec![],
+            waits: Waits::default(),
             note: None,
         }
     }
@@ -267,6 +300,8 @@ pub enum ChatOp {
     SessionDecline,
     /// the gas of a message answered again, while the open session asks for it
     SessionSpend,
+    /// the open session's stores that wait for the user, reviewed and confirmed on this device (nothing signed)
+    SessionStores,
     /// a message in the open session (its chain stores paid by the payer)
     SessionCompose,
     /// a new session of `groupMode` 0 at the chain's newest PqChat instance (reviewed, signed on the confirm)
@@ -314,6 +349,7 @@ impl ChatOp {
             ChatOp::SessionAccept => "PqChat: accept this session",
             ChatOp::SessionDecline => "PqChat: decline this session",
             ChatOp::SessionSpend => "PqChat: answer on the gas of this session's messages",
+            ChatOp::SessionStores => "PqChat: review this session's stores",
             ChatOp::SessionCompose => "PqChat: write a message to this session",
             ChatOp::SessionCreate => "PqChat: create a session (groupMode 0)",
             ChatOp::SessionRekey => "PqChat: rekey this session (a fresh key, the same members)",
@@ -338,6 +374,7 @@ impl ChatOp {
                 | ChatOp::SessionAccept
                 | ChatOp::SessionDecline
                 | ChatOp::SessionSpend
+                | ChatOp::SessionStores
                 | ChatOp::SessionCompose
                 | ChatOp::SessionRekey
                 | ChatOp::SessionRemove
@@ -687,10 +724,14 @@ impl Chat {
             Client::Open { .. } => {
                 let mut v = match (&self.room, &self.pane, self.row()) {
                     (Some(_), _, _) => vec![ChatOp::Compose],
-                    (None, Some(p), _) if p.s.accepted && p.ended().is_some() => vec![],
                     (None, Some(p), _) if p.s.accepted => {
-                        let mut v = accepted_ops(&p.s);
-                        v.extend(p.asks_spend.then_some(ChatOp::SessionSpend));
+                        let mut v = vec![];
+                        if p.ended().is_none() {
+                            v = accepted_ops(&p.s);
+                            v.extend(p.asks_spend.then_some(ChatOp::SessionSpend));
+                        }
+                        // an ended session's messages may lie in a store that waits
+                        v.extend((!p.waits.list.is_empty()).then_some(ChatOp::SessionStores));
                         v
                     }
                     (None, Some(p), _) => offers(&Row::PqChat(p.s.clone())),

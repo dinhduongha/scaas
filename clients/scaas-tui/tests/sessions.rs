@@ -874,6 +874,117 @@ fn landed(d: &D, sid: &str, n: usize) {
     }
 }
 
+/// CLI-TUI-0031's Change of 2026-12-31, a flat session on the real crate: a chain store a later epoch adds is neither read nor
+/// written to by an open, a send, the review or its `Esc` (the recorder on the chain port names no request to it); after
+/// `Ctrl-Y`, local and unsigned, it is read, its gas is asked at once and a send reaches it (the control).
+#[test]
+fn a_store_a_later_epoch_adds_waits_for_the_user() {
+    use common::sdk::{child, REPLICA};
+    run(async {
+        let (mut d, s) = bobs_open_session().await;
+        d.preview_accept("yes").await;
+        d.key(KeyCode::Enter).await;
+        assert!(!d.frame(200, 40).contains("not used until"), "the control");
+        let (alice, bob) = (d.w.alice.clone(), d.w.bob.clone());
+        let two = info(vec![chain_entry(HOME), chain_entry(REPLICA)], &[]);
+        let e1 = signed(&d.w, &alice, Some(&s.e), 2, &[&alice, &bob], &[&alice], two).await;
+        child(&d.w.net, HOME, &s.e.id, &e1.e.id);
+        discoverable(&d.w, &e1, &[]);
+        let hint = d.w.app.pqchat_hint(e1.k.clone()).unwrap();
+        for at in [HOME, REPLICA] {
+            d.w.net.answer(
+                at,
+                "IPqChat.storedRange",
+                json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+                json!({ "0": [] }),
+            );
+        }
+        let asked = |d: &D| {
+            let on = |v: &std::sync::Mutex<Vec<(String, String, serde_json::Value)>>| {
+                let v = v.lock().unwrap();
+                v.iter()
+                    .filter(|x| x.0.eq_ignore_ascii_case(REPLICA))
+                    .count()
+            };
+            (on(&d.w.net.reads), on(&d.w.net.writes))
+        };
+        d.key(KeyCode::Enter).await;
+        let f = d.frame(200, 40);
+        let says = "epoch 1 added a store that is not used until you confirm it: a chain store";
+        assert!(f.contains(says) && !f.contains("NOT ALL MESSAGES"), "{f}");
+        d.op(ChatOp::SessionCompose).await;
+        d.typed("one").await;
+        d.key(KeyCode::Tab).await;
+        let c = d.pay_enter().await;
+        assert!(names(&c).contains(&"pqchat send"), "{:?}", names(&c));
+        assert!(d.frame(200, 40).contains("not to every store"));
+        // the review, and Esc
+        let signs = d.signs();
+        let c = d.op(ChatOp::SessionStores).await;
+        assert!(names(&c).is_empty(), "{:?}", names(&c));
+        let f = d.frame(200, 60);
+        assert!(
+            f.contains("added in epoch 1 by") && f.contains(&alice.ua[..20]),
+            "{f}"
+        );
+        d.key(KeyCode::Esc).await;
+        d.key(KeyCode::Enter).await;
+        assert!(d.frame(200, 40).contains(says));
+        assert_eq!(asked(&d), (0, 0), "nothing asked of a store that waits");
+        // confirmed: read, its gas asked at once, then written to
+        d.op(ChatOp::SessionStores).await;
+        let writes = d.writes();
+        let c = d.confirm().await;
+        assert_eq!(names(&c), ["pqchat confirm-stores", "pqchat open-session"]);
+        assert_eq!((d.writes(), d.signs()), (writes, signs), "local, unsigned");
+        assert!(asked(&d).0 > 0, "read once confirmed");
+        let c = d.submit(&["yes"]).await;
+        assert_eq!(names(&c), ["pqchat chain-spend", "pqchat open-session"]);
+        d.op(ChatOp::SessionCompose).await;
+        d.typed("two").await;
+        d.key(KeyCode::Tab).await;
+        d.pay_enter().await;
+        assert!(asked(&d).1 > 0, "written to once confirmed");
+        assert!(!d.frame(200, 40).contains("not used until"));
+    });
+}
+
+/// A confirmation names the list its review drew: after a read of another list it confirms nothing (`StoreListChanged`); a
+/// read of the same list again changes nothing; the control: the newest list's is taken.
+#[test]
+fn a_confirmation_is_of_the_list_it_drew() {
+    use common::sdk::{child, REPLICA};
+    run(async {
+        let (d, s) = bobs_open_session().await;
+        let (alice, bob) = (d.w.alice.clone(), d.w.bob.clone());
+        let (me, at) = (common::epochs::me(&bob), common::epochs::sref(&s.e));
+        d.topics.preview(&at, &me, false).await.unwrap();
+        d.topics.consent(&at, true, false).await.unwrap();
+        let us = [&alice, &bob];
+        let mut stores = vec![chain_entry(HOME), chain_entry(REPLICA)];
+        let e1 = info(stores.clone(), &[]);
+        let e1 = signed(&d.w, &alice, Some(&s.e), 2, &us, &[&alice], e1).await;
+        child(&d.w.net, HOME, &s.e.id, &e1.e.id);
+        discoverable(&d.w, &e1, &[]);
+        let old = d.topics.open(&at, &me, false).await.unwrap().waits;
+        let again = d.topics.open(&at, &me, false).await.unwrap().waits;
+        assert_eq!((old.list.len(), &again), (1, &old), "the same list");
+        stores.push(json!({"kind": "matrix", "room": "!r:x"}));
+        let e2 = info(stores, &[]);
+        let e2 = signed(&d.w, &alice, Some(&e1.e), 3, &us, &[&alice], e2).await;
+        child(&d.w.net, HOME, &e1.e.id, &e2.e.id);
+        discoverable(&d.w, &e2, &[]);
+        let new = d.topics.open(&at, &me, false).await.unwrap().waits;
+        assert_eq!(new.list.len(), 2);
+        let r = d.topics.confirm_stores(&at.session_id, old.read).await;
+        assert_eq!(r, Err("StoreListChanged"));
+        let still = d.topics.open(&at, &me, false).await.unwrap().waits;
+        assert_eq!(still, new, "nothing confirmed");
+        let r = d.topics.confirm_stores(&at.session_id, new.read).await;
+        assert_eq!(r, Ok(true));
+    });
+}
+
 /// B-8: a chain store an open could not read is said beside the timeline, never drawn as a session without messages.
 #[test]
 fn an_open_says_the_store_it_did_not_read() {

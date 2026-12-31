@@ -13,16 +13,17 @@ use crate::input::Action;
 use crate::topics::Exit;
 use crate::vm::accounts::View;
 use crate::vm::chat::{
-    Chat, ChatOp, Client, Pane, Room, Row, Sas, Session, ACCEPTED, DECLINED, NO_PREVIEW, PQ_EVENT,
-    RECOVERED, SAS_BUSY, SENT, SPEND_KEPT, TEXT,
+    Chat, ChatOp, Client, Pane, Room, Row, Sas, Session, StoresReview, ACCEPTED, DECLINED,
+    NO_PREVIEW, PQ_EVENT, RECOVERED, SAS_BUSY, SENT, SPEND_KEPT, STORES_CONFIRMED, TEXT,
 };
 use crate::vm::ops::Op;
+use crate::vm::review::{Note, Review, Shown};
 use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
 use crate::vm::target::Target;
 use scaas_matrix::{Step, Update};
 use scaas_sdk::account::AccountInfo;
-use scaas_sdk::op::KeyRef;
+use scaas_sdk::op::{KeyRef, SubmitPath};
 
 /// A login's fields as the form gave them; the password a secret (`Debug` prints none of them).
 #[derive(Clone, PartialEq, Eq)]
@@ -206,6 +207,7 @@ impl App {
         let session = session_of(c, &t);
         match op {
             ChatOp::Sessions => return vec![Cmd::ChatSessions { key, ua }],
+            ChatOp::SessionStores => return self.stores_review(),
             // plan B2: a pending session's preview (its pane), its decline (local, nothing written)
             ChatOp::SessionPreview => {
                 let Some(s) = session else {
@@ -235,6 +237,101 @@ impl App {
             (_, Target::Verification(flow)) => vec![Cmd::MatrixSas { flow, op }],
             // plan B2: the PqChat sessions' actions
             _ => vec![],
+        }
+    }
+
+    /// The review of the open session's stores that wait (CLI-TUI-0031), under the confirm gate of every review: nothing is
+    /// asked, of a store or of anyone.
+    fn stores_review(&mut self) -> Vec<Cmd> {
+        let Some(c) = self.chat() else {
+            return vec![];
+        };
+        let Some(p) = c.pane.as_ref().filter(|p| !p.waits.list.is_empty()) else {
+            return vec![];
+        };
+        let shown = Shown {
+            id: String::new(),
+            chain: p.s.chain.clone(),
+            entry: String::new(),
+            fields: vec![],
+            signer: c.key.clone(),
+            expires_at: u64::MAX,
+            opaque: false,
+        };
+        let mut r = Review::new(&c.seed, shown, SubmitPath::Gateway, None);
+        r.stores = Some(Box::new(StoresReview {
+            session: p.s.clone(),
+            waits: p.waits.clone(),
+            changed: false,
+        }));
+        self.put_review(r);
+        vec![]
+    }
+
+    /// The open review of `session`'s waiting stores.
+    fn stores_reviewed(&mut self, session: &str) -> Option<&mut Review> {
+        let on = |r: &Review| {
+            r.stores
+                .as_ref()
+                .is_some_and(|x| x.session.session == session)
+        };
+        self.review_mut().filter(|r| on(r))
+    }
+
+    /// The core's answer to a confirmation: the session read again, the new stores with it; the gas asked at once where no
+    /// answer stands. A list that changed meanwhile: the review waits for the new one ([`Self::stores_again`]).
+    fn stores_done(&mut self, session: String, r: Result<bool, &'static str>) -> Vec<Cmd> {
+        let open = self.stores_reviewed(&session).is_some();
+        match r {
+            Ok(_) if open => self.close_review(),
+            Err(code) => {
+                if let Some(v) = self.stores_reviewed(&session) {
+                    v.busy = code == "StoreListChanged";
+                    v.note = Some(Note::NotConfirmed(code));
+                }
+            }
+            _ => {}
+        }
+        if r.is_err_and(|code| code != "StoreListChanged") {
+            return vec![];
+        }
+        let Some(c) = self.chat_mut() else {
+            return vec![];
+        };
+        let (key, ua) = (c.key.clone(), c.ua.clone());
+        let Some(p) = c.pane.as_mut().filter(|p| p.s.session == session) else {
+            return vec![];
+        };
+        if r.is_ok() {
+            p.note = Some(STORES_CONFIRMED);
+            p.waits = Default::default();
+        }
+        let s = p.s.clone();
+        let ended = p.ended().is_some();
+        if r == Ok(true) && open && !ended {
+            self.chat_form(ChatOp::SessionSpend, Target::Session(session));
+        }
+        vec![Cmd::ChatOpen { s, key, ua }]
+    }
+
+    /// The session read again after its list changed under the review: the review drawn from the new list, every line of it to
+    /// be seen again; closed when nothing waits any more or the read failed.
+    fn stores_again(&mut self, session: &str) {
+        let Some(waits) = self.chat_pane(session).map(|p| p.waits.clone()) else {
+            return;
+        };
+        let refused = Some(Note::NotConfirmed("StoreListChanged"));
+        let Some(r) = self.stores_reviewed(session).filter(|r| r.note == refused) else {
+            return;
+        };
+        if waits.list.is_empty() {
+            self.close_review();
+            return;
+        }
+        (r.busy, r.note, r.top) = (false, None, 0);
+        r.void();
+        if let Some(x) = r.stores.as_mut() {
+            (x.waits, x.changed) = (waits, true);
         }
     }
 
@@ -491,10 +588,13 @@ impl App {
                 if let Some(p) = self.chat_pane(&session) {
                     p.asks_spend = r.as_ref().is_ok_and(|t| t.asks_spend);
                     p.unread = r.as_ref().map(|t| t.unread.clone()).unwrap_or_default();
+                    p.waits = r.as_ref().map(|t| t.waits.clone()).unwrap_or_default();
                     p.messages = Some(r.map(|t| t.said));
                 }
+                self.stores_again(&session);
                 vec![]
             }
+            Msg::ChatStores { session, r } => self.stores_done(session, r),
             // a message's send: the form closed, the timeline read again (the crate shows its own send)
             Msg::ChatSent { session, r } => {
                 self.chat_form_done(ChatOp::SessionCompose, r.map(|_| ()));

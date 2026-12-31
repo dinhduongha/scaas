@@ -8,14 +8,14 @@
 //! one (`Confirmed::within_review`), else after a second review. The only value the TUI picks is a record's nonce (P36): 8
 //! bytes of the OS generator. An error crosses as its code only. UNAUDITED.
 
-use crate::vm::chat::{Preview, Said, Timeline, Tree, Warn};
+use crate::vm::chat::{Preview, Said, Timeline, Tree, Waiting, Waits, Warn};
 use crate::vm::topics::{Answer, Read, Score, PAGE};
 use pqchat_core::confirm::{Path, Sent};
 use pqchat_core::content::Content;
 use pqchat_core::model::ZERO32;
 use pqchat_core::reads::SessionRef;
 use pqchat_core::session::{Built, CreateSession, Info, Me, Rekey, SessionWrite, StoreEntry};
-use pqchat_core::stores::{Delivery, SendOpts};
+use pqchat_core::stores::{Delivery, SendOpts, WaitingStore};
 use pqchat_core::topics::{At, TopicWrite, Vote};
 use pqchat_core::tree::{CreateTree, TreeBuilt, TreeCommit, TreeCreateWrite, TreeState, TreeWrite};
 use pqchat_core::{ChainConf, PqChat, PqChatConfig, PqChatError, PqChatStore};
@@ -136,6 +136,9 @@ pub struct Topics {
     pub commits: std::sync::Mutex<std::collections::HashMap<String, (SessionRef, TreeBuilt)>>,
     /// the tree sessions opened here whose device's range ended before the head (a removed member's): read, never written.
     ended: std::sync::Mutex<std::collections::HashSet<String>>,
+    /// each open session's stores that wait for the user, by session id: the list's number and what the core named (what a
+    /// confirmation gives back to it).
+    waits: std::sync::Mutex<std::collections::HashMap<String, (u64, Vec<WaitingStore>)>>,
 }
 
 fn c(e: PqChatError) -> &'static str {
@@ -171,6 +174,7 @@ impl Topics {
             built: Default::default(),
             commits: Default::default(),
             ended: Default::default(),
+            waits: Default::default(),
         }
     }
 
@@ -388,7 +392,50 @@ impl Topics {
         let o = self.pq.open_session(s, me).await.map_err(c)?;
         let mut t = self.timeline(s, &o.epoch).await;
         t.unread = unread(&o.skipped, &o.behind);
+        self.waits(s, me, None, &mut t).await;
         Ok(t)
+    }
+
+    /// `t` with `s`'s stores that wait for the user: nothing is asked of them. A read that fails is said beside the timeline.
+    async fn waits(&self, s: &SessionRef, me: &Me, tree: Option<&TreeState>, t: &mut Timeline) {
+        let kept = match self.pq.stores_waiting(s, me, tree).await {
+            Ok(k) => k,
+            Err(e) => {
+                let code = e.code();
+                t.unread.push(format!(
+                    "whether a store waits for you was not read ({code}); Enter tries again"
+                ));
+                return;
+            }
+        };
+        let list = kept
+            .iter()
+            .map(|w| Waiting {
+                index: w.index,
+                kind: w.kind,
+                place: w.place.clone(),
+                chain: w.chain.clone(),
+                added: w.added.clone(),
+            })
+            .collect();
+        let mut all = self.waits.lock().unwrap_or_else(PoisonError::into_inner);
+        // the same list keeps its number: a session read again under an open review is no change of it
+        let read = all
+            .get(&s.session_id)
+            .map_or(1, |(n, was)| n + u64::from(*was != kept));
+        all.insert(s.session_id.clone(), (read, kept));
+        t.waits = Waits { read, list };
+    }
+
+    /// The stores of `session` as its list `read` named them, confirmed on this device; whether its gas is to be asked now.
+    /// `StoreListChanged`: another list was read since, or the core's is another by now; nothing confirmed.
+    pub async fn confirm_stores(&self, session: &str, read: u64) -> R<bool> {
+        let shown = {
+            let all = self.waits.lock().unwrap_or_else(PoisonError::into_inner);
+            all.get(session).filter(|(n, _)| *n == read).cloned()
+        };
+        let (_, shown) = shown.ok_or("StoreListChanged")?;
+        self.pq.confirm_waiting(session, &shown).await.map_err(c)
     }
 
     /// `s`'s timeline, and whether the user is to be asked for its gas (a choice that cannot be read: asked).
@@ -397,6 +444,7 @@ impl Topics {
             asks_spend: self.pq.chain_spend_asked(ep).await.unwrap_or(true),
             said: self.said(s),
             unread: vec![],
+            waits: Waits::default(),
         }
     }
 
@@ -801,6 +849,7 @@ impl Topics {
         }
         let mut t = self.timeline(s, &ep).await;
         t.unread = unread(&skipped, &[]);
+        self.waits(s, me, Some(&st), &mut t).await;
         Ok(t)
     }
 
@@ -981,11 +1030,13 @@ pub fn counted(stores: &[StoreEntry]) -> (usize, bool) {
     )
 }
 
-/// What of a session's stores an open did not read, in words: `skipped` by its code, `behind` with the payloads left.
+/// What of a session's stores an open did not read, in words: `skipped` by its code, `behind` with the payloads left. A store
+/// the user has not confirmed is none of these: it is named with those that wait.
 fn unread(skipped: &[(u32, String)], behind: &[(u32, u64)]) -> Vec<String> {
     let n = |i: &u32| u64::from(*i) + 1;
     let a = skipped
         .iter()
+        .filter(|(_, code)| code != "StoreUnconfirmed")
         .map(|(i, code)| format!("store {} was not read ({code}); Enter tries again", n(i)));
     let b = behind
         .iter()

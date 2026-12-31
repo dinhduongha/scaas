@@ -371,7 +371,29 @@ async fn tree_session() {
         let r = t.pq.read_chain_store(&ep, &added).await;
         assert_eq!(r.err().map(|e| e.code()), Some("StoreUnconfirmed"));
     }
-    println!("[tree] a second store listed, not confirmed by an open");
+    // it waits, named with alice's epoch; confirmed as that read drew it, it is asked (no contract is there: said so)
+    let t = late.open(&s, &carol, true).await.unwrap();
+    let waits = t.waits;
+    assert!(t.unread.is_empty() && waits.list.len() == 1);
+    let by = pqchat_core::stores::StoreAdded::By {
+        epoch: st.head + 1,
+        author: alice.ua.to_ascii_lowercase(),
+        by_admin: true,
+    };
+    assert_eq!(waits.list[0].added, by);
+    let old = late.confirm_stores(&s.session_id, waits.read + 1).await;
+    assert_eq!(old, Err("StoreListChanged"), "another list");
+    assert_eq!(
+        late.confirm_stores(&s.session_id, waits.read).await,
+        Ok(true)
+    );
+    let t = late.open(&s, &carol, true).await.unwrap();
+    assert!(
+        t.waits.list.is_empty() && t.asks_spend && t.unread.len() == 1,
+        "{:?}",
+        t.unread
+    );
+    println!("[tree] a second store listed, not confirmed by an open, then by the user");
     // carol leaves: her `treeLeave` naming the head
     let Change::Record(w) = tc
         .exit(&s, &carol, &Exit::Leave, l.payer.clone(), true)
