@@ -1261,7 +1261,7 @@ company. People who act together without registering an organization (a club, a 
 judged as one organization, by what they do and receive together. An individual is judged by the income of their own
 business, not by wages. A general-purpose service open to all (running a blockchain, a node or a relayer, hosting) is not
 excluded because one of its users is; that user stays excluded. Everyone else needs a Vegan Enterprise License (contact
-ha@dad.vn); the license has the exact terms. Contributions are accepted under the CLA in [CONTRIBUTING.md](CONTRIBUTING.md).
+scaas.net@gmail.com); the license has the exact terms. Contributions are accepted under the CLA in [CONTRIBUTING.md](CONTRIBUTING.md).
 Third-party components keep their own licenses.
 
 **No patents.** The authors have filed no patent application on this work and will not file one. It is published as prior
