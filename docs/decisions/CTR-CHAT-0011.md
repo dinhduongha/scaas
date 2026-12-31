@@ -5,3 +5,4 @@
 **Why.** Where the contract itself must enforce membership; the same record and id as on every other store.
 **Cost if wrong.** Gas, and public forever: on-chain readers see the session, sender, device, counter, size and time.
 **Source.** owner 2026-11-04 (D2, D11); UA-7 spec P16; plan 3c T87. Status: BUILT on branch `ua-mtx-merge` (EVM, `d14a78b5`), UNAUDITED.
+Change (2027-01-01; owner: yes; status: SPECIFIED, not built, UNAUDITED): `postMessage` refuses a sender whose `leftIn` or `removedIn` flag is set on the epoch named, with `PqChatNotMember`, in every instance, before the signature check; a member taken back by a later epoch posts under that epoch. The text: [contracts/pqchat.md#gone-member-post](../contracts/pqchat.md#gone-member-post).
