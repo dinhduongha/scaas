@@ -10,7 +10,8 @@ public enum FfiConverterTypePqzBalanceRequest implements FfiConverterRustBuffer<
       FfiConverterTypeKeyRef.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
-      FfiConverterLong.INSTANCE.read(buf)
+      FfiConverterLong.INSTANCE.read(buf),
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.read(buf)
     );
   }
 
@@ -20,7 +21,8 @@ public enum FfiConverterTypePqzBalanceRequest implements FfiConverterRustBuffer<
             FfiConverterTypeKeyRef.INSTANCE.allocationSize(value.signer()) +
             FfiConverterString.INSTANCE.allocationSize(value.chain()) +
             FfiConverterString.INSTANCE.allocationSize(value.token()) +
-            FfiConverterLong.INSTANCE.allocationSize(value.keyVersion())
+            FfiConverterLong.INSTANCE.allocationSize(value.keyVersion()) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.allocationSize(value.acceptTokenKeyExposure())
       );
   }
 
@@ -30,6 +32,7 @@ public enum FfiConverterTypePqzBalanceRequest implements FfiConverterRustBuffer<
       FfiConverterString.INSTANCE.write(value.chain(), buf);
       FfiConverterString.INSTANCE.write(value.token(), buf);
       FfiConverterLong.INSTANCE.write(value.keyVersion(), buf);
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.write(value.acceptTokenKeyExposure(), buf);
   }
 }
 

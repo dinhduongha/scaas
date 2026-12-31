@@ -828,6 +828,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_account_pqz_scoped_key_registration()
+		})
+		if checksum != 24543 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_account_pqz_scoped_key_registration: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership()
 		})
 		if checksum != 50844 {
@@ -1026,11 +1035,29 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_account_review_pqz_scoped_key()
+		})
+		if checksum != 50998 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_account_review_pqz_scoped_key: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_account_review_register()
 		})
 		if checksum != 32138 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_account_review_register: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_account_sign_pqz_scoped_key()
+		})
+		if checksum != 13104 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_account_sign_pqz_scoped_key: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -2025,6 +2052,42 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_attach()
+		})
+		if checksum != 13401 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_attach: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_auth()
+		})
+		if checksum != 5736 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_auth: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_handoff()
+		})
+		if checksum != 57018 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_handoff: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_review()
+		})
+		if checksum != 27455 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_review: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem()
 		})
 		if checksum != 27472 {
@@ -2144,9 +2207,18 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth()
 		})
-		if checksum != 5741 {
+		if checksum != 31598 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_review()
+		})
+		if checksum != 33647 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_review: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -2471,6 +2543,15 @@ func uniffiCheckChecksums() {
 		if checksum != 60923 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over()
+		})
+		if checksum != 45706 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -5296,6 +5377,7 @@ type AccountInterface interface {
 	MsigState(chain string, ua string) (MsigState, error)
 	NextAccount(seed string) (uint32, error)
 	PqzDecoyCandidates(chain string) ([]string, error)
+	PqzScopedKeyRegistration(id string) (PqzScopedKeyRegistration, error)
 	PrepareAcceptMembership(req AcceptMembership) (**RegistryWrite, error)
 	PrepareCompleteRecovery(key KeyRef, chain string, account string, newKey SubjectKeyArgs) (NativeQuote, error)
 	PrepareInitiateRecovery(op SmartOp, account string, newKey SubjectKeyArgs) (*Prepared, error)
@@ -5318,7 +5400,9 @@ type AccountInterface interface {
 	RegistrationBlob(key KeyRef, attrs RegisterAttrs) (RegistrationBlob, error)
 	RegistrationOf(chain string, ua string) (RegistrationState, error)
 	Restore(req Restore) ([]AccountInfo, error)
+	ReviewPqzScopedKey(req RegisterPqzScopedKey) (PqzScopedKeyReview, error)
 	ReviewRegister(req Register) (*UnsignedRegistration, error)
+	SignPqzScopedKey(req RegisterPqzScopedKey, review PqzScopedKeyReview) (PqzScopedKeyRegistration, error)
 	Signs(seed string, id string) (bool, error)
 	SubmitRegistryWrite(write *RegistryWrite, quote SubmitQuote) (string, error)
 	UaLine(chain string, ua string) (UaLine, error)
@@ -5660,6 +5744,41 @@ func (_self *Account) PqzDecoyCandidates(chain string) ([]string, error) {
 		},
 		C.uniffi_scaas_sdk_fn_method_account_pqz_decoy_candidates(
 			_pointer, FfiConverterStringINSTANCE.Lower(chain)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Account) PqzScopedKeyRegistration(id string) (PqzScopedKeyRegistration, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Account")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzScopedKeyRegistration {
+			return FfiConverterPqzScopedKeyRegistrationINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_account_pqz_scoped_key_registration(
+			_pointer, FfiConverterStringINSTANCE.Lower(id)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
@@ -6431,6 +6550,41 @@ func (_self *Account) Restore(req Restore) ([]AccountInfo, error) {
 	return res, err
 }
 
+func (_self *Account) ReviewPqzScopedKey(req RegisterPqzScopedKey) (PqzScopedKeyReview, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Account")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzScopedKeyReview {
+			return FfiConverterPqzScopedKeyReviewINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_account_review_pqz_scoped_key(
+			_pointer, FfiConverterRegisterPqzScopedKeyINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Account) ReviewRegister(req Register) (*UnsignedRegistration, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Account")
 	defer _self.ffiObject.decrementPointer()
@@ -6454,6 +6608,41 @@ func (_self *Account) ReviewRegister(req Register) (*UnsignedRegistration, error
 		// freeFn
 		func(handle C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Account) SignPqzScopedKey(req RegisterPqzScopedKey, review PqzScopedKeyReview) (PqzScopedKeyRegistration, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Account")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzScopedKeyRegistration {
+			return FfiConverterPqzScopedKeyRegistrationINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_account_sign_pqz_scoped_key(
+			_pointer, FfiConverterRegisterPqzScopedKeyINSTANCE.Lower(req), FfiConverterPqzScopedKeyReviewINSTANCE.Lower(review)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
 		},
 	)
 
@@ -9940,6 +10129,10 @@ type ConfidentialInterface interface {
 	PqzAnonLinkProof(req PqzAnonScanRequest, nullifier string) (PqzAnonLinkAgain, error)
 	PqzAnonNotes(req PqzAnonScanRequest) (PqzAnonNotes, error)
 	PqzAnonPayeeTerms(chain string, token string, payee AnonPayee) (AnonPayeeTerms, error)
+	PqzAnonPayoutAttach(op string, auth PqzAnonRequestAuth) error
+	PqzAnonPayoutAuth(req PqzAnonScanRequest, handoff PqzAnonPayoutHandoff, review PqzAnonRequestReview) (PqzAnonRequestAuth, error)
+	PqzAnonPayoutHandoff(op string) (PqzAnonPayoutHandoff, error)
+	PqzAnonPayoutReview(req PqzAnonScanRequest, handoff PqzAnonPayoutHandoff) (PqzAnonRequestReview, error)
 	PqzAnonPublishKem(req AnonReceiveRequest) (*AnonReceive, error)
 	PqzAnonPublishRequest(req AnonReceiveRequest) (*AnonReceive, error)
 	PqzAnonPublishedRequest(chain string, payee string, token string) (string, error)
@@ -9953,7 +10146,8 @@ type ConfidentialInterface interface {
 	PqzAnonReceiveSubmit(plan *AnonReceive, quote *SubmitQuote, terms []AnonReceiveTerm) (AnonReceived, error)
 	PqzAnonReplay(req PqzAnonScanRequest) (PqzAnonNotes, error)
 	PqzAnonRequest(req AnonReceiveRequest) (*AnonReceive, error)
-	PqzAnonRequestAuth(req PqzAnonScanRequest, handoff PqzAnonHandoff) (PqzAnonRequestAuth, error)
+	PqzAnonRequestAuth(req PqzAnonScanRequest, handoff PqzAnonHandoff, review PqzAnonRequestReview) (PqzAnonRequestAuth, error)
+	PqzAnonRequestReview(req PqzAnonScanRequest, handoff PqzAnonHandoff) (PqzAnonRequestReview, error)
 	PqzAnonResendOpening(req PqzAnonScanRequest, at PqzAnonNoteId) (string, error)
 	PqzAnonScan(req PqzAnonScanRequest) (PqzAnonNotes, error)
 	PqzAnonTaxConfirm(scan PqzAnonScanRequest, payment string, payee string, confirm string) error
@@ -9991,6 +10185,7 @@ type ConfidentialInterface interface {
 	PqzTaxReread(signer KeyRef, payment string, payee string, feePayee *string) (PqzTaxReread, error)
 	PqzTaxSellerMatch(received TaxReceived, invoice TaxInvoice, opened *TaxOpened) (TaxSellerMatch, error)
 	PqzTaxSent(r PqzTaxSentRequest) (PqzTaxSent, error)
+	PreparePqzOwnerRollOver(r PqzOwnerRollOver) (*Prepared, error)
 	PreparePqzPrepareAcc(r PqzAccountOp) (*Prepared, error)
 	PreparePqzRollOver(r PqzAccountOp) (*Prepared, error)
 	PreparePqzShield(r PqzShield) (*Prepared, error)
@@ -10648,6 +10843,142 @@ func (_self *Confidential) PqzAnonPayeeTerms(chain string, token string, payee A
 	return res, err
 }
 
+func (_self *Confidential) PqzAnonPayoutAttach(op string, auth PqzAnonRequestAuth) error {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_attach(
+			_pointer, FfiConverterStringINSTANCE.Lower(op), FfiConverterPqzAnonRequestAuthINSTANCE.Lower(auth)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *Confidential) PqzAnonPayoutAuth(req PqzAnonScanRequest, handoff PqzAnonPayoutHandoff, review PqzAnonRequestReview) (PqzAnonRequestAuth, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonRequestAuth {
+			return FfiConverterPqzAnonRequestAuthINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_auth(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterPqzAnonPayoutHandoffINSTANCE.Lower(handoff), FfiConverterPqzAnonRequestReviewINSTANCE.Lower(review)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonPayoutHandoff(op string) (PqzAnonPayoutHandoff, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonPayoutHandoff {
+			return FfiConverterPqzAnonPayoutHandoffINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_handoff(
+			_pointer, FfiConverterStringINSTANCE.Lower(op)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonPayoutReview(req PqzAnonScanRequest, handoff PqzAnonPayoutHandoff) (PqzAnonRequestReview, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonRequestReview {
+			return FfiConverterPqzAnonRequestReviewINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_review(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterPqzAnonPayoutHandoffINSTANCE.Lower(handoff)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Confidential) PqzAnonPublishKem(req AnonReceiveRequest) (*AnonReceive, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Confidential")
 	defer _self.ffiObject.decrementPointer()
@@ -11093,7 +11424,7 @@ func (_self *Confidential) PqzAnonRequest(req AnonReceiveRequest) (*AnonReceive,
 	return res, err
 }
 
-func (_self *Confidential) PqzAnonRequestAuth(req PqzAnonScanRequest, handoff PqzAnonHandoff) (PqzAnonRequestAuth, error) {
+func (_self *Confidential) PqzAnonRequestAuth(req PqzAnonScanRequest, handoff PqzAnonHandoff, review PqzAnonRequestReview) (PqzAnonRequestAuth, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Confidential")
 	defer _self.ffiObject.decrementPointer()
 	res, err := uniffiRustCallAsync[*SdkError](
@@ -11110,6 +11441,41 @@ func (_self *Confidential) PqzAnonRequestAuth(req PqzAnonScanRequest, handoff Pq
 			return FfiConverterPqzAnonRequestAuthINSTANCE.Lift(ffi)
 		},
 		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterPqzAnonHandoffINSTANCE.Lower(handoff), FfiConverterPqzAnonRequestReviewINSTANCE.Lower(review)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonRequestReview(req PqzAnonScanRequest, handoff PqzAnonHandoff) (PqzAnonRequestReview, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonRequestReview {
+			return FfiConverterPqzAnonRequestReviewINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_review(
 			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterPqzAnonHandoffINSTANCE.Lower(handoff)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
@@ -12333,6 +12699,39 @@ func (_self *Confidential) PqzTaxSent(r PqzTaxSentRequest) (PqzTaxSent, error) {
 		// freeFn
 		func(handle C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PreparePqzOwnerRollOver(r PqzOwnerRollOver) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over(
+			_pointer, FfiConverterPqzOwnerRollOverINSTANCE.Lower(r)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
 		},
 	)
 
@@ -23046,6 +23445,56 @@ func (_ FfiDestroyerAcceptMembership) Destroy(value AcceptMembership) {
 	value.Destroy()
 }
 
+// The holder's acceptance of the exposure of its key of one token, `token` on the chain `chain_uid`, given with each request that
+// decrypts under that key: a token of its own key without the opening. That token's verifier can recover the key, and whoever holds it
+// reads every amount of the holder in that token. The caller's statement that the holder was shown this and agreed; the SDK keeps none,
+// takes none of another token or chain, and makes none for the holder.
+type AcceptPqzTokenKeyExposure struct {
+	// `0x` + 64 hex
+	ChainUid string
+	// `0x` + 40 hex
+	Token string
+}
+
+func (r *AcceptPqzTokenKeyExposure) Destroy() {
+	FfiDestroyerString{}.Destroy(r.ChainUid)
+	FfiDestroyerString{}.Destroy(r.Token)
+}
+
+type FfiConverterAcceptPqzTokenKeyExposure struct{}
+
+var FfiConverterAcceptPqzTokenKeyExposureINSTANCE = FfiConverterAcceptPqzTokenKeyExposure{}
+
+func (c FfiConverterAcceptPqzTokenKeyExposure) Lift(rb RustBufferI) AcceptPqzTokenKeyExposure {
+	return LiftFromRustBuffer[AcceptPqzTokenKeyExposure](c, rb)
+}
+
+func (c FfiConverterAcceptPqzTokenKeyExposure) Read(reader io.Reader) AcceptPqzTokenKeyExposure {
+	return AcceptPqzTokenKeyExposure{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterAcceptPqzTokenKeyExposure) Lower(value AcceptPqzTokenKeyExposure) C.RustBuffer {
+	return LowerIntoRustBuffer[AcceptPqzTokenKeyExposure](c, value)
+}
+
+func (c FfiConverterAcceptPqzTokenKeyExposure) LowerExternal(value AcceptPqzTokenKeyExposure) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[AcceptPqzTokenKeyExposure](c, value))
+}
+
+func (c FfiConverterAcceptPqzTokenKeyExposure) Write(writer io.Writer, value AcceptPqzTokenKeyExposure) {
+	FfiConverterStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+}
+
+type FfiDestroyerAcceptPqzTokenKeyExposure struct{}
+
+func (_ FfiDestroyerAcceptPqzTokenKeyExposure) Destroy(value AcceptPqzTokenKeyExposure) {
+	value.Destroy()
+}
+
 // One account row as the app shows it.
 type AccountInfo struct {
 	Id string
@@ -30675,6 +31124,9 @@ type PqzAnonDepositHidden struct {
 	Batch           *string
 	ValidUntilBlock uint64
 	Envelope        Envelope
+	// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: step 1 decrypts
+	// its balance under that key. Shown to the holder before; none: not given
+	AcceptTokenKeyExposure *AcceptPqzTokenKeyExposure
 	// the user's own native account, a path only of the steps `own_steps` names
 	Payer *KeyRef
 	// which of the deposit's two transactions the person chose `payer` to send, in place of a gateway (PQP-0093 "The own account"). Of
@@ -30703,6 +31155,7 @@ func (r *PqzAnonDepositHidden) Destroy() {
 	FfiDestroyerOptionalString{}.Destroy(r.Batch)
 	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+	FfiDestroyerOptionalAcceptPqzTokenKeyExposure{}.Destroy(r.AcceptTokenKeyExposure)
 	FfiDestroyerOptionalKeyRef{}.Destroy(r.Payer)
 	FfiDestroyerOptionalPqzAnonOwnSteps{}.Destroy(r.OwnSteps)
 	FfiDestroyerOptionalConfirmPayerLink{}.Destroy(r.OwnLink)
@@ -30732,6 +31185,7 @@ func (c FfiConverterPqzAnonDepositHidden) Read(reader io.Reader) PqzAnonDepositH
 		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
+		FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Read(reader),
 		FfiConverterOptionalKeyRefINSTANCE.Read(reader),
 		FfiConverterOptionalPqzAnonOwnStepsINSTANCE.Read(reader),
 		FfiConverterOptionalConfirmPayerLinkINSTANCE.Read(reader),
@@ -30761,6 +31215,7 @@ func (c FfiConverterPqzAnonDepositHidden) Write(writer io.Writer, value PqzAnonD
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Batch)
 	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+	FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
 	FfiConverterOptionalKeyRefINSTANCE.Write(writer, value.Payer)
 	FfiConverterOptionalPqzAnonOwnStepsINSTANCE.Write(writer, value.OwnSteps)
 	FfiConverterOptionalConfirmPayerLinkINSTANCE.Write(writer, value.OwnLink)
@@ -31288,6 +31743,98 @@ func (_ FfiDestroyerPqzAnonNotes) Destroy(value PqzAnonNotes) {
 	value.Destroy()
 }
 
+// A verifier request of a payout that its recipient is asked to sign (PQP-0143 point 4): what the spender holds of its operation, public
+// data, none of it trusted.
+type PqzAnonPayoutHandoff struct {
+	// the token's entry, and its arguments as JSON by their names
+	Entry string
+	Args  string
+	// `0x` + hex, and the hash of each
+	Statement     string
+	Proof         string
+	StatementHash string
+	ProofHash     string
+	// the operation's last block
+	ValidUntilBlock uint64
+	// the token's verifier (`0x` + 64 hex) and its epoch as the sender read them
+	Verifier         string
+	PqzVerifierEpoch uint32
+	Signers          []PqzAnonAskedSigner
+	// the last one posted for this operation: the parts held for it count on
+	VerdictValidUntil *uint64
+	// the sender's own name of the operation, given back as it is
+	Origin string
+}
+
+func (r *PqzAnonPayoutHandoff) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Entry)
+	FfiDestroyerString{}.Destroy(r.Args)
+	FfiDestroyerString{}.Destroy(r.Statement)
+	FfiDestroyerString{}.Destroy(r.Proof)
+	FfiDestroyerString{}.Destroy(r.StatementHash)
+	FfiDestroyerString{}.Destroy(r.ProofHash)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerString{}.Destroy(r.Verifier)
+	FfiDestroyerUint32{}.Destroy(r.PqzVerifierEpoch)
+	FfiDestroyerSequencePqzAnonAskedSigner{}.Destroy(r.Signers)
+	FfiDestroyerOptionalUint64{}.Destroy(r.VerdictValidUntil)
+	FfiDestroyerString{}.Destroy(r.Origin)
+}
+
+type FfiConverterPqzAnonPayoutHandoff struct{}
+
+var FfiConverterPqzAnonPayoutHandoffINSTANCE = FfiConverterPqzAnonPayoutHandoff{}
+
+func (c FfiConverterPqzAnonPayoutHandoff) Lift(rb RustBufferI) PqzAnonPayoutHandoff {
+	return LiftFromRustBuffer[PqzAnonPayoutHandoff](c, rb)
+}
+
+func (c FfiConverterPqzAnonPayoutHandoff) Read(reader io.Reader) PqzAnonPayoutHandoff {
+	return PqzAnonPayoutHandoff{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterSequencePqzAnonAskedSignerINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonPayoutHandoff) Lower(value PqzAnonPayoutHandoff) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonPayoutHandoff](c, value)
+}
+
+func (c FfiConverterPqzAnonPayoutHandoff) LowerExternal(value PqzAnonPayoutHandoff) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonPayoutHandoff](c, value))
+}
+
+func (c FfiConverterPqzAnonPayoutHandoff) Write(writer io.Writer, value PqzAnonPayoutHandoff) {
+	FfiConverterStringINSTANCE.Write(writer, value.Entry)
+	FfiConverterStringINSTANCE.Write(writer, value.Args)
+	FfiConverterStringINSTANCE.Write(writer, value.Statement)
+	FfiConverterStringINSTANCE.Write(writer, value.Proof)
+	FfiConverterStringINSTANCE.Write(writer, value.StatementHash)
+	FfiConverterStringINSTANCE.Write(writer, value.ProofHash)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterStringINSTANCE.Write(writer, value.Verifier)
+	FfiConverterUint32INSTANCE.Write(writer, value.PqzVerifierEpoch)
+	FfiConverterSequencePqzAnonAskedSignerINSTANCE.Write(writer, value.Signers)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.VerdictValidUntil)
+	FfiConverterStringINSTANCE.Write(writer, value.Origin)
+}
+
+type FfiDestroyerPqzAnonPayoutHandoff struct{}
+
+func (_ FfiDestroyerPqzAnonPayoutHandoff) Destroy(value PqzAnonPayoutHandoff) {
+	value.Destroy()
+}
+
 // `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
 type PqzAnonPostAspRoot struct {
 	// the pool's `aspUA`: a UA's key, or an `msig`
@@ -31804,6 +32351,70 @@ func (c FfiConverterPqzAnonRequestAuth) Write(writer io.Writer, value PqzAnonReq
 type FfiDestroyerPqzAnonRequestAuth struct{}
 
 func (_ FfiDestroyerPqzAnonRequestAuth) Destroy(value PqzAnonRequestAuth) {
+	value.Destroy()
+}
+
+// What the signer of a handed request is shown before it signs (PQP-0172): all of it is this SDK's own reading of the checked handoff and
+// of the chain, none of it a word of whoever handed it. The signing call takes it back as it was shown.
+type PqzAnonRequestReview struct {
+	// every field of the request that would be signed, as JSON by its name: the class, the entry with its arguments and its last block, the
+	// chain and the token, the UA that signs (`subject`), the verifier and its epoch, the times, the request's id and the hashes of its
+	// statement and proof, a payout's relayer and recipient, and whether it links the recipient to the payout
+	Terms string
+	// what the verifier asked learns from the request, and who sends it there
+	Learns string
+	// the times this wallet set at its own head
+	ExpiresAt         uint64
+	VerdictValidUntil uint64
+	// the handoff it was read from, whole
+	HandoffHash string
+}
+
+func (r *PqzAnonRequestReview) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Terms)
+	FfiDestroyerString{}.Destroy(r.Learns)
+	FfiDestroyerUint64{}.Destroy(r.ExpiresAt)
+	FfiDestroyerUint64{}.Destroy(r.VerdictValidUntil)
+	FfiDestroyerString{}.Destroy(r.HandoffHash)
+}
+
+type FfiConverterPqzAnonRequestReview struct{}
+
+var FfiConverterPqzAnonRequestReviewINSTANCE = FfiConverterPqzAnonRequestReview{}
+
+func (c FfiConverterPqzAnonRequestReview) Lift(rb RustBufferI) PqzAnonRequestReview {
+	return LiftFromRustBuffer[PqzAnonRequestReview](c, rb)
+}
+
+func (c FfiConverterPqzAnonRequestReview) Read(reader io.Reader) PqzAnonRequestReview {
+	return PqzAnonRequestReview{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonRequestReview) Lower(value PqzAnonRequestReview) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonRequestReview](c, value)
+}
+
+func (c FfiConverterPqzAnonRequestReview) LowerExternal(value PqzAnonRequestReview) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonRequestReview](c, value))
+}
+
+func (c FfiConverterPqzAnonRequestReview) Write(writer io.Writer, value PqzAnonRequestReview) {
+	FfiConverterStringINSTANCE.Write(writer, value.Terms)
+	FfiConverterStringINSTANCE.Write(writer, value.Learns)
+	FfiConverterUint64INSTANCE.Write(writer, value.ExpiresAt)
+	FfiConverterUint64INSTANCE.Write(writer, value.VerdictValidUntil)
+	FfiConverterStringINSTANCE.Write(writer, value.HandoffHash)
+}
+
+type FfiDestroyerPqzAnonRequestReview struct{}
+
+func (_ FfiDestroyerPqzAnonRequestReview) Destroy(value PqzAnonRequestReview) {
 	value.Destroy()
 }
 
@@ -33036,14 +33647,17 @@ func (_ FfiDestroyerPqzBalanceAll) Destroy(value PqzBalanceAll) {
 }
 
 // A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
-// version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
-// index (spec §7).
+// version `key_version`, whose PQZ key is the wallet's of the same account, index and version (spec §7), of the class the token
+// reads (CTR-PQZ-0037).
 type PqzBalanceRequest struct {
 	Signer KeyRef
 	Chain  string
 	// the token, `0x` + 40 hex
 	Token      string
 	KeyVersion uint64
+	// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+	// is decrypted under that key. Shown to the holder before; none: not given
+	AcceptTokenKeyExposure *AcceptPqzTokenKeyExposure
 }
 
 func (r *PqzBalanceRequest) Destroy() {
@@ -33051,6 +33665,7 @@ func (r *PqzBalanceRequest) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Chain)
 	FfiDestroyerString{}.Destroy(r.Token)
 	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
+	FfiDestroyerOptionalAcceptPqzTokenKeyExposure{}.Destroy(r.AcceptTokenKeyExposure)
 }
 
 type FfiConverterPqzBalanceRequest struct{}
@@ -33067,6 +33682,7 @@ func (c FfiConverterPqzBalanceRequest) Read(reader io.Reader) PqzBalanceRequest 
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Read(reader),
 	}
 }
 
@@ -33083,6 +33699,7 @@ func (c FfiConverterPqzBalanceRequest) Write(writer io.Writer, value PqzBalanceR
 	FfiConverterStringINSTANCE.Write(writer, value.Chain)
 	FfiConverterStringINSTANCE.Write(writer, value.Token)
 	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
+	FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
 }
 
 type FfiDestroyerPqzBalanceRequest struct{}
@@ -33179,6 +33796,69 @@ func (c FfiConverterPqzLeg) Write(writer io.Writer, value PqzLeg) {
 type FfiDestroyerPqzLeg struct{}
 
 func (_ FfiDestroyerPqzLeg) Destroy(value PqzLeg) {
+	value.Destroy()
+}
+
+// The holder's own roll-over on a token with the opening (`mtxRollOverSigned`, CTR-PQZ-0041): the first `n` credits past the
+// account's `rolled` (0: none), at key version `key_version`.
+type PqzOwnerRollOver struct {
+	// the UA's key (`KeyRef::Ua`), the one that signs
+	Signer          KeyRef
+	Chain           string
+	Token           string
+	KeyVersion      uint64
+	N               uint64
+	ValidUntilBlock uint64
+}
+
+func (r *PqzOwnerRollOver) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
+	FfiDestroyerUint64{}.Destroy(r.N)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+}
+
+type FfiConverterPqzOwnerRollOver struct{}
+
+var FfiConverterPqzOwnerRollOverINSTANCE = FfiConverterPqzOwnerRollOver{}
+
+func (c FfiConverterPqzOwnerRollOver) Lift(rb RustBufferI) PqzOwnerRollOver {
+	return LiftFromRustBuffer[PqzOwnerRollOver](c, rb)
+}
+
+func (c FfiConverterPqzOwnerRollOver) Read(reader io.Reader) PqzOwnerRollOver {
+	return PqzOwnerRollOver{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzOwnerRollOver) Lower(value PqzOwnerRollOver) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzOwnerRollOver](c, value)
+}
+
+func (c FfiConverterPqzOwnerRollOver) LowerExternal(value PqzOwnerRollOver) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzOwnerRollOver](c, value))
+}
+
+func (c FfiConverterPqzOwnerRollOver) Write(writer io.Writer, value PqzOwnerRollOver) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
+	FfiConverterUint64INSTANCE.Write(writer, value.N)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+}
+
+type FfiDestroyerPqzOwnerRollOver struct{}
+
+func (_ FfiDestroyerPqzOwnerRollOver) Destroy(value PqzOwnerRollOver) {
 	value.Destroy()
 }
 
@@ -33322,6 +34002,9 @@ type PqzReceivedRequest struct {
 	Handled    uint64
 	// how many payers of a shield slot to read, at most 256
 	Payers uint32
+	// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+	// is decrypted under that key. Shown to the holder before; none: not given
+	AcceptTokenKeyExposure *AcceptPqzTokenKeyExposure
 }
 
 func (r *PqzReceivedRequest) Destroy() {
@@ -33331,6 +34014,7 @@ func (r *PqzReceivedRequest) Destroy() {
 	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
 	FfiDestroyerUint64{}.Destroy(r.Handled)
 	FfiDestroyerUint32{}.Destroy(r.Payers)
+	FfiDestroyerOptionalAcceptPqzTokenKeyExposure{}.Destroy(r.AcceptTokenKeyExposure)
 }
 
 type FfiConverterPqzReceivedRequest struct{}
@@ -33349,6 +34033,7 @@ func (c FfiConverterPqzReceivedRequest) Read(reader io.Reader) PqzReceivedReques
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Read(reader),
 	}
 }
 
@@ -33367,6 +34052,7 @@ func (c FfiConverterPqzReceivedRequest) Write(writer io.Writer, value PqzReceive
 	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
 	FfiConverterUint64INSTANCE.Write(writer, value.Handled)
 	FfiConverterUint32INSTANCE.Write(writer, value.Payers)
+	FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
 }
 
 type FfiDestroyerPqzReceivedRequest struct{}
@@ -33421,6 +34107,99 @@ func (c FfiConverterPqzReceivedTax) Write(writer io.Writer, value PqzReceivedTax
 type FfiDestroyerPqzReceivedTax struct{}
 
 func (_ FfiDestroyerPqzReceivedTax) Destroy(value PqzReceivedTax) {
+	value.Destroy()
+}
+
+// A scoped key's registration as the chain has it.
+type PqzScopedKeyRegistration struct {
+	// what [`Account::pqz_scoped_key_registration`] takes, after a restart too
+	Id    string
+	Stage ScopedKeyStage
+	// the write to post now
+	Job *RegistryJob
+}
+
+func (r *PqzScopedKeyRegistration) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Id)
+	FfiDestroyerScopedKeyStage{}.Destroy(r.Stage)
+	FfiDestroyerOptionalRegistryJob{}.Destroy(r.Job)
+}
+
+type FfiConverterPqzScopedKeyRegistration struct{}
+
+var FfiConverterPqzScopedKeyRegistrationINSTANCE = FfiConverterPqzScopedKeyRegistration{}
+
+func (c FfiConverterPqzScopedKeyRegistration) Lift(rb RustBufferI) PqzScopedKeyRegistration {
+	return LiftFromRustBuffer[PqzScopedKeyRegistration](c, rb)
+}
+
+func (c FfiConverterPqzScopedKeyRegistration) Read(reader io.Reader) PqzScopedKeyRegistration {
+	return PqzScopedKeyRegistration{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterScopedKeyStageINSTANCE.Read(reader),
+		FfiConverterOptionalRegistryJobINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzScopedKeyRegistration) Lower(value PqzScopedKeyRegistration) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzScopedKeyRegistration](c, value)
+}
+
+func (c FfiConverterPqzScopedKeyRegistration) LowerExternal(value PqzScopedKeyRegistration) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzScopedKeyRegistration](c, value))
+}
+
+func (c FfiConverterPqzScopedKeyRegistration) Write(writer io.Writer, value PqzScopedKeyRegistration) {
+	FfiConverterStringINSTANCE.Write(writer, value.Id)
+	FfiConverterScopedKeyStageINSTANCE.Write(writer, value.Stage)
+	FfiConverterOptionalRegistryJobINSTANCE.Write(writer, value.Job)
+}
+
+type FfiDestroyerPqzScopedKeyRegistration struct{}
+
+func (_ FfiDestroyerPqzScopedKeyRegistration) Destroy(value PqzScopedKeyRegistration) {
+	value.Destroy()
+}
+
+// A scoped key's registration as the holder is shown it: what the signature is over, who has to post the writes, and what the key's
+// exposure means where it has one. The signing takes it back as it was shown.
+type PqzScopedKeyReview struct {
+	Fields []ReviewField
+}
+
+func (r *PqzScopedKeyReview) Destroy() {
+	FfiDestroyerSequenceReviewField{}.Destroy(r.Fields)
+}
+
+type FfiConverterPqzScopedKeyReview struct{}
+
+var FfiConverterPqzScopedKeyReviewINSTANCE = FfiConverterPqzScopedKeyReview{}
+
+func (c FfiConverterPqzScopedKeyReview) Lift(rb RustBufferI) PqzScopedKeyReview {
+	return LiftFromRustBuffer[PqzScopedKeyReview](c, rb)
+}
+
+func (c FfiConverterPqzScopedKeyReview) Read(reader io.Reader) PqzScopedKeyReview {
+	return PqzScopedKeyReview{
+		FfiConverterSequenceReviewFieldINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzScopedKeyReview) Lower(value PqzScopedKeyReview) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzScopedKeyReview](c, value)
+}
+
+func (c FfiConverterPqzScopedKeyReview) LowerExternal(value PqzScopedKeyReview) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzScopedKeyReview](c, value))
+}
+
+func (c FfiConverterPqzScopedKeyReview) Write(writer io.Writer, value PqzScopedKeyReview) {
+	FfiConverterSequenceReviewFieldINSTANCE.Write(writer, value.Fields)
+}
+
+type FfiDestroyerPqzScopedKeyReview struct{}
+
+func (_ FfiDestroyerPqzScopedKeyReview) Destroy(value PqzScopedKeyReview) {
 	value.Destroy()
 }
 
@@ -33539,8 +34318,10 @@ func (_ FfiDestroyerPqzShieldPayer) Destroy(value PqzShieldPayer) {
 type PqzSignerConfig struct {
 	// `0x` + 64 hex
 	Ua string
-	// asked in order with failover; none: the signer has no path
+	// asked first, in order with failover, each known to a row by its label (else a hash of its URL)
 	Endpoints []EndpointConfig
+	// where the request is put when no endpoint took it; with none of either the signer has no path. A store sees the whole request
+	Stores []PqzStoreConfig
 	// the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
 	SigMax *uint32
 	// the longest a request of it lives, in seconds; `None`: 600
@@ -33552,6 +34333,7 @@ type PqzSignerConfig struct {
 func (r *PqzSignerConfig) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Ua)
 	FfiDestroyerSequenceEndpointConfig{}.Destroy(r.Endpoints)
+	FfiDestroyerSequencePqzStoreConfig{}.Destroy(r.Stores)
 	FfiDestroyerOptionalUint32{}.Destroy(r.SigMax)
 	FfiDestroyerOptionalUint64{}.Destroy(r.RequestMaxSecs)
 	FfiDestroyerOptionalUint64{}.Destroy(r.ValidMaxSecs)
@@ -33569,6 +34351,7 @@ func (c FfiConverterPqzSignerConfig) Read(reader io.Reader) PqzSignerConfig {
 	return PqzSignerConfig{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterSequenceEndpointConfigINSTANCE.Read(reader),
+		FfiConverterSequencePqzStoreConfigINSTANCE.Read(reader),
 		FfiConverterOptionalUint32INSTANCE.Read(reader),
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
@@ -33586,6 +34369,7 @@ func (c FfiConverterPqzSignerConfig) LowerExternal(value PqzSignerConfig) Extern
 func (c FfiConverterPqzSignerConfig) Write(writer io.Writer, value PqzSignerConfig) {
 	FfiConverterStringINSTANCE.Write(writer, value.Ua)
 	FfiConverterSequenceEndpointConfigINSTANCE.Write(writer, value.Endpoints)
+	FfiConverterSequencePqzStoreConfigINSTANCE.Write(writer, value.Stores)
 	FfiConverterOptionalUint32INSTANCE.Write(writer, value.SigMax)
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.RequestMaxSecs)
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.ValidMaxSecs)
@@ -33594,6 +34378,59 @@ func (c FfiConverterPqzSignerConfig) Write(writer io.Writer, value PqzSignerConf
 type FfiDestroyerPqzSignerConfig struct{}
 
 func (_ FfiDestroyerPqzSignerConfig) Destroy(value PqzSignerConfig) {
+	value.Destroy()
+}
+
+// A store of a signer's requests and results (VS-0036, PQP-0143 point 2). It has no field for a credential: the one built adapter takes
+// none, and a place that carries one is `Argument` at `Sdk::open`.
+type PqzStoreConfig struct {
+	// its name among the signer's stores: a row keeps it, so it stays
+	Name string
+	// `dir`: rows as files in a directory that processes of this machine share
+	Adapter string
+	// `dir`: the directory's absolute path
+	Place string
+}
+
+func (r *PqzStoreConfig) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Name)
+	FfiDestroyerString{}.Destroy(r.Adapter)
+	FfiDestroyerString{}.Destroy(r.Place)
+}
+
+type FfiConverterPqzStoreConfig struct{}
+
+var FfiConverterPqzStoreConfigINSTANCE = FfiConverterPqzStoreConfig{}
+
+func (c FfiConverterPqzStoreConfig) Lift(rb RustBufferI) PqzStoreConfig {
+	return LiftFromRustBuffer[PqzStoreConfig](c, rb)
+}
+
+func (c FfiConverterPqzStoreConfig) Read(reader io.Reader) PqzStoreConfig {
+	return PqzStoreConfig{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzStoreConfig) Lower(value PqzStoreConfig) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzStoreConfig](c, value)
+}
+
+func (c FfiConverterPqzStoreConfig) LowerExternal(value PqzStoreConfig) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzStoreConfig](c, value))
+}
+
+func (c FfiConverterPqzStoreConfig) Write(writer io.Writer, value PqzStoreConfig) {
+	FfiConverterStringINSTANCE.Write(writer, value.Name)
+	FfiConverterStringINSTANCE.Write(writer, value.Adapter)
+	FfiConverterStringINSTANCE.Write(writer, value.Place)
+}
+
+type FfiDestroyerPqzStoreConfig struct{}
+
+func (_ FfiDestroyerPqzStoreConfig) Destroy(value PqzStoreConfig) {
 	value.Destroy()
 }
 
@@ -33756,6 +34593,9 @@ type PqzTaxPayment struct {
 	// the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
 	// goes on
 	PaidConfirmed []string
+	// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+	// is decrypted under that key. Shown to the holder before; none: not given
+	AcceptTokenKeyExposure *AcceptPqzTokenKeyExposure
 }
 
 func (r *PqzTaxPayment) Destroy() {
@@ -33774,6 +34614,7 @@ func (r *PqzTaxPayment) Destroy() {
 	FfiDestroyerSequenceString{}.Destroy(r.ReadWith)
 	FfiDestroyerBool{}.Destroy(r.ReadAgreed)
 	FfiDestroyerSequenceString{}.Destroy(r.PaidConfirmed)
+	FfiDestroyerOptionalAcceptPqzTokenKeyExposure{}.Destroy(r.AcceptTokenKeyExposure)
 }
 
 type FfiConverterPqzTaxPayment struct{}
@@ -33801,6 +34642,7 @@ func (c FfiConverterPqzTaxPayment) Read(reader io.Reader) PqzTaxPayment {
 		FfiConverterSequenceStringINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterSequenceStringINSTANCE.Read(reader),
+		FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Read(reader),
 	}
 }
 
@@ -33828,6 +34670,7 @@ func (c FfiConverterPqzTaxPayment) Write(writer io.Writer, value PqzTaxPayment) 
 	FfiConverterSequenceStringINSTANCE.Write(writer, value.ReadWith)
 	FfiConverterBoolINSTANCE.Write(writer, value.ReadAgreed)
 	FfiConverterSequenceStringINSTANCE.Write(writer, value.PaidConfirmed)
+	FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
 }
 
 type FfiDestroyerPqzTaxPayment struct{}
@@ -34324,6 +35167,9 @@ type PqzTransfer struct {
 	// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
 	// one of its attempts landed, `PaymentNonceSpent` where another operation took it
 	Rebuilds *string
+	// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+	// is decrypted under that key. Shown to the holder before; none: not given
+	AcceptTokenKeyExposure *AcceptPqzTokenKeyExposure
 }
 
 func (r *PqzTransfer) Destroy() {
@@ -34337,6 +35183,7 @@ func (r *PqzTransfer) Destroy() {
 	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 	FfiDestroyerOptionalString{}.Destroy(r.Rebuilds)
+	FfiDestroyerOptionalAcceptPqzTokenKeyExposure{}.Destroy(r.AcceptTokenKeyExposure)
 }
 
 type FfiConverterPqzTransfer struct{}
@@ -34359,6 +35206,7 @@ func (c FfiConverterPqzTransfer) Read(reader io.Reader) PqzTransfer {
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Read(reader),
 	}
 }
 
@@ -34381,6 +35229,7 @@ func (c FfiConverterPqzTransfer) Write(writer io.Writer, value PqzTransfer) {
 	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Rebuilds)
+	FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
 }
 
 type FfiDestroyerPqzTransfer struct{}
@@ -34406,6 +35255,9 @@ type PqzTransferMulti struct {
 	// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
 	// one of its attempts landed, `PaymentNonceSpent` where another operation took it
 	Rebuilds *string
+	// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+	// is decrypted under that key. Shown to the holder before; none: not given
+	AcceptTokenKeyExposure *AcceptPqzTokenKeyExposure
 }
 
 func (r *PqzTransferMulti) Destroy() {
@@ -34420,6 +35272,7 @@ func (r *PqzTransferMulti) Destroy() {
 	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 	FfiDestroyerOptionalString{}.Destroy(r.Rebuilds)
+	FfiDestroyerOptionalAcceptPqzTokenKeyExposure{}.Destroy(r.AcceptTokenKeyExposure)
 }
 
 type FfiConverterPqzTransferMulti struct{}
@@ -34443,6 +35296,7 @@ func (c FfiConverterPqzTransferMulti) Read(reader io.Reader) PqzTransferMulti {
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Read(reader),
 	}
 }
 
@@ -34466,6 +35320,7 @@ func (c FfiConverterPqzTransferMulti) Write(writer io.Writer, value PqzTransferM
 	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Rebuilds)
+	FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
 }
 
 type FfiDestroyerPqzTransferMulti struct{}
@@ -34485,6 +35340,9 @@ type PqzUnshield struct {
 	Amount          string
 	ValidUntilBlock uint64
 	Envelope        Envelope
+	// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+	// is decrypted under that key. Shown to the holder before; none: not given
+	AcceptTokenKeyExposure *AcceptPqzTokenKeyExposure
 }
 
 func (r *PqzUnshield) Destroy() {
@@ -34497,6 +35355,7 @@ func (r *PqzUnshield) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Amount)
 	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+	FfiDestroyerOptionalAcceptPqzTokenKeyExposure{}.Destroy(r.AcceptTokenKeyExposure)
 }
 
 type FfiConverterPqzUnshield struct{}
@@ -34518,6 +35377,7 @@ func (c FfiConverterPqzUnshield) Read(reader io.Reader) PqzUnshield {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
+		FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Read(reader),
 	}
 }
 
@@ -34539,6 +35399,7 @@ func (c FfiConverterPqzUnshield) Write(writer io.Writer, value PqzUnshield) {
 	FfiConverterStringINSTANCE.Write(writer, value.Amount)
 	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+	FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
 }
 
 type FfiDestroyerPqzUnshield struct{}
@@ -34560,6 +35421,9 @@ type PqzUnshieldUnwrap struct {
 	MinOut          string
 	ValidUntilBlock uint64
 	Envelope        Envelope
+	// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+	// is decrypted under that key. Shown to the holder before; none: not given
+	AcceptTokenKeyExposure *AcceptPqzTokenKeyExposure
 }
 
 func (r *PqzUnshieldUnwrap) Destroy() {
@@ -34574,6 +35438,7 @@ func (r *PqzUnshieldUnwrap) Destroy() {
 	FfiDestroyerString{}.Destroy(r.MinOut)
 	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+	FfiDestroyerOptionalAcceptPqzTokenKeyExposure{}.Destroy(r.AcceptTokenKeyExposure)
 }
 
 type FfiConverterPqzUnshieldUnwrap struct{}
@@ -34597,6 +35462,7 @@ func (c FfiConverterPqzUnshieldUnwrap) Read(reader io.Reader) PqzUnshieldUnwrap 
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterEnvelopeINSTANCE.Read(reader),
+		FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Read(reader),
 	}
 }
 
@@ -34620,6 +35486,7 @@ func (c FfiConverterPqzUnshieldUnwrap) Write(writer io.Writer, value PqzUnshield
 	FfiConverterStringINSTANCE.Write(writer, value.MinOut)
 	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+	FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
 }
 
 type FfiDestroyerPqzUnshieldUnwrap struct{}
@@ -35413,6 +36280,71 @@ func (_ FfiDestroyerRegisterAttrs) Destroy(value RegisterAttrs) {
 	value.Destroy()
 }
 
+// `review_pqz_scoped_key`: the key of `signer` that `token` reads, registered on `chain`.
+type RegisterPqzScopedKey struct {
+	Signer KeyRef
+	Chain  string
+	// an `OFFCHAIN` token (`0x` + 40 hex): the scope it reads; `None`: the chain's shared scope
+	Token *string
+	// the last block the registry takes the first write in
+	ValidUntilBlock uint64
+	// `None`: the writes are given to the caller. A self-relay is `GasUnquoted`, a gateway `SubmitPathNone`
+	Path *SubmitPath
+	// the holder's word for a token of its own key without the sealed opening ([`AcceptPqzTokenKeyExposure`])
+	AcceptTokenKeyExposure *AcceptPqzTokenKeyExposure
+}
+
+func (r *RegisterPqzScopedKey) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Signer)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerOptionalString{}.Destroy(r.Token)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerOptionalSubmitPath{}.Destroy(r.Path)
+	FfiDestroyerOptionalAcceptPqzTokenKeyExposure{}.Destroy(r.AcceptTokenKeyExposure)
+}
+
+type FfiConverterRegisterPqzScopedKey struct{}
+
+var FfiConverterRegisterPqzScopedKeyINSTANCE = FfiConverterRegisterPqzScopedKey{}
+
+func (c FfiConverterRegisterPqzScopedKey) Lift(rb RustBufferI) RegisterPqzScopedKey {
+	return LiftFromRustBuffer[RegisterPqzScopedKey](c, rb)
+}
+
+func (c FfiConverterRegisterPqzScopedKey) Read(reader io.Reader) RegisterPqzScopedKey {
+	return RegisterPqzScopedKey{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalSubmitPathINSTANCE.Read(reader),
+		FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterRegisterPqzScopedKey) Lower(value RegisterPqzScopedKey) C.RustBuffer {
+	return LowerIntoRustBuffer[RegisterPqzScopedKey](c, value)
+}
+
+func (c FfiConverterRegisterPqzScopedKey) LowerExternal(value RegisterPqzScopedKey) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[RegisterPqzScopedKey](c, value))
+}
+
+func (c FfiConverterRegisterPqzScopedKey) Write(writer io.Writer, value RegisterPqzScopedKey) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Signer)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Token)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterOptionalSubmitPathINSTANCE.Write(writer, value.Path)
+	FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
+}
+
+type FfiDestroyerRegisterPqzScopedKey struct{}
+
+func (_ FfiDestroyerRegisterPqzScopedKey) Destroy(value RegisterPqzScopedKey) {
+	value.Destroy()
+}
+
 // The sponsored registration's blob (spec §7.1; owner 2026-11-19, R2): public data only, every field named. Its text form is
 // clientkeys' `registrationBlob` (`smartcontracts/vectors/ua/registration_blobs.json`).
 type RegistrationBlob struct {
@@ -35584,6 +36516,65 @@ func (c FfiConverterRegistrationState) Write(writer io.Writer, value Registratio
 type FfiDestroyerRegistrationState struct{}
 
 func (_ FfiDestroyerRegistrationState) Destroy(value RegistrationState) {
+	value.Destroy()
+}
+
+// A write for the application's own server to post as a job (`POST /v1/jobs`, kind `call`; NODE-JOB-0028), which names its own
+// deadline and credential there: this SDK holds neither. Every field is public data. Whoever posts it can land it or delay it, and can
+// change nothing: the registry checks the signature over every argument, and the proof against the record.
+type RegistryJob struct {
+	// `setPqzScopedKey` or `storePqzScopedPop`
+	Entry string
+	// the registry the write goes to
+	Contract string
+	// every argument by its name, as JSON
+	Args string
+	// the last block the registry takes it in; `None`: it has none
+	ValidUntilBlock *uint64
+}
+
+func (r *RegistryJob) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Entry)
+	FfiDestroyerString{}.Destroy(r.Contract)
+	FfiDestroyerString{}.Destroy(r.Args)
+	FfiDestroyerOptionalUint64{}.Destroy(r.ValidUntilBlock)
+}
+
+type FfiConverterRegistryJob struct{}
+
+var FfiConverterRegistryJobINSTANCE = FfiConverterRegistryJob{}
+
+func (c FfiConverterRegistryJob) Lift(rb RustBufferI) RegistryJob {
+	return LiftFromRustBuffer[RegistryJob](c, rb)
+}
+
+func (c FfiConverterRegistryJob) Read(reader io.Reader) RegistryJob {
+	return RegistryJob{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterRegistryJob) Lower(value RegistryJob) C.RustBuffer {
+	return LowerIntoRustBuffer[RegistryJob](c, value)
+}
+
+func (c FfiConverterRegistryJob) LowerExternal(value RegistryJob) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[RegistryJob](c, value))
+}
+
+func (c FfiConverterRegistryJob) Write(writer io.Writer, value RegistryJob) {
+	FfiConverterStringINSTANCE.Write(writer, value.Entry)
+	FfiConverterStringINSTANCE.Write(writer, value.Contract)
+	FfiConverterStringINSTANCE.Write(writer, value.Args)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+}
+
+type FfiDestroyerRegistryJob struct{}
+
+func (_ FfiDestroyerRegistryJob) Destroy(value RegistryJob) {
 	value.Destroy()
 }
 
@@ -55174,6 +56165,51 @@ func (_ FfiDestroyerRescueOp) Destroy(value RescueOp) {
 	value.Destroy()
 }
 
+// Where a scoped key's registration is.
+type ScopedKeyStage uint
+
+const (
+	// its record is not on the chain at a final block: the first write is to be posted
+	ScopedKeyStageRecord ScopedKeyStage = 1
+	// its record is: the second write is to be posted
+	ScopedKeyStageProof ScopedKeyStage = 2
+	// both are
+	ScopedKeyStageLanded ScopedKeyStage = 3
+	// the first write's last block is final without its record
+	ScopedKeyStageExpired ScopedKeyStage = 4
+	// another record holds this version
+	ScopedKeyStageSuperseded ScopedKeyStage = 5
+)
+
+type FfiConverterScopedKeyStage struct{}
+
+var FfiConverterScopedKeyStageINSTANCE = FfiConverterScopedKeyStage{}
+
+func (c FfiConverterScopedKeyStage) Lift(rb RustBufferI) ScopedKeyStage {
+	return LiftFromRustBuffer[ScopedKeyStage](c, rb)
+}
+
+func (c FfiConverterScopedKeyStage) Lower(value ScopedKeyStage) C.RustBuffer {
+	return LowerIntoRustBuffer[ScopedKeyStage](c, value)
+}
+
+func (c FfiConverterScopedKeyStage) LowerExternal(value ScopedKeyStage) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ScopedKeyStage](c, value))
+}
+func (FfiConverterScopedKeyStage) Read(reader io.Reader) ScopedKeyStage {
+	id := readInt32(reader)
+	return ScopedKeyStage(id)
+}
+
+func (FfiConverterScopedKeyStage) Write(writer io.Writer, value ScopedKeyStage) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerScopedKeyStage struct{}
+
+func (_ FfiDestroyerScopedKeyStage) Destroy(value ScopedKeyStage) {
+}
+
 // An SDK error. `Display` is the code; no variant carries an input, a URL, a body, a key or a ciphertext.
 type SdkError struct {
 	err error
@@ -55361,6 +56397,8 @@ var ErrSdkErrorAuditExportVersion = fmt.Errorf("SdkErrorAuditExportVersion")
 var ErrSdkErrorMsigDexFormRefused = fmt.Errorf("SdkErrorMsigDexFormRefused")
 var ErrSdkErrorReceiverKindNotAccepted = fmt.Errorf("SdkErrorReceiverKindNotAccepted")
 var ErrSdkErrorTokenKeyExposureNotAccepted = fmt.Errorf("SdkErrorTokenKeyExposureNotAccepted")
+var ErrSdkErrorRequestAuthDue = fmt.Errorf("SdkErrorRequestAuthDue")
+var ErrSdkErrorRequestAuthRefused = fmt.Errorf("SdkErrorRequestAuthRefused")
 var ErrSdkErrorQrDigestMismatch = fmt.Errorf("SdkErrorQrDigestMismatch")
 var ErrSdkErrorTax = fmt.Errorf("SdkErrorTax")
 var ErrSdkErrorTxExceedsChainLimit = fmt.Errorf("SdkErrorTxExceedsChainLimit")
@@ -58733,6 +59771,54 @@ func (self SdkErrorTokenKeyExposureNotAccepted) Is(target error) bool {
 	return target == ErrSdkErrorTokenKeyExposureNotAccepted
 }
 
+// PQP-0143 point 4: the operation waits for its payout recipient's signature of the verifier request
+// (`pqz_anon_payout_handoff`): none was attached yet, or the one attached expired with no verdict. Nothing was asked
+type SdkErrorRequestAuthDue struct {
+	message string
+}
+
+// PQP-0143 point 4: the operation waits for its payout recipient's signature of the verifier request
+// (`pqz_anon_payout_handoff`): none was attached yet, or the one attached expired with no verdict. Nothing was asked
+func NewSdkErrorRequestAuthDue() *SdkError {
+	return &SdkError{err: &SdkErrorRequestAuthDue{}}
+}
+
+func (e SdkErrorRequestAuthDue) destroy() {
+}
+
+func (err SdkErrorRequestAuthDue) Error() string {
+	return fmt.Sprintf("RequestAuthDue: %s", err.message)
+}
+
+func (self SdkErrorRequestAuthDue) Is(target error) bool {
+	return target == ErrSdkErrorRequestAuthDue
+}
+
+// PQP-0143 point 4: the recipient's signature handed for the verifier request is not one this device sends: its times passed or are
+// beyond the signers' caps, the operation's last block is not ahead, or it is not the recipient's over this statement and proof.
+// Nothing was asked and nothing sent: the recipient signs again, no proof is made again
+type SdkErrorRequestAuthRefused struct {
+	message string
+}
+
+// PQP-0143 point 4: the recipient's signature handed for the verifier request is not one this device sends: its times passed or are
+// beyond the signers' caps, the operation's last block is not ahead, or it is not the recipient's over this statement and proof.
+// Nothing was asked and nothing sent: the recipient signs again, no proof is made again
+func NewSdkErrorRequestAuthRefused() *SdkError {
+	return &SdkError{err: &SdkErrorRequestAuthRefused{}}
+}
+
+func (e SdkErrorRequestAuthRefused) destroy() {
+}
+
+func (err SdkErrorRequestAuthRefused) Error() string {
+	return fmt.Sprintf("RequestAuthRefused: %s", err.message)
+}
+
+func (self SdkErrorRequestAuthRefused) Is(target error) bool {
+	return target == ErrSdkErrorRequestAuthRefused
+}
+
 // a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
 type SdkErrorQrDigestMismatch struct {
 	message string
@@ -59276,22 +60362,26 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 163:
 		return &SdkError{&SdkErrorTokenKeyExposureNotAccepted{message}}
 	case 164:
-		return &SdkError{&SdkErrorQrDigestMismatch{message}}
+		return &SdkError{&SdkErrorRequestAuthDue{message}}
 	case 165:
-		return &SdkError{&SdkErrorTax{message}}
+		return &SdkError{&SdkErrorRequestAuthRefused{message}}
 	case 166:
-		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
+		return &SdkError{&SdkErrorQrDigestMismatch{message}}
 	case 167:
-		return &SdkError{&SdkErrorPayIdPaid{message}}
+		return &SdkError{&SdkErrorTax{message}}
 	case 168:
-		return &SdkError{&SdkErrorRegistrationPqzKeyInUse{message}}
+		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
 	case 169:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorPayIdPaid{message}}
 	case 170:
-		return &SdkError{&SdkErrorRpc{message}}
+		return &SdkError{&SdkErrorRegistrationPqzKeyInUse{message}}
 	case 171:
-		return &SdkError{&SdkErrorQr{message}}
+		return &SdkError{&SdkErrorUa{message}}
 	case 172:
+		return &SdkError{&SdkErrorRpc{message}}
+	case 173:
+		return &SdkError{&SdkErrorQr{message}}
+	case 174:
 		return &SdkError{&SdkErrorPayEnvelopeNoKey{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -59627,24 +60717,28 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 162)
 	case *SdkErrorTokenKeyExposureNotAccepted:
 		writeInt32(writer, 163)
-	case *SdkErrorQrDigestMismatch:
+	case *SdkErrorRequestAuthDue:
 		writeInt32(writer, 164)
-	case *SdkErrorTax:
+	case *SdkErrorRequestAuthRefused:
 		writeInt32(writer, 165)
-	case *SdkErrorTxExceedsChainLimit:
+	case *SdkErrorQrDigestMismatch:
 		writeInt32(writer, 166)
-	case *SdkErrorPayIdPaid:
+	case *SdkErrorTax:
 		writeInt32(writer, 167)
-	case *SdkErrorRegistrationPqzKeyInUse:
+	case *SdkErrorTxExceedsChainLimit:
 		writeInt32(writer, 168)
-	case *SdkErrorUa:
+	case *SdkErrorPayIdPaid:
 		writeInt32(writer, 169)
-	case *SdkErrorRpc:
+	case *SdkErrorRegistrationPqzKeyInUse:
 		writeInt32(writer, 170)
-	case *SdkErrorQr:
+	case *SdkErrorUa:
 		writeInt32(writer, 171)
-	case *SdkErrorPayEnvelopeNoKey:
+	case *SdkErrorRpc:
 		writeInt32(writer, 172)
+	case *SdkErrorQr:
+		writeInt32(writer, 173)
+	case *SdkErrorPayEnvelopeNoKey:
+		writeInt32(writer, 174)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -59980,6 +61074,10 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorReceiverKindNotAccepted:
 		variantValue.destroy()
 	case SdkErrorTokenKeyExposureNotAccepted:
+		variantValue.destroy()
+	case SdkErrorRequestAuthDue:
+		variantValue.destroy()
+	case SdkErrorRequestAuthRefused:
 		variantValue.destroy()
 	case SdkErrorQrDigestMismatch:
 		variantValue.destroy()
@@ -63670,6 +64768,47 @@ func (_ FfiDestroyerOptionalZetherAnonViewKey) Destroy(value **ZetherAnonViewKey
 	}
 }
 
+type FfiConverterOptionalAcceptPqzTokenKeyExposure struct{}
+
+var FfiConverterOptionalAcceptPqzTokenKeyExposureINSTANCE = FfiConverterOptionalAcceptPqzTokenKeyExposure{}
+
+func (c FfiConverterOptionalAcceptPqzTokenKeyExposure) Lift(rb RustBufferI) *AcceptPqzTokenKeyExposure {
+	return LiftFromRustBuffer[*AcceptPqzTokenKeyExposure](c, rb)
+}
+
+func (_ FfiConverterOptionalAcceptPqzTokenKeyExposure) Read(reader io.Reader) *AcceptPqzTokenKeyExposure {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterAcceptPqzTokenKeyExposureINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalAcceptPqzTokenKeyExposure) Lower(value *AcceptPqzTokenKeyExposure) C.RustBuffer {
+	return LowerIntoRustBuffer[*AcceptPqzTokenKeyExposure](c, value)
+}
+
+func (c FfiConverterOptionalAcceptPqzTokenKeyExposure) LowerExternal(value *AcceptPqzTokenKeyExposure) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*AcceptPqzTokenKeyExposure](c, value))
+}
+
+func (_ FfiConverterOptionalAcceptPqzTokenKeyExposure) Write(writer io.Writer, value *AcceptPqzTokenKeyExposure) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterAcceptPqzTokenKeyExposureINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalAcceptPqzTokenKeyExposure struct{}
+
+func (_ FfiDestroyerOptionalAcceptPqzTokenKeyExposure) Destroy(value *AcceptPqzTokenKeyExposure) {
+	if value != nil {
+		FfiDestroyerAcceptPqzTokenKeyExposure{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalAnonPayeeTerms struct{}
 
 var FfiConverterOptionalAnonPayeeTermsINSTANCE = FfiConverterOptionalAnonPayeeTerms{}
@@ -64859,6 +65998,47 @@ func (_ FfiDestroyerOptionalRegistrationGas) Destroy(value *RegistrationGas) {
 	}
 }
 
+type FfiConverterOptionalRegistryJob struct{}
+
+var FfiConverterOptionalRegistryJobINSTANCE = FfiConverterOptionalRegistryJob{}
+
+func (c FfiConverterOptionalRegistryJob) Lift(rb RustBufferI) *RegistryJob {
+	return LiftFromRustBuffer[*RegistryJob](c, rb)
+}
+
+func (_ FfiConverterOptionalRegistryJob) Read(reader io.Reader) *RegistryJob {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterRegistryJobINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalRegistryJob) Lower(value *RegistryJob) C.RustBuffer {
+	return LowerIntoRustBuffer[*RegistryJob](c, value)
+}
+
+func (c FfiConverterOptionalRegistryJob) LowerExternal(value *RegistryJob) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*RegistryJob](c, value))
+}
+
+func (_ FfiConverterOptionalRegistryJob) Write(writer io.Writer, value *RegistryJob) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterRegistryJobINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalRegistryJob struct{}
+
+func (_ FfiDestroyerOptionalRegistryJob) Destroy(value *RegistryJob) {
+	if value != nil {
+		FfiDestroyerRegistryJob{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalStoredItem struct{}
 
 var FfiConverterOptionalStoredItemINSTANCE = FfiConverterOptionalStoredItem{}
@@ -66045,6 +67225,47 @@ type FfiDestroyerOptionalProfileUnlock struct{}
 func (_ FfiDestroyerOptionalProfileUnlock) Destroy(value *ProfileUnlock) {
 	if value != nil {
 		FfiDestroyerProfileUnlock{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalSubmitPath struct{}
+
+var FfiConverterOptionalSubmitPathINSTANCE = FfiConverterOptionalSubmitPath{}
+
+func (c FfiConverterOptionalSubmitPath) Lift(rb RustBufferI) *SubmitPath {
+	return LiftFromRustBuffer[*SubmitPath](c, rb)
+}
+
+func (_ FfiConverterOptionalSubmitPath) Read(reader io.Reader) *SubmitPath {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterSubmitPathINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalSubmitPath) Lower(value *SubmitPath) C.RustBuffer {
+	return LowerIntoRustBuffer[*SubmitPath](c, value)
+}
+
+func (c FfiConverterOptionalSubmitPath) LowerExternal(value *SubmitPath) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*SubmitPath](c, value))
+}
+
+func (_ FfiConverterOptionalSubmitPath) Write(writer io.Writer, value *SubmitPath) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterSubmitPathINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalSubmitPath struct{}
+
+func (_ FfiDestroyerOptionalSubmitPath) Destroy(value *SubmitPath) {
+	if value != nil {
+		FfiDestroyerSubmitPath{}.Destroy(*value)
 	}
 }
 
@@ -68347,6 +69568,53 @@ type FfiDestroyerSequencePqzSignerConfig struct{}
 func (FfiDestroyerSequencePqzSignerConfig) Destroy(sequence []PqzSignerConfig) {
 	for _, value := range sequence {
 		FfiDestroyerPqzSignerConfig{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequencePqzStoreConfig struct{}
+
+var FfiConverterSequencePqzStoreConfigINSTANCE = FfiConverterSequencePqzStoreConfig{}
+
+func (c FfiConverterSequencePqzStoreConfig) Lift(rb RustBufferI) []PqzStoreConfig {
+	return LiftFromRustBuffer[[]PqzStoreConfig](c, rb)
+}
+
+func (c FfiConverterSequencePqzStoreConfig) Read(reader io.Reader) []PqzStoreConfig {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]PqzStoreConfig, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterPqzStoreConfigINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequencePqzStoreConfig) Lower(value []PqzStoreConfig) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PqzStoreConfig](c, value)
+}
+
+func (c FfiConverterSequencePqzStoreConfig) LowerExternal(value []PqzStoreConfig) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PqzStoreConfig](c, value))
+}
+
+func (c FfiConverterSequencePqzStoreConfig) Write(writer io.Writer, value []PqzStoreConfig) {
+	if len(value) > math.MaxInt32 {
+		panic("[]PqzStoreConfig is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterPqzStoreConfigINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequencePqzStoreConfig struct{}
+
+func (FfiDestroyerSequencePqzStoreConfig) Destroy(sequence []PqzStoreConfig) {
+	for _, value := range sequence {
+		FfiDestroyerPqzStoreConfig{}.Destroy(value)
 	}
 }
 

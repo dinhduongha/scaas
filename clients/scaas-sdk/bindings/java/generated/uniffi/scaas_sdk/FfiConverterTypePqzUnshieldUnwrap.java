@@ -17,7 +17,8 @@ public enum FfiConverterTypePqzUnshieldUnwrap implements FfiConverterRustBuffer<
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterLong.INSTANCE.read(buf),
-      FfiConverterTypeEnvelope.INSTANCE.read(buf)
+      FfiConverterTypeEnvelope.INSTANCE.read(buf),
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.read(buf)
     );
   }
 
@@ -34,7 +35,8 @@ public enum FfiConverterTypePqzUnshieldUnwrap implements FfiConverterRustBuffer<
             FfiConverterString.INSTANCE.allocationSize(value.amount()) +
             FfiConverterString.INSTANCE.allocationSize(value.minOut()) +
             FfiConverterLong.INSTANCE.allocationSize(value.validUntilBlock()) +
-            FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope())
+            FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope()) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.allocationSize(value.acceptTokenKeyExposure())
       );
   }
 
@@ -51,6 +53,7 @@ public enum FfiConverterTypePqzUnshieldUnwrap implements FfiConverterRustBuffer<
       FfiConverterString.INSTANCE.write(value.minOut(), buf);
       FfiConverterLong.INSTANCE.write(value.validUntilBlock(), buf);
       FfiConverterTypeEnvelope.INSTANCE.write(value.envelope(), buf);
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.write(value.acceptTokenKeyExposure(), buf);
   }
 }
 

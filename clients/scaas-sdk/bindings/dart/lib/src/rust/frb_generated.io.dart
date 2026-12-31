@@ -853,6 +853,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   AcceptMembership dco_decode_accept_membership(dynamic raw);
 
   @protected
+  AcceptPqzTokenKeyExposure dco_decode_accept_pqz_token_key_exposure(
+    dynamic raw,
+  );
+
+  @protected
   AccountInfo dco_decode_account_info(dynamic raw);
 
   @protected
@@ -986,6 +991,10 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   AcceptMembership dco_decode_box_autoadd_accept_membership(dynamic raw);
+
+  @protected
+  AcceptPqzTokenKeyExposure
+  dco_decode_box_autoadd_accept_pqz_token_key_exposure(dynamic raw);
 
   @protected
   AddNative dco_decode_box_autoadd_add_native(dynamic raw);
@@ -1330,6 +1339,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzAnonOwnSteps dco_decode_box_autoadd_pqz_anon_own_steps(dynamic raw);
 
   @protected
+  PqzAnonPayoutHandoff dco_decode_box_autoadd_pqz_anon_payout_handoff(
+    dynamic raw,
+  );
+
+  @protected
   PqzAnonPostAspRoot dco_decode_box_autoadd_pqz_anon_post_asp_root(dynamic raw);
 
   @protected
@@ -1347,6 +1361,14 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzAnonRelayer dco_decode_box_autoadd_pqz_anon_relayer(dynamic raw);
+
+  @protected
+  PqzAnonRequestAuth dco_decode_box_autoadd_pqz_anon_request_auth(dynamic raw);
+
+  @protected
+  PqzAnonRequestReview dco_decode_box_autoadd_pqz_anon_request_review(
+    dynamic raw,
+  );
 
   @protected
   PqzAnonScanRequest dco_decode_box_autoadd_pqz_anon_scan_request(dynamic raw);
@@ -1384,10 +1406,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzHiddenFee dco_decode_box_autoadd_pqz_hidden_fee(dynamic raw);
 
   @protected
+  PqzOwnerRollOver dco_decode_box_autoadd_pqz_owner_roll_over(dynamic raw);
+
+  @protected
   PqzReceivedRequest dco_decode_box_autoadd_pqz_received_request(dynamic raw);
 
   @protected
   PqzReceivedTax dco_decode_box_autoadd_pqz_received_tax(dynamic raw);
+
+  @protected
+  PqzScopedKeyReview dco_decode_box_autoadd_pqz_scoped_key_review(dynamic raw);
 
   @protected
   PqzShield dco_decode_box_autoadd_pqz_shield(dynamic raw);
@@ -1434,10 +1462,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   RegisterAttrs dco_decode_box_autoadd_register_attrs(dynamic raw);
 
   @protected
+  RegisterPqzScopedKey dco_decode_box_autoadd_register_pqz_scoped_key(
+    dynamic raw,
+  );
+
+  @protected
   RegistrationBlob dco_decode_box_autoadd_registration_blob(dynamic raw);
 
   @protected
   RegistrationGas dco_decode_box_autoadd_registration_gas(dynamic raw);
+
+  @protected
+  RegistryJob dco_decode_box_autoadd_registry_job(dynamic raw);
 
   @protected
   RelayFee dco_decode_box_autoadd_relay_fee(dynamic raw);
@@ -2377,6 +2413,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<PqzSignerConfig> dco_decode_list_pqz_signer_config(dynamic raw);
 
   @protected
+  List<PqzStoreConfig> dco_decode_list_pqz_store_config(dynamic raw);
+
+  @protected
   List<PqzTaxChange> dco_decode_list_pqz_tax_change(dynamic raw);
 
   @protected
@@ -2612,6 +2651,10 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  AcceptPqzTokenKeyExposure?
+  dco_decode_opt_box_autoadd_accept_pqz_token_key_exposure(dynamic raw);
+
+  @protected
   AdminAct? dco_decode_opt_box_autoadd_admin_act(dynamic raw);
 
   @protected
@@ -2772,10 +2815,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   RegistrationGas? dco_decode_opt_box_autoadd_registration_gas(dynamic raw);
 
   @protected
+  RegistryJob? dco_decode_opt_box_autoadd_registry_job(dynamic raw);
+
+  @protected
   SePublic? dco_decode_opt_box_autoadd_se_public(dynamic raw);
 
   @protected
   StoreError? dco_decode_opt_box_autoadd_store_error(dynamic raw);
+
+  @protected
+  SubmitPath? dco_decode_opt_box_autoadd_submit_path(dynamic raw);
 
   @protected
   SubmitQuote? dco_decode_opt_box_autoadd_submit_quote(dynamic raw);
@@ -3040,6 +3089,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzAnonPayout dco_decode_pqz_anon_payout(dynamic raw);
 
   @protected
+  PqzAnonPayoutHandoff dco_decode_pqz_anon_payout_handoff(dynamic raw);
+
+  @protected
   PqzAnonPostAspRoot dco_decode_pqz_anon_post_asp_root(dynamic raw);
 
   @protected
@@ -3062,6 +3114,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzAnonRequestAuth dco_decode_pqz_anon_request_auth(dynamic raw);
+
+  @protected
+  PqzAnonRequestReview dco_decode_pqz_anon_request_review(dynamic raw);
 
   @protected
   PqzAnonScanRequest dco_decode_pqz_anon_scan_request(dynamic raw);
@@ -3154,6 +3209,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzLeg dco_decode_pqz_leg(dynamic raw);
 
   @protected
+  PqzOwnerRollOver dco_decode_pqz_owner_roll_over(dynamic raw);
+
+  @protected
   PqzReceived dco_decode_pqz_received(dynamic raw);
 
   @protected
@@ -3169,6 +3227,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzReceivedTax dco_decode_pqz_received_tax(dynamic raw);
 
   @protected
+  PqzScopedKeyRegistration dco_decode_pqz_scoped_key_registration(dynamic raw);
+
+  @protected
+  PqzScopedKeyReview dco_decode_pqz_scoped_key_review(dynamic raw);
+
+  @protected
   PqzShield dco_decode_pqz_shield(dynamic raw);
 
   @protected
@@ -3176,6 +3240,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzSignerConfig dco_decode_pqz_signer_config(dynamic raw);
+
+  @protected
+  PqzStoreConfig dco_decode_pqz_store_config(dynamic raw);
 
   @protected
   PqzTaxChange dco_decode_pqz_tax_change(dynamic raw);
@@ -3283,6 +3350,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   RegisterAttrs dco_decode_register_attrs(dynamic raw);
 
   @protected
+  RegisterPqzScopedKey dco_decode_register_pqz_scoped_key(dynamic raw);
+
+  @protected
   RegistrationBlob dco_decode_registration_blob(dynamic raw);
 
   @protected
@@ -3290,6 +3360,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   RegistrationState dco_decode_registration_state(dynamic raw);
+
+  @protected
+  RegistryJob dco_decode_registry_job(dynamic raw);
 
   @protected
   RegistryWriteView dco_decode_registry_write_view(dynamic raw);
@@ -3317,6 +3390,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   RevokeMandate dco_decode_revoke_mandate(dynamic raw);
+
+  @protected
+  ScopedKeyStage dco_decode_scoped_key_stage(dynamic raw);
 
   @protected
   SeKeyAnswer dco_decode_se_key_answer(dynamic raw);
@@ -4630,6 +4706,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   AcceptMembership sse_decode_accept_membership(SseDeserializer deserializer);
 
   @protected
+  AcceptPqzTokenKeyExposure sse_decode_accept_pqz_token_key_exposure(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   AccountInfo sse_decode_account_info(SseDeserializer deserializer);
 
   @protected
@@ -4769,6 +4850,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   AcceptMembership sse_decode_box_autoadd_accept_membership(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AcceptPqzTokenKeyExposure
+  sse_decode_box_autoadd_accept_pqz_token_key_exposure(
     SseDeserializer deserializer,
   );
 
@@ -5209,6 +5296,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzAnonPayoutHandoff sse_decode_box_autoadd_pqz_anon_payout_handoff(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzAnonPostAspRoot sse_decode_box_autoadd_pqz_anon_post_asp_root(
     SseDeserializer deserializer,
   );
@@ -5230,6 +5322,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzAnonRelayer sse_decode_box_autoadd_pqz_anon_relayer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRequestAuth sse_decode_box_autoadd_pqz_anon_request_auth(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRequestReview sse_decode_box_autoadd_pqz_anon_request_review(
     SseDeserializer deserializer,
   );
 
@@ -5289,12 +5391,22 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzOwnerRollOver sse_decode_box_autoadd_pqz_owner_roll_over(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzReceivedRequest sse_decode_box_autoadd_pqz_received_request(
     SseDeserializer deserializer,
   );
 
   @protected
   PqzReceivedTax sse_decode_box_autoadd_pqz_received_tax(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzScopedKeyReview sse_decode_box_autoadd_pqz_scoped_key_review(
     SseDeserializer deserializer,
   );
 
@@ -5359,6 +5471,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  RegisterPqzScopedKey sse_decode_box_autoadd_register_pqz_scoped_key(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RegistrationBlob sse_decode_box_autoadd_registration_blob(
     SseDeserializer deserializer,
   );
@@ -5367,6 +5484,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   RegistrationGas sse_decode_box_autoadd_registration_gas(
     SseDeserializer deserializer,
   );
+
+  @protected
+  RegistryJob sse_decode_box_autoadd_registry_job(SseDeserializer deserializer);
 
   @protected
   RelayFee sse_decode_box_autoadd_relay_fee(SseDeserializer deserializer);
@@ -6540,6 +6660,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  List<PqzStoreConfig> sse_decode_list_pqz_store_config(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<PqzTaxChange> sse_decode_list_pqz_tax_change(
     SseDeserializer deserializer,
   );
@@ -6817,6 +6942,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  AcceptPqzTokenKeyExposure?
+  sse_decode_opt_box_autoadd_accept_pqz_token_key_exposure(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   AdminAct? sse_decode_opt_box_autoadd_admin_act(SseDeserializer deserializer);
 
   @protected
@@ -7049,10 +7180,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  RegistryJob? sse_decode_opt_box_autoadd_registry_job(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SePublic? sse_decode_opt_box_autoadd_se_public(SseDeserializer deserializer);
 
   @protected
   StoreError? sse_decode_opt_box_autoadd_store_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SubmitPath? sse_decode_opt_box_autoadd_submit_path(
     SseDeserializer deserializer,
   );
 
@@ -7367,6 +7508,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzAnonPayout sse_decode_pqz_anon_payout(SseDeserializer deserializer);
 
   @protected
+  PqzAnonPayoutHandoff sse_decode_pqz_anon_payout_handoff(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzAnonPostAspRoot sse_decode_pqz_anon_post_asp_root(
     SseDeserializer deserializer,
   );
@@ -7399,6 +7545,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzAnonRequestAuth sse_decode_pqz_anon_request_auth(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRequestReview sse_decode_pqz_anon_request_review(
     SseDeserializer deserializer,
   );
 
@@ -7513,6 +7664,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzLeg sse_decode_pqz_leg(SseDeserializer deserializer);
 
   @protected
+  PqzOwnerRollOver sse_decode_pqz_owner_roll_over(SseDeserializer deserializer);
+
+  @protected
   PqzReceived sse_decode_pqz_received(SseDeserializer deserializer);
 
   @protected
@@ -7530,6 +7684,16 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzReceivedTax sse_decode_pqz_received_tax(SseDeserializer deserializer);
 
   @protected
+  PqzScopedKeyRegistration sse_decode_pqz_scoped_key_registration(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzScopedKeyReview sse_decode_pqz_scoped_key_review(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzShield sse_decode_pqz_shield(SseDeserializer deserializer);
 
   @protected
@@ -7537,6 +7701,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PqzSignerConfig sse_decode_pqz_signer_config(SseDeserializer deserializer);
+
+  @protected
+  PqzStoreConfig sse_decode_pqz_store_config(SseDeserializer deserializer);
 
   @protected
   PqzTaxChange sse_decode_pqz_tax_change(SseDeserializer deserializer);
@@ -7662,6 +7829,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   RegisterAttrs sse_decode_register_attrs(SseDeserializer deserializer);
 
   @protected
+  RegisterPqzScopedKey sse_decode_register_pqz_scoped_key(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RegistrationBlob sse_decode_registration_blob(SseDeserializer deserializer);
 
   @protected
@@ -7669,6 +7841,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   RegistrationState sse_decode_registration_state(SseDeserializer deserializer);
+
+  @protected
+  RegistryJob sse_decode_registry_job(SseDeserializer deserializer);
 
   @protected
   RegistryWriteView sse_decode_registry_write_view(
@@ -7698,6 +7873,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   RevokeMandate sse_decode_revoke_mandate(SseDeserializer deserializer);
+
+  @protected
+  ScopedKeyStage sse_decode_scoped_key_stage(SseDeserializer deserializer);
 
   @protected
   SeKeyAnswer sse_decode_se_key_answer(SseDeserializer deserializer);
@@ -9369,6 +9547,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_accept_pqz_token_key_exposure(
+    AcceptPqzTokenKeyExposure self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_account_info(AccountInfo self, SseSerializer serializer);
 
   @protected
@@ -9546,6 +9730,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_accept_membership(
     AcceptMembership self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_accept_pqz_token_key_exposure(
+    AcceptPqzTokenKeyExposure self,
     SseSerializer serializer,
   );
 
@@ -10132,6 +10322,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_pqz_anon_payout_handoff(
+    PqzAnonPayoutHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_pqz_anon_post_asp_root(
     PqzAnonPostAspRoot self,
     SseSerializer serializer,
@@ -10158,6 +10354,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_pqz_anon_relayer(
     PqzAnonRelayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_request_auth(
+    PqzAnonRequestAuth self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_request_review(
+    PqzAnonRequestReview self,
     SseSerializer serializer,
   );
 
@@ -10228,6 +10436,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_pqz_owner_roll_over(
+    PqzOwnerRollOver self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_pqz_received_request(
     PqzReceivedRequest self,
     SseSerializer serializer,
@@ -10236,6 +10450,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_pqz_received_tax(
     PqzReceivedTax self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_scoped_key_review(
+    PqzScopedKeyReview self,
     SseSerializer serializer,
   );
 
@@ -10321,6 +10541,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_register_pqz_scoped_key(
+    RegisterPqzScopedKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_registration_blob(
     RegistrationBlob self,
     SseSerializer serializer,
@@ -10329,6 +10555,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_registration_gas(
     RegistrationGas self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_registry_job(
+    RegistryJob self,
     SseSerializer serializer,
   );
 
@@ -11810,6 +12042,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_list_pqz_store_config(
+    List<PqzStoreConfig> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_pqz_tax_change(
     List<PqzTaxChange> self,
     SseSerializer serializer,
@@ -12159,6 +12397,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_accept_pqz_token_key_exposure(
+    AcceptPqzTokenKeyExposure? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_admin_act(
     AdminAct? self,
     SseSerializer serializer,
@@ -12447,6 +12691,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_registry_job(
+    RegistryJob? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_se_public(
     SePublic? self,
     SseSerializer serializer,
@@ -12455,6 +12705,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_opt_box_autoadd_store_error(
     StoreError? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_submit_path(
+    SubmitPath? self,
     SseSerializer serializer,
   );
 
@@ -12864,6 +13120,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_pqz_anon_payout(PqzAnonPayout self, SseSerializer serializer);
 
   @protected
+  void sse_encode_pqz_anon_payout_handoff(
+    PqzAnonPayoutHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_pqz_anon_post_asp_root(
     PqzAnonPostAspRoot self,
     SseSerializer serializer,
@@ -12908,6 +13170,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_pqz_anon_request_auth(
     PqzAnonRequestAuth self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_request_review(
+    PqzAnonRequestReview self,
     SseSerializer serializer,
   );
 
@@ -13059,6 +13327,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_pqz_leg(PqzLeg self, SseSerializer serializer);
 
   @protected
+  void sse_encode_pqz_owner_roll_over(
+    PqzOwnerRollOver self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_pqz_received(PqzReceived self, SseSerializer serializer);
 
   @protected
@@ -13086,6 +13360,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_pqz_scoped_key_registration(
+    PqzScopedKeyRegistration self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_scoped_key_review(
+    PqzScopedKeyReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_pqz_shield(PqzShield self, SseSerializer serializer);
 
   @protected
@@ -13097,6 +13383,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_pqz_signer_config(
     PqzSignerConfig self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_store_config(
+    PqzStoreConfig self,
     SseSerializer serializer,
   );
 
@@ -13248,6 +13540,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_register_attrs(RegisterAttrs self, SseSerializer serializer);
 
   @protected
+  void sse_encode_register_pqz_scoped_key(
+    RegisterPqzScopedKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_registration_blob(
     RegistrationBlob self,
     SseSerializer serializer,
@@ -13264,6 +13562,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
     RegistrationState self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_registry_job(RegistryJob self, SseSerializer serializer);
 
   @protected
   void sse_encode_registry_write_view(
@@ -13294,6 +13595,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_revoke_mandate(RevokeMandate self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_scoped_key_stage(
+    ScopedKeyStage self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_se_key_answer(SeKeyAnswer self, SseSerializer serializer);

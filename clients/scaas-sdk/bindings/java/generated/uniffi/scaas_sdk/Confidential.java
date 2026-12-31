@@ -492,6 +492,102 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Void> pqzAnonPayoutAttach(java.lang.String op, PqzAnonRequestAuth auth){
+        return pqzAnonPayoutAttach(op, auth, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Void> pqzAnonPayoutAttach(java.lang.String op, PqzAnonRequestAuth auth, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_attach(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(op), FfiConverterTypePqzAnonRequestAuth.INSTANCE.lower(auth)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future),
+        // lift function
+        () -> {},
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PqzAnonRequestAuth> pqzAnonPayoutAuth(PqzAnonScanRequest req, PqzAnonPayoutHandoff handoff, PqzAnonRequestReview review){
+        return pqzAnonPayoutAuth(req, handoff, review, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzAnonRequestAuth> pqzAnonPayoutAuth(PqzAnonScanRequest req, PqzAnonPayoutHandoff handoff, PqzAnonRequestReview review, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_auth(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.INSTANCE.lower(req), FfiConverterTypePqzAnonPayoutHandoff.INSTANCE.lower(handoff), FfiConverterTypePqzAnonRequestReview.INSTANCE.lower(review)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzAnonRequestAuth.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PqzAnonPayoutHandoff> pqzAnonPayoutHandoff(java.lang.String op){
+        return pqzAnonPayoutHandoff(op, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzAnonPayoutHandoff> pqzAnonPayoutHandoff(java.lang.String op, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_handoff(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(op)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzAnonPayoutHandoff.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PqzAnonRequestReview> pqzAnonPayoutReview(PqzAnonScanRequest req, PqzAnonPayoutHandoff handoff){
+        return pqzAnonPayoutReview(req, handoff, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzAnonRequestReview> pqzAnonPayoutReview(PqzAnonScanRequest req, PqzAnonPayoutHandoff handoff, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_review(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.INSTANCE.lower(req), FfiConverterTypePqzAnonPayoutHandoff.INSTANCE.lower(handoff)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzAnonRequestReview.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<AnonReceive> pqzAnonPublishKem(AnonReceiveRequest req){
         return pqzAnonPublishKem(req, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<AnonReceive> pqzAnonPublishKem(AnonReceiveRequest req, java.util.concurrent.Executor uniffiExecutor
@@ -804,14 +900,38 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
 
   
     @Override
-    public java.util.concurrent.CompletableFuture<PqzAnonRequestAuth> pqzAnonRequestAuth(PqzAnonScanRequest req, PqzAnonHandoff handoff){
-        return pqzAnonRequestAuth(req, handoff, java.util.concurrent.ForkJoinPool.commonPool());
-    }public java.util.concurrent.CompletableFuture<PqzAnonRequestAuth> pqzAnonRequestAuth(PqzAnonScanRequest req, PqzAnonHandoff handoff, java.util.concurrent.Executor uniffiExecutor
+    public java.util.concurrent.CompletableFuture<PqzAnonRequestAuth> pqzAnonRequestAuth(PqzAnonScanRequest req, PqzAnonHandoff handoff, PqzAnonRequestReview review){
+        return pqzAnonRequestAuth(req, handoff, review, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzAnonRequestAuth> pqzAnonRequestAuth(PqzAnonScanRequest req, PqzAnonHandoff handoff, PqzAnonRequestReview review, java.util.concurrent.Executor uniffiExecutor
     ){
         return UniffiAsyncHelpers.uniffiRustCallAsync(
         uniffiExecutor,
         callWithHandle(uniffiHandle -> {
             return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.INSTANCE.lower(req), FfiConverterTypePqzAnonHandoff.INSTANCE.lower(handoff), FfiConverterTypePqzAnonRequestReview.INSTANCE.lower(review)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzAnonRequestAuth.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PqzAnonRequestReview> pqzAnonRequestReview(PqzAnonScanRequest req, PqzAnonHandoff handoff){
+        return pqzAnonRequestReview(req, handoff, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzAnonRequestReview> pqzAnonRequestReview(PqzAnonScanRequest req, PqzAnonHandoff handoff, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_review(
                 uniffiHandle,
                 FfiConverterTypePqzAnonScanRequest.INSTANCE.lower(req), FfiConverterTypePqzAnonHandoff.INSTANCE.lower(handoff)
             );
@@ -820,7 +940,7 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
         (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
-        (it) -> FfiConverterTypePqzAnonRequestAuth.INSTANCE.lift(it),
+        (it) -> FfiConverterTypePqzAnonRequestReview.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );
@@ -1697,6 +1817,30 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
         (it) -> FfiConverterTypePqzTaxSent.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<Prepared> preparePqzOwnerRollOver(PqzOwnerRollOver r){
+        return preparePqzOwnerRollOver(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<Prepared> preparePqzOwnerRollOver(PqzOwnerRollOver r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over(
+                uniffiHandle,
+                FfiConverterTypePqzOwnerRollOver.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // lift function
+        (it) -> FfiConverterTypePrepared.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );

@@ -2,8 +2,8 @@ package uniffi.scaas_sdk;
 
 /**
  * A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
- * version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
- * index (spec §7).
+ * version `key_version`, whose PQZ key is the wallet's of the same account, index and version (spec §7), of the class the token
+ * reads (CTR-PQZ-0037).
  */
 public class PqzBalanceRequest {
     private KeyRef signer;
@@ -13,12 +13,18 @@ public class PqzBalanceRequest {
      */
     private java.lang.String token;
     private long keyVersion;
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    private AcceptPqzTokenKeyExposure acceptTokenKeyExposure;
 
     public PqzBalanceRequest(
         KeyRef signer, 
         java.lang.String chain, 
         java.lang.String token, 
-        long keyVersion
+        long keyVersion, 
+        AcceptPqzTokenKeyExposure acceptTokenKeyExposure
     ) {
         
         this.signer = signer;
@@ -28,6 +34,8 @@ public class PqzBalanceRequest {
         this.token = token;
         
         this.keyVersion = keyVersion;
+        
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
     
     public KeyRef signer() {
@@ -45,6 +53,10 @@ public class PqzBalanceRequest {
     public long keyVersion() {
         return this.keyVersion;
     }
+    
+    public AcceptPqzTokenKeyExposure acceptTokenKeyExposure() {
+        return this.acceptTokenKeyExposure;
+    }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
     }
@@ -56,6 +68,9 @@ public class PqzBalanceRequest {
     }
     public void setKeyVersion(long keyVersion) {
         this.keyVersion = keyVersion;
+    }
+    public void setAcceptTokenKeyExposure(AcceptPqzTokenKeyExposure acceptTokenKeyExposure) {
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
 
     
@@ -72,7 +87,9 @@ public class PqzBalanceRequest {
               
               java.util.Objects.equals(token, t.token) && 
               
-              keyVersion == t.keyVersion
+              keyVersion == t.keyVersion && 
+              
+              java.util.Objects.equals(acceptTokenKeyExposure, t.acceptTokenKeyExposure)
               
             );
         };
@@ -85,6 +102,7 @@ public class PqzBalanceRequest {
         result = 31 * result + java.util.Objects.hashCode(chain);
         result = 31 * result + java.util.Objects.hashCode(token);
         result = 31 * result + java.lang.Long.hashCode(keyVersion);
+        result = 31 * result + java.util.Objects.hashCode(acceptTokenKeyExposure);
         return result;
     }
 

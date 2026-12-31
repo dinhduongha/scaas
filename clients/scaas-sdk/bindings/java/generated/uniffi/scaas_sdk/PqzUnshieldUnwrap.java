@@ -15,6 +15,11 @@ public class PqzUnshieldUnwrap {
     private java.lang.String minOut;
     private long validUntilBlock;
     private Envelope envelope;
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    private AcceptPqzTokenKeyExposure acceptTokenKeyExposure;
 
     public PqzUnshieldUnwrap(
         KeyRef signer, 
@@ -27,7 +32,8 @@ public class PqzUnshieldUnwrap {
         java.lang.String amount, 
         java.lang.String minOut, 
         long validUntilBlock, 
-        Envelope envelope
+        Envelope envelope, 
+        AcceptPqzTokenKeyExposure acceptTokenKeyExposure
     ) {
         
         this.signer = signer;
@@ -51,6 +57,8 @@ public class PqzUnshieldUnwrap {
         this.validUntilBlock = validUntilBlock;
         
         this.envelope = envelope;
+        
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
     
     public KeyRef signer() {
@@ -96,6 +104,10 @@ public class PqzUnshieldUnwrap {
     public Envelope envelope() {
         return this.envelope;
     }
+    
+    public AcceptPqzTokenKeyExposure acceptTokenKeyExposure() {
+        return this.acceptTokenKeyExposure;
+    }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
     }
@@ -129,6 +141,9 @@ public class PqzUnshieldUnwrap {
     public void setEnvelope(Envelope envelope) {
         this.envelope = envelope;
     }
+    public void setAcceptTokenKeyExposure(AcceptPqzTokenKeyExposure acceptTokenKeyExposure) {
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
+    }
 
     
 
@@ -158,7 +173,9 @@ public class PqzUnshieldUnwrap {
               
               validUntilBlock == t.validUntilBlock && 
               
-              java.util.Objects.equals(envelope, t.envelope)
+              java.util.Objects.equals(envelope, t.envelope) && 
+              
+              java.util.Objects.equals(acceptTokenKeyExposure, t.acceptTokenKeyExposure)
               
             );
         };
@@ -178,6 +195,7 @@ public class PqzUnshieldUnwrap {
         result = 31 * result + java.util.Objects.hashCode(minOut);
         result = 31 * result + java.lang.Long.hashCode(validUntilBlock);
         result = 31 * result + java.util.Objects.hashCode(envelope);
+        result = 31 * result + java.util.Objects.hashCode(acceptTokenKeyExposure);
         return result;
     }
 
