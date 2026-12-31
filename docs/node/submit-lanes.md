@@ -536,17 +536,23 @@ Soroban rent, NEAR storage stake attached as deposit, Algorand MBR payments). So
 terminal status; the three are `outer_tx` cost fields. Status: the EVM path meters every receipt (**BUILT**). The generic
 runner's `fee` is **BUILT** (ua-portable-soroban B9a): `follow` feeds `Breaker::spend` with `tx_fee` once per landed transaction, for
 `Mined`, for `Reverted` and for `Rejected`, on every family (each charges a failure and answers what it charged; Algorand
-answers `None` at a pool error because that group paid nothing), so a lane burned by failing jobs stops. A failure a family
+answers `None` at a pool error because that group paid nothing), so a lane burned by failing jobs stops. **The figures stop
+nothing by themselves:** only `gas_budget_per_hour` and `min_relayer_balance` do, both unset by default. A Soroban and a GRAM lane do
+not start without them ([NET-TON-0014](../networks/ton.md#NET-TON-0014)); on any other family the node says at start that no budget is
+set. The fee is read after the job's report, which never waits for it. A failure a family
 answers as `Rejected` although it landed and paid (Hedera's codes that ran no contract, Solana `classify_landed`, Aptos out of
-gas) goes back to the queue, and its fee reaches the budget after that report, so the loop of its claims trips it. A fee that
+gas) goes back to the queue, and its fee reaches the budget all the same, so the loop of its claims trips it. A fee that
 cannot be read is a `warn!` and the counter `scaas_fee_unread_total{chain,lane}`, not a guess. Only a `Rejected` transaction that
 the network does not have is no fee and silent, and only Sui says so (its `Rejected` means that the transaction never ran); on
 Hedera, Solana and Aptos a `Rejected` was read from a landed transaction, so one not found afterwards is an endpoint behind, and
-counts as unread. A transaction is spent once, however often its lane looks at it. What each new family counts: Hedera `gasUsed`
+counts as unread. A transaction is spent once per lane,
+however often that lane looks at it: each lane has its own budget, so a transaction still out when another lane claims its job is counted in the budget
+of the lane that sees it land, not of the one that paid, and in both when both see it. What each new family counts: Hedera `gasUsed`
 × price in weibar; Sui computation and storage less the rebate in MIST (so its `deposits` too); Cosmos the fee its `tx` event
-names in the chain's `denom`; GRAM the fees and the value sent less the value that came back, in nanoton (its `value_out`), a
+names in the chain's `denom`, 0 for a failure with no `tx` event (refused before the fee was taken); GRAM the fees and the value sent less the value that came back, in nanoton (its `value_out`), a
 relay's refund included. BUILT, UNAUDITED (branch `lane-metering`). The `deposits` of the other families are still
-**SPECIFIED**. A restart resets the window; `recover_lane` meters each transaction it follows to its end into the new one. Under attack the hourly budget trips earlier, as intended.
+**SPECIFIED**. A restart resets the window; `recover_lane` meters each transaction it follows to its end into the new one. Two figures are in memory only: an Algorand group signed before
+the restart counts as unread, and the `RelayRefund`s of a GRAM relay sent before it are missing from that relay's cost. Under attack the hourly budget trips earlier, as intended.
 
 <a id="retries"></a><a id="NODE-LANE-0014"></a>**NODE-LANE-0014** — **A billed failure is retried at most once; every job
 has an attempt cap.** Adapters classify each outcome as **not included** (precheck, CheckTx or mempool reject,

@@ -5,7 +5,7 @@
 //! Mạng: CometBFT RPC (`rpc_urls`, read on the first: `status`, `block`, `block_results`) + REST gateways (`params.rest`, a
 //! list, owner 2026-11-18: account, simulate, broadcast, tx), both through `scaas-rpc` (plan T21). Protobuf (TxBody/AuthInfo/SignDoc/TxRaw, SIGN_MODE_DIRECT) viết tay:
 //! sáu kiểu, không kéo `cosmrs`.
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -624,6 +624,9 @@ fn lowest_height(error: &str) -> Option<u64> {
         .ok()
 }
 
+/// How many figures are kept for [`ChainAdapter::tx_fee`], which not every status is asked for.
+const FEES_MAX: usize = 4096;
+
 /// The fee in `denom` that a transaction's `tx` event names (the fee is taken before the messages run, so a failed one has it too).
 /// `None`: no such event, or another denomination alone.
 fn fee_paid(events: &Value, denom: &str) -> Option<u128> {
@@ -788,7 +791,7 @@ pub struct CosmosAdapter {
     scan_from: Mutex<HashMap<String, u64>>,
     /// What each landed transaction paid, from the answer that showed its status, until [`ChainAdapter::tx_fee`] takes it: a block
     /// scan's transaction is not found again by its hash.
-    fees: Mutex<HashMap<String, u128>>,
+    fees: Mutex<VecDeque<(String, u128)>>,
 }
 
 impl CosmosAdapter {
@@ -976,9 +979,17 @@ impl CosmosAdapter {
         }
     }
 
-    fn saw_fee(&self, tx_id: &str, events: &Value) {
-        if let (Some(fee), Ok(mut m)) = (fee_paid(events, &self.denom), self.fees.lock()) {
-            m.insert(tx_id.to_string(), fee);
+    /// A failure with no `tx` event at all was refused before its fee was taken (the ante handler, whose events go with it).
+    fn saw_fee(&self, tx_id: &str, failed: bool, events: &Value) {
+        let of_tx = |e: &Value| e["type"] == "tx";
+        let free = failed && !events.as_array().is_some_and(|e| e.iter().any(of_tx));
+        let fee = fee_paid(events, &self.denom).or(free.then_some(0));
+        if let (Some(fee), Ok(mut m)) = (fee, self.fees.lock()) {
+            m.retain(|f| f.0 != tx_id);
+            if m.len() == FEES_MAX {
+                m.pop_front();
+            }
+            m.push_back((tx_id.to_string(), fee));
         }
     }
 
@@ -1396,7 +1407,7 @@ impl ChainAdapter for CosmosAdapter {
                     None => None,
                 };
                 if let Some(st) = st {
-                    self.saw_fee(tx_id, &r["events"]);
+                    self.saw_fee(tx_id, matches!(st, TxStatus::Reverted { .. }), &r["events"]);
                     if let Ok(mut m) = self.scan_from.lock() {
                         m.remove(tx_id);
                     }
@@ -1433,7 +1444,7 @@ impl ChainAdapter for CosmosAdapter {
                 {
                     let r = self.rpc(&format!("block_results?height={height}")).await?;
                     if let Some((st, events)) = result_in_block(&b, &r, tx_id) {
-                        self.saw_fee(tx_id, events);
+                        self.saw_fee(tx_id, matches!(st, TxStatus::Reverted { .. }), events);
                         if let Ok(mut m) = self.scan_from.lock() {
                             m.remove(tx_id);
                         }
@@ -1479,8 +1490,11 @@ impl ChainAdapter for CosmosAdapter {
     }
 
     async fn tx_fee(&self, tx_id: &str) -> Result<Option<u128>> {
-        let fee = self.fees.lock().ok().and_then(|mut m| m.remove(tx_id));
-        Ok(Some(fee.ok_or_else(|| {
+        let fee = self.fees.lock().ok().and_then(|mut m| {
+            let at = m.iter().position(|f| f.0 == tx_id)?;
+            m.remove(at)
+        });
+        Ok(Some(fee.map(|f| f.1).ok_or_else(|| {
             anyhow!("{tx_id}: its status showed no fee in {}", self.denom)
         })?))
     }
@@ -2559,7 +2573,8 @@ pub(crate) mod tests {
             (event("fee", json!("")), Some(0)),
             (event("fee", json!("7ibc/AA")), None),
             (event("fee_payer", json!("wasm1")), None),
-            (json!([]), None),
+            // refused before its fee was taken (the ante handler): the answer has no event
+            (json!([]), Some(0)),
         ] {
             for in_block in [false, true] {
                 let events = events.clone();
@@ -2588,6 +2603,20 @@ pub(crate) mod tests {
                 assert!(a.tx_fee(&id).await.is_err(), "taken");
             }
         }
+    }
+
+    /// A figure that nothing takes does not stay for good, and a success with no `tx` event is unread, never 0.
+    #[tokio::test]
+    async fn cosmos_the_fees_kept_are_bounded() {
+        let a = adapter_on(&["http://127.0.0.1:9"]);
+        let paid = json!([{"type": "tx", "attributes": [{"key": "fee", "value": format!("7{}", a.denom)}]}]);
+        for i in 0..5_000 {
+            a.saw_fee(&i.to_string(), false, &paid);
+        }
+        assert_eq!(a.fees.lock().unwrap().len(), 4_096);
+        assert_eq!(a.tx_fee("4999").await.unwrap(), Some(7));
+        a.saw_fee("ok", false, &json!([]));
+        assert!(a.tx_fee("ok").await.is_err());
     }
 
     /// ARCH-POS-0015: the lane's balance fails over; an answer without one is an error, so the last balance stands.

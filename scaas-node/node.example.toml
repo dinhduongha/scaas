@@ -244,6 +244,9 @@ max_gas_per_tx = 3000000
 max_fee_cap_gwei = 2000                      # fixed fee schedule: testnet eth_gasPrice ~870 gwei-equivalent
 # chain_uid = "0x4296f8ea0ed13f59b167d3edbae6be041ea3e27b8d0cf25a4da216ee36afcbdb"  # chainUid (chain-uids.json, NET-ALL-0022):
 # confirm on the relay first; an RPC error on block 0 keeps the lane stopped
+# breaker, here and below: per lane, and it stops nothing unless set (a warning at start says so). In weibar (10^-18 HBAR), as every amount
+# of the relay: 100 HBAR an hour, a 10 HBAR floor. A job costs up to max_gas_per_tx x the gas price, 2.6 HBAR here, a failed one too.
+breaker = { gas_budget_per_hour = "100000000000000000000", min_relayer_balance = "10000000000000000000" }
 
 [[chains]] # Cosmos SDK + CosmWasm
 family = "cosmos"
@@ -255,6 +258,8 @@ max_gas_per_tx = 3000000
 # rest = the REST gateways (LCD), a list like rpc_urls (ARCH-POS-0015); prefix = bech32 prefix; gas_price in denom per gas
 # unit (> 0, or zero_fee = true on a zero-fee devnet only).
 params = { rest = ["http://cosmos:1317"], prefix = "wasm", denom = "ustake", gas_price = "0.025", zero_fee = false }
+# In `denom`: 10 STAKE an hour, a 1 STAKE floor; a job costs up to max_gas_per_tx x gas_price, 75000 ustake here.
+breaker = { gas_budget_per_hour = "10000000", min_relayer_balance = "1000000" }
 
 [[chains]] # Stellar Soroban
 family = "soroban"
@@ -308,6 +313,8 @@ finality = { mode = "instant", quorum = 1 }        # a certified checkpoint is f
 # is kept there and re-sent on start-up so its gas coin is never equivocated. chain_identifier (optional,
 # `sui_getChainIdentifier`): every endpoint, the first included, must answer it; unset, the first endpoint's is the reference.
 params = { package = "0x<package id>", lane_journal = "/var/lib/scaas/sui-journal", max_gas_budget = 50000000 }
+# In MIST (10^-9 SUI): 5 SUI an hour, a 1 SUI floor; a job costs up to max_gas_budget.
+breaker = { gas_budget_per_hour = "5000000000", min_relayer_balance = "1000000000" }
 
 [[chains]] # TON (TON Center v3 API)
 family = "ton"
@@ -319,6 +326,9 @@ finality = { mode = "depth", depth = 0, quorum = 1 }
 # (default 130000000, what a DEX leg needs to be matched as it lands): the most TON one job may send on to an address its signer chose; api_key_env names the env
 # var holding the TON Center key (the key itself never goes here).
 params = { global_id = -3, attach_nanoton = 150000000, forward_nanoton = 0, max_forward_nanoton = 130000000, api_key_env = "SCAAS_TONCENTER_API_KEY" }
+# Required on every ton chain whose lanes run, both above 0: a job makes the lane attach its own GRAM and send up to max_forward_nanoton of it
+# on. In nanoton (10^-9 GRAM), what came back taken off: 10 GRAM an hour, a 1 GRAM floor.
+breaker = { gas_budget_per_hour = "10000000000", min_relayer_balance = "1000000000" }
 
 [[chains]] # Solana (scaas Anchor program)
 family = "solana"

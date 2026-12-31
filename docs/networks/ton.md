@@ -7,7 +7,8 @@ not yet in code.
 
 > **Blocking rule.** An unbounded forward-TON amount lets one signed `pay` send a lane's balance to an address the signer
 > chooses. The lane's build caps it on every path ([NET-TON-0014](#NET-TON-0014), BUILT), and the value a lane sends is in its hourly
-> budget, its balance under the floor ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013), BUILT, UNAUDITED). **No job-API,
+> budget, its balance under the floor ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013), BUILT, UNAUDITED); the node refuses a
+> GRAM chain whose lanes run without `breaker.gas_budget_per_hour` and `breaker.min_relayer_balance` above 0. **No job-API,
 > mesh or gateway path reaches a GRAM lane yet all the same**: none is opened by this, and the gateway refuses GRAM until its node computes the op's digest.
 
 **Contents**
@@ -317,7 +318,9 @@ the lane through `excesses`; beyond fees a lane never sends more than `max_value
 Only a SCaaS contract returns the excess, so the lane sends a plain job to nothing else, read before it signs: `contract` is the
 jetton wallet whose address a registered master's code derives for the payer, or a registered Mandate; any other ⇒
 `TOKEN_NOT_SERVED`, whatever it answers of itself. The payer's signature is checked first where the job brings the StateInit. A
-`mandate_pay` is checked against the Mandate's `delegatePubkey` too (`BAD_SIGNATURE`), which the Mandate would check at the lane's cost.
+`mandate_pay` is checked against the Mandate's `delegatePubkey` too (`BAD_SIGNATURE`), which the Mandate would check at the lane's cost;
+its owner's `pay` and `revoke` against the `ownerPubkey` of `get_state`, for a Mandate has no `get_owner_pubkey`. The master's wallet code is the first
+endpoint's answer only, so with that endpoint down such a job waits, whatever a later one says.
 BUILT, UNAUDITED (`a_plain_job_goes_to_a_registered_contract_alone`, `a_mandate_pay_is_signed_by_its_delegate`). Whoever registers a
 contract vouches for its code: the node does not compare the code of a master or a Mandate.
 

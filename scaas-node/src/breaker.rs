@@ -80,9 +80,14 @@ impl Breaker {
         }
     }
 
+    /// Whether [`Self::spend_tx`] took `tx`.
+    pub fn has_met(&self, tx: &str) -> bool {
+        self.met.iter().any(|t| t == tx)
+    }
+
     /// [`Self::spend`] of transaction `tx`, once: its lane may look at it again, as an earlier send of a job claimed anew.
     pub fn spend_tx(&mut self, now: u64, tx: &str, amount: u128) {
-        if self.met.iter().any(|t| t == tx) {
+        if self.has_met(tx) {
             return;
         }
         if self.met.len() == MET_MAX {

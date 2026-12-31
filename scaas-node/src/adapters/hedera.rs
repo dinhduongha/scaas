@@ -961,15 +961,17 @@ pub(crate) mod tests {
         async fn step(
             (a, o, s): (&HederaAdapter, &crate::external_pull::ExternalPull, &Shared),
             k: &Mutex<crate::breaker::Breaker>,
-            slot: u64,
+            (slot, until): (u64, u64),
         ) {
             let mut n = s.lock().unwrap();
-            (n.count, n.jobs) = (Some(slot), vec![job(now() + 600)]);
+            (n.count, n.jobs) = (Some(slot), vec![job(until)]);
             drop(n);
             let run = crate::adapter::lane_step_metered(a, o, 0, "t#0", Some(k));
             run.await.unwrap();
         }
         let on = (&a, &o, &s);
+        // one deadline for all: the clock may tick between two steps, and the deadline is in the transaction's bytes
+        let until = now() + 600;
         let mut steps = 0;
         while k.lock().unwrap().open(now()).is_none() {
             assert!(
@@ -977,7 +979,7 @@ pub(crate) mod tests {
                 "the loop goes on: {} spent",
                 k.lock().unwrap().spent()
             );
-            step(on, &k, 7 + steps).await;
+            step(on, &k, (7 + steps, until)).await;
             steps += 1;
         }
         assert_eq!(
@@ -998,18 +1000,20 @@ pub(crate) mod tests {
         // a budget that stays open. The same slot again: the same bytes, so the same transaction
         let k = budget(10_000);
         for _ in 0..2 {
-            step(on, &k, 9).await;
+            step(on, &k, (9, until)).await;
             assert_eq!(k.lock().unwrap().spent(), 160, "spent once");
         }
+        step(on, &k, (9, until + 1)).await;
+        assert_eq!(k.lock().unwrap().spent(), 320, "another transaction");
         // an earlier send of the claimed job, seen failed only now: billed beside the new one
         let k = budget(10_000);
-        let earlier: Job = serde_json::from_value(job(now() + 600)).unwrap();
+        let earlier: Job = serde_json::from_value(job(until)).unwrap();
         o.sent_before(&earlier, &format!("{:#x}", B256::repeat_byte(0x22)), 3);
-        step(on, &k, 9).await;
+        step(on, &k, (9, until)).await;
         assert_eq!(k.lock().unwrap().spent(), 320, "both");
         let k = budget(10_000);
         s.lock().unwrap().receipt = receipt("0x0", "INSUFFICIENT_GAS");
-        step(on, &k, 10).await;
+        step(on, &k, (10, until)).await;
         let k = k.lock().unwrap();
         assert_eq!(
             (k.spent(), k.fees_unread()),
