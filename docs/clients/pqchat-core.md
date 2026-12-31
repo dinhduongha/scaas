@@ -244,6 +244,47 @@ spend consent, asked again with the new figure (review chainstore E-3; controlle
 store it can and skips one it cannot (unserved, unconfirmed, an RPC failure), naming it by index and code (`Opened.skipped`);
 the room and the other stores are read (review chainstore A-1). The crate creates sessions only with stores it implements, at least one message store.
 
+<a id="message-cost"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, nothing built,
+UNAUDITED): the figure per message that the consent shows.** The rule above asks for it and nothing gave it: the
+SDK's release data has no row for `storeMessage` ([its row](scaas-sdk.md#gas-bytes-kept)), and the crate's quote of a
+write is inside a session.
+
+1. **One call for the cost of a message, with no session.** It takes the chain, the chain store's contract, the
+   payer, and the kind of the key that will sign the sender's messages (it sets the envelope's length). It needs no
+   session, no epoch key and no signature, so it serves a creation before the session exists and an acceptance while
+   the session is pending. It answers, for each size of point 2, the SDK's native quote of `storeMessage` with an
+   envelope of that length, or none with the reason by its code.
+2. **Two sizes, each named in the answer** by what it is and by its bytes: **a short text** (the envelope of the
+   smallest padded message) and **the largest message** (the envelope of the longest text the crate sends). The cost
+   follows the length, so one figure would be wrong for most messages; the two bound every message between them. A
+   session that lists several chain stores gets the answer for each, and a client shows their sum beside them.
+3. **The figure comes from the gas table's row, never from an estimate of a stand-in envelope.** The call's requests
+   are the chain's fee read and the payer's own; none names the store's contract, the session or a member, so asking
+   for the cost of a pending session tells a node nothing of what its preview opened
+   ([CLI-PQC-0008](#CLI-PQC-0008), [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)). They go by the node list as every
+   read ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)).
+4. **With no figure a client says so in words and still asks.** Where the chain has no row, or a size is outside the
+   row's measured range, the answer is none, and the creation or the acceptance shows **"no gas figure for this chain
+   in this release"** in the figure's place and asks `pay gas per message` all the same, with no default. The
+   consent then records that no figure was shown; once the call first gives a figure for that session's stores, the
+   session's next open asks again with it, once (as a new chain store asks again).
+5. **A message carried by a gateway.** Where a message goes relayed (only the six topic records do today), the
+   gateway's lane pays the gas and the user pays the relayer's fee the gateway announces, 0 at the open door. The
+   screen shows the path, that fee and "no transaction from you", and no gas figure; the consent of this rule is
+   for the payer's path alone, and is asked the moment a session's messages would go by a payer.
+6. **A message sent** is still quoted by the send itself as before; this call changes no send and no refusal.
+
+*Tests:* the call with no session in the store, at a creation and for a pending session, answers both sizes with
+the table's figures for the signer's kind (an EOA key and an ML-DSA-65 key give different lengths: each the other's
+control); the answer names each size; a recorder on the chain port shows no request that names the store's contract
+or a session, and no signing call; a chain without the row answers none with its code, and the same chain with the
+row answers figures (the control); a size above the measured range is none while the short text still has its
+figure; two chain stores give two answers; a consent given with no figure is asked again once a figure exists, and
+one given with a figure is not; a relayed write asks no consent and shows no gas figure. *Mutants:* a session
+required; the short text's figure shown for both sizes; an estimate used where the row is absent; a request that
+names the store; none drawn as 0; the consent taken as given when no figure was shown and one appears; the size left
+out of the answer.
+
 <a id="CLI-PQC-0007"></a>**CLI-PQC-0007** — **Every record read is checked before it is shown or used; a record that fails is dropped
 silently, and nothing sent depends on whether anything opened or checked** (UA-7 P25, P49, P12; [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)
 as amended on 2026-11-13; BUILT).

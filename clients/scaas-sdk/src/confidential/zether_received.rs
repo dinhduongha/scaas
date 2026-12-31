@@ -14,7 +14,9 @@ use super::words::{
     CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
 use super::zether_tax::w32;
-use super::zether_tax_sent::{code_of, slots, tax_record_at, Words2};
+use super::zether_tax_sent::{
+    code_of, second_at, set_second, slots, tax_record_at, SecondWords, Words2,
+};
 use super::{handle, set, ZetherTaxCreditsRequest};
 use crate::line::{malformed, view_at, At, Short};
 use crate::op::{addr20, evm, final_block, hex};
@@ -55,6 +57,7 @@ enum Of {
         /// the word's record on the token, and its record on the pool
         record: [Words2; 3],
         nullifier: Words2,
+        second: SecondWords,
         behind: Box<Behind>,
     },
 }
@@ -255,6 +258,7 @@ async fn fetch(
             Of::Named {
                 record,
                 nullifier,
+                second: second_at(pool, at, token, &named).await?,
                 behind: Box::new(behind),
             }
         };
@@ -277,16 +281,18 @@ impl Credit {
     /// Its words in the request `v` (`receivedCredit`).
     fn set(&self, v: &mut Value) -> Result<(), SdkError> {
         set(v, "indexWords", slots(&[self.index]))?;
-        let (record, nullifier, behind) = match &self.of {
+        let (record, nullifier, second, behind) = match &self.of {
             Of::Shield(w) => return set(v, "shieldWords", slots(w)),
             Of::Named {
                 record,
                 nullifier,
+                second,
                 behind,
-            } => (record, nullifier, behind),
+            } => (record, nullifier, second, behind),
         };
         set(v, "taxWords", slots(record))?;
         set(v, "nullifierWords", slots(&[*nullifier]))?;
+        set_second(v, second)?;
         match &**behind {
             Behind::Nothing => Ok(()),
             Behind::Transfer {
@@ -535,6 +541,7 @@ fn shown(c: Result<ZetherCredit, Error>) -> (Option<String>, ZetherReceivedFrom)
             send_counter,
             leg,
             amount,
+            second: _,
         } => {
             let from = F::Transfer {
                 entry_ref: hex(&entry_ref),
@@ -557,7 +564,9 @@ fn shown(c: Result<ZetherCredit, Error>) -> (Option<String>, ZetherReceivedFrom)
             (Some(k.amount), from)
         }
         ZetherCredit::PoolPublic { nullifier, amount } => (Some(amount), pool(nullifier, 1, 0)),
-        ZetherCredit::PoolHidden { nullifier, amount } => (Some(amount), pool(nullifier, 3, 0)),
+        ZetherCredit::PoolHidden {
+            nullifier, amount, ..
+        } => (Some(amount), pool(nullifier, 3, 0)),
         ZetherCredit::PoolTaxed(t) => {
             let amount = match t.amount {
                 PoolAmount::Value(n) => Some(n),
@@ -634,6 +643,7 @@ mod tests {
         let named = || Of::Named {
             record: [w; 3],
             nullifier: w,
+            second: [[0xe7; 32]; 2],
             behind: Box::new(Behind::Nothing),
         };
         let raw = Raw {

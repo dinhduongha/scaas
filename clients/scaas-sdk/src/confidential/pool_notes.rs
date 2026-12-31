@@ -907,7 +907,7 @@ pub(super) fn transfer_words(v: &mut Value, t: &TransferWords, modes: &W) -> Res
         super::set(v, "blob", blob)?;
         super::set(v, "memoWords", words_json(memo))?;
     }
-    Ok(())
+    super::zether_tax_sent::set_second(v, &t.second)
 }
 
 /// A spend's credit in the words request `v`.
@@ -922,9 +922,10 @@ pub(super) fn credit_words(v: &mut Value, c: &CreditWords) -> Result<(), SdkErro
     Ok(())
 }
 
-/// The records of the taxed payment `nf` in the words request `v` (`poolTaxed`, `poolTaxedCopies`).
-pub(super) fn taxed_words(v: &mut Value, nf: &W, t: &TaxedWords) -> Result<(), SdkError> {
-    super::set(v, "nf", json!(crate::text::hex(nf)))?;
+/// The records of the taxed payment `s` in the words request `v` (`poolTaxed`, `poolTaxedCopies`).
+pub(super) fn taxed_words(v: &mut Value, s: &SpendRow, t: &TaxedWords) -> Result<(), SdkError> {
+    super::set(v, "nf", json!(crate::text::hex(&s.nf)))?;
+    s.set_second(v)?;
     taxed_records(v, t)
 }
 
@@ -961,7 +962,7 @@ fn taxed_to(
         }
         let version = t.sealed().into_iter().flatten().find(|(to, _)| to == ua);
         let mut v = location()?;
-        taxed_words(&mut v, &s.nf, t)?;
+        taxed_words(&mut v, s, t)?;
         out.entry(version.map(|(_, v)| v)).or_default().push((i, v));
     }
     Ok(out)
@@ -977,7 +978,7 @@ fn paid_words(
         return Ok(None);
     };
     let mut v = location(&t.tax[1].1)?;
-    taxed_words(&mut v, &s.nf, t)?;
+    taxed_words(&mut v, s, t)?;
     for (k, key) in ["kemPkPayee", "kemPkTax"].iter().zip(&t.kems) {
         if let Some(key) = key {
             super::set(&mut v, k, json!(crate::text::hex(key)))?;
@@ -1032,6 +1033,7 @@ fn account_words(
         let mut v = location()?;
         super::set(&mut v, "nf", json!(x(&s.nf)))?;
         credit_words(&mut v, c)?;
+        s.set_second(&mut v)?;
         credits.push((i, v));
     }
     Ok((transfers, credits))

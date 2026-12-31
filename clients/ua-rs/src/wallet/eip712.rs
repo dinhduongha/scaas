@@ -971,6 +971,11 @@ const STRUCTS: &[(&str, &str)] = &[
     ("ZetherPoolWithdrawCtx", "ZetherPoolWithdraw w,bytes32 deliveryHash,bytes32 auditorLinkHash"),
     ("ZetherPoolWithdrawHidden", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
     ("ZetherPoolWithdrawHiddenCtx", "ZetherPoolWithdrawHidden w,bytes32 creditHash,bytes32 deliveryHash,bytes32 auditorLinkHash"),
+    // SAU-0033, SAU-0014: the same two payments with a second auditor, its UA (and the reference's commitment) in the statement
+    ("ZetherPoolWithdrawHiddenSecondAuditor", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 secondAuditorUA,bytes32 payId"),
+    ("ZetherPoolWithdrawHiddenSecondAuditorCtx", "ZetherPoolWithdrawHiddenSecondAuditor w,bytes32 creditHash,bytes32 deliveryHash,bytes32 auditorLinkHash"),
+    ("ZetherPoolPayWithTaxSecondAuditor", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass,bytes32 secondAuditorUA"),
+    ("ZetherPoolPayWithTaxSecondAuditorCtx", "ZetherPoolPayWithTaxSecondAuditor p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash"),
     ("GrantTerms", "uint128 min,uint128 max,uint128 total,uint128 perWindow,uint32 window,uint64 validUntil,uint32 maxUses,bool delegable,bytes32 scope"),
     // the router ops of the wrap limits, the environments and the chain entries (clientkeys `STRUCTS`)
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
@@ -1098,6 +1103,9 @@ const OPS: &[Op] = &[
     op("UAZetherUnshield", "ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof", &[Z], None),
     op("UAZetherUnshieldUnwrap", "ZetherBurn args,Unwrap unwrap,bytes proof", &[Z], None),
     op("UAZetherPayWithTax", "ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", &[Z], None),
+    // SAU-0031: the two signed payments with a second auditor (`typed_ops_second_auditor.json`)
+    op("UAZetherTransferSecondAuditor", "ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA,bytes32 payId,uint8 recordMode,bytes proof", &[Z], None),
+    op("UAZetherPayWithTaxSecondAuditor", "ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA,bytes proof", &[Z], None),
     op("UARollOverSigned", "bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock", &[Z], None),
     op("UASetRollOverMode", "bytes32 ua,uint8 rollOverMode,uint64 validUntilBlock", &[Z], None),
     op("UARollOverBatch", "bytes32[] uas", &[Z], None),
@@ -1364,11 +1372,13 @@ pub fn scaas_typed_data(
 /// The pool's statement structs (§5, ZAP-0019, ZAP-0061; zether-pool L3 Task 4): unsigned, each a statement digest under the
 /// Zether token's salted domain, whose `digest mod r` is the proof's `ctx`.
 #[cfg(feature = "zether")]
-const POOL_STATEMENTS: [&str; 4] = [
+const POOL_STATEMENTS: [&str; 6] = [
     "ZetherPoolDepositHiddenStatement",
     "ZetherPoolRagequitStatement",
     "ZetherPoolWithdrawCtx",
     "ZetherPoolWithdrawHiddenCtx",
+    "ZetherPoolWithdrawHiddenSecondAuditorCtx",
+    "ZetherPoolPayWithTaxSecondAuditorCtx",
 ];
 
 /// A pool statement struct `primary` ([`POOL_STATEMENTS`], or the taxed payment's) in the Zether token's salted domain, its message canonical.

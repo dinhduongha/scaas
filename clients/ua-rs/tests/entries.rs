@@ -7,7 +7,8 @@
 //! approvals excepted, by the node's own list). UNAUDITED.
 use scaas_ua::wallet::entries::{
     entry, entry_rows, entry_structs, init_hash, pay_meta_of, relay_fee_op,
-    relay_fee_router_calldata, relay_ref, transfer_on_ids, EntryRow,
+    relay_fee_router_calldata, relay_ref, second_auditor_rows, transfer_on_ids,
+    unsigned_second_auditor_rows, EntryRow,
 };
 use scaas_ua::wallet::Error;
 use serde_json::{json, Map, Value};
@@ -704,6 +705,52 @@ fn entries_zether() {
     canon_unbound("zether");
     refusals("zether", "UAZetherTransfer");
     refusals("zether", "ZetherRollOver");
+}
+
+/// SAU-0031: the calldata of the two signed payments with a second auditor, from the signed message and from the one a relayer
+/// sends. The node has no row of the four entries yet (SAU-0072), so no job `op` is given: the change that adds the node's rows
+/// moves these into the tables held equal to the node's.
+#[test]
+fn entries_second_auditor() {
+    let n = node();
+    let (rows, unsigned) = (second_auditor_rows(), unsigned_second_auditor_rows());
+    assert_eq!((rows.len(), unsigned.len()), (2, 2));
+    let src = std::fs::read_to_string(root("scaas-node/src/typed.rs")).unwrap();
+    for e in unsigned
+        .iter()
+        .map(|r| r.entry)
+        .chain(rows.iter().map(|r| r.entry))
+    {
+        assert!(
+            !src.contains(&format!("\"{e}\"")),
+            "{e}: the node has its row"
+        );
+    }
+    let v = load("smartcontracts/vectors/typed/typed_ops_second_auditor.json");
+    for r in rows {
+        let (name, o) = (r.name, &v["ops"][r.name]);
+        assert!(!n.rows.contains_key(&(name.into(), "zether".into())));
+        let d = &o["domains"]["zether"];
+        let x = Value::Object(extra_of(name, r.plan, d));
+        let sig = sig_of(sig_form(name, "zether", r.plan), &d["signature"]);
+        let at = b20(&d["domain"]["verifyingContract"]);
+        let build = |m: &Value, x: &Value| entry(name, "zether", &at, m, x, &sig);
+        let sent = &d["unbound"]["message"];
+        for m in [&o["message"], sent] {
+            let b = build(m, &x).unwrap();
+            assert_eq!(hex::encode(&b.calldata), hex::encode(bytes(&d["calldata"])));
+            assert_eq!((b.op, b.message == *sent), (None, false), "{name}");
+        }
+        let zero = "0x0000000000000000000000000000000000000000";
+        assert!(sent["relayer"] != zero && sent["feeRecipient"] != zero);
+        // C's copies are no part of the signature: a call without them, or with another field, is none
+        let mut bare = x.clone();
+        bare.as_object_mut().unwrap().remove("cAud2").unwrap();
+        assert_eq!(build(sent, &bare).err(), Some(Error::Argument), "{name}");
+        let mut more = o["message"].clone();
+        more["cAud2"] = x["cAud2"].clone();
+        assert_eq!(build(&more, &x).err(), Some(Error::Argument), "{name}");
+    }
 }
 
 #[test]

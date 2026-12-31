@@ -153,6 +153,16 @@
     ],
     [
       "test/gas/SdkGasRouter.t.sol",
+      "SdkGasRouterTokenTest",
+      "test_sdkGas_routerTokenDearer"
+    ],
+    [
+      "test/gas/SdkGasRouter.t.sol",
+      "SdkGasRouterTokenTest",
+      "test_sdkGas_routerTokenDearer_ua"
+    ],
+    [
+      "test/gas/SdkGasRouter.t.sol",
       "SdkGasRouterWrappedTest",
       "test_sdkGas_routerWrapped"
     ],
@@ -239,6 +249,11 @@
     [
       "test/gas/SdkGasRouterConf.t.sol",
       "SdkGasRouterPqzTest",
+      "test_sdkGas_routerPqz"
+    ],
+    [
+      "test/gas/SdkGasRouterConf.t.sol",
+      "SdkGasRouterPqzNoticeTest",
       "test_sdkGas_routerPqz"
     ],
     [

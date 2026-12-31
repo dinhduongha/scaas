@@ -13,6 +13,7 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {PayMetaKit} from "../helpers/PayMetaKit.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {MtxHash} from "../helpers/MtxHash.sol";
+import {rowWrites} from "./RowWrites.sol";
 import {SdkGasDeploy} from "./SdkGasDeploy.sol";
 
 interface ISdkGasNonce {
@@ -179,12 +180,15 @@ abstract contract SdkGasRows is SdkGasDeploy {
 
     /// The call by the relayer, its execution gas pinned under `key`.
     function _measure(string memory key, address c, bytes memory cd) internal returns (uint256 g) {
+        bool survey = vm.envOr("SDK_GAS_SURVEY", false);
+        if (survey) vm.startStateDiffRecording();
         vm.prank(SG_RELAYER);
         (bool ok, bytes memory ret) = c.call(cd);
         if (!ok) {
             assembly ("memory-safe") { revert(add(ret, 32), mload(ret)) }
         }
         Vm.Gas memory used = vm.lastFrameGas();
+        if (survey) rowWrites(vm, key, vm.stopAndReturnStateDiff());
         assertGe(used.gasStateUsed, 0, "net state gas of a top-level call");
         // EIP-7976's floor (the 15,000 base + 64 a calldata byte) binding the total hides the execution gas: refused (a
         // total at the floor; probe: `mtxExecute` with 1,024 bytes of data sat on it, 48 = 64 - 16 gas a byte above)

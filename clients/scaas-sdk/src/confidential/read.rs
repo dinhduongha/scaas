@@ -33,6 +33,7 @@ use alloy::primitives::{Address, U256};
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{ReadAt, ReadError};
 use serde_json::{json, Value};
+use zether_prover::aud2_state::SECOND_LAYOUT;
 use zether_prover::state::{LAYOUT, ROOT, TAX_LAYOUT};
 
 /// The Zether kinds (`IOpenFactory.TokenKind`: NORMAL_ZETHER, WRAPPED_ZETHER, NORMAL_ZETHER_REGULATED,
@@ -217,6 +218,7 @@ fn lay(label: &str) -> Result<(u64, u64, usize, usize), SdkError> {
     LAYOUT
         .iter()
         .chain(TAX_LAYOUT)
+        .chain(SECOND_LAYOUT)
         .find(|r| r.0 == label)
         .map(|r| (r.1, r.2, r.3, r.4))
         .ok_or(SdkError::Internal)

@@ -15,7 +15,7 @@
   curated contracts, then the factory (`isRegisteredToken`, `versionOf`, `isTokenDeprecated`); a token of an unregistered
   release is a Block outside dev builds. **No descriptor is fetched at run time**, from a dApp, a node or a registry. Every
   front-end (scaas-app's four, the web build and the extension, `scaas-tui`) renders every section, row and warning, and passes
-  one golden vector set of review JSON. The warnings of [CLI-APP-0009](../clients/app.md#CLI-APP-0009) become codes of this model.
+  one golden vector set of review JSON. The warnings of [CLI-APP-0009](CLI-APP-0009.md) become codes of this model.
   Descriptors are display only: no signed byte, typehash or contract changes.
 - **(E2) A third party's descriptor** enters only as release data pinned by hash, reviewed like the token list, and is shown
   with its origin and a Caution; without one, the call is shown raw (its entry and the named arguments of the app core's ABI).

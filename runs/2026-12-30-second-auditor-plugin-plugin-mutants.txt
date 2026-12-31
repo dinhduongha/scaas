@@ -1,0 +1,15 @@
+# plugin mutants at commit 028882e38 (name | outcome | test)
+# CI run 52678863360 (mutants.yml), its two parts' records in the list's order
+op-22-under-op-17s-ids | killed | PQZ_TEST_FILTER='Name~Pool_schedule_missing_an_aud2_row_or_under_another_group_refused' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+an-id-of-another-group | killed | PQZ_TEST_FILTER='Name~Pool_schedule_missing_an_aud2_row_or_under_another_group_refused' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+ops-20-to-22-out-of-the-checked-table | killed | PQZ_TEST_FILTER='Name~Pool_schedule_missing_an_aud2_row_or_under_another_group_refused' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+the-aud2-id-unknown-at-start | killed | PQZ_TEST_FILTER='Name~Scaas_testnet_chainspec_starts' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+the-warning-of-the-first-schedule-alone | killed | PQZ_TEST_FILTER='Name~Provisional_rows_are_named' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+the-warning-without-a-mark | killed | PQZ_TEST_FILTER='Name~Provisional_rows_are_named' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+the-warning-not-logged | killed | PQZ_TEST_FILTER='Name~Provisional_rows_are_named' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+a-split-form-as-an-honest-input | killed | PQZ_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-mutant.jsonl PQZ_TEST_FILTER='Name~Aud2_rows_under' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+ops-18-and-19-out-of-the-calibration | killed | PQZ_TEST_FILTER='Name~Calibrate_dry_covers_every_scheduled_row' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+op-7-out-of-the-calibration | killed | PQZ_TEST_FILTER='Name~Calibrate_dry_covers_every_scheduled_row' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+one-form-of-op-19-out-of-the-calibration | killed | PQZ_TEST_FILTER='Name~Calibrate_dry_covers_every_scheduled_row' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+a-named-op-without-a-row-skipped | killed | PQZ_TEST_FILTER='Name~Calibrate_dry_covers_every_scheduled_row' PQZ_POOL_CORPUS=$PWD/pqz-core/nethermind/bin/corpus-pool.jsonl scripts/capped pqz-core/nethermind/run-tests.sh
+12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded

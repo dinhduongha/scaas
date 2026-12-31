@@ -11,6 +11,7 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
+import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {ZetherKeys} from "../zether/helpers/ZetherKeys.sol";
@@ -84,6 +85,24 @@ abstract contract SdkGasRouterConfOps is SdkGasOps {
         return bytes.concat(gcSel, head, abi.encode(head.length + 32), body);
     }
 
+    /// The op applied, not measured, for each signer that has a target of its own: a step before a row. Each signer's lane is as
+    /// it was after it, so the next row's fresh lane is one.
+    function _gcApply(bytes32 th, bytes4 sel, address t, bytes memory w) internal {
+        (gcTh, gcSel, gcT, gcWords) = (th, sel, t, w);
+        _gcOnce();
+        if (gcUaTarget[t] == address(0)) return;
+        (sgKind, sgKeyData, sgSk) = (sgUaKind, sgUaKey, sgUaSk);
+        _gcOnce();
+        (sgKind, sgKeyData, sgSk) = (0, "", 0);
+    }
+
+    function _gcOnce() private {
+        address r = address(gcRouter);
+        (bool ok,) = r.call(_gc(r, 0));
+        assertTrue(ok, "a step before a row");
+        _setNonce(r, _sgFrom(), SG_LANE, 0);
+    }
+
     function _gcRow(string memory entry, string memory variant, bytes32 th, bytes4 sel, address t, bytes memory w)
         internal
     {
@@ -94,9 +113,10 @@ abstract contract SdkGasRouterConfOps is SdkGasOps {
 
 /// The PQZ verifier, verifier-fee and proof-store entries (variant `pqz`) on an `OFFCHAIN` `NORMAL_PQZ` token whose admin and
 /// issuer seat (bit 24 `PQZ_PROOF` granted with it) is the signer, the verifier transferable, the verifier fee 0 with a cap:
-/// `mtxPqzSetVerifier` to another verifier (applied at once), `mtxPqzCancelVerifier` and `mtxPqzRevokeVerifier` of the
-/// current one, `mtxSetVerifierFee` 0 to 1 (a first write), `mtxSetProofStore` `NONE` to `LOG` (a first write). Each from the
-/// same state. The fixture's `PQZ` precompile is mocked; none of these entries calls it.
+/// `mtxPqzSetVerifier` to another verifier (applied at once), `mtxPqzRevokeVerifier` of the current one, `mtxSetVerifierFee` 0
+/// to 1 (a first write), `mtxSetProofStore` `NONE` to `LOG` (a first write), each from the same state; then, the verifier
+/// revoked, `mtxPqzSetVerifier` again (variant `revoked`: the verifier and its shape are first writes too). The fixture's `PQZ`
+/// precompile is mocked; none of these entries calls it. `mtxPqzCancelVerifier` is `SdkGasRouterPqzNoticeTest`'s.
 contract SdkGasRouterPqzTest is SdkGasRouterConfOps, PqzOffchainBase {
     NormalPqzToken internal gcTok;
 
@@ -107,8 +127,9 @@ contract SdkGasRouterPqzTest is SdkGasRouterConfOps, PqzOffchainBase {
         sgPk = 0xA11CE;
         gcRouter = new GovernanceRouter(PQZ_UID, address(reg), sgSka, false, EnvKit.nextCreate(2)); // G-3: names the factory built next
         OpenFactory f = new OpenFactory(nid(registrar));
-        EnvKit.configure(f, PQZ_UID, 0, address(gcRouter));
+        EnvKit.configure(f, PQZ_UID, _gcNotice(), address(gcRouter));
         Catalogue.release(f, IOpenFactory.TokenKind.NORMAL_PQZ, 1, _penv(), type(NormalPqzToken).creationCode);
+        if (_gcNotice() != 0) vm.warp(block.timestamp + 30 days); // the release waits out the factory's notice period
         vm.prank(registrar);
         f.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL_PQZ, true, EnvKit.uidOf(address(f)));
         (vMode, vUA, vFixed, vOwnKey, vFeeMax) = (PqzCore.OFFCHAIN, vA, false, true, 10);
@@ -129,14 +150,19 @@ contract SdkGasRouterPqzTest is SdkGasRouterConfOps, PqzOffchainBase {
         return sgSka;
     }
 
-    function test_sdkGas_routerPqz() public {
+    /// The factory's notice period, stored by the token at its creation.
+    function _gcNotice() internal pure virtual returns (uint64) {
+        return 0;
+    }
+
+    function test_sdkGas_routerPqz() public virtual {
         address t = address(gcTok);
         bytes32 u = EnvKit.codeUidOf(t);
         GovernanceRouter r = gcRouter;
+        IPqzToken.PqzVerifyConfig memory c = gcTok.pqzVerifyConfig();
+        assertTrue(c.verifier == vA && c.pqzVerifierEpoch == 0 && c.pending == 0, "a verifier in force, none waiting");
+        assertTrue(c.verifierFee == 0 && gcTok.proofStore() == 0, "the fee and the proof store to change");
         _gcRow("mtxPqzSetVerifier", "pqz", T.UA_PQZ_SET_VERIFIER, r.mtxPqzSetVerifier.selector, t, abi.encode(vB, u));
-        _gcRow(
-            "mtxPqzCancelVerifier", "pqz", T.UA_PQZ_CANCEL_VERIFIER, r.mtxPqzCancelVerifier.selector, t, abi.encode(u)
-        );
         _gcRow(
             "mtxPqzRevokeVerifier", "pqz", T.UA_PQZ_REVOKE_VERIFIER, r.mtxPqzRevokeVerifier.selector, t, abi.encode(u)
         );
@@ -144,6 +170,32 @@ contract SdkGasRouterPqzTest is SdkGasRouterConfOps, PqzOffchainBase {
             "mtxSetVerifierFee", "pqz", T.UA_SET_VERIFIER_FEE, r.mtxSetVerifierFee.selector, t, abi.encode(uint64(1), u)
         );
         _gcRow("mtxSetProofStore", "pqz", T.UA_SET_PROOF_STORE, r.mtxSetProofStore.selector, t, abi.encode(uint8(1), u));
+        _gcApply(T.UA_PQZ_REVOKE_VERIFIER, r.mtxPqzRevokeVerifier.selector, t, abi.encode(u));
+        assertTrue(gcTok.pqzVerifyConfig().verifier == 0, "no verifier");
+        assertTrue(NormalPqzToken(gcUaTarget[t]).pqzVerifyConfig().verifier == 0, "no verifier on the twin");
+        _gcRow(
+            "mtxPqzSetVerifier", "revoked", T.UA_PQZ_SET_VERIFIER, r.mtxPqzSetVerifier.selector, t, abi.encode(vB, u)
+        );
+    }
+}
+
+/// `mtxPqzCancelVerifier` (variant `pqz`) of a transfer that waits: on the same token under a factory with a notice period, where
+/// the first `mtxPqzSetVerifier` only proposes. Without one nothing ever waits, and the call returns before it writes.
+contract SdkGasRouterPqzNoticeTest is SdkGasRouterPqzTest {
+    function _gcNotice() internal pure override returns (uint64) {
+        return 1 days;
+    }
+
+    function test_sdkGas_routerPqz() public override {
+        address t = address(gcTok);
+        bytes32 u = EnvKit.codeUidOf(t);
+        GovernanceRouter r = gcRouter;
+        _gcApply(T.UA_PQZ_SET_VERIFIER, r.mtxPqzSetVerifier.selector, t, abi.encode(vB, u));
+        assertTrue(gcTok.pqzVerifyConfig().pending == vB, "a transfer waits");
+        assertTrue(NormalPqzToken(gcUaTarget[t]).pqzVerifyConfig().pending == vB, "a transfer waits on the twin");
+        _gcRow(
+            "mtxPqzCancelVerifier", "pqz", T.UA_PQZ_CANCEL_VERIFIER, r.mtxPqzCancelVerifier.selector, t, abi.encode(u)
+        );
     }
 }
 
@@ -219,6 +271,16 @@ contract SdkGasRouterZetherTest is SdkGasRouterConfOps, ZetherFixture {
         );
     }
 
+    function _listed(bytes32 a) private view returns (bool on) {
+        (on,,) = tok.listedAuditor(a);
+    }
+
+    function _unassigned(bytes32 a, bytes32 ua) private view {
+        (bytes32 own, uint32 group) = tok.uaAuditorState(ua);
+        bool none = own == 0 && group == 0 && tok.groupAuditor(7) == 0;
+        assertTrue(_listed(a) && none, "a listed auditor, nothing assigned");
+    }
+
     function test_sdkGas_routerZether() public {
         _both("gov_router", "mtxSetAuditorKey", "zether", address(gcRouter), _sgFrom(), _auditorKey);
     }
@@ -233,6 +295,7 @@ contract SdkGasRouterZetherTest is SdkGasRouterConfOps, ZetherFixture {
         vm.prank(s);
         tok.enrolAuditorKey(key, pop, u);
         bytes32 ua = ZetherTypes.UA.unwrap(alice.ua);
+        _unassigned(a, ua);
         _gcRow("mtxSetUaAuditor", "zether", T.UA_SET_UA_AUDITOR, r.mtxSetUaAuditor.selector, t, abi.encode(ua, a, u));
         _gcRow(
             "mtxSetUaAuditorGroup",
@@ -253,17 +316,20 @@ contract SdkGasRouterZetherTest is SdkGasRouterConfOps, ZetherFixture {
         _gcRow("mtxDisableAuditor", "zether", T.UA_DISABLE_AUDITOR, r.mtxDisableAuditor.selector, t, abi.encode(a, u));
         vm.prank(s);
         tok.disableAuditor(a, u);
+        assertFalse(_listed(a), "the entry to enable is off");
         _gcRow("mtxEnableAuditor", "zether", T.UA_ENABLE_AUDITOR, r.mtxEnableAuditor.selector, t, abi.encode(a, u));
     }
 }
 
 /// I3 (owner 2026-11-19, ruling 4: the new auditor's consent is an attached signature): `mtxSetAuditorUA` (variant `pqz`) on
 /// an `OFFCHAIN` `NORMAL_PQZ` token with bit 32 `AUDITOR` granted to the signer, at notice 0, to a registered ML-DSA-65 UA
-/// holding a PQZ key, applied at once. The row is without the consent's verify cost: the fixture's ML-DSA precompile is
+/// holding a PQZ key, applied at once; and on the same token under a grant delay (variant `delay`), where the call makes the same
+/// checks and writes a proposal of three new slots. The row is without the consent's verify cost: the fixture's ML-DSA precompile is
 /// mocked (the consent a filler signature over its stored key); the SDK adds the consent's verify row by the auditor's kind.
 /// The call sits on EIP-7976's calldata floor (the consent's 3,309 bytes): measured inside the transaction (`SdkGasMetered`).
 contract SdkGasRouterPqzAuditorTest is SdkGasRouterConfOps, SdkGasMetered, PqzOffchainBase {
     NormalPqzToken internal gcTok;
+    NormalPqzToken internal gcTokDelay;
     bytes32 internal gcAud;
 
     /// The table is measured at the committed set (`gen_set.py`), as `SdkGasConfPqzTest`'s: the entry hashes the new auditor's
@@ -291,7 +357,18 @@ contract SdkGasRouterPqzAuditorTest is SdkGasRouterConfOps, SdkGasMetered, PqzOf
         gcTok = NormalPqzToken(f.createToken(IOpenFactory.TokenKind.NORMAL_PQZ, 1, abi.encode(c), "sg-router-pqz-aud"));
         IGovernance(address(gcTok)).grantRole(GovernanceBits.AUDITOR, _sgFrom(), EnvKit.codeUidOf(address(gcTok)));
         gcAud = _pqzUA(_pk(41), 41);
-        _sgUaSignerOn(address(reg)); // G2: the derived reference signer
+        bytes32 derived = _sgUaSignerOn(address(reg)); // G2: the derived reference signer
+        c.grantDelay = 1 hours;
+        gcTokDelay = NormalPqzToken(
+            f.createToken(IOpenFactory.TokenKind.NORMAL_PQZ, 1, abi.encode(c), "sg-router-pqz-aud-delay")
+        );
+        (IGovernance g, bytes32 u) = (IGovernance(address(gcTokDelay)), EnvKit.codeUidOf(address(gcTokDelay)));
+        for (uint256 i; i < 2; ++i) {
+            if (i == 1) vm.warp(block.timestamp + 1 hours); // the second call of each grant
+            g.grantRole(GovernanceBits.AUDITOR, _sgFrom(), u);
+            g.grantRole(GovernanceBits.AUDITOR, derived, u);
+        }
+        assertEq(g.holderCount(GovernanceBits.AUDITOR), 2, "both signers hold the bit");
     }
 
     /// G2: the derived signer holds `AUDITOR` too, in its run only.
@@ -323,18 +400,28 @@ contract SdkGasRouterPqzAuditorTest is SdkGasRouterConfOps, SdkGasMetered, PqzOf
     }
 
     function test_sdkGas_routerPqzAuditor() public {
+        _audRows("pqz");
+        gcTok = gcTokDelay;
+        _audRows("delay");
+        address r = address(gcRouter);
+        (bool ok,) = r.call(_auditorUA(r, 0));
+        (, bytes32 pending,,,) = gcTok.auditorState();
+        assertTrue(ok && pending == gcAud && gcTok.auditorUA() != gcAud, "the call proposes under the delay");
+    }
+
+    function _audRows(string memory v) internal {
         (address r, string memory k) = (address(gcRouter), "mtxSetAuditorUA");
         bytes32 before = gcTok.auditorUA();
         assertTrue(before != gcAud, "a change of auditor");
         uint256 s = vm.snapshotState();
-        _measureMetered(_k("gov_router", k, "fresh", "pqz"), r, _auditorUA(r, 0));
+        _measureMetered(_k("gov_router", k, "fresh", v), r, _auditorUA(r, 0));
         vm.revertToState(s);
         _setNonce(r, _sgFrom(), SG_LANE, 1);
-        _measureMetered(_k("gov_router", k, "used", "pqz"), r, _auditorUA(r, 1));
+        _measureMetered(_k("gov_router", k, "used", v), r, _auditorUA(r, 1));
         vm.revertToState(s);
         _sgUaPrep(r);
         (sgKind, sgKeyData, sgSk) = (sgUaKind, sgUaKey, sgUaSk); // the revert below restores the native signer
-        _measureMetered(_k("gov_router", k, "ua", "pqz"), r, _auditorUA(r, 0));
+        _measureMetered(_k("gov_router", k, "ua", v), r, _auditorUA(r, 0));
         vm.revertToState(s);
         assertEq(gcTok.auditorUA(), before, "each row from the same state");
     }
@@ -382,10 +469,16 @@ contract SdkGasRouterPqzTaxTest is SdkGasRouterConfOps, SdkGasPqzFix {
         IGovernance(gcTok).grantRole(GovernanceBits.RELAY_FEE_MIN, ua, u);
     }
 
+    function _nothingSet(IConfidentialTax x) private view {
+        (uint64 min,,,) = x.confMinAmt();
+        assertTrue(x.confTaxAccount() == 0 && min == 0 && x.liveTaxClassCount() == 0, "nothing set yet");
+    }
+
     function test_sdkGas_routerPqzTax() public {
         (address t, address s) = (gcTok, vm.addr(sgPk));
         (bytes32 u, GovernanceRouter r) = (EnvKit.codeUidOf(t), gcRouter);
         string memory v = "pqz_reg";
+        _nothingSet(IConfidentialTax(t));
         _gcRow(
             "mtxSetConfTaxAccount",
             v,
@@ -408,6 +501,7 @@ contract SdkGasRouterPqzTaxTest is SdkGasRouterConfOps, SdkGasPqzFix {
         );
         vm.prank(s);
         IConfidentialTax(t).setConfTaxClass(1, 1, 80_000, 0, false, 0, u);
+        assertEq(IConfidentialTax(t).confTaxClass(1).retiresAt, 0, "a live class");
         _gcRow(
             "mtxRetireConfTaxClass",
             v,

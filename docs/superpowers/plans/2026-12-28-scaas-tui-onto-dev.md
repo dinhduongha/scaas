@@ -182,7 +182,10 @@ Each step ends with the check that shows it; a step whose check is red stops the
 
 - [ ] `review_complete_both_ways`: every entry row that `dev` added is assigned, either to the plan that will
   offer it (the pools' L7 plans, the taxed payment's client plan) or "not offered" with its reason; none is left
-  unassigned and none is offered by this plan.
+  unassigned. This plan offers the admin entries only: the admin table follows the SDK's list
+  ([CLI-TUI-0002](../../decisions/CLI-TUI-0002.md), its Change of 2026-12-30, held by its test), so the twelve
+  entries that came with `dev` each have a form under `admin`, with no new screen. No other new entry is offered
+  by this plan.
 - [ ] The error table: every code `dev`'s `SdkError` holds has its message, and the table holds no code the SDK
   lacks (the TUI's own test of CLI-TUI-0005, both ways).
 - [ ] `feature_tree`: the SDK's new features are in the TUI's tree only where a TUI feature passes them; this plan
