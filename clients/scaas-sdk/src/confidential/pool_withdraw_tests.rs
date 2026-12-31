@@ -2323,7 +2323,13 @@ async fn second_hidden_withdraw_shown_built_and_read() {
     assert_eq!(place(&got.place), (second_tests::OTHER.into(), true));
     let two = open(there).await.unwrap();
     assert_eq!(place(&two.place), (second_tests::OTHER.into(), true));
-    assert_ne!(one.opening, two.opening);
+    // each proves the amount on the token it names, and on no other
+    let (w, a) = (&p.t.extra["credit"]["dWa"], &p.t.extra["a"]["cWa2"]);
+    let copy = [a, w].map(second_tests::point);
+    let holds = |d, on: &str, n| second_tests::opens(d, on, &ua, &copy, n);
+    assert_eq!([30, 31].map(|n| holds(&one, &token, n)), [true, false]);
+    let other = second_tests::OTHER;
+    assert_eq!([&*token, other].map(|t| holds(&two, t, 30)), [false, true]);
 
     // the control on a chain without a row of this form: nothing is guessed. The key gone: named, nothing proved
     let bare = Pass::alone("lineage_bundle", |_| ()).await;

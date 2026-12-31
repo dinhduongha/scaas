@@ -1452,6 +1452,7 @@ calls! { cx;
     "confidential zether-second-auditor-check" "Confidential::zether_second_auditor_check" (r: ZetherSecondAuditorCheckRequest) => js(sdk(cx)?.confidential().zether_second_auditor_check(r).await?);
     "confidential zether-second-auditor-disclose" "Confidential::zether_second_auditor_disclose" {entry: ZetherSecondAuditorReadRequest, index: u64} @sign => {
         cx.ask(json!({"disclose": entry.entry_ref, "leg": index, "chain": entry.chain, "token": entry.token,
+            "payee": "of this leg: confidential zether-second-auditor-check names it, with no key",
             "note": "whoever holds the opening learns this amount, for good"}), "no opening was made")?;
         js(sdk(cx)?.confidential().zether_second_auditor_disclose(ZetherSecondAuditorDisclosureRequest { entry, index }).await?)
     };

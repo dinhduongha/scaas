@@ -9,6 +9,7 @@ use super::super::w32;
 use super::sent::asked;
 use super::*;
 use scaas_ua::facade::zether::ZetherKey;
+use scaas_ua::facade::zether_second::check_second_auditor;
 use std::sync::atomic::Ordering::SeqCst;
 
 const TRANSFER: &str = "mtxConfidentialTransferSecondAuditor";
@@ -33,6 +34,25 @@ fn rows() -> Vec<GasBase> {
         }
     }
     out
+}
+
+fn vectors(file: &str) -> Value {
+    let p = format!(
+        "{}/../../smartcontracts/vectors/zether/{file}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap()
+}
+
+/// The slot of `label` in the token's own layout, as the contract's tests write it (`state.json`, `layout`): C's words are laid out by it,
+/// not by this library's table.
+fn laid(label: &str) -> W {
+    static LAYOUT: std::sync::LazyLock<Value> =
+        std::sync::LazyLock::new(|| vectors("state")["layout"].take());
+    let labels = LAYOUT["labels"].as_array().unwrap();
+    let i = labels.iter().position(|l| l == label).unwrap();
+    let (root, n) = (&LAYOUT["root"], &LAYOUT["slots"][i]);
+    add(&w32(root.as_str().unwrap()).unwrap(), dec(n).unwrap().to())
 }
 
 /// A world whose chain has the forms' rows, and C with a registry record.
@@ -130,6 +150,37 @@ fn x(v: &Value) -> Vec<u8> {
     unhex(v.as_str().unwrap()).unwrap()
 }
 
+/// A point of a message, encoded.
+pub(in crate::confidential) fn point(v: &Value) -> Vec<u8> {
+    ["x0", "x1", "y0", "y1"].map(|k| x(&v[k])).concat()
+}
+
+/// Whether `d`, as the SDK hands it over, proves to someone else that C's copy `[C, D]` on `token` holds `amount`. `by`: C's UA.
+pub(in crate::confidential) fn opens(
+    d: &ZetherSecondAuditorDisclosure,
+    token: &str,
+    by: &W,
+    copy: &[Vec<u8>; 2],
+    amount: u64,
+) -> bool {
+    use zether_prover::curve::{decode_point, Bls12381};
+    use zether_prover::schnorr::{verify_second_opening, SecondEntry};
+    let [c_aud2, d_aud] = copy
+        .each_ref()
+        .map(|p| decode_point::<Bls12381>(p).unwrap());
+    let e = SecondEntry::<Bls12381> {
+        chain_id: CHAIN_ID,
+        chain_uid: w32(&d.place.chain_uid).unwrap(),
+        token: addr(token),
+        entry_ref: w32(&d.place.entry_ref).unwrap(),
+        index: d.index,
+        c_aud2,
+        d_aud,
+        second_auditor: *by,
+    };
+    verify_second_opening(&e, amount, &unhex(&d.opening).unwrap()).is_ok()
+}
+
 /// `entrySecondAuditorMeta`, from the low bit: index(64) | stateCopy(1) | pool(1) | legs(8) | form(8) | landedBlock(64).
 pub(in crate::confidential) fn meta_word(
     index: u64,
@@ -151,14 +202,15 @@ pub(in crate::confidential) fn meta_word(
 }
 
 /// `r` at the end of `c`'s list with its two words; its position.
-fn name_second(c: &Fake, r: &W, who_: u32, copy: bool, legs: usize, form: u8) -> u64 {
-    let list = map_slot(&ua(who_), &add(&ROOT, 29));
+fn name_second(c: &Fake, r: &W, by: &W, copy: bool, legs: usize, form: u8) -> u64 {
+    let list = map_slot(by, &laid("secondAuditorEntries[U].length"));
     let n = u64::from(get(c, TOKEN, &list)[31]);
     put(c, TOKEN, &list, &be(n + 1));
     put(c, TOKEN, &add(&scaas_ua::keccak256(&list), n), r);
-    put(c, TOKEN, &map_slot(r, &add(&ROOT, 26)), &ua(who_));
+    put(c, TOKEN, &map_slot(r, &laid("entrySecondAuditor[V]")), by);
     let meta = meta_word(n, copy, false, legs as u8, form, 77);
-    put(c, TOKEN, &map_slot(r, &add(&ROOT, 27)), &meta);
+    let at = laid("entrySecondAuditorMeta[V]");
+    put(c, TOKEN, &map_slot(r, &at), &meta);
     n
 }
 
@@ -170,7 +222,6 @@ fn land_second(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
     if taxed {
         land(c, p, receivers);
     }
-    let point = |v: &Value| ["x0", "x1", "y0", "y1"].map(|k| x(&v[k])).concat();
     let n = dec(&a["sendCounter"]).unwrap().to::<u64>();
     let (uid, token, from) = (w32(&uid()).unwrap(), addr(TOKEN), ua(BUYER));
     let r = zether_prover::schnorr::entry_ref(CHAIN_ID, &uid, &token, &from, n);
@@ -194,13 +245,10 @@ fn land_second(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
         }
     }
     let copy = x(&m["auditorUA"]).iter().any(|b| *b != 0);
-    let who_ = [LISTED, RELAYER2, AUDITOR]
-        .into_iter()
-        .find(|a| hex(&ua(*a)) == m["secondAuditorUA"].as_str().unwrap())
-        .unwrap();
-    name_second(c, &r, who_, copy, legs.len(), if taxed { 3 } else { 1 });
+    let by = w32(m["secondAuditorUA"].as_str().unwrap()).unwrap();
+    name_second(c, &r, &by, copy, legs.len(), if taxed { 3 } else { 1 });
     let origin = map_slot(&r, &add(&ROOT, 18));
-    let at = |n| map_slot(&r, &add(&ROOT, n));
+    let at = |l| map_slot(&r, &laid(l));
     let memo = [x(&a["salt"]), x(&a["sealedMemo"])].concat();
     let ptr = {
         let mut p = [0xe7; 20];
@@ -212,30 +260,32 @@ fn land_second(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
         put(
             c,
             TOKEN,
-            &at(28),
+            &at("entrySecondAuditorPayId[V]"),
             &w32(m["payId"].as_str().unwrap()).unwrap(),
         );
         for a in receivers {
             credited(c, *a, &r);
         }
         if m["recordMode"].to_string().contains('1') {
-            put_bytes(c, &at(30), &record);
+            put_bytes(c, &at("secondAuditorRecords[V]"), &record);
             return r;
         }
-        put(c, TOKEN, &at(31), &pad(&ptr));
+        put(c, TOKEN, &at("secondAuditorPtrs[V]"), &pad(&ptr));
     } else {
         // the built writer's words, moved: the origin alone stays, the class, the flags, the envelopes and `payId` are C's record's
         let (first, pay_id) = (get(c, TOKEN, &origin), get(c, TOKEN, &add(&origin, 2)));
         let mut tax = [0; 32];
         tax[10..].copy_from_slice(&first[10..]);
-        put(c, TOKEN, &at(33), &tax);
-        put(c, TOKEN, &add(&at(33), 1), &pay_id);
+        let of = at("secondAuditorTaxRecords[V].envelopes");
+        put(c, TOKEN, &of, &tax);
+        put(c, TOKEN, &add(&of, 1), &pay_id);
         put(c, TOKEN, &add(&origin, 2), &[0; 32]);
         record_origin(c, &r, n, &from);
-        put(c, TOKEN, &at(31), &versioned(&ptr, receivers.len() == 3));
-        put(c, TOKEN, &at(10), &[0; 32]);
-        put_bytes(c, &at(11), &[]);
-        put(c, TOKEN, &at(11), &[0; 32]);
+        let ptr = versioned(&ptr, receivers.len() == 3);
+        put(c, TOKEN, &at("secondAuditorPtrs[V]"), &ptr);
+        for built in ["entryPtrs[V]", "memos[V]"] {
+            put(c, TOKEN, &at(built), &[0; 32]);
+        }
         // the token's built view answers this entry no more, the one of the second auditor's does
         let old = hex(&taxedEntryCall { entryRef: r.into() }.abi_encode());
         let mut c = c.lock().unwrap();
@@ -243,7 +293,7 @@ fn land_second(c: &Fake, p: &Prepared, receivers: &[u32]) -> W {
         let sel = scaas_ua::keccak256(b"secondAuditorTaxedEntry(bytes32)");
         c.answers[i].1 = hex(&[&sel[..4], &r].concat());
     }
-    put_bytes(c, &at(32), &memo);
+    put_bytes(c, &at("secondAuditorMemos[V]"), &memo);
     let code = [&[0u8][..], &record].concat();
     c.lock().unwrap().code.insert(hex(&ptr), hex(&code));
     r
@@ -337,6 +387,8 @@ async fn second_transfer_shown_built_and_read() {
         assert!(line(&v.fields, k).contains(says), "{k}: {says}");
     }
     assert!(!v.fields.iter().any(|f| f.name == "secondAuditor.cost"));
+    // CLI-SDK-0002: a log line holds neither the amount nor the word it can be guessed from
+    assert_eq!(format!("{v:?}"), "ZetherSecondReview");
 
     // the word is of this payment alone
     assert_eq!(code(sent(&t, &r).await), "ConfirmationMissing", "no word");
@@ -347,6 +399,11 @@ async fn second_transfer_shown_built_and_read() {
     let mut other = ok.clone();
     other.second_auditor.as_mut().unwrap().pay_id = None;
     assert_eq!(code(sent(&t, &other).await), "ConfirmationMissing");
+    let mut other = ok.clone();
+    other.valid_until_block += 1;
+    assert_eq!(code(sent(&t, &other).await), "ConfirmationMissing");
+    assert_eq!(line(&v.fields, "payment.validUntilBlock"), "1000");
+    assert_eq!(line(&v.fields, "payment.decoyFee"), "0");
     idle(&t);
 
     let p = sent(&t, &ok).await.unwrap();
@@ -412,6 +469,14 @@ async fn second_transfer_shown_built_and_read() {
     };
     let open = cf.zether_second_auditor_disclose(d(0)).await.unwrap();
     assert_eq!((&*open.amount, open.kind, open.index), ("120", 4, 0));
+    // what it hands over is what a third party verifies, of this amount alone
+    let copy = [
+        &p.t.extra["cAud2"][0],
+        &p.t.message["args"]["legs"][0]["dAud"],
+    ]
+    .map(point);
+    let holds = |n| opens(&open, TOKEN, &ua(LISTED), &copy, n);
+    assert_eq!([120, 121].map(holds), [true, false]);
     let none = cf.zether_second_auditor_disclose(d(1)).await;
     assert_eq!(code(none), "Argument", "no such leg");
 
@@ -581,6 +646,7 @@ async fn second_tax_shown_built_and_read() {
     ] {
         assert!(line(&v.fields, k).contains(says), "{k}: {says}");
     }
+    assert_eq!(format!("{v:?}"), "ZetherTaxReview");
     let mut other = r.clone();
     other.second_auditor = None;
     assert_eq!(code(t.prepare(&other, &v.confirm).await), CHANGED);
@@ -719,7 +785,7 @@ async fn second_list_counts_each_reference_once() {
     let c = &t.nodes[0];
     let refs: Vec<W> = (1..=66).map(|i| [i; 32]).collect();
     for r in &refs {
-        name_second(c, r, LISTED, true, 1, 1);
+        name_second(c, r, &ua(LISTED), true, 1, 1);
         // the same reference of the payer's on each
         put(c, TOKEN, &map_slot(r, &add(&ROOT, 28)), &[0x5a; 32]);
     }
@@ -747,6 +813,134 @@ async fn second_list_counts_each_reference_once() {
     assert_eq!(get_(66).await.unwrap().entries.len(), 0, "the end");
 }
 
+/// SAU-0038: the records `smartcontracts/vectors` pins for a payment from a balance with C, each at the token's own layout, on the chain
+/// and the token they are of. C's key there is no account of a seed, so it is the check without a key that reads them.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_check_of_the_pinned_records() {
+    let t = world().await;
+    let c = &t.nodes[0];
+    let mut chain_profile = t.chain_profile.clone();
+    chain_profile.gateways.clear();
+    let url = chain_profile.rpc[0].url.clone();
+    let mut sdk = None;
+    let ua_of = |y: &Value| scaas_ua::derive_ua(ZETHER_KIND, &x(y), false).unwrap();
+    let mut seen = 0;
+    for (file, taxed) in [("aud2_transfer", false), ("aud2_tax", true)] {
+        for v in vectors(file)["rows"].as_array().unwrap() {
+            let what = format!("{file}: {}", v["id"]);
+            let (h, r) = (&v["header"], w32(v["entryRef"].as_str().unwrap()).unwrap());
+            let (by, legs) = (ua_of(&v["ySecondAuditor"]), v["legs"].as_array().unwrap());
+            assert_eq!(v["secondAuditorUA"], hex(&by), "{what}");
+            let on = v["auditorOn"].as_bool().unwrap();
+            name_second(c, &r, &by, on, legs.len(), if taxed { 3 } else { 1 });
+            let counter = dec(&h["sendCounter"]).unwrap().to::<u64>();
+            record_origin(c, &r, counter, &ua_of(&v["yFrom"]));
+            // every word of the entry, over the row before
+            let at = |l| map_slot(&r, &laid(l));
+            let (record, memo) = (x(&v["record"]), x(&v["memo"]));
+            let inline = !taxed && v["recordMode"] == "BUNDLE";
+            let id = if taxed {
+                &v["words"]["payId"]
+            } else {
+                &v["payId"]
+            };
+            let id = w32(id.as_str().unwrap()).unwrap();
+            let (records, memos) = (at("secondAuditorRecords[V]"), at("secondAuditorMemos[V]"));
+            let (ptr, tax) = (
+                at("secondAuditorPtrs[V]"),
+                at("secondAuditorTaxRecords[V].envelopes"),
+            );
+            let own = at("entrySecondAuditorPayId[V]");
+            for slot in [records, memos, ptr, tax, add(&tax, 1), own] {
+                put(c, TOKEN, &slot, &[0; 32]);
+            }
+            if inline {
+                put_bytes(c, &records, &record);
+            } else {
+                put(c, TOKEN, &ptr, &pad(&[0xe7; 20]));
+                let code = hex(&[&[0u8][..], &record].concat());
+                c.lock().unwrap().code.insert(hex(&[0xe7; 20]), code);
+                put_bytes(c, &memos, &memo);
+            }
+            if taxed {
+                let mut w = [0; 32];
+                w[11] = dec(&v["taxClass"]).unwrap().to();
+                w[10] = u8::from(legs.len() == 3) | u8::from(on) << 1;
+                if !v["envelopes"].as_array().unwrap().is_empty() {
+                    w[10] |= 12;
+                    w[12..].copy_from_slice(&[0xe1; 20]);
+                }
+                put(c, TOKEN, &tax, &w);
+                put(c, TOKEN, &add(&tax, 1), &id);
+            } else {
+                put(c, TOKEN, &own, &id);
+            }
+            // the same on the chain and the token of the vectors
+            let there = h["token"].as_str().unwrap();
+            let records =
+                [TOKEN, there].map(|t| hex(&crate::confidential::words::rec_slot(&addr(t))));
+            twin(c, TOKEN, there, (FACTORY, records));
+            let word = h["chainUid"].as_str().unwrap();
+            let named = c.lock().unwrap().code[TOKEN].replace(&uid()[2..], &word[2..]);
+            c.lock().unwrap().code.insert(there.into(), named);
+            if sdk.is_none() {
+                // a frozen word, which no genesis derives: the chain is known by its checkpoint
+                c.lock().unwrap().no_block_0 = true;
+                chain_profile.chain_uid = word.into();
+                let config = SdkConfig {
+                    chain_profiles: vec![chain_profile.clone()],
+                    store: MemoryStore::new(),
+                    authenticator: None,
+                    rp_id: None,
+                    runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+                    limits: crate::Limits::default(),
+                    clock: None,
+                    gas_tables: vec![],
+                };
+                let at = fake_chain::checkpoints(&[&url]);
+                sdk = Some(Sdk::open_with_checkpoints(config, at).await.unwrap());
+            }
+            let q = ZetherSecondAuditorCheckRequest {
+                y: v["ySecondAuditor"].as_str().unwrap().into(),
+                chain: "local".into(),
+                token: there.into(),
+                entry_ref: hex(&r),
+            };
+            let cf = sdk.as_ref().unwrap().confidential();
+            let got = cf.zether_second_auditor_check(q.clone()).await;
+            let got = got.unwrap_or_else(|e| panic!("{what}: {e:?}"));
+            let to: Vec<_> = legs.iter().map(|l| hex(&ua_of(&l["yTo"]))).collect();
+            assert_eq!(got.payees, to[..if taxed { 1 } else { to.len() }], "{what}");
+            let payer = got.payer.unwrap();
+            assert_eq!(
+                (payer.ua, payer.send_counter),
+                (hex(&ua_of(&v["yFrom"])), counter)
+            );
+            assert_eq!(
+                (got.pay_id, got.place.landed_block),
+                (hex(&id), 77),
+                "{what}"
+            );
+            assert_eq!((&*got.place.token, got.place.of_the_read), (there, false));
+            // the word of the reference's payer one off: no entry of C's
+            let from = add(&at("entryRecords[V].envelopes"), 1);
+            put(c, there, &from, &add(&ua_of(&v["yFrom"]), 1));
+            let none = cf.zether_second_auditor_check(q).await;
+            assert_eq!(code(none), "Argument", "{what}");
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, 20);
+}
+
+#[cfg(feature = "vectors")]
+use scaas_ua::facade::zether::vectors_key_uses as key_uses;
+/// How often this thread's Zether keys were used: 0 without the test feature that counts it.
+#[cfg(not(feature = "vectors"))]
+fn key_uses() -> usize {
+    0
+}
+
 /// Row 10, SAU-0040: what C's reader refuses it refuses before its key, and it asks the same of a node whoever asks and whatever comes of
 /// it, and nothing after.
 #[tokio::test(flavor = "multi_thread")]
@@ -760,35 +954,46 @@ async fn second_read_refuses_before_the_key() {
         let (s, uses) = (t.s.clone(), uses.clone());
         async move {
             read_with(&s, &q, move |k: &ZetherKey, w: &[u8]| {
-                uses.fetch_add(1, SeqCst);
-                k.read_second_auditor(w)
+                // the check that takes no key refuses the same words
+                let free = check_second_auditor(&k.y(), w).err();
+                let before = key_uses();
+                let got = k.read_second_auditor(w);
+                uses.fetch_add(key_uses() - before, SeqCst);
+                assert_eq!(got.as_ref().err(), free.as_ref());
+                got
             })
             .await
         }
     };
+    // whether the key's scalar was used since the last call; a build without `vectors` does not count it
+    let used = || uses.swap(0, SeqCst) != 0;
+    let counted = cfg!(feature = "vectors");
     let q = read_q(&t, LISTED, &of);
     read(q.clone()).await.unwrap();
     asked(c);
     read(q.clone()).await.unwrap();
     let good = asked(c);
+    assert_eq!(used(), counted, "the control: the count sees the key");
     // another account of the same seed: the same requests, and a refusal
     assert_eq!(code(read(read_q(&t, RELAYER2, &of)).await), "Argument");
     assert_eq!(asked(c), good, "who asks shows to no node");
+    assert!(!used(), "another's key");
     // the amount above the caller's bound is an outcome, and asks nothing more
     let mut low = q.clone();
     low.bound_bits = Some(6);
     let got = read(low).await.unwrap();
     assert_eq!(got.legs[0].amount, None);
     assert_eq!(asked(c), good, "what opens shows to no node");
-    let n = uses.load(SeqCst);
+    assert_eq!(used(), counted);
 
-    let at = |n| map_slot(&of, &add(&ROOT, n));
-    let list = scaas_ua::keccak256(&map_slot(&ua(LISTED), &add(&ROOT, 29)));
+    let at = |l| map_slot(&of, &laid(l));
+    let list = laid("secondAuditorEntries[U].length");
+    let list = scaas_ua::keccak256(&map_slot(&ua(LISTED), &list));
     for (what, slot) in [
-        ("no second auditor", at(26)),
-        ("its meta word", at(27)),
-        ("the origin", at(18)),
-        ("the payer", add(&at(18), 1)),
+        ("no second auditor", at("entrySecondAuditor[V]")),
+        ("its meta word", at("entrySecondAuditorMeta[V]")),
+        ("the origin", at("entryRecords[V].envelopes")),
+        ("the payer", add(&at("entryRecords[V].envelopes"), 1)),
         ("not in the list", list),
     ] {
         let was = get(c, TOKEN, &slot);
@@ -796,12 +1001,14 @@ async fn second_read_refuses_before_the_key() {
         let mut other = [0; 32];
         other[9] = u8::from(was == other);
         put(c, TOKEN, &slot, &other);
-        assert!(read(q.clone()).await.is_err(), "{what}");
+        assert_eq!(code(read(q.clone()).await), "Argument", "{what}");
+        assert!(!used(), "{what}: before the key");
         put(c, TOKEN, &slot, &was);
         read(q.clone()).await.unwrap();
+        assert_eq!(used(), counted, "{what}: the control");
     }
     assert_eq!(code(read(read_q(&t, LISTED, &[8; 32])).await), "Argument");
-    assert!(uses.load(SeqCst) > n);
+    assert!(!used(), "no such entry");
     // a table there is none of is the caller's own fault, before anything is asked
     asked(c);
     let mut bad = q.clone();

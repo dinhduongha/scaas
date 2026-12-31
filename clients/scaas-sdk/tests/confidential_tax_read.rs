@@ -163,6 +163,8 @@ async fn tax_envelope_msig_record_majority() {
             let cf = w.s.confidential();
             let n = cf.pqz_tax_reread(by, "a".into(), to, None).await.unwrap();
             assert!(n.changes.is_empty(), "{:?}", n.changes);
+            // CLI-SDK-0002: a log line holds no word the payment's parties can be guessed from
+            assert_eq!(format!("{n:?}"), "PqzTaxReread");
             pay(&w, r).await.unwrap();
         }
     }

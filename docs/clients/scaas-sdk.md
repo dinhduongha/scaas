@@ -682,7 +682,11 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   `zether_anon_withdraw_hidden_second_auditor_review` show who C is, where the token has its key, that its UA is public for good,
   what it reads, the reference (none: C cannot tell two equal payments apart) and, from the pool, what naming it costs the payer
   and the private way; a taxed payment's own review has the same lines. A payment without the word of what was shown is
-  `ConfirmationMissing` (`TaxReadUnconfirmed` of a taxed one). The token's refusals come before anything is signed or proved:
+  `ConfirmationMissing` (`TaxReadUnconfirmed` of a taxed one). `second_auditor` has two shapes: a record (UA, reference, word) on
+  the transfer and the hidden withdraw, and the UA alone on the two taxed payments, whose own terms have the reference and whose
+  call takes the word. The review of a transfer built again (`rebuilds`) looks at the payees alone: where the build then answers
+  `PreparedStale` each time, the UA named now cannot be this payment's second auditor in the legs it was first made with, and the
+  refusal does not say which leg. Name another one. The token's refusals come before anything is signed or proved:
   `SecondAuditorRequired`, `SecondAuditorKeyMissing`, `SecondAuditorAsParty`; every other payment asked for one is
   `SecondAuditorFormUnsupported` with nothing read.
   - **The fit.** A chain without a measured gas row of the form is `GasUnquoted` and no figure is guessed: no chain has one yet. A

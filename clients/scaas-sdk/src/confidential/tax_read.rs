@@ -752,8 +752,11 @@ pub struct PqzTaxChange {
     pub now: String,
 }
 
+// CLI-SDK-0002: the word is a hash without a salt over the payment's parties, from which they can be guessed
+crate::text::name_only!(PqzTaxReread);
+
 /// A new build read of a payment: what changed, and the word that confirms it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzTaxReread {

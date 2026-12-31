@@ -698,10 +698,13 @@ async fn check(
     let y = unhex(&r.y.to_ascii_lowercase())?;
     let ua = scaas_ua::derive_ua(super::ZETHER_KIND, &y, false).map_err(|_| SdkError::Argument)?;
     let e = entry(sdk, (&r.chain, &r.token, &r.entry_ref), &ua, json!({})).await?;
-    let a: SecondChecked = check_second_auditor(&y, &e.words)?;
+    let Entry { words, place } = e;
+    // up to 16 legs of points to decode
+    let checked = move || Ok(check_second_auditor(&y, &words)?);
+    let a: SecondChecked = sdk.heavy(checked).await?;
     let of = Of(&a.chain_uid, &a.token, a.location_as_given, &a.entry_ref);
     Ok(ZetherSecondAuditorChecked {
-        place: e.place.of(of)?,
+        place: place.of(of)?,
         payer: payer(a.payer),
         pay_id: hex(&a.pay_id),
         payees: a.copies.iter().map(|c| hex(&c.payee)).collect(),

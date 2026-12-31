@@ -143,16 +143,18 @@ pub struct ZetherTaxPayment {
     pub second_auditor: Option<String>,
 }
 
-// CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt
+// CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt, nor the word of a review, a hash without a salt
+// from which the amounts can be guessed
 crate::text::name_only!(
     ZetherTaxPay,
     ZetherHiddenFee,
     ZetherTaxReference,
-    ZetherTaxPayment
+    ZetherTaxPayment,
+    ZetherTaxReview
 );
 
 /// What a taxed payment will do, for the person to see before anything is proven.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxReview {

@@ -50,11 +50,12 @@ pub struct ZetherSecondAuditor {
     pub confirm: Option<String>,
 }
 
-// CLI-SDK-0002: a log line does not say whom a payment names, nor its reference
-crate::text::name_only!(ZetherSecondAuditor);
+// CLI-SDK-0002: a log line does not say whom a payment names, nor its reference; nor the word of a review, a hash without a salt over
+// the hidden amounts, from which they can be guessed
+crate::text::name_only!(ZetherSecondAuditor, ZetherSecondReview);
 
 /// What a payment with a second auditor will do, for the person to see before anything is proven.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherSecondReview {
@@ -217,7 +218,8 @@ only if one holder has the whole key";
 const LEAVES_NO_REFERENCE: &str =
     "none: the second auditor cannot tell two equal payments to one payee apart";
 const POOL_COST: &str = "the second auditor's UA stands beside the public payee: whoever knows who agreed on it with this payee counts you \
-among those few, often one, and to everyone else the payments with a second auditor are a small class of their own";
+among those few, often one, and to everyone else the payments with a second auditor are a small class of their own; the node asked for \
+the second auditor's key just before the payment can tie this device to it";
 const POOL_PRIVATE: &str = "the private way: pay from the pool without a second auditor and hand it an opening of the payment";
 
 impl Second {
@@ -422,11 +424,13 @@ impl SecondAsk {
         e.fee.bytes().any(|b| b != b'0')
     }
 
-    /// The review's lines beside the payees and the token's auditor: whose payment it is, its public fee, and what is said of C.
+    /// The review's lines beside the payees, the number of decoys and the token's auditor: whose payment it is, its last block, what a
+    /// decoy costs, its public fee, and what is said of C.
     pub(super) fn lines(
         &self,
         c: &Second,
         legs: usize,
+        until: u64,
         (chain, token, from): (&str, &str, &W),
         e: &Envelope,
     ) -> Vec<ReviewField> {
@@ -434,6 +438,8 @@ impl SecondAsk {
             own("payment.chain", chain.into()),
             own("payment.token", token.into()),
             own("payment.from", hex(from)),
+            own("payment.validUntilBlock", until.to_string()),
+            own("payment.decoyFee", self.decoy_fee.to_string()),
         ];
         if Self::paid(e) {
             out.push(visible_fee(&e.fee, e.fee_recipient.as_deref()));

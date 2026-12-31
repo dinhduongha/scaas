@@ -2,7 +2,8 @@
 //! Zether operations (spec §9.1, §21; plan T15): one `prepare_<op>` per `(struct, zether)` pair built so far, each a prepared
 //! operation of [`crate::op`]. The proofs run in `ua-rs`'s Zether facade (`call`: `uaEnvelope`, `proveTransfer`, `proveBurn`,
 //! `namedCall`) over the reading layer's words of one final block ([`super::read`]); the typed message is the facade's
-//! `namedCall` and must give the digest `scaas-ua`'s typed data gives (two builders, one digest, else `Internal`). The Zether UA
+//! `namedCall` and must give the digest `scaas-ua`'s typed data gives (two builders, one digest, else `Internal`); a transfer with a
+//! second auditor has the one builder, `scaas-ua`'s typed data, and the token alone checks its digest. The Zether UA
 //! (`KeyRef::Ua { kind: 0x0141, index: 0 }`) signs through `scaas-ua`'s `sign_scaas` (its check first) by [`ZetherSigner`],
 //! which signs only the digest `submit` approved. The plaintext amount and recipient are reviewed as `Request` fields: the
 //! signed struct holds them encrypted. The order (CLI-SDK-0010, core-l0 T5a): every request of a proof's `prepare` (the words,
@@ -1378,7 +1379,9 @@ impl super::Confidential {
                 let shown = match (&p.second, &r.second) {
                     (None, _) => None,
                     (Some(s), Some(c)) => {
-                        p.review.extend(s.lines(c, legs, (&p.chain, &hex(&t), &ua), &p.envelope));
+                        let (token, until) = (hex(&t), p.valid_until_block);
+                        let at = (&*p.chain, &*token, &ua);
+                        p.review.extend(s.lines(c, legs, until, at, &p.envelope));
                         Some(s.named.review(&p.review)?)
                     }
                     (Some(_), None) => return Err(SdkError::Internal),
