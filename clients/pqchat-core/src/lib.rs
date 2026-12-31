@@ -31,6 +31,7 @@ pub mod content;
 pub mod cost;
 pub mod device;
 pub mod drops;
+pub mod ended;
 pub mod error;
 pub mod file;
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
@@ -57,6 +58,7 @@ pub mod topics;
 pub mod tree;
 
 pub use drops::{DropCounts, DropReason};
+pub use ended::{Ended, ExitReason};
 pub use error::PqChatError;
 pub use store::{Item, Items, MemoryStore, PqChatStore, StoreFault};
 
@@ -146,6 +148,8 @@ pub struct PqChat {
     /// the epochs opened by [`PqChat::tree_open`], by id: the info in force there, when the device holds it (CLI-PQC-0017)
     pub(crate) tree_epochs:
         Mutex<std::collections::HashMap<String, Option<Arc<scaas_sdk::SecretBytes>>>>,
+    /// by tree session and UA, where the last replay found that the device's range ended ([`ended`])
+    pub(crate) ended: Mutex<std::collections::HashMap<(String, String), ended::Ended>>,
 }
 
 /// What the crate tells the app (spec §8); ids and UAs only, never a secret, handle, ciphertext, room id or Matrix id.
@@ -229,6 +233,7 @@ impl PqChat {
             events: Mutex::new(Events::default()),
             unfinal: Mutex::new(Default::default()),
             tree_epochs: Mutex::new(Default::default()),
+            ended: Mutex::new(Default::default()),
             in_use: Mutex::new(Default::default()),
             timelines: Mutex::new(Default::default()),
             matrix: Mutex::new(None),

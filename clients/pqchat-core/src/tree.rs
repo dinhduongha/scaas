@@ -6,6 +6,7 @@
 //! state machine is here; every secret, record byte and tree rule is `scaas-ua`'s, every read and write the SDK's. A tree
 //! session sends no receipt (R11) and nothing on its own after a failed open (C22). UNAUDITED.
 use crate::confirm::{lines, Path, Prepared, RecordWrite, Then};
+use crate::ended::Ended;
 use crate::model::{self, at};
 use crate::net::{Signature, Unsigned};
 use crate::reads::SessionRef;
@@ -212,6 +213,11 @@ pub struct TreeState {
     /// the store's pin was a twin: a strict majority served the walk's record at its number, and it replaced the pin (C26,
     /// fable-r3-3); the app shows the event
     pub pin_replaced: bool,
+    /// the session ended for this device: its UA left or was removed and its key is out of the tree, its range ending at
+    /// `ended.epoch` while the session's head is `head`; `None` for a device in the tree at the head, whatever it followed.
+    /// The app draws the session so and offers reading alone; every write is `SessionEnded`
+    /// (docs/clients/pqchat-core.md, session-ended)
+    pub ended: Option<Ended>,
 }
 
 /// A commit built and signed (spec §8), its plan, and whether a strict majority of at least 3 named endpoints confirmed the
@@ -1047,9 +1053,11 @@ impl PqChat {
         from: Option<&PqTreeReplay>,
     ) -> Result<TreeState, PqChatError> {
         let key = me.key.clone();
-        self.tree_state_by(s, from, |app, rd, pin, resume| match (from, resume) {
-            (Some(f), true) => app.pqchat_tree_resume(key.clone(), key_id, rd, pin, f, 0),
-            _ => app.pqchat_tree_replay(key.clone(), key_id, rd, pin, 0),
+        self.tree_state_by(s, &me.ua, from, |app, rd, pin, resume| {
+            match (from, resume) {
+                (Some(f), true) => app.pqchat_tree_resume(key.clone(), key_id, rd, pin, f, 0),
+                _ => app.pqchat_tree_replay(key.clone(), key_id, rd, pin, 0),
+            }
         })
         .await
     }
@@ -1065,7 +1073,7 @@ impl PqChat {
         key_id: u64,
         from: Option<&PqTreeReplay>,
     ) -> Result<TreeState, PqChatError> {
-        self.tree_state_by(s, from, |app, rd, pin, resume| {
+        self.tree_state_by(s, ua, from, |app, rd, pin, resume| {
             let from = from.filter(|_| resume);
             app.pqchat_tree_vectors_replay(seed, kem_seed, ua, key_id, rd, pin, from, 0)
         })
@@ -1076,6 +1084,7 @@ impl PqChat {
     async fn tree_state_by(
         &self,
         s: &SessionRef,
+        ua: &str,
         from: Option<&PqTreeReplay>,
         mut f: impl FnMut(
             &AppCore,
@@ -1184,7 +1193,10 @@ impl PqChat {
         if let (Some(f), true) = (from, resume) {
             r.adopt(f);
         }
+        let ended = crate::ended::in_tree(r.end_epoch, &r.pin, ua);
+        self.keep_tree_ended(&s.session_id, ua, ended);
         Ok(TreeState {
+            ended,
             closed: closed_of(&r.pin),
             session_id: s.session_id.to_ascii_lowercase(),
             ids,
@@ -1271,7 +1283,11 @@ impl PqChat {
             .epochs
             .iter()
             .find(|e| e.epoch_id == id)
-            .ok_or(PqChatError::SessionUnknown)?;
+            // an epoch of the session past the device's range
+            .ok_or_else(|| match st.ended.filter(|_| st.ids.contains(&id)) {
+                Some(x) => PqChatError::SessionEnded(x),
+                None => PqChatError::SessionUnknown,
+            })?;
         let k = match (&e.k, e.state.as_str()) {
             (Some(k), "followed") => k.clone(),
             _ => return Err(PqChatError::EpochIncomplete),
@@ -1552,6 +1568,7 @@ impl PqChat {
         leaf: u32,
         preview: bool,
     ) -> Result<(pt::PqTreeCommit, bool, Result<(), &'static str>), PqChatError> {
+        crate::ended::refuse(st.ended)?;
         // ARCH-POS-0033: a session of 1,024 takes no ML-DSA-87 author
         if st.replay.tree_leaves > 512 && self.signer_kind(&c.me)? == "mldsa87" {
             return Err(PqChatError::TreeSigner);
@@ -1894,6 +1911,7 @@ impl PqChat {
         nonce: u64,
         payer: &KeyRef,
     ) -> Result<TreeExitWrite, PqChatError> {
+        self.tree_exit_refused(s, &me.ua).await?;
         self.exit_epoch(s, epoch_id).await?;
         self.tree_signer_fits(s, me).await?;
         let tree_id = self.tree_id(s).await?;
@@ -1957,6 +1975,7 @@ impl PqChat {
         nonce: u64,
         payer: &KeyRef,
     ) -> Result<TreeExitWrite, PqChatError> {
+        self.tree_exit_refused(s, &me.ua).await?;
         let mut members: Vec<String> = members.iter().map(|m| m.to_ascii_lowercase()).collect();
         members.sort();
         members.dedup();

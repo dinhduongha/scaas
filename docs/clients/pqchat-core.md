@@ -413,11 +413,13 @@ transport holds an invite to a room a pending session's `sealedInfo` names, unan
 declining writes nothing. A session found in any instance is shown only when its home instance is listed and reachable, holds the
 equal record and has `epochCount > 0` (CTR-CHAT-0014).
 
-<a id="flat-session-ended"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED; as the
-code was read, half built; UNAUDITED): a flat session that ended for this device.** The rule of
+<a id="flat-session-ended"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; BUILT in the
+crate, `src/ended.rs`, `Opened.ended`, `tests/recovery.rs`; what a client draws SPECIFIED; UNAUDITED): a flat session that
+ended for this device.** The rule of
 [a tree session](#session-ended) holds for a flat one (`groupMode` 0): the open's answer says that the device's UA left
 or was removed, at which epoch and why; a send, a rekey, a removal and a leave by that UA are `SessionEnded` before
-anything is signed; the epochs it was in stay readable. **What the code does today, read on 2026-12-30 and not run:**
+anything is signed; the epochs it was in stay readable. **What the code did before, (b) run on 2026-12-31 (the test red: the send
+went out):**
 `open_session` opens the home's `latestEpoch` for the device. (a) After a rekey that dropped the UA, that epoch holds
 no key of it, so the open is `NotMember`: the session is not drawn as current, but the answer names no epoch and no
 reason, and the earlier epochs are not opened by that call. (b) Between a UA's signed leave or its removal and the
@@ -718,8 +720,8 @@ profile's sealed store: `PqChat::{draft, set_draft}` per (topic, parent), `Argum
 ([CTR-CHAT-0029](../contracts/pqchat.md#CTR-CHAT-0029) to [CTR-CHAT-0031](../contracts/pqchat.md#CTR-CHAT-0031)).
 
 <a id="session-ended"></a>**Change to [CLI-PQC-0017](#CLI-PQC-0017) (controller call 2026-12-30; owner: no, the owner may
-override; SPECIFIED, nothing built, UNAUDITED): the session's head and the device's range are two things, and the
-replay says which.** Found in a client: a removed member's replay ends at the last epoch it was in, the client took
+override; BUILT in the crate, `src/ended.rs`, `TreeState.ended`, `tests/tree_scenarios.rs`; what a client draws SPECIFIED;
+UNAUDITED): the session's head and the device's range are two things, and the replay says which.** Found in a client: a removed member's replay ends at the last epoch it was in, the client took
 that epoch for the head and drew the session as current. Any client can make the same mistake, so the rule is the
 crate's.
 

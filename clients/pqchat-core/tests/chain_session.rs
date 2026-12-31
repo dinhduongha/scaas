@@ -200,7 +200,7 @@ async fn chain_sessions_epochs_removal_leave() {
             .await,
     )
     .await;
-    assert_eq!(code(e), "NotMember");
+    assert_eq!(code(e), "SessionEnded");
     let r2 = confirmed(
         &pq,
         pq.rekey(
@@ -246,7 +246,7 @@ async fn chain_sessions_epochs_removal_leave() {
             .await,
     )
     .await;
-    assert_eq!(code(e), "NotMember");
+    assert_eq!(code(e), "SessionEnded");
     // a UA without a KEM key: skipped and named
     let b = confirmed(
         &pq,

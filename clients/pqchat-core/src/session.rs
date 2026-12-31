@@ -667,7 +667,7 @@ impl PqChat {
     /// at their highest versions, those who left or were removed dropped. A plain rekey (the parent's members and admins
     /// less UAs that left or were removed, [`crate::check::plain`]) by a member of the parent; anything else by an admin of it
     /// (`NotAdmin`). The author must not
-    /// have left nor been removed (`NotMember`); the home's slot must be free (`EpochTaken`: rebuild on the winner,
+    /// have left nor been removed (`SessionEnded`); the home's slot must be free (`EpochTaken`: rebuild on the winner,
     /// [`PqChat::child_of`]).
     pub async fn rekey(
         &self,
@@ -682,7 +682,7 @@ impl PqChat {
         let removed = self.flags(s, p, "IPqChat.removedIn").await?;
         let out = |u: &String| left.contains(u) || removed.contains(u);
         if out(&ua) || !(p.has_member(&ua) || p.admins.contains(&ua)) {
-            return Err(PqChatError::NotMember);
+            return Err(self.ended_or(s, &ua, PqChatError::NotMember).await);
         }
         let members: Vec<String> = sorted(&r.members, None)?
             .into_iter()
@@ -694,7 +694,7 @@ impl PqChat {
             .collect();
         check_stores(&r.info)?;
         if self.child_of(s, &p.id).await?.is_some() {
-            return Err(PqChatError::EpochTaken);
+            return Err(self.ended_or(s, &ua, PqChatError::EpochTaken).await);
         }
         let eid = self
             .app
@@ -919,8 +919,9 @@ impl PqChat {
 
     /// The home's head for an exit naming `e` (D2-4): the contract checks and applies a leave or removal at the head (C9,
     /// CTR-CHAT-0010, CTR-CHAT-0020), so the builder judges it there: `latestEpoch` (a trusted read) and its record, `e` the head
-    /// or an ancestor at most [`crate::signed::EXIT_LAG_MAX`] below it (`ExitLag`, the contract's `PqChatExitLag`).
-    async fn exit_head(&self, s: &SessionRef, e: &Epoch) -> Result<Epoch, PqChatError> {
+    /// or an ancestor at most [`crate::signed::EXIT_LAG_MAX`] below it (`ExitLag`, the contract's `PqChatExitLag`). A signer `ua`
+    /// that is out of the session there is `SessionEnded`, whatever it names.
+    async fn exit_head(&self, s: &SessionRef, e: &Epoch, ua: &str) -> Result<Epoch, PqChatError> {
         let id = self.latest_epoch(s).await?;
         let h = if id == e.id {
             e.clone()
@@ -930,6 +931,7 @@ impl PqChat {
                 .map_err(|_| PqChatError::Internal)?
                 .ok_or(PqChatError::Internal)?
         };
+        crate::ended::refuse(self.flat_ended(s, &h, ua).await?)?;
         if h.epoch < e.epoch || h.epoch > e.epoch + crate::signed::EXIT_LAG_MAX {
             return Err(PqChatError::ExitLag);
         }
@@ -937,7 +939,7 @@ impl PqChat {
     }
 
     /// Whether `ua` is flagged by `item` (`leftIn` or `removedIn`, a trusted read at home) at `e`.
-    async fn flag(
+    pub(crate) async fn flag(
         &self,
         s: &SessionRef,
         e: &Epoch,
@@ -976,11 +978,8 @@ impl PqChat {
         if m.is_empty() || m.len() > crate::signed::REMOVE_MAX {
             return Err(PqChatError::MembersInvalid);
         }
-        let h = self.exit_head(s, e).await?;
-        if !h.admins.contains(&ua)
-            || self.flag(s, &h, "IPqChat.leftIn", &ua).await?
-            || self.flag(s, &h, "IPqChat.removedIn", &ua).await?
-        {
+        let h = self.exit_head(s, e, &ua).await?;
+        if !h.admins.contains(&ua) {
             return Err(PqChatError::NotAdmin);
         }
         if m.iter().any(|u| !(h.has_member(u) || h.admins.contains(u))) {
@@ -1060,12 +1059,8 @@ impl PqChat {
     ) -> Result<ExitWrite, PqChatError> {
         seed_of(&me.key)?;
         let ua = me.ua.to_ascii_lowercase();
-        let h = self.exit_head(s, e).await?;
-        if !h.has_member(&ua)
-            || self.flag(s, &h, "IPqChat.leftIn", &ua).await?
-            || self.flag(s, &h, "IPqChat.removedIn", &ua).await?
-            || (h.id != e.id && !e.has_member(&ua))
-        {
+        let h = self.exit_head(s, e, &ua).await?;
+        if !h.has_member(&ua) || (h.id != e.id && !e.has_member(&ua)) {
             return Err(PqChatError::NotMember);
         }
         let l = PqChatLeave {

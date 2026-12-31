@@ -18,7 +18,7 @@ use common::{called, confirmed};
 use async_trait::async_trait;
 use pqchat_core::net::Net;
 use pqchat_core::reads::SessionRef;
-use pqchat_core::{MemoryStore, PqChat, PqChatError};
+use pqchat_core::{Ended, ExitReason, MemoryStore, PqChat, PqChatError};
 use scaas_sdk::app_core::AppCall;
 use scaas_sdk::op::KeyRef;
 use scaas_ua::wallet::tree_public::{Changes, Leaf, Node, Remove, Tree};
@@ -851,11 +851,33 @@ async fn recovery_every_scenario_device() {
     let w = common::sdk::world().await;
     let v = vectors();
     let mut n = 0;
+    // the ended states seen: left, removed, and a key taken out of a UA that stayed (none)
+    let mut ends = [0; 3];
     for sc in v["scenarios"].as_array().unwrap() {
         let name = sc["name"].as_str().unwrap();
         for (dev, want) in sc["replays"].as_object().unwrap() {
             let home = Home::scenario(&v, sc, None);
             let s = sref(&home);
+            let head = home.epochs.len() as u64 - 1;
+            // session-ended, points 1 and 2: by the home's own `goneOf`, for a device whose key is out of the tree alone
+            let gone = home
+                .gone
+                .get(&v["devices"][dev]["ua"].as_str().unwrap().to_lowercase());
+            let ended = want["endEpoch"].as_u64().and_then(|end| {
+                let reason = match gone.map(|g| g.0) {
+                    None => {
+                        ends[2] += 1;
+                        return None;
+                    }
+                    Some(1) => ExitReason::Left,
+                    Some(_) => ExitReason::Removed,
+                };
+                ends[(reason == ExitReason::Removed) as usize] += 1;
+                Some(Ended {
+                    epoch: end - 1,
+                    reason,
+                })
+            });
             let net = HomeNet::new(home);
             let r = crate_over(&w, net.clone());
             let st = replay(&r, &v, &s, dev)
@@ -865,6 +887,9 @@ async fn recovery_every_scenario_device() {
             assert_eq!(json!(st.replay.leaf), want["leaf"], "{at} leaf");
             assert_eq!(json!(st.replay.join_epoch), want["joinEpoch"], "{at} join");
             assert_eq!(json!(st.replay.end_epoch), want["endEpoch"], "{at} end");
+            assert_eq!(st.ended, ended, "{at} ended");
+            assert_eq!(st.head, head, "{at}: the head is the home's");
+            assert!(ended.is_none_or(|e| e.epoch < head), "{at}: below it");
             let (states, info, warnings) = rows(&st);
             assert_eq!(states, want["states"], "{at} states");
             assert_eq!(info, want["info"], "{at} info");
@@ -883,6 +908,7 @@ async fn recovery_every_scenario_device() {
     }
     println!("[tree] {n} device replays through the crate equal the vectors");
     assert!(n >= 80, "{n}");
+    assert!(ends.iter().all(|k| *k > 0), "{ends:?}");
 }
 
 /// T6a's hostile reads (each a view the home serves altered): a substituted path ciphertext, a substituted live leaf key, a
@@ -2010,6 +2036,119 @@ async fn a_tree_send_meets_its_child_and_an_exit_its_lag() {
         *net.prepared.lock().unwrap(),
         vec!["IPqChat.treeLeave".to_string()]
     );
+}
+
+/// `pqchat-core.md#session-ended`, points 3 to 5: for a device whose UA left (`exits`' own leave) or was removed, a send under the
+/// last epoch it was in, a commit (path, path-less, its plan), a leave and a removal are `SessionEnded` with its epoch and its
+/// reason, nothing signed and nothing prepared; the epochs in its range open, the head's does not (their stores are read in
+/// `chain_tree_session`). A device that never replayed is refused its exits by the home's `goneOf`. Control: a member at the head leaves with one
+/// signature.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_ended_tree_device_writes_nothing() {
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let payer = KeyRef::Native {
+        seed: w.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    for (name, dev, epoch, reason) in [
+        ("pathless-exit", "C", 1, ExitReason::Left),
+        ("main", "B", 4, ExitReason::Removed),
+    ] {
+        let want = Ended { epoch, reason };
+        let home = Home::scenario(&v, &scenario(&v, name), None);
+        let (s, head) = (sref(&home), home.epochs.last().unwrap().id.clone());
+        let ua = v["devices"][dev]["ua"].as_str().unwrap().to_string();
+        let net = HomeNet::new(home);
+        let r = crate_over(&w, net.clone());
+        let is = |e: Option<PqChatError>, what: &str| match e {
+            Some(PqChatError::SessionEnded(e)) => assert_eq!(e, want, "{name}: {what}"),
+            e => panic!("{name}: {what}: {e:?}"),
+        };
+        let req = commit_req(&w, &v, dev, None, vec![]);
+        let me = req.me.clone();
+        assert_eq!(me.ua, ua);
+        for what in ["leave", "removal"] {
+            let e = match what {
+                "leave" => r.pq.tree_leave(&s, &me, &head, 1, &payer).await.err(),
+                _ => {
+                    let who = vec![v["devices"]["A"]["ua"].as_str().unwrap().to_string()];
+                    r.pq.tree_remove(&s, &me, &head, who, 1, &payer).await.err()
+                }
+            };
+            assert_eq!(
+                e.map(|e| e.code()),
+                Some("SessionEnded"),
+                "{name}: {what} before a replay"
+            );
+        }
+        let st = replay(&r, &v, &s, dev).await.unwrap();
+        assert_eq!(
+            (st.ended, st.ids.last()),
+            (Some(want), Some(&head)),
+            "{name}"
+        );
+        // in its range: opened for reading; past it: ended, never "not complete"
+        for e in &st.replay.epochs {
+            let ep = r.pq.tree_open(&s, &st, &e.epoch_id).unwrap();
+            r.pq.use_epoch(&s, ep).await.unwrap();
+        }
+        assert_eq!(st.replay.epochs.last().unwrap().epoch, epoch, "{name}");
+        r.pq.accept(&s, true, true).await.unwrap();
+        is(r.pq.tree_open(&s, &st, &head).err(), "the head opened");
+        let o = pqchat_core::stores::SendOpts {
+            payer: payer.clone(),
+            post: false,
+            post_cost_confirmed: false,
+        };
+        let text = pqchat_core::content::Content::Text {
+            media_type: None,
+            body: "after".into(),
+        };
+        is(
+            r.pq.send_content(&s, &me, &text, None, &o).await.err(),
+            "a send",
+        );
+        let add = json!({"leaf": 9, "ua": v["devices"]["H"]["ua"], "keyId": u(&v["devices"]["H"]["keyId"]),
+            "via": ZERO, "kemHash": ZERO});
+        let refresh = pqchat_core::tree::TreeCommit {
+            refresh: true,
+            ..req.clone()
+        };
+        let pathless = pqchat_core::tree::TreeCommit {
+            adds: vec![add],
+            ..req.clone()
+        };
+        for (c, what) in [
+            (refresh, "a refresh"),
+            (pathless, "an Add"),
+            (req, "a commit"),
+        ] {
+            is(
+                r.pq.tree_commit_plan(&s, &st, &c, 0).await.err(),
+                &format!("{what}'s plan"),
+            );
+            is(r.pq.tree_commit(&s, &st, c, 0).await.err(), what);
+        }
+        is(
+            r.pq.tree_leave(&s, &me, &head, 1, &payer).await.err(),
+            "a leave",
+        );
+        assert_eq!(
+            (
+                net.signs.load(std::sync::atomic::Ordering::SeqCst),
+                *net.writes.lock().unwrap()
+            ),
+            (0, 0),
+            "{name}: nothing signed, nothing sent"
+        );
+        let a = commit_req(&w, &v, "A", None, vec![]).me;
+        let p = r.pq.tree_leave(&s, &a, &head, 1, &payer).await.unwrap();
+        r.pq.confirm(p).await.unwrap();
+        assert_eq!(net.signs.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
 }
 
 /// D-14 (C-11) of the review: a record landed at the latest block and not final is waited for (`EpochNotFinal`), never

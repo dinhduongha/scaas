@@ -379,6 +379,7 @@ operation states).
 | `TreeSigner` | a tree record by an ML-DSA-87 signer in a session of 1,024 leaves (ARCH-POS-0033: the contract refuses it, `PqChatTreeSigner`): nothing signed |
 | `RelayUnavailable` | a relayed topic write on a port or chain with no gateway to relay it (CLI-PQC-0018 F3: the payer's own transaction is the option) |
 | `StoreBehind` | a chain store answered behind the read's kept position (a count below it, a page shorter than its count): a lagging endpoint, retried at the next read with the position kept (review chainstore R-5) |
+| `SessionEnded` | the session ended for this device: its UA left or was removed, with the last epoch it was in and which of the two (public facts of the home, the only values an error carries); a send, a commit, a rekey, a removal and a leave are refused before anything is signed ([the rule](../../clients/pqchat-core.md#session-ended), controller call 2026-12-30) |
 
 ## 9. Threat model
 

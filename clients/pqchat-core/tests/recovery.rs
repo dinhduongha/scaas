@@ -25,7 +25,7 @@ use pqchat_core::model::{hex, Epoch};
 use pqchat_core::net::{Net, SdkNet};
 use pqchat_core::session::StoreEntry;
 use pqchat_core::stores::Delivery;
-use pqchat_core::{Event, Items, MemoryStore, PqChat};
+use pqchat_core::{Ended, Event, ExitReason, Items, MemoryStore, PqChat, PqChatError};
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -646,6 +646,132 @@ async fn bob_accepted(w: &World, s: &Signed) -> (Arc<PqChat>, pqchat_core::reads
     let sr = sref(&s.e);
     bob.accept(&sr, true, true).await.unwrap();
     (bob, sr)
+}
+
+/// The deciding test of `pqchat-core.md#flat-session-ended` (b): a member taken out by a record under the head (its removal, its
+/// own leave), with no rekey after it, opens the session as ended, reads it, and sends nothing. Control: a member that did not
+/// exit opens it as current and sends.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_member_that_exited_under_the_head_sends_nothing() {
+    let _one = ONE.lock().await;
+    let mut got = vec![];
+    for exit in [None, Some("IPqChat.removedIn"), Some("IPqChat.leftIn")] {
+        let w = ready().await;
+        let s = found_one(&w, vec![chain_entry(HOME)]).await;
+        let m = sealed(
+            &w,
+            &w.alice,
+            &s.e,
+            &s.k,
+            0,
+            r#"{"body":"before","type":"text"}"#,
+        )
+        .await;
+        page_at(&w, HOME, &s.k, 0, vec![hex(&m.payload)]);
+        let (bob, sr) = bob_accepted(&w, &s).await;
+        if let Some(item) = exit {
+            let at = json!({"epochId": s.e.id, "member": w.bob.ua});
+            w.net.answer(HOME, item, at, json!({"0": true}));
+        }
+        let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+        assert_eq!(o.shown, 1, "{exit:?}: read as before");
+        let open = o.ended.map(|e| (e.epoch, e.reason));
+        let sent = bob
+            .send_content(&sr, &me(&w.bob), &txt("after"), None, &opts(&w))
+            .await;
+        got.push((
+            open,
+            code(sent),
+            w.net.writes_of("IPqChat.storeMessage").len(),
+        ));
+    }
+    assert_eq!(
+        got,
+        [
+            (None, "Ok", 1),
+            (Some((0, ExitReason::Removed)), "SessionEnded", 0),
+            (Some((0, ExitReason::Left)), "SessionEnded", 0),
+        ]
+    );
+}
+
+/// `pqchat-core.md#flat-session-ended` (a): once a rekey took the UA out, the open names the epoch of its exit and why
+/// (`SessionEnded`), also epochs later, and so does a send of a device that had the last epoch in use; its rekey, removal and leave
+/// are refused so with nothing signed; the epochs it was in still open. A UA that a rekey dropped with no exit kept was removed; one
+/// that never was in the session is `NotMember` (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_member_a_rekey_took_out_is_told_its_exit() {
+    let _one = ONE.lock().await;
+    for (exit, reason) in [
+        (Some("IPqChat.leftIn"), ExitReason::Left),
+        (Some("IPqChat.removedIn"), ExitReason::Removed),
+        (None, ExitReason::Removed),
+    ] {
+        let w = ready().await;
+        let s0 = found_one(&w, vec![chain_entry(HOME)]).await;
+        nothing_at(&w, HOME, &s0.k);
+        let (bob, sr) = bob_accepted(&w, &s0).await;
+        bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+        if let Some(item) = exit {
+            let at = json!({"epochId": s0.e.id, "member": w.bob.ua});
+            w.net.answer(HOME, item, at, json!({"0": true}));
+        }
+        let mut last = s0.e.clone();
+        for nonce in 2..4 {
+            let next = signed(
+                &w,
+                &w.alice,
+                Some(&last),
+                nonce,
+                &[&w.alice],
+                &[&w.alice],
+                info(vec![chain_entry(HOME)], &[]),
+            )
+            .await;
+            child(&w.net, HOME, &last.id, &next.e.id);
+            at_home(&w, &s0.e, nonce, &next.e.id);
+            last = next.e;
+            let is = |r: Option<PqChatError>, what: &str| match r {
+                Some(PqChatError::SessionEnded(e)) => {
+                    assert_eq!(e, Ended { epoch: 0, reason }, "{what}")
+                }
+                r => panic!("{exit:?} {what}: {r:?}"),
+            };
+            let (m, p) = (me(&w.bob), payer(&w));
+            is(bob.open_session(&sr, &m).await.err(), "open");
+            is(
+                bob.send_content(&sr, &m, &txt("x"), None, &opts(&w))
+                    .await
+                    .err(),
+                "send",
+            );
+            let ep = bob.open_epoch(&sr, &s0.e.id, &m.key, &m.ua, None).await;
+            let ep = ep.expect("an epoch in its range opens");
+            let r = pqchat_core::session::Rekey {
+                me: m.clone(),
+                nonce: 9,
+                members: vec![w.alice.ua.clone(), w.bob.ua.clone()],
+                admins: vec![w.alice.ua.clone()],
+                info: serde_json::from_value(info(vec![chain_entry(HOME)], &[])).unwrap(),
+                payer: p.clone(),
+            };
+            is(bob.rekey(&sr, &ep, r).await.err(), "rekey");
+            is(bob.leave(&sr, &s0.e, &m, 9, &p).await.err(), "leave");
+            let who = std::slice::from_ref(&w.alice.ua);
+            is(bob.remove(&sr, &s0.e, &m, 9, who, &p).await.err(), "remove");
+        }
+        assert_eq!(
+            (w.net.signs.load(Ordering::SeqCst), w.net.writes()),
+            (0, 0),
+            "nothing signed, nothing sent"
+        );
+        let carol = device(&w, Arc::new(MemoryStore::new()));
+        carol.accept(&sr, true, true).await.unwrap();
+        assert_eq!(
+            code(carol.open_session(&sr, &me(&w.carol)).await),
+            "NotMember"
+        );
+    }
 }
 
 /// Review R-3: a read stopped by the page cap says so: 65 pages stored, the first open reads 64 and reports the store 16
