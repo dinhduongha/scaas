@@ -4,11 +4,13 @@ pragma solidity ^0.8.24;
 import {kindArgs} from "../../script/KindModules.sol";
 import {GovernanceRouterTypes as T} from "../../src/governance/GovernanceRouterBase.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
+import {IAdmin} from "../../src/governance/IAdmin.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {NormalToken} from "../../src/metatx/NormalToken.sol";
 import {WrappedToken} from "../../src/metatx/WrappedToken.sol";
 import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
+import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
 import {SCaaSDex} from "../../src/dex/SCaaSDex.sol";
 import {NormalRegulatedToken} from "../../src/regulated/NormalRegulatedToken.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
@@ -177,6 +179,7 @@ abstract contract SdkGasRouterBase is SdkGasRouterFix {
     /// The hand-over without the renounce (a target whose roles still have holders refuses it, `AdminHasHolders`).
     function _grHandOver(string memory v, address t) internal {
         bytes32 u = EnvKit.codeUidOf(t);
+        assertEq(IAdmin(t).pendingAdmin(), 0, "no hand-over waits");
         _grSt("mtxTransferAdmin", v, T.UA_TRANSFER_ADMIN, router.mtxTransferAdmin.selector, eoa, t, abi.encode(next, u));
         _grSt("mtxAcceptAdmin", v, T.UA_ACCEPT_ADMIN, router.mtxAcceptAdmin.selector, next, t, "");
     }
@@ -207,24 +210,41 @@ abstract contract SdkGasRouterBase is SdkGasRouterFix {
 /// The governance entries on a Normal token (variant `normal`, `MINTABLE`, grant delay 1 hour) and a regulated Normal
 /// (`regulated`, kind 8, `MINTABLE` too, the same delay), in the fixture's order (`GovRouterTest._tokenOps`): the mints (to
 /// an account and a UA holding nothing), `MINTABLE`'s grant narrowed, granted to `next` (pending under the delay),
-/// cancelled, the role revoked (barring `next`), renounced, the feature disabled, the role-holder level raised, the admin handed to `next`, accepted,
-/// renounced.
+/// cancelled, granted in both calls, that holder's role revoked, `eoa`'s own renounced, the feature disabled, the role-holder
+/// level raised, the admin handed to `next`, accepted, renounced.
+///
+/// The dearer states a caller meets besides (`test_sdkGas_routerTokenDearer`), each a variant of its own: `relax`, a revoke, a renounce and a
+/// disable on an issuer bit under a grant delay, whose first call writes a proposal (three new slots); `first`, on a token
+/// without a grant delay, the first holder of a bit with every term set, the first write of the slot the level and the admin's
+/// generation share, by the level and by a renounce over a hand-over that waits; `leaf`, a holder's grant to an account that
+/// holds nothing.
 contract SdkGasRouterTokenTest is SdkGasRouterBase {
     function _grGov(string memory v, address t) internal {
         bytes32 u = EnvKit.codeUidOf(t);
         (bytes32 s, bytes32 y) = (eoa, next);
         _grSt("mtxMint", v, T.UA_MINT, router.mtxMint.selector, s, t, abi.encode(SG_PAYEE, uint256(5), u));
         _grSt("mtxMintToUA", v, T.UA_MINT_TO_UA, router.mtxMintToUA.selector, s, t, abi.encode(pq, uint256(3), u));
+        _grHolds(t, MINT, s, true);
         (bytes memory a, bytes memory w) = _setGrantArgs(MINT, s, _limited(100), u);
         _grSet(T.UA_SET_GRANT, router.mtxSetGrant.selector, t, a, w);
         _grRow("mtxSetGrant", v, s, _grStatic);
+        _grWaits(t, MINT, y, false);
         _grSt("mtxGrantRole", v, T.UA_GRANT_ROLE, router.mtxGrantRole.selector, s, t, abi.encode(MINT, y, u));
+        _grWaits(t, MINT, y, true);
         _grSt("mtxCancelGrant", v, T.UA_CANCEL_GRANT, router.mtxCancelGrant.selector, s, t, abi.encode(MINT, y, u));
+        _grDo(T.UA_GRANT_ROLE, router.mtxGrantRole.selector, s, t, abi.encode(MINT, y, u));
+        vm.warp(block.timestamp + 1 hours);
+        _grDo(T.UA_GRANT_ROLE, router.mtxGrantRole.selector, s, t, abi.encode(MINT, y, u));
+        _grHolds(t, MINT, y, true);
         _grSt("mtxRevokeRole", v, T.UA_REVOKE_ROLE, router.mtxRevokeRole.selector, s, t, abi.encode(MINT, y, u));
+        _grHolds(t, MINT, y, false);
+        _grHolds(t, MINT, s, true);
         _grSt("mtxRenounceRole", v, T.UA_RENOUNCE_ROLE, router.mtxRenounceRole.selector, s, t, abi.encode(MINT, u));
+        assertTrue(IGovernance(t).features() >> MINT & 1 != 0, "the feature to disable is on");
         _grSt(
             "mtxDisableFeature", v, T.UA_DISABLE_FEATURE, router.mtxDisableFeature.selector, s, t, abi.encode(MINT, u)
         );
+        _grLevel(t, 0);
         _grSt(
             "mtxSetRoleHolderLevel",
             v,
@@ -235,6 +255,86 @@ contract SdkGasRouterTokenTest is SdkGasRouterBase {
             abi.encode(uint8(2), u)
         );
         _grAdminRows(v, t);
+    }
+
+    function _grHolds(address t, uint8 bit, bytes32 a, bool holds) internal view {
+        assertEq(IGovernance(t).hasRole(bit, a), holds, "the holder this row is measured with");
+    }
+
+    function _grWaits(address t, uint8 bit, bytes32 a, bool waits) internal view {
+        (,,, bool live) = IGovernance(t).pendingGrant(bit, a);
+        assertEq(live, waits, "the proposal this row is measured with");
+    }
+
+    function _grLevel(address t, uint8 level) internal view {
+        (uint8 now_,,) = IGovernance(t).roleHolderLevel();
+        assertEq(now_, level, "the level this row changes");
+    }
+
+    /// `relax`: a relaxation of an issuer bit under a grant delay only proposes (`RECORD`, which `FORCE` needs, has its own seat).
+    function _grRelaxRows() internal {
+        bytes32 s = eoa;
+        (uint8 freeze, uint8 force, uint8 pause) = (GovernanceBits.FREEZE, GovernanceBits.FORCE, GovernanceBits.PAUSE);
+        uint256 on = (1 << freeze) | (1 << force) | (1 << pause) | (1 << GovernanceBits.RECORD);
+        address t = address(_grRegulated(on, 1 hours));
+        bytes32 u = EnvKit.codeUidOf(t);
+        _grHolds(t, freeze, s, true);
+        bytes memory a = abi.encode(freeze, s, u);
+        _grSt("mtxRevokeRole", "relax", T.UA_REVOKE_ROLE, router.mtxRevokeRole.selector, s, t, a);
+        _grWaits(t, freeze, s, true);
+        _grHolds(t, force, s, true);
+        a = abi.encode(force, u);
+        _grSt("mtxRenounceRole", "relax", T.UA_RENOUNCE_ROLE, router.mtxRenounceRole.selector, s, t, a);
+        _grWaits(t, force, s, true);
+        a = abi.encode(pause, u);
+        _grSt("mtxDisableFeature", "relax", T.UA_DISABLE_FEATURE, router.mtxDisableFeature.selector, s, t, a);
+        _grWaits(t, pause, 0, true);
+    }
+
+    /// `first` and `leaf`: a token without a grant delay, no holder of `MINT`, the slot the level and the admin's generation share
+    /// still zero.
+    function _grFirstRows() internal {
+        (bytes32 s, bytes32 y, bytes32 leaf) = (eoa, next, _pad(address(0x1EAF)));
+        address t = address(_normal(s, 0, 0));
+        bytes32 u = EnvKit.codeUidOf(t);
+        assertEq(IGovernance(t).holderCount(MINT), 0, "the bit's first holder");
+        _grGrantRow("first", s, t, y, true);
+        _grHolds(t, MINT, y, true);
+        _grHolds(t, MINT, leaf, false);
+        _grGrantRow("leaf", y, t, leaf, false);
+        assertEq(IGovernance(t).grantOf(MINT, leaf).grantor, y, "a leaf of the holder");
+        _grLevel(t, 0);
+        bytes memory a = abi.encode(uint8(2), u);
+        _grSt(
+            "mtxSetRoleHolderLevel", "first", T.UA_SET_ROLE_HOLDER_LEVEL, router.mtxSetRoleHolderLevel.selector, s, t, a
+        );
+
+        t = address(_normal(s, 0, 0));
+        u = EnvKit.codeUidOf(t);
+        _grDo(T.UA_TRANSFER_ADMIN, router.mtxTransferAdmin.selector, s, t, abi.encode(y, u));
+        assertEq(IAdmin(t).pendingAdmin(), y, "a hand-over waits");
+        _grSt("mtxRenounceAdmin", "first", T.UA_RENOUNCE_ADMIN, router.mtxRenounceAdmin.selector, s, t, abi.encode(u));
+    }
+
+    /// `mtxSetGrant` of `MINT` by `who` to `holder`, every term set.
+    function _grGrantRow(string memory v, bytes32 who, address t, bytes32 holder, bool root) internal {
+        IGovernance.GrantTerms memory g = _limited(root ? 100 : 50);
+        (g.min, g.perWindow, g.window, g.delegable) = (1, 10, 1 days, root);
+        (g.validUntil, g.maxUses) = (uint64(block.timestamp + 30 days), root ? 8 : 4);
+        (bytes memory a, bytes memory w) = _setGrantArgs(MINT, holder, g, EnvKit.codeUidOf(t));
+        _grSet(T.UA_SET_GRANT, router.mtxSetGrant.selector, t, a, w);
+        _grRow("mtxSetGrant", v, who, _grStatic);
+    }
+
+    /// G2: the same states by derived identities (`_grUaRun`).
+    function test_sdkGas_routerTokenDearer_ua() public {
+        _grUaRun();
+        test_sdkGas_routerTokenDearer();
+    }
+
+    function test_sdkGas_routerTokenDearer() public {
+        _grRelaxRows();
+        _grFirstRows();
     }
 
     /// G2: the same sequence by derived identities (`_grUaRun`).
@@ -293,6 +393,8 @@ contract SdkGasRouterWrappedTest is SdkGasRouterBase {
         address t = address(d);
         bytes32 u = EnvKit.codeUidOf(t);
         address quote = address(_normal(eoa, eoa, 0));
+        assertFalse(d.marketListed(address(usd), quote) || d.exchangeTarget(address(0xE7)) || d.listedOnly(), "unset");
+        assertEq(d.relayerSharePpm(), 0, "the split to change");
         _grSt(
             "mtxSetMarket",
             "dex",
@@ -436,6 +538,11 @@ contract SdkGasRouterRegulatedTest is SdkGasRouterBase {
         _grLists(v);
     }
 
+    function _grUntaxed(address t) private view {
+        IRegulatedToken.TaxConfig memory c = IRegulatedToken(t).taxConfig();
+        assertTrue(c.ratePpm == 0 && c.taxRecipient != _pad(address(0x7A1)), "the rate and the recipient to change");
+    }
+
     /// The second freeze, the operator transfer and the tax entries on the regulated Normal `t`.
     function _grTail(string memory v, address t, bytes32 u, bytes32 bob) internal {
         bytes32 other = _pad(address(0xF00));
@@ -450,6 +557,7 @@ contract SdkGasRouterRegulatedTest is SdkGasRouterBase {
             t,
             abi.encode(bob, _pad(address(0xBE11)), uint256(5), REF, u)
         );
+        _grUntaxed(t);
         _grSt(
             "mtxSetTaxRate", v, T.UA_SET_TAX_RATE, router.mtxSetTaxRate.selector, eoa, t, abi.encode(uint32(1_000), u)
         );
@@ -485,7 +593,8 @@ contract SdkGasRouterRegulatedTest is SdkGasRouterBase {
 /// The wrap-limit and supply-cap entries on a hybrid (variant `hybrid`: a Wrapped token, `MINTABLE`, the wrap controls
 /// (bits 25-27) and `SUPPLY_CAP_ADJUSTABLE`, leg `usd` 1:1, cap 1e30, no grant delay and the factory's notice period 0, so
 /// each change applies at once): the first limits (one leg, its four limits on), `eoa` granted bit 26, one account's
-/// membership set, the supply cap and the wrap-supply cap set.
+/// membership set, the supply cap and the wrap-supply cap set; then both caps on the same hybrid under a grant delay
+/// (variant `delay`), whose first call writes a proposal of two new slots.
 contract SdkGasRouterHybridTest is SdkGasRouterBase {
     IWrappedToken.WrapLegLimits[] internal grLegs;
 
@@ -526,14 +635,14 @@ contract SdkGasRouterHybridTest is SdkGasRouterBase {
     }
 
     /// A hybrid as the fixture's (`MINTABLE`, the wrap controls, `SUPPLY_CAP_ADJUSTABLE`, cap 1e30, admin `eoa`) of `n`
-    /// legs 1:1: `usd` and `n - 1` further ERC-20s.
-    function _grHybrid(uint256 n) internal returns (address) {
+    /// legs 1:1: `usd` and `n - 1` further ERC-20s, its grant delay `delay`.
+    function _grHybrid(uint256 n, uint64 delay) internal returns (address) {
         WrappedToken w = WrappedToken(payable(EnvKit.clone(wrappedImpl, _cenv())));
         IFactoryToken.TokenConfig memory c;
         (c.name, c.symbol, c.decimals, c.admin, c.maxSupply) = ("H", "H", 6, eoa, 1e30);
         c.features = 1 | (uint256(1) << MINT) | GovernanceBits.WRAP_CONTROLS
             | (uint256(1) << GovernanceBits.SUPPLY_CAP_ADJUSTABLE);
-        c.roles.minter = eoa;
+        (c.roles.minter, c.grantDelay) = (eoa, delay);
         c.legs = new IFactoryToken.Leg[](n);
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
         for (uint256 i = 1; i < n; ++i) {
@@ -553,11 +662,11 @@ contract SdkGasRouterHybridTest is SdkGasRouterBase {
         if (wrappedImpl == address(0)) {
             wrappedImpl = address(new WrappedToken(address(this), kindArgs(1, address(this), "")));
         }
-        WrappedToken w = WrappedToken(payable(_grHybrid(1)));
+        WrappedToken w = WrappedToken(payable(_grHybrid(1, 0)));
         address t = address(w);
         uint256[] memory n = _grCounts(true);
         for (uint256 i; i < n.length; ++i) {
-            grHy.push(_grHybrid(n[i]));
+            grHy.push(_grHybrid(n[i], 0));
         }
         bytes32 u = EnvKit.codeUidOf(t);
         string memory v = "hybrid";
@@ -584,6 +693,17 @@ contract SdkGasRouterHybridTest is SdkGasRouterBase {
             t,
             abi.encode(_pad(address(0xA11)), true, true, u)
         );
+        _grCaps(v, t);
+        t = _grHybrid(1, 1 hours);
+        _grCaps("delay", t);
+        (uint256 a,, bool aLive, uint256 b,, bool bLive) = IWrappedToken(t).pendingSupplyCaps();
+        assertTrue(aLive && a == 5e29 && bLive && b == 500, "both caps wait");
+    }
+
+    /// The supply cap and the wrap-supply cap of the hybrid `t`, neither set to these values before.
+    function _grCaps(string memory v, address t) internal {
+        bytes32 u = EnvKit.codeUidOf(t);
+        assertTrue(IWrappedToken(t).maxSupply() == 1e30 && IWrappedToken(t).maxWrapSupply() == 0, "the caps to change");
         _grSt(
             "mtxSetMaxSupply",
             v,

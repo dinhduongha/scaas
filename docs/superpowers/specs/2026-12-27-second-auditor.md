@@ -1394,18 +1394,56 @@ about the result is returned or signalled to the source of the bytes. There is n
   spender, is told before it proves that C will need the proof from it, and C's tool waits for no event there. The
   landing transaction's calldata holds the proof on every form: a tool that knows that transaction may take it
   from a node that still serves it, under the same check.
-- **An `msig` as C.** Zether: C's key is a threshold key split off chain
-  ([CTR-ZTH-0041](../../decisions/CTR-ZTH-0041.md)). Each member runs the reader's checks itself, on its own reads
-  under the node-list rule, before it gives its share: a quorum decrypts only an entry that passed them, and no
-  member answers for a point another chose. PQZ: where an `msig` may hold a key of the token's class, the
+- **An `msig` as C.** Zether, **as built (Z10):** no client of ours decrypts by shares. Built is the member's
+  check alone: a member runs the reader's checks on the words and the entry, on its own reads under the node-list
+  rule, and learns that the entry is C's and of its form; it reads no amount. So an `msig` named as C reads its copy
+  only where one holder has C's whole secret and reads as a single key does; the members then have that holder's
+  word, or C's disclosure proof ([SAU-0050](#SAU-0050)), which the same holder makes. A C whose key is split
+  ([CTR-ZTH-0041](../../decisions/CTR-ZTH-0041.md)) reads nothing today. **PLANNED, nothing specified:** a threshold
+  decryption, in which each member runs that check before it gives its share, so that a quorum decrypts only an
+  entry that passed it and no member answers for a point another chose. PQZ: where an `msig` may hold a key of the token's class, the
   operator's wallet holds the secret and reads, as for any `msig` holder
   ([MOK-0004](2026-12-23-pqz-msig-opening-keys.md#MOK-0004),
   [MOK-0006](2026-12-23-pqz-msig-opening-keys.md#MOK-0006)); a member that wants more than the operator's word
   asks for C's disclosure proof ([SAU-0050](#SAU-0050)). An `msig` is refused as a key holder on a shared-key
   token by the registry today ([MOK-0015](2026-12-23-pqz-msig-opening-keys.md#MOK-0015)), so it cannot be C there.
 - **The payer is told, before it proves** (SDK and wallet): who C is and under which key version; that C's UA is
-  public on the payment; on several payees that C reads every leg; on an opening token that C reads the tax leg; on a
+  public on the payment; on Zether, where C's UA is an `msig`, that a group has no decryption of its own here and
+  its copy is read only if one holder has its whole key, so the payer does not name it believing that it reads; on several payees that C reads every leg; on an opening token that C reads the tax leg; on a
   pool payout, taxed or not, the cost of SAU-0005; on the excepted class the line above.
+
+<a id="SAU-0077"></a>**SAU-0077 — The location of an entry is the reader's own read, never a word handed to it**
+(ruled 2026-12-30, found by Z10; SPECIFIED, UNAUDITED). A payment from a balance carries its location: `ref` is
+`entryRef` over the chain, the token, the sender and the counter, and the reader recomputes it
+([SAU-0042](#SAU-0042)). A pool payout does not: on Zether its `ref` is the nullifier, which names no chain and no
+token, so the reader on raw words (`ua-rs` and its equals) cannot refuse an entry of another token or chain.
+
+- **What a wrong location could do.** C's copy decrypts under C's key wherever it stands, so a reader given the
+  words and the credit of token `T'` under the name of token `T` would state the amount and the payee of a payout
+  that `T` never made. No third party can bring that about against a reader that reads state itself: the words, the
+  list entry and the credit are then read from the token it names, and a payout lands on a token only with a proof
+  that binds that chain and token. It needs the party that feeds the reader: a caller of the raw-words call, or the
+  nodes of the read.
+- **The rule.** (1) The reader's answer names the chain and the token **it read**, and for a pool payout says that
+  the location is the read's and not the entry's. (2) The reading layer takes every input of one entry (the two
+  words, the list entry, the credit or the record, the reference) in one read addressed to one `(chainUid, token)`
+  at one final block from one node set under the node-list rule (SAU-0040), after the chain's own id answered as
+  its chain profile says; it takes no entry bytes, words or location from a caller, and offers no call that does.
+  (3) The raw-words call of `ua-rs` and of every binding takes `chainUid` and the token as required inputs, returns
+  them with its answer marked "as given" for a pool payout, and its doc says that whoever calls it answers for
+  them. (4) A statement to anyone else that a pool payout was made on a token is C's disclosure proof
+  ([SAU-0050](#SAU-0050)), which binds the chain and the token; the reader's answer is no such statement. C acts
+  on its own read.
+- **Not taken:** a word in state that binds the location under the nullifier. It would cost a slot per payout and
+  give the reader on raw words nothing a caller that lies about the location could not also replace.
+
+*Tests:* a node double that serves token `T'`'s words, list entry and credit for a pool payout under token `T`: the
+raw-words call reads it (stated, with its "as given" mark), and the reading layer's answer names the token it
+asked, with one read set and one block (a recorder: no input of the entry from a second address or block); the same
+substitution on a payment from a balance refused by `ref` before the key (the control); a chain whose id is not
+the chain profile's refused before any read of the entry; the disclosure of the substituted payout refused by its
+proof on `T`. *Mutants:* an input of the entry read from a second token; the "as given" mark dropped; the chain's
+id not asked.
 
 <a id="SAU-0041"></a>**SAU-0041 — The payment reference stays optional.** `payId` is the commitment of
 [PTX-0010](2026-12-22-pqz-taxed-payment.md#PTX-0010) (`metaPayId` with a fresh salt, `save = false`), 0 when no
@@ -1864,7 +1902,7 @@ to the vector work; disclosure vectors of the two new kinds; the taxed pool payo
 layouts and the opening-only tags among them, the taxed payment's two-group form at `n2048-kmax1024`, and the Zether
 taxed credit link's transcript rows, one of them without the state's copies; the `AUD2` sealed reference; the stored
 layouts of SAU-0038 per form, with the built readers' refusal of each. No existing row changes; a check proves the
-existing files byte-identical. Deployment: the new libraries and any new module enter the link closure, the env pins
+existing files byte-identical, but the one file of SAU-0080 row 1's exception. Deployment: the new libraries and any new module enter the link closure, the env pins
 and the catalogue as a new release of each kind; every deployed contract is verified on the chain's explorer. Gas
 rows: one measured row per entry and form in `test/vectors/sdk_gas/`, the SDK's reference table and the per-chain fit
 table; the deploy's fit rows for the pool forms.
@@ -1908,7 +1946,14 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
    token of the new release behaves as on the old; new rows go to files of their own (SAU-0074). Pins of built entries
    allowed to move, by name: none (the stored forms of this spec live in mappings of their own, and the one built
    record a Zether entry with C writes, the origin record and the credit index's words, is written by the new entries
-   only, SAU-0038); a later exception is added here with its figures.
+   only, SAU-0038); a later exception is added here with its figures. **One vector file moves, by name**
+   (ruled 2026-12-30, found by Z10): `smartcontracts/vectors/zether/state.json` pins the inputs of the built readers,
+   and SAU-0038 makes the two second-auditor words an input of every reader. Its generator writes it again: each of
+   its 28 built requests keeps every field and value and gains `entrySecondAuditor` and `entrySecondAuditorMeta`,
+   both zero; the layout lists keep their 56 rows in place and gain 14 after them; the header's commit moves. The
+   check for this file is that one, field by field against the file before (nothing removed, nothing changed, only
+   the two words and the appended rows added), in place of byte identity. Where a PQZ file pins readers' inputs the
+   same way, P13 names it here with the same check before it moves.
 2. **Separation, both directions.** Each form of this spec under each built id and each built form under each new id:
    refused. A signature over `PqzAuth` at the new entry and one over the new struct at the built entry: refused. A
    Zether direct proof of a built entry at the new entry, and the reverse: refused. A verdict, an opening, a sealed
@@ -1990,8 +2035,9 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
     is not final; on Zether an amount past the decryption bound, as built; nothing sent to the source after a
     decryption (a spy on the reading layer: no request and no follow-up that depends on the result); a discovered
     node taken only under the majority option with at least three nodes; `ua-rs` refusing on the raw words alone,
-    with no chain access. **An `msig` as C:** on Zether no member gives a share for an entry its own checks
-    refuse; on PQZ the operator's wallet reads and a member's request is answered by C's disclosure; an `msig` on
+    with no chain access. **An `msig` as C:** on Zether the member's check refuses what the reader refuses and
+    returns no amount, and the review of a payment naming an `msig` as C carries the sentence of SAU-0040 (the
+    control: a single-key C, no sentence); on PQZ the operator's wallet reads and a member's request is answered by C's disclosure; an `msig` on
     a shared-key token is refused as C. A reader that takes a ciphertext from the caller, or the current key in
     place of the recorded version, turns a case red. Mutants: the state's copy left out of C's check; `unreadable`
     split in two outcomes of which one acts.

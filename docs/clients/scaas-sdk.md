@@ -171,7 +171,7 @@ without it) and by the AEAD (a wrong output is `VaultOpen`); an answer without a
 (an output the app never wrote: a forgotten write, a copy call's refused write whose status was dropped; review T26 C-1,
 `an_output_never_written_is_refused`), is `AuthenticatorRefused`, nothing is sealed under it, and the passphrase remains. Signing keys' assertions are checked in full by `ua-rs` ([CLI-UAL-0016](ua-libraries.md#CLI-UAL-0016)); the app's `Authenticator`
 and `SecureStore` are never trusted for policy. The passkey RP ID is the deployment's, never a SCaaS constant
-([CLI-APP-0014](app.md#CLI-APP-0014)): `SdkConfig.rp_id`, which `create_passkey_key(seed, name)` and every passkey signing read, never a
+([CLI-APP-0014](#CLI-APP-0014)): `SdkConfig.rp_id`, which `create_passkey_key(seed, name)` and every passkey signing read, never a
 parameter (owner 2026-11-19, T4; none configured: `AuthenticatorRefused`). Every change of a sealed record after unlock (the manifest, a backup generation) is re-sealed by
 `ua-rs` under the vault's same data key, both envelopes kept, so a passkey session persists its changes; a new vault (an imported
 key) takes the vault passphrase and, with a passkey set, its PRF output. A biometric is a platform gate; nothing is derived from it. A
@@ -664,7 +664,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
 - **What an account paid** ([ZTX-0033](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0033)). `zether_tax_sent` lists
   its own taxed payments made from a balance by its `sendCounter`, at most 64 counters a call, all read at one final block before
   the key is used: for a holder restored from its seed, whose store holds no row of them. A counter whose words do not hold
-  together is in `refused`; a fault ends the call. Up to 32 counters are asked for at once, then the keys that their references
+  together is in `refused`, and so is a payment with a second auditor, which this list does not read yet
+  ([SAU-0038](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0038)); a fault ends the call. Up to 32 counters are asked for at once, then the keys that their references
   name, each once. The call after `next` starts on the app's own clock, not when the last one returns. It writes nothing.
 - **An auditor's read** ([ABS-0016](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0016),
   [ZTX-0032](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0032); L6 Task 25). `zether_audit_read` opens one balance entry
@@ -1059,7 +1060,11 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
   depositor may have sends it; the depositor's half is held to its own kind.
 - A step that landed says so and one whose first spend is still out waits, whatever its row. A link, a step B or a step 2 refused
   here stays owed: nothing kept is dropped, and the same call answers it once the chain takes it.
-- A hidden ragequit without a row is `GasUnquoted` here, as before (PQP-0116); every other entry without one goes on to its quote.
+- Without a gas row for its form ([PQP-0116](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0116)'s Change of 2026-12-30, a controller call): an
+  operation of one transaction, a step already owed among them, goes on to its quote and by a gateway, and only its self-relay is `GasUnquoted`; an operation that
+  owes a further transaction (the hidden deposit, a hidden payout in two steps, any withdraw on a token with the auditor's link, a
+  ragequit with a hidden payout, the taxed payment from the pool) is `GasUnquoted` here, before the proof, on every path and on a
+  `PRECOMPILE` and an `OFFCHAIN` token alike. A chain gets these forms by its measured rows; `gas_opt_in` serves until then.
 - **The check.** Before its first call that decrypts or proves, every `prepare` that makes a proof takes the gas row of
   the operation's shape from the gas table, by the quote's own lookup and order (the chain's rows, the module tables
   opted in, the reference table; no figure in code), and holds it to the two caps as the quote does
@@ -1113,6 +1118,82 @@ signature. PLANNED with the `OFFCHAIN` landing of the pool.
 **The Zether pool's reference string**: `zether_anon_reference` answers its size and how much a load has received (BUILT).
 
 ## 7. App cores above the SDK
+
+## <a id="client-display-rules"></a>Rules moved here from the app's document (2026-12-30)
+
+The end-user dApp left [app.md](app.md), which is the node console's document now. These rules bind every client
+that shows a token or holds a passkey; they stand here unchanged, and "the app" in them reads "a client".
+
+<a id="passkeys"></a><a id="CLI-APP-0014"></a>**CLI-APP-0014** — **Passkeys are origin-bound, and backup counting
+de-duplicates credentials across origins.** The relying-party id is the deployment's (`SdkConfig.rp_id`, above); a
+second deployment origin needs a key added for that origin; backup counting de-duplicates credentials by `(x, y)`
+across origins: "1 passkey, 2 origins" counts as **one** key. Why: two deployments of one client are two origins.
+**Change (owner 2026-12-30):** moved from the app's document with the dApp. Its find-my-account flow (one assertion,
+the two recovered key candidates, the lookups by key id and by UA) is a flow of scaas-app, written there with the
+other passkey flows; the text as it stood is in
+[history](../history/specs/2026-12-30-app-console-and-dapp.md).
+
+<a id="key-worker"></a><a id="CLI-APP-0024"></a>**CLI-APP-0024** — **Keys run in a dedicated key worker.** A module Worker that
+imports clientkeys only. Its API is `unlock(pin | prf)`, `account(family, role, i)` (public data only), `sign(request)`
+(bytes the main thread built and checked, plus the envelope name), `signUA(purpose, digest)` and `lock()`. Seed, entropy and
+private keys never cross `postMessage`. The vault v2 store, the idle timer (5 min), the hide timer (5 min) and scrypt
+allocation all live in the worker; the Zether worker follows the same rule.
+
+Vault specifics: IndexedDB `scaas-clientkeys`,
+store `kv`, keys `device-key:v1`, `vault:seed:<account label>`, `vault:zether-conf:<curve>:<coin>:<account>`; at creation
+request `navigator.storage.persist()` and show a refusal if denied, show "clearing this site's data = losing this device"
+before the first device-bound write, and on a scrypt `RangeError` stop with "this device cannot create a passphrase vault"
+and write nothing; a v3 blob ([CLI-SGN-0017](signers-clientkeys.md#CLI-SGN-0017)) without its device key means "this vault belongs to a cleared browser profile" (phrase import only); seed words are
+shown once and are never copyable, and the import field is cleared after parsing. Why: a compromised transitive dependency
+in any SDK chunk could otherwise read an unlocked seed. Residual: a hostile main realm can still request signatures while
+unlocked ([vault threat model](signers-clientkeys.md#vault)).
+**Change (owner 2026-12-30):** moved from the app's document with the dApp; it binds every browser client that holds
+keys through clientkeys or the SDK's wasm build. scaas-app keeps the secret in the worker that holds the SDK; the
+Zether worker of the old text is that same worker there.
+
+<a id="burn-and-caps"></a>**Burn button and supply caps** (BUILT, build 3zb + 3zc, branch `burner-wrap-caps`). **Burn:** the app shows a burn action when bit 2 `BURNABLE` is set; else when bit 30 `BURNER` is set and
+`hasRole(30, id)` is true for the signing id; never on bit 2 alone, because a `BURNER` token whose bit 30 was disabled answers
+`FeatureNotSet(2)` though it never had bit 2 ([CTR-GOV-0029](../decisions/CTR-GOV-0029.md)). A `LIMITED` burner sees its grant
+(`grantOf(30, id)`) before signing. **Caps:** on a wrapped token the app reads `maxSupply()`, `maxWrapSupply()`,
+`totalWrapped()`, `reserveValue()` and `pendingSupplyCaps()`; the disclosure sentences come from `governance_bits.json`, where
+the wrap-cap sentence (`sentences.wrapCap`) is selected by `maxWrapSupply() != 0`, not by a bit, as the hybrid sentence is
+selected by `maxSupply() != 0`; its bracket "fixed" or "the admin can change it: see bit 31" follows bit 31. A wrap above
+`maxWrapSupply − totalWrapped` is refused before signing; a live pending cap change is shown with its value and `eta`
+([supply caps](../contracts/token-wrappers.md#supply-caps)).
+**Staging** (2026-11-15): the rows 30 and 31 and `sentences.wrapCap` are in `governance_bits.json` and every client's bit table
+reads them (ua-rs and its wrappers, ua-py, ua-go, ua-cs, ua-dart, clientkeys: bits 0-31), but no client prints the governance
+sentences yet, so the `wrapCap` selection (as the `hybrid` one) has no client home; the app that prints them implements both
+selections with a vector case each (spec `2026-11-13-burner-wrap-caps.md` §4). SPECIFIED for the app.
+
+<a id="pqz-verifier-display"></a>**PQZ tokens in `OFFCHAIN` mode** (SPECIFIED; contract rule
+[CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027)). The app reads `pqzVerifyConfig()` and shows the mode, the
+verifier UA, fixed or transferable, the epoch, a pending transfer with its `eta`, and a revocation; before a shield into an
+`OFFCHAIN` token, and in the creation wizard, it shows the trust model with the maximum loss `min(totalShielded, maxShielded) ·
+shieldScale` public units. A proposal is submitted only with a probe verdict signed by the proposed verifier.
+**The verifier fee** (group 3t, [CTR-PQZ-0036](../contracts/pq-zero-knowledge.md#CTR-PQZ-0036); SPECIFIED in the app, the contract
+and `clientkeys`' decoder BUILT): **`verifierFeeMax` is the headline price** (what a holder accepts at shield), with the current
+`verifierFee` and a pending increase with its value and `eta` (a live pending past its `eta` is the fee of any op not yet
+landed); before signing, the op's whole fee word split `txFee` / `verifierFee` / `M·d`; both figures at `shieldScale ≠ 1` (the
+fee is in shielded units, paid as `verifierFee · shieldScale` public units). The wizard shows the cap, the stored notice period
+("it helps only while the verifier answers") and the forced-refresh ratio (T33). **Warnings:** a hidden balance below the fee
+(T30: a `shieldIn` top-up is a round amount, never the exact shortfall, which would publish it); a pending increase whose `eta`
+precedes the op's deadline; on kinds 12, 13 with `verifierFee ≠ 0`, a verifier that fails the fee-recipient check (`isFrozen`,
+`canReceive`, `listFlagsOf`; under a list a verifier not yet listed fails every debit from the first block) and admin 0 with a
+fee ("no relief if the verifier is frozen or loses its KYC").
+
+<a id="pqz-key-class-warnings"></a>**PQZ key classes: the two warnings** (owner 2026-11-13, SPECIFIED;
+[CTR-PQZ-0037](../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)). The app reads `pqzOwnKey` and `pqzOpening` from
+`pqzVerifyConfig()`, names the class (`registry`, `offchain-shared`, `offchain-token` with or without the sealed opening) and
+shows, before the holder registers a key or shields:
+1. **`offchain-token` without the sealed opening**, before the key for that token is registered (registration is the holder's
+   acceptance), [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)'s Change's loss sentence word for word: "The loss is the
+   confidentiality, past and future and across key versions, of every amount encrypted to that key in that token: the holder's
+   balance and credits, hence what its counterparties paid it; for the token's auditor key, every audited amount of every holder
+   of that token. Rotating the key does not end the exposure."
+2. **Every opening token** (`offchain-shared`, `offchain-token` with the opening): incoming amounts are as private as the
+   holder's opening KEM key of that chain (or token): whoever gets its secret reads, from state and for all time, every amount
+   paid to that key version; rotating the key covers new credits only. The opening KEM key lives beside the PQZ seed, never in
+   chat software.
 
 <a id="CLI-SDK-0014"></a>**CLI-SDK-0014** — **The SDK has no `chat` module: `pqchat-core` is an app core above the SDK and takes
 the app's live Matrix client itself** (owner 2026-11-17: one Matrix stack below both chat paths, then the dependency reversed for pqchat-core too; PLANNED until

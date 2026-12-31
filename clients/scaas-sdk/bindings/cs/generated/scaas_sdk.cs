@@ -57768,7 +57768,8 @@ class FfiConverterTypeZetherTaxReview: FfiConverterRustBuffer<ZetherTaxReview> {
 /// The taxed payments between `from` and `next`, a payment from the pool not among them.
 /// </summary>
 /// <param name="Refused">
-/// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+/// counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
+/// this list does not read yet: named, never a value
 /// </param>
 /// <param name="Next">
 /// what the next call takes as `from`
@@ -57782,7 +57783,8 @@ class FfiConverterTypeZetherTaxReview: FfiConverterRustBuffer<ZetherTaxReview> {
 internal record ZetherTaxSent (
     ZetherTaxSentPayment[] Payments, 
     /// <summary>
-    /// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+    /// counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
+    /// this list does not read yet: named, never a value
     /// </summary>
     ulong[] Refused, 
     /// <summary>

@@ -188,6 +188,7 @@ impl Set {
         let mut v = json!({"family": "evm", "chainId": 31337, "chainUid": self.h["chainUid"],
             "token": self.h["token"], "block": 0, "psid": h32(&self.word(&z(6))), "ua": h32(&k.ua()),
             "index": index, "spendWords": [{"slot": h32(&s), "word": h32(&nf)}],
+            "entrySecondAuditor": h32(&[0; 32]), "entrySecondAuditorMeta": h32(&[0; 32]),
             "linkWords": [{"slot": h32(&lb), "word": h32(&lw)}], "creditWords": credit,
             "modes": h32(&modes), "auditorKeyWords": self.bytes_words(&key),
             "tableBits": 18, "boundBits": self.h["boundBits"].as_u64().unwrap_or(20)});
@@ -385,7 +386,7 @@ impl Set {
         };
         let mut v = json!({"family": "evm", "chainId": 31337, "chainUid": self.h["chainUid"],
             "token": self.h["token"], "block": 0, "psid": h32(&self.word(&z(6))), "ua": h32(&k.ua()),
-            "index": index, "labelWords": [one(ls)],
+            "index": index, "labelWords": [one(ls)], "entrySecondAuditor": h32(&[0; 32]), "entrySecondAuditorMeta": h32(&[0; 32]),
             "depositWords": [one(base), one(plus(&base, 1)), one(plus(&base, 2))],
             "entryWords": self.bytes_words(&at(&r, &z(9))), "entryPtr": h32(&ptr),
             "modes": h32(&modes), "entryAuditorMeta": h32(&epoch), "entryAuditorUA": h32(&[0; 32]), "auditorKeyWords": self.bytes_words(&key),

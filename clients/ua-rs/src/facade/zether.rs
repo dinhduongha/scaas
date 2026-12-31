@@ -303,7 +303,8 @@ fn shape(field: &str, x: &Value) -> bool {
     match field {
         "acc" | "ct" | "pending" => flat(x, &["C", "D"]),
         "account" => x.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
-        "accountData" | "entryWords" | "memoWords" | "auditorKeyWords" | "taxWords" => x
+        "accountData" | "entryWords" | "memoWords" | "auditorKeyWords" | "taxWords"
+        | "secondTaxWords" => x
             .as_array()
             .is_some_and(|a| a.iter().all(|w| flat(w, &["slot", "word"]))),
         "blob" => flat(x, &["address", "code"]),

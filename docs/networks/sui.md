@@ -463,7 +463,7 @@ JS: clientkeys `fam/sui.js` exports `metaOpBytes`, `personalDigest`, `deriveAcco
 `verifyKeyOp(account, op, signature, {now})`, whose check covers membership, `op.nonce == key_nonce`, `op.account`,
 `op.network`, the `valid_until` window and, for passkeys, origin ∈ `account.origins`. Clients build KeyOps from what the
 user asked for; servers issue none ([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005)). Why: one encoding, local
-check before submit ([CLI-APP-0009](../clients/app.md#CLI-APP-0009)).
+check before submit ([CLI-SDK-0008](../clients/scaas-sdk.md#CLI-SDK-0008)).
 
 <a id="NET-SUI-0017"></a>**NET-SUI-0017** — **One generator run feeds every language's Sui vectors.** `gen_vectors.py --json`
 writes `smartcontracts/move/sui/vectors/sui_vectors.json` in the same run as `tests/vectors.move` (ECDSA signatures are

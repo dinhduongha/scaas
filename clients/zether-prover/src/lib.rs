@@ -29,6 +29,7 @@ pub mod api;
 pub mod aud2;
 #[cfg(feature = "test-hooks")]
 pub mod aud2_fixtures;
+pub mod aud2_state;
 pub mod aud2_tax;
 pub mod bulletproofs;
 pub mod curve;
