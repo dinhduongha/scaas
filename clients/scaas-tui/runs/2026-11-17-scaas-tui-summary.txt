@@ -14,5 +14,6 @@ tui-group | bd6c2814d | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-e2e | bd6c2814d | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; the SDK's Zether fixture quotes by an app gas figure the TUI does not offer
 tui-e2e-vault | bd6c2814d | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-b3-tokens | 32f6d63f0 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); from 87ed1522b to 32f6d63f0 its fixture could not create a token: the config lacked pqzProofCarry, createToken reverted without data (seen in b3_activity)
-tui-b3-activity | 350ccd218 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-b3-chain | 350ccd218 | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-user-profiles | 4f58ce5ef | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: create: no action of the TUI does it before plan S9a; not run: export: no action of the TUI does it before plan S9a; not run: import: no action of the TUI does it before plan S9a
+tui-b3-activity | 4f58ce5ef | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
