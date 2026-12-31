@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2027-01-01). Not reviewed, nothing built or run. The code it touches is **UNAUDITED**.
+**Status:** T1 BUILT and T4's node test written on branch `flat-session-gone` (2027-01-01), not reviewed; T2 and T3 not started. The code it touches is **UNAUDITED**.
 
 **The rules (the authority):** [the contract's](../../contracts/pqchat.md#gone-member-post) (owner 2027-01-01) and
 [the client's](../../clients/pqchat-core.md#gone-member-post). Names of fields, types and tests are the build's
@@ -16,14 +16,15 @@ side by side after it.
 
 ## T1. Contract (L2)
 
-- [ ] **Required:** the rule's check in `PqChat.postMessage`, in every instance, after the member-list check and
+- [x] **Required:** the rule's check in `PqChat.postMessage`, in every instance, after the member-list check and
   before the record's signature check; the second read only where the epoch has a removal; the interface's
   comment of `postMessage` says it.
-- [ ] **Tests and mutants:** as the rule lists them, in the messages suite; mutants through
+- [x] **Tests and mutants:** as the rule lists them, in the messages suite; mutants through
   `scripts/mutant_guard.py`.
-- [ ] **Pins, old → new in the commit:** `PqChatGas.t.sol` "postMessage 2 members, 1,040 B ciphertext" 167,129 →
-  to be measured, and its warm-list row 167,141 → to be measured; `PqChatSigGas.t.sol`'s message row; `PqChat`'s
-  row of `size-baseline/` (a ratchet: the reason is this rule). `PqVault`'s rows do not move.
+- [x] **Pins, old → new in the commit:** `PqChatGas.t.sol` "postMessage 2 members, 1,040 B ciphertext" 167,129 →
+  169,248, and its warm-list row 167,141 → 169,260, a new row for an epoch with a removal (167,782 → 172,354);
+  `PqChatSigGas.t.sol`'s message rows do not move (330,648, the calldata floor); `PqChat`'s
+  row of `size-baseline/` 33,840 → 33,926 (a ratchet: the reason is this rule). `PqVault`'s rows do not move.
 - [ ] **Shows it:** every forge directory at the default set through `scripts/capped`; the size gate; the other
   sets' set-sensitive tests and modules on CI.
 

@@ -290,8 +290,8 @@ contract PqChat is IPqChat, IPqChatTreeViews, PqChatCore {
         _forward(MEMBERS);
     }
 
-    /// @notice P16, D11: a member of the complete epoch `epochId` posts; the record and `keccak256(abi.encode(sig))` in one
-    ///         blob appended to the session's list, the signature's bytes in the event.
+    /// @notice P16, D11: a member of the complete epoch `epochId`, not gone from it, posts; the record and
+    ///         `keccak256(abi.encode(sig))` in one blob appended to the session's list, the signature's bytes in the event.
     function postMessage(PqChatMessage calldata m, IUARegistry.UASig calldata sig) external returns (uint256 index) {
         if (_isTree(m.sessionId)) _forward(TREE); // CTR-CHAT-0027: a member holds a live leaf and is not gone
         (, uint256 limit,) = _env();
@@ -303,7 +303,11 @@ contract PqChat is IPqChat, IPqChatTreeViews, PqChatCore {
         bytes32 child = _s().childOf[m.epochId];
         if (child != 0) revert PqChatEpochTaken(m.epochId, child);
         (, MemberKey[] memory mk,) = _lists(ep);
-        if (_memberAt(mk, m.sender) == type(uint256).max) revert PqChatNotMember(m.sender);
+        // CTR-CHAT-0011 (owner 2027-01-01): gone from this epoch, by a leave or a removal, in every instance; as PqVault's items
+        if (
+            _memberAt(mk, m.sender) == type(uint256).max || ep.left[m.sender]
+                || (ep.removed != 0 && ep.removedOf[m.sender])
+        ) revert PqChatNotMember(m.sender);
         (bytes32 hm, bytes memory rec) = abi.decode(_record(PqChatLib.messageRecord.selector), (bytes32, bytes));
         _useNonce(PqChatTypes.scopeMessage(m.epochId, m.sender, m.device), m.counter);
         bytes memory blob = _blob(rec, sig);

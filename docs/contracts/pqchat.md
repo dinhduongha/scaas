@@ -575,7 +575,7 @@ the flag, the kept record and `PqChatLeft` are the head's (`leftIn(head, member)
 drop the leaver whichever child completed after the epoch it named. In a replica the leave flags the epoch it names
 (any stored one, a repeat included: A-16 of the re-review, Change 2026-11-25), under the replica rule of [CTR-CHAT-0020](#CTR-CHAT-0020) (a flag only
 allows). The leaver keeps the head's key and every earlier one it was wrapped into; the next epoch that drops it is
-wrapped without it. The flag is read only by the plain-rekey test of [CTR-CHAT-0009](#CTR-CHAT-0009): until the next
+wrapped without it. The flag is read by the plain-rekey test of [CTR-CHAT-0009](#CTR-CHAT-0009) and by `postMessage`: until the next
 epoch, the member stays in the epoch's list and keeps its `sessionsOf` entry; it posts no message under that epoch
 any more ([CTR-CHAT-0011](#gone-member-post), owner 2027-01-01: old, "may still post in it"). An admin that is not a
 member cannot leave, so only a membership change drops it. Consent stays in clients: a member that never accepted a
@@ -602,10 +602,12 @@ epoch stored in this instance (the home's or a replica's); the contract does not
 1,024-B bucket (client rules, UA-7 spec §6.5). Use it when the contract itself must enforce membership; it costs gas
 and is public forever, so a client posts on chain only when its user chooses.
 
-<a id="gone-member-post"></a>**Change (owner 2027-01-01; owner: yes; SPECIFIED, not built; UNAUDITED): in a flat
-session a member who left an epoch or was removed from it posts no message under it; the contract refuses at
-once.** Old ([CTR-CHAT-0010](#CTR-CHAT-0010), owner 2026-11-04): until the next epoch the leaver "may still post in
-it". New: `postMessage` refuses with `PqChatNotMember(sender)` when `leftIn(m.epochId, m.sender)` or
+<a id="gone-member-post"></a>**Change (owner 2027-01-01; owner: yes; UNAUDITED; the contract BUILT on branch
+`flat-session-gone` (`test/pqchat/PqChatMessages.t.sol`), the
+[client's part](../clients/pqchat-core.md#gone-member-post) SPECIFIED): in a flat session a member who left an epoch
+or was removed from it posts no message under it; the contract refuses at once.** Old
+([CTR-CHAT-0010](#CTR-CHAT-0010), owner 2026-11-04): until the next epoch the leaver "may still post in it". New:
+`postMessage` refuses with `PqChatNotMember(sender)` when `leftIn(m.epochId, m.sender)` or
 `removedIn(m.epochId, m.sender)` is set, after the member-list check and before the signature is verified, so a
 refused post costs no signature check.
 
@@ -624,8 +626,11 @@ refused post costs no signature check.
 - **What an exit writes, and the reads.** A leave sets `left[member]` of the epoch, a removal `removedOf[member]`
   and counts it in the epoch's `removed`: two mappings, so no single read answers both. The check reads `left`
   always and `removedOf` only when the epoch's `removed` is not 0, a word `postMessage` has loaded already. The
-  storage layout does not move. **Cost:** one cold read, 2,100 gas, on every message, a second where the epoch
-  has a removal; the owner was told about 4,000 a message [estimate]; the measured rows replace it.
+  storage layout does not move. **Cost, measured** (`PqChatGas.t.sol`, regular
+  gas): one cold read on every message, +2,381 (166,867 → 169,248); a second where the epoch has a removal, +4,572
+  in all (167,782 → 172,354); state gas unchanged. The owner was told about 4,000 a message. A message whose
+  signature is large sits on the calldata floor (EIP-7976), which covers the reads: an ML-DSA-65 sender's stays at
+  330,648 (`PqChatSigGas.t.sol`). `PqChat` grows by 86 B of code, 33,840 → 33,926.
 - **A member added again posts again.** The flags are an epoch's. A rekey that takes the member back makes a new
   epoch whose flags are clear, and the member posts under it; under the epoch it left it never posts again.
 - **No exception for an admin.** An admin that is a member and left or was removed is refused as any member; an
@@ -647,7 +652,8 @@ refused post costs no signature check.
   nonce and verifies no signature (a wrong signature gives `PqChatNotMember`, not the signature's error); a tree
   session's rows unchanged. Mutants: the `left` read dropped; the `removedOf` read dropped; the check made at
   home only; the check put after the nonce is used. Gas pins that move, old → new in the commit: the two
-  `postMessage` rows of `PqChatGas.t.sol` and the message row of `PqChatSigGas.t.sol`, and `PqChat`'s size row.
+  `postMessage` rows of `PqChatGas.t.sol`, with a new row for an epoch with a removal, and `PqChat`'s size and release
+  rows. The message rows of `PqChatSigGas.t.sol` do not move (the calldata floor).
 
 <a id="CTR-CHAT-0012"></a>**CTR-CHAT-0012** — **The device id is a 16-byte UUID (`bytes16`), v7 or v4 at the client's choice;
 nothing checks its version or variant bits** (owner 2026-11-10). It is a field of `PqChatMessage`, its type string and
@@ -917,7 +923,8 @@ less than the ±500 pin slack, their state gas not at all (the times sit in slot
 | `createSession`, 2 members, one wrap; then `addWraps` of the other | 307,555; 144,280 | 5,549,310; 2,865,690 |
 | `rekey`, 2 members, plain (first epoch-list entry; next) | 384,774; 384,303 | 8,131,950; 8,034,030 |
 | `remove` 1 of 3 members; then the rekey dropping it (2 left) | 185,096; 403,229 | 1,459,620; 8,034,030 |
-| `postMessage`, 2 members, 1,040 B ciphertext (new list; warm) | 167,129; 167,141 | 3,124,260; 2,928,420 |
+| `postMessage`, 2 members, 1,040 B ciphertext (new list; warm) | 169,248; 169,260 | 3,124,260; 2,928,420 |
+| `postMessage`, 3 members, 1,040 B ciphertext, a removal in the epoch (new list) | 172,354 | 3,124,260 |
 | `leave`, 2 members | 169,508 | 1,116,900 |
 | `storeMessage`, 2,400 B envelope (new hint; warm); 5,100 B | 177,048; 351,128 | 4,248,810 (4,150,890 warm); 8,312,490 |
 | `createSession`, 10 members, all wraps | 1,362,840 | 32,807,790 |
@@ -927,7 +934,8 @@ less than the ±500 pin slack, their state gas not at all (the times sit in slot
 | `postEntry` 1 KiB post; 256 B reply; `editEntry` 1 KiB | 179,444; 183,989; 145,268 | 3,075,300; 1,900,260; 2,487,780 |
 | `voteEntry` first; changed | 101,799; 102,765 | 195,840; 0 |
 
-The rows above are the pins of `PqChatGas.t.sol` as measured on 2026-11-28 (CTR-CHAT-0032's tree); the 10- and 20-member
+The rows above are the pins of `PqChatGas.t.sol` as measured on 2026-11-28 (CTR-CHAT-0032's tree), the `postMessage` rows on
+2027-01-01 with [the gone member's check](#gone-member-post) (old 167,129; 167,141); the 10- and 20-member
 writes sit on the EIP-7976 calldata floor, so the split moves only the rows above it.
 
 Since CTR-CHAT-0023 (2026-11-23) the rows above are measured on an `sstore2` instance, the default, with the 32-B stand-in
