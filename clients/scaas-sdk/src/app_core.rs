@@ -1953,12 +1953,13 @@ impl AppCore {
     }
 
     /// The payer's quotes of `entry` with each of `args`, on a contract of the scope's own class that is not named: what such a
-    /// call costs before the app has one to make (docs/clients/pqchat-core.md, message-cost). `entry` carries no record signature. Each
-    /// figure is the gas rows' ([`Self::quote_app_call`]'s, the calldata as it is sent), never an estimate: without a row
-    /// `GasUnquoted` (also on a chain whose fees follow the call itself, `L1Fee::Linea`), outside its measured range `GasCountUnknown`, above a cap `GasAboveTxCap` or `FeeAboveCap`, each in its own
-    /// place. One read of the chain's block and fees (and, on a rollup, of its L1 fee over public bytes) serves them all,
-    /// none where no call has a figure; no request names a contract, and nothing is signed. `Argument`: a payer that is no
-    /// native EVM key, a scope without a class, an entry or arguments that do not parse. Not a transaction.
+    /// call costs before the app has one to make (docs/clients/pqchat-core.md, message-cost). `entry` carries no record signature.
+    /// Each figure is the gas rows' ([`Self::quote_app_call`]'s, the calldata as it is sent), never an estimate: without a row
+    /// `GasUnquoted` (also on a chain whose fees follow the call itself, `L1Fee::Linea`), outside its measured range
+    /// `GasCountUnknown`, above a cap `GasAboveTxCap` or `FeeAboveCap`, each in its own place. One read of the chain's block and
+    /// fees (and, on a rollup, of its L1 fee over public bytes) serves them all, none where no call has a figure; no request names
+    /// a contract, and nothing is signed. `Argument`: a payer that is no native EVM key, a scope without a class, an entry or
+    /// arguments that do not parse. Not a transaction.
     pub async fn quote_app_class_calls(
         self: &Arc<Self>,
         chain: String,
