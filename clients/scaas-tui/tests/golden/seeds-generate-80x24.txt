@@ -1,12 +1,12 @@
 scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 ┌ Seeds ───────────────────────────────────────────────────────────────────────┐
 │A new seed                                                                    │
-│A label, then the vault passphrase twice. The words follow, once.             │
+│A label, then the vault passphrase twice. The words are shown once, right     │
+│after: leaving before you wrote them down means making a new seed.            │
 │                                                                              │
 │> label              daily 2                                                  │
 │  vault passphrase   (secret)                                                 │
 │  again              (secret)                                                 │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -26,7 +26,7 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
  2   1..11  Reset Reset BOLD
- 5   3..22  Cyan Reset BOLD
+ 6   3..22  Cyan Reset BOLD
 23   9..12  Cyan Reset NONE
 23  19..22  Cyan Reset NONE
 23  35..40  Cyan Reset NONE

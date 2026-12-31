@@ -13,6 +13,7 @@ use crate::vm::accounts::View;
 use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
+use crate::vm::target::Target;
 use crate::vm::vault::{Vault, VaultOp, AGAIN, AGAIN_DIFFERS, MEMBER, NEW_PASSPHRASE, UA_NOTE};
 use crate::vm::Public;
 use pqvault_core::{Field, Item, B32};
@@ -22,13 +23,6 @@ use std::time::Duration;
 
 /// A text field's capacity on a vault form (a note's body, a public key).
 const TEXT: usize = 4096;
-
-/// What a vault form acts on, read from the view before the form is borrowed.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Ctx {
-    vault: Option<B32>,
-    item: Option<B32>,
-}
 
 impl App {
     fn vault(&self) -> Option<&Vault> {
@@ -186,7 +180,8 @@ impl App {
                         };
                         let vault = r.vault;
                         if r.pass && !v.unlocked.contains(&vault) {
-                            out.extend(self.vault_form(VaultOp::Unlock));
+                            let t = Target::Vault { vault, item: None };
+                            out.extend(self.vault_form(VaultOp::Unlock, t));
                         } else {
                             // no passphrase, or unlocked already (its items read again)
                             out.push(Cmd::VaultOpen { vault, pass: None });
@@ -199,9 +194,14 @@ impl App {
         Some(out)
     }
 
-    /// The form of a vault operation, over the view's row (its payers: the seed's native EVM rows); an edit prefilled from
-    /// the item shown.
-    pub(super) fn vault_form(&mut self, op: VaultOp) -> Vec<Cmd> {
+    /// The form of a vault operation on `t` (its payers: the seed's native EVM rows); an edit prefilled from its item.
+    pub(super) fn vault_form(&mut self, op: VaultOp, t: Target) -> Vec<Cmd> {
+        if let Some(n) = t.gone(&self.accounts.view) {
+            if let Some(v) = self.vault_mut() {
+                v.note = Some(n);
+            }
+            return vec![];
+        }
         let Some(v) = self.vault() else {
             return vec![];
         };
@@ -217,7 +217,13 @@ impl App {
         let Some(mut f) = send::form(Kind::Op(Op::Vault(op)), row, &v.chain, &all) else {
             return vec![];
         };
-        let item = v.item();
+        let item = match &t {
+            Target::Vault {
+                vault,
+                item: Some((i, _)),
+            } => v.item_of(vault, i),
+            _ => None,
+        };
         f.fields = op
             .fields(item.and_then(|i| i.kind))
             .into_iter()
@@ -226,32 +232,15 @@ impl App {
         if let (VaultOp::Edit, Some(it)) = (op, item) {
             for x in &mut f.fields {
                 if let Some(src) = it.fields.iter().find(|s| s.key == x.name) {
-                    src.prefill(|c| {
-                        x.push(c);
-                    });
+                    src.prefill(x);
                 }
             }
         }
         if let Some((addr, _)) = f.op.as_ref().and_then(|c| c.payers.first()).cloned() {
             send::set(&mut f, "payer", &addr);
         }
-        self.dialog = Some(Dialog::Form(f));
+        self.dialog = Some(Dialog::Form(f.on(Op::Vault(op), t)));
         vec![]
-    }
-
-    /// What the form acts on: the vault (the unlocked one, else the selected row) and the item shown.
-    pub(super) fn vault_ctx(&self) -> Ctx {
-        let Some(v) = self.vault() else {
-            return Ctx::default();
-        };
-        Ctx {
-            vault: v
-                .open
-                .as_ref()
-                .map(|o| o.vault)
-                .or(v.row().map(|r| r.vault)),
-            item: v.item().map(|i| i.item),
-        }
     }
 
     /// A vault result (`Err`: not one; the message given back).
@@ -339,8 +328,7 @@ impl App {
                 };
                 match r {
                     Ok(shown) => {
-                        let (seed, path, form) =
-                            (rv.seed.clone(), rv.path.clone(), rv.form.clone());
+                        let (seed, path, form) = (rv.seed.clone(), rv.path.clone(), rv.form.take());
                         self.close_review();
                         Ok(self.open_review(&seed, shown, path, form))
                     }
@@ -367,10 +355,10 @@ fn text(f: &Form, name: &str) -> Result<String, &'static str> {
 }
 
 /// A form field as `pqvault-core`'s value: a secret one's bytes moved into the crate's `Field::Secret` (no `String`), an
-/// empty secret one `Plain(null)`, a plain one its text.
+/// empty secret one `Plain(null)`, a plain one its text as typed.
 fn field(x: &Input) -> Result<Field, &'static str> {
     if !x.secret {
-        return Ok(Field::Plain(json!(x.text_value().trim())));
+        return Ok(Field::Plain(json!(x.text_value())));
     }
     if x.is_empty() {
         return Ok(Field::Plain(Value::Null));
@@ -404,9 +392,12 @@ fn item_value(f: &Form, ty: &str, extra: &[(&str, &str)]) -> Result<Item, &'stat
 }
 
 /// The command of a vault form: the unlock, or the write with its payer.
-pub(super) fn vault_cmd(op: VaultOp, f: &mut Form, x: &Ctx) -> Result<Cmd, &'static str> {
+pub(super) fn vault_cmd(op: VaultOp, f: &mut Form) -> Result<Cmd, &'static str> {
     let seed = f.seed.clone().unwrap_or_default();
-    let vault = x.vault.ok_or(send::EMPTY)?;
+    let Target::Vault { vault, item } = &f.target else {
+        return Err(send::EMPTY);
+    };
+    let (vault, item) = (*vault, item.as_ref().map(|(i, _)| *i));
     if op == VaultOp::Unlock {
         let field = f.fields.first_mut().ok_or(send::EMPTY)?;
         let pass = if field.is_empty() {
@@ -418,7 +409,7 @@ pub(super) fn vault_cmd(op: VaultOp, f: &mut Form, x: &Ctx) -> Result<Cmd, &'sta
     }
     let ctx = f.op.as_deref().ok_or(send::EMPTY)?;
     let payer = send::payer(f, ctx)?.ok_or(send::PAYER_NOTE)?;
-    let item = || x.item.ok_or(send::EMPTY);
+    let item = || item.ok_or(send::EMPTY);
     let req = match op {
         VaultOp::View | VaultOp::Unlock => return Err(send::EMPTY),
         VaultOp::Accept => VaultReq::Accept {
@@ -440,7 +431,8 @@ pub(super) fn vault_cmd(op: VaultOp, f: &mut Form, x: &Ctx) -> Result<Cmd, &'sta
         VaultOp::Edit => {
             let mut changes = vec![];
             for x in &f.fields {
-                if x.name != "payer" {
+                // a kept one stays as it is stored
+                if x.name != "payer" && x.kept.is_none() {
                     changes.push((x.name.to_string(), field(x)?));
                 }
             }
@@ -483,6 +475,7 @@ pub(super) fn vault_cmd(op: VaultOp, f: &mut Form, x: &Ctx) -> Result<Cmd, &'sta
         }
     };
     Ok(Cmd::VaultWrite {
+        serial: 0,
         seed,
         req: Box::new(req),
         payer,

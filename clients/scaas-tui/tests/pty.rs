@@ -417,9 +417,17 @@ fn purge_only_when_unconfirmed() {
 
 /// A seed unlocked, on the list: the start of the hang-up and suspend tests.
 fn unlocked(report: &std::path::Path) -> Pty {
+    unlocked_under(report, "")
+}
+
+fn unlocked_under(report: &std::path::Path, fault: &str) -> Pty {
     let d = dirs();
     let r = report.to_str().unwrap().to_owned();
-    let mut p = start_seeds(&[("SCAAS_TUI_TEST_REPORT", r.as_str())], d, true);
+    let env = [
+        ("SCAAS_TUI_TEST_REPORT", r.as_str()),
+        ("SCAAS_TUI_TEST_FAULT", fault),
+    ];
+    let mut p = start_seeds(&env, d, true);
     to_gate(&mut p, "held");
     p.write(b"\x1b");
     p.wait_for("> unlocked");
@@ -442,14 +450,40 @@ fn hangup_locks() {
     restored(&mut p, "SIGHUP after an unlock");
 }
 
+/// A failed draw (the terminal gone, its `SIGHUP` not read yet) is the hang-up: the same way out, every seed locked first.
+#[test]
+fn draw_error_locks() {
+    let _h = heavy();
+    let r = tempfile::tempdir().unwrap();
+    let report = r.path().join("report");
+    let mut p = unlocked_under(&report, "draw");
+    p.write(b"!");
+    assert!(p.wait_exit().success(), "left by an error, not a quit");
+    assert_eq!(
+        std::fs::read_to_string(&report).unwrap(),
+        "unlocked=0\n",
+        "a failed draw did not lock all first"
+    );
+}
+
 #[test]
 fn suspend_locks() {
+    suspended(|p| p.signal(libc::SIGTSTP));
+}
+
+/// `Ctrl-Z`, which raw mode takes from the terminal, is the same suspend.
+#[test]
+fn ctrl_z_locks() {
+    suspended(|p| p.write(b"\x1a"));
+}
+
+fn suspended(by: impl Fn(&mut Pty)) {
     let _h = heavy();
     let r = tempfile::tempdir().unwrap();
     let report = r.path().join("report");
     let mut p = unlocked(&report);
     let at = p.bytes().len();
-    p.signal(libc::SIGTSTP);
+    by(&mut p);
     assert!(p.stopped(), "not stopped");
     assert_eq!(
         std::fs::read_to_string(&report).unwrap(),

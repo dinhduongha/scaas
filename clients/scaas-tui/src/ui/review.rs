@@ -15,7 +15,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
-use scaas_sdk::op::{KeyRef, ReviewField, Source, SubmitPath};
+use scaas_sdk::op::{GasFrom, KeyRef, ReviewField, Source, SubmitPath};
 use scaas_sdk::Limits;
 use std::ops::Range;
 
@@ -406,6 +406,21 @@ pub fn doc(
     (out, prompt)
 }
 
+/// The words of a quote's row that has no figure.
+const NO_TX: &str = "none: no transaction from you";
+const NO_GAS: &str = "no figure for this operation on this chain";
+
+/// Where a gas figure comes from (owner 2026-11-19: one not measured on this chain is told apart).
+fn gas_from(f: &GasFrom) -> String {
+    match f {
+        GasFrom::Chain => "measured on this chain".into(),
+        GasFrom::Module(m) => format!("the table {m}, not measured on this chain"),
+        GasFrom::Reference => "the reference table, not measured on this chain".into(),
+        GasFrom::App => "the application's figure".into(),
+        GasFrom::Estimate => "a node's estimate".into(),
+    }
+}
+
 /// The quote's rows: the path asked and, once quoted, the path, payer, gas, fees, the caps in force, gateways and fan-out.
 fn quote_rows(
     r: &Review,
@@ -435,10 +450,7 @@ fn quote_rows(
                 _ => "self-relay",
             };
             out.extend(row("path", &v(path), look, width));
-            let payer = q
-                .payer
-                .as_deref()
-                .unwrap_or("none: no transaction from you");
+            let payer = q.payer.as_deref().unwrap_or(NO_TX);
             out.extend(row("payer", &v(payer), look, width));
             if q.payer.is_some() {
                 let bal = match &r.payer_balance {
@@ -452,27 +464,36 @@ fn quote_rows(
                 out.extend(row("payer balance", &v(&bal), look, width));
                 out.extend(row("linked", &v(LINKED), look, width));
             }
-            out.extend(row("gas limit", &v(&q.gas_limit.to_string()), look, width));
-            out.extend(row(
-                "regular gas",
-                &v(&q.regular_gas.to_string()),
-                look,
-                width,
-            ));
+            // what the operation costs in gas on either path, to weigh the fee to the relayer against (CLI-SDK-0009)
+            let (gas, from) = match (&q.gas, &q.gas_from) {
+                (None, _) => (NO_GAS.to_string(), None),
+                (Some(g), from) => (g.to_string(), from.as_ref()),
+            };
+            out.extend(row("gas, with margin", &v(&gas), look, width));
+            if let Some(s) = from {
+                let from = if s.base == s.verify {
+                    gas_from(&s.base)
+                } else {
+                    format!("{}; its proof: {}", gas_from(&s.base), gas_from(&s.verify))
+                };
+                out.extend(row("gas from", &v(&from), look, width));
+            }
             let wei = |s: &str| v(&format!("{s} wei"));
-            out.extend(row(
-                "max fee per gas",
-                &wei(&q.max_fee_per_gas),
-                look,
-                width,
-            ));
-            out.extend(row(
-                "max priority fee",
-                &wei(&q.max_priority_fee_per_gas),
-                look,
-                width,
-            ));
-            out.extend(row("max cost", &wei(&q.max_cost), look, width));
+            // the transaction's own terms: a relayed operation has none (the SDK's zeros are no figures)
+            let tx = |t: Inert| if q.payer.is_some() { t } else { v(NO_TX) };
+            for (k, t) in [
+                ("gas limit", v(&q.gas_limit.to_string())),
+                ("regular gas", v(&q.regular_gas.to_string())),
+                ("max fee per gas", wei(&q.max_fee_per_gas)),
+                ("max priority fee", wei(&q.max_priority_fee_per_gas)),
+                ("max cost", wei(&q.max_cost)),
+            ] {
+                out.extend(row(k, &tx(t), look, width));
+            }
+            if q.payer.is_some() {
+                out.extend(row("tx nonce", &v(&q.tx_nonce.to_string()), look, width));
+                out.extend(row("tx type", &v(&q.tx_type.to_string()), look, width));
+            }
             // CLI-TUI-0012: the caps in force beside the quoted values
             out.extend(row(
                 "cap: fee per gas",

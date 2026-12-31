@@ -4,6 +4,7 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 |Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y.   |
 |account  0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7   |
 |chain    local                                                                |
+|topic    0x7000000000000000000000000000000000000000000000000000000000000001   |
 |> body           hello **md**                                                 |
 |  ref chain uid                                                               |
 |  ref instance                                                                |
@@ -12,7 +13,6 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 |  payer          0x00000000000000000000000000000000000000a1                   |
 |    * 0x00000000000000000000000000000000000000a1  not read: ChainUnknown: no  |
 |chain profile of that key in this build                                       |
-|                                                                              |
 |                                                                              |
 |                                                                              |
 |                                                                              |

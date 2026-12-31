@@ -2185,3 +2185,136 @@ async fn member_kinds_drawn_() {
 fn member_kinds_drawn() {
     run(member_kinds_drawn_())
 }
+
+fn edit_of(out: &[Cmd]) -> (B32, Vec<String>) {
+    let req = out.iter().find_map(|c| match c {
+        Cmd::VaultWrite { req, .. } => Some(req),
+        _ => None,
+    });
+    match req.map(|r| &**r) {
+        Some(scaas_tui::vault::VaultReq::Edit { item, changes, .. }) => {
+            (*item, changes.iter().map(|(n, _)| n.clone()).collect())
+        }
+        r => panic!("not an edit: {r:?} in {out:?}"),
+    }
+}
+
+/// B-2 of the review of 2026-12-31: a stored value the edit form cannot hold is named with its size and never edited; an edit
+/// of the title alone keeps it whole. The control: one as long as the field holds is there to edit.
+async fn a_long_value_is_never_cut_() {
+    let _h = HEAVY.lock().await;
+    let w = world().await;
+    let (fits, long) = ("a".repeat(4096), "b".repeat(4097));
+    let mut kept = login("long", PASSWORD);
+    kept["notes"] = json!(long);
+    let mut held = login("fits", PASSWORD);
+    held["notes"] = json!(fits);
+    let st = w.vault(&[], &[kept, held]).await;
+    let mut d = D::new(w).await;
+    d.open_view(vec![Row::of(&st)]).await;
+    d.unlock(PASS).await;
+    let n = d.view().open.as_ref().unwrap().items.len();
+    for _ in 0..n {
+        d.key(KeyCode::Enter).await;
+        let title = d.view().item().unwrap().title_text();
+        d.op_form(VaultOp::Edit).await;
+        let Some(Dialog::Form(f)) = &d.app.dialog else {
+            panic!()
+        };
+        let notes = f.fields.iter().find(|x| x.name == "notes").unwrap();
+        let (kept, size) = (notes.kept, notes.text_value().len());
+        let frame = d.frame(120, 60);
+        if title == "long" {
+            assert_eq!((kept, size), (Some(4097), 0));
+            assert!(frame.contains("kept as stored: 4097 bytes"), "{frame}");
+        } else {
+            assert_eq!((kept, size), (None, 4096));
+            assert!(!frame.contains("kept as stored"), "{frame}");
+        }
+        let out = d.submit(&[("title", "renamed")]).await;
+        let (_, changes) = edit_of(&out);
+        assert_eq!(
+            changes.contains(&"notes".to_string()),
+            title != "long",
+            "{title}: {changes:?}"
+        );
+        d.app.dialog = None;
+        d.key(KeyCode::Esc).await;
+        d.key(KeyCode::Down).await;
+    }
+}
+
+#[test]
+fn a_long_value_is_never_cut() {
+    run(a_long_value_is_never_cut_())
+}
+
+/// B-1: an edit is of the item its form was opened on, whatever is selected at Enter; an item gone is refused by name.
+async fn an_edit_is_of_the_item_its_form_named_() {
+    let _h = HEAVY.lock().await;
+    let w = world().await;
+    let st = w
+        .vault(&[], &[login("mail", PASSWORD), login("bank", PASSWORD)])
+        .await;
+    let mut d = D::new(w).await;
+    d.open_view(vec![Row::of(&st)]).await;
+    d.unlock(PASS).await;
+    d.key(KeyCode::Enter).await;
+    let (item, title) = {
+        let i = d.view().item().unwrap();
+        (i.item, i.title_text())
+    };
+    d.op_form(VaultOp::Edit).await;
+    assert!(d.frame(120, 60).contains(&title), "named on the form");
+    fn open(d: &mut D) -> &mut scaas_tui::vm::vault::Open {
+        match &mut d.app.accounts.view {
+            View::Vault(v) => v.open.as_mut().unwrap(),
+            _ => panic!(),
+        }
+    }
+    // the list read again in another order: the same indexes now show the other item
+    open(&mut d).items.reverse();
+    assert_ne!(d.view().item().unwrap().item, item);
+    let out = d.submit(&[("username", "bob")]).await;
+    assert_eq!(edit_of(&out).0, item);
+    d.app.dialog = None;
+    // gone
+    d.op_form(VaultOp::Edit).await;
+    open(&mut d).items.clear();
+    let out = d.submit(&[("username", "eve")]).await;
+    assert!(out.is_empty(), "{out:?}");
+    assert_eq!(d.note(), Some(scaas_tui::vm::target::ITEM_GONE));
+}
+
+#[test]
+fn an_edit_is_of_the_item_its_form_named() {
+    run(an_edit_is_of_the_item_its_form_named_())
+}
+
+/// A second review left with Esc gives its form back with what was typed: a form emptied by its copy would write empty fields.
+async fn a_second_review_gives_the_form_back_() {
+    let _h = HEAVY.lock().await;
+    let w = world().await;
+    let st = w.vault(&[], &[]).await;
+    w.seam.st.lock().unwrap().fresh = Some("200000");
+    let mut d = D::new(w).await;
+    d.open_view(vec![Row::of(&st)]).await;
+    d.unlock(PASS).await;
+    d.op_form(VaultOp::NewNote).await;
+    d.submit(&[("title", "n"), ("body", "typed text")]).await;
+    d.confirm().await;
+    assert!(d.app.review().is_some(), "a second review");
+    // keys before its first frame are drained
+    d.frame(120, 400);
+    d.key(KeyCode::Esc).await;
+    let Some(Dialog::Form(f)) = &d.app.dialog else {
+        panic!("no form: {:?}", d.app.dialog)
+    };
+    let body = f.fields.iter().find(|x| x.name == "body").unwrap();
+    assert_eq!(body.text_value(), "typed text");
+}
+
+#[test]
+fn a_second_review_gives_the_form_back() {
+    run(a_second_review_gives_the_form_back_())
+}

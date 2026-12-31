@@ -319,17 +319,18 @@ fn gateway_quote() -> SubmitQuote {
     SubmitQuote {
         path: SubmitPath::Gateway,
         payer: None,
-        gas_limit: 100_000,
-        regular_gas: 90_000,
-        gas: None,
+        // as the SDK's quote has it: no transaction of ours, so no limit and no fee, the gas of the call alone
+        gas_limit: 0,
+        regular_gas: 0,
+        gas: Some(100_000),
         gas_from: None,
-        max_fee_per_gas: "1".into(),
-        max_priority_fee_per_gas: "1".into(),
-        max_cost: "100000".into(),
+        max_fee_per_gas: "0".into(),
+        max_priority_fee_per_gas: "0".into(),
+        max_cost: "0".into(),
         fee_to_relayer: "0".into(),
         gateways: vec![0],
         tx_nonce: 0,
-        tx_type: 2,
+        tx_type: 0,
     }
 }
 
@@ -643,7 +644,9 @@ fn decrypted_forgotten_at_lock() {
             .decrypted
             .push(scaas_tui::vm::Decrypted {
                 account: UA2.into(),
+                chain: CHAIN.into(),
                 family: family.name(),
+                part: scaas_tui::ui::text::inert_value("spendable"),
                 token: scaas_tui::ui::text::inert_name(TOKEN),
                 amount: scaas_tui::ui::text::inert_value("271828"),
                 block: 1,
@@ -717,5 +720,82 @@ fn confidential_goldens() {
             &golden::frame(&t.draw()),
         )
         .unwrap();
+    }
+}
+
+/// C-3 of the review of 2026-12-31: a balance is drawn on the chain and for the part of the token it was read of (a PQZ key
+/// version, Zether's spendable or received side), as smallest units; one part's read never takes another's place.
+#[test]
+fn a_balance_names_its_chain_and_part() {
+    for family in Family::ALL.iter().copied() {
+        let mut t = T::new();
+        t.view(family, "a1");
+        let (field, a, b, said_b) = match family.name() {
+            "Zether" => ("pending", "no", "yes", "received, not rolled over"),
+            _ => ("key version", "1", "2", "key version 2"),
+        };
+        for (part, amount) in [(a, "1111"), (b, "2222")] {
+            t.press(KeyCode::Enter);
+            t.submit(&[("token", TOKEN), (field, part)]);
+            t.app.msg(Msg::Decrypted {
+                seed: "s1".into(),
+                r: Ok((amount.into(), 77)),
+            });
+        }
+        let doc = |t: &mut T| {
+            let mut all = t.text();
+            for _ in 0..6 {
+                t.press(KeyCode::PageDown);
+                all += &*t.text();
+            }
+            all
+        };
+        let s = doc(&mut t);
+        assert!(
+            s.contains("1111 smallest units") && s.contains("2222 smallest units"),
+            "{s}"
+        );
+        assert!(s.contains(said_b), "{s}");
+        t.app.accounts.chain = Some("another-chain".into());
+        let s = doc(&mut t);
+        assert!(!s.contains("1111") && s.contains("no balance read"), "{s}");
+    }
+}
+
+/// C-4: the view scrolls: each balance read is reached by the page and line keys, whatever the frame's height.
+#[test]
+fn every_balance_is_reached() {
+    for family in Family::ALL.iter().copied() {
+        let mut t = T::new();
+        t.view(family, "a1");
+        for i in 0..12u8 {
+            t.press(KeyCode::Enter);
+            let token = format!("0x{:040x}", i + 1);
+            let part = match family.name() {
+                "Zether" => ("pending", "no"),
+                _ => ("key version", "1"),
+            };
+            t.submit(&[("token", &token), part]);
+            t.app.msg(Msg::Decrypted {
+                seed: "s1".into(),
+                r: Ok((format!("90{i:02}"), 77)),
+            });
+        }
+        let first = t.text();
+        assert!(!first.contains("9011 smallest"), "fits: {first}");
+        t.press(KeyCode::Down);
+        let moved = t.text();
+        assert_ne!(moved, first, "one line");
+        let mut all = format!("{first}{moved}");
+        for _ in 0..12 {
+            t.press(KeyCode::PageDown);
+            all += &*t.text();
+        }
+        for i in 0..12 {
+            assert!(
+                all.contains(&format!("90{i:02} smallest")),
+                "{i} never drawn"
+            );
+        }
     }
 }

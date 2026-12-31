@@ -1,6 +1,7 @@
 scaas-tui  Seeds  Accounts  Activity  Endpoints [Settings]
 ┌ Settings ────────────────────────────────────────────────────────────────────┐
 │Read from tui.toml in the configuration directory at start; edit it there.    │
+│A protected user profile's own settings, sealed in it, are applied over it.   │
 │                                                                              │
 │idle lock         every seed locked after 120 s without a key                 │
 │colour            on (off under NO_COLOR or colour = false)                   │
@@ -14,7 +15,6 @@ scaas-tui  Seeds  Accounts  Activity  Endpoints [Settings]
 │  max_gas         1000000  (lowered from the chain's block gas limit)         │
 │  max_regular_gas the chain profile's cap of a transaction, where it names one│
 │  max_cost        1000000000000000000  (the build's)                          │
-│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │

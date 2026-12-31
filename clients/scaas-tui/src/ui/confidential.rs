@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! A confidential family's view of an account row (plan T8, spec §5.6): the family by name (Zether and PQZ apart), the row,
-//! the note that amounts are the holder's only, then each decrypted balance held for the row (token, amount, block) as read.
+//! the note that amounts are the holder's only, then each decrypted balance held for the row on the chosen chain (token,
+//! which of its balances, amount, block) as read.
 //! Every string is `Inert`. UNAUDITED.
 
-use super::layout::wrapped;
+use super::layout::{scroll, wrapped};
 use super::Look;
 use crate::vm::accounts::Row;
 use crate::vm::confidential::{Family, NOTE};
@@ -19,10 +20,11 @@ pub fn draw(
     f: &mut Frame,
     area: Rect,
     family: Family,
-    row: Option<&Row>,
+    (row, chain): (Option<&Row>, &str),
     held: &[Decrypted],
+    top: usize,
     look: Look,
-) -> Range<usize> {
+) -> (Range<usize>, usize) {
     let w = usize::from(area.width).saturating_sub(2);
     let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
     let mut doc = vec![
@@ -49,7 +51,9 @@ pub fn draw(
             doc.push(Line::from(""));
             let mine: Vec<&Decrypted> = held
                 .iter()
-                .filter(|d| d.family == family.name() && d.account == r.info.id_text)
+                .filter(|d| {
+                    d.family == family.name() && d.account == r.info.id_text && d.chain == chain
+                })
                 .collect();
             if mine.is_empty() {
                 doc.push(Line::from("  no balance read: Enter reads one"));
@@ -61,17 +65,24 @@ pub fn draw(
                     d.token.text(look.ascii),
                     w.saturating_sub(9),
                 ));
+                doc.push(Line::from(format!("  of     {}", d.part.text(look.ascii))));
                 doc.extend(wrapped(
                     vec![Span::raw("  amount ")],
                     9,
-                    d.amount.text(look.ascii),
+                    &format!("{} smallest units", d.amount.text(look.ascii)),
                     w.saturating_sub(9),
                 ));
                 doc.push(Line::from(format!("  at final block {}", d.block)));
             }
         }
     }
-    let n = doc.len().min(usize::from(area.height));
-    f.render_widget(Paragraph::new(doc), area);
-    0..n
+    let len = doc.len();
+    let shown = scroll(len, usize::from(area.height), top, 0..0);
+    let view: Vec<Line> = doc
+        .into_iter()
+        .skip(shown.start)
+        .take(shown.len())
+        .collect();
+    f.render_widget(Paragraph::new(view), area);
+    (shown, len)
 }

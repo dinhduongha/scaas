@@ -111,8 +111,14 @@ fn cancel_shown(id: &str, batch: &str, lane: &str) -> Shown {
 
 fn quote() -> SubmitQuote {
     SubmitQuote {
-        path: SubmitPath::Gateway,
-        payer: None,
+        path: SubmitPath::SelfRelay {
+            payer: KeyRef::Native {
+                seed: "s1".into(),
+                network: "evm".into(),
+                index: 0,
+            },
+        },
+        payer: Some(PAYER.into()),
         gas_limit: 123_457,
         regular_gas: 100_000,
         gas: Some(110_000),
@@ -726,7 +732,7 @@ fn nothing_without_a_key() {
 fn resend_shows_stored_fields() {
     let mut t = one_in_flight();
     let c = t.press(KeyCode::Char('R'));
-    let Some(Cmd::WalletPrepareTransfer { seed, req }) = c.first() else {
+    let Some(Cmd::WalletPrepareTransfer { seed, req, .. }) = c.first() else {
         panic!("{c:?}")
     };
     assert_eq!(seed, "s1");
@@ -1201,4 +1207,127 @@ async fn activity_reread_on_focus() {
     let c = d.app.event(&E::StateChanged { rev: 9 });
     d.go(c).await;
     assert_eq!(d.ops(), [one, two]);
+}
+
+/// C-1 of the review of 2026-12-31: an operation whose lane is not known on this device blocks every other operation of that
+/// account and chain, and never a lane's cancel, which moves no token and is the way out; the cancel's review names the lane,
+/// the nonce it spends, what falls with it and the operation known in flight there.
+#[test]
+fn an_unknown_lane_blocks_all_but_a_cancel() {
+    let unknown = |t: &mut T| {
+        t.app.msg(Msg::History {
+            account: UA.into(),
+            chain: CHAIN.into(),
+            r: Ok(vec![item("0xold", "mtxPay", "sent")]),
+        });
+    };
+    let mut t = T::new();
+    unknown(&mut t);
+    t.form('s', &transfer("9"));
+    assert_eq!(
+        t.prepared(shown("0xp", "mtxExecuteTransfer", "9", None, "1")),
+        None,
+        "blocked: its lane may be the unknown one"
+    );
+    assert!(
+        matches!(&t.app.dialog, Some(Dialog::Blocked { ops, .. }) if ops == &["0xold".to_string()])
+    );
+    // a cancel beside it, and beside a known operation on lane 7
+    let mut t = one_in_flight();
+    unknown(&mut t);
+    t.app.activity.selected = Some("0xop1".into());
+    t.press(KeyCode::Char('C'));
+    t.press(KeyCode::Tab);
+    t.press(KeyCode::Tab);
+    t.fill(&["8", "4102444800", "0", "0", "", "", "gateway", ""]);
+    t.press(KeyCode::Enter);
+    t.prepared(cancel_shown("0xc", "8", "7"))
+        .expect("the cancel passes");
+    let f = t.app.review().unwrap().prepared.fields.clone();
+    let v = |n: &str| f.iter().find(|x| x.name == n).map(|x| x.display.clone());
+    let cancels = v("cancels").unwrap();
+    assert!(
+        cancels.contains("lane 7, nonce 3")
+            && cancels.contains("every operation signed on this lane"),
+        "{cancels}"
+    );
+    assert!(v("in flight there").unwrap().contains("0xop1"), "{f:?}");
+    // a lane with nothing known on it: its nonce is not made up
+    let mut t = one_in_flight();
+    t.press(KeyCode::Char('C'));
+    t.press(KeyCode::Tab);
+    t.press(KeyCode::Tab);
+    t.fill(&["8", "4102444800", "0", "0", "", "", "gateway", ""]);
+    t.press(KeyCode::Enter);
+    t.prepared(cancel_shown("0xc", "8", "5")).unwrap();
+    let f = t.app.review().unwrap().prepared.fields.clone();
+    let c = f.iter().find(|x| x.name == "cancels").unwrap();
+    assert!(c.display.contains("not known on this device"), "{c:?}");
+    assert!(!f.iter().any(|x| x.name == "in flight there"));
+}
+
+/// C-2: the lane of an operation whose message nests it (`payment.batch`: a tax or payee-fee pay) is its lane: a second
+/// operation there is blocked, one on another lane is not; an order's own cancel is of its maker.
+#[test]
+fn a_nested_lane_is_the_operations_lane() {
+    let nested = |id: &str, batch: &str| {
+        let mut s = shown(id, "mtxPayWithTax", batch, None, "1");
+        for x in &mut s.fields {
+            if x.name != "contract" {
+                x.name = format!("payment.{}", x.name);
+            }
+        }
+        s
+    };
+    let mut t = T::new();
+    t.form('s', &transfer("7"));
+    t.prepared(nested("0xp1", "7")).unwrap();
+    t.submit("0xop1");
+    t.back_to_accounts();
+    t.form('s', &transfer("7"));
+    assert_eq!(
+        t.prepared(shown("0xp2", "mtxExecuteTransfer", "7", None, "1")),
+        None
+    );
+    t.press(KeyCode::Char('w'));
+    t.press(KeyCode::Enter);
+    t.prepared(nested("0xp3", "9")).expect("another lane");
+    let mut o = shown("0xo", "cancelOrder", "4", None, "1");
+    for x in &mut o.fields {
+        x.name = format!("order.{}", x.name);
+    }
+    let (from, batch, _) = scaas_tui::vm::activity::lane_of(&o);
+    assert_eq!((from.as_str(), batch.as_deref()), (UA, Some("order 4")));
+}
+
+/// A-6: the answer of a request whose form was left is dropped, even where another form of the seed now waits; the answer of
+/// the request that waits opens its review.
+#[test]
+fn a_late_answer_opens_no_review() {
+    let serial = |c: Vec<Cmd>| match c.first() {
+        Some(Cmd::WalletPrepareTransfer { serial, .. }) => *serial,
+        c => panic!("{c:?}"),
+    };
+    let answer = |n: u64, id: &str| {
+        Msg::Asked(
+            n,
+            Box::new(Msg::Prepared {
+                seed: "s1".into(),
+                r: Ok(shown(id, "mtxExecuteTransfer", "7", None, "1")),
+            }),
+        )
+    };
+    let mut t = T::new();
+    let first = serial(t.form('s', &transfer("7")));
+    t.app.event(&E::SeedLocked { seed: "s1".into() });
+    t.app.msg(Msg::Seeds(Ok(vec![seed("s1")])));
+    t.app.dialog = None;
+    t.app.screen = Screen::Accounts;
+    t.draw();
+    let second = serial(t.form('s', &transfer("8")));
+    assert_ne!(first, second);
+    assert_eq!(t.app.msg(answer(first, "0xlate")), vec![]);
+    assert!(t.app.review().is_none(), "the late answer's review");
+    let c = t.app.msg(answer(second, "0xmine"));
+    assert_eq!(quoted(&c).unwrap().0, "0xmine");
 }

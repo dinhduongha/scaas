@@ -281,7 +281,7 @@ fn trade(dex: &str, min_fill: &str) -> Vec<(&'static str, String)> {
 fn prepares(c: &[Cmd]) -> Vec<(String, Req)> {
     c.iter()
         .filter_map(|c| match c {
-            Cmd::Prepare { seed, req } => Some((seed.clone(), (**req).clone())),
+            Cmd::Prepare { seed, req, .. } => Some((seed.clone(), (**req).clone())),
             _ => None,
         })
         .collect()
@@ -345,11 +345,12 @@ impl S {
     }
 
     /// The App's prepare run here, signed by the rows' imported key (the App's UA row is not in this vault).
-    async fn prepare(&mut self, seed: String, mut req: Req) -> Msg {
+    async fn prepare(&mut self, serial: u64, seed: String, mut req: Req) -> Msg {
         if let Req::Trade(t) = &mut req {
             t.signer = self.signer.clone();
         }
         self.run(Cmd::Prepare {
+            serial,
             seed,
             req: Box::new(req),
         })
@@ -507,7 +508,7 @@ async fn trade_through(t: &mut T, s: &mut S, dex: &str, min_fill: &str) -> Vec<C
     let mut p = prepares(&out);
     assert_eq!(p.len(), 1, "{out:?}");
     let (seed, req) = p.remove(0);
-    let m = s.prepare(seed, req).await;
+    let m = s.prepare(t.app.asked, seed, req).await;
     t.app.msg(m)
 }
 
@@ -622,6 +623,7 @@ fn pair_marked_in_view() {
         chain: CHAIN.into(),
         read: Read::Markets,
         market: None,
+        maker: None,
         r: Ok(markets),
     });
     // the first market's reads asked
@@ -758,6 +760,7 @@ fn cancel_is_reviewed() {
         chain: CHAIN.into(),
         read: Read::Orders,
         market: None,
+        maker: Some(UA.into()),
         r: Ok(order.to_string()),
     });
     // the order row selected (no market listed)
@@ -839,6 +842,7 @@ async fn dex_goldens() {
         chain: CHAIN.into(),
         read,
         market,
+        maker: None,
         r: Ok(v.to_string()),
     };
     t.app.msg(answer(
@@ -868,4 +872,74 @@ async fn dex_goldens() {
     (t.w, t.h) = (80, 24);
     trade_through(&mut t, &mut s, DEX, "250").await;
     golden::check("dex-order-review-80x24", &golden::frame(&t.draw())).unwrap();
+}
+
+/// C-7 and C-8 of the review of 2026-12-31: another account's late orders are never listed as this one's; an answer that is not
+/// JSON is a failed read, never an empty list. The control: this account's own orders are listed.
+#[test]
+fn only_this_makers_orders_and_only_json() {
+    let mut t = T::new();
+    t.view();
+    let answer = |maker: &str, r: &str| Msg::DexRead {
+        chain: CHAIN.into(),
+        read: Read::Orders,
+        market: None,
+        maker: Some(maker.into()),
+        r: Ok(r.into()),
+    };
+    let orders = |t: &T| match &t.app.accounts.view {
+        View::Dex(d) => (d.open.len(), d.orders.clone()),
+        v => panic!("{v:?}"),
+    };
+    let one = json!({"orders": [{"orderHash": "0xab", "sellToken": TOKEN}]}).to_string();
+    t.app.msg(answer("0x00", &one));
+    assert_eq!(orders(&t), (0, None), "another account's");
+    t.app.msg(answer(UA, "<html>"));
+    assert!(matches!(orders(&t), (0, Some(Err(_)))), "{:?}", orders(&t));
+    t.app.msg(answer(UA, &one));
+    assert_eq!(orders(&t).0, 1);
+}
+
+/// B-1: a cancel's form takes the terms of the order its list was opened on, whatever the orders read again put there; gone,
+/// it is refused by name.
+#[test]
+fn a_cancel_is_of_the_order_its_list_named() {
+    let order = |nonce: &str| {
+        json!({"orderHash": "0xab", "order": {"from": UA, "sellToken": TOKEN, "dex": DEX, "batch": "7",
+            "nonce": nonce}})
+    };
+    let answer = |v: Vec<Value>| Msg::DexRead {
+        chain: CHAIN.into(),
+        read: Read::Orders,
+        market: None,
+        maker: Some(UA.into()),
+        r: Ok(json!({ "orders": v }).to_string()),
+    };
+    for still_there in [true, false] {
+        let mut t = T::new();
+        t.view();
+        t.app.msg(answer(vec![order("5")]));
+        t.press(KeyCode::Char('o'));
+        let Some(Dialog::Ops { ops, .. }) = &t.app.dialog else {
+            panic!("no list")
+        };
+        let at = ops.iter().position(|o| *o == Op::DexCancel).unwrap();
+        // a newer order is listed first now
+        t.app.msg(answer(match still_there {
+            true => vec![order("6"), order("5")],
+            false => vec![order("6")],
+        }));
+        for _ in 0..at {
+            t.press(KeyCode::Down);
+        }
+        t.press(KeyCode::Enter);
+        match (&t.app.dialog, still_there) {
+            (Some(Dialog::Form(f)), true) => {
+                let n = f.fields.iter().find(|x| x.name == "nonce").unwrap();
+                assert_eq!(n.text_value(), "5");
+            }
+            (None, false) => {}
+            (d, _) => panic!("{still_there}: {d:?}"),
+        }
+    }
 }

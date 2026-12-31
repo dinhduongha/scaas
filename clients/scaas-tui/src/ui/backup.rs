@@ -216,7 +216,18 @@ fn field_line(x: &Field, focused: bool, op: bool, look: Look) -> Line<'static> {
     if let Some(n) = x.number {
         name.push_str(&format!(" {n:>2}"));
     }
-    let value = if x.secret {
+    let value = if let Some(n) = x.kept {
+        match n {
+            0 => "(kept as stored: not editable here)".to_string(),
+            n if n > x.capacity() => {
+                format!(
+                    "(kept as stored: {n} bytes, over the {} edited here)",
+                    x.capacity()
+                )
+            }
+            n => format!("(kept as stored: {n} bytes, not text)"),
+        }
+    } else if x.secret {
         PLACEHOLDER.to_string()
     } else if op {
         crate::ui::text::inert_value(x.text_value())
@@ -264,7 +275,10 @@ fn busy(kind: Kind) -> &'static str {
 
 fn intro(kind: Kind) -> &'static [&'static str] {
     match kind {
-        Kind::Generate => &["A label, then the vault passphrase twice. The words follow, once."],
+        Kind::Generate => &[
+            "A label, then the vault passphrase twice. The words are shown once, right",
+            "after: leaving before you wrote them down means making a new seed.",
+        ],
         Kind::Import => &["One field per word, 12 to 24 words; a paste into word 1 fills them."],
         Kind::Unlock => &["The seed's vault passphrase."],
         Kind::Hidden => &[
@@ -284,7 +298,10 @@ fn intro(kind: Kind) -> &'static [&'static str] {
             "stays signed in until you sign it out from another Matrix client.",
         ],
         Kind::Remove => &["Type the seed's label to remove it from this data directory."],
-        Kind::Gate => &["Type reveal and press Enter to see the new seed's words, once."],
+        Kind::Gate => &[
+            "Type reveal and press Enter to see the new seed's words, once. Leaving now",
+            "loses them: nothing shows them later.",
+        ],
         Kind::Check => &["The words at these positions, from what you wrote down."],
         Kind::Transfer | Kind::Pay => {
             &["Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y."]

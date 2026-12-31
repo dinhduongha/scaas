@@ -61,6 +61,9 @@ impl Read {
     }
 }
 
+/// An answer the view cannot read: a failed read, never an empty one.
+const NOT_JSON: &str = "the venue's answer is not JSON";
+
 /// A market's pair as the markets answer named it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pair {
@@ -156,6 +159,14 @@ impl Dex {
         self.open.get(self.sel.checked_sub(self.pairs.len())?)
     }
 
+    /// The selected row by its key: a market's id, an order's DEX, token, lane and nonce (all of it where one is missing).
+    pub fn key(&self) -> Option<String> {
+        if let Some(p) = self.pair() {
+            return Some(format!("market {}", p.id));
+        }
+        self.order().map(order_key)
+    }
+
     pub fn step(&mut self, by: isize) {
         self.follow = true;
         let last = self.rows().saturating_sub(1);
@@ -167,7 +178,8 @@ impl Dex {
         if matches!(read, Read::Ticker | Read::Depth | Read::Trades) && market != self.market {
             return;
         }
-        let parsed = r.map(|t| serde_json::from_str::<Value>(&t).unwrap_or(Value::Null));
+        let was = self.key();
+        let parsed = r.and_then(|t| serde_json::from_str::<Value>(&t).map_err(|_| NOT_JSON));
         if read == Read::Markets {
             if let Ok(v) = &parsed {
                 self.dex = v.get("dex").and_then(Value::as_str).map(str::to_string);
@@ -183,7 +195,13 @@ impl Dex {
                 .cloned()
                 .unwrap_or_default();
         }
-        self.sel = self.sel.min(self.rows().saturating_sub(1));
+        // the selection stays on the same market or order
+        let keys = self.pairs.iter().map(|p| format!("market {}", p.id));
+        self.sel = keys
+            .chain(self.open.iter().map(order_key))
+            .position(|k| Some(k) == was)
+            .unwrap_or(self.sel)
+            .min(self.rows().saturating_sub(1));
         let lines = Some(parsed.map(|v| lines(&v)));
         match read {
             Read::Markets => self.markets = lines,
@@ -216,6 +234,17 @@ impl Dex {
             }
         }
     }
+}
+
+fn order_key(o: &Value) -> String {
+    ["dex", "sellToken", "batch", "nonce"]
+        .iter()
+        .map(|k| find(o, k))
+        .collect::<Option<Vec<_>>>()
+        .map_or_else(
+            || format!("order {o}"),
+            |k| format!("order {}", k.join(" ")),
+        )
 }
 
 /// The pairs of a markets answer (`{dex, markets: [{id, base, quote, ...}]}`); a market without them is drawn, not listed.

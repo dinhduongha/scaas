@@ -704,7 +704,9 @@ async fn lock_forgets_view_models() {
             Held {
                 decrypted: vec![scaas_tui::vm::Decrypted {
                     account: "acct".into(),
+                    chain: "a-chain".into(),
                     family: "Zether",
+                    part: inert_label("spendable"),
                     token: inert_label("tok"),
                     amount: inert_label("12.5"),
                     block: 1,
@@ -917,4 +919,107 @@ fn dialog_goldens() {
     a.dialog = Some(Dialog::Purge { seed: "s2".into() });
     check("purge", &mut a, 80, 24);
     assert!(errs.is_empty(), "{}", errs.join("\n\n"));
+}
+
+/// A-1 of the review of 2026-12-31: a seed's entropy held for its backup is gone at its lock: the words can be shown after
+/// that by nothing. The control: before the lock the backup is still there to check.
+#[tokio::test(flavor = "multi_thread")]
+async fn entropy_gone_at_lock() {
+    for all in [false, true] {
+        let mut d = drive().await;
+        let id = d.generate("held").await;
+        let words = d.reveal().await;
+        assert_eq!(words.len(), 24);
+        let lock = if all {
+            Cmd::VaultLockAll
+        } else {
+            Cmd::VaultLock { seed: id.clone() }
+        };
+        for (locked, c) in [(false, None), (true, Some(lock))] {
+            if let Some(c) = c {
+                d.r.run(c);
+                d.rx.recv().await.unwrap();
+            }
+            d.r.run(Cmd::BackupChallenge { seed: id.clone() });
+            let r = loop {
+                if let Msg::Challenge(_, r) = d.rx.recv().await.unwrap() {
+                    break r;
+                }
+            };
+            assert_eq!(r.is_err(), locked, "after the lock of all: {all}");
+        }
+    }
+}
+
+/// A-8: after the App took what it needed, no key of the batch is left in it.
+#[test]
+fn typed_keys_wiped() {
+    let mut batch = chars("secret");
+    wipe(&mut batch);
+    assert!(
+        !batch.iter().any(|e| matches!(e, Event::Key(_))),
+        "{batch:?}"
+    );
+}
+
+/// A-1: a seed opened by an answer that comes after a lock is locked again at once.
+#[test]
+fn opened_after_a_lock_is_locked_again() {
+    let mut a = fixed();
+    a.dialog = Some(Dialog::Form(Form::unlock("s2")));
+    a.input(&chars("pass"), Instant::now());
+    let c = a.input(&[key(KeyCode::Enter)], Instant::now());
+    assert!(matches!(&c[..], [Cmd::VaultUnlock { .. }]), "{c:?}");
+    a.suspend();
+    let c = a.msg(Msg::Unlocked("s2".into(), Ok(())));
+    assert!(c.contains(&Cmd::VaultLock { seed: "s2".into() }), "{c:?}");
+    // the control: its form still waits
+    let mut a = fixed();
+    a.dialog = Some(Dialog::Form(Form::unlock("s2")));
+    a.input(&chars("pass"), Instant::now());
+    a.input(&[key(KeyCode::Enter)], Instant::now());
+    let c = a.msg(Msg::Unlocked("s2".into(), Ok(())));
+    assert!(!c.contains(&Cmd::VaultLock { seed: "s2".into() }), "{c:?}");
+}
+
+/// A-2: that the words are shown once, and that leaving means a new seed, is said before Generate, at the gate, and after a
+/// gate left without them.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_words_are_said_to_be_shown_once() {
+    let mut d = drive().await;
+    d.key(KeyCode::Char('n')).await;
+    let squeezed = |a: &mut App| text(a).split_whitespace().collect::<Vec<_>>().join(" ");
+    let before = squeezed(&mut d.app);
+    assert!(before.contains("shown once"), "{before}");
+    d.key(KeyCode::Esc).await;
+    d.generate("left").await;
+    let gate = squeezed(&mut d.app);
+    assert!(gate.contains("once"), "{gate}");
+    d.key(KeyCode::Esc).await;
+    let after = squeezed(&mut d.app);
+    assert!(after.contains("new seed"), "{after}");
+}
+
+/// A-3: a pasted secret's one trailing newline is not part of it; a paste with a control character inside it is refused by a
+/// note and adds nothing. The control: the characters themselves are taken whole.
+#[test]
+fn a_pasted_newline_is_not_in_the_passphrase() {
+    for (pasted, taken) in [
+        ("river otter", Some("river otter")),
+        ("river otter\n", Some("river otter")),
+        ("river otter\r\n", Some("river otter")),
+        ("river\notter", None),
+        ("river\totter", None),
+    ] {
+        let mut a = fixed();
+        a.dialog = Some(Dialog::Form(Form::unlock("s2")));
+        a.input(&[Event::Paste(pasted.into())], Instant::now());
+        let c = a.input(&[key(KeyCode::Enter)], Instant::now());
+        match (&c[..], taken) {
+            ([Cmd::VaultUnlock { passphrase, .. }], Some(t)) => assert_eq!(read(passphrase), t),
+            // nothing of it in the field: what Enter sends is empty
+            ([Cmd::VaultUnlock { passphrase, .. }], None) => assert_eq!(read(passphrase), ""),
+            c => panic!("{pasted:?}: {c:?}"),
+        }
+    }
 }

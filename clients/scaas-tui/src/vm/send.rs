@@ -268,8 +268,9 @@ pub(crate) const PAYER: &str = "payer";
 
 /// The form's notes.
 pub const EMPTY: &str =
-    "every field is needed but the pay number, note, relayer, fee recipient and payer";
-pub const NUMBER: &str = "valid until (unix seconds) and fee mode are whole numbers";
+    "a needed field is empty or not of its kind (never needed: pay number, note; elsewhere the form says)";
+pub const NUMBER: &str =
+    "a number field is not a whole number (valid until is in unix seconds; fee mode a digit)";
 pub const YES_NO: &str = "save: yes or no";
 pub const PATH_WORDS: &str = "path: empty or auto (the default), gateway, or self-relay";
 pub const PAYER_NOTE: &str = "payer: the address of a native EVM account of this seed";
@@ -457,11 +458,13 @@ pub fn touched(f: &mut Form) {
 
 /// A form's field `name` set to `value` (a cancel's contract and lane, from the operation's row).
 pub fn set(f: &mut Form, name: &str, value: &str) {
+    fill(f, name, value.as_bytes());
+}
+
+/// A form's field `name` given a stored value, whole or not at all ([`crate::input::secret::Field::fill`]).
+pub fn fill(f: &mut Form, name: &str, value: &[u8]) {
     if let Some(x) = f.fields.iter_mut().find(|x| x.name == name) {
-        x.clear();
-        value.chars().for_each(|c| {
-            x.push(c);
-        });
+        x.fill(value);
     }
 }
 

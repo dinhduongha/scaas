@@ -46,6 +46,7 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Settings, look: Look) -> Range<usize>
         .map_or("none (the first EVM chain profile)", |p| p.text(look.ascii));
     let mut lines = vec![
         Line::from("Read from tui.toml in the configuration directory at start; edit it there."),
+        Line::from("A protected user profile's own settings, sealed in it, are applied over it."),
         Line::from(""),
         Line::from(format!(
             "idle lock         every seed locked after {} s without a key",
