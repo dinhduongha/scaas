@@ -314,7 +314,7 @@ fn fields_are_the_nodes(job: &RegistryJob) {
     theirs.sort();
     ours.sort();
     assert_eq!(ours, theirs, "{}", job.entry);
-    assert!(crate::account::register::registry_call(&job.entry, &args).is_ok());
+    assert!(scaas_ua::wallet::entries::registry_call(&job.entry, &args).is_ok());
 }
 
 /// No path of this wallet carries either write: each is refused before anything is read, proved or signed.
@@ -412,8 +412,13 @@ async fn a_scoped_key_is_of_the_scope_its_token_reads() {
     }
     let v = review(exposed(accept(&t, TOKEN))).await.unwrap();
     assert_eq!(of(&v, "args.openKem.scheme").as_deref(), Some("0"));
-    let said = crate::confidential::pqz_key::shown(&accept(&t, TOKEN).unwrap());
-    assert!(v.fields.contains(&said), "the acceptance is shown");
+    let want = format!(
+        "{} Token {TOKEN} on chain {}.",
+        crate::confidential::pqz_key::EXPOSURE,
+        t.cfg.chain_profiles[0].chain_uid
+    );
+    let shown = of(&v, crate::confidential::pqz_key::LINE);
+    assert_eq!(shown.as_deref(), Some(&*want), "the acceptance is shown");
     assert_eq!(done(&t), (0, 0, 0));
 }
 
@@ -461,8 +466,9 @@ async fn a_scoped_key_keeps_its_one_proof() {
     let set: Value = serde_json::from_str(&first.job.as_ref().unwrap().args).unwrap();
     let sdk = reopened(&t, |_| {}).await;
     let now = async |s: &Arc<Sdk>| {
-        let r = s.account().pqz_scoped_key_registration(first.id.clone());
-        r.await.unwrap()
+        let acc = s.account();
+        let r = acc.pqz_scoped_key_registration(first.id.clone()).await;
+        r.unwrap()
     };
     assert_eq!(now(&sdk).await, first, "the same first write");
     // signed again with a later last block: the same proof
@@ -494,11 +500,9 @@ async fn a_scoped_key_keeps_its_one_proof() {
         let mut c = t.chain.lock().unwrap();
         (c.finalized, c.head) = (n, n + 2);
         drop(c);
-        let r = t
-            .sdk
-            .account()
-            .pqz_scoped_key_registration(first.id.clone());
-        r.await.unwrap()
+        let acc = t.sdk.account();
+        let r = acc.pqz_scoped_key_registration(first.id.clone()).await;
+        r.unwrap()
     };
     assert_eq!(
         at(UNTIL - 1).await,

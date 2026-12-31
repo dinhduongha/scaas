@@ -5191,7 +5191,8 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 51);
+    // 51, and the `handoff` of `pqz-anon-request-auth` and of `pqz-anon-payout-auth` (PQP-0143 point 4, PQP-0172)
+    assert_eq!(noted, 53);
 }
 
 #[cfg(feature = "dev-chain-profiles")]

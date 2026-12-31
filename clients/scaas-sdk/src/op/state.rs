@@ -232,12 +232,14 @@ impl Row {
     }
 
     /// [`last_block`] of this row.
+    #[cfg(feature = "evm")]
     pub(crate) fn last_block(&self) -> Result<Option<u64>, SdkError> {
         last_block(&self.kind, &self.entry, &self.message)
     }
 
     /// Whether a final block of this number and time is past one of the row's deadlines: its envelope's or its proof's last block, whichever
     /// is first (OPL-0003). What was sent before the head reached the last block may land up to that block.
+    #[cfg(feature = "evm")]
     pub(crate) fn past(&self, number: u64, time: u64) -> Result<bool, SdkError> {
         let last = self.last_block()?;
         Ok(self.valid_until < time || last.is_some_and(|b| number > b))
@@ -368,6 +370,7 @@ pub(crate) fn lane_target<T>(kind: &str, from: &[u8], target: Option<T>) -> Opti
 /// The last block of the proof that `entry` of `kind` carries, from where its own message keeps it (OPL-0003's Change of 2026-12-29).
 /// `None`: an entry without a proof. `Internal`: a PQZ entry with one whose place is not known here, or an empty place: never "no last
 /// block".
+#[cfg(feature = "evm")]
 pub(crate) fn last_block(kind: &str, entry: &str, m: &Value) -> Result<Option<u64>, SdkError> {
     let number = |v: &Value| super::dec(v).ok()?.try_into().ok();
     let at = match entry {
