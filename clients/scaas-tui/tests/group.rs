@@ -560,12 +560,12 @@ fn create_normal(w: &World, name: &str, features: u64, admin: &str) -> String {
     let z20 = format!("0x{}", "0".repeat(40));
     let ty = "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,\
               address,(address,uint256,uint256)[],(uint32,uint16),(bytes,uint256,uint256,uint256,uint8,uint8,uint256,uint8,\
-              bytes32,bool,uint8,uint64,uint64,bool,bool,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
+              bytes32,bool,uint8,uint64,uint64,bool,bool,uint8,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
               (uint8,uint64[],uint8,bool,uint8,bytes32,uint8)),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,\
               bytes32)))";
     let v = format!(
         "({name},{name},6,{features},0,{admin},({admin},{z32},{z32},{z32},{z32},{z32}),0,{z20},[],(0,0),\
-         (0x,0,0,0,0,0,0,0,{z32},false,0,0,0,false,false,(0,0,0,0,0,{z32},false,[],0),(0,[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
+         (0x,0,0,0,0,0,0,0,{z32},false,0,0,0,false,false,0,(0,0,0,0,0,{z32},false,[],0),(0,[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
     );
     let init = chain::cast(&["abi-encode", ty, &v]);
     let salt = format!("0x{}", "5a".repeat(32));
