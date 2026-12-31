@@ -2532,7 +2532,9 @@ fixed prices (BUILT; calibrated 2026-12-13 at `n2304-kmax4096`: `poolAppendMdsGa
 `poolPathMdsGas` 71,000, `poolPathP2Gas` 87,000, in schedule 1 of `pqz-core/nethermind/chain/engine-pqz.json`) are no such rows
 ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The taxed payments' rows, ops 16 and 17, are
 calibrated since 2026-12-26 at `n2304-kmax4096` (4,836,000 to 11,105,000,
-[tax-calibration](../decisions/CTR-PQZ-0011.md#tax-calibration)). The pool self-test, op 15, is not a row either
+[tax-calibration](../decisions/CTR-PQZ-0011.md#tax-calibration)), and those of the payments with the second auditor, ops 18 to 22
+and that auditor's op 5, since 2026-12-31 at the four sets (2,163,000 to 13,016,000,
+[aud2-calibration](../decisions/CTR-PQZ-0011.md#aud2-calibration)). The pool self-test, op 15, is not a row either
 ([PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)): under a complete pool schedule an
 input within the cap whose byte 0 is 15 costs the fixed `poolSelftestGas`, exactly `0f 00000000` answering the cached
 digest and any other op 15 input the zero word at that price; under a schedule without the pool it is a miss, the
