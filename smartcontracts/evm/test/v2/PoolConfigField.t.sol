@@ -116,6 +116,19 @@ abstract contract PoolCases is Test {
         }
     }
 
+    /// CTR-PQZ-0082: the PQZ kinds' `pqzProofCarry` set on any other kind (its values on a PQZ kind: `PqzProofCarry.t.sol`).
+    function test_pqzProofCarry_onOtherKinds_reverts() public {
+        if (_design() == D_PQZ) return;
+        for (uint256 i; i < _n(); ++i) {
+            for (uint8 v = 1; v <= 2; ++v) {
+                IFactoryToken.TokenConfig memory c = _cfgAt(i);
+                c.conf.pqzProofCarry = v;
+                _refused(i, c, _other4());
+            }
+            _create(i, _cfgAt(i)); // the control
+        }
+    }
+
     function test_zetherPool_mode2_onPqzKind_reverts() public {
         if (_design() != D_PQZ) return;
         for (uint256 i; i < _n(); ++i) {
@@ -406,7 +419,7 @@ contract PoolConfigZetherReg11Test is ZetherRegFixture, PoolCases {
     }
 }
 
-/// PQP-0001's field order (review X-4): `pqzPool` then `zetherPool`, after `pqzOpening`. The create-config vector's `initArgs`
+/// PQP-0001's field order (review X-4): `pqzPool` then `zetherPool`, after `pqzProofCarry` (CTR-PQZ-0082). The create-config vector's `initArgs`
 /// (written from `IFactoryToken.TokenConfig` by `CreateConfigKat.t.sol`, every pool field set) decodes, field by field, to
 /// the vector's named `conf.pqzPool` and `conf.zetherPool`, as the node, `ua-rs`, `clientkeys` and the SDK encode them.
 contract PoolConfigFieldOrderTest is Test {

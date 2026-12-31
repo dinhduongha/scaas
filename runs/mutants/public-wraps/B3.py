@@ -23,7 +23,7 @@ POOL = """        if (TokenStore.$().creator == msg.sender && !ZetherPoolStore.$
             revert IZetherToken.PublicWrapNeedsPool();
         }
 """
-GAS = "    uint256 internal constant PUBLIC_WRAP_GAS = 7_877_000;\n"
+GAS = "    uint256 internal constant PUBLIC_WRAP_GAS = 7_880_000;\n"
 
 
 def m(name, edits, test):
@@ -94,6 +94,6 @@ MUTANTS = [
         [(ZWL, KEY, KEY.replace("pub && ", ""))],
         "test18_noZetherKind_PublicWrapNeedsKeyKind",
     ),
-    m("M34-reserve-under-margin", [(ZWL, GAS, GAS.replace("7_877_000", "7_000_000"))], "test13_reserve_pin"),
-    m("M34-reserve-over-ceiling", [(ZWL, GAS, GAS.replace("7_877_000", "16_500_000"))], "test13_reserve_pin"),
+    m("M34-reserve-under-margin", [(ZWL, GAS, GAS.replace("7_880_000", "7_000_000"))], "test13_reserve_pin"),
+    m("M34-reserve-over-ceiling", [(ZWL, GAS, GAS.replace("7_880_000", "16_500_000"))], "test13_reserve_pin"),
 ]

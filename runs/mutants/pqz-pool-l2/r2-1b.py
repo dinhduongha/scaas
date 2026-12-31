@@ -19,8 +19,8 @@ MUTANTS = [
     m(
         "rest-without-its-retention",
         SET,
-        "PQZ_VERIFIER_REST_GAS = 10_078_000;",
-        "PQZ_VERIFIER_REST_GAS = 9_751_000;",
+        "PQZ_VERIFIER_REST_GAS = 10_091_000;",
+        "PQZ_VERIFIER_REST_GAS = 9_764_000;",
         GAP,
         REST,
         "pqz/pool",
@@ -55,8 +55,8 @@ MUTANTS = [
     m(
         "debit-retention-under-its-measure",
         SET,
+        "PQZ_DEBIT_RETENTION_GAS = 936_000;",
         "PQZ_DEBIT_RETENTION_GAS = 935_000;",
-        "PQZ_DEBIT_RETENTION_GAS = 934_000;",
         "test_debitBound_insideTheChainEdge",
         BOUND,
         "ua",

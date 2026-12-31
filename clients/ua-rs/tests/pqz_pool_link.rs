@@ -143,6 +143,7 @@ fn token_key_reads_its_own_link() {
         ("a PRECOMPILE token", |p| {
             p.auditor.mode = mode_word(1, false)
         }),
+        ("a pqzProofCarry past HASH", |p| p.auditor.mode[0] = 2),
         ("another key version", |p| p.words[3][30] ^= 1),
         ("another linkCommit", |p| p.words[0][31] ^= 1),
         ("not landed", |p| p.words[3][31] = 0),

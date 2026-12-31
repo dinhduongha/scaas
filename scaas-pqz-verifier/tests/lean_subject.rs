@@ -309,6 +309,12 @@ fn errors_are_the_contracts() {
         "PoolMerkleHashFailed()",
         "PoolSpongeLength(uint256)",
         "UnknownRelation(uint8)",
+        // a creation's word (`PqzStateLib.init`) and `setProofStore`'s, neither of which the service calls (CTR-PQZ-0082)
+        "PqzProofCarryInvalid(uint8)",
+        "ProofStoreNeedsProof()",
+        // `PqzCore.offchainProofHash`, reached from the landing entries alone: the service reads the statement views, which take
+        // no proof and no verdict
+        "PqzProofMissing()",
     ] {
         assert!(theirs.remove(not_the_calls), "{not_the_calls}");
     }

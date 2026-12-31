@@ -20,7 +20,7 @@ def t(name, old, new):
 
 MUTANTS = [
     m(
-        "rest-one-step-low", SET, "PQZ_VERIFIER_REST_MEASURED_GAS = 9_701_000;", "PQZ_VERIFIER_REST_MEASURED_GAS = 9_700_000;"
+        "rest-one-step-low", SET, "PQZ_VERIFIER_REST_MEASURED_GAS = 9_714_000;", "PQZ_VERIFIER_REST_MEASURED_GAS = 9_713_000;"
     ),
     m(
         "rest-floor-one-step-low",
@@ -31,7 +31,7 @@ MUTANTS = [
     m(
         "rest-before-the-review",
         SET,
-        "PQZ_VERIFIER_REST_GAS = 10_078_000;",
+        "PQZ_VERIFIER_REST_GAS = 10_091_000;",
         "PQZ_VERIFIER_REST_GAS = 9_309_000;",
         "test_offchainRest_coversTheFirstInserts",
     ),
@@ -39,14 +39,14 @@ MUTANTS = [
     m(
         "rest-forge-build-alone",
         SET,
-        "PQZ_VERIFIER_REST_MEASURED_GAS = 9_701_000;",
-        "PQZ_VERIFIER_REST_MEASURED_GAS = 9_698_000;",
+        "PQZ_VERIFIER_REST_MEASURED_GAS = 9_714_000;",
+        "PQZ_VERIFIER_REST_MEASURED_GAS = 9_710_000;",
     ),
     m(
         "release-pin-too-small",
         PINS,
-        '"pqz_pool_release_rest_standard": 9700930',
-        '"pqz_pool_release_rest_standard": 9692000',
+        '"pqz_pool_release_rest_standard": 9713005',
+        '"pqz_pool_release_rest_standard": 9704000',
     ),
     t("measure-without-the-linkless-token", '        _all(2, "kind 12, CHAIN_DERIVED, no link");\n', ""),
     t("measure-native-payees", "        a.feeRecipient = more[3];\n", "        a.feeRecipient = _feeTo();\n"),

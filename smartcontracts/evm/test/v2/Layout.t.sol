@@ -152,7 +152,7 @@ contract NamespaceProbe is UAMetaTxBase {
         qa.pending[3] = 0xeb;
         (qa.accWords[0], qa.accWords[1]) = (0xec, 0xed);
         // group 3h T58 (pqz-proof-path spec §2.2, §6): the account's `lastDebit`, the debit record appended
-        (qa.lastDebit, q.debitRec[U][7]) = (0xdd, PqzCore.DebitRecord(0xde, 0xdf));
+        (qa.lastDebit, q.debitRec[U][7]) = (0xdd, PqzCore.DebitRecord(0xde, 0xdf, bytes32(uint256(0xa1be))));
         q.proofStore = 1; // group 3h T60: byte 23 of slot 0
         (q.pqzOwnKey, q.pqzOpening, qa.rollSeq) = (true, true, 0xb7); // the three-key model: bytes 24, 25 of slot 0; beside lastDebit
         // round 3t (CTR-PQZ-0036, verifier fee spec §4): slots 20-22 appended
@@ -170,6 +170,7 @@ contract NamespaceProbe is UAMetaTxBase {
         q.verifierFeeRows[7] = PqzCore.VerifierFeeRow(0xa1aa, 0xa1b6, 0xa1b7);
         // the auditor by sender (ABS-0003, ABS-0004, ABS-0008): byte 30 of slot 0, the meta word in place, the rest appended
         q.auditorList = true;
+        q.pqzProofCarry = 1; // CTR-PQZ-0082: byte 31 of slot 0
         q.listedAuditors[U] = PqzCore.ListedAuditor(true, true, 0xa1ac, 0xa1ad);
         (q.auditorKeyOwner[V], q.uaAuditors[U]) = (bytes32(uint256(0xa1ae)), bytes32(uint256(0xa1af)));
         (q.uaGroups[U], q.groupAuditors[7]) = (0xa1b0, bytes32(uint256(0xa1b1)));
@@ -344,6 +345,9 @@ contract PqzPoolProbe {
         d.status = 1;
         d.excluded = true;
         d.excludeRef = bytes32(uint256(0x44));
+        // CTR-PQZ-0083: every landing's proof hash
+        (d.proofHash, sp.proofHash, a.proofHash) =
+        (bytes32(uint256(0x45)), bytes32(uint256(0x46)), bytes32(uint256(0x47)));
         l.depositsOf[U].push(1);
         l.depositsOf[U].push(2);
         l.depositsOf[U].push(3);
@@ -717,6 +721,8 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("shieldPayers[U][7][9][2].amount", u, 9, 0xa1b9, 8));
         f = _more(f, F("shieldPayerUAs[U][7][9][2]", u, 9, 0xa1ba, 32));
         f = _more(f, F("verifierUAs[E]", 7, 0, 0xa1bb, 32));
+        f = _more(f, F("pqzProofCarry", 0, 0, 1, 1));
+        f = _more(f, F("debitRec[U][7].proofHash", u, 0, 0xa1be, 32));
         _ns(address(p), "pqz", "scaas.pqz", f);
         f = new F[](25);
         f[0] = F("verifier", 0, 0, a, 20);
@@ -1255,6 +1261,10 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("deposits[7].excludeRef", 7, 0, 0x44, 32));
         f = _more(f, F("links[U].pqzVerifierEpoch", u, 0, 0xa6, 4));
         f = _more(f, F("links[U].proofHash", u, 0, 0xa7, 32));
+        // CTR-PQZ-0083: a new slot at the end of each record
+        f = _more(f, F("deposits[7].proofHash", 7, 0, 0x45, 32));
+        f = _more(f, F("spends[U].proofHash", u, 0, 0x46, 32));
+        f = _more(f, F("stepA[U].proofHash", u, 0, 0x47, 32));
         _ns(address(p), "pqzPool", "scaas.pqz.pool", f);
     }
 
