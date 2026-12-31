@@ -114,7 +114,7 @@ text { font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans
 <rect x="30" y="772" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df"/>
 <text class="n" x="42" y="794">GRAM (former TON)</text>
 <text class="s" x="42" y="812">blocked except the ERP pull path</text>
-<text class="s" x="42" y="827">until the value sent is metered</text>
+<text class="s" x="42" y="827">until its node computes the digest</text>
 <rect x="42" y="842" width="48" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="66" y="855" text-anchor="middle" fill="#1a7f37">BUILT</text>
 <rect x="96" y="842" width="61" height="18" rx="9" fill="#ffebe9"/><text class="chip" x="126" y="855" text-anchor="middle" fill="#cf222e">blocked</text>
 <rect x="258" y="772" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df"/>

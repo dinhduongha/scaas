@@ -7334,6 +7334,8 @@ pub(crate) mod tests {
         /// The ledger every state answer names, and its close time.
         ledger: u64,
         close_time: u64,
+        /// The transactions that landed: the lane account's sequence moves with each.
+        landed: i64,
     }
 
     impl Default for Net {
@@ -7352,6 +7354,7 @@ pub(crate) mod tests {
                 nonces: vec![],
                 ledger: 5,
                 close_time: 0,
+                landed: 0,
             }
         }
     }
@@ -7382,6 +7385,10 @@ pub(crate) mod tests {
                         };
                         let over = env.to_xdr(Limits::none()).unwrap().len() > limit.unwrap_or(TX_MAX) as usize;
                         let refused = net.lock().unwrap().refuses.clone().or(over.then(|| ERROR_SOROBAN_INVALID.to_string()));
+                        let mut net = net.lock().unwrap();
+                        if refused.is_none() && net.tx["status"] != "NOT_FOUND" {
+                            net.landed += 1;
+                        }
                         Some(match refused {
                             Some(x) => json!({"status": "ERROR", "errorResultXdr": x}),
                             None => json!({"status": "PENDING"}),
@@ -7413,11 +7420,11 @@ pub(crate) mod tests {
                                 (LedgerKey::Account(k), _) => {
                                     let AccountId(PublicKey::PublicKeyTypeEd25519(Uint256(pk))) = k.account_id;
                                     match &net.accounts {
-                                        None => entries.push(lane_account(0)),
-                                        Some(l) => entries.extend(l.iter().find(|a| a.0 == pk).map(|a| lane_account(a.1))),
+                                        None => entries.push(lane_account(0, net.landed)),
+                                        Some(l) => entries.extend(l.iter().find(|a| a.0 == pk).map(|a| lane_account(a.1, net.landed))),
                                     }
                                 }
-                                _ => entries.push(lane_account(0)),
+                                _ => entries.push(lane_account(0, net.landed)),
                             }
                         }
                         Some(if net.no_entries_result {
@@ -7490,12 +7497,12 @@ pub(crate) mod tests {
             .unwrap()
     }
 
-    /// `adapter.sequence`'s answer.
-    fn lane_account(balance: i64) -> String {
+    /// `adapter.sequence`'s answer: each transaction that landed, failed or not, took a number.
+    fn lane_account(balance: i64, landed: i64) -> String {
         LedgerEntryData::Account(stellar_xdr::AccountEntry {
             account_id: AccountId(PublicKey::PublicKeyTypeEd25519(Uint256([1; 32]))),
             balance,
-            seq_num: SequenceNumber(4),
+            seq_num: SequenceNumber(4 + landed),
             num_sub_entries: 0,
             inflation_dest: None,
             flags: 0,

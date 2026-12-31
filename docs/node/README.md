@@ -389,7 +389,7 @@ legacy pull path to the store ([job-api.md#legacy-pull](job-api.md#legacy-pull))
 | Restart plan, nonces | `plan()` per nonce of one job (`nonce.rs:23-33`, `nonce.rs:23-32`; `submit.rs:98-105, 327`) | per outer transaction ([submit-lanes.md#nonce-plan](submit-lanes.md#nonce-plan)) |
 | In-flight digest set (G2) | `submit.rs:63-90`; client-supplied digest today (`submit.rs:93-96`; fields `lane_label/outer_nonce/tx_hash`, states `submitting/broadcast/landed`) | node-computed digest ([NODE-JOB-0002](job-api.md#NODE-JOB-0002)) |
 | Pause and breaker gate | block `poll_outbox` (`submit.rs:574-583`) | block `poll_store` the same way |
-| Cost metering | EVM meters every receipt (`submit.rs:526-529`); non-EVM meters `Mined` only (`adapter.rs:270-276`, `tx_fee`) | every landed status ([NODE-LANE-0013](submit-lanes.md#NODE-LANE-0013)) |
+| Cost metering | EVM meters every receipt (`submit.rs:526-529`); non-EVM meters every landed status (`adapter.rs` `meter`, `tx_fee`), GRAM with the value it sends | every landed status ([NODE-LANE-0013](submit-lanes.md#NODE-LANE-0013)) |
 | Attempts | `store/sqlite.rs:162` increments `attempt_count`; every `Rejected` goes back to `queued` (`adapter.rs:293-299`) | billed-failure rule ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)) |
 | Unsigned job fields | Cosmos `relay_msg` (`cosmos.rs:177-198`), Soroban `max_time` (`tx_deadline`), GRAM forward amount (`ton.rs:1145`; `ton.rs:1140-1149`, `jetton-wallet.tolk` `JettonTransferInternal`, `Wallet.signedOp`) | read from the payload ([NODE-LANE-0016](submit-lanes.md#NODE-LANE-0016), [NODE-LANE-0017](submit-lanes.md#NODE-LANE-0017)) |
 | Adapter-local journals | Sui gas-coin `Pending` (`sui.rs:465-467`) | store ([NODE-LANE-0019](submit-lanes.md#NODE-LANE-0019)) |

@@ -462,6 +462,7 @@ async fn ton_payments_lanes_finality_and_anti_lock() {
         &alice, global_id, &wb, &shop.addr, 20, [9; 32], [0xd4; 32], 5,
     );
     fwd["op"]["extra"] = json!({"forward_nanoton": 300_000_000u64});
+    let funds = adapter.lane_balance(1).await.unwrap().unwrap();
     state.lock().unwrap().jobs.push(fwd);
     assert!(lane_step(&adapter, &external_pull, 1, "e2e#1")
         .await
@@ -473,6 +474,16 @@ async fn ton_payments_lanes_finality_and_anti_lock() {
         "{last}"
     );
     assert_eq!(balance(&api, &mb, &shop.addr).await, 320);
+    // NODE-LANE-0013: what the budget counts of it is what left the lane wallet, to the nanoton.
+    let reports = state.lock().unwrap().reports.clone();
+    let signed5 = reports
+        .iter()
+        .find(|r| r["job_id"] == 5 && r["chain_state"] == "signed");
+    let id = signed5.unwrap()["tx_hash"].as_str().unwrap();
+    let cost = adapter.tx_fee(id).await.unwrap().unwrap();
+    assert!(cost > 300_000_000, "the value sent is in it: {cost}");
+    let left = adapter.lane_balance(1).await.unwrap().unwrap();
+    assert_eq!(funds - left, cost);
 
     // The same forward under the default cap: refused by name, nothing signed.
     let mut cfg = cfg;

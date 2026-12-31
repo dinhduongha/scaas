@@ -172,8 +172,8 @@ node's. Limits: 64 KiB body (a body nested past serde_json's depth limit is refu
 (`BREAKER_OPEN`) and the gateway concurrency limit. Errors follow [NODE-GW-0006](#NODE-GW-0006) (`{error, code, detail}`).
 
 As built (plan T28): the chain is the family's chain key (`sui:testnet`); Hedera is not served here (its EVM side is
-`/v1/op`'s). **GRAM is refused by name**, `FAMILY_NOT_SUPPORTED`, before any other check, until the value its
-lane sends is metered ([NODE-LANE-0013](submit-lanes.md#NODE-LANE-0013), [NET-TON-0014](../networks/ton.md#NET-TON-0014), blocking). Step 3's digest is the family adapter's
+`/v1/op`'s). **GRAM is refused by name**, `FAMILY_NOT_SUPPORTED`, before any other check, until its node computes the op's digest
+([NET-TON-0014](../networks/ton.md#NET-TON-0014); the value its lane sends is metered now, [NODE-LANE-0013](submit-lanes.md#NODE-LANE-0013)). Step 3's digest is the family adapter's
 `ChainAdapter::ops_digest`, never the client's `op.digest`: Soroban rebuilds the bytes its subject signed (`sha256` of the
 main entry's `HashIdPreimage::SorobanAuthorization` on the chain's network id) and that digest is the intent id, the origin
 key, the G2 key and the duplicate check's; the client's `op.digest` is compared with it and not stored. Every other family is

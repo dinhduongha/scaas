@@ -2814,16 +2814,27 @@ pub(crate) mod tests {
         check_down: bool,
         /// T24.1: `GET /` (ledger info, the failover's identity read) answers 400 "Move abort…"
         ledger_abort: bool,
+        /// a transaction sent lands out of gas, billed 50 x 100, and the lane's sequence moves on
+        out_of_gas: bool,
     }
 
     /// A fullnode for `build` and the lane reads: ledger info, views (sequence 0, `exists_at`, `pay_check`, `lane_nonce` 1,
     /// coin balance 100), the gas estimate, the simulate, a landed transaction `0xaa` at version 5 in block 3.
     async fn fullnode(n: Node) -> String {
+        static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        use std::sync::atomic::Ordering::SeqCst;
         let app = axum::Router::new().fallback(move |uri: axum::http::Uri, body: axum::body::Bytes| async move {
             let p = uri.path().trim_start_matches("/v1").to_string();
             let ok = |v: Value| (axum::http::StatusCode::OK, axum::Json(v));
             let f = serde_json::from_slice::<Value>(&body).ok().and_then(|b| b["function"].as_str().map(str::to_string)).unwrap_or_default();
             match p.as_str() {
+                "/view" if f.ends_with("::get_sequence_number") && n.out_of_gas => ok(json!([SEQUENCE.load(SeqCst).to_string()])),
+                "/transactions" if n.out_of_gas => {
+                    SEQUENCE.fetch_add(1, SeqCst);
+                    (axum::http::StatusCode::ACCEPTED, axum::Json(json!({})))
+                }
+                p if n.out_of_gas && p.starts_with("/transactions/by_hash/") => ok(json!({"type": "user_transaction", "version": "5",
+                    "success": false, "vm_status": "Out of gas", "gas_used": "50", "gas_unit_price": "100"})),
                 "" if n.ledger_abort => (axum::http::StatusCode::BAD_REQUEST, axum::Json(json!({"message": "Move abort in 0xb0b::meta: E_FORGED(0x1)"}))),
                 "" => ok(json!({"chain_id": 4, "block_height": "3", "ledger_version": "9"})),
                 "/estimate_gas_price" => ok(json!({"gas_estimate": 100})),
@@ -2893,6 +2904,7 @@ pub(crate) mod tests {
         sim_ok: true,
         check_down: false,
         ledger_abort: false,
+        out_of_gas: false,
     };
 
     /// [`pay_job`] with this op, as the pull path hands it.
@@ -2945,6 +2957,45 @@ pub(crate) mod tests {
         ] {
             crate::adapter::tests::ends_without_a_reading(&a, &pay_of(other)).await;
         }
+    }
+
+    /// NODE-LANE-0013: a transaction out of gas was billed and its job goes back to the queue: the loop of its claims trips the budget.
+    #[tokio::test]
+    async fn aptos_the_requeue_loop_of_a_billed_failure_trips_the_budget() {
+        let a = adapter_after(
+            Node {
+                out_of_gas: true,
+                ..OPEN
+            },
+            &[],
+        )
+        .await;
+        let k = std::sync::Mutex::new(crate::breaker::Breaker::new(crate::config::BreakerCfg {
+            gas_budget_per_hour: Some(15_000),
+            ..Default::default()
+        }));
+        let (pull, o) = crate::adapter::tests::fake_external_pull(crate::adapter::tests::Fake {
+            jobs: vec![json!({"id": 7, "kind": "signed_op", "op": pay_job().op})],
+            tokens: json!([]),
+            repeat: true,
+            ..Default::default()
+        })
+        .await;
+        let open = || k.lock().unwrap().open(crate::submit::now());
+        let mut steps = 0;
+        while open().is_none() {
+            assert!(
+                steps < 5,
+                "the loop goes on: {:?}",
+                o.lock().unwrap().reports
+            );
+            let step = crate::adapter::lane_step_metered(&a, &pull, 0, "n#0", Some(&k));
+            step.await.unwrap();
+            steps += 1;
+        }
+        assert_eq!((steps, open()), (3, Some("gas_budget")));
+        let last = o.lock().unwrap().reports.last().cloned().unwrap();
+        assert_eq!(last["chain_state"], "queued", "{last}");
     }
 
     /// F3: a status, `op_consumed`, the lane sequence, the landed fee and the lane balance are endpoint 0's only: with it down

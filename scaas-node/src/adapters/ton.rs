@@ -545,6 +545,8 @@ const MIN_LEG_TON: u128 = 100_000_000;
 const CANCEL_TON: u128 = 100_000_000;
 /// What a DEX leg must carry to be matched as it lands (dex.tolk `PAYOUT_TON * 2 + MATCH_GAS`); with less it rests in the DEX.
 const MATCH_TON: u128 = 130_000_000;
+/// The most transactions behind a lane's one that are read for the value that comes back.
+const COST_HOPS: usize = 32;
 const E_NONCE: i64 = 706;
 /// A legit transaction of ours emits at most two events; anything past that is someone's noise (review M3).
 const MAX_EVENTS_PER_TX: usize = 4;
@@ -1906,6 +1908,8 @@ pub struct TonAdapter {
     relay_fee: RelayFeePolicy,
     /// escrow key ⇒ when this node last sent its `RelayRefund` (one in flight per escrow).
     refunds: RwLock<HashMap<[u8; 32], u64>>,
+    /// The lane's `RelayRefund`s of each relay, by the relay's transaction id: what they took is part of its cost.
+    refund_txs: RwLock<HashMap<String, Vec<[u8; 32]>>>,
     /// `PaymentMeta`s waiting for their `PaymentSettled` (`ton_tx_events`), persisted in `meta_journal`.
     metas: std::sync::Mutex<MetaWait>,
     meta_journal: Option<std::path::PathBuf>,
@@ -1998,6 +2002,7 @@ impl TonAdapter {
             relay_fee: RelayFeePolicy::from_cfg(cfg)
                 .with_context(|| format!("chain {}", cfg.chain_key()))?,
             refunds: RwLock::new(HashMap::new()),
+            refund_txs: Default::default(),
             metas: std::sync::Mutex::new(match &meta_journal {
                 Some(f) => load_meta_wait(f)?,
                 None => MetaWait::new(),
@@ -2513,6 +2518,7 @@ impl TonAdapter {
     /// yet = pending, never "refunded" by absence.
     async fn escrow_status(
         &self,
+        tx_id: &str,
         lane_tx: &Value,
         out: &Value,
         rc: &RelayCall,
@@ -2555,7 +2561,7 @@ impl TonAdapter {
                     .is_none_or(|at| now >= at + RELAY_REFUND_RETRY_S);
             if due {
                 match self
-                    .send_refund(lane_tx, &router, &m.from, &m.pay_ref)
+                    .send_refund(tx_id, lane_tx, &router, &m.from, &m.pay_ref)
                     .await
                 {
                     Ok(()) => {
@@ -2648,6 +2654,7 @@ impl TonAdapter {
     /// `RelayRefund { from, ref }` from the lane that sent the relay (the lane runner holds it until the job ends).
     async fn send_refund(
         &self,
+        tx_id: &str,
         lane_tx: &Value,
         router: &Addr,
         from: &Addr,
@@ -2676,7 +2683,7 @@ impl TonAdapter {
             .map(stack_num)
             .transpose()?
             .ok_or_else(|| anyhow!("get_refund_value: empty"))?;
-        let (raw, _) = w5_transfer(
+        let (raw, id) = w5_transfer(
             &self.w5[lane],
             signer,
             seqno,
@@ -2685,7 +2692,60 @@ impl TonAdapter {
             value,
             relay_refund_body(from, r)?,
         )?;
+        // before the send, whose failure does not say that it was not taken
+        if let Ok(mut m) = self.refund_txs.write() {
+            m.entry(tx_id.into()).or_default().push(id);
+        }
         self.api.send(json!({"boc": b64encode(&raw)})).await
+    }
+
+    /// What the lane's transaction of external message `id` took from its balance: its own fees, and each message's value and
+    /// forwarding fee, less the value that came back to the lane from the transactions behind it, whose receipt has a fee too. A
+    /// transaction not seen or not read gives nothing back; a receipt not seen yet leaves out its own fee alone. `None`: no such
+    /// transaction.
+    async fn cost_of(&self, id: &[u8; 32]) -> Result<Option<u128>> {
+        let Some(tx) = self.tx_by_in_msg(id).await? else {
+            return Ok(None);
+        };
+        let coins = |v: &Value, k: &str| {
+            let n = v[k].as_str().and_then(|s| s.parse::<u128>().ok());
+            n.ok_or_else(|| anyhow!("transaction {}: no {k}", hex0x(id)))
+        };
+        // an event has no destination and carries no value
+        fn sent(tx: &Value) -> impl Iterator<Item = &Value> {
+            let all = tx["out_msgs"].as_array().into_iter().flatten();
+            all.filter(|m| m["destination"].is_string())
+        }
+        let to = |m: &Value| Addr::parse(m["destination"].as_str().unwrap_or_default()).ok();
+        let lane = Addr::parse(tx["account"].as_str().unwrap_or_default())?;
+        let mut cost = coins(&tx, "total_fees")?;
+        let mut open = std::collections::VecDeque::new();
+        for m in sent(&tx) {
+            cost = cost
+                .saturating_add(coins(m, "value")?)
+                .saturating_add(coins(m, "fwd_fee")?);
+            open.push_back(m.clone());
+        }
+        for _ in 0..COST_HOPS {
+            let Some(m) = open.pop_front() else { break };
+            let Ok(hash) = api_hash(&m["hash"]) else {
+                continue;
+            };
+            let Ok(Some(t)) = self.tx_by_in_msg(&hash).await else {
+                continue;
+            };
+            if to(&m) == Some(lane) {
+                cost = cost.saturating_add(coins(&t, "total_fees").unwrap_or(0));
+                continue;
+            }
+            for m in sent(&t) {
+                if to(m) == Some(lane) {
+                    cost = cost.saturating_sub(coins(m, "value").unwrap_or(0));
+                }
+                open.push_back(m.clone());
+            }
+        }
+        Ok(Some(cost))
     }
 
     /// The payload of a job and what refuses it with no read of the chain.
@@ -3231,7 +3291,7 @@ impl ChainAdapter for TonAdapter {
                 });
             };
             if let Some(rc) = out_body(out).and_then(|c| RelayCall::parse(&c).ok()) {
-                return self.escrow_status(&tx, out, &rc).await;
+                return self.escrow_status(tx_id, &tx, out, &rc).await;
             }
             let Some(child) = self
                 .tx_by_in_msg(&api_hash(out.get("hash").unwrap_or(&Value::Null))?)
@@ -3329,6 +3389,37 @@ impl ChainAdapter for TonAdapter {
             } // never deployed (T24.12: by its status)
             Err(e) => return Err(e),
         })
+    }
+
+    async fn lane_balance(&self, lane: usize) -> Result<Option<u128>> {
+        let me = self.lane_wallet(lane)?.address()?.raw();
+        let q = [("address", me), ("include_boc", "false".into())];
+        // a read failed over, as `build`'s
+        let v = BUILDING
+            .scope((), self.api.get("accountStates", &q))
+            .await?;
+        let all = v["accounts"].as_array();
+        let all = all.ok_or_else(|| anyhow!("accountStates: no accounts"))?;
+        let Some(a) = all.first() else {
+            return Ok(Some(0)); // never funded
+        };
+        let b = a["balance"].as_str().and_then(|b| b.parse().ok());
+        Ok(Some(b.ok_or_else(|| anyhow!("accountStates: no balance"))?))
+    }
+
+    /// Nanoton: the fees and the value sent on, less what came back (NET-TON-0014); of a relay, its refunds' too.
+    async fn tx_fee(&self, tx_id: &str) -> Result<Option<u128>> {
+        let cost = self.cost_of(&b32(tx_id)?).await?;
+        let mut cost = cost.ok_or_else(|| anyhow!("{tx_id}: not found"))?;
+        let refunds = self.refund_txs.read().ok();
+        let refunds = refunds.and_then(|m| m.get(tx_id).cloned());
+        for r in refunds.unwrap_or_default() {
+            cost = cost.saturating_add(self.cost_of(&r).await?.unwrap_or(0));
+        }
+        if let Ok(mut m) = self.refund_txs.write() {
+            m.remove(tx_id);
+        }
+        Ok(Some(cost))
     }
 
     async fn final_head(&self) -> Result<Option<Head>> {
@@ -4041,6 +4132,8 @@ pub(crate) mod tests {
 
     #[derive(Default)]
     struct Fake {
+        /// `accountStates`'s answer.
+        accounts: Value,
         getters: HashMap<String, Value>,
         by_msg: HashMap<String, Value>,
         by_account: Vec<Value>,
@@ -4097,6 +4190,7 @@ pub(crate) mod tests {
                 }
                 "transactions" => json!({"transactions": f.by_account}),
                 "walletInformation" => json!({"seqno": 3}),
+                "accountStates" => f.accounts.clone(),
                 "message" => {
                     f.posted.push(serde_json::from_str(&body).unwrap());
                     json!({})
@@ -6059,6 +6153,11 @@ pub(crate) mod tests {
             c.hash() == *h || c.refs().iter().any(|x| find(x, h))
         }
         assert!(find(&ext, &relay_refund_body(&m.from, &r).unwrap().hash()));
+        assert_eq!(
+            a.refund_txs.read().unwrap()[&id].len(),
+            1,
+            "its cost is the relay's"
+        );
         let relaxed =
             internal_message(&ROUTER, 41_000_000, relay_refund_body(&m.from, &r).unwrap()).unwrap();
         assert!(find(&ext, &relaxed.hash()), "sent with get_refund_value");
@@ -6090,6 +6189,108 @@ pub(crate) mod tests {
             .insert("get_escrow_state".into(), num(3));
         assert_eq!(a.tx_status(&id).await.unwrap(), TxStatus::Pending);
         assert_eq!(shared.lock().unwrap().posted.len(), 3);
+    }
+
+    /// NODE-LANE-0013, NET-TON-0014: what a job took from the lane is its fees and the value it sent on, less the value that came back,
+    /// and a relay's refund; what is not seen gives nothing back, and a transaction without a figure is unread.
+    #[tokio::test]
+    async fn ton_tx_fee_is_the_fee_and_the_value_less_the_excesses() {
+        let (lane, wallet, payee) = (
+            "0:".to_string() + &"1A".repeat(32),
+            "0:".to_string() + &"22".repeat(32),
+            "0:".to_string() + &"33".repeat(32),
+        );
+        let msg = |h: u8, to: &Value, value: u64| json!({"hash": b64encode(&[h; 32]), "destination": to, "value": value.to_string(), "fwd_fee": "400000"});
+        let (lane_v, wallet_v, payee_v) = (json!(lane.to_lowercase()), json!(wallet), json!(payee));
+        let tx = |account: &str, out: Value| json!({"account": account, "total_fees": "3000000", "out_msgs": out});
+        let at = |h: u8| alloy::hex::encode([h; 32]);
+        let all = HashMap::from([
+            (at(0x0a), tx(&lane, json!([msg(1, &wallet_v, 150_000_000)]))),
+            // an event has no destination; the wallet's own excess, then the payee's
+            (
+                at(1),
+                tx(
+                    &wallet,
+                    json!([
+                        msg(9, &Value::Null, 0),
+                        msg(2, &payee_v, 100_000_000),
+                        msg(3, &lane_v, 5_000_000)
+                    ]),
+                ),
+            ),
+            (
+                at(2),
+                tx(
+                    &payee,
+                    json!([msg(4, &payee_v, 60_000_000), msg(5, &lane_v, 15_000_000)]),
+                ),
+            ),
+            (at(0x0b), tx(&lane, json!([msg(6, &wallet_v, 41_000_000)]))),
+        ]);
+        let id = hex0x(&[0x0a; 32]);
+        let cost = |by_msg: HashMap<String, Value>, refund: bool| {
+            let id = id.clone();
+            async move {
+                let f = Fake {
+                    by_msg,
+                    ..Default::default()
+                };
+                let a = adapter(&fake_api(f).await);
+                if refund {
+                    // the second was never taken
+                    let sent = vec![[0x0b; 32], [0x0c; 32]];
+                    a.refund_txs.write().unwrap().insert(id.clone(), sent);
+                }
+                a.tx_fee(&id).await.ok().flatten()
+            }
+        };
+        let own = 3_000_000 + 150_000_000 + 400_000;
+        assert_eq!(cost(all.clone(), false).await, Some(own - 20_000_000));
+        let refund = 3_000_000 + 41_000_000 + 400_000;
+        assert_eq!(
+            cost(all.clone(), true).await,
+            Some(own - 20_000_000 + refund)
+        );
+        // the receipt of the wallet's excess is seen: its fee is the lane's
+        let mut received = all.clone();
+        received.insert(at(3), tx(&lane, json!([])));
+        assert_eq!(
+            cost(received, false).await,
+            Some(own - 20_000_000 + 3_000_000)
+        );
+        let mut unseen = all.clone();
+        unseen.remove(&at(2));
+        assert_eq!(cost(unseen, false).await, Some(own - 5_000_000));
+        for k in ["total_fees", "out_msgs"] {
+            let mut bare = all.clone();
+            let t = bare.get_mut(&at(0x0a)).unwrap();
+            match k {
+                "out_msgs" => t["out_msgs"][0]["value"] = Value::Null,
+                k => t[k] = Value::Null,
+            }
+            assert_eq!(cost(bare, false).await, None, "{k}");
+        }
+        assert_eq!(cost(HashMap::new(), false).await, None, "not found");
+    }
+
+    /// ARCH-POS-0015: the lane's balance fails over; a wallet never funded has 0, an answer without a balance is an error.
+    #[tokio::test]
+    async fn ton_lane_balance_is_read_through_the_list() {
+        for (accounts, read) in [
+            (json!({"accounts": [{"balance": "5000"}]}), Some(5_000)),
+            (json!({"accounts": []}), Some(0)),
+            (json!({"accounts": [{}]}), None),
+            (json!({}), None),
+        ] {
+            let url = fake_api(Fake {
+                accounts,
+                ..Default::default()
+            })
+            .await;
+            let a = adapter_on(&[DOWN.to_string(), url], toml::Table::new());
+            a.api.saw_head(1, &b64encode(&[0; 32]));
+            assert_eq!(a.lane_balance(0).await.ok(), read.map(Some));
+        }
     }
 
     mod prop {

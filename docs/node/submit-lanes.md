@@ -439,7 +439,8 @@ The lane's own sends, nonces, fees and receipts stay on the first endpoint; the 
 lane's nonce, fee and receipt reads are its first-endpoint reads; this paragraph keeps the node's consequences. The other
 families take it in their adapters (plan T14–T22, BUILT for Hedera, Soroban, Solana, NEAR, Algorand, Aptos, Sui, Cosmos and
 TON): `build`'s reads fail over, a refusal read while the count moved is `FAILOVER_ANSWER` (requeued), and the status,
-`op_consumed`, sequence and fee reads stay on the first endpoint; each network doc's endpoints paragraph names its reads. The
+`op_consumed`, sequence and fee reads stay on the first endpoint (the lane's balance of Hedera, Sui, Cosmos and GRAM fails over: it
+only feeds the breaker); each network doc's endpoints paragraph names its reads. The
 strict-majority option is the crate's ([CLI-RPC-0005](../clients/scaas-rpc.md#CLI-RPC-0005), EVM; the node keeps `failover`). Each request gets `rpc_timeout_ms` (30 s: a read's, each
 span of a log window, the lane's nonce, fee, send and receipt requests), each request of a simulation `rpc_simulate_timeout_ms` (120
 s: `eth_estimateGas` runs a PQZ or Zether proof check several times; unmeasured, generous), per `[[chains]]` table, 0 refused at
@@ -534,13 +535,18 @@ Soroban rent, NEAR storage stake attached as deposit, Algorand MBR payments). So
 (`tx_cost(tx_id) -> Option<TxCost { fee, value_out, deposits }>`) for every landed
 terminal status; the three are `outer_tx` cost fields. Status: the EVM path meters every receipt (**BUILT**). The generic
 runner's `fee` is **BUILT** (ua-portable-soroban B9a): `follow` feeds `Breaker::spend` with `tx_fee` once per landed transaction, for
-`Mined` and for `Reverted`, on every family that reports one (Solana, Aptos, NEAR and Soroban charge a failure and answer
-what they charged; Algorand answers `None` at a pool error because that group paid nothing; Hedera, Sui, Cosmos and TON
-report no fee yet), so a lane burned by failing jobs stops. A failure a family answers as `Rejected` although it landed and
-paid (Solana `classify_landed`, Aptos out of gas) goes back to the queue unmetered. A fee that cannot be read is a `warn!` and the counter
-`scaas_fee_unread_total{chain,lane}`, not a guess. `value_out` and `deposits` through the generic runner are still
-**SPECIFIED**. A restart resets the window, and `recover_lane` follows a recovered transaction without the breaker, so a fee
-landed across a restart is not metered. Under attack the hourly budget trips earlier, as intended.
+`Mined`, for `Reverted` and for `Rejected`, on every family (each charges a failure and answers what it charged; Algorand
+answers `None` at a pool error because that group paid nothing), so a lane burned by failing jobs stops. A failure a family
+answers as `Rejected` although it landed and paid (Hedera's codes that ran no contract, Solana `classify_landed`, Aptos out of
+gas) goes back to the queue, and its fee reaches the budget after that report, so the loop of its claims trips it. A fee that
+cannot be read is a `warn!` and the counter `scaas_fee_unread_total{chain,lane}`, not a guess. Only a `Rejected` transaction that
+the network does not have is no fee and silent, and only Sui says so (its `Rejected` means that the transaction never ran); on
+Hedera, Solana and Aptos a `Rejected` was read from a landed transaction, so one not found afterwards is an endpoint behind, and
+counts as unread. A transaction is spent once, however often its lane looks at it. What each new family counts: Hedera `gasUsed`
+× price in weibar; Sui computation and storage less the rebate in MIST (so its `deposits` too); Cosmos the fee its `tx` event
+names in the chain's `denom`; GRAM the fees and the value sent less the value that came back, in nanoton (its `value_out`), a
+relay's refund included. BUILT, UNAUDITED (branch `lane-metering`). The `deposits` of the other families are still
+**SPECIFIED**. A restart resets the window; `recover_lane` meters each transaction it follows to its end into the new one. Under attack the hourly budget trips earlier, as intended.
 
 <a id="retries"></a><a id="NODE-LANE-0014"></a>**NODE-LANE-0014** — **A billed failure is retried at most once; every job
 has an attempt cap.** Adapters classify each outcome as **not included** (precheck, CheckTx or mempool reject,

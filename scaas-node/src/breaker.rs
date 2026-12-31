@@ -11,6 +11,9 @@ const HOUR: u64 = 3600;
 /// Trung bình trượt cần ít mẫu này trước khi cầu dao spike có thể nhảy (vừa khởi động thì chưa biết "bình thường").
 const MIN_SAMPLES: usize = 4;
 
+/// How many of a lane's transactions are remembered as metered.
+const MET_MAX: usize = 4096;
+
 pub const NAMES: [&str; 3] = ["base_fee_spike", "gas_budget", "balance_floor"];
 
 #[derive(Debug)]
@@ -23,6 +26,8 @@ pub struct Breaker {
     budget_warned: bool,
     balance: Option<u128>,
     fees_unread: u64,
+    /// The transactions [`Self::spend_tx`] took, the latest [`MET_MAX`].
+    met: VecDeque<String>,
 }
 
 impl Breaker {
@@ -36,6 +41,7 @@ impl Breaker {
             budget_warned: false,
             balance: None,
             fees_unread: 0,
+            met: VecDeque::new(),
         }
     }
 
@@ -72,6 +78,18 @@ impl Breaker {
                 warn!(spent = %self.spent, budget = %b, "gas budget of this hour at 90 %");
             }
         }
+    }
+
+    /// [`Self::spend`] of transaction `tx`, once: its lane may look at it again, as an earlier send of a job claimed anew.
+    pub fn spend_tx(&mut self, now: u64, tx: &str, amount: u128) {
+        if self.met.iter().any(|t| t == tx) {
+            return;
+        }
+        if self.met.len() == MET_MAX {
+            self.met.pop_front();
+        }
+        self.met.push_back(tx.into());
+        self.spend(now, amount);
     }
 
     /// A landed tx whose fee could not be read: the budget misses it, so it is counted (`scaas_fee_unread_total`).

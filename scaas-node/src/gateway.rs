@@ -603,12 +603,13 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
         );
     }
     let family = c.adapter.family();
-    // NET-TON-0014 (blocking): the lane's build caps one job's forward; the sum of many is not metered yet (NODE-LANE-0013)
+    // NET-TON-0014: the lane's build caps one job's forward and its budget counts the sum of many; this door stays closed until the node
+    // computes a GRAM op's digest (step 3)
     if family == Family::Ton {
         return refuse(
             StatusCode::BAD_REQUEST,
             "FAMILY_NOT_SUPPORTED",
-            "GRAM: no gateway path reaches a lane until the TON it sends is metered (NODE-LANE-0013, NET-TON-0014); the pull path only",
+            "GRAM: no gateway path reaches a lane until the node computes the op's digest (NET-TON-0014); the pull path only",
         );
     }
     // 2. the op's family is the chain's
