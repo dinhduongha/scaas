@@ -27,6 +27,9 @@ import "../pqz/pool/IPqzPoolTax.sol";
 import "../pqz/pool/PqzPoolDepositLib.sol";
 import "../pqz/pool/PqzPoolHashMds.sol";
 import "../pqz/pool/PqzPoolHashP2.sol";
+import "../pqz/pool/PqzPoolSecondAuditorLib.sol";
+import "../pqz/pool/PqzPoolSecondAuditorTaxLib.sol";
+import "../pqz/pool/PqzPoolSecondAuditorTypes.sol";
 import "../pqz/pool/PqzPoolStmtLib.sol";
 import "../pqz/pool/PqzPoolTaxLib.sol";
 import "../pqz/pool/PqzPoolTypes.sol";
@@ -1843,5 +1846,43 @@ contract WrappedPqzRegulatedTokenO is WrappedPqzRegulatedTokenCore {
 
     function poolTaxPsid() external view onlyDelegated returns (bytes32 _p0) {
         return _poolTaxPsidBody();
+    }
+
+    function mtxPoolWithdrawHiddenSecondAuditor(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata out,
+        IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawHiddenSecondAuditorBody(w, out, a, proof, pqzVerdict);
+    }
+
+    function mtxPoolWithdrawStepASecondAuditor(
+        PqzPoolWithdrawStepA calldata w,
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawStepASecondAuditorBody(w, a, proof, pqzVerdict);
+    }
+
+    function mtxPoolWithdrawStepBSecondAuditor(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata out,
+        IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawStepBSecondAuditorBody(b, out, a, proof, pqzVerdict);
+    }
+
+    function mtxPoolPayWithTaxSecondAuditor(
+        PqzPoolPayWithTaxSecondAuditor calldata b,
+        PqzPoolTaxSecondAuditorOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolPayWithTaxSecondAuditorBody(b, out, proof, pqzVerdict);
     }
 }

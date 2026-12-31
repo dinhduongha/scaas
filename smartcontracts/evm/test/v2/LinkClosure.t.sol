@@ -60,6 +60,8 @@ import {ZetherPoolTaxLib} from "../../src/zether/pool/ZetherPoolTaxLib.sol";
 import {PqzSecondAuditorTaxLib} from "../../src/pqz/PqzSecondAuditorTaxLib.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
 import {PqzPoolTaxLib} from "../../src/pqz/pool/PqzPoolTaxLib.sol";
+import {PqzPoolSecondAuditorLib} from "../../src/pqz/pool/PqzPoolSecondAuditorLib.sol";
+import {PqzPoolSecondAuditorTaxLib} from "../../src/pqz/pool/PqzPoolSecondAuditorTaxLib.sol";
 import {ZetherPoolKeys} from "../../src/zether/pool/keys/ZetherPoolKeys.sol";
 import {ZetherPoolKeysPart0} from "../../src/zether/pool/keys/ZetherPoolKeysPart0.sol";
 import {ZetherPoolKeysPart1} from "../../src/zether/pool/keys/ZetherPoolKeysPart1.sol";
@@ -168,7 +170,9 @@ contract LinkClosureTest is Test {
         "ZetherPoolSecondAuditorTaxVerifier",
         "PqzSecondAuditorViewLib",
         "PqzSecondAuditorLib",
-        "PqzSecondAuditorTaxLib"
+        "PqzSecondAuditorTaxLib",
+        "PqzPoolSecondAuditorLib",
+        "PqzPoolSecondAuditorTaxLib"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -204,6 +208,8 @@ contract LinkClosureTest is Test {
         if (h == keccak256("PqzTaxLib")) return address(PqzTaxLib);
         if (h == keccak256("PqzSecondAuditorTaxLib")) return address(PqzSecondAuditorTaxLib);
         if (h == keccak256("PqzPoolTaxLib")) return address(PqzPoolTaxLib);
+        if (h == keccak256("PqzPoolSecondAuditorLib")) return address(PqzPoolSecondAuditorLib);
+        if (h == keccak256("PqzPoolSecondAuditorTaxLib")) return address(PqzPoolSecondAuditorTaxLib);
         if (h == keccak256("ZetherPoolKeys")) return address(ZetherPoolKeys);
         if (h == keccak256("ZetherPoolKeysPart0")) return address(ZetherPoolKeysPart0);
         if (h == keccak256("ZetherPoolKeysPart1")) return address(ZetherPoolKeysPart1);
@@ -616,7 +622,8 @@ contract LinkClosureTest is Test {
             // `ZetherSecondAuditorTaxLib` 6 (its verifier, five to `ConfTaxLib` as the twin), `ZetherPoolSecondAuditorLib` 2 (its
             // verifier, `PoseidonBls`), `ZetherPoolSecondAuditorTaxLib` 3 (its verifier, `PoseidonBls`, `ConfTaxLib`); the three
             // verifiers' libraries none; `PqzSecondAuditorViewLib` none; `PqzSecondAuditorLib` 2, as `PqzTransferLib` (the verdict's check and
-            // the named auditor's landing); `PqzSecondAuditorTaxLib` 4 (those two, `ConfTaxLib.requireTerms` and `versionsNow`)
+            // the named auditor's landing); `PqzSecondAuditorTaxLib` 4 (those two, `ConfTaxLib.requireTerms` and `versionsNow`);
+            // `PqzPoolSecondAuditorLib` 2, `PqzPoolSecondAuditorTaxLib` 3
             // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
             uint256 want = h == keccak256("ZetherPoolLib")
                 ? 7
@@ -625,6 +632,7 @@ contract LinkClosureTest is Test {
                     || h == keccak256("PqzPoolTaxLib") || h == keccak256("PqzPoolDepositLib")
                     || h == keccak256("PqzTransferLib") || h == keccak256("PqzViewLib")
                     || h == keccak256("ZetherPoolSecondAuditorLib") || h == keccak256("PqzSecondAuditorLib")
+                    || h == keccak256("PqzPoolSecondAuditorLib")
                     ? 2
                     : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
@@ -638,7 +646,10 @@ contract LinkClosureTest is Test {
                             ? 6
                             : h == keccak256("PqzSecondAuditorTaxLib")
                                 ? 4
-                                : h == keccak256("ZetherPoolSecondAuditorTaxLib") ? 3 : 0;
+                                : h == keccak256("ZetherPoolSecondAuditorTaxLib")
+                                    || h == keccak256("PqzPoolSecondAuditorTaxLib")
+                                    ? 3
+                                    : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
         }
     }

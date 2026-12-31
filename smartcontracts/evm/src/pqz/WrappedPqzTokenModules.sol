@@ -25,6 +25,7 @@ import "./WrappedPqzTokenCore.sol";
 import "./pool/PqzPoolDepositLib.sol";
 import "./pool/PqzPoolHashMds.sol";
 import "./pool/PqzPoolHashP2.sol";
+import "./pool/PqzPoolSecondAuditorLib.sol";
 import "./pool/PqzPoolStmtLib.sol";
 import "./pool/PqzPoolTypes.sol";
 import "../trade/ITradeToken.sol";
@@ -1585,5 +1586,34 @@ contract WrappedPqzTokenO is WrappedPqzTokenCore {
 
     function poolSpends(uint64 from, uint64 count) external view onlyDelegated {
         _poolSpendsBody(from, count);
+    }
+
+    function mtxPoolWithdrawHiddenSecondAuditor(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata out,
+        IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawHiddenSecondAuditorBody(w, out, a, proof, pqzVerdict);
+    }
+
+    function mtxPoolWithdrawStepASecondAuditor(
+        PqzPoolWithdrawStepA calldata w,
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawStepASecondAuditorBody(w, a, proof, pqzVerdict);
+    }
+
+    function mtxPoolWithdrawStepBSecondAuditor(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata out,
+        IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawStepBSecondAuditorBody(b, out, a, proof, pqzVerdict);
     }
 }

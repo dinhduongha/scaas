@@ -14,6 +14,8 @@ import {PqzSecondAuditorTaxLib} from "../src/pqz/PqzSecondAuditorTaxLib.sol";
 import {PqzSecondAuditorViewLib} from "../src/pqz/PqzSecondAuditorViewLib.sol";
 import {PqzTaxLib} from "../src/pqz/PqzTaxLib.sol";
 import {PqzPoolTaxLib} from "../src/pqz/pool/PqzPoolTaxLib.sol";
+import {PqzPoolSecondAuditorLib} from "../src/pqz/pool/PqzPoolSecondAuditorLib.sol";
+import {PqzPoolSecondAuditorTaxLib} from "../src/pqz/pool/PqzPoolSecondAuditorTaxLib.sol";
 import {WrappedLib} from "../src/metatx/WrappedLib.sol";
 import {PqzStateLib} from "../src/pqz/PqzStateLib.sol";
 import {PqzTransferLib} from "../src/pqz/PqzTransferLib.sol";
@@ -36,11 +38,11 @@ import {PqzPoolHashP2} from "../src/pqz/pool/PqzPoolHashP2.sol";
 ///         in every PQZ kind (module O's spends, Task 13); `PqzPoolExitLib` in every PQZ kind (module O's ragequit,
 ///         Task 17); `PqzPoolViewLib` in every PQZ kind (module O's views, Task 21); `PqzAuditorLib` in every
 ///         PQZ kind and `FaceLedgerLib` in the wrapped ones (CTR-GOV-0037); `PqzSecondAuditorViewLib` in every PQZ kind (the
-///         face's views of the payments with a second auditor, SAU-0035) and `PqzSecondAuditorLib` (the transfer, SAU-0030). One list for `DeployBase` and the on-chain
+///         face's views of the payments with a second auditor, SAU-0035) and `PqzSecondAuditorLib` (the transfer, SAU-0030), `PqzPoolSecondAuditorLib` (the pool's payouts, SAU-0033). One list for `DeployBase` and the on-chain
 ///         run's own releases (`WrapLimits.s.sol`, `PqzKeys.s.sol`), whose modules link the same libraries whether the token
 ///         has a pool or not (`LinkClosure.t.sol` holds both to `closureLibs`).
 function pqzLibs(bool underlying) pure returns (address[] memory l) {
-    l = new address[](underlying ? 22 : 19);
+    l = new address[](underlying ? 23 : 20);
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
     l[3] = address(RoleHolderLevelLib);
     uint256 n = 4;
@@ -57,9 +59,10 @@ function pqzLibs(bool underlying) pure returns (address[] memory l) {
     l[n + 12] = address(PqzAuditorLib); // the face's and the payment libraries' link reference (CTR-GOV-0037)
     l[n + 13] = address(PqzSecondAuditorViewLib); // the face's link reference (SAU-0035)
     l[n + 14] = address(PqzSecondAuditorLib); // the face's and module Q's (SAU-0030)
+    l[n + 15] = address(PqzPoolSecondAuditorLib); // the face's and module O's (SAU-0033)
     if (underlying) {
-        l[n + 15] = address(PqzWrappedLib);
-        l[n + 16] = address(FaceLedgerLib); // the two faces' at their size line
+        l[n + 16] = address(PqzWrappedLib);
+        l[n + 17] = address(FaceLedgerLib); // the two faces' at their size line
     }
 }
 
@@ -72,12 +75,13 @@ function withRegulatedLib(address[] memory libs) pure returns (address[] memory 
     l[libs.length] = address(RegulatedLib);
 }
 
-/// @notice `withRegulatedLib`, then `ConfTaxLib`, `PqzTaxLib`, `PqzPoolTaxLib` and `PqzSecondAuditorTaxLib`: the closure of a kind that offers the taxed
+/// @notice `withRegulatedLib`, then `ConfTaxLib`, `PqzTaxLib`, `PqzPoolTaxLib`, `PqzSecondAuditorTaxLib` and `PqzPoolSecondAuditorTaxLib`: the closure of a kind that offers the taxed
 ///         confidential payment (module R's and module O's link references; the first links only `GovernanceLib`, the second
-///         `PqzAuditorLib`, `PqzPoolStmtLib`, already in `libs`, and `ConfTaxLib`, the third `ConfTaxLib`, the fourth as the second). The PQZ kinds 12, 13.
+///         `PqzAuditorLib`, `PqzPoolStmtLib`, already in `libs`, and `ConfTaxLib`, the third `ConfTaxLib`, the fourth as the second, the fifth
+///         as the third with `PqzPoolStmtLib`). The PQZ kinds 12, 13.
 function withConfTaxLib(address[] memory libs) pure returns (address[] memory l) {
     address[] memory r = withRegulatedLib(libs);
-    l = new address[](r.length + 4);
+    l = new address[](r.length + 5);
     for (uint256 i; i < r.length; ++i) {
         l[i] = r[i];
     }
@@ -85,4 +89,5 @@ function withConfTaxLib(address[] memory libs) pure returns (address[] memory l)
     l[r.length + 1] = address(PqzTaxLib);
     l[r.length + 2] = address(PqzPoolTaxLib);
     l[r.length + 3] = address(PqzSecondAuditorTaxLib); // SAU-0030
+    l[r.length + 4] = address(PqzPoolSecondAuditorTaxLib); // the face's and module O's (SAU-0039)
 }

@@ -27,6 +27,9 @@ import "../pqz/PqzTaxLib.sol";
 import "../pqz/PqzViewLib.sol";
 import "../pqz/pool/IPqzPoolTax.sol";
 import "../pqz/pool/PqzPoolDepositLib.sol";
+import "../pqz/pool/PqzPoolSecondAuditorLib.sol";
+import "../pqz/pool/PqzPoolSecondAuditorTaxLib.sol";
+import "../pqz/pool/PqzPoolSecondAuditorTypes.sol";
 import "../pqz/pool/PqzPoolStmtLib.sol";
 import "../pqz/pool/PqzPoolTaxLib.sol";
 import "../pqz/pool/PqzPoolTypes.sol";
@@ -2407,5 +2410,82 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         bytes32
     ) external view returns (bytes memory _p0) {
         _forwardViewAs(address(PqzSecondAuditorLib), PqzSecondAuditorLib.transferSecondAuditorStatement.selector);
+    }
+
+    function mtxPoolWithdrawHiddenSecondAuditor(
+        PqzPoolWithdrawHidden calldata,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolWithdrawHiddenSecondAuditorStatement(
+        PqzPoolWithdrawHidden calldata,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(
+            address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.poolWithdrawHiddenSecondAuditorStatement.selector
+        );
+    }
+
+    function mtxPoolWithdrawStepASecondAuditor(
+        PqzPoolWithdrawStepA calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolStepASecondAuditorStatement(
+        PqzPoolWithdrawStepA calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(
+            address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.poolStepASecondAuditorStatement.selector
+        );
+    }
+
+    function mtxPoolWithdrawStepBSecondAuditor(
+        PqzPoolWithdrawStepB calldata,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolStepBSecondAuditorStatement(
+        PqzPoolWithdrawStepB calldata,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(
+            address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.poolStepBSecondAuditorStatement.selector
+        );
+    }
+
+    function mtxPoolPayWithTaxSecondAuditor(
+        PqzPoolPayWithTaxSecondAuditor calldata,
+        PqzPoolTaxSecondAuditorOutput calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolPayWithTaxSecondAuditorStatement(
+        PqzPoolPayWithTaxSecondAuditor calldata,
+        PqzPoolTaxSecondAuditorOutput calldata
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(
+            address(PqzPoolSecondAuditorTaxLib),
+            PqzPoolSecondAuditorTaxLib.poolPayWithTaxSecondAuditorStatement.selector
+        );
     }
 }

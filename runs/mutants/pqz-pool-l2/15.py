@@ -20,7 +20,9 @@ B_AUD = "        bytes32 aud = PqzCore.auditorAt(r.auditorEpoch);\n"
 A_AUD = "w.recipient == _auditorKey()"
 CONSUMED = "        r.consumed = true;\n"
 A_FEES = "        _feeAmounts(w.fee, w.feeB, w.feeL);\n"
-B_FEE = "        _payFee(b.nullifier, b.feeRecipient, feeB, to, r);\n"
+# with the line before it: the step B with a second auditor pays in the same words
+B_SPEND = "        PqzPoolWithdrawLib.spendStepB(b, out);\n"
+B_FEE = B_SPEND + "        _payFee(b.nullifier, b.feeRecipient, feeB, to, r);\n"
 A_DELIVERY = "        PqzPoolDepositLib.requireDelivery(w.delivery);\n"
 A_VERIFY = "        _keepSpendProof(\n            w.nullifier, _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, PqzPoolStmtLib.stepA(w), proof, pqzVerdict)\n        );\n"
 B_OUT = "        s = bytes.concat(s, unpack(out.u, PqzCt.PK / 32), unpack(out.vRecipient, vk), unpack(out.vAuditor, a ? vk : 0));\n"
@@ -91,7 +93,7 @@ MUTANTS = [
         (
             LAYER,
             B_FEE,
-            "        _poolMove(MetaTxLib.pad(msg.sender), b.feeRecipient, feeB * PqzCore.$().shieldScale);\n",
+            B_SPEND + "        _poolMove(MetaTxLib.pad(msg.sender), b.feeRecipient, feeB * PqzCore.$().shieldScale);\n",
         ),
         "test_stepB_paysFeeB_fromShieldPool",
     ),

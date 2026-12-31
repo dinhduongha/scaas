@@ -65,8 +65,8 @@
  "WrappedZetherTokenO": [28, 0],
  "NormalZetherRegulatedTokenO": [35, 0],
  "WrappedZetherRegulatedTokenO": [35, 0],
- "NormalPqzTokenO": [28, 0],
- "WrappedPqzTokenO": [28, 0],
- "NormalPqzRegulatedTokenO": [30, 0],
- "WrappedPqzRegulatedTokenO": [30, 0]
+ "NormalPqzTokenO": [30, 0],
+ "WrappedPqzTokenO": [30, 0],
+ "NormalPqzRegulatedTokenO": [31, 0],
+ "WrappedPqzRegulatedTokenO": [31, 0]
 }
