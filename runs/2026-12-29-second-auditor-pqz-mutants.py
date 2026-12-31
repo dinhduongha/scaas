@@ -669,7 +669,7 @@ TASKS["W"] = [
         "an-aud2-pool-bound-off-its-row",
         [(PMOD, _BOUND, _BOUND.replace("|r| p.max_len_rows(r)", "|r| p.max_len_rows(r) + 8 * n.aud2() as usize"))],
         pool("pool_bounds", "bounds_are_the_vectors"),
-        "NOTE-OUT-AUD2",
+        'left: ([("NOTE-OUT-AUD2 ',
     ),
     (
         "a-codec-that-refuses-ops-18-and-19",

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // wasm32 prover cost per case (see src/lib.rs): node run_wasm.mjs <prove_cost.wasm> [--dry] [--n 10] [--from a] [--to b]
-//   [--cases i,j,...] [--emit <dir>] [--rnd-fails | --rnd-unfilled] [--record <json> | --expect <json>]
+//   [--cases i,j,...] [--emit <dir>] [--rnd-fails | --rnd-unfilled] [--record <json> | --expect <json> [--margin <MiB>]]
 // A fresh instance per case: its linear memory after the fixture (load) and after its first proof, before the verify
 // (wasm memory only grows, so the latter is the prover's peak). --record: those peaks to <json> ({name: MiB}); --expect:
-// each case's peak must equal <json>'s figure for its name, else the run fails (PQP-0052's wasm32 peak per relation,
+// each case's peak must be within --margin (default 0: equal) of <json>'s figure for its name, else the run fails, a name without a figure too (PQP-0052's wasm32 peak per relation,
 // owner 2026-12-09; peak_check.sh shows a wrong figure failing). Every proof's randomness: the module asks its import
 // host.random32 once per proof, 32 fresh bytes from crypto.getRandomValues (inside the timed call); a throw there is reported as a failure (0), which
 // the prove entry answers with its error. --dry: proved once and verified, no clock read. --rnd-fails, --rnd-unfilled
@@ -39,6 +39,7 @@ const emit = rest.includes("--emit") ? rest[rest.indexOf("--emit") + 1] : null;
 const opt = (k) => (rest.includes(k) ? rest[rest.indexOf(k) + 1] : null);
 const record = opt("--record"),
   expect = opt("--expect") && JSON.parse(readFileSync(opt("--expect"), "utf8"));
+const margin = arg("--margin", 0);
 const peaks = {};
 const only = rest.includes("--cases") ? new Set(rest[rest.indexOf("--cases") + 1].split(",").map(Number)) : null;
 const text = (x, n) => new TextDecoder().decode(new Uint8Array(x.memory.buffer, x.name_ptr(), n));
@@ -77,9 +78,10 @@ for (let i = from; i <= to; i++) {
   const peak = MiB(x);
   const ok = len > 0 && x.verify() === 1;
   peaks[name] = peak;
-  if (expect && expect[name] !== peak) {
+  // in tenths, the figures' own unit; no figure gives NaN, which is within nothing
+  if (expect && !(Math.abs(Math.round((expect[name] - peak) * 10)) <= margin * 10)) {
     wrong++;
-    console.log(`FIGURE case ${i} ${name}: peak ${peak} MiB, expected ${expect[name]}`);
+    console.log(`FIGURE case ${i} ${name}: peak ${peak} MiB, expected ${expect[name]} (margin ${margin})`);
   }
   if (emit && ok) {
     const st = new Uint8Array(x.memory.buffer, x.stmt_ptr(), x.stmt_len());

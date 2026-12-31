@@ -64,7 +64,12 @@ fn bounds_are_the_vectors() {
     want.sort();
     got.sort();
     assert!(got.len() > 2 * OP_TAGS.len(), "ops 17 and 20 to 22");
-    assert_eq!(got, want);
+    assert_eq!(got.len(), want.len(), "one row a variant and matrix");
+    // the rows that differ alone, the code's first: two whole lists would name every variant in any failure
+    let over = |a: &[(String, usize)], b: &[(String, usize)]| -> Vec<(String, usize)> {
+        a.iter().filter(|x| !b.contains(x)).cloned().collect()
+    };
+    assert_eq!((over(&got, &want), over(&want, &got)), (vec![], vec![]));
 }
 
 #[test]

@@ -20,7 +20,7 @@
 26a                | a49b0b491 | 52873304307 | 2 / 0
 27                 | a49b0b491 | 52873304307 | 3 / 0
 29                 | a49b0b491 | 52873304307 | 7 / 0
-3                  | a49b0b491 | 52873304307 | baseline red: the old kind-5 reserve, mended in #247; to run again after its merge (2 mutants)
+3                  | a49b0b491 | 52873304307 | baseline red: the old kind-5 reserve, mended in #247; merged in e2354426d: run 52962692543 (2 mutants)
 4                  | a49b0b491 | 52873304307 | 5 / 0
 4a                 | a49b0b491 | 52873304307 | 2 / 0
 5                  | a49b0b491 | 52873304307 | 2 / 0
@@ -33,14 +33,14 @@ R1                 | 7d888b1cd | 52878754422 | 4 / 0
 calib-nopool       | 7d888b1cd | 52878754422 | 1 / 0
 circuit_cache      | 7d888b1cd | 52878754422 | 6 / 0
 factor             | 7d888b1cd | 52878754422 | 4 / 0
-final              | abdc0076f | 52892061611 | 39 / 1: fr-f3-forced-skipped killed by its test under another text; aimed again since, to run
+final              | abdc0076f | 52892061611 | 39 / 0; fr-f3-forced-skipped, killed under another text there, aimed again: f03a5f502, run 52897629234, 1 / 0
 merkle-0           | abdc0076f | 52892058002 | 7 / 0
 merkle-1           | 7d888b1cd | 52878754422 | 3 / 0
 merkle-10fix       | 7d888b1cd | 52878754422 | 3 / 0
 merkle-11          | 7d888b1cd | 52878754422 | 2 / 0
 merkle-11a         | 7d888b1cd | 52878754422 | 3 / 0
 merkle-12          | abdc0076f | 52892058002 | 4 / 0
-merkle-13          | abdc0076f | 52892058002 | 7 / 0
+merkle-13          | abdc0076f | 52892058002 | 7 / 0; t13-installed-swap aimed at the test's new text since (210de908a): run 52962692543
 merkle-2           | 7d888b1cd | 52878754422 | 9 / 0
 merkle-3           | 7d888b1cd | 52878754422 | 4 / 0
 merkle-4           | 7d888b1cd | 52878754422 | 6 / 0
@@ -86,12 +86,13 @@ rxrep              | 7d888b1cd | 52878754422 | 4 / 0
 rxv1               | 7d888b1cd | 52878754422 | 2 / 0
 rxv12              | 7d888b1cd | 52878754422 | 4 / 0
 wasm-peak          | abdc0076f | 52892058002 | 2 / 0
-# 86 lists, 491 mutants, 487 killed; open: list 3, one row of final; merkle-7d is the machine's.
+# 86 lists, 491 mutants, 488 killed; open: list 3, and t13-installed-swap again; merkle-7d is the machine's.
 # Red before these runs, and what it was: 21 rows had lost their text (dbf850613); three edits did not compile and three commands
 # lacked inputs (74caf0c47); seven lists lacked an input or called a changed signature (abdc0076f). Three survivors: rv12-js-sets-found
 # and rv45-count-not-recorded, whose tests had stopped seeing a check the product holds, and merkle-0's sel-both, an edit without
 # effect since op 13 is the Merkle hash (e920e74b7).
-# wasm-peak compared with the record of 2026-12-09 (pqz-core/nethermind/runs/2026-12-09-wasm-peak-n2304-kmax4096.json) until abdc0076f.
+# wasm-peak was green at abdc0076f comparing the wasm with itself; it compares it with the figure below again, within 1 MiB, to run.
+# It compared with the record of 2026-12-09 (pqz-core/nethermind/runs/2026-12-09-wasm-peak-n2304-kmax4096.json) until abdc0076f.
 # The wasm32 prover's peak at f03a5f502, n2304-kmax4096, `run_wasm.mjs --dry` on the owner's machine, every proof verified; the other
 # cases were not measured, and which change moved the figure was not looked for (under 10 %):
 # case 38 (op 10 Mds, U1) 78.1 -> 78.2 MiB; case 39 (op 10 P2, U1) 83.4 -> 83.5; case 43 (op 10 P2, C1 U1) 85.1 -> 85.3
