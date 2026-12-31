@@ -26,6 +26,9 @@ pub(crate) struct Prefs {
     /// the store list the user last previewed while the session was pending: what an acceptance confirms (CLI-PQC-0006)
     #[serde(default)]
     pub seen: Vec<StoreEntry>,
+    /// a list was shown while the session was pending (an empty one too), or confirmed: no open confirms one any more
+    #[serde(default)]
+    pub listed: bool,
 }
 
 /// How one message goes on chain: the payer of its chain writes, and the user's choices for it.
@@ -117,11 +120,12 @@ impl PqChat {
         self.set_prefs(session, |p| p.chain_spend = yes).await
     }
 
-    /// Whether a send of `ep` needs the user's spend consent and has none (a chain store is listed): the front-end asks,
-    /// since the send would be refused (`ChainCostUnconfirmed`; CLI-PQC-0006).
+    /// Whether a send of `ep` needs the user's spend consent and has none (a chain store of its list is confirmed; nothing is
+    /// sent to an unconfirmed one): the front-end asks, since the send would be refused (`ChainCostUnconfirmed`; CLI-PQC-0006).
     pub async fn chain_spend_asked(&self, ep: &OpenEpoch) -> Result<bool, PqChatError> {
-        let listed = self.info_of(ep)?.stores.iter().any(StoreEntry::on_chain);
-        Ok(listed && !self.prefs(&ep.epoch.session_id).await?.chain_spend)
+        let (info, p) = (self.info_of(ep)?, self.prefs(&ep.epoch.session_id).await?);
+        let used = |s: &StoreEntry| s.on_chain() && p.confirmed.contains(s);
+        Ok(!p.chain_spend && info.stores.iter().any(used))
     }
 
     /// The user's choice of read receipts for `session`.
@@ -136,12 +140,40 @@ impl PqChat {
         let stores = self.info_of(ep)?.stores;
         self.set_prefs(&ep.epoch.session_id, |p| {
             let later = !p.confirmed.is_empty();
+            p.listed = true;
             for s in &stores {
                 if !p.confirmed.contains(s) {
                     p.chain_spend &= !(later && s.on_chain());
                     p.confirmed.push(s.clone());
                 }
             }
+        })
+        .await
+    }
+
+    /// The stores `ep` lists confirmed on the session's first open on this device where no preview showed a list; at every
+    /// other open nothing: what the acceptance confirmed holds, a later epoch's new store waits for the user (CLI-PQC-0006).
+    pub async fn confirm_first_stores(&self, ep: &OpenEpoch) -> Result<(), PqChatError> {
+        let p = self.prefs(&ep.epoch.session_id).await?;
+        if p.confirmed.is_empty() && !p.listed {
+            self.confirm_stores(ep).await?;
+        }
+        Ok(())
+    }
+
+    /// The store list a preview of `session` showed, kept for the acceptance to confirm ([`PqChat::accept`]); of an accepted
+    /// session nothing is kept. [`PqChat::preview`] calls it; the caller does where it previews a tree session.
+    pub async fn stores_shown(
+        &self,
+        session: &str,
+        stores: &[StoreEntry],
+    ) -> Result<(), PqChatError> {
+        if self.is_accepted(session).await? {
+            return Ok(());
+        }
+        self.set_prefs(session, |p| {
+            p.seen = stores.to_vec();
+            p.listed = true;
         })
         .await
     }

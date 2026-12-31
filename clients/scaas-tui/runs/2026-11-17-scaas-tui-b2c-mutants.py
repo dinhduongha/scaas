@@ -15,6 +15,7 @@ L.RUNS = "clients/scaas-tui/runs"
 L.NOT_CODE = [":!clients/scaas-tui/runs/*-mutants.txt", ":!clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt"]
 T = "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test chat "
 P = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offline -j2 --test reads "
+S = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offline -j2 --test stores "
 G = "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group "
 MUTANTS = [
     ("the compromise warning not drawn",
@@ -44,6 +45,22 @@ MUTANTS = [
     ("an ended session offered its writes",
      [("clients/scaas-tui/src/vm/chat.rs", "if p.s.accepted && p.ended().is_some() => vec![],", "if false => vec![],")],
      T + "a_removed_members_session_is_ended_and_readable"),
+    ("a tree session's every open confirms its stores",
+     [("clients/scaas-tui/src/topics.rs", "        pq.confirm_first_stores(&ep).await.map_err(c)?;\n",
+       "        pq.confirm_stores(&ep).await.map_err(c)?;\n")],
+     G + "tree_session -- --ignored"),
+    ("a later open confirms the stores of a session",
+     [("clients/pqchat-core/src/stores.rs", "        if p.confirmed.is_empty() && !p.listed {\n", "        if p.confirmed.is_empty() || p.listed {\n")],
+     S + "the_gas_answer_never_confirms_a_store"),
+    ("a first open confirms a list the preview did not show",
+     [("clients/pqchat-core/src/stores.rs", "        if p.confirmed.is_empty() && !p.listed {\n", "        if p.confirmed.is_empty() {\n")],
+     S + "a_first_open_after_a_preview_confirms_nothing"),
+    ("a tree preview keeps no list for the acceptance",
+     [("clients/scaas-tui/src/topics.rs", "            .stores_shown(&s.session_id, shown)\n", "            .stores_shown(&s.session_id, &shown[..0])\n")],
+     G + "tree_session -- --ignored"),
+    ("the gas asked for a store not confirmed",
+     [("clients/pqchat-core/src/stores.rs", "s.on_chain() && p.confirmed.contains(s);\n", "s.on_chain();\n")],
+     S + "the_gas_answer_never_confirms_a_store"),
 ]
 
 if __name__ == "__main__":

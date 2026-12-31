@@ -39,6 +39,7 @@ mod synapse;
 mod user_profile;
 
 use group::{Instance, World};
+use pqchat_core::tree::TreeCommit;
 use pqchat_core::{MemoryStore, PqChat};
 use pty::{contains, foreign_sequences};
 use scaas_tui::topics::{commit_rows, Change, Exit, Next, Topics, Write};
@@ -95,6 +96,9 @@ async fn two_ptys() {
     }
     println!("two_ptys: both signed in, both quit, both streams scanned");
 }
+
+/// A chain store a later epoch lists: no contract is there, and nothing may ask it.
+const ADDED_STORE: &str = "0x00000000000000000000000000000000000ab1e5";
 
 /// The call a confirm or a change leaves to send (its own review is the App's; here sent as reviewed).
 fn call_of(n: Next) -> scaas_sdk::app_core::AppCall {
@@ -278,6 +282,53 @@ async fn tree_session() {
         let r = tb.exit(&s, &bob, &x, l.payer.clone(), true).await.err();
         assert_eq!(r, Some("EpochIncomplete"), "{x:?}");
     }
+    // carol's second device previews and accepts the session before the next epoch, and opens it only after
+    let late = device();
+    late.preview(&s, &carol, true).await.unwrap();
+    late.consent(&s, true, true).await.unwrap();
+    // alice's next epoch lists a second chain store: carol's open neither confirms nor reads it, the first is still read
+    let st = ta.pq.tree_state(&s, &alice, 0, None).await.unwrap();
+    let mut info: serde_json::Value =
+        serde_json::from_str(st.replay.info_to_seal.as_ref().expect("the info in force")).unwrap();
+    let mut added = info["stores"][0].clone();
+    added["contract"] = json!(ADDED_STORE);
+    info["stores"].as_array_mut().unwrap().push(added.clone());
+    let commit = TreeCommit {
+        me: alice.clone(),
+        key_id: 0,
+        removes: vec![],
+        adds: vec![],
+        admins: st.replay.head_admins.clone(),
+        info: Some(info.to_string()),
+        info_reviewed: false,
+        payer: l.payer.clone(),
+        refresh: true,
+        review_acknowledged: false,
+    };
+    let w = ta.pq.tree_commit(&s, &st, commit, 0).await.unwrap();
+    let w = Write::Commit(Box::new(w), Box::new(s.clone()), l.payer.clone());
+    let first = ta.confirm(w).await.unwrap();
+    land_commit(&l, &ta, &s, &alice, first).await;
+    ta.open(&s, &alice, true).await.unwrap();
+    let sent = ta
+        .send(&s, &alice, "two stores".into(), l.payer.clone())
+        .await
+        .unwrap();
+    assert_eq!(sent.sent, 1, "alice too wrote to the confirmed one only");
+    let added = serde_json::from_value(added).unwrap();
+    for t in [&tc, &late] {
+        let said = t.open(&s, &carol, true).await.unwrap().said;
+        assert!(
+            said.iter().any(|x| x.text.as_deref() == Some("two stores")),
+            "the confirmed store is read"
+        );
+        let st = t.pq.tree_state(&s, &carol, 0, None).await.unwrap();
+        let head = st.replay.epochs.last().unwrap().epoch_id.clone();
+        let ep = t.pq.tree_open(&s, &st, &head).unwrap();
+        let r = t.pq.read_chain_store(&ep, &added).await;
+        assert_eq!(r.err().map(|e| e.code()), Some("StoreUnconfirmed"));
+    }
+    println!("[tree] a second store listed, not confirmed by an open");
     // carol leaves: her `treeLeave` naming the head
     let Change::Record(w) = tc
         .exit(&s, &carol, &Exit::Leave, l.payer.clone(), true)

@@ -718,6 +718,12 @@ impl Topics {
             .filter(|e| !e.flagged)
             .and_then(|e| e.in_force.as_deref())
             .and_then(|j| serde_json::from_str(j).ok());
+        // what an acceptance confirms (CLI-PQC-0006)
+        let shown = info.as_ref().map_or(&[][..], |i| &i.stores);
+        self.pq
+            .stores_shown(&s.session_id, shown)
+            .await
+            .map_err(c)?;
         Ok(Preview {
             creator: r
                 .epochs
@@ -751,7 +757,7 @@ impl Topics {
     }
 
     /// A tree session opened for `me` at the last epoch it was in (C22: an epoch not followed is refused by the crate, nothing
-    /// sent): its stores confirmed, each chain store of the info in force read, its timeline. Where that epoch is not the
+    /// sent): its stores confirmed at the first open only, each confirmed chain store of the info in force read, its timeline. Where that epoch is not the
     /// session's head the session has ended for this device: noted, so that a send is refused.
     /// The last epoch of a replay is the head or the one before `end_epoch`, never one between: `scaas-ua`'s `replay` walks
     /// `first..=last` with `last = end_epoch.map_or(head, |e| e - 1)`, a row an epoch, and fails whole on any fault.
@@ -771,18 +777,18 @@ impl Topics {
             .use_epoch(s, pq.tree_open(s, &st, &head).map_err(c)?)
             .await
             .map_err(c)?;
-        pq.confirm_stores(&ep).await.map_err(c)?;
+        pq.confirm_first_stores(&ep).await.map_err(c)?;
         let info: Info = pq
             .info(&ep)
             .map_err(c)?
             .with(|b| serde_json::from_slice(b))
             .map_err(|_| "Internal")?;
-        for x in info
-            .stores
-            .iter()
-            .filter(|x| matches!(x, StoreEntry::Chain { .. }))
-        {
-            pq.read_chain_store(&ep, x).await.map_err(c)?;
+        for x in info.stores.iter().filter(|x| x.on_chain()) {
+            match pq.read_chain_store(&ep, x).await {
+                // a store of a later epoch the user has not confirmed: not read (CLI-PQC-0006)
+                Ok(_) | Err(PqChatError::StoreUnconfirmed) => {}
+                Err(e) => return Err(c(e)),
+            }
         }
         Ok(self.timeline(s, &ep).await)
     }

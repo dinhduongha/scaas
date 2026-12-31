@@ -181,8 +181,7 @@ impl PqChat {
         let handle = self.info(&ep)?;
         let info = crate::stores::read_info(&handle)?;
         // what an acceptance confirms (CLI-PQC-0006: the list the user saw, not a later epoch's)
-        self.set_prefs(&s.session_id, |p| p.seen = info.stores.clone())
-            .await?;
+        self.stores_shown(&s.session_id, &info.stores).await?;
         if let (Some(room), Some(t)) = (room_of(&info.stores), self.matrix()) {
             // a room the transport refuses to hold (scaas-matrix: one the account already uses as a Matrix room) is not
             // this session's: the preview fails closed
@@ -228,9 +227,7 @@ impl PqChat {
             .await
             .map_err(drop_err)?;
         let ep = self.use_epoch(s, ep).await?;
-        if self.prefs(&s.session_id).await?.confirmed.is_empty() {
-            self.confirm_stores(&ep).await?;
-        }
+        self.confirm_first_stores(&ep).await?;
         let info = self.info_of(&ep)?;
         let (mut shown, mut skipped, mut behind) = (0, vec![], vec![]);
         for (i, e) in (0u32..).zip(&info.stores) {
