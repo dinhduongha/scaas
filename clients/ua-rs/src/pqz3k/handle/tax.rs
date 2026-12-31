@@ -10,8 +10,8 @@ use super::{
 };
 use crate::facade::pqz::tax_build::Plan;
 use crate::facade::pqz::{
-    BuildRead, Draw, FeeBlob, Header, KeyCache, MainBlob, Mode, ProvenTax, Reference, SentAt,
-    SentTax, TaxError, TaxPayment, TaxedBlob, TokenKeyClass,
+    BuildRead, Draw, FeeBlob, Header, KeyCache, MainBlob, Mode, ProvenSecondTax, ProvenTax,
+    Reference, SentAt, SentTax, TaxError, TaxPayment, TaxedBlob, TokenKeyClass,
 };
 use crate::pqz3k::entry_hash;
 use pqz_ffi::stmt::PK_BYTES;
@@ -280,6 +280,38 @@ impl PqzKeyHandle {
     ) -> Result<ProvenTax, TaxError> {
         let draw = Draw::os()?;
         self.tax_payment(d, terms, r, pay, mode, cache, &draw)
+    }
+
+    /// [`Self::prove_tax_payment`] with the second auditor `second_auditor` on the payee's leg, a reader of the payment group (SAU-0024).
+    #[allow(clippy::too_many_arguments)]
+    pub fn prove_tax_payment_second_auditor(
+        &self,
+        d: &Debit,
+        terms: &DebitTerms,
+        r: &BuildRead,
+        pay: &TaxPayment,
+        second_auditor: &[u8; 32],
+        mode: Mode,
+        cache: &mut KeyCache,
+    ) -> Result<ProvenSecondTax, TaxError> {
+        let draw = Draw::os()?;
+        let h = self.payment_header(d, terms, r, mode)?;
+        let pk = Some(&self.pk[..]);
+        let plan = Plan::new(r, pay, cache, pk, h.fee())?;
+        let plan = plan.with_second(r, cache, *second_auditor, &self.ua, pk)?;
+        self.sender(d, |s| {
+            let store = self.secret.store_id();
+            Ok(ProvenSecondTax::prove(
+                plan,
+                s,
+                &draw,
+                &h,
+                mode,
+                self.version,
+                store,
+                false,
+            ))
+        })?
     }
 
     /// The header of a payment of this handle's from the debit `d` to the parties of `r`, its envelope word the final one.

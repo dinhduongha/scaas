@@ -5,6 +5,7 @@
 //! C's copy of every payee's amount stands under that payee's own randomness, so nobody but the payees, the auditors and the payer
 //! reads it, and the proof shows that all three read one amount. UNAUDITED.
 use super::opening::Sender;
+use super::tax_build::debit_words;
 use super::tax_read::{Checked, Party};
 use super::*;
 use crate::facade::pqz_sealer::seal_leg_second;
@@ -523,23 +524,6 @@ fn record_mode(m: Mode) -> u8 {
         Mode::Hash => 0,
         Mode::Bundle => 1,
     }
-}
-
-/// A debit's words as `proveRefresh`'s request names them, read as the taxed payment's builder reads them.
-fn debit_words(debit: &[u8], r: &BuildRead, key: &PqzKey) -> Result<(Header, Vec<u8>, u64)> {
-    let c = PqzCmd::from_json("proveRefresh", debit)?;
-    let f = Fields(&c.v);
-    let Req::Refresh { h, t, .. } = &c.req else {
-        return Err(Error::Argument);
-    };
-    if (h.chain_uid, h.registry, h.token) != (r.chain_uid, r.registry, r.token)
-        || offchain(&f)? != (r.class != TokenKeyClass::Registry)
-        || stale(&f)?
-        || c.key.as_ref() != Some(&key.pk)
-    {
-        return Err(Error::Argument);
-    }
-    Ok((h.clone(), t.clone(), f.u64("keyVersion")?))
 }
 
 impl PqzKey {
