@@ -2182,6 +2182,77 @@ async fn a_tree_epoch_carries_its_author_and_admins() {
     assert!(r.pq.info(&ep).is_err(), "the info dropped at the lock");
 }
 
+/// #store-confirmed point 2, a tree session: a store a later epoch lists waits, named with that epoch, its author and whether an
+/// admin of the epoch before; where the device holds no info below it (a gap, a flagged one) no author is named; the
+/// confirmation takes it as shown. The replay is `main`'s, the infos in force the test's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tree_session_names_who_added_a_store() {
+    use pqchat_core::session::{Info, StoreEntry};
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let sc = scenario(&v, "main");
+    let home = Home::scenario(&v, &sc, None);
+    let s = sref(&home);
+    let r = crate_over(&w, HomeNet::new(home));
+    let mut st = replay(&r, &v, &s, "A").await.unwrap();
+    let room = StoreEntry::Matrix {
+        room: "!r:one.example".into(),
+    };
+    let chain = StoreEntry::Chain {
+        chain_id: "7".into(),
+        chain_uid: format!("0x{}", "11".repeat(32)),
+        contract: format!("0x{}", "22".repeat(20)),
+    };
+    let e = &mut Arc::get_mut(&mut st.replay).unwrap().epochs;
+    let n = e.len() - 2;
+    for (i, x) in e.iter_mut().enumerate() {
+        let mut info = Info::default();
+        info.stores.push(room.clone());
+        if i >= n {
+            info.stores.push(chain.clone());
+        }
+        (x.in_force, x.flagged) = (Some(serde_json::to_string(&info).unwrap()), false);
+    }
+    let (epoch, author) = (e[n].epoch, e[n].author.to_ascii_lowercase());
+    let by_admin = e[n - 1]
+        .admins
+        .iter()
+        .any(|a| a.eq_ignore_ascii_case(&author));
+    let head = e.last().unwrap().epoch_id.clone();
+    r.pq.stores_shown(&s.session_id, &[room]).await.unwrap();
+    r.pq.accept(&s, true).await.unwrap();
+    let ep = r.pq.tree_open(&s, &st, &head).unwrap();
+    let ep = r.pq.use_epoch(&s, ep).await.unwrap();
+    r.pq.confirm_first_stores(&ep).await.unwrap();
+    let me = pqchat_core::session::Me {
+        key: KeyRef::Ua {
+            seed: w.seed.clone(),
+            kind: common::sdk::KIND,
+            account: 0,
+            index: 0,
+        },
+        ua: v["devices"]["A"]["ua"].as_str().unwrap().into(),
+    };
+    let shown = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
+    assert_eq!(shown.len(), 1);
+    let x = &shown[0];
+    assert_eq!(
+        (x.index, x.kind, x.place.as_str(), &x.chain),
+        (1, "chain", "7", &None)
+    );
+    let a = x.added.clone().unwrap();
+    assert_eq!((a.epoch, a.author, a.by_admin), (epoch, author, by_admin));
+    // the info below it flagged: who added it is not known, the store is listed all the same
+    Arc::get_mut(&mut st.replay).unwrap().epochs[n - 1].flagged = true;
+    let blind = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
+    assert_eq!((blind.len(), &blind[0].added), (1, &None));
+    r.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+    assert!(r.pq.chain_spend_asked(&ep).await.unwrap());
+    let left = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
+    assert_eq!(left, []);
+}
+
 /// R2-C-4 of the T4-T9 re-check: with the list's first endpoint down, a record not stored reverts on every other endpoint
 /// (the pool's failover keeps the revert): `tree_next` reads it as "not landed" and prepares the commit, never fails.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

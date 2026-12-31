@@ -515,6 +515,16 @@ impl PqChat {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// `session`'s newest epoch in use.
+    pub(crate) fn newest(&self, session: &str) -> Option<Arc<OpenEpoch>> {
+        let u = self.in_use();
+        let v = u.0.get(&session.to_ascii_lowercase())?;
+        v.iter()
+            .map(|x| &x.1)
+            .max_by_key(|e| e.epoch.epoch)
+            .cloned()
+    }
+
     fn timelines(&self) -> std::sync::MutexGuard<'_, HashMap<String, order::Timeline>> {
         self.timelines
             .lock()

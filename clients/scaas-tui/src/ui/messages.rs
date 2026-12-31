@@ -546,6 +546,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "RelayUnavailable",
         "no gateway relays topic records here: p uses your payer's transaction",
     ),
+    (
+        "StoreListChanged",
+        "the stores that wait have changed: nothing confirmed, read them again",
+    ),
     // scaas-sdk's codes since 2026-11-30, in its order
     (
         "UnderlyingFeeOnTop",

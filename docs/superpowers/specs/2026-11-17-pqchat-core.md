@@ -379,6 +379,7 @@ operation states).
 | `TreeSigner` | a tree record by an ML-DSA-87 signer in a session of 1,024 leaves (ARCH-POS-0033: the contract refuses it, `PqChatTreeSigner`): nothing signed |
 | `RelayUnavailable` | a relayed topic write on a port or chain with no gateway to relay it (CLI-PQC-0018 F3: the payer's own transaction is the option) |
 | `StoreBehind` | a chain store answered behind the read's kept position (a count below it, a page shorter than its count): a lagging endpoint, retried at the next read with the position kept (review chainstore R-5) |
+| `StoreListChanged` | the stores that wait for the user are not the ones shown (a rekey between the two): nothing confirmed, the client shows the new list (CLI-PQC-0006, `#store-confirmed` point 4) |
 
 ## 9. Threat model
 

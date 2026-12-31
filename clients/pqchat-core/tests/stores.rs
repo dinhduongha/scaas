@@ -20,7 +20,7 @@ use pqchat_core::message::OpenEpoch;
 use pqchat_core::model::{hex, unhex, Epoch, Member, ZERO32};
 use pqchat_core::reads::SessionRef;
 use pqchat_core::session::{Me, StoreEntry};
-use pqchat_core::stores::{Delivery, SendOpts};
+use pqchat_core::stores::{Delivery, SendOpts, WaitingStore};
 use pqchat_core::{ChainConf, DropReason, Event, MemoryStore, PqChat, PqChatError};
 use scaas_sdk::app_core::AppKey;
 use scaas_sdk::op::KeyRef;
@@ -966,6 +966,99 @@ async fn the_gas_answer_never_confirms_a_store() {
     // confirmed by the user: the question is asked again
     w.pq.confirm_stores(&ep1).await.unwrap();
     assert!(w.pq.chain_spend_asked(&ep1).await.unwrap());
+}
+
+/// #store-confirmed points 2 and 4, a flat session: each store that waits is listed with the epoch that added it, its author
+/// and whether an admin then, with no request to it; the confirmation takes the list as shown, refuses a changed one, and
+/// asks the gas again.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_stores_that_wait_are_confirmed_as_shown() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
+    let alice = me(&w.alice);
+    assert_eq!(w.pq.stores_waiting(&s, &alice, None).await.unwrap(), []);
+    let two = vec![chain(HOME), chain(REPLICA)];
+    let e1 = signed_epoch(&w, &w.bob, Some(&b.e), 2, &[&w.alice, &w.bob], two).await;
+    child(&w.net, HOME, &b.e.id, &e1.e.id);
+    let used = |id: String| {
+        let (w, s) = (&w, &s);
+        async move {
+            let (key, ua) = (&w.alice.key, &w.alice.ua);
+            let ep = w.pq.open_epoch(s, &id, key, ua, None).await.unwrap();
+            w.pq.use_epoch(s, ep).await.unwrap()
+        }
+    };
+    let ep1 = used(e1.e.id.clone()).await;
+    let shown = w.pq.stores_waiting(&s, &alice, None).await.unwrap();
+    let said = |v: &[WaitingStore]| {
+        v.iter()
+            .map(|x| {
+                let a = x.added.clone().unwrap();
+                (x.index, x.kind, a.epoch, a.author, a.by_admin)
+            })
+            .collect::<Vec<_>>()
+    };
+    let bobs = (1, "chain", 1, w.bob.ua.clone(), false);
+    assert_eq!(said(&shown), [bobs.clone()]);
+    assert_eq!(shown[0].chain.as_deref(), Some(CHAIN));
+    // an admin's rekey between the list and the confirmation: another list, nothing confirmed
+    let three = vec![chain(HOME), chain(REPLICA), room()];
+    let e2 = signed_epoch(&w, &w.alice, Some(&e1.e), 3, &[&w.alice, &w.bob], three).await;
+    child(&w.net, HOME, &e1.e.id, &e2.e.id);
+    let ep2 = used(e2.e.id.clone()).await;
+    let r = w.pq.confirm_waiting(&s.session_id, &shown).await;
+    assert_eq!(code(r), "StoreListChanged");
+    for ep in [&ep1, &ep2] {
+        let r = w.pq.read_chain_store(ep, &entry(&chain(REPLICA))).await;
+        assert_eq!(code(r), "StoreUnconfirmed");
+    }
+    let shown = w.pq.stores_waiting(&s, &alice, None).await.unwrap();
+    let alices = (2, "matrix", 2, w.alice.ua.clone(), true);
+    assert_eq!(said(&shown), [bobs, alices]);
+    assert_eq!(
+        (
+            w.net.reads_of("IPqChat.storedCount"),
+            w.net.reads_of("IPqChat.storedRange")
+        ),
+        (0, 0),
+        "nothing asked of a store that waits"
+    );
+    // the list as shown now: confirmed, local, the gas asked again
+    let before = w.net.writes();
+    w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+    assert_eq!(w.net.writes(), before);
+    assert!(w.pq.chain_spend_asked(&ep2).await.unwrap());
+    assert_eq!(w.pq.stores_waiting(&s, &alice, None).await.unwrap(), []);
+    w.pq.read_chain_store(&ep2, &entry(&chain(REPLICA)))
+        .await
+        .unwrap();
+}
+
+/// Review B-12: a session accepted after a preview that listed no store: a rekey that adds one is told all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_added_to_an_empty_list_is_told() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let b = signed_epoch(&w, &w.alice, None, 1, &[&w.alice, &w.bob], vec![room()]).await;
+    let s = sref(&b.e);
+    w.pq.stores_shown(&s.session_id, &[]).await.unwrap();
+    w.pq.accept(&s, true).await.unwrap();
+    let list = vec![room(), chain(HOME)];
+    let e1 = signed_epoch(&w, &w.bob, Some(&b.e), 2, &[&w.alice, &w.bob], list).await;
+    child(&w.net, HOME, &b.e.id, &e1.e.id);
+    let (key, ua) = (&w.alice.key, &w.alice.ua);
+    let ep = w.pq.open_epoch(&s, &e1.e.id, key, ua, None).await.unwrap();
+    w.pq.use_epoch(&s, ep).await.unwrap();
+    let told = w.pq.events();
+    let is = |e: &Event| matches!(e, Event::StoresChanged { author, .. } if *author == w.bob.ua);
+    assert!(told.iter().any(is), "{told:?}");
+    // nor does its confirmation take the acceptance's yes for a store that was not listed then
+    let shown = w.pq.stores_waiting(&s, &me(&w.alice), None).await.unwrap();
+    assert_eq!(shown.len(), 2);
+    w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+    let ep = w.pq.open_epoch(&s, &e1.e.id, key, ua, None).await.unwrap();
+    assert!(w.pq.chain_spend_asked(&ep).await.unwrap());
 }
 
 /// A Matrix room listed without an attached client: `MatrixDetached`, nothing signed.
