@@ -62,16 +62,18 @@ contract PqzTaxGasTest is PqzTaxFixture {
     ///      +12,392 (7,299,873 -> 7,312,265 to 10,328,024 -> 10,340,416); the rows of S = 1 are the calldata floor's, regular unmoved.
     ///      The proof's hash a field of `PqzCore.Op` and not a stack word (via-IR's depth): the eight rows of S = 0, regular +45 to +59
     ///      (7,312,265 -> 7,312,310 to 10,340,416 -> 10,340,475); state unmoved.
+    ///      SAU-0037 (views moved to the face's declared forwarders, another dispatch tree): the eight rows of S = 0, regular
+    ///      -141 to -136 (7,312,310 -> 7,312,173 to 10,340,475 -> 10,340,335); state unmoved.
     function _rows() internal pure returns (Row[] memory r) {
         r = new Row[](14);
-        r[0] = Row(false, false, false, 0, 7_312_310, 22_360_950);
-        r[1] = Row(false, false, true, 0, 7_714_902, 22_654_710);
-        r[2] = Row(false, false, true, 1, 7_750_584, 25_237_350);
-        r[3] = Row(false, false, true, 2, 7_786_018, 27_819_990);
-        r[4] = Row(false, true, false, 0, 10_210_643, 43_375_500);
-        r[5] = Row(false, true, true, 0, 10_253_744, 43_822_260);
-        r[6] = Row(false, true, true, 1, 10_292_597, 46_404_900);
-        r[7] = Row(false, true, true, 2, 10_340_475, 48_987_540);
+        r[0] = Row(false, false, false, 0, 7_312_173, 22_360_950);
+        r[1] = Row(false, false, true, 0, 7_714_765, 22_654_710);
+        r[2] = Row(false, false, true, 1, 7_750_448, 25_237_350);
+        r[3] = Row(false, false, true, 2, 7_785_882, 27_819_990);
+        r[4] = Row(false, true, false, 0, 10_210_502, 43_375_500);
+        r[5] = Row(false, true, true, 0, 10_253_603, 43_822_260);
+        r[6] = Row(false, true, true, 1, 10_292_457, 46_404_900);
+        r[7] = Row(false, true, true, 2, 10_340_335, 48_987_540);
         r[8] = Row(true, false, false, 0, 7_240_600, 47_673_270);
         r[9] = Row(true, false, true, 0, 7_408_536, 50_488_470);
         r[10] = Row(true, false, true, 1, 7_414_680, 50_610_870);
