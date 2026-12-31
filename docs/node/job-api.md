@@ -1658,6 +1658,32 @@ A door-A pool job is a `call` job with an id of its own: the node computes its `
 ([gateway.md](gateway.md#pool-door-id); SPECIFIED) and that id is its origin key in `~gateway`; this rule's call index
 is unchanged.
 
+<a id="tx-bytes"></a>**Change (controller call 2026-12-31; owner: no, the owner may override; SPECIFIED, nothing built on the EVM
+lanes, UNAUDITED): a transaction over the size the chain's nodes take is refused before a lane signs.** The rule
+is one for every family ([scaas-sdk.md](../clients/scaas-sdk.md#tx-bytes)); this is the node's side, from its own
+configuration and its own reads, whatever a client checked.
+
+- **The limit** is a setting of the chain in the node's configuration, of the same meaning as the chain profile's:
+  the largest transaction, in bytes, that the nodes this chain's lanes send to accept. Optional; not given, no job
+  is refused for size.
+- **The check** is on the finished transaction as the lane would send it, before the lane signs: over the limit the
+  job ends `TX_EXCEEDS_CHAIN_LIMIT`, its message naming the kind of limit (`bytes`), the size and the limit, as the
+  gas kinds are named; terminal for that chain, nothing signed and nothing sent. The name stays one, since a
+  consumer already ends a job on it; the kind tells the three limits apart.
+- **A node's refusal for size**, met at the send where no limit was given or the limit was wrong, is a final, named
+  refusal of the same kind: the job is not left to its timeout, is never reported `dead` for a timeout, and the
+  same bytes are not sent again. The texts by which the node software the lanes meet say "too large" are data of
+  the build, each with its test; an answer the lane does not know stays what it is today.
+- **Soroban stands under this rule as built**: `tx_max_size_bytes` is the network's own statement of the limit, read
+  by the lane, and a finished transaction over it is refused on one claim with nothing signed
+  (the Soroban lane's rules at `build`, below; [soroban.md](../networks/soroban.md)). Its name there is the family's; the meaning is this rule's.
+
+*Tests:* the same job bytes on two configurations that differ in the limit: refused `TX_EXCEEDS_CHAIN_LIMIT` with
+kind `bytes` and no signing call under the smaller, sent under the larger (the control); no limit configured: sent;
+a local node whose pool refuses the size: the job ends by the same name on that answer, one send, never `dead` by
+timeout. *Mutants:* the check after the signature; the kind left out of the message; the node's size refusal
+requeued.
+
 <a id="NODE-JOB-0029"></a>**NODE-JOB-0029** (BUILT on the lane, branch `ua-rs-sign` `2064e707d`, owner 2026-11-15, TODO 3zh MD-14; the T21 fixes of 2026-11-16
 on branch `t21-fix-node`; the gateway
 route `POST /v1/ua/register` is itself SPECIFIED, [NODE-GW-0003](gateway.md#NODE-GW-0003), and hands its `register` to the same lane

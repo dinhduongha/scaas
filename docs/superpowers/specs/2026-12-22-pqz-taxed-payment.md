@@ -2293,6 +2293,9 @@ set, and the envelopes (R14). Every other proving `prepare`: [CLI-SDK-0042](../.
   [its Changes of 2026-12-27](../../decisions/CLI-SDK-0009.md)). When it does not fit it refuses
   `TX_EXCEEDS_CHAIN_LIMIT` with the two figures and the two limits, makes no proof, and names what does fit on that
   chain: the same payment with fee mode (a) or (b), or without an envelope or reference. It never changes the payment itself.
+  **A third limit where the chain profile gives it** (controller call 2026-12-31; owner: no, the owner may override): the largest
+  transaction in bytes that the chain's nodes accept, held before the proof as the two gas limits are
+  ([scaas-sdk.md](../../clients/scaas-sdk.md#tx-bytes)).
 - **The node** refuses the job by the same name (`TX_EXCEEDS_CHAIN_LIMIT`, NODE-JOB-0028) from its own read of the
   chain, whatever the SDK did; terminal for that chain, nothing sent. The lane's own `max_gas_per_tx` is a third limit, the
   operator's: a form above it ends by that setting's name, whatever the chain admits.
