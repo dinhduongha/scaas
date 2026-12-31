@@ -166,7 +166,8 @@ interface IPqzToken is IConfidentialToken {
     ///         p_prev` (`p_prev` that debit's `p`, 0 for the first), the `proofStore` in force, `shieldIn`, the debited
     ///         `keyVersion`, `prevCounter` the counter of that previous debit (`hasPrev` false: none, `prevCounter` 0).
     ///         `T` of the debit is `prevBlob`'s `(u, v_f)` + `pending[ua][keyVersion][p − deltaP, p)` +
-    ///         `Trivial(digits(shieldIn))` (spec §2.3).
+    ///         `Trivial(digits(shieldIn))` (spec §2.3). CTR-PQZ-0083: `proofHash` the hash of the debit's proof, on every
+    ///         token.
     struct DebitRecordView {
         address prevBlob;
         uint64 p;
@@ -176,6 +177,7 @@ interface IPqzToken is IConfidentialToken {
         uint64 keyVersion;
         uint64 prevCounter;
         bool hasPrev;
+        bytes32 proofHash;
     }
 
     /// @notice PFS-0009: the id whose public balance or underlying paid (a contract that called; the signer, never the relayer), and
@@ -279,6 +281,12 @@ interface IPqzToken is IConfidentialToken {
     error DebitRecordUnknown(bytes32 ua, uint64 counter);
     /// @notice Group 3h (PP-4): a `proofStore` other than 0 `NONE` and 1 `LOG`.
     error ProofStoreInvalid(uint8 proofStore);
+    /// @notice CTR-PQZ-0082: a `pqzProofCarry` other than 0 `PROOF` and 1 `HASH`.
+    error PqzProofCarryInvalid(uint8 pqzProofCarry);
+    /// @notice CTR-PQZ-0082: `proofStore` `LOG` on a `HASH` token (at creation or by its setter): its transactions may carry none to log.
+    error ProofStoreNeedsProof();
+    /// @notice CTR-PQZ-0082: an empty `proof` on an `OFFCHAIN` token whose `pqzProofCarry` is `PROOF`.
+    error PqzProofMissing();
     /// @notice Group 3h (spec §4.2, PP-4, C7): under `proofStore` `LOG`, each debit's verified statement header (its first 640
     ///         bytes; a taxed payment's 1,024, PTX-0034) and the calldata proof, `blob` the debit's op blob, `sendCounter` its counter (the record's key).
     event PqzDebitProof(
@@ -420,6 +428,9 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Group 3h (PP-4): the `proofStore` the next debit runs under, 0 `NONE` or 1 `LOG` (absent before 3h: the release
     ///         probe, C9).
     function proofStore() external view returns (uint8);
+    /// @notice CTR-PQZ-0082: 0 `PROOF`, every proof-carrying transaction carries its proof; 1 `HASH` (`OFFCHAIN` only), each may
+    ///         carry it or leave `proof` empty, the verdict's `proofHash` then standing for it. Fixed at creation.
+    function pqzProofCarry() external view returns (uint8);
     /// @notice Group 3h (spec §5, O10): a holder of bit 24 `PQZ_PROOF` sets the mode the next debit runs under, `NONE`
     ///         or `LOG`; the current value is a no-op (no event). Through the router as `mtxSetProofStore`.
     function setProofStore(uint8 next, bytes32 chainUid_) external;

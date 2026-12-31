@@ -172,12 +172,13 @@ contract PqzDebitRecordTest is PqzFixture {
         pure
         returns (IPqzToken.DebitRecordView memory)
     {
-        return IPqzToken.DebitRecordView(prevBlob, p, dp, 0, shieldIn, kv, prevCounter, hasPrev);
+        return IPqzToken.DebitRecordView(prevBlob, p, dp, 0, shieldIn, kv, prevCounter, hasPrev, keccak256(PROOF));
     }
 
-    /// The view against `want`, and the two words in state against spec §2.2's layout: `w0 = prevBlob(160) ‖ p(64) ‖ Δp(16) ‖
+    /// The view against `want`, and the words in state against spec §2.2's layout: `w0 = prevBlob(160) ‖ p(64) ‖ Δp(16) ‖
     /// proofStore(8) ‖ flags(8)` (RECORD 1, WIDE 2), `w1 = shieldIn(64) ‖ keyVersion(64) ‖ prevCounter(64) ‖ 0` exactly when
-    /// `shieldIn ≠ 0`, `keyVersion ≠ 0` or the predecessor is not `k − 1` (R1), else the slot never written.
+    /// `shieldIn ≠ 0`, `keyVersion ≠ 0` or the predecessor is not `k − 1` (R1), else the slot never written; then the proof's
+    /// hash, always (CTR-PQZ-0083).
     function _expect(bytes32 ua, uint64 k, IPqzToken.DebitRecordView memory w, string memory what) internal view {
         assertEq(abi.encode(tok.pqzDebitRecord(ua, k)), abi.encode(w), what);
         uint256 s = _recSlot(ua, k);
@@ -193,6 +194,7 @@ contract PqzDebitRecordTest is PqzFixture {
             wide ? uint256(w.shieldIn) << 192 | uint256(w.keyVersion) << 128 | uint256(w.prevCounter) << 64 : 0,
             string.concat(what, ": w1")
         );
+        assertEq(vm.load(address(tok), bytes32(s + 2)), w.proofHash, string.concat(what, ": the proof's hash"));
     }
 
     function _blobOf(bytes32 ua, uint64 v) internal view returns (address) {
@@ -511,7 +513,7 @@ contract PqzDebitRecordTest is PqzFixture {
     // ----- the pin -----
 
     /// `scaas.pqz`'s new rows, read from test/v2/layout/namespaces.json, against a real debit's writes: `lastDebit` in the
-    /// account slot `sendCounter` left in 3g, `debitRec[ua][k].w0` / `.w1` appended.
+    /// account slot `sendCounter` left in 3g, `debitRec[ua][k].w0` / `.w1` / `.proofHash` appended.
     function test_layout_scaasPqz() public {
         _send1(alice, 0, bob, 0, 3, 5); // k 0, wide (shieldIn 3)
         IPqzToken.DebitRecordView memory r = tok.pqzDebitRecord(alice, 0);
@@ -521,12 +523,14 @@ contract PqzDebitRecordTest is PqzFixture {
         uint256[] memory inner = pin.readUintArray(".pqz.inner");
         uint256[] memory at = pin.readUintArray(".pqz.bytes");
         uint256[] memory widths = pin.readUintArray(".pqz.widths");
-        string[3] memory want = ["acct[U][7].lastDebit", "debitRec[U][7].w0", "debitRec[U][7].w1"];
+        string[4] memory want =
+            ["acct[U][7].lastDebit", "debitRec[U][7].w0", "debitRec[U][7].w1", "debitRec[U][7].proofHash"];
         assertEq(r.prevBlob, address(0), "a first debit");
-        uint256[3] memory value = [uint256(1), 3, uint256(3) << 192]; // lastDebit k + 1; w0 RECORD | WIDE; w1 shieldIn 3
+        // lastDebit k + 1; w0 RECORD | WIDE; w1 shieldIn 3; the proof's hash
+        uint256[4] memory value = [uint256(1), 3, uint256(3) << 192, uint256(keccak256(PROOF))];
         uint256 found;
         for (uint256 i; i < labels.length; ++i) {
-            for (uint256 j; j < 3; ++j) {
+            for (uint256 j; j < 4; ++j) {
                 if (keccak256(bytes(labels[i])) != keccak256(bytes(want[j]))) continue;
                 uint256 sl = uint256(
                     keccak256(
@@ -540,6 +544,6 @@ contract PqzDebitRecordTest is PqzFixture {
                 ++found;
             }
         }
-        assertEq(found, 3, "the three rows pinned");
+        assertEq(found, 4, "the four rows pinned");
     }
 }

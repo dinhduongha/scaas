@@ -41,7 +41,7 @@ PG = E.PG
 PQZ_KIND = 1  # IOpenFactory.PublicWrapKind.PQZ
 K_UNITS = P.FUND  # the stage's TRIVIAL depositor holds FUND (pool_e2e.trivial_balance)
 RATE = 10**4  # 10^(D - d), D = 6, d = 2
-ONE_CREATION = 15_000_000  # over one kind 5 reserve (12,293,000 at n2304-kmax4096), under two
+ONE_CREATION = 15_000_000  # over one kind 5 reserve (12,296,000 at n2304-kmax4096), under two
 STRANGER = int.from_bytes(E.keccak256(b"scaas.e2e.public-wraps.stranger"), "big")
 POOL_AT = [0]
 APPROVAL = {}  # the kind 5 release's approval, created after the guard passed on its env

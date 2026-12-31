@@ -133,7 +133,7 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
         assembly ("memory-safe") {
             st := add(st, 0x40) // the ABI's `bytes` inside the answer: its length word follows the offset word
         }
-        _poolVerify(PqzPoolTaxLib.OP, st, proof, pqzVerdict);
+        _keepStepAProof(b.nullifier, _poolVerify(PqzPoolTaxLib.OP, st, proof, pqzVerdict));
         _poolTaxLib(PqzPoolTaxLib.spend.selector);
         _payFee(b.nullifier, b.feeRecipient, feeB, payee, r);
     }

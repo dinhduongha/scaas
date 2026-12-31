@@ -17,7 +17,7 @@ MUTANTS = [
     ),
     (
         "cfg-other-kind-unchecked",
-        [(MTB, "                    || c.pqzOpening\n                    || !poolsEmpty(c))", "                    || c.pqzOpening\n                    || (poolsEmpty(c) && false))")],
+        [(MTB, "                    || c.pqzOpening\n                    || c.pqzProofCarry != 0\n                    || !poolsEmpty(c))", "                    || c.pqzOpening\n                    || c.pqzProofCarry != 0\n                    || (poolsEmpty(c) && false))")],
         forge(PCF, "test_poolField_nonEmpty_onKindsWithoutThatDesign_reverts", "v2"),
         "test_poolField_nonEmpty_onKindsWithoutThatDesign_reverts",
     ),

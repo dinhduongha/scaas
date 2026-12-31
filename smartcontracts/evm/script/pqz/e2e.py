@@ -878,7 +878,8 @@ UMTX_S = "(bytes32,bytes,uint256,uint256,uint256,uint32,address,uint256,address)
 # the PQZ kinds 4, 5); `owner` and the six `roles` (`burner` last, CTR-GOV-0029) are UA ids (bytes32, a native account's address padded: the same word as
 # the address it was, CTR-GOV-0001 Change)
 # (group 3f: `conf` ends pqzVerifyMode, pqzVerifierUA, pqzVerifierFixed; group 3h T60: then proofStore; round 3t: then
-# verifierFee, verifierFeeMax; three-key model: then pqzOwnKey, pqzOpening; PQP-0001, ZAP-0001: then pqzPool, zetherPool)
+# verifierFee, verifierFeeMax; three-key model: then pqzOwnKey, pqzOpening; CTR-PQZ-0082: then pqzProofCarry; PQP-0001,
+# ZAP-0001: then pqzPool, zetherPool)
 POOL_PQZ = ("t", ["w"] * 7 + [("a", "w"), "w"])  # mode .. auditorLink, denominations, maxFee
 POOL_ZETHER = ("t", ["w", ("a", "w")] + ["w"] * 5)  # mode, denominations, ragequitMode .. depositProofSystem
 NO_POOLS = [[0] * 7 + [[], 0], [0, []] + [0] * 5]  # both pools off on this release (every field zero)
@@ -896,7 +897,7 @@ CFG = (
         "w",
         ("a", ("t", ["w", "w", "w"])),
         ("t", ["w", "w"]),
-        ("t", ["b"] + ["w"] * 14 + [POOL_PQZ, POOL_ZETHER]),
+        ("t", ["b"] + ["w"] * 15 + [POOL_PQZ, POOL_ZETHER]),
         "w",
         "w",
         "w",
@@ -2608,6 +2609,7 @@ def run(kd, kr, ke):
         # three-key model (CTR-PQZ-0037): pqzOwnKey, pqzOpening; OFFCHAIN without the opening is class offchain-token, whose
         # holders need records of the token (ponytail: --zero-dep registers none yet; step 7c's matrix covers the classes)
         mode += [1, 0] if ZERO_DEP else [0, 0]
+        mode += [0]  # CTR-PQZ-0082: pqzProofCarry PROOF
         c = [
             name,
             sym,
@@ -2620,7 +2622,7 @@ def run(kd, kr, ke):
             holder,
             legs,
             [0, 0],
-            ([aud_key, SCALE, MAXS, FEE, dmode, amode, MIN_DECOY] + mode if conf else [b""] + [0] * 14) + NO_POOLS,
+            ([aud_key, SCALE, MAXS, FEE, dmode, amode, MIN_DECOY] + mode if conf else [b""] + [0] * 15) + NO_POOLS,
             0,
             0,
             0,

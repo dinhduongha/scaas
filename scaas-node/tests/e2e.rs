@@ -3430,7 +3430,7 @@ async fn router_creations_signed_by_an_eoa() {
                 "initialSupply": "1000", "initialHolder": format!("{:#x}", owner.address()), "legs": [], "rate": {"rateDelay": 0, "maxRateStepBps": 0},
                 "conf": {"auditorKey": "0x", "shieldScale": "0", "maxShielded": "0", "confidentialFee": "0", "disclosureMode": 0, "auditorMode": 0,
                     "minDecoyFee": "0", "pqzVerifyMode": 0, "pqzVerifierUA": z(0), "pqzVerifierFixed": false, "proofStore": 0, "verifierFee": "0",
-                    "verifierFeeMax": "0", "pqzOwnKey": false, "pqzOpening": false,
+                    "verifierFeeMax": "0", "pqzOwnKey": false, "pqzOpening": false, "pqzProofCarry": 0,
                     "pqzPool": pqz_pool, "zetherPool": zether_pool},
                 "grantDelay": "0", "rescueTo": a(0), "maxSupply": "0", "maxWrapSupply": "0",
                 "reg": {"complianceRegistry": a(0), "requiredFlags": "0", "deniedFlags": "0", "termsHash": z(0), "taxRecipient": z(0)}}},
@@ -3737,6 +3737,7 @@ alloy::sol! {
         uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA; bool pqzVerifierFixed; uint8 proofStore;
         uint64 verifierFee; uint64 verifierFeeMax; // round 3t (CTR-PQZ-0036): the verifier fee and its cap (0 off)
         bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-0037): the key class (false, false off PQZ)
+        uint8 pqzProofCarry; // CTR-PQZ-0082: 0 PROOF, 1 HASH (0 off PQZ)
         PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-0001, ZAP-0001: both pools off until built (all zero)
     #[derive(Default)]
     struct PqzPoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode; bytes32 aspUA;
@@ -5542,7 +5543,7 @@ mod pqz3f {
         function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external;
         // group 3h (T58, T63): the debit record's view
         struct DebitRecordView { address prevBlob; uint64 p; uint16 deltaP; uint8 proofStore; uint64 shieldIn; uint64 keyVersion;
-            uint64 prevCounter; bool hasPrev; }
+            uint64 prevCounter; bool hasPrev; bytes32 proofHash; }
         function pqzDebitRecord(bytes32 ua, uint64 counter) external view returns (DebitRecordView memory);
     }
 }
@@ -7240,7 +7241,7 @@ async fn pqz_debit_with_own_tag_on_anvil() {
             .unwrap_or_default()
     };
     let tag = B256::repeat_byte(0x7a);
-    let (j, _, _) = st.transfer_job_tagged(1, 0, tag).await;
+    let (j, _, proof) = st.transfer_job_tagged(1, 0, tag).await;
     assert_eq!(
         j["op"]["args"]["args"]["ownTag"],
         json!(format!("{tag:#x}")),
@@ -7298,6 +7299,7 @@ async fn pqz_debit_with_own_tag_on_anvil() {
         (0, false, 0, 0),
         "a narrow first record under NONE"
     );
+    assert_eq!(rec.proofHash, keccak256(&proof), "CTR-PQZ-0083");
     let head = pr.get_block_number().await.unwrap();
     let logs = pr
         .get_logs(
@@ -9227,7 +9229,7 @@ async fn public_wraps_row_on_hook_release_creates_the_zether_wraps() {
     let state = Arc::new(Mutex::new(FakeExternalPull::default()));
     let mut cfg = chain_cfg(chain_id, &rpc, None);
     cfg.token_factory = Some(factory);
-    // the lane's cap enters PWR-0013's direct-send limit: chain_cfg's 3 M is under one reserve (7,877,000), which the
+    // the lane's cap enters PWR-0013's direct-send limit: chain_cfg's 3 M is under one reserve (7,880,000), which the
     // node refuses by the simulated `PublicWrapGasLow` (as designed); a lane that creates public wraps allows 2^24
     cfg.max_gas_per_tx = 1 << 24;
     let relayer = key(RELAYER);
@@ -9321,7 +9323,7 @@ async fn public_wraps_relayed_with_a_fee_creates_on_the_token_factory() {
     }));
     let mut cfg = chain_cfg(chain_id, &rpc, None);
     cfg.token_factory = Some(factory);
-    // one creation needs a reserve of 7,877,000 inside the relayed call: chain_cfg's 3 M would refuse it
+    // one creation needs a reserve of 7,880,000 inside the relayed call: chain_cfg's 3 M would refuse it
     cfg.max_gas_per_tx = 1 << 24;
     cfg.params = toml::toml! { relay_fee = {} };
     let rf = cfg.params["relay_fee"].as_table_mut().unwrap();

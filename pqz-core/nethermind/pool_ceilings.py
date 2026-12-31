@@ -97,16 +97,17 @@ WORK_RAGEQUIT = {("RAGEQUIT-PUB", 0): 585_000, ("RAGEQUIT-HID", 1): 960_000, ("R
 # key has no pin: NOTE-OUT with one leg takes its two legs' figure (the second leg only adds). WITHDRAW-HIDDEN with two
 # legs is n2304-kmax4096's synthetic merged auditor-copy pin (PqzPoolMergedTwoLegGasTest, 1,072,553; the Fable review's
 # D-1), in place of the extrapolation from n2048-kmax1024 (1,072,980 -> 1,075,000). A pass shape's populated delivery is
-# in no pin: the margin under 2^24 covers it.
+# in no pin: the margin under 2^24 covers it. The proof's hash in state (CTR-PQZ-0083: one new slot's regular part and the hash
+# of the proof in place) raised every key's dearest pin by 48,000 to 58,000; the two legs' figures are 1,130,577 and 1,156,093.
 WORK_ENTRY = {
-    ("NOTE-IN", 0): 630_000,
-    ("WITHDRAW", 0): 520_000,
-    ("WITHDRAW-COMMIT", 0): 580_000,
-    ("WITHDRAW-HIDDEN", 1): 870_000,
-    ("WITHDRAW-HIDDEN", 2): 1_075_000,
-    ("NOTE-OUT", 1): 1_105_000,
-    ("NOTE-OUT", 2): 1_105_000,
-    ("LINK", 1): 835_000,
+    ("NOTE-IN", 0): 680_000,
+    ("WITHDRAW", 0): 570_000,
+    ("WITHDRAW-COMMIT", 0): 630_000,
+    ("WITHDRAW-HIDDEN", 1): 930_000,
+    ("WITHDRAW-HIDDEN", 2): 1_135_000,
+    ("NOTE-OUT", 1): 1_160_000,
+    ("NOTE-OUT", 2): 1_160_000,
+    ("LINK", 1): 885_000,
 }
 # (relation, shape) -> the op 13 modes of its tree writes (the contract spec's table of tree writes)
 TREE_WRITES = {

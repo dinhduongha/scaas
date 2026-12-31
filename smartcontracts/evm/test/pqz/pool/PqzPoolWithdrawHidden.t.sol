@@ -39,8 +39,8 @@ contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
     using PqzPoolPackedCases for PqzPoolPackedCases.Case;
 
     /// the entry's gas at `test_blob_writeAsReceived_gas`'s withdraw (U0, C0, the design set); payment from state A2 (the
-    /// blob's origin): 23,492,425 -> 23,556,420
-    uint256 internal constant GAS_PIN = 23_556_420;
+    /// blob's origin): 23,492,425 -> 23,556,420; CTR-PQZ-0083 (the proof's hash in the spend's record): -> 23,667,304
+    uint256 internal constant GAS_PIN = 23_667_304;
     /// below one pack of `u` (`test_blob_writeAsReceived_gas` checks it against the measured pack)
     uint256 internal constant GAS_MARGIN = 45_000;
 
@@ -261,6 +261,9 @@ contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
             pq.loadRow(ain, aout);
             IPqzPool(t).mtxPoolWithdrawHidden(w, x.o, proof, noVerdict());
             assertEq(_kind(t, w.nullifier), 1, "the row lands");
+            bytes32[3] memory h = PqzOrigin.proofHashes(IPqzToken(t).pqzEntryBlob(_ref(w)), t);
+            assertEq(h[0], keccak256(proof), "CTR-PQZ-0083: the proof's hash, from the payout's blob");
+            assertEq(h[1] | h[2], 0, "no step A, no link");
         }
         vm.revertToState(snap); // the synthetic tokens below reuse the row token's salt
         V[3] memory vs = [_u0(), _u1(), V(4, false, 0, ALL, true, false, true)];

@@ -1,7 +1,7 @@
 {
   "generator": "pqz-core/ffi/src/bin/pqz-pool-vectors.rs proofs (cheat)",
   "status": "UNAUDITED; fixed prover seed 32 x 0x03 under test-hooks: no proof here is zero knowledge",
-  "inputs": {"typed.json":"d90737a924c7d0d4efd8a6ab8564c4b910e370a8cf876ef2fd28b168b7211307","notes.json":"9fc0ece591fff52ffa3ef13ce3aa03ee38fe70c84ef2125f1648c88965764a47"},
+  "inputs": {"typed.json":"35d5910306d15e60e96dbc948589502be021bb45f4da261df1ea3188938b7a7a","notes.json":"1b9fbdca9ff69f30f6ec49bcc39523372682c509e899c5d2e494f34da636714a"},
   "set": "n2304-kmax4096",
   "killing": "a row whose cheat test kills its drop-the-constraint mutant with a fresh proof (the mutant runner; ARCH-POS-23); the stored proof is replayed against the real verifier only, never against a mutant",
   "counts": {"rows":101,"killing":100,"refusalOnly":1},

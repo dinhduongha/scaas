@@ -246,6 +246,7 @@ library PqzViewLib {
         (r.prevBlob, r.p, r.deltaP, r.proofStore) =
         (address(uint160(w0 >> 96)), uint64(w0 >> 32), uint16(w0 >> 16), uint8(w0 >> 8));
         r.hasPrev = r.prevBlob != address(0);
+        r.proofHash = d.proofHash;
         if (uint8(w0) & PqzCore.WIDE != 0) {
             uint256 w1 = d.w1;
             (r.shieldIn, r.keyVersion, r.prevCounter) = (uint64(w1 >> 192), uint64(w1 >> 128), uint64(w1 >> 64));

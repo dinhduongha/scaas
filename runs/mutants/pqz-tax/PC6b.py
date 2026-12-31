@@ -10,7 +10,7 @@ _T = "test/pqz/pool/PqzPoolTax.t.sol"
 TASKS["PC6b"] = [
     (
         "taxed-entry-skips-the-verdict",
-        [(_LAYER, "        _poolVerify(PqzPoolTaxLib.OP, st, proof, pqzVerdict);\n", "")],
+        [(_LAYER, "        _keepStepAProof(b.nullifier, _poolVerify(PqzPoolTaxLib.OP, st, proof, pqzVerdict));\n", "")],
         forge(_T, "test_between_verifierRevoked_bothFormsHeld"),
         "test_between_verifierRevoked_bothFormsHeld",
     ),

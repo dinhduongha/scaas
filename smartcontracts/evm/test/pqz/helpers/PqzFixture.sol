@@ -70,6 +70,8 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
     // the three-key model (CTR-PQZ-0037): the next token's `pqzOwnKey` and `pqzOpening` (`OFFCHAIN` only)
     bool internal vOwnKey;
     bool internal vOpening;
+    /// CTR-PQZ-0082: the next token's `pqzProofCarry` (`OFFCHAIN` only; 0 `PROOF` by default, 1 `HASH`)
+    uint8 internal pCarry;
     /// @dev The factory's `noticePeriod()` of the next `_stack()` (0 unless a test sets it: the auditor's delay, CTR-PQZ-0043).
     uint64 internal notice;
 
@@ -146,6 +148,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
             verifierFeeMax: vFeeMax,
             pqzOwnKey: vOwnKey || (vMode == PqzCore.OFFCHAIN && !vOpening),
             pqzOpening: vOpening,
+            pqzProofCarry: pCarry,
             pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
             zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
         });

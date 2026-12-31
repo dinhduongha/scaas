@@ -293,7 +293,8 @@ interface IPqzPool {
         returns (bytes memory);
 
     /// @notice PQP-0030: the ragequit, unsigned in its call, executed only with the depositor's `poolAuth` over
-    ///         `PqzPoolRagequitAuth(r, keccak256(proof))`: op 12 (`RAGEQUIT-PUB` / `RAGEQUIT-HID`) over the statement with the
+    ///         `PqzPoolRagequitAuth(r, proofHash)`, the proof's hash (an `OFFCHAIN` `HASH` token's empty `proof`: the
+    ///         verdict's): op 12 (`RAGEQUIT-PUB` / `RAGEQUIT-HID`) over the statement with the
     ///         stored leaf, then the note's value to the depositor's own account (payout 1: public units out of `SHIELD_POOL`;
     ///         payout 2: a PQZ credit from `out`). No association check; open under `PAUSE` and `FREEZE`.
     function mtxPoolRagequit(

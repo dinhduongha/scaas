@@ -312,7 +312,7 @@ def filler_key(n=None):
 
 
 def conf(own_, open_, auditor=b"", amode=0):
-    return [auditor, 10_000, 1 << 40, 0, 0, amode, 0, 1, S["vA"], 0, 0, 0, 3, int(own_), int(open_)]
+    return [auditor, 10_000, 1 << 40, 0, 0, amode, 0, 1, S["vA"], 0, 0, 0, 3, int(own_), int(open_), 0]
 
 
 def create(sd, kind, name, sym, feat, salt, cf, legs=(), supply=0, roles=None):
