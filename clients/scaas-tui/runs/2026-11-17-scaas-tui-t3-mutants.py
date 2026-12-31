@@ -18,7 +18,7 @@ UI = "clients/scaas-tui/src/ui/backup.rs"
 SEC = "clients/scaas-tui/src/input/secret.rs"
 APP = "clients/scaas-tui/src/app.rs"
 LIB = "clients/scaas-tui/src/lib.rs"
-DRAW_SECRET = (UI, "    let value = if x.secret {\n", "    let value = if false {\n")
+DRAW_SECRET = (UI, "    } else if x.secret {\n", "    } else if false {\n")
 MUTANTS = [
     ("echo the typed character",
      [DRAW_SECRET, (SEC, "        if self.secret {\n            \"\"\n        } else {\n",
@@ -70,7 +70,8 @@ MUTANTS = [
      [(APP, "        self.held.remove(seed);\n", "")],
      S + "lock_forgets_view_models"),
     ("let the buffer grow",
-     [(SEC, "        if self.buf.len() + b.len() > self.buf.capacity() {\n            return false;\n        }\n", "")],
+     [(SEC, "        if self.kept.is_some() || self.buf.len() + b.len() > self.buf.capacity() {\n",
+       "        if self.kept.is_some() {\n")],
      S + "buffer_fixed_capacity"),
     ("write the hidden-set confirmation to the config",
      [("clients/scaas-tui/src/runner.rs",

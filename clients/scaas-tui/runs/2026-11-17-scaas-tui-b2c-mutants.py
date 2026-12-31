@@ -40,7 +40,7 @@ MUTANTS = [
      [("clients/scaas-tui/src/topics.rs", "    st.replay.end_epoch.map(|e| e.saturating_sub(1))\n", "    None\n")],
      G + "tree_session -- --ignored"),
     ("an ended session drawn as followed",
-     [("clients/scaas-tui/src/ui/chat.rs", "        (Some(n), _) => head.push_str(", "        (Some(n), _) if false => head.push_str(")],
+     [("clients/scaas-tui/src/ui/chat.rs", ", ENDED for this device at epoch {n}:", ", followed, epoch {n}:")],
      T + "a_removed_members_session_is_ended_and_readable"),
     ("an ended session offered its writes",
      [("clients/scaas-tui/src/vm/chat.rs", "if p.s.accepted && p.ended().is_some() => vec![],", "if false => vec![],")],

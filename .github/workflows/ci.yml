@@ -261,8 +261,8 @@
 #                          cargo test --locked --features pqchat,test-hooks --test pty topics_pty;
 #                          cargo test --locked --features pqchat,test-hooks --test chat (plan T14 part B1);
 #                          cargo test --locked --features pqchat,test-hooks --test sessions (plan T14 part B2);
-#                          cargo test --locked --features pqchat,test-hooks --test user_profile (plan T15); cargo
-#                          test --locked --features admin (plan T10); cargo clippy --locked --all-targets -- -D warnings, default,
+#                          cargo test --locked --features pqvault,pqchat,test-hooks --test user_profile (plan T15); cargo
+#                          test --locked --features admin (plan T10); cargo deny --locked check; cargo clippy --locked --all-targets -- -D warnings, default,
 #                          --no-default-features, --features admin and --features pqvault,pqchat,dev-chain-profiles,test-hooks
 #   pqvault-core:          in clients/pqvault-core (PqVault plan V10): cargo test --locked; cargo test --locked --features vectors --test vectors;
 #                          cargo clippy --locked --all-targets -- -D warnings, default and --features vectors; the real-crypto e2e on anvil
@@ -2791,7 +2791,7 @@ jobs:
       - name: cargo test (the PqChat sessions over pqchat-core's test world, plan T14 part B2)
         run: cargo test --locked --features pqchat,test-hooks --test sessions
       - name: cargo test (the chat over the user profile's sealed parts, plan T15)
-        run: cargo test --locked --features pqchat,test-hooks --test user_profile
+        run: cargo test --locked --features pqvault,pqchat,test-hooks --test user_profile
       - name: cargo test (admin)
         run: cargo test --locked --features admin
       - name: cargo clippy
@@ -2800,6 +2800,11 @@ jobs:
           cargo clippy --locked --all-targets --no-default-features -- -D warnings
           cargo clippy --locked --all-targets --features admin -- -D warnings
           cargo clippy --locked --all-targets --features pqvault,pqchat,dev-chain-profiles,test-hooks -- -D warnings
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
+        with:
+          tool: cargo-deny@0.22.1
+      - name: cargo deny
+        run: cargo deny --locked check -D index-failure
       - name: the disk after every cell
         if: always()
         run: df -h . && du -sh target

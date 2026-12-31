@@ -29,7 +29,7 @@ one program. Rules marked owner below carry the owner's words only; every means 
 ## 1. Scope
 
 <a id="CLI-TUI-0001"></a>**CLI-TUI-0001** — **The TUI is a thin front-end over `scaas-sdk`, for SCaaS only** (owner 2026-11-09, 2026-11-17;
-BUILT except the PqChat sessions of `groupMode` 1 (plan T14 part B2's next slice) and "over SSH" by mosh (the T1 verify record's manual check, row 7),
+BUILT except "over SSH" by mosh (the T1 verify record's manual check, row 7),
 UNAUDITED: `tests/feature_tree.rs`, `tests/pty.rs`, `tests/vault.rs` (plan T14 part A), `tests/topics.rs` (part C), `tests/chat.rs` (part B1), `tests/sessions.rs` (part B2), `tests/e2e_vault.rs` (the vault on anvil)). One binary, working locally and over SSH, a thin layer over the
 same library API as the CLI and the app, with no code path of its own: it calls `scaas-sdk` and nothing below it. It is the fourth
 front-end of scaas-app's view-model contract (`app-common/viewmodel/`). SCaaS only: no native-chain app core and no Trust Wallet Core.
@@ -287,8 +287,9 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   `op resend`, cancel (a reviewed `UACancelNonce`), move, copy the op id. Flow: re-read on focus, `StateChanged`, `Lagged`; followed
   every 15 s while in flight; the quit wait (30 s, said on screen).
 - **Confidential** (`vm/confidential.rs`, `View::Confidential`; features `zether`, `pqz`). A view of a UA account row per family:
-  the decrypted balance (`Decrypted`: account, family, token, amount, block; kept per seed, dropped at lock; `Debug` prints the block
-  only). Actions: balance read (Zether: token, pending; PQZ: token, key version), shield, transfer, unshield, roll over (each a form,
+  the decrypted balances of the chosen chain (`Decrypted`: account, chain, family, token, part (Zether: spendable, or received and not
+  rolled over; PQZ: the key version), amount in smallest units, block; kept per seed, dropped at lock; `Debug` prints the block
+  only). Actions: scroll, balance read (Zether: token, pending; PQZ: token, key version), shield, transfer, unshield, roll over (each a form,
   review, confirm, activity row). Flow: form, proving (no key: a proof cannot be cancelled), review; `VerdictRefused` and
   `PqzSetMismatch` by code (the set by name). No action follows a decrypted value.
 - **DEX** (`vm/dex.rs`, `View::Dex`; feature `dex`). Model `Dex`: account, chain, the markets, ticker, depth, trades and open

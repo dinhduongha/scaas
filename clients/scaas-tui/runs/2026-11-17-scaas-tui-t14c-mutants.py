@@ -34,8 +34,8 @@ MUTANTS = [
      [(VM, ".unwrap_or(RefState::Unresolved),\n", ".unwrap_or(RefState::Verified),\n")],
      T + "ref_unverified_until_resolved"),
     ("submit a post on a paste's newline",
-     [(APP, "        let full = f.field().is_some_and(|x| !x.paste(s));\n        f.note = full.then_some(FULL);\n        vec![]\n",
-       "        let full = f.field().is_some_and(|x| !x.paste(s));\n        f.note = full.then_some(FULL);\n"
+     [(APP, "            (!x.paste(s)).then(|| refusal(x))\n        });\n        vec![]\n",
+       "            (!x.paste(s)).then(|| refusal(x))\n        });\n"
        "        if s.contains('\\n') {\n            return self.submit();\n        }\n        vec![]\n")],
      T + "compose_is_a_field"),
     ("skip the review of a vote",
