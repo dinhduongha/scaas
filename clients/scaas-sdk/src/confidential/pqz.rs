@@ -225,6 +225,26 @@ pub(crate) struct PqzRead {
     pub verifier_fee: u64,
 }
 
+impl PqzRead {
+    /// What the account's state and the auditor's record add to the row of a debit ([`crate::op::gas::debit_sum`]): each entry of
+    /// the window it folds, at a received payment's figure (a shield's costs less), and the blob of its last debit as one more;
+    /// `acc` in state words, which the SDK's empty hint makes the token read; the word a token with an auditor list keeps of a
+    /// copy's auditor (ABS-0008), where the payment has the copy.
+    pub(super) fn gas_parts(&self, audited: bool) -> [(&'static str, u64); 3] {
+        let of = |k: &str| self.words.get(k).and_then(Value::as_array);
+        let len = |k: &str| of(k).map_or(0, |a| a.len() as u64);
+        let words = u64::from(len("accWords") > 0);
+        let blob = of("account")
+            .and_then(|a| W::try_from(unhex(a.get(1)?.as_str()?).ok()?).ok())
+            .is_some_and(|s1| low_addr(&s1, lay("acct[U][7].accBlob").2) != [0; 20]);
+        [
+            ("pqz.credit", len("pending") + u64::from(words == 0 && blob)),
+            ("pqz.materialised", words),
+            ("pqz.epoch", u64::from(audited && auditor_list(&self.slot0))),
+        ]
+    }
+}
+
 /// `ua`'s current key as the token of `slot0` names it (its key class, as `_creditKey`), at its PQZ home on the line of `reg`:
 /// the version, the record and the record's code (empty: no pointer).
 async fn current_key(
@@ -960,6 +980,43 @@ mod tests {
             let mut w = [0; 32];
             w[31 - byte] = 1;
             assert_eq!(super::auditor_list(&w), byte == at("bytes"), "{byte}");
+        }
+    }
+
+    /// What an account's words add to a debit: its window's entries, the blob of its last debit as one more, or `acc` in state words
+    /// in the blob's place; the auditor's word with a copy on a token with a list alone.
+    #[test]
+    fn a_debits_parts_are_its_accounts_words() {
+        let hex = super::hex;
+        let read = |pending: usize, blob: bool, words: bool, list: bool| {
+            let (mut s1, mut slot0) = ([0u8; 32], [0u8; 32]);
+            s1[31] = u8::from(blob);
+            slot0[1] = u8::from(list);
+            super::PqzRead {
+                block: 1,
+                words: super::json!({"account": [hex(&[0; 32]), hex(&s1)], "pending": vec![0; pending],
+                    "accWords": vec![0; if words { 3 } else { 0 }]}),
+                slot0,
+                psid: [0; 32],
+                registry: [0; 20],
+                keys: vec![],
+                auditor: None,
+                verifier_fee: 0,
+            }
+        };
+        for (r, audited, want) in [
+            (read(0, false, false, false), true, [0, 0, 0]),
+            (read(2, false, false, true), false, [2, 0, 0]),
+            (read(16, true, false, true), true, [17, 0, 1]),
+            // a roll-over leaves the pointer: the words are what is read
+            (read(1, true, true, false), true, [1, 1, 0]),
+        ] {
+            let got = r.gas_parts(audited);
+            assert_eq!(got.map(|x| x.1), want);
+            assert_eq!(
+                got.map(|x| x.0),
+                ["pqz.credit", "pqz.materialised", "pqz.epoch"]
+            );
         }
     }
 }

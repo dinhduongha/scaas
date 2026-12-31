@@ -562,7 +562,7 @@ impl super::Confidential {
                     }
                     _ => (reads, vec![]),
                 };
-                let reads = reads.with_quote(&sdk, &d.chain, &d.signer, t).await?;
+                let mut reads = reads.with_quote(&sdk, &d.chain, &d.signer, t).await?;
                 // CLI-SDK-0042: an operation no block takes is refused before the decryption and the proof
                 let mut shape = json!({"mode": e.mode, "fee": e.fee});
                 match &d.form {
@@ -570,7 +570,9 @@ impl super::Confidential {
                     Form::Burn { amount, .. } => super::set(&mut shape, "amount", json!(amount))?,
                     _ => {}
                 }
-                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &[])?;
+                let parts = r.gas_parts(r.auditor.is_some());
+                let variants = reads.debits(&sdk, &d.chain, d.name, None, &shape, &parts)?;
+                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &variants)?;
                 // nor is one whose row could not be written
                 let pqzh = pqz_set().pqzh_id.map(|i| json!(hex(&i)));
                 let proof = if r.words.get("psid") == pqzh.as_ref() { PROOF_PQZH } else { PROOF_PQZL };
@@ -808,6 +810,10 @@ impl super::Confidential {
                     reads.sealed(sfield(&r.slot0, "pqzOpening") == 1),
                     verdict,
                 )?;
+                if !variants.is_empty() {
+                    let set = prepared.t.gas_variants.set(variants);
+                    set.map_err(|_| SdkError::Internal)?;
+                }
                 if let Some(tag) = tag {
                     let attempt = attempt(earlier.as_ref(), &prepared, hex(&tag), beside);
                     let set = prepared.t.attempt.set(attempt);

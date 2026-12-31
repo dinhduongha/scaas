@@ -10,6 +10,10 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {nid} from "../helpers/Ids.sol";
 import {SdkGasPqzBase} from "./SdkGasConfidential.t.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
+import {EnvKit} from "../helpers/EnvKit.sol";
+import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
+import {IGovernance} from "../../src/governance/IGovernance.sol";
+import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {IConfidentialWrappedToken} from "../../src/confidential/IConfidentialToken.sol";
 import {IPqzSigned} from "../as/confidential/PqzRegFixture.sol";
@@ -340,6 +344,129 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         _pMultiRows(true, true, true);
     }
 
+    // ------------------------------------------------------------------ a debit in each state of its account
+
+    /// The entries a debit folds; the fixture's own is the one shield that funds `alice`.
+    uint256 internal pWin = 1;
+    /// A listed auditor named under the check `pCheck` in place of the shared one (0).
+    bytes32 internal pListed;
+    uint8 internal pCheck;
+    /// `_sgCreate` makes a token with an auditor list.
+    bool internal pList;
+
+    function _pEnd() internal view returns (uint64) {
+        return uint64(tok.pqzAccount(alice, 0).rolled + pWin);
+    }
+
+    function _pNamed(bytes32 shared) internal view returns (bytes32) {
+        return pListed == 0 ? shared : pListed;
+    }
+
+    function _pNamedJson(bytes32 who) internal view returns (string memory) {
+        return string.concat('"auditorUA":', h(who), ',"auditorKeyVersion":0,"auditorCheck":', n(pCheck), ",");
+    }
+
+    function _sgCfg(bool reg_) internal view override returns (IFactoryToken.TokenConfig memory c) {
+        c = super._sgCfg(reg_);
+        if (!pList) return c;
+        c.features |= uint256(1) << GovernanceBits.AUDITOR;
+        (c.admin, c.lockedFeatures, c.grantDelay) = (nid(address(this)), 0, 0);
+    }
+
+    /// What the SDK adds to a debit's own row (`op::gas::debit_sum`), each state measured whole, `pqz_<entry>_state_<state>`: `n0`,
+    /// `n1`, `n16` a first debit over so many received payments; `blob` a later one, `acc` in the blob of the last; `words` one
+    /// with `acc` in state words, no hint. The SDK's test holds its quote of each at or above these.
+    function _pStates(
+        string memory entry,
+        string memory op,
+        function(address, uint256) internal view returns (bytes memory) build
+    ) internal {
+        address t = address(tok);
+        string[5] memory names = ["n0", "n1", "n16", "blob", "words"];
+        for (uint256 i; i < names.length; ++i) {
+            uint256 s = vm.snapshotState();
+            _pCredits(alice, 17);
+            pWin = i == 1 ? 1 : i == 2 ? 16 : 0;
+            if (i == 3) {
+                address b = address(uint160(0x5EED0000));
+                uint256 at = uint256(16) << 160 | uint256(16 + PqzCt.PKP) << 176 | uint256(1) << 192;
+                vm.store(t, bytes32(_acctSlot(alice) + 1), bytes32(at | uint160(b)));
+            } else if (i == 4) {
+                tok.mtxPrepareAcc(alice, 0, 0);
+                tok.mtxPrepareAcc(alice, 0, 1);
+                vm.roll(block.number + 64);
+                tok.mtxRollOver(alice, 0, 1);
+            }
+            _pState(entry, names[i], op, build);
+            vm.revertToState(s);
+        }
+    }
+
+    function _pState(
+        string memory entry,
+        string memory state,
+        string memory op,
+        function(address, uint256) internal view returns (bytes memory) build
+    ) internal {
+        _pStandIns(op);
+        _measure(string.concat("pqz_", entry, "_state_", state), address(tok), build(address(tok), 0));
+    }
+
+    function test_sdkGas_pqzDebitStates() public {
+        _pToken(false, false);
+        _pStates("mtxConfidentialTransferSingle", "TRANSFER", _pSingle);
+        _pStates("mtxConfidentialTransferSingleCompact", "TRANSFER", _pSingleCompact);
+        _pStates("mtxUnshield", "BURN", _pUnshield);
+    }
+
+    function test_sdkGas_pqzDebitStatesUnwrap() public {
+        _pToken(true, false);
+        _pStates("mtxUnshieldUnwrap", "BURN", _pUnwrap);
+    }
+
+    /// The largest count of legs of the table, 8.
+    function _pEight() internal {
+        pRec = [bob, carol, more[2], more[4], more[5], more[6], more[7], _pqzUA(_pk(90), 90)];
+        (sgCount, sgCountTag) = (8, "n8_");
+    }
+
+    function test_sdkGas_pqzDebitStatesMulti() public {
+        _pEight();
+        _pToken(false, false);
+        _pStates("mtxConfidentialTransfer", "M8-on", _pMultiFull);
+    }
+
+    function test_sdkGas_pqzDebitStatesMultiCompact() public {
+        _pEight();
+        _pToken(false, false);
+        _pStates("mtxConfidentialTransferCompact", "M8-on", _pMultiCompact);
+    }
+
+    /// The four transfers on a token with an auditor list, naming a listed auditor under the recipients' check (ABS-0008's two words),
+    /// over one shield, the state of their rows.
+    function test_sdkGas_pqzDebitStatesListed() public {
+        _pEight();
+        pList = true;
+        _pToken(false, false);
+        bytes32 u = EnvKit.codeUidOf(address(tok));
+        IGovernance(address(tok)).grantRole(GovernanceBits.AUDITOR, nid(address(this)), u);
+        pListed = _pqzUA(_pk(91), 91);
+        tok.enrolAuditorUA(pListed, _pqAuth(), u);
+        tok.setGroupAuditor(7, pListed, u);
+        for (uint256 i; i < pRec.length; ++i) {
+            tok.setUaAuditorGroup(pRec[i], 7, u);
+        }
+        pCheck = 2;
+        uint256 s = vm.snapshotState();
+        _pState("mtxConfidentialTransferSingle", "listed", "TRANSFER", _pSingle);
+        vm.revertToState(s);
+        _pState("mtxConfidentialTransferSingleCompact", "listed", "TRANSFER", _pSingleCompact);
+        vm.revertToState(s);
+        _pState("mtxConfidentialTransfer", "listed", "M8-on", _pMultiFull);
+        vm.revertToState(s);
+        _pState("mtxConfidentialTransferCompact", "listed", "M8-on", _pMultiCompact);
+    }
+
     function test_sdkGas_pqzConf() public {
         _pRows(false);
     }
@@ -379,23 +506,25 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     function _pSingleOf(bool compact, uint256 nonce) internal view returns (bytes memory) {
         MetaTxLib.UAEnvelope memory u = _sgE(nonce);
         IPqzToken.PqzTransferArgs memory x = _single(compact, bob, 0, 0, compact ? 83 : 82);
+        x.p = _pEnd();
+        bytes32 named = _pNamed(PqzNamed.aud(address(tok), x));
         IUARegistry.UASig memory s = _sgUaSig(
             typedDigest(
                 address(tok),
                 compact ? "UAPqzTransferSingleCompact" : "UAPqzTransferSingle",
                 _argFields(true, "PqzTransferArgs", T_NAMED),
                 string.concat(",", T_TRANSFER),
-                _msgOf(u, _argMsg(transferJson(x), PqzNamed.json(PqzNamed.aud(address(tok), x)), pProof, ""))
+                _msgOf(u, _argMsg(transferJson(x), _pNamedJson(named), pProof, ""))
             )
         );
         return compact
             ? abi.encodeCall(
                 IPqzSigned.mtxConfidentialTransferSingleCompact,
-                (u, x, PqzNamed.aud(address(tok), x), 0, 0, pProof, _pqAuth(), "", s, noVerdict())
+                (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, noVerdict())
             )
             : abi.encodeCall(
                 IPqzSigned.mtxConfidentialTransferSingle,
-                (u, x, PqzNamed.aud(address(tok), x), 0, 0, pProof, _pqAuth(), "", s, noVerdict())
+                (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, noVerdict())
             );
     }
 
@@ -415,23 +544,24 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
             rec[i] = pRec[i];
         }
         IPqzToken.PqzMultiArgs memory x = _multi(compact, rec, 0, 0, compact ? 87 : 86);
+        x.p = _pEnd();
+        bytes32 named = _pNamed(PqzNamed.aud(address(tok), x));
         IUARegistry.UASig memory s = _sgUaSig(
             typedDigest(
                 address(tok),
                 compact ? "UAPqzTransferCompact" : "UAPqzTransfer",
                 _argFields(true, "PqzMultiArgs", T_NAMED),
                 string.concat(",", T_LEG, ",", T_MULTI),
-                _msgOf(u, _argMsg(multiJson(x), PqzNamed.json(PqzNamed.aud(address(tok), x)), pProof, ""))
+                _msgOf(u, _argMsg(multiJson(x), _pNamedJson(named), pProof, ""))
             )
         );
         return compact
             ? abi.encodeCall(
                 IPqzSigned.mtxConfidentialTransferCompact,
-                (u, x, PqzNamed.aud(address(tok), x), 0, 0, pProof, _pqAuth(), "", s, noVerdict())
+                (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, noVerdict())
             )
             : abi.encodeCall(
-                IPqzSigned.mtxConfidentialTransfer,
-                (u, x, PqzNamed.aud(address(tok), x), 0, 0, pProof, _pqAuth(), "", s, noVerdict())
+                IPqzSigned.mtxConfidentialTransfer, (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, noVerdict())
             );
     }
 
@@ -447,6 +577,7 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     function _pUnshield(address, uint256 nonce) internal view returns (bytes memory) {
         MetaTxLib.UAEnvelope memory u = _sgE(nonce);
         IPqzToken.PqzBurnArgs memory b = _burnArgs(0, 0, 84);
+        b.p = _pEnd();
         IPqzToken.Payout memory p = IPqzToken.Payout(_amt(5), MetaTxLib.pad(address(0xD00D)));
         string memory pj = string.concat('"amount":', n(p.amount), ',"recipient":', h(p.recipient), ",");
         IUARegistry.UASig memory s = _sgUaSig(
@@ -467,6 +598,7 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     function _pUnwrap(address, uint256 nonce) internal view returns (bytes memory) {
         MetaTxLib.UAEnvelope memory u = _sgE(nonce);
         IPqzToken.PqzBurnArgs memory b = _burnArgs(0, 0, 85);
+        b.p = _pEnd();
         IConfidentialWrappedToken.Unwrap memory x =
             IConfidentialWrappedToken.Unwrap(address(usd), MetaTxLib.pad(address(0xD00D)), _amt(5), 0);
         string memory xj = string.concat(

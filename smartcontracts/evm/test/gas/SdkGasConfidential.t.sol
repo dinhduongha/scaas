@@ -38,7 +38,8 @@ abstract contract SdkGasKindBase is SdkGasOps {
     function _sgCreate(bool wrapped, bool reg, address leg, bytes32 salt) internal returns (address t) {
         IFactoryToken.TokenConfig memory c = _sgCfg(reg);
         if (wrapped) {
-            c.features = (1 << GovernanceBits.PAYABLE) | (reg ? c.features & ~uint256(0x1F) : 0);
+            c.features = (1 << GovernanceBits.PAYABLE)
+                | (c.features & (reg ? ~uint256(0x1F) : uint256(1) << GovernanceBits.AUDITOR));
             (c.lockedFeatures, c.roles.minter) = (0, 0);
             c.legs = new IFactoryToken.Leg[](1);
             c.legs[0] = IFactoryToken.Leg(leg, 1, 1);
@@ -189,7 +190,7 @@ abstract contract SdkGasZetherBase is SdkGasKindBase, SdkGasZetherFix {
         _sgUaFund(c, vm.addr(sgPk), type(uint256).max);
     }
 
-    function _sgCfg(bool reg) internal view override returns (IFactoryToken.TokenConfig memory) {
+    function _sgCfg(bool reg) internal view virtual override returns (IFactoryToken.TokenConfig memory) {
         return reg ? _regCfg(false, uint256(1) << 40) : _cfg(false, uint256(1) << 40);
     }
 
@@ -240,7 +241,7 @@ abstract contract SdkGasPqzBase is SdkGasKindBase, SdkGasPqzFix {
         _sgUaFund(c, vm.addr(sgPk), type(uint256).max);
     }
 
-    function _sgCfg(bool reg) internal view override returns (IFactoryToken.TokenConfig memory) {
+    function _sgCfg(bool reg) internal view virtual override returns (IFactoryToken.TokenConfig memory) {
         return reg ? _regCfg() : _cfg(uint256(1) << 40);
     }
 

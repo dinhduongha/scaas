@@ -97,8 +97,9 @@ TASKS["TABLE"] = [
 ]
 
 _CAPS = "super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)"
-_NONE = "Ok(None) | Err(SdkError::GasCountUnknown) => Ok(()),"
-_PQZ = '                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &[])?;\n'
+_NONE = "signer, shape, variants)? else {\n            return Ok(());"
+_COUNT = "            Err(SdkError::GasCountUnknown) => Ok(None),\n"
+_PQZ = '                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &variants)?;\n'
 _PQZ_PROOF = "                let proved = call(&sdk, key, cmd, &req).await?;\n"
 _ZETHER = '                reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?;\n'
 _ZETHER_PROOF = "                let proof = call(&sdk, key, p.cmd, prove).await?;\n"
@@ -121,8 +122,9 @@ TASKS["PREPARE"] = [
         [
             (
                 PREPARED,
-                "        match f {\n            Ok(Some(f)) => {",
-                "        match f {\n            Ok(Some(_)) if !chain_profile.gateways.is_empty() => Ok(()),\n            Ok(Some(f)) => {",
+                "        let c = &chain_profile;\n        " + _CAPS,
+                "        let c = &chain_profile;\n        if !c.gateways.is_empty() {\n            return Ok(());\n        }\n        "
+                + _CAPS,
             )
         ],
         PQZ,
@@ -130,7 +132,7 @@ TASKS["PREPARE"] = [
     ),
     (
         "a-missing-row-refused",
-        [(PREPARED, _NONE, _NONE.replace("Ok(()),", "Err(SdkError::GasAboveTxCap),"))],
+        [(PREPARED, _NONE, _NONE.replace("Ok(())", "Err(SdkError::GasAboveTxCap)"))],
         NO_ROW,
         "no row",
     ),
@@ -139,7 +141,7 @@ TASKS["PREPARE"] = [
     ("the-legs-not-counted", [(CONF + "zether.rs", "vec![(); r.ys.len()]", "vec![(); 1]")], PLAIN, "regular, 3"),
     (
         "a-count-past-the-row-refused",
-        [(PREPARED, _NONE, "Ok(None) => Ok(()),")],
+        [(PREPARED, _COUNT, "")],
         NO_ROW,
         "GasCountUnknown",
     ),
