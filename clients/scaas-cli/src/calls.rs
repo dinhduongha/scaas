@@ -2357,7 +2357,8 @@ mod tests {
         let paid = |detail: Value| json!({"root": 1, "nf": "0x02", "total": {"Value": {"amount": "9"}}, "fee": "0", "detail": detail});
         let memo = json!({"Unverified": {"amount": "5"}});
         let detail = json!({"nf": "0x02", "payee": "0x03", "tax_account": "0x04", "fee_payee": null, "tax_class": 1, "pay_id": "0x05",
-            "net": memo, "tax": memo, "hidden_fee": memo, "payee_reference": "NoEnvelope", "tax_reference": "NoEnvelope"});
+            "net": memo, "tax": memo, "hidden_fee": memo, "payee_reference": "NoEnvelope", "tax_reference": "NoEnvelope",
+            "second_auditor": null});
         let v = json!({"block": 1, "paused_until": null, "credits": [], "taxed": [], "asp_refused": [1],
             "notes": [note(json!("Unknown"), json!("Unknown"), "Waiting"), note(json!("AboveBound"), memo.clone(), "SpendableOlderRoot")],
             "paid": [paid(Value::Null), paid(detail.clone())]});
