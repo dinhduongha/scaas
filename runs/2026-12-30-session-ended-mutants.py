@@ -106,7 +106,7 @@ MUTANTS = [
     ),
     (
         "a-removals-record-named-one-epoch-early",
-        [(ENDED, '"0") != true {', '"0") != Value::Null {')],
+        [(ENDED, '"0") != true {', '"0") != true || epoch > 0 {')],
         TREE_WRITES,
         "before a replay",
     ),
