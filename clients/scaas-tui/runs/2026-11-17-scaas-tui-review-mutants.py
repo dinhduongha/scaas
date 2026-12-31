@@ -17,26 +17,35 @@ S = "clients/scaas-tui/src/"
 T = "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 --features admin,pqvault,pqchat,test-hooks --test "
 Q = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offline -j2 --test session "
 
+# the selection kept by its index, as it was: a list read again moves another row under it
+BY_INDEX = (
+    S + "vm/chat.rs",
+    "            .and_then(|was| rows.iter().position(|r| r.id() == was.id()))\n",
+    "            .and_then(|_| None::<usize>)\n",
+)
+
 MUTANTS = [
     (
         "B-1 a session is the selected row's at Enter",
         [
+            BY_INDEX,
             (
                 S + "app/chat.rs",
                 "        Target::Session(id) => c.session(id).cloned(),\n",
                 "        Target::Session(_) => match c.row() {\n            Some(Row::PqChat(s)) => Some(s.clone()),\n            _ => None,\n        },\n",
-            )
+            ),
         ],
         T + "chat a_session_is_accepted_by_its_id",
     ),
     (
         "B-1 a room is the selected row's at Enter",
         [
+            BY_INDEX,
             (
                 S + "app/chat.rs",
                 "            Target::Room { id, .. } => Some(id.clone()),\n            _ => None,\n        };\n",
                 "            Target::Room { .. } => match c.row() {\n                Some(Row::Matrix(m)) => Some(m.room_id.clone()),\n                _ => None,\n            },\n            _ => None,\n        };\n",
-            )
+            ),
         ],
         T + "chat a_message_goes_to_the_room_its_form_named",
     ),
@@ -74,14 +83,19 @@ MUTANTS = [
         T + "vault a_second_review_gives_the_form_back",
     ),
     (
-        "A-1 the entropy stays at a lock",
+        "A-1 the entropy stays at a seed's lock",
         [
             (
                 S + "runner.rs",
-                "                        drop_backup(&backups, &seed);\n                    }\n",
-                "                    }\n",
+                "                    drop_backup(&backups, &seed);\n                    on_heap(|| v.lock(seed)).await;\n",
+                "                    on_heap(|| v.lock(seed)).await;\n",
             )
         ],
+        T + "seeds entropy_gone_at_lock",
+    ),
+    (
+        "A-1 the entropy stays at the lock of all",
+        [(S + "runner.rs", "                    forget(&backups);\n", "")],
         T + "seeds entropy_gone_at_lock",
     ),
     (
