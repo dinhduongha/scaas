@@ -262,17 +262,20 @@ fn largest_transfer() -> Value {
     let record: usize = 16 + 5 * 128;
     json!({"curve": "bls12381", "family": "evm", "chainId": u64::MAX, "chainUid": w, "token": hx(&[0x55; 20]),
         "block": u64::MAX, "psid": w, "ua": w, "fromUA": w, "sendCounter": u64::MAX,
+        "entrySecondAuditor": w, "entrySecondAuditorMeta": w,
         "entryWords": slots(1 + record.div_ceil(32)), "entryPtr": w, "tableBits": u64::MAX, "boundBits": u64::MAX,
         "allowLargeTable": false, "modes": w, "entryAuditorMeta": w, "entryAuditorUA": w, "auditorKeyWords": slots(1 + 128 / 32)})
 }
 
-/// The largest `poolCredit` words request (review A-7): `R_w` (5 points, 640 bytes) inline after the pointer word.
+/// The largest `poolCredit` words request (review A-7): `R_w` with a second auditor (6 points, 768 bytes) inline after the pointer word,
+/// and its reference.
 fn largest_credit() -> Value {
     let w = hx(&[0x66; 32]);
     let slots =
         |n: usize| -> Vec<Value> { (0..n).map(|_| json!({"slot": w, "word": w})).collect() };
     json!({"curve": "bls12381", "family": "evm", "chainId": u64::MAX, "chainUid": w, "token": hx(&[0x66; 20]),
-        "block": u64::MAX, "psid": w, "ua": w, "nf": w, "creditWords": slots(2 + 640 / 32),
+        "block": u64::MAX, "psid": w, "ua": w, "nf": w, "creditWords": slots(2 + 768 / 32),
+        "entrySecondAuditor": w, "entrySecondAuditorMeta": w, "payIdWords": slots(1),
         "tableBits": u64::MAX, "boundBits": u64::MAX, "allowLargeTable": false})
 }
 

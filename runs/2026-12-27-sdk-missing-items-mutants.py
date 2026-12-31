@@ -179,7 +179,7 @@ def ua(name):
 
 
 _WAITS = "Err(SdkError::Ua(scaas_ua::wallet::Error::Argument)) => st.waits(root, i),"
-_LIE = "            if !matches!(kind, 1 | 3 | 4) || ci <= n.at {\n                line.end = LineEnd::Waiting(ci);\n"
+_LIE = "            if !matches!(kind, 1 | 3..=6) || ci <= n.at {\n                line.end = LineEnd::Waiting(ci);\n"
 _LIVE = "S::Waiting => ZetherAnonAmount::Unknown,"
 TASKS["NOTHING"] = [
     (
@@ -217,7 +217,7 @@ TASKS["NOTHING"] = [
     ),
     (
         "any-kind-goes-to-the-walk",
-        [(RECOVER, "!(1..=4).contains(&kind) || ", "")],
+        [(RECOVER, "!(1..=6).contains(&kind)\n                || ", "")],
         ua("recover_named_words_bounds"),
         "a kind the contract writes none of",
     ),

@@ -323,22 +323,85 @@ pub fn withdraw_hidden(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
     })
 }
 
-/// ZPX-0003: the taxed payment's statement `ZetherPoolPayWithTaxCtx` and its `ctx`, `{p, credit, envelopePayee, envelopeTax,
-/// splitMemo, delivery, link, linkOn}`, `p` the `ZetherPoolPayWithTax` fields but `chainUid`; an envelope is there where its
-/// bytes are, at any published version, 0 too; `kemVersion…` is 0 where it is not.
-pub fn pay_with_tax(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
-    if obj(f)?.len() != 8 {
+/// `x` with the members `keys` of `a` after its own.
+fn joined(x: &Value, a: &Value, keys: &[&str]) -> Result<Value> {
+    let mut m = obj(x)?.clone();
+    for k in keys {
+        if m.insert((*k).into(), get(a, k)?.clone()).is_some() {
+            return Err(Error::Argument);
+        }
+    }
+    Ok(Value::Object(m))
+}
+
+/// SAU-0033: the hidden-amount withdraw's statement with a second auditor, `ZetherPoolWithdrawHiddenSecondAuditorCtx`, and its
+/// `ctx`, `{w, credit, a, delivery, link, linkOn}`: [`withdraw_hidden`]'s fields and `a` the entry's own argument, whose UA and
+/// `payId` are members of the struct and whose `cWa2` is the credit's last; `a6` is in no digest.
+pub fn withdraw_hidden_second_auditor(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
+    if obj(f)?.len() != 6 {
         return Err(Error::Argument);
     }
-    let p = w_of(d, get(f, "p")?, &PT, "ZetherPoolPayWithTax")?;
+    let a = get(f, "a")?;
+    abi_encode(&["ZetherPoolWithdrawHiddenSecondAuditorArgs"], &[a])?;
+    let w = w_of(d, get(f, "w")?, &WH, "ZetherPoolWithdrawHidden")?;
+    let credit = joined(get(f, "credit")?, a, &["cWa2"])?;
     let on = get(f, "linkOn")?.as_bool().ok_or(Error::Argument)?;
+    let m = serde_json::json!({
+        "w": joined(&w, a, &["secondAuditorUA", "payId"])?,
+        "creditHash": keccak_hex(&abi_encode(&["ZetherPoolCreditSecondAuditor"], &[&credit])?),
+        "deliveryHash": delivery_hash(get(f, "delivery")?)?,
+        "auditorLinkHash": link_hash(get(f, "link")?, on)?,
+    });
+    let (std, ctx) = statement("ZetherPoolWithdrawHiddenSecondAuditorCtx", d, &m)?;
+    Ok(PoolTyped {
+        statement: Some(std),
+        ctx: Some(ctx),
+        signed: None,
+        purpose: None,
+    })
+}
+
+/// SAU-0033: the taxed payment's statement with a second auditor, `ZetherPoolPayWithTaxSecondAuditorCtx`, and its `ctx`, `{p,
+/// credit, a, delivery, link, linkOn}`: [`pay_with_tax`]'s fields, the envelopes and the split memo in the entry's own argument
+/// `a`, whose UA is the struct's last member and whose `cA2` follows the payee's `dA`; `a7` is in no digest.
+pub fn pay_with_tax_second_auditor(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
+    if obj(f)?.len() != 6 {
+        return Err(Error::Argument);
+    }
+    let a = get(f, "a")?;
+    abi_encode(&["ZetherPoolPayWithTaxSecondAuditorArgs"], &[a])?;
+    let p = w_of(d, get(f, "p")?, &PT, "ZetherPoolPayWithTax")?;
+    let mut credit = get(f, "credit")?.clone();
+    let net = joined(get(&credit, "net")?, a, &["cA2"])?;
+    *credit.get_mut("net").ok_or(Error::Argument)? = net;
+    let on = get(f, "linkOn")?.as_bool().ok_or(Error::Argument)?;
+    let m = serde_json::json!({
+        "p": joined(&p, a, &["secondAuditorUA"])?,
+        "envHash": envelopes_hash(&p, a)?,
+        "creditHash": keccak_hex(&abi_encode(&["ZetherPoolTaxCreditSecondAuditor"], &[&credit])?),
+        "memoHash": keccak_hex(&sized(get(a, "splitMemo")?, &[24])?),
+        "deliveryHash": delivery_hash(get(f, "delivery")?)?,
+        "auditorLinkHash": link_hash(get(f, "link")?, on)?,
+    });
+    let (std, ctx) = statement("ZetherPoolPayWithTaxSecondAuditorCtx", d, &m)?;
+    Ok(PoolTyped {
+        statement: Some(std),
+        ctx: Some(ctx),
+        signed: None,
+        purpose: None,
+    })
+}
+
+/// The hash of the envelopes of `x` at the versions `p` names: an envelope is there where its bytes are, and `kemVersion…` is 0
+/// where it is not.
+fn envelopes_hash(p: &Value, x: &Value) -> Result<String> {
     let mut envelopes = vec![];
     for (role, name, version) in [
         (Role::Payee, "envelopePayee", "kemVersionPayee"),
         (Role::TaxAccount, "envelopeTax", "kemVersionTax"),
     ] {
-        let bytes = sized(get(f, name)?, &[0, ENVELOPE_LEN])?;
-        let v = get(&p, version)?.as_str().and_then(|v| v.parse().ok());
+        let bytes = sized(get(x, name)?, &[0, ENVELOPE_LEN])?;
+        let v = get(p, version)?.as_str().and_then(|v| v.parse().ok());
         let kem_version: u64 = v.ok_or(Error::Argument)?;
         match (bytes.is_empty(), kem_version) {
             (true, 0) => {}
@@ -350,9 +413,21 @@ pub fn pay_with_tax(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
             _ => return Err(Error::Argument),
         }
     }
+    Ok(to_hex(&env_hash(&envelopes)))
+}
+
+/// ZPX-0003: the taxed payment's statement `ZetherPoolPayWithTaxCtx` and its `ctx`, `{p, credit, envelopePayee, envelopeTax,
+/// splitMemo, delivery, link, linkOn}`, `p` the `ZetherPoolPayWithTax` fields but `chainUid`; an envelope is there where its
+/// bytes are, at any published version, 0 too; `kemVersion…` is 0 where it is not.
+pub fn pay_with_tax(d: &PoolDomain, f: &Value) -> Result<PoolTyped> {
+    if obj(f)?.len() != 8 {
+        return Err(Error::Argument);
+    }
+    let p = w_of(d, get(f, "p")?, &PT, "ZetherPoolPayWithTax")?;
+    let on = get(f, "linkOn")?.as_bool().ok_or(Error::Argument)?;
     let m = serde_json::json!({
         "p": p,
-        "envHash": to_hex(&env_hash(&envelopes)),
+        "envHash": envelopes_hash(&p, f)?,
         "creditHash": keccak_hex(&abi_encode(&["ZetherPoolTaxCredit"], &[get(f, "credit")?])?),
         "memoHash": keccak_hex(&sized(get(f, "splitMemo")?, &[24])?),
         "deliveryHash": delivery_hash(get(f, "delivery")?)?,

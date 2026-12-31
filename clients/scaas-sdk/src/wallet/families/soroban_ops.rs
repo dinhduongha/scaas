@@ -1028,6 +1028,7 @@ impl Wallet {
                     Some(id) => state::row(&sdk, id).await?,
                     None => row_of(&p, &op, &id, "gateway", "signed"),
                 };
+                let read = row.clone();
                 put(&mut row.extra, "subject", json!(p.subject));
                 match &q.path {
                     SorobanPath::Gateway => {
@@ -1038,7 +1039,10 @@ impl Wallet {
                         let body = signed_op(&op, &sig, q.max_time);
                         row.op_json = body.clone();
                         row.path = "gateway".into();
-                        state::put(&sdk, &row).await?;
+                        // it ended meanwhile, or another call sends it another way
+                        if !state::put_over(&sdk, &row, &read).await? {
+                            return Err(SdkError::Argument);
+                        }
                         let out = nodes
                             .submit_ops(
                                 &c.chain_profile.key,
@@ -1102,7 +1106,10 @@ impl Wallet {
                         // the ledger it is sent at: a status that knows no older ledger can say it never landed
                         row.from_block = latest(sor).await?;
                         row.state = "signed".into();
-                        state::put(&sdk, &row).await?;
+                        // as above: a transaction no row holds is not sent
+                        if !state::put_over(&sdk, &row, &read).await? {
+                            return Err(SdkError::Argument);
+                        }
                         let b = sor
                             .send(
                                 &nid,

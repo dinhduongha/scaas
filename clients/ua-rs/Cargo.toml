@@ -591,6 +591,15 @@ required-features = ["zether", "vectors"]
 name = "zpool_tax_read"
 required-features = ["zether", "vectors"]
 
+# the payments with a second auditor, from a balance and from the pool: built, verified and read back (SAU-0040, SAU-0042)
+[[test]]
+name = "ztax_second"
+required-features = ["zether", "vectors"]
+
+[[test]]
+name = "zpool_second"
+required-features = ["zether", "vectors"]
+
 # the process's one sealer of PQZ openings (CTR-PQZ-0040); a file of its own: it fills the table
 [[test]]
 name = "pqz_sealer"

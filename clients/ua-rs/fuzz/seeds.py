@@ -169,6 +169,8 @@ def zether_seeds():
             "sendCounter": x["sendCounter"],
             "entryWords": x["entryWords"],
             "entryPtr": x["entryPtr"],
+            "entrySecondAuditor": "0x" + "00" * 32,
+            "entrySecondAuditorMeta": "0x" + "00" * 32,
             **{k: x[k] for k in ("blob", "memoWords") if k in x},
         }
         out += [zc("openDisclosure", {**ent, "ua": x["to"][0], "kind": "receiver", "index": 0})]

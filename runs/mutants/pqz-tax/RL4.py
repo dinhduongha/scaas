@@ -102,8 +102,8 @@ TASKS["RL4"] = [
             [
                 (
                     _O,
-                    "(&self.state, &self.verdict, &self.raw) == (&now.state, &now.verdict, &now.raw)",
-                    "(&self.state, &self.raw) == (&now.state, &now.raw)",
+                    "(&self.state, &self.verdict) == (&now.state, &now.verdict)",
+                    "self.state == now.state",
                 )
             ],
         ),

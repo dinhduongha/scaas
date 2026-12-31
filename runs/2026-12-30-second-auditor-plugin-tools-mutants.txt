@@ -1,0 +1,20 @@
+# tools mutants at commit 547ce6c06 (name | outcome | test)
+a-provisional-row-in-a-first-activation | killed | python3 -I pqz-core/nethermind/chain/patch-chainspec.py --check
+a-reset-of-any-chain | killed | python3 -I pqz-core/nethermind/chain/patch-chainspec.py --check
+a-provisional-row-added-on-any-chain | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+a-provisional-row-refused-on-the-testnet | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+an-opening-only-tag-priced | killed | python3 -I pqz-core/nethermind/chain/provisional-rows.py --check
+an-opening-only-tag-in-the-ceilings | killed | python3 -I test_pool_ceilings.py
+a-pass-of-another-library-priced | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+passes-of-two-images-priced | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+a-finished-step-of-another-image-kept | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+a-new-pass-of-another-library-taken | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+t-ecmul-not-compared | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+a-control-above-its-price-not-held | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+a-control-without-a-saved-figure-skipped | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+a-newer-held-file-passed-over | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+an-older-held-file-accepted | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+prices-of-another-library-installed | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+two-price-files-of-one-day | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+a-schedule-written-before-genesis-is-checked | killed | python3 -I pqz-core/nethermind/runs/2026-12-30-aud2-calib.py --self-test
+18 mutants, 18 killed, 0 survived (0 killed elsewhere), 0 not loaded

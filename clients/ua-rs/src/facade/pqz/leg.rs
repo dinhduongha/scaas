@@ -517,6 +517,7 @@ mod debug_holds_no_amount {
             change_index: u64::from(n),
             w,
             fee: 3,
+            second: None,
         };
         assert_eq!(format!("{:?}", spend(1)), "RecoveredSpend { .. }");
         let line = RecoveredLine {
@@ -541,7 +542,11 @@ mod debug_holds_no_amount {
             entry: "entry".into(),
         };
         assert_eq!(format!("{kept:?}"), "KeptEntry { .. }");
-        let credit = ReceivedCredit { nf: [8; 32], w };
+        let credit = ReceivedCredit {
+            nf: [8; 32],
+            w,
+            second: None,
+        };
         assert_eq!(format!("{credit:?}"), "ReceivedCredit { .. }");
         let out = RecoverOut {
             lines: vec![line],
@@ -643,6 +648,7 @@ mod debug_holds_no_amount {
                 change_index: 0,
                 w,
                 fee: 0,
+                second: None,
             };
             none_in("RecoveredSpend", format!("{spend:?}"));
             let line = RecoveredLine {
@@ -658,7 +664,11 @@ mod debug_holds_no_amount {
                 live_v: w,
                 nullifier: None,
             };
-            let credits = vec![ReceivedCredit { nf: [0; 32], w }];
+            let credits = vec![ReceivedCredit {
+                nf: [0; 32],
+                w,
+                second: None,
+            }];
             let out = RecoverOut {
                 lines: vec![line],
                 kept: Vec::new(),
@@ -674,6 +684,7 @@ mod debug_holds_no_amount {
                     pay_id: [0; 32],
                     split: [w; 3],
                     references: [NoEnvelope, NoEnvelope],
+                    second: None,
                 }],
             };
             none_in("RecoverOut", format!("{out:?}"));

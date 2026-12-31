@@ -99,7 +99,7 @@ One namespace per client database is the default; several legal entities may sha
 **API keys are for external server-side clients only** ([NODE-JOB-0005](node/job-api.md#NODE-JOB-0005),
 [NODE-ADM-0006](node/admin-auth.md#NODE-ADM-0006)): the ERP backend or another service holds the key in its secret store.
 Never embed one in a browser, mobile or desktop app or an extension — client apps sign user actions with `clientkeys`
-and submit through the gateway ([inbound](#inbound), [clients/app](clients/app.md)), and read namespace data through
+and submit through the gateway ([inbound](#inbound), [clients/scaas-sdk.md](clients/scaas-sdk.md)), and read namespace data through
 their own backend. API keys never reach the admin API; admin access is a built-in user or OIDC login, and config
 automation (CI, Terraform, scripts) uses OIDC client credentials or the host CLI.
 
@@ -1052,7 +1052,7 @@ for example a redemption desk, burns its own units within its grant; [CTR-GOV-00
 token sets `maxWrapSupply` (0 = none) beside `maxSupply`, and bit 31 if the admin may change either later
 ([supply caps](contracts/token-wrappers.md#supply-caps)); an uncapped hybrid uses `maxSupply = 2^256 − 1`. Reconcile the
 reserve with `reserveValue()` against `totalSupply()` and the wrapped share with `totalWrapped()`. The client's burn button
-and the wrap-cap disclosure: [app.md](clients/app.md#burn-and-caps).
+and the wrap-cap disclosure: [scaas-sdk.md](clients/scaas-sdk.md#burn-and-caps).
 
 ## <a id="data-protection"></a>15. Data protection
 

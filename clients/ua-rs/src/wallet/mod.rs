@@ -263,7 +263,10 @@ pub use pool::{
     PoolTaxPaid, ReceivedCredit, RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
 };
 #[cfg(feature = "zether")]
-pub use pool::{PoolTaxArgs, PoolTaxPayment, TaxWithdrawBytes, TaxWithdrawStmtBytes};
+pub use pool::{
+    PoolTaxArgs, PoolTaxPayment, PoolTaxSecondPayment, SecondWithdrawal, TaxWithdrawBytes,
+    TaxWithdrawStmtBytes, WithdrawSecondAuditor,
+};
 #[cfg(feature = "pqz")]
 pub use pqz_group::{
     BackupWarning, ConfirmedRebuilder, GroupRead, KeepManyShares, MemberKem, OpeningBackup,

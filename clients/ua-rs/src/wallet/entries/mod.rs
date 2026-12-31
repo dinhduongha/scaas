@@ -171,7 +171,9 @@ pub struct EntryRow {
 }
 
 pub use registry::{registry_call, registry_rows, RegistryRow};
-pub use unsigned::{unsigned_entry, unsigned_id, unsigned_rows, UnsignedRow};
+pub use unsigned::{
+    unsigned_entry, unsigned_id, unsigned_rows, unsigned_second_auditor_rows, UnsignedRow,
+};
 
 /// Every row (the copy of the node's `TYPED`, then the rows the node does not take).
 pub fn entry_rows() -> Vec<EntryRow> {
@@ -185,6 +187,20 @@ pub fn entry_rows() -> Vec<EntryRow> {
             node,
         })
         .collect()
+}
+
+/// The rows of the signed payments with a second auditor (SAU-0031). The node has none of them yet (SAU-0072), so they are not in
+/// [`entry_rows`] and [`entry`] gives no job `op` for them; `cAud2` is their unsigned extra.
+pub fn second_auditor_rows() -> Vec<EntryRow> {
+    let of = |(name, entry, kinds, f, plan): &Def| EntryRow {
+        name,
+        entry,
+        kinds,
+        fields: expand(f),
+        plan,
+        node: false,
+    };
+    zether::SECOND_AUDITOR.iter().map(of).collect()
 }
 
 /// The structs a row nests, `(name, fields)` (the copy of the node's `NESTED`).
@@ -207,6 +223,19 @@ fn fields_of(f: &str) -> Result<Vec<(String, String)>> {
         })
         .collect()
 }
+
+/// The structs of the entries with a second auditor (SAU-0030), apart from [`NESTED`] until the node has their rows (SAU-0072).
+const SECOND_AUDITOR: &[(&str, &str)] = &[
+    ("ZetherSecondAuditorArgs", "G1[] cAud2,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA,bytes32 payId,uint8 recordMode"),
+    ("ZetherTaxSecondAuditorArgs", "G1 cAud2,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA"),
+    ("ZetherPoolWithdrawHiddenSecondAuditor", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 secondAuditorUA,bytes32 payId"),
+    ("ZetherPoolCreditSecondAuditor", "G1 cW,G1 dW,G1 cWa,G1 dWa,G1 cCpW,G1 cWa2"),
+    ("ZetherPoolWithdrawHiddenSecondAuditorArgs", "bytes32 secondAuditorUA,bytes32 payId,G1 cWa2,G1 a6"),
+    ("ZetherPoolPayWithTaxSecondAuditor", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass,bytes32 secondAuditorUA"),
+    ("ZetherPoolTaxCreditLegSecondAuditor", "G1 c,G1 cA,G1 dA,G1 cA2,G1 v"),
+    ("ZetherPoolTaxCreditSecondAuditor", "G1 dW,G1 cCpW,ZetherPoolTaxCreditLegSecondAuditor net,ZetherPoolTaxCreditLeg tax,ZetherPoolTaxCreditLeg relayFee"),
+    ("ZetherPoolPayWithTaxSecondAuditorArgs", "bytes32 secondAuditorUA,G1 cA2,G1 a7,bytes envelopePayee,bytes envelopeTax,bytes splitMemo"),
+];
 
 /// The structs of [`abi_encode`] alone that no node row nests: PQP-0027's packed ciphertexts (the PQZ pool's hashed structs are
 /// `eip712`'s).
@@ -240,7 +269,7 @@ const POOL_ABI: [(&str, &str); 19] = [
 
 fn nested(ty: &str) -> Option<&'static str> {
     let of = |l: &[(&str, &'static str)]| l.iter().find(|(n, _)| *n == ty).map(|(_, f)| *f);
-    let row = of(NESTED);
+    let row = of(NESTED).or_else(|| of(SECOND_AUDITOR));
     #[cfg(feature = "pqz")]
     let row = row
         .or_else(|| of(&POOL_ABI))
@@ -282,7 +311,8 @@ enum Tok {
     Env,
     Field(String),
     Extra(String, String),
-    Group(Vec<String>),
+    /// members by name, each a field or, with its type, an extra
+    Group(Vec<(String, Option<String>)>),
     List(Box<Tok>),
     Whole,
     WrapAsTrade(String),
@@ -313,7 +343,11 @@ fn tok(t: &str, sig: Sig) -> Tok {
         return Tok::List(Box::new(tok(l, sig)));
     }
     if let Some(g) = t.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
-        return Tok::Group(g.split(',').map(str::to_string).collect());
+        let of = |m: &str| match m.split_once(':') {
+            Some((n, ty)) => (n.into(), Some(ty.into())),
+            None => (m.into(), None),
+        };
+        return Tok::Group(g.split(',').map(of).collect());
     }
     match t.split_once(':') {
         Some((n, ty)) => Tok::Extra(n.into(), ty.into()),
@@ -331,8 +365,18 @@ struct Row {
     sig: Option<Sig>,
 }
 
+/// The type of the extra `n` in `plan`, a group's member or an argument of its own.
+fn extra_ty<'a>(plan: &'a [Tok], n: &str) -> Option<&'a str> {
+    plan.iter().find_map(|t| match t {
+        Tok::Extra(k, ty) if k == n => Some(ty.as_str()),
+        Tok::Group(g) => g.iter().find(|m| m.0 == n)?.1.as_deref(),
+        _ => None,
+    })
+}
+
 fn row(name: &str, kind: &str) -> Result<Row> {
     let (d, node) = defs()
+        .chain(zether::SECOND_AUDITOR.iter().map(|d| (d, false)))
         .find(|((n, _, k, _, _), _)| *n == name && k.contains(&kind))
         .ok_or(Error::Argument)?;
     row_of(d, node)
@@ -680,7 +724,7 @@ pub(crate) fn abi_encode(tys: &[&str], vals: &[&Value]) -> Result<Vec<u8>> {
 }
 
 /// The calldata of `name(tys...)` over `vals`, each parsed strictly as [`abi_encode`]'s.
-#[cfg(feature = "pqz")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) fn abi_call(name: &str, tys: &[&str], vals: &[&Value]) -> Result<Vec<u8>> {
     let abi: Vec<String> = tys.iter().map(|t| abi_type(t)).collect::<Result<_>>()?;
     let sel = keccak256(format!("{name}({})", abi.join(",")).as_bytes());
@@ -855,11 +899,12 @@ fn build(
     // what the extra may name: the plan's unsigned arguments, a creation's input, the verdict, the job's fields
     let named = |k: &str| {
         r.plan.iter().any(|t| match t {
-            Tok::Extra(n, _) | Tok::Init(n, _) => n == k,
+            Tok::Init(n, _) => n == k,
             Tok::InitCall => k == "init_call",
             Tok::Verdict => k == "pqzVerdict" || k == "pqz_fee",
             _ => false,
-        }) || k == "validUntil"
+        }) || extra_ty(&r.plan, k).is_some()
+            || k == "validUntil"
     };
     if x.keys().any(|k| !named(k)) {
         return Err(Error::Argument);
@@ -882,11 +927,8 @@ fn build(
         if let Some(i) = r.fields.iter().position(|f| f.1 == n) {
             return vals.get(i).cloned().ok_or(Error::Argument);
         }
-        let ty = r.plan.iter().find_map(|t| match t {
-            Tok::Extra(k, ty) if k == n => Some(ty.as_str()),
-            _ => None,
-        });
-        parse(ty.ok_or(Error::Argument)?, x.get(n).ok_or(Error::Argument)?)
+        let ty = extra_ty(&r.plan, n).ok_or(Error::Argument)?;
+        parse(ty, x.get(n).ok_or(Error::Argument)?)
     };
     let s = match r.sig {
         Some(k) => Some(parse(k.ty(), sig)?),
@@ -942,10 +984,13 @@ fn build(
             Tok::Field(n) => field(n)?,
             Tok::Extra(n, ty) => (ty.clone(), get(n)?),
             Tok::Group(g) => {
-                let t: Vec<String> = g.iter().map(|n| ty_of(n)).collect::<Result<_>>()?;
+                let t = g
+                    .iter()
+                    .map(|(n, ty)| ty.clone().map_or_else(|| ty_of(n), Ok))
+                    .collect::<Result<Vec<_>>>()?;
                 (
                     format!("({})", t.join(",")),
-                    Val::Tuple(g.iter().map(|n| get(n)).collect::<Result<_>>()?),
+                    Val::Tuple(g.iter().map(|m| get(&m.0)).collect::<Result<_>>()?),
                 )
             }
             Tok::List(b) => match &**b {

@@ -132,6 +132,7 @@ fn ztax_credits_of_every_origin() {
                 send_counter: 3,
                 leg,
                 amount,
+                second: None,
             }
         );
         assert_eq!(format!("{c:?}"), "ZetherCredit { .. }");

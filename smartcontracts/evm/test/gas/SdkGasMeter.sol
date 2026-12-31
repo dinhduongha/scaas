@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Vm} from "forge-std/Test.sol";
+import {rowWrites} from "./RowWrites.sol";
 import {SdkGasRows} from "./SdkGasOps.sol";
 
 /// The gas of one inner call: `gasleft()` around a `CALL` to `t` with `d` (in memory before the first read), no return data
@@ -37,9 +38,12 @@ abstract contract SdkGasMetered is SdkGasRows {
     /// state part the transaction's, pinned as `_measure` pins them.
     function _measureMetered(string memory key, address c, bytes memory cd) internal returns (uint256 g) {
         if (address(sgMeter) == address(0)) sgMeter = new SdkGasMeter();
+        bool survey = vm.envOr("SDK_GAS_SURVEY", false);
+        if (survey) vm.startStateDiffRecording();
         vm.prank(SG_RELAYER);
         uint256 used = sgMeter.measure(c, cd);
         Vm.Gas memory u = vm.lastFrameGas();
+        if (survey) rowWrites(vm, key, vm.stopAndReturnStateDiff());
         uint256 state = uint256(int256(u.gasStateUsed));
         g = used - SG_METER_CALL;
         _pin(string.concat(key, "_regular"), g - state);

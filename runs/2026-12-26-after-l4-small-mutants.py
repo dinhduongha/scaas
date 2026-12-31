@@ -695,6 +695,7 @@ def psent(name):
 _REFUSED = "(1, 1, 0) => Err(SdkError::PqzOpeningUnsupported),"
 PFAULT = sdk("--lib", "confidential::pqz_tax_sent::tests::tax_sent_fault_ends_the_call")
 _TAXED = "read.await?.into_iter().flatten().collect();"
+_TOLD = "for s in read.await?.into_iter().flatten() {"
 _HEAVY = "    sdk.heavy(move || {"
 _END = "    .await\n}\n\nimpl super::Confidential {"
 _AGAIN = """    .await;
@@ -753,7 +754,7 @@ TASKS["SENT"] = [
     ),
     (
         "zether-the-walk-stops-at-another-payment",
-        [(ZSENT, _TAXED, _TAXED.replace("flatten()", "map_while(|s| s)"))],
+        [(ZSENT, _TOLD, _TOLD.replace("flatten()", "map_while(|s| s)"))],
         zsent("walks_the_counter"),
         "the first call",
     ),
