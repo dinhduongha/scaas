@@ -150,6 +150,13 @@ contract PqzBlobBoundsTest is Test {
         assertLe(_several(1, 3, 1, 3) + U + 3 * PqzCore.OPEN, BOUND, "op 18, an opening token");
     }
 
+    /// op 19 (SAU-0024, SAU-0038): the taxed payment with C, every envelope and every opening counted together as above; the second blob
+    /// of a form in two groups holds the tax leg too.
+    function test_taxedWithASecondAuditor() public pure {
+        assertLe(112 + U + 5 * V + REFS + U + V + 4 * PqzCore.OPEN + PqzCore._tailLen(4), BOUND, "op 19, main");
+        assertLe(U + 4 * V + 64 + PqzCore._tailLen(3), BOUND, "op 19, the second blob");
+    }
+
     /// The guard itself: 65,535 is the last offset either write takes; past it both refuse by name and write nothing.
     function test_theOffsetGuard() public {
         uint256 top = type(uint16).max;
@@ -195,6 +202,7 @@ contract PqzBlobBoundsTest is Test {
         assertEq(_calls("PqzCore.sol"), 7);
         assertEq(_calls("PqzTaxLib.sol"), 4);
         assertEq(_calls("PqzSecondAuditorLib.sol"), 2);
+        assertEq(_calls("PqzSecondAuditorTaxLib.sol"), 5);
         assertEq(_calls("pool/PqzPoolDepositLib.sol"), 1);
         assertEq(_calls("pool/PqzPoolWithdrawLib.sol"), 1);
         assertEq(_calls("pool/PqzPoolTaxLib.sol"), 4);
@@ -205,7 +213,7 @@ contract PqzBlobBoundsTest is Test {
         for (uint256 i; i < d.length; ++i) {
             if (!d[i].isDir) all += _count(vm.readFile(d[i].path));
         }
-        assertEq(all, 26, "a call in another file");
+        assertEq(all, 31, "a call in another file");
     }
 
     function _several(uint256 m, uint256 copies, uint256 groups, uint256 versions) private pure returns (uint256) {

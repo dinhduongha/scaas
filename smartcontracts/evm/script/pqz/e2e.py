@@ -1755,12 +1755,15 @@ def release_rows():
         )
         ms = ["0x" + f"{i + 1:040x}" for i in range(len(mods))]
         a = impl_args(kind, ms)
-        head = 2 if kind >= 8 else 1  # struct offset, [registry hash,] array offset, length, the modules
+        # struct offset, [registry hash,] array offset, [the most payees with both auditors, SAU-0022,] length, the modules
+        cap = kind in (4, 5, 12, 13)
+        head = (2 if kind >= 8 else 1) + cap
         w = [a[i : i + 32] for i in range(0, len(a), 32)]
         check(
             len(core_args(kind)) == (32 if kind >= 8 else 0)
             and len(w) == 3 + head + len(ms) - 1
             and int.from_bytes(w[head + 1], "big") == len(ms)
+            and (not cap or int.from_bytes(w[head], "big") in (1, 2, 4, 8))
             and [x.hex()[24:] for x in w[head + 2 :]] == [m[2:] for m in ms]
             and (kind < 8 or w[1] == compliance_registry_codehash()),
             f"{name} (kind {kind}): implArgs {len(a)} B, the module list",

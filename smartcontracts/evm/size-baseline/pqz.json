@@ -19,10 +19,10 @@
     "WrappedPqzTokenQ": "module",
     "WrappedPqzTokenW": "module"
   },
-  "NormalPqzToken": 30991,
+  "NormalPqzToken": 32072,
   "NormalPqzTokenA": 28469,
-  "NormalPqzTokenO": 27970,
-  "NormalPqzTokenP": 30177,
+  "NormalPqzTokenO": 29666,
+  "NormalPqzTokenP": 30258,
   "NormalPqzTokenQ": 33639,
   "PqzAuditorLib": 9943,
   "PqzBurnLib": 14609,
@@ -32,9 +32,9 @@
   "PqzTaxLib": 32793,
   "PqzTransferLib": 25933,
   "PqzViewLib": 28461,
-  "WrappedPqzToken": 25388,
-  "WrappedPqzTokenO": 27991,
-  "WrappedPqzTokenP": 26640,
+  "WrappedPqzToken": 26605,
+  "WrappedPqzTokenO": 29687,
+  "WrappedPqzTokenP": 26721,
   "WrappedPqzTokenQ": 32114,
   "WrappedPqzTokenW": 27800
 }

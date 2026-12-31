@@ -12,6 +12,7 @@ import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {IPqzPoolTax} from "../../../src/pqz/pool/IPqzPoolTax.sol";
+import {IPqzSecondAuditor, IPqzSecondAuditorTax} from "../../../src/pqz/IPqzSecondAuditor.sol";
 import {
     PqzPoolDigest,
     PqzPoolLink,
@@ -54,9 +55,9 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
 
     // ------------------------------------------------------------------ PQP-0124's table
 
-    /// The pool's write entries (PQP-0124's rows), their `selector_audit/` class; `poolExclude` (index 10) and the
-    /// taxed step B (index 11, PPX-0040) on kinds 12, 13 only.
-    function _writes() internal pure returns (string[12] memory n, string[12] memory c) {
+    /// The pool's write entries (PQP-0124's rows), their `selector_audit/` class; `poolExclude` (index 13) and the
+    /// taxed steps B (indices 14 and 15, PPX-0040, SAU-0039) on kinds 12, 13 only.
+    function _writes() internal pure returns (string[16] memory n, string[16] memory c) {
         n = [
             "mtxPoolDepositHidden",
             "mtxPoolDepositComplete",
@@ -68,8 +69,12 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
             "mtxPoolRagequit",
             "mtxPoolDepositPublic",
             "mtxPoolPostAspRoot",
+            "mtxPoolWithdrawHiddenSecondAuditor",
+            "mtxPoolWithdrawStepASecondAuditor",
+            "mtxPoolWithdrawStepBSecondAuditor",
             "poolExclude",
-            "mtxPoolPayWithTax"
+            "mtxPoolPayWithTax",
+            "mtxPoolPayWithTaxSecondAuditor"
         ];
         c = [
             "SIGNED",
@@ -82,14 +87,18 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
             "SIGNED",
             "SIGNED",
             "SIGNED",
+            OPEN_NOTE,
+            OPEN_NOTE,
+            OPEN_NOTE,
             "BIT(5)",
+            OPEN_OBLIGATION,
             OPEN_OBLIGATION
         ];
     }
 
     /// The pool's views on every PQZ kind (PQP-0042's, PQP-0061's statement views, the configuration's); the last
-    /// two, the taxed payment's, on 12 and 13 only.
-    function _views() internal pure returns (string[34] memory) {
+    /// four, the taxed payment's without and with a second auditor, on 12 and 13 only.
+    function _views() internal pure returns (string[42] memory) {
         return [
             "poolOn",
             "poolPsid",
@@ -123,22 +132,30 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
             "poolDeposits",
             "poolCompletions",
             "poolSpends",
+            "poolSecondAuditorSpends",
+            "poolStepASecondAuditor",
+            "poolSecondAuditorPsid",
+            "poolWithdrawHiddenSecondAuditorStatement",
+            "poolStepASecondAuditorStatement",
+            "poolStepBSecondAuditorStatement",
             "poolPayWithTaxStatement",
-            "poolTaxPsid"
+            "poolTaxPsid",
+            "poolPayWithTaxSecondAuditorStatement",
+            "poolTaxSecondAuditorPsid"
         ];
     }
 
     /// How many entries of `name` a face of a regulated kind (`reg`) or not declares: the write table's (step 1 two
-    /// overloads, `poolExclude` and the taxed step B on 12 / 13), else the views' (`poolDepositCount` two overloads); 0 for a name in neither.
+    /// overloads, `poolExclude` and the taxed steps B on 12 / 13), else the views' (`poolDepositCount` two overloads); 0 for a name in neither.
     function _want(string memory name, bool reg) internal pure returns (uint256) {
-        (string[12] memory n,) = _writes();
-        for (uint256 k; k < 12; ++k) {
-            if (_eq(n[k], name)) return k == 0 ? 2 : k >= 10 ? (reg ? 1 : 0) : 1;
+        (string[16] memory n,) = _writes();
+        for (uint256 k; k < 16; ++k) {
+            if (_eq(n[k], name)) return k == 0 ? 2 : k >= 13 ? (reg ? 1 : 0) : 1;
         }
-        string[34] memory v = _views();
+        string[42] memory v = _views();
         uint256 r;
-        for (uint256 k; k < 34; ++k) {
-            if (_eq(v[k], name)) r = k >= 32 && !reg ? 0 : _eq(name, "poolDepositCount") ? 2 : 1;
+        for (uint256 k; k < 42; ++k) {
+            if (_eq(v[k], name)) r = k >= 38 && !reg ? 0 : _eq(name, "poolDepositCount") ? 2 : 1;
         }
         return r;
     }
@@ -153,33 +170,33 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
     /// `MissingRole(uint8,bytes32)`), each table row there as often as the face declares it; the face's pool writes are the
     /// table's and no other (a selector on the face and not in the table fails, and the reverse).
     function test_table_matchesSelectorAudit_bothWays() public view {
-        (string[12] memory n, string[12] memory c) = _writes();
+        (string[16] memory n, string[16] memory c) = _writes();
         string[4] memory f = _faces();
         for (uint256 i; i < 4; ++i) {
             bool reg = i >= 2;
             PoolAuditRow[] memory rows = _pin(f[i]);
-            uint256[12] memory seen;
+            uint256[16] memory seen;
             for (uint256 r; r < rows.length; ++r) {
                 string memory name = vm.split(rows[r].sig, "(")[0];
                 if (!_pool(name)) continue;
                 uint256 k = _idx(n, name);
-                assertLt(k, 12, string.concat(f[i], ": an audit row outside PQP-0124's table: ", name));
+                assertLt(k, 16, string.concat(f[i], ": an audit row outside PQP-0124's table: ", name));
                 assertEq(rows[r].class, c[k], string.concat(f[i], ": ", name));
-                if (k == 10) assertEq(rows[r].error, "MissingRole(uint8,bytes32)", f[i]);
+                if (k == 13) assertEq(rows[r].error, "MissingRole(uint8,bytes32)", f[i]);
                 ++seen[k];
             }
-            uint256[12] memory face;
+            uint256[16] memory face;
             string[] memory sigs = vm.parseJsonKeys(_art(f[i]), ".methodIdentifiers");
             for (uint256 s; s < sigs.length; ++s) {
                 string memory name = vm.split(sigs[s], "(")[0];
                 uint256 k = _idx(n, name);
-                if (k < 12) {
+                if (k < 16) {
                     ++face[k];
                 } else if (_pool(name)) {
                     assertGt(_want(name, reg), 0, string.concat(f[i], ": a pool entry in no table: ", name));
                 }
             }
-            for (uint256 k; k < 12; ++k) {
+            for (uint256 k; k < 16; ++k) {
                 assertEq(seen[k], _want(n[k], reg), string.concat(f[i], ": audit rows of ", n[k]));
                 assertEq(face[k], seen[k], string.concat(f[i], ": the face's entries of ", n[k]));
             }
@@ -187,7 +204,7 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
     }
 
     /// The per-kind table: every pool entry and view declared on each of the four kinds, `poolExclude` and the taxed payment's
-    /// three on 12 and 13 only;
+    /// five on 12 and 13 only;
     /// each face's ABI artifact against it, both ways (names and overload counts).
     function test_everyEntryDeclaredOnItsKinds() public view {
         for (uint256 i; i < 4; ++i) {
@@ -197,8 +214,8 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
 
     /// `test_everyEntryDeclaredOnItsKinds`'s check of face `i`, in a frame of its own (memory freed per face).
     function declaredOn(uint256 i) external view {
-        (string[12] memory n,) = _writes();
-        string[34] memory v = _views();
+        (string[16] memory n,) = _writes();
+        string[42] memory v = _views();
         string memory f = _faces()[i];
         bool reg = i >= 2;
         string[] memory names = _poolNames(vm.parseJsonKeys(_art(f), ".methodIdentifiers"));
@@ -207,11 +224,11 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
             assertEq(_count(names, names[s]), _want(names[s], reg), string.concat(f, ": ", names[s]));
         }
         uint256 want;
-        for (uint256 k; k < 12; ++k) {
+        for (uint256 k; k < 16; ++k) {
             want += _want(n[k], reg);
             if (_want(n[k], reg) != 0) assertGt(_count(names, n[k]), 0, string.concat(f, ": missing ", n[k]));
         }
-        for (uint256 k; k < 34; ++k) {
+        for (uint256 k; k < 42; ++k) {
             want += _want(v[k], reg);
             if (_want(v[k], reg) != 0) assertGt(_count(names, v[k]), 0, string.concat(f, ": missing ", v[k]));
         }
@@ -283,21 +300,25 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
         }
     }
 
-    /// The six unsigned entries (seven on 12 and 13) are off the generic self-call: a signed envelope carrying one is `MtxSelectorNotAllowed`
+    /// The nine unsigned entries (eleven on 12 and 13) are off the generic self-call: a signed envelope carrying one is `MtxSelectorNotAllowed`
     /// (no envelope signer published beside an anonymous spend).
     function test_unsignedEntries_notReachableByGenericSelfCall() public {
         address[4] memory t = _four();
-        bytes4[7] memory open = [
+        bytes4[11] memory open = [
             IPqzPool.mtxPoolDepositComplete.selector,
             IPqzPool.mtxPoolWithdraw.selector,
             IPqzPool.mtxPoolWithdrawHidden.selector,
             IPqzPool.mtxPoolWithdrawStepA.selector,
             IPqzPool.mtxPoolWithdrawStepB.selector,
             IPqzPool.mtxPoolLink.selector,
-            IPqzPoolTax.mtxPoolPayWithTax.selector
+            IPqzSecondAuditor.mtxPoolWithdrawHiddenSecondAuditor.selector,
+            IPqzSecondAuditor.mtxPoolWithdrawStepASecondAuditor.selector,
+            IPqzSecondAuditor.mtxPoolWithdrawStepBSecondAuditor.selector,
+            IPqzPoolTax.mtxPoolPayWithTax.selector,
+            IPqzSecondAuditorTax.mtxPoolPayWithTaxSecondAuditor.selector
         ];
         for (uint256 i; i < 4; ++i) {
-            for (uint256 k; k < (i < 2 ? 6 : 7); ++k) {
+            for (uint256 k; k < (i < 2 ? 9 : 11); ++k) {
                 _refusedGeneric(
                     t[i],
                     abi.encodePacked(open[k], new bytes(64)),
@@ -464,8 +485,8 @@ contract PqzPoolRelayTest is PqzPoolAssocBase {
         return _startsWith(name, "pool") || _startsWith(name, "mtxPool");
     }
 
-    function _idx(string[12] memory n, string memory name) internal pure returns (uint256 k) {
-        while (k < 12 && !_eq(n[k], name)) {
+    function _idx(string[16] memory n, string memory name) internal pure returns (uint256 k) {
+        while (k < 16 && !_eq(n[k], name)) {
             ++k;
         }
     }
