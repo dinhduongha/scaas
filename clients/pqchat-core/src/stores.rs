@@ -75,22 +75,28 @@ pub struct WaitingStore {
     pub place: String,
     /// the chain profile that serves it, when one does
     pub chain: Option<String>,
-    /// `None`: this device cannot read the epoch that added it
-    pub added: Option<StoreAdded>,
+    pub added: StoreAdded,
     entry: StoreEntry,
 }
 
-/// The epoch that added a store, its author, and whether the author was an admin then.
+/// Who added a store that waits (controller call 2026-12-31).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StoreAdded {
-    pub epoch: u64,
-    pub author: String,
-    pub by_admin: bool,
+pub enum StoreAdded {
+    /// the epoch that added it, its author, and whether the author was an admin then
+    By {
+        epoch: u64,
+        author: String,
+        by_admin: bool,
+    },
+    /// this device cannot tell: it cannot read the epoch before (it joined later, or was out of the session for a while), or the
+    /// store was added more than [`ADDED_MAX`] epochs ago. A client says so, never "not an admin"
+    Unknown,
 }
 
-/// How many epochs back [`PqChat::stores_waiting`] looks for the one that added a store (each is a few reads at home).
+/// How many epochs, the newest included, [`PqChat::stores_waiting`] looks through for the one that added a store (each is a few
+/// reads at home).
 // ponytail: a store left waiting for longer is listed without its epoch; keep the finding in the choices if that is met
-const ADDED_MAX: usize = 32;
+pub const ADDED_MAX: usize = 32;
 
 /// An epoch as the search for a store's author sees it, the newest first.
 struct Step {
@@ -101,19 +107,21 @@ struct Step {
 }
 
 /// The epoch of `steps` (newest first, each the child of the next) since which `e` is listed.
-fn added_in(steps: &[Step], e: &StoreEntry) -> Option<StoreAdded> {
+fn added_in(steps: &[Step], e: &StoreEntry) -> StoreAdded {
     let n = steps.iter().take_while(|x| x.stores.contains(e)).count();
-    let at = steps.get(n.checked_sub(1)?)?;
-    let by_admin = match steps.get(n) {
-        Some(parent) => parent.admins.contains(&at.author),
-        None if at.epoch == 0 => true,
-        None => return None,
+    let Some(at) = n.checked_sub(1).and_then(|i| steps.get(i)) else {
+        return StoreAdded::Unknown;
     };
-    Some(StoreAdded {
+    let by_admin = match steps.get(n) {
+        Some(parent) if parent.epoch + 1 == at.epoch => parent.admins.contains(&at.author),
+        None if at.epoch == 0 => true,
+        _ => return StoreAdded::Unknown,
+    };
+    StoreAdded::By {
         epoch: at.epoch,
         author: at.author.clone(),
         by_admin,
-    })
+    }
 }
 
 /// What a send carries: a content, or a file the SDK seals first (`file`).
@@ -275,7 +283,7 @@ impl PqChat {
         let mut steps = vec![step(&ep.epoch, self.info_of(ep)?)];
         let (mut at, ua) = (ep.epoch.clone(), me.ua.to_ascii_lowercase());
         while at.epoch > 0
-            && steps.len() < ADDED_MAX
+            && steps.len() <= ADDED_MAX
             && steps
                 .last()
                 .is_some_and(|x| waiting.iter().any(|w| x.stores.contains(&w.1)))

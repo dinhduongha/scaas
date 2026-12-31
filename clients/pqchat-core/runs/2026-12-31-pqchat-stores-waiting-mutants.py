@@ -19,6 +19,8 @@ L.NOT_CODE = [f":!{R}/*-mutants.txt", f":!{R}/2026-11-17-pqchat-core-summary.txt
 ST = "clients/pqchat-core/src/stores.rs"
 T = "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test "
 FLAT = T + "stores the_stores_that_wait_are_confirmed_as_shown"
+SIGHT = T + "stores a_store_added_out_of_sight_says_so"
+LONG = T + "stores a_store_added_long_ago_says_so"
 TOLD = T + "stores a_store_added_to_an_empty_list_is_told"
 TREE = T + "tree_scenarios a_tree_session_names_who_added_a_store"
 
@@ -36,7 +38,13 @@ MUTANTS = [
     ),
     (
         "every author an admin",
-        [(ST, "        Some(parent) => parent.admins.contains(&at.author),\n", "        Some(_) => true,\n")],
+        [
+            (
+                ST,
+                "        Some(parent) if parent.epoch + 1 == at.epoch => parent.admins.contains(&at.author),\n",
+                "        Some(parent) if parent.epoch + 1 == at.epoch => true,\n",
+            )
+        ],
         FLAT,
     ),
     (
@@ -96,6 +104,26 @@ MUTANTS = [
             )
         ],
         TOLD,
+    ),
+    (
+        "an epoch that cannot be read taken for a member's change",
+        [(ST, "        _ => return StoreAdded::Unknown,\n", "        _ => false,\n")],
+        SIGHT,
+    ),
+    (
+        "a store added long ago taken for a member's change",
+        [(ST, "        _ => return StoreAdded::Unknown,\n", "        _ => false,\n")],
+        LONG,
+    ),
+    (
+        "the search one epoch short",
+        [(ST, "            && steps.len() <= ADDED_MAX\n", "            && steps.len() < ADDED_MAX\n")],
+        LONG,
+    ),
+    (
+        "a tree epoch's gap taken for a member's change",
+        [(ST, "        _ => return StoreAdded::Unknown,\n", "        _ => false,\n")],
+        TREE,
     ),
     (
         "a tree epoch's flagged info believed",

@@ -2188,6 +2188,7 @@ async fn a_tree_epoch_carries_its_author_and_admins() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_tree_session_names_who_added_a_store() {
     use pqchat_core::session::{Info, StoreEntry};
+    use pqchat_core::stores::StoreAdded;
     let _one = common::sdk::ONE.lock().await;
     let w = common::sdk::world().await;
     let v = vectors();
@@ -2241,12 +2242,29 @@ async fn a_tree_session_names_who_added_a_store() {
         (x.index, x.kind, x.place.as_str(), &x.chain),
         (1, "chain", "7", &None)
     );
-    let a = x.added.clone().unwrap();
-    assert_eq!((a.epoch, a.author, a.by_admin), (epoch, author, by_admin));
-    // the info below it flagged: who added it is not known, the store is listed all the same
-    Arc::get_mut(&mut st.replay).unwrap().epochs[n - 1].flagged = true;
-    let blind = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
-    assert_eq!((blind.len(), &blind[0].added), (1, &None));
+    let by = StoreAdded::By {
+        epoch,
+        author,
+        by_admin,
+    };
+    assert_eq!(x.added, by);
+    // a gap (no info held below it) or a flagged one: who added it is not known, said so, and the store is listed all the same
+    for gap in [true, false] {
+        let below = &mut Arc::get_mut(&mut st.replay).unwrap().epochs[n - 1];
+        let held = below.in_force.clone();
+        if gap {
+            below.in_force = None;
+        } else {
+            below.flagged = true;
+        }
+        let blind = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
+        assert_eq!(
+            (blind.len(), &blind[0].added),
+            (1, &StoreAdded::Unknown),
+            "gap {gap}"
+        );
+        Arc::get_mut(&mut st.replay).unwrap().epochs[n - 1].in_force = held;
+    }
     r.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
     assert!(r.pq.chain_spend_asked(&ep).await.unwrap());
     let left = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();

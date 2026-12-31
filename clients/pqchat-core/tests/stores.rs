@@ -20,7 +20,7 @@ use pqchat_core::message::OpenEpoch;
 use pqchat_core::model::{hex, unhex, Epoch, Member, ZERO32};
 use pqchat_core::reads::SessionRef;
 use pqchat_core::session::{Me, StoreEntry};
-use pqchat_core::stores::{Delivery, SendOpts, WaitingStore};
+use pqchat_core::stores::{Delivery, SendOpts, StoreAdded, WaitingStore, ADDED_MAX};
 use pqchat_core::{ChainConf, DropReason, Event, MemoryStore, PqChat, PqChatError};
 use scaas_sdk::app_core::AppKey;
 use scaas_sdk::op::KeyRef;
@@ -994,8 +994,15 @@ async fn the_stores_that_wait_are_confirmed_as_shown() {
     let said = |v: &[WaitingStore]| {
         v.iter()
             .map(|x| {
-                let a = x.added.clone().unwrap();
-                (x.index, x.kind, a.epoch, a.author, a.by_admin)
+                let StoreAdded::By {
+                    epoch,
+                    author,
+                    by_admin,
+                } = x.added.clone()
+                else {
+                    panic!("{x:?}")
+                };
+                (x.index, x.kind, epoch, author, by_admin)
             })
             .collect::<Vec<_>>()
     };
@@ -1033,6 +1040,79 @@ async fn the_stores_that_wait_are_confirmed_as_shown() {
     w.pq.read_chain_store(&ep2, &entry(&chain(REPLICA)))
         .await
         .unwrap();
+}
+
+/// Controller call 2026-12-31: a store whose adding epoch this device cannot read is listed as such, never as a member's. The
+/// device's user joined later, or was out of the session when it was added (a gap).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_added_out_of_sight_says_so() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let both = || vec![chain(HOME), chain(REPLICA)];
+    let (us, them) = ([&w.alice, &w.bob], [&w.bob, &w.carol]);
+    // joined later: the session's epoch 0, not alice's, lists it already. A gap: epoch 1, not alice's, adds it
+    for gap in [false, true] {
+        let n = if gap { 10 } else { 20 };
+        let e0 = match gap {
+            true => signed_epoch(&w, &w.bob, None, n, &us, vec![chain(HOME)]).await,
+            false => signed_epoch(&w, &w.bob, None, n, &them, both()).await,
+        };
+        let mut last = e0;
+        if gap {
+            let e1 = signed_epoch(&w, &w.bob, Some(&last.e), n + 1, &them, both()).await;
+            child(&w.net, HOME, &last.e.id, &e1.e.id);
+            last = e1;
+        }
+        let e = signed_epoch(&w, &w.bob, Some(&last.e), n + 2, &us, both()).await;
+        child(&w.net, HOME, &last.e.id, &e.e.id);
+        let s = sref(&e.e);
+        w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
+            .await
+            .unwrap();
+        w.pq.accept(&s, false).await.unwrap();
+        let (key, ua) = (&w.alice.key, &w.alice.ua);
+        let ep = w.pq.open_epoch(&s, &e.e.id, key, ua, None).await.unwrap();
+        w.pq.use_epoch(&s, ep).await.unwrap();
+        let shown = w.pq.stores_waiting(&s, &me(&w.alice), None).await.unwrap();
+        assert_eq!(shown.len(), 1, "gap {gap}");
+        assert_eq!(
+            (shown[0].index, &shown[0].added),
+            (1, &StoreAdded::Unknown),
+            "gap {gap}"
+        );
+        w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+    }
+}
+
+/// The same for a store added more than `ADDED_MAX` epochs ago (control: exactly that many, still named).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_added_long_ago_says_so() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
+    let mut last = b.e;
+    for n in 1..=ADDED_MAX as u64 + 1 {
+        let both = vec![chain(HOME), chain(REPLICA)];
+        let e = signed_epoch(&w, &w.bob, Some(&last), 100 + n, &[&w.alice, &w.bob], both).await;
+        child(&w.net, HOME, &last.id, &e.e.id);
+        last = e.e;
+        if n < ADDED_MAX as u64 {
+            continue;
+        }
+        let (key, ua) = (&w.alice.key, &w.alice.ua);
+        let ep = w.pq.open_epoch(&s, &last.id, key, ua, None).await.unwrap();
+        w.pq.use_epoch(&s, ep).await.unwrap();
+        let shown = w.pq.stores_waiting(&s, &me(&w.alice), None).await.unwrap();
+        let want = match n == ADDED_MAX as u64 {
+            true => StoreAdded::By {
+                epoch: 1,
+                author: w.bob.ua.clone(),
+                by_admin: false,
+            },
+            false => StoreAdded::Unknown,
+        };
+        assert_eq!((shown.len(), &shown[0].added), (1, &want), "epoch {n}");
+    }
 }
 
 /// Review B-12: a session accepted after a preview that listed no store: a rekey that adds one is told all the same.
