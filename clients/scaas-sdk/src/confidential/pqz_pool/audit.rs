@@ -963,7 +963,7 @@ impl Pool<'_> {
             return Err(SdkError::Internal);
         }
         let Some(tax_class) = tax_class else {
-            return Ok(shown(amounts[0]));
+            return Ok(shown(amounts.first().copied().flatten()));
         };
         let of = |i: usize| legs.get(i).map(|(ua, _)| hex(ua));
         let leg = |((ua, _), a): (&(W, u64), &Option<u64>)| PqzAuditLeg {

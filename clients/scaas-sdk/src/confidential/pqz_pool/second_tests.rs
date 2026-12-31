@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The payouts with the payer's second auditor in a wallet's scan (SAU-0036, SAU-0038) over the scripted pool: kinds 4 and 5 of a
 //! nullifier, events 7 to 9, followed from the pages alone; every reader asks the same. UNAUDITED.
-#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 use super::audit::{PqzAnonAuditAmount, PqzAnonAuditRequest};
 use super::owed::PqzAnonOwedBy;
 use super::pages::abi::{poolSpendsCall, SecondAuditorRecord};
@@ -133,10 +138,11 @@ async fn payer_and_non_payer_make_the_same_reads_of_a_payout_with_c() {
         assert_eq!(mine.iter().filter(|l| *l == x).count(), 1, "{x}: {mine:?}");
     }
     // both words, each of the spend's one reference
-    let state = w.node.s.lock().unwrap();
-    let (r, _) = state.second.first_key_value().unwrap();
-    let slots = super::pages::second_slots(r).map(|s| hex(&s));
-    drop(state);
+    let slots = {
+        let state = w.node.s.lock().unwrap();
+        let (r, _) = state.second.first_key_value().unwrap();
+        super::pages::second_slots(r).map(|s| hex(&s))
+    };
     let asked = |s: &str| {
         let s = s.trim_start_matches("0x").trim_start_matches('0');
         all.iter().any(|r| r.to_string().contains(s))

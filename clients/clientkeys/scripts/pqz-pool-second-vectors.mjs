@@ -29,7 +29,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = `${JSON.stringify(
     {
       generator: "clients/clientkeys/scripts/pqz-pool-second-vectors.mjs",
-      status: "UNAUDITED; fixed test values, the relayer and the fee recipient non-zero (ctx hashes the struct as given)",
+      status:
+        "UNAUDITED; fixed test values, the relayer and the fee recipient non-zero (ctx hashes the struct as given)",
       twins: `${SET}/typed.json`,
       rows: rows(),
     },

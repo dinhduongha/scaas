@@ -2,7 +2,7 @@
 //! The pool records of the tests as the token writes them, one function for each contract entry (`PqzPoolWithdrawLib`,
 //! `PqzPoolExitLib`, `PqzPoolTaxLib`, `PqzPoolDepositLib`): what an entry does not write stays zero here, so no test reads a field
 //! that no chain has. A later entry of a key is written over its record, as the views show it at every place of the log. UNAUDITED.
-#![allow(dead_code)]
+#![allow(dead_code, clippy::panic)]
 use super::door::W;
 use super::pages::abi::PqzPoolLinkRecord as Link;
 use super::pages::{Deposit, Digest, El, Spend, HIDDEN, LANDED, SUNK};
