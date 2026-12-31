@@ -163,7 +163,8 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         assertEq(abi.encode(_second().secondAuditorOf(ref)), abi.encode(z), "the reference alone");
         assertEq(uint256(_second().secondAuditorEntryCount(cAud)), listed, "no list entry");
         PqzPoolNullifierRecord memory n = _pool().poolNullifier(w.nullifier);
-        assertEq(abi.encode(n.kind, n.recipient, n.fee), abi.encode(uint8(4), bob, FEE_A), "the nullifier record");
+        assertEq(abi.encode(n.kind, n.fee), abi.encode(uint8(4), FEE_A), "the nullifier record");
+        assertEq(abi.encode(n.recipient, n.feeRecipient), new bytes(64), "no link, no reader of the two");
         assertEq(n.proofHash, keccak256(PROOF), "step A's own hash");
         PqzPoolSpendRecord memory sp = _lastSpend();
         assertEq(uint256(sp.spendEvent), 7);
@@ -239,17 +240,42 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
 
     // ------------------------------------------------------------------ the words a form writes (SAU-0034)
 
-    /// A reference costs a merged payout one slot and a step A two, a step B none; without one none is written.
-    function test_slots_ofTheReference() public {
-        PqzPoolWithdrawStepA memory w = _saC(1, 0);
-        uint256 bare = _newSlots(_callA(w, _argsA(0)));
-        assertEq(_newSlots(_callA(w, _argsA(PAY_ID))), bare + 2, "the reference and the record's `entryRef`");
-        _stepAC(1, 0, 0);
-        _stepAC(2, 0, PAY_ID);
-        assertEq(_newSlots(_callB(_stepBC(1))), _newSlots(_callB(_stepBC(2))), "step B writes no reference");
-        if (!PqzSet.POOL_MERGED_WITHDRAW) return;
+    /// SAU-0080 row 9, the new slots of each step beside its twin's on the same state, without the link and with it. Step A: C's UA,
+    /// with the link the payee in the nullifier record, with a reference its word and the record's `entryRef`. Step B: the two record
+    /// words and the list's, a reference or not.
+    function test_slots_byStep() public {
+        _mockOp(11, 1);
+        for (uint256 i; i < 2; ++i) {
+            pLink = i == 1;
+            _fresh(bytes32(0x510 + i));
+            PqzPoolWithdrawStepA memory w = _saC(1, 0);
+            uint256 twin = _newSlots(abi.encodeCall(IPqzPool.mtxPoolWithdrawStepA, (w, PROOF, noVerdict())));
+            assertEq(_newSlots(_callA(w, _argsA(0))), twin + 1 + i, "step A");
+            assertEq(_newSlots(_callA(w, _argsA(PAY_ID))), twin + 3 + i, "step A with a reference");
+            _stepA(1, 0);
+            _stepAC(2, 0, 0);
+            _stepAC(3, 0, PAY_ID);
+            _stepAC(4, 0, 0);
+            for (uint256 k = 1; pLink && k < 5; ++k) {
+                _landLink(k);
+            }
+            _landB(_stepBC(4)); // the list's length and the payee's count are words already
+            (PqzPoolWithdrawStepB memory b, PqzPoolOutput memory o) = _untaxed(1, true);
+            twin = _newSlots(abi.encodeCall(IPqzPool.mtxPoolWithdrawStepB, (b, o, PROOF, noVerdict())));
+            assertEq(_newSlots(_callB(_stepBC(2))), twin + 3, "step B");
+            assertEq(_newSlots(_callB(_stepBC(3))), twin + 3, "step B with a reference");
+        }
+    }
+
+    /// The same of the merged payout: the three words, and the reference's when one is given.
+    function test_slots_merged() public {
         _useMerged("slots");
-        assertEq(_newSlots(_callMerged(_merged(3, PAY_ID))), _newSlots(_callMerged(_merged(3, 0))) + 1);
+        _mockOp(10, 1);
+        _landMerged(_merged(1, 0));
+        Merged memory m = _merged(2, 0);
+        uint256 twin = _newSlots(abi.encodeCall(IPqzPool.mtxPoolWithdrawHidden, (m.w, m.x.o, PROOF, noVerdict())));
+        assertEq(_newSlots(_callMerged(m)), twin + 3, "merged");
+        assertEq(_newSlots(_callMerged(_merged(2, PAY_ID))), twin + 4, "merged with a reference");
     }
 
     // ------------------------------------------------------------------ `ctx` and the proof (SAU-0033)

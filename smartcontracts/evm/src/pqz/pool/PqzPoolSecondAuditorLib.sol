@@ -267,14 +267,14 @@ library PqzPoolSecondAuditorLib {
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         PqzPoolStore.Spend storage s = l.spends[k];
         (s.kind, s.changeIndex, s.fee, s.salt) = (KIND_STEP_A, ci, w.fee, w.salt);
-        // the built link pays the payout's recipient from here for every kind but the built step A's
-        (s.recipient, s.proofHash) = (w.recipient, proofHash);
+        s.proofHash = proofHash;
         _memo(s, w.vMemo);
         uint32 epoch = PqzCore.$().auditorEpoch;
         _keepStepA(l.stepASecondAuditor[k], w, a, epoch);
         _log(k, EVENT_STEP_A);
         if (l.config.auditorLink) {
-            s.feeRecipient = w.feeRecipient;
+            // the link alone reads the two; it takes the payee from here for every kind but the built step A's
+            (s.recipient, s.feeRecipient) = (w.recipient, w.feeRecipient);
             PqzPoolStore.Link storage r = l.links[k];
             r.linkCommit = w.linkCommit;
             (r.feeL, r.auditorEpoch) = (w.feeL, epoch);

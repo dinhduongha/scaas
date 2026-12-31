@@ -540,6 +540,26 @@ abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
         _landC(p);
     }
 
+    /// SAU-0080 row 9: the three new slots of step B with C beside the twin's, a reference or not, without the link and with it.
+    function test_slots() public {
+        for (uint256 i; i < 2; ++i) {
+            pLink = i == 1;
+            _fresh(bytes32(0x520 + i));
+            _stepA(1, 0);
+            _stepAC(2, 0, 0);
+            _stepAC(3, 0, PAY_ID);
+            _stepAC(4, 0, 0);
+            for (uint256 k = 1; pLink && k < 5; ++k) {
+                _landLink(k);
+            }
+            _landC(_payC(false, 4)); // the list's length and the payees' counts are words already
+            Pay memory p = _pp(false, false, true, 1);
+            uint256 twin = _newSlots(abi.encodeCall(IPqzPoolTax.mtxPoolPayWithTax, (p.b, p.o, PROOF, noVerdict())));
+            assertEq(_newSlots(_callC(_payC(false, 2))), twin + 3, "taxed step B");
+            assertEq(_newSlots(_callC(_payC(false, 3))), twin + 3, "taxed step B with a reference");
+        }
+    }
+
     function test_link() public {
         pLink = true;
         _fresh("link");

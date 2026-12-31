@@ -221,13 +221,22 @@ TASKS["P11e"] = [
     ),
     _m11(
         "recipient-not-in-the-nullifier-record",
-        _l11("(s.recipient, s.proofHash) = (w.recipient, proofHash);", "s.proofHash = proofHash;"),
+        _l11("(s.recipient, s.feeRecipient) = (w.recipient, w.feeRecipient);", "s.feeRecipient = w.feeRecipient;"),
         "test_link",
     ),
     _m11(
         "fee-recipient-not-in-the-nullifier-record",
-        _l11("            s.feeRecipient = w.feeRecipient;\n", ""),
+        _l11("(s.recipient, s.feeRecipient) = (w.recipient, w.feeRecipient);", "s.recipient = w.recipient;"),
         "test_link",
+    ),
+    _m11(
+        "recipient-written-without-the-link",
+        _l11(
+            "        if (l.config.auditorLink) {\n",
+            "        s.recipient = w.recipient;\n        if (l.config.auditorLink) {\n",
+        ),
+        "test_slots_byStep",
+        "step A",
     ),
     _m11(
         "reference-dropped-between-the-steps",
@@ -244,7 +253,8 @@ TASKS["P11e"] = [
     _m11(
         "entry-ref-for-a-reference-of-0",
         _l11("        if (a.payId == 0) return;\n", ""),
-        "test_slots_ofTheReference",
+        "test_slots_byStep",
+        "step A",
     ),
     _m11(
         "step-a-writes-cs-list",
