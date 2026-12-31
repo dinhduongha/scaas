@@ -678,8 +678,8 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
             let code = [
                 "BAD_SIGNATURE",
                 "RELAYER_NOT_OURS",
-                "TOKEN_NOT_SERVED",
                 "VALUE_OUT_TOO_HIGH",
+                "TOKEN_NOT_SERVED",
                 "BAD_PAYLOAD",
             ]
             .into_iter()

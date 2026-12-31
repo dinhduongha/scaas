@@ -4,3 +4,5 @@
 **Rule.** No relayer fee on GRAM; the DEX ppm fee is signed in the order; gas GRAM is attached per message and the excess returns to the lane; forward GRAM is capped.
 **Why.** New networks carry no relayer fee by design; the forward cap answers a critical review finding that uncapped forward GRAM could drain a lane (NET-TON-0014).
 **Source.** [history/specs/2026-10-03-net-ton.md](../history/specs/2026-10-03-net-ton.md) line 34.
+
+Change (2026-12-31, controller call after the review of `acbb3165f`, owner may override; owner: no; status: BUILT, UNAUDITED, branch `lane-metering`): the attached GRAM returns only from a SCaaS contract, which nothing checked: a job could name any contract that answers the getters and keeps the value. The lane now sends a plain job only to the jetton wallet that a registered master derives for the payer or to a registered Mandate (`TOKEN_NOT_SERVED`), and checks the delegate's signature on a `mandate_pay` (`BAD_SIGNATURE`).

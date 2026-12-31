@@ -316,9 +316,9 @@ rpc_urls = ["https://testnet.toncenter.com"]
 lanes = [0, 1]                                       # W5 wallets: fund each lane address
 finality = { mode = "depth", depth = 0, quorum = 1 }
 # global_id: -239 mainnet, -3 testnet (the MetaOp domain); attach/forward in nanoton; max_forward_nanoton
-# (default 100000000, the least a DEX leg needs): the most TON one job may send on to an address its signer chose; api_key_env names the env
+# (default 130000000, what a DEX leg needs to be matched as it lands): the most TON one job may send on to an address its signer chose; api_key_env names the env
 # var holding the TON Center key (the key itself never goes here).
-params = { global_id = -3, attach_nanoton = 150000000, forward_nanoton = 0, max_forward_nanoton = 100000000, api_key_env = "SCAAS_TONCENTER_API_KEY" }
+params = { global_id = -3, attach_nanoton = 150000000, forward_nanoton = 0, max_forward_nanoton = 130000000, api_key_env = "SCAAS_TONCENTER_API_KEY" }
 
 [[chains]] # Solana (scaas Anchor program)
 family = "solana"

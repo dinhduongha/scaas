@@ -290,7 +290,7 @@ lane's `seqno` are the first endpoint's only.
 - Classes ([NODE-LANE-0014](../node/submit-lanes.md#NODE-LANE-0014)): every failure after inclusion is already final `Reverted`
   (`ton.rs:1169-1205`, no `Rejected` branch); only the `max_attempts` cap is added.
 - Configuration `params`: `global_id`, `attach_nanoton` (default 0.15 GRAM), `forward_nanoton`, `max_forward_nanoton` (the
-  chain's `max_value_out`, default 0.1 GRAM). Masters come from the node store's token registry (an empty list never
+  chain's `max_value_out`, default 0.13 GRAM); one that does not read stops the chain's lanes, not the node. Masters come from the node store's token registry (an empty list never
   advances the cursor, [NET-ALL-0006](README.md#NET-ALL-0006)).
 
 <a id="NET-TON-0015"></a>**NET-TON-0015** — **`tx_id` is always the TEP-467 normalized message hash.** The hash of the message
@@ -314,20 +314,28 @@ costs the lane one bounced `SignedOp`). Tests: insufficient balance ⇒ `Revert`
 gas GRAM is attached per message and the excess returns to the lane; forward GRAM is capped.** Relayer fees exist only on
 EVM; DEX fees are ≤ 1 % and inside the signed order; GRAM for gas is attached by the relayer per message and returned to
 the lane through `excesses`; beyond fees a lane never sends more than `max_value_out` per job ([NET-TON-0014](#NET-TON-0014)).
-BUILT.
+Only a SCaaS contract returns the excess, so the lane sends a plain job to nothing else, read before it signs: `contract` is the
+jetton wallet whose address a registered master's code derives for the payer, or a registered Mandate; any other ⇒
+`TOKEN_NOT_SERVED`, whatever it answers of itself. The payer's signature is checked first where the job brings the StateInit. A
+`mandate_pay` is checked against the Mandate's `delegatePubkey` too (`BAD_SIGNATURE`), which the Mandate would check at the lane's cost.
+BUILT, UNAUDITED (`a_plain_job_goes_to_a_registered_contract_alone`, `a_mandate_pay_is_signed_by_its_delegate`). Whoever registers a
+contract vouches for its code: the node does not compare the code of a master or a Mandate.
 
 <a id="forward-cap"></a><a id="NET-TON-0014"></a>**NET-TON-0014** — **Forward GRAM is capped on every path (blocking).** Node:
 `params.max_forward_nanoton` = the chain's `max_value_out` ([NODE-LANE-0017](../node/submit-lanes.md#NODE-LANE-0017)), default
-0.1 GRAM: the wallet's own `MIN_LEG_TON` and `CANCEL_TON`, under which every DEX leg and late cancel would be refused. It is
+0.13 GRAM (first set at 0.05): what a hinted DEX leg must carry to be matched as it lands, `PAYOUT_TON * 2 + MATCH_GAS` in
+`dex.tolk`, and above the wallet's own `MIN_LEG_TON` and `CANCEL_TON` (0.1 GRAM each). A trade with a `match_with` gets at least that
+forward (a cap set below it refuses such a leg by name); one without gets `MIN_LEG_TON` and rests. `mined` on a trade says that the leg reached the DEX, not that it matched: with no
+plan for the hinted pair it rests as well, until a `Match` or its expiry, and only `TradeSettled` says that it traded. The cap is
 checked in the lane's own build, which every intake passes and which runs before anything is signed; a job whose signed floor (op 1 `extra`, op 2 `TradeParams.forwardTon`) or unsigned
 `extra.forward_nanoton` (never trusted, [NODE-LANE-0016](../node/submit-lanes.md#NODE-LANE-0016)) exceeds it ⇒
-`VALUE_OUT_TOO_HIGH`. A relay-fee job is held to it as well, for the floor its payment signs and for the `forwardTon` of the call it
+`VALUE_OUT_TOO_HIGH` (`422` at a job API), before any read, so whichever endpoint answers it is final; a field that is no amount ⇒ `BAD_PAYLOAD`. A relay-fee job is held to it as well, for the floor its payment signs and for the `forwardTon` of the call it
 relays (a revoke's cancel carries it on), whether or not the token's fee rule converts. BUILT, UNAUDITED. The lane's attached `value = max(attach, forward + 0.1 GRAM)` with `forward ≤` the cap. SPECIFIED: the value
 sent feeds the breaker as `value_out` = the forward actually sent minus the `excesses` returned
 ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)).
 
 Contract (new wallet code and master, SPECIFIED): a constant
-`MAX_FORWARD_TON` (0.1 GRAM) — `SignedOp.forwardTon > MAX_FORWARD_TON` ⇒ `E_VALUE`; DEX: `TradeLeg` carries `excessTo` (=
+`MAX_FORWARD_TON` (0.13 GRAM, the same sum) — `SignedOp.forwardTon > MAX_FORWARD_TON` ⇒ `E_VALUE`; DEX: `TradeLeg` carries `excessTo` (=
 `SignedOp.responseDestination`, the lane) and `refundLeg` returns tokens to their owner with `responseDestination =
 excessTo`, so a failed leg returns excess GRAM to the lane. Why (critical): before the cap the attached forward was `max(...)`
 without a bound (`ton.rs:1138-1149`), accepting even the unsigned JSON `extra.forward_nanoton`; the wallet checks only

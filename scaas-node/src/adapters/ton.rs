@@ -543,6 +543,8 @@ pub const EV_PAID: u128 = 0x9b1c0d02;
 /// Floors the wallet adds under the signed ones (common.tolk `MIN_LEG_TON`, `CANCEL_TON`).
 const MIN_LEG_TON: u128 = 100_000_000;
 const CANCEL_TON: u128 = 100_000_000;
+/// What a DEX leg must carry to be matched as it lands (dex.tolk `PAYOUT_TON * 2 + MATCH_GAS`); with less it rests in the DEX.
+const MATCH_TON: u128 = 130_000_000;
 const E_NONCE: i64 = 706;
 /// A legit transaction of ours emits at most two events; anything past that is someone's noise (review M3).
 const MAX_EVENTS_PER_TX: usize = 4;
@@ -701,6 +703,22 @@ pub fn envelope_hash(
         .reference(payload.clone())
         .end()?
         .hash())
+}
+
+/// The owner's TON Connect signature over `cell`.
+fn verify_owner(
+    pk: &[u8; 32],
+    from: &Addr,
+    timestamp: u64,
+    domain: &str,
+    cell: &Arc<Cell>,
+    signature: &[u8; 64],
+) -> std::result::Result<(), SimError> {
+    let h = envelope_hash(from, timestamp, domain, cell)
+        .map_err(|e| SimError::Revert(format!("{e:#}")))?;
+    let vk = VerifyingKey::from_bytes(pk).map_err(|_| SimError::Revert("bad owner key".into()))?;
+    vk.verify_strict(&h, &Signature::from_bytes(signature))
+        .map_err(|_| SimError::Revert("signature does not verify".into()))
 }
 
 /// Owner key from the owner's wallet StateInit (same rule as `pubkeyFromStateInit` in common.tolk).
@@ -1879,6 +1897,10 @@ pub struct TonAdapter {
     forward: u128,
     /// `params.max_forward_nanoton` (NET-TON-0014): the most TON one job sends on to an address its signer chose.
     max_forward: u128,
+    /// Why no lane of this chain starts or builds: [`amounts`].
+    stopped: Option<String>,
+    /// The node's registered contracts of this chain (`node_config`): jetton masters and Mandates.
+    registered: RwLock<Vec<Addr>>,
     /// master ⇒ its jetton wallet code (hash, depth), `None` = not a jetton master; immutable, one call per master.
     codes: RwLock<HashMap<Addr, WalletCode>>,
     relay_fee: RelayFeePolicy,
@@ -1896,18 +1918,28 @@ fn param_str(cfg: &ChainCfg, k: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-fn param_u128(cfg: &ChainCfg, k: &str, default: u128) -> u128 {
-    cfg.params
-        .get(k)
-        .and_then(|v| v.as_integer())
-        .map(|v| v as u128)
-        .unwrap_or(default)
+/// `params`: `attach_nanoton`, `forward_nanoton`, `max_forward_nanoton`. An amount that does not read is an error, never a default.
+fn amounts(cfg: &ChainCfg) -> Result<[u128; 3]> {
+    let read = |k: &str, default: u128| match cfg.params.get(k) {
+        None => Ok(default),
+        Some(v) => v
+            .as_integer()
+            .and_then(|v| u128::try_from(v).ok())
+            .ok_or_else(|| anyhow!("params.{k} is no nanoton amount: {v}")),
+    };
+    let forward = read("forward_nanoton", 0)?;
+    let cap = read("max_forward_nanoton", MATCH_TON)?;
+    if forward > cap {
+        bail!("params.forward_nanoton {forward} is above max_forward_nanoton {cap}: every job would be refused");
+    }
+    Ok([read("attach_nanoton", 150_000_000)?, forward, cap])
 }
 
 impl TonAdapter {
     /// `params`: `global_id` (default by network: `-239`, `-3`; required otherwise), `attach_nanoton` (default
     /// 0.15 TON), `forward_nanoton` (default 0; never below the floor the payer signed), `max_forward_nanoton`
-    /// (default 0.1 TON: under the wallet's own floors no DEX leg or late cancel would pass), `api_key_env`.
+    /// (default 0.13 TON, [`MATCH_TON`]: with less no DEX leg is matched as it lands), `api_key_env`. An amount that does not read, or
+    /// a forward above the cap, stops this chain's lanes ([`ChainAdapter::start_check`]), not the node.
     /// Jetton masters are NOT configured here: they are ExternalPull's token list (`node_config`, review H1).
     pub fn new(cfg: &ChainCfg, signers: &[LocalSigner]) -> Result<Self> {
         let net = cfg.network.clone().unwrap_or_default();
@@ -1920,17 +1952,14 @@ impl TonAdapter {
                 )
             })?,
         };
-        let forward = param_u128(cfg, "forward_nanoton", 0);
-        let max_forward = match cfg.params.get("max_forward_nanoton") {
-            None => MIN_LEG_TON.max(CANCEL_TON),
-            Some(v) => v
-                .as_integer()
-                .and_then(|v| u128::try_from(v).ok())
-                .ok_or_else(|| anyhow!("params.max_forward_nanoton is no nanoton amount: {v}"))?,
+        let (read, stopped) = match amounts(cfg) {
+            Ok(a) => (a, None),
+            Err(e) => ([0; 3], Some(e.to_string())),
         };
-        if forward > max_forward {
-            bail!("params.forward_nanoton {forward} is above max_forward_nanoton {max_forward}: every job would be refused");
-        }
+        let [attach, forward, max_forward] = read;
+        let tokens = cfg.tokens.iter();
+        let registered = tokens.filter_map(|t| Addr::parse(&t.address).ok());
+        let registered = registered.collect();
         let mut w5 = Vec::new();
         let mut lanes = Vec::new();
         for (s, &i) in signers.iter().zip(&cfg.lanes) {
@@ -1960,9 +1989,11 @@ impl TonAdapter {
             api: Api::of(&cfg.rpc_urls, &keys)
                 .map_err(|e| anyhow!("chain {}: {e}", cfg.chain_key()))?,
             global_id,
-            attach: param_u128(cfg, "attach_nanoton", 150_000_000),
+            attach,
             forward,
             max_forward,
+            stopped,
+            registered: RwLock::new(registered),
             codes: RwLock::new(HashMap::new()),
             relay_fee: RelayFeePolicy::from_cfg(cfg)
                 .with_context(|| format!("chain {}", cfg.chain_key()))?,
@@ -2081,6 +2112,65 @@ impl TonAdapter {
         Ok(forward)
     }
 
+    /// NET-TON-0013: the attached TON comes back from a SCaaS contract alone, so a plain job's `contract` is one: a registered Mandate, or
+    /// the wallet a registered master derives for the payer. Whoever writes a job can name any address, and one of his own would
+    /// answer every getter and keep the value.
+    async fn check_contract(&self, m: &MetaOp) -> std::result::Result<(), SimError> {
+        let transport = |e: anyhow::Error| SimError::Transport(format!("{e:#}"));
+        let registered = self.registered.read().map(|r| r.clone());
+        let registered = registered.unwrap_or_default();
+        if registered.is_empty() {
+            return Err(SimError::Transport(
+                "no registered contract read yet".into(),
+            ));
+        }
+        if registered.contains(&m.contract) {
+            return Ok(());
+        }
+        // JettonWalletData { balance, owner, master, code }: the contract only names the master to look at. What decides is the address
+        // that a registered master's own code derives for the payer.
+        let get = self.api.run_get(&m.contract, "get_wallet_data", vec![]);
+        let named = match get.await {
+            Ok(st) => st
+                .get(2)
+                .and_then(|v| stack_cell(v).ok()?.parser().addr().ok()?),
+            Err(e) if e.is::<NoReading>() => None,
+            Err(e) => return Err(transport(e)),
+        };
+        if let Some(master) = named.filter(|a| registered.contains(a)) {
+            if let Some((h, d)) = self.wallet_code(&master).await.map_err(transport)? {
+                if jetton_wallet_address(&m.from, &master, &h, d).ok() == Some(m.contract) {
+                    return Ok(());
+                }
+            }
+        }
+        Err(SimError::Revert(format!(
+            "TOKEN_NOT_SERVED: {} is neither a registered Mandate nor the payer's wallet of a registered token",
+            m.contract.raw()
+        )))
+    }
+
+    /// The delegate's signature over a Mandate payment, which the Mandate checks itself at the lane's cost. After [`Self::check_contract`]:
+    /// the key is what the Mandate answers.
+    async fn check_delegate(
+        &self,
+        m: &MetaOp,
+        sig: &[u8; 64],
+    ) -> std::result::Result<(), SimError> {
+        // MandateState, flattened: `delegatePubkey` is the last of ten (`check_relayed_call`)
+        let get = self.api.run_get(&m.contract, "get_state", vec![]);
+        let st = get.await.map_err(getter_error)?;
+        let pk = st.get(9).and_then(|v| v["value"].as_str());
+        let pk = pk.and_then(|v| left_pad32(v).ok());
+        let vk = pk.and_then(|pk| VerifyingKey::from_bytes(&pk).ok());
+        match vk.map(|k| k.verify_strict(&m.digest, &Signature::from_bytes(sig))) {
+            Some(Ok(())) => Ok(()),
+            _ => Err(SimError::Revert(
+                "BAD_SIGNATURE: not the Mandate's delegate".into(),
+            )),
+        }
+    }
+
     /// Simulation by getters (R27) of a signed op on its contract: lane/nonce unused, key bound or provable, signature
     /// valid. Returns the lane's next nonce.
     async fn simulate_signed(
@@ -2136,11 +2226,7 @@ impl TonAdapter {
                 })?;
                 pk = pubkey_from_state_init(si, &m.from).map_err(revert)?;
             }
-            let h = envelope_hash(&m.from, *timestamp, domain, cell).map_err(revert)?;
-            let vk = VerifyingKey::from_bytes(&pk)
-                .map_err(|_| SimError::Revert("bad owner key".into()))?;
-            vk.verify_strict(&h, &Signature::from_bytes(signature))
-                .map_err(|_| SimError::Revert("signature does not verify".into()))?;
+            verify_owner(&pk, &m.from, *timestamp, domain, cell, signature)?;
         }
         Ok(next)
     }
@@ -2625,6 +2711,9 @@ impl TonAdapter {
     async fn build_on(&self, job: &Job, lane: usize) -> std::result::Result<Built, SimError> {
         let revert = |e: anyhow::Error| SimError::Revert(format!("{e:#}"));
         let transport = |e: anyhow::Error| SimError::Transport(format!("{e:#}"));
+        if let Some(e) = &self.stopped {
+            return Err(SimError::Transport(e.clone()));
+        }
         let op = job
             .op
             .as_ref()
@@ -2665,10 +2754,16 @@ impl TonAdapter {
                 .map_err(|e| revert(e.into()))?
                 .try_into()
                 .map_err(|_| SimError::Revert("delegate signature must be 64 bytes".into()))?;
+            if m.op != 3 || m.from != contract {
+                return Err(SimError::Revert(
+                    "a mandate_pay signs op 3 from the Mandate itself".into(),
+                ));
+            }
+            self.check_contract(&m).await?;
+            self.check_delegate(&m, &sig).await?;
             mandate_pay_body(&cell, &sig, &me).map_err(revert)?
         } else {
             let auth = parse_auth(&s("signature")).map_err(revert)?;
-            let next = self.simulate_signed(&contract, &m, &cell, &auth).await?;
             let state_init = auth_state_init(&auth);
             let params = match (pay_meta, extra.get("params").and_then(Value::as_str)) {
                 (Some(p), _) => Some(p),
@@ -2694,17 +2789,40 @@ impl TonAdapter {
                         .ok_or_else(|| SimError::Revert("trade without params".into()))?,
                 )
                 .map_err(revert)?
-                .max(MIN_LEG_TON),
-                4 if next == m.nonce + 1 => CANCEL_TON,
+                .max(if match_with == [0; 32] {
+                    MIN_LEG_TON
+                } else {
+                    MATCH_TON
+                }),
                 _ => 0,
             };
-            forward = extra
-                .get("forward_nanoton")
-                .and_then(Value::as_u64)
-                .map(u128::from)
-                .unwrap_or(self.forward)
-                .max(floor);
-            self.cap_forward(forward)?;
+            let asked = match &extra["forward_nanoton"] {
+                Value::Null => self.forward,
+                v => v.as_u64().map(u128::from).ok_or_else(|| {
+                    SimError::Revert(format!(
+                        "BAD_PAYLOAD: extra.forward_nanoton is no nanoton amount: {v}"
+                    ))
+                })?,
+            };
+            // before any read: a refusal of what the job itself says is final whichever endpoint answers
+            forward = self.cap_forward(asked.max(floor))?;
+            // nor does a wrong signature cost a read where the job brings the wallet's StateInit; any other is checked after the reads
+            if let Auth::TonConnect {
+                signature,
+                timestamp,
+                domain,
+                state_init: Some(si),
+            } = &auth
+            {
+                if let Ok(pk) = pubkey_from_state_init(si, &m.from) {
+                    verify_owner(&pk, &m.from, *timestamp, domain, &cell, signature)?;
+                }
+            }
+            self.check_contract(&m).await?;
+            let next = self.simulate_signed(&contract, &m, &cell, &auth).await?;
+            if m.op == 4 && next == m.nonce + 1 {
+                forward = self.cap_forward(forward.max(CANCEL_TON))?;
+            }
             signed_op_body(
                 &cell,
                 &auth_cell(&auth).map_err(revert)?,
@@ -3058,6 +3176,17 @@ impl ChainAdapter for TonAdapter {
                 crate::adapters::evm::failover_answer(&r),
             )),
             r => r,
+        }
+    }
+
+    async fn start_check(&self) -> Result<()> {
+        self.stopped.as_ref().map_or(Ok(()), |e| bail!("{e}"))
+    }
+
+    fn refresh_tokens(&self, nc: &crate::external_pull::NodeConfig) {
+        if let Ok(mut r) = self.registered.write() {
+            let all = nc.tokens.iter();
+            *r = all.filter_map(|t| Addr::parse(&t.address).ok()).collect();
         }
     }
 
@@ -3904,6 +4033,12 @@ pub(crate) mod tests {
 
     // ------------------------------------------------------------ a TON Center v3 stand-in for build/tx_status
 
+    /// The contract of a plain job ([`pay_job`], [`signed_op_of`]).
+    const CONTRACT: Addr = Addr {
+        wc: 0,
+        hash: [0xc0; 32],
+    };
+
     #[derive(Default)]
     struct Fake {
         getters: HashMap<String, Value>,
@@ -4018,10 +4153,13 @@ pub(crate) mod tests {
             tokens,
             ..Default::default()
         };
-        TonAdapter::new(
+        let a = TonAdapter::new(
             &cfg,
             &[LocalSigner::new(Curve::Ed25519, &[0x11; 32]).unwrap()],
-        )
+        )?;
+        // the contract of the plain jobs here, registered as a Mandate is (the fakes' answer to `get_jetton_data` is no master's)
+        *a.registered.write().unwrap() = vec![CONTRACT];
+        Ok(a)
     }
 
     fn num(n: u128) -> Value {
@@ -5153,23 +5291,22 @@ pub(crate) mod tests {
     }
 
     /// No payload valid further ahead than `LANE_TTL` is signed, whatever the job's kind: refused before any getter. Control: a
-    /// minute less goes on (the mandate payment is built, the signed op asks the unreachable API).
+    /// minute less goes on (it asks the unreachable API; a trade without its params stops before).
     #[tokio::test]
     async fn a_payload_valid_past_the_lane_ttl_is_refused_on_every_kind() {
         let dead = adapter("http://127.0.0.1:9");
-        let at = |kind: &str, code: u128, ahead: u64| {
-            let mut m = pay_job([3; 32], [4; 32], 0, code, json!({})).1;
-            m.valid_until = crate::submit::now() + ahead;
-            let op = metaop_cell(&m);
-            let mut job = pay_job([3; 32], [4; 32], 0, code, json!({})).0;
-            let o = job.op.as_mut().unwrap();
-            o["op_kind"] = json!(kind);
-            o["payload"] = json!(alloy::hex::encode(boc_serialize(&op)));
-            o["digest"] = json!(hex0x(&op.hash()));
+        let at = |kind: &str, code: u8, ahead: u64| -> Job {
+            let mut job = pay_with(0, |m| {
+                (m.op, m.valid_until) = (code, crate::submit::now() + ahead);
+                if kind == "mandate_pay" {
+                    m.from = m.contract;
+                }
+            });
+            job["op"]["op_kind"] = json!(kind);
             if kind == "mandate_pay" {
-                o["signature"] = json!("5e".repeat(64));
+                job["op"]["signature"] = json!("5e".repeat(64));
             }
-            job
+            serde_json::from_value(job).unwrap()
         };
         for (kind, code) in [
             ("pay", 1),
@@ -5183,10 +5320,8 @@ pub(crate) mod tests {
                 other => panic!("{kind}: {other:?}"),
             }
             match (kind, dead.build(&at(kind, code, LANE_TTL_S - 60), 0).await) {
-                ("mandate_pay", Ok(b)) => {
-                    assert!(b.valid_until <= crate::submit::now() + LANE_TTL_S)
-                }
-                (k, Err(SimError::Transport(_))) if k != "mandate_pay" => {}
+                (_, Err(SimError::Transport(_))) => {}
+                ("trade", Err(SimError::Revert(e))) => assert!(e.contains("without params"), "{e}"),
                 (_, other) => panic!("control {kind}: {other:?}"),
             }
         }
@@ -6093,15 +6228,14 @@ pub(crate) mod tests {
 
     /// [`signed_pay`] with the op code, the signed `extra` and the job's unsigned `extra` given.
     fn signed_op_of(code: u8, signed: [u8; 32], extra: Value) -> Job {
+        signed_op_on(CONTRACT, code, signed, extra)
+    }
+
+    /// [`signed_op_of`] on `contract`.
+    fn signed_op_on(contract: Addr, code: u8, signed: [u8; 32], extra: Value) -> Job {
         let key = LocalSigner::new(Curve::Ed25519, &[1; 32]).unwrap();
         let w5 = W5::new(key.public_key().try_into().unwrap(), -239).unwrap();
-        let (from, contract) = (
-            w5.address().unwrap(),
-            Addr {
-                wc: 0,
-                hash: [0xc0; 32],
-            },
-        );
+        let from = w5.address().unwrap();
         let vu = crate::submit::now() + 600;
         let op = Builder::new()
             .bytes(b"scaas.metaop.v1")
@@ -6171,13 +6305,13 @@ pub(crate) mod tests {
     }
 
     /// NET-TON-0014, NODE-LANE-0017: the forward leaves the lane for an address the payer signs, so whoever names it (the signed
-    /// floor of a pay or a trade, the job's unsigned field) stays within `max_forward_nanoton`, by default the contract's own
-    /// smallest leg. One nanoton over is refused by name before anything is signed; the control at the cap is built.
+    /// floor of a pay or a trade, the job's unsigned field) stays within `max_forward_nanoton`, by default what a
+    /// matched leg needs. One nanoton over is refused by name before anything is signed; the control at the cap is built.
     #[tokio::test]
     async fn a_forward_over_the_cap_is_refused_by_name() {
         let url = fake_api(lane_at(0)).await;
         let a = adapter(&url);
-        let cap = MIN_LEG_TON;
+        let cap = MATCH_TON;
         let pay = |f| signed_op_of(1, floor_of(f), json!({}));
         let asked = |f: u128| signed_op_of(1, [0; 32], json!({"forward_nanoton": f as u64}));
         let trade = |f| {
@@ -6191,11 +6325,32 @@ pub(crate) mod tests {
             ("signed trade floor", trade(cap), trade(cap + 1)),
         ] {
             let b = a.build(&at, 0).await.unwrap();
-            let want = (cap, (cap + 100_000_000).max(150_000_000));
+            let want = (cap, cap + 100_000_000);
             assert_eq!(forward_and_value(&b), want, "{what}: control");
             value_refused(a.build(&over, 0).await, what);
         }
         value_refused(a.build(&pay(u128::MAX), 0).await, "the largest floor");
+        // final whichever endpoint answers: refused before the first read
+        let dead = adapter(DOWN);
+        value_refused(dead.build(&pay(cap + 1), 0).await, "no read");
+        // a leg that asks for its match carries what the DEX matches it for, whatever smaller floor its payer signed
+        let p = trade_params(5);
+        let leg = |hint: u8| {
+            let extra = json!({"params": alloy::hex::encode(boc_serialize(&p)), "match_with": hex0x(&[hint; 32])});
+            signed_op_of(2, p.hash(), extra)
+        };
+        for (hint, want) in [(0, MIN_LEG_TON), (7, MATCH_TON)] {
+            let b = a.build(&leg(hint), 0).await.unwrap();
+            assert_eq!(forward_and_value(&b).0, want, "hint {hint}");
+        }
+        // an amount that does not read is refused by name, never the default in silence
+        for v in [json!("5"), json!(-1), json!(1.5)] {
+            let job = signed_op_of(1, [0; 32], json!({ "forward_nanoton": v }));
+            match dead.build(&job, 0).await {
+                Err(SimError::Revert(e)) => assert!(e.starts_with("BAD_PAYLOAD"), "{v}: {e}"),
+                other => panic!("{v}: {other:?}"),
+            }
+        }
         // the operator's cap, not a constant
         let with = |k: &str, v: toml::Value| {
             adapter_with(&url, toml::Table::from_iter([(k.to_string(), v)]), vec![])
@@ -6203,19 +6358,125 @@ pub(crate) mod tests {
         let tight = with("max_forward_nanoton", 5.into()).unwrap();
         assert!(tight.build(&pay(5), 0).await.is_ok(), "control");
         value_refused(tight.build(&pay(6), 0).await, "a configured cap");
-        // a cap that does not read, or one under the node's own forward, stops the chain at start
+        // an amount that does not read, or a cap under the node's own forward: the chain's lanes do not start or build, the node does
         for (k, v) in [
             ("max_forward_nanoton", toml::Value::from(-1)),
             ("max_forward_nanoton", "all".into()),
             ("forward_nanoton", (cap as i64 + 1).into()),
+            ("forward_nanoton", (-1).into()),
+            ("attach_nanoton", (-1).into()),
         ] {
-            let e = with(k, v).err().map(|e| format!("{e:#}"));
-            assert!(e.is_some_and(|e| e.contains("max_forward_nanoton")), "{k}");
+            let a = with(k, v).unwrap();
+            let e = a.start_check().await.unwrap_err().to_string();
+            assert!(e.contains(k), "{k}: {e}");
+            let b = a.build(&pay(0), 0).await;
+            assert!(matches!(b, Err(SimError::Transport(_))), "{k}: {b:?}");
         }
-        assert!(
-            with("forward_nanoton", (cap as i64).into()).is_ok(),
-            "control"
-        );
+        let at = with("forward_nanoton", (cap as i64).into()).unwrap();
+        assert!(at.start_check().await.is_ok(), "control");
+    }
+
+    /// NET-TON-0013: the value a lane attaches comes back from a SCaaS contract alone. A plain job goes to the wallet a registered master
+    /// derives for the payer or to a registered Mandate; a contract that only answers as one is refused before anything is signed.
+    #[tokio::test]
+    async fn a_plain_job_goes_to_a_registered_contract_alone() {
+        let from = payer().1.address().unwrap();
+        let code = wallet_code(&vectors());
+        let wallet = jetton_wallet_address(&from, &MASTER, &code.hash(), code.depth()).unwrap();
+        let mut getters = lane_at(0).getters;
+        let master = relay_getters().remove("get_jetton_data").unwrap();
+        getters.insert(format!("get_jetton_data@{}", MASTER.raw()), master);
+        // every contract says that it is the payer's wallet of MASTER, but the Mandate, which has no such getter
+        let c = Builder::new().addr(Some(&MASTER)).end().unwrap();
+        let slice = json!({"type": "slice", "value": b64encode(&boc_serialize(&c))});
+        let data = json!({"exit_code": 0, "stack": [num(9)["stack"][0], slice, slice, slice]});
+        getters.insert("get_wallet_data".into(), data);
+        let mandate = mandate_init().2;
+        let none = json!({"exit_code": 11, "stack": []});
+        getters.insert(format!("get_wallet_data@{}", mandate.raw()), none);
+        let theirs = jetton_wallet_address(&MASTER, &MASTER, &code.hash(), code.depth()).unwrap();
+        let url = fake_api(Fake {
+            getters,
+            ..Default::default()
+        })
+        .await;
+        let a = adapter(&url);
+        let other = Addr {
+            wc: 0,
+            hash: [0x34; 32],
+        };
+        for (what, registered, contract, served) in [
+            ("the payer's wallet", vec![other, MASTER], wallet, true),
+            ("a registered Mandate", vec![mandate], mandate, true),
+            ("a Mandate not registered", vec![MASTER], mandate, false),
+            ("a contract that lies", vec![MASTER], CONTRACT, false),
+            ("another payer's wallet", vec![MASTER], theirs, false),
+            ("of a master not registered", vec![other], wallet, false),
+        ] {
+            *a.registered.write().unwrap() = registered;
+            let job = signed_op_on(contract, 1, [0; 32], json!({}));
+            match a.build(&job, 0).await {
+                Ok(b) if served => assert_eq!(b.meta["to"], contract.raw(), "{what}"),
+                Err(SimError::Revert(e)) if !served => {
+                    assert!(e.starts_with("TOKEN_NOT_SERVED"), "{what}: {e}")
+                }
+                r => panic!("{what}: {r:?}"),
+            }
+        }
+        // a signature that is not the payer's costs no read
+        let mut forged = signed_pay();
+        let op = forged.op.as_mut().unwrap();
+        let mut sig: Value = serde_json::from_str(op["signature"].as_str().unwrap()).unwrap();
+        sig["timestamp"] = json!(1);
+        op["signature"] = json!(sig.to_string());
+        match adapter(DOWN).build(&forged, 0).await {
+            Err(SimError::Revert(e)) => assert!(e.contains("does not verify"), "{e}"),
+            r => panic!("forged: {r:?}"),
+        }
+        a.registered.write().unwrap().clear();
+        let r = a.build(&signed_pay(), 0).await;
+        assert!(matches!(r, Err(SimError::Transport(_))), "none read: {r:?}");
+    }
+
+    /// The Mandate checks its delegate's signature at the lane's cost, so the lane checks it first.
+    #[tokio::test]
+    async fn a_mandate_pay_is_signed_by_its_delegate() {
+        let key = |k: u8| LocalSigner::new(Curve::Ed25519, &[k; 32]).unwrap();
+        let mut st = mandate_state(false);
+        st["stack"][9]["value"] = json!(format!("0x{}", alloy::hex::encode(key(5).public_key())));
+        let url = fake_api(Fake {
+            getters: HashMap::from([("get_state".into(), st)]),
+            ..Default::default()
+        })
+        .await;
+        let a = adapter(&url);
+        for (what, from, signer, want) in [
+            ("control", CONTRACT, 5, None),
+            ("another key", CONTRACT, 6, Some("BAD_SIGNATURE")),
+            ("another payer", MASTER, 5, Some("from the Mandate itself")),
+        ] {
+            let mut job = pay_with(0, |m| (m.op, m.from) = (3, from));
+            let digest = alloy::hex::decode(job["op"]["digest"].as_str().unwrap()).unwrap();
+            let sig = key(signer).sign(&digest).unwrap();
+            job["op"]["op_kind"] = json!("mandate_pay");
+            job["op"]["signature"] = json!(alloy::hex::encode(sig));
+            let job = serde_json::from_value(job).unwrap();
+            match (a.build(&job, 0).await, want) {
+                (Ok(_), None) => {}
+                (Err(SimError::Revert(e)), Some(w)) => assert!(e.contains(w), "{what}: {e}"),
+                (r, _) => panic!("{what}: {r:?}"),
+            }
+        }
+        // unregistered, whatever delegate it answers: refused
+        *a.registered.write().unwrap() = vec![MASTER];
+        let mut job = pay_with(0, |m| (m.op, m.from) = (3, CONTRACT));
+        let digest = alloy::hex::decode(job["op"]["digest"].as_str().unwrap()).unwrap();
+        job["op"]["op_kind"] = json!("mandate_pay");
+        job["op"]["signature"] = json!(alloy::hex::encode(key(5).sign(&digest).unwrap()));
+        match a.build(&serde_json::from_value(job).unwrap(), 0).await {
+            Err(SimError::Revert(e)) => assert!(e.starts_with("TOKEN_NOT_SERVED"), "{e}"),
+            r => panic!("unregistered: {r:?}"),
+        }
     }
 
     /// The same cap on a relay, whether or not the token's rule converts its fee: the forward the payment signs and the one the
@@ -6241,7 +6502,7 @@ pub(crate) mod tests {
                 decimals: 9,
             };
             let a = adapter_with(&url, params, vec![tok]).unwrap();
-            let cap = MIN_LEG_TON;
+            let cap = MATCH_TON;
             assert!(
                 a.build(&job_of(&job(cap, cap)), 0).await.is_ok(),
                 "{rule}: control"
@@ -6372,6 +6633,12 @@ pub(crate) mod tests {
         let mut op = job.op.unwrap();
         op["payload"] = json!(alloy::hex::encode(boc_serialize(&cell)));
         op["digest"] = json!(hex0x(&cell.hash()));
+        let mut auth: Value = serde_json::from_str(op["signature"].as_str().unwrap()).unwrap();
+        let (ts, domain) = (auth["timestamp"].as_u64(), auth["domain"].as_str());
+        let from = payer().1.address().unwrap();
+        let h = envelope_hash(&from, ts.unwrap(), domain.unwrap(), &cell).unwrap();
+        auth["signature"] = json!(b64encode(&payer().0.sign(&h).unwrap()));
+        op["signature"] = json!(auth.to_string());
         json!({"id": 5, "kind": "signed_op", "op": op})
     }
 
@@ -6411,7 +6678,9 @@ pub(crate) mod tests {
         let a = adapter(&fake_api(lane_at(0)).await);
         // nor of a contract on a workchain that TON has not
         let nowhere = pay_with(0, |m| m.contract.wc = 5);
-        for other in [pay_of(600, 0, -3, 1), pay_of(600, 0, -239, 4), nowhere] {
+        let mut revoke = pay_of(600, 0, -239, 4);
+        revoke["op"]["digest"] = json!(hex0x(&[7; 32]));
+        for other in [pay_of(600, 0, -3, 1), revoke, nowhere] {
             crate::adapter::tests::ends_without_a_reading(&a, &other).await;
         }
     }
@@ -6488,13 +6757,7 @@ pub(crate) mod tests {
 
     /// [`pay_job`]'s plain pay with this deadline, as the pull path hands it.
     fn pay_until(until: u64) -> Value {
-        let (job, mut m) = pay_job([3; 32], [4; 32], 0, 1, json!({}));
-        m.valid_until = until;
-        let cell = metaop_cell(&m);
-        let mut op = job.op.unwrap();
-        op["payload"] = json!(alloy::hex::encode(boc_serialize(&cell)));
-        op["digest"] = json!(hex0x(&cell.hash()));
-        json!({"id": 5, "kind": "signed_op", "op": op})
+        pay_with(0, |m| m.valid_until = until)
     }
 
     fn expired_pay() -> Value {
