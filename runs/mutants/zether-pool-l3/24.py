@@ -51,9 +51,9 @@ TASKS["24"] = [
     (
         # a new public purpose-and-digest signing call outside the table
         "surface-signing-route-unlisted",
-        [(f"{UA}/src/wallet/policy.rs", "fn pool_struct(td: &TypedData) -> bool {",
+        [(f"{UA}/src/wallet/policy.rs", "pub(crate) fn pool_struct(td: &TypedData) -> bool {",
           "/// mutant\npub fn sign_purpose_digest(key: &dyn Signer, purpose: &[u8; 32], digest: &[u8; 32]) -> Result<Vec<u8>> {\n"
-          "    let _ = (key, purpose, digest);\n    Err(Error::Argument)\n}\n\nfn pool_struct(td: &TypedData) -> bool {")],
+          "    let _ = (key, purpose, digest);\n    Err(Error::Argument)\n}\n\npub(crate) fn pool_struct(td: &TypedData) -> bool {")],
         _T24S,
         "signing routes not in the table: [(\"wallet/policy.rs\", \"sign_purpose_digest\")]",
     ),
