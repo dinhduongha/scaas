@@ -36,6 +36,11 @@ public class ZetherAnonDepositPublic {
      * of an `msig`'s deposit: the building member's attestation of it (role 1)
      */
     private ZetherAnonCustodyAttestation attestation;
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    private java.lang.String secondAuditor;
 
     public ZetherAnonDepositPublic(
         java.lang.String seed, 
@@ -48,7 +53,8 @@ public class ZetherAnonDepositPublic {
         long validUntilBlock, 
         boolean dummy, 
         ZetherAnonGroupDeposit group, 
-        ZetherAnonCustodyAttestation attestation
+        ZetherAnonCustodyAttestation attestation, 
+        java.lang.String secondAuditor
     ) {
         
         this.seed = seed;
@@ -72,6 +78,8 @@ public class ZetherAnonDepositPublic {
         this.group = group;
         
         this.attestation = attestation;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public java.lang.String seed() {
@@ -117,6 +125,10 @@ public class ZetherAnonDepositPublic {
     public ZetherAnonCustodyAttestation attestation() {
         return this.attestation;
     }
+    
+    public java.lang.String secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setSeed(java.lang.String seed) {
         this.seed = seed;
     }
@@ -150,6 +162,9 @@ public class ZetherAnonDepositPublic {
     public void setAttestation(ZetherAnonCustodyAttestation attestation) {
         this.attestation = attestation;
     }
+    public void setSecondAuditor(java.lang.String secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -179,7 +194,9 @@ public class ZetherAnonDepositPublic {
               
               java.util.Objects.equals(group, t.group) && 
               
-              java.util.Objects.equals(attestation, t.attestation)
+              java.util.Objects.equals(attestation, t.attestation) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -199,6 +216,7 @@ public class ZetherAnonDepositPublic {
         result = 31 * result + java.lang.Boolean.hashCode(dummy);
         result = 31 * result + java.util.Objects.hashCode(group);
         result = 31 * result + java.util.Objects.hashCode(attestation);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

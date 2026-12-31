@@ -20,6 +20,11 @@ public class ZetherUnshieldUnwrap {
     private Envelope envelope;
     private java.lang.Integer tableBits;
     private java.lang.Integer boundBits;
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    private java.lang.String secondAuditor;
 
     public ZetherUnshieldUnwrap(
         java.lang.String seed, 
@@ -34,7 +39,8 @@ public class ZetherUnshieldUnwrap {
         long validUntilBlock, 
         Envelope envelope, 
         java.lang.Integer tableBits, 
-        java.lang.Integer boundBits
+        java.lang.Integer boundBits, 
+        java.lang.String secondAuditor
     ) {
         
         this.seed = seed;
@@ -62,6 +68,8 @@ public class ZetherUnshieldUnwrap {
         this.tableBits = tableBits;
         
         this.boundBits = boundBits;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public java.lang.String seed() {
@@ -115,6 +123,10 @@ public class ZetherUnshieldUnwrap {
     public java.lang.Integer boundBits() {
         return this.boundBits;
     }
+    
+    public java.lang.String secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setSeed(java.lang.String seed) {
         this.seed = seed;
     }
@@ -154,6 +166,9 @@ public class ZetherUnshieldUnwrap {
     public void setBoundBits(java.lang.Integer boundBits) {
         this.boundBits = boundBits;
     }
+    public void setSecondAuditor(java.lang.String secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -187,7 +202,9 @@ public class ZetherUnshieldUnwrap {
               
               java.util.Objects.equals(tableBits, t.tableBits) && 
               
-              java.util.Objects.equals(boundBits, t.boundBits)
+              java.util.Objects.equals(boundBits, t.boundBits) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -209,6 +226,7 @@ public class ZetherUnshieldUnwrap {
         result = 31 * result + java.util.Objects.hashCode(envelope);
         result = 31 * result + java.util.Objects.hashCode(tableBits);
         result = 31 * result + java.util.Objects.hashCode(boundBits);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

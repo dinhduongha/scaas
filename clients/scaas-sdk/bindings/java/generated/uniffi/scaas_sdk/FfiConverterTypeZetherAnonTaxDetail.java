@@ -17,7 +17,8 @@ public enum FfiConverterTypeZetherAnonTaxDetail implements FfiConverterRustBuffe
       FfiConverterTypeZetherAnonAmount.INSTANCE.read(buf),
       FfiConverterTypeZetherAnonAmount.INSTANCE.read(buf),
       FfiConverterTypeZetherAnonTaxReference.INSTANCE.read(buf),
-      FfiConverterTypeZetherAnonTaxReference.INSTANCE.read(buf)
+      FfiConverterTypeZetherAnonTaxReference.INSTANCE.read(buf),
+      FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.read(buf)
     );
   }
 
@@ -34,7 +35,8 @@ public enum FfiConverterTypeZetherAnonTaxDetail implements FfiConverterRustBuffe
             FfiConverterTypeZetherAnonAmount.INSTANCE.allocationSize(value.tax()) +
             FfiConverterTypeZetherAnonAmount.INSTANCE.allocationSize(value.hiddenFee()) +
             FfiConverterTypeZetherAnonTaxReference.INSTANCE.allocationSize(value.payeeReference()) +
-            FfiConverterTypeZetherAnonTaxReference.INSTANCE.allocationSize(value.taxReference())
+            FfiConverterTypeZetherAnonTaxReference.INSTANCE.allocationSize(value.taxReference()) +
+            FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -51,6 +53,7 @@ public enum FfiConverterTypeZetherAnonTaxDetail implements FfiConverterRustBuffe
       FfiConverterTypeZetherAnonAmount.INSTANCE.write(value.hiddenFee(), buf);
       FfiConverterTypeZetherAnonTaxReference.INSTANCE.write(value.payeeReference(), buf);
       FfiConverterTypeZetherAnonTaxReference.INSTANCE.write(value.taxReference(), buf);
+      FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

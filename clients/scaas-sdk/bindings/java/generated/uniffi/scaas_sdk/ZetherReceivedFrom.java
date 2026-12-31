@@ -34,7 +34,7 @@ public sealed interface ZetherReceivedFrom {
   
     /**
      * a payout of the pool, by its spend's nullifier: `kind` 1 of a public amount, 3 of a hidden one, 4 a taxed payment, whose
-     * class is `tax_class`
+     * class is `tax_class`; 5 and 6 those two with a second auditor
      */
   record Pool(
     java.lang.String nullifier, 

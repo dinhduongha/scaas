@@ -6,8 +6,7 @@ package uniffi.scaas_sdk;
 public class ZetherTaxSent {
     private java.util.List<ZetherTaxSentPayment> payments;
     /**
-     * counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
-     * this list does not read yet: named, never a value
+     * counters whose words do not hold together, or whose amounts are above the bound: named, never a value
      */
     private long[] refused;
     /**

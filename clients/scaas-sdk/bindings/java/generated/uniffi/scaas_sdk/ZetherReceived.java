@@ -10,11 +10,16 @@ public class ZetherReceived {
      */
     private java.lang.String amount;
     private ZetherReceivedFrom from;
+    /**
+     * the second auditor the payment names; `None`: none, or a credit that was not read
+     */
+    private ZetherSecondAuditorOf secondAuditor;
 
     public ZetherReceived(
         long pendingSeq, 
         java.lang.String amount, 
-        ZetherReceivedFrom from
+        ZetherReceivedFrom from, 
+        ZetherSecondAuditorOf secondAuditor
     ) {
         
         this.pendingSeq = pendingSeq;
@@ -22,6 +27,8 @@ public class ZetherReceived {
         this.amount = amount;
         
         this.from = from;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public long pendingSeq() {
@@ -35,6 +42,10 @@ public class ZetherReceived {
     public ZetherReceivedFrom from() {
         return this.from;
     }
+    
+    public ZetherSecondAuditorOf secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setPendingSeq(long pendingSeq) {
         this.pendingSeq = pendingSeq;
     }
@@ -43,6 +54,9 @@ public class ZetherReceived {
     }
     public void setFrom(ZetherReceivedFrom from) {
         this.from = from;
+    }
+    public void setSecondAuditor(ZetherSecondAuditorOf secondAuditor) {
+        this.secondAuditor = secondAuditor;
     }
 
     
@@ -57,7 +71,9 @@ public class ZetherReceived {
               
               java.util.Objects.equals(amount, t.amount) && 
               
-              java.util.Objects.equals(from, t.from)
+              java.util.Objects.equals(from, t.from) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -69,6 +85,7 @@ public class ZetherReceived {
         result = 31 * result + java.lang.Long.hashCode(pendingSeq);
         result = 31 * result + java.util.Objects.hashCode(amount);
         result = 31 * result + java.util.Objects.hashCode(from);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

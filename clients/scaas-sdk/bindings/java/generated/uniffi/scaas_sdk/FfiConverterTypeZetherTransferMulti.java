@@ -23,7 +23,8 @@ public enum FfiConverterTypeZetherTransferMulti implements FfiConverterRustBuffe
       FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.read(buf),
       FfiConverterOptionalTypeZetherAuditorOf.INSTANCE.read(buf),
       FfiConverterByte.INSTANCE.read(buf),
-      FfiConverterOptionalString.INSTANCE.read(buf)
+      FfiConverterOptionalString.INSTANCE.read(buf),
+      FfiConverterOptionalTypeZetherSecondAuditor.INSTANCE.read(buf)
     );
   }
 
@@ -46,7 +47,8 @@ public enum FfiConverterTypeZetherTransferMulti implements FfiConverterRustBuffe
             FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.allocationSize(value.auditor()) +
             FfiConverterOptionalTypeZetherAuditorOf.INSTANCE.allocationSize(value.auditorOf()) +
             FfiConverterByte.INSTANCE.allocationSize(value.auditorCheck()) +
-            FfiConverterOptionalString.INSTANCE.allocationSize(value.rebuilds())
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.rebuilds()) +
+            FfiConverterOptionalTypeZetherSecondAuditor.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -69,6 +71,7 @@ public enum FfiConverterTypeZetherTransferMulti implements FfiConverterRustBuffe
       FfiConverterOptionalTypeZetherAuditorOf.INSTANCE.write(value.auditorOf(), buf);
       FfiConverterByte.INSTANCE.write(value.auditorCheck(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.rebuilds(), buf);
+      FfiConverterOptionalTypeZetherSecondAuditor.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 
