@@ -181,7 +181,7 @@ TASKS["Z11"] = [
             )
         ],
         _taxed,
-        "called `Result::unwrap()` on an `Err` value: Argument",
+        "called `Result::unwrap()` on an `Err` value: Ua(Argument)",
     ),
     (
         "a-scan-that-stops-at-a-second-auditor",
