@@ -331,6 +331,15 @@ written to without the user.
    confirmed: its index, its kind, its chain or host, the epoch that added it, that epoch's author, and whether the
    author was an admin then. It reads state the device already holds and the session's home; it asks nothing of the
    store that waits. `Opened.skipped` keeps naming it at each open.
+   **Who added it has three states, never two** (controller call 2026-12-31; owner: no, the owner may override; SPECIFIED, its code
+   written on branch `scaas-tui-s9` and not compiled, UNAUDITED): the adding epoch with its author and whether the
+   author was an admin then, or **not known to this device**. A store is listed in either case: one whose adding
+   epoch the device cannot read still waits and is still shown. Not known is the answer when the device cannot read
+   the epoch before the first one that lists the store (it joined later, or was out of the session meanwhile); when
+   the epochs between have a gap or a tree info flagged as not checked; when the store was added more than 32
+   epochs before the newest in use (the search's bound); and when a read at the session's home fails. It is never
+   given as an empty author and never as "not an admin": a client says in words that this device cannot tell who
+   added the store, and shows no flag for it.
 3. **Until confirmed the store is not used, in either direction.** No request goes to it or names it: not a read,
    not a join of its room, not a quote of its write (its figure comes from the gas table's row,
    [the message's cost](#message-cost)). A send goes to the confirmed stores and reports the other
@@ -351,12 +360,15 @@ written to without the user.
 
 *Tests, for a flat and for a tree session each:* a later epoch adds a store; every open after it leaves the store
 unconfirmed, and a recorder on the ports shows no request to it or naming it (control: the first open of a session
-accepted without a preview confirms its list); the read lists it with epoch and author, a non-admin's flagged; a
+accepted without a preview confirms its list); the read lists it with epoch and author, a non-admin's flagged; a store whose adding epoch cannot be told is
+listed as not known, one test for each cause (joined later; a gap; a flagged tree info; more than 32 epochs ago;
+a failed read at home), and its confirmation works as any other's; a
 send reaches the confirmed stores and reports `Delivery::Unconfirmed` for it; after the confirmation it is read and
 written to; left unconfirmed, it stays out across a restart; a rekey between the read and the confirmation refuses
 the confirmation; a chain store confirmed clears the spend consent. *Mutants:* confirmed at open; confirmed by the
 gas answer; a read of the waiting store before the confirmation; the confirmation taking the latest list instead of
-the one shown; the author left out.
+the one shown; the author left out; a store with an unknown adding epoch left out of the list; not known given
+as an empty author; not known given as "not an admin"; the search going on past a gap.
 
 <a id="CLI-PQC-0007"></a>**CLI-PQC-0007** — **Every record read is checked before it is shown or used; a record that fails is dropped
 silently, and nothing sent depends on whether anything opened or checked** (UA-7 P25, P49, P12; [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)

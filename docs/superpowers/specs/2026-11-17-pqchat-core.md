@@ -324,6 +324,11 @@ impl PqChat {
     pub async fn accept(&self, session: SessionId, chain_spend: ChainSpendConsent) -> Result<(), PqChatError>;
     pub async fn decline(&self, session: SessionId);
     pub async fn confirm_stores(&self, session: SessionId, epoch: EpochId) -> Result<(), PqChatError>;
+    // Beside it, two calls of CLI-PQC-0006's Change "a store is confirmed by the user's own act" (2026-12-31; SPECIFIED,
+    // written on branch `scaas-tui-s9`, not compiled; no signature sketched: the properties are the rule's): a read of
+    // the stores that wait, each with who added it as one of two answers, {epoch, author, admin then} or not known to
+    // this device (`StoreAdded::Unknown` on the branch); and the confirmation of the stores that read showed, local,
+    // refused `StoreListChanged` when the stores that wait are no longer those.
     pub async fn create(&self, req: CreateSession) -> Result<Prepared, PqChatError>;       // members, admins, home, stores, spend
     pub async fn rekey(&self, req: Rekey) -> Result<Prepared, PqChatError>;                // plain, or a membership change
     pub async fn remove(&self, req: Remove) -> Result<Prepared, PqChatError>;
