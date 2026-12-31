@@ -28,8 +28,8 @@ library PqzSet {
     uint256 internal constant ROLL_MAX = 48;
     /// at least the cheapest built PQZL debit form (burn 1), full relayed regular gas on the costlier relay path, uaExecute, rounded up to 1,000 (set.toml debit_min_gas; the UA registry's PQZ holder bound)
     uint256 internal constant PQZ_DEBIT_MIN_GAS = 7_923_000;
-    /// the UA registry's PQZ holder bound, line 1 only, beside PQZ_DEBIT_MIN_GAS: the measured gap between its one-frame hold and the holder's check nested in the relayed debit, rounded up to 1,000 (set.toml debit_retention_gas; owner 2026-12-19)
-    uint256 internal constant PQZ_DEBIT_RETENTION_GAS = 935_000;
+    /// the UA registry's PQZ holder bound, line 1 only, beside PQZ_DEBIT_MIN_GAS: the gap between its one-frame hold and the holder's check nested in the relayed debit, measured at this set, plus the room of PQZ_DEBIT_MIN_GAS, rounded up to 1,000 (set.toml debit_retention_gas; owner 2026-12-31)
+    uint256 internal constant PQZ_DEBIT_RETENTION_GAS = 952_000;
     /// REST of the OFFCHAIN verifier's bound, its line 1 (CTR-PQZ-0028, 2026-12-16; T24c-2; re-review R2-1): PQZ_VERIFIER_REST_MEASURED_GAS + PQZ_VERIFIER_RETENTION_GAS + PQZ_VERIFIER_REST_MARGIN_GAS
     uint256 internal constant PQZ_VERIFIER_REST_GAS = 10_752_000;
     /// the largest standard term (15,000 intrinsic + calldata 4 / 16 + execution) of a verdict-carrying entry's full relayed transaction, rounded up to 1,000 (set.toml verifier_rest_measured_gas)
@@ -170,7 +170,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x2f5b69eeb4e81145a2471e05ff9b98ae8439d3594f0d32760f62628efe825239;
+    bytes32 internal constant SET_DIGEST = 0x58a0d3f9265ac551e409fe3289c6b7ff61de98f3057aa675b5778ee4eb4e689b;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

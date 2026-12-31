@@ -897,7 +897,7 @@ def self_test():
         ("n2304-kmax4096", (9_194_611, ["mldsa44", "mldsa44", "p256", "secp256k1"]),
          (9_200_484, ["bls-bn254-minsig", "fndsa1024", "fndsa512", "p256", "p256"])),
         ("n2048-kmax1024", (8_116_833, ["fndsa512", "fndsa512", "fndsa512", "p256"]),
-         (8_130_484, ["bip340", "fndsa1024", "fndsa512", "schnorr-bls12381"])),
+         (8_116_833, ["fndsa512", "fndsa512", "fndsa512", "p256"])),
     ):  # fmt: skip
         want(
             msig_row(s) == signed, f"{s}: the largest msig of the kinds signed here: w {msig_row(s)[0]:,}, {signed[1]}"

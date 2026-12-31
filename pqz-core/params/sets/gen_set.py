@@ -697,12 +697,14 @@ KEYS = {
     "pqzh_preset",
     "pqzl_c",
     "approval",
+    "debit_retention_run",
     "pool_merged_withdraw",
 }
 SUBKEYS = {
     "pqzh_preset": {"description", "radices", "n", "k", "t", "max_proof"},
     "pqzl_c": {"prove_arena_mib", "wasm_max_legs"},
     "approval": {"date", "what"},
+    "debit_retention_run": {"at_debit_min_gas", "measured_debit_gas", "measured_retention_gas"},
 }
 
 
@@ -1591,11 +1593,22 @@ def debit_min_gas(name):
 
 
 def debit_retention_gas(name):
-    """set.toml debit_retention_gas (owner 2026-12-19, CTR-UA-0016 / CTR-PQZ-0012): the measured gap between the debit
-    bound's one-frame hold ``w + w/63`` and the holder's check nested in the relayed debit's frames (the largest holder cost
-    that runs on a chain, the bound's own debit form), rounded up to 1,000. Its own key beside debit_min_gas, in the
-    bound's line 1 only. Contract-only: in PqzSet.sol and SET_DIGEST, outside the id-digest rows."""
-    g = load(name)["debit_retention_gas"]
+    """set.toml debit_retention_gas (owner 2026-12-31, CTR-UA-0016 / CTR-PQZ-0012): the gap between the debit bound's
+    one-frame hold ``w + w/63`` and the holder's check nested in the relayed debit's frames (the largest holder cost that
+    runs on a chain, the bound's own debit form), measured at this set, plus the room debit_min_gas has over the measured
+    debit, which a debit may use up with no test red (64/63 of it, as the bound counts w), rounded up to 1,000. The figures
+    of the run stand beside it ([debit_retention_run]): one made at another debit_min_gas is stale and refused by name. Its
+    own key, in the bound's line 1 only. Contract-only: in PqzSet.sol and SET_DIGEST, outside the id-digest rows."""
+    t = load(name)
+    g, debit, run = t["debit_retention_gas"], debit_min_gas(name), t["debit_retention_run"]
+    assert run["at_debit_min_gas"] == debit, (
+        f"{name}: debit_retention_gas is stale: measured at debit_min_gas {run['at_debit_min_gas']}, now {debit}; "
+        "measure the debit's edge on a chain copy again"
+    )
+    room = debit - run["measured_debit_gas"]
+    assert room >= 0, f"{name}: debit_min_gas {debit} is under the measured debit {run['measured_debit_gas']}"
+    want = -(-(run["measured_retention_gas"] - (-room * 64 // 63)) // 1_000) * 1_000
+    assert g == want, f"{name}: debit_retention_gas {g} is not {want}, its run's term and the debit's room rounded up"
     assert isinstance(g, int) and 0 <= g < 2**24 and g % 1_000 == 0, (
         f"{name}: debit_retention_gas {g!r} is not a multiple of 1,000 in [0, 2^24)"
     )
@@ -1660,7 +1673,7 @@ def sol_text(name):
         (
             "PQZ_DEBIT_RETENTION_GAS",
             debit_retention_gas(name),
-            "the UA registry's PQZ holder bound, line 1 only, beside PQZ_DEBIT_MIN_GAS: the measured gap between its one-frame hold and the holder's check nested in the relayed debit, rounded up to 1,000 (set.toml debit_retention_gas; owner 2026-12-19)",
+            "the UA registry's PQZ holder bound, line 1 only, beside PQZ_DEBIT_MIN_GAS: the gap between its one-frame hold and the holder's check nested in the relayed debit, measured at this set, plus the room of PQZ_DEBIT_MIN_GAS, rounded up to 1,000 (set.toml debit_retention_gas; owner 2026-12-31)",
         ),
         (
             "PQZ_VERIFIER_REST_GAS",
@@ -2403,8 +2416,10 @@ def rest_contract_only():
                 f"rest_contract_only: {s}: {const} is not set.toml's"
             )
         dg = digests(s)
-        moved = REST_KEYS + ("debit_retention_gas",)
-        load = lambda n, _s=s, _t=t: {**_t, **{k: _t[k] + 1_000 for k in moved}} if n == _s else real(n)  # noqa: E731
+        run = {**t["debit_retention_run"]}
+        run["measured_retention_gas"] += 1_000  # the term follows its run
+        up = {k: t[k] + 1_000 for k in REST_KEYS + ("debit_retention_gas",)} | {"debit_retention_run": run}
+        load = lambda n, _s=s, _t=t, _u=up: {**_t, **_u} if n == _s else real(n)  # noqa: E731
         try:
             sol2, dg2 = sol_text(s), digests(s)
         finally:
