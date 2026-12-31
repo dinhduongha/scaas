@@ -26,7 +26,7 @@ use super::tax::{page_reads, PageReads};
 use super::tip::Tip;
 use crate::confidential::pqz::{field, ns, PQZ_KINDS};
 use crate::confidential::pqz_received::{
-    abi::{taxedBlobCall, TaxedBlobView},
+    abi::{secondAuditorTaxedEntryCall, taxedBlobCall, TaxedBlobView},
     taxed_blob as record,
 };
 use crate::confidential::words::{
@@ -40,7 +40,7 @@ use alloy::primitives::{Address, B256, B512};
 use alloy::sol_types::SolCall;
 use scaas_rpc::evm::{BatchCall, EvmPool};
 use scaas_rpc::pool::{BlockChoice, ReadBy, ReadError, Source};
-use scaas_ua::facade::pqz::TaxedBlob;
+use scaas_ua::facade::pqz::{SecondAt, SecondTax, TaxedBlob};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_path;
 use scaas_ua::facade::pqz_pool::{
@@ -90,6 +90,16 @@ pub(crate) mod abi {
         #[derive(Debug, Default, PartialEq, Eq)]
         struct PqzPoolDeliveryRecord { uint32 leafIndex; uint64 depositNo; PqzPoolDelivery delivery; }
         struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct PqzPoolStepASecondAuditorRecord { PqzPoolStepARecord stepA; bytes32 secondAuditorUA; bytes32 payId; }
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct SecondAuditorRecord {
+            bytes32 secondAuditorUA; uint64 index; bool stateCopy; bool pool; uint8 legs; uint8 form; uint64 landedBlock;
+            bytes32 payId; uint64 keyVersion; address blob; bool split; address other;
+        }
+        /// What is kept of a spend with a second auditor, by its key: no view's answer. `entryRef` 0: not landed.
+        #[derive(Debug, Default, PartialEq, Eq)]
+        struct SecondSpend { bytes32 key; bytes32 secondAuditorUA; bytes32 payId; bytes32 entryRef; bytes32 meta; bool split; }
 
         #[derive(Debug, Default)]
         struct PqzVerifyConfig {
@@ -117,6 +127,8 @@ pub(crate) mod abi {
         function poolDeliveries(uint64 from, uint64 count) external view returns (PqzPoolDeliveryRecord[]);
         function poolCompletions(uint64 from, uint64 count) external view returns (uint64[] depositNos, uint64 completionCount);
         function poolSpends(uint64 from, uint64 count) external view returns (PqzPoolSpendRecord[] spends, uint64 spendCount);
+        function poolSecondAuditorSpends(uint64 from, uint64 count) external view returns (PqzPoolStepASecondAuditorRecord[] records, uint64 spendCount);
+        function secondAuditorOf(bytes32 ref) external view returns (SecondAuditorRecord);
         function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
 
         function pqzKeyLatest(bytes32 ua) external view returns (uint64);
@@ -132,7 +144,7 @@ pub(crate) mod abi {
 use abi::*;
 pub(crate) use abi::{
     PqzPoolDeliveryRecord as Delivery, PqzPoolDepositRecord as Deposit, PqzPoolDigest as Digest,
-    PqzPoolSpendRecord as Spend,
+    PqzPoolSpendRecord as Spend, SecondSpend,
 };
 
 /// The records of one page (the views' `count` bound) and of one unit: the same for every reader.
@@ -155,11 +167,25 @@ pub(crate) const HIDDEN: u8 = 1;
 pub(crate) const SUNK: u8 = 1;
 pub(crate) const LANDED: u8 = 2;
 /// The spend log's last event this SDK follows: a later release may write one it would leave out of a balance.
-const EVENTS: u8 = TAXED_STEP_B;
+const EVENTS: u8 = SECOND_TAXED_STEP_B;
 /// The events of a landed step A and of its link, whose entry has no payout of its own, and of a taxed step B.
 const STEP_A: u8 = 3;
 const LINK: u8 = 4;
 pub(crate) const TAXED_STEP_B: u8 = 6;
+/// The four events with a second auditor (SAU-0033): step A, step B, the merged payout, the taxed step B.
+const SECOND_STEP_B: u8 = 8;
+const SECOND_MERGED: u8 = 9;
+pub(crate) const SECOND_TAXED_STEP_B: u8 = 10;
+/// `kind` of a nullifier: a step A's, the same made with a second auditor, a merged payout with one.
+pub(crate) const KIND_STEP_A: u8 = 3;
+pub(crate) const KIND_SECOND_STEP_A: u8 = 4;
+pub(crate) const KIND_SECOND_MERGED: u8 = 5;
+/// `scaas.pqz`'s root and the slots of `entrySecondAuditor` and `entrySecondAuditorMeta` in it (the same file).
+const PQZ_ROOT: W =
+    alloy::primitives::b256!("0xda865ec17214f25b93cdb133d719c79392c290a4b9089fd0bba156256c521500")
+        .0;
+const SECOND_AUDITOR: u64 = 38;
+const SECOND_AUDITOR_META: u64 = 39;
 /// `scaas.pqz.pool`'s root and `sinkCredit`'s slot in it (`test/v2/layout/namespaces.json`).
 const POOL_ROOT: W =
     alloy::primitives::b256!("0x997b267b1521885216829dbe1f28e2ddf10c1e4e8d7d3605ae7d1a677a885100")
@@ -188,6 +214,21 @@ pub(crate) fn spend_slot(key: &W) -> W {
 
 pub(crate) fn link_slot(key: &W) -> W {
     map_slot(key, &add(&POOL_ROOT, LINKS))
+}
+
+/// The slots of the two words of an entry with a second auditor (SAU-0038).
+pub(crate) fn second_slots(entry_ref: &W) -> [W; 2] {
+    [SECOND_AUDITOR, SECOND_AUDITOR_META].map(|n| map_slot(entry_ref, &add(&PQZ_ROOT, n)))
+}
+
+/// Whether `s` is of a step A, made with a second auditor or without one.
+pub(crate) fn step_a(s: &Spend) -> bool {
+    [KIND_STEP_A, KIND_SECOND_STEP_A].contains(&s.nullifier.kind)
+}
+
+/// Whether `s` was made with a second auditor.
+pub(crate) fn seconded(s: &Spend) -> bool {
+    [KIND_SECOND_STEP_A, KIND_SECOND_MERGED].contains(&s.nullifier.kind)
 }
 
 /// A hidden deposit's step-1 credit: its word as its page's read found it, and the UA of its entry's auditor.
@@ -230,6 +271,8 @@ pub(crate) struct Held {
     /// the record of every blob of a taxed payout, main and fee, and the payment KEM key of every envelope in them (PPX-0044)
     pub taxed: BTreeMap<Address, TaxedBlobView>,
     pub kems: BTreeMap<(W, u64), Vec<u8>>,
+    /// every spend with a second auditor, by its key
+    pub second: BTreeMap<B256, SecondSpend>,
     /// what each delivery's last trial rested on, by position ([`super::scan`])
     pub evidence: Vec<W>,
     /// the code of each pointer and the key at each version the pages named, of this read; an earlier one's is in the store
@@ -311,6 +354,8 @@ impl State {
         let fees: Vec<Address> = fees.map(|(_, r)| r.other).collect();
         left.extend(fees);
         h.taxed.retain(|a, _| left.contains(a));
+        let keys: BTreeSet<B256> = h.spends.iter().map(|s| s.key).collect();
+        h.second.retain(|k, _| keys.contains(k));
         h.codes.retain(|a, _| left.contains(a));
     }
 }
@@ -461,6 +506,8 @@ pub(super) fn pages(from: u64, to: u64) -> impl Iterator<Item = (u64, u64)> {
 pub(super) const DIGEST: usize = fixed::<Digest>();
 pub(super) const DEPOSIT: usize = fixed::<Deposit>();
 pub(super) const SPEND: usize = fixed::<Spend>();
+const SECOND_STEP: usize = fixed::<PqzPoolStepASecondAuditorRecord>();
+pub(super) const SECOND: usize = fixed::<SecondSpend>();
 pub(super) const NUMBER: usize = 32;
 /// Its offset, its two numbers and the offset of the delivery, that one's scheme and three offsets, then the three values.
 pub(super) const DELIVERY: usize = 32 * 8
@@ -1072,7 +1119,8 @@ impl Reader<'_> {
                 codes,
                 taxed,
                 named,
-            } = self.spends(pin, r, h, f.form()).await?;
+                second,
+            } = self.spends(pin, r, h, f).await?;
             // the blob's parties are what its landing's own entry tells: a step A's or a link's names it once step B landed
             for s in recs.iter().filter(|s| pays(s)) {
                 let n = &s.nullifier;
@@ -1100,6 +1148,7 @@ impl Reader<'_> {
             pos.sealed.extend(named.kems);
             h.codes.extend(codes);
             h.taxed.extend(taxed);
+            h.second.extend(second);
             h.spends.extend(recs);
         }
         if !self.moved(pin, f, h, pos).await? {
@@ -1249,28 +1298,60 @@ impl Reader<'_> {
         pin: &Pin<'_>,
         (from, to): (u64, u64),
         held: &Held,
-        form: (bool, bool),
+        f: &Facts,
     ) -> Result<Landed, SdkError> {
-        let (pool, token) = (self.pool, self.token);
+        let (pool, token, form) = (self.pool, self.token, f.form());
         let unit = pin.read(|at| async move {
             let at = &at;
             let l = each(pages(from, to), |(from, count)| async move {
                 let c = poolSpendsCall { from, count };
-                whole(
+                let mut l = whole(
                     at,
                     page(pool, at, token, c, (count, SPEND)).await?.spends,
                     count,
-                )
+                )?;
+                // the step-A records made with a second auditor stand in a page of their own (SAU-0038), asked for where the log's page
+                // has one, whoever made it
+                let mut second = vec![];
+                if l.iter().any(|s| s.nullifier.kind == KIND_SECOND_STEP_A) {
+                    let c = poolSecondAuditorSpendsCall { from, count };
+                    let with = page(pool, at, token, c, (count, SECOND_STEP)).await?;
+                    for (s, w) in l.iter_mut().zip(whole(at, with.records, count)?) {
+                        if (s.nullifier.kind == KIND_SECOND_STEP_A) == w.secondAuditorUA.is_zero() {
+                            return Err(malformed(at, "a step A not its kind's"));
+                        }
+                        if w.secondAuditorUA.is_zero() {
+                            continue;
+                        }
+                        s.stepA = w.stepA;
+                        second.push(SecondSpend {
+                            key: s.key,
+                            secondAuditorUA: w.secondAuditorUA,
+                            payId: w.payId,
+                            ..Default::default()
+                        });
+                    }
+                }
+                Ok((l, second))
             });
-            let recs = l.await?.concat();
+            let (recs, second): (Vec<_>, Vec<_>) = l.await?.into_iter().unzip();
+            let recs = recs.concat();
+            let mut second: BTreeMap<B256, SecondSpend> =
+                second.into_iter().flatten().map(|s| (s.key, s)).collect();
+            // an entry after the landing gives its step A's names again, and none of the landing's own words
+            let landed = |k: &B256| held.second.get(k).is_some_and(|s| !s.entryRef.is_zero());
+            second.retain(|k, _| !landed(k));
             if recs.iter().any(|s| !(1..=EVENTS).contains(&s.spendEvent)) {
                 return Ok(None);
             }
             let mut seen = BTreeSet::new();
             let payout = op_blob(form).max(taxed_blob(form)) + 64 + 1;
+            // the second auditor's copy, its key version, its opening
+            let more = VP + 8 + usize::from(form.0) * OPENING;
             let named = recs.iter().flat_map(|s| {
+                let most = payout + usize::from(seconded(s)) * more;
                 [
-                    (s.nullifier.outBlob, payout, pays(s)),
+                    (s.nullifier.outBlob, most, pays(s) || seconds(s)),
                     (s.link.blob, 1 + PKP + VP, false),
                 ]
             });
@@ -1317,14 +1398,115 @@ impl Reader<'_> {
                     taxed.insert(a, r);
                 }
             }
+            let landed = recs.iter().filter(|s| seconds(s));
+            let landed: Vec<(&Spend, Vec<u8>)> = landed
+                .map(|s| {
+                    let a = &s.nullifier.outBlob;
+                    let code = codes.get(a).or(held.codes.get(a)).cloned();
+                    let code = code.ok_or_else(|| malformed(at, "a payout with no blob"))?;
+                    Ok((s, code))
+                })
+                .collect::<Result<_, ReadError>>()?;
+            let read = each(landed, |(s, code)| async move {
+                self.second(at, s, code, f, payout).await
+            });
+            for l in read.await? {
+                named.keys.extend(l.reads.keys);
+                named.kems.extend(l.reads.kems);
+                taxed.extend(l.taxed);
+                codes.extend(l.other);
+                // a step B lands under its step A's names, which its own page gives again
+                let made = second.get(&l.spend.key).or(held.second.get(&l.spend.key));
+                let same = made.is_none_or(|m| {
+                    (m.secondAuditorUA, m.payId) == (l.spend.secondAuditorUA, l.spend.payId)
+                });
+                if !same {
+                    return Err(malformed(at, "a payout to another second auditor"));
+                }
+                second.insert(l.spend.key, l.spend);
+            }
             Ok(Some(Landed {
                 recs,
                 codes,
                 taxed,
                 named,
+                second,
             }))
         });
         unit.await?.0.ok_or(SdkError::PoolReleaseUnsupported)
+    }
+
+    /// The words of the landed payout `s` with a second auditor, whose main blob's code is `code`: under the reference the blob's origin
+    /// gives, its two words, its record, a taxed one's own with the second blob (SAU-0038's read set). Its bytes are held to them.
+    async fn second(
+        &self,
+        at: &At,
+        s: &Spend,
+        code: Vec<u8>,
+        f: &Facts,
+        most: usize,
+    ) -> Result<SecondLanded, ReadError> {
+        let (pool, token) = (self.pool, self.token);
+        let bad = || malformed(at, "a payout with a second auditor not its words'");
+        let (chain_id, uid, to) = (pool.number(), self.chain_uid, token.into_array());
+        let r = SecondAt::reference_of(&code, chain_id, &uid, &to);
+        let entry_ref = r.ok().flatten().ok_or_else(bad)?;
+        let [ua, meta] = second_slots(&entry_ref);
+        let (ua, meta) = (
+            word(pool, at, token, &ua).await?,
+            word(pool, at, token, &meta).await?,
+        );
+        let blob_ = s.nullifier.outBlob;
+        let c = secondAuditorOfCall {
+            r#ref: entry_ref.into(),
+        };
+        let of = view_at(pool, at, token, c).await?;
+        if of.blob != blob_ || of.secondAuditorUA.0 != ua {
+            return Err(bad());
+        }
+        let mut spend = SecondSpend {
+            key: s.key,
+            secondAuditorUA: of.secondAuditorUA,
+            payId: of.payId,
+            entryRef: entry_ref.into(),
+            meta: meta.into(),
+            split: false,
+        };
+        let (mut taxed, mut other) = (None, None);
+        if s.spendEvent == SECOND_TAXED_STEP_B {
+            let c = secondAuditorTaxedEntryCall {
+                r#ref: entry_ref.into(),
+            };
+            let t = view_at(pool, at, token, c).await?;
+            if t.blob != blob_ {
+                return Err(bad());
+            }
+            spend.split = t.split;
+            let two = t.record.other;
+            if !two.is_zero() {
+                other = Some((two, blob(pool, at, two, most).await?));
+            }
+            taxed = Some((blob_, t.record));
+        }
+        let record = taxed.as_ref().map(|(_, r)| record(r));
+        let auditor = f.auditors.get(s.nullifier.auditorEpoch as usize).copied();
+        let words = SecondWordsOf {
+            chain: (chain_id, uid, to),
+            modes: (f.mode, f.system),
+            auditor,
+        };
+        let e = words.entry(&spend, &code, other.as_ref().map(|(_, c)| &c[..]), &record);
+        let stored = e.stored().map_err(|_| bad())?;
+        let reads = PageReads {
+            keys: stored.keys().collect(),
+            kems: stored.kems.into_iter().collect(),
+        };
+        Ok(SecondLanded {
+            spend,
+            reads,
+            taxed,
+            other,
+        })
     }
 
     /// The deposit records that moved behind the cursor (module doc), each page of them read again whole at the pin. `false`: what is
@@ -1484,13 +1666,69 @@ struct Landed {
     recs: Vec<Spend>,
     codes: BTreeMap<Address, Vec<u8>>,
     taxed: BTreeMap<Address, TaxedBlobView>,
-    /// whose keys the taxed payouts' blobs name
+    /// whose keys the taxed payouts' blobs name, and those of the payouts with a second auditor
     named: PageReads,
+    second: BTreeMap<B256, SecondSpend>,
+}
+
+/// What [`Reader::second`] read.
+struct SecondLanded {
+    spend: SecondSpend,
+    reads: PageReads,
+    taxed: Option<(Address, TaxedBlobView)>,
+    other: Option<(Address, Vec<u8>)>,
+}
+
+/// The words every entry with a second auditor of one token is read with.
+pub(crate) struct SecondWordsOf {
+    pub chain: (u64, W, [u8; 20]),
+    /// slot 0 and the proof system's id
+    pub modes: (W, W),
+    /// the state's auditor of the landing
+    pub auditor: Option<W>,
+}
+
+impl SecondWordsOf {
+    /// The landed payout `s` as `ua-rs` takes it; no reader here is C, so no word of its list is given.
+    pub(crate) fn entry<'a>(
+        &self,
+        s: &SecondSpend,
+        code: &'a [u8],
+        other: Option<&'a [u8]>,
+        record: &'a Option<TaxedBlob>,
+    ) -> SecondAt<'a> {
+        let tax = record.as_ref().map(|record| SecondTax {
+            record,
+            split: s.split,
+        });
+        SecondAt {
+            chain_id: self.chain.0,
+            chain_uid: self.chain.1,
+            token: self.chain.2,
+            slot0: self.modes.0,
+            slot2: self.modes.1,
+            entry_ref: s.entryRef.0,
+            second_auditor: s.secondAuditorUA.0,
+            second_auditor_meta: s.meta.0,
+            pay_id: s.payId.0,
+            list_word: None,
+            auditor_ua: self.auditor,
+            code,
+            other,
+            tax,
+        }
+    }
+}
+
+/// Whether `s` is the landing's own entry of a payout with a second auditor.
+fn seconds(s: &Spend) -> bool {
+    [SECOND_STEP_B, SECOND_MERGED, SECOND_TAXED_STEP_B].contains(&s.spendEvent)
 }
 
 /// Whether `s` is the entry of a hidden payout in the untaxed layout, whose blob its landing wrote.
 fn pays(s: &Spend) -> bool {
-    !s.nullifier.outBlob.is_zero() && ![STEP_A, LINK, TAXED_STEP_B].contains(&s.spendEvent)
+    let own = ![STEP_A, LINK, TAXED_STEP_B].contains(&s.spendEvent);
+    !s.nullifier.outBlob.is_zero() && own && !seconded(s)
 }
 
 /// The code of the longest op blob of a token's `(opening, auditor)`, a step 1's or a payout's (`_transferBlob`, `_payoutBlob`): the salt,

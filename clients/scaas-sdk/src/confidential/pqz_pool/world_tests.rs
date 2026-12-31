@@ -21,6 +21,9 @@ use super::pages::{el, sink_slot, El, SUNK};
 use super::scan::{PqzAnonNote, PqzAnonNoteId, PqzAnonNotes, PqzAnonScanRequest};
 use super::written;
 use crate::confidential::pqz::ns;
+use crate::confidential::pqz_received::abi::{
+    secondAuditorTaxedEntryCall, secondAuditorTaxedEntryReturn, TaxedBlobView, TaxedLanding,
+};
 use crate::confidential::words::{rec_slot, W};
 use crate::vault::store::{SecureStore, StoreError, StoreLock, StorePolicy, StoredItem};
 use crate::vault::{ImportWords, MemoryStore, Unlock};
@@ -30,6 +33,7 @@ use alloy::primitives::{Address, B256, U256};
 use alloy::sol_types::{SolCall, SolValue};
 use fake_chain::{block, fake, serve, uid, Fake, CHAIN_ID};
 use scaas_rpc::{Class, Policy};
+use scaas_ua::facade::pqz::SecondAt;
 use scaas_ua::facade::pqz_ffi::pool::hash as ph;
 use scaas_ua::facade::pqz_pack::{pack, PKP, VP};
 use scaas_ua::facade::pqz_pool::{
@@ -95,6 +99,10 @@ pub(super) struct Served {
     pub completions: Vec<u64>,
     pub deliveries: Vec<PqzPoolDeliveryRecord>,
     pub spends: Vec<PqzPoolSpendRecord>,
+    /// the step-A record of each of them, set where it was made with a second auditor
+    pub second_steps: Vec<PqzPoolStepASecondAuditorRecord>,
+    /// the landed payouts with one, by their reference, a taxed one's with its record
+    pub second: BTreeMap<W, (SecondAuditorRecord, Option<TaxedBlobView>)>,
     /// the reader's payment KEM versions
     pub kems: Vec<(u64, W)>,
     pub epoch: u64,
@@ -121,8 +129,8 @@ pub(super) struct Served {
     pub nonce: usize,
     /// the version of every UA's current PQZ key, at [`KEY_PTR`]; none: no UA has one
     pub keyed: Option<u64>,
-    /// the UA whose current key is at another pointer than [`KEY_PTR`]
-    pub keyed_apart: Option<(W, Address)>,
+    /// the UAs whose current key is at another pointer than [`KEY_PTR`]
+    pub keyed_apart: Vec<(W, Address)>,
     /// the version no UA has a key at
     pub unkeyed: Option<u64>,
     /// the auditor of every hidden deposit's entry; zero: none
@@ -311,10 +319,8 @@ fn root_of(a: &Value) -> PqzPoolDigest {
 impl Served {
     /// Where the PQZ key of `ua` is, at every version.
     fn key_ptr(&self, ua: &[u8]) -> Address {
-        match self.keyed_apart {
-            Some((of, ptr)) if of == ua => ptr,
-            _ => KEY_PTR,
-        }
+        let apart = self.keyed_apart.iter().find(|(of, _)| of == ua);
+        apart.map_or(KEY_PTR, |(_, ptr)| *ptr)
     }
     /// The current-key word of `ua`.
     fn key_word(&self, ua: &[u8]) -> [u8; 128] {
@@ -476,6 +482,35 @@ impl Served {
                     spends: self.spends[r.start..r.end - usize::from(self.short && !r.is_empty())]
                         .to_vec(),
                     spendCount: self.spends.len() as u64,
+                })
+            }
+            poolSecondAuditorSpendsCall::SELECTOR => {
+                let c = poolSecondAuditorSpendsCall::abi_decode(d).unwrap();
+                let r = run("second steps", c.from, c.count, self.second_steps.len());
+                poolSecondAuditorSpendsCall::abi_encode_returns(&poolSecondAuditorSpendsReturn {
+                    records: self.second_steps[r].to_vec(),
+                    spendCount: self.spends.len() as u64,
+                })
+            }
+            secondAuditorOfCall::SELECTOR => {
+                note("second auditor".into());
+                let (r, _) = self.second.get(&d[4..36])?;
+                secondAuditorOfCall::abi_encode_returns(r)
+            }
+            secondAuditorTaxedEntryCall::SELECTOR => {
+                note("second auditor's taxed entry".into());
+                let (r, t) = self.second.get(&d[4..36])?;
+                secondAuditorTaxedEntryCall::abi_encode_returns(&secondAuditorTaxedEntryReturn {
+                    blob: r.blob,
+                    split: r.split,
+                    record: t.clone()?,
+                    landing: TaxedLanding {
+                        termsVersion: 1,
+                        minAmtVersion: 1,
+                        feeFloorsVersion: 1,
+                        fee: 0,
+                        verifierFee: 0,
+                    },
                 })
             }
             auditorUAOfCall::SELECTOR => self.sunk_for.to_vec(),
@@ -727,6 +762,8 @@ pub(super) struct World {
     pub mem: Arc<MemoryStore>,
     /// the spend log: a key and its event, and the step As consumed
     pub spends: Vec<([u8; 32], u8)>,
+    /// the spends made with a second auditor: whom each names, and its `payId`
+    pub second: BTreeMap<W, (W, W)>,
     pub excluded: BTreeSet<u64>,
     /// the completion log
     pub done: Vec<u64>,
@@ -1076,6 +1113,7 @@ impl World {
             store,
             mem,
             spends: vec![],
+            second: BTreeMap::new(),
             excluded: BTreeSet::new(),
             done: vec![],
             depositors: (OWNER_UA, OTHER),
@@ -1115,6 +1153,14 @@ impl World {
         s.keyed = Some(v);
     }
 
+    /// The registry has `pk` as the own key of `ua`, at the pointer of the bytes `at`.
+    pub(super) fn keyed_own(&self, ua: W, at: u8, pk: &[u8]) {
+        let at = Address::repeat_byte(at);
+        self.node.s.lock().unwrap().keyed_apart.push((ua, at));
+        let code = hex::encode_prefixed([&[0u8][..], pk].concat());
+        self.node.c.lock().unwrap().code.insert(low(at), code);
+    }
+
     /// The step A of the last spend is paid out.
     pub(super) fn step_b(&mut self) {
         self.step_b_of(self.sim.spends.last().unwrap().key);
@@ -1125,6 +1171,56 @@ impl World {
         self.pays(&key, &El::ZERO, [0; 16], &u, &[&v]);
         self.spends.push((key, 5));
     }
+    /// The step A of the last spend, made with the second auditor `c`, is to be paid out by a step B with it.
+    pub(super) fn named(&mut self, c: W) -> W {
+        let key = self.sim.spends.last().unwrap().key;
+        self.second.insert(key, (c, [0x1d; 32]));
+        key
+    }
+    /// The step A under `key`, whose nullifier is `nf`, is paid out with its second auditor: zeros for its ciphertexts.
+    pub(super) fn second_step_b(&mut self, key: W, nf: &El) {
+        self.logged();
+        let (u, v) = (vec![0; PKP], vec![0; VP]);
+        self.pays(&key, nf, [0; 16], &u, &[&v, &v]);
+        self.lands_second(&key);
+        self.spends.push((key, 8));
+    }
+    /// The payout under `key` is one with the second auditor it names: its blob's count marked, its words and record written.
+    fn lands_second(&self, key: &W) {
+        let ((ua, pay_id), blob) = (self.second[key], payout_ptr(key));
+        let mut c = self.node.c.lock().unwrap();
+        let mut code = hex::decode(&c.code[&low(blob)]).unwrap();
+        let copies = *code.last().unwrap();
+        *code.last_mut().unwrap() |= 0x80;
+        let (uid, token) = (token().chain_uid, TOKEN.into_array());
+        let r = SecondAt::reference_of(&code, CHAIN_ID, &uid, &token);
+        let r = r.unwrap().unwrap();
+        c.code.insert(low(blob), hex::encode_prefixed(&code));
+        // from the low bit: the index, the state's copy, the pool's bit, one leg, the form, the block
+        let audited = u128::from(copies == 3);
+        let lo = 5 | audited << 64 | 1 << 65 | 1 << 66 | 4 << 74 | 77 << 82;
+        let mut meta = [0; 32];
+        meta[16..].copy_from_slice(&u128::to_be_bytes(lo));
+        for (slot, w) in super::pages::second_slots(&r).into_iter().zip([ua, meta]) {
+            let at = (low(TOKEN), hex::encode_prefixed(slot));
+            c.storage.insert(at, hex::encode_prefixed(w));
+        }
+        drop(c);
+        let of = SecondAuditorRecord {
+            secondAuditorUA: ua.into(),
+            index: 5,
+            stateCopy: copies == 3,
+            pool: true,
+            legs: 1,
+            form: 4,
+            landedBlock: 77,
+            payId: pay_id.into(),
+            keyVersion: 1,
+            blob,
+            ..Default::default()
+        };
+        self.node.s.lock().unwrap().second.insert(r, (of, None));
+    }
     /// The payout under `key`, of the nullifier `nf`, is this blob, for [`OTHER`], its copies `vs` at version 1.
     fn pays(&self, key: &W, nf: &El, salt: [u8; 16], u: &[u8], vs: &[&[u8]]) {
         let b = written::payout_blob(nf, salt, u, vs, OTHER, &vec![1; vs.len()]);
@@ -1134,6 +1230,10 @@ impl World {
     /// The wallet's own `n` pays [`OTHER`] `w` by a merged hidden withdraw: the blob as `scaas-ua` encrypts it, to the key that
     /// [`World::keyed`] gave every UA, the auditor's copy with it where the token has one, to a key of its own.
     pub(super) fn merged(&mut self, n: &N, w: u64, by: &PqzPoolSpend) -> N {
+        self.merged_to(n, w, by, None)
+    }
+    /// [`World::merged`], with the second auditor `c` where one is named.
+    pub(super) fn merged_to(&mut self, n: &N, w: u64, by: &PqzPoolSpend, c: Option<W>) -> N {
         self.one_step();
         let (salt, nf) = (self.sim.salt(), self.sim.nf(by, n));
         let next = self
@@ -1147,14 +1247,18 @@ impl World {
         if let Some(ua) = auditor {
             let of = to.as_object_mut().unwrap();
             of.insert("auditor".into(), hex::encode_prefixed(ua).into());
-            of.insert("auditorKeyVersion".into(), one.into());
+            of.insert("auditorKeyVersion".into(), one.clone().into());
             let own = wallet(OWNER).pqz_key_version(0, 0, 1).unwrap().pk();
             of.insert("auditorKey".into(), hex::encode_prefixed(&own).into());
-            // the registry has that key as the auditor's own
-            let at = Address::repeat_byte(0x4c);
-            self.node.s.lock().unwrap().keyed_apart = Some((ua, at));
-            let code = hex::encode_prefixed([&[0u8][..], &own].concat());
-            self.node.c.lock().unwrap().code.insert(low(at), code);
+            self.keyed_own(ua, 0x4c, &own);
+        }
+        if let Some(c) = c {
+            let of = to.as_object_mut().unwrap();
+            of.insert("secondAuditor".into(), hex::encode_prefixed(c).into());
+            of.insert("secondAuditorKeyVersion".into(), one.into());
+            let own = wallet(PAYEE).pqz_key_version(0, 0, 1).unwrap().pk();
+            of.insert("secondAuditorKey".into(), hex::encode_prefixed(&own).into());
+            self.keyed_own(c, 0x4d, &own);
         }
         let keys = PqzPoolPayoutKeys::read(&to).unwrap();
         let p = by.vectors_payout(&token(), PqzPoolPayoutOp::Withdraw, &nf, &keys, w);
@@ -1163,6 +1267,10 @@ impl World {
         let vs: Vec<&[u8]> = vs.iter().map(|v| &v[..]).collect();
         let (key, nf) = (key_of(&nf), el(&digest(&nf)));
         self.pays(&key, &nf, salt, &pack(&e.u[..]).unwrap(), &vs);
+        if let Some(c) = c {
+            self.named(c);
+            self.lands_second(&key);
+        }
         next
     }
     /// The token's hidden withdraw is one transaction: `poolWithdrawForm()` 1, which PQP-0003 allows with no association mode alone.
@@ -1249,10 +1357,15 @@ impl World {
         c.storage
             .insert(ua, hex::encode_prefixed(by.unwrap_or_default()));
     }
-    fn logged(&mut self) {
+    pub(super) fn logged(&mut self) {
         for s in &self.sim.spends {
             if !self.spends.iter().any(|(k, _)| *k == s.key) {
-                self.spends.push((s.key, s.kind));
+                let event = match (self.second.contains_key(&s.key), s.kind) {
+                    (true, 3) => 7,
+                    (true, _) => 9,
+                    (false, k) => k,
+                };
+                self.spends.push((s.key, event));
             }
         }
     }
@@ -1327,6 +1440,15 @@ impl World {
             ..state[key].clone()
         };
         s.spends = self.spends.iter().map(entry).collect();
+        let own = |r: &mut PqzPoolSpendRecord| match self.second.get(&r.key.0) {
+            Some((ua, pay_id)) if r.nullifier.kind == 4 => PqzPoolStepASecondAuditorRecord {
+                stepA: std::mem::take(&mut r.stepA),
+                secondAuditorUA: ua.into(),
+                payId: pay_id.into(),
+            },
+            _ => Default::default(),
+        };
+        s.second_steps = s.spends.iter_mut().map(own).collect();
     }
 
     /// The record under `key` after its entry `event`, `was` what stood there.
@@ -1358,7 +1480,7 @@ impl World {
             epoch: l.auditorEpoch,
             fee_recipient: [0xfe; 32],
         });
-        match w.kind {
+        let mut r = match w.kind {
             1 if w.hidden => written::merged(first, payout_ptr(key), self.epoch),
             1 => written::withdraw(first, w.w, OTHER, link.as_ref()),
             2 => written::ragequit(*key, w.salt, w.w),
@@ -1372,7 +1494,11 @@ impl World {
                 };
                 written::step_a(first, &owed, link.as_ref())
             }
+        };
+        if self.second.contains_key(key) {
+            written::seconded(&mut r);
         }
+        r
     }
 
     /// The scripted pool as it stands is the chain's at a later final block.

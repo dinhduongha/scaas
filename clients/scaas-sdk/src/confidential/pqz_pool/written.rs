@@ -103,6 +103,17 @@ pub(super) fn link(s: &mut Spend, of: &Link) {
     (l.proofHash, l.pqzVerifierEpoch) = (of.proofHash, of.pqzVerifierEpoch);
 }
 
+/// The first spend `s` made with a second auditor (SAU-0033): its kind and event alone differ, a step A's or a merged payout's. The
+/// built page has no words of such a step A; they stand in a page of their own.
+pub(super) fn seconded(s: &mut Spend) {
+    let (kind, event) = match s.nullifier.kind {
+        3 => (4, 7),
+        1 if !s.nullifier.outBlob.is_zero() => (5, 9),
+        k => panic!("no second auditor on kind {k}"),
+    };
+    (s.nullifier.kind, s.spendEvent) = (kind, event);
+}
+
 /// `mtxPoolRagequit` paid out in public.
 pub(super) fn ragequit(key: W, salt: [u8; 16], amount: u64) -> Spend {
     let f = First {

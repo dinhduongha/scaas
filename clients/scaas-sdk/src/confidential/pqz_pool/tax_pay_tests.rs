@@ -79,7 +79,7 @@ impl Paying {
         let pk = wallet(OWNER).pqz_key_version(0, 0, 1).unwrap().pk();
         let held = hex(&[&[0u8][..], &pk].concat());
         w.node.c.lock().unwrap().code.insert(low(ptr), held);
-        w.node.s.lock().unwrap().keyed_apart = Some((TAX, ptr));
+        w.node.s.lock().unwrap().keyed_apart = vec![(TAX, ptr)];
         w.sim.paid(V, false, (1, 5));
         w.land();
         // the entry's calldata and its state are above the fake's 30 M (CLI-SDK-0009): the block of `zether_tax_tests`
@@ -449,7 +449,7 @@ async fn pool_tax_read_trace_payer_equals_nonpayer() {
 async fn pool_scan_stops_at_an_unknown_spend_event() {
     let (mut p, nf) = Paying::stepped(FITS).await;
     p.w.scan().await;
-    p.w.spends.push((nullifier_key(&unhex(&nf).unwrap()), 7));
+    p.w.spends.push((nullifier_key(&unhex(&nf).unwrap()), 11));
     p.w.land();
     assert_eq!(code(p.w.try_scan().await), "PoolReleaseUnsupported");
 }

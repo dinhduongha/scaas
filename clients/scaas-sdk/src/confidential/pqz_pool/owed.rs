@@ -12,7 +12,7 @@ use super::kept::Kept;
 use super::keys::{Current, Got, KeySpace, Keys};
 use super::lines::Words;
 use super::ops::{Class, End, Ends, Tx};
-use super::pages::{el, token_json, El, Reader, Spend};
+use super::pages::{el, step_a, token_json, El, Reader, Spend, KIND_SECOND_STEP_A};
 use super::price::{fresh_slots, Later};
 use super::public::{finish, line, At, Built, Place};
 use super::relay::{child_bound, continues, next, said, Ask, Continues, Exit, Next, Offer, Priced};
@@ -120,6 +120,11 @@ fn digest(e: El) -> Value {
     hex(e.as_slice()).into()
 }
 
+/// Whether the link of `s` is still owed.
+fn unlinked(s: &Spend) -> bool {
+    el(&s.link.linkCommit) != El::ZERO && !s.link.linked
+}
+
 impl Parent {
     /// By its public record `s` in a committed scan; whose deposit it was is the wallet's own notes' to say.
     fn of(s: &Spend, nf: &str, auditors: &[W]) -> Parent {
@@ -134,7 +139,7 @@ impl Parent {
         Parent {
             nullifier: nf.into(),
             salt: hex(s.nullifier.salt.as_slice()).into(),
-            pays: (s.nullifier.kind == 3 && !a.consumed).then(|| {
+            pays: (step_a(s) && !a.consumed).then(|| {
                 let memo = hex(a.wMemo.as_slice()).into();
                 (digest(el(&a.cw)), memo, a.recipient.0, a.feeB)
             }),
@@ -417,6 +422,10 @@ pub(super) async fn owed(
     // this wallet's own row of a first spend that no committed scan has
     let mut out = None;
     let mut parent = match w.spend(&nf)? {
+        // a step B with the second auditor its step A named: owed, and this release does not build it
+        Some(s) if s.nullifier.kind == KIND_SECOND_STEP_A && !s.stepA.consumed && !unlinked(s) => {
+            return Err(SdkError::PoolReleaseUnsupported)
+        }
         Some(s) => Parent::of(s, &nf, auditors),
         None => {
             let t = tries.as_ref().ok_or(SdkError::Argument)?;

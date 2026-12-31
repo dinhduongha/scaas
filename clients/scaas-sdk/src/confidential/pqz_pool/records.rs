@@ -12,7 +12,7 @@
 //! PQZ ≠ Zether. UNAUDITED.
 use super::door::Handle;
 use super::keys::PartOf;
-use super::pages::{DEPOSIT, DIGEST, NUMBER, SPEND};
+use super::pages::{DEPOSIT, DIGEST, NUMBER, SECOND, SPEND};
 use crate::confidential::pool_shelf::{
     digits, field, get, json_bytes, put, Family, ItemName, ListOf, Scope, Shelf,
 };
@@ -145,10 +145,12 @@ pub(crate) enum List {
     Taxed,
     /// each payment KEM key a taxed payout's envelope was sealed to: whose, its version, its bytes
     Kems,
+    /// each spend with a second auditor: its key, whom it names, its landing's words
+    Second,
 }
 
 impl List {
-    pub(crate) const ALL: [List; 9] = [
+    pub(crate) const ALL: [List; 10] = [
         List::Leaves,
         List::Spends,
         List::Deposits,
@@ -158,6 +160,7 @@ impl List {
         List::Evidence,
         List::Taxed,
         List::Kems,
+        List::Second,
     ];
 
     pub(crate) fn of(self) -> ListOf {
@@ -172,6 +175,7 @@ impl List {
             List::Evidence => ("t", 1),
             List::Taxed => ("x", 16),
             List::Kems => ("n", 53),
+            List::Second => ("o", SECOND / 32),
         }
     }
 

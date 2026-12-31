@@ -196,3 +196,110 @@ TASKS["P13"] = [
         "kind 3",
     ),
 ]
+
+# The pool's payouts with C (P13p): their readers, the recovery's lines and the SDK's scan.
+_POOL13 = f"{_UA13}/src/facade/pqz_pool"
+_PAGES13 = "clients/scaas-sdk/src/confidential/pqz_pool/pages.rs"
+
+
+def _sdk13(name):
+    """One test of the SDK's pool scan with C."""
+    test = f"confidential::pqz_pool::second::{name}"
+    return f"cd clients/scaas-sdk && {CAPPED}cargo test --locked -j 2 --features pqz,pqz-set-n2304-kmax4096,vectors --lib -- --exact {test}"
+
+
+_restored = _ua13("pqz_pool_second", "a_restored_wallet_follows_its_spends_with_c")
+_taxed = _ua13("pqz_pool_second", "taxed_payouts_with_c_prove_and_are_read_back")
+_refused = _ua13("pqz_pool_second", "a_payout_with_c_is_refused_before_anything_is_built")
+_spender = _ua13("pqz_pool_second", "c_reads_a_payout_of_a_token_whose_verifier_signs_only_by_the_proof")
+_steps = _sdk13("a_step_a_with_c_is_followed_to_its_step_b")
+_merged = _sdk13("a_merged_payout_with_c_is_read_from_its_blob")
+_reads = _sdk13("payer_and_non_payer_make_the_same_reads_of_a_payout_with_c")
+_lies = _sdk13("words_of_another_payout_are_refused")
+
+TASKS["P13p"] = [
+    (
+        "a-merged-payout-with-words-of-the-other-kind",
+        [(f"{_POOL13}/recover.rs", ".is_none_or(|p| p.keys.second().is_some() == second);", ".is_none_or(|_| true);")],
+        _restored,
+        "words without C",
+    ),
+    (
+        "a-kind-of-a-later-release",
+        [(f"{_POOL13}/recover.rs", "(1..=5).contains(&self.kind)", "(1..=6).contains(&self.kind)")],
+        _restored,
+        "a kind of a later release",
+    ),
+    (
+        "cs-copy-not-encrypted-again",
+        [(f"{_POOL13}/tax_read.rs", "            same &= at(p, pks.len() - 1)? == (amount, true);\n", "            at(p, pks.len() - 1)?;\n")],
+        _taxed,
+        "C's copy",
+    ),
+    (
+        "c-a-party-of-the-payout",
+        [
+            (
+                f"{_POOL13}/prove.rs",
+                "    if *ua == [0; 32] || parties.contains(&Some(*ua)) {",
+                "    if *ua == [0; 32] || parties.is_empty() {",
+            )
+        ],
+        _refused,
+        "the payee",
+    ),
+    (
+        "the-pools-excepted-class-without-its-proof",
+        [
+            (
+                f"{_POOL13}/second_proven.rs",
+                "            Err(Error::Argument) => Ok(false),\n",
+                "            Err(Error::Argument) => Ok(!s.proof.is_empty()),\n",
+            )
+        ],
+        _spender,
+        "another proof",
+    ),
+    (
+        "the-step-a-record-left-to-the-built-page",
+        [(_PAGES13, "                        s.stepA = w.stepA;\n", "")],
+        _steps,
+        "assertion `left == right` failed",
+    ),
+    (
+        "a-landing-not-followed",
+        [(_PAGES13, "const EVENTS: u8 = SECOND_TAXED_STEP_B;", "const EVENTS: u8 = SECOND_STEP_B - 1;")],
+        _steps,
+        "PoolReleaseUnsupported",
+    ),
+    (
+        "cs-key-left-out-of-the-read-set",
+        [(_PAGES13, "            keys: stored.keys().collect(),", "            keys: stored.legs.iter().copied().collect(),")],
+        _merged,
+        "Some([125",
+    ),
+    (
+        "the-second-page-asked-for-no-spend-with-c",
+        [
+            (
+                _PAGES13,
+                "if l.iter().any(|s| s.nullifier.kind == KIND_SECOND_STEP_A) {",
+                "if !l.is_empty() {",
+            )
+        ],
+        _reads,
+        "assertion failed",
+    ),
+    (
+        "a-reference-of-another-blob",
+        [(_PAGES13, "if of.blob != blob_ || of.secondAuditorUA.0 != ua {", "if of.secondAuditorUA.0 != ua {")],
+        _lies,
+        "another blob",
+    ),
+    (
+        "a-payout-to-another-c-than-its-step-as",
+        [(_PAGES13, "                if !same {", "                if !same && made.is_none() {")],
+        _lies,
+        "another C",
+    ),
+]

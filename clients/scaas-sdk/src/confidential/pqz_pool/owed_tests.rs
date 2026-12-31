@@ -248,7 +248,7 @@ async fn a_step_b_goes_to_the_auditor_of_its_step_a() {
     let pk = wallet(OWNER).pqz_key_version(0, 0, 1).unwrap().pk();
     let code = hex(&[&[0u8][..], &pk].concat());
     w.node.c.lock().unwrap().code.insert(low(ptr), code);
-    w.node.s.lock().unwrap().keyed_apart = Some((now, ptr));
+    w.node.s.lock().unwrap().keyed_apart = vec![(now, ptr)];
     let a = w.sim.paid(1_000, false, (1, 5));
     w.land();
     w.scan().await;

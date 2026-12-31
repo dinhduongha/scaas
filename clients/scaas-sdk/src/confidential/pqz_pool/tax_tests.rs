@@ -251,9 +251,11 @@ fn pool_tax_auditor_replaced_before_landing() {
 #[test]
 fn pool_scan_unknown_spend_event_refused() {
     use SpendEvent::*;
-    let all: Vec<_> = (1..=6).map(|e| spend_event(e).unwrap()).collect();
-    assert_eq!(all, [Withdraw, Ragequit, StepA, Link, StepB, TaxedStepB]);
-    for e in [0, 7, 255] {
+    let all: Vec<_> = (1..=10).map(|e| spend_event(e).unwrap()).collect();
+    let built = [Withdraw, Ragequit, StepA, Link, StepB, TaxedStepB];
+    let second = [SecondStepA, SecondStepB, SecondMerged, SecondTaxedStepB];
+    assert_eq!(all, [&built[..], &second].concat());
+    for e in [0, 11, 255] {
         assert_eq!(spend_event(e).unwrap_err().code(), "PoolSpendEventUnknown");
     }
 }

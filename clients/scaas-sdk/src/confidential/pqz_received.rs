@@ -39,6 +39,7 @@ pub(super) mod abi {
         struct ShieldPayer { bytes32 payer; uint64 amount; }
         function taxedBlob(address blob) external view returns (TaxedBlobView memory);
         function taxedEntry(bytes32 entryRef) external view returns (address blob, TaxedBlobView memory record, TaxedLanding memory landing);
+        function secondAuditorTaxedEntry(bytes32 ref) external view returns (address blob, bool split, TaxedBlobView memory record, TaxedLanding memory landing);
         function pqzShieldPayers(bytes32 ua, uint64 keyVersion, uint64 index, uint256 from, uint256 max) external view returns (ShieldPayer[] memory);
     }
 }

@@ -917,6 +917,7 @@ async fn review(sdk: &Arc<Sdk>, r: PqzAnonTaxPay) -> Result<Arc<PqzAnonTaxReview
                     quote,
                     paid: &paid,
                     deposits: Some(&counted),
+                    second_auditor: None,
                 };
                 let cache = &mut KeyCache::default();
                 let fee_b = fees.fee_b.unwrap_or(0);
@@ -1191,6 +1192,10 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         return Ok(PqzAnonTaxNext::Owed(o));
     };
     let a = &s.stepA;
+    if super::pages::seconded(s) {
+        // its step B names the second auditor of its step A, which this release does not build
+        return Err(SdkError::PoolReleaseUnsupported);
+    }
     if s.nullifier.kind != 3 || a.recipient.0 != payee {
         return Err(SdkError::Argument);
     }
@@ -1218,6 +1223,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         },
         fee_b: a.feeB,
         auditor_epoch: a.auditorEpoch.into(),
+        second_auditor: None,
     };
     let fees_a = s.nullifier.fee.checked_add(s.link.feeL);
     let fees_a = fees_a.ok_or_else(super::pages::node_fault)?;
@@ -1380,6 +1386,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
                     quote,
                     paid: &paid,
                     deposits: counted.as_ref(),
+                    second_auditor: None,
                 };
                 let cache = &mut KeyCache::default();
                 k.prepare_tax_step_b(

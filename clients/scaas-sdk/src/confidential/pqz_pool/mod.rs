@@ -43,6 +43,9 @@ pub(crate) mod resend;
 #[cfg(all(test, feature = "vectors"))]
 mod rows_tests;
 pub(crate) mod scan;
+#[cfg(all(test, feature = "vectors"))]
+#[path = "second_tests.rs"]
+mod second;
 pub(crate) mod spend;
 pub(crate) mod tax;
 pub(crate) mod tax_pay;
