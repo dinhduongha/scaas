@@ -1496,6 +1496,17 @@ async fn no_attempt_while_a_relayer_holds_the_job() {
     let st = s.state(&op).await;
     assert!(st.dead && matches!(st.state, OpState::InFlight { .. }));
     assert_eq!(st.attempts[0].job.as_deref(), Some("dead"));
+    // read by a poll that began before the user sent it by an own account: that word alone is written, over what it was sent as
+    let poll = state::row(s.sdk(), &op).await.unwrap();
+    let mut now = poll.clone();
+    (now.path, now.raw) = ("self".into(), Some("0x01".into()));
+    let dead = |r: &mut state::Row, v| r.pool.as_mut().unwrap().attempt.as_mut().unwrap().dead = v;
+    dead(&mut now, false);
+    state::force(s.sdk(), &now).await.unwrap();
+    assert!(!state::put(s.sdk(), &poll).await.unwrap());
+    dead(&mut now, true);
+    assert_eq!(state::row(s.sdk(), &op).await.unwrap(), now);
+    state::force(s.sdk(), &poll).await.unwrap();
     s.job(&p, "queued", None);
     s.nothing(s.next(&op).await, "Argument", &before, "dead once")
         .await;

@@ -9,7 +9,7 @@ is a frame: parts that depend on SDK sections not yet settled are marked there. 
 rules are claimed only on the platforms the plan gates (Linux, then macOS). UNAUDITED.
 
 These rules live in their own doc, not in [scaas-sdk.md](scaas-sdk.md) or [app.md](app.md): the SDK doc holds the rules every app
-inherits, `app.md` the browser console and dApp; what a terminal adds (the screen, scrollback, escape sequences, SSH) belongs to this
+inherits, `app.md` the browser console of a node; what a terminal adds (the screen, scrollback, escape sequences, SSH) belongs to this
 one program. Rules marked owner below carry the owner's words only; every means and every proposal is in a rule of its own.
 
 **Contents**
@@ -77,7 +77,7 @@ as failed or dead while it may still land. Resend (the same signed bytes, shown 
 quote) and cancel (a new operation on the lane, reviewed like any other) are the user's actions only. Nothing is sent, resent, rolled
 over or cancelled by a timer, an event or a decrypted value; the only automatic action is locking.
 
-<a id="CLI-TUI-0009"></a>**CLI-TUI-0009** — **After confirm there are two outcomes only: nothing signed, or an activity row; a second
+<a id="CLI-TUI-0009"></a>**CLI-TUI-0009** — **After confirm a payment has two outcomes only, nothing signed or an activity row, and a UA registration the further ones of the Changes below; a second
 operation on a busy lane or `payNo` is blocked** (controller call; SPECIFIED). An error before the SDK wrote the operation's row
 returns to the review with the words "nothing was signed". Once a row exists the result is that row in the activity list, in flight
 whatever the send did; no error dialog is drawn for it. The form shows the in-flight operations of its lane and refuses a second one

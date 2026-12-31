@@ -2,7 +2,7 @@
 
 How a subject's keys are created, stored and used on the client: wallet standards, passkeys, the seed vault, role
 keys, the backup-key switch, family encoders and connectors, Zether keys, and the rules for what a signer may sign.
-`clientkeys` is the JavaScript library shared by the SCaaS app ([clients/app](app.md)) and by any ERP portal; it signs
+`clientkeys` is the JavaScript library for a browser client and for any ERP portal, and the JavaScript reference for the byte formats; it signs
 on the user's device and never sends secrets anywhere. Status: passkeys, the seed vault (v2), Zether keys, the UA tree with its UA
 signers, the UA KEM key, seal and containers **BUILT** (clientkeys 1.0.0, EVM-only family encoders; §9); everything else here **SPECIFIED** unless marked.
 The one signer of every client other than a browser is `ua-rs` ([CLI-UAL-0001](ua-libraries.md#CLI-UAL-0001)), which reproduces clientkeys' rows.
@@ -307,7 +307,7 @@ the **underlying's** domain with `wrappedToken` = the wrapper, `minMinted` = the
 `minFill = amount` and `fee` = what the submitting relayer earns from the minted units; it is submitted as an `mtxWrapOrder`
 job ([job-api.md#metatx-entries](../node/job-api.md#metatx-entries)). `checkWrapOrder` / `checkUAWrapOrder` check it; `checkTradeOrder` no longer takes a wrap (it refuses every order with `dex == receiveToken`, whatever the `dexes` list says, and has lost its `wrappers` option), and `checkCancel` refuses a `CancelOrder` / `CancelUAOrder` of such an order, which can no longer verify: a wrap order is cancelled as `CancelWrapOrder` / `CancelUAWrapOrder`, sent through `mtxCancelOrder` / `uaCancelOrder`. A wrap of an **outside** underlying (e.g. a
 stablecoin) still needs the holder's allowance on that outside token, to the wrapper only, for the exact amount
-([CLI-APP-0023](app.md#CLI-APP-0023)); trading an outside token needs the allowance to a listed DEX's `DexPuller`, never to the DEX ([CLI-SGN-0037](#CLI-SGN-0037)). A contract account
+([CLI-SGN-0036](#CLI-SGN-0036)); trading an outside token needs the allowance to a listed DEX's `DexPuller`, never to the DEX ([CLI-SGN-0037](#CLI-SGN-0037)). A contract account
 that must approve a SCaaS token for another contract does so through its own call path (`mtxExecuteAsOwner` →
 `execute(token, approve)`, or a Safe transaction), never by a signature the token checks. Why: an EOA allowance is a
 standing permission any later bug or phishing page can spend; the order-based wrap gives the wrapper exactly one
@@ -460,7 +460,7 @@ GRAM users use a seed or an extension). Why: verifier maturity.
 
 <a id="CLI-SGN-0024"></a>**CLI-SGN-0024** — **The passkey challenge is base64url (no padding) of the family's op digest.** The
 open challenges (Sui `scaas.open.v1`, Solana `scaas.open.v1`, the Soroban constructor, the Aptos first-key rule) are built
-by `fam/*`; passkeys stay origin-bound ([CLI-APP-0014](app.md#CLI-APP-0014)).
+by `fam/*`; passkeys stay origin-bound ([CLI-APP-0014](scaas-sdk.md#CLI-APP-0014)).
 
 | Family | On-chain P-256 | Account | pk | Origin binding | Status |
 |---|---|---|---|---|---|
@@ -530,7 +530,7 @@ flow with "this device cannot create a passphrase vault", and nothing weaker is 
 still open and are re-wrapped (a weak PIN ⇒ choose a new passphrase); the `2^15` → `2^17` re-wrap runs **after the
 payment is submitted**, never inside the unlock that precedes it, guarded by a marker `rewrap-attempt:<id> = N` written
 before the attempt — a marker present on the next load skips the re-wrap (no crash loop); the app's key worker uses the
-same marker ([CLI-APP-0024](app.md#CLI-APP-0024)). On open, a pin envelope outside `N ∈ {2^15, 2^16, 2^17}, r = 8, p = 1` is
+same marker ([CLI-APP-0024](scaas-sdk.md#CLI-APP-0024)). On open, a pin envelope outside `N ∈ {2^15, 2^16, 2^17}, r = 8, p = 1` is
 refused (`dekFrom` bounds check). `SCRYPT = { N: 2^17, r: 8, p: 1, dkLen: 32 }`. Why: one number in code and docs, and no
 device locked out by its own upgrade. Cost: very low-memory phones use a paper backup or an extension wallet. BUILT
 (parameters, re-wrap, and the open-time bounds check with its test, 2026-11-05, PR #16 `b3650dbf`; `ua-rs` refuses the same parameters, `VaultParams`); the failure and marker tests SPECIFIED.
@@ -603,7 +603,7 @@ Threat model of the vault:
 
 | Threat | v2 | v3 | Control that actually helps |
 |---|---|---|---|
-| Same-origin script: XSS, **or a browser extension with host access** (content scripts reach IndexedDB and `crypto.subtle`) | reads the blob, phishes the passphrase or waits for unlock | same: the device key is a decrypt oracle | CSP, no third-party scripts, key worker ([CLI-APP-0015](app.md#CLI-APP-0015), [CLI-APP-0024](app.md#CLI-APP-0024)) |
+| Same-origin script: XSS, **or a browser extension with host access** (content scripts reach IndexedDB and `crypto.subtle`) | reads the blob, phishes the passphrase or waits for unlock | same: the device key is a decrypt oracle | CSP, no third-party scripts, key worker ([CLI-APP-0015](app.md#CLI-APP-0015), [CLI-APP-0024](scaas-sdk.md#CLI-APP-0024)) |
 | **Portal origin as trusted base**: every theme or module script on the portal origin | as XSS | as XSS | deployment note: serve payments from a dedicated payment subdomain with only the payment bundle |
 | Blob leaked alone (storage dump, log, support export, one-store file sync) | offline scrypt attack | **useless** without the profile's IndexedDB | [CLI-SGN-0017](#CLI-SGN-0017) |
 | Browser profile copy (both stores) | offline scrypt attack | same on Chromium/Firefox (key bytes in the copy); Safari: Keychain-wrapped | passphrase strength, scrypt `2^17`, OS disk encryption |
@@ -640,7 +640,7 @@ an independent guardian.** **Distinct** = the normalised public keys differ: P-2
 added twice and a Sui key under two `rp_id_hash` values. **Active** = final on chain (pending keys do not count).
 **Independent guardian** = neither the account itself nor the native address of any key in the set (EVM key address; Sui
 `blake2b(flag ‖ pk)`; Aptos auth keys; Solana pk; …). An **`msig` UA** is backed up iff `Σweights − max(weight) ≥
-threshold` ([CLI-APP-0025](app.md#CLI-APP-0025)). A seed key counts as "written down"; only phrases that passed the 3-word
+threshold`. A seed key counts as "written down"; only phrases that passed the 3-word
 check (`SeedBackup`) or were typed in by their holder reach a key. Why: duplicates and self-guardians are exactly the
 false "backed up" state the switch exists to prevent. Cost: two passkeys in one password manager still count as two
 ([CLI-SGN-0016](#CLI-SGN-0016) warns).

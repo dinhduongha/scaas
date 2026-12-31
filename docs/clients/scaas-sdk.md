@@ -171,7 +171,7 @@ without it) and by the AEAD (a wrong output is `VaultOpen`); an answer without a
 (an output the app never wrote: a forgotten write, a copy call's refused write whose status was dropped; review T26 C-1,
 `an_output_never_written_is_refused`), is `AuthenticatorRefused`, nothing is sealed under it, and the passphrase remains. Signing keys' assertions are checked in full by `ua-rs` ([CLI-UAL-0016](ua-libraries.md#CLI-UAL-0016)); the app's `Authenticator`
 and `SecureStore` are never trusted for policy. The passkey RP ID is the deployment's, never a SCaaS constant
-([CLI-APP-0014](app.md#CLI-APP-0014)): `SdkConfig.rp_id`, which `create_passkey_key(seed, name)` and every passkey signing read, never a
+([CLI-APP-0014](#CLI-APP-0014)): `SdkConfig.rp_id`, which `create_passkey_key(seed, name)` and every passkey signing read, never a
 parameter (owner 2026-11-19, T4; none configured: `AuthenticatorRefused`). Every change of a sealed record after unlock (the manifest, a backup generation) is re-sealed by
 `ua-rs` under the vault's same data key, both envelopes kept, so a passkey session persists its changes; a new vault (an imported
 key) takes the vault passphrase and, with a passkey set, its PRF output. A biometric is a platform gate; nothing is derived from it. A
@@ -376,6 +376,48 @@ never the SDK's clock (`a_transfer_ends_on_its_expiry_ledger_not_on_the_clock`, 
 `an_own_landing_between_the_reads_is_never_consumed`). A pay ending `landed` on its spent entries alone is BUILT; matching the token's emitted op digest, which a payment verdict keys on ([CLI-QR-0002](../decisions/CLI-QR-0002.md)), is PLANNED with the `ua-soroban` round (re-review 12, F12-3).
 
 ## 6. Confidential tokens
+
+<a id="gas-bytes-kept"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, nothing built,
+UNAUDITED): a row whose bytes are kept in state.** One rule for every base row with a per-byte part whose input is
+written to state. `storeMessage`'s envelope is the only such row today. A saved record's body is not one: the pins
+show no state part that moves with it (a token's `mtxPay` saved with a body of 0, 256 and 1,024 B: 489,600 state each
+time; the mandate wallet's, 685,440 each time), and its 9 to 10 gas a byte is regular alone, so the body rows stay as
+they are, with no regular part and no measured range.
+
+1. **The per-byte part holds its two parts apart**, as a counted row's `per_item` does: `gas`, whole gas a byte, and
+   `regular`, the regular part of it (EIP-8037). Such a row carries its own `regular` figure too; a row with one and
+   a per-byte part without one, or the other way round, is refused at the parse by the pairing's name
+   (`GasItemUnpaired`), as a count's is. The generator (`gas/generate.py`) refuses the same before it writes. **It
+   also checks, from the pins, that a row without a state part has none:** where a per-byte part carries no regular
+   part, the state gas pinned at each of its lengths is one figure; if it moves with the length, the table is
+   refused and nothing is written, so a kept input cannot pass as a regular one.
+2. **Why apart, and not the bound raised.** A quote holds regular gas to the regular cap and the whole to the block
+   ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md)). A whole slope alone would count the state gas of the bytes
+   against the regular cap and refuse a message that fits (`GasAboveTxCap`), or, counted as state alone, pass one
+   that does not. `storeMessage` measures about 1.1 regular and 1,536.1 state a byte between its two points (rounded up a byte: 2
+   and 1,537; the whole, 1,538).
+3. **The bounds.** The regular part a byte stays within the per-byte bound of today (1,000): calldata, memory and
+   hashing never pass it. The whole figure of a part that has a regular part is held to the bound of a counted item,
+   no lower: what a state byte costs is the chain's own figure and moves with it, so no bound of ours stands for it.
+   A per-byte part without a regular part keeps today's bound on its whole figure.
+4. **The measured range.** The part names the largest length it was measured at; a longer input has no figure
+   (`GasCountUnknown`), never a line drawn past its points. The inputs a per-byte part may name gain the app call's
+   bytes argument.
+5. **The row of `storeMessage`**: kind `app_3` (PqChat's class), not fresh, the `used` rows only, as `createSession`'s.
+   From forge's pins (`test/pqchat/PqChatSdkGas.t.sol`): 46,744 regular and 674,730 state at a 64-B envelope, 52,144
+   and 8,410,410 at 5,100 B. A third pinned point at the largest envelope a client sends to a chain store comes with
+   the row, so that the range covers every message and the line is checked, not assumed. A forge pin is a computed
+   figure, old to new in the commit; it is no timing run.
+
+*Tests:* the reference table parses with the row and quotes a 64-B and a 5,100-B envelope to the pinned figures,
+regular and state each; a length above the measured one is `GasCountUnknown`; a part with one of the two figures
+alone is refused by name; a regular part of 1,001 a byte is refused (1,000 parses: the control); on a chain whose
+regular cap is 2^24, the largest message is quoted and fits (control: the same row with its whole slope given as
+regular is `GasAboveTxCap`); the generator's own tests: `storeMessage`'s row stripped of its regular part is refused;
+a body row whose pinned state gas is made to differ between two lengths is refused with nothing written (control:
+the pins as they are, 489,600 and 685,440 at every length, write the table with the body rows unchanged). *Mutants:* the whole slope counted as regular; the
+state part dropped from the sum; the range not checked; the pairing accepted one-sided; the regular bound applied to
+the whole; the generator's check of a constant state gas removed.
 
 <a id="CLI-SDK-0010"></a>**CLI-SDK-0010** — **The SDK is a reading layer under the seven requirements; a decryption failure never reaches
 a source; a verdict comes before a send** (ARCH-POS-0013 and ARCH-POS-0015 as stated; BUILT: plan T15, T16, as the two paragraphs
@@ -1046,7 +1088,11 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
   depositor may have sends it; the depositor's half is held to its own kind.
 - A step that landed says so and one whose first spend is still out waits, whatever its row. A link, a step B or a step 2 refused
   here stays owed: nothing kept is dropped, and the same call answers it once the chain takes it.
-- A hidden ragequit without a row is `GasUnquoted` here, as before (PQP-0116); every other entry without one goes on to its quote.
+- Without a gas row for its form ([PQP-0116](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0116)'s Change of 2026-12-30, a controller call): an
+  operation of one transaction, a step already owed among them, goes on to its quote and by a gateway, and only its self-relay is `GasUnquoted`; an operation that
+  owes a further transaction (the hidden deposit, a hidden payout in two steps, any withdraw on a token with the auditor's link, a
+  ragequit with a hidden payout, the taxed payment from the pool) is `GasUnquoted` here, before the proof, on every path and on a
+  `PRECOMPILE` and an `OFFCHAIN` token alike. A chain gets these forms by its measured rows; `gas_opt_in` serves until then.
 - **The check.** Before its first call that decrypts or proves, every `prepare` that makes a proof takes the gas row of
   the operation's shape from the gas table, by the quote's own lookup and order (the chain's rows, the module tables
   opted in, the reference table; no figure in code), and holds it to the two caps as the quote does
@@ -1100,6 +1146,82 @@ signature. PLANNED with the `OFFCHAIN` landing of the pool.
 **The Zether pool's reference string**: `zether_anon_reference` answers its size and how much a load has received (BUILT).
 
 ## 7. App cores above the SDK
+
+## <a id="client-display-rules"></a>Rules moved here from the app's document (2026-12-30)
+
+The end-user dApp left [app.md](app.md), which is the node console's document now. These rules bind every client
+that shows a token or holds a passkey; they stand here unchanged, and "the app" in them reads "a client".
+
+<a id="passkeys"></a><a id="CLI-APP-0014"></a>**CLI-APP-0014** — **Passkeys are origin-bound, and backup counting
+de-duplicates credentials across origins.** The relying-party id is the deployment's (`SdkConfig.rp_id`, above); a
+second deployment origin needs a key added for that origin; backup counting de-duplicates credentials by `(x, y)`
+across origins: "1 passkey, 2 origins" counts as **one** key. Why: two deployments of one client are two origins.
+**Change (owner 2026-12-30):** moved from the app's document with the dApp. Its find-my-account flow (one assertion,
+the two recovered key candidates, the lookups by key id and by UA) is a flow of scaas-app, written there with the
+other passkey flows; the text as it stood is in
+[history](../history/specs/2026-12-30-app-console-and-dapp.md).
+
+<a id="key-worker"></a><a id="CLI-APP-0024"></a>**CLI-APP-0024** — **Keys run in a dedicated key worker.** A module Worker that
+imports clientkeys only. Its API is `unlock(pin | prf)`, `account(family, role, i)` (public data only), `sign(request)`
+(bytes the main thread built and checked, plus the envelope name), `signUA(purpose, digest)` and `lock()`. Seed, entropy and
+private keys never cross `postMessage`. The vault v2 store, the idle timer (5 min), the hide timer (5 min) and scrypt
+allocation all live in the worker; the Zether worker follows the same rule.
+
+Vault specifics: IndexedDB `scaas-clientkeys`,
+store `kv`, keys `device-key:v1`, `vault:seed:<account label>`, `vault:zether-conf:<curve>:<coin>:<account>`; at creation
+request `navigator.storage.persist()` and show a refusal if denied, show "clearing this site's data = losing this device"
+before the first device-bound write, and on a scrypt `RangeError` stop with "this device cannot create a passphrase vault"
+and write nothing; a v3 blob ([CLI-SGN-0017](signers-clientkeys.md#CLI-SGN-0017)) without its device key means "this vault belongs to a cleared browser profile" (phrase import only); seed words are
+shown once and are never copyable, and the import field is cleared after parsing. Why: a compromised transitive dependency
+in any SDK chunk could otherwise read an unlocked seed. Residual: a hostile main realm can still request signatures while
+unlocked ([vault threat model](signers-clientkeys.md#vault)).
+**Change (owner 2026-12-30):** moved from the app's document with the dApp; it binds every browser client that holds
+keys through clientkeys or the SDK's wasm build. scaas-app keeps the secret in the worker that holds the SDK; the
+Zether worker of the old text is that same worker there.
+
+<a id="burn-and-caps"></a>**Burn button and supply caps** (BUILT, build 3zb + 3zc, branch `burner-wrap-caps`). **Burn:** the app shows a burn action when bit 2 `BURNABLE` is set; else when bit 30 `BURNER` is set and
+`hasRole(30, id)` is true for the signing id; never on bit 2 alone, because a `BURNER` token whose bit 30 was disabled answers
+`FeatureNotSet(2)` though it never had bit 2 ([CTR-GOV-0029](../decisions/CTR-GOV-0029.md)). A `LIMITED` burner sees its grant
+(`grantOf(30, id)`) before signing. **Caps:** on a wrapped token the app reads `maxSupply()`, `maxWrapSupply()`,
+`totalWrapped()`, `reserveValue()` and `pendingSupplyCaps()`; the disclosure sentences come from `governance_bits.json`, where
+the wrap-cap sentence (`sentences.wrapCap`) is selected by `maxWrapSupply() != 0`, not by a bit, as the hybrid sentence is
+selected by `maxSupply() != 0`; its bracket "fixed" or "the admin can change it: see bit 31" follows bit 31. A wrap above
+`maxWrapSupply − totalWrapped` is refused before signing; a live pending cap change is shown with its value and `eta`
+([supply caps](../contracts/token-wrappers.md#supply-caps)).
+**Staging** (2026-11-15): the rows 30 and 31 and `sentences.wrapCap` are in `governance_bits.json` and every client's bit table
+reads them (ua-rs and its wrappers, ua-py, ua-go, ua-cs, ua-dart, clientkeys: bits 0-31), but no client prints the governance
+sentences yet, so the `wrapCap` selection (as the `hybrid` one) has no client home; the app that prints them implements both
+selections with a vector case each (spec `2026-11-13-burner-wrap-caps.md` §4). SPECIFIED for the app.
+
+<a id="pqz-verifier-display"></a>**PQZ tokens in `OFFCHAIN` mode** (SPECIFIED; contract rule
+[CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027)). The app reads `pqzVerifyConfig()` and shows the mode, the
+verifier UA, fixed or transferable, the epoch, a pending transfer with its `eta`, and a revocation; before a shield into an
+`OFFCHAIN` token, and in the creation wizard, it shows the trust model with the maximum loss `min(totalShielded, maxShielded) ·
+shieldScale` public units. A proposal is submitted only with a probe verdict signed by the proposed verifier.
+**The verifier fee** (group 3t, [CTR-PQZ-0036](../contracts/pq-zero-knowledge.md#CTR-PQZ-0036); SPECIFIED in the app, the contract
+and `clientkeys`' decoder BUILT): **`verifierFeeMax` is the headline price** (what a holder accepts at shield), with the current
+`verifierFee` and a pending increase with its value and `eta` (a live pending past its `eta` is the fee of any op not yet
+landed); before signing, the op's whole fee word split `txFee` / `verifierFee` / `M·d`; both figures at `shieldScale ≠ 1` (the
+fee is in shielded units, paid as `verifierFee · shieldScale` public units). The wizard shows the cap, the stored notice period
+("it helps only while the verifier answers") and the forced-refresh ratio (T33). **Warnings:** a hidden balance below the fee
+(T30: a `shieldIn` top-up is a round amount, never the exact shortfall, which would publish it); a pending increase whose `eta`
+precedes the op's deadline; on kinds 12, 13 with `verifierFee ≠ 0`, a verifier that fails the fee-recipient check (`isFrozen`,
+`canReceive`, `listFlagsOf`; under a list a verifier not yet listed fails every debit from the first block) and admin 0 with a
+fee ("no relief if the verifier is frozen or loses its KYC").
+
+<a id="pqz-key-class-warnings"></a>**PQZ key classes: the two warnings** (owner 2026-11-13, SPECIFIED;
+[CTR-PQZ-0037](../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)). The app reads `pqzOwnKey` and `pqzOpening` from
+`pqzVerifyConfig()`, names the class (`registry`, `offchain-shared`, `offchain-token` with or without the sealed opening) and
+shows, before the holder registers a key or shields:
+1. **`offchain-token` without the sealed opening**, before the key for that token is registered (registration is the holder's
+   acceptance), [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)'s Change's loss sentence word for word: "The loss is the
+   confidentiality, past and future and across key versions, of every amount encrypted to that key in that token: the holder's
+   balance and credits, hence what its counterparties paid it; for the token's auditor key, every audited amount of every holder
+   of that token. Rotating the key does not end the exposure."
+2. **Every opening token** (`offchain-shared`, `offchain-token` with the opening): incoming amounts are as private as the
+   holder's opening KEM key of that chain (or token): whoever gets its secret reads, from state and for all time, every amount
+   paid to that key version; rotating the key covers new credits only. The opening KEM key lives beside the PQZ seed, never in
+   chat software.
 
 <a id="CLI-SDK-0014"></a>**CLI-SDK-0014** — **The SDK has no `chat` module: `pqchat-core` is an app core above the SDK and takes
 the app's live Matrix client itself** (owner 2026-11-17: one Matrix stack below both chat paths, then the dependency reversed for pqchat-core too; PLANNED until
@@ -1280,7 +1402,7 @@ the fourth re-review's C-2, option (a)): all its regular on the member keys (146
 rekey carrying fewer wraps costs no more regular than one carrying all; a plain rekey (the same UAs): an admin rekey that adds a UA also indexes it (up to two new slots, 195,840 state a UA), which no pinned point covers, so such a rekey may pass the row by that much; the 50 % margin and the estimate check (B-1) carry it, nothing lands under-funded (the fifth re-review's B-1)), a wrap's state the smallest per-wrap slope
 measured (`addWraps`', 2,680,560), held to 64 member keys past the 20 measured (BUILT, `op::gas`
 `rekey_quote_takes_the_rows_regular_part`); a tree creation has no row in the gas table (pqchat-core quotes it from the chain's tree rows, `prepare_app_call_measured`, else by its estimate);
-`storeMessage` has none (its 1,538 gas a byte is above the table's per-byte bound of 1,000), and every other PqChat entry comes
+`storeMessage` has none yet (its 1,538 gas a byte is above the per-byte bound of 1,000; [its row and the rule for bytes kept in state](#gas-bytes-kept) are SPECIFIED), and every other PqChat entry comes
 with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-0021](pqchat-core.md#CLI-PQC-0021)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3;

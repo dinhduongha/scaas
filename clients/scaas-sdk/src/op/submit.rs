@@ -997,6 +997,7 @@ impl Op {
                     send(&sdk, row).await;
                     return Ok(());
                 }
+                let read = row.clone();
                 let mut signed = None;
                 match (&quote.path, row.path.as_str()) {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
@@ -1036,8 +1037,8 @@ impl Op {
                 }
                 // what an earlier send met says nothing of this one, should it be cut
                 row.detail = format!("{:?}", InFlight::Signed);
-                // it ended meanwhile
-                if !state::put(&sdk, &row).await? {
+                // it ended meanwhile, or another call sends it another way: a transaction signed here goes nowhere
+                if !state::put_over(&sdk, &row, &read).await? {
                     return Err(SdkError::Argument);
                 }
                 if let Some(taken) = signed {

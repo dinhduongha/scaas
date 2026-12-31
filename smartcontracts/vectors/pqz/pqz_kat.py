@@ -2393,7 +2393,10 @@ def check_proofs(j, d):
 
 def apply_edits(r, stmts, proofs, base=None):
     """negative.json: the honest input of (form, id) with the row's edits (see the file's description); base = (op,
-    stmt, proof) of a split row's own input (proof_pqzl_split.json)."""
+    stmt, proof) of a split row's own input (proof_pqzl_split.json).
+
+    An edit has one form, so that another edit of the same effect is refused (tamper.py: a zero word set one byte later, a block
+    copied with one equal byte more): a value of a word or more is set at a word of 8 bytes, a block is copied to or swapped with the next."""
     if base is not None:
         op, s, p = base
     elif r["form"] == "-":
@@ -2416,6 +2419,10 @@ def apply_edits(r, stmts, proofs, base=None):
         elif k == "proof_set":
             b = bytes.fromhex(v[1])
             p[v[0] : v[0] + len(b)] = b
+        elif k in ("proof_copy", "proof_swap") and v[1] - v[0] != v[2]:
+            raise ValueError(f"edit {k}: {v} is not a block and the next")
+        elif k == "stmt_set" and len(v[1]) >= 16 and v[0] % 8:
+            raise ValueError(f"edit stmt_set: offset {v[0]} is no word")
         elif k == "proof_copy":
             p[v[1] : v[1] + v[2]] = p[v[0] : v[0] + v[2]]
         elif k == "proof_swap":
@@ -2587,6 +2594,11 @@ def check_negative(j, d):
         except Rejected as x:
             got = x.args[0]
         cmp(bad, "opening " + r["name"], r["reason"], got)
+    # each row's edits: a changed one is refused for the same reason, so the reason alone does not tell (tamper.py)
+    at, w = 96 + -(-len(bnd) // 32) * 32, lambda x: word(x).hex()  # at: the proof's length word
+    sets = [(0, w(65)), (32, w(at + 32)), (64, "01"), (at - 1, "01"), (at, w(1 << 63)), (len(base) - 1, "01")]
+    want = [[]] + [[{"set": list(x)}] for x in sets] + [[{"resize": len(base) + x}] for x in (1, -1)]
+    cmp(bad, "openings edits", [r["edits"] for r in j["openings"]], want)
     if sorted({r["reason"] for r in j["openings"]}) != ["Opening", "ok"]:
         bad.append("openings: need the canonical one and Opening rejections")
     bad += check_split_negative(j, d, stmts, proofs, honest)
