@@ -34,6 +34,7 @@ mod propose;
 mod propose_debit;
 mod propose_record;
 mod roll;
+mod second;
 mod shield;
 mod sign;
 mod tax;
@@ -55,6 +56,7 @@ pub use propose_record::{
     RecordProposal, RecordRead, RecordShown, RotationRisk, PURPOSE_RECORD, RECORD_KEYS_ON_WORD,
 };
 pub use roll::{RollEntry, RollOver, RollShown};
+pub use second::{PqzSecondOpened, SecondKeys};
 pub use shield::{GroupShield, SHIELD_KEY_ON_WORD};
 pub(crate) use sign::single_key_of;
 pub use tax::{LandingAuditor, LegKeys, TaxAudited, TaxChecked, TaxCredit};

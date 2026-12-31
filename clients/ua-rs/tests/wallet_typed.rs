@@ -177,10 +177,15 @@ fn typed_ops_json_rows() {
 /// `relayer` and `feeRecipient` are not 0.
 #[test]
 fn typed_ops_second_auditor_rows() {
-    let path = "typed/typed_ops_second_auditor.json";
+    second_auditor_rows("typed/typed_ops_second_auditor.json", "zether");
+    // a PQZ payment signs C's named arguments whole
+    second_auditor_rows("typed/typed_ops_second_auditor_pqz.json", "pqz");
+}
+
+fn second_auditor_rows(path: &str, kind: &str) {
     assert_eq!(typed_rows(path), (2, 2));
     for (name, op) in load(path)["ops"].as_object().unwrap() {
-        let d = &op["domains"]["zether"];
+        let d = &op["domains"][kind];
         let (dom, sent) = (&d["domain"], &d["unbound"]["message"]);
         for k in ["relayer", "feeRecipient"] {
             assert_ne!(b20(&sent[k]), [0; 20], "{name}");
@@ -195,9 +200,44 @@ fn typed_ops_second_auditor_rows() {
         // each word that names C or tells of the state's copy is signed
         for k in ["secondAuditorUA", "auditorUA"] {
             let mut m = op["message"].clone();
-            m[k] = json!(format!("0x{}", "11".repeat(32)));
+            let of = if kind == "pqz" {
+                &mut m["second"]
+            } else {
+                &mut m
+            };
+            of[k] = json!(format!("0x{}", "11".repeat(32)));
             assert_ne!(build(&m), b32(&d["digest"]), "{name}: {k}");
         }
+    }
+}
+
+/// SAU-0031: the payer's own authorization of a PQZ payment with C is the struct the contract hashes, and no generic call signs it.
+#[test]
+fn the_payers_authorization_with_a_second_auditor_is_the_contracts() {
+    for (name, file) in [
+        ("PqzSecondAuditorAuth", "PqzSecondAuditorLib"),
+        ("PqzTaxSecondAuditorAuth", "PqzSecondAuditorTaxLib"),
+    ] {
+        let at = env!("CARGO_MANIFEST_DIR");
+        let p = format!("{at}/../../smartcontracts/evm/src/pqz/{file}.sol");
+        let src = std::fs::read_to_string(p).unwrap();
+        let from = src.find(&format!("\"{name}(")).unwrap() + 1;
+        let ty = src[from..].split('"').next().unwrap();
+        let fields = &ty[name.len() + 1..ty.len() - 1];
+        let m: serde_json::Map<String, Value> =
+            (fields.split(',').map(|f| f.split_once(' ').unwrap()))
+                .map(|(t, n)| {
+                    let v = match t {
+                        "bytes32" => json!(format!("0x{}", "11".repeat(32))),
+                        "address" => json!(format!("0x{}", "22".repeat(20))),
+                        "bool" => json!(true),
+                        _ => json!(7),
+                    };
+                    (n.into(), v)
+                })
+                .collect();
+        let td = scaas_typed_data(name, None, &[7; 20], 1, &[9; 32], &Value::Object(m)).unwrap();
+        assert_eq!(td.encode_type(), ty);
     }
 }
 

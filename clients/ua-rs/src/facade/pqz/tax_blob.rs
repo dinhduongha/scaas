@@ -69,7 +69,7 @@ pub struct TaxedBlob {
 impl TaxedBlob {
     /// Whether the flags are a form the token writes: the reference's two forms apart (PTX-0016), a shared fee leg only in a pool
     /// payout that has one, on a token without the opening (PPX-0012).
-    fn formed(&self) -> BlobResult<()> {
+    pub(super) fn formed(&self) -> BlobResult<()> {
         let reference = !(self.opening && (self.envelope0 || self.envelope1)
             || !self.opening && self.sealed_ref);
         let shared = !self.fee_shared || self.pool && self.fee_leg && !self.opening;
@@ -146,10 +146,11 @@ pub struct FeeBlob<'a> {
 }
 
 /// The data of a blob's code, read from its start.
-struct Cut<'a>(&'a [u8]);
+pub(super) struct Cut<'a>(pub(super) &'a [u8]);
 impl<'a> Cut<'a> {
-    /// The data before the blob's origin, and the origin, which is of the pool where `r` says so; `n`: the key versions it names.
-    fn of(code: &'a [u8], r: &TaxedBlob, n: usize) -> BlobResult<(Self, Origin)> {
+    /// The data before the blob's origin, and the origin, which is of the pool where `pool` says so; `n`: the count byte the blob ends
+    /// with, the key versions it names.
+    pub(super) fn of(code: &'a [u8], pool: bool, n: usize) -> BlobResult<(Self, Origin)> {
         let Some((0, d)) = code.split_first() else {
             return Err(BlobRefusal::Malformed);
         };
@@ -158,24 +159,33 @@ impl<'a> Cut<'a> {
             _ => return Err(BlobRefusal::Malformed),
         };
         let (d, origin) = Origin::split(d).ok_or(BlobRefusal::Origin)?;
-        match (&origin, r.pool) {
+        match (&origin, pool) {
             (Origin::Balance { .. }, false) | (Origin::Pool { .. }, true) => Ok((Self(d), origin)),
             _ => Err(BlobRefusal::Origin),
         }
     }
-    fn take(&mut self, n: usize) -> BlobResult<&'a [u8]> {
+    pub(super) fn take(&mut self, n: usize) -> BlobResult<&'a [u8]> {
         let (a, b) = self.0.split_at_checked(n).ok_or(BlobRefusal::Malformed)?;
         self.0 = b;
         Ok(a)
     }
-    fn arr<const N: usize>(&mut self) -> BlobResult<[u8; N]> {
+    pub(super) fn arr<const N: usize>(&mut self) -> BlobResult<[u8; N]> {
         self.take(N)?.try_into().map_err(|_| BlobRefusal::Malformed)
     }
-    fn when(&mut self, on: bool, n: usize) -> BlobResult<Option<&'a [u8]>> {
+    pub(super) fn when(&mut self, on: bool, n: usize) -> BlobResult<Option<&'a [u8]>> {
         on.then(|| self.take(n)).transpose()
     }
+    pub(super) fn envelope(&mut self, on: bool) -> BlobResult<Option<StoredEnvelope<'a>>> {
+        Ok(match self.when(on, ENVELOPE)? {
+            Some(bytes) => Some(StoredEnvelope {
+                bytes,
+                kem_version: u64::from_be_bytes(self.arr()?),
+            }),
+            None => None,
+        })
+    }
     /// The terms at their own widths: `be4 ‖ be8 ‖ be4 ‖ be8 ‖ be8 ‖ be4 ‖ be8`.
-    fn terms(&mut self) -> BlobResult<LandedTerms> {
+    pub(super) fn terms(&mut self) -> BlobResult<LandedTerms> {
         let (rate_lo, floor) = (self.arr()?, self.arr()?);
         let (rate_hi, cap, min_amt) = (self.arr()?, self.arr()?, self.arr()?);
         let (fee_rate_lo, fee_floor) = (self.arr()?, self.arr()?);
@@ -191,13 +201,13 @@ impl<'a> Cut<'a> {
             fee_floor: u64::from_be_bytes(fee_floor),
         })
     }
-    fn openings(&mut self, n: usize) -> BlobResult<Vec<&'a [u8]>> {
+    pub(super) fn openings(&mut self, n: usize) -> BlobResult<Vec<&'a [u8]>> {
         (0..n)
             .map(|_| self.take(pqz_ffi::opening::OPENING))
             .collect()
     }
     /// `kv(8·n)`, and nothing after it.
-    fn versions(&mut self, n: usize) -> BlobResult<Vec<u64>> {
+    pub(super) fn versions(&mut self, n: usize) -> BlobResult<Vec<u64>> {
         let kv = (0..n)
             .map(|_| self.arr().map(u64::from_be_bytes))
             .collect::<BlobResult<_>>()?;
@@ -207,7 +217,7 @@ impl<'a> Cut<'a> {
         Ok(kv)
     }
 }
-type BlobResult<T> = core::result::Result<T, BlobRefusal>;
+pub(super) type BlobResult<T> = core::result::Result<T, BlobRefusal>;
 
 impl<'a> MainBlob<'a> {
     /// The objects of the main blob whose code (`STOP ‖ data`) and record are these. A fee blob, whose bytes end as an op blob's
@@ -220,7 +230,7 @@ impl<'a> MainBlob<'a> {
         }
         r.formed()?;
         let n = 2 + usize::from(r.fee_shared) + usize::from(r.auditor_on);
-        let (mut c, origin) = Cut::of(code, r, n)?;
+        let (mut c, origin) = Cut::of(code, r.pool, n)?;
         let len = c.0.len();
         let (salt, pu_pay) = (c.arr()?, c.take(PKP)?);
         let leg = |c: &mut Cut<'a>| -> BlobResult<_> {
@@ -241,16 +251,7 @@ impl<'a> MainBlob<'a> {
         };
         let pay_id = c.arr()?;
         let terms = r.pool.then(|| c.terms()).transpose()?;
-        let mut envelope = |on: bool| -> BlobResult<_> {
-            Ok(match c.when(on, ENVELOPE)? {
-                Some(bytes) => Some(StoredEnvelope {
-                    bytes,
-                    kem_version: u64::from_be_bytes(c.arr()?),
-                }),
-                None => None,
-            })
-        };
-        let envelopes = [envelope(r.envelope0)?, envelope(r.envelope1)?];
+        let envelopes = [c.envelope(r.envelope0)?, c.envelope(r.envelope1)?];
         let sealed_ref = c.when(r.sealed_ref, SEALED_REF)?;
         let r_len = len - c.0.len();
         let pu_f = c.when(r.opening && !r.pool, PKP)?;
@@ -313,7 +314,7 @@ impl<'a> FeeBlob<'a> {
             return Err(BlobRefusal::Malformed);
         }
         let n = 1 + usize::from(r.auditor_on);
-        let (mut c, origin) = Cut::of(code, r, n)?;
+        let (mut c, origin) = Cut::of(code, r.pool, n)?;
         Ok(Self {
             pu_fee: c.take(PKP)?,
             pv: c.take(VP)?,

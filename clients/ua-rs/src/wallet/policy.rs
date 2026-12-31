@@ -947,6 +947,9 @@ pub(crate) fn pool_struct(td: &TypedData) -> bool {
             | "UAZetherPoolExclude"
             // PTX-0042: signed by the taxed payment's own checked calls only (`facade::pqz::TaxTerms`)
             | "PqzTaxAuth"
+            // SAU-0031: by the payments' own checked calls only (`facade::pqz::ProvenSecond`)
+            | "PqzSecondAuditorAuth"
+            | "PqzTaxSecondAuditorAuth"
             | "ZetherPoolCustody"
             | "ZetherPoolCustodyDeposit"
             | "UAPqzPoolDepositHidden"
@@ -1003,12 +1006,13 @@ pub fn scaas_purpose(td: &TypedData) -> Result<[u8; 32]> {
         "PqzPoolPublicDeposit" | "PqzPoolRagequitAuth" | "PqzPoolAspRoot" => {
             return Ok(crate::pqz_pool_purpose_tag())
         }
-        "PqzTaxAuth" => return Ok(crate::pqz_tax_auth_purpose_tag()),
+        "PqzTaxAuth" | "PqzTaxSecondAuditorAuth" => return Ok(crate::pqz_tax_auth_purpose_tag()),
         "UAPayeeFee" => "payee-fee",
         "UAWrapOrder" | "UATradeOrder" | "LiquidityOrder" | "CancelUAOrder"
         | "CancelUAWrapOrder" | "UAInvalidateNonces" => "trade",
         "ZetherRollOver" | "ZetherSetRollOverMode" => "zether-owner",
         "PqzRollOver" | "PqzAuth" => "zether-auth",
+        "PqzSecondAuditorAuth" => "zether-auth",
         "AuditorConsent" | "AuditorListConsent" => "auditor-consent",
         "ZetherPoolDepositPublic"
         | "ZetherPoolDepositHidden"

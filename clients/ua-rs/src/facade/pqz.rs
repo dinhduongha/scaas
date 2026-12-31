@@ -97,6 +97,9 @@ mod leg;
 pub(crate) mod opening;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
+/// An entry with a second auditor as stored, and C's reader (SAU-0040).
+pub(crate) mod second_build;
+pub(crate) mod second_read;
 /// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
 mod step1;
 mod tax;
@@ -120,6 +123,11 @@ pub(crate) use leg::CheckedAmount;
 pub use leg::{LegCheck, OwnLeg};
 /// `salt ‖ payNo`: what a payment's reference opens to.
 pub use pqz_ffi::tax::Reference;
+pub use second_build::{ProvenSecond, SecondShown, SecondTransfer};
+pub use second_read::{
+    PqzSecondDisclosure, PqzSecondRead, SecondAt, SecondCopy, SecondEntry, SecondForm, SecondKey,
+    SecondLeg, SecondTax, SecondWords, SECOND_AUDITOR_KIND,
+};
 #[cfg(feature = "vectors")]
 pub use step1::Step1Drawn;
 pub(crate) use step1::{step1_system, SinkCredit, SinkLeg};
