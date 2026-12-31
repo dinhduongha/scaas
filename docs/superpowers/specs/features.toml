@@ -887,12 +887,12 @@ plans = [
   "2026-12-30-message-cost.md",
   "2026-12-31-tx-bytes.md",
 ]
-note = "Built on branch `scaas-tui`, `dev` of 2026-12-30 merged into it, not merged into `dev`; no figure per chat message yet"
+note = "S1 to S8 of the onto-dev plan; not built: its acceptance slices (S9), the pool screens, a figure per chat message"
 
 [[feature.part]]
 s = "F◐C–"
 p = "F?C?"
-b = "branch scaas-tui"
+b = "dev◐"
 a = "–"
 
 [[feature]]

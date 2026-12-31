@@ -1717,7 +1717,7 @@ code. The rename touches no on-chain byte (spec §15): the stable code `ProfileM
 
 <a id="CLI-UPR-0002"></a>**CLI-UPR-0002** — **User profiles live in the SDK layer and every client uses them** (owner 2026-11-27;
 BUILT: the one surface, `scaas-profile` and the SDK's `user_profile`, plan UP5 to UP10, `scaas-profile` `tests/*.rs` and the SDK's
-`tests/user_profile.rs`; its use by the CLI, plan W6, `clients/scaas-cli`; SPECIFIED: its use by `scaas-tui`, its code written on branch `scaas-tui` and not yet built; by scaas-app, and its bindings, wave 2): scaas-app desktop and mobile, `scaas-tui` and the CLI `scaas` open, lock and switch profiles through one SDK surface
+`tests/user_profile.rs`; its use by the CLI, plan W6, `clients/scaas-cli`; its use by `scaas-tui`, plan T15, `clients/scaas-tui` `tests/user_profile.rs`; SPECIFIED: its use by scaas-app, and its bindings, wave 2): scaas-app desktop and mobile, `scaas-tui` and the CLI `scaas` open, lock and switch profiles through one SDK surface
 (spec §11), with no profile logic of their own. **Change (owner 2026-11-27, decisions CLI-UPR-0002's Change of that date;
 BUILT, `74b860488` and plan UP6 to UP10):** the store lives in `scaas-profile`, used by the SDK and by scaas-app's default build: a crate of its own over `ua-rs`
 only (the profile root, the index, the envelope, the instance lock, the sealed store with its journal, generations, manifests and
@@ -1873,7 +1873,8 @@ the last profile an app opened** (controller call; BUILT: `ProfilesConfig.write_
 setting), `scaas-profile` `e5_cli_never_writes_last`, the SDK's `e5_write_last_through_sdk`; the CLI's flags, descriptors and
 `profile` commands, plan W6, `clients/scaas-cli` `tests/cli.rs` (`cli_never_follows_last`, `profile_unknown_without_a_prompt`,
 `one_descriptor_per_secret`, `list_create_import_rebuild_open_no_profile`, `hidden_by_descriptors`, `write_last_never`, …);
-SPECIFIED: the TUI's flags, their code written on branch `scaas-tui` and not yet built; the apps' pickers, wave 2). `--profile <name>` or `--profile-name-fd` (else "default"; an unknown
+the TUI's flags and picker, plan T15, `clients/scaas-tui` `tests/user_profile.rs`, `tests/pty.rs`;
+SPECIFIED: the apps' pickers, wave 2). `--profile <name>` or `--profile-name-fd` (else "default"; an unknown
 name `ProfileUnknown`) and `--profile-hidden`, the hidden name and every passphrase from the terminal without echo or one file
 descriptor per secret, never the command line or the environment, a descriptor never read for two secrets (owner 2026-11-28,
 decisions CLI-UPR-0016's Change); commands that need no profile open none; the CLI names the profile

@@ -285,17 +285,16 @@ required; the short text's figure shown for both sizes; an estimate used where t
 names the store; none drawn as 0; the consent taken as given when no figure was shown and one appears; the size left
 out of the answer.
 
-<a id="gas-answer-standing"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, the read written on
-branch `scaas-tui` and not yet built, UNAUDITED): the question on the gas of a session's messages is asked again
+<a id="gas-answer-standing"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; the read of point 1 and
+points 2 to 4 BUILT (`095e94ffe`; `tests/stores.rs`), the reason and the second asking of point 5 SPECIFIED, UNAUDITED): the question on the gas of a session's messages is asked again
 while no answer stands.** The consent of the rule above is the core's fact, so its rule stands here and a client
 keeps only its screen.
 
-1. **One public read tells a client that a session wants the answer and has none** (on branch `scaas-tui`:
-   `PqChat::chain_spend_asked`): true when the session lists a chain store the user has confirmed and no yes stands
+1. **One public read tells a client that a session wants the answer and has none**
+   (`PqChat::chain_spend_asked`): true when the session lists a chain store the user has confirmed and no yes stands
    for it. No yes stands when the question was never answered, when the answer was lost (the device's store failed
-   at the creation), after a no, and after a newly confirmed chain store cleared the consent (the rule above). As
-   read on that branch, the read counts every chain store the open epoch lists, a store not yet confirmed too: the
-   build narrows it to confirmed stores, since nothing is sent to an unconfirmed one (`Delivery::Unconfirmed`).
+   at the creation), after a no, and after a newly confirmed chain store cleared the consent (the rule above). A
+   store not yet confirmed does not count: nothing is sent to it (`Delivery::Unconfirmed`).
 2. **The answer never confirms a store list.** A store a later epoch added is confirmed first, with its author
    shown, as the rule above says; only then is the gas of the session asked, with the figure of
    [the message's cost](#message-cost). One step does not do both.
@@ -317,8 +316,9 @@ creation whose answer could not be stored is still sent, and its session reads t
 an unconfirmed store; a yes confirming the list; the creation held back by the store's failure; a no read as a
 yes; the reason left out.
 
-<a id="store-confirmed"></a>**Change (controller call 2026-12-31; owner: no, the owner may override; SPECIFIED, UNAUDITED; the tree
-open's mend written on branch `scaas-tui` and not yet built): a store is confirmed by the user's own act, never by
+<a id="store-confirmed"></a>**Change (controller call 2026-12-31; owner: no, the owner may override; points 1 and 3 BUILT
+(`095e94ffe`: `confirm_first_stores`, `stores_shown`; `tests/stores.rs`, scaas-tui's `tree_session` on a local chain), points 2, 4 and 5 SPECIFIED,
+UNAUDITED): a store is confirmed by the user's own act, never by
 an open.** The rule above says it for a rekey's store; this states it for every open and both session kinds, since
 the tree session's open confirmed the whole list each time it ran, so a store a later epoch added was read and
 written to without the user.

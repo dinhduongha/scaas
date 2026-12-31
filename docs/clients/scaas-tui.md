@@ -3,10 +3,10 @@
 `scaas-tui` is an interactive terminal program for SCaaS accounts, tokens, confidential tokens, the DEX and governance. It is a
 front-end only: every call goes to `scaas-sdk` ([CLI-SDK-0001](scaas-sdk.md#CLI-SDK-0001)), which signs through `ua-rs` and talks through
 `scaas-rpc`. It implements the screens of scaas-app's view-model contract as that contract's fourth front-end, beside Qt, Flutter and
-the Rust UI. Status: **BUILT in part**, UNAUDITED, on branch `scaas-tui` (plan T0 to T11, T14 parts A and C; the last code commit
-`f75335d3a`; T14 part B1 to `60114c6a0`): each rule below carries its own tag, BUILT only where its code and tests exist, with what
-is not built named; of the chat screens (plan T14 part B), the Matrix screens of part B1 and the PqChat sessions of `groupMode` 0 (part B2's
-first slice) are built, `groupMode` 1 (TreeKEM) is not. Spec `docs/superpowers/specs/2026-11-17-scaas-tui.md` (reviewed by Fable on
+the Rust UI. Status: **BUILT in part**, UNAUDITED (plan T0 to T11, T14, T15; S1 to S8 of
+`docs/superpowers/plans/2026-12-28-scaas-tui-onto-dev.md`): each rule below carries its own tag, BUILT only where its code and tests exist, with what
+is not built named; of the chat screens (plan T14 part B), the Matrix rooms and the PqChat sessions of `groupMode` 0 and 1 (TreeKEM)
+are built. Spec `docs/superpowers/specs/2026-11-17-scaas-tui.md` (reviewed by Fable on
 2026-11-17 with every finding applied, its §18); plan `docs/superpowers/plans/2026-11-17-scaas-tui.md`; gate rows
 `clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt`. The spec is a frame: parts that depend on SDK sections not yet settled
 are marked there, and what the TUI asks of the SDK is one list in its §15 (D9, D10). Path: `clients/scaas-tui`. The secret
@@ -176,7 +176,7 @@ quote** (controller call; BUILT except per-chain-profile caps (the SDK holds one
 UNAUDITED: `caps_lower_only`, `quote_shown_whole`, `settings_shown`). The SDK's `Limits` (`max_fee_per_gas`, `max_gas`, `max_regular_gas`,
 `max_cost`) are compiled defaults per chain profile; the TUI's config may lower each, never raise it, and never takes one from an endpoint. The
 quote shows the caps that apply beside the quoted values; above them the SDK refuses (`FeeAboveCap`; a gas cap `GasAboveTxCap`). With user profiles
-([CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011); SPECIFIED, its code written on branch `scaas-tui` and not yet built): the open user profile's
+([CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011); BUILT (`63efb8450`), UNAUDITED): the open user profile's
 settings lower the caps too, beside `tui.toml`, the lower in force; the settings screen shows the caps of the open `Sdk`. The idle
 lock and the clipboard of the two homes: [the user-profile paragraph](#tui-user-profile).
 
@@ -192,7 +192,7 @@ value, shown on the quote. The TUI finds no endpoint at run time, which narrows 
 An endpoint is shown by its index, label, class and host (userinfo dropped, an IDN as punycode, or the label only), never its full URL
 ([CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)). A credential is named by a file (preferred; refused when group- or world-readable) or an
 environment variable, never written as a value, never stored in the keystore or the SDK's state. With
-user profiles ([CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011); SPECIFIED, its code written on branch `scaas-tui` and not yet built): the open
+user profiles ([CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011); BUILT (`63efb8450`), UNAUDITED): the open
 user profile's settings hold named endpoints and a stronger policy under these rules unchanged; the SDK applies them over the chain
 profiles, the TUI's overlay among them, and the endpoints screen draws the lists as the SDK placed them.
 
@@ -248,9 +248,9 @@ key in the vault.
 2026-11-24, spec Q-T6; BUILT, UNAUDITED: `secret_never_copied` and the compile-fail test of `vm::Public`; the operation id is copied,
 not the digest, [decisions.md](../decisions.md) §42 under CLI-TUI-0014). Off by default. When turned on in the config, a key copies one
 public value (a UA id, an address, an operation's digest) by OSC 52; no other value can be copied. With user profiles
-([CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016); SPECIFIED, its code written on branch `scaas-tui` and not yet built): a protected
+([CLI-UPR-0016](scaas-sdk.md#CLI-UPR-0016); BUILT (`63efb8450`), UNAUDITED: `opened_over_the_store`): a protected
 user profile's sealed settings alone turn it on and `tui.toml`'s line is not taken beside one; beside an unprotected user profile
-`tui.toml` decides and the user profile's word is not taken (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, its code on branch `scaas-tui` not yet changed to it, UNAUDITED; [the user-profile paragraph](#tui-user-profile)). A value
+`tui.toml` decides and the user profile's word is not taken (controller call 2026-12-30; owner: no, the owner may override; BUILT with it, UNAUDITED; [the user-profile paragraph](#tui-user-profile)). A value
 the TUI copied is cleared when the user profile locks or switches and at the exit.
 
 <a id="CLI-TUI-0015"></a>**CLI-TUI-0015** — **A seed's words are revealed only after the user types `reveal`, with a warning where the
@@ -262,7 +262,7 @@ hints, not a guarantee. Leaving the reveal follows [CLI-TUI-0016](#CLI-TUI-0016)
 
 ## 7. View models the contract lacks (Q-T3)
 
-BUILT on branch `scaas-tui` (plan T5 to T10, T14 parts A and C), UNAUDITED. scaas-app's view-model contract (`app-common/viewmodel/`, its task B10) has
+BUILT (plan T5 to T10, T14 parts A and C), UNAUDITED. scaas-app's view-model contract (`app-common/viewmodel/`, its task B10) has
 no screen for the parts below. Per spec §16 Q-T3 (b) this list is handed to scaas-app's owner as additions to the contract (for the
 `scaas` build), the signing-safety state with them, so every front-end gates signing alike; nothing in scaas-app is edited from here,
 and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract takes or declines them. Names are the TUI's
@@ -306,7 +306,8 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   cap in force beside the build's ("lowered").
 <a id="tui-user-profile"></a>
 - **User profile** (`user_profile.rs` in `src/`, `src/vm`, `src/app` and `src/ui`; every build; plan T15; CLI-UPR-0002,
-  CLI-UPR-0010, CLI-UPR-0016, CLI-UPR-0029; SPECIFIED, its code written on branch `scaas-tui` and not yet built, UNAUDITED; the six
+  CLI-UPR-0010, CLI-UPR-0016, CLI-UPR-0029; BUILT (`63efb8450`), UNAUDITED, its mutants not run yet; one part unproven: that a received message is drawn while the seed is locked,
+  where the test (`the_idle_lock_leaves_the_client_open`) holds only that the client stays open; the six
   points marked "2026-12-30" below are controller calls of that day, owner: no, the owner may override, and this paragraph is their one
   place: the register's entries link here). The start shows
   a picker: `--profile <name>` picks a visible user profile, `--profile-hidden` asks a hidden one's name and passphrase in two secret
