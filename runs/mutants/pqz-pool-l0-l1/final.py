@@ -39,7 +39,7 @@ NO_MERKLE = (
     'R=$PWD; T=$(mktemp -d); trap \'rm -rf "$T"\' EXIT; mkdir -p "$T/out" "$T/pqz-core/fuzz" "$T/pqz-core/params/sets"'
     ' "$T/smartcontracts/vectors/pqz-pool/n2304-kmax4096"; ln -s "$R"/pqz-core/fuzz/* "$T/pqz-core/fuzz/";'
     ' ln -s "$R"/pqz-core/params/sets/* "$T/pqz-core/params/sets/";'
-    ' for d in pqz fndsa ua; do ln -s "$R/smartcontracts/vectors/$d" "$T/smartcontracts/vectors/"; done;'
+    ' for d in pqz fndsa fndsa-multi ua; do ln -s "$R/smartcontracts/vectors/$d" "$T/smartcontracts/vectors/"; done;'
     ' for f in "$R"/smartcontracts/vectors/pqz-pool/n2304-kmax4096/*; do [ "${f##*/}" = merkle-op.json ]'
     ' || ln -s "$f" "$T/smartcontracts/vectors/pqz-pool/n2304-kmax4096/"; done;'
     ' if PQZ_SET=n2304-kmax4096 python3 -I "$T/pqz-core/fuzz/seeds.py" "$T/out"; then'
@@ -156,7 +156,7 @@ MUTANTS = [
     # C-2: the association leaf's hash missing from step 2
     (
         "fr-c2-no-assoc-leaf",
-        [(PC, "(LABEL, ASSOC_LEAF)", "(LABEL,)")],
+        [(PC, "(LABEL, LABEL, ASSOC_LEAF)", "(LABEL, LABEL)")],
         ceilings("test_solidity_hashes_in_execution"),
         "assoc-step-2",
     ),
@@ -441,6 +441,6 @@ MUTANTS = [
             )
         ],
         FFI + " --test pool_circuit_cache",
-        "right: (79, 4)",
+        "the forced rows",
     ),
 ]

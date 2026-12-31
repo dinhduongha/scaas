@@ -4,7 +4,7 @@
 from _common import CSF, T8
 
 MUTANTS = [
-    ("cs-sbox-square", [(CSF, "        let z = x.v * x.v * x.v;", "        let z = x.v * x.v;")], T8, "perm_gadget_matches_reference"),
+    ("cs-sbox-square", [(CSF, "        self * self * self\n", "        self * self\n")], T8, "perm_gadget_matches_reference"),
     (
         "cs-range-bits-minus-one",
         [(CSF, "        self.range_off(x, bits as usize, 0);", "        self.range_off(x, bits as usize - 1, 0);")],

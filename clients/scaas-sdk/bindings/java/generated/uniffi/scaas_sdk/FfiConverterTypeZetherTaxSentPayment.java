@@ -18,7 +18,8 @@ public enum FfiConverterTypeZetherTaxSentPayment implements FfiConverterRustBuff
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterTypeTaxSentReference.INSTANCE.read(buf),
-      FfiConverterTypeTaxSentReference.INSTANCE.read(buf)
+      FfiConverterTypeTaxSentReference.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
 
@@ -36,7 +37,8 @@ public enum FfiConverterTypeZetherTaxSentPayment implements FfiConverterRustBuff
             FfiConverterString.INSTANCE.allocationSize(value.tax()) +
             FfiConverterString.INSTANCE.allocationSize(value.hiddenFee()) +
             FfiConverterTypeTaxSentReference.INSTANCE.allocationSize(value.payeeReference()) +
-            FfiConverterTypeTaxSentReference.INSTANCE.allocationSize(value.taxReference())
+            FfiConverterTypeTaxSentReference.INSTANCE.allocationSize(value.taxReference()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -54,6 +56,7 @@ public enum FfiConverterTypeZetherTaxSentPayment implements FfiConverterRustBuff
       FfiConverterString.INSTANCE.write(value.hiddenFee(), buf);
       FfiConverterTypeTaxSentReference.INSTANCE.write(value.payeeReference(), buf);
       FfiConverterTypeTaxSentReference.INSTANCE.write(value.taxReference(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

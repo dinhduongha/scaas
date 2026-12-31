@@ -1,0 +1,12 @@
+ton-forward-cap: params.max_forward_nanoton (NET-TON-0014, NODE-LANE-0017). UNAUDITED. cargo test --lib, single tests only; the whole suite is CI's.
+
+step | commit | rc | counts
+red: the two cap tests on the tree without the cap | fc9b81085 + tests | 101 | 2 failed: the job one nanoton over the cap was built
+green: the two cap tests, the forward floor test, the gateway's two | 60c6dcb88 | 0 | 5 passed
+
+mutant (one change each, on 60c6dcb88) | test | result
+plain-op-uncapped | a_forward_over_the_cap_is_refused_by_name | killed
+relayed-call-uncapped | a_relays_forward_over_the_cap_is_refused_by_name | killed
+relay-payment-floor-uncapped | a_relays_forward_over_the_cap_is_refused_by_name | killed
+own-forward-over-cap-starts | a_forward_over_the_cap_is_refused_by_name | killed
+gateway-code-dropped | the_build_refusal_is_named_and_a_transport_failure_is_503 | killed

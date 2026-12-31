@@ -314,6 +314,11 @@ async fn ton_payments_lanes_finality_and_anti_lock() {
         .collect();
     let mut params = toml::Table::new();
     params.insert("global_id".into(), toml::Value::Integer(global_id as i64));
+    // NET-TON-0014: job 5 below asks for more forward TON than the node's default cap
+    params.insert(
+        "max_forward_nanoton".into(),
+        toml::Value::Integer(300_000_000),
+    );
     let cfg = ChainCfg {
         family: "ton".into(),
         network: Some("localnet".into()),
@@ -373,6 +378,9 @@ async fn ton_payments_lanes_finality_and_anti_lock() {
         ..Default::default()
     }));
     let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let nc = external_pull.node_config_ref(json!("ton:localnet"), None, None);
+    let nc = nc.await.unwrap();
+    adapter.refresh_tokens(&nc);
 
     // Anti-lock: X is withheld (never queued yet); Y goes through on lane 0.
     state.lock().unwrap().jobs.push(y.clone());
@@ -454,6 +462,7 @@ async fn ton_payments_lanes_finality_and_anti_lock() {
         &alice, global_id, &wb, &shop.addr, 20, [9; 32], [0xd4; 32], 5,
     );
     fwd["op"]["extra"] = json!({"forward_nanoton": 300_000_000u64});
+    let funds = adapter.lane_balance(1).await.unwrap().unwrap();
     state.lock().unwrap().jobs.push(fwd);
     assert!(lane_step(&adapter, &external_pull, 1, "e2e#1")
         .await
@@ -464,6 +473,37 @@ async fn ton_payments_lanes_finality_and_anti_lock() {
         (Some(5), Some("mined")),
         "{last}"
     );
+    assert_eq!(balance(&api, &mb, &shop.addr).await, 320);
+    // NODE-LANE-0013: what the budget counts of it is what left the lane wallet, to the nanoton.
+    let reports = state.lock().unwrap().reports.clone();
+    let signed5 = reports
+        .iter()
+        .find(|r| r["job_id"] == 5 && r["chain_state"] == "signed");
+    let id = signed5.unwrap()["tx_hash"].as_str().unwrap();
+    let cost = adapter.tx_fee(id).await.unwrap().unwrap();
+    assert!(cost > 300_000_000, "the value sent is in it: {cost}");
+    let left = adapter.lane_balance(1).await.unwrap().unwrap();
+    assert_eq!(funds - left, cost);
+
+    // The same forward under the default cap: refused by name, nothing signed.
+    let mut cfg = cfg;
+    cfg.params.remove("max_forward_nanoton");
+    let capped = TonAdapter::new(&cfg, &signers).unwrap();
+    capped.refresh_tokens(&nc);
+    let mut over = signed_pay(
+        &alice, global_id, &wb, &shop.addr, 20, [10; 32], [0xe5; 32], 6,
+    );
+    over["op"]["extra"] = json!({"forward_nanoton": 300_000_000u64});
+    state.lock().unwrap().jobs.push(over);
+    assert!(lane_step(&capped, &external_pull, 1, "e2e#1")
+        .await
+        .unwrap());
+    let reports = state.lock().unwrap().reports.clone();
+    let of6: Vec<_> = reports.iter().filter(|r| r["job_id"] == 6).collect();
+    assert_eq!(of6.len(), 1, "{of6:?}");
+    assert_eq!(of6[0]["chain_state"], "dead");
+    let e = of6[0]["error"].as_str().unwrap_or_default();
+    assert!(e.contains("VALUE_OUT_TOO_HIGH"), "{e}");
     assert_eq!(balance(&api, &mb, &shop.addr).await, 320);
 
     // Finality: the indexer walks masterchain blocks and reports authenticated events only.

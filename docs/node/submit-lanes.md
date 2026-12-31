@@ -423,7 +423,8 @@ error (recheck 3 R3-1), and so is a refusal read from its *value* (recheck 4 R4-
 failover answers, and a refusal while the count moved is `FAILOVER_ANSWER: …`, back in the queue, on the pipelined lane and the
 generic lane runner (Hedera); at a restart such a tracked job (or an unread tracked transaction) fails the start: the node exits, its
 supervisor restarts it (all chains and the gateway down meanwhile). The venue's evidence, maker health and list reads are no verdict
-(the order stays; 503, `LIST_UNREAD`); the gateway, order intake and both cancels answer 503, not 400 (recheck 6). No job goes `dead`
+(the order stays; 503, `LIST_UNREAD`). The guard keeps for later jobs (a contract's class by the factory, `chainUid()`, UA ledger, domain name,
+chat-store code) only what it read while the count stood still; its services, read once at the start, fail the start instead. The gateway, order intake and both cancels answer 503, not 400 (recheck 6). No job goes `dead`
 on an unread chain or on a failover endpoint's answer; an expiry (`expired before submit`, `expired before inclusion`) is
 `dead` only after the first endpoint said, at a block past the deadline, that the op did not land (recheck 7,
 [the expiry read](#expiry-read)); a first endpoint's revert
@@ -439,7 +440,8 @@ The lane's own sends, nonces, fees and receipts stay on the first endpoint; the 
 lane's nonce, fee and receipt reads are its first-endpoint reads; this paragraph keeps the node's consequences. The other
 families take it in their adapters (plan T14–T22, BUILT for Hedera, Soroban, Solana, NEAR, Algorand, Aptos, Sui, Cosmos and
 TON): `build`'s reads fail over, a refusal read while the count moved is `FAILOVER_ANSWER` (requeued), and the status,
-`op_consumed`, sequence and fee reads stay on the first endpoint; each network doc's endpoints paragraph names its reads. The
+`op_consumed`, sequence and fee reads stay on the first endpoint (the lane's balance of Hedera, Sui, Cosmos and GRAM fails over: it
+only feeds the breaker); each network doc's endpoints paragraph names its reads. The
 strict-majority option is the crate's ([CLI-RPC-0005](../clients/scaas-rpc.md#CLI-RPC-0005), EVM; the node keeps `failover`). Each request gets `rpc_timeout_ms` (30 s: a read's, each
 span of a log window, the lane's nonce, fee, send and receipt requests), each request of a simulation `rpc_simulate_timeout_ms` (120
 s: `eth_estimateGas` runs a PQZ or Zether proof check several times; unmeasured, generous), per `[[chains]]` table, 0 refused at
@@ -534,13 +536,24 @@ Soroban rent, NEAR storage stake attached as deposit, Algorand MBR payments). So
 (`tx_cost(tx_id) -> Option<TxCost { fee, value_out, deposits }>`) for every landed
 terminal status; the three are `outer_tx` cost fields. Status: the EVM path meters every receipt (**BUILT**). The generic
 runner's `fee` is **BUILT** (ua-portable-soroban B9a): `follow` feeds `Breaker::spend` with `tx_fee` once per landed transaction, for
-`Mined` and for `Reverted`, on every family that reports one (Solana, Aptos, NEAR and Soroban charge a failure and answer
-what they charged; Algorand answers `None` at a pool error because that group paid nothing; Hedera, Sui, Cosmos and TON
-report no fee yet), so a lane burned by failing jobs stops. A failure a family answers as `Rejected` although it landed and
-paid (Solana `classify_landed`, Aptos out of gas) goes back to the queue unmetered. A fee that cannot be read is a `warn!` and the counter
-`scaas_fee_unread_total{chain,lane}`, not a guess. `value_out` and `deposits` through the generic runner are still
-**SPECIFIED**. A restart resets the window, and `recover_lane` follows a recovered transaction without the breaker, so a fee
-landed across a restart is not metered. Under attack the hourly budget trips earlier, as intended.
+`Mined`, for `Reverted` and for `Rejected`, on every family (each charges a failure and answers what it charged; Algorand
+answers `None` at a pool error because that group paid nothing), so a lane burned by failing jobs stops. **The figures stop
+nothing by themselves:** only `gas_budget_per_hour` and `min_relayer_balance` do, both unset by default. A Soroban and a GRAM lane do
+not start without them ([NET-TON-0014](../networks/ton.md#NET-TON-0014)); on any other family the node says at start that no budget is
+set. The fee is read after the job's report, which never waits for it. A failure a family
+answers as `Rejected` although it landed and paid (Hedera's codes that ran no contract, Solana `classify_landed`, Aptos out of
+gas) goes back to the queue, and its fee reaches the budget all the same, so the loop of its claims trips it. A fee that
+cannot be read is a `warn!` and the counter `scaas_fee_unread_total{chain,lane}`, not a guess. Only a `Rejected` transaction that
+the network does not have is no fee and silent, and only Sui says so (its `Rejected` means that the transaction never ran); on
+Hedera, Solana and Aptos a `Rejected` was read from a landed transaction, so one not found afterwards is an endpoint behind, and
+counts as unread. A transaction is spent once per lane,
+however often that lane looks at it: each lane has its own budget, so a transaction still out when another lane claims its job is counted in the budget
+of the lane that sees it land, not of the one that paid, and in both when both see it. What each new family counts: Hedera `gasUsed`
+× price in weibar; Sui computation and storage less the rebate in MIST (so its `deposits` too); Cosmos the fee its `tx` event
+names in the chain's `denom`, 0 for a failure with no `tx` event (refused before the fee was taken); GRAM the fees and the value sent less the value that came back, in nanoton (its `value_out`), a
+relay's refund included. BUILT, UNAUDITED (branch `lane-metering`). The `deposits` of the other families are still
+**SPECIFIED**. A restart resets the window; `recover_lane` meters each transaction it follows to its end into the new one. Two figures are in memory only: an Algorand group signed before
+the restart counts as unread, and the `RelayRefund`s of a GRAM relay sent before it are missing from that relay's cost. Under attack the hourly budget trips earlier, as intended.
 
 <a id="retries"></a><a id="NODE-LANE-0014"></a>**NODE-LANE-0014** — **A billed failure is retried at most once; every job
 has an attempt cap.** Adapters classify each outcome as **not included** (precheck, CheckTx or mempool reject,
@@ -593,11 +606,13 @@ field could hold a lane past the payload's death, query the wrong contract — a
 The mesh decoders already read the signed body.
 
 <a id="value-out"></a><a id="NODE-LANE-0017"></a>**NODE-LANE-0017** — **Value out per job is capped.** A job makes our lane
-send native value beyond fees only up to `chain.max_value_out` (hot; GRAM default 0.05 GRAM above the fixed attach, i.e.
-50000000 nanoton; every other family 0). A signed floor or job field above the cap ⇒ `422 VALUE_OUT_TOO_HIGH` at intake
+send native value beyond fees only up to `chain.max_value_out` (hot; GRAM default 0.13 GRAM above the fixed attach, first set at 0.05, i.e.
+130000000 nanoton, what its DEX needs to match a hinted leg as it lands; every other family 0). A signed floor or job field above the cap ⇒ `422 VALUE_OUT_TOO_HIGH` at intake
 and again at lease (config is hot). (One signed GRAM `pay` with a large forward floor would otherwise send the lane's
 balance to an address the signer chooses, [NET-TON-0014](../networks/ton.md#NET-TON-0014).) A flow that needs more forward
-value needs config.
+value needs config. Status: BUILT for GRAM, UNAUDITED: `params.max_forward_nanoton`, checked in the lane's own build, which the
+gateway's intake runs too; the store's column is SPECIFIED. The other lanes send no native value: an amount that a job can move
+there is a deposit ([NODE-LANE-0018](#NODE-LANE-0018)).
 
 <a id="deposits"></a><a id="NODE-LANE-0018"></a>**NODE-LANE-0018** — **Lane-funded deposits come back to the lane, or are
 bounded.** A job may make the lane fund rent or storage only if (a) the contract refunds it to the lane (`rent_payer` +

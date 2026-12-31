@@ -24,7 +24,8 @@ public enum FfiConverterTypeZetherTaxPayment implements FfiConverterRustBuffer<Z
       FfiConverterTypeEnvelope.INSTANCE.read(buf),
       FfiConverterSequenceString.INSTANCE.read(buf),
       FfiConverterOptionalInteger.INSTANCE.read(buf),
-      FfiConverterOptionalInteger.INSTANCE.read(buf)
+      FfiConverterOptionalInteger.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
 
@@ -48,7 +49,8 @@ public enum FfiConverterTypeZetherTaxPayment implements FfiConverterRustBuffer<Z
             FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope()) +
             FfiConverterSequenceString.INSTANCE.allocationSize(value.readWith()) +
             FfiConverterOptionalInteger.INSTANCE.allocationSize(value.tableBits()) +
-            FfiConverterOptionalInteger.INSTANCE.allocationSize(value.boundBits())
+            FfiConverterOptionalInteger.INSTANCE.allocationSize(value.boundBits()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -72,6 +74,7 @@ public enum FfiConverterTypeZetherTaxPayment implements FfiConverterRustBuffer<Z
       FfiConverterSequenceString.INSTANCE.write(value.readWith(), buf);
       FfiConverterOptionalInteger.INSTANCE.write(value.tableBits(), buf);
       FfiConverterOptionalInteger.INSTANCE.write(value.boundBits(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

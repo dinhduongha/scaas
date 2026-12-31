@@ -2,7 +2,7 @@
 //! prover (`scratchpad/reviewA/poc`, a patched copy of `tbox::prove`, now the `set_cheat` hook of this crate). It
 //! publishes a z3 / z4 that are not `y + β·R·s` and cancels their V-folded error through the coefficients 0 and d/2 of
 //! g, with V seeded from hz: before B-1 (V3 / V4 drawn before `tg`) that V was the verifier's and all four verifiers
-//! accepted modes 1 and 2 on all 14 relation codes. Since B-1 V comes from the hash after `tg`, which depends on g:
+//! accepted modes 1 and 2 on all 14 relation codes there were. Since B-1 V comes from the hash after `tg`, which depends on g:
 //! every mode must be rejected by Rust `verify` / `verify_fast` and C `pqz_verify` / `pqz_verify_fast`. Mode 0 (the
 //! hook off) must give the vectors' honest proof, so the cheating proofs differ from honest ones only by the cheat.
 use pqzl::c_oracle::{c_verify, c_verify_fast};
@@ -12,11 +12,11 @@ mod common;
 
 #[test]
 fn cheating_prover_rejected() {
-    let rows = common::pqzl_rows();
-    let mut seen = std::collections::HashSet::new();
-    let mut ctx = Box::new(Ctx::new());
+    let rows = common::per_code();
+    common::c_arena_for(&rows);
     let mut accepted = Vec::new();
-    for r in rows.iter().filter(|r| seen.insert(r.code)) {
+    for r in &rows {
+        let mut ctx = Box::new(Ctx::new());
         let mut line = format!("{:<20} code {:#04x}:", r.name, r.code);
         for mode in [0u32, 3, 1, 2] {
             set_cheat(mode);

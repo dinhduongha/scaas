@@ -2,7 +2,7 @@
 """Mutants of the SDK's gas figures by the state of the account and of the payment (CLI-SDK-0009's Change of 2026-12-31): DEBIT (a
 PQZ debit's waiting entries, its last blob, its state words, its auditor's record, the proof a token logs, a first debit's second
 word, the compact row on a compact token, the legs a decoy fee pays, a hidden deposit's parts) and AUDITED (a Zether transfer that names an
-auditor, and the compact entry named where the inline one does not fit). One list per task, chosen by SGS_TASK=<id>; record
+auditor, the compact entry named where the inline one does not fit, and a second auditor's own form). One list per task, chosen by SGS_TASK=<id>; record
 runs/2026-12-31-sdk-gas-states-<id>-mutants.txt (full output in the git-ignored .log beside it). runs/mutants_lib.py on
 scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
 Usage: SGS_TASK=<id> python3 runs/2026-12-31-sdk-gas-states-mutants.py check | run [name ...]. UNAUDITED tooling."""
@@ -19,6 +19,7 @@ FEATURES = (
     "pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton"
 )
 SRC = "clients/scaas-sdk/src/"
+FIT = SRC + "confidential/zether_tax_fit.rs"
 GAS, QUOTE, PREPARED = SRC + "op/gas.rs", SRC + "op/quote.rs", SRC + "op/prepared.rs"
 READ, HIDDEN, ZETHER = (SRC + f"confidential/{x}.rs" for x in ("pqz", "pqz_pool/hidden", "zether"))
 RUN = "CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline"
@@ -36,7 +37,11 @@ _SETTINGS = sdk("--test confidential_pqz", "a_quote_reads_the_tokens_settings")
 _PAID = sdk("--lib", "op::gas::tests::a_fee_paid_to_every_leg_is_counted")
 _DEPOSIT = sdk("--test confidential_pqz_pool", "a_step_one_counts_its_waiting_entries")
 _OFFER = sdk("--test confidential", "zether_audited_payees_above_the_block_are_offered_the_compact_entry")
+_SECOND = sdk("--lib", "confidential::zether_tax::tests::second::second_transfer_quoted_by_its_own_form")
+_INLINE = sdk("--test confidential", "zether_multi_above_a_cap_refused_before_the_proof")
 _NAMED = sdk("--lib", "op::gas::tests::a_transfer_is_audited_by_the_auditor_it_names")
+
+_OWN = "    let variants = match variants.is_empty() && super::gas::audited((key.0, key.1), message) {"
 
 TASKS = {
     "DEBIT": [
@@ -191,6 +196,24 @@ TASKS = {
             ],
             _OFFER,
             "GasAboveTxCap",
+        ),
+        (
+            "the-direct-row-over-a-forms-own",
+            [(QUOTE, _OWN, _OWN.replace("variants.is_empty() && ", ""))],
+            _SECOND,
+            "panicked",
+        ),
+        (
+            "the-inline-row-where-the-compact-one-is-missing",
+            [(QUOTE, _OWN, _OWN.replace("variants.is_empty() && ", ""))],
+            _INLINE,
+            "the inline row alone",
+        ),
+        (
+            "a-second-auditors-paid-legs-not-counted-before-the-proof",
+            [(FIT, "(item == PAID_LEGS).then_some(paid_legs)", "None.filter(|_: &u64| item.len() as u64 > paid_legs)")],
+            _SECOND,
+            "GasCountUnknown",
         ),
     ],
 }

@@ -79,20 +79,17 @@ pub struct PoolSpendRecord {
     pub record: Word,
     pub w_memo: Word,
     /// Of a kind-5 record, and of no other: the words `entrySecondAuditor[nf]`, `entrySecondAuditorMeta[nf]` and
-    /// `entrySecondAuditorPayId[nf]`. A kind-6 payment's are in its credit's request.
+    /// `entrySecondAuditorPayId[nf]`; without them the spend is followed all the same and its second auditor not told (a caller
+    /// that kept the record's three words alone). A kind-6 payment's are in its credit's request.
     pub second: Option<[Word; 3]>,
 }
 
 impl PoolSpendRecord {
-    /// The second auditor its words name; `Argument` for a kind-5 record without the words of a hidden payout, or words on another.
+    /// The second auditor its words name; `Argument` for words that are not a hidden payout's, or beside a record of another kind.
     fn auditor(&self) -> Result<Option<SecondAuditorOf>> {
         let kind = unpack(&self.record).0;
         let Some([ua, meta, pay_id]) = &self.second else {
-            return if kind == 5 {
-                Err(Error::Argument)
-            } else {
-                Ok(None)
-            };
+            return Ok(None);
         };
         let two = json!({"entrySecondAuditor": to_hex(ua), "entrySecondAuditorMeta": to_hex(meta)});
         match second(&two) {
@@ -296,7 +293,8 @@ pub struct RecoveredSpend {
     pub change_index: u64,
     pub w: PoolAmount,
     pub fee: u64,
-    /// The second auditor of a hidden payout (kind 5); a taxed payment's (kind 6) is told by its [`PoolTaxPaid`].
+    /// The second auditor of a hidden payout (kind 5), none where its words were not handed: the kind says that there is one. A
+    /// taxed payment's (kind 6) is told by its [`PoolTaxPaid`].
     pub second: Option<SecondAuditorOf>,
 }
 

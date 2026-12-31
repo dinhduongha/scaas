@@ -4,7 +4,7 @@
 use super::{dec, evm, hex, lane_nonce, KeyRef, Op};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, U256};
-use scaas_ua::wallet::entries::entry_rows;
+use scaas_ua::wallet::entries::{entry_rows, second_auditor_rows};
 use scaas_ua::wallet::{scaas_typed_data, Expect, TypedData};
 use serde_json::{Map, Value};
 use std::sync::{Arc, PoisonError};
@@ -355,6 +355,11 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxRollOverSigned", &["pqz"]),
     // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
+    // SAU-0070: measured with the entries' own task; until then a payment with a second auditor is `GasUnquoted`
+    ("mtxConfidentialPayWithTaxSecondAuditor", &["zether"]),
+    ("mtxConfidentialTransferSecondAuditor", &["zether"]),
+    ("mtxPoolPayWithTaxSecondAuditor", &["zether"]),
+    ("mtxPoolWithdrawHiddenSecondAuditor", &["zether"]),
 ];
 
 /// The entries whose reference rows are keyed by variant (PQP-0118, ZAP-0078: "The row's key"), each a fresh lane's alone: a
@@ -414,8 +419,10 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxCancelRate",
     "mtxCancelRecovery",
     "mtxConfidentialPayWithTax",
+    "mtxConfidentialPayWithTaxSecondAuditor",
     "mtxConfidentialTransfer",
     "mtxConfidentialTransferCompact",
+    "mtxConfidentialTransferSecondAuditor",
     "mtxConfidentialTransferSingle",
     "mtxConfidentialTransferSingleCompact",
     "mtxCreateDex",
@@ -453,11 +460,13 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxPoolDepositPublic",
     "mtxPoolLink",
     "mtxPoolPayWithTax",
+    "mtxPoolPayWithTaxSecondAuditor",
     "mtxPoolPostAspRoot",
     "mtxPoolRagequit",
     "mtxPoolSetAspRoot",
     "mtxPoolWithdraw",
     "mtxPoolWithdrawHidden",
+    "mtxPoolWithdrawHiddenSecondAuditor",
     "mtxPoolWithdrawStepA",
     "mtxPoolWithdrawStepB",
     "mtxPqzCancelVerifier",
@@ -547,9 +556,16 @@ pub(crate) fn deposit_classification(lists: &[&[(&str, &[&str])]]) -> Result<(),
 
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 fn unsigned_row(name: &str) -> Option<scaas_ua::wallet::entries::UnsignedRow> {
-    scaas_ua::wallet::entries::unsigned_rows()
+    use scaas_ua::wallet::entries::{unsigned_rows, unsigned_second_auditor_rows};
+    let mut rows = unsigned_rows()
         .into_iter()
-        .find(|r| r.name == name)
+        .chain(unsigned_second_auditor_rows());
+    rows.find(|r| r.name == name)
+}
+
+/// Every signed entry, the payments with a second auditor among them, which the node has no row of yet (SAU-0072).
+pub(crate) fn signed_rows() -> impl Iterator<Item = scaas_ua::wallet::entries::EntryRow> {
+    entry_rows().into_iter().chain(second_auditor_rows())
 }
 
 /// The entry of a struct that is an argument of its call, never an envelope: one no key signs (the Zether pool's withdraws,
@@ -567,7 +583,7 @@ pub(crate) fn unsigned_entry_of(name: &str) -> Option<&'static str> {
 /// The entry of the struct `name` on a contract of domain kind `kind`.
 fn entry_named(name: &str, kind: &str) -> Option<&'static str> {
     unsigned_entry_of(name).or_else(|| {
-        let mut rows = entry_rows().into_iter();
+        let mut rows = signed_rows();
         rows.find(|r| r.name == name && r.kinds.contains(&kind))
             .map(|r| r.entry)
     })
@@ -902,7 +918,7 @@ impl Reads {
     /// own figure over the limits [`Self::with_quote`] read, with no request. `shape` is what its message shows in public
     /// before the proof: the envelope's `mode` and `fee`, a public `amount`, one element of `args.legs` a leg; `variants` a
     /// pool entry's. The bytes not built yet count as none, so the figure is never above the quote's. No row for the shape:
-    /// nothing is refused. `GasAboveTxCap`.
+    /// nothing is refused, and the answer is whether there was one. `GasAboveTxCap`.
     #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn fits(
         &self,
@@ -912,14 +928,14 @@ impl Reads {
         signer: &KeyRef,
         shape: &Value,
         variants: &[String],
-    ) -> Result<(), SdkError> {
+    ) -> Result<bool, SdkError> {
         let (chain_profile, _, _) = evm(sdk, chain)?;
         let l = self.limits(sdk, &chain_profile)?;
         let Some(f) = self.shaped(sdk, chain, (name, kind), signer, shape, variants)? else {
-            return Ok(());
+            return Ok(false);
         };
         let c = &chain_profile;
-        super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block).map(drop)
+        super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block).map(|_| true)
     }
 
     /// [`Self::fits`] of a Zether transfer to several inline: one above a cap whose compact entry is not is
@@ -936,7 +952,7 @@ impl Reads {
         const COMPACT: (&str, &str) = ("UAZetherTransferCompact", "zether");
         let over = match self.fits(sdk, chain, INLINE, signer, shape, &[]) {
             Err(SdkError::GasAboveTxCap) => SdkError::GasAboveTxCap,
-            other => return other,
+            other => return other.map(drop),
         };
         let (chain_profile, _, _) = evm(sdk, chain)?;
         let l = self.limits(sdk, &chain_profile)?;

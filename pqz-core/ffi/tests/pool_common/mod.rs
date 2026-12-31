@@ -57,6 +57,34 @@ pub fn stored_proof_of(set: &str, line: &str) -> Option<Vec<u8>> {
     Some(unhex(&j[at..at + j[at..].find('"').unwrap()]))
 }
 
+/// a positive row: `(relation flags matrix, op, stmt, proof)`
+pub type Pos = (String, u8, Vec<u8>, Vec<u8>);
+
+/// the rows of `<set>/<file>` the precompile serves (op 22's opening-only tags are not) that store their proof
+pub fn positives_in(set: &str, file: &str) -> Vec<Pos> {
+    rows(set, file, "\"relation\":")
+        .iter()
+        .filter(|r| !r.contains("\"openingOnly\":true"))
+        .filter_map(|r| {
+            let pf = stored_proof_of(set, r)?;
+            let name = ["relation", "flags", "matrix"].map(|k| field(r, k));
+            Some((
+                name.join(" "),
+                num(r, "op") as u8,
+                unhex(field(r, "stmt")),
+                pf,
+            ))
+        })
+        .collect()
+}
+
+/// [`positives_in`] of stmts.json (ops 8 to 12, 14 and 17) and of stmts-aud2.json (ops 20 to 22)
+pub fn positives_of(set: &str) -> Vec<Pos> {
+    let mut v = positives_in(set, "stmts.json");
+    v.extend(positives_in(set, "stmts-aud2.json"));
+    v
+}
+
 /// one row's edits applied in order (negative.json's vocabulary: op, stmt_set, stmt_resize, stmt_flip, proof_resize,
 /// proof_flip)
 pub fn apply_edits(row: &str, op: &mut u8, st: &mut Vec<u8>, pf: &mut Vec<u8>) -> usize {

@@ -153,6 +153,7 @@ impl D {
             dummy: false,
             group: None,
             attestation: None,
+            second_auditor: None,
         }
     }
 
@@ -742,6 +743,7 @@ pub(crate) async fn hidden(d: &D, amount: u64) -> ZetherAnonDepositHidden {
         auditor: None,
         table_bits: Some(18),
         bound_bits: Some(20),
+        second_auditor: None,
     }
 }
 
@@ -1026,6 +1028,7 @@ async fn a_hidden_pool_deposit_holds_and_is_held() {
             },
             table_bits: Some(18),
             bound_bits: Some(20),
+            second_auditor: None,
         })
     };
     assert_eq!(code(unshield().await), "Ok", "control");

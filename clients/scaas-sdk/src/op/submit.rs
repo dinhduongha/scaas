@@ -29,7 +29,7 @@ use alloy::primitives::{Address, U256};
 use scaas_rpc::evm::BroadcastOutcome;
 use scaas_rpc::node::{SubmitOutcome, UaMetaTxReq};
 use scaas_rpc::Fanout;
-use scaas_ua::wallet::entries::{entry, entry_rows, relay_fee_op, transfer_on_ids, Built};
+use scaas_ua::wallet::entries::{entry, relay_fee_op, transfer_on_ids, Built};
 use scaas_ua::wallet::{sign_scaas, EvmTx};
 use serde_json::{json, Value};
 use std::sync::{Arc, PoisonError};
@@ -68,8 +68,7 @@ pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> 
 /// the `UA*` / `CancelUA*` structs, `SmartKeyAccount`'s own an `AccountSig{keyIndex, proof, signature}` (plan T13 adds the key
 /// tree's proof).
 pub(crate) fn sig_json(p: &Prepared, key_data: &[u8], signature: &[u8]) -> Result<Value, SdkError> {
-    let plan = entry_rows()
-        .into_iter()
+    let plan = super::prepared::signed_rows()
         .find(|r| r.name == p.t.name && r.kinds.contains(&p.t.kind))
         .map(|r| r.plan)
         .ok_or(SdkError::Argument)?;
@@ -203,8 +202,7 @@ async fn sign_msig(
     ua: &str,
     slots: &[super::MsigSlot],
 ) -> Result<Value, SdkError> {
-    let plan = entry_rows()
-        .into_iter()
+    let plan = super::prepared::signed_rows()
         .find(|r| r.name == p.t.name && r.kinds.contains(&p.t.kind))
         .map(|r| r.plan)
         .ok_or(SdkError::Argument)?;

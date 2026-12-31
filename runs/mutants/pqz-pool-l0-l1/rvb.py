@@ -21,7 +21,7 @@ def drop_row(name):
 MUTANTS = [
     (
         "rv10-fixture-wrong-chain",
-        [(FIX, "    let pk = sink_key(&[7; 32]);", "    let pk = sink_key(&[8; 32]);")],
+        [(FIX, "pk_pool: sink_key(&chain_uid),", "pk_pool: sink_key(&[8; 32]),")],
         T_CHECK,
         "is not the step-1 row's",
     ),

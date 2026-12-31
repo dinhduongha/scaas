@@ -6,13 +6,15 @@
 #   push a commit to a branch pqz-gate/<name> (git push origin <sha>:refs/heads/pqz-gate/<date>), all four sets; or
 #   Actions tab > pqz-gate > Run workflow (input sets: all or one set), or `gh workflow run pqz-gate.yml -f sets=all --ref <branch>`
 #   (workflow_dispatch works once this file is on the default branch).
-# Per set, two jobs (a set's whole gate does not fit the 6 h of a hosted runner; the estimate is in the README): part a runs
-# kat tbox sv ct cth ub diff, part b runs fnv vectors ffi ct-pool rust cargo xcheck fuzz fndsa-multi (set-independent, CTR-PQZ-0055:
-# once per set, not in both parts). The selection is gate.sh's own resume: before gate.sh, the job writes the other part's
-# steps into runs/gate/<set>-state at the tree gate.sh will compute (resume.sh gate_tree), so gate.sh reports them
-# "resumed" and runs only its own; a step in neither list runs in both parts. gate.sh
-# and resume.sh are not edited. The job `summary` merges each set's two parts: PASS only when both parts end PASS at one
-# tree and every step ran in one of them.
+# Per set, four jobs (a set's whole gate does not fit the 6 h of a hosted runner; the estimates are in the README): part a1
+# runs kat tbox sv ct cth ub, a2 diff, b1 fnv vectors ffi ct-pool cargo xcheck, b2 rust fuzz fndsa-multi (set-independent,
+# CTR-PQZ-0055: once per set). b2's time is an estimate, about 3 h 20 min to 4 h 10 min by set, 30 to 35 min of it for
+# ops 16, 18 and 19 in rust's tests: the first run gives the figure. tbox and sv read kat's C build, so the three stay in
+# one part; no other step reads what another one built. The selection is gate.sh's own resume: before gate.sh, the job writes the other parts' steps (`seed`)
+# into runs/gate/<set>-state at the tree gate.sh will compute (resume.sh gate_tree), so gate.sh reports them "resumed" and
+# runs only its own. gate.sh and resume.sh are not edited. Each job first checks the lists (pqz_gate_summary.py --self-test:
+# every step of gate.sh in exactly one part). The job `summary` merges each set's parts: PASS only when every asked set is
+# there, all its parts end PASS at one tree and every step ran in exactly one of them.
 # scripts/capped is not used: it is the owner's machine's systemd scope and slot lock; gate.sh calls no capped itself (the
 # differential runs with CAPPED=env), so each job runs gate.sh directly on its own runner.
 # Logs are public (the repository is): the jobs read no secret, print no environment, and the token has contents: read
@@ -56,14 +58,24 @@ jobs:
         set: ${{ fromJSON((!inputs.sets || inputs.sets == 'all') && '["n2048-kmax1024","n2304-kmax4096","n2560-kmax16384","n2816-kmax65536"]' || format('["{0}"]', inputs.sets)) }}
         part:
           - {
-              id: a,
-              run: "kat tbox sv ct cth ub diff",
-              seed: "fnv vectors ffi ct-pool rust cargo xcheck fuzz fndsa-multi",
+              id: a1,
+              run: "kat tbox sv ct cth ub",
+              seed: "diff fnv vectors ffi ct-pool rust cargo xcheck fuzz fndsa-multi",
             }
           - {
-              id: b,
-              run: "fnv vectors ffi ct-pool rust cargo xcheck fuzz fndsa-multi",
-              seed: "kat tbox sv ct cth ub diff",
+              id: a2,
+              run: "diff",
+              seed: "kat tbox sv ct cth ub fnv vectors ffi ct-pool rust cargo xcheck fuzz fndsa-multi",
+            }
+          - {
+              id: b1,
+              run: "fnv vectors ffi ct-pool cargo xcheck",
+              seed: "kat tbox sv ct cth ub diff rust fuzz fndsa-multi",
+            }
+          - {
+              id: b2,
+              run: "rust fuzz fndsa-multi",
+              seed: "kat tbox sv ct cth ub diff fnv vectors ffi ct-pool cargo xcheck",
             }
     env:
       PQZ_SET: ${{ matrix.set }}
@@ -143,6 +155,8 @@ jobs:
           for c in pqzl/rust pqzl/rust/wasm stmt pqzh/ligero pqzh/stark-backup ffi ffi/offchain ffi/wasm ffi/wallet-wasm fuzz; do
             cargo fetch --locked --manifest-path "$c/Cargo.toml"
           done
+      - name: every step of gate.sh in exactly one part
+        run: python3 -I .github/pqz_gate_summary.py --self-test
       - name: gate.sh, part ${{ matrix.part.id }} (${{ matrix.part.run }})
         working-directory: pqz-core
         run: |
@@ -151,7 +165,7 @@ jobs:
           T=$(GATE_TOP="$(git rev-parse --show-toplevel)" && export GATE_TOP GATE_FZ=60 GATE_ENV && . ./resume.sh && gate_tree)
           mkdir -p runs/gate
           for s in $SEED; do echo "step/$s $T"; done >"runs/gate/$PQZ_SET-state"
-          echo "tree $T; recorded for the other part: $SEED"
+          echo "tree $T; recorded for the other parts: $SEED"
           ./gate.sh
       # every build resolved the committed lockfiles (fndsa-precompile FP-15: built --locked): none moved
       - name: lockfiles unchanged
@@ -170,7 +184,7 @@ jobs:
             pqz-core/**/runs/**/*gate-${{ matrix.set }}*
             pqz-core/ffi/wallet-wasm/target/out/*.log
 
-  # each set's two parts in one table, and the verdict (inside this workflow only: nothing outside needs it)
+  # each set's parts in one table, and the verdict (inside this workflow only: nothing outside needs it)
   summary:
     needs: gate
     if: always()
@@ -185,7 +199,8 @@ jobs:
           path: gate
       - name: step tables of every set
         env:
+          SETS: ${{ (!inputs.sets || inputs.sets == 'all') && 'n2048-kmax1024 n2304-kmax4096 n2560-kmax16384 n2816-kmax65536' || inputs.sets }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           echo "run $RUN_URL" >>"$GITHUB_STEP_SUMMARY"
-          python3 -I .github/pqz_gate_summary.py gate/*/runs/gate/*-progress.txt >>"$GITHUB_STEP_SUMMARY"
+          python3 -I .github/pqz_gate_summary.py --sets "$SETS" gate/*/runs/gate/*-progress.txt >>"$GITHUB_STEP_SUMMARY"
