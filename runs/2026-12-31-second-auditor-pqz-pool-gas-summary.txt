@@ -79,3 +79,7 @@ k12 taxed C alone, opening, fee leg, env | 18,346,904 | 18,346,904 | -1,569,688 
 # Step A's statement (680 B) comes from the built external library and is copied once more into the buffer: about 701 gas [computed];
 # the row is on its calldata floor, so its regular gas does not change.
 # PqzPoolSecondAuditorStatement.t.sol ran at n2304-kmax4096 alone: the split taxed shapes of other sets have not run; CI's set runs hold them.
+
+Moved on the tree that joins the taxed payment with a second auditor (P10), so the table above is before it: the four merged payouts of kind 12 with both auditors, +67 each,
+likely the longer dispatcher, not isolated: 16,472,098 -> 16,472,165, 16,429,439 -> 16,429,506, 16,482,743 -> 16,482,810, 16,440,084 -> 16,440,151. The other 52 rows are unmoved.
+Room under 2^24 at the dearest row: 294,473 -> 294,406. The test's floor is 290,000, the owner's accepted figure (2026-12-31).

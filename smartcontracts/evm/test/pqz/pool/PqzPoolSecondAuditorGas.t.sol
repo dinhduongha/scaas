@@ -46,6 +46,12 @@ contract PqzPoolSecondAuditorGasTest is PqzPoolSecondAuditorTaxKit {
     uint256 internal constant TX = uint256(1) << 24;
     uint256 internal constant BLOCK = 100_000_000;
     uint256 internal constant PROBE = 10_000_000;
+    /// The room under 2^24 the owner accepted for the merged payout with both auditors, "about 290 thousand" (2026-12-31): the owner's
+    /// figure, not a measurement. The dearest row had 294,406 when this check was set, on the tree that joins the pool's entries with the
+    /// taxed payment's. The exact gas is held by the rows' pins; below this floor the form goes back to the owner.
+    uint256 internal constant MERGED_ROOM = 290_000;
+    /// Every row's `[regular, state]`.
+    string internal constant PINS = "test/vectors/pqz-pool-second-auditor-gas.json";
 
     function _isWrapped() internal pure override returns (bool) {
         return false;
@@ -140,9 +146,10 @@ contract PqzPoolSecondAuditorGasTest is PqzPoolSecondAuditorTaxKit {
         vm.revertToState(snap);
     }
 
-    function _run(Row memory c) internal returns (uint256[2] memory r) {
+    function _run(Row memory c, uint8 over) internal returns (uint256[2] memory r) {
         r = _measure(c, 0);
         _log(c.name, r, c.data.length);
+        _pin(c.name, r, over);
         assertGt(c.data.length, 200_000, "a proof of its real length is in the call");
         if (r[0] != 15_000 + 64 * c.data.length || c.op == 0) return r;
         // on its floor: the execution, by a proof dearer by `PROBE`, which lifts the transaction off it
@@ -160,10 +167,13 @@ contract PqzPoolSecondAuditorGasTest is PqzPoolSecondAuditorTaxKit {
     }
 
     /// `(regular, state)` is the row's pin, and each limit is kept unless `over` says which it passes (1 regular, 2 the sum).
-    function _pin(string memory name, uint256[2] memory got, uint256[2] memory want, uint8 over) internal pure {
+    function _pin(string memory name, uint256[2] memory got, uint8 over) internal view {
         assertEq(got[0] > TX, over & 1 != 0, string.concat(name, ": regular against 2^24"));
         assertEq(got[0] + got[1] > BLOCK, over & 2 != 0, string.concat(name, ": regular + state against 100 M"));
-        assertEq(abi.encode(got), abi.encode(want), string.concat(name, ": its pin"));
+        uint256[] memory want = vm.parseJsonUintArray(vm.readFile(PINS), string.concat("['", name, "']"));
+        assertEq(want.length, 2, name);
+        assertEq(got[0], want[0], string.concat(name, ": regular, its pin"));
+        assertEq(got[1], want[1], string.concat(name, ": state, its pin"));
     }
 
     // ------------------------------------------------------------------ the merged payout
@@ -229,7 +239,11 @@ contract PqzPoolSecondAuditorGasTest is PqzPoolSecondAuditorTaxKit {
             c[i].name = string.concat(n, vm.toString(form), i & 1 != 0 ? " direct" : " relayed");
         }
         for (uint256 i; i < 4; ++i) {
-            _run(c[i]);
+            assertGe(
+                int256(TX) - int256(_run(c[i], 0)[0]),
+                int256(MERGED_ROOM),
+                string.concat(c[i].name, ": the accepted room")
+            );
         }
     }
 
@@ -311,8 +325,8 @@ contract PqzPoolSecondAuditorGasTest is PqzPoolSecondAuditorTaxKit {
         if (pLink) _landLink(1);
         Row memory a = _stepARow(string.concat("k12 step A, ", name));
         Row memory b = _stepBRow(string.concat("k12 step B, ", name));
-        _run(a);
-        _run(b);
+        _run(a, 0);
+        _run(b, 0);
     }
 
     function test_gas_steps_both() public {
@@ -361,8 +375,10 @@ contract PqzPoolSecondAuditorGasTest is PqzPoolSecondAuditorTaxKit {
             string memory n = string.concat("k12 taxed ", name, k & 1 != 0 ? ", fee leg" : "", k > 1 ? ", env" : "");
             c[k] = _taxedCall(n, k & 1 != 0, k > 1);
         }
+        // the forms with a fee leg of its own are over 2^24 (ruled), all but the one without the auditor's copy
+        uint8 feeLeg = aMode != 0 || _isOpen() ? 1 : 0;
         for (uint256 k; k < 4; ++k) {
-            _run(c[k]);
+            _run(c[k], k & 1 != 0 ? feeLeg : 0);
         }
     }
 
