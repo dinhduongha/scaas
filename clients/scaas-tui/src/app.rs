@@ -10,13 +10,14 @@ use crate::input::secret::{join, Check, Sec, PHRASE, WORD};
 use crate::input::{Action, Key, Keys, Mode};
 use crate::ui::{self, layout, text::Inert, Drawn, Look};
 use crate::vm::accounts::{Accounts, View};
-use crate::vm::activity::{lane_of, same_id, Activity};
+use crate::vm::activity::{is_cancel, lane_of, same_id, Activity};
 use crate::vm::backup::GATE_WORD;
 use crate::vm::ops;
 use crate::vm::registration::{End, Registration, State};
 use crate::vm::review::{Note as Said, Review, Shown};
 use crate::vm::seeds::{Dialog, Form, HiddenSet, Kind, Mark, Note, Seeds, IMPORT_WORDS};
 use crate::vm::send::{self, Req};
+use crate::vm::target::Target;
 use crate::vm::{Held, NodeRefusal, Palette, Public, Screen};
 use crossterm::event::{Event as Term, KeyEventKind};
 use ratatui::layout::{Constraint, Layout};
@@ -151,10 +152,12 @@ pub enum Cmd {
     },
     /// plan T5: the request as the form read it, for `seed`'s form
     WalletPrepareTransfer {
+        serial: u64,
         seed: String,
         req: Box<Transfer>,
     },
     WalletPreparePay {
+        serial: u64,
         seed: String,
         req: Box<Pay>,
     },
@@ -174,11 +177,15 @@ pub enum Cmd {
         quote: Box<SubmitQuote>,
     },
     WalletPrepareCancelNonce {
+        serial: u64,
         seed: String,
         req: Box<CancelNonce>,
     },
     /// plan T7: an account operation's prepare (`wallet prepare-burn`, `account prepare-register`, ...: [`Req::cli`])
+    /// `serial` (here and in every command answered by `Msg::Prepared`): the App's number of the request, echoed in
+    /// [`Msg::Asked`], so an answer that outlived its form (a lock) is dropped
     Prepare {
+        serial: u64,
         seed: String,
         req: Box<Req>,
     },
@@ -252,6 +259,7 @@ pub enum Cmd {
     /// a vault write built (pqvault-core's unsigned record, the SDK's quote of its call), its review next: `Msg::Prepared`
     #[cfg(feature = "pqvault")]
     VaultWrite {
+        serial: u64,
         seed: String,
         req: Box<crate::vault::VaultReq>,
         payer: KeyRef,
@@ -275,6 +283,7 @@ pub enum Cmd {
     /// by default, the payer's own transaction when the user chose it on the review (`p`); its review next: `Msg::Prepared`
     #[cfg(feature = "pqchat")]
     TopicWrite {
+        serial: u64,
         seed: String,
         at: pqchat_core::topics::At,
         key: KeyRef,
@@ -294,13 +303,18 @@ pub enum Cmd {
     #[cfg(feature = "pqchat")]
     MatrixOpen {
         seed: String,
-        account: KeyRef,
         ua: String,
         login: Option<Box<MatrixLogin>>,
     },
-    /// the pending PqChat sessions' preview, then the Matrix rooms (`RoomFilter::Matrix`)
+    /// the Matrix rooms (`RoomFilter::Matrix`), from the client's own state
     #[cfg(feature = "pqchat")]
     MatrixRooms,
+    /// the PqChat sessions of the UA `ua` (`key`) found from contract state: many chain reads, never by a room's event
+    #[cfg(feature = "pqchat")]
+    ChatSessions {
+        key: KeyRef,
+        ua: String,
+    },
     /// a page of a Matrix room's timeline (`before`: the page before that token)
     #[cfg(feature = "pqchat")]
     MatrixMessages {
@@ -371,6 +385,7 @@ pub enum Cmd {
     /// signed)
     #[cfg(feature = "pqchat")]
     ChatCreate {
+        serial: u64,
         seed: String,
         chain: String,
         key: KeyRef,
@@ -389,6 +404,7 @@ pub enum Cmd {
     /// next `addWraps` of an epoch this process confirmed (`Msg::Prepared`: the payer's call)
     #[cfg(feature = "pqchat")]
     ChatExit {
+        serial: u64,
         seed: String,
         s: crate::vm::chat::Session,
         key: KeyRef,
@@ -399,6 +415,23 @@ pub enum Cmd {
 }
 
 impl Cmd {
+    /// The request number of a command that prepares a form's operation (or decrypts its balance).
+    pub fn serial(&mut self) -> Option<&mut u64> {
+        match self {
+            Cmd::WalletPrepareTransfer { serial, .. }
+            | Cmd::WalletPreparePay { serial, .. }
+            | Cmd::WalletPrepareCancelNonce { serial, .. }
+            | Cmd::Prepare { serial, .. } => Some(serial),
+            #[cfg(feature = "pqvault")]
+            Cmd::VaultWrite { serial, .. } => Some(serial),
+            #[cfg(feature = "pqchat")]
+            Cmd::TopicWrite { serial, .. }
+            | Cmd::ChatCreate { serial, .. }
+            | Cmd::ChatExit { serial, .. } => Some(serial),
+            _ => None,
+        }
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
             Cmd::Exit(Exit::Switch) => "profile lock",
@@ -476,6 +509,8 @@ impl Cmd {
             #[cfg(feature = "pqchat")]
             Cmd::MatrixRooms => "matrix rooms",
             #[cfg(feature = "pqchat")]
+            Cmd::ChatSessions { .. } => "pqchat sessions",
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixMessages { .. } => "matrix messages",
             #[cfg(feature = "pqchat")]
             Cmd::MatrixMarkRead { .. } => "matrix mark-read",
@@ -542,6 +577,8 @@ type R<T> = Result<T, &'static str>;
 #[derive(Clone, PartialEq, Eq)]
 pub enum Msg {
     Failed(&'static str),
+    /// the answer to the request of that number ([`Cmd::serial`]); an earlier one's is dropped
+    Asked(u64, Box<Msg>),
     /// the user profiles (`crate::user_profile`): the visible ones, one open, the open one protected
     UserProfiles(R<Vec<crate::vm::user_profile::Row>>),
     ProfileOpened(R<Box<crate::vm::user_profile::Open>>),
@@ -649,6 +686,8 @@ pub enum Msg {
         chain: String,
         read: crate::vm::dex::Read,
         market: Option<i64>,
+        /// whose orders were asked
+        maker: Option<String>,
         r: R<String>,
     },
     /// `dex place` of the order `id`: its hash; an `Err` after the signature may still have reached a gateway (the orders
@@ -719,12 +758,21 @@ pub enum Msg {
     #[cfg(feature = "pqchat")]
     MatrixOpened {
         seed: String,
+        ua: String,
         r: R<crate::matrix::Opened>,
     },
-    /// the pending PqChat sessions' preview and the Matrix rooms
+    /// the Matrix rooms, read at `at` (Unix seconds)
     #[cfg(feature = "pqchat")]
     MatrixRooms {
-        r: R<(Vec<crate::vm::chat::Session>, Vec<scaas_matrix::RoomRow>)>,
+        r: R<Vec<scaas_matrix::RoomRow>>,
+        at: u64,
+    },
+    /// `ua`'s PqChat sessions (a declined one left out), read at `at`
+    #[cfg(feature = "pqchat")]
+    ChatSessions {
+        ua: String,
+        r: R<Vec<crate::vm::chat::Session>>,
+        at: u64,
     },
     /// a page of a room's timeline (bodies: `Debug` names the variant only), and the token of the page before
     #[cfg(feature = "pqchat")]
@@ -777,6 +825,7 @@ impl Msg {
         }
         match self {
             Msg::Failed(c) => Some(c),
+            Msg::Asked(_, m) => m.code(),
             Msg::UserProfiles(r) => e(r),
             Msg::ProfileOpened(r) | Msg::ProfileProtected(r) => e(r),
             Msg::Seeds(r) => e(r),
@@ -824,7 +873,9 @@ impl Msg {
             #[cfg(feature = "pqchat")]
             Msg::MatrixOpened { r, .. } => e(r),
             #[cfg(feature = "pqchat")]
-            Msg::MatrixRooms { r } => e(r),
+            Msg::MatrixRooms { r, .. } => e(r),
+            #[cfg(feature = "pqchat")]
+            Msg::ChatSessions { r, .. } => e(r),
             #[cfg(feature = "pqchat")]
             Msg::MatrixPage { r, .. } => e(r),
             #[cfg(feature = "pqchat")]
@@ -846,6 +897,7 @@ impl Msg {
     fn name(&self) -> &'static str {
         match self {
             Msg::Failed(_) => "Failed",
+            Msg::Asked(_, m) => m.name(),
             Msg::UserProfiles(_) => "UserProfiles",
             Msg::ProfileOpened(_) => "ProfileOpened",
             Msg::ProfileProtected(_) => "ProfileProtected",
@@ -904,6 +956,8 @@ impl Msg {
             #[cfg(feature = "pqchat")]
             Msg::MatrixRooms { .. } => "MatrixRooms",
             #[cfg(feature = "pqchat")]
+            Msg::ChatSessions { .. } => "ChatSessions",
+            #[cfg(feature = "pqchat")]
             Msg::MatrixPage { .. } => "MatrixPage",
             #[cfg(feature = "pqchat")]
             Msg::MatrixDone { .. } => "MatrixDone",
@@ -939,8 +993,21 @@ pub const DIFFER: &str = "the two passphrases differ: type them again";
 pub const TYPE_REVEAL: &str = "type the word reveal to see the words";
 pub const WRONG_WORD: &str = "a word is wrong: three words are asked again";
 pub const FULL: &str = "the field is full";
+/// A stored value a field does not hold ([`crate::input::secret::Field::kept`]).
+pub const KEPT: &str =
+    "a value is kept as it is stored: a field here cannot hold it whole, so it is not edited";
+/// A paste into a one-line secret (a passphrase, a word, a password): one line break at its end is dropped, any other
+/// control character refuses it, since the field never shows what it holds.
+pub const CONTROL: &str =
+    "nothing was pasted: the text has a line break or a control character inside";
+/// The fields that hold text of several lines.
+const LINES: [&str; 4] = ["notes", "body", "privateKey", "publicKey"];
 pub const PASTE_WORDS: &str = "a paste into word 1 fills the fields: 12 to 24 words";
 pub const EMPTY: &str = "every field is needed";
+/// A new seed's words left behind before their check.
+pub const WORDS_LEFT: &str =
+    "the new seed's words are not shown again: without a copy you wrote down, make a new seed and \
+do not use this one";
 pub const LABEL_AGAIN: &str = "backup pending, its words never checked: type the label again";
 pub const LABEL_WRONG: &str = "the label differs: type the seed's label to remove it";
 pub const STALE: &str =
@@ -965,6 +1032,25 @@ pub const FOLLOW: Duration = Duration::from_secs(15);
 
 /// More key events than this in one batch are a paste (CLI-TUI-0008 (4)): no Enter submits and no `Ctrl-Y` confirms in it.
 pub const BURST: usize = 8;
+
+/// Why a field took nothing.
+fn refusal(x: &crate::input::secret::Field) -> &'static str {
+    if x.kept.is_some() {
+        KEPT
+    } else {
+        FULL
+    }
+}
+
+/// Whether the form writes only the fields that differ: one kept as it is stored is left out of its changes.
+fn edits(k: Kind) -> bool {
+    #[cfg(feature = "pqvault")]
+    if k == Kind::Op(ops::Op::Vault(crate::vm::vault::VaultOp::Edit)) {
+        return true;
+    }
+    let _ = k;
+    false
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct App {
@@ -1013,6 +1099,10 @@ pub struct App {
     pub settings: crate::vm::settings::Settings,
     /// the command palette, open (CLI-TUI-0018)
     pub palette: Option<Palette>,
+    /// what the operations list open now acts on, fixed when it opened ([`Target`])
+    pub target: Target,
+    /// the number of the last request sent for a form or a resend ([`Cmd::serial`])
+    pub asked: u64,
     /// the last node refusal (CLI-TUI-0005): its code on a line, its detail on request
     pub refusal: Option<NodeRefusal>,
     /// per chain profile, its PqVault inputs (plan T14 part A: the chain id, the factory, `tui.toml`'s instance)
@@ -1306,6 +1396,15 @@ impl App {
     /// than [`BURST`] keys in the batch are a paste: no Enter acts in a field and no `Ctrl-Y` confirms (CLI-TUI-0008 (4)); keys
     /// read before the review's first frame are drained (CLI-TUI-0008 (3)).
     pub fn input(&mut self, batch: &[Term], at: Instant) -> Vec<Cmd> {
+        let mut out = self.batch(batch, at);
+        for serial in out.iter_mut().filter_map(Cmd::serial) {
+            self.asked += 1;
+            *serial = self.asked;
+        }
+        out
+    }
+
+    fn batch(&mut self, batch: &[Term], at: Instant) -> Vec<Cmd> {
         let mut out = vec![];
         if self.quitting.is_some() {
             return out;
@@ -1394,8 +1493,7 @@ impl App {
         }
         if let Some(f) = self.form() {
             send::touched(f);
-            let full = f.field().is_some_and(|x| !x.push(c));
-            f.note = full.then_some(FULL);
+            f.note = f.field().and_then(|x| (!x.push(c)).then(|| refusal(x)));
         }
     }
 
@@ -1424,8 +1522,17 @@ impl App {
             return out;
         }
         send::touched(f);
-        let full = f.field().is_some_and(|x| !x.paste(s));
-        f.note = full.then_some(FULL);
+        f.note = f.field().and_then(|x| {
+            let mut s = s;
+            if x.secret && !LINES.contains(&x.name) {
+                s = s.strip_suffix('\n').unwrap_or(s);
+                s = s.strip_suffix('\r').unwrap_or(s);
+                if s.contains(char::is_control) {
+                    return Some(CONTROL);
+                }
+            }
+            (!x.paste(s)).then(|| refusal(x))
+        });
         vec![]
     }
 
@@ -1707,6 +1814,10 @@ impl App {
 
     /// The accounts screen's own actions (`None`: a shell action).
     fn act_accounts(&mut self, a: Action) -> Option<Vec<Cmd>> {
+        // what the list's operation will act on, fixed now: the rows may move under it
+        if a == Action::Operations {
+            self.target = Target::of(&self.accounts.view);
+        }
         #[cfg(any(feature = "zether", feature = "pqz"))]
         if let View::Confidential { family, id } = &self.accounts.view {
             return self.act_confidential(*family, id.clone(), a);
@@ -1831,7 +1942,12 @@ impl App {
             .collect();
         let row = all.iter().find(|i| i.id == id)?;
         let chain = self.accounts.chain.clone()?;
+        let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         match a {
+            Action::Up => self.accounts.scroll(-1),
+            Action::Down => self.accounts.scroll(1),
+            Action::PageUp => self.accounts.scroll(-page),
+            Action::PageDown => self.accounts.scroll(page),
             Action::Open => {
                 self.dialog = ops::form(family.balance(), row, &chain, &all).map(Dialog::Form);
             }
@@ -1851,7 +1967,10 @@ impl App {
                     });
                 }
             }
-            Action::Back => self.accounts.view = View::List,
+            Action::Back => {
+                self.accounts.top = 0;
+                self.accounts.view = View::List;
+            }
             _ => return None,
         }
         Some(vec![])
@@ -1940,6 +2059,7 @@ impl App {
                     .find(|f| Some(f.entry()) == op)
                 {
                     self.dialog = None;
+                    self.accounts.top = 0;
                     self.accounts.view = View::Confidential {
                         family,
                         id: account,
@@ -1963,7 +2083,10 @@ impl App {
                     self.dialog = None;
                     return match v {
                         crate::vm::vault::VaultOp::View => self.vault_view(&account, &chain),
-                        v => self.vault_form(v),
+                        v => {
+                            let t = std::mem::take(&mut self.target);
+                            self.vault_form(v, t)
+                        }
                     };
                 }
                 // plan T14 part B1: the chat entry opens the row's view; the view's own operations their forms or actions
@@ -2013,9 +2136,18 @@ impl App {
                     .and_then(|(op, row)| ops::form(op, row, &chain, &all));
                 // plan T9: a DEX form takes what the view holds (the selected market, the selected order)
                 #[cfg(feature = "dex")]
-                if let (View::Dex(d), Some(op), Some(f)) = (&self.accounts.view, op, form.as_mut())
                 {
-                    d.fill(op, f);
+                    let gone = self.target.gone(&self.accounts.view);
+                    if let (View::Dex(d), Some(op), Some(f)) =
+                        (&mut self.accounts.view, op, form.as_mut())
+                    {
+                        if let Some(n) = gone {
+                            d.note = Some(crate::ui::text::inert_label(n));
+                            self.dialog = None;
+                            return vec![];
+                        }
+                        d.fill(op, f);
+                    }
                 }
                 self.dialog = form.map(Dialog::Form);
             }
@@ -2327,8 +2459,24 @@ impl App {
         vec![]
     }
 
+    /// A new seed's gate, words or check left before the check passed: said, since nothing shows the words again
+    /// (CLI-TUI-0004).
+    fn words_left(&mut self) {
+        let open = match &self.dialog {
+            Some(Dialog::Form(f)) => matches!(f.kind, Kind::Gate | Kind::Check),
+            Some(Dialog::Reveal { .. } | Dialog::Purge { .. }) => true,
+            _ => false,
+        };
+        if open {
+            self.seeds.note = Some(Note::Said(WORDS_LEFT));
+        }
+    }
+
     fn act_form(&mut self, a: Action) -> Vec<Cmd> {
         if a == Action::Back {
+            if self.form().is_some() {
+                self.words_left();
+            }
             // nothing works before this user profile's passphrase: leaving its form locks it
             if self.sealed_first() && self.form().is_some() {
                 return self.switch();
@@ -2384,6 +2532,13 @@ impl App {
 
     /// The form's last Enter.
     fn submit(&mut self) -> Vec<Cmd> {
+        // a stored value no field here can hold is never written over (a vault edit leaves such a field out of its changes)
+        if let Some(f) = self.form().filter(|f| !edits(f.kind)) {
+            if f.fields.iter().any(|x| x.kept.is_some()) {
+                f.note = Some(KEPT);
+                return vec![];
+            }
+        }
         if let Some(out) = self.profile_submit() {
             return out;
         }
@@ -2405,17 +2560,23 @@ impl App {
             .and_then(Dialog::seed)
             .and_then(|s| self.seeds.labels.get(s))
             .cloned();
-        #[cfg(feature = "pqvault")]
-        let vctx = self.vault_ctx();
+        // a view's form acts on what it named when it opened, or on nothing
+        let gone = match &self.dialog {
+            Some(Dialog::Form(f)) => f.target.gone(&self.accounts.view),
+            _ => None,
+        };
         let Some(f) = self.form() else {
             return vec![];
         };
-        f.note = None;
+        f.note = gone;
+        if gone.is_some() {
+            return vec![];
+        }
         let seed = f.seed.clone().unwrap_or_default();
         let cmd = match f.kind {
             // plan T14 part A: a vault form's command (the unlock, or a write and its payer)
             #[cfg(feature = "pqvault")]
-            Kind::Op(ops::Op::Vault(v)) => match vault::vault_cmd(v, f, &vctx) {
+            Kind::Op(ops::Op::Vault(v)) => match vault::vault_cmd(v, f) {
                 Ok(c) => c,
                 Err(note) => {
                     f.note = Some(note);
@@ -2567,6 +2728,12 @@ impl App {
         if matches!(m, Msg::Unlocked(_, Ok(()))) {
             self.idle_locked = false;
         }
+        let m = match m {
+            // its form was closed (a lock) or its resend left, and another request sent since
+            Msg::Asked(n, _) if n != self.asked => return vec![],
+            Msg::Asked(_, m) => *m,
+            m => m,
+        };
         let m = match m {
             Msg::UserProfiles(r) => return self.profiles_listed(r),
             Msg::ProfileOpened(r) => return self.profile_opened(r),
@@ -2771,12 +2938,17 @@ impl App {
                     return vec![];
                 }
                 match r {
-                    Ok(shown) => match self.dialog.take() {
+                    Ok(mut shown) => match self.dialog.take() {
                         Some(Dialog::Form(mut f)) => {
                             f.busy = false;
                             f.note = None;
                             // CLI-TUI-0009: a second operation on a lane or `payNo` in flight is refused before its review
                             let (from, batch, pay_no) = lane_of(&shown);
+                            let cancel = is_cancel(&shown.entry);
+                            if cancel {
+                                let said = self.activity.cancels(&shown);
+                                shown.fields.extend(said);
+                            }
                             // an order's lane is the venue's, not an envelope's: no operation of the lane blocks it
                             let ops = if is_order(&shown.entry) {
                                 vec![]
@@ -2786,6 +2958,7 @@ impl App {
                                     &from,
                                     batch.as_deref(),
                                     pay_no.as_deref(),
+                                    cancel,
                                 )
                             };
                             if !ops.is_empty() {
@@ -2816,7 +2989,8 @@ impl App {
                         if let Some(d) = decrypted(f, &amount, block) {
                             let held = &mut self.held.entry(seed).or_default().decrypted;
                             held.retain(|x| {
-                                (x.family, &x.account, &x.token) != (d.family, &d.account, &d.token)
+                                (x.family, &x.account, &x.chain, &x.token, &x.part)
+                                    != (d.family, &d.account, &d.chain, &d.token, &d.part)
                             });
                             held.push(d);
                         }
@@ -2843,10 +3017,12 @@ impl App {
                 chain,
                 read,
                 market,
+                maker,
                 r,
             } => {
                 match &mut self.accounts.view {
-                    View::Dex(d) if d.chain == chain => {
+                    // another account's orders are never listed as this one's
+                    View::Dex(d) if d.chain == chain && maker.is_none_or(|m| m == d.maker) => {
                         d.set(read, market, r);
                         // the first market's reads once the markets came
                         if read == crate::vm::dex::Read::Markets && d.market.is_none() {
@@ -3049,6 +3225,13 @@ impl App {
                 }
                 vec![]
             }
+            // a seed opened after its form was closed (a lock came first): locked again at once, a new one's words forgotten
+            Msg::Generated(Ok(i)) => {
+                self.seeds.note = Some(Note::Said(WORDS_LEFT));
+                vec![Cmd::VaultLock { seed: i.id }]
+            }
+            Msg::Imported(Ok(i)) => vec![Cmd::VaultLock { seed: i.id }],
+            Msg::Unlocked(seed, Ok(())) | Msg::Hidden(seed, Ok(_)) => vec![Cmd::VaultLock { seed }],
             // `Failed`, `Locked`, and a result for a dialog no longer open (locked, left): nothing to show
             _ => vec![],
         }
@@ -3202,6 +3385,7 @@ impl App {
 
     /// Before the process stops (`SIGTSTP`) and at a lock: the dialogs closed, the seed list.
     pub fn suspend(&mut self) {
+        self.words_left();
         self.dialog = None;
         self.help = false;
         self.palette = None;
@@ -3234,6 +3418,11 @@ impl App {
             match &mut self.accounts.view {
                 View::Balances(b) => b.top = d.lines.start,
                 View::List => self.accounts.top = d.lines.start,
+                // under a dialog the frame is the dialog's
+                #[cfg(any(feature = "zether", feature = "pqz"))]
+                View::Confidential { .. } if self.dialog.is_none() => {
+                    self.accounts.top = d.lines.start;
+                }
                 View::Receive { .. } => {}
                 #[cfg(any(feature = "zether", feature = "pqz"))]
                 View::Confidential { .. } => {}
@@ -3244,7 +3433,9 @@ impl App {
                 #[cfg(feature = "pqchat")]
                 View::Topics(t) => t.set_top(d.lines.start),
                 #[cfg(feature = "pqchat")]
-                View::Chat(c) => c.top = d.lines.start,
+                View::Chat(c) if self.dialog.is_none() => c.top = d.lines.start,
+                #[cfg(feature = "pqchat")]
+                View::Chat(_) => {}
             }
         }
         if !d.too_small && d.screen == Screen::Activity && self.dialog.is_none() {
@@ -3375,7 +3566,18 @@ impl App {
                     .as_ref()
                     .and_then(|r| self.held.get(&r.info.seed))
                     .map_or(&[][..], |h| h.decrypted.as_slice());
-                ui::confidential::draw(f, inner, *family, row.as_ref(), held, self.look)
+                let on = (row.as_ref(), self.accounts.chain.as_deref().unwrap_or(""));
+                let (lines, len) = ui::confidential::draw(
+                    f,
+                    inner,
+                    *family,
+                    on,
+                    held,
+                    self.accounts.top,
+                    self.look,
+                );
+                d.len = len;
+                lines
             }
             #[cfg(feature = "dex")]
             (Screen::Accounts, _) if matches!(self.accounts.view, View::Dex(_)) => {
@@ -3560,18 +3762,22 @@ fn payer(r: &Review) -> Option<KeyRef> {
 fn prepare(seed: String, req: Req) -> Cmd {
     match req {
         Req::Transfer(t) => Cmd::WalletPrepareTransfer {
+            serial: 0,
             seed,
             req: Box::new(t),
         },
         Req::Pay(p) => Cmd::WalletPreparePay {
+            serial: 0,
             seed,
             req: Box::new(p),
         },
         Req::Cancel(c) => Cmd::WalletPrepareCancelNonce {
+            serial: 0,
             seed,
             req: Box::new(c),
         },
         req => Cmd::Prepare {
+            serial: 0,
             seed,
             req: Box::new(req),
         },
@@ -3598,8 +3804,22 @@ fn decrypted(f: &Form, amount: &str, block: u64) -> Option<crate::vm::Decrypted>
             .iter()
             .find(|x| x.name == send::TOKEN)?
             .text_value();
+        let of = |n: &str| {
+            f.fields
+                .iter()
+                .find(|x| x.name == n)
+                .map(|x| x.text_value())
+        };
+        // which balance of the token: a PQZ key version's, or Zether's part
+        let part = match (of("key version"), of("pending").map(str::trim)) {
+            (Some(v), _) => format!("key version {}", v.trim()),
+            (_, Some("yes")) => "received, not rolled over".into(),
+            _ => "spendable".into(),
+        };
         return Some(crate::vm::Decrypted {
             account: f.op.as_ref()?.account.clone(),
+            chain: f.op.as_ref()?.chain.clone(),
+            part: crate::ui::text::inert_value(&part),
             family: family.name(),
             token: crate::ui::text::inert_name(token),
             amount: crate::ui::text::inert_value(amount),

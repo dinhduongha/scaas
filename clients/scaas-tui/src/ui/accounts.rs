@@ -129,7 +129,7 @@ fn list(f: &mut Frame, area: Rect, vm: &Accounts, seeds: &Seeds, look: Look) -> 
             width.saturating_sub(lead.len()),
         )
     };
-    if let Some(code) = vm.marks_failed {
+    if let Some(code) = vm.marks_failed.values().next() {
         doc.extend(coded("delegation marks not read on this chain: ", code));
     }
     doc.push(Line::from(""));

@@ -411,7 +411,6 @@ fn opened_over_the_store() {
 #[cfg(all(feature = "pqchat", feature = "test-hooks"))]
 #[test]
 fn the_chat_lives_in_the_user_profile() {
-    use scaas_sdk::op::KeyRef;
     use scaas_tui::topics::conf;
     use scaas_tui::user_profile::chat_of;
     const UA: &str = "0x01310000000000000000000000000000000000000000000000000000000000aa";
@@ -438,23 +437,15 @@ fn the_chat_lives_in_the_user_profile() {
             .seed_session_for_test(UA, "http://127.0.0.1:9/", "@a:localhost", "DEVA", "tok")
             .await
             .unwrap();
-        let account = KeyRef::Ua {
-            seed: "s".into(),
-            kind: 0x0131,
-            account: 0,
-            index: 0,
-        };
         matrix
-            .open(&account, UA, None, Some(&topics.pq), |_| {})
+            .open(UA, None, Some(&topics.pq), |_| {})
             .await
             .unwrap();
         assert!(matrix.is_open());
         drop(sdk);
         p.lock().await;
         assert!(!matrix.is_open(), "the lock reaches the client");
-        let locked = matrix
-            .open(&account, UA, None, Some(&topics.pq), |_| {})
-            .await;
+        let locked = matrix.open(UA, None, Some(&topics.pq), |_| {}).await;
         assert_eq!(locked.err(), Some("ProfileLocked"));
         assert!(topics.pq.consent(&s.session_id).await.is_err());
         drop((topics, matrix));
@@ -465,7 +456,7 @@ fn the_chat_lives_in_the_user_profile() {
             Some(pqchat_core::consent::Consent::Accepted)
         );
         matrix
-            .open(&account, UA, None, Some(&topics.pq), |_| {})
+            .open(UA, None, Some(&topics.pq), |_| {})
             .await
             .unwrap();
         drop(sdk);

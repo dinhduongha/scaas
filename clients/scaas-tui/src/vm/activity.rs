@@ -10,7 +10,7 @@
 use super::review::Shown;
 use super::send::Req;
 use crate::input::Action;
-use scaas_sdk::op::SubmitPath;
+use scaas_sdk::op::{ReviewField, Source, SubmitPath};
 use scaas_sdk::{InFlight, OpState};
 
 /// The stored states `wallet history` gives that are ends (`OpItem::state`).
@@ -93,7 +93,9 @@ pub fn same_id(a: &str, b: &str) -> bool {
 }
 
 /// The subject, lane and `payNo` of a prepared value from its review fields `from`, `batch`, `payNo` (the SDK keeps the lane
-/// crate-private: controller ruling after T5a); a `payNo` of zeros is none.
+/// crate-private: controller ruling after T5a), or those of the message's `payment` (`UAPayWithTax`, `UAPayeeFee`: the SDK's
+/// `envelope`); a `payNo` of zeros is none. An order's own cancel holds a lane of the venue's, named apart: it never meets an
+/// envelope's.
 pub fn lane_of(s: &Shown) -> (String, Option<String>, Option<String>) {
     let f = |n: &str| {
         s.fields
@@ -102,7 +104,18 @@ pub fn lane_of(s: &Shown) -> (String, Option<String>, Option<String>) {
             .map(|x| x.value.clone())
     };
     let pay_no = f("payNo").filter(|p| p.trim_start_matches("0x").chars().any(|c| c != '0'));
-    (f("from").unwrap_or_default(), f("batch"), pay_no)
+    let (from, batch) = match (f("from"), f("order.from")) {
+        (None, Some(maker)) => (Some(maker), f("order.batch").map(|b| format!("order {b}"))),
+        (None, None) => (f("payment.from"), f("payment.batch")),
+        (from, _) => (from, f("batch")),
+    };
+    (from.unwrap_or_default(), batch, pay_no)
+}
+
+/// Whether `entry` spends a lane's nonce and moves no token (a token's, a smart account's and the router's `mtxCancelNonce`,
+/// the router's `mtxCancelNonceFor`).
+pub fn is_cancel(entry: &str) -> bool {
+    matches!(entry, "mtxCancelNonce" | "mtxCancelNonceFor")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -257,13 +270,16 @@ impl Activity {
     }
 
     /// The in-flight operations that make a new one on `chain`, signed by `from` on lane `batch` or with `pay_no`, a second
-    /// one (CLI-TUI-0009). A row whose chain, account or lane is not known counts for every lane (fail closed).
+    /// one (CLI-TUI-0009). A row whose chain, account or lane is not known counts for every lane (fail closed), but not
+    /// against a lane's cancel (`cancel`): it moves no token, so beside an operation in flight it pays nothing twice, and it
+    /// is the way out of one. A known row on the cancel's own lane does count.
     pub fn blocking(
         &self,
         chain: &str,
         from: &str,
         batch: Option<&str>,
         pay_no: Option<&str>,
+        cancel: bool,
     ) -> Vec<String> {
         self.rows
             .iter()
@@ -271,12 +287,61 @@ impl Activity {
             .filter(|r| {
                 let chain_ok = r.chain.is_empty() || r.chain == chain;
                 let lane = (r.from.is_empty() || same_id(&r.from, from))
-                    && (r.batch.is_none() || r.batch.as_deref() == batch);
+                    && match &r.batch {
+                        None => !cancel,
+                        b => b.as_deref() == batch,
+                    };
                 let pay = pay_no.is_some() && r.pay_no.as_deref() == pay_no;
                 chain_ok && (lane || pay)
             })
             .map(|r| r.op.clone())
             .collect()
+    }
+
+    /// What a lane's cancel `s` does, for its review: the lane and the nonce it spends (as an operation in flight there
+    /// signed it; the SDK gives no lane's nonce), what falls with it, and the operations in flight known on that lane.
+    pub fn cancels(&self, s: &Shown) -> Vec<ReviewField> {
+        let Some(lane) = s.fields.iter().find(|f| f.name == "lane").map(|f| &f.value) else {
+            return vec![];
+        };
+        let (from, ..) = lane_of(s);
+        // `mtxCancelNonceFor`: the lane is of its `target`'s map, no row's own
+        let keyed = s.fields.iter().any(|f| f.name == "target");
+        let there: Vec<&Row> = self
+            .rows
+            .iter()
+            .filter(|_| !keyed)
+            .filter(|r| r.in_flight() && r.chain == s.chain && same_id(&r.from, &from))
+            .filter(|r| r.batch.as_ref() == Some(lane))
+            // each contract keeps its own lanes
+            .filter(|r| {
+                let on = s.fields.iter().find(|f| f.name == "contract");
+                on.zip(r.field("contract"))
+                    .is_none_or(|(a, b)| same_id(&a.value, b))
+            })
+            .collect();
+        let nonce = match there.iter().find_map(|r| r.field("nonce")) {
+            Some(n) => format!("nonce {n}"),
+            None => "its next nonce, not known on this device".into(),
+        };
+        let row = |name: &str, t: String| ReviewField {
+            name: name.into(),
+            value: t.clone(),
+            display: t,
+            source: Source::Derived,
+        };
+        let mut out = vec![row(
+            "cancels",
+            format!(
+                "lane {lane}, {nonce}: every operation signed on this lane and not landed is cancelled with it"
+            ),
+        )];
+        out.extend(
+            there
+                .iter()
+                .map(|r| row("in flight there", format!("{} {}", r.entry, r.op))),
+        );
+        out
     }
 
     /// The signed rows whose send is not reported yet: quit and hang-up wait for them.

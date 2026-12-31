@@ -15,6 +15,7 @@ use crate::vm::accounts::View;
 use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
+use crate::vm::target::{Target, TopicsAt as Ctx};
 use crate::vm::topics::{
     Answer, Level, Read, TopicOp, Topics, BODY, NOT_QUEUED, NOT_READ, REF, REF_NOTE, RELAYED,
     UA_NOTE, YES_NO,
@@ -27,16 +28,6 @@ use scaas_sdk::pqchat_records::PqEntryRef;
 
 /// A text field's capacity on a topics form (a body is bounded by the transaction only; the field by this).
 pub const TEXT: usize = 4096;
-
-/// What a topics form acts on, read from the view before the form is borrowed.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Ctx {
-    at: Option<At>,
-    key: Option<KeyRef>,
-    ua: String,
-    topic: Option<String>,
-    entry: Option<String>,
-}
 
 impl App {
     fn topics(&self) -> Option<&Topics> {
@@ -167,12 +158,24 @@ impl App {
                 )))),
                 None => vec![],
             },
-            _ => return self.topics_form(op),
+            _ => {
+                let t = std::mem::take(&mut self.target);
+                return self.topics_form(op, t);
+            }
         };
         self.topic_reads(reads)
     }
 
-    fn topics_form(&mut self, op: TopicOp) -> Vec<Cmd> {
+    fn topics_form(&mut self, op: TopicOp, on: Target) -> Vec<Cmd> {
+        if let Some(n) = on.gone(&self.accounts.view) {
+            if let Some(t) = self.topics_mut() {
+                t.note = Some(n);
+            }
+            return vec![];
+        }
+        let Target::Topics(x) = &on else {
+            return vec![];
+        };
         let Some(t) = self.topics() else {
             return vec![];
         };
@@ -193,15 +196,15 @@ impl App {
             .into_iter()
             .map(|n| Input::new(n, None, false, TEXT))
             .collect();
-        let topic = t.topic().and_then(|id| t.topics.get(&id).cloned());
-        let entry = t.entry().and_then(|id| t.entries.get(&id).cloned());
-        let prefill: Vec<(&str, String)> = match op {
-            TopicOp::ByOwner => vec![("owner", t.ua.clone())],
-            TopicOp::ByAuthor => vec![("author", t.ua.clone())],
+        let topic = x.topic.as_ref().and_then(|id| t.topics.get(id).cloned());
+        let entry = x.entry.as_ref().and_then(|id| t.entries.get(id).cloned());
+        let prefill: Vec<(&str, Vec<u8>)> = match op {
+            TopicOp::ByOwner => vec![("owner", t.ua.clone().into())],
+            TopicOp::ByAuthor => vec![("author", t.ua.clone().into())],
             TopicOp::Update => match topic {
                 Some(Ok(x)) => vec![
-                    ("name", x.name),
-                    ("about", String::from_utf8_lossy(&x.about).into_owned()),
+                    ("name", x.name.into()),
+                    ("about", x.about),
                     (
                         "open replies",
                         if x.open_replies { "yes" } else { "no" }.into(),
@@ -210,17 +213,17 @@ impl App {
                 _ => vec![("open replies", "yes".into())],
             },
             TopicOp::SetWriter => vec![
-                ("writer", t.writer().unwrap_or_default()),
+                ("writer", t.writer().unwrap_or_default().into()),
                 ("granted", "yes".into()),
             ],
             TopicOp::Edit => match entry {
-                Some(Ok(e)) => vec![(BODY, String::from_utf8_lossy(&e.body).into_owned())],
+                Some(Ok(e)) => vec![(BODY, e.body)],
                 _ => vec![],
             },
             _ => vec![],
         };
         for (name, v) in prefill {
-            send::set(&mut f, name, &v);
+            send::fill(&mut f, name, &v);
         }
         if let Some((addr, _)) = f.op.as_ref().and_then(|c| c.payers.first()).cloned() {
             send::set(&mut f, send::PAYER, &addr);
@@ -229,14 +232,13 @@ impl App {
         if let Some(c) = f.op.as_mut() {
             c.path = SubmitPath::Gateway;
         }
-        self.dialog = Some(Dialog::Form(f));
+        self.dialog = Some(Dialog::Form(f.on(Op::Topics(op), on)));
         vec![]
     }
 
     /// `p` on a topic write's review: the other path (relayed, or the payer the form names), the write built again for its
     /// own review (nothing was signed). No payer on the form: nothing changes.
     pub(super) fn topics_path(&mut self) -> Vec<Cmd> {
-        let x = self.topics_ctx();
         let Some(Dialog::Review { seed }) = &self.dialog else {
             return vec![];
         };
@@ -275,7 +277,7 @@ impl App {
         if let Some(c) = f.op.as_mut() {
             c.path = next;
         }
-        let c = match topics_cmd(op, &f, &x) {
+        let c = match topics_cmd(op, &f) {
             Ok(c) => c,
             Err(_) => {
                 // put back: the review stays as it was
@@ -302,37 +304,27 @@ impl App {
         if self.topics().and_then(Topics::entry).is_none() {
             return vec![];
         }
-        self.topics_form(TopicOp::Vote(v));
+        let t = Target::of(&self.accounts.view);
+        self.topics_form(TopicOp::Vote(v), t);
         self.topics_submit().unwrap_or_default()
-    }
-
-    pub(super) fn topics_ctx(&self) -> Ctx {
-        let Some(t) = self.topics() else {
-            return Ctx::default();
-        };
-        Ctx {
-            at: t.at.as_ref().and_then(|r| r.as_ref().ok()).cloned(),
-            key: Some(t.key.clone()),
-            ua: t.ua.clone(),
-            topic: t.topic(),
-            entry: t.entry(),
-        }
     }
 
     /// Enter on a topics form (`None`: not one): a list shown, or the write's command.
     pub(super) fn topics_submit(&mut self) -> Option<Vec<Cmd>> {
-        let op = match &self.dialog {
+        let (op, gone) = match &self.dialog {
             Some(Dialog::Form(f)) if !f.busy => match f.kind {
-                Kind::Op(Op::Topics(op)) => op,
+                Kind::Op(Op::Topics(op)) => (op, f.target.gone(&self.accounts.view)),
                 _ => return None,
             },
             _ => return None,
         };
-        let x = self.topics_ctx();
         let Some(Dialog::Form(f)) = &mut self.dialog else {
             return None;
         };
-        f.note = None;
+        f.note = gone;
+        if gone.is_some() {
+            return Some(vec![]);
+        }
         if matches!(op, TopicOp::ByOwner | TopicOp::ByAuthor) {
             let ua = match uas(
                 f,
@@ -360,7 +352,7 @@ impl App {
                 .unwrap_or_default();
             return Some(self.topic_reads(reads));
         }
-        match topics_cmd(op, f, &x) {
+        match topics_cmd(op, f) {
             Ok(c) => {
                 f.busy = true;
                 Some(vec![c])
@@ -398,8 +390,7 @@ impl App {
                 };
                 return Ok(match r {
                     Ok(shown) => {
-                        let (seed, path, form) =
-                            (rv.seed.clone(), rv.path.clone(), rv.form.clone());
+                        let (seed, path, form) = (rv.seed.clone(), rv.path.clone(), rv.form.take());
                         self.close_review();
                         self.open_review(&seed, shown, path, form)
                     }
@@ -492,7 +483,11 @@ fn entry_ref(f: &Form) -> Result<Option<PqEntryRef>, &'static str> {
 
 /// The command of a topics write form on its path: relayed, unless the user chose the payer's transaction on the review (the
 /// form's path then names the payer, a native EVM key of the seed).
-pub(super) fn topics_cmd(op: TopicOp, f: &Form, x: &Ctx) -> Result<Cmd, &'static str> {
+pub(super) fn topics_cmd(op: TopicOp, f: &Form) -> Result<Cmd, &'static str> {
+    let Target::Topics(x) = &f.target else {
+        return Err(NOT_READ);
+    };
+    let x: &Ctx = x;
     let seed = f.seed.clone().unwrap_or_default();
     let ctx = f.op.as_deref().ok_or(send::EMPTY)?;
     let path = match &ctx.path {
@@ -500,21 +495,22 @@ pub(super) fn topics_cmd(op: TopicOp, f: &Form, x: &Ctx) -> Result<Cmd, &'static
         _ => Path::Relayed,
     };
     let at = x.at.clone().ok_or(NOT_READ)?;
-    let key = x.key.clone().ok_or(NOT_READ)?;
+    let key = x.key.clone();
     let topic = || x.topic.clone().ok_or(NOT_READ);
     let entry = || x.entry.clone().ok_or(NOT_READ);
-    let text = |n: &str| field(f, n).trim().to_string();
+    // as typed: a value kept is written back byte for byte
+    let text = |n: &str| field(f, n).to_string();
     let req = match op {
         TopicOp::Create => TopicReq::Create {
             name: Some(text("name"))
-                .filter(|n| !n.is_empty())
+                .filter(|n| !n.trim().is_empty())
                 .ok_or(send::EMPTY)?,
             about: text("about").into_bytes(),
         },
         TopicOp::Update => TopicReq::Update {
             topic: topic()?,
             name: Some(text("name"))
-                .filter(|n| !n.is_empty())
+                .filter(|n| !n.trim().is_empty())
                 .ok_or(send::EMPTY)?,
             about: text("about").into_bytes(),
             open_replies: yes_no(f, "open replies")?,
@@ -549,6 +545,7 @@ pub(super) fn topics_cmd(op: TopicOp, f: &Form, x: &Ctx) -> Result<Cmd, &'static
         }
     };
     Ok(Cmd::TopicWrite {
+        serial: 0,
         seed,
         at,
         key,

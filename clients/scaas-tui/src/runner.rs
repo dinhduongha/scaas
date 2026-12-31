@@ -526,12 +526,32 @@ fn me(key: scaas_sdk::op::KeyRef, ua: String) -> pqchat_core::session::Me {
     pqchat_core::session::Me { key, ua }
 }
 
+/// The wall clock in Unix seconds: when a list was read, drawn beside it.
+#[cfg(feature = "pqchat")]
+fn unix() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
 fn held(m: &Prepareds, id: &str) -> Result<Kept, &'static str> {
     m.lock()
         .unwrap_or_else(PoisonError::into_inner)
         .get(id)
         .cloned()
         .ok_or("PreparedUnknown")
+}
+
+/// A new seed's entropy wiped (its lock or removal): its words are not shown again.
+fn drop_backup(b: &Backups, seed: &str) {
+    b.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .remove(seed);
+}
+
+/// Every new seed's entropy wiped (a lock of every seed, a stop, an exit).
+fn forget(b: &Backups) {
+    b.lock().unwrap_or_else(PoisonError::into_inner).clear();
 }
 
 fn backup(b: &Backups, seed: &str) -> Result<Arc<SeedBackup>, &'static str> {
@@ -572,10 +592,11 @@ impl Runner {
     }
 
     /// A command other than the event loop's own ([`Cmd::local`]), spawned; its result comes back as one `Msg`.
-    pub fn run(&self, c: Cmd) {
+    pub fn run(&self, mut c: Cmd) {
         if c.local() {
             return;
         }
+        let serial = c.serial().copied();
         // plan T14 part A's PTY test: the vault's commands answered without a chain
         #[cfg(all(feature = "test-hooks", feature = "pqvault"))]
         if crate::hooks::fault() == "vault" {
@@ -658,6 +679,7 @@ impl Runner {
                 Cmd::VaultSeeds => Msg::Seeds(on_heap(|| v.seeds()).await.map_err(&mut code)),
                 // the SDK's `SeedLocked` events bring the list up to date
                 Cmd::VaultLockAll => {
+                    forget(&backups);
                     #[cfg(feature = "pqvault")]
                     if let Some(x) = &vaults {
                         x.lock_all().await;
@@ -667,6 +689,7 @@ impl Runner {
                     Msg::Locked
                 }
                 Cmd::VaultLock { seed } => {
+                    drop_backup(&backups, &seed);
                     on_heap(|| v.lock(seed)).await;
                     Msg::Locked
                 }
@@ -722,14 +745,13 @@ impl Runner {
                         .await
                         .map_err(&mut code);
                     if r.is_ok() {
-                        backups
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .remove(&seed);
+                        drop_backup(&backups, &seed);
                     }
                     Msg::Confirmed(r)
                 }
                 Cmd::VaultRemove { seed, unbacked } => {
+                    // the words of a seed being removed are not needed, whatever the removal answers
+                    drop_backup(&backups, &seed);
                     let req = Remove {
                         seed,
                         confirm: ConfirmRemove {},
@@ -785,7 +807,7 @@ impl Runner {
                         .map_err(&mut code),
                     seed,
                 },
-                Cmd::WalletPrepareTransfer { seed, req } => Msg::Prepared {
+                Cmd::WalletPrepareTransfer { seed, req, .. } => Msg::Prepared {
                     r: keep(
                         &prepared,
                         on_heap(|| w.prepare_transfer(*req))
@@ -794,14 +816,14 @@ impl Runner {
                     ),
                     seed,
                 },
-                Cmd::WalletPreparePay { seed, req } => Msg::Prepared {
+                Cmd::WalletPreparePay { seed, req, .. } => Msg::Prepared {
                     r: keep(
                         &prepared,
                         on_heap(|| w.prepare_pay(*req)).await.map_err(&mut code),
                     ),
                     seed,
                 },
-                Cmd::WalletPrepareCancelNonce { seed, req } => Msg::Prepared {
+                Cmd::WalletPrepareCancelNonce { seed, req, .. } => Msg::Prepared {
                     r: keep(
                         &prepared,
                         on_heap(|| w.prepare_cancel_nonce(*req))
@@ -810,7 +832,7 @@ impl Runner {
                     ),
                     seed,
                 },
-                Cmd::Prepare { seed, req } => 'm: {
+                Cmd::Prepare { seed, req, .. } => 'm: {
                     let op_r = match *req {
                         Req::Register(r) => {
                             let key = r.key.clone();
@@ -1078,13 +1100,17 @@ impl Runner {
                         Read::Ticker => on_heap(|| dex.ticker(c, m)).await,
                         Read::Depth => on_heap(|| dex.depth(c, m, None)).await,
                         Read::Trades => on_heap(|| dex.trades(c, m)).await,
-                        Read::Orders => on_heap(|| dex.orders(c, maker.unwrap_or_default())).await,
+                        Read::Orders => {
+                            let m = maker.clone().unwrap_or_default();
+                            on_heap(|| dex.orders(c, m)).await
+                        }
                     };
                     Msg::DexRead {
                         r: r.map_err(&mut code),
                         chain,
                         read,
                         market,
+                        maker,
                     }
                 }
                 #[cfg(feature = "admin")]
@@ -1152,7 +1178,9 @@ impl Runner {
                     vault,
                 },
                 #[cfg(feature = "pqvault")]
-                Cmd::VaultWrite { seed, req, payer } => Msg::Prepared {
+                Cmd::VaultWrite {
+                    seed, req, payer, ..
+                } => Msg::Prepared {
                     r: match &vaults {
                         Some(v) => on_heap(|| v.write(*req, payer))
                             .await
@@ -1241,6 +1269,7 @@ impl Runner {
                     ua,
                     req,
                     path,
+                    ..
                 } => Msg::Prepared {
                     r: match &topics {
                         Some(t) => {
@@ -1263,38 +1292,38 @@ impl Runner {
                 },
                 // plan T14 part B1: the Matrix client's calls (each the crate's; an error crosses as its code)
                 #[cfg(feature = "pqchat")]
-                Cmd::MatrixOpen {
-                    seed,
-                    account,
-                    ua,
-                    login,
-                } => {
+                Cmd::MatrixOpen { seed, ua, login } => {
                     let r = match &matrix {
                         Some(m) => {
                             let pq = topics.as_ref().map(|t| t.pq.clone());
                             let login = login.map(|l| (l.homeserver, l.user, l.password));
                             let out = mtx.clone();
-                            m.open(&account, &ua, login, pq.as_deref(), move |u| {
+                            m.open(&ua, login, pq.as_deref(), move |u| {
                                 let _ = out.send(Msg::MatrixUpdate(Box::new(u)));
                             })
                             .await
                         }
                         None => Err("MatrixUnavailable"),
                     };
-                    Msg::MatrixOpened { seed, r }
+                    Msg::MatrixOpened { seed, ua, r }
                 }
                 #[cfg(feature = "pqchat")]
                 Cmd::MatrixRooms => Msg::MatrixRooms {
                     r: match &matrix {
-                        Some(m) => match (
-                            m.pending_preview(topics.as_ref().map(|t| &*t.pq)).await,
-                            m.rooms().await,
-                        ) {
-                            (Ok(p), Ok(r)) => Ok((p, r)),
-                            (Err(c), _) | (_, Err(c)) => Err(c),
-                        },
+                        Some(m) => m.rooms().await,
                         None => Err("MatrixUnavailable"),
                     },
+                    at: unix(),
+                },
+                #[cfg(feature = "pqchat")]
+                Cmd::ChatSessions { key, ua } => Msg::ChatSessions {
+                    r: crate::matrix::sessions(
+                        topics.as_ref().map(|t| &*t.pq),
+                        &me(key, ua.clone()),
+                    )
+                    .await,
+                    at: unix(),
+                    ua,
                 },
                 #[cfg(feature = "pqchat")]
                 Cmd::MatrixMessages { room, before } => Msg::MatrixPage {
@@ -1419,6 +1448,7 @@ impl Runner {
                     payer,
                     pair,
                     tree,
+                    ..
                 } => Msg::Prepared {
                     r: match &topics {
                         Some(t) => t
@@ -1451,6 +1481,7 @@ impl Runner {
                     ua,
                     exit,
                     payer,
+                    ..
                 } => Msg::Prepared {
                     r: match &topics {
                         Some(t) => t
@@ -1568,7 +1599,10 @@ impl Runner {
                     failed,
                 });
             }
-            let _ = tx.send(m);
+            let _ = tx.send(match serial {
+                Some(n) => Msg::Asked(n, Box::new(m)),
+                None => m,
+            });
         });
     }
 
@@ -1610,6 +1644,7 @@ impl Runner {
             v.lock_all().await;
             drop_vault_writes(&self.prepared);
         }
+        forget(&self.backups);
         self.sdk.vault().lock_all().await;
     }
 

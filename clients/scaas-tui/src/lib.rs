@@ -91,6 +91,17 @@ mod hooks {
             .unwrap_or(0)
     }
 
+    /// Set by the key `!` under the fault `draw`: every draw fails from then on, as on a terminal that is gone.
+    pub static DRAW_FAILS: std::sync::atomic::AtomicBool =
+        std::sync::atomic::AtomicBool::new(false);
+
+    pub fn draw<T>(r: std::io::Result<T>) -> std::io::Result<T> {
+        if DRAW_FAILS.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(std::io::ErrorKind::BrokenPipe.into());
+        }
+        r
+    }
+
     pub fn fault() -> String {
         std::env::var("SCAAS_TUI_TEST_FAULT").unwrap_or_default()
     }
@@ -1012,9 +1023,13 @@ async fn session(
         }
         let mut drawn = None;
         let r = terminal.draw(|f| drawn = Some(app.render(f)));
-        // a hang-up's wait goes on with the terminal gone (an SSH drop): the signed rows still reach `sent`, then the lock
+        #[cfg(feature = "test-hooks")]
+        let r = hooks::draw(r);
+        // the terminal is gone (an SSH drop, its SIGHUP not read yet): the hang-up's own way out, the signed rows still reach
+        // `sent`, then every seed is locked
         if r.is_err() && app.quitting.is_none() {
-            return Err(io_refused(()));
+            cmds = app.quit();
+            continue;
         }
         if let Some(d) = drawn {
             app.frame_done(d, Instant::now());
@@ -1036,6 +1051,13 @@ async fn session(
                 #[cfg(feature = "test-hooks")]
                 hook_review(&batch, &mut app);
                 // a new size: the cells overwritten at it and the next frame drawn in full (never only an erase-display)
+                // raw mode took the terminal's own suspend key: the same signal, so the same way out (CLI-TUI-0016)
+                if batch.iter().any(input::suspends) {
+                    let _ = rustix::process::kill_process(
+                        rustix::process::getpid(),
+                        rustix::process::Signal::TSTP,
+                    );
+                }
                 let resized = batch.iter().any(|e| matches!(e, crossterm::event::Event::Resize(..)));
                 let mut c = if resized { vec![Cmd::Overwrite] } else { vec![] };
                 c.extend(app.input(&batch, at));
@@ -1170,6 +1192,7 @@ fn fault(batch: &[crossterm::event::Event], runner: &Runner) {
             tokio::spawn(async { hooks::panic_now() });
         }
         "internal" => runner.reply(Msg::Failed("Internal")),
+        "draw" => hooks::DRAW_FAILS.store(true, std::sync::atomic::Ordering::SeqCst),
         _ => {}
     }
 }

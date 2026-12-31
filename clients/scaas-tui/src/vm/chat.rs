@@ -9,6 +9,7 @@
 //! by `crate::ui::chat` (CLI-TUI-0005). No Matrix logic, no cryptography: every call is `scaas-matrix`'s, run by the Runner.
 //! UNAUDITED.
 
+use super::target::Target;
 use crate::input::Action;
 use scaas_matrix::{Flow, RoomRow, Step, TimelineItem};
 use scaas_sdk::op::KeyRef;
@@ -35,6 +36,9 @@ pub const RECOVERY_KEY: &str = "recovery key";
 /// The compose form's field.
 pub const MESSAGE: &str = "message";
 /// Notes.
+pub const SAS_BUSY: &str =
+    "another verification request came and was not taken: finish or cancel this one, then ask again";
+pub const PQ_EVENT: &str = "new events in a PqChat room: Enter in the session reads it again";
 pub const SENT: &str = "sent (the room's encryption: classical)";
 pub const RECOVERED: &str = "the recovery key opened this device's secret storage";
 pub const NOT_SIGNED_IN: &str = "not signed in to Matrix: o, then Sign in";
@@ -139,11 +143,42 @@ impl std::fmt::Debug for Said {
     }
 }
 
+/// A list as last read: a read that fails keeps the list before it, with the time it is from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held<T> {
+    pub list: Option<Vec<T>>,
+    /// when `list` was read (Unix seconds)
+    pub at: u64,
+    /// the last read's failure
+    pub failed: Option<&'static str>,
+}
+
+impl<T> Default for Held<T> {
+    fn default() -> Held<T> {
+        Held {
+            list: None,
+            at: 0,
+            failed: None,
+        }
+    }
+}
+
+impl<T> Held<T> {
+    fn take(&mut self, r: R<Vec<T>>, at: u64) {
+        self.failed = r.as_ref().err().copied();
+        if let Ok(l) = r {
+            (self.list, self.at) = (Some(l), at);
+        }
+    }
+}
+
 /// An open session as read: its messages, and whether it writes to a chain without the user's yes to the gas (asked then).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Timeline {
     pub said: Vec<Said>,
     pub asks_spend: bool,
+    /// what of its stores was not read, each in words: the messages above are then not all of them
+    pub unread: Vec<String>,
 }
 
 /// A PqChat session open in the view: a pending one's preview, or an accepted one's timeline.
@@ -153,10 +188,36 @@ pub struct Pane {
     pub preview: Option<R<Preview>>,
     pub messages: Option<R<Vec<Said>>>,
     pub asks_spend: bool,
+    pub unread: Vec<String>,
     pub note: Option<&'static str>,
 }
 
 impl Pane {
+    /// Whether its tree state holds a warning, drawn above the timeline.
+    fn warned(&self) -> bool {
+        let tree = self
+            .preview
+            .as_ref()
+            .and_then(|r| r.as_ref().ok()?.tree.as_ref());
+        tree.is_some_and(|t| {
+            !t.warnings.is_empty()
+                || !t.suspects.is_empty()
+                || t.pin_replaced
+                || !t.review.is_empty()
+        })
+    }
+
+    pub fn new(s: Session) -> Pane {
+        Pane {
+            s,
+            preview: None,
+            messages: None,
+            asks_spend: false,
+            unread: vec![],
+            note: None,
+        }
+    }
+
     /// The epoch at which the session ended for this device (a removed member's).
     pub fn ended(&self) -> Option<u64> {
         self.preview.as_ref()?.as_ref().ok()?.tree.as_ref()?.ended
@@ -168,6 +229,16 @@ impl Pane {
 pub enum Row {
     PqChat(Session),
     Matrix(RoomRow),
+}
+
+impl Row {
+    /// The room's or the session's id (a room's never equals a session's: they are of two kinds).
+    fn id(&self) -> (bool, &str) {
+        match self {
+            Row::PqChat(s) => (true, &s.session),
+            Row::Matrix(m) => (false, &m.room_id),
+        }
+    }
 }
 
 /// What the chat view's operations list offers.
@@ -182,6 +253,8 @@ pub enum ChatOp {
     // Matrix room actions
     Compose,
     AcceptInvite,
+    /// the PqChat sessions looked for again on the chain
+    Sessions,
     // the device verification's actions (SAS)
     SasAccept,
     SasStart,
@@ -231,6 +304,7 @@ impl ChatOp {
             ChatOp::Recover => "Enter the Matrix recovery key",
             ChatOp::Compose => "Write a message to this Matrix room",
             ChatOp::AcceptInvite => "Accept this Matrix invite",
+            ChatOp::Sessions => "PqChat: look for sessions again (reads the chain)",
             ChatOp::SasAccept => "Verification: accept the request",
             ChatOp::SasStart => "Verification: compare emoji",
             ChatOp::SasMatch => "Verification: the emoji match",
@@ -389,6 +463,11 @@ pub struct Sas {
 }
 
 impl Sas {
+    /// Whether it still waits for an answer; an ended one keeps nothing from the list.
+    pub fn live(&self) -> bool {
+        !self.ops().is_empty()
+    }
+
     /// The actions its step offers.
     pub fn ops(&self) -> Vec<ChatOp> {
         match self.step {
@@ -411,7 +490,10 @@ pub struct Chat {
     /// the row's UA (its id text)
     pub ua: String,
     pub client: Client,
-    /// pending PqChat sessions (B2) and Matrix rooms, as last read
+    /// the PqChat sessions (B2) and the Matrix rooms as last read, each on its own
+    pub sessions: Held<Session>,
+    pub rooms: Held<RoomRow>,
+    /// both in one list ([`Chat::relist`]); `Err`: neither was ever read
     pub rows: Option<R<Vec<Row>>>,
     pub sel: usize,
     pub room: Option<Room>,
@@ -420,6 +502,8 @@ pub struct Chat {
     pub sas: Option<Sas>,
     pub note: Option<&'static str>,
     pub top: usize,
+    /// whether the open room, session or verification stays at its end as it grows; `None`: not moved since it opened
+    pub end: Option<bool>,
 }
 
 impl std::fmt::Debug for Chat {
@@ -436,6 +520,8 @@ impl Chat {
             key,
             ua: ua.into(),
             client: Client::Opening,
+            sessions: Held::default(),
+            rooms: Held::default(),
             rows: None,
             sel: 0,
             room: None,
@@ -443,12 +529,58 @@ impl Chat {
             sas: None,
             note: None,
             top: 0,
+            end: None,
         }
+    }
+
+    pub fn take_sessions(&mut self, r: R<Vec<Session>>, at: u64) {
+        self.sessions.take(r, at);
+        self.relist();
+    }
+
+    pub fn take_rooms(&mut self, r: R<Vec<RoomRow>>, at: u64) {
+        self.rooms.take(r, at);
+        self.relist();
+    }
+
+    /// Whether Up, Down and the page keys move the text (a room, a session or a verification is up), not the selection.
+    pub fn scrolls(&self) -> bool {
+        self.room.is_some() || self.pane.is_some() || self.sas.as_ref().is_some_and(Sas::live)
+    }
+
+    /// Whether the text is shown from its end: a timeline with nothing above it that asks to be read first (a verification, a
+    /// tree's compromise warning), or where the user left it.
+    pub fn at_end(&self) -> bool {
+        self.end.unwrap_or_else(|| {
+            !self.sas.as_ref().is_some_and(Sas::live)
+                && match (&self.room, &self.pane) {
+                    (Some(_), _) => true,
+                    (_, Some(p)) => p.s.accepted && !p.warned(),
+                    _ => false,
+                }
+        })
+    }
+
+    /// The view's text put back to where it opens.
+    pub fn reopen(&mut self) {
+        (self.top, self.end) = (0, None);
+    }
+
+    /// The text moved by `by` lines from `at`, the lines `len` long the last frame drew.
+    pub fn scroll(&mut self, by: isize, at: std::ops::Range<usize>, len: usize) {
+        self.top = at.start.saturating_add_signed(by);
+        self.end = Some(self.top + at.len() >= len);
     }
 
     /// The rows in order: pending PqChat sessions first (previewed before any Matrix invite), then the Matrix invites, then
     /// the accepted PqChat sessions, then the Matrix rooms.
-    pub fn set_rows(&mut self, sessions: Vec<Session>, rooms: Vec<RoomRow>) {
+    fn relist(&mut self) {
+        if self.sessions.list.is_none() && self.rooms.list.is_none() {
+            self.rows = self.sessions.failed.or(self.rooms.failed).map(Err);
+            return;
+        }
+        let sessions = self.sessions.list.clone().unwrap_or_default();
+        let rooms = self.rooms.list.clone().unwrap_or_default();
         let (invites, joined): (Vec<RoomRow>, Vec<RoomRow>) =
             rooms.into_iter().partition(|r| r.invited);
         let (accepted, pending): (Vec<Session>, Vec<Session>) =
@@ -460,8 +592,56 @@ impl Chat {
             .chain(accepted.into_iter().map(Row::PqChat))
             .chain(joined.into_iter().map(Row::Matrix))
             .collect();
-        self.sel = self.sel.min(rows.len().saturating_sub(1));
+        // the selection stays on the same room or session: another user's invite moves every row below it
+        self.sel = self
+            .row()
+            .and_then(|was| rows.iter().position(|r| r.id() == was.id()))
+            .unwrap_or(self.sel)
+            .min(rows.len().saturating_sub(1));
         self.rows = Some(Ok(rows));
+    }
+
+    fn listed(&self) -> &[Row] {
+        match &self.rows {
+            Some(Ok(r)) => r,
+            _ => &[],
+        }
+    }
+
+    /// Whether the Matrix room `id` is open or listed.
+    pub fn holds_room(&self, id: &str) -> bool {
+        self.room.as_ref().is_some_and(|r| r.room == id)
+            || self
+                .listed()
+                .iter()
+                .any(|r| matches!(r, Row::Matrix(m) if m.room_id == id))
+    }
+
+    /// The PqChat session `id` as it is open or listed now.
+    pub fn session(&self, id: &str) -> Option<&Session> {
+        let open = self.pane.as_ref().map(|p| &p.s);
+        let rows = self.listed().iter().filter_map(|r| match r {
+            Row::PqChat(s) => Some(s),
+            Row::Matrix(_) => None,
+        });
+        open.into_iter().chain(rows).find(|s| s.session == id)
+    }
+
+    /// What the operations list acts on: the verification up, the open room or session, else the selected row.
+    pub fn target(&self) -> Target {
+        let room = |id: &str, name: &str| Target::Room {
+            id: id.into(),
+            name: name.into(),
+        };
+        let sas = self.sas.as_ref().filter(|s| s.live());
+        match (sas, &self.room, &self.pane, self.row()) {
+            (Some(s), ..) => Target::Verification(s.flow.clone()),
+            (_, Some(r), ..) => room(&r.room, &r.name),
+            (_, _, Some(p), _) => Target::Session(p.s.session.clone()),
+            (.., Some(Row::PqChat(s))) => Target::Session(s.session.clone()),
+            (.., Some(Row::Matrix(m))) => room(&m.room_id, &m.name),
+            _ => Target::Account,
+        }
     }
 
     pub fn row(&self) -> Option<&Row> {
@@ -498,9 +678,9 @@ impl Chat {
         }
     }
 
-    /// The operations list here: the SAS's when one is up, else the selected row's (by kind) and the client's.
+    /// The operations list here: the SAS's while one waits for an answer, else the selected row's (by kind) and the client's.
     pub fn ops(&self) -> Vec<ChatOp> {
-        if let Some(s) = &self.sas {
+        if let Some(s) = self.sas.as_ref().filter(|s| s.live()) {
             return s.ops();
         }
         match &self.client {
@@ -517,7 +697,12 @@ impl Chat {
                     (None, None, Some(r)) => offers(r),
                     (None, None, None) => vec![],
                 };
-                v.extend([ChatOp::SessionCreate, ChatOp::TreeCreate, ChatOp::Recover]);
+                v.extend([
+                    ChatOp::Sessions,
+                    ChatOp::SessionCreate,
+                    ChatOp::TreeCreate,
+                    ChatOp::Recover,
+                ]);
                 v
             }
             Client::SignedOut(_) => vec![ChatOp::Login],
@@ -526,12 +711,11 @@ impl Chat {
     }
 
     pub fn actions(&self) -> Vec<Action> {
-        vec![
-            Action::Up,
-            Action::Down,
-            Action::Open,
-            Action::Operations,
-            Action::Back,
-        ]
+        let mut v = vec![Action::Up, Action::Down];
+        if self.scrolls() {
+            v.extend([Action::PageUp, Action::PageDown]);
+        }
+        v.extend([Action::Open, Action::Operations, Action::Back]);
+        v
     }
 }

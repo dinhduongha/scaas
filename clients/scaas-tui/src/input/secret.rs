@@ -58,6 +58,9 @@ pub struct Field {
     pub number: Option<u32>,
     pub secret: bool,
     pub check: Check,
+    /// the size of a stored value this field cannot hold (over its capacity, or not text; 0: of a shape not decoded): the
+    /// field takes no input and the value stays as it is stored
+    pub kept: Option<usize>,
     buf: Zeroizing<Vec<u8>>,
 }
 
@@ -81,6 +84,7 @@ impl Field {
             number,
             secret,
             check: Check::None,
+            kept: None,
             buf: Zeroizing::new(Vec::with_capacity(cap)),
         }
     }
@@ -121,12 +125,20 @@ impl Field {
     }
 
     fn append(&mut self, b: &[u8]) -> bool {
-        if self.buf.len() + b.len() > self.buf.capacity() {
+        if self.kept.is_some() || self.buf.len() + b.len() > self.buf.capacity() {
             return false;
         }
         self.buf.extend_from_slice(b);
         self.check = Check::None;
         true
+    }
+
+    /// A stored value given for editing: whole, or not at all (never cut), its size then in [`Field::kept`].
+    pub fn fill(&mut self, b: &[u8]) {
+        self.clear();
+        if std::str::from_utf8(b).is_err() || !self.append(b) {
+            self.kept = Some(b.len());
+        }
     }
 
     /// The character before the end removed, its bytes zeroed.
@@ -148,6 +160,7 @@ impl Field {
         self.buf.iter_mut().for_each(|b| *b = 0);
         self.buf.clear();
         self.check = Check::None;
+        self.kept = None;
     }
 
     /// A text field's content (empty for a secret field: it is never drawn).
@@ -199,11 +212,16 @@ pub fn join<'a>(fields: impl Iterator<Item = &'a Field>, cap: usize) -> Result<S
     Sec::of(out)
 }
 
-/// Every pasted `String` of a batch zeroed (after the App copied what it took): the event loop calls it after `App::input`.
+/// Every pasted `String` of a batch zeroed and every key overwritten (after the App copied what it took): the event loop calls
+/// it after `App::input`.
 pub fn wipe(batch: &mut [crossterm::event::Event]) {
+    use crossterm::event::Event;
     for e in batch {
-        if let crossterm::event::Event::Paste(s) = e {
-            s.zeroize();
+        match e {
+            Event::Paste(s) => s.zeroize(),
+            // ponytail: a plain store the compiler may drop as dead; crossterm's own buffers keep a copy either way (spec §8)
+            Event::Key(_) => *std::hint::black_box(e) = Event::FocusLost,
+            _ => {}
         }
     }
 }

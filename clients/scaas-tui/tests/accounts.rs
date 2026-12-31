@@ -704,3 +704,22 @@ async fn runner_reads_accounts_and_balances() {
         }
     );
 }
+
+/// C-6 of the review of 2026-12-31: marks one seed could not be read of stay said while another seed's read succeeds; that
+/// seed's own good read ends it.
+#[test]
+fn a_failed_mark_read_is_not_hidden_by_another_seeds() {
+    let mut a = app(COLOUR, &[CHAIN]);
+    rows(&mut a);
+    let marks = |seed: &str, r| Msg::Accounts {
+        seed: seed.into(),
+        chain: Some(CHAIN.into()),
+        r,
+    };
+    const SAID: &str = "delegation marks not read on this chain";
+    a.msg(marks("s1", Err("EndpointUnreachable")));
+    a.msg(marks("s2", Ok(vec![])));
+    assert!(text(&mut a, 120, 40).contains(SAID));
+    a.msg(marks("s1", Ok(vec![])));
+    assert!(!text(&mut a, 120, 40).contains(SAID));
+}

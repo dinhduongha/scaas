@@ -386,7 +386,9 @@ impl Topics {
             return self.tree_open(s, me).await;
         }
         let o = self.pq.open_session(s, me).await.map_err(c)?;
-        Ok(self.timeline(s, &o.epoch).await)
+        let mut t = self.timeline(s, &o.epoch).await;
+        t.unread = unread(&o.skipped, &o.behind);
+        Ok(t)
     }
 
     /// `s`'s timeline, and whether the user is to be asked for its gas (a choice that cannot be read: asked).
@@ -394,6 +396,7 @@ impl Topics {
         Timeline {
             asks_spend: self.pq.chain_spend_asked(ep).await.unwrap_or(true),
             said: self.said(s),
+            unread: vec![],
         }
     }
 
@@ -454,7 +457,16 @@ impl Topics {
             Delivery::Failed(code) => Some(*code),
             _ => None,
         });
-        Ok(Sent2 { sent, failed })
+        let unconfirmed = r
+            .stores
+            .iter()
+            .filter(|(_, d)| matches!(d, Delivery::Unconfirmed))
+            .count();
+        Ok(Sent2 {
+            sent,
+            failed,
+            unconfirmed,
+        })
     }
 
     /// A session of `groupMode` 0, or (`tree`, plan B2c) a tree session created small, built for its review (nothing
@@ -559,18 +571,19 @@ impl Topics {
             return self.tree_exit(s, me, x, payer).await;
         }
         if *x == Exit::Wraps {
-            let mut b = self
-                .built
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .remove(&s.session_id)
-                .ok_or("NoWrapsLeft")?;
-            let r = self.pq.next_wraps(s, &mut b, &payer).await;
-            if b.sent < b.wraps.len() {
-                self.built
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .insert(s.session_id.clone(), b);
+            let kept = || self.built.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut b = kept().remove(&s.session_id).ok_or("NoWrapsLeft")?;
+            // from where the chain is: a call built here before may have been dismissed at its review, or never landed
+            let r = match self.pq.wraps_landed(s, &b).await {
+                Ok(n) => {
+                    b.sent = n;
+                    self.pq.next_wraps(s, &mut b, &payer).await
+                }
+                Err(e) => Err(e),
+            };
+            // kept until every wrap is in state
+            if !matches!(r, Ok(None)) {
+                kept().insert(s.session_id.clone(), b);
             }
             return Ok(Change::Call(Box::new(r.map_err(c)?.ok_or("NoWrapsLeft")?)));
         }
@@ -724,6 +737,7 @@ impl Topics {
             .stores_shown(&s.session_id, shown)
             .await
             .map_err(c)?;
+        let (chain_stores, matrix) = counted(shown);
         Ok(Preview {
             creator: r
                 .epochs
@@ -745,20 +759,15 @@ impl Topics {
             },
             name: info.as_ref().map(|i| i.name.clone()).unwrap_or_default(),
             topic: info.as_ref().map(|i| i.topic.clone()).unwrap_or_default(),
-            chain_stores: info.as_ref().map_or(0, |i| {
-                i.stores
-                    .iter()
-                    .filter(|x| matches!(x, StoreEntry::Chain { .. }))
-                    .count()
-            }),
-            matrix: info.is_some_and(|i| !i.matrix.is_empty()),
+            chain_stores,
+            matrix,
             tree: Some(tree_view(&st)),
         })
     }
 
     /// A tree session opened for `me` at the last epoch it was in (C22: an epoch not followed is refused by the crate, nothing
-    /// sent): its stores confirmed at the first open only, each confirmed chain store of the info in force read, its timeline. Where that epoch is not the
-    /// session's head the session has ended for this device: noted, so that a send is refused.
+    /// sent): its stores confirmed at the first open only, each confirmed chain store of the info in force read, its timeline.
+    /// Where that epoch is not the session's head the session has ended for this device: noted, so that a send is refused.
     /// The last epoch of a replay is the head or the one before `end_epoch`, never one between: `scaas-ua`'s `replay` walks
     /// `first..=last` with `last = end_epoch.map_or(head, |e| e - 1)`, a row an epoch, and fails whole on any fault.
     async fn tree_open(&self, s: &SessionRef, me: &Me) -> R<Timeline> {
@@ -783,14 +792,16 @@ impl Topics {
             .map_err(c)?
             .with(|b| serde_json::from_slice(b))
             .map_err(|_| "Internal")?;
-        for x in info.stores.iter().filter(|x| x.on_chain()) {
-            match pq.read_chain_store(&ep, x).await {
-                // a store of a later epoch the user has not confirmed: not read (CLI-PQC-0006)
-                Ok(_) | Err(PqChatError::StoreUnconfirmed) => {}
-                Err(e) => return Err(c(e)),
+        // one store that is not read hides nothing of the others: named beside the timeline (CLI-PQC-0006)
+        let mut skipped = vec![];
+        for (i, x) in (0u32..).zip(&info.stores).filter(|(_, x)| x.on_chain()) {
+            if let Err(e) = pq.read_chain_store(&ep, x).await {
+                skipped.push((i, e.code().to_string()));
             }
         }
-        Ok(self.timeline(s, &ep).await)
+        let mut t = self.timeline(s, &ep).await;
+        t.unread = unread(&skipped, &[]);
+        Ok(t)
     }
 
     /// A tree session's change built for its review (nothing signed): an Add, a removal or a key refresh is a commit on the
@@ -957,6 +968,29 @@ pub enum Write {
 pub struct Sent2 {
     pub sent: usize,
     pub failed: Option<&'static str>,
+    /// the stores not written because the user has not confirmed them
+    pub unconfirmed: usize,
+}
+
+/// The stores a preview counts, as the crate's own preview does: every store on a chain, and whether a Matrix room is one.
+pub fn counted(stores: &[StoreEntry]) -> (usize, bool) {
+    let room = |x: &StoreEntry| matches!(x, StoreEntry::Matrix { .. });
+    (
+        stores.iter().filter(|x| x.on_chain()).count(),
+        stores.iter().any(room),
+    )
+}
+
+/// What of a session's stores an open did not read, in words: `skipped` by its code, `behind` with the payloads left.
+fn unread(skipped: &[(u32, String)], behind: &[(u32, u64)]) -> Vec<String> {
+    let n = |i: &u32| u64::from(*i) + 1;
+    let a = skipped
+        .iter()
+        .map(|(i, code)| format!("store {} was not read ({code}); Enter tries again", n(i)));
+    let b = behind
+        .iter()
+        .map(|(i, left)| format!("store {} has {left} more; Enter reads on", n(i)));
+    a.chain(b).collect()
 }
 
 /// What a confirmed topic write became.

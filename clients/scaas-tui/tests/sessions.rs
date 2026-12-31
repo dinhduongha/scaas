@@ -293,6 +293,13 @@ impl D {
         all
     }
 
+    /// The selected pending session previewed, then accepted with the answer `gas`; the list again.
+    async fn preview_accept(&mut self, gas: &str) {
+        self.key(KeyCode::Enter).await;
+        self.op(ChatOp::SessionAccept).await;
+        self.submit(&[gas]).await;
+    }
+
     /// The operations list's entries here (`o`), the list closed again.
     async fn offered(&mut self) -> Vec<Op> {
         self.key(KeyCode::Char('o')).await;
@@ -632,8 +639,7 @@ fn a_signed_creation_outlives_its_answer() {
 fn an_open_session_asks_for_its_gas() {
     run(async {
         let (mut d, _) = bobs_open_session().await;
-        d.op(ChatOp::SessionAccept).await;
-        d.submit(&["no"]).await;
+        d.preview_accept("no").await;
         d.key(KeyCode::Enter).await;
         let f = d.frame(200, 40);
         assert!(f.contains(ASKS_SPEND), "asked at the open: {f}");
@@ -701,8 +707,7 @@ fn session_exits_reviewed_signed_on_confirm() {
             exits.iter().all(|x| !pending.contains(&Op::Chat(*x))),
             "a pending session offers no change: {pending:?}"
         );
-        d.op(ChatOp::SessionAccept).await;
-        d.submit(&["yes"]).await;
+        d.preview_accept("yes").await;
         d.key(KeyCode::Enter).await;
         let open = d.offered().await;
         assert!(
@@ -808,21 +813,18 @@ fn session_wraps_left_after_creation() {
         d.app.dialog = None;
         // the session open in the view (it lands first: the fake answers the call)
         if let View::Chat(c) = &mut d.app.accounts.view {
-            c.pane = Some(scaas_tui::vm::chat::Pane {
-                s: scaas_tui::vm::chat::Session {
-                    session: sid,
+            c.pane = Some(scaas_tui::vm::chat::Pane::new(
+                scaas_tui::vm::chat::Session {
+                    session: sid.clone(),
                     from: String::new(),
                     chain: CHAIN.into(),
                     home: HOME.into(),
                     accepted: true,
                     tree: false,
                 },
-                preview: None,
-                messages: None,
-                asks_spend: false,
-                note: None,
-            });
+            ));
         }
+        landed(&d, &sid, 1);
         d.op(ChatOp::SessionWraps).await;
         let c = d.pay_enter().await;
         assert!(names(&c).contains(&"pqchat next-wraps"), "{:?}", names(&c));
@@ -834,11 +836,73 @@ fn session_wraps_left_after_creation() {
         let a = d.w.net.writes_of("IPqChat.addWraps");
         assert_eq!(a.len(), 1, "one addWraps prepared");
         assert_eq!(a[0]["first"], json!("1"));
-        assert!(d.topics.built.lock().unwrap().is_empty(), "every wrap went");
+        // the review left without a confirm: nothing went, the same wraps are offered again (B-10)
+        d.app.dialog = None;
+        d.op(ChatOp::SessionWraps).await;
+        d.pay_enter().await;
+        let a = d.w.net.writes_of("IPqChat.addWraps");
+        assert_eq!(a.len(), 2, "offered again");
+        assert_eq!(a[1]["first"], json!("1"), "from the wrap that is missing");
+        // it landed: none left
+        landed(&d, &sid, 2);
         d.app.dialog = None;
         d.op(ChatOp::SessionWraps).await;
         d.pay_enter().await;
         assert!(d.frame(120, 40).contains("NoWrapsLeft"));
-        assert_eq!(d.w.net.writes_of("IPqChat.addWraps").len(), 1);
+        assert_eq!(d.w.net.writes_of("IPqChat.addWraps").len(), 2);
+        assert!(d.topics.built.lock().unwrap().is_empty(), "every wrap went");
     });
+}
+
+/// The first `n` wraps of the epoch kept for the session `sid` in state at its home, the next one not.
+fn landed(d: &D, sid: &str, n: usize) {
+    let b = d.topics.built.lock().unwrap();
+    let b = &b[sid];
+    for i in 0..b.wraps.len() {
+        let ct = if i < n { "0xaa" } else { "0x" };
+        d.w.net.answer(
+            HOME,
+            "IPqChat.wrapAt",
+            json!({"epochId": b.epoch_id, "i": i.to_string()}),
+            json!({"0": {"mlkemCt": ct}}),
+        );
+    }
+}
+
+/// B-8: a chain store an open could not read is said beside the timeline, never drawn as a session without messages.
+#[test]
+fn an_open_says_the_store_it_did_not_read() {
+    run(async {
+        let (mut d, _) = bobs_open_session().await;
+        d.preview_accept("yes").await;
+        d.key(KeyCode::Enter).await;
+        assert!(
+            !d.frame(120, 40).contains("NOT ALL MESSAGES"),
+            "the control"
+        );
+        d.w.net.forget("IPqChat.storedCount");
+        d.key(KeyCode::Enter).await;
+        let f = d.frame(120, 40);
+        assert!(f.contains("NOT ALL MESSAGES: store 1 was not read"), "{f}");
+    });
+}
+
+/// B-9 of the review of 2026-12-31: a tree session's preview counts the stores its acceptance confirms as the flat one does: a
+/// `PqChatStore` is a store on a chain, and a Matrix room is said.
+#[test]
+fn a_preview_counts_every_store() {
+    let stores = |v: serde_json::Value| -> Vec<pqchat_core::session::StoreEntry> {
+        serde_json::from_value(v).unwrap()
+    };
+    let chain =
+        |t: &str| json!({"kind": t, "chainId": "1", "chainUid": "0x01", "contract": "0x02"});
+    let all = stores(json!([
+        chain("chain"),
+        chain("chainstore"),
+        {"kind": "matrix", "room": "!r:x"},
+        {"kind": "libp2p"}
+    ]));
+    assert_eq!(scaas_tui::topics::counted(&all), (2, true));
+    assert_eq!(scaas_tui::topics::counted(&all[1..2]), (1, false));
+    assert_eq!(scaas_tui::topics::counted(&[]), (0, false));
 }

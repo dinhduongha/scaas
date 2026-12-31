@@ -21,6 +21,7 @@ pub mod review;
 pub mod seeds;
 pub mod send;
 pub mod settings;
+pub mod target;
 #[cfg(feature = "pqchat")]
 pub mod topics;
 pub mod user_profile;
@@ -41,13 +42,16 @@ pub struct Held {
     pub review: Option<Box<review::Review>>,
 }
 
-/// A decrypted balance (spec §5.6): the account row's id text, the family's name, the token as the read named it, the amount,
-/// the final block it was read at. Its `Debug` names the block only: the amount reaches no log line, error or `Debug` output.
+/// A decrypted balance (spec §5.6): the account row's id text, its chain, the family's name, the token as the read named it,
+/// which of the token's balances (a PQZ key version's, Zether's spendable or received part), the amount in the token's smallest
+/// units, the final block it was read at. Its `Debug` names the block only: the amount reaches no log line, error or `Debug` output.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Decrypted {
     pub account: String,
+    pub chain: String,
     pub family: &'static str,
     pub token: Inert,
+    pub part: Inert,
     pub amount: Inert,
     pub block: u64,
 }

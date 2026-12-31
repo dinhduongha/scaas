@@ -1,8 +1,5 @@
 scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 ┌ Review ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│    1                                                                                                                 │
-│signed   body.note                                                                                                    │
-│    invoice 42                                                                                                        │
 │derived  fee.due                                                                                                      │
 │    0                                                                                                                 │
 │derived  contract                                                                                                     │
@@ -22,11 +19,14 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │payer                 0x00112233445566778899aabbccddeeff00112233                                                      │
 │payer balance         reading                                                                                         │
 │linked                on chain: the payer's own transaction carries this operation, so it is linked to the signer     │
+│gas, with margin      110000                                                                                          │
 │gas limit             123457                                                                                          │
 │regular gas           100000                                                                                          │
 │max fee per gas       30000000017 wei                                                                                 │
 │max priority fee      1500000003 wei                                                                                  │
 │max cost              3703713098725769 wei                                                                            │
+│tx nonce              4                                                                                               │
+│tx type               2                                                                                               │
 │cap: fee per gas      90000000001 wei                                                                                 │
 │cap: gas              7000003                                                                                         │
 │cap: regular gas      6000011                                                                                         │
@@ -41,7 +41,7 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 -- styles
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
-18   1..10  Reset Reset BOLD
+15   1..10  Reset Reset BOLD
 37   1..66  Reset Reset BOLD
 39  11..14  Cyan Reset NONE
 39  19..22  Cyan Reset NONE

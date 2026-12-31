@@ -279,16 +279,12 @@ impl Field {
     pub fn opaque(&self) -> bool {
         matches!(self.value, Val::Opaque)
     }
-    /// An edit form's prefill: each character of the value (a secret one read from its buffer in place; an opaque one none).
-    pub fn prefill(&self, mut push: impl FnMut(char)) {
+    /// An edit form's prefill (a secret one read from its buffer in place): whole, or the field keeps what is stored.
+    pub fn prefill(&self, x: &mut crate::input::secret::Field) {
         match &self.value {
-            Val::Plain(_, t) => t.chars().for_each(push),
-            Val::Secret(b) => b.with(|x| {
-                if let Ok(t) = std::str::from_utf8(x) {
-                    t.chars().for_each(&mut push);
-                }
-            }),
-            Val::Opaque => {}
+            Val::Plain(_, t) => x.fill(t.as_bytes()),
+            Val::Secret(b) => b.with(|v| x.fill(v)),
+            Val::Opaque => x.kept = Some(0),
         }
     }
 }
@@ -359,6 +355,19 @@ impl Item {
             }
         }
         it
+    }
+
+    /// The title as the item has it (untrusted text).
+    pub fn title_text(&self) -> String {
+        match self
+            .fields
+            .iter()
+            .find(|f| f.key == "title")
+            .map(|f| &f.value)
+        {
+            Some(Val::Plain(_, t)) => t.clone(),
+            _ => String::new(),
+        }
     }
 
     /// The fields drawn under the title (the title itself aside).
@@ -535,6 +544,18 @@ impl Vault {
     pub fn item(&self) -> Option<&Item> {
         let o = self.open.as_ref()?;
         o.items.get(o.item?)
+    }
+
+    /// The item `item` of the vault `vault`, while that vault is open.
+    pub fn item_of(&self, vault: &B32, item: &B32) -> Option<&Item> {
+        let o = self.open.as_ref().filter(|o| o.vault == *vault)?;
+        o.items.iter().find(|i| i.item == *item)
+    }
+
+    /// Whether the vault `vault` is open or listed.
+    pub fn holds(&self, vault: &B32) -> bool {
+        self.open.as_ref().is_some_and(|o| o.vault == *vault)
+            || self.rows().iter().any(|r| r.vault == *vault)
     }
 
     pub fn item_mut(&mut self) -> Option<&mut Item> {

@@ -397,3 +397,9 @@ impl Keys {
         Key::Nothing
     }
 }
+
+/// Whether `e` is `Ctrl-Z`: the suspend key, which raw mode takes from the terminal. No screen binds it.
+pub fn suspends(e: &crossterm::event::Event) -> bool {
+    matches!(e, crossterm::event::Event::Key(k)
+        if k.kind == KeyEventKind::Press && k.code == K::Char('z') && k.modifiers == M::CONTROL)
+}

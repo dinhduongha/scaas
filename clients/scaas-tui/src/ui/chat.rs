@@ -12,9 +12,9 @@ use super::topics::utc;
 use super::Look;
 use crate::ui::text::inert_value;
 use crate::vm::chat::{
-    Chat, Client, Pane, Preview, Room, Row, Sas, Tree, Warn, ASKS_SPEND, HEAD, NOT_SIGNED_IN,
+    Chat, Client, Held, Pane, Preview, Room, Row, Sas, Tree, Warn, ASKS_SPEND, HEAD, NOT_SIGNED_IN,
 };
-use ratatui::layout::Rect;
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
@@ -24,8 +24,45 @@ use std::ops::Range;
 
 type Doc = Vec<Line<'static>>;
 
-/// The lines of one message drawn at most.
-pub const LINES_MAX: usize = 40;
+/// The drawn lines of one message at most, wrapped ones counted (the longest message the TUI itself writes, 4096 bytes, takes
+/// 56 of 74 columns).
+pub const LINES_MAX: usize = 120;
+
+/// A message's text, [`LINES_MAX`] lines of it: what is past them is never wrapped (another user's text sets its length).
+fn body(doc: &mut Doc, text: &str, look: Look, w: usize) {
+    let end = doc.len() + LINES_MAX;
+    // a drawn line takes at most `w` characters: no more of the text than fills the lines is looked at
+    let most = LINES_MAX * w.max(1);
+    let cut = text.char_indices().nth(most).map_or(text.len(), |(i, _)| i);
+    let mut whole = cut == text.len();
+    for l in text[..cut].split('\n') {
+        if doc.len() >= end {
+            whole = false;
+            break;
+        }
+        put(doc, "    ".into(), l, look, w);
+    }
+    whole &= doc.len() <= end;
+    doc.truncate(end);
+    if !whole {
+        doc.push(Line::from("    (longer: the rest is not drawn)"));
+    }
+}
+
+/// Whether `h`'s last read failed, or it was never read: a failed read is never shown as an empty list.
+fn unread<T>(doc: &mut Doc, h: &Held<T>, what: &str, look: Look, w: usize) {
+    let text = match (&h.list, h.failed) {
+        (Some(_), None) => return,
+        (None, None) => format!("reading the {what}..."),
+        (None, Some(code)) => format!("the {what} were not read: {}", said(code)),
+        (Some(_), Some(code)) => format!(
+            "the {what} were not read again: {}; listed as read at {}",
+            said(code),
+            utc(h.at)
+        ),
+    };
+    put(doc, "  ".into(), &text, look, w);
+}
 
 fn put(doc: &mut Doc, lead: String, text: &str, look: Look, w: usize) {
     let n = lead.chars().count();
@@ -61,12 +98,19 @@ fn trust_word(t: Trust) -> &'static str {
     }
 }
 
-fn sas(doc: &mut Doc, s: &Sas, look: Look, w: usize, bold: Style) {
+/// `me`: the Matrix user signed in here.
+fn sas(doc: &mut Doc, s: &Sas, me: &str, look: Look, w: usize, bold: Style) {
     doc.push(Line::styled("Device verification (SAS)", bold));
     put(doc, "  from ".into(), &s.flow.user, look, w);
+    if s.flow.user != me {
+        let who = "  ANOTHER USER, not a device of yours: they learn nothing from a cancel";
+        say(doc, who, w);
+    }
     put(doc, "  device ".into(), &s.device, look, w);
     doc.push(Line::from(format!("  {}", step_word(s.step))));
-    if let Some(e) = &s.emoji {
+    if !s.live() {
+        doc.push(Line::from("  Esc: put this away"));
+    } else if let Some(e) = &s.emoji {
         for (i, (sym, name)) in e.iter().enumerate() {
             // the crate's emoji table: a symbol and its name; the ASCII look draws the name only
             // the crate's SAS table: a symbol (drawn as a label: a symbol of width 1 or 2 is kept) and its name; the ASCII
@@ -100,18 +144,7 @@ fn item(doc: &mut Doc, i: &TimelineItem, look: Look, w: usize) {
     doc.push(Line::from(head));
     put(doc, "  from ".into(), &i.sender, look, w);
     match &i.kind {
-        ItemKind::Text(b) | ItemKind::Notice(b) => {
-            let lines: Vec<&str> = b.split('\n').collect();
-            for l in lines.iter().take(LINES_MAX) {
-                put(doc, "    ".into(), l, look, w);
-            }
-            if lines.len() > LINES_MAX {
-                doc.push(Line::from(format!(
-                    "    ({} more lines)",
-                    lines.len() - LINES_MAX
-                )));
-            }
-        }
+        ItemKind::Text(b) | ItemKind::Notice(b) => body(doc, b, look, w),
         ItemKind::Undecryptable => doc.push(Line::from("    (cannot be decrypted on this device)")),
         ItemKind::PqChatNeedsScaasBuild => doc.push(Line::from(
             "    (a PqChat event in a Matrix room: not shown)",
@@ -123,9 +156,6 @@ fn item(doc: &mut Doc, i: &TimelineItem, look: Look, w: usize) {
 fn room(doc: &mut Doc, r: &Room, look: Look, w: usize, bold: Style) {
     doc.push(Line::styled("Matrix room", bold));
     put(doc, "  ".into(), &r.name, look, w);
-    if let Some(n) = r.note {
-        put(doc, "  ".into(), &said(n), look, w);
-    }
     doc.push(Line::from(if r.before.is_some() {
         "  Enter: older messages   o: write a message"
     } else {
@@ -232,9 +262,6 @@ fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
         bold,
     ));
     put(doc, "  session ".into(), &p.s.session, look, w);
-    if let Some(n) = p.note {
-        put(doc, "  ".into(), &said(n), look, w);
-    }
     if !p.s.accepted {
         match &p.preview {
             None => doc.push(Line::from("  reading its preview...")),
@@ -274,7 +301,7 @@ fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
         Some(Err(code)) => put(doc, "  not read: ".into(), &said(code), look, w),
         Some(Ok(ms)) => {
             if p.ended().is_none() {
-                doc.push(Line::from("  o: write a message"));
+                doc.push(Line::from("  Enter: read again   o: write a message"));
                 if p.asks_spend {
                     say(doc, &format!("  {ASKS_SPEND}"), w);
                 }
@@ -294,19 +321,7 @@ fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
                 doc.push(Line::from(head));
                 put(doc, "  from ".into(), &m.sender, look, w);
                 match &m.text {
-                    Some(t) => {
-                        let lines: Vec<&str> = t.split('\n').collect();
-                        let lead = "    ";
-                        for l in lines.iter().take(LINES_MAX) {
-                            put(doc, lead.into(), l, look, w);
-                        }
-                        if lines.len() > LINES_MAX {
-                            doc.push(Line::from(format!(
-                                "    ({} more lines)",
-                                lines.len() - LINES_MAX
-                            )));
-                        }
-                    }
+                    Some(t) => body(doc, t, look, w),
                     None => doc.push(Line::from("    (a content kind not shown here)")),
                 }
             }
@@ -314,15 +329,36 @@ fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
     }
 }
 
+/// The stores not read in full named at most.
+const UNREAD_MAX: usize = 3;
+
 /// The view; the lines drawn and the document's length.
 pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, usize) {
     let w = usize::from(area.width).saturating_sub(2);
     let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
-    let mut doc: Doc = vec![Line::styled(HEAD, bold)];
+    // the head stays above the text that scrolls: what the last key did, and that a timeline is not whole
+    let mut head: Doc = vec![Line::styled(HEAD, bold)];
+    let mut doc: Doc = vec![];
     let mut keep = 0..0;
-    if let Some(n) = c.note {
-        put(&mut doc, "  ".into(), &said(n), look, w);
+    let (room_note, pane_note) = (
+        c.room.as_ref().and_then(|r| r.note),
+        c.pane.as_ref().and_then(|p| p.note),
+    );
+    for n in [c.note, room_note, pane_note].into_iter().flatten() {
+        put(&mut head, "  ".into(), &said(n), look, w);
     }
+    if let Some(p) = &c.pane {
+        for u in p.unread.iter().take(UNREAD_MAX) {
+            say(&mut head, &format!("  NOT ALL MESSAGES: {u}"), w);
+        }
+        if let Some(n) = p.unread.len().checked_sub(UNREAD_MAX + 1) {
+            head.push(Line::from(format!(
+                "  NOT ALL MESSAGES: {} more stores",
+                n + 1
+            )));
+        }
+    }
+    head.truncate(usize::from(area.height) / 2);
     match &c.client {
         Client::Opening => doc.push(Line::from("  Matrix: opening the stored session...")),
         Client::SignedOut(code) => {
@@ -340,7 +376,11 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, u
     }
     doc.push(Line::from(""));
     if let Some(s) = &c.sas {
-        sas(&mut doc, s, look, w, bold);
+        let me = match &c.client {
+            Client::Open { user, .. } => user.as_str(),
+            _ => "",
+        };
+        sas(&mut doc, s, me, look, w, bold);
         doc.push(Line::from(""));
     }
     if let Some(r) = &c.room {
@@ -348,13 +388,14 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, u
     } else if let Some(p) = &c.pane {
         pane(&mut doc, p, look, w, bold);
     } else if matches!(c.client, Client::Open { .. }) {
+        unread(&mut doc, &c.sessions, "PqChat sessions", look, w);
+        unread(&mut doc, &c.rooms, "Matrix rooms", look, w);
         match &c.rows {
-            None => doc.push(Line::from("  reading the rooms...")),
-            Some(Err(code)) => put(&mut doc, "  rooms not read: ".into(), &said(code), look, w),
+            None | Some(Err(_)) => {}
             Some(Ok(rows)) => {
                 let (mut pq, mut inv, mut joined, mut open) = (false, false, false, false);
                 // pending PqChat sessions are previewed before any Matrix invite
-                if !rows.iter().any(|r| matches!(r, Row::PqChat(_))) {
+                if c.sessions.list.is_some() && !rows.iter().any(|r| matches!(r, Row::PqChat(_))) {
                     doc.push(Line::from("  no pending PqChat session"));
                 }
                 for (i, r) in rows.iter().enumerate() {
@@ -411,14 +452,22 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, u
                         keep = start..doc.len();
                     }
                 }
-                if !inv && !joined {
+                if c.rooms.list.is_some() && !inv && !joined {
                     doc.push(Line::from("  no Matrix room"));
                 }
             }
         }
     }
+    let [above, area] =
+        Layout::vertical([Constraint::Length(head.len() as u16), Constraint::Fill(1)]).areas(area);
+    f.render_widget(Paragraph::new(head), above);
     let len = doc.len();
-    let shown = scroll(len, usize::from(area.height), c.top, keep);
+    let (top, keep) = match (c.scrolls(), c.at_end()) {
+        (true, true) => (usize::MAX, 0..0),
+        (true, false) => (c.top, 0..0),
+        (false, _) => (c.top, keep),
+    };
+    let shown = scroll(len, usize::from(area.height), top, keep);
     let lines: Vec<Line> = doc
         .into_iter()
         .skip(shown.start)

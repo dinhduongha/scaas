@@ -8,9 +8,9 @@
 
 use crate::input::secret::Sec;
 use crate::vm::chat::{Session, DEVICE};
+use pqchat_core::session::Me;
 use pqchat_core::PqChat;
 use scaas_matrix::{Login, MatrixClient, MatrixError, Options, RoomFilter, RoomRow, StoreKey};
-use scaas_sdk::op::KeyRef;
 use scaas_sdk::user_profile::MatrixStore;
 use scaas_sdk::SdkError;
 use std::path::{Path, PathBuf};
@@ -70,8 +70,10 @@ pub struct Matrix {
     store: Arc<dyn Fn() -> Result<MatrixStore, SdkError> + Send + Sync>,
     client: Mutex<Option<Arc<MatrixClient>>>,
     pump: Mutex<Option<tokio::task::JoinHandle<()>>>,
-    /// the UA whose client is open (its key and UA): whose PqChat sessions the list shows (plan B2)
-    me: Mutex<Option<pqchat_core::session::Me>>,
+    /// one open or close at a time
+    turn: tokio::sync::Mutex<()>,
+    /// a close or a newer open: the open running (or waiting for its turn) ends with nothing open
+    stop: tokio::sync::Notify,
 }
 
 fn lk<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -87,7 +89,8 @@ impl Matrix {
             store: Arc::new(store),
             client: Mutex::new(None),
             pump: Mutex::new(None),
-            me: Mutex::new(None),
+            turn: Default::default(),
+            stop: Default::default(),
         }
     }
 
@@ -115,16 +118,46 @@ impl Matrix {
 
     /// The UA's client opened: from its sealed session, or (`login` given) by the password when no session opens. Then the
     /// sync started (presence offline), `pqchat-core` attached to its transport and told of its bound rooms, and each update
-    /// sent through `updates`.
+    /// sent through `updates`. A [`Matrix::close`] (a lock) or a newer open while it runs ends it: `MatrixSession`, nothing
+    /// left open.
     pub async fn open(
         &self,
-        account: &KeyRef,
         ua: &str,
         login: Option<(String, String, Sec)>,
         pq: Option<&PqChat>,
         updates: impl Fn(scaas_matrix::Update) + Send + 'static,
     ) -> R<Opened> {
-        self.close(pq).await;
+        self.stop.notify_waiters();
+        let stopped = self.stop.notified();
+        tokio::pin!(stopped);
+        // counted from here on, before its turn comes
+        stopped.as_mut().enable();
+        let r = tokio::select! {
+            biased;
+            _ = &mut stopped => None,
+            r = async {
+                let _turn = self.turn.lock().await;
+                self.open_now(ua, login, pq, updates).await
+            } => Some(r),
+        };
+        match r {
+            Some(r) => r,
+            None => {
+                let _turn = self.turn.lock().await;
+                self.shut(pq).await;
+                Err("MatrixSession")
+            }
+        }
+    }
+
+    async fn open_now(
+        &self,
+        ua: &str,
+        login: Option<(String, String, Sec)>,
+        pq: Option<&PqChat>,
+        updates: impl Fn(scaas_matrix::Update) + Send + 'static,
+    ) -> R<Opened> {
+        self.shut(pq).await;
         let (dir, key) = self.store(ua).await?;
         let opts = Options { hidden: false };
         let restored = MatrixClient::restore(&dir, key, opts).await;
@@ -158,10 +191,6 @@ impl Matrix {
         client.start_sync();
         let user = client.user_id().unwrap_or_default();
         *lk(&self.client) = Some(client.clone());
-        *lk(&self.me) = Some(pqchat_core::session::Me {
-            key: account.clone(),
-            ua: ua.into(),
-        });
         // CLI-PQC-0005: pqchat-core attaches to this client's transport, then learns which rooms it binds
         let bound = match pq {
             Some(pq) => {
@@ -179,8 +208,15 @@ impl Matrix {
         Ok(Opened { user, bound })
     }
 
-    /// The client closed: `pqchat-core` detached first, the sync and the update pump stopped, the profile directory free.
+    /// The client closed: an open still running ended, `pqchat-core` detached first, the sync and the update pump stopped,
+    /// the profile directory free.
     pub async fn close(&self, pq: Option<&PqChat>) {
+        self.stop.notify_waiters();
+        let _turn = self.turn.lock().await;
+        self.shut(pq).await;
+    }
+
+    async fn shut(&self, pq: Option<&PqChat>) {
         if let Some(pq) = pq {
             pq.detach_matrix();
         }
@@ -188,7 +224,6 @@ impl Matrix {
         if let Some(h) = pump {
             h.abort();
         }
-        *lk(&self.me) = None;
         let client = lk(&self.client).take();
         if let Some(m) = client {
             m.close().await;
@@ -199,33 +234,33 @@ impl Matrix {
         lk(&self.client).is_some()
     }
 
-    /// The open UA's PqChat sessions found from contract state (`pqchat-core`'s recovery: the factory's instances, each
-    /// one's `sessionsOf`), each with its consent on this device: the pending ones listed before the Matrix invites, a
-    /// declined one not listed (plan B2). Nothing is opened, joined or written (CLI-PQC-0008). No `pqchat-core`: none.
-    pub async fn pending_preview(&self, pq: Option<&PqChat>) -> R<Vec<Session>> {
-        let me = lk(&self.me).clone();
-        let (Some(pq), Some(me)) = (pq, me) else {
-            return Ok(vec![]);
-        };
-        let found = pq.sessions(&me).await.map_err(|e| e.code())?;
-        Ok(found
-            .into_iter()
-            .filter(|f| f.consent != pqchat_core::consent::Consent::Declined)
-            .map(|f| Session {
-                session: f.s.session_id,
-                from: String::new(),
-                chain: f.s.chain,
-                home: f.s.home,
-                accepted: f.consent == pqchat_core::consent::Consent::Accepted,
-                tree: f.tree,
-            })
-            .collect())
-    }
-
     /// The Matrix rooms (G1: `RoomFilter::Matrix` only; PqChat rooms never listed as rooms).
     pub async fn rooms(&self) -> R<Vec<RoomRow>> {
         Ok(self.client()?.rooms(RoomFilter::Matrix).await)
     }
+}
+
+/// `me`'s PqChat sessions found from contract state (`pqchat-core`'s recovery: the factory's instances, each one's
+/// `sessionsOf`), each with its consent on this device; a declined one not listed (plan B2). Nothing is opened, joined or
+/// written (CLI-PQC-0008). Many chain reads: asked for at the view's open, by the user and after an answer, never by a room's
+/// event. No `pqchat-core`: none.
+pub async fn sessions(pq: Option<&PqChat>, me: &Me) -> R<Vec<Session>> {
+    let Some(pq) = pq else {
+        return Ok(vec![]);
+    };
+    let found = pq.sessions(me).await.map_err(|e| e.code())?;
+    Ok(found
+        .into_iter()
+        .filter(|f| f.consent != pqchat_core::consent::Consent::Declined)
+        .map(|f| Session {
+            session: f.s.session_id,
+            from: String::new(),
+            chain: f.s.chain,
+            home: f.s.home,
+            accepted: f.consent == pqchat_core::consent::Consent::Accepted,
+            tree: f.tree,
+        })
+        .collect())
 }
 
 /// The holder's open client, or `MatrixSession` (none open) / `MatrixUnavailable` (no holder).

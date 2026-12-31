@@ -148,7 +148,7 @@ pub struct Accounts {
     /// per seed, the row ids `account marks` found delegated on the chosen chain
     pub delegated: BTreeMap<String, BTreeSet<String>>,
     /// `account marks` refused on the chosen chain: its code
-    pub marks_failed: Option<&'static str>,
+    pub marks_failed: BTreeMap<String, &'static str>,
     pub chains: Vec<Chain>,
     /// the chosen chain's key
     pub chain: Option<String>,
@@ -218,6 +218,11 @@ impl Accounts {
         self.selected = v.get(j).map(|r| r.info.id.clone());
     }
 
+    /// A view with no rows of its own moved by `by` lines (the next frame holds it to the document).
+    pub fn scroll(&mut self, by: isize) {
+        self.top = self.top.saturating_add_signed(by);
+    }
+
     /// A read's result: `chain` is `Some` for `account marks` (a result for another chain than the chosen one is dropped).
     pub fn read(&mut self, seed: String, chain: Option<String>, r: R<Vec<AccountInfo>>) {
         match (chain, r) {
@@ -229,9 +234,12 @@ impl Accounts {
                     .map(|i| i.id.clone())
                     .collect();
                 self.delegated.insert(seed.clone(), ids);
+                self.marks_failed.remove(&seed);
                 self.by_seed.insert(seed, Ok(list));
             }
-            (Some(_), Err(code)) => self.marks_failed = Some(code),
+            (Some(_), Err(code)) => {
+                self.marks_failed.insert(seed, code);
+            }
             (None, r) => {
                 self.by_seed.insert(seed, r);
             }
@@ -297,7 +305,7 @@ impl Accounts {
             .map_or(0, |i| (i + 1) % self.chains.len().max(1));
         self.chain = self.chains.get(i).map(|c| c.key.clone());
         self.delegated.clear();
-        self.marks_failed = None;
+        self.marks_failed.clear();
         let mut out = self.reads(seeds);
         if let View::Balances(b) = &self.view {
             let chain = self.chain.clone().unwrap_or_default();
@@ -363,7 +371,15 @@ impl Accounts {
             // plan T8: Enter reads a balance (a form), `o` its family's operations
             #[cfg(any(feature = "zether", feature = "pqz"))]
             View::Confidential { .. } => {
-                return vec![Action::Open, Action::Operations, Action::Back]
+                return vec![
+                    Action::Up,
+                    Action::Down,
+                    Action::PageUp,
+                    Action::PageDown,
+                    Action::Open,
+                    Action::Operations,
+                    Action::Back,
+                ]
             }
             // plan T9: a move over the markets and orders, Enter reads the market again, `o` the DEX's operations
             #[cfg(feature = "dex")]

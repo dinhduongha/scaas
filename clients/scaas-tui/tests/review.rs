@@ -1084,7 +1084,7 @@ fn fee_zero_kept() {
     t.draw();
     fill(&mut t, &PAY);
     let c = t.press(KeyCode::Enter);
-    let Some(Cmd::WalletPreparePay { seed, req }) = c.first() else {
+    let Some(Cmd::WalletPreparePay { seed, req, .. }) = c.first() else {
         panic!("{c:?}")
     };
     assert_eq!(seed, "s1");
@@ -1098,7 +1098,7 @@ fn fee_zero_kept() {
     empty[8] = "";
     fill(&mut t, &empty);
     assert_eq!(t.press(KeyCode::Enter), vec![]);
-    assert!(t.text().contains("every field is needed"));
+    assert!(t.text().contains("a needed field is empty"));
     // the transfer on ids: the same
     let mut t = accounts();
     t.press(KeyCode::Char('s'));
@@ -2557,4 +2557,57 @@ fn admin_absent_by_default() {
             "{ops:?}"
         );
     }
+}
+
+/// A-4 of the review of 2026-12-31: a relayed operation's quote as the SDK gives it (no transaction of the user's: every
+/// transaction field zero) draws no zero as a figure; the operation's gas is drawn with its source, told apart when it was
+/// not measured on this chain.
+#[test]
+fn a_relayed_quote_draws_no_zero_figures() {
+    use scaas_sdk::op::{GasFrom, GasSources};
+    let mut t = T::new();
+    let s = shown("mtxPay", pay_fields(), false);
+    let id = s.id.clone();
+    let c = t.app.open_review("s1", s, SubmitPath::Gateway, None);
+    t.app.msg(Msg::Quoted {
+        id,
+        serial: quoted(&c),
+        r: Ok(SubmitQuote {
+            path: SubmitPath::Gateway,
+            payer: None,
+            gas_limit: 0,
+            regular_gas: 0,
+            gas: Some(654_321),
+            gas_from: Some(GasSources {
+                base: GasFrom::Chain,
+                verify: GasFrom::Reference,
+            }),
+            max_fee_per_gas: "0".into(),
+            max_priority_fee_per_gas: "0".into(),
+            max_cost: "0".into(),
+            tx_nonce: 0,
+            tx_type: 0,
+            ..quote()
+        }),
+    });
+    t.read_to_end();
+    let doc = t.flat();
+    for k in [
+        "gaslimit",
+        "regulargas",
+        "maxfeepergas",
+        "maxpriorityfee",
+        "maxcost",
+    ] {
+        assert!(
+            doc.contains(&format!("{k}none:notransactionfromyou")),
+            "{k}: {doc}"
+        );
+    }
+    assert!(!doc.contains("txnonce"), "{doc}");
+    assert!(doc.contains("gas,withmargin654321"), "{doc}");
+    assert!(
+        doc.contains("measuredonthischain;itsproof:thereferencetable,notmeasuredonthischain"),
+        "{doc}"
+    );
 }

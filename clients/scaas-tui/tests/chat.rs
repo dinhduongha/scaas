@@ -42,6 +42,8 @@ const MONO_ASCII: Look = Look {
     ascii: true,
 };
 const SEED: &str = "seed-1";
+/// when a test's lists were read (2025-11-28T00:00:00Z)
+const AT: u64 = 1_764_288_000;
 const UA: &str = "0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7";
 const PASS_1: &str = "Q";
 const PASS_40: &str = "pw-canary-Zq81-pw-canary-Zq81-pw-canary-";
@@ -215,14 +217,26 @@ impl A {
         self.open();
         self.msg(Msg::MatrixOpened {
             seed: SEED.into(),
+            ua: UA.into(),
             r: Ok(scaas_tui::matrix::Opened {
                 user: "@alice:hs.example".into(),
                 bound: 0,
             }),
         });
-        self.msg(Msg::MatrixRooms {
-            r: Ok((pending, rooms)),
+        self.msg(Msg::ChatSessions {
+            ua: UA.into(),
+            r: Ok(pending),
+            at: AT,
         });
+        self.rooms_read(Ok(rooms));
+    }
+
+    fn rooms_read(&mut self, r: Result<Vec<RoomRow>, &'static str>) -> Vec<Cmd> {
+        self.msg(Msg::MatrixRooms { r, at: AT })
+    }
+
+    fn update(&mut self, u: Update) -> Vec<Cmd> {
+        self.msg(Msg::MatrixUpdate(Box::new(u)))
     }
 
     fn chat(&self) -> &scaas_tui::vm::chat::Chat {
@@ -262,6 +276,14 @@ impl A {
         };
         self.key(KeyCode::Esc);
         ops
+    }
+
+    /// The open pending session's preview, read.
+    fn previewed(&mut self, session: &str) {
+        self.msg(Msg::ChatPreview {
+            session: session.into(),
+            r: Ok(preview()),
+        });
     }
 
     /// The open form's field `name` focused.
@@ -312,6 +334,7 @@ fn open_asks_the_stored_session() {
     assert_eq!(a.chat().client, Client::Opening);
     a.msg(Msg::MatrixOpened {
         seed: SEED.into(),
+        ua: UA.into(),
         r: Err("MatrixStore"),
     });
     assert_eq!(a.chat().client, Client::SignedOut(Some("MatrixStore")));
@@ -319,12 +342,13 @@ fn open_asks_the_stored_session() {
     // the control: open, the rooms read next
     let c = a.msg(Msg::MatrixOpened {
         seed: SEED.into(),
+        ua: UA.into(),
         r: Ok(scaas_tui::matrix::Opened {
             user: "@alice:hs.example".into(),
             bound: 3,
         }),
     });
-    assert_eq!(names(&c), ["matrix rooms"]);
+    assert_eq!(names(&c), ["matrix rooms", "pqchat sessions"]);
     assert!(a
         .frame(100, 30)
         .contains("PqChat rooms bound to sessions: 3"));
@@ -338,6 +362,7 @@ fn login_password_never_drawn() {
     a.open();
     a.msg(Msg::MatrixOpened {
         seed: SEED.into(),
+        ua: UA.into(),
         r: Err("MatrixSession"),
     });
     a.op(ChatOp::Login);
@@ -370,6 +395,7 @@ fn login_password_never_drawn() {
     // refused: the code on the form, the password field emptied (taken), nothing in the log line
     let m = Msg::MatrixOpened {
         seed: SEED.into(),
+        ua: UA.into(),
         r: Err("MatrixLogin"),
     };
     assert!(!format!("msg {m:?}").contains("canary"));
@@ -695,6 +721,7 @@ fn chat_goldens() {
     a.open();
     a.msg(Msg::MatrixOpened {
         seed: SEED.into(),
+        ua: UA.into(),
         r: Err("MatrixSession"),
     });
     a.op(ChatOp::Login);
@@ -773,7 +800,6 @@ const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spr
 #[test]
 fn runner_opens_and_closes_the_client() {
     use scaas_sdk::app_core::SecretBytes;
-    use scaas_sdk::op::KeyRef;
     use scaas_sdk::{Limits, RuntimeChoice, Sdk, SdkConfig};
     use std::sync::Arc;
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -807,12 +833,6 @@ fn runner_opens_and_closes_the_client() {
             .await
             .unwrap()
             .id;
-        let key = KeyRef::Ua {
-            seed: seed.clone(),
-            kind: 0x0131,
-            account: 0,
-            index: 0,
-        };
         let data = tempfile::tempdir().unwrap();
         let m = Arc::new(scaas_tui::matrix::Matrix::new({
             let dir = data.path().join("matrix");
@@ -844,7 +864,6 @@ fn runner_opens_and_closes_the_client() {
             .with_matrix(m.clone());
         r.run(Cmd::MatrixOpen {
             seed,
-            account: key,
             ua: UA.into(),
             login: None,
         });
@@ -1075,6 +1094,7 @@ fn a_removed_members_session_is_ended_and_readable() {
                     edited: false,
                 }],
                 asks_spend: true,
+                unread: vec![],
             }),
         });
         (squeezed(&a.frame(120, 60)), a.chat().ops())
@@ -1112,4 +1132,453 @@ fn squeezed(f: &str) -> String {
 
 fn squeeze(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+fn invite(flow: &str, user: &str) -> Update {
+    Update::VerificationRequest {
+        flow: Flow {
+            user: user.into(),
+            flow_id: flow.into(),
+        },
+        device: format!("DEV-{flow}"),
+    }
+}
+
+fn a_session(id: &str, accepted: bool) -> Session {
+    Session {
+        session: id.into(),
+        accepted,
+        ..Default::default()
+    }
+}
+
+/// B-1 of the review of 2026-12-31: a message goes to the room its form named, whatever the sync moved under it; a room gone
+/// at Enter is refused by name and nothing is sent.
+#[test]
+fn a_message_goes_to_the_room_its_form_named() {
+    let two = || vec![room("!a:hs", "alpha", false), room("!b:hs", "bravo", false)];
+    let mut a = A::new();
+    a.rooms(vec![], two());
+    a.key(KeyCode::Down);
+    // the list opened on bravo; another user's invite comes in above it before the operation is chosen
+    a.key(KeyCode::Char('o'));
+    let mut more = two();
+    more.push(room("!x:hs", "intruder", true));
+    a.rooms_read(Ok(more.clone()));
+    a.key(KeyCode::Enter);
+    let f = a.frame(100, 30);
+    assert!(f.contains("bravo") && f.contains("!b:hs"), "named: {f}");
+    a.typed("for bravo");
+    more.push(room("!y:hs", "intruder 2", true));
+    a.rooms_read(Ok(more));
+    match &a.key(KeyCode::Enter)[..] {
+        [Cmd::MatrixSend { room, .. }] => assert_eq!(room, "!b:hs"),
+        c => panic!("{c:?}"),
+    }
+    // gone at Enter
+    let mut a = A::new();
+    a.rooms(vec![], two());
+    a.key(KeyCode::Down);
+    a.op(ChatOp::Compose);
+    a.typed("for bravo");
+    a.rooms_read(Ok(vec![room("!a:hs", "alpha", false)]));
+    let c = a.key(KeyCode::Enter);
+    assert!(c.is_empty(), "sent elsewhere: {c:?}");
+    let f = a.frame(100, 30);
+    assert!(f.contains(scaas_tui::vm::target::ROOM_GONE), "{f}");
+}
+
+/// B-1: the acceptance of a PqChat session is of the one its form named.
+#[test]
+fn a_session_is_accepted_by_its_id() {
+    let mut a = A::new();
+    a.rooms(
+        vec![a_session("0xaa", false), a_session("0xbb", false)],
+        vec![],
+    );
+    a.key(KeyCode::Down);
+    a.key(KeyCode::Enter);
+    a.previewed("0xbb");
+    a.op(ChatOp::SessionAccept);
+    a.typed("no");
+    a.msg(Msg::ChatSessions {
+        ua: UA.into(),
+        r: Ok(vec![
+            a_session("0x99", false),
+            a_session("0xaa", false),
+            a_session("0xbb", false),
+        ]),
+        at: AT,
+    });
+    match &a.key(KeyCode::Enter)[..] {
+        [Cmd::ChatConsent { s, accept, .. }] => assert_eq!((&*s.session, *accept), ("0xbb", true)),
+        c => panic!("{c:?}"),
+    }
+}
+
+/// B-11: a pending session is not accepted before its preview is on the screen: the acceptance confirms the stores it showed.
+#[test]
+fn no_acceptance_without_a_preview() {
+    let mut a = A::new();
+    a.rooms(vec![a_session("0xaa", false)], vec![]);
+    assert!(a.op(ChatOp::SessionAccept).is_empty());
+    assert!(a.app.dialog.is_none(), "a form: {:?}", a.app.dialog);
+    assert!(a.frame(120, 30).contains(scaas_tui::vm::chat::NO_PREVIEW));
+    // the control
+    a.key(KeyCode::Enter);
+    a.previewed("0xaa");
+    a.op(ChatOp::SessionAccept);
+    assert!(matches!(a.app.dialog, Some(Dialog::Form(_))));
+}
+
+/// B-3: a verification that waits for the user is never replaced under their keys by another; another user's is named as one;
+/// an ended one gives the operations back and goes on Esc.
+#[test]
+fn a_verification_is_never_replaced_and_ends() {
+    let mut a = A::new();
+    a.rooms(vec![], vec![room("!r:hs", "general", false)]);
+    let own = Flow {
+        user: "@alice:hs.example".into(),
+        flow_id: "f-1".into(),
+    };
+    a.update(invite("f-1", "@alice:hs.example"));
+    assert!(!a.frame(100, 30).contains("ANOTHER USER"));
+    a.update(invite("f-2", "@mallory:hs.example"));
+    assert_eq!(a.chat().sas.as_ref().unwrap().flow, own, "replaced");
+    assert!(a.frame(100, 30).contains(scaas_tui::vm::chat::SAS_BUSY));
+    a.update(Update::Verification {
+        flow: own,
+        step: Step::Verified,
+    });
+    let ops = a.offered();
+    assert!(
+        ops.contains(&ChatOp::Compose),
+        "the list given back: {ops:?}"
+    );
+    assert!(a.frame(100, 30).contains("verified"));
+    a.key(KeyCode::Esc);
+    assert!(a.chat().sas.is_none());
+    // the next one is taken, and named
+    a.update(invite("f-3", "@mallory:hs.example"));
+    let f = a.frame(100, 30);
+    assert!(f.contains("ANOTHER USER") && f.contains("DEV-f-3"), "{f}");
+}
+
+/// B-4: a Matrix room's event reads the Matrix rooms only, never the chain; a sessions read that fails keeps the list before
+/// it, named as not read again with its time, and hides no room; one that never came is never "none".
+#[test]
+fn a_room_event_reads_no_chain_and_a_failed_read_keeps_the_list() {
+    let mut a = A::new();
+    a.rooms(
+        vec![a_session("0x5e55", false)],
+        vec![room("!r:hs", "general", false)],
+    );
+    for u in [Update::RoomsChanged, Update::Lagged] {
+        assert_eq!(names(&a.update(u)), ["matrix rooms"]);
+    }
+    let failed = |a: &mut A| {
+        a.msg(Msg::ChatSessions {
+            ua: UA.into(),
+            r: Err("Rpc"),
+            at: AT + 60,
+        });
+        a.frame(120, 30)
+    };
+    let f = failed(&mut a);
+    assert!(f.contains("0x5e55") && f.contains("general"), "{f}");
+    assert!(
+        f.contains("were not read again") && f.contains("2025-11-28T00:00:00Z"),
+        "{f}"
+    );
+    // asked again by the user
+    assert_eq!(names(&a.op(ChatOp::Sessions)), ["pqchat sessions"]);
+    // never read: said, never an empty list; the rooms are there
+    let mut b = A::new();
+    b.open();
+    b.msg(Msg::MatrixOpened {
+        seed: SEED.into(),
+        ua: UA.into(),
+        r: Ok(scaas_tui::matrix::Opened {
+            user: "@alice:hs.example".into(),
+            bound: 0,
+        }),
+    });
+    b.rooms_read(Ok(vec![room("!r:hs", "general", false)]));
+    let f = failed(&mut b);
+    assert!(
+        f.contains("general") && f.contains("were not read: Rpc"),
+        "{f}"
+    );
+    assert!(!f.contains("no pending PqChat session"), "{f}");
+    // another account's late answer is not this one's
+    b.msg(Msg::ChatSessions {
+        ua: "0x00".into(),
+        r: Ok(vec![a_session("0xother", false)]),
+        at: AT,
+    });
+    assert!(!b.frame(120, 30).contains("0xother"));
+}
+
+/// B-5: a client that opens after the lock that closed it is closed again at once.
+#[test]
+fn a_client_opened_after_the_lock_is_closed() {
+    let late = || Msg::MatrixOpened {
+        seed: SEED.into(),
+        ua: UA.into(),
+        r: Ok(scaas_tui::matrix::Opened {
+            user: "@alice:hs.example".into(),
+            bound: 0,
+        }),
+    };
+    let mut a = A::new();
+    a.open();
+    a.app
+        .event(&scaas_sdk::Event::SeedLocked { seed: SEED.into() });
+    assert_eq!(names(&a.msg(late())), ["matrix close"]);
+    // the control: no lock, it stays open
+    let mut a = A::new();
+    a.open();
+    assert!(!names(&a.msg(late())).contains(&"matrix close"));
+}
+
+/// B-6: a room longer than the frame opens at its end, is read back by the page and line keys, holds its place while new
+/// messages come, and follows them at its end.
+#[test]
+fn a_long_room_is_read_whole() {
+    let mut a = A::new();
+    a.rooms(vec![], vec![room("!r:hs", "general", false)]);
+    a.key(KeyCode::Enter);
+    let items = (0..40)
+        .map(|i| item(&format!("${i}"), &format!("body-{i}.")))
+        .collect();
+    a.msg(Msg::MatrixPage {
+        room: "!r:hs".into(),
+        r: Ok((items, None)),
+    });
+    let at_end = a.golden_frame(COLOUR, 80, 24);
+    golden::check("chat-room-long-80x24", &at_end).unwrap();
+    let f = a.frame(80, 24);
+    assert!(f.contains("body-39.") && !f.contains("body-0."), "{f}");
+    let mut seen = f.clone();
+    for _ in 0..12 {
+        a.key(KeyCode::PageUp);
+        seen += &*a.frame(80, 24);
+    }
+    for i in 0..40 {
+        assert!(seen.contains(&format!("body-{i}.")), "body-{i} never drawn");
+    }
+    let up = a.frame(80, 24);
+    assert!(up.contains("body-0."), "{up}");
+    a.update(Update::Timeline {
+        room: "!r:hs".into(),
+        item: item("$new", "body-new."),
+    });
+    assert_eq!(a.frame(80, 24), up, "moved under the reader");
+    a.key(KeyCode::Down);
+    assert_ne!(a.frame(80, 24), up, "one line");
+    for _ in 0..12 {
+        a.key(KeyCode::PageDown);
+        a.frame(80, 24);
+    }
+    assert!(a.frame(80, 24).contains("body-new."));
+    a.update(Update::Timeline {
+        room: "!r:hs".into(),
+        item: item("$new2", "body-new2."),
+    });
+    assert!(
+        a.frame(80, 24).contains("body-new2."),
+        "followed at the end"
+    );
+}
+
+/// B-6: a tree session's compromise warning, above its timeline, is what a long session opens on.
+#[test]
+fn a_long_session_opens_on_its_warning() {
+    let open = |warnings: Vec<Warn>| {
+        let mut a = A::new();
+        let s = Session {
+            tree: true,
+            ..a_session("0x7ee5", true)
+        };
+        a.rooms(vec![s], vec![]);
+        a.key(KeyCode::Enter);
+        a.msg(Msg::ChatPreview {
+            session: "0x7ee5".into(),
+            r: Ok(Preview {
+                tree: Some(Tree {
+                    head: 3,
+                    followed: true,
+                    warnings,
+                    ..Default::default()
+                }),
+                ..preview()
+            }),
+        });
+        a.msg(timeline("0x7ee5", 40, vec![]));
+        a.frame(80, 24)
+    };
+    let warned = open(vec![Warn::default()]);
+    assert!(warned.contains("COMPROMISE WARNING"), "{warned}");
+    let quiet = open(vec![]);
+    assert!(quiet.contains("said-39."), "{quiet}");
+}
+
+/// B-7: one message takes a bounded part of the view, however it is written: no newline in it, or nothing but newlines.
+#[test]
+fn one_message_takes_bounded_lines() {
+    for body in [
+        "x".repeat(60_000),
+        "\n".repeat(60_000),
+        "\u{202e}".repeat(20_000),
+    ] {
+        let mut a = A::new();
+        a.rooms(vec![], vec![room("!r:hs", "general", false)]);
+        a.key(KeyCode::Enter);
+        a.msg(Msg::MatrixPage {
+            room: "!r:hs".into(),
+            r: Ok((vec![item("$1", &body)], None)),
+        });
+        let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        let mut len = 0;
+        t.draw(|f| len = scaas_tui::ui::chat::draw(f, f.area(), a.chat(), LOOK).1)
+            .unwrap();
+        assert!(len < scaas_tui::ui::chat::LINES_MAX + 20, "{len} lines");
+        assert!(a.frame(80, 24).contains("the rest is not drawn"));
+    }
+}
+
+/// B-8: a session's store that was not read is said above its timeline, at its end too, never shown as a session with no more
+/// messages; Enter reads it again.
+#[test]
+fn a_store_not_read_is_said() {
+    let mut a = A::new();
+    a.rooms(vec![a_session("0xaa", true)], vec![]);
+    a.key(KeyCode::Enter);
+    let unread = vec!["store 2 was not read (Rpc)".to_string()];
+    a.msg(timeline("0xaa", 40, unread));
+    let f = a.frame(80, 24);
+    assert!(f.contains("said-39."), "{f}");
+    assert!(
+        f.contains("NOT ALL MESSAGES: store 2 was not read (Rpc)"),
+        "{f}"
+    );
+    assert_eq!(names(&a.key(KeyCode::Enter)), ["pqchat open-session"]);
+    a.msg(timeline("0xaa", 40, vec![]));
+    assert!(!a.frame(80, 24).contains("NOT ALL MESSAGES"));
+}
+
+/// B-13: a message is not said to be sent to stores the user has not confirmed.
+#[test]
+fn a_message_no_store_took_is_not_said_sent() {
+    let said = |sent, unconfirmed| {
+        let mut a = A::new();
+        a.rooms(vec![a_session("0xaa", true)], vec![]);
+        a.key(KeyCode::Enter);
+        a.msg(Msg::ChatSent {
+            session: "0xaa".into(),
+            r: Ok(scaas_tui::topics::Sent2 {
+                sent,
+                failed: None,
+                unconfirmed,
+            }),
+        });
+        a.frame(120, 30)
+    };
+    assert!(said(0, 1).contains("NOT SENT"));
+    assert!(said(1, 1).contains("not to every store"));
+    assert!(said(2, 0).contains("sent to the session's stores"));
+}
+
+fn preview() -> Preview {
+    Preview {
+        creator: UA.into(),
+        members: vec![UA.into()],
+        admins: vec![UA.into()],
+        name: "n".into(),
+        topic: "t".into(),
+        chain_stores: 1,
+        matrix: false,
+        tree: None,
+    }
+}
+
+/// `n` messages of `session`, `said-0.` to `said-<n-1>.`.
+fn timeline(session: &str, n: usize, unread: Vec<String>) -> Msg {
+    Msg::ChatTimeline {
+        session: session.into(),
+        r: Ok(Timeline {
+            said: (0..n)
+                .map(|i| Said {
+                    id: format!("0x{i:x}"),
+                    sender: UA.into(),
+                    ts: Some(1),
+                    text: Some(format!("said-{i}.")),
+                    edited: false,
+                })
+                .collect(),
+            asks_spend: false,
+            unread,
+        }),
+    }
+}
+
+/// B-5: a lock while the Matrix client opens leaves none open: the open ends, whatever it was waiting for.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn a_close_ends_the_open_that_runs() {
+    use std::sync::{mpsc, Arc, Mutex};
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .thread_stack_size(8 << 20)
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let data = tempfile::tempdir().unwrap();
+        // the store answers when it is told to: once for the sealed session's writing, then held
+        let (go, wait) = mpsc::channel::<()>();
+        let (asked, was_asked) = mpsc::channel::<()>();
+        let (wait, asked) = (Mutex::new(wait), Mutex::new(asked));
+        let m = Arc::new(scaas_tui::matrix::Matrix::new({
+            let dir = data.path().join("matrix");
+            move || {
+                asked.lock().unwrap().send(()).unwrap();
+                wait.lock().unwrap().recv().unwrap();
+                Ok(scaas_sdk::user_profile::MatrixStore {
+                    dir: dir.clone(),
+                    key: Box::new(zeroize::Zeroizing::new([7; 32])),
+                })
+            }
+        }));
+        for _ in 0..2 {
+            go.send(()).unwrap();
+        }
+        m.seed_session_for_test(
+            UA,
+            "http://127.0.0.1:9/",
+            "@alice:localhost",
+            "DEVA",
+            "syt_tok",
+        )
+        .await
+        .unwrap();
+        while was_asked.try_recv().is_ok() {}
+        let open = |m: Arc<scaas_tui::matrix::Matrix>| {
+            tokio::spawn(async move { m.open(UA, None, None, |_| {}).await })
+        };
+        // the control: with no lock it opens
+        go.send(()).unwrap();
+        assert!(open(m.clone()).await.unwrap().is_ok() && m.is_open());
+        m.close(None).await;
+        while was_asked.try_recv().is_ok() {}
+        let late = open(m.clone());
+        let was_asked = tokio::task::spawn_blocking(move || {
+            was_asked.recv_timeout(Duration::from_secs(60)).unwrap();
+            was_asked
+        });
+        let _was_asked = was_asked.await.unwrap();
+        m.close(None).await;
+        go.send(()).unwrap();
+        assert_eq!(late.await.unwrap(), Err("MatrixSession"));
+        assert!(!m.is_open(), "open after the lock");
+    });
 }

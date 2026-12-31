@@ -294,6 +294,8 @@ pub struct Form {
     pub then: Option<Kind>,
     /// lines drawn before the fields (the seeds a migrated user profile holds)
     pub shown: Vec<crate::ui::text::Inert>,
+    /// what a view's form acts on (`super::target`), fixed when it opened
+    pub target: super::target::Target,
 }
 
 impl Form {
@@ -309,6 +311,7 @@ impl Form {
             op: None,
             then: None,
             shown: vec![],
+            target: Default::default(),
         }
     }
 
@@ -317,6 +320,13 @@ impl Form {
         let mut f = Form::new(kind, Some(seed.into()), fields);
         f.op = Some(Box::new(op));
         f
+    }
+
+    /// The form bound to `t`, drawn on it.
+    pub fn on(mut self, op: super::ops::Op, t: super::target::Target) -> Form {
+        self.shown.extend(t.lines(op));
+        self.target = t;
+        self
     }
 
     pub fn generate() -> Form {

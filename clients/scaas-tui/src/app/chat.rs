@@ -13,12 +13,13 @@ use crate::input::Action;
 use crate::topics::Exit;
 use crate::vm::accounts::View;
 use crate::vm::chat::{
-    Chat, ChatOp, Client, Pane, Room, Row, Sas, Session, ACCEPTED, DECLINED, RECOVERED, SENT,
-    SPEND_KEPT, TEXT,
+    Chat, ChatOp, Client, Pane, Room, Row, Sas, Session, ACCEPTED, DECLINED, NO_PREVIEW, PQ_EVENT,
+    RECOVERED, SAS_BUSY, SENT, SPEND_KEPT, TEXT,
 };
 use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
+use crate::vm::target::Target;
 use scaas_matrix::{Step, Update};
 use scaas_sdk::account::AccountInfo;
 use scaas_sdk::op::KeyRef;
@@ -60,14 +61,13 @@ impl App {
         let Some(key) = send::key_ref(&row.info).filter(|k| matches!(k, KeyRef::Ua { .. })) else {
             return vec![];
         };
-        let c = Chat::new(account, &row.info.seed, key.clone(), &row.info.id_text);
+        let c = Chat::new(account, &row.info.seed, key, &row.info.id_text);
         let (seed, ua) = (c.seed.clone(), c.ua.clone());
         self.accounts.view = View::Chat(Box::new(c));
         self.matrix_seed = Some(seed.clone());
         self.idle_locked = false;
         vec![Cmd::MatrixOpen {
             seed,
-            account: key,
             ua,
             login: None,
         }]
@@ -75,15 +75,26 @@ impl App {
 
     /// The view's keys (`None`: a shell action).
     pub(super) fn act_chat(&mut self, a: Action) -> Option<Vec<Cmd>> {
+        let (at, len) = self
+            .last
+            .as_ref()
+            .map_or((0..1, 1), |(d, _)| (d.lines.clone(), d.len));
         let c = self.chat_mut()?;
         c.note = None;
+        let page = at.len().max(1) as isize;
         let out = match a {
-            Action::Up => {
-                c.move_by(-1);
-                vec![]
-            }
-            Action::Down => {
-                c.move_by(1);
+            Action::Up | Action::Down | Action::PageUp | Action::PageDown => {
+                let by = match a {
+                    Action::Up => -1,
+                    Action::Down => 1,
+                    Action::PageUp => -page,
+                    _ => page,
+                };
+                if c.scrolls() {
+                    c.scroll(by, at, len);
+                } else {
+                    c.move_by(by);
+                }
                 vec![]
             }
             // a room's older page, or the selected Matrix room opened (its newest page read)
@@ -98,13 +109,8 @@ impl App {
                 // plan B2: an accepted PqChat session opened (its timeline read), a pending one previewed
                 (None, Some(Row::PqChat(x))) if c.pane.is_none() => {
                     let (key, ua) = (c.key.clone(), c.ua.clone());
-                    c.pane = Some(Pane {
-                        s: x.clone(),
-                        preview: None,
-                        messages: None,
-                        asks_spend: false,
-                        note: None,
-                    });
+                    c.pane = Some(Pane::new(x.clone()));
+                    c.reopen();
                     // plan B2c: an accepted tree session's state read beside its timeline (the compromise warning on open)
                     match (x.accepted, x.tree) {
                         (true, true) => vec![
@@ -119,7 +125,16 @@ impl App {
                         _ => vec![Cmd::ChatPreview { s: x, key, ua }],
                     }
                 }
-                (None, Some(Row::Matrix(m))) if !m.invited => {
+                // an open session read again: on from where its stores were read to
+                (None, _) if c.pane.as_ref().is_some_and(|p| p.s.accepted) => {
+                    let (key, ua) = (c.key.clone(), c.ua.clone());
+                    let s = c.pane.as_ref().map(|p| p.s.clone());
+                    s.map(|s| Cmd::ChatOpen { s, key, ua })
+                        .into_iter()
+                        .collect()
+                }
+                (None, Some(Row::Matrix(m))) if !m.invited && c.pane.is_none() => {
+                    c.reopen();
                     c.room = Some(Room {
                         room: m.room_id.clone(),
                         name: m.name.clone(),
@@ -150,7 +165,10 @@ impl App {
                 vec![]
             }
             Action::Back => {
-                if c.room.take().is_none() && c.pane.take().is_none() {
+                // an ended verification first, then the open room or session, then the view
+                let ended = c.sas.take_if(|s| !s.live()).is_some();
+                c.reopen();
+                if !ended && c.room.take().is_none() && c.pane.take().is_none() {
                     self.accounts.view = View::List;
                 }
                 vec![]
@@ -162,29 +180,40 @@ impl App {
 
     /// An operation chosen from the chat view's list: a form, or the action at once.
     pub(super) fn chat_op(&mut self, op: ChatOp) -> Vec<Cmd> {
-        let Some(c) = self.chat() else {
+        let t = std::mem::take(&mut self.target);
+        let gone = acts(op).then(|| t.gone(&self.accounts.view)).flatten();
+        let Some(c) = self.chat_mut() else {
             return vec![];
         };
-        if !op.fields().is_empty() {
-            return self.chat_form(op);
+        if gone.is_some() {
+            c.note = gone;
+            return vec![];
         }
-        let flow = c.sas.as_ref().map(|s| s.flow.clone());
+        // the acceptance confirms the stores a preview showed (CLI-PQC-0006)
+        if op == ChatOp::SessionAccept
+            && !c
+                .pane
+                .as_ref()
+                .is_some_and(|p| matches!(p.preview, Some(Ok(_))))
+        {
+            c.note = Some(NO_PREVIEW);
+            return vec![];
+        }
+        if !op.fields().is_empty() {
+            return self.chat_form(op, t);
+        }
         let (key, ua) = (c.key.clone(), c.ua.clone());
-        let session = session_of(c);
+        let session = session_of(c, &t);
         match op {
+            ChatOp::Sessions => return vec![Cmd::ChatSessions { key, ua }],
             // plan B2: a pending session's preview (its pane), its decline (local, nothing written)
             ChatOp::SessionPreview => {
                 let Some(s) = session else {
                     return vec![];
                 };
                 if let Some(c) = self.chat_mut() {
-                    c.pane = Some(Pane {
-                        s: s.clone(),
-                        preview: None,
-                        messages: None,
-                        asks_spend: false,
-                        note: None,
-                    });
+                    c.pane = Some(Pane::new(s.clone()));
+                    c.reopen();
                 }
                 return vec![Cmd::ChatPreview { s, key, ua }];
             }
@@ -201,30 +230,15 @@ impl App {
             }
             _ => {}
         }
-        let Some(c) = self.chat() else {
-            return vec![];
-        };
-        match (op, c.row()) {
-            (ChatOp::AcceptInvite, Some(Row::Matrix(m))) if m.invited => vec![Cmd::MatrixAccept {
-                room: m.room_id.clone(),
-            }],
-            (
-                ChatOp::SasAccept
-                | ChatOp::SasStart
-                | ChatOp::SasMatch
-                | ChatOp::SasMismatch
-                | ChatOp::SasCancel,
-                _,
-            ) => flow
-                .map(|flow| Cmd::MatrixSas { flow, op })
-                .into_iter()
-                .collect(),
+        match (op, t) {
+            (ChatOp::AcceptInvite, Target::Room { id, .. }) => vec![Cmd::MatrixAccept { room: id }],
+            (_, Target::Verification(flow)) => vec![Cmd::MatrixSas { flow, op }],
             // plan B2: the PqChat sessions' actions
             _ => vec![],
         }
     }
 
-    fn chat_form(&mut self, op: ChatOp) -> Vec<Cmd> {
+    fn chat_form(&mut self, op: ChatOp, t: Target) -> Vec<Cmd> {
         let Some(c) = self.chat() else {
             return vec![];
         };
@@ -257,26 +271,28 @@ impl App {
                 )
             })
             .collect();
-        self.dialog = Some(Dialog::Form(f));
+        // a sign-in, a recovery key or a creation acts on no row: a form with no target is never refused for one
+        let t = if acts(op) { t } else { Target::Account };
+        self.dialog = Some(Dialog::Form(f.on(Op::Chat(op), t)));
         vec![]
     }
 
     /// Enter on a chat form (`None`: not one): its command, once (the form is busy until the answer).
     pub(super) fn chat_submit(&mut self) -> Option<Vec<Cmd>> {
-        let op = match &self.dialog {
+        let (op, t) = match &self.dialog {
             Some(Dialog::Form(f)) => match f.kind {
-                Kind::Op(Op::Chat(op)) => op,
+                Kind::Op(Op::Chat(op)) => (op, &f.target),
                 _ => return None,
             },
             _ => return None,
         };
         let c = self.chat()?;
         let (seed, key, ua) = (c.seed.clone(), c.key.clone(), c.ua.clone());
-        let session = session_of(c);
-        // the open room's, else the selected Matrix room's (a joined one)
-        let room = match (&c.room, c.row()) {
-            (Some(r), _) => Some(r.room.clone()),
-            (None, Some(Row::Matrix(m))) if !m.invited => Some(m.room_id.clone()),
+        // what the form named when it opened, looked up by its id: never the row selected now
+        let gone = t.gone(&self.accounts.view);
+        let session = session_of(c, t);
+        let room = match t {
+            Target::Room { id, .. } => Some(id.clone()),
             _ => None,
         };
         let Some(Dialog::Form(f)) = &mut self.dialog else {
@@ -285,7 +301,10 @@ impl App {
         if f.busy {
             return Some(vec![]);
         }
-        f.note = None;
+        f.note = gone;
+        if gone.is_some() {
+            return Some(vec![]);
+        }
         match chat_cmd(op, f, (seed, key, ua), room, session, &self.chat_chains) {
             Ok(cmd) => {
                 f.busy = true;
@@ -316,7 +335,15 @@ impl App {
     /// A chat result (`Err`: not one; the message given back).
     pub(super) fn chat_msg(&mut self, m: Msg) -> Result<Vec<Cmd>, Box<Msg>> {
         let out = match m {
-            Msg::MatrixOpened { seed, r } => {
+            // it opened after the lock that closed it (or with no view asked for it since): closed again at once
+            Msg::MatrixOpened { r, .. } if self.matrix_seed.is_none() => {
+                r.map(|_| Cmd::MatrixClose).into_iter().collect()
+            }
+            Msg::MatrixOpened { seed, ua, r } => {
+                // another row's view asked since: its own answer comes
+                if self.chat().is_some_and(|c| c.ua != ua) {
+                    return Ok(vec![]);
+                }
                 let login = matches!(&self.dialog, Some(Dialog::Form(f)) if f.kind == Kind::Op(Op::Chat(ChatOp::Login)));
                 if login {
                     self.chat_form_done(ChatOp::Login, r.as_ref().map(|_| ()).map_err(|c| *c));
@@ -330,7 +357,8 @@ impl App {
                             user: o.user,
                             bound: o.bound,
                         };
-                        vec![Cmd::MatrixRooms]
+                        let (key, ua) = (c.key.clone(), c.ua.clone());
+                        vec![Cmd::MatrixRooms, Cmd::ChatSessions { key, ua }]
                     }
                     Err(code) => {
                         c.client = Client::SignedOut(Some(code));
@@ -338,12 +366,15 @@ impl App {
                     }
                 }
             }
-            Msg::MatrixRooms { r } => {
+            Msg::MatrixRooms { r, at } => {
                 if let Some(c) = self.chat_mut() {
-                    match r {
-                        Ok((pending, rooms)) => c.set_rows(pending, rooms),
-                        Err(code) => c.rows = Some(Err(code)),
-                    }
+                    c.take_rooms(r, at);
+                }
+                vec![]
+            }
+            Msg::ChatSessions { ua, r, at } => {
+                if let Some(c) = self.chat_mut().filter(|c| c.ua == ua) {
+                    c.take_sessions(r, at);
                 }
                 vec![]
             }
@@ -356,7 +387,12 @@ impl App {
                         // the newest item read: its read position sent (a private receipt unless the user turned public
                         // receipts on in the crate's settings; the TUI never does)
                         let newest = items.last().map(|i| i.event_id.clone());
-                        let first = c.room.as_ref().is_some_and(|r| r.items.is_empty());
+                        let open = c.room.as_ref().filter(|r| r.room == room);
+                        let first = open.is_some_and(|r| r.items.is_empty());
+                        // an older page is shown from its first message
+                        if open.is_some() && !first {
+                            (c.top, c.end) = (0, Some(false));
+                        }
                         c.page(&room, items, before);
                         match newest {
                             Some(event) if first => vec![Cmd::MatrixMarkRead { room, event }],
@@ -386,10 +422,13 @@ impl App {
                     (ChatOp::AcceptInvite, _) => vec![Cmd::MatrixRooms],
                     // plan B2: the list read again (an accepted session listed apart, a declined one gone)
                     (ChatOp::SessionAccept | ChatOp::SessionDecline, Ok(())) => {
-                        if let Some(c) = self.chat_mut() {
-                            c.pane = None;
-                        }
-                        vec![Cmd::MatrixRooms]
+                        let Some(c) = self.chat_mut() else {
+                            return Ok(vec![]);
+                        };
+                        c.pane = None;
+                        c.reopen();
+                        let (key, ua) = (c.key.clone(), c.ua.clone());
+                        vec![Cmd::ChatSessions { key, ua }]
                     }
                     // the session read again: it asks no more after a yes
                     (ChatOp::SessionSpend, Ok(())) => {
@@ -451,6 +490,7 @@ impl App {
             Msg::ChatTimeline { session, r } => {
                 if let Some(p) = self.chat_pane(&session) {
                     p.asks_spend = r.as_ref().is_ok_and(|t| t.asks_spend);
+                    p.unread = r.as_ref().map(|t| t.unread.clone()).unwrap_or_default();
                     p.messages = Some(r.map(|t| t.said));
                 }
                 vec![]
@@ -466,7 +506,12 @@ impl App {
                     return Ok(vec![]);
                 };
                 p.note = Some(match r {
-                    Ok(x) => x.failed.unwrap_or(SENT_PQ),
+                    Ok(x) => match (x.failed, x.unconfirmed, x.sent) {
+                        (Some(code), ..) => code,
+                        (_, 0, _) => SENT_PQ,
+                        (_, _, 0) => NOT_SENT_PQ,
+                        _ => PART_SENT_PQ,
+                    },
                     Err(code) => code,
                 });
                 vec![Cmd::ChatOpen {
@@ -500,7 +545,15 @@ impl App {
                 c.live(&room, item);
                 vec![]
             }
+            // one that waits for the user's answer is never replaced under their keys
+            Update::VerificationRequest { flow, .. }
+                if c.sas.as_ref().is_some_and(|s| s.live() && s.flow != flow) =>
+            {
+                c.note = Some(SAS_BUSY);
+                vec![]
+            }
             Update::VerificationRequest { flow, device } => {
+                c.reopen();
                 c.sas = Some(Sas {
                     flow,
                     device,
@@ -514,8 +567,10 @@ impl App {
                     return vec![];
                 };
                 s.step = step;
+                let ask = step == Step::SasEmoji && s.emoji.is_none();
+                c.reopen();
                 // the emoji are read once both sides hold them
-                if step == Step::SasEmoji && s.emoji.is_none() {
+                if ask {
                     return vec![Cmd::MatrixSas {
                         flow,
                         op: ChatOp::View,
@@ -525,6 +580,7 @@ impl App {
             }
             Update::SessionInvalid => {
                 c.client = Client::SignedOut(Some("MatrixSession"));
+                c.rooms = Default::default();
                 c.rows = None;
                 c.room = None;
                 vec![]
@@ -533,8 +589,13 @@ impl App {
                 c.note = Some("MatrixSyncFailing");
                 vec![]
             }
-            // a Matrix room's skipped events are read again by Enter on the room; PqChat events and gaps are plan B2's
-            Update::Gap { .. } | Update::PqChatEvent { .. } | Update::PqChatGap { .. } => vec![],
+            // a PqChat room's events are read by the session's open (nothing is read or spent by an event): said, not shown
+            Update::PqChatEvent { .. } | Update::PqChatGap { .. } => {
+                c.note = Some(PQ_EVENT);
+                vec![]
+            }
+            // a Matrix room's skipped events are read again by Enter on the room
+            Update::Gap { .. } => vec![],
         }
     }
 
@@ -558,13 +619,31 @@ impl App {
 pub const SENT_PQ: &str =
     "sent to the session's stores (PqChat: post-quantum end-to-end, UNAUDITED)";
 
-/// The session the view acts on: the open pane's, else the selected PqChat row's.
-fn session_of(c: &Chat) -> Option<Session> {
-    match (&c.pane, c.row()) {
-        (Some(p), _) => Some(p.s.clone()),
-        (None, Some(Row::PqChat(s))) => Some(s.clone()),
+/// A send that some or all of the session's stores did not get, because the user has not confirmed them (CLI-PQC-0006).
+pub const PART_SENT_PQ: &str =
+    "sent, but not to every store: the session lists a store you have not confirmed";
+pub const NOT_SENT_PQ: &str = "NOT SENT: you have not confirmed any store the session lists";
+
+/// The session `t` names, as the view holds it now.
+fn session_of(c: &Chat, t: &Target) -> Option<Session> {
+    match t {
+        Target::Session(id) => c.session(id).cloned(),
         _ => None,
     }
+}
+
+/// Whether `op` acts on the target its list opened on (a sign-in, a recovery key and a creation act on none).
+fn acts(op: ChatOp) -> bool {
+    op.pqchat()
+        || op.matrix_room()
+        || matches!(
+            op,
+            ChatOp::SasAccept
+                | ChatOp::SasStart
+                | ChatOp::SasMatch
+                | ChatOp::SasMismatch
+                | ChatOp::SasCancel
+        )
 }
 
 fn field<'a>(f: &'a Form, name: &str) -> &'a str {
@@ -614,7 +693,6 @@ fn chat_cmd(
             }
             Cmd::MatrixOpen {
                 seed,
-                account: key,
                 ua,
                 login: Some(Box::new(MatrixLogin {
                     homeserver,
@@ -668,6 +746,7 @@ fn chat_cmd(
             }
             let chain = f.op.as_ref().ok_or(send::EMPTY)?.chain.clone();
             Cmd::ChatCreate {
+                serial: 0,
                 pair: chains.get(&chain).cloned().ok_or("ChainUnknown")?,
                 chain,
                 payer: form_payer(f)?,
@@ -703,6 +782,7 @@ fn chat_cmd(
                 _ => Exit::Next,
             };
             Cmd::ChatExit {
+                serial: 0,
                 s: session
                     .filter(|s| s.accepted && s.tree)
                     .ok_or(send::EMPTY)?,
@@ -731,6 +811,7 @@ fn chat_cmd(
                 }
             };
             Cmd::ChatExit {
+                serial: 0,
                 s: session
                     .filter(|s| s.accepted && !s.tree)
                     .ok_or(send::EMPTY)?,
