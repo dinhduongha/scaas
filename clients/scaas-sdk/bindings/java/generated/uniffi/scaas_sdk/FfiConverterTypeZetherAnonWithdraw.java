@@ -19,7 +19,8 @@ public enum FfiConverterTypeZetherAnonWithdraw implements FfiConverterRustBuffer
       FfiConverterOptionalTypeAnonPayee.INSTANCE.read(buf),
       FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf),
-      FfiConverterLong.INSTANCE.read(buf)
+      FfiConverterLong.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
 
@@ -38,7 +39,8 @@ public enum FfiConverterTypeZetherAnonWithdraw implements FfiConverterRustBuffer
             FfiConverterOptionalTypeAnonPayee.INSTANCE.allocationSize(value.payee()) +
             FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.allocationSize(value.confirmed()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.change()) +
-            FfiConverterLong.INSTANCE.allocationSize(value.validBlocks())
+            FfiConverterLong.INSTANCE.allocationSize(value.validBlocks()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -57,6 +59,7 @@ public enum FfiConverterTypeZetherAnonWithdraw implements FfiConverterRustBuffer
       FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.write(value.confirmed(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.change(), buf);
       FfiConverterLong.INSTANCE.write(value.validBlocks(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

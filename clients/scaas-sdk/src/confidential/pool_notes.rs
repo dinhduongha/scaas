@@ -34,9 +34,9 @@
 use super::pool::{open_record, open_set, seal_record, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
-    accepts, asp_window_at_head, change_index, field, head_read, node_fault, version_key,
+    accepts, asp_window_at_head, change_index, field, head_read, is_taxed, node_fault, version_key,
     CreditWords, Cursor, HeadRoots, Pages, Reader, Sources, SpendRow, TaxedWords, TransferWords,
-    HIDDEN, KIND_TAX, Y_LEN,
+    HIDDEN, Y_LEN,
 };
 use super::pool_scan::{
     advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
@@ -46,6 +46,8 @@ use super::pool_store::{
     commit, get, kept_pages, labels, labels_item, lines_digest, replace, stored, stored_for_scan,
     Checkpoint, Commit, Kept, Name, Scope, Shelf, Stored,
 };
+use super::words::be;
+use super::zether_second_read::ZetherSecondAuditorOf;
 use super::ZetherTaxReceiver;
 use crate::tax::invoice::InvoiceReference;
 use crate::vault::OpenSeed;
@@ -309,6 +311,9 @@ pub struct ZetherAnonCredit {
     /// `0x` + 64 hex
     pub nf: String,
     pub amount: ZetherAnonAmount,
+    /// the second auditor the payment names; `None`: none
+    #[serde(default)]
+    pub second_auditor: Option<ZetherSecondAuditorOf>,
 }
 
 // CLI-SDK-0002: a log line never holds a taxed payment's amounts or its reference, nor what tells which records are the wallet's
@@ -337,6 +342,9 @@ pub struct ZetherAnonTaxCredit {
     pub pay_id: String,
     /// out of the envelope sealed to this account; `None` without one it can open
     pub reference: Option<InvoiceReference>,
+    /// the second auditor the payment names; `None`: none
+    #[serde(default)]
+    pub second_auditor: Option<ZetherSecondAuditorOf>,
 }
 
 /// A taxed payment made from a note of these lines.
@@ -373,6 +381,9 @@ pub struct ZetherAnonTaxDetail {
     /// what the envelopes to the payee and to the tax account hold
     pub payee_reference: ZetherAnonTaxReference,
     pub tax_reference: ZetherAnonTaxReference,
+    /// the second auditor the payment names; `None`: none
+    #[serde(default)]
+    pub second_auditor: Option<ZetherSecondAuditorOf>,
 }
 
 /// A sent envelope, opened again by its payer.
@@ -765,6 +776,12 @@ async fn credits<H: Door, T: serde::de::DeserializeOwned>(
     Ok(out)
 }
 
+/// Whether the line's spend `s` is a taxed payment, with a second auditor or without.
+fn taxed_kind(s: &Value) -> bool {
+    let kind = fld(s, "kind").as_u64().and_then(|k| u8::try_from(k).ok());
+    kind.is_some_and(|k| is_taxed(&be(k.into())))
+}
+
 /// The taxed payments of `lines`, each with what is kept of it in `made`.
 fn payments(
     lines: &BTreeMap<u64, Line>,
@@ -772,7 +789,7 @@ fn payments(
 ) -> Vec<ZetherAnonTaxPayment> {
     let mut out = vec![];
     for (root, l) in lines {
-        for s in spends(l).iter().filter(|s| *fld(s, "kind") == KIND_TAX) {
+        for s in spends(l).iter().filter(|s| taxed_kind(s)) {
             let nf = fld(s, "nf").as_str().unwrap_or_default().to_owned();
             out.push(ZetherAnonTaxPayment {
                 root: *root,
@@ -804,6 +821,19 @@ fn reference_of(v: &Value) -> Result<InvoiceReference, SdkError> {
     })
 }
 
+/// The second auditor of one of `poolRecover`'s credits or payments.
+fn second_of(v: &Value) -> Result<Option<ZetherSecondAuditorOf>, SdkError> {
+    let s = fld(v, "secondAuditor");
+    if s.is_null() {
+        return Ok(None);
+    }
+    Ok(Some(ZetherSecondAuditorOf {
+        ua: text_of(s, "ua")?,
+        state_copy: fld(s, "stateCopy").as_bool().ok_or(SdkError::Internal)?,
+        pay_id: text_of(s, "payId")?,
+    }))
+}
+
 /// `poolRecover`'s `paid` as shown.
 fn detail(v: &Value) -> Result<ZetherAnonTaxDetail, SdkError> {
     let sent = |i: usize| {
@@ -829,6 +859,7 @@ fn detail(v: &Value) -> Result<ZetherAnonTaxDetail, SdkError> {
         hidden_fee: part(2),
         payee_reference: sent(0)?,
         tax_reference: sent(1)?,
+        second_auditor: second_of(v)?,
     })
 }
 
@@ -852,6 +883,7 @@ fn leg(v: &Value) -> Result<ZetherAnonTaxCredit, SdkError> {
             true => None,
             false => Some(reference_of(reference)?),
         },
+        second_auditor: second_of(v)?,
     })
 }
 
@@ -1033,6 +1065,9 @@ fn account_words(
         let mut v = location()?;
         super::set(&mut v, "nf", json!(x(&s.nf)))?;
         credit_words(&mut v, c)?;
+        if let Some(w) = &c.pay_id {
+            super::set(&mut v, "payIdWords", words_json([w]))?;
+        }
         s.set_second(&mut v)?;
         credits.push((i, v));
     }
@@ -2292,9 +2327,7 @@ async fn attempt<H: Door>(
             let rec = if i < passed {
                 kept.spends.get(i as usize).copied()
             } else {
-                p.spends
-                    .get((i - passed) as usize)
-                    .map(|s| [s.nf, s.record, s.w_memo])
+                p.spends.get((i - passed) as usize).map(SpendRow::words)
             }
             .ok_or(SdkError::Internal)?;
             let Some((root, _)) = st.open.get(&rec[0]).copied().filter(|(_, f)| *f <= i) else {
@@ -2316,10 +2349,10 @@ async fn attempt<H: Door>(
                 .collect();
             // a taxed payment's records are the pages' alone: below the checkpoint only its three words are kept, and none is read
             // for a note found late (ZPX-0012)
-            let of = i.checked_sub(passed).and_then(|i| p.spends.get(i as usize));
-            let of = of.map(|s| paid_words(s, location)).transpose();
+            let row = i.checked_sub(passed).and_then(|i| p.spends.get(i as usize));
+            let of = row.map(|s| paid_words(s, location)).transpose();
             let moved = of.map(Option::flatten).and_then(|of| {
-                let spend = Some((&rec, of.as_ref()));
+                let spend = Some((&rec, row, of.as_ref()));
                 advance(*h, &p, &versions, last, &words, spend, &text)
             });
             match moved {
@@ -2359,6 +2392,7 @@ async fn attempt<H: Door>(
             let c = ZetherAnonCredit {
                 nf: fld(&c, "nf").as_str().ok_or(SdkError::Internal)?.to_owned(),
                 amount: amount(fld(&c, "w")),
+                second_auditor: second_of(&c)?,
             };
             st.write(nf_name(CREDIT, &c.nf), seal(*h, LINE_RECORD, &c)?);
             paid.insert(c.nf.clone(), c);
@@ -2384,8 +2418,7 @@ async fn attempt<H: Door>(
             .filter(|at| *at >= first)
             .or(last);
         kept.leaves.extend_from_slice(&p.leaves);
-        kept.spends
-            .extend(p.spends.iter().map(|s| [s.nf, s.record, s.w_memo]));
+        kept.spends.extend(p.spends.iter().map(SpendRow::words));
         // those read again behind the cursor (another `assocEpoch`) are kept already
         let behind = (kept.deposits.len() as u64).saturating_sub(p.deposit_from) as usize;
         let new = p.deposits.iter().skip(behind);

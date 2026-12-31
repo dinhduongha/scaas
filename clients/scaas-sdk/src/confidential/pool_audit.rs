@@ -8,7 +8,7 @@
 //! them) stays at its position as `Refused`, its public fields shown, and the scan goes on. UNAUDITED.
 use super::pool_notes::{credit_words, location, taxed_words, transfer_words, words_json};
 use super::pool_read::{
-    Cursor, DepositRow, LinkWords, Pages, Reader, Sources, SpendRow, HIDDEN, KIND_TAX,
+    is_credit, is_second, Cursor, DepositRow, LinkWords, Pages, Reader, Sources, SpendRow, HIDDEN,
 };
 use super::words::{add, be, map_slot, W};
 use super::{handle, set, Confidential};
@@ -119,7 +119,7 @@ pub struct ZetherAnonAuditDeposit {
 pub struct ZetherAnonAuditSpend {
     pub position: u64,
     pub nf: String,
-    /// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+    /// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment; 5 and 6 are 3 and 4 with a second auditor
     pub kind: u8,
     /// the token fee, decimal
     pub fee: String,
@@ -209,6 +209,8 @@ impl Read {
             return Err(SdkError::Internal);
         };
         let taxed = match &s.taxed {
+            // the second auditor's copies alone: nothing here for the key
+            Some(t) if is_second(&s.record) && !t.copied() && !s.state_copy()? => None,
             Some(t) => {
                 let mut v = v.clone();
                 taxed_words(&mut v, s, t)?;
@@ -243,7 +245,8 @@ impl Read {
                 kind,
                 fee: eight(&s.record, 11)?.to_string(),
                 payout: match kind {
-                    3 | KIND_TAX => ZetherAnonAuditAmount::Refused,
+                    _ if is_credit(&s.record) || taxed.is_some() => ZetherAnonAuditAmount::Refused,
+                    _ if s.taxed.is_some() => absent(s),
                     _ => ZetherAnonAuditAmount::Public {
                         amount: eight(&s.record, 19)?.to_string(),
                     },
@@ -254,6 +257,20 @@ impl Read {
             taxed,
         ));
         Ok(())
+    }
+}
+
+/// The payout of a taxed payment none of whose legs has a copy for the state's auditor.
+fn absent(s: &SpendRow) -> ZetherAnonAuditAmount {
+    let to = s.taxed.iter().flat_map(|t| &t.tax[1..4]);
+    let to = to.filter(|(_, ua)| *ua != [0; 32]);
+    ZetherAnonAuditAmount::Taxed {
+        legs: to
+            .map(|(_, ua)| ZetherAnonAuditLeg {
+                to: hex(ua),
+                amount: ZetherAnonAuditAmount::Absent,
+            })
+            .collect(),
     }
 }
 
@@ -358,7 +375,7 @@ impl Confidential {
                                 ZetherAnonAuditLink::Label { label: hex(&l) }
                             }
                         };
-                        if row.kind == 3 {
+                        if matches!(row.kind, 3 | 5) {
                             row.payout = amount(l.credit);
                         }
                     }

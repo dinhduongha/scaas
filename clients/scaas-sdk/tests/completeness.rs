@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T18 (spec §18, §21): every `(struct, domain kind)` pair of `smartcontracts/vectors/typed/typed_ops.json` has exactly one
+//! Plan T18 (spec §18, §21): every `(struct, domain kind)` pair of `smartcontracts/vectors/typed/typed_ops.json` and of
+//! `typed_ops_second_auditor.json` beside it (SAU-0071) has exactly one
 //! SDK entry point (`scaas_sdk::surface::ENTRY_POINTS`), but the named exclusions; the table names no pair the vectors lack; an
 //! entry point's pairs are in one module and one feature; each function is defined in its module's source.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
@@ -13,15 +14,15 @@ fn root(p: &str) -> String {
 
 /// The vectors' pairs.
 fn pairs() -> BTreeSet<(String, String)> {
-    let v: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(root("../../smartcontracts/vectors/typed/typed_ops.json"))
-            .unwrap(),
-    )
-    .unwrap();
     let mut out = BTreeSet::new();
-    for (name, row) in v["ops"].as_object().unwrap() {
-        for kind in row["domains"].as_object().unwrap().keys() {
-            out.insert((name.clone(), kind.clone()));
+    for file in ["typed_ops", "typed_ops_second_auditor"] {
+        let path = root(&format!("../../smartcontracts/vectors/typed/{file}.json"));
+        let text = std::fs::read_to_string(path).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        for (name, row) in v["ops"].as_object().unwrap() {
+            for kind in row["domains"].as_object().unwrap().keys() {
+                assert!(out.insert((name.clone(), kind.clone())), "{name} twice");
+            }
         }
     }
     out

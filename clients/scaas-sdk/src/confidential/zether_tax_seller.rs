@@ -8,6 +8,7 @@
 use super::handle;
 use super::tax_offer::{sign, InvoiceSigner};
 use super::zether_received::walk;
+use super::zether_second_read::ZetherSecondAuditorOf;
 use super::zether_tax::{num, w32};
 use crate::op::{evm, hex};
 use crate::tax::invoice::{
@@ -75,6 +76,9 @@ pub struct ZetherTaxReceived {
     pub tax_account: String,
     /// out of the envelope sealed to this account; `None` without one it can open
     pub reference: Option<InvoiceReference>,
+    /// the second auditor the payment names; `None`: none
+    #[serde(default)]
+    pub second_auditor: Option<ZetherSecondAuditorOf>,
 }
 
 /// The taxed credits between `handled` and the last one read.
@@ -205,6 +209,7 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
                         payee: hex(&c.payee),
                         tax_account: hex(&c.tax_account),
                         reference: reference.map(shown),
+                        second_auditor: c.second.map(Into::into),
                     });
                     continue;
                 }
@@ -243,6 +248,7 @@ async fn credits(sdk: &Sdk, r: &ZetherTaxCreditsRequest) -> Result<ZetherTaxCred
                 payee: hex(&k.payee),
                 tax_account: hex(&k.tax_account),
                 reference: reference.map(shown),
+                second_auditor: c.second.map(Into::into),
             });
         }
         Ok((credits, refused))

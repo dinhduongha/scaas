@@ -494,8 +494,13 @@ thread_local! {
     pub(crate) static ADVANCES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
-/// A spend record that matched a line's nullifier, with the words request of its taxed payment and that request's reader.
-pub(crate) type Spent<'a> = (&'a [W; 3], Option<&'a (String, Value)>);
+/// A spend record that matched a line's nullifier, with its row where the pages hold it, the words request of its taxed payment and
+/// that request's reader.
+pub(crate) type Spent<'a> = (
+    &'a [W; 3],
+    Option<&'a SpendRow>,
+    Option<&'a (String, Value)>,
+);
 
 /// One line continued from its live opening `entry` alone (ZAP-0074's Change of 2026-12-22 (2)): handed the entry, the
 /// spend record that matched its nullifier (none: the entry checked against its leaf word) with a taxed payment's own records,
@@ -513,15 +518,16 @@ pub(crate) fn advance<H: Door>(
     #[cfg(test)]
     ADVANCES.with(|n| n.set(n.get() + 1));
     let x = |w: &W| crate::text::hex(w);
-    let taxed = spend.and_then(|(_, t)| t);
-    let spend = spend.map(|(s, _)| s);
+    let taxed = spend.and_then(|(_, _, t)| t);
+    let row = spend.and_then(|(_, r, _)| r);
+    let spend = spend.map(|(s, _, _)| s);
     let mut body = json!({
         "creator": pages.creator,
         "group": false,
         "run": {"start": pages.next_index, "pages": [], "nextIndex": pages.next_index, "deliveries": []},
         "words": words.iter().map(|(i, w)| json!({"index": i, "word": x(w)})).collect::<Vec<_>>(),
         "deposits": [],
-        "spends": spend.iter().map(|[nf, r, m]| json!({"nf": x(nf), "record": x(r), "wMemo": x(m)})).collect::<Vec<_>>(),
+        "spends": spend.iter().map(|s| spend_json(s, row)).collect::<Result<Vec<_>, _>>()?,
         "publicNonces": 0,
         "transfers": [],
         "credits": taxed.iter().map(|(_, v)| v).collect::<Vec<_>>(),
@@ -556,8 +562,16 @@ pub(crate) fn advance<H: Door>(
     }))
 }
 
-fn spend_json(s: &SpendRow) -> Value {
-    json!({"nf": crate::text::hex(&s.nf), "record": crate::text::hex(&s.record), "wMemo": crate::text::hex(&s.w_memo)})
+/// A spend record as `poolRecover` takes it, with the words of its second auditor where its row has them (a hidden payout's; below
+/// the checkpoint only its three words are kept, and the line goes on without).
+fn spend_json([nf, record, memo]: &[W; 3], row: Option<&SpendRow>) -> Result<Value, SdkError> {
+    let x = |w: &W| crate::text::hex(w);
+    let mut v = json!({"nf": x(nf), "record": x(record), "wMemo": x(memo)});
+    if let Some((s, (_, id))) = row.and_then(|s| Some((s, s.credit.as_ref()?.pay_id.as_ref()?))) {
+        s.set_second(&mut v)?;
+        super::set(&mut v, "entrySecondAuditorPayId", json!(x(id)))?;
+    }
+    Ok(v)
 }
 
 /// The received hidden credits of the read (ZAP-0053 (3)) and the legs of its taxed payments that pay the UA (ZPX-0012), in runs
@@ -575,8 +589,8 @@ pub(crate) fn credits<H: Door>(
         let spends: Vec<Value> = c
             .iter()
             .filter_map(|(i, _)| pages.spends.get(*i))
-            .map(spend_json)
-            .collect();
+            .map(|s| spend_json(&s.words(), Some(s)))
+            .collect::<Result<_, _>>()?;
         let mut body = json!({
             "creator": pages.creator,
             "group": ctx.group,

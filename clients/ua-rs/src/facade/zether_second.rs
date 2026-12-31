@@ -294,7 +294,7 @@ impl core::fmt::Debug for SecondAuditorRead {
     }
 }
 
-/// One of C's copies as the checked record holds it: a member of a threshold key gives its share for `d` and nothing else.
+/// One of C's copies as the checked record holds it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SecondCopy {
     pub payee: Word,
@@ -321,6 +321,10 @@ pub struct SecondChecked {
 /// C's opening of one copy (SAU-0050): the entry of the token's disclosure view it is for, and the proof's bytes.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SecondAuditorDisclosure {
+    /// As [`SecondAuditorRead`]'s: what the opening binds, and whether nothing in the entry holds it to them.
+    pub chain_uid: Word,
+    pub token: [u8; 20],
+    pub location_as_given: bool,
     pub entry_ref: Word,
     pub index: u64,
     pub amount: u64,
@@ -338,9 +342,9 @@ fn prepared(cmd: &str, y: &[u8], words: &[u8]) -> Result<state::Prepared> {
     state::prepare(cmd, &v, &point(y)?).map_err(|_| Error::Argument)
 }
 
-/// The check a member of an `msig` C makes on its own read before it gives its share (SAU-0040): `y` the group's public key, `words` as
-/// [`ZetherKey::read_second_auditor`]'s. It gives the copies of an entry that passed every check of the reader and of nothing else, so no
-/// member answers for a point another chose. It states no amount: a member learns that the entry is the group's and of its form. The
+/// The check a member of an `msig` C makes on its own read (SAU-0040): `y` the group's public key, `words` as
+/// [`ZetherKey::read_second_auditor`]'s. It gives the copies of an entry that passed every check of the reader and of nothing else. No
+/// client decrypts by shares (PLANNED): it states no amount, and a member learns that the entry is the group's and of its form. The
 /// location is the caller's word as the reader's is. Public data only. UNAUDITED.
 pub fn check_second_auditor(y: &[u8], words: &[u8]) -> Result<SecondChecked> {
     let p = prepared("secondAuditorRead", y, words)?;
@@ -506,10 +510,12 @@ impl ZetherKey {
     }
 
     /// C's opening of its copy on the leg `index` of `words` (`secondAuditorDisclose`'s: the reader's and `index`), made only after every
-    /// check of the reader; `Argument` whatever the refusal.
+    /// check of the reader; `Argument` whatever the refusal. The location is the caller's word as the reader's is (SAU-0077): the opening
+    /// binds it, and whoever calls this answers for it.
     pub fn disclose_second_auditor(&self, words: &[u8]) -> Result<SecondAuditorDisclosure> {
         let p = prepared("secondAuditorDisclose", &self.y(), words)?;
-        let entry_ref = p.second_read().ok_or(Error::InternalFault)?.reference;
+        let r = p.second_read().ok_or(Error::InternalFault)?;
+        let (entry_ref, pool) = (r.reference, r.second.pool());
         let out = self.with_key(|k| state::run(&p, k, &mut OsRng).map_err(run_error))?;
         let index = out.get("index").and_then(Value::as_u64);
         let opening = out.get("opening").and_then(Value::as_str);
@@ -517,6 +523,9 @@ impl ZetherKey {
             return Err(Error::Argument);
         };
         Ok(SecondAuditorDisclosure {
+            chain_uid: p.chain_uid(),
+            token: p.token(),
+            location_as_given: pool,
             entry_ref,
             index: index.ok_or(Error::InternalFault)?,
             amount,

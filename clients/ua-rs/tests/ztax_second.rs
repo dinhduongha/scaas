@@ -266,6 +266,10 @@ fn second_transfer_built_and_read() {
             let d = with(&v, &json!({"index": j}));
             let d = c.k.disclose_second_auditor(&bytes(&d)).unwrap();
             assert_eq!(
+                (d.chain_uid, d.token, d.location_as_given),
+                (x.chain_uid(), x.token(), false)
+            );
+            assert_eq!(
                 (d.index, d.amount, d.entry_ref),
                 (j as u64, l.amount, p.entry_ref())
             );

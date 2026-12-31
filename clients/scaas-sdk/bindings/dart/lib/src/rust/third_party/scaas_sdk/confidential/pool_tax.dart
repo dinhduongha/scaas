@@ -58,6 +58,10 @@ class ZetherAnonTaxPay {
   /// the review says to wait where fewer deposits than this are certain to be able to have funded the payment
   final BigInt? leastDeposits;
 
+  /// the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never proposes
+  /// one). The review says who it is, what it learns and what naming it costs a payer from a note
+  final String? secondAuditor;
+
   const ZetherAnonTaxPay({
     required this.scan,
     required this.note,
@@ -74,6 +78,7 @@ class ZetherAnonTaxPay {
     required this.validBlocks,
     required this.readWith,
     this.leastDeposits,
+    this.secondAuditor,
   });
 
   @override
@@ -92,7 +97,8 @@ class ZetherAnonTaxPay {
       confirmed.hashCode ^
       validBlocks.hashCode ^
       readWith.hashCode ^
-      leastDeposits.hashCode;
+      leastDeposits.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -113,5 +119,6 @@ class ZetherAnonTaxPay {
           confirmed == other.confirmed &&
           validBlocks == other.validBlocks &&
           readWith == other.readWith &&
-          leastDeposits == other.leastDeposits;
+          leastDeposits == other.leastDeposits &&
+          secondAuditor == other.secondAuditor;
 }
