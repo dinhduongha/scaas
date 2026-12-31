@@ -126,6 +126,37 @@ MUTANTS = [
         TREE,
     ),
     (
+        "a store nobody can be named for left out of the list",
+        [
+            (
+                ST,
+                "                    entry,\n                }\n            })\n            .collect())\n",
+                "                    entry,\n                }\n            })\n"
+                "            .filter(|w| w.added != StoreAdded::Unknown)\n            .collect())\n",
+            )
+        ],
+        SIGHT,
+    ),
+    (
+        "not known given as an empty author",
+        [
+            (
+                ST,
+                "        _ => return StoreAdded::Unknown,\n",
+                "        _ => return StoreAdded::By { epoch: at.epoch, author: String::new(), by_admin: false },\n",
+            )
+        ],
+        SIGHT,
+    ),
+    (
+        "the search going on past a gap",
+        [
+            (ST, "        .map_while(|e| {\n", "        .filter_map(|e| {\n"),
+            (ST, "        Some(parent) if parent.epoch + 1 == at.epoch =>", "        Some(parent) =>"),
+        ],
+        TREE,
+    ),
+    (
         "a tree epoch's flagged info believed",
         [(ST, ".filter(|_| !e.flagged)", ".filter(|_| true)")],
         TREE,

@@ -1082,6 +1082,26 @@ async fn a_store_added_out_of_sight_says_so() {
         );
         w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
     }
+    // a read at home that fails: named before it (the control), then not
+    let e0 = signed_epoch(&w, &w.bob, None, 30, &us, vec![chain(HOME)]).await;
+    let e = signed_epoch(&w, &w.bob, Some(&e0.e), 31, &us, both()).await;
+    child(&w.net, HOME, &e0.e.id, &e.e.id);
+    let s = sref(&e.e);
+    w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
+        .await
+        .unwrap();
+    w.pq.accept(&s, false).await.unwrap();
+    let (key, ua) = (&w.alice.key, &w.alice.ua);
+    let ep = w.pq.open_epoch(&s, &e.e.id, key, ua, None).await.unwrap();
+    w.pq.use_epoch(&s, ep).await.unwrap();
+    for down in [false, true] {
+        if down {
+            w.net.forget("IPqChat.sessionOf");
+        }
+        let shown = w.pq.stores_waiting(&s, &me(&w.alice), None).await.unwrap();
+        assert_eq!(shown.len(), 1, "down {down}");
+        assert_eq!(shown[0].added == StoreAdded::Unknown, down, "{shown:?}");
+    }
 }
 
 /// The same for a store added more than `ADDED_MAX` epochs ago (control: exactly that many, still named).
