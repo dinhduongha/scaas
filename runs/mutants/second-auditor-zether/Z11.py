@@ -114,7 +114,7 @@ TASKS["Z11"] = [
             (
                 _FIT11,
                 "        if self.fee_leg {\n            let public",
-                "        if self.legs > 9 {\n            let public",
+                "        if self.envelopes > 9 {\n            let public",
             )
         ],
         _hidden_fee,
@@ -188,12 +188,24 @@ TASKS["Z11"] = [
         [
             (
                 f"{_C11}/pool_read.rs",
+                "(1..=KIND_TAX_SECOND).contains(&rec[31])",
+                "(1..=KIND_TAX).contains(&rec[31])",
+            )
+        ],
+        _scan,
+        "called `Result::unwrap()` on an `Err` value",
+    ),
+    (
+        "a-payees-credit-with-a-second-auditor-missed",
+        [
+            (
+                f"{_C11}/pool_read.rs",
                 "matches!(rec[31], KIND_CREDIT | KIND_CREDIT_SECOND)",
                 "matches!(rec[31], KIND_CREDIT)",
             )
         ],
         _scan,
-        "called `Result::unwrap()` on an `Err` value",
+        "assertion `left == right` failed",
     ),
     (
         "a-token-of-another-chain",
