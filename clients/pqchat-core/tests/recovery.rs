@@ -774,6 +774,29 @@ async fn a_member_a_rekey_took_out_is_told_its_exit() {
     }
 }
 
+/// Open, no rule yet (found 2026-12-31 by `a_member_that_exited_under_the_head_sends_nothing` on the source before it): a stored
+/// message whose sender left or was removed under the head, read by a member that stayed. `storeMessage` checks no sender. What the
+/// reader shows is printed and not asserted until the text rules it; the control is a sender that did not exit.
+#[tokio::test(flavor = "multi_thread")]
+async fn open_a_stored_message_of_a_member_that_exited() {
+    let _one = ONE.lock().await;
+    for exit in [None, Some("IPqChat.removedIn"), Some("IPqChat.leftIn")] {
+        let w = ready().await;
+        let s = found_one(&w, vec![chain_entry(HOME)]).await;
+        let text = r#"{"body":"after the exit","type":"text"}"#;
+        let m = sealed(&w, &w.alice, &s.e, &s.k, 0, text).await;
+        page_at(&w, HOME, &s.k, 0, vec![hex(&m.payload)]);
+        if let Some(item) = exit {
+            let at = json!({"epochId": s.e.id, "member": w.alice.ua});
+            w.net.answer(HOME, item, at, json!({"0": true}));
+        }
+        let (bob, sr) = bob_accepted(&w, &s).await;
+        let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+        println!("the sender's exit {exit:?}: {} shown", o.shown);
+        assert!(exit.is_some() || o.shown == 1, "the control");
+    }
+}
+
 /// Review R-3: a read stopped by the page cap says so: 65 pages stored, the first open reads 64 and reports the store 16
 /// payloads behind (`Opened.behind`), the next open reads the rest and reports nothing behind.
 #[tokio::test(flavor = "multi_thread")]

@@ -573,6 +573,30 @@ contract PqChatEpochsTest is PqChatBase {
         chat.leave(l, sig);
     }
 
+    /// Open, no rule yet (found 2026-12-31 by the client's `flat-session-ended` test, docs/clients/pqchat-core.md): a member that
+    /// left or was removed under the head, with no rekey after it, posts there. A tree session refuses a gone member. What happens is
+    /// logged and nothing of it asserted until the text rules it; the control is a member that did not exit.
+    function test_open_postOfAMemberThatExitedUnderTheHead() public {
+        _leave(chat, sid, ids[1], 1);
+        _remove(chat, _rm(sid, 1, _list(ids[2]), ids[0], 7));
+        assertTrue(chat.leftIn(sid, ids[1]) && chat.removedIn(sid, ids[2]), "both are out");
+        emit log_named_string("a post after a leave", _postTaken(ids[1]));
+        emit log_named_string("a post after a removal", _postTaken(ids[2]));
+        assertEq(_postTaken(ids[0]), "taken", "the control");
+    }
+
+    function _postTaken(bytes32 sender) internal returns (string memory) {
+        IPqChat.PqChatMessage memory m;
+        (m.sessionId, m.epochId, m.sender, m.device) = (sid, sid, sender, bytes16(uint128(1)));
+        m.ciphertext = new bytes(64);
+        IUARegistry.UASig memory sig = _sig(sender, h.message(m));
+        try chat.postMessage(m, sig) {
+            return "taken";
+        } catch {
+            return "refused";
+        }
+    }
+
     // ----- Fable code review of PqVault V1-V8, F1 / F2 / F7 in the shared base (controller call 2026-11-21) -----
 
     /// A session whose admins are `ids[0]` and `ids[1]` (sorted), three members.
