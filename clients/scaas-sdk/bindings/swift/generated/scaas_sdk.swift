@@ -56088,8 +56088,9 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case Tax(message: String)
     
     /**
-     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-     * figures, the limits and what fits instead (PTX-0041).
+     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+     * compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+     * CLI-SDK-0042).
      */
     case TxExceedsChainLimit(message: String)
     
@@ -58102,7 +58103,7 @@ public func FfiConverterTypeTaxDifference_lower(_ value: TaxDifference) -> RustB
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Something that fits this chain where the payment asked for does not.
+ * Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
  */
 
 public enum TaxFitOffer: Equatable, Hashable {
@@ -58119,6 +58120,10 @@ public enum TaxFitOffer: Equatable, Hashable {
      * the same payment without its sealed reference
      */
     case withoutReference
+    /**
+     * a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+     */
+    case compact
 
 
 
@@ -58146,6 +58151,8 @@ public struct FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer {
         
         case 3: return .withoutReference
         
+        case 4: return .compact
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -58164,6 +58171,10 @@ public struct FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer {
         
         case .withoutReference:
             writeInt(&buf, Int32(3))
+        
+        
+        case .compact:
+            writeInt(&buf, Int32(4))
         
         }
     }

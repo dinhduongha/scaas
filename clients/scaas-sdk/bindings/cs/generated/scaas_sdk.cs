@@ -65828,8 +65828,9 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-    /// figures, the limits and what fits instead (PTX-0041).
+    /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+    /// compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+    /// CLI-SDK-0042).
     /// </summary>
     public class TxExceedsChainLimit: SdkException {
         public TxExceedsChainLimit(string message): base(message) {}
@@ -67554,7 +67555,7 @@ class FfiConverterTypeTaxDifference: FfiConverterRustBuffer<TaxDifference> {
 
 
 /// <summary>
-/// Something that fits this chain where the payment asked for does not.
+/// Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
 /// </summary>
 internal enum TaxFitOffer: int {
     /// <summary>
@@ -67568,7 +67569,11 @@ internal enum TaxFitOffer: int {
     /// <summary>
     /// the same payment without its sealed reference
     /// </summary>
-    WithoutReference
+    WithoutReference,
+    /// <summary>
+    /// a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+    /// </summary>
+    Compact
 }
 
 class FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer<TaxFitOffer> {
@@ -67580,6 +67585,7 @@ class FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer<TaxFitOffer> {
             case 1: return TaxFitOffer.WithoutHiddenFee;
             case 2: return TaxFitOffer.WithoutEnvelope;
             case 3: return TaxFitOffer.WithoutReference;
+            case 4: return TaxFitOffer.Compact;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeTaxFitOffer.Read()", value));
         }
     }
@@ -67593,6 +67599,7 @@ class FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer<TaxFitOffer> {
             case TaxFitOffer.WithoutHiddenFee: stream.WriteInt(1); break;
             case TaxFitOffer.WithoutEnvelope: stream.WriteInt(2); break;
             case TaxFitOffer.WithoutReference: stream.WriteInt(3); break;
+            case TaxFitOffer.Compact: stream.WriteInt(4); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeTaxFitOffer.Write()", value));
         }
     }

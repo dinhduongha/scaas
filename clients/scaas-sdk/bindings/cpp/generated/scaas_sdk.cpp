@@ -37699,6 +37699,9 @@ TaxFitOffer FfiConverterTaxFitOffer::read(RustStream &stream) {
     case 3:
         return TaxFitOffer::kWithoutReference;
         
+    case 4:
+        return TaxFitOffer::kCompact;
+        
     default:
         throw std::runtime_error("No matching TaxFitOffer variant");
     }
@@ -37717,6 +37720,10 @@ void FfiConverterTaxFitOffer::write(RustStream &stream, const TaxFitOffer &val) 
         
     case TaxFitOffer::kWithoutReference:
         stream << static_cast<int32_t>(3);
+        break;
+        
+    case TaxFitOffer::kCompact:
+        stream << static_cast<int32_t>(4);
         break;
         
     default:

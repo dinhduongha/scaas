@@ -58921,8 +58921,9 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class Tax(message: String) : SdkException(message)
         
     /**
-     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-     * figures, the limits and what fits instead (PTX-0041).
+     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+     * compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+     * CLI-SDK-0042).
      */
         class TxExceedsChainLimit(message: String) : SdkException(message)
         
@@ -60983,7 +60984,7 @@ public object FfiConverterTypeTaxDifference: FfiConverterRustBuffer<TaxDifferenc
 
 
 /**
- * Something that fits this chain where the payment asked for does not.
+ * Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
  */
 
 enum class TaxFitOffer {
@@ -60999,7 +61000,11 @@ enum class TaxFitOffer {
     /**
      * the same payment without its sealed reference
      */
-    WITHOUT_REFERENCE;
+    WITHOUT_REFERENCE,
+    /**
+     * a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+     */
+    COMPACT;
 
     
 

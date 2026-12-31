@@ -1316,8 +1316,9 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-     * figures, the limits and what fits instead (PTX-0041).
+     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+     * compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+     * CLI-SDK-0042).
      */
     public static class TxExceedsChainLimit extends SdkException {
       public TxExceedsChainLimit(java.lang.String message) {
