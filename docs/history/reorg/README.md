@@ -14,5 +14,10 @@ Disposition values: `target:<file>#<anchor>` (several joined with `;`), `superse
 `history:H` (plan §2 says "H": confirm or replace with a precise class), and for `history/blockchain.md` also
 `rejected:<new id>`, `open:<new id>`, `out-of-scope:<new id>`.
 
+**2026-12-30.** `out-of-scope:<new id>` is also the form of a fact of the end-user dApp, which left `clients/app.md` for
+scaas-app (owner 2026-12-30): the id is the rule whose register entry says where it went (`CLI-APP-01` for the dApp as
+a whole, its Change lists every id; `CLI-APP-25` for the account screens). A fact whose rule was superseded takes
+`superseded:<new id>`; one that another current document holds takes that document as its target.
+
 Commands: `python3 scripts/docs_check.py resolve R91` · `check --area node|contracts|netcli` ·
 `facts check --area …` · `facts trace history/blockchain.md`.

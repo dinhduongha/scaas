@@ -30,6 +30,7 @@ use super::words::{
     add, be, bytes_at, class_kind, code_within, held_at, map_slot, pointed, rec_slot, word, Words,
     CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
+use super::zether_tax_sent::{second_at, set_second, SecondWords};
 use crate::line::{each, malformed, AHEAD};
 use crate::op::{addr20, evm, final_block, unhex};
 use crate::{Sdk, SdkError};
@@ -192,6 +193,7 @@ pub(crate) struct TransferWords {
     pub auditor_meta: W,
     pub auditor_ua: W,
     pub key: Words,
+    pub second: SecondWords,
     /// the pointer's code and the memo's words
     pub blob: Option<(Vec<u8>, Words)>,
 }
@@ -456,6 +458,7 @@ async fn transfer_at(
         auditor_meta,
         auditor_ua,
         key,
+        second: second_at(pool, at, token, reference).await?,
         blob,
     })
 }
@@ -573,13 +576,14 @@ struct Raw {
     deposit_count: u64,
 }
 
-/// A spend record's `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`, its credit, a taxed payment's records, and for an auditor
-/// its link.
+/// A spend record's `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`, its credit, a taxed payment's records, for an auditor its link,
+/// and the two second-auditor words of a payout read here.
 type SpendWords = (
     [W; 3],
     Option<CreditWords>,
     Option<TaxedWords>,
     Option<LinkWords>,
+    Option<SecondWords>,
 );
 
 /// What the registry holds of a scanned UA.
@@ -984,7 +988,11 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
                 }
                 false => None,
             };
-            Ok(([nf, rec, memo], credit, taxed, link))
+            let second = match credit.is_some() || taxed.is_some() {
+                true => Some(second_at(pool, at, p.token, &nf).await?),
+                false => None,
+            };
+            Ok(([nf, rec, memo], credit, taxed, link, second))
         });
         for row in rows.await? {
             let change = row.0[1][31] != 2;
@@ -1501,6 +1509,15 @@ pub(crate) struct SpendRow {
     pub taxed: Option<TaxedWords>,
     /// an auditor's read: its link
     pub link: Option<LinkWords>,
+    /// the two second-auditor words, beside a credit or a taxed payment
+    pub second: Option<SecondWords>,
+}
+
+impl SpendRow {
+    /// The two words in its words request `v`.
+    pub(super) fn set_second(&self, v: &mut serde_json::Value) -> Result<(), SdkError> {
+        set_second(v, self.second.as_ref().ok_or(SdkError::Internal)?)
+    }
 }
 
 impl Pages {
@@ -1806,14 +1823,17 @@ fn pages(
     let spends: Vec<SpendRow> = r
         .spends
         .into_iter()
-        .map(|([nf, record, w_memo], credit, taxed, link)| SpendRow {
-            nf,
-            record,
-            w_memo,
-            credit,
-            taxed,
-            link,
-        })
+        .map(
+            |([nf, record, w_memo], credit, taxed, link, second)| SpendRow {
+                nf,
+                record,
+                w_memo,
+                credit,
+                taxed,
+                link,
+                second,
+            },
+        )
         .collect();
     let (psid, zether_modes) = r.zether.ok_or(SdkError::Internal)?;
     let pool_nonce = r.nonce.map(|w| field(&w, "poolNonce[U]")).transpose()?;

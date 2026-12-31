@@ -699,6 +699,21 @@ def main():
         1,
         "unknown",
     )
+    # CTR-PQZ-0012 #debit-retention-per-set: the retention term belongs to its run and to the debit_min_gas of that run
+    case(
+        "debit retention: debit_min_gas moved, the run not repeated",
+        lambda t: edit(t, toml(S), "\ndebit_min_gas = 6371000", "\ndebit_min_gas = 6372000"),
+        lambda t: gen(t, S, "--check"),
+        1,
+        "debit_retention_gas is stale: measured at debit_min_gas 6371000, now 6372000",
+    )
+    case(
+        "debit retention: the term under its run",
+        lambda t: edit(t, toml(S), "\ndebit_retention_gas = 936000", "\ndebit_retention_gas = 935000"),
+        lambda t: gen(t, S, "--check"),
+        1,
+        "debit_retention_gas 935000 is not 936000",
+    )
     # PQP-0010: ks_check counts per set: a set without headers fails even beside a set with them
     case(
         "PQP-10: ks_check, one of two sets without headers",

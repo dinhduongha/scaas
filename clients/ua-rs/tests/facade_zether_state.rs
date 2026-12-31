@@ -99,7 +99,8 @@ fn entry(rows: &Value, k: &ZetherKey, e: &Value) -> Value {
     let mut v = with(
         base(rows, k),
         json!({"fromUA": e["fromUA"], "sendCounter": e["sendCounter"], "entryWords": e["entryWords"],
-        "entryPtr": e["entryPtr"], "tableBits": 18, "boundBits": 20}),
+        "entryPtr": e["entryPtr"], "tableBits": 18, "boundBits": 20,
+        "entrySecondAuditor": format!("0x{}", "00".repeat(32)), "entrySecondAuditorMeta": format!("0x{}", "00".repeat(32))}),
     );
     for f in ["blob", "memoWords"] {
         if !e[f].is_null() {

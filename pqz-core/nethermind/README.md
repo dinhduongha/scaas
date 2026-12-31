@@ -229,10 +229,14 @@ UNAUDITED).** Ops 18 and 19 and the second auditor's disclosure are rows of `cor
 disclosure's apart from the auditor's (a row is keyed by op, id and length); ops 20 to 22 are pool ops with their own two
 pairs of ids, part of the one complete pool row set. What an opening token alone uses has no row and answers zero: the
 forms under `PQZL_AUD2_SPLIT_ID` and, at `n2048-kmax1024`, two tags of op 22 (one pays the row of a split shape of its
-length). **No price of theirs is measured yet:** every such row carries `provisional`, 1.3 times its nearest built op's
-price (`chain/provisional-rows.py --new`). A node starts on marked rows and names each of them in one `PQZ-WARN` line, on
+length). Measured on 2026-12-31 at the four sets and installed
+([CTR-PQZ-0011](../../docs/decisions/CTR-PQZ-0011.md#aud2-calibration)); the pool rows of `n2048-kmax1024` and
+`n2560-kmax16384` stand in the runs' price files alone, no schedule of theirs holds a pool. **A row nobody measured** carries
+`provisional`, 1.3 times its nearest built op's price (`chain/provisional-rows.py --new`). A node starts on marked rows and names each of them in one `PQZ-WARN` line, on
 every chain; `patch-chainspec.py` takes them only with `--testnet-reset`, which is chain 22779's alone, and
-`add-schedule.py` on that chain alone (`PQ_PROVISIONAL_ROW` otherwise). The calibrated rows replace them before the reset.
+`add-schedule.py` on that chain alone (`PQ_PROVISIONAL_ROW` otherwise). `runs/2026-12-30-aud2-calib.py` is the measurement of
+one set, by the steps, controls and rule of the taxed one (image `aud2cal-<set>`); its `rows`, `dry` and `--self-test` read no
+clock, and `install --accept-held <file>` takes a held price file.
 
 **Another parameter set (plan 5h Task 8d part 1b).** The plugin is built for the set of the library it loads: the
 MSBuild property `PqzSet` (`Directory.Build.props`, default `n2304-kmax4096`) selects `SelfTest.ExpectedHash` (the

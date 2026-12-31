@@ -89,9 +89,8 @@ const DOMAIN_NAMES: [&str; 7] = [
 /// of the row's primary type (`scaas_typed_data`, the op table) gives the same digest in each of its domains and, in every other
 /// SCaaS domain name, refuses or builds another struct (`UARollOver`: the Zether row and the PQZ row `UAPqzRollOver`, group 3g);
 /// each row's ECDSA signature recovers to the row's key over that digest.
-#[test]
-fn typed_ops_json_rows() {
-    let t = load("typed/typed_ops.json");
+fn typed_rows(path: &str) -> (usize, usize) {
+    let t = load(path);
     let key = b20(&t["key"]["address"]);
     let (mut ops, mut rows) = (0, 0);
     for (name, op) in t["ops"].as_object().unwrap() {
@@ -155,6 +154,11 @@ fn typed_ops_json_rows() {
             }
         }
     }
+    (ops, rows)
+}
+
+#[test]
+fn typed_ops_json_rows() {
     // the seventh sync (ua-mtx-merge 44cd27d2e): + 27 ops (the three-key `PqzRollOver`, the admin ops for UA*Ownership, the
     // verifier fee, wrap limits, supply caps, lists, catalogue and chain entries ops of the router); 3h T61: + UASetProofStore;
     // set-auditor: + UASetAuditorKey, UASetAuditorUA (router) and AuditorConsent (Zether and PQZ domains); CTR-GOV-0033's Change:
@@ -166,7 +170,35 @@ fn typed_ops_json_rows() {
     // pqz-tax C9, C10: -> (132, 167), `PqzTaxAuth`, `UAPqzPayWithTax`
     // CTR-GOV-0038: -> (133, 168), `UASetRoleHolderLevel`
     // ABS-0003 to ABS-0006: -> (141, 177), the router's seven ops of the auditor list and `AuditorListConsent` (both domains)
-    assert_eq!((ops, rows), (141, 177));
+    assert_eq!(typed_rows("typed/typed_ops.json"), (141, 177));
+}
+
+/// SAU-0031: the two signed payments with a second auditor, each digest the same from the message a relayer sends, whose unbound
+/// `relayer` and `feeRecipient` are not 0.
+#[test]
+fn typed_ops_second_auditor_rows() {
+    let path = "typed/typed_ops_second_auditor.json";
+    assert_eq!(typed_rows(path), (2, 2));
+    for (name, op) in load(path)["ops"].as_object().unwrap() {
+        let d = &op["domains"]["zether"];
+        let (dom, sent) = (&d["domain"], &d["unbound"]["message"]);
+        for k in ["relayer", "feeRecipient"] {
+            assert_ne!(b20(&sent[k]), [0; 20], "{name}");
+        }
+        let build = |m: &Value| {
+            let at = b20(&dom["verifyingContract"]);
+            let salt = b32(&dom["salt"]);
+            let t = scaas_typed_data(name, None, &at, chain_id(&dom["chainId"]), &salt, m);
+            t.unwrap().digest().unwrap()
+        };
+        assert_eq!(build(sent), b32(&d["digest"]), "{name}: unbound");
+        // each word that names C or tells of the state's copy is signed
+        for k in ["secondAuditorUA", "auditorUA"] {
+            let mut m = op["message"].clone();
+            m[k] = json!(format!("0x{}", "11".repeat(32)));
+            assert_ne!(build(&m), b32(&d["digest"]), "{name}: {k}");
+        }
+    }
 }
 
 /// `ua/portable.json` and `ua/nested.json`: the typed data of every registration, KEM record, PQZ key record and acceptance hashes

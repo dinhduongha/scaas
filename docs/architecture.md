@@ -52,7 +52,7 @@ product; everything else is a way to reach them:
   signs on its own device ([clients/signers-clientkeys.md](clients/signers-clientkeys.md)).
 - **`zether-prover`** — proofs for classical confidential amounts ([contracts/zether.md](contracts/zether.md)); the PQZ
   prover is `pqz-core/ffi` (feature `prove`, [contracts/pq-zero-knowledge.md](contracts/pq-zero-knowledge.md#CTR-PQZ-0018)).
-- **The console and dApp** (`clients/app/`) — wallets, payments, DEX, Zether and node administration
+- **The node console** (`clients/app/`) — node administration; the end-user app is scaas-app, its own repository
   ([clients/app.md](clients/app.md)).
 
 SCaaS depends on no ERP. Every ERP is one client of the node's job API, and every node is "standalone"
@@ -307,7 +307,7 @@ flowchart BT
 | Node store | (in `scaas-node`) | Jobs, feeds, configuration authority, credentials, audit, DEX book, mesh tables; SQLite, PostgreSQL or MySQL | SQLite store BUILT; the rest SPECIFIED ([node/store.md](node/store.md)) |
 | `zether-prover` | `clients/zether-prover/` (Rust, `cdylib` + `rlib`, WASM) | Key generation (EIP-2333 paths), ElGamal, Σ-protocol + Bulletproofs (n = 64), disclosure openings, BSGS, `zether-cli`, `zether-read-balance` | BUILT (unaudited); no PQ code: the PQZ prover is `pqz-ffi`'s feature `prove` ([CTR-PQZ-0018](contracts/pq-zero-knowledge.md#CTR-PQZ-0018)) |
 | `clientkeys` | `clients/clientkeys/` (ESM, `@noble` / `@scure`) | Passkey signer, 24-word seed vault, Zether keys and balance cache | BUILT (EVM-centric; seed vault v2); the device-bound vault v3, non-EVM signers, `fam/*`, `wallets/*` and `UAKey` SPECIFIED ([clients/signers-clientkeys.md](clients/signers-clientkeys.md)) |
-| `clients/app/` | `scaas/clients/app/` (React + Vite) | Console and dApp over every family: contracts, wallets, DEX book, Zether, node administration (built-in login or OIDC) | SPECIFIED ([clients/app.md](clients/app.md)) |
+| `clients/app/` | `scaas/clients/app/` (React + Vite) | The node console: node administration (built-in login or OIDC) | SPECIFIED ([clients/app.md](clients/app.md)) |
 | ERP connectors | in the client's codebase | Outbox, push and sync jobs, payment provider, portal, DEX accounting | one worked example: [integration-odoo-example.md](integration-odoo-example.md) |
 | CI | `.github/workflows/ci.yml` (`scaas-ci`) | forge tests (OpenZeppelin v5.7.0 (`cab19933`) and forge-std v1.17.0 (`f3dae6e6`), pinned by commit, sha256 and tree id in `scripts/vendor.sh`, `vendor/`), `scaas-testnet` build, cargo clippy `-D warnings`, cargo test, EVM end-to-end on anvil; one `contract-<family>` job per on-chain family ([CTR-GEN-0001](contracts/README.md#CTR-GEN-0001)) | BUILT; non-EVM end-to-end on localnets local only |
 

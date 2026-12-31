@@ -330,9 +330,9 @@ contract UARegistryPqzBoundTest is UARegistryBase {
     }
 
     /// Owner 2026-12-19 (CTR-UA-0016's Change "debit-retention"): the positive control of `PQZ_DEBIT_RETENTION_GAS`. A single
-    /// `mldsa65` holder at the largest cap the bound admits registers, one gas more is `UAPqzHolder`; at the chain's set that cap
-    /// is one whose debit ran on a Nethermind copy of the testnet image (the bound's debit form, burn 1 relayed by `uaExecute`:
-    /// the holder's check ran to 9,274,850 and not one gas more, smartcontracts/evm/runs/2026-12-20-pqz-pool-l2-chain-gap.txt).
+    /// `mldsa65` holder at the largest cap the bound admits registers, one gas more is `UAPqzHolder`; at every set that cap is one
+    /// whose debit ran on a Nethermind copy (`_chainEdge`). Owner 2026-12-31: each set its own term, its measured gap and the room
+    /// of `PQZ_DEBIT_MIN_GAS`, rounded up to 1,000: at most 2,016 gas of it are not needed (999, and 64/63 of a room under 1,000).
     function test_debitBound_insideTheChainEdge() public {
         uint256 lo = 400_000;
         uint256 hi = 16_000_000;
@@ -349,8 +349,18 @@ contract UARegistryPqzBoundTest is UARegistryBase {
         bytes memory pk = _pk(0x0131, ++n);
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAPqzHolder.selector, r2.uaOf(0x0131, pk)));
         UACall.register(r2, 0x0131, pk, _pqzOnly(_pk(0x0142, 930)), hex"01", hex"01");
-        if (keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096")) return;
-        assertLe(lo, 9_274_850, "the largest registrable holder is one whose debit ran on the chain");
-        assertGt(lo + 1_000, 9_274_850, "and the term is that gap, rounded up to 1,000");
+        assertLe(lo, _chainEdge(), "the largest registrable holder is one whose debit ran on the chain");
+        assertGt(lo + 2_016, _chainEdge(), "and the term is that gap and the debit's room, rounded up to 1,000");
+    }
+
+    /// The largest check of the holder that ran in the bound's own debit form (burn 1 relayed by `uaExecute`), not one gas more, by
+    /// set: smartcontracts/evm/runs/2026-12-31-pqz-debit-chain-edge.txt. It falls when the debit costs more: measure it again.
+    function _chainEdge() internal pure returns (uint256) {
+        bytes32 s = keccak256(bytes(PqzSet.NAME));
+        if (s == keccak256("n2048-kmax1024")) return 8_132_287;
+        if (s == keccak256("n2304-kmax4096")) return 9_262_725;
+        if (s == keccak256("n2560-kmax16384")) return 7_719_940;
+        if (s == keccak256("n2816-kmax65536")) return 7_487_528;
+        revert("no chain edge measured at this set");
     }
 }

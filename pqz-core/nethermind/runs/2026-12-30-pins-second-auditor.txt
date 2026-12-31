@@ -1,0 +1,13 @@
+# The four ExpectedLibrarySha256 for the second auditor's library (plan 2026-12-27-second-auditor, P7). UNAUDITED.
+# 1. ffi-hashes.sh, once, no build cache for the rust and ffi stages; third column: the pin before, moved here.
+# vendor core installed and checked: falcon-rs-0.3.1 OK (tree 315fb462132276c5cdf64dca2ee094f9652c5f85) falcon-rs-0.4.0 OK (tree ce1881a943e0072ba67d67e697b23d5ee08daa40)
+# ffi-hashes commit b739603326cfdadcb89a15047b1055583cf2b0dd, no build cache for rust,ffi, 2026-12-30T05:35:03Z
+set | built sha256 | SelfTest.cs at the commit | equal
+n2304-kmax4096 | 6d9a7ebbb8ea12c2266a7459b66e69274ddccf941e69e57be278f57f926b61f0 | 4a3967fbd5c2570e438a4c995b1e732f3b1d7719d5fa48c04bc4ca545a630343 | NO | rustc 1.100.1 (20ddd0171 2026-11-25)
+n2048-kmax1024 | 4cc0351bc3afe513ac07708cc53c2632ddbf48e9739c53635ed4474934c51eb0 | 0692e1fa2ad3f5d3fecc175b7490eb117f2a88e9c79ea0424673787f4fc3d7ed | NO | rustc 1.100.1 (20ddd0171 2026-11-25)
+n2560-kmax16384 | cfac7191db48027545d3033563941d61dd92b3c367e03945fc6673fcdfb33afd | 9d995d0666d9ebe79d8bd3ffc760dd98f8101df4290f0e242bdde0a9f895b681 | NO | rustc 1.100.1 (20ddd0171 2026-11-25)
+n2816-kmax65536 | 7eb794b1f45cf0d20a33dd315eb52cc0ac917b32193b986584fe2a4e57742165 | bf40a7ff3b021ce28153bce581474621494edc31d143434e8db76a33dfcafad1 | NO | rustc 1.100.1 (20ddd0171 2026-11-25)
+# 2. The plugin suite at n2304-kmax4096 against that library and the moved pin (run-tests.sh, PQZ_EXPECT_PINNED=1, the corpora and the
+#    fault-hooks library rebuilt at this tree): 179 tests, 179 passed, 0 failed, 0 skipped. The other three sets: not run here (CI).
+# The C core is not in the library: the image builds features pqzl-rust, set-<set>, fndsa-multi; pqz_rel.c compiles under pqzl-c or
+# c-oracle alone.

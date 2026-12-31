@@ -412,6 +412,12 @@ library; no new body module; every face and module stays under its line. With it
 - Tests: rows 9 (reader side), 10, 12 (signer part), 15 (readers), 20 does not apply (PQZ). Mutants: reader deriving
   the form from a length; reader using its secret before the record check.
 
+- [ ] **Added 2026-12-30 (SAU-0077, SAU-0040's `msig` text, SAU-0080 row 1's one file).** Z10: the raw-words
+  reader takes and returns the chain and the token, "as given" for a pool payout; the member's check returns no
+  amount; `smartcontracts/vectors/zether/state.json` checked field by field against the file before. Z11: one read
+  set per entry, the chain's id asked first, the review's sentence for an `msig` as C. Tests and mutants: SAU-0077's
+  and row 10's, each beside its control. P13 and P14 the same for PQZ where the form has the case.
+
 ### Z11 — L4: SDK (SAU-0070)
 
 - [ ] **A hidden fee that does not fit** (SAU-0070, owner 2026-12-30): the three cases, fits hidden, fits only

@@ -86,6 +86,13 @@ about it and draws what the first review prices.
 | A receive plan (a KEM version, a request, a published request) | one to three writes, each quoted and confirmed; the later ones drawn as owed | the same |
 | A handed request (`OFFCHAIN` only) | none | two acts of the signing party: the review, then the signature that takes the review back (Part P-L) |
 
+**`GasUnquoted` on the deposit and withdraw screens (Part P), and on the exit's hidden payout.** Where the chain
+profile holds no gas row for the form, the SDK refuses an operation that owes a further transaction before the proof
+(PQP-0116's Change of 2026-12-30). The screens draw that code as **"this chain's figures are not in this release"**,
+never as a failure of the note or of the network, and offer no retry; a one-transaction operation is still offered
+by a gateway, with its quote drawn as having no gas figure. Test: the message for the code on each of the three
+screens (control: with the rows, the review opens); mutant `gas-unquoted-as-generic-failure`.
+
 **Required of every two-step row:** the first review shows every later transaction with its price; each later
 step is started by the user, passes the gate as a review of its own and is sent by no timer, event or scan; what
 is owed is drawn under the SDK's name (`PqzAnonOwes`, the withdraw state's `owes`) on the screen that started it

@@ -26,8 +26,12 @@
 //!
 //! **A taxed payment** (kind 4, ZPX-0012) is followed on the note side as a kind-3 spend. Its record's words (`state`'s
 //! `poolTaxed`) give a receiver its own leg alone, `unknown` without the Zether key and never the spend's `w`, which is the
-//! sum of the legs; and the payer the parties, the split and its envelopes' references ([`PoolTaxPaid`]). A kind-4 spend on
-//! a line without its [`PoolTaxPaid`] is a taxed payment whose details are not recovered. UNAUDITED.
+//! sum of the legs; and the payer the parties, the split and its envelopes' references ([`PoolTaxPaid`]). A line without its
+//! [`PoolTaxPaid`] has a taxed payment whose details are not recovered.
+//!
+//! **A payment with a second auditor** (kinds 5 and 6, SAU-0033, SAU-0039) is followed as its twin of kind 3 or 4, its credit's record in
+//! the mappings of its own. A kind-5 spend tells the payer its second auditor by the words beside the spend record
+//! ([`PoolSpendRecord::second`]), a kind-6 one by its [`PoolTaxPaid`]. UNAUDITED.
 use super::delivery::{memo_open, Note};
 use super::kept::{
     Entry, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
@@ -37,16 +41,18 @@ use super::{canonical, h2, memo_key, rho_change_of, rho_of, Word, ZetherPoolSpen
 use crate::facade::zether::ZetherKey;
 use crate::facade::zether_pool::tree::{PAGE_MAX, RUN_MAX_PAGES};
 use crate::facade::zether_pool::wire::{KEM_CT, SEALED_NOTE};
+use crate::facade::zether_second::SecondAuditorOf;
 use crate::facade::zether_tax::{PayRef, Receiver, SentReference};
-use crate::wallet::{from_hex, Error, PaymentKemKey, Result};
+use crate::wallet::{from_hex, to_hex, Error, PaymentKemKey, Result};
 use ::zether_pool::poseidon::tag;
 use ::zether_pool::sigma::Domain;
 use ::zether_pool::tax_bytes::recover_tax_spend_bytes;
 use ::zether_pool::tax_ctx::{KemAt, LeafPage, SpendEntry, TaxedEntry};
 use ark_ff::{BigInteger, PrimeField};
 use rand_core::OsRng;
-use serde_json::Value;
+use serde_json::{json, Value};
 use zeroize::Zeroizing;
+use zether_prover::aud2_state::{second, Form};
 use zether_prover::curve::{decode_point, Bls12381};
 use zether_prover::pool::{h_pool_bytes, label, DepositSource};
 use zether_prover::state;
@@ -72,6 +78,32 @@ pub struct PoolSpendRecord {
     pub nf: Word,
     pub record: Word,
     pub w_memo: Word,
+    /// Of a kind-5 record, and of no other: the words `entrySecondAuditor[nf]`, `entrySecondAuditorMeta[nf]` and
+    /// `entrySecondAuditorPayId[nf]`. A kind-6 payment's are in its credit's request.
+    pub second: Option<[Word; 3]>,
+}
+
+impl PoolSpendRecord {
+    /// The second auditor its words name; `Argument` for a kind-5 record without the words of a hidden payout, or words on another.
+    fn auditor(&self) -> Result<Option<SecondAuditorOf>> {
+        let kind = unpack(&self.record).0;
+        let Some([ua, meta, pay_id]) = &self.second else {
+            return if kind == 5 {
+                Err(Error::Argument)
+            } else {
+                Ok(None)
+            };
+        };
+        let two = json!({"entrySecondAuditor": to_hex(ua), "entrySecondAuditorMeta": to_hex(meta)});
+        match second(&two) {
+            Ok(Some(s)) if kind == 5 && s.form == Form::PoolWithdraw => Ok(Some(SecondAuditorOf {
+                ua: s.ua,
+                state_copy: s.state_copy,
+                pay_id: *pay_id,
+            })),
+            _ => Err(Error::Argument),
+        }
+    }
 }
 
 thread_local! {
@@ -137,8 +169,8 @@ impl<'a> RecoverInput<'a> {
 
     /// The words named by index and the spend records' change indexes held to the read (ZAP-0074's Change of 2026-12-22
     /// (3), (4)): the count first, before any word; then `Argument` for a word `≥ r`, an index named twice, one the
-    /// pages cover, one at or above the leaf count, a spend record of no kind the contract writes, and a change at or above
-    /// the leaf count.
+    /// pages cover, one at or above the leaf count, a spend record of no kind the contract writes, a change at or above
+    /// the leaf count, and second-auditor words that are not the record's kind's.
     fn words_ok(&self) -> Result<()> {
         if self.words.len() > self.entries.len() + self.spends.len() {
             return Err(Error::Argument);
@@ -154,7 +186,9 @@ impl<'a> RecoverInput<'a> {
         }
         let refused = |r: &PoolSpendRecord| {
             let (kind, ci, ..) = unpack(&r.record);
-            !(1..=4).contains(&kind) || (kind != 2 && ci >= self.pages.next_index)
+            !(1..=6).contains(&kind)
+                || (kind != 2 && ci >= self.pages.next_index)
+                || r.auditor().is_err()
         };
         if self.spends.iter().any(refused) {
             return Err(Error::Argument);
@@ -262,6 +296,8 @@ pub struct RecoveredSpend {
     pub change_index: u64,
     pub w: PoolAmount,
     pub fee: u64,
+    /// The second auditor of a hidden payout (kind 5); a taxed payment's (kind 6) is told by its [`PoolTaxPaid`].
+    pub second: Option<SecondAuditorOf>,
 }
 
 /// A line: its root's position and public outputs, the spends followed, where it stops, the live note's value and its
@@ -304,6 +340,8 @@ pub struct KeptEntry {
 pub struct ReceivedCredit {
     pub nf: Word,
     pub w: PoolAmount,
+    /// The payout's second auditor, `None` for one without.
+    pub second: Option<SecondAuditorOf>,
 }
 
 /// A credit of a taxed payment from the pool (ZPX-0012): the reader's own leg, and of the others only their public parties.
@@ -323,6 +361,8 @@ pub struct PoolTaxCredit {
     /// The versions of the class's terms, of the least amounts and of the fee floors (0 without a fee leg) its landing was held to
     /// (PFS-0011).
     pub versions: [u16; 3],
+    /// The payment's second auditor, `None` for one without.
+    pub second: Option<SecondAuditorOf>,
     chain_uid: Word,
     token: [u8; 20],
 }
@@ -341,6 +381,8 @@ pub struct PoolTaxPaid {
     pub split: [PoolAmount; 3],
     /// By role. A view handle opens none.
     pub references: [SentReference; 2],
+    /// The payment's second auditor, `None` for one without.
+    pub second: Option<SecondAuditorOf>,
 }
 
 // A log line that holds a wallet's answer must not tell which records are its own: a line of two spends would name both
@@ -377,6 +419,7 @@ impl PoolTaxCredit {
             pay_id: t.pay_id,
             envelope: t.envelopes.get(leg).cloned().flatten(),
             versions: t.versions,
+            second: SecondAuditorOf::of(p).ok()?,
             chain_uid: p.chain_uid(),
             token: p.token(),
         })
@@ -698,11 +741,17 @@ pub(super) trait Recover: Reader {
                             .iter()
                             .find(|s| Some(&s.nf[..]) == nf.as_deref());
                         let cmd = match s.map(|s| unpack(&s.record).0) {
-                            Some(3) => "poolCredit",
-                            Some(4) => "poolTaxed",
+                            Some(3 | 5) => "poolCredit",
+                            Some(4 | 6) => "poolTaxed",
                             _ => return Err(Error::Argument),
                         };
-                        state::prepare(cmd, w, &y).map_err(|_| Error::Argument)
+                        let p = state::prepare(cmd, w, &y).map_err(|_| Error::Argument)?;
+                        // the spend's kind and the record's two second-auditor words say the same (SAU-0033)
+                        let kind = s.map_or(0, |s| unpack(&s.record).0);
+                        if p.second().is_some() != (kind > 4) {
+                            return Err(Error::Argument);
+                        }
+                        Ok(p)
                     })
                     .collect::<Result<Vec<_>>>()?
             }
@@ -1100,7 +1149,11 @@ pub(super) trait Recover: Reader {
                     .find(|s| s.nf == nf)
                     .map_or(PoolAmount::Unknown, |s| s.w),
             };
-            out.credits.push(ReceivedCredit { nf, w });
+            out.credits.push(ReceivedCredit {
+                nf,
+                w,
+                second: SecondAuditorOf::of(p)?,
+            });
         }
         // a taxed payment's leg by the Zether key alone: the spend's `w` is the sum of the legs, never one of them
         for p in &taxed {
@@ -1244,6 +1297,7 @@ pub(super) trait Recover: Reader {
                         line.v
                     },
                     fee,
+                    second: None,
                 });
                 line.end = LineEnd::Ragequit;
                 return Ok(());
@@ -1252,7 +1306,7 @@ pub(super) trait Recover: Reader {
             // at or below the spent index is a node's lie, and on a line followed by its nullifiers alone it would loop.
             // From here a refusal is the line's own state, never the run's: a caller that kept nothing would ask again, and
             // the node would see that the spend is this wallet's (ZAP-0078's Change of 2026-12-27)
-            if !matches!(kind, 1 | 3 | 4) || ci <= n.at {
+            if !matches!(kind, 1 | 3..=6) || ci <= n.at {
                 line.end = LineEnd::Waiting(ci);
                 return self.stop(line, out, rest, &n, input);
             }
@@ -1278,6 +1332,7 @@ pub(super) trait Recover: Reader {
                     (None, _) => PoolAmount::Unknown,
                 },
                 fee,
+                second: s.auditor()?,
             };
             let v2 = match (n.known, v2) {
                 (true, Some(v2)) => v2,
@@ -1289,7 +1344,7 @@ pub(super) trait Recover: Reader {
                 (false, _) => 0,
             };
             let paid = match kind {
-                4 => self.paid(cx, s, ci, cl, &nsec)?,
+                4 | 6 => self.paid(cx, s, ci, cl, &nsec)?,
                 _ => None,
             };
             match self.change(input, cx.fvk, &n, &nf, ci, cl, v2)? {
@@ -1405,6 +1460,7 @@ pub(super) trait Recover: Reader {
             pay_id: t.pay_id,
             split: split.unwrap_or([PoolAmount::Unknown; 3]),
             references: [reference(Role::Payee), reference(Role::TaxAccount)],
+            second: SecondAuditorOf::of(p)?,
         }))
     }
 

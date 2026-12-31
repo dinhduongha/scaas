@@ -170,3 +170,22 @@ pub(super) const ROWS: &[Def] = &[
         "",
     ),
 ];
+
+/// SAU-0030, SAU-0031: the two signed payments with a second auditor C, apart from [`ROWS`] until the node has their rows (SAU-0072).
+/// C's copies are not in the signed struct: the proof's statement binds them, and they travel as the extra `cAud2`.
+pub(super) const SECOND_AUDITOR: &[Def] = &[
+    (
+        "UAZetherTransferSecondAuditor",
+        "mtxConfidentialTransferSecondAuditor",
+        Z,
+        "bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA,bytes32 payId,uint8 recordMode,bytes proof,E",
+        "E args (cAud2:G1[],auditorUA,auditorCheck,secondAuditorUA,payId,recordMode) proof @",
+    ),
+    (
+        "UAZetherPayWithTaxSecondAuditor",
+        "mtxConfidentialPayWithTaxSecondAuditor",
+        Z,
+        "bytes32 from,ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA,bytes proof,E",
+        "E args (cAud2:G1,auditorUA,auditorCheck,secondAuditorUA) proof @",
+    ),
+];

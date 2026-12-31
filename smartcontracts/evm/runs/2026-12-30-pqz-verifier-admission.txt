@@ -515,26 +515,26 @@ quorums accepted: 4,013 -> 3,567; turned away: 446
   17,322,754 | 2 fndsa512 + 2 mldsa44 + 3 mldsa87 + 1 secp256k1
   17,326,114 | 2 fndsa512 + 6 mldsa65
 
-CTR-UA-0016: the PQZ holders the debit bound turns away at n2304-kmax4096 when PQZ_DEBIT_RETENTION_GAS 935,000 enters its line 1
-(registrable -> UAPqzHolder): w + w/63 + 5,000 + 6,371,000 [+ 935,000] + 16 A <= cap, 6,371,000 + 64 A <= cap; the
+CTR-UA-0016: the PQZ holders the debit bound turns away at n2304-kmax4096 when PQZ_DEBIT_RETENTION_GAS 936,000 enters its line 1
+(registrable -> UAPqzHolder): w + w/63 + 5,000 + 6,371,000 [+ 936,000] + 16 A <= cap, 6,371,000 + 64 A <= cap; the
 single KEM-holder kinds and n-of-n quorums to 8 members with a PQ member, at the deployed caps.
 
 == ML-DSA checked in Solidity
 group classical: native, p256, webauthn-p256
 group secp256k1: bip340, frost-bn254, frost-secp256k1, musig2-bn254, musig2-secp256k1, schnorr-bn254, secp256k1
-single fndsa1024: line 1 headroom 4,109,331 after
-single fndsa512: line 1 headroom 6,912,710 after
-single mldsa44: line 1 headroom 5,106,772 after
-single mldsa65: line 1 headroom 3,365,452 after
-single mldsa87: line 1 headroom 398,428 after
-holder quorums registrable (a group as one kind): 40,016 -> 33,778; turned away: 6238
+single fndsa1024: line 1 headroom 4,108,331 after
+single fndsa512: line 1 headroom 6,911,710 after
+single mldsa44: line 1 headroom 5,105,772 after
+single mldsa65: line 1 headroom 3,364,452 after
+single mldsa87: line 1 headroom 397,428 after
+holder quorums registrable (a group as one kind): 40,016 -> 33,774; turned away: 6242
   by PQ members + m other members (A 1,216 each; the largest cap named where an other member's is above every PQ
   member's): turned away where the others' caps sum to the first figure or more and at most the second
   (registrable before); then how many such quorums, a group above counted as one kind
-  1 fndsa1024 + 1 fndsa512 + 3 other: 1,168,576 to 2,088,965, 1
-  1 fndsa1024 + 1 fndsa512 + 4 other: 1,104,424 to 2,024,813, 58
-  1 fndsa1024 + 1 fndsa512 + 5 other: 1,040,272 to 1,960,661, 281
-  1 fndsa1024 + 1 fndsa512 + 6 other: 976,120 to 1,896,509, 677
+  1 fndsa1024 + 1 fndsa512 + 3 other: 1,167,591 to 2,088,965, 1
+  1 fndsa1024 + 1 fndsa512 + 4 other: 1,103,439 to 2,024,813, 58
+  1 fndsa1024 + 1 fndsa512 + 5 other: 1,039,287 to 1,960,661, 284
+  1 fndsa1024 + 1 fndsa512 + 6 other: 975,135 to 1,896,509, 677
   1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 0 other: 0 to 709,413, 1
   1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 1 other: 0 to 645,261, 7
   1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 2 other: 0 to 581,109, 20
@@ -546,15 +546,15 @@ holder quorums registrable (a group as one kind): 40,016 -> 33,778; turned away:
   1 fndsa1024 + 1 mldsa44 + 2 other: 0 to 375,397, 7
   1 fndsa1024 + 1 mldsa44 + 3 other: 0 to 311,245, 6
   1 fndsa1024 + 1 mldsa44 + 4 other: 0 to 247,093, 3
-  1 fndsa1024 + 1 slhdsa128s + 6 other: 1,962,720 to 2,883,109, 62
-  1 fndsa1024 + 2 slhdsa128s + 2 other: 647,320 to 1,567,709, 6
-  1 fndsa1024 + 2 slhdsa128s + 3 other: 583,168 to 1,503,557, 58
-  1 fndsa1024 + 2 slhdsa128s + 4 other: 519,016 to 1,439,405, 185
-  1 fndsa1024 + 2 slhdsa128s + 5 other: 454,864 to 1,375,253, 324
+  1 fndsa1024 + 1 slhdsa128s + 6 other: 1,961,735 to 2,883,109, 62
+  1 fndsa1024 + 2 slhdsa128s + 2 other: 646,335 to 1,567,709, 6
+  1 fndsa1024 + 2 slhdsa128s + 3 other: 582,183 to 1,503,557, 58
+  1 fndsa1024 + 2 slhdsa128s + 4 other: 518,031 to 1,439,405, 185
+  1 fndsa1024 + 2 slhdsa128s + 5 other: 453,879 to 1,375,253, 324
   1 fndsa1024 + 3 slhdsa128s + 0 other: 0 to 124,005, 1
   1 fndsa1024 + 3 slhdsa128s + 1 other: 0 to 59,853, 1
-  3 fndsa512 + 4 other: 1,349,043 to 2,269,432, 16
-  3 fndsa512 + 5 other: 1,284,891 to 2,205,280, 167
+  3 fndsa512 + 4 other: 1,348,058 to 2,269,432, 16
+  3 fndsa512 + 5 other: 1,283,906 to 2,205,280, 167
   3 fndsa512 + 1 slhdsa128s + 1 other: 0 to 889,880, 7
   3 fndsa512 + 1 slhdsa128s + 2 other: 0 to 825,728, 28
   3 fndsa512 + 1 slhdsa128s + 3 other: 0 to 761,576, 52
@@ -565,50 +565,50 @@ holder quorums registrable (a group as one kind): 40,016 -> 33,778; turned away:
   2 fndsa512 + 1 mldsa44 + 3 other: 0 to 528,086, 24
   2 fndsa512 + 1 mldsa44 + 4 other: 0 to 463,934, 13
   2 fndsa512 + 1 mldsa44 + 5 other: 0 to 399,782, 6
-  2 fndsa512 + 2 slhdsa128s + 3 other: 827,787 to 1,748,176, 24
-  2 fndsa512 + 2 slhdsa128s + 4 other: 763,635 to 1,684,024, 149
+  2 fndsa512 + 2 slhdsa128s + 3 other: 826,802 to 1,748,176, 24
+  2 fndsa512 + 2 slhdsa128s + 4 other: 762,650 to 1,684,024, 149
   2 fndsa512 + 3 slhdsa128s + 0 other: 0 to 368,624, 1
   2 fndsa512 + 3 slhdsa128s + 1 other: 0 to 304,472, 4
   2 fndsa512 + 3 slhdsa128s + 2 other: 0 to 240,320, 3
   2 fndsa512 + 3 slhdsa128s + 3 other: 0 to 176,168, 2
-  1 fndsa512 + 1 mldsa44 + 6 other: 1,973,849 to 2,894,238, 60
-  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 2 other: 658,449 to 1,578,838, 6
-  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 3 other: 594,297 to 1,514,686, 57
-  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 4 other: 530,145 to 1,450,534, 181
-  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 5 other: 465,993 to 1,386,382, 325
+  1 fndsa512 + 1 mldsa44 + 6 other: 1,972,864 to 2,894,238, 60
+  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 2 other: 657,464 to 1,578,838, 6
+  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 3 other: 593,312 to 1,514,686, 57
+  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 4 other: 529,160 to 1,450,534, 182
+  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 5 other: 465,008 to 1,386,382, 325
   1 fndsa512 + 1 mldsa44 + 2 slhdsa128s + 0 other: 0 to 135,134, 1
   1 fndsa512 + 1 mldsa44 + 2 slhdsa128s + 1 other: 0 to 70,982, 2
-  1 fndsa512 + 1 mldsa65 + 2 other: 489,361 to 1,409,750, 12
-  1 fndsa512 + 1 mldsa65 + 3 other: 425,209 to 1,345,598, 74
-  1 fndsa512 + 1 mldsa65 + 4 other: 361,057 to 1,281,446, 179
-  1 fndsa512 + 1 mldsa65 + 5 other: 296,905 to 1,217,294, 262
-  1 fndsa512 + 1 mldsa65 + 6 other: 232,753 to 1,153,142, 265
-  1 fndsa512 + 4 slhdsa128s + 1 other: 370,683 to 1,291,072, 1
-  1 fndsa512 + 4 slhdsa128s + 2 other: 306,531 to 1,226,920, 21
-  1 fndsa512 + 4 slhdsa128s + 3 other: 242,379 to 1,162,768, 79
-  2 mldsa44 + 2 other: 452,737 to 1,373,126, 13
-  2 mldsa44 + 3 other: 388,585 to 1,308,974, 74
-  2 mldsa44 + 4 other: 324,433 to 1,244,822, 175
-  2 mldsa44 + 5 other: 260,281 to 1,180,670, 248
-  2 mldsa44 + 6 other: 196,129 to 1,116,518, 247
-  1 mldsa44 + 2 slhdsa128s + 4 other: 1,516,745 to 2,437,134, 3
-  1 mldsa44 + 2 slhdsa128s + 5 other: 1,452,593 to 2,372,982, 92
-  1 mldsa44 + 3 slhdsa128s + 1 other: 137,193 to 1,057,582, 5
-  1 mldsa44 + 3 slhdsa128s + 2 other: 73,041 to 993,430, 28
-  1 mldsa44 + 3 slhdsa128s + 3 other: 8,889 to 929,278, 68
+  1 fndsa512 + 1 mldsa65 + 2 other: 488,376 to 1,409,750, 12
+  1 fndsa512 + 1 mldsa65 + 3 other: 424,224 to 1,345,598, 74
+  1 fndsa512 + 1 mldsa65 + 4 other: 360,072 to 1,281,446, 179
+  1 fndsa512 + 1 mldsa65 + 5 other: 295,920 to 1,217,294, 262
+  1 fndsa512 + 1 mldsa65 + 6 other: 231,768 to 1,153,142, 265
+  1 fndsa512 + 4 slhdsa128s + 1 other: 369,698 to 1,291,072, 1
+  1 fndsa512 + 4 slhdsa128s + 2 other: 305,546 to 1,226,920, 21
+  1 fndsa512 + 4 slhdsa128s + 3 other: 241,394 to 1,162,768, 79
+  2 mldsa44 + 2 other: 451,752 to 1,373,126, 13
+  2 mldsa44 + 3 other: 387,600 to 1,308,974, 74
+  2 mldsa44 + 4 other: 323,448 to 1,244,822, 175
+  2 mldsa44 + 5 other: 259,296 to 1,180,670, 248
+  2 mldsa44 + 6 other: 195,144 to 1,116,518, 247
+  1 mldsa44 + 2 slhdsa128s + 4 other: 1,515,760 to 2,437,134, 3
+  1 mldsa44 + 2 slhdsa128s + 5 other: 1,451,608 to 2,372,982, 92
+  1 mldsa44 + 3 slhdsa128s + 1 other: 136,208 to 1,057,582, 5
+  1 mldsa44 + 3 slhdsa128s + 2 other: 72,056 to 993,430, 28
+  1 mldsa44 + 3 slhdsa128s + 3 other: 7,904 to 929,278, 68
   1 mldsa44 + 3 slhdsa128s + 4 other: 0 to 865,126, 92
-  1 mldsa65 + 7 other: 2,727,209 to 3,647,598, 3
-  1 mldsa65 + 1 slhdsa128s + 4 other: 1,347,657 to 2,268,046, 16
-  1 mldsa65 + 1 slhdsa128s + 5 other: 1,283,505 to 2,203,894, 167
-  1 mldsa65 + 1 slhdsa128s + 6 other: 1,219,353 to 2,139,742, 587
+  1 mldsa65 + 7 other: 2,726,224 to 3,647,598, 3
+  1 mldsa65 + 1 slhdsa128s + 4 other: 1,346,672 to 2,268,046, 16
+  1 mldsa65 + 1 slhdsa128s + 5 other: 1,282,520 to 2,203,894, 167
+  1 mldsa65 + 1 slhdsa128s + 6 other: 1,218,368 to 2,139,742, 587
   1 mldsa65 + 2 slhdsa128s + 1 other: 0 to 888,494, 7
   1 mldsa65 + 2 slhdsa128s + 2 other: 0 to 824,342, 28
   1 mldsa65 + 2 slhdsa128s + 3 other: 0 to 760,190, 52
   1 mldsa65 + 2 slhdsa128s + 4 other: 0 to 696,038, 53
   1 mldsa65 + 2 slhdsa128s + 5 other: 0 to 631,886, 40
-  1 mldsa87 + 1 other: 145,426 to 1,065,815, 5
-  1 mldsa87 + 2 other: 81,274 to 1,001,663, 28
-  1 mldsa87 + 3 other: 17,122 to 937,511, 69
+  1 mldsa87 + 1 other: 144,441 to 1,065,815, 5
+  1 mldsa87 + 2 other: 80,289 to 1,001,663, 28
+  1 mldsa87 + 3 other: 16,137 to 937,511, 69
   1 mldsa87 + 4 other: 0 to 873,359, 95
   1 mldsa87 + 5 other: 0 to 809,207, 77
   1 mldsa87 + 6 other: 0 to 745,055, 54
@@ -620,29 +620,29 @@ holder quorums registrable (a group as one kind): 40,016 -> 33,778; turned away:
 == ML-DSA on its precompile
 group classical: native, p256, webauthn-p256
 group secp256k1: bip340, frost-bn254, frost-secp256k1, musig2-bn254, musig2-secp256k1, schnorr-bn254, secp256k1
-single fndsa1024: line 1 headroom 4,109,331 after
-single fndsa512: line 1 headroom 6,912,710 after
-single mldsa44: line 1 headroom 9,221,058 after
-single mldsa65: line 1 headroom 9,206,722 after
-single mldsa87: line 1 headroom 9,134,936 after
-holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned away: 10526
+single fndsa1024: line 1 headroom 4,108,331 after
+single fndsa512: line 1 headroom 6,911,710 after
+single mldsa44: line 1 headroom 9,220,058 after
+single mldsa65: line 1 headroom 9,205,722 after
+single mldsa87: line 1 headroom 9,133,936 after
+holder quorums registrable (a group as one kind): 153,956 -> 143,419; turned away: 10537
   by PQ members + m other members (A 1,216 each; the largest cap named where an other member's is above every PQ
   member's): turned away where the others' caps sum to the first figure or more and at most the second
   (registrable before); then how many such quorums, a group above counted as one kind
-  1 fndsa1024 + 1 fndsa512 + 3 other: 1,168,576 to 2,088,965, 1
-  1 fndsa1024 + 1 fndsa512 + 4 other: 1,104,424 to 2,024,813, 58
-  1 fndsa1024 + 1 fndsa512 + 5 other: 1,040,272 to 1,960,661, 281
-  1 fndsa1024 + 1 fndsa512 + 6 other: 976,120 to 1,896,509, 677
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 other: 882,248 to 1,802,637, 19
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 other: 818,096 to 1,738,485, 131
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 5 other: 753,944 to 1,674,333, 365
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 other: 660,072 to 1,580,461, 5
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 other: 595,920 to 1,516,309, 56
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 4 other: 531,768 to 1,452,157, 181
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 other: 373,744 to 1,294,133, 21
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 3 other: 309,592 to 1,229,981, 79
-  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 other: 151,568 to 1,071,957, 5
-  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 2 other: 87,416 to 1,007,805, 28
+  1 fndsa1024 + 1 fndsa512 + 3 other: 1,167,591 to 2,088,965, 1
+  1 fndsa1024 + 1 fndsa512 + 4 other: 1,103,439 to 2,024,813, 58
+  1 fndsa1024 + 1 fndsa512 + 5 other: 1,039,287 to 1,960,661, 284
+  1 fndsa1024 + 1 fndsa512 + 6 other: 975,135 to 1,896,509, 677
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 other: 881,263 to 1,802,637, 19
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 other: 817,111 to 1,738,485, 131
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 5 other: 752,959 to 1,674,333, 365
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 other: 659,087 to 1,580,461, 6
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 other: 594,935 to 1,516,309, 57
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 4 other: 530,783 to 1,452,157, 181
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 other: 372,759 to 1,294,133, 21
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 3 other: 308,607 to 1,229,981, 79
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 other: 150,583 to 1,071,957, 5
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 2 other: 86,431 to 1,007,805, 28
   1 fndsa1024 + 1 fndsa512 + 5 mldsa44 + 0 other: 0 to 849,781, 1
   1 fndsa1024 + 1 fndsa512 + 5 mldsa44 + 1 other: 0 to 785,629, 7
   1 fndsa1024 + 1 fndsa512 + 6 mldsa44 + 0 other: 0 to 563,453, 1
@@ -655,8 +655,8 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa87 + 0 other: 0 to 765,005, 1
   1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa87 + 1 other: 0 to 700,853, 7
   1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 2 mldsa87 + 0 other: 0 to 393,901, 1
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 other: 137,456 to 1,057,845, 5
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 other: 73,304 to 993,693, 28
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 other: 136,471 to 1,057,845, 5
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 other: 72,319 to 993,693, 28
   1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa65 + 0 other: 0 to 821,557, 1
   1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa65 + 1 other: 0 to 757,405, 7
   1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 3 mldsa65 + 0 other: 0 to 521,117, 1
@@ -664,15 +664,15 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87 + 0 other: 0 to 750,893, 1
   1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 0 to 686,741, 7
   1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 mldsa87 + 0 other: 0 to 379,789, 1
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 other: 66,792 to 987,181, 6
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 2 other: 2,640 to 923,029, 28
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 other: 65,807 to 987,181, 6
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 2 other: 1,655 to 923,029, 28
   1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa87 + 0 other: 0 to 680,229, 1
   1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa87 + 1 other: 0 to 616,077, 7
   1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 3 mldsa87 + 0 other: 0 to 309,125, 1
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 other: 359,632 to 1,280,021, 21
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 3 other: 295,480 to 1,215,869, 80
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 other: 123,344 to 1,043,733, 5
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 other: 59,192 to 979,581, 28
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 other: 358,647 to 1,280,021, 21
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 3 other: 294,495 to 1,215,869, 80
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 other: 122,359 to 1,043,733, 5
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 other: 58,207 to 979,581, 28
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa65 + 0 other: 0 to 807,445, 1
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa65 + 1 other: 0 to 743,293, 7
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 4 mldsa65 + 0 other: 0 to 507,005, 1
@@ -680,14 +680,14 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87 + 0 other: 0 to 736,781, 1
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 other: 0 to 672,629, 7
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 mldsa87 + 0 other: 0 to 365,677, 1
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 52,680 to 973,069, 6
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 51,695 to 973,069, 6
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 other: 0 to 908,917, 28
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87 + 0 other: 0 to 666,117, 1
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 other: 0 to 601,965, 7
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 3 mldsa87 + 0 other: 0 to 295,013, 1
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 other: 353,120 to 1,273,509, 1
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 other: 288,968 to 1,209,357, 21
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 3 other: 224,816 to 1,145,205, 79
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 other: 352,135 to 1,273,509, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 other: 287,983 to 1,209,357, 21
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 3 other: 223,831 to 1,145,205, 79
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 other: 0 to 902,405, 7
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87 + 2 other: 0 to 838,253, 28
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa87 + 0 other: 0 to 595,453, 1
@@ -695,13 +695,13 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 4 mldsa87 + 0 other: 0 to 224,349, 1
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 slhdsa128s + 0 other: 0 to 136,757, 1
   1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 slhdsa128s + 1 other: 0 to 72,605, 2
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 other: 645,960 to 1,566,349, 6
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 other: 581,808 to 1,502,197, 58
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 4 other: 517,656 to 1,438,045, 185
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 other: 345,520 to 1,265,909, 21
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 3 other: 281,368 to 1,201,757, 80
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 other: 109,232 to 1,029,621, 5
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 other: 45,080 to 965,469, 28
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 other: 644,975 to 1,566,349, 6
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 other: 580,823 to 1,502,197, 58
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 4 other: 516,671 to 1,438,045, 185
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 other: 344,535 to 1,265,909, 21
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 3 other: 280,383 to 1,201,757, 80
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 other: 108,247 to 1,029,621, 5
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 other: 44,095 to 965,469, 28
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa65 + 0 other: 0 to 793,333, 1
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa65 + 1 other: 0 to 729,181, 7
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 5 mldsa65 + 0 other: 0 to 492,893, 1
@@ -709,14 +709,14 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87 + 0 other: 0 to 722,669, 1
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87 + 1 other: 0 to 658,517, 7
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 mldsa87 + 0 other: 0 to 351,565, 1
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 other: 38,568 to 958,957, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 other: 37,583 to 958,957, 7
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 other: 0 to 894,805, 28
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 0 other: 0 to 652,005, 1
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 1 other: 0 to 587,853, 7
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 3 mldsa87 + 0 other: 0 to 280,901, 1
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 339,008 to 1,259,397, 2
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 other: 274,856 to 1,195,245, 22
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 3 other: 210,704 to 1,131,093, 78
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 338,023 to 1,259,397, 2
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 other: 273,871 to 1,195,245, 22
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 3 other: 209,719 to 1,131,093, 79
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 other: 0 to 888,293, 7
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 other: 0 to 824,141, 28
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87 + 0 other: 0 to 581,341, 1
@@ -724,12 +724,12 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 4 mldsa87 + 0 other: 0 to 210,237, 1
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 0 other: 0 to 122,645, 1
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 1 other: 0 to 58,493, 1
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 other: 575,296 to 1,495,685, 8
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 other: 511,144 to 1,431,533, 61
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 4 other: 446,992 to 1,367,381, 184
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 other: 268,344 to 1,188,733, 3
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 other: 204,192 to 1,124,581, 25
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 3 other: 140,040 to 1,060,429, 79
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 other: 574,311 to 1,495,685, 8
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 other: 510,159 to 1,431,533, 61
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 4 other: 446,007 to 1,367,381, 184
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 other: 267,359 to 1,188,733, 3
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 other: 203,207 to 1,124,581, 25
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 3 other: 139,055 to 1,060,429, 79
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 0 other: 0 to 881,781, 1
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 other: 0 to 817,629, 7
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 2 other: 0 to 753,477, 27
@@ -741,17 +741,17 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 1 other: 0 to 358,933, 6
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 2 other: 0 to 294,781, 7
   1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 3 other: 0 to 230,629, 4
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 other: 868,136 to 1,788,525, 22
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 4 other: 803,984 to 1,724,373, 138
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 5 other: 739,832 to 1,660,221, 370
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 other: 631,848 to 1,552,237, 6
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 other: 567,696 to 1,488,085, 59
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 4 other: 503,544 to 1,423,933, 186
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 other: 395,560 to 1,315,949, 1
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 other: 331,408 to 1,251,797, 21
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 3 other: 267,256 to 1,187,645, 79
-  1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 other: 95,120 to 1,015,509, 5
-  1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 2 other: 30,968 to 951,357, 28
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 other: 867,151 to 1,788,525, 22
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 4 other: 802,999 to 1,724,373, 138
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 5 other: 738,847 to 1,660,221, 370
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 other: 630,863 to 1,552,237, 6
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 other: 566,711 to 1,488,085, 59
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 4 other: 502,559 to 1,423,933, 186
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 other: 394,575 to 1,315,949, 1
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 other: 330,423 to 1,251,797, 21
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 3 other: 266,271 to 1,187,645, 79
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 other: 94,135 to 1,015,509, 5
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 2 other: 29,983 to 951,357, 28
   1 fndsa1024 + 1 fndsa512 + 5 mldsa65 + 0 other: 0 to 779,221, 1
   1 fndsa1024 + 1 fndsa512 + 5 mldsa65 + 1 other: 0 to 715,069, 7
   1 fndsa1024 + 1 fndsa512 + 6 mldsa65 + 0 other: 0 to 478,781, 1
@@ -759,26 +759,26 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 mldsa87 + 0 other: 0 to 708,557, 1
   1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 mldsa87 + 1 other: 0 to 644,405, 7
   1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 2 mldsa87 + 0 other: 0 to 337,453, 1
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 other: 24,456 to 944,845, 7
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 other: 23,471 to 944,845, 7
   1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 2 other: 0 to 880,693, 28
   1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 mldsa87 + 0 other: 0 to 637,893, 1
   1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 mldsa87 + 1 other: 0 to 573,741, 7
   1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 3 mldsa87 + 0 other: 0 to 266,789, 1
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 other: 324,896 to 1,245,285, 3
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 other: 260,744 to 1,181,133, 23
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 3 other: 196,592 to 1,116,981, 78
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 other: 323,911 to 1,245,285, 3
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 other: 259,759 to 1,181,133, 24
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 3 other: 195,607 to 1,116,981, 78
   1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 other: 0 to 874,181, 7
   1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 2 other: 0 to 810,029, 28
   1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 mldsa87 + 0 other: 0 to 567,229, 1
   1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 mldsa87 + 1 other: 0 to 503,077, 7
   1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 4 mldsa87 + 0 other: 0 to 196,125, 1
   1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 slhdsa128s + 0 other: 0 to 108,533, 1
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 other: 561,184 to 1,481,573, 8
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 other: 497,032 to 1,417,421, 62
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 4 other: 432,880 to 1,353,269, 182
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 other: 254,232 to 1,174,621, 3
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 other: 190,080 to 1,110,469, 25
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 3 other: 125,928 to 1,046,317, 78
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 other: 560,199 to 1,481,573, 8
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 other: 496,047 to 1,417,421, 62
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 4 other: 431,895 to 1,353,269, 182
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 other: 253,247 to 1,174,621, 3
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 other: 189,095 to 1,110,469, 25
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 3 other: 124,943 to 1,046,317, 78
   1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 0 other: 0 to 867,669, 1
   1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 other: 0 to 803,517, 7
   1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 2 other: 0 to 739,365, 26
@@ -790,15 +790,15 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 1 other: 0 to 344,821, 5
   1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 2 other: 0 to 280,669, 7
   1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 3 other: 0 to 216,517, 4
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 3 other: 797,472 to 1,717,861, 29
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 4 other: 733,320 to 1,653,709, 152
-  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 5 other: 669,168 to 1,589,557, 370
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 2 other: 490,520 to 1,410,909, 12
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 3 other: 426,368 to 1,346,757, 74
-  1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 4 other: 362,216 to 1,282,605, 179
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 1 other: 183,568 to 1,103,957, 5
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 2 other: 119,416 to 1,039,805, 27
-  1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 3 other: 55,264 to 975,653, 72
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 3 other: 796,487 to 1,717,861, 29
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 4 other: 732,335 to 1,653,709, 152
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 5 other: 668,183 to 1,589,557, 370
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 2 other: 489,535 to 1,410,909, 12
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 3 other: 425,383 to 1,346,757, 74
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 4 other: 361,231 to 1,282,605, 179
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 1 other: 182,583 to 1,103,957, 5
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 2 other: 118,431 to 1,039,805, 27
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 3 other: 54,279 to 975,653, 72
   1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 0 other: 0 to 797,005, 1
   1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 1 other: 0 to 732,853, 7
   1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 2 other: 0 to 668,701, 23
@@ -845,10 +845,10 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 752,253, 1
   1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 688,101, 7
   1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 2 other: 0 to 623,949, 22
-  1 fndsa1024 + 2 mldsa44 + 1 slhdsa128s + 4 other: 1,518,368 to 2,438,757, 3
-  1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s + 1 other: 138,816 to 1,059,205, 5
-  1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s + 2 other: 74,664 to 995,053, 28
-  1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s + 3 other: 10,512 to 930,901, 69
+  1 fndsa1024 + 2 mldsa44 + 1 slhdsa128s + 4 other: 1,517,383 to 2,438,757, 3
+  1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s + 1 other: 137,831 to 1,059,205, 5
+  1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s + 2 other: 73,679 to 995,053, 28
+  1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s + 3 other: 9,527 to 930,901, 69
   1 fndsa1024 + 1 mldsa44 + 4 mldsa65 + 2 slhdsa128s + 0 other: 0 to 207,925, 1
   1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 137,261, 1
   1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 2 slhdsa128s + 0 other: 0 to 508,365, 1
@@ -861,28 +861,28 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 2 other: 0 to 680,501, 24
   1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 367,037, 1
   1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 302,885, 4
-  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 3 other: 1,197,304 to 2,117,693, 1
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 3 other: 1,196,319 to 2,117,693, 1
   1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 738,141, 1
   1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 673,989, 7
   1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 2 other: 0 to 609,837, 21
-  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 4 other: 1,504,256 to 2,424,645, 3
-  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 124,704 to 1,045,093, 5
-  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 2 other: 60,552 to 980,941, 28
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 4 other: 1,503,271 to 2,424,645, 3
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 123,719 to 1,045,093, 5
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 2 other: 59,567 to 980,941, 28
   1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 3 other: 0 to 916,789, 68
   1 fndsa1024 + 1 mldsa44 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 296,373, 1
   1 fndsa1024 + 1 mldsa44 + 3 mldsa87 + 2 slhdsa128s + 1 other: 0 to 232,221, 4
-  1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 1 slhdsa128s + 3 other: 1,126,640 to 2,047,029, 3
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 1 slhdsa128s + 3 other: 1,125,655 to 2,047,029, 3
   1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 667,477, 1
   1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 603,325, 7
   1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 2 other: 0 to 539,173, 17
-  1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 4 other: 1,433,592 to 2,353,981, 7
-  1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 54,040 to 974,429, 6
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 4 other: 1,432,607 to 2,353,981, 7
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 53,055 to 974,429, 6
   1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 2 other: 0 to 910,277, 28
   1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 3 other: 0 to 846,125, 60
-  1 fndsa1024 + 1 mldsa44 + 1 slhdsa128s + 5 other: 1,740,544 to 2,660,933, 17
-  1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s + 2 other: 360,992 to 1,281,381, 21
-  1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s + 3 other: 296,840 to 1,217,229, 80
-  1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s + 4 other: 232,688 to 1,153,077, 161
+  1 fndsa1024 + 1 mldsa44 + 1 slhdsa128s + 5 other: 1,739,559 to 2,660,933, 18
+  1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s + 2 other: 360,007 to 1,281,381, 21
+  1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s + 3 other: 295,855 to 1,217,229, 80
+  1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s + 4 other: 231,703 to 1,153,077, 161
   1 fndsa1024 + 5 mldsa65 + 2 slhdsa128s + 0 other: 0 to 193,813, 1
   1 fndsa1024 + 4 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 123,149, 1
   1 fndsa1024 + 4 mldsa65 + 2 slhdsa128s + 0 other: 0 to 494,253, 1
@@ -895,88 +895,88 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa1024 + 3 mldsa65 + 2 slhdsa128s + 2 other: 0 to 666,389, 23
   1 fndsa1024 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 352,925, 1
   1 fndsa1024 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 288,773, 4
-  1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 3 other: 1,183,192 to 2,103,581, 1
+  1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 3 other: 1,182,207 to 2,103,581, 1
   1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 724,029, 1
   1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 659,877, 7
   1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 2 other: 0 to 595,725, 20
-  1 fndsa1024 + 2 mldsa65 + 1 slhdsa128s + 4 other: 1,490,144 to 2,410,533, 3
-  1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s + 1 other: 110,592 to 1,030,981, 5
-  1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s + 2 other: 46,440 to 966,829, 28
+  1 fndsa1024 + 2 mldsa65 + 1 slhdsa128s + 4 other: 1,489,159 to 2,410,533, 4
+  1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s + 1 other: 109,607 to 1,030,981, 5
+  1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s + 2 other: 45,455 to 966,829, 28
   1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s + 3 other: 0 to 902,677, 68
   1 fndsa1024 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 282,261, 1
   1 fndsa1024 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s + 1 other: 0 to 218,109, 4
-  1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s + 3 other: 1,112,528 to 2,032,917, 3
+  1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s + 3 other: 1,111,543 to 2,032,917, 3
   1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 653,365, 1
   1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 589,213, 7
   1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 2 other: 0 to 525,061, 16
-  1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 4 other: 1,419,480 to 2,339,869, 8
-  1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 39,928 to 960,317, 7
+  1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 4 other: 1,418,495 to 2,339,869, 8
+  1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 38,943 to 960,317, 7
   1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 2 other: 0 to 896,165, 28
   1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 3 other: 0 to 832,013, 60
-  1 fndsa1024 + 1 mldsa65 + 1 slhdsa128s + 5 other: 1,726,432 to 2,646,821, 20
-  1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s + 2 other: 346,880 to 1,267,269, 21
-  1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s + 3 other: 282,728 to 1,203,117, 80
-  1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s + 4 other: 218,576 to 1,138,965, 157
-  1 fndsa1024 + 4 mldsa87 + 1 slhdsa128s + 2 other: 734,912 to 1,655,301, 2
+  1 fndsa1024 + 1 mldsa65 + 1 slhdsa128s + 5 other: 1,725,447 to 2,646,821, 20
+  1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s + 2 other: 345,895 to 1,267,269, 21
+  1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s + 3 other: 281,743 to 1,203,117, 80
+  1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s + 4 other: 217,591 to 1,138,965, 157
+  1 fndsa1024 + 4 mldsa87 + 1 slhdsa128s + 2 other: 733,927 to 1,655,301, 2
   1 fndsa1024 + 4 mldsa87 + 2 slhdsa128s + 0 other: 0 to 211,597, 1
   1 fndsa1024 + 4 mldsa87 + 2 slhdsa128s + 1 other: 0 to 147,445, 2
-  1 fndsa1024 + 3 mldsa87 + 1 slhdsa128s + 3 other: 1,041,864 to 1,962,253, 6
+  1 fndsa1024 + 3 mldsa87 + 1 slhdsa128s + 3 other: 1,040,879 to 1,962,253, 6
   1 fndsa1024 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 582,701, 1
   1 fndsa1024 + 3 mldsa87 + 2 slhdsa128s + 1 other: 0 to 518,549, 7
   1 fndsa1024 + 3 mldsa87 + 2 slhdsa128s + 2 other: 0 to 454,397, 15
-  1 fndsa1024 + 2 mldsa87 + 1 slhdsa128s + 4 other: 1,348,816 to 2,269,205, 16
+  1 fndsa1024 + 2 mldsa87 + 1 slhdsa128s + 4 other: 1,347,831 to 2,269,205, 16
   1 fndsa1024 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 889,653, 7
   1 fndsa1024 + 2 mldsa87 + 2 slhdsa128s + 2 other: 0 to 825,501, 28
   1 fndsa1024 + 2 mldsa87 + 2 slhdsa128s + 3 other: 0 to 761,349, 52
-  1 fndsa1024 + 1 mldsa87 + 1 slhdsa128s + 5 other: 1,655,768 to 2,576,157, 33
-  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 1 other: 340,368 to 1,260,757, 2
-  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 2 other: 276,216 to 1,196,605, 22
-  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 3 other: 212,064 to 1,132,453, 78
-  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 4 other: 147,912 to 1,068,301, 139
-  1 fndsa1024 + 1 slhdsa128s + 6 other: 1,962,720 to 2,883,109, 62
-  1 fndsa1024 + 2 slhdsa128s + 2 other: 647,320 to 1,567,709, 6
-  1 fndsa1024 + 2 slhdsa128s + 3 other: 583,168 to 1,503,557, 58
-  1 fndsa1024 + 2 slhdsa128s + 4 other: 519,016 to 1,439,405, 185
-  1 fndsa1024 + 2 slhdsa128s + 5 other: 454,864 to 1,375,253, 324
+  1 fndsa1024 + 1 mldsa87 + 1 slhdsa128s + 5 other: 1,654,783 to 2,576,157, 33
+  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 1 other: 339,383 to 1,260,757, 2
+  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 2 other: 275,231 to 1,196,605, 22
+  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 3 other: 211,079 to 1,132,453, 78
+  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 4 other: 146,927 to 1,068,301, 139
+  1 fndsa1024 + 1 slhdsa128s + 6 other: 1,961,735 to 2,883,109, 62
+  1 fndsa1024 + 2 slhdsa128s + 2 other: 646,335 to 1,567,709, 6
+  1 fndsa1024 + 2 slhdsa128s + 3 other: 582,183 to 1,503,557, 58
+  1 fndsa1024 + 2 slhdsa128s + 4 other: 518,031 to 1,439,405, 185
+  1 fndsa1024 + 2 slhdsa128s + 5 other: 453,879 to 1,375,253, 324
   1 fndsa1024 + 3 slhdsa128s + 0 other: 0 to 124,005, 1
   1 fndsa1024 + 3 slhdsa128s + 1 other: 0 to 59,853, 1
-  3 fndsa512 + 4 other: 1,349,043 to 2,269,432, 16
-  3 fndsa512 + 5 other: 1,284,891 to 2,205,280, 167
-  3 fndsa512 + 1 mldsa44 + 3 other: 1,126,867 to 2,047,256, 3
-  3 fndsa512 + 1 mldsa44 + 4 other: 1,062,715 to 1,983,104, 71
-  3 fndsa512 + 2 mldsa44 + 3 other: 840,539 to 1,760,928, 24
-  3 fndsa512 + 3 mldsa44 + 2 other: 618,363 to 1,538,752, 6
-  3 fndsa512 + 4 mldsa44 + 1 other: 396,187 to 1,316,576, 1
-  3 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 other: 382,075 to 1,302,464, 1
-  3 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 other: 311,411 to 1,231,800, 3
+  3 fndsa512 + 4 other: 1,348,058 to 2,269,432, 16
+  3 fndsa512 + 5 other: 1,283,906 to 2,205,280, 167
+  3 fndsa512 + 1 mldsa44 + 3 other: 1,125,882 to 2,047,256, 3
+  3 fndsa512 + 1 mldsa44 + 4 other: 1,061,730 to 1,983,104, 71
+  3 fndsa512 + 2 mldsa44 + 3 other: 839,554 to 1,760,928, 24
+  3 fndsa512 + 3 mldsa44 + 2 other: 617,378 to 1,538,752, 6
+  3 fndsa512 + 4 mldsa44 + 1 other: 395,202 to 1,316,576, 1
+  3 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 other: 381,090 to 1,302,464, 1
+  3 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 other: 310,426 to 1,231,800, 3
   3 fndsa512 + 3 mldsa44 + 1 slhdsa128s + 0 other: 0 to 95,048, 1
-  3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 other: 604,251 to 1,524,640, 7
-  3 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 other: 367,963 to 1,288,352, 1
-  3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 297,299 to 1,217,688, 3
+  3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 other: 603,266 to 1,524,640, 7
+  3 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 other: 366,978 to 1,288,352, 1
+  3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 296,314 to 1,217,688, 3
   3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87 + 0 other: 0 to 910,736, 1
   3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 0 other: 0 to 80,936, 1
-  3 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 other: 533,587 to 1,453,976, 11
-  3 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 other: 226,635 to 1,147,024, 3
+  3 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 other: 532,602 to 1,453,976, 11
+  3 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 other: 225,650 to 1,147,024, 3
   3 fndsa512 + 2 mldsa44 + 3 mldsa87 + 0 other: 0 to 840,072, 1
   3 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 10,272, 1
   3 fndsa512 + 2 mldsa44 + 1 slhdsa128s + 0 other: 0 to 381,376, 1
   3 fndsa512 + 2 mldsa44 + 1 slhdsa128s + 1 other: 0 to 317,224, 4
   3 fndsa512 + 2 mldsa44 + 1 slhdsa128s + 2 other: 0 to 253,072, 4
-  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 other: 826,427 to 1,746,816, 24
-  3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 other: 590,139 to 1,510,528, 8
-  3 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 other: 353,851 to 1,274,240, 1
-  3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 other: 283,187 to 1,203,576, 3
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 other: 825,442 to 1,746,816, 24
+  3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 other: 589,154 to 1,510,528, 8
+  3 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 other: 352,866 to 1,274,240, 1
+  3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 other: 282,202 to 1,203,576, 3
   3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 0 other: 0 to 896,624, 1
   3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 slhdsa128s + 0 other: 0 to 66,824, 1
-  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 other: 519,475 to 1,439,864, 12
-  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 other: 212,523 to 1,132,912, 3
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 other: 518,490 to 1,439,864, 12
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 other: 211,538 to 1,132,912, 3
   3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87 + 0 other: 0 to 825,960, 1
   3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 0 other: 0 to 367,264, 1
   3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 1 other: 0 to 303,112, 4
   3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 2 other: 0 to 238,960, 3
-  3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 other: 755,763 to 1,676,152, 33
-  3 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 other: 448,811 to 1,369,200, 14
-  3 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 other: 141,859 to 1,062,248, 5
+  3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 other: 754,778 to 1,676,152, 34
+  3 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 other: 447,826 to 1,369,200, 14
+  3 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 other: 140,874 to 1,062,248, 5
   3 fndsa512 + 1 mldsa44 + 4 mldsa87 + 0 other: 0 to 755,296, 1
   3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 296,600, 1
   3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 1 other: 0 to 232,448, 4
@@ -985,23 +985,23 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   3 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 1 other: 0 to 603,552, 7
   3 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 2 other: 0 to 539,400, 17
   3 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 3 other: 0 to 475,248, 19
-  3 fndsa512 + 1 mldsa65 + 3 other: 1,112,755 to 2,033,144, 3
-  3 fndsa512 + 1 mldsa65 + 4 other: 1,048,603 to 1,968,992, 76
-  3 fndsa512 + 2 mldsa65 + 3 other: 812,315 to 1,732,704, 26
-  3 fndsa512 + 3 mldsa65 + 2 other: 576,027 to 1,496,416, 8
-  3 fndsa512 + 4 mldsa65 + 1 other: 339,739 to 1,260,128, 2
-  3 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 other: 269,075 to 1,189,464, 3
+  3 fndsa512 + 1 mldsa65 + 3 other: 1,111,770 to 2,033,144, 3
+  3 fndsa512 + 1 mldsa65 + 4 other: 1,047,618 to 1,968,992, 76
+  3 fndsa512 + 2 mldsa65 + 3 other: 811,330 to 1,732,704, 26
+  3 fndsa512 + 3 mldsa65 + 2 other: 575,042 to 1,496,416, 8
+  3 fndsa512 + 4 mldsa65 + 1 other: 338,754 to 1,260,128, 2
+  3 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 other: 268,090 to 1,189,464, 3
   3 fndsa512 + 3 mldsa65 + 2 mldsa87 + 0 other: 0 to 882,512, 1
   3 fndsa512 + 3 mldsa65 + 1 slhdsa128s + 0 other: 0 to 52,712, 1
-  3 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 other: 505,363 to 1,425,752, 12
-  3 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 other: 198,411 to 1,118,800, 5
+  3 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 other: 504,378 to 1,425,752, 12
+  3 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 other: 197,426 to 1,118,800, 5
   3 fndsa512 + 2 mldsa65 + 3 mldsa87 + 0 other: 0 to 811,848, 1
   3 fndsa512 + 2 mldsa65 + 1 slhdsa128s + 0 other: 0 to 353,152, 1
   3 fndsa512 + 2 mldsa65 + 1 slhdsa128s + 1 other: 0 to 289,000, 4
   3 fndsa512 + 2 mldsa65 + 1 slhdsa128s + 2 other: 0 to 224,848, 3
-  3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 other: 741,651 to 1,662,040, 37
-  3 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 other: 434,699 to 1,355,088, 14
-  3 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 other: 127,747 to 1,048,136, 5
+  3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 other: 740,666 to 1,662,040, 37
+  3 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 other: 433,714 to 1,355,088, 14
+  3 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 other: 126,762 to 1,048,136, 5
   3 fndsa512 + 1 mldsa65 + 4 mldsa87 + 0 other: 0 to 741,184, 1
   3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 282,488, 1
   3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 1 other: 0 to 218,336, 4
@@ -1010,12 +1010,12 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   3 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 1 other: 0 to 589,440, 7
   3 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 2 other: 0 to 525,288, 16
   3 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 3 other: 0 to 461,136, 15
-  3 fndsa512 + 1 mldsa87 + 3 other: 1,042,091 to 1,962,480, 6
-  3 fndsa512 + 1 mldsa87 + 4 other: 977,939 to 1,898,328, 89
-  3 fndsa512 + 2 mldsa87 + 2 other: 735,139 to 1,655,528, 2
-  3 fndsa512 + 2 mldsa87 + 3 other: 670,987 to 1,591,376, 44
-  3 fndsa512 + 3 mldsa87 + 2 other: 364,035 to 1,284,424, 21
-  3 fndsa512 + 4 mldsa87 + 1 other: 57,083 to 977,472, 6
+  3 fndsa512 + 1 mldsa87 + 3 other: 1,041,106 to 1,962,480, 6
+  3 fndsa512 + 1 mldsa87 + 4 other: 976,954 to 1,898,328, 89
+  3 fndsa512 + 2 mldsa87 + 2 other: 734,154 to 1,655,528, 2
+  3 fndsa512 + 2 mldsa87 + 3 other: 670,002 to 1,591,376, 44
+  3 fndsa512 + 3 mldsa87 + 2 other: 363,050 to 1,284,424, 21
+  3 fndsa512 + 4 mldsa87 + 1 other: 56,098 to 977,472, 6
   3 fndsa512 + 5 mldsa87 + 0 other: 0 to 670,520, 1
   3 fndsa512 + 2 mldsa87 + 1 slhdsa128s + 0 other: 0 to 211,824, 1
   3 fndsa512 + 2 mldsa87 + 1 slhdsa128s + 1 other: 0 to 147,672, 2
@@ -1030,53 +1030,53 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   2 fndsa512 + 4 mldsa44 + 2 slhdsa128s + 0 other: 0 to 795,320, 1
   2 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 0 other: 0 to 781,208, 1
   2 fndsa512 + 3 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 710,544, 1
-  2 fndsa512 + 3 mldsa44 + 2 slhdsa128s + 1 other: 97,107 to 1,017,496, 5
+  2 fndsa512 + 3 mldsa44 + 2 slhdsa128s + 1 other: 96,122 to 1,017,496, 5
   2 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 0 other: 0 to 767,096, 1
   2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 696,432, 1
-  2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 82,995 to 1,003,384, 5
+  2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 82,010 to 1,003,384, 5
   2 fndsa512 + 2 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 625,768, 1
-  2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 12,331 to 932,720, 7
-  2 fndsa512 + 2 mldsa44 + 2 slhdsa128s + 1 other: 383,435 to 1,303,824, 1
-  2 fndsa512 + 2 mldsa44 + 2 slhdsa128s + 2 other: 319,283 to 1,239,672, 21
+  2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 11,346 to 932,720, 7
+  2 fndsa512 + 2 mldsa44 + 2 slhdsa128s + 1 other: 382,450 to 1,303,824, 1
+  2 fndsa512 + 2 mldsa44 + 2 slhdsa128s + 2 other: 318,298 to 1,239,672, 21
   2 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 slhdsa128s + 0 other: 0 to 752,984, 1
   2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 682,320, 1
-  2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 1 other: 68,883 to 989,272, 6
+  2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 1 other: 67,898 to 989,272, 6
   2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 611,656, 1
   2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 918,608, 7
-  2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 369,323 to 1,289,712, 1
-  2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 2 other: 305,171 to 1,225,560, 21
+  2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 368,338 to 1,289,712, 1
+  2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 2 other: 304,186 to 1,225,560, 21
   2 fndsa512 + 1 mldsa44 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 540,992, 1
   2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 912,096, 1
   2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 847,944, 7
-  2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 298,659 to 1,219,048, 3
-  2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 2 other: 234,507 to 1,154,896, 25
-  2 fndsa512 + 1 mldsa44 + 2 slhdsa128s + 2 other: 605,611 to 1,526,000, 7
-  2 fndsa512 + 1 mldsa44 + 2 slhdsa128s + 3 other: 541,459 to 1,461,848, 59
+  2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 297,674 to 1,219,048, 3
+  2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 2 other: 233,522 to 1,154,896, 25
+  2 fndsa512 + 1 mldsa44 + 2 slhdsa128s + 2 other: 604,626 to 1,526,000, 7
+  2 fndsa512 + 1 mldsa44 + 2 slhdsa128s + 3 other: 540,474 to 1,461,848, 59
   2 fndsa512 + 1 mldsa44 + 3 slhdsa128s + 0 other: 0 to 82,296, 1
   2 fndsa512 + 4 mldsa65 + 2 slhdsa128s + 0 other: 0 to 738,872, 1
   2 fndsa512 + 3 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 668,208, 1
-  2 fndsa512 + 3 mldsa65 + 2 slhdsa128s + 1 other: 54,771 to 975,160, 6
+  2 fndsa512 + 3 mldsa65 + 2 slhdsa128s + 1 other: 53,786 to 975,160, 6
   2 fndsa512 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 597,544, 1
   2 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 904,496, 7
-  2 fndsa512 + 2 mldsa65 + 2 slhdsa128s + 1 other: 355,211 to 1,275,600, 1
-  2 fndsa512 + 2 mldsa65 + 2 slhdsa128s + 2 other: 291,059 to 1,211,448, 21
+  2 fndsa512 + 2 mldsa65 + 2 slhdsa128s + 1 other: 354,226 to 1,275,600, 1
+  2 fndsa512 + 2 mldsa65 + 2 slhdsa128s + 2 other: 290,074 to 1,211,448, 21
   2 fndsa512 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 526,880, 1
   2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 897,984, 1
   2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 833,832, 7
-  2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 284,547 to 1,204,936, 3
-  2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 2 other: 220,395 to 1,140,784, 25
-  2 fndsa512 + 1 mldsa65 + 2 slhdsa128s + 2 other: 591,499 to 1,511,888, 8
-  2 fndsa512 + 1 mldsa65 + 2 slhdsa128s + 3 other: 527,347 to 1,447,736, 60
+  2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 283,562 to 1,204,936, 3
+  2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 2 other: 219,410 to 1,140,784, 25
+  2 fndsa512 + 1 mldsa65 + 2 slhdsa128s + 2 other: 590,514 to 1,511,888, 8
+  2 fndsa512 + 1 mldsa65 + 2 slhdsa128s + 3 other: 526,362 to 1,447,736, 60
   2 fndsa512 + 1 mldsa65 + 3 slhdsa128s + 0 other: 0 to 68,184, 1
   2 fndsa512 + 4 mldsa87 + 2 slhdsa128s + 0 other: 0 to 456,216, 1
   2 fndsa512 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 827,320, 1
   2 fndsa512 + 3 mldsa87 + 2 slhdsa128s + 1 other: 0 to 763,168, 7
-  2 fndsa512 + 2 mldsa87 + 2 slhdsa128s + 1 other: 213,883 to 1,134,272, 3
-  2 fndsa512 + 2 mldsa87 + 2 slhdsa128s + 2 other: 149,731 to 1,070,120, 25
-  2 fndsa512 + 1 mldsa87 + 2 slhdsa128s + 2 other: 520,835 to 1,441,224, 12
-  2 fndsa512 + 1 mldsa87 + 2 slhdsa128s + 3 other: 456,683 to 1,377,072, 70
-  2 fndsa512 + 2 slhdsa128s + 3 other: 827,787 to 1,748,176, 24
-  2 fndsa512 + 2 slhdsa128s + 4 other: 763,635 to 1,684,024, 149
+  2 fndsa512 + 2 mldsa87 + 2 slhdsa128s + 1 other: 212,898 to 1,134,272, 3
+  2 fndsa512 + 2 mldsa87 + 2 slhdsa128s + 2 other: 148,746 to 1,070,120, 25
+  2 fndsa512 + 1 mldsa87 + 2 slhdsa128s + 2 other: 519,850 to 1,441,224, 12
+  2 fndsa512 + 1 mldsa87 + 2 slhdsa128s + 3 other: 455,698 to 1,377,072, 70
+  2 fndsa512 + 2 slhdsa128s + 3 other: 826,802 to 1,748,176, 24
+  2 fndsa512 + 2 slhdsa128s + 4 other: 762,650 to 1,684,024, 149
   2 fndsa512 + 3 slhdsa128s + 0 other: 0 to 368,624, 1
   2 fndsa512 + 3 slhdsa128s + 1 other: 0 to 304,472, 4
   2 fndsa512 + 3 slhdsa128s + 2 other: 0 to 240,320, 3
@@ -1093,8 +1093,8 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 4 slhdsa128s + 0 other: 0 to 326,688, 1
   1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 4 slhdsa128s + 0 other: 0 to 697,792, 1
   1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 4 slhdsa128s + 1 other: 0 to 633,640, 7
-  1 fndsa512 + 1 mldsa44 + 4 slhdsa128s + 1 other: 84,355 to 1,004,744, 5
-  1 fndsa512 + 1 mldsa44 + 4 slhdsa128s + 2 other: 20,203 to 940,592, 28
+  1 fndsa512 + 1 mldsa44 + 4 slhdsa128s + 1 other: 83,370 to 1,004,744, 5
+  1 fndsa512 + 1 mldsa44 + 4 slhdsa128s + 2 other: 19,218 to 940,592, 28
   1 fndsa512 + 3 mldsa65 + 4 slhdsa128s + 0 other: 0 to 453,904, 1
   1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 4 slhdsa128s + 0 other: 0 to 383,240, 1
   1 fndsa512 + 2 mldsa65 + 4 slhdsa128s + 0 other: 0 to 754,344, 1
@@ -1102,16 +1102,16 @@ holder quorums registrable (a group as one kind): 153,956 -> 143,430; turned awa
   1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 4 slhdsa128s + 0 other: 0 to 312,576, 1
   1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 4 slhdsa128s + 0 other: 0 to 683,680, 1
   1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 4 slhdsa128s + 1 other: 0 to 619,528, 7
-  1 fndsa512 + 1 mldsa65 + 4 slhdsa128s + 1 other: 70,243 to 990,632, 5
-  1 fndsa512 + 1 mldsa65 + 4 slhdsa128s + 2 other: 6,091 to 926,480, 28
+  1 fndsa512 + 1 mldsa65 + 4 slhdsa128s + 1 other: 69,258 to 990,632, 6
+  1 fndsa512 + 1 mldsa65 + 4 slhdsa128s + 2 other: 5,106 to 926,480, 28
   1 fndsa512 + 3 mldsa87 + 4 slhdsa128s + 0 other: 0 to 241,912, 1
   1 fndsa512 + 2 mldsa87 + 4 slhdsa128s + 0 other: 0 to 613,016, 1
   1 fndsa512 + 2 mldsa87 + 4 slhdsa128s + 1 other: 0 to 548,864, 7
   1 fndsa512 + 1 mldsa87 + 4 slhdsa128s + 1 other: 0 to 919,968, 7
   1 fndsa512 + 1 mldsa87 + 4 slhdsa128s + 2 other: 0 to 855,816, 28
-  1 fndsa512 + 4 slhdsa128s + 1 other: 370,683 to 1,291,072, 1
-  1 fndsa512 + 4 slhdsa128s + 2 other: 306,531 to 1,226,920, 21
-  1 fndsa512 + 4 slhdsa128s + 3 other: 242,379 to 1,162,768, 79
+  1 fndsa512 + 4 slhdsa128s + 1 other: 369,698 to 1,291,072, 1
+  1 fndsa512 + 4 slhdsa128s + 2 other: 305,546 to 1,226,920, 21
+  1 fndsa512 + 4 slhdsa128s + 3 other: 241,394 to 1,162,768, 79
   2 mldsa44 + 6 slhdsa128s + 0 other: 0 to 214,620, 1
   1 mldsa44 + 1 mldsa65 + 6 slhdsa128s + 0 other: 0 to 200,508, 1
   1 mldsa44 + 1 mldsa87 + 6 slhdsa128s + 0 other: 0 to 129,844, 1

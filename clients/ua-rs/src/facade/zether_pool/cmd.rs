@@ -31,6 +31,7 @@ use crate::facade::pool_door::{
 };
 use crate::facade::tax_read::{KemCache, TaxPayment};
 use crate::facade::zether::{ZetherKey, CMD_DEPTH, CMD_MAX};
+use crate::facade::zether_second::SecondAuditorOf;
 use crate::facade::zether_tax::{SentReference, ZetherBuildRead, ZetherTaxError};
 use crate::json::sig_json;
 use crate::ua_portable::{Inner, MsigAt, PaymentRequestRecord};
@@ -748,6 +749,15 @@ fn amount_json(a: &PoolAmount) -> Value {
     }
 }
 
+/// `v` with its payment's second auditor; without one it says nothing of it.
+fn with_second(mut v: Value, second: &Option<SecondAuditorOf>) -> Value {
+    if let (Some(s), Some(o)) = (second, v.as_object_mut()) {
+        let s = json!({"ua": hx(&s.ua), "stateCopy": s.state_copy, "payId": hx(&s.pay_id)});
+        o.insert("secondAuditor".into(), s);
+    }
+    v
+}
+
 /// `kem`: the UA's payment KEM key that opens the envelopes of its version among the taxed payments that pay it.
 fn recover_json(o: &RecoverOut, kem: Option<&PaymentKemKey>) -> Result<Value> {
     let lines: Vec<Value> = o
@@ -773,8 +783,11 @@ fn recover_json(o: &RecoverOut, kem: Option<&PaymentKemKey>) -> Result<Value> {
                 .spends
                 .iter()
                 .map(|s| {
-                    json!({"nf": hx(&s.nf), "kind": s.kind, "changeIndex": s.change_index, "w": amount_json(&s.w),
-                        "fee": s.fee})
+                    with_second(
+                        json!({"nf": hx(&s.nf), "kind": s.kind, "changeIndex": s.change_index, "w": amount_json(&s.w),
+                            "fee": s.fee}),
+                        &s.second,
+                    )
                 })
                 .collect();
             json!({"root": l.root, "from": l.from, "label": l.label.map(|w| hx(&w)), "v": amount_json(&l.v),
@@ -790,7 +803,7 @@ fn recover_json(o: &RecoverOut, kem: Option<&PaymentKemKey>) -> Result<Value> {
     let credits: Vec<Value> = o
         .credits
         .iter()
-        .map(|c| json!({"nf": hx(&c.nf), "w": amount_json(&c.w)}))
+        .map(|c| with_second(json!({"nf": hx(&c.nf), "w": amount_json(&c.w)}), &c.second))
         .collect();
     let taxed: Vec<Value> = o
         .taxed
@@ -801,10 +814,10 @@ fn recover_json(o: &RecoverOut, kem: Option<&PaymentKemKey>) -> Result<Value> {
                 Some(k) => k.open_pool_envelope(c)?,
                 None => None,
             };
-            Ok(json!({"nf": hx(&c.nf), "leg": c.receiver as u8, "amount": amount_json(&c.amount), "payee": hx(&c.payee),
+            Ok(with_second(json!({"nf": hx(&c.nf), "leg": c.receiver as u8, "amount": amount_json(&c.amount), "payee": hx(&c.payee),
                 "taxAccount": hx(&c.tax_account), "feePayee": c.fee_payee.map(|w| hx(&w)), "taxClass": c.tax_class,
                 "payId": hx(&c.pay_id), "envelope": c.envelope.as_ref().map(|(v, e)| json!({"kemVersion": v, "bytes": hx(e)})),
-                "reference": opened.map(|r| json!({"salt": hx(&r.salt), "payNo": hx(&r.pay_no)}))}))
+                "reference": opened.map(|r| json!({"salt": hx(&r.salt), "payNo": hx(&r.pay_no)}))}), &c.second))
         })
         .collect::<Result<_>>()?;
     let reference = |r: &SentReference| match r {
@@ -816,9 +829,9 @@ fn recover_json(o: &RecoverOut, kem: Option<&PaymentKemKey>) -> Result<Value> {
         .paid
         .iter()
         .map(|p| {
-            json!({"nf": hx(&p.nf), "payee": hx(&p.payee), "taxAccount": hx(&p.tax_account),
+            with_second(json!({"nf": hx(&p.nf), "payee": hx(&p.payee), "taxAccount": hx(&p.tax_account),
                 "feePayee": p.fee_payee.map(|w| hx(&w)), "taxClass": p.tax_class, "payId": hx(&p.pay_id),
-                "split": p.split.each_ref().map(amount_json), "references": p.references.each_ref().map(reference)})
+                "split": p.split.each_ref().map(amount_json), "references": p.references.each_ref().map(reference)}), &p.second)
         })
         .collect();
     Ok(
@@ -1488,11 +1501,22 @@ fn recover_with(
         .list("spends", POOL_RUN_RECORDS)?
         .iter()
         .map(|x| {
-            let x = of(x, &["nf", "record", "wMemo"])?;
+            const SECOND: [&str; 3] = [
+                "entrySecondAuditor",
+                "entrySecondAuditorMeta",
+                "entrySecondAuditorPayId",
+            ];
+            let [ua, meta, pay_id] = SECOND;
+            let x = of(x, &["nf", "record", "wMemo", ua, meta, pay_id])?;
             Ok(PoolSpendRecord {
                 nf: x.word("nf")?,
                 record: x.word("record")?,
                 w_memo: x.word("wMemo")?,
+                // all three or none
+                second: match SECOND.iter().any(|k| x.opt(k).is_some()) {
+                    true => Some([x.word(ua)?, x.word(meta)?, x.word(pay_id)?]),
+                    false => None,
+                },
             })
         })
         .collect::<Result<Vec<_>>>()?;
