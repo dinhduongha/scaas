@@ -4850,18 +4850,18 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         )];
         let pool_pay: &[String] = if taxed { &pool_pay } else { &[] };
         // pqz-tax C10 (PTX-0030): + the two forms of `mtxConfidentialPayWithTax` on the kinds 12 and 13; SAU-0030: + the two of
-        // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 10 and 11 (`NOT_ROWS` until SAU-0072's rows)
-        let two_forms = match (node_kind, taxed) {
-            ("pqz", _) => "mtxConfidentialPayWithTax(",
-            (_, true) => "mtxConfidentialPayWithTaxSecondAuditor(",
-            _ => "",
+        // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 10 to 13 (`NOT_ROWS` until SAU-0072's rows)
+        let (forms, count) = match (node_kind, taxed) {
+            ("pqz", _) => ("mtxConfidentialPayWithTax", 4), // without and with a second auditor
+            (_, true) => ("mtxConfidentialPayWithTaxSecondAuditor(", 2),
+            _ => ("", 0),
         };
-        if !two_forms.is_empty() {
+        if !forms.is_empty() {
             let taxed: Vec<String> = signed(&k)
                 .into_iter()
-                .filter(|s| s.starts_with(two_forms))
+                .filter(|s| s.starts_with(forms))
                 .collect();
-            assert_eq!(taxed.len(), 2, "{kind}: the direct form and its twin");
+            assert_eq!(taxed.len(), count, "{kind}: each direct form and its twin");
             want.extend(taxed);
         }
         assert_eq!(
@@ -4879,7 +4879,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 // Zether pool's: `pool_pay`)
                 !b.contains_key(*s)
                     && !s.starts_with("mtxConfidentialPayWithTax(")
-                    && !(taxed && s.contains("PayWithTaxSecondAuditor("))
+                    && !((taxed || node_kind == "pqz") && s.contains("PayWithTaxSecondAuditor("))
                     && !(node_kind == "pqz" && s.starts_with("mtxPoolPayWithTax("))
             })
             .collect();
@@ -4938,10 +4938,14 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             .keys()
             .filter(|s| s.starts_with("mtxPoolPayWithTaxSecondAuditor("))
             .collect();
-        assert_eq!(pool_second.len(), usize::from(taxed), "{kind}");
+        assert_eq!(
+            pool_second.len(),
+            usize::from(taxed || node_kind == "pqz"),
+            "{kind}"
+        );
         for s in pool_second {
             assert!(k[s].starts_with("PERMISSIONLESS("), "{kind}: {s}");
-            assert!(row(sel(s), "zether").is_none(), "{kind}: {s}");
+            assert!(row(sel(s), node_kind).is_none(), "{kind}: {s}");
         }
         // unsigned and open, a plain `call` row of the Zether kinds
         for s in pool_pay {
@@ -5335,7 +5339,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     /// `selector_audit/` files is a table row in its class (both of step 1's overloads `SIGNED`; `poolExclude` on kinds 12 and
     /// 13 only), every table row is there as often as the face declares it; and each row's node path: step 1 the `ua_metatx`
     /// row `UAPqzPoolDepositHidden`, the other writes a plain `call` row of `pqz`, `poolExclude` no token row (the router's
-    /// `mtxPqzPoolExclude`, CTR-GOV-0034).
+    /// `mtxPqzPoolExclude`, CTR-GOV-0034), the payouts with a second auditor none (SAU-0033, SAU-0039; SAU-0072's rows).
     #[test]
     fn pool_entries_equal_pqp124_table() {
         const OPEN: &str = "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)";
@@ -5343,7 +5347,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             "PERMISSIONLESS(a proof of the recorded obligation; ctx binds every payee)";
         const CREDIT: &str =
             "PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)";
-        let table: [(&str, &str, &str); 12] = [
+        let table: [(&str, &str, &str); 16] = [
             ("mtxPoolDepositHidden", "SIGNED", "ua_metatx"),
             ("mtxPoolDepositComplete", CREDIT, "call"),
             ("mtxPoolWithdraw", OPEN, "call"),
@@ -5356,6 +5360,10 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             ("mtxPoolDepositPublic", "SIGNED", "call"),
             ("mtxPoolPostAspRoot", "SIGNED", "call"),
             ("poolExclude", "BIT(5)", "gov_router"),
+            ("mtxPoolWithdrawHiddenSecondAuditor", OPEN, "none"),
+            ("mtxPoolWithdrawStepASecondAuditor", OPEN, "none"),
+            ("mtxPoolWithdrawStepBSecondAuditor", OPEN, "none"),
+            ("mtxPoolPayWithTaxSecondAuditor", OBLIGATION, "none"), // on 12 and 13
         ];
         let audit = crate::guard::selector_audit();
         for c in [
@@ -5380,7 +5388,9 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             for (name, _, _) in &table {
                 let want = match *name {
                     "mtxPoolDepositHidden" => 2,
-                    "poolExclude" | "mtxPoolPayWithTax" => usize::from(c.contains("Regulated")),
+                    "poolExclude" | "mtxPoolPayWithTax" | "mtxPoolPayWithTaxSecondAuditor" => {
+                        usize::from(c.contains("Regulated"))
+                    }
                     _ => 1,
                 };
                 assert_eq!(seen.get(name).copied().unwrap_or(0), want, "{c}: {name}");
@@ -5406,6 +5416,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                         && ours[0].name == *name,
                     "{name}: a plain row"
                 ),
+                "none" => assert!(ours.is_empty(), "{name}: no node row before SAU-0072"),
                 _ => {
                     assert!(ours.is_empty(), "{name}: no token row");
                     assert!(
