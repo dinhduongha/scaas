@@ -144,3 +144,12 @@ n2816-kmax65536 | 5 | 5950f4e3 | 45,472 | p50 ms [5.34, 5.32], saved 5.382, agre
 step | part | rc | counts
 2026-12-30-aud2-calib.py price at the four sets, run again: the committed files, byte for byte | A | 0 | 4 of 4
 plugin SpecTests, ScheduleRulesTests, CalibrateTests (run-tests.sh, n2304-kmax4096, the pinned library 6d9a7ebb) | A | 0 | 91 passed, 0 failed
+#
+# Part B: op 5's two built rows raised at n2304-kmax4096 (CTR-PQZ-0011 #op5-raise), the commit after part A
+# 13c3adfc: 3,748,000 -> 3,755,000; 9c2af7b3: 2,797,000 -> 2,974,000; selftestGas 2,232,000 unmoved. Schedules 0, 1 and 2.
+step | part | rc | counts
+plugin SpecTests with the schedule raised and RaisedRows not (the negative) | B | 1 | 57 passed, 1 failed: Engine_pqz_json_is_reset5_relabelled_...
+plugin SpecTests, ScheduleRulesTests, CalibrateTests (as in part A) | B | 0 | 91 passed, 0 failed
+gas-inputs.py, pool_ceilings.py, gen_set.py --all, genesis-hash.py, t13-pool.py, the chain scripts, scaas-sdk gas/generate.py --check; ragequitfit.py
+  self-test, verifier_admission.py, test_pool_ceilings.py, scripts/bench/test_bench.py | B | 0 | ok
+# Not run here: the forge suites and the other three sets' plugin suites (CI).

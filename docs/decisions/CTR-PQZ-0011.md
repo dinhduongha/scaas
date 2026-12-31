@@ -145,3 +145,15 @@ Change (2026-12-31, the calibration the owner ordered; status: BUILT on branch `
 - **The self-tests' prices** do not move: `poolSelftestGas` 2,439,000 and `selftestGas` 2,232,000 stay the smallest rows at `n2304-kmax4096`. In the other three files `selftestGas` stays 3,337,000, now above their smallest row, the second auditor's op 5: the self-test costs more than D6 asks there, never less.
 - **The price file of `n2304-kmax4096` was held** for two controls, op 5's built rows, above their installed price, which [calibration-raise](#calibration-raise) covers. Every control's p50 agrees with its saved one within 4 %, and `t_ecMul` agrees between the steps of a set within 3.6 %.
 - Record: `runs/2026-12-31-pqz-aud2-calibration.txt` (every row: provisional, passes, price), the passes `pqz-core/nethermind/runs/2026-12-31-calib-aud2cal-<set>-pass<p>-<step>.txt`, the prices `2026-12-31-aud2-<set>-prices.json`, the runner `2026-12-30-aud2-calib.py`; test `Installed_schedule_starts_with_pool` (`SpecTests.cs`).
+
+<a id="op5-raise"></a>
+Change (2026-12-31, under the owner's [calibration-raise](#calibration-raise), the owner informed on 2026-12-31; status: BUILT on branch `second-auditor-prices`; UNAUDITED): **the two rows of op 5 rise at `n2304-kmax4096`.** The runs of [aud2-calibration](#aud2-calibration) timed them as controls under the whole rule over passes, so their figures are the ones the rule gives. Each p50 agrees with the saved one within 4 %; the p99 of pass 1 makes the figure.
+
+| op | id | `stmtLen` | old price | pass 1 / pass 2 | new price |
+|---|---|---|---|---|---|
+| 5 | `13c3adfc` | 37,280 | 3,748,000 | 3,755,000 / 3,170,000 | **3,755,000** (+0.2 %) |
+| 5 | `9c2af7b3` | 37,280 | 2,797,000 | 2,974,000 / 2,080,000 | **2,974,000** (+6.3 %) |
+
+- **Where.** The three schedules of `pqz-core/nethermind/chain/engine-pqz.json` and of `chain/scaas-testnet/genesis.json`; the genesis hash and `chainUid` do not move. `selftestGas` stays 2,232,000, op 3's. The provisional files do not change.
+- **Limits.** Op 5 is the disclosure's row, called by the token's view `verifyTransferAmount` alone: no debit, pool entry or registration pays it. `debit_min_gas`, the verifier's `REST`, the registrable bound, `pool-ceilings.json`, `SET_DIGEST` and the SDK's gas rows do not read it. `test/vectors/pqz-gas/n2304-kmax4096.json` holds it in four rows, regenerated.
+- Record: `pqz-core/nethermind/runs/2026-12-31-calib-aud2cal-n2304-kmax4096-pass{1,2}-aud2.txt`, the controls in `runs/2026-12-31-pqz-aud2-calibration.txt`; tests `Engine_pqz_json_is_reset5_relabelled_to_the_set_ids_at_the_same_prices` (`SpecTests.cs`), `gas-inputs.py --check`.
