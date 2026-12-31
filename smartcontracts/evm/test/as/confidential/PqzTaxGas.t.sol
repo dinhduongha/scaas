@@ -66,16 +66,18 @@ contract PqzTaxGasTest is PqzTaxFixture {
     ///      -141 to -136 (7,312,310 -> 7,312,173 to 10,340,475 -> 10,340,335); state unmoved.
     ///      SAU-0078 (the offset guard) and two entries more on the face: the eight rows of S = 0, regular
     ///      +346 to +432 (7,312,173 -> 7,312,519 to 10,340,335 -> 10,340,767); state unmoved.
+    ///      2026-12-31, the entries of the taxed payment with a second auditor on the face (P10): the eight rows of S = 0, regular
+    ///      +42 to +42 (7,312,519 -> 7,312,561 to 10,340,767 -> 10,340,809); state unmoved.
     function _rows() internal pure returns (Row[] memory r) {
         r = new Row[](14);
-        r[0] = Row(false, false, false, 0, 7_312_519, 22_360_950);
-        r[1] = Row(false, false, true, 0, 7_715_111, 22_654_710);
-        r[2] = Row(false, false, true, 1, 7_750_794, 25_237_350);
-        r[3] = Row(false, false, true, 2, 7_786_228, 27_819_990);
-        r[4] = Row(false, true, false, 0, 10_210_934, 43_375_500);
-        r[5] = Row(false, true, true, 0, 10_254_035, 43_822_260);
-        r[6] = Row(false, true, true, 1, 10_292_889, 46_404_900);
-        r[7] = Row(false, true, true, 2, 10_340_767, 48_987_540);
+        r[0] = Row(false, false, false, 0, 7_312_561, 22_360_950);
+        r[1] = Row(false, false, true, 0, 7_715_153, 22_654_710);
+        r[2] = Row(false, false, true, 1, 7_750_836, 25_237_350);
+        r[3] = Row(false, false, true, 2, 7_786_270, 27_819_990);
+        r[4] = Row(false, true, false, 0, 10_210_976, 43_375_500);
+        r[5] = Row(false, true, true, 0, 10_254_077, 43_822_260);
+        r[6] = Row(false, true, true, 1, 10_292_931, 46_404_900);
+        r[7] = Row(false, true, true, 2, 10_340_809, 48_987_540);
         r[8] = Row(true, false, false, 0, 7_240_600, 47_673_270);
         r[9] = Row(true, false, true, 0, 7_408_536, 50_488_470);
         r[10] = Row(true, false, true, 1, 7_414_680, 50_610_870);
