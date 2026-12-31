@@ -207,7 +207,7 @@ def check():
 
 def check_new():
     """add_rows on made-up rows: the dearest up to the rank within the group, x 1.3; a new op priced from a new op; no
-    pool row without the pool; a second pass adds nothing; a half-filled op is refused"""
+    pool row without the pool; a second pass adds nothing; a half-filled op is refused; an opening-only tag is no key"""
     keys = {(7, "aa", 10): ("pqzl", 0), (7, "aa", 20): ("pqzl", 0), (16, "bb", 5): ("pqzl_tax", 0)}
     keys |= {(16, "bb", 6): ("pqzl_tax", 0), (19, "cc", 8): ("pqzl_aud2", 0), (20, "dd", 9): ("pool", "mds")}
     row = lambda op, i, n, g, **k: {"op": op, "id": "0x" + i, "stmtLen": n, "gas": g} | k  # noqa: E731
@@ -229,6 +229,14 @@ def check_new():
         assert "some op 16 pqzl_tax rows exist already" in str(e), e
     else:
         raise AssertionError("a half-filled op accepted")
+    with tempfile.TemporaryDirectory() as d:
+        r = {"op": 22, "psid": "0xEE", "matrix": "mds"}
+        two = [r | {"stmtLen": 7, "openingOnly": True}, r | {"stmtLen": 8, "openingOnly": False}]
+        for name, rows in (("stmts.json", []), ("stmts-aud2.json", two), ("corpus.jsonl", None)):
+            with open(os.path.join(d, name), "w") as f:
+                f.write("" if rows is None else json.dumps({"rows": rows}))
+        got = library_keys(os.path.join(d, "corpus.jsonl"), d)
+        assert got == {(22, "ee", 8): ("pool", "mds")}, f"an opening-only tag keyed: {got}"
 
 
 if __name__ == "__main__":
