@@ -1028,9 +1028,6 @@ pub struct App {
     /// the idle lock fell due and no seed was unlocked since: its `SeedLocked` leaves the Matrix client open (Q-UP6)
     #[cfg(feature = "pqchat")]
     idle_locked: bool,
-    /// Matrix data of the time before the user profile is there and the user was not asked: named after the next open
-    #[cfg(feature = "pqchat")]
-    pub old_matrix: bool,
     /// plan B2: per EVM chain profile, its (chain id, chain uid): a new session's `chain` store names its home by them
     #[cfg(feature = "pqchat")]
     pub chat_chains: BTreeMap<String, (u64, String)>,
@@ -1144,6 +1141,8 @@ impl App {
             Screen::Accounts => self.accounts.actions(&self.seeds),
             Screen::Activity => self.activity.actions(),
             Screen::Endpoints => self.endpoint_moves(),
+            // the older Matrix data's offer stands while it is there
+            Screen::Settings if self.settings.old_matrix.is_some() => vec![Action::Open],
             Screen::Settings => vec![],
         };
         if self.searching() {
@@ -1469,6 +1468,13 @@ impl App {
             if let Some(out) = self.act_search(a) {
                 return out;
             }
+        }
+        #[cfg(feature = "pqchat")]
+        if self.screen == Screen::Settings && !self.help && a == Action::Open {
+            if self.settings.old_matrix.is_some() {
+                self.dialog = Some(Dialog::Form(Form::old_matrix()));
+            }
+            return vec![];
         }
         if self.screen == Screen::Endpoints && !self.help {
             let (shown, top) = self

@@ -622,7 +622,7 @@ fn start() -> Result<ExitCode, Refused> {
     let mut app = App::new(banner, look, tui.keymap);
     app.endpoints = vm::endpoints::Endpoints::of(&chain_profiles, &added);
     app.settings = vm::settings::Settings::of(&tui, look, &limits);
-    app.idle = idle::Idle::new(tui.idle_secs);
+    app.idle = idle::Idle::new(app.settings.idle_secs);
     app.remote = vm::backup::remote(|k| std::env::var_os(k).is_some());
     // the chains the accounts screen offers: the EVM chain profiles in use, the default chain profile first chosen
     app.accounts.chains = chain_profiles
@@ -669,7 +669,7 @@ fn start() -> Result<ExitCode, Refused> {
     app.user_profile.want = args.user_profile;
     #[cfg(feature = "pqchat")]
     {
-        app.old_matrix = matrix::old_store(&data);
+        app.settings.old_matrix = matrix::old_store(&data);
     }
     // the quote's caps in force and the gateways it names by index (CLI-TUI-0012, CLI-TUI-0006)
     app.limits = limits.clone();
@@ -973,12 +973,14 @@ async fn session(
                 // ponytail: on the loop itself, a few files a UA; a task with an answer if a store ever grows large
                 #[cfg(feature = "pqchat")]
                 Cmd::OldMatrix { remove } => {
-                    fresh.old_matrix = false;
                     let said = match (matrix::old_store_answer(&root, remove), remove) {
                         (Ok(()), true) => "The older Matrix data is removed.",
-                        (Ok(()), false) => "The older Matrix data is kept.",
-                        (Err(_), _) => "The older Matrix data could not be changed: it is named again at the next start.",
+                        (Ok(()), false) => "The older Matrix data is kept: the settings screen offers to remove it.",
+                        (Err(_), _) => "The older Matrix data could not be changed.",
                     };
+                    let there = matrix::old_store(&root);
+                    app.settings.old_matrix = there;
+                    fresh.settings.old_matrix = there;
                     app.seeds.note = Some(vm::seeds::Note::Said(said));
                 }
                 Cmd::Exit(e) => {

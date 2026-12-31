@@ -81,12 +81,18 @@ impl App {
                 }
             }
             Kind::ProfileProtect => {
-                let same = f.fields.first().zip(f.fields.get(1));
-                if !same.is_some_and(|(a, b)| a.same(b)) {
-                    f.note = retype(f, 0);
+                let typed = f.fields.first().map(|x| x.text_value().trim().parse().ok());
+                if seeds.is_some() && typed.flatten() != seeds {
+                    f.note = Some("type the number of seeds it holds, then the passphrase");
                     return Some(vec![]);
                 }
-                let passphrase = take(f, 0)?;
+                let at = f.fields.len().saturating_sub(2);
+                let same = f.fields.get(at).zip(f.fields.get(at + 1));
+                if !same.is_some_and(|(a, b)| a.same(b)) {
+                    f.note = retype(f, at);
+                    return Some(vec![]);
+                }
+                let passphrase = take(f, at)?;
                 f.fields.iter_mut().for_each(Field::clear);
                 Cmd::ProfileProtect { passphrase, seeds }
             }
@@ -139,7 +145,8 @@ impl App {
     /// The Matrix data of the time before the user profile named, once, where no other dialog is open.
     #[cfg(feature = "pqchat")]
     fn name_old_matrix(&mut self) {
-        if self.dialog.is_none() && std::mem::take(&mut self.old_matrix) {
+        if self.dialog.is_none() && self.settings.old_matrix == Some(false) {
+            self.settings.old_matrix = Some(true);
             self.dialog = Some(Dialog::Form(Form::old_matrix()));
         }
     }
@@ -189,7 +196,7 @@ impl App {
             .is_some_and(|o| o.sealed_first)
     }
 
-    /// Its form, with the seeds a migrated one holds, which the passphrase confirms (CLI-UPR-0004).
+    /// Its form, with the seeds a migrated one holds: their count typed is the confirm, not the passphrase (CLI-UPR-0011).
     pub(super) fn sealing_form(&self) -> Option<Dialog> {
         let mut f = Form::profile_protect(None);
         if let Some((n, labels)) = self
@@ -199,9 +206,10 @@ impl App {
             .and_then(|o| o.migrated.as_ref())
         {
             f.shown.push(inert_value(&format!(
-                "It holds {n} seed(s), moved from the older data directory; this seals them:"
+                "It holds {n} seed(s), moved from the older data directory; type their number:"
             )));
             f.shown.extend(labels.iter().cloned());
+            f.fields.insert(0, Field::text("number of seeds", 8));
         }
         Some(Dialog::Form(f))
     }

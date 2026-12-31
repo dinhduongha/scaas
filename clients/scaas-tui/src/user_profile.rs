@@ -78,11 +78,8 @@ pub async fn list(all: Arc<UserProfiles>) -> Ctl {
 pub async fn open(all: Arc<UserProfiles>, parts: Parts, which: Which) -> R<Opened> {
     let (user_profile, shown) = match which {
         Which::Visible { id, passphrase } => {
-            let info = all.list().await.map_err(c)?.into_iter();
-            let info = info
-                .filter(|i| i.id == id)
-                .next_back()
-                .ok_or("ProfileUnknown")?;
+            let mut info = all.list().await.map_err(c)?.into_iter();
+            let info = info.find(|i| i.id == id).ok_or("ProfileUnknown")?;
             let unlock = passphrase.map(|p| ProfileUnlock::Passphrase(p.0));
             (all.open(id, unlock).await.map_err(c)?, Open::new(&info))
         }
@@ -171,11 +168,11 @@ impl Parts {
     }
 }
 
-/// What the open user profile's settings set of the App (CLI-UPR-0026). `tui.toml` is a plain file, so over a protected one it
-/// only strengthens: the sealed settings alone turn the clipboard on (a `clipboard = false` there keeps it off), the idle lock
-/// is the shorter of the two, the sealed one's `None` read as the TUI's default (`tui.toml` cannot say off: `IdleZero`), and a
-/// session starts on the user profile's chain profile. An unprotected one's settings are a plain file too: none of these three is taken from
-/// it, `tui.toml` holds. The caps in force are the open `Sdk`'s own; its endpoints are drawn as the SDK placed them.
+/// What the open user profile's settings set of the App (CLI-UPR-0026). `tui.toml` is a plain file, so beside a protected one it
+/// only strengthens: the sealed settings alone turn the clipboard on, and the idle lock is the shorter of the sealed one (none:
+/// the default) and the one `tui.toml` names. Beside an unprotected one, whose settings are a plain file too, `tui.toml` holds.
+/// A session starts on the user profile's chain profile. The caps in force are the open `Sdk`'s own; its endpoints are drawn as
+/// the SDK placed them.
 pub fn apply(
     app: &mut App,
     o: &Opened,
@@ -188,17 +185,18 @@ pub fn apply(
     app.settings.caps = app.limits.clone();
     if o.open.protected {
         let sealed = s.idle_lock_s.filter(|n| *n > 0);
-        let secs = sealed.unwrap_or(crate::idle::Idle::default().secs);
-        if secs < app.idle.secs {
-            app.idle = crate::idle::Idle::new(secs);
-            app.settings.idle_secs = secs;
+        let mut secs = sealed.unwrap_or(crate::idle::Idle::default().secs);
+        if app.settings.idle_named {
+            secs = secs.min(app.settings.idle_secs);
         }
-        app.settings.clipboard = s.clipboard && !app.settings.clipboard_off;
-        let start = s.default_chain.clone();
-        if let Some(k) = start.filter(|k| app.accounts.chains.iter().any(|c| &c.key == k)) {
-            app.settings.default_chain_profile = Some(crate::ui::text::inert_name(&k));
-            app.accounts.chain = Some(k);
-        }
+        app.idle = crate::idle::Idle::new(secs);
+        app.settings.idle_secs = secs;
+        app.settings.clipboard = s.clipboard;
+    }
+    let start = s.default_chain.clone();
+    if let Some(k) = start.filter(|k| app.accounts.chains.iter().any(|c| &c.key == k)) {
+        app.settings.default_chain_profile = Some(crate::ui::text::inert_name(&k));
+        app.accounts.chain = Some(k);
     }
     if s.chains
         .values()

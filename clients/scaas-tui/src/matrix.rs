@@ -29,14 +29,14 @@ pub fn c(e: MatrixError) -> &'static str {
 
 /// The Matrix stores of the time before the user profile, a directory a UA, in the data directory. Nothing opens them now.
 const OLD: &str = "tui-matrix";
-/// Their marker once the user chose to keep them.
+/// Their marker once the user was asked and kept them.
 const KEPT: &str = "kept";
 
-/// Whether `data` holds them and the user was not asked yet. A link in their place is never taken for them.
-pub fn old_store(data: &Path) -> bool {
+/// `None`: `data` holds none. Else whether the user was asked and kept them. A link in their place is never taken for them.
+pub fn old_store(data: &Path) -> Option<bool> {
     let d = data.join(OLD);
-    let meta = std::fs::symlink_metadata;
-    meta(&d).is_ok_and(|m| m.is_dir()) && meta(d.join(KEPT)).is_err()
+    let there = std::fs::symlink_metadata(&d).is_ok_and(|m| m.is_dir());
+    there.then(|| std::fs::symlink_metadata(d.join(KEPT)).is_ok())
 }
 
 /// The user's answer: the directory removed (`std`'s removal unlinks a link in it and never follows one), or marked kept.
@@ -51,7 +51,10 @@ pub fn old_store_answer(data: &Path, remove: bool) -> std::io::Result<()> {
     }
     let mut new = std::fs::File::options();
     new.write(true).create_new(true).mode(0o600);
-    new.open(d.join(KEPT)).map(|_| ())
+    match new.open(d.join(KEPT)) {
+        Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => Err(e),
+        _ => Ok(()),
+    }
 }
 
 /// What an open reports: the Matrix user, the PqChat rooms `pqchat-core` told the transport of.

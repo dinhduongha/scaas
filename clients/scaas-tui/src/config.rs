@@ -62,12 +62,12 @@ pub struct Caps {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct TuiConfig {
-    /// the idle lock, in seconds (0 refused)
-    pub idle_secs: u64,
+    /// the idle lock, in seconds (0 refused; none: the default, [`crate::idle::Idle::default`])
+    pub idle_secs: Option<u64>,
     pub colour: bool,
     pub ascii: bool,
-    /// CLI-TUI-0014: public values by OSC 52, off by default; an explicit `false` holds over a user profile's settings too
-    pub clipboard: Option<bool>,
+    /// CLI-TUI-0014: public values by OSC 52, off by default
+    pub clipboard: bool,
     pub keymap: Keymap,
     pub default_chain_profile: Option<String>,
     pub caps: Caps,
@@ -86,10 +86,10 @@ pub struct PqVaultInstance {
 impl Default for TuiConfig {
     fn default() -> Self {
         TuiConfig {
-            idle_secs: 300,
+            idle_secs: None,
             colour: true,
             ascii: false,
-            clipboard: None,
+            clipboard: false,
             keymap: Keymap::Basic,
             default_chain_profile: None,
             caps: Caps::default(),
@@ -117,7 +117,7 @@ fn toml_refused(code: &'static str, file: &str, text: &str, e: &toml::de::Error)
 pub fn parse_tui(text: &str) -> Result<TuiConfig, Refused> {
     let c: TuiConfig =
         toml::from_str(text).map_err(|e| toml_refused("ConfigRefused", "tui.toml", text, &e))?;
-    if c.idle_secs == 0 {
+    if c.idle_secs == Some(0) {
         return Err(Refused::new("IdleZero", "tui.toml idle_secs"));
     }
     let address = |a: &str| {

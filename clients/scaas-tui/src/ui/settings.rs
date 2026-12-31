@@ -44,7 +44,7 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Settings, look: Look) -> Range<usize>
         .default_chain_profile
         .as_ref()
         .map_or("none (the first EVM chain profile)", |p| p.text(look.ascii));
-    let lines = vec![
+    let mut lines = vec![
         Line::from("Read from tui.toml in the configuration directory at start; edit it there."),
         Line::from(""),
         Line::from(format!(
@@ -84,6 +84,14 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Settings, look: Look) -> Range<usize>
         ),
         cap("max_cost", &s.caps.max_cost, &s.build.max_cost),
     ];
+    if s.old_matrix.is_some() {
+        lines.extend([
+            Line::from(""),
+            Line::from(
+                "older Matrix data: tui-matrix in the data directory; Enter: what it is, remove it",
+            ),
+        ]);
+    }
     let n = lines.len().min(usize::from(area.height));
     f.render_widget(Paragraph::new(lines), area);
     0..n

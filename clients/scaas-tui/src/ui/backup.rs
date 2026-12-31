@@ -398,7 +398,7 @@ fn form_lines(
     for s in &form.shown {
         let s = s.text(look.ascii);
         lines.extend(
-            wrap(s, usize::from(width))
+            crate::ui::layout::wrap(s, usize::from(width))
                 .into_iter()
                 .map(|l| Line::from(l.to_owned())),
         );

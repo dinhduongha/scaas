@@ -10,14 +10,17 @@ use scaas_sdk::Limits;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Settings {
+    /// in force
     pub idle_secs: u64,
+    /// `tui.toml` names it: only then does it shorten a protected user profile's own
+    pub idle_named: bool,
     /// as drawn (`NO_COLOR` and the locale applied)
     pub look: Look,
     pub keymap: Keymap,
     pub clipboard: bool,
-    /// `tui.toml` says `clipboard = false`: no user profile's settings turn it on
-    pub clipboard_off: bool,
     pub default_chain_profile: Option<Inert>,
+    /// the Matrix data of the time before the user profile is there: whether the user was asked and kept it
+    pub old_matrix: Option<bool>,
     /// the caps in force, and the build's
     pub caps: Limits,
     pub build: Limits,
@@ -26,12 +29,13 @@ pub struct Settings {
 impl Settings {
     pub fn of(c: &TuiConfig, look: Look, caps: &Limits) -> Settings {
         Settings {
-            idle_secs: c.idle_secs,
+            idle_secs: c.idle_secs.unwrap_or(crate::idle::Idle::default().secs),
+            idle_named: c.idle_secs.is_some(),
             look,
             keymap: c.keymap,
-            clipboard: c.clipboard == Some(true),
-            clipboard_off: c.clipboard == Some(false),
+            clipboard: c.clipboard,
             default_chain_profile: c.default_chain_profile.as_deref().map(inert_name),
+            old_matrix: None,
             caps: caps.clone(),
             build: Limits::default(),
         }

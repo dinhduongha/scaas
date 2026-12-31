@@ -97,9 +97,15 @@ fn config_refuses() {
     .unwrap();
     assert_eq!(
         (t.idle_secs, t.colour, t.ascii, t.clipboard, t.keymap),
-        (60, false, true, Some(true), Keymap::Vim)
+        (Some(60), false, true, true, Keymap::Vim)
     );
-    assert_eq!(parse_tui("").unwrap().idle_secs, 300);
+    let none = parse_tui("").unwrap();
+    let look = scaas_tui::ui::Look {
+        colour: false,
+        ascii: false,
+    };
+    let s = scaas_tui::vm::settings::Settings::of(&none, look, &Default::default());
+    assert_eq!((s.idle_secs, s.idle_named), (300, false));
     // an unknown field, idle 0
     assert_eq!(
         code(parse_tui("idle_secs = 60\ncolor = true\n")),
