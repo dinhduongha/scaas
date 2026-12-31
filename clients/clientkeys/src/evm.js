@@ -324,6 +324,10 @@ export const STRUCTS = Object.fromEntries(
     PqzMultiArgs:
       "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt," +
       "bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo",
+    // SAU-0030: the second auditor C's named arguments, signed whole
+    PqzSecondAuditorArgs:
+      "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion," +
+      "bytes[] vSecondAuditor,bytes uFrom,PqzOpening openingTo,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,bytes32 payId,uint8 recordMode",
     PqzBurnArgs:
       "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes32 ownTag,bytes u,bytes vFrom",
     Unwrap: "address underlying,bytes32 recipient,uint256 amount,uint256 minOut",
@@ -473,6 +477,13 @@ const pqzPayOp = (args) => (m, x) => [
   ["bytes32", m.auditorUA],
   ["uint64", m.auditorKeyVersion],
   ["uint8", m.auditorCheck],
+  ["bytes", m.proof],
+  pqzAuthOf(x),
+  ["bytes", m.accHint],
+];
+const pqzSecondPayOp = (args, second) => (m, x) => [
+  [args, m.args],
+  [second, m.second],
   ["bytes", m.proof],
   pqzAuthOf(x),
   ["bytes", m.accHint],
@@ -634,6 +645,14 @@ const OPS = {
     on: PQZ,
     entry: "ConfidentialTransferCompact",
     args: pqzPayOp("PqzMultiArgs"),
+    tail: pqzVerdictTail,
+  },
+  // SAU-0030: op 18, the transfer with a second auditor; its row is in vectors/typed/typed_ops_second_auditor_pqz.json
+  UAPqzTransferSecondAuditor: {
+    fields: `PqzMultiArgs args,PqzSecondAuditorArgs second,${PQZ_TAIL}`,
+    on: PQZ,
+    entry: "ConfidentialTransferSecondAuditor",
+    args: pqzSecondPayOp("PqzMultiArgs", "PqzSecondAuditorArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzUnshield: {

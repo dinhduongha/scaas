@@ -520,8 +520,10 @@ contract GovProofBitTest is PqzOffchainBase {
     // appends `mtxConfidentialPayWithTax` on 12 and 13 only, 13 / 21: 12 0xa4971055… -> 0x3355ad38…, 13 0x2b101408… -> 0x20f1cbac…
     // CTR-GOV-0037 (the payments' three auditor fields move their selectors, the lists' order kept):
     // 4 0xa4971055… -> 0x44f83839…, 5 0x2b101408… -> 0x54fb2572…, 12 0x3355ad38… -> 0xe7c3c51a…, 13 0x20f1cbac… -> 0xcca0a5e1…
-    bytes32 internal constant MTX_SELECTORS_4 = 0x44f83839973450749a6dc3b8eb717647c8844c6c7bbb21532a20db920e27e5ec;
-    bytes32 internal constant MTX_SELECTORS_5 = 0x54fb257271b0e03fcb0f01dde28a4abc197b16c2f758846c307da1e7db502492;
-    bytes32 internal constant MTX_SELECTORS_12 = 0xe7c3c51a2b56e4aefbd48e4e513f354732c25557dde8b7a76861cc91f6d5ea95;
-    bytes32 internal constant MTX_SELECTORS_13 = 0xcca0a5e172002377ac957fd13ae91e2193d3ad9422e272c261c52ed16ca7a23a;
+    // SAU-0030 appends `mtxConfidentialTransferSecondAuditor` to the base kinds' lists, 13 / 21 (12 and 13: before the taxed payment):
+    // 4 0x44f83839… -> 0xb580ef62…, 5 0x54fb2572… -> 0x3289db40…, 12 0xe7c3c51a… -> 0x6bdda781…, 13 0xcca0a5e1… -> 0x74d50a08…
+    bytes32 internal constant MTX_SELECTORS_4 = 0xb580ef6216075c26cf62e4f2d50ac402addbd572e924ec1351e7648694df60eb;
+    bytes32 internal constant MTX_SELECTORS_5 = 0x3289db40e53fa45ab043b2065be971eb54b6c83a2b9ffec67401482ef256b4e4;
+    bytes32 internal constant MTX_SELECTORS_12 = 0x6bdda78102e20d95df2928014e6b03c4780cffee78a9af4bf4257bbeee54ed18;
+    bytes32 internal constant MTX_SELECTORS_13 = 0x74d50a08ee5659595199b2c262c4c1b77ba47c538fd409a92c57505dbb1cf1b0;
 }
