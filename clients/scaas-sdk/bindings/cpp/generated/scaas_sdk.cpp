@@ -11100,20 +11100,26 @@ RustBuffer FfiConverterTypeGasPerByte::lower(const GasPerByte &val) {
 GasPerByte FfiConverterTypeGasPerByte::read(RustStream &stream) {
     return {
         FfiConverterString::read(stream),
-        FfiConverterUInt64::read(stream)
+        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterOptionalUInt64::read(stream)
     };
 }
 
 void FfiConverterTypeGasPerByte::write(RustStream &stream, const GasPerByte &val) {
     FfiConverterString::write(stream, val.input);
     FfiConverterUInt64::write(stream, val.gas);
+    FfiConverterOptionalUInt64::write(stream, val.regular);
+    FfiConverterOptionalUInt64::write(stream, val.measured_max);
 }
 
 uint64_t FfiConverterTypeGasPerByte::allocation_size(const GasPerByte &val) {
     
     return 
         FfiConverterString::allocation_size(val.input) +
-        FfiConverterUInt64::allocation_size(val.gas);
+        FfiConverterUInt64::allocation_size(val.gas) +
+        FfiConverterOptionalUInt64::allocation_size(val.regular) +
+        FfiConverterOptionalUInt64::allocation_size(val.measured_max);
     
 }
 

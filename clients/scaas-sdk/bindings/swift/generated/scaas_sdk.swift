@@ -17301,17 +17301,36 @@ public func FfiConverterTypeGasLine_lower(_ value: GasLine) -> RustBuffer {
 /**
  * A base row's per-byte part (owner 2026-11-19, ruling B): `gas` (whole gas, rounded up) for each byte of the operation's
  * variable-length `input`: `meta.body` (a pay entry's `PayMeta` body, as encoded), `data` (`mtxExecute`'s call data) or
- * `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata).
+ * `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata) or
+ * `args.env` (an app call's bytes argument `env`, which the entry keeps in state: `GAS_KEPT_INPUTS`).
  */
 public struct GasPerByte: Equatable, Hashable {
     public var input: String
     public var gas: UInt64
+    /**
+     * the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+     * entry keeps; `None`: `gas` counted whole on the regular side
+     */
+    public var regular: UInt64?
+    /**
+     * the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+     */
+    public var measuredMax: UInt64?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(input: String, gas: UInt64) {
+    public init(input: String, gas: UInt64, 
+        /**
+         * the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+         * entry keeps; `None`: `gas` counted whole on the regular side
+         */regular: UInt64?, 
+        /**
+         * the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+         */measuredMax: UInt64?) {
         self.input = input
         self.gas = gas
+        self.regular = regular
+        self.measuredMax = measuredMax
     }
 
     
@@ -17331,13 +17350,17 @@ public struct FfiConverterTypeGasPerByte: FfiConverterRustBuffer {
         return
             try GasPerByte(
                 input: FfiConverterString.read(from: &buf), 
-                gas: FfiConverterUInt64.read(from: &buf)
+                gas: FfiConverterUInt64.read(from: &buf), 
+                regular: FfiConverterOptionUInt64.read(from: &buf), 
+                measuredMax: FfiConverterOptionUInt64.read(from: &buf)
         )
     }
 
     public static func write(_ value: GasPerByte, into buf: inout [UInt8]) {
         FfiConverterString.write(value.input, into: &buf)
         FfiConverterUInt64.write(value.gas, into: &buf)
+        FfiConverterOptionUInt64.write(value.regular, into: &buf)
+        FfiConverterOptionUInt64.write(value.measuredMax, into: &buf)
     }
 }
 
@@ -17556,7 +17579,7 @@ public func FfiConverterTypeGasSources_lower(_ value: GasSources) -> RustBuffer 
 
 /**
  * A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
- * verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
+ * verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source, regular?, measured_max?},
  * save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
  * per_item?: {gas, base_count, source, regular?}, stand_in?, regular?: {gas, measured, source}}`, each verify row
  * `{signer, gas, measured, source, sig_bytes, margin?, item?, per_item?, stand_in?, registry?, path?, depth?, write?}` (the
