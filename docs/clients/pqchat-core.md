@@ -317,6 +317,47 @@ creation whose answer could not be stored is still sent, and its session reads t
 an unconfirmed store; a yes confirming the list; the creation held back by the store's failure; a no read as a
 yes; the reason left out.
 
+<a id="store-confirmed"></a>**Change (controller call 2026-12-31; owner: no, the owner may override; SPECIFIED, UNAUDITED; the tree
+open's mend written on branch `scaas-tui` and not yet built): a store is confirmed by the user's own act, never by
+an open.** The rule above says it for a rekey's store; this states it for every open and both session kinds, since
+the tree session's open confirmed the whole list each time it ran, so a store a later epoch added was read and
+written to without the user.
+
+1. **One act confirms a list: the acceptance, or the session's first open on the device where there was no
+   preview** (as above). No later open, of a flat session ([CLI-PQC-0008](#CLI-PQC-0008)) or of a tree session
+   ([CLI-PQC-0017](#CLI-PQC-0017)), confirms anything, and no other call does as a side effect: not the answer on
+   the gas ([above](#gas-answer-standing)), not a send, not a replay.
+2. **The core tells a client what waits.** One read gives, for a session, each listed store the user has not
+   confirmed: its index, its kind, its chain or host, the epoch that added it, that epoch's author, and whether the
+   author was an admin then. It reads state the device already holds and the session's home; it asks nothing of the
+   store that waits. `Opened.skipped` keeps naming it at each open.
+3. **Until confirmed the store is not used, in either direction.** No request goes to it or names it: not a read,
+   not a join of its room, not a quote of its write (its figure comes from the gas table's row,
+   [the message's cost](#message-cost)). A send goes to the confirmed stores and reports the other
+   (`Delivery::Unconfirmed`); a call that names it alone is `StoreUnconfirmed`. Why also no read: a read tells the
+   store's host or node that this device follows this session, and that is what the user has not agreed to.
+4. **The confirmation is one call for the stores the user was shown**, local, with no signature and no request. It
+   takes the list as the read of point 2 gave it and refuses when the list has changed since (a rekey between the
+   two: the client shows the new list). After it the store is read from its start and written to; a confirmed chain
+   store the session did not list before clears the spend consent, so the gas question follows
+   ([above](#gas-answer-standing)). A user who leaves it unconfirmed keeps the session on the stores confirmed
+   before; nothing asks again by itself and the read of point 2 keeps answering.
+5. **What a client says of a store before the user confirms it**, by kind, in these words' sense: a **Matrix room**:
+   its homeserver sees the room, the Matrix ids in it, and each message's time and size, and the network address
+   this device reaches it from; a **chain store**: each message's sealed envelope is kept in that chain's public
+   state for good, under the session's id, and each of this user's messages is a transaction of the payer's, public
+   with its time and size, paid in gas; the nodes this device reads it from see which session it follows. No store
+   reads a message's text. The kind and the chain or host are drawn inert: they come from a member's rekey.
+
+*Tests, for a flat and for a tree session each:* a later epoch adds a store; every open after it leaves the store
+unconfirmed, and a recorder on the ports shows no request to it or naming it (control: the first open of a session
+accepted without a preview confirms its list); the read lists it with epoch and author, a non-admin's flagged; a
+send reaches the confirmed stores and reports `Delivery::Unconfirmed` for it; after the confirmation it is read and
+written to; left unconfirmed, it stays out across a restart; a rekey between the read and the confirmation refuses
+the confirmation; a chain store confirmed clears the spend consent. *Mutants:* confirmed at open; confirmed by the
+gas answer; a read of the waiting store before the confirmation; the confirmation taking the latest list instead of
+the one shown; the author left out.
+
 <a id="CLI-PQC-0007"></a>**CLI-PQC-0007** — **Every record read is checked before it is shown or used; a record that fails is dropped
 silently, and nothing sent depends on whether anything opened or checked** (UA-7 P25, P49, P12; [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)
 as amended on 2026-11-13; BUILT).

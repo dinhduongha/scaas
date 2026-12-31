@@ -10,13 +10,13 @@
    "honest": 204776,
    "input": 244973,
    "proof": 207688,
-   "row": 3748000
+   "row": 3755000
   },
   "DISCLOSE-RECEIVER": {
    "honest": 204744,
    "input": 244973,
    "proof": 207688,
-   "row": 3748000
+   "row": 3755000
   },
   "DISCLOSE-SENDER": {
    "honest": 203846,
@@ -94,12 +94,12 @@
   "DISCLOSE-AUDITOR": {
    "input": 68847,
    "proof": 31562,
-   "row": 2797000
+   "row": 2974000
   },
   "DISCLOSE-RECEIVER": {
    "input": 68836,
    "proof": 31551,
-   "row": 2797000
+   "row": 2974000
   },
   "DISCLOSE-SENDER": {
    "input": 68096,
