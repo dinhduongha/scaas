@@ -115,15 +115,18 @@ does with it.
   default). An unread bit serves nothing (fail closed). A market whose own check is unread at start (a transport error on
   `marketListed` or `versionOf`) is not served and is read again each watcher round (a node without the indexer module runs no watcher: a restart there); read
   on a closed DEX that does not list it, it waits. The DEX's own `FeatureDisabled(29)` log (the bit is set only at
-  creation and only ever cleared; the watcher reads it from the DEX only, never from a token) makes the venue re-read the
-  bit live before its cursor moves (an unread bit fails the round, read again) and, open, serve the waiting markets. A
+  creation and only ever cleared; the watcher reads it from the DEX only, never from a token) makes the waiting markets
+  unread ones: the bit and their own checks are read each round until, open, they are served. A
   market served late gets the start loads first: each token's shape by the factory, its regulated legs
   ([NODE-DEX-0011](#NODE-DEX-0011): pause, list halt, eligibility alert), the client's resting rows of it and their
-  unmined fills; an unread load fails the round, read again. On a closed DEX the exchange path's tokens
+  unmined fills; with any of it unread they are put off to the next round, and the round goes on for the open markets. A failover
+  endpoint's answer counts as unread here, and at the start it fails the start (`FAILOVER_ANSWER`,
+  [ARCH-POS-0015](../decisions/ARCH-POS-0015.md)): the venue keeps what it read. On a closed DEX the exchange path's tokens
   must be `tokenKnown` (the DEX's own check; the venue plans no exchange). The liquidity guard classifies inputs the same
   way (`versionOf` on the DEX's factory). Tests `market_rule_follows_bit_29_and_the_factory`,
   `feature_disabled_29_opens_the_waiting_markets` (an encoded log through the watcher's filter, `accepted` and
-  `encode_event`), `a_market_unread_at_start_is_read_again_each_round` (`scaas-node/src/dex/venue.rs`); mutants 8/8
+  `encode_event`), `a_market_unread_at_start_is_read_again_each_round`, `a_market_opening_on_a_failover_answer_is_put_off`,
+  `a_start_on_a_failover_answer_fails_by_name` (`scaas-node/src/dex/venue.rs`); mutants 8/8
   killed, `scaas-node/runs/2026-11-12-fix2-node-mutants.{py,txt}`. Status **BUILT** (branch `ua-mtx-fix2-contracts`),
   UNAUDITED.
 - **No role in the order.** The book keeps price-time priority over orders as they arrive; an incoming order that
@@ -566,7 +569,9 @@ and before the book lock; a transport error fails the round, so the same range i
 `DeniedSet(on)` / `AllowedSet(off)` of an account, while its bit is on in the leg's live `controls`, drops that account's orders of
 the leg, both sides, only if its live `listFlagsOf` refuses it; `FeatureEnabled(8 | 9)` re-reads every maker and receiver the same
 way. The leg's list halt is computed, never toggled: `halt = !L(DEX) || !L(puller)` from the live `controls` and both live flags,
-at start (and so after a restart), on every list event naming the DEX or its puller and on `FeatureEnabled(8 | 9)`.
+at start (and so after a restart), on every list event naming the DEX or its puller and on `FeatureEnabled(8 | 9)`, from the first
+endpoint's answers only (`a_halt_on_a_failover_answer_is_not_kept`). The bits 8 and 9 are never cleared, so no other event changes it. A
+halt declared after the start is seen once its block is final, by a node that runs the indexer module; intake reads the lists live meanwhile.
 `FeatureEnabled(28)` reruns the venue's `VENUE_NOT_ELIGIBLE` alert (tests `list_effects_follow_the_live_bit`,
 `list_halt_is_computed_from_live_reads`, `an_unreadable_list_fails_the_round_before_the_cursor`; Fable review of ua-mtx-merge,
 venue P2-1, P2-2, P3-1, P3-2). *Known limits* (recheck R-3, R-4; PLANNED, open): the drops of a round (lists and

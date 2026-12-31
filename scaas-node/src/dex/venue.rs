@@ -39,6 +39,7 @@ use crate::abi::{
 use crate::chain::{classify, classify_sim, is_contract, Chain, SimError};
 use crate::external_pull::ExternalPull;
 use crate::finality::{next_range, quorum_ok, safe_head, Mode};
+use crate::guard::may_keep;
 use crate::metatx::native;
 use crate::submit::now;
 
@@ -239,6 +240,7 @@ impl Venue {
     /// Load the markets and the book from the client; serve the markets the DEX takes ([NODE-DEX-0020]: every one when bit 29
     /// is clear, the listed ones when set), each token's shape by the factory. A closed DEX's other markets wait for its
     /// `FeatureDisabled(29)`; a market whose check is unread is read again each watcher round; neither is served meanwhile.
+    /// All of it is kept, so a start that a failover endpoint answered fails ([`first_only`]); the lanes before it needed the first.
     pub async fn start(
         chain: Arc<Chain>,
         relay: ExternalPull,
@@ -246,6 +248,7 @@ impl Venue {
         dex: Address,
     ) -> Result<Arc<Self>> {
         let n = chain.number;
+        let mark = chain.failover_answers();
         let mr: MarketsReply = relay
             .call(
                 "blockchain.dex.market",
@@ -341,6 +344,7 @@ impl Venue {
         me.load_regulated(me.scaas_tokens())
             .await
             .context("regulated legs")?;
+        first_only(&me.chain, mark)?;
         Ok(me)
     }
 
@@ -403,12 +407,10 @@ impl Venue {
             .unwrap_or_default()
     }
 
-    /// [NODE-DEX-0020]: the markets served from this round, before the cursor moves and before the book lock (an unread value fails
-    /// the round, read again). A `FeatureDisabled(29)` of the DEX in `events` re-reads the bit live; open, the waiting markets.
-    /// Each round, the markets unread at start (a closed DEX's unlisted one moves to the waiting). Then the start loads of each
-    /// ([`Venue::start`]): the factory's shapes, the regulated legs, the client's rows and their unmined fills, as a book of
-    /// those markets. `None`: nothing opens.
-    async fn read_reopen(&self, events: &[Value]) -> Result<Option<Book>> {
+    /// [NODE-DEX-0020]: the markets served from this round, before the cursor moves and before the book lock. A `FeatureDisabled(29)`
+    /// of the DEX in `events` makes the waiting markets unread ones, which each round reads until they are served. An unread value, or
+    /// a failover endpoint's, puts them off to the next round: the open markets go on. `None`: nothing opens.
+    async fn read_reopen(&self, events: &[Value]) -> Option<Book> {
         let dex = format!("{:#x}", self.dex);
         let seen = events.iter().any(|e| {
             e["event"] == "FeatureDisabled"
@@ -417,26 +419,33 @@ impl Venue {
                     .as_str()
                     .is_some_and(|c| c.eq_ignore_ascii_case(&dex))
         });
-        let unread = self.unread.lock().map(|u| u.clone()).unwrap_or_default();
-        if !seen && unread.is_empty() {
-            return Ok(None);
+        if seen {
+            if let (Ok(mut u), Ok(mut w)) = (self.unread.lock(), self.waiting.lock()) {
+                u.append(&mut w);
+            }
         }
+        let unread = self.unread.lock().map(|u| u.clone()).unwrap_or_default();
+        if unread.is_empty() {
+            return None;
+        }
+        self.load_unread(unread).await.unwrap_or_else(|e| {
+            warn!(
+                chain = self.chain.number,
+                "markets not opened, read again next round: {e:#}"
+            );
+            None
+        })
+    }
+
+    /// Those of `unread` that the DEX takes (a closed DEX's unlisted one moves to the waiting) with the start loads of each
+    /// ([`Venue::start`]): the factory's shapes, the regulated legs, the client's rows and their unmined fills, as a book.
+    async fn load_unread(&self, unread: Vec<MarketCfg>) -> Result<Option<Book>> {
+        let mark = self.chain.failover_answers();
         let closed = dex_closed(&self.chain, self.dex)
             .await
             .map_err(|e| anyhow!("features(): {e}"))?;
+        first_only(&self.chain, mark)?;
         let mut out = vec![];
-        if seen && !closed {
-            for m in self.waiting.lock().map(|w| w.clone()).unwrap_or_default() {
-                match onchain_market(&self.chain, self.dex, self.factory, false, &m).await? {
-                    Some(k) => out.push((m, k)),
-                    None => warn!(
-                        chain = self.chain.number,
-                        market = m.id,
-                        "market check after the DEX opened: not served"
-                    ),
-                }
-            }
-        }
         for m in unread {
             match onchain_market(&self.chain, self.dex, self.factory, closed, &m).await {
                 Ok(Some(k)) => out.push((m, k)),
@@ -484,9 +493,11 @@ impl Venue {
             .await
             .context("dex_book_load")?;
         let mut opened = Book::load(out.into_iter().map(|(m, _)| m).collect(), &load.rows)?;
+        let mark = self.chain.failover_answers();
         self.load_pending(&mut opened)
             .await
             .context("pending fills")?;
+        first_only(&self.chain, mark)?;
         Ok(Some(opened))
     }
 
@@ -514,8 +525,10 @@ impl Venue {
     /// own eligibility, alerted by name, never assumed: the registry admin attests the DEX and its puller `ELIGIBLE_CONTRACT`
     /// (an operator step, owner 2026-11-06); until then intake refuses `VENUE_NOT_ELIGIBLE` on a listed leg. A leg of a regulated
     /// kind by the factory that does not answer that id is never taken for a plain one: halted, alerted, refused at intake.
+    /// A leg is set from the first endpoint's answers only ([`first_only`]).
     async fn load_regulated(&self, tokens: Vec<Address>) -> Result<()> {
         for t in tokens {
+            let mark = self.chain.failover_answers();
             let call = IERC165::supportsInterfaceCall {
                 id: crate::abi::regulated_interface_id().into(),
             };
@@ -527,6 +540,7 @@ impl Venue {
             if !regulated {
                 let token = crate::abi::IOpenFactory::versionOfCall { token: t };
                 let kind = view(&self.chain, self.factory, token).await?.kind;
+                first_only(&self.chain, mark)?;
                 if REGULATED_KINDS.contains(&kind) {
                     // halted and not loaded: its records may have another shape, so none is read ([`Venue::precheck`] refuses)
                     self.set_list_halt(t, true);
@@ -536,9 +550,11 @@ impl Venue {
                 continue;
             }
             let c = view(&self.chain, t, IRegulatedToken::regulatedConfigCall {}).await?;
-            self.set_paused(t, c.pausedUntil);
             // Fable P2-1 (c): the list halt from live reads at start too, never only from events seen since
-            self.set_list_halt(t, self.venue_halted(t, c.controls).await?);
+            let halt = self.venue_halted(t, c.controls).await?;
+            first_only(&self.chain, mark)?;
+            self.set_paused(t, c.pausedUntil);
+            self.set_list_halt(t, halt);
             self.alert_eligibility(t, &c).await;
         }
         Ok(())
@@ -711,10 +727,13 @@ impl Venue {
                 }
                 continue;
             }
+            let mark = self.chain.failover_answers();
             let c = view(&self.chain, t, IRegulatedToken::regulatedConfigCall {})
                 .await
                 .map_err(down)?;
-            self.set_paused(t, c.pausedUntil);
+            if may_keep(&self.chain, mark) {
+                self.set_paused(t, c.pausedUntil);
+            }
             if c.pausedUntil > at {
                 return Err(bad(format!("PAUSED: {t:#x} until {}", c.pausedUntil)));
             }
@@ -2144,7 +2163,7 @@ impl Venue {
         let events = self.accepted(&logs);
         // Fable P2-2: the lists read before the cursor moves and before the book lock; unreadable, the round fails and is retried
         let lists = self.read_lists(&events).await?;
-        let opened = self.read_reopen(&events).await?;
+        let opened = self.read_reopen(&events).await;
         // the regulated legs' events are the venue's own (the halt, the frozen makers): the client gets the orders' states
         let fills: Vec<&Value> = events
             .iter()
@@ -2335,8 +2354,18 @@ async fn view<C: SolCall>(chain: &Chain, to: Address, call: C) -> Result<C::Retu
     chain.call_view(to, call).await.map_err(|e| anyhow!("{e}"))
 }
 
+/// ARCH-POS-0015: what the venue keeps is the first endpoint's word: `FAILOVER_ANSWER` when a later one answered a read since `mark`.
+fn first_only(chain: &Chain, mark: u64) -> Result<()> {
+    if !may_keep(chain, mark) {
+        let why = "the venue keeps what it read";
+        bail!("{}", crate::adapters::evm::failover_answer(why));
+    }
+    Ok(())
+}
+
 /// The market as the DEX takes it (CTR-DEX-0032): on a closed DEX only a listed pair (`marketListed`), on an open one any pair;
 /// `Some((shape of base, shape of quote))`, each by the factory ([`kind_by_factory`]), `None` when a closed DEX does not list it.
+/// The first endpoint's answers only ([`first_only`]).
 async fn onchain_market(
     chain: &Chain,
     dex: Address,
@@ -2344,9 +2373,10 @@ async fn onchain_market(
     closed: bool,
     m: &MarketCfg,
 ) -> Result<Option<(u8, u8)>> {
+    let mark = chain.failover_answers();
     let (a, b) = pair(m.base, m.quote);
     if closed && !view(chain, dex, ISCaaSDex::marketListedCall { a, b }).await? {
-        return Ok(None);
+        return first_only(chain, mark).map(|()| None);
     }
     let kb = kind_by_factory(chain, factory, m.base)
         .await
@@ -2354,6 +2384,7 @@ async fn onchain_market(
     let kq = kind_by_factory(chain, factory, m.quote)
         .await
         .map_err(|e| anyhow!("versionOf({:#x}): {e}", m.quote))?;
+    first_only(chain, mark)?;
     Ok(Some((kb, kq)))
 }
 
@@ -3205,6 +3236,8 @@ mod tests {
         regulated_kind: HashSet<Address>,
         /// Fable N-3: `versionOf` of these tokens answers a transport error.
         version_down: HashSet<Address>,
+        /// The DEX's `features()` answers a transport error.
+        features_down: bool,
     }
     const FACTORY: Address = Address::repeat_byte(0xfa);
     const REG_REGISTRY: Address = Address::repeat_byte(0xc0);
@@ -3479,6 +3512,9 @@ mod tests {
                     } else if sel == ISCaaSDex::featuresCall::SELECTOR {
                         assert_eq!(to, DEX);
                         match w.features {
+                            _ if w.features_down => {
+                                Err(json!({"code": -32603, "message": "upstream unavailable"}))
+                            }
                             Some(f) => Ok(word(f)),
                             None => revert(vec![]),
                         }
@@ -3532,21 +3568,20 @@ mod tests {
     /// `v` on a fresh fake chain of `w` that is its second endpoint, the first down (Fable recheck 3 R3-1).
     async fn on_failover(v: Venue, w: World) -> (Venue, W) {
         let (url, world) = fake_chain(w).await;
+        let chain = chain_on(vec!["http://127.0.0.1:9".into(), url]);
+        (Venue { chain, ..v }, world)
+    }
+
+    fn chain_on(rpc_urls: Vec<String>) -> Arc<Chain> {
         // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: the word derived from the fake's block 0
         // hash (NET-ALL-0022), as in `venue`
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 31337,
             chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 31337))),
-            rpc_urls: vec!["http://127.0.0.1:9".into(), url],
+            rpc_urls,
             ..Default::default()
         };
-        (
-            Venue {
-                chain: Arc::new(Chain::with_signer(&cfg, relayer_key()).unwrap()),
-                ..v
-            },
-            world,
-        )
+        Arc::new(Chain::with_signer(&cfg, relayer_key()).unwrap())
     }
 
     fn market() -> MarketCfg {
@@ -5547,5 +5582,174 @@ mod tests {
                 "a closed DEX's unlisted market waits"
             );
         }
+    }
+
+    /// ARCH-POS-0015: what the venue keeps from its start is the first endpoint's word: with it down the start fails by name, as every
+    /// failed start does. Control: the same chain as the first endpoint starts.
+    #[tokio::test]
+    async fn a_start_on_a_failover_answer_fails_by_name() {
+        use crate::adapter::tests::{fake_external_pull, Fake};
+        let w = World {
+            features: Some(U256::ZERO),
+            made: [BASE].into(),
+            ..Default::default()
+        };
+        let (url, _) = fake_chain(w).await;
+        for (urls, want) in [
+            (vec![url.clone()], None),
+            (
+                vec!["http://127.0.0.1:9".into(), url],
+                Some("FAILOVER_ANSWER"),
+            ),
+        ] {
+            let (pull, _) = fake_external_pull(Fake {
+                tokens: json!([]),
+                dex_book: json!([]),
+                dex_markets: json!({"dex": format!("{DEX:#x}"), "markets": [market()]}),
+                ..Default::default()
+            })
+            .await;
+            let v = Venue::start(chain_on(urls), pull, None, DEX).await;
+            match want {
+                None => assert_eq!(v.unwrap().kind(BASE), KIND_SCAAS),
+                Some(e) => assert!(format!("{:#}", v.err().unwrap()).starts_with(e)),
+            }
+        }
+    }
+
+    /// ARCH-POS-0015, NODE-DEX-0020: a market opened later on a failover endpoint's word is put off, whether it was unread or waited for
+    /// `FeatureDisabled(29)`: the round goes on for the open markets, nothing of the answer is kept, and with the first endpoint back a
+    /// round with no event serves it, by that endpoint's shape.
+    #[tokio::test]
+    async fn a_market_opening_on_a_failover_answer_is_put_off() {
+        use crate::adapter::tests::{fake_external_pull, Fake};
+        let other = Address::repeat_byte(0x0c);
+        let m = MarketCfg {
+            id: 7,
+            base: BASE,
+            quote: other,
+            ..market()
+        };
+        for (waits, features_down) in [(false, false), (true, false), (false, true), (true, true)] {
+            let truth = World {
+                features: Some(U256::ZERO),
+                made: [BASE].into(),
+                version_down: if features_down {
+                    [].into()
+                } else {
+                    [other].into()
+                },
+                features_down,
+                ..Default::default()
+            };
+            // closed, the pair not listed; the other token a SCaaS one
+            let lie = World {
+                features: Some(U256::from(u8::from(features_down)) << 29),
+                made: [BASE, other].into(),
+                ..Default::default()
+            };
+            let ((zero, world), (one, _)) = (fake_chain(truth).await, fake_chain(lie).await);
+            let (v, _) = venue(World::default(), vec![]).await;
+            let (relay, _) = fake_external_pull(Fake {
+                dex_book: json!([]),
+                ..Default::default()
+            })
+            .await;
+            let (idx, o) = fake_external_pull(Fake {
+                tokens: json!([]),
+                ..Default::default()
+            })
+            .await;
+            let v = Venue {
+                chain: chain_on(vec![zero, one]),
+                relay,
+                indexer: Some(idx),
+                ..v
+            };
+            let list = if waits { &v.waiting } else { &v.unread };
+            list.lock().unwrap().push(m.clone());
+            let what = format!("waits {waits}, features down {features_down}");
+            let logs = if waits {
+                vec![feature_disabled(DEX, 29)]
+            } else {
+                vec![]
+            };
+            assert!(!round(&v, &world, logs, BASE, other).await, "{what}");
+            assert_eq!(
+                o.lock().unwrap().ingests,
+                2,
+                "{what}: the round was ingested"
+            );
+            assert!(v.chain.failover_answers() > 0, "{what}");
+            assert!(
+                v.book.lock().await.market_of(BASE, QUOTE).is_some(),
+                "{what}"
+            );
+            assert!(!v.kinds.read().unwrap().contains_key(&other), "{what}");
+            assert_eq!(v.unread.lock().unwrap().len(), 1, "{what}: read again");
+            {
+                let mut w = world.lock().unwrap();
+                (w.features_down, w.version_down) = (false, [].into());
+            }
+            assert!(
+                round(&v, &world, vec![], BASE, other).await,
+                "{what}: served"
+            );
+            assert_eq!(v.kind(other), KIND_OUTSIDE, "{what}");
+        }
+    }
+
+    /// ARCH-POS-0015: a leg's pause and list halt are the first endpoint's, at the load and at intake: a later one's halt nothing and are
+    /// not kept. Control: the first endpoint's own are.
+    #[tokio::test]
+    async fn a_halt_on_a_failover_answer_is_not_kept() {
+        let t = PrivateKeySigner::random();
+        let halts = |lists_down| World {
+            reg: [(BASE, (C_DENY, 0, 0, now() + 3_600))].into(),
+            lists: [(DEX.into_word(), 3)].into(),
+            lists_down,
+            ..Default::default()
+        };
+        let open = World {
+            reg: [(BASE, (C_DENY, 0, 0, 0))].into(),
+            lists_down: true,
+            ..Default::default()
+        };
+        let ((zero, world), (one, _)) = (fake_chain(open).await, fake_chain(halts(false)).await);
+        let (v, _) = regulated_venue(World::default(), 0, 0, 0, vec![]).await;
+        let v = Venue {
+            chain: chain_on(vec![zero, one.clone()]),
+            ..v
+        };
+        let e = v.load_regulated(vec![BASE]).await.unwrap_err();
+        assert!(format!("{e:#}").starts_with("FAILOVER_ANSWER"), "{e:#}");
+        assert_eq!(v.halted(BASE, now()), None, "the load");
+        let e = take(&v, &t, 30, 10, 1).await;
+        assert!(
+            matches!(e, Err(VenueError::Unavailable(_))),
+            "{:?}",
+            e.err()
+        );
+        assert_eq!(v.halted(BASE, now()), None, "the intake");
+        world.lock().unwrap().lists_down = false;
+        v.load_regulated(vec![BASE]).await.unwrap();
+        assert_eq!(v.halted(BASE, now()), None, "the first endpoint admits it");
+        // control
+        let v = Venue {
+            chain: chain_on(vec![one]),
+            ..v
+        };
+        let e = take(&v, &t, 30, 10, 2).await;
+        assert!(
+            matches!(&e, Err(VenueError::Bad(m)) if m.starts_with("PAUSED")),
+            "{:?}",
+            e.err()
+        );
+        assert!(
+            v.halted(BASE, now()).is_some_and(|u| u != u64::MAX),
+            "its pause"
+        );
+        v.load_regulated(vec![BASE]).await.unwrap();
+        assert_eq!(v.halted(BASE, now()), Some(u64::MAX), "its list halt");
     }
 }
