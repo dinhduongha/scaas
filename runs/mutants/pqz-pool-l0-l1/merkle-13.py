@@ -17,7 +17,7 @@ INSTALLED = "Installed_schedule_starts_with_pool"
 # run-tests.sh prints the failed test's name only: its assertion message is read from the run's own log
 T_INSTALLED = (
     run_tests(INSTALLED)
-    + "; rc=$?; grep -A2 'Error Message' pqz-core/nethermind/runs/$(date +%F)-test-filtered.txt; exit $rc"
+    + "; rc=$?; grep -A2 'Error Message' pqz-core/nethermind/runs/$(date +%F)-test${PQZ_SET:+-$PQZ_SET}-filtered.txt; exit $rc"
 )
 OP8 = (
     '"gas": {}\n        }},\n        {{\n          "op": 8,\n          "id":'

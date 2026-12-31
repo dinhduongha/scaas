@@ -57,6 +57,7 @@ NEEDS = [
         "cd pqz-core/research/prove-cost && cargo build --release --locked --target wasm32-unknown-unknown --lib "
         "--no-default-features --features set-n2304-kmax4096 --target-dir target/n2304-kmax4096-wasm",
     ),
+    ("nethermind/pool-evm-bounds", "python3 -I pqz-core/nethermind/pool-evm-bounds/bounds.py rows n2304-kmax4096"),
     ("ligero/runs/ct.sh", "sudo apt-get update && sudo apt-get install -y --no-install-recommends valgrind"),
     ("nethermind/run-tests.sh", PLUGIN),
     ("fuzz/build.sh", FUZZ),

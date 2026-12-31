@@ -674,6 +674,7 @@ class FndsaRunner(unittest.TestCase):
             "nethermind/run-tests.sh": ("libpqz_ffi_fault_hooks.so", {"rereview"}),
             "fuzz/build.sh": ("clang-18", {"merkle-7"}),
             "PQZ_BUILD_TAG=rev10": ("PQZ_BUILD_TAG=rev10 PQZ_SET=n2304-kmax4096 pqz-core/fuzz/build.sh", {"merkle-fndsa-rev10"}),
+            "nethermind/pool-evm-bounds": ("bounds.py rows n2304-kmax4096", {"final", "merkle-12", "rereview"}),
             "ligero/runs/ct.sh": ("valgrind", {"26a", "rxcore", "rxr11"}),
             "wallet-wasm/run.sh": ("wasm32-unknown-unknown", {"rv15"}),
             "prove_cost.wasm": ("--target-dir target/n2304-kmax4096-wasm", {"wasm-peak"}),

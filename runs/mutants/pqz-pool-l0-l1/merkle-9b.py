@@ -18,8 +18,8 @@ LOOP = "        for (int i = 1; i < Schedules.Count; i++)\n"
 SIG = "    public void CheckKeys()\n"
 CALL = "        p.CheckKeys();\n"
 RISE = "                if (price > old)\n"
-# the head handed to CheckKeys (the two head mutants)
-WITH_HEAD = [(PAR, SIG, "    public void CheckKeys(ulong head)\n"), (PLUGIN, CALL, "        p.CheckKeys(head);\n")]
+# the head handed to CheckKeys (the two head mutants); 0 for the tests that call it themselves
+WITH_HEAD = [(PAR, SIG, "    public void CheckKeys(ulong head = 0)\n"), (PLUGIN, CALL, "        p.CheckKeys(head);\n")]
 
 
 def py(script):

@@ -6,10 +6,13 @@ case 39 (op 10 WithdrawHidden P2), the wasm built by `cargo build --release --of
 
 RW = "pqz-core/research/prove-cost/run_wasm.mjs"
 
+# the figure is recorded from the same wasm first: the mutants are of the comparison, and the dated record of 2026-12-09
+# is of the prover of that day
 CHECK = (
-    "cd pqz-core/research/prove-cost && ${CAPPED:-../../../scripts/capped} sh peak_check.sh"
-    " target/n2304-kmax4096-wasm/wasm32-unknown-unknown/release/prove_cost.wasm"
-    " ../../nethermind/runs/2026-12-09-wasm-peak-n2304-kmax4096.json 39"
+    "cd pqz-core/research/prove-cost && ${CAPPED:-../../../scripts/capped} sh -c '"
+    "W=target/n2304-kmax4096-wasm/wasm32-unknown-unknown/release/prove_cost.wasm; T=$(mktemp -d) &&"
+    ' node run_wasm.mjs "$W" --dry --cases 39 --record "$T/peaks.json" && sh peak_check.sh "$W" "$T/peaks.json" 39;'
+    " rc=$?; rm -rf \"$T\"; exit $rc'"
 )
 
 MUTANTS = [
