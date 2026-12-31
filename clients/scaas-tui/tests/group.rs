@@ -846,6 +846,8 @@ async fn b3_profiles() {
     // the picker's row `name` opened; what is drawn of an open one waited for
     let open = |a: &mut Instance, name: &str| {
         a.wait("The user profile to open:");
+        // the frame's last line: `select` on a half-drawn list would step past its row
+        a.wait("a another");
         a.select(name, b"\x1b[B", 3);
         a.p.write(b"\r");
         a.p.open_with(user_profile::PROFILE_PASS);
