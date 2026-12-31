@@ -113,7 +113,9 @@ interface IPqzSecondAuditor {
         bytes32 binding
     ) external view returns (bytes memory);
 
-    /// @notice The most payees of a transfer with both auditors on this release, 1, 2, 4 or 8 (SAU-0022).
+    /// @notice The most payees of a transfer with both auditors on this release, 1, 2, 4 or 8 (SAU-0022); C alone is not capped. A
+    ///         release may name 8, but at `n2304-kmax4096` eight do not fit the 2^24 regular gas of a transaction (EIP-7825; measured
+    ///         2026-12-31: direct 17.1 M, relayed 18.7 M): pay four and four.
     function secondAuditorBothMaxPayees() external view returns (uint256);
 
     // ------------------------------------------------------------------ C's records and list (SAU-0034, SAU-0035)

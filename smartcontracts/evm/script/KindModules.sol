@@ -133,7 +133,7 @@ function kindImplArgs(uint8 kind, address[] memory modules, bytes memory coreArg
 }
 
 /// @notice SAU-0022: the most payees with both auditors of the PQZ releases a run deploys, `SECOND_AUDITOR_BOTH_MAX_PAYEES` (default
-///         4); the implementation refuses any value but 1, 2, 4 and 8.
+///         4); the implementation refuses any value but 1, 2, 4 and 8. Eight do not fit 2^24 regular gas at n2304-kmax4096.
 function secondAuditorBothMaxPayees() view returns (uint256) {
     return
         Vm(address(uint160(uint256(keccak256("hevm cheat code"))))).envOr("SECOND_AUDITOR_BOTH_MAX_PAYEES", uint256(4));
