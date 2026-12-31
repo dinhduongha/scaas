@@ -121,6 +121,10 @@ class ZetherAnonWithdraw {
   /// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
   final BigInt validBlocks;
 
+  /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+  /// anything is read (SAU-0070)
+  final String? secondAuditor;
+
   const ZetherAnonWithdraw({
     required this.scan,
     required this.note,
@@ -135,6 +139,7 @@ class ZetherAnonWithdraw {
     this.confirmed,
     this.change,
     required this.validBlocks,
+    this.secondAuditor,
   });
 
   @override
@@ -151,7 +156,8 @@ class ZetherAnonWithdraw {
       payee.hashCode ^
       confirmed.hashCode ^
       change.hashCode ^
-      validBlocks.hashCode;
+      validBlocks.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -170,7 +176,8 @@ class ZetherAnonWithdraw {
           payee == other.payee &&
           confirmed == other.confirmed &&
           change == other.change &&
-          validBlocks == other.validBlocks;
+          validBlocks == other.validBlocks &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// `zether_anon_withdraw_hidden`: a hidden amount of a note to a recipient's Zether account.
@@ -203,6 +210,10 @@ class ZetherAnonWithdrawHidden {
   final String? change;
   final BigInt validBlocks;
 
+  /// a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one), reviewed first
+  /// by [`super::Confidential::zether_anon_withdraw_hidden_second_auditor_review`]
+  final ZetherSecondAuditor? secondAuditor;
+
   const ZetherAnonWithdrawHidden({
     required this.scan,
     required this.note,
@@ -218,6 +229,7 @@ class ZetherAnonWithdrawHidden {
     this.confirmed,
     this.change,
     required this.validBlocks,
+    this.secondAuditor,
   });
 
   @override
@@ -235,7 +247,8 @@ class ZetherAnonWithdrawHidden {
       payee.hashCode ^
       confirmed.hashCode ^
       change.hashCode ^
-      validBlocks.hashCode;
+      validBlocks.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -255,7 +268,8 @@ class ZetherAnonWithdrawHidden {
           payee == other.payee &&
           confirmed == other.confirmed &&
           change == other.change &&
-          validBlocks == other.validBlocks;
+          validBlocks == other.validBlocks &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// A withdraw over all its attempts (ZAP-0077 "When an operation ends").
