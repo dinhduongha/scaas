@@ -5179,7 +5179,7 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 51);
+    assert_eq!(noted, 53);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
