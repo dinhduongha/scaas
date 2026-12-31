@@ -380,13 +380,13 @@ pub fn profile_of(
     }
 }
 
-/// More chain profiles of the same chain beside [`CHAIN`]'s, from `(rpc, uid, registry, factory)` (the e2e's: another finality,
-/// another endpoint list); one with [`CHAIN`]'s own key takes its place.
+/// The chain profile that takes the place of [`CHAIN`]'s plain one, from `(rpc, uid, registry, factory)` (another finality,
+/// another endpoint list); empty: the plain one. One SDK holds one chain profile of a chain (NET-ALL-0022).
 pub type Extra<'a> = &'a (dyn Fn(&str, &str, &str, &str) -> Vec<ChainProfile> + Sync);
 
-/// The SDK over the anvil at `rpc` (chain profile [`CHAIN`], its final block the latest) and `extra`, with the repository seed
-/// imported; its seed id.
-async fn sdk_at(
+/// The SDK over the anvil at `rpc` (chain profile [`CHAIN`], its final block the latest, or `extra` in its place), with the
+/// repository seed imported; its seed id.
+pub async fn sdk_at(
     rpc: &str,
     uid: &str,
     registry: &str,
@@ -401,7 +401,7 @@ async fn sdk_at(
         factory,
         Finality::Depth(0),
     )];
-    if extra.iter().any(|p| p.key == CHAIN) {
+    if !extra.is_empty() {
         chain_profiles.clear();
     }
     chain_profiles.extend(extra);
@@ -430,7 +430,7 @@ async fn sdk_at(
     (sdk, seed)
 }
 
-fn payer_of(seed: &str) -> KeyRef {
+pub fn payer_of(seed: &str) -> KeyRef {
     KeyRef::Native {
         seed: seed.into(),
         network: "evm".into(),
@@ -483,7 +483,7 @@ pub async fn local_with(
     local_with_extra(accounts, instances, &|_, _, _, _| vec![]).await
 }
 
-/// [`local_with`] with `extra` chain profiles in the SDK the tests write through.
+/// [`local_with`] with `extra` as the chain profile of the SDK the tests write through.
 pub async fn local_with_extra(
     accounts: &[(u32, bool, u16)],
     instances: usize,

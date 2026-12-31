@@ -4,17 +4,18 @@
 //! (`mldsa65`, the registry's cached expanded key) and C (`fndsa512`), each with a KEM key; the home H and the replicas R1,
 //! R2 listed through the factory; U, the home's code at an address the factory never made (`anvil_setCode`: unlisted); the
 //! SDK's port with every read and prepared write recorded, and a read rewritten when a fixture asks (a named endpoint
-//! serving another answer, mutants 10 and 11). Two more chain profiles of the same chain: [`FINAL`] reads two blocks below the
-//! latest (mutant 13's reorg), [`DISC`] lists a discovered endpoint first, a JSON-RPC [`Proxy`] that serves `kemKeyAt` of
-//! B as C's (mutant 15), the named anvil second.
+//! serving another answer, mutants 10 and 11). Two more SDKs of the same chain, since one holds one chain profile of a chain
+//! (NET-ALL-0022): [`discovered_endpoint`]'s lists a discovered endpoint first, a JSON-RPC [`Proxy`] that serves `kemKeyAt`
+//! of B as C's (mutant 15), the named anvil second; [`World::device_behind`]'s reads two blocks below the latest (mutant 13's
+//! reorg).
 use crate::common::chain::*;
 use async_trait::async_trait;
 use pqchat_core::net::{Net, SdkNet};
 use pqchat_core::reads::SessionRef;
-use pqchat_core::session::{Built, Me, StoreEntry};
+use pqchat_core::session::{Built, CreateSession, Info, Me, StoreEntry};
 use pqchat_core::stores::Delivery;
 use pqchat_core::{MemoryStore, PqChat, PqChatError};
-use scaas_sdk::app_core::{AppCall, AppCore};
+use scaas_sdk::app_core::{AppCall, AppCore, AppDesc};
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::OpState;
 use serde_json::Value;
@@ -22,12 +23,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-/// The chain profile whose final block is two below the latest (mutant 13).
-pub const FINAL: &str = "anvil-final";
-/// The depth of [`FINAL`]'s final block.
+/// The depth of the final block [`World::device_behind`] reads at (mutant 13).
 pub const DEPTH: u64 = 2;
-/// The chain profile whose first endpoint is a discovered one, the [`Proxy`] (mutant 15).
-pub const DISC: &str = "anvil-disc";
 
 /// A discovered endpoint in front of the anvil: every JSON-RPC request forwarded, an `eth_call` whose calldata starts with
 /// `swap.0` sent as `swap.1` instead (the substituted answer), counted.
@@ -179,6 +176,41 @@ impl Net for Rec {
     }
 }
 
+/// The world's port with every read through another SDK's (its final block, its scope only reads).
+struct ReadsBy {
+    reads: SdkNet,
+    writes: Arc<Rec>,
+}
+
+#[async_trait]
+impl Net for ReadsBy {
+    async fn read(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+    ) -> Result<Value, PqChatError> {
+        self.reads.read(chain, contract, item, args).await
+    }
+    async fn prepare(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        signer: Option<&KeyRef>,
+    ) -> Result<AppCall, PqChatError> {
+        self.writes
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
+    }
+    async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
+        self.writes.submit(call).await
+    }
+}
+
 impl Rec {
     pub fn read_items(&self) -> Vec<&'static str> {
         self.reads.lock().unwrap().clone()
@@ -194,7 +226,6 @@ impl Rec {
 
 pub struct World {
     pub l: Local,
-    pub proxy: Proxy,
     pub a: Me,
     pub b: Me,
     pub c: Me,
@@ -210,37 +241,78 @@ pub struct World {
 /// An address no factory made: the home's code set there (its env names the same registry, its storage is empty).
 const U: &str = "0x00000000000000000000000000000000000e2e00";
 
+/// Mutant 15's fixture: A builds a session with B on a chain profile whose first endpoint, a discovered one, serves C's KEM
+/// key for B's. The key read feeds a wrap, so only the named endpoint answers it. Before the world's scope opens (PqChat's
+/// label prefix has one live scope a process), nothing sent.
+async fn discovered_endpoint(l: &Local, proxy: &Proxy, m: &[Me]) {
+    use scaas_rpc::Class::{Discovered, Named};
+    let p = profile_of(
+        CHAIN,
+        &[(&proxy.url, Discovered), (&l.rpc, Named)],
+        &l.uid,
+        &l.registry,
+        &l.factory,
+        scaas_sdk::Finality::Depth(0),
+    );
+    let (sdk, seed) = sdk_at(&l.rpc, &l.uid, &l.registry, &l.factory, vec![p]).await;
+    let here = |m: &Me| {
+        let mut m = m.clone();
+        if let KeyRef::Ua { seed: s, .. } = &mut m.key {
+            s.clone_from(&seed);
+        }
+        m
+    };
+    let (a, b) = (here(&m[0]), here(&m[1]));
+    let kem_at = selector("kemKeyAt(bytes32,uint64)");
+    let of = |m: &Me| format!("{kem_at}{}{:064x}", m.ua.trim_start_matches("0x"), 0);
+    *proxy.swap.lock().unwrap() = Some((of(&m[1]), of(&m[2])));
+    let app = pqchat_core::scope(&sdk).unwrap();
+    let net = Arc::new(SdkNet {
+        sdk,
+        app: app.clone(),
+    });
+    let pq = PqChat::with_net(app.clone(), net, Arc::new(MemoryStore::new()), l.conf());
+    pq.start_device(Some("a-d".into())).await.unwrap();
+    let req = CreateSession {
+        me: a,
+        chain: CHAIN.into(),
+        home: l.home.clone(),
+        nonce: 15,
+        members: vec![b.ua.clone()],
+        admins: vec![],
+        info: Info {
+            stores: vec![StoreEntry::Chain {
+                chain_id: "31337".into(),
+                chain_uid: l.uid.clone(),
+                contract: l.home.clone(),
+            }],
+            name: "s15".into(),
+            ..Info::default()
+        },
+        payer: payer_of(&seed),
+    };
+    let built = crate::common::confirmed(&pq, pq.create(req).await)
+        .await
+        .unwrap();
+    let sid = built.session_id.clone();
+    let w = built.wraps.iter().find(|x| x.member == b.ua).unwrap();
+    assert!(
+        app.pqchat_unwrap(b.key, sid.clone(), sid, w.clone())
+            .is_ok(),
+        "mutant 15: A wraps to B's own key"
+    );
+    assert_eq!(proxy.swapped.load(Ordering::SeqCst), 0);
+}
+
 pub async fn world() -> World {
     let proxy = Proxy::start().await;
-    let (purl, ptarget) = (proxy.url.clone(), proxy.target.clone());
-    let extra = move |rpc: &str, uid: &str, reg: &str, fac: &str| {
-        *ptarget.lock().unwrap() = rpc.to_string();
-        use scaas_rpc::Class::{Discovered, Named};
-        vec![
-            profile_of(
-                FINAL,
-                &[(rpc, Named)],
-                uid,
-                reg,
-                fac,
-                scaas_sdk::Finality::Depth(DEPTH),
-            ),
-            profile_of(
-                DISC,
-                &[(&purl, Discovered), (rpc, Named)],
-                uid,
-                reg,
-                fac,
-                scaas_sdk::Finality::Depth(0),
-            ),
-        ]
-    };
-    let (l, m, more) = local_with_extra(
+    let (l, m, more) = local_with(
         &[(0, true, FNDSA512), (1, true, KIND), (2, true, FNDSA512)],
         2,
-        &extra,
     )
     .await;
+    proxy.target.lock().unwrap().clone_from(&l.rpc);
+    discovered_endpoint(&l, &proxy, &m).await;
     let code = cast(&["code", "--rpc-url", &l.rpc, &l.home]);
     cast(&["rpc", "--rpc-url", &l.rpc, "anvil_setCode", U, &code]);
     let app = pqchat_core::scope(&l.sdk).unwrap();
@@ -265,7 +337,6 @@ pub async fn world() -> World {
         r2: more[1].clone(),
         u: U.into(),
         l,
-        proxy,
         app,
         net,
         txs: Mutex::new(vec![]),
@@ -283,16 +354,32 @@ impl World {
         PqChat::with_net(self.app.clone(), self.net.clone(), store, self.l.conf())
     }
 
-    /// A device over a fresh store serving only the chain profile `chain` of the same chain (its contracts the same).
-    pub fn device_on(&self, chain: &str) -> Arc<PqChat> {
-        let mut conf = self.l.conf();
-        conf.chains[0].chain = chain.into();
-        PqChat::with_net(
-            self.app.clone(),
-            self.net.clone(),
-            Arc::new(MemoryStore::new()),
-            conf,
-        )
+    /// A device over a fresh store that reads at [`DEPTH`] blocks below the latest. The scope that reads for it declares a
+    /// prefix of its own: PqChat's has one live scope a process, the world's, whose keys the device uses.
+    pub async fn device_behind(&self) -> Arc<PqChat> {
+        let l = &self.l;
+        let p = profile_of(
+            CHAIN,
+            &[(&l.rpc, scaas_rpc::Class::Named)],
+            &l.uid,
+            &l.registry,
+            &l.factory,
+            scaas_sdk::Finality::Depth(DEPTH),
+        );
+        let (sdk, _) = sdk_at(&l.rpc, &l.uid, &l.registry, &l.factory, vec![p]).await;
+        let desc = AppDesc {
+            app_id: None,
+            name: "e2e reads".into(),
+            class: Some(pqchat_core::CLASS),
+            labels: vec!["e2e/behind/".into()],
+        };
+        let app = AppCore::new(sdk.clone(), desc).unwrap();
+        let net = Arc::new(ReadsBy {
+            reads: SdkNet { sdk, app },
+            writes: self.net.clone(),
+        });
+        let store = Arc::new(MemoryStore::new());
+        PqChat::with_net(self.app.clone(), net, store, l.conf())
     }
 
     pub fn sref(&self, sid: &str) -> SessionRef {
