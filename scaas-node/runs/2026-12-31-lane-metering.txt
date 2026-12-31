@@ -43,3 +43,11 @@ a6-mandate-takes-every-op | an_owners_op_on_a_mandate | killed
 a6-mandate-nonce-not-compared | an_owners_op_on_a_mandate | killed
 a7-cosmos-success-without-a-fee-is-free | cosmos_the_fees_kept | killed
 a8-cosmos-fees-without-a-bound | cosmos_the_fees_kept | killed
+
+the EVM guard keeps no failover endpoint's answer (ARCH-POS-0015)
+step | commit | rc | counts
+red: the new tests on the old code, guard | 05b3a5512 with the tests | 101 | 3 failed, 57 passed
+lib, guard | 9e60182de | 0 | 60 passed
+
+mutant (on 9e60182de) | test | result
+guard-keeps-a-failover-answer | guard | killed (3 failed)
