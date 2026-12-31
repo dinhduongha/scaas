@@ -1,25 +1,39 @@
-The holder debit's retention term measured again with the proof's hash in state (CTR-PQZ-0083; CTR-UA-0016 line 1). UNAUDITED.
+The holder debit's retention term measured at each set, with the proof's hash in state (CTR-PQZ-0083; CTR-UA-0016 line 1). UNAUDITED.
 
 Chain: a throwaway Nethermind copy, scaas/nethermind-pqz:2.2.0-aud2cal-n2304-kmax4096 (pqz-core/nethermind/chain/copy.sh, genesis0, copygen.py), taken
 down after the runs. Method: that of 2026-12-20-pqz-pool-l2-chain-gap.txt: 2026-12-20-pqz-pool-l2-chain-gap/PqzDebitGap.t.sol.txt builds the state
-of the bound's own debit form (burn 1, LOG, relayed by uaExecute, an mldsa65 holder), gap.py replays it with eth_simulateV1 offered 60,000,000
-gas and bisects the holder's check to the gas. That day's driver was not kept; this one was written new, so it is held to that day's figure first.
+of the bound's own debit form (burn 1, LOG, relayed by uaExecute, an mldsa65 holder) with the set's PqzSet.sol and its burn's price, gap.py replays
+it with eth_simulateV1 offered 60,000,000 gas and bisects the holder's check to the gas; the PQZ precompile is moved aside for a stand-in at that
+price, so one image serves the four sets. The 2026-12-20 driver was not kept; this one was written new, so it is held to that day's figure first.
 
-tree, burn price                               | debit_min_gas | forge regular | largest check that runs | retention term needed
-829c362b8, the tree of 2026-12-20 (the control) | 6,359,000    | 6,358,793     | 9,274,850               | 934,827 (as recorded that day)
-9f4d6a385, 3,502,000 (installed)                | 6,371,000    | 6,370,907     | 9,262,725               | 935,144
-9f4d6a385, 3,679,000                            | 6,548,000    | 6,547,932     | 9,085,700               | 937,979
-9f4d6a385, 4,502,000                            | 7,371,000    | 7,370,880     | 8,262,752               | 950,990
-9f4d6a385 at n2816-kmax65536, its own price     | 8,165,000    | 8,164,914     | 7,487,528               | 944,519
-(every other row at n2304-kmax4096; n2048-kmax1024 and n2560-kmax16384 follow)
+tree, set, burn price                                      | debit_min_gas | forge regular | largest check that runs | term needed
+829c362b8, n2304-kmax4096 (the control, 2026-12-20's tree)  | 6,359,000     | 6,358,793     | 9,274,850               | 934,827 (as that day)
+9f4d6a385, n2304-kmax4096, 3,502,000 (calibrated)           | 6,371,000     | 6,370,907     | 9,262,725               | 935,144
+9f4d6a385, n2304-kmax4096, 3,679,000                        | 6,548,000     | 6,547,932     | 9,085,700               | 937,979
+9f4d6a385, n2304-kmax4096, 4,502,000                        | 7,371,000     | 7,370,880     | 8,262,752               | 950,990
+9f4d6a385, n2048-kmax1024, 4,840,000                        | 7,493,000     | 7,492,380     | 8,132,287               | 961,526
+c843e85c4, n2560-kmax16384, its own price                   | 7,923,000     | 7,922,435     | 7,719,940               | 950,418
+9f4d6a385, n2816-kmax65536, its own price                   | 8,165,000     | 8,164,914     | 7,487,528               | 944,519
 
-1. PQZ_DEBIT_RETENTION_GAS 935,000 does not cover the edge at n2304-kmax4096: the bound admits a check of 9,262,867, the chain runs 9,262,725. Short by
-   144 in the term.
-2. The hash's write is not counted twice: the edge fell by 12,125 for 12,114 of regular gas.
-3. At n2816-kmax65536 it does not cover the edge either: short by 9,519. The 2026-12-20 run was at n2304-kmax4096 alone and its figure was given to
-   every set.
-4. Inside one set the term grows with the debit's cost, by about 1/63 of it (the three prices). That rule does not carry from set to set: it gave
-   963,620 for n2816-kmax65536, where the chain says 944,519; another set changes the calldata and what the outer frames hold back too. So each set
-   is measured, and a term is stale when its set's debit_min_gas moves.
+1. One figure for four sets was wrong from the start. 935,000 was measured at n2304-kmax4096 alone (2026-12-20) and given to every set; it was short by 144
+   at that set once the hash was written, by 26,526, 15,418 and 9,519 at n2048-kmax1024, n2560-kmax16384 and n2816-kmax65536.
+2. The hash's write is not counted twice: at n2304-kmax4096 the edge fell by 12,125 for 12,114 of regular gas.
+3. Inside one set the term grows with the debit's cost by about 1/63 of it (the three prices). That rule does not carry from set to set: it gave 952,954,
+   959,779 and 963,620 for the other three. So each set is measured, and a term is stale when its set's debit_min_gas moves.
 
-The term is a set parameter: not moved here, the owner's.
+The rule (owner 2026-12-31): each set's measured term, plus the room its debit_min_gas has over the measured debit (times 64/63: the debit may grow into that
+room with no test red, and the edge falls with it), rounded up to 1,000. set.toml [debit_retention_run] keeps the pair; gen_set.py refuses another.
+
+set              | term    | debit's room | debit_retention_gas  | largest registrable check (a 3,520) | under the edge by
+n2304-kmax4096   | 935,144 | 315          | 935,000 -> 936,000   | 9,262,867 -> 9,261,882              | 843
+n2048-kmax1024   | 961,526 | 842          | 935,000 -> 963,000   | 8,158,398 -> 8,130,836              | 1,451
+n2560-kmax16384  | 950,418 | 787          | 935,000 -> 952,000   | 7,735,117 -> 7,718,382              | 1,558
+n2816-kmax65536  | 944,519 | 308          | 935,000 -> 945,000   | 7,496,898 -> 7,487,054              | 474
+
+Holders registrable before -> after (UAPqzHolder), n-of-n quorums to eight members as verifier_admission.py counts them, ML-DSA checked in Solidity / on
+its precompile. No single key flips at any set (the least headroom: mldsa87 checked in Solidity at n2304-kmax4096, 398,428 -> 397,428).
+n2304-kmax4096   | 33,778 -> 33,774 (4)   | 143,430 -> 143,419 (11)
+n2048-kmax1024   | 26,391 -> 26,209 (182) | 129,905 -> 129,606 (299)
+n2560-kmax16384  | 23,326 -> 23,212 (114) | 124,756 -> 124,476 (280)
+n2816-kmax65536  | 21,554 -> 21,486 (68)  | 120,217 -> 119,997 (220)
+Such a holder registered a PQZ key and received, and its worst-case authorization did not fit the cheapest relayed debit in 2^24 gas.
