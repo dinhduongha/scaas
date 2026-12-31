@@ -338,8 +338,7 @@ contract LinkClosureTest is Test {
         return ITokenModules(f.implementationOf(k, 1)).modules();
     }
 
-    /// Every kind: the env `DeployBase` publishes (NORMAL, both Zether kinds, the DEX) and the one the fixtures build
-    /// (`closureLibs`, all six token kinds).
+    /// The env `DeployBase` publishes: NORMAL, both Zether kinds, the DEX.
     function test_envLibsEqualLinkClosure() public {
         address ska = new SmartKeyAccountFactory(ZUID).IMPLEMENTATION();
         DeployHarness h = new DeployHarness();
@@ -358,7 +357,11 @@ contract LinkClosureTest is Test {
         _assertEnvIsClosure(
             "DeployBase DEX", "SCaaSDex", _dexMods(), ITokenModules(f.dexImplementationOf(1)).modules(), f.dexEnvOf(1)
         );
+    }
 
+    /// The env the fixtures build (`closureLibs`), every token kind. A test of its own: with the one above it passed `gas_limit`, by the
+    /// artifacts both read into one call's memory.
+    function test_envLibsEqualLinkClosure_fixtures() public {
         // plan T27: the regulated kinds 9 and 13 (their base kind's closure and `RegulatedLib`); T28: kind 8; T31: kind 12
         string[14] memory impls = [
             "NormalToken",

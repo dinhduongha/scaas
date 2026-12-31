@@ -1913,6 +1913,37 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         _forwardView(address(PqzSecondAuditorViewLib));
     }
 
+    function disclosureSecondAuditorStatement(bytes32, uint256, uint256, uint8, uint64)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function verifyTransferAmountSecondAuditor(bytes32, uint256, uint256, uint8, uint64, bytes calldata)
+        external
+        view
+        returns (bool _p0)
+    {
+        _forwardView(address(PqzSecondAuditorViewLib));
+    }
+
+    function verifyTransferAmountSecondAuditor(
+        bytes32,
+        uint256,
+        uint256,
+        uint8,
+        uint64,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external view returns (bool _p0) {
+        _forwardViewAs(
+            address(PqzSecondAuditorViewLib),
+            PqzSecondAuditorViewLib.verifyTransferAmountSecondAuditorWithVerdict.selector
+        );
+    }
+
     function poolSecondAuditorSpends(uint64, uint64)
         external
         view

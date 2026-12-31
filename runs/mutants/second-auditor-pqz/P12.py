@@ -27,6 +27,7 @@ _keys12 = _t12("test_keyVersions")
 _answer12 = _t12("test_thePrecompilesAnswer")
 _false12 = _t12("test_falseAndReverts")
 _fields12 = _t12("test_fieldsRefused")
+_ids12 = forge("test/as/confidential/PqzSecondAuditorDisclosureToken.t.sol", "test_verdictIds_withoutTheOpening")
 _LEG12 = "        PqzSecondAuditorStore.Leg memory l = PqzSecondAuditorStore.legOf(entryRef, leg);\n        (uint256 v,"
 
 TASKS["P12s"] = [
@@ -88,4 +89,7 @@ TASKS["P12v"] = [
     ("the-missing-copy-reads-false", _v12("\n                    || e == IPqzSecondAuditor.NoSecondAuditorCopy.selector", ""), _false12, "did not revert"),
     ("the-unknown-version-reads-false", _v12("e == IPqzToken.KeyVersionUnknown.selector || ", ""), _keys12, "did not revert"),
     ("the-unopened-kind-reads-false", _v12("|| e == IPqzToken.OpUnsupported.selector", ""), _false12, "did not revert"),
+    # the ids of an `OFFCHAIN` token's verdicts, each way round
+    ("cs-verdict-under-the-tokens-id", _v12("kind == SECOND_AUDITOR ? PqzSet.PQZL_AUD2_ID : s.psid", "s.psid"), _ids12, "the verdict's id"),
+    ("every-verdict-under-cs-id", _v12("kind == SECOND_AUDITOR ? PqzSet.PQZL_AUD2_ID : s.psid", "PqzSet.PQZL_AUD2_ID"), _ids12, "the verdict's id"),
 ]

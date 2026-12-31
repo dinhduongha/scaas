@@ -1679,6 +1679,40 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function disclosureSecondAuditorStatement(bytes32, uint256, uint256, uint8, uint64)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function verifyTransferAmountSecondAuditor(bytes32, uint256, uint256, uint8, uint64, bytes calldata)
+        external
+        view
+        returns (bool _p0)
+    {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function verifyTransferAmountSecondAuditor(
+        bytes32,
+        uint256,
+        uint256,
+        uint8,
+        uint64,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external view returns (bool _p0) {
+        _forwardViewAs(
+            address(PqzSecondAuditorViewLib),
+            PqzSecondAuditorViewLib.verifyTransferAmountSecondAuditorWithVerdict.selector
+        );
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function poolSecondAuditorSpends(uint64, uint64)
         external
         view

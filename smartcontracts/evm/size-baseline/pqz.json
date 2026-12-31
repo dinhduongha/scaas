@@ -19,7 +19,7 @@
     "WrappedPqzTokenQ": "module",
     "WrappedPqzTokenW": "module"
   },
-  "NormalPqzToken": 32072,
+  "NormalPqzToken": 32190,
   "NormalPqzTokenA": 28469,
   "NormalPqzTokenO": 29666,
   "NormalPqzTokenP": 30258,
@@ -32,7 +32,7 @@
   "PqzTaxLib": 32793,
   "PqzTransferLib": 25933,
   "PqzViewLib": 28461,
-  "WrappedPqzToken": 26605,
+  "WrappedPqzToken": 26991,
   "WrappedPqzTokenO": 29687,
   "WrappedPqzTokenP": 26721,
   "WrappedPqzTokenQ": 32114,

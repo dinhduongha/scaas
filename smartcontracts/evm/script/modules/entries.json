@@ -19774,6 +19774,106 @@
     "lib": "PqzSecondAuditorViewLib"
    },
    {
+    "sel": "bf680800",
+    "sig": "disclosureSecondAuditorStatement(bytes32,uint256,uint256,uint8,uint64)",
+    "name": "disclosureSecondAuditorStatement",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "e2c3ba0f",
+    "sig": "verifyTransferAmountSecondAuditor(bytes32,uint256,uint256,uint8,uint64,bytes)",
+    "name": "verifyTransferAmountSecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion",
+     "proof"
+    ],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "ea8318fc",
+    "sig": "verifyTransferAmountSecondAuditor(bytes32,uint256,uint256,uint8,uint64,bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "verifyTransferAmountSecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib",
+    "libsel": "verifyTransferAmountSecondAuditorWithVerdict"
+   },
+   {
     "sel": "be1c46bb",
     "sig": "poolSecondAuditorSpends(uint64,uint64)",
     "name": "poolSecondAuditorSpends",
@@ -26296,6 +26396,106 @@
     "domain": "pqz",
     "group": "Q",
     "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "bf680800",
+    "sig": "disclosureSecondAuditorStatement(bytes32,uint256,uint256,uint8,uint64)",
+    "name": "disclosureSecondAuditorStatement",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "e2c3ba0f",
+    "sig": "verifyTransferAmountSecondAuditor(bytes32,uint256,uint256,uint8,uint64,bytes)",
+    "name": "verifyTransferAmountSecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion",
+     "proof"
+    ],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "ea8318fc",
+    "sig": "verifyTransferAmountSecondAuditor(bytes32,uint256,uint256,uint8,uint64,bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "verifyTransferAmountSecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib",
+    "libsel": "verifyTransferAmountSecondAuditorWithVerdict"
    },
    {
     "sel": "be1c46bb",
@@ -51949,6 +52149,106 @@
     "lib": "PqzSecondAuditorViewLib"
    },
    {
+    "sel": "bf680800",
+    "sig": "disclosureSecondAuditorStatement(bytes32,uint256,uint256,uint8,uint64)",
+    "name": "disclosureSecondAuditorStatement",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "e2c3ba0f",
+    "sig": "verifyTransferAmountSecondAuditor(bytes32,uint256,uint256,uint8,uint64,bytes)",
+    "name": "verifyTransferAmountSecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion",
+     "proof"
+    ],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "ea8318fc",
+    "sig": "verifyTransferAmountSecondAuditor(bytes32,uint256,uint256,uint8,uint64,bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "verifyTransferAmountSecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib",
+    "libsel": "verifyTransferAmountSecondAuditorWithVerdict"
+   },
+   {
     "sel": "be1c46bb",
     "sig": "poolSecondAuditorSpends(uint64,uint64)",
     "name": "poolSecondAuditorSpends",
@@ -59875,6 +60175,106 @@
     "domain": "pqz",
     "group": "Q",
     "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "bf680800",
+    "sig": "disclosureSecondAuditorStatement(bytes32,uint256,uint256,uint8,uint64)",
+    "name": "disclosureSecondAuditorStatement",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "e2c3ba0f",
+    "sig": "verifyTransferAmountSecondAuditor(bytes32,uint256,uint256,uint8,uint64,bytes)",
+    "name": "verifyTransferAmountSecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion",
+     "proof"
+    ],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib"
+   },
+   {
+    "sel": "ea8318fc",
+    "sig": "verifyTransferAmountSecondAuditor(bytes32,uint256,uint256,uint8,uint64,bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "verifyTransferAmountSecondAuditor",
+    "decl": "PqzSecondAuditorViewLib",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint256 leg",
+     "uint256 amount",
+     "uint8 kind",
+     "uint64 keyVersion",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "entryRef",
+     "leg",
+     "amount",
+     "kind",
+     "keyVersion",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "bool _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "Q",
+    "lib": "PqzSecondAuditorViewLib",
+    "libsel": "verifyTransferAmountSecondAuditorWithVerdict"
    },
    {
     "sel": "be1c46bb",
