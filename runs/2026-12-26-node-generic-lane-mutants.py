@@ -470,8 +470,8 @@ MUTANTS = [
     m(
         "unread-job-not-followed-beside",
         "adapter.rs",
-        "beside.spawn(async move { rejoin(a.as_ref(), &o, lane, &j).await });",
-        "beside.spawn(async move { let _ = (a, o, j); });",
+        "beside.spawn(async move { rejoin(a.as_ref(), &o, lane, &j, Some(&k)).await });",
+        "beside.spawn(async move { let _ = (a, o, j, k); });",
         LANE + "an_unreadable_sent_job_does_not_hold_its_lane",
     ),
     m(
@@ -937,15 +937,15 @@ MUTANTS = [
     m(
         "gate-passes-a-landed-one",
         "adapter.rs",
-        "                landed = Some(one);\n                break;",
+        "                if let Some((failed, _)) = landed.replace(one) {\n                    billed.push((failed.clone(), false));\n                }\n                break;",
         "                continue;",
         GATE,
     ),
     m(
         "gate-ends-on-the-first-failed-one",
         "adapter.rs",
-        "                    external_pull.never_ran(job.id, failed);\n                }\n                continue;",
-        "                    external_pull.never_ran(job.id, failed);\n                }\n                break;",
+        "                    billed.push((failed.clone(), false));\n                }\n                continue;",
+        "                    billed.push((failed.clone(), false));\n                }\n                break;",
         GATE,
     ),
     m(
