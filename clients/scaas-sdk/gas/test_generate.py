@@ -100,7 +100,10 @@ def by_variant():
     }
     named = {**inputs, "by_variant": {"send_audited": ["send", "audited"]}}
     rows = [r for r in generate.table(named, m)["base"] if r["kind"] == "zether" and r["fresh"]]
-    assert [(r["entry"], r.get("variant"), r["gas"]) for r in rows] == [("send", None, 5_000), ("send", "audited", 7_000)]
+    assert [(r["entry"], r.get("variant"), r["gas"]) for r in rows] == [
+        ("send", None, 5_000),
+        ("send", "audited", 7_000),
+    ]
     absent = {**named, "by_variant": {"other_audited": ["other", "audited"]}}
     assert refused(lambda: generate.table(absent, m), "by_variant: no row of ['other_audited']")
 
