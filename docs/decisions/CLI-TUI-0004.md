@@ -7,4 +7,4 @@
 **Cost if wrong.** Words or a passphrase left in a terminal's history or a crash file.
 **Source.** TODO 11; CLI-SDK-0002, CLI-SDK-0004, CLI-SGN-0011; [spec](../superpowers/specs/2026-11-17-scaas-tui.md) §8.
 
-**Change (controller call 2026-12-31, the review of `scaas-tui` of that day; owner: no, the owner may override; SPECIFIED: its code is written on branch `scaas-tui-fixes` and not yet merged, its suites not yet reported; UNAUDITED).** The screens say, before Generate and at the reveal gate, that a new seed's words are shown once and that leaving before they are written down means making a new seed. "Shown once" is unchanged; the warning is now part of the rule. The text: [scaas-tui.md](../clients/scaas-tui.md#CLI-TUI-0004).
+**Change (controller call 2026-12-31, the review of `scaas-tui` of that day; owner: no, the owner may override; BUILT, UNAUDITED).** The screens say, before Generate and at the reveal gate, that a new seed's words are shown once and that leaving before they are written down means making a new seed. "Shown once" is unchanged; the warning is now part of the rule. The text: [scaas-tui.md](../clients/scaas-tui.md#CLI-TUI-0004).

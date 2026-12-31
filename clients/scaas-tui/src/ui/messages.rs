@@ -546,6 +546,11 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "RelayUnavailable",
         "no gateway relays topic records here: p uses your payer's transaction",
     ),
+    // the TUI's own (`topics.rs`): an incomplete epoch holds no slot, so another from the same parent goes through
+    (
+        "NoWrapsLeft",
+        "all went, or a restart lost them: then rekey again or create it again",
+    ),
     // scaas-sdk's codes since 2026-11-30, in its order
     (
         "UnderlyingFeeOnTop",

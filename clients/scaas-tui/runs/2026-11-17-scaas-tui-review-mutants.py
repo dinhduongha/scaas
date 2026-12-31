@@ -187,6 +187,17 @@ MUTANTS = [
         T + "activity an_unknown_lane_blocks_all_but_a_cancel",
     ),
     (
+        "C-1 a known busy lane lets a cancel through",
+        [
+            (
+                S + "vm/activity.rs",
+                "                        b => b.as_deref() == batch,\n",
+                "                        b => !cancel && b.as_deref() == batch,\n",
+            )
+        ],
+        T + "activity cancel_is_reviewed",
+    ),
+    (
         "C-1 the cancel's review does not say what it cancels",
         [
             (
@@ -263,6 +274,22 @@ MUTANTS = [
         T + "chat a_room_event_reads_no_chain_and_a_failed_read_keeps_the_list",
     ),
     (
+        "B-4 a room's event reads the sessions",
+        [
+            (
+                S + "app/chat.rs",
+                "            Update::RoomsChanged | Update::Lagged => vec![Cmd::MatrixRooms],\n",
+                "            Update::RoomsChanged | Update::Lagged => {\n                let (key, ua) = (c.key.clone(), c.ua.clone());\n                vec![Cmd::MatrixRooms, Cmd::ChatSessions { key, ua }]\n            }\n",
+            )
+        ],
+        T + "chat a_room_event_reads_no_chain_and_a_failed_read_keeps_the_list",
+    ),
+    (
+        "B-4 the time of the last read left out",
+        [(S + "ui/chat.rs", "            utc(h.at)\n", "            utc(0)\n")],
+        T + "chat a_room_event_reads_no_chain_and_a_failed_read_keeps_the_list",
+    ),
+    (
         "B-5 a client opened after the lock stays",
         [
             (
@@ -313,6 +340,11 @@ MUTANTS = [
         "B-10 the position is the process's own count",
         [(S + "topics.rs", "                    b.sent = n;\n", "                    let _ = n;\n")],
         T + "sessions session_wraps_left_after_creation",
+    ),
+    (
+        "B-10 the last wrap's final read dropped",
+        [("clients/pqchat-core/src/session.rs", "        if n > 0 && !there(", "        if false && !there(")],
+        Q + "wraps_landed_is_what_is_in_state",
     ),
     (
         "B-10 a wrap missing in the middle is passed over",

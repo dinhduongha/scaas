@@ -848,7 +848,12 @@ fn session_wraps_left_after_creation() {
         d.app.dialog = None;
         d.op(ChatOp::SessionWraps).await;
         d.pay_enter().await;
-        assert!(d.frame(120, 40).contains("NoWrapsLeft"));
+        // refused with the way out
+        let f = d.frame(120, 40);
+        assert!(
+            f.contains("NoWrapsLeft: all went") && f.contains("rekey again"),
+            "{f}"
+        );
         assert_eq!(d.w.net.writes_of("IPqChat.addWraps").len(), 2);
         assert!(d.topics.built.lock().unwrap().is_empty(), "every wrap went");
     });
