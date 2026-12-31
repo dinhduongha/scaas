@@ -36,7 +36,7 @@ MUTANTS = [
         "t13-installed-swap",
         [(ENGINE, S1, S1.replace(OP8.format(6981000, 6421000), OP8.format(6421000, 6981000)))],
         T_INSTALLED,
-        "the pool proof rows: the two saved runs'",
+        "the pool proof rows: the three saved runs'",
     ),
     # a Falcon key one gas off the price table, in both schedules (in the first alone it is a raised price, refused before)
     (
