@@ -20,6 +20,7 @@ use super::pool_withdraw::{
 use super::receive::{AnonPayee, AnonPayeeTerms};
 use super::words::W;
 use super::zether::{ZetherAuditorChoice, ZetherAuditorOf};
+use super::zether_second::{ua as second_ua, Form};
 use super::zether_tax::{
     ended, envelopes, meta, num, own, shown, Paying, Tries, ZetherTaxPay, ZetherTaxReference,
     ZetherTaxReview, PAYMENT_MAX,
@@ -37,7 +38,8 @@ use crate::op::{
 };
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::tax_read::{HiddenFee, KemCache, TaxPayment};
-use scaas_ua::facade::zether_pool::typed::{pay_with_tax, PoolDomain};
+use scaas_ua::facade::zether_pool::typed::{pay_with_tax, pay_with_tax_second_auditor, PoolDomain};
+use scaas_ua::facade::zether_tax::ZetherTaxError;
 use scaas_ua::tax::TaxRefusal;
 use scaas_ua::wallet::{PoolTaxPayment, ZetherPoolSpend};
 use serde_json::{json, Value};
@@ -45,8 +47,13 @@ use std::sync::Arc;
 
 const ENTRY: &str = "mtxPoolPayWithTax";
 const NAME: &str = "ZetherPoolPayWithTaxCtx";
+/// The same with a second auditor (SAU-0033).
+const ENTRY_SECOND: &str = "mtxPoolPayWithTaxSecondAuditor";
+const NAME_SECOND: &str = "ZetherPoolPayWithTaxSecondAuditorCtx";
 /// The bytes of the entry's calldata beside the range proofs and the envelopes, and those of the change's delivery record.
 const CALLDATA: usize = 8_676;
+/// What the entry with a second auditor has beside [`TaxForm`]'s own part of one: its struct holds the envelopes and the memo, so a tail.
+const TAIL: usize = 32;
 const DELIVERY: usize = 1_696;
 const CREATOR_MEMO: usize = 64;
 /// The label's column in the note's proof, committed with the auditor link alone.
@@ -96,6 +103,11 @@ pub struct ZetherAnonTaxPay {
     /// the review says to wait where fewer deposits than this are certain to be able to have funded the payment
     #[serde(default)]
     pub least_deposits: Option<u64>,
+    /// the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never proposes
+    /// one). The review says who it is, what it learns and what naming it costs a payer from a note
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second_auditor: Option<String>,
 }
 
 // CLI-SDK-0002: a log line never holds the payment's amounts or its reference
@@ -285,6 +297,7 @@ impl ZetherAnonTaxPay {
             fee_payees,
             envelopes: envelopes(&self.reference),
             auditor_of: ZetherAuditorOf::Sender,
+            second: self.second_auditor.as_deref().map(second_ua).transpose()?,
             also: also.collect::<Result<_, _>>()?,
         })
     }
@@ -405,6 +418,8 @@ async fn plan(
     .await?;
     let doors = match by {
         Some(_) => vec![],
+        // no gateway announces a minimum of the entry with a second auditor yet
+        None if r.second_auditor.is_some() => vec![],
         None => match tax_doors(sdk, at.chain, &at.token).await {
             Err(SdkError::SubmitPathNone) => vec![],
             doors => doors?,
@@ -543,19 +558,25 @@ async fn plan(
         fee: way.fee(),
         auditor: auditor.as_ref(),
         auditor_check: 0,
+        second: Form::PoolTaxed,
         seal: r.reference.seal,
         last_account,
         by: (&*set, at.chain_uid),
     };
     let (reference, mut fields, told) = of.side()?;
     let delivery = request.is_some();
+    let entry = match k.read.second {
+        Some(_) => ENTRY_SECOND,
+        None => ENTRY,
+    };
     let form = of.form(TaxForm {
-        entry: ENTRY,
+        entry,
         envelopes: envelopes(&r.reference).map(u8::from).iter().sum(),
         route: route(&t, k.read.auditor_link, delivery)?,
         signer: None,
         paid_relayer: way.fee() != 0,
         calldata: CALLDATA
+            + if k.read.second.is_some() { TAIL } else { 0 }
             + if k.read.auditor_link { LINK_COLUMN } else { 0 }
             + if delivery { DELIVERY } else { 0 }
             + if delivery && t.creator {
@@ -604,7 +625,7 @@ async fn plan(
     };
     fields.extend(note_side(&choice, &way, k.read.auditor_link, least));
     if let Way::Own(a) = &way {
-        let of = ("zether", at.chain, &at.token, "mtxPoolPayWithTax");
+        let of = ("zether", at.chain, &at.token, entry);
         fields.extend(tied(at.sdk, of, Some(*a)).await?);
     }
     fields.push(own(
@@ -824,12 +845,18 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
     let proven = at.sdk.heavy(move || {
         let body = json_bytes(&body)?;
         let cache = &mut KemCache::default();
-        read.with(auditor.as_ref(), |b| {
-            h.pool_pay_with_tax(&body, b, &payment, cache)
+        read.with(auditor.as_ref(), |b| match &read.second {
+            None => {
+                let p = h.pool_pay_with_tax(&body, b, &payment, cache)?;
+                Ok::<_, ZetherTaxError>((p.entry_args(), p, None))
+            }
+            Some(c) => {
+                let p = h.pool_pay_with_tax_second_auditor(&body, b, &payment, &c.key(), cache)?;
+                Ok((p.entry_args(), p.payment, Some(p.c_a2)))
+            }
         })
     });
-    let proven: PoolTaxPayment = proven.await??;
-    let args = proven.entry_args();
+    let (args, proven, copy): (Value, PoolTaxPayment, _) = proven.await??;
     let mut fields = args.clone();
     let f = fields.as_object_mut().ok_or(SdkError::Internal)?;
     for k in ["sigma", "rangeProofs", "proof"] {
@@ -843,12 +870,18 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
         chain_id: at.chain_id,
         chain_uid: at.chain_uid,
     };
-    let typed = pay_with_tax(&domain, &fields)?.statement;
+    let (name, typed) = match copy {
+        None => (NAME, pay_with_tax(&domain, &fields)?.statement),
+        Some(_) => {
+            let typed = pay_with_tax_second_auditor(&domain, &fields)?;
+            (NAME_SECOND, typed.statement)
+        }
+    };
     let typed = typed.ok_or(SdkError::Internal)?;
     let mut typed = typed.to_value();
     let d = Draft {
         chain: at.chain.to_owned(),
-        name: NAME,
+        name,
         kind: "zether",
         contract: at.token,
         message: typed
@@ -901,7 +934,7 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
     }
     let row = PoolRow {
         paid: Some(paid),
-        ends: ends(&proven, delivery, p.counted)?,
+        ends: ends(&proven, copy.as_ref(), delivery, p.counted)?,
         from: (
             p.now.kept.deposits.len() as u64,
             p.now.kept.spends.len() as u64,
@@ -958,17 +991,20 @@ async fn prove(at: &At<'_>, p: Plan) -> Result<Arc<Prepared>, SdkError> {
 }
 
 /// What tells on the chain that the build `p` is the one that landed (ZPX-0012): every value its record keeps, `delivery` the hash
-/// of an in-pool change's record, `counted` what its fees count at its gateway.
+/// of an in-pool change's record, `counted` what its fees count at its gateway; `copy` the second auditor's of the payee's leg.
 pub(crate) fn ends(
     p: &PoolTaxPayment,
+    copy: Option<&[u8; 128]>,
     delivery: Option<String>,
     counted: Counted,
 ) -> Result<Ends, SdkError> {
     let (s, o) = (&p.statement, &p.out);
     let copies = o.legs.first().is_some_and(|l| l.c_a != [0; 128]);
     let mut record = vec![];
-    for (y, l) in s.keys.iter().zip(&o.legs) {
+    for (i, (y, l)) in s.keys.iter().zip(&o.legs).enumerate() {
         record.extend([y, &l.c, &o.d_w, &l.c_a, &l.d_a].into_iter().flatten());
+        // SAU-0039: after the payee's own
+        record.extend(copy.filter(|_| i == 0).into_iter().flatten());
     }
     let mut flags = u8::from(o.legs.len() == 3) | u8::from(copies) << 1;
     let mut envelopes = vec![];

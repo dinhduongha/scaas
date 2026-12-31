@@ -21,6 +21,9 @@ use super::pool_store::{get, put, Name, Scope, Shelf};
 use super::receive::{AnonPayee, AnonPayeeTerms};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
+use super::zether_second::{
+    unsupported, Form, Named, Second, ZetherSecondAuditor, ZetherSecondReview,
+};
 use super::zether_tax_read::Building;
 use super::ZETHER_KIND;
 use crate::events::OpState;
@@ -36,6 +39,7 @@ use crate::op::{
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
+use scaas_ua::facade::zether_pool::typed::{withdraw_hidden_second_auditor, PoolDomain};
 use scaas_ua::wallet::ZetherPoolSpend;
 use serde_json::{json, Value};
 use std::sync::{Arc, PoisonError};
@@ -94,6 +98,11 @@ pub struct ZetherAnonWithdraw {
     pub change: Option<String>,
     /// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
     pub valid_blocks: u64,
+    /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+    /// anything is read (SAU-0070)
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second_auditor: Option<String>,
 }
 
 /// `zether_anon_withdraw_hidden`: a hidden amount of a note to a recipient's Zether account.
@@ -129,6 +138,11 @@ pub struct ZetherAnonWithdrawHidden {
     #[serde(default)]
     pub change: Option<String>,
     pub valid_blocks: u64,
+    /// a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one), reviewed first
+    /// by [`super::Confidential::zether_anon_withdraw_hidden_second_auditor_review`]
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second_auditor: Option<ZetherSecondAuditor>,
 }
 
 /// One attempt of a withdraw as [`super::Confidential::zether_anon_withdraw_state`] shows it.
@@ -193,6 +207,9 @@ pub(super) enum Payout {
     Hidden {
         y_rcpt: String,
         auditor: Option<ZetherAuditorChoice>,
+        /// the second auditor's UA and the reference it reads (`payId`), `0x` hex: a later attempt keeps both
+        #[serde(default)]
+        second: Option<(String, String)>,
     },
     /// a taxed payment (`pool_tax`), whose next attempt is that module's own call under the payment's record
     Taxed,
@@ -490,6 +507,10 @@ fn credit_hash(y_rcpt: &str, credit: &Value) -> Result<String, SdkError> {
     for k in ["cW", "dW", "cWa", "dWa"] {
         b.extend(unhex(text(credit, k)?)?);
     }
+    // SAU-0039: the second auditor's copy is the record's last point
+    if credit.get("cWa2").is_some() {
+        b.extend(unhex(text(credit, "cWa2")?)?);
+    }
     Ok(hex(&scaas_ua::keccak256(&b)))
 }
 
@@ -515,13 +536,15 @@ struct Spend {
 }
 
 /// Builds one attempt of the withdraw `c`: the first (`group` none), or the next of its group; for the user's `own` account where the
-/// person chose it, then no gateway is asked.
+/// person chose it, then no gateway is asked. `named`: the second auditor as the first build's caller names it, held to its review; one
+/// with no word is a review itself, and `Ok(Err(…))` is its answer, nothing proved.
 async fn build(
     sdk: &Arc<Sdk>,
     mut c: Choice,
     group: Option<String>,
     own: Option<Address>,
-) -> Result<Arc<Prepared>, SdkError> {
+    named: Option<Named>,
+) -> Result<Result<Arc<Prepared>, ZetherSecondReview>, SdkError> {
     super::pool_srs::ready()?;
     if !offsets(sdk, &c.scan.chain)?.contains(&c.valid_blocks) {
         return Err(SdkError::Argument);
@@ -553,9 +576,25 @@ async fn build(
         final_block(&chain_profile),
     )
     .await?;
-    let aud = audited(sdk, at.chain, at.token).await?;
+    let second_ua = match &c.payout {
+        Payout::Hidden {
+            second: Some((ua, _)),
+            ..
+        } => Some(word(ua)?),
+        _ => None,
+    };
+    let (aud, second) = audited(sdk, at.chain, at.token, second_ua).await?;
+    let copy = auditor_copy(&c, &aud)?;
+    let told = match &second {
+        Some(s) => told(&at, &c, s, &aud, copy)?,
+        None => vec![],
+    };
+    let shown = named.as_ref().map(|n| n.review(&told)).transpose()?;
     let priced = match c.payout {
         Payout::Public(_) => Priced::Withdraw,
+        Payout::Hidden {
+            second: Some(_), ..
+        } => Priced::WithdrawHiddenSecond,
         Payout::Hidden { .. } => Priced::WithdrawHidden,
         Payout::Taxed => return Err(SdkError::Argument),
     };
@@ -581,10 +620,14 @@ async fn build(
     // CLI-SDK-0042: an entry no block takes is refused before the scan opens anything
     let (delivery, link) = (c.request.is_some(), aud.link);
     let (name, entry) = match &c.payout {
-        Payout::Hidden { .. } => (
-            "ZetherPoolWithdrawHiddenCtx",
-            PoolEntry::WithdrawHidden { delivery, link },
-        ),
+        Payout::Hidden { .. } => {
+            let entry = PoolEntry::WithdrawHidden {
+                delivery,
+                link,
+                second: second.is_some(),
+            };
+            (hidden_name(second.is_some()), entry)
+        }
         Payout::Public(leg) => {
             let zether = *leg == ZetherAnonLeg::Zether;
             let entry = PoolEntry::Withdraw {
@@ -598,7 +641,11 @@ async fn build(
     };
     let variants = entry.variants(&t.facts())?;
     let op = (name, "zether");
-    reads.fits(sdk, at.chain, op, &signer, &Value::Null, &variants)?;
+    let priced = reads.fits(sdk, at.chain, op, &signer, &Value::Null, &variants)?;
+    // SAU-0070: no figure is guessed for a form this chain was not measured with
+    if second.is_some() && !priced {
+        return Err(SdkError::GasUnquoted);
+    }
     let (h, mut now) = scanned_with_head(sdk, &scan).await?;
     // --- and nothing asked from here: the head was read before the scan matched anything, whatever the note ---
     let mut head = now.head.take().ok_or(SdkError::Internal)?;
@@ -654,14 +701,16 @@ async fn build(
     };
     c.position = Some(s.position);
     c.rest = rest;
-    let copy = auditor_copy(&c, &aud)?;
+    if let Some(s) = shown.filter(|_| named.is_some_and(|n| n.confirm.is_none())) {
+        return Ok(Err(s));
+    }
     let until = head.block.checked_add(c.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
     super::pool::room(sdk, &c.scan.seed).await?;
     let out = prove(
         &at,
         h,
-        (&now, &head, &aud, copy),
+        (&now, &head, &aud, copy, second.as_ref()),
         (&c, &s, &way),
         t.creator,
         until,
@@ -688,10 +737,60 @@ async fn build(
         signer,
         link: aud.link,
         copy,
+        told,
         others,
         variants,
         group,
     })
+    .map(Ok)
+}
+
+/// The context struct of a hidden payout, with a second auditor or without.
+fn hidden_name(second: bool) -> &'static str {
+    match second {
+        true => "ZetherPoolWithdrawHiddenSecondAuditorCtx",
+        false => "ZetherPoolWithdrawHiddenCtx",
+    }
+}
+
+/// What a hidden payout to `c`'s recipient tells of its second auditor `s`, the payment itself first. `SecondAuditorAsParty`: the
+/// recipient, or the token's auditor where it has its copy; the payer is not among them, for the chain shows none (SAU-0004).
+fn told(
+    at: &At<'_>,
+    c: &Choice,
+    s: &Second,
+    aud: &Audited,
+    copy: Option<bool>,
+) -> Result<Vec<ReviewField>, SdkError> {
+    let Payout::Hidden {
+        second: Some((_, pay_id)),
+        ..
+    } = &c.payout
+    else {
+        return Err(SdkError::Internal);
+    };
+    let mut parties = vec![word(&c.recipient)?];
+    if let (Some(true), Some((key, _))) = (copy, &aud.key) {
+        let ua = scaas_ua::derive_ua(ZETHER_KIND, key, false);
+        parties.push(ua.map_err(|_| SdkError::LegKeyMismatch)?);
+    }
+    s.apart(&parties)?;
+    let mut out = vec![
+        line("payment.chain", at.chain),
+        line("payment.token", &hex(&at.token)),
+        line("payment.recipient", &c.recipient),
+        line("payment.amount", &c.amount.to_string()),
+        line(
+            "payment.auditor",
+            if copy == Some(true) {
+                "include"
+            } else {
+                "omit"
+            },
+        ),
+    ];
+    out.extend(s.told(Form::PoolHidden, Some(word(pay_id)?)));
+    Ok(out)
 }
 
 /// Whether a hidden payout carries the auditor's copy (ZAP-0077's `auditorCopy`); none of a public one, whose amount all read.
@@ -712,7 +811,7 @@ fn auditor_copy(c: &Choice, aud: &Audited) -> Result<Option<bool>, SdkError> {
 async fn prove(
     at: &At<'_>,
     h: ZetherPoolSpend,
-    (now, head, aud, copy): (&Now, &HeadRoots, &Audited, Option<bool>),
+    (now, head, aud, copy, second): (&Now, &HeadRoots, &Audited, Option<bool>, Option<&Second>),
     (c, s, way): (&Choice, &Spend, &Way),
     creator: bool,
     until: u64,
@@ -731,9 +830,22 @@ async fn prove(
         Payout::Public(leg) => {
             json!({"public": {"leg": match leg { ZetherAnonLeg::Public => 1, ZetherAnonLeg::Zether => 2 }}})
         }
-        Payout::Hidden { y_rcpt, .. } => {
+        Payout::Hidden {
+            y_rcpt,
+            second: named,
+            ..
+        } => {
             let copy = copy.ok_or(SdkError::Internal)?;
-            json!({"hidden": {"yRcpt": y_rcpt, "auditorCopy": copy}})
+            let mut h = json!({"yRcpt": y_rcpt, "auditorCopy": copy});
+            match (named, second) {
+                (None, None) => {}
+                (Some((ua, pay_id)), Some(s)) => {
+                    let of = json!({"ua": ua, "key": hex(s.key().y), "payId": pay_id});
+                    super::set(&mut h, "secondAuditor", of)?;
+                }
+                _ => return Err(SdkError::Internal),
+            }
+            json!({ "hidden": h })
         }
         Payout::Taxed => return Err(SdkError::Internal),
     };
@@ -774,6 +886,8 @@ struct Built<'a> {
     link: bool,
     /// a hidden payout's: whether the auditor reads its amount
     copy: Option<bool>,
+    /// what the payment tells of its second auditor
+    told: Vec<ReviewField>,
     /// the rows of other operations over this note that may still land
     others: Vec<Row>,
     variants: Vec<String>,
@@ -783,6 +897,13 @@ struct Built<'a> {
 /// The prepared operation over the proof, offline.
 fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
     let hidden = matches!(b.c.payout, Payout::Hidden { .. });
+    let second = matches!(
+        b.c.payout,
+        Payout::Hidden {
+            second: Some(_),
+            ..
+        }
+    );
     let v = |p: &str| b.out.pointer(p).ok_or(SdkError::Internal);
     let args = v("/entry")?.clone();
     let mut fields = args.clone();
@@ -793,11 +914,24 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
     let w = f.get_mut("w").and_then(Value::as_object_mut);
     w.ok_or(SdkError::Internal)?.remove("chainUid");
     let (cmd, name) = match hidden {
-        true => ("poolTypedWithdrawHidden", "ZetherPoolWithdrawHiddenCtx"),
+        true => ("poolTypedWithdrawHidden", hidden_name(second)),
         false => ("poolTypedWithdraw", "ZetherPoolWithdrawCtx"),
     };
-    let typed = free(cmd, &json!({"domain": b.at.domain(), "fields": fields}))?;
-    let message = typed.pointer("/statement/message").cloned();
+    let (message, id) = if second {
+        let domain = PoolDomain {
+            contract: b.at.token,
+            chain_id: b.at.chain_id,
+            chain_uid: b.at.chain_uid,
+        };
+        let typed = withdraw_hidden_second_auditor(&domain, &fields)?.statement;
+        let typed = typed.ok_or(SdkError::Internal)?;
+        let message = typed.to_value().get("message").cloned();
+        (message, text(v("/out")?, "digest")?.to_owned())
+    } else {
+        let typed = free(cmd, &json!({"domain": b.at.domain(), "fields": fields}))?;
+        let message = typed.pointer("/statement/message").cloned();
+        (message, intent_id(&typed)?)
+    };
     let delivery = b.c.request.is_some();
     let d = Draft {
         chain: b.at.chain.to_owned(),
@@ -828,7 +962,6 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
     };
     let none = Some((Value::Null, crate::op::NATIVE_EVM));
     let p = Op::build(b.at.sdk, d, none, b.reads.by(b.way), None)?;
-    let id = intent_id(&typed)?;
     if p.id() != id || text(v("/out")?, "digest")? != id {
         return Err(SdkError::Internal);
     }
@@ -968,6 +1101,7 @@ fn review(b: &Built<'_>, hidden: bool) -> Result<Vec<ReviewField>, SdkError> {
             ]);
         }
     }
+    out.extend(b.told.iter().cloned());
     let depositor = b.now.depositor(&b.s.label);
     let recipient = word(&c.recipient)?;
     if depositor == Some(recipient) {
@@ -1061,7 +1195,8 @@ pub(crate) async fn again(
             c.amount = units(&w)?;
         }
     }
-    let p = Box::pin(build(sdk, c, Some(group.clone()), own)).await?;
+    let p = Box::pin(build(sdk, c, Some(group.clone()), own, None)).await?;
+    let p = p.map_err(|_| SdkError::Internal)?;
     earlier(sdk, &group, &p).await?;
     reviewed(sdk, p).await
 }
@@ -1144,9 +1279,17 @@ struct First {
     valid_blocks: u64,
 }
 
-async fn first(sdk: &Arc<Sdk>, r: First) -> Result<Arc<Prepared>, SdkError> {
+async fn first(
+    sdk: &Arc<Sdk>,
+    r: First,
+    named: Option<Named>,
+) -> Result<Result<Arc<Prepared>, ZetherSecondReview>, SdkError> {
     let own = own(r.own_account.as_ref(), !r.relayers.is_empty())?;
-    linked(own, r.own_link.as_ref())?;
+    // a review proves nothing and sends nothing from that account
+    let review = named.as_ref().is_some_and(|n| n.confirm.is_none());
+    if !review || r.own_link.is_some() {
+        linked(own, r.own_link.as_ref())?;
+    }
     let recipient = hex(&word(&r.recipient)?);
     let change = r.change.as_deref().map(units).transpose()?;
     if change.is_some() && r.payee.is_none() {
@@ -1172,7 +1315,42 @@ async fn first(sdk: &Arc<Sdk>, r: First) -> Result<Arc<Prepared>, SdkError> {
         rest: 0,
         scan: r.scan,
     };
-    Box::pin(build(sdk, c, None, own)).await
+    Box::pin(build(sdk, c, None, own, named)).await
+}
+
+/// The first build of a hidden payout, or its review.
+async fn hidden(
+    sdk: &Arc<Sdk>,
+    req: ZetherAnonWithdrawHidden,
+    review: bool,
+) -> Result<Result<Arc<Prepared>, ZetherSecondReview>, SdkError> {
+    let y = unhex(&req.y_rcpt.to_ascii_lowercase())?;
+    let of = scaas_ua::derive_ua(ZETHER_KIND, &y, false).ok();
+    if of != Some(word(&req.recipient)?) {
+        return Err(SdkError::AnonRecipientKeyMismatch);
+    }
+    let second = req.second_auditor.as_ref();
+    let named = second.map(|s| s.named(review)).transpose()?;
+    let r = First {
+        scan: req.scan,
+        note: req.note,
+        position: req.position,
+        payout: Payout::Hidden {
+            y_rcpt: hex(&y),
+            auditor: req.auditor,
+            second: named.as_ref().map(|n| (hex(&n.ua), hex(&n.pay_id))),
+        },
+        recipient: req.recipient,
+        amount: req.amount,
+        relayers: req.relayers,
+        own_account: req.own_account,
+        own_link: req.own_link,
+        payee: req.payee,
+        confirmed: req.confirmed,
+        change: req.change,
+        valid_blocks: req.valid_blocks,
+    };
+    first(sdk, r, named).await
 }
 
 impl super::Confidential {
@@ -1219,6 +1397,7 @@ impl super::Confidential {
         &self,
         req: ZetherAnonWithdraw,
     ) -> Result<Arc<Prepared>, SdkError> {
+        unsupported(req.second_auditor.as_ref())?;
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         let r = First {
@@ -1237,7 +1416,10 @@ impl super::Confidential {
             valid_blocks: req.valid_blocks,
         };
         self.sdk
-            .spawn(async move { reviewed(&sdk, first(&sdk, r).await?).await })
+            .spawn(async move {
+                let p = first(&sdk, r, None).await?;
+                reviewed(&sdk, p.map_err(|_| SdkError::Internal)?).await
+            })
             .await
     }
 
@@ -1251,30 +1433,32 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let y = unhex(&req.y_rcpt.to_ascii_lowercase())?;
-                let of = scaas_ua::derive_ua(ZETHER_KIND, &y, false).ok();
-                if of != Some(word(&req.recipient)?) {
-                    return Err(SdkError::AnonRecipientKeyMismatch);
+                let p = hidden(&sdk, req, false).await?;
+                reviewed(&sdk, p.map_err(|_| SdkError::Internal)?).await
+            })
+            .await
+    }
+
+    /// Everything [`Self::zether_anon_withdraw_hidden`] with a second auditor will say of that auditor, before anything is proved: who
+    /// it is, where the token has its key, that it is public beside the payee and what that costs the payer, what it reads, the reference,
+    /// and the private way in its place. The payment takes the word of it in [`ZetherSecondAuditor::confirm`]. `Argument`: no second
+    /// auditor. That call's refusals, and `SecondAuditorRequired`, `SecondAuditorKeyMissing`, `SecondAuditorAsParty` as the token names
+    /// them; `GasUnquoted` on a chain without a measured row of this form.
+    pub async fn zether_anon_withdraw_hidden_second_auditor_review(
+        &self,
+        req: ZetherAnonWithdrawHidden,
+    ) -> Result<ZetherSecondReview, SdkError> {
+        if req.second_auditor.is_none() {
+            return Err(SdkError::Argument);
+        }
+        self.sdk.preview.start();
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                match hidden(&sdk, req, true).await? {
+                    Err(shown) => Ok(shown),
+                    Ok(_) => Err(SdkError::Internal),
                 }
-                let r = First {
-                    scan: req.scan,
-                    note: req.note,
-                    position: req.position,
-                    payout: Payout::Hidden {
-                        y_rcpt: hex(&y),
-                        auditor: req.auditor,
-                    },
-                    recipient: req.recipient,
-                    amount: req.amount,
-                    relayers: req.relayers,
-                    own_account: req.own_account,
-                    own_link: req.own_link,
-                    payee: req.payee,
-                    confirmed: req.confirmed,
-                    change: req.change,
-                    valid_blocks: req.valid_blocks,
-                };
-                reviewed(&sdk, first(&sdk, r).await?).await
             })
             .await
     }

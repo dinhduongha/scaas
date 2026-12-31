@@ -7,7 +7,7 @@ public class ZetherAnonAuditSpend {
     private long position;
     private java.lang.String nf;
     /**
-     * 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+     * 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment; 5 and 6 are 3 and 4 with a second auditor
      */
     private byte kind;
     /**

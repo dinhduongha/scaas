@@ -18,8 +18,8 @@ LOOP = "        for (int i = 1; i < Schedules.Count; i++)\n"
 SIG = "    public void CheckKeys()\n"
 CALL = "        p.CheckKeys();\n"
 RISE = "                if (price > old)\n"
-# the head handed to CheckKeys (the two head mutants)
-WITH_HEAD = [(PAR, SIG, "    public void CheckKeys(ulong head)\n"), (PLUGIN, CALL, "        p.CheckKeys(head);\n")]
+# the head handed to CheckKeys (the two head mutants); 0 for the tests that call it themselves
+WITH_HEAD = [(PAR, SIG, "    public void CheckKeys(ulong head = 0)\n"), (PLUGIN, CALL, "        p.CheckKeys(head);\n")]
 
 
 def py(script):
@@ -33,8 +33,8 @@ MUTANTS = [
         [
             (
                 PAR,
-                "                if (now[k] is not { } price)\n",
-                "                if (now[k] is not { } price) continue;\n                if (price < 0)\n",
+                "                if (now[k].Price is not { } price)\n",
+                "                if (now[k].Price is not { } price) continue;\n                if (price < 0)\n",
             )
         ],
         run_tests("Schedule_drops_activated_key_refused"),
@@ -68,8 +68,8 @@ MUTANTS = [
         [
             (
                 PAR,
-                "                if (was[k] is not { } old) continue;\n",
-                '                if (was[k] is not { } old || PqzSchedule.VerifyFields[k] == "mldsa87Gas") continue;\n',
+                "                if (was[k].Price is not { } old) continue;\n",
+                '                if (was[k].Price is not { } old || was[k].Name == "mldsa87Gas") continue;\n',
             )
         ],
         run_tests("Schedule_drops_activated_key_refused"),
@@ -81,8 +81,8 @@ MUTANTS = [
         [
             (
                 ADDR,
-                "Reserved = [Pqz, MlDsa44, MlDsa65, MlDsa87, FnDsa512, FnDsa1024];",
-                "Reserved = [Pqz, MlDsa44, MlDsa65, MlDsa87];",
+                "Reserved = [Pqz, MlDsa44, MlDsa65, MlDsa87, FnDsa512, FnDsa1024, FnDsaMulti];",
+                "Reserved = [Pqz, MlDsa44, MlDsa65, MlDsa87, FnDsaMulti];",
             )
         ],
         run_tests("Genesis_alloc_at_falcon_address_refused"),
@@ -91,7 +91,7 @@ MUTANTS = [
     # add-schedule.py writes a rise
     (
         "as-rise-written",
-        [(ADD, "            if b[k] > a[k]:\n", "            if False and b[k] > a[k]:\n")],
+        [(ADD, "            if new > old:\n", "            if False and new > old:\n")],
         py("add-schedule.py"),
         "AssertionError: mldsa44Gas raised",
     ),

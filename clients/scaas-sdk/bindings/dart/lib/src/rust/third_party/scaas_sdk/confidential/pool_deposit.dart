@@ -76,6 +76,10 @@ class ZetherAnonDepositHidden {
   final int? tableBits;
   final int? boundBits;
 
+  /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+  /// anything is read (SAU-0070)
+  final String? secondAuditor;
+
   const ZetherAnonDepositHidden({
     required this.seed,
     required this.account,
@@ -92,6 +96,7 @@ class ZetherAnonDepositHidden {
     this.auditor,
     this.tableBits,
     this.boundBits,
+    this.secondAuditor,
   });
 
   @override
@@ -110,7 +115,8 @@ class ZetherAnonDepositHidden {
       ownLink.hashCode ^
       auditor.hashCode ^
       tableBits.hashCode ^
-      boundBits.hashCode;
+      boundBits.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -131,7 +137,8 @@ class ZetherAnonDepositHidden {
           ownLink == other.ownLink &&
           auditor == other.auditor &&
           tableBits == other.tableBits &&
-          boundBits == other.boundBits;
+          boundBits == other.boundBits &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// `zether_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
@@ -161,6 +168,10 @@ class ZetherAnonDepositPublic {
   /// of an `msig`'s deposit: the building member's attestation of it (role 1)
   final ZetherAnonCustodyAttestation? attestation;
 
+  /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+  /// anything is read (SAU-0070)
+  final String? secondAuditor;
+
   const ZetherAnonDepositPublic({
     required this.seed,
     required this.key,
@@ -173,6 +184,7 @@ class ZetherAnonDepositPublic {
     required this.dummy,
     this.group,
     this.attestation,
+    this.secondAuditor,
   });
 
   @override
@@ -187,7 +199,8 @@ class ZetherAnonDepositPublic {
       validUntilBlock.hashCode ^
       dummy.hashCode ^
       group.hashCode ^
-      attestation.hashCode;
+      attestation.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -204,7 +217,8 @@ class ZetherAnonDepositPublic {
           validUntilBlock == other.validUntilBlock &&
           dummy == other.dummy &&
           group == other.group &&
-          attestation == other.attestation;
+          attestation == other.attestation &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// What one member's wallet made of a group's public deposit ([`super::Confidential::zether_anon_deposit_propose`]): with the

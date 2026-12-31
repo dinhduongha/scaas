@@ -37,6 +37,11 @@ public class ZetherAnonWithdrawHidden {
     private AnonPayeeTerms confirmed;
     private java.lang.String change;
     private long validBlocks;
+    /**
+     * a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one), reviewed first
+     * by [`super::Confidential::zether_anon_withdraw_hidden_second_auditor_review`]
+     */
+    private ZetherSecondAuditor secondAuditor;
 
     public ZetherAnonWithdrawHidden(
         ZetherAnonScanRequest scan, 
@@ -52,7 +57,8 @@ public class ZetherAnonWithdrawHidden {
         AnonPayee payee, 
         AnonPayeeTerms confirmed, 
         java.lang.String change, 
-        long validBlocks
+        long validBlocks, 
+        ZetherSecondAuditor secondAuditor
     ) {
         
         this.scan = scan;
@@ -82,6 +88,8 @@ public class ZetherAnonWithdrawHidden {
         this.change = change;
         
         this.validBlocks = validBlocks;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public ZetherAnonScanRequest scan() {
@@ -139,6 +147,10 @@ public class ZetherAnonWithdrawHidden {
     public long validBlocks() {
         return this.validBlocks;
     }
+    
+    public ZetherSecondAuditor secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setScan(ZetherAnonScanRequest scan) {
         this.scan = scan;
     }
@@ -181,6 +193,9 @@ public class ZetherAnonWithdrawHidden {
     public void setValidBlocks(long validBlocks) {
         this.validBlocks = validBlocks;
     }
+    public void setSecondAuditor(ZetherSecondAuditor secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -216,7 +231,9 @@ public class ZetherAnonWithdrawHidden {
               
               java.util.Objects.equals(change, t.change) && 
               
-              validBlocks == t.validBlocks
+              validBlocks == t.validBlocks && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -239,6 +256,7 @@ public class ZetherAnonWithdrawHidden {
         result = 31 * result + java.util.Objects.hashCode(confirmed);
         result = 31 * result + java.util.Objects.hashCode(change);
         result = 31 * result + java.lang.Long.hashCode(validBlocks);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

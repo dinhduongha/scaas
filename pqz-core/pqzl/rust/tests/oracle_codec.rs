@@ -5,13 +5,10 @@
 use pqzl::c_oracle::{c_chal, c_ghint, c_p2r, c_test_mutate};
 use pqzl::test_mutate;
 use pqzl::testkit::{chal, dcomp_gamma_m, ghint, p2r, synthetic_proof};
-use serde_json::Value;
-use std::path::PathBuf;
 
 mod common;
 
 const Q: u64 = pqzl::Q;
-const MAX_PROOF: usize = pqzl::MAX_PROOF;
 
 /// xorshift64*
 struct Rnd(u64);
@@ -30,61 +27,10 @@ impl Rnd {
     }
 }
 
-fn hex(s: &Value) -> Vec<u8> {
-    let s = s.as_str().expect("hex string").as_bytes();
-    s.chunks(2)
-        .map(|p| u8::from_str_radix(std::str::from_utf8(p).unwrap(), 16).expect("hex"))
-        .collect()
-}
-
-/// the relation code of a proof_pqzl.json row (pqz_int.h: an op, PQZ_REL_TX0, PQZ_REL_TXM (log2 M, auditorOn))
-fn rel_code(r: &Value) -> u8 {
-    match r["form"].as_str().unwrap() {
-        "TRANSFER0" => 0x81,
-        "TRANSFER-SPLIT" => 0x41,
-        "TRANSFER-SPLIT0" => 0xc1,
-        "TRANSFER-MULTI" => {
-            let case = r["statement"]["case"].as_str().unwrap(); // M<m>-<on|off>[-...]
-            let mut it = case[1..].split('-');
-            let m: u8 = it.next().unwrap().parse().unwrap();
-            0x70 | ((it.next() == Some("on")) as u8) << 3 | m.trailing_zeros() as u8
-        }
-        _ => r["op"].as_u64().unwrap() as u8,
-    }
-}
-
-/// one frozen proof per relation code (the first row of each), in file order
+/// one frozen proof per relation code, with feature `oversize` the synthetic ones of R_TXM M = 16 too
 fn proofs() -> Vec<(u8, Vec<u8>)> {
-    // the vectors of this build's parameter set (n2048-kmax1024 at the canonical path, another set below it; common::vectors_dir)
-    let Some(d) = common::vectors_dir() else {
-        // a core_only set (set.json, e.g. n2816-kmax65536): one C-proved bench proof per relation code
-        let mut out: Vec<(u8, Vec<u8>)> = Vec::new();
-        for r in common::pqzl_rows() {
-            if !out.iter().any(|(c, _)| *c == r.code) {
-                out.push((r.code, r.proof));
-            }
-        }
-        return out;
-    };
-    let j: Value =
-        serde_json::from_str(&std::fs::read_to_string(d.join("proof_pqzl.json")).unwrap()).unwrap();
-    let mut out: Vec<(u8, Vec<u8>)> = Vec::new();
-    for r in j["rows"].as_array().unwrap() {
-        let code = rel_code(r);
-        if !out.iter().any(|(c, _)| *c == code) {
-            out.push((code, hex(&r["proof"])));
-        }
-    }
-    let mut codes: Vec<u8> = out.iter().map(|(c, _)| *c).collect();
-    codes.sort();
-    let mut want = vec![
-        1, 2, 3, 4, 5, 0x70, 0x71, 0x72, 0x73, 0x78, 0x79, 0x7a, 0x7b, 0x81,
-    ];
-    if common::ncodes() == 16 {
-        want.extend([0x41, 0xc1]); // the bench's R_TXS / R_TXS0 (a set without vectors)
-        want.sort();
-    }
-    assert_eq!(codes, want, "six forms + eight R_TXM (+ R_TXS / R_TXS0)");
+    let rows = common::per_code().into_iter();
+    let mut out: Vec<_> = rows.map(|r| (r.code, r.proof)).collect();
     if cfg!(feature = "oversize") {
         for code in [0x74, 0x7c] {
             out.push((code, synthetic_proof(code, 1).expect("synthetic proof")));
@@ -170,7 +116,7 @@ fn malformed_eq_c() {
         put(&mut x, Q); // q exactly
         v.push(("tB coefficient = q".into(), x, true));
         let mut x = proof.clone();
-        x.resize(MAX_PROOF + 1, 0);
+        x.resize(common::max_proof_of(*code) + 1, 0);
         v.push(("over MAX_PROOF".into(), x, true));
         for t in 0..64 {
             let mut x = proof.clone();
@@ -217,10 +163,6 @@ fn malformed_eq_c() {
     assert_eq!(c_test_mutate(0x42, &all[0].1, 99, 0, 0), None);
 }
 
-/// The parameter sets of oracle_shim.c's `P`: eight single forms, the eight of R_TX_TAX, six R_TXM (M = 1 shares R_TX's);
-/// two more oversize
-const NDCOMP: usize = if cfg!(feature = "oversize") { 24 } else { 22 };
-
 /// `use_ghint (y, r)` and `make_ghint (z, r)` of every relation's dcompress: 2,000 inputs each in their domains
 /// (r in [-(q-1)/2, (q-1)/2], every 4th poly in (-q, q) for use_ghint; y in (-m/2, m/2]; z in [-gamma/2, gamma/2]) with
 /// the edges (multiples of gamma +-1, +-(q-1)/2, +-gamma/2, the r1 = (q-1)/gamma wrap), Rust = C word for word
@@ -253,7 +195,11 @@ fn power2round_eq_c() {
         }
         i += 1;
     }
-    assert_eq!(i, NDCOMP);
+    assert_eq!(
+        p2r(i, &[0; 64]),
+        None,
+        "C has fewer relations than rel::RELS"
+    );
 }
 
 #[test]
@@ -285,7 +231,6 @@ fn ghint_eq_c() {
         }
         i += 1;
     }
-    assert_eq!(i, NDCOMP);
     assert_eq!(c_ghint(i as u32, &[0; 192]), None, "C has more relations");
 }
 

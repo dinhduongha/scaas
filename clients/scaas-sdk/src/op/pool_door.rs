@@ -41,9 +41,14 @@ pub(crate) enum PoolEntry {
 /// The pool entry of a row or a prepared operation by its domain kind and contract function; `None`: any other operation.
 pub(crate) fn pool_entry(kind: &str, entry: &str) -> Option<PoolEntry> {
     match (kind, entry) {
-        ("zether", "mtxPoolWithdraw" | "mtxPoolWithdrawHidden" | "mtxPoolPayWithTax") => {
-            Some(PoolEntry::Withdraw)
-        }
+        (
+            "zether",
+            "mtxPoolWithdraw"
+            | "mtxPoolWithdrawHidden"
+            | "mtxPoolPayWithTax"
+            | "mtxPoolWithdrawHiddenSecondAuditor"
+            | "mtxPoolPayWithTaxSecondAuditor",
+        ) => Some(PoolEntry::Withdraw),
         ("zether", "mtxPoolDepositHidden") => Some(PoolEntry::DepositHidden),
         ("zether", "mtxPoolDepositPublic" | "mtxPoolRagequit" | "mtxPoolSetAspRoot") => {
             Some(PoolEntry::Fee0)
@@ -160,6 +165,8 @@ async fn admit_bound(
 pub(crate) enum Priced {
     Withdraw,
     WithdrawHidden,
+    /// the same with a second auditor: no gateway announces a minimum of this entry yet, so none takes it
+    WithdrawHiddenSecond,
     /// with the token's `confidentialFee()` as the chain gave it: the inner fee is the token's, never a gateway's
     DepositHidden {
         confidential_fee: u64,
@@ -563,6 +570,7 @@ fn fee_at(e: Priced, t: &ZetherPoolToken) -> Option<u64> {
     match e {
         Priced::Withdraw => t.fee_min.withdraw.filter(|m| !unset || *m == 0),
         Priced::WithdrawHidden => t.fee_min.withdraw_hidden.filter(|m| !unset || *m == 0),
+        Priced::WithdrawHiddenSecond => None,
         Priced::DepositHidden { confidential_fee } => {
             let fee = if unset { 0 } else { confidential_fee };
             t.fee_min.deposit_hidden.filter(|m| *m <= fee).map(|_| fee)
@@ -708,6 +716,8 @@ fn minimum(entry: &str, t: &ZetherPoolToken) -> Option<u64> {
     match entry {
         "mtxPoolDepositHidden" => t.fee_min.deposit_hidden,
         "mtxPoolWithdrawHidden" => t.fee_min.withdraw_hidden,
+        // announced by none yet
+        "mtxPoolWithdrawHiddenSecondAuditor" | "mtxPoolPayWithTaxSecondAuditor" => None,
         _ => t.fee_min.withdraw,
     }
 }

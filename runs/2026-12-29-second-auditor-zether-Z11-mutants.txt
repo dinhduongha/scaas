@@ -1,0 +1,28 @@
+# Z11 mutants at commit fbea5e094 (name | outcome | test)
+# CI run 52958866046 (mutants.yml), its four parts' records in the list's order. The row killed elsewhere stopped its
+# own test with `Ua(Argument)` where the list named `Argument`; the list's text is corrected since, the row not run again.
+a-party-as-the-second-auditor | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_transfer_refused_first
+a-party-of-a-taxed-payment | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_tax_refused_first
+a-party-of-a-pool-payout | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::pool_withdraw::tests::second_hidden_withdraw_shown_built_and_read
+nobody-named | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_transfer_refused_first
+a-key-that-is-nowhere | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_transfer_refused_first
+built-with-no-word | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_transfer_shown_built_and_read
+the-word-of-another-payment | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_transfer_shown_built_and_read
+every-leg-not-told | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_transfer_every_leg
+the-second-auditor-drawn-as-a-decoy | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_transfer_every_leg
+the-cost-not-told | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::pool_withdraw::tests::second_hidden_withdraw_shown_built_and_read
+a-figure-guessed-for-a-transfer | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_transfer_refused_first
+a-figure-guessed-for-a-pool-payout | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::pool_withdraw::tests::second_hidden_withdraw_shown_built_and_read
+a-hidden-fee-with-no-proposal | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_tax_hidden_fee_unfit
+a-public-fee-proposed-that-does-not-fit | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_tax_hidden_fee_unfit
+a-form-without-one-goes-on | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::pool_withdraw::tests::second_auditor_of_a_public_withdraw_is_unsupported
+a-position-of-another-list | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_list_counts_each_reference_once
+a-reference-counted-twice | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_list_counts_each_reference_once
+the-as-given-mark-dropped | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::pool_withdraw::tests::second_hidden_withdraw_shown_built_and_read
+a-word-of-the-entry-from-another-address | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_read_of_its_own_place
+the-tax-record-of-the-built-form | killed elsewhere | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_tax_shown_built_and_read
+a-scan-that-stops-at-a-second-auditor | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::pool_tax::tests::second_auditor_payouts_stop_no_scan
+a-payees-credit-with-a-second-auditor-missed | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::pool_tax::tests::second_auditor_payouts_stop_no_scan
+a-token-of-another-chain | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_read_of_its_own_place
+the-chain-not-asked-who-it-is | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- --exact confidential::zether_tax::tests::second::second_read_of_its_own_place
+24 mutants, 23 killed, 1 survived (1 killed elsewhere), 0 not loaded

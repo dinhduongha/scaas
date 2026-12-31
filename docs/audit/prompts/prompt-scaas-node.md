@@ -226,7 +226,7 @@ j. **Family adapters** (`adapters/*.rs`), each against its `T/docs/networks/<fam
    sequence and nonce rules, simulation versus inclusion, receipts and finality, the forward-value cap), the signature check
    before simulation (NET-ALL-0014: a `None` verifier goes to simulation), NET-ALL-0025 at lane start (the chain pair), the hex
    forms (Soroban job leaf bytes need `0x`, a `u256` takes digits only). Mesh has no Soroban arm (`FAMILY_NOT_SUPPORTED`,
-   NODE-MESH-0007). TON (GRAM) is refused by name on `/v1/ops` until NET-TON-0014's node half is in code: check that no other
+   NODE-MESH-0007). TON (GRAM) is refused by name on `/v1/ops` until its node computes the op's digest (NET-TON-0014): check that no other
    gateway path reaches a GRAM lane and that the pull path enforces the forward cap.
 k. **The store** (`store/mod.rs`, `store/sqlite.rs`, `migrations/`, store.md): SQLite as built (NODE-STO-0006 names PostgreSQL /
    MySQL: say which are built), the audit log hash chain (`audit_hash`: the canonical form, length prefixes, NULL marker;

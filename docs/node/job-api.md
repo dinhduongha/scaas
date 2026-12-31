@@ -1509,7 +1509,7 @@ and it is unexpired or carries a current verdict; when it stops, the job takes a
    - 3a. Hex `data` / `calldata` ⇒ `422 HEX_DATA_REFUSED`; an entry not in the table ⇒ `422 UNKNOWN_ENTRY` ([NODE-JOB-0020](#NODE-JOB-0020)).
 4. `kind = call` requires `allow_call` ⇒ `403 CALL_NOT_ALLOWED`, **and** its selector and target must match the
    [call table](#call-table) ⇒ `403 CALL_TARGET_REFUSED` (re-checked at lease).
-   - 4a. Native value the job makes the lane send beyond fees ≤ `chain.max_value_out` (GRAM 0.05 GRAM above the fixed
+   - 4a. Native value the job makes the lane send beyond fees ≤ `chain.max_value_out` (GRAM 0.13 GRAM, first set at 0.05, above the fixed
      attach, every other family 0) ⇒ `422 VALUE_OUT_TOO_HIGH` (also at lease, config is hot;
      [NODE-LANE-0017](submit-lanes.md#NODE-LANE-0017)). A lane-funded deposit a third party can reclaim (e.g. a Solana
      ATA of an unconfigured recipient) ⇒ `422 DEPOSIT_NOT_ALLOWED` (re-checked before signing;

@@ -10,15 +10,22 @@ public class ZetherAnonCredit {
      */
     private java.lang.String nf;
     private ZetherAnonAmount amount;
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    private ZetherSecondAuditorOf secondAuditor;
 
     public ZetherAnonCredit(
         java.lang.String nf, 
-        ZetherAnonAmount amount
+        ZetherAnonAmount amount, 
+        ZetherSecondAuditorOf secondAuditor
     ) {
         
         this.nf = nf;
         
         this.amount = amount;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public java.lang.String nf() {
@@ -28,11 +35,18 @@ public class ZetherAnonCredit {
     public ZetherAnonAmount amount() {
         return this.amount;
     }
+    
+    public ZetherSecondAuditorOf secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setNf(java.lang.String nf) {
         this.nf = nf;
     }
     public void setAmount(ZetherAnonAmount amount) {
         this.amount = amount;
+    }
+    public void setSecondAuditor(ZetherSecondAuditorOf secondAuditor) {
+        this.secondAuditor = secondAuditor;
     }
 
     
@@ -45,7 +59,9 @@ public class ZetherAnonCredit {
             return (
               java.util.Objects.equals(nf, t.nf) && 
               
-              java.util.Objects.equals(amount, t.amount)
+              java.util.Objects.equals(amount, t.amount) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -56,6 +72,7 @@ public class ZetherAnonCredit {
         int result = 17;
         result = 31 * result + java.util.Objects.hashCode(nf);
         result = 31 * result + java.util.Objects.hashCode(amount);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

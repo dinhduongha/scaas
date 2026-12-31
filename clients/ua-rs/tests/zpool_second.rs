@@ -387,6 +387,11 @@ fn refused(k: &ZetherKey, v: &Value) {
                 verify_second_opening(&e, o.amount, &o.opening).is_ok()
             };
             let (real, other) = (opened(v), opened(&bad));
+            assert_eq!(
+                (other.chain_uid, other.token, other.location_as_given),
+                (chain_uid, token, true),
+                "{what}: whose word the opening's is"
+            );
             assert!(holds(good.chain_uid, good.token, &real), "the control");
             assert!(!holds(chain_uid, token, &real), "{what}");
             assert!(!holds(good.chain_uid, good.token, &other), "{what}");
@@ -626,6 +631,16 @@ fn second_withdraw_built_and_read() {
         gone.remove("entrySecondAuditorPayId").unwrap();
         let bad = run(&h, &x.alice, &[], two_of_three);
         assert_eq!(bad.err(), Some(Error::Argument), "a word not supplied");
+        // a record kept without them: followed as before, and its second auditor not told
+        let bare = PoolSpendRecord { second: None, ..s };
+        let got = recover(&x, &h, &x.alice, &l, w.out.change_leaf, &bare, &[]).unwrap();
+        let of = &got.lines[0].spends[0];
+        assert_eq!(
+            (of.kind, of.w, of.second),
+            (5, PoolAmount::Value(600), None),
+            "kept without its words"
+        );
+        assert_eq!(got.lines[0].end, LineEnd::Live(1));
         // the words beside the record are a kind-5 record's, and a hidden payout's
         let taxed = two_words(&c.ua, copy, true, 2, 5);
         let taxed = [
@@ -636,7 +651,6 @@ fn second_withdraw_built_and_read() {
             PAY_ID,
         ];
         for (what, kind, second) in [
-            ("kind 5 without its words", 5, None),
             ("kind 5 of another form", 5, Some(taxed)),
             ("kind 5 with none named", 5, Some([[0; 32]; 3])),
             ("kind 3 with the words", 3, Some(beside)),

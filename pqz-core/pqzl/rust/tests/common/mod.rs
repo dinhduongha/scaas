@@ -86,15 +86,58 @@ pub fn op_of(form: &str) -> u8 {
     }
 }
 
-/// the relation codes `pqzl_rows` gives: the bench's 16 (R_TXS / R_TXS0 included) on a set without vectors; the vectors'
-/// proof_pqzl.json 14 (its id is PQZL_ID: the split transfer is PQZL_SPLIT_ID's; tests/split.rs proves and verifies it,
-/// C = Rust, at every set)
-pub fn ncodes() -> usize {
-    if vectors_dir().is_some() {
-        14
-    } else {
-        16
+/// every relation code of the core's own table (without the bench builds' R_TXM M = 16), so that the next relation is missed by
+/// each test that asks for a row of every code
+#[cfg(any(feature = "test-hooks", feature = "c-oracle"))]
+pub fn codes() -> Vec<u8> {
+    (0..=u8::MAX)
+        .filter(|&c| pqzl::testkit::proof_c_field(c).is_some())
+        .filter(|c| ![0x74, 0x7c].contains(c))
+        .collect()
+}
+
+/// one honest row per relation code ([`codes`], all of them), the first of each
+#[cfg(any(feature = "test-hooks", feature = "c-oracle"))]
+pub fn per_code() -> Vec<Row> {
+    let mut out: Vec<Row> = Vec::new();
+    for r in pqzl_rows() {
+        if !out.iter().any(|x| x.code == r.code) {
+            out.push(r);
+        }
     }
+    let mut got: Vec<u8> = out.iter().map(|r| r.code).collect();
+    got.sort();
+    assert_eq!(got, codes(), "a row of every relation code");
+    out
+}
+
+/// the proof cap of relation `code`'s statements: ops 18 and 19 have their own
+pub fn max_proof_of(code: u8) -> usize {
+    if pqzl::AUD2_FORMS.iter().any(|f| f.code == code) {
+        pqzl::MAX_PROOF_AUD2
+    } else {
+        pqzl::MAX_PROOF
+    }
+}
+
+/// `ctx` started again before every 100th input `i`: it keeps the keys of every relation it saw, over a gigabyte for all 40
+pub fn renew(ctx: &mut pqzl::Ctx, i: usize) {
+    if i % 100 == 0 {
+        *ctx = pqzl::Ctx::new();
+    }
+}
+
+/// the C core's arena for the largest of `rows` and no more: the core keeps the tables of every relation it ran until the arena
+/// is full, and at n2048-kmax1024 the default one does not hold the largest form of op 18
+#[cfg(feature = "c-oracle")]
+pub fn c_arena_for(rows: &[Row]) {
+    static SET: std::sync::Once = std::sync::Once::new(); // the tests of one binary share the core
+    SET.call_once(|| {
+        let need = rows
+            .iter()
+            .map(|r| pqzl::c_oracle::c_prove_arena(r.op, &r.stmt));
+        pqzl::c_oracle::c_arena(need.max().expect("rows").next_multiple_of(16));
+    });
 }
 
 /// the relation code of a form / R_TXM case (pqz_int.h)
@@ -157,9 +200,10 @@ pub struct Row {
     pub rnd32: [u8; 32],
 }
 
-/// every PQZL row of proof_pqzl.json (19) and fee0.json (4); for a set without vectors, one honest row per bench
-/// relation (pqzl::bench, the 14 relations of pqz_bench.c), proved by the C core (feature c-oracle) with a fixed
-/// rnd32: the Rust prover must give the same bytes
+/// every PQZL row of proof_pqzl.json (24) and fee0.json (4), then of proof_pqzl_split.json (R_TXS, R_TXS0), proof_pqzl_tax.json
+/// (op 16's eight forms) and proof_pqzl_aud2.json (the 18 forms of ops 18 and 19, four disclosures); for a set without
+/// vectors, one honest row per bench relation (pqzl::bench, the relations of pqz_bench.c), proved by the C core (feature
+/// c-oracle) with a fixed rnd32: the Rust prover must give the same bytes
 pub fn pqzl_rows() -> Vec<Row> {
     if vectors_dir().is_none() {
         return bench_rows();
@@ -192,7 +236,47 @@ pub fn pqzl_rows() -> Vec<Row> {
             rnd32: hex(&r["rnd32"]).try_into().unwrap(),
         });
     }
+    // these files hold the statement under its own id
+    let (split, tax, aud2) = (
+        json("proof_pqzl_split.json"),
+        json("proof_pqzl_tax.json"),
+        json("proof_pqzl_aud2.json"),
+    );
+    for (rows, disclosure) in [
+        (&split["rows"], false),
+        (&tax["rows"], false),
+        (&aud2["rows"], false),
+        (&aud2["disclosures"], true),
+    ] {
+        for r in rows.as_array().unwrap() {
+            let name = r.get("case").unwrap_or(&r["form"]).as_str().unwrap();
+            let op = r["op"].as_u64().unwrap() as u8;
+            out.push(Row {
+                name: name.to_string(),
+                op,
+                code: if disclosure { op } else { own_code(name) },
+                stmt: hex(&r["stmt"]),
+                proof: hex(&r["proof"]),
+                wit: hex(&r["wit"]),
+                rnd32: hex(&r["rnd32"]).try_into().unwrap(),
+            });
+        }
+    }
     out
+}
+
+/// the relation code of a row of proof_pqzl_split.json, proof_pqzl_tax.json (`S.F.A.`, gen_set.py's 0x10 | SFA) or
+/// proof_pqzl_aud2.json (the set's table)
+fn own_code(name: &str) -> u8 {
+    if let Some(f) = pqzl::AUD2_FORMS.iter().find(|f| f.name == name) {
+        return f.code;
+    }
+    if name.starts_with("TRANSFER-SPLIT") {
+        return rel_code(name, None);
+    }
+    let b = name.as_bytes();
+    assert_eq!((b[0], b[2], b[4]), (b'S', b'F', b'A'), "{name}");
+    0x10 | (b[1] - b'0') << 2 | (b[3] - b'0') << 1 | (b[5] - b'0')
 }
 
 #[cfg(all(feature = "bench", feature = "c-oracle"))]
@@ -244,7 +328,8 @@ fn bench_rows() -> Vec<Row> {
 
 /// negative.json's PQZL rows as precompile inputs u8(op) || be32(len) || stmt || proof (pqz_kat.py `apply_edits`),
 /// then its split_rows (three-key spec K3-0004: id pqzl_split = the row of proof_pqzl_split.json, statement and proof; id
-/// pqzl as above); empty for a set without vectors (said once on stderr: the bench's adversarial verifies cover it there)
+/// pqzl as above), its tax_rows (op 16) and negative_aud2.json's rows (ops 18, 19 and the disclosures), each on the case it
+/// names; empty for a set without vectors (said once on stderr: the bench's adversarial verifies cover it there)
 pub fn negative_inputs() -> Vec<(String, Vec<u8>)> {
     if vectors_dir().is_none() {
         eprintln!(
@@ -270,20 +355,40 @@ pub fn negative_inputs() -> Vec<(String, Vec<u8>)> {
             (hex(&r["stmt"]), hex(&r["proof"])),
         );
     }
+    let (tax, aud2) = (json("proof_pqzl_tax.json"), json("proof_pqzl_aud2.json"));
+    let mut cases: HashMap<&str, (u8, Vec<u8>, Vec<u8>)> = HashMap::new();
+    for rows in [&tax["rows"], &aud2["rows"], &aud2["disclosures"]] {
+        for r in rows.as_array().unwrap() {
+            cases.insert(
+                r["case"].as_str().unwrap(),
+                (
+                    r["op"].as_u64().unwrap() as u8,
+                    hex(&r["stmt"]),
+                    hex(&r["proof"]),
+                ),
+            );
+        }
+    }
+    let neg2 = json("negative_aud2.json");
+    let own = [&j["tax_rows"], &neg2["rows"]].map(|r| r.as_array().unwrap());
+    assert!(own.iter().all(|r| !r.is_empty()));
     let srows = j
         .get("split_rows")
         .and_then(Value::as_array)
         .into_iter()
         .flatten();
     let mut out = Vec::new();
-    for r in j["rows"].as_array().unwrap().iter().chain(srows) {
-        if r["id"] != "pqzl" && r["id"] != "pqzl_split" {
-            continue;
-        }
-        let form = r["form"].as_str().unwrap();
+    let old = j["rows"].as_array().unwrap().iter().chain(srows);
+    let old = old
+        .filter(|r| r["id"] == "pqzl" || r["id"] == "pqzl_split")
+        .map(|r| (r, false));
+    for (r, by_case) in old.chain(own.into_iter().flatten().map(|r| (r, true))) {
+        let form = r["form"].as_str().unwrap_or("-");
         // an op 7 row or an op 7 disclosure (R0-1) by its case, the other rows by their form
         let key = r.get("case").and_then(Value::as_str).unwrap_or(form);
-        let (mut op, mut s, mut p) = if form == "-" {
+        let (mut op, mut s, mut p) = if by_case {
+            cases[key].clone()
+        } else if form == "-" {
             (0, vec![], vec![])
         } else if r["id"] == "pqzl_split" {
             (1, split[form].0.clone(), split[form].1.clone())
@@ -297,10 +402,11 @@ pub fn negative_inputs() -> Vec<(String, Vec<u8>)> {
             match k.as_str() {
                 "op" => op = v.as_u64().unwrap() as u8,
                 "proof_from" => p = proofs[v.as_str().unwrap()].clone(),
+                "tax_proof_from" => p = cases[v.as_str().unwrap()].2.clone(),
                 "proof_set" | "stmt_set" => {
                     let b = hex(&v[1]);
                     let x = if k == "proof_set" { &mut p } else { &mut s };
-                    x[u(0)..u(0) + b.len()].copy_from_slice(&b);
+                    drop(x.splice(u(0)..(u(0) + b.len()).min(x.len()), b)); // as python's slice: may run past the end
                 }
                 "proof_copy" => {
                     let t = p[u(0)..u(0) + u(2)].to_vec();
@@ -379,13 +485,16 @@ pub fn cheating_dir() -> PathBuf {
 
 /// the evaluation-row cheating proofs (M8, `tests/eval_cheat.rs`: cheat mode 5 on a vector row with one public word
 /// changed) with their ops
-pub const EVAL_CHEATS: [(&str, u8); 6] = [
+pub const EVAL_CHEATS: [(&str, u8); 9] = [
     ("eval_overspend", 1),
     ("eval_burn_amount", 2),
     ("eval_disclose_sender_amount", 4),
     ("eval_disclose_receiver_amount", 5),
     ("eval_auditor_window", 5),
     ("eval_txm_leg_sum", 7),
+    ("eval_tax_overspend", 16),
+    ("eval_aud2_overspend", 18),
+    ("eval_tax_aud2_overspend", 19),
 ];
 
 /// the bound cheats on the TRANSFER vector row (early audit 2026-12-02, Fable PQL-1 (a), (c), (e); `tests/bound_cheat.rs`):

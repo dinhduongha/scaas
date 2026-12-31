@@ -21,7 +21,8 @@ public enum FfiConverterTypeZetherAnonDepositHidden implements FfiConverterRustB
       FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.read(buf),
       FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.read(buf),
       FfiConverterOptionalInteger.INSTANCE.read(buf),
-      FfiConverterOptionalInteger.INSTANCE.read(buf)
+      FfiConverterOptionalInteger.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
 
@@ -42,7 +43,8 @@ public enum FfiConverterTypeZetherAnonDepositHidden implements FfiConverterRustB
             FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.allocationSize(value.ownLink()) +
             FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.allocationSize(value.auditor()) +
             FfiConverterOptionalInteger.INSTANCE.allocationSize(value.tableBits()) +
-            FfiConverterOptionalInteger.INSTANCE.allocationSize(value.boundBits())
+            FfiConverterOptionalInteger.INSTANCE.allocationSize(value.boundBits()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -63,6 +65,7 @@ public enum FfiConverterTypeZetherAnonDepositHidden implements FfiConverterRustB
       FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.write(value.auditor(), buf);
       FfiConverterOptionalInteger.INSTANCE.write(value.tableBits(), buf);
       FfiConverterOptionalInteger.INSTANCE.write(value.boundBits(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

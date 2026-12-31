@@ -44,6 +44,11 @@ public class ZetherTaxPayment {
      */
     private java.lang.Integer tableBits;
     private java.lang.Integer boundBits;
+    /**
+     * the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never
+     * proposes one). The review says who it is and what it learns, and its word covers that
+     */
+    private java.lang.String secondAuditor;
 
     public ZetherTaxPayment(
         java.lang.String seed, 
@@ -63,7 +68,8 @@ public class ZetherTaxPayment {
         Envelope envelope, 
         java.util.List<java.lang.String> readWith, 
         java.lang.Integer tableBits, 
-        java.lang.Integer boundBits
+        java.lang.Integer boundBits, 
+        java.lang.String secondAuditor
     ) {
         
         this.seed = seed;
@@ -101,6 +107,8 @@ public class ZetherTaxPayment {
         this.tableBits = tableBits;
         
         this.boundBits = boundBits;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public java.lang.String seed() {
@@ -174,6 +182,10 @@ public class ZetherTaxPayment {
     public java.lang.Integer boundBits() {
         return this.boundBits;
     }
+    
+    public java.lang.String secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setSeed(java.lang.String seed) {
         this.seed = seed;
     }
@@ -228,6 +240,9 @@ public class ZetherTaxPayment {
     public void setBoundBits(java.lang.Integer boundBits) {
         this.boundBits = boundBits;
     }
+    public void setSecondAuditor(java.lang.String secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -271,7 +286,9 @@ public class ZetherTaxPayment {
               
               java.util.Objects.equals(tableBits, t.tableBits) && 
               
-              java.util.Objects.equals(boundBits, t.boundBits)
+              java.util.Objects.equals(boundBits, t.boundBits) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -298,6 +315,7 @@ public class ZetherTaxPayment {
         result = 31 * result + java.util.Objects.hashCode(readWith);
         result = 31 * result + java.util.Objects.hashCode(tableBits);
         result = 31 * result + java.util.Objects.hashCode(boundBits);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

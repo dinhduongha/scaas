@@ -3,11 +3,12 @@
 //! every pool input gets the precompile's answer (the one dispatch, `pqz_ffi::pool::verify`, after the one decode);
 //! `pool_selftest_digest` is op 15's answer (op 13 until the owner's numbering of 2026-12-08) for a caller's start-up compare with `PqzSet.POOL_SELFTEST` (PQP-0051).
 //! Mutants `POOL_TASK=23`. UNAUDITED.
-use pqz_ffi::stmt::pool::{HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
+use pqz_ffi::stmt::pool::{PoolName, HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
 use pqz_ffi::stmt::{self as st, PQZL_SPLIT_ID};
-use pqz_ffi::{precompile, PQZH_ID, PQZL_ID, VALID};
+use pqz_ffi::{precompile, INVALID, PQZH_ID, PQZL_ID, VALID};
 use pqz_offchain::{pool_selftest_digest, verify_offchain};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 fn dir() -> String {
     format!(
@@ -43,11 +44,14 @@ fn key(r: &Value) -> String {
 /// a stored positive: `(relation flags matrix, op, stmt, proof)`
 type Pos = (String, u8, Vec<u8>, Vec<u8>);
 
+/// those of stmts.json and of stmts-aud2.json (ops 20 to 22), but op 22's opening-only tags, which the two entries answer apart
+/// (tests/pool_aud2.rs)
 fn positives() -> Vec<Pos> {
-    json("stmts.json")["rows"]
-        .as_array()
-        .unwrap()
+    let files = [json("stmts.json"), json("stmts-aud2.json")];
+    files
         .iter()
+        .flat_map(|j| j["rows"].as_array().unwrap())
+        .filter(|r| r["openingOnly"] != true)
         .filter_map(|r| {
             let f = r["proofFile"].as_str()?;
             let pf = unhex(&json(f)["proof"]);
@@ -61,16 +65,13 @@ fn positives() -> Vec<Pos> {
         .collect()
 }
 
-/// Task 22's inputs: every stored positive, each under every other op byte and every other id, the pre-check
+/// Task 22's inputs but the other op bytes (the test's own loop): every stored positive, each under every other id, the pre-check
 /// negatives, the forced rows, op 15's inputs (and op 13's former one) and every negatives.json row
 fn inputs() -> Vec<(String, Vec<u8>)> {
     let ps = positives();
     let mut v = Vec::new();
     for (n, op, s, pf) in &ps {
         v.push((n.clone(), st::input(*op, s, pf)));
-        for o in (1..=17u8).filter(|o| o != op) {
-            v.push((format!("{n} as op {o}"), st::input(o, s, pf)));
-        }
         for id in [
             PQZH_POOL_ID_MDS,
             PQZH_POOL_ID_P2,
@@ -151,7 +152,7 @@ fn same_answers_as_precompile() {
     }
     // the start-up call (builds the pool circuit cache); before it a pool input is a node fault (tests/pool_start.rs)
     pool_selftest_digest().expect("the start-up");
-    let (mut valid, mut ops) = (0, std::collections::BTreeSet::new());
+    let (mut valid, mut ops) = (0, BTreeSet::new());
     for (name, x) in inputs() {
         let pc = precompile(&x).expect("a 32-byte answer") == VALID;
         assert_eq!(verify_offchain(&x).unwrap(), pc, "{name}");
@@ -160,15 +161,25 @@ fn same_answers_as_precompile() {
             ops.insert(x[0]);
         }
     }
+    let ps = positives();
+    // every other op byte, one input at a time: 255 of each positive are gigabytes
+    for (name, op, s, pf) in &ps {
+        let mut x = st::input(*op, s, pf);
+        for o in (0..=u8::MAX).filter(|o| o != op) {
+            x[0] = o;
+            assert_eq!(precompile(&x), Ok(INVALID), "{name} as op {o}");
+            assert_eq!(verify_offchain(&x), Ok(false), "{name} as op {o}");
+        }
+    }
     assert_eq!(
         valid,
-        positives().len(),
+        ps.len(),
         "the stored positives, and nothing else, accepted"
     );
-    assert_eq!(
-        ops.into_iter().collect::<Vec<_>>(),
-        [8, 9, 10, 11, 12, 14, 17]
-    );
+    // the ops from the statement crate's names, so that the next one is missed here
+    let names = PoolName::ALL.iter().chain(&PoolName::TAX);
+    let names = names.chain(&PoolName::AUD2).chain(&PoolName::TAX_AUD2);
+    assert_eq!(ops, names.map(|n| n.op()).collect());
 }
 
 /// PQP-0119's stored cheat proofs (the design set's 101, and the second auditor's 22) framed: both entries answer an ordinary refusal (final review
