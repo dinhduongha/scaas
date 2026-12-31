@@ -269,7 +269,13 @@ write is inside a session.
    in this release"** in the figure's place and asks `pay gas per message` all the same, with no default. The
    consent then records that no figure was shown; once the call first gives a figure for that session's stores, the
    session's next open asks again with it, once (as a new chain store asks again); an open says so until the user
-   has answered.
+   has answered. **A chain whose fee grows with the call itself** (the chain profile's `L1Fee::Linea`, where the
+   node raises the fees over the very call, contract included) has no figure either, `GasUnquoted` as for a missing
+   row: a row's figure without that raise would be under what a send pays, and this call names no contract to ask
+   over (point 3). The user is asked without a figure, in the same words, and a send there still quotes over the
+   real call before it is confirmed. Test (required): on a chain profile with that fee kind both sizes answer no
+   figure with `GasUnquoted` and no request names a contract (the control: the same rows on a chain profile
+   without it give figures).
 5. **A message carried by a gateway.** Where a message goes relayed (only the six topic records do today), the
    gateway's lane pays the gas and the user pays the relayer's fee the gateway announces, 0 at the open door. The
    screen shows the path, that fee and "no transaction from you", and no gas figure; the consent of this rule is
@@ -433,6 +439,21 @@ added. *Tests:* that one, for a removal and for a leave (control: a member that 
 (a) answers `SessionEnded` with the epoch of its exit, `ExitUnread` while the epochs from the head down to it are not
 all read. *Mutants:* the head's exits not read at the open; the send not
 held to them.
+**The walk down, and `ExitUnread`** (BUILT, `src/ended.rs`; the message-cost review's A-5 and A-10). Where the head
+does not list the UA, the crate reads the epochs from the head down, one record a step, to the last epoch that
+lists it as a member or an admin; that epoch is its exit's. A call reads at most 256 records (`EXIT_STEPS`) and
+keeps where it stopped, in memory, under the head it started from, so the next call reads on from there and, after
+the head moved, reads the epochs since that head alone. An epoch that lists the UA is met before anything kept is
+used, so a UA that was added again is never read as ended. While the walk is not at its end, or a record of it did
+not read or does not hold, the answer is `ExitUnread`: refused as `SessionEnded` is, nothing signed, and asked
+again it goes on; a home the factory does not list answers `InstanceUnlisted` instead. Nothing is kept across a
+restart: the walk starts again at the head. **What an app shows on `ExitUnread`:** neither "not a member" nor
+"ended", which are not known yet, but that the session's history is still being read, with a way to ask again; no
+send, rekey, removal or leave is offered meanwhile. *Tests:* a UA dropped more than 256 epochs below the head
+answers `ExitUnread`, then `SessionEnded` with its epoch on a later call, the second call reading only what the
+first did not; a record of the walk that does not read gives `ExitUnread` and nothing signed; a UA added again
+above a kept stop opens as current. *Mutants:* the bound dropped; the kept stop used before the head's list is
+read; `ExitUnread` answered as `NotMember`.
 
 <a id="CLI-PQC-0009"></a>**CLI-PQC-0009** — **Recovery from contract state alone; the local store is a cache with no secret and no
 source of truth, encrypted at rest by the app, and bound to the device** (owner 2026-11-10,
