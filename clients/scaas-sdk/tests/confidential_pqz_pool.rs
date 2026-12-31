@@ -649,7 +649,8 @@ async fn a_step_one_whose_two_checks_pass_the_cap_is_not_proved() {
 }
 
 /// The entries a hidden deposit folds are in its two figures (the depositor has two waiting): at a block's limit that they alone exceed it is
-/// refused before anything is proved, so an amount its balance does not cover has the same name; and its quote carries them.
+/// refused before anything is proved, so an amount its balance does not cover has the same name, the pool's for the block's limit
+/// (`GasAboveTxCap` is the regular cap's); and its quote carries them.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_step_one_counts_its_waiting_entries() {
     const EACH: u64 = 50_000_000;
@@ -679,13 +680,17 @@ async fn a_step_one_counts_its_waiting_entries() {
         quoted.push(gas(&w, p).await);
         w.c.lock().unwrap().block_gas_limit = 2 * EACH;
         let all = code(w.prepare(w.deposit(None)).await);
-        assert_eq!(all, if refused { "GasAboveTxCap" } else { "Ok" }, "{each}");
+        assert_eq!(
+            all,
+            if refused { "AnonBlockTooSmall" } else { "Ok" },
+            "{each}"
+        );
         let more = PqzAnonDepositHidden {
             amount: "9999999999".into(),
             ..w.deposit(None)
         };
         let more = code(w.prepare(more).await);
-        assert_eq!(more == "GasAboveTxCap", refused, "{each}: {more}");
+        assert_eq!(more == "AnonBlockTooSmall", refused, "{each}: {more}");
     }
     // the limit asked is the figure and its half; two proofs differ by some words of calldata
     let over = quoted[1].checked_sub(quoted[0]).unwrap();

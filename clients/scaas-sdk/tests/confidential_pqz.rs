@@ -4456,9 +4456,9 @@ async fn pqz_debit_quote_counts_its_waiting_entries() {
     for op in [1, 11, 7, 17, 2, 3] {
         let none = gas(s0.clone(), seed0.clone(), a0, op).await;
         let two = gas(s.clone(), seed.clone(), a, op).await;
-        // the limit asked is the figure and its half
-        let over = (two - none).checked_sub(3 * (EACH - 1));
-        assert!(over.is_some_and(|o| o < 3), "op {op}: {none} {two}");
+        // the limit asked is the figure and its half; two proofs differ by some words of calldata, one entry by 1.5 `EACH`
+        let over = two.abs_diff(none + 3 * EACH);
+        assert!(over < EACH / 2, "op {op}: {none} {two}");
     }
     // the two entries alone are what puts it over
     c.lock().unwrap().block_gas_limit = GAS + 2 * EACH - 1;

@@ -1564,8 +1564,9 @@ pub(crate) fn item_count(
             .or_else(|| len(extra.get("config").and_then(|c| c.get("legs"))))?,
         PAID_LEGS => {
             let args = message.get("args")?;
-            let fee = args.get("decoyFee").and_then(|f| f.as_str());
-            match fee.is_some_and(|f| f.bytes().any(|b| b != b'0')) {
+            // a number or its decimal text, as the encoder takes both; one that is neither counts as paid
+            let zero = |f| super::dec(f).is_ok_and(|f| f.is_zero());
+            match args.get("decoyFee").is_some_and(|f| !zero(f)) {
                 true => len(args.get("legs"))?.checked_add(1)?,
                 false => 0,
             }
@@ -2837,6 +2838,16 @@ mod tests {
         assert_eq!(entries.len(), 8 + one.len(), "{entries:?}");
     }
 
+    /// The counts of a transfer to `legs` that pays them nothing (`decoyFee` 0), as [`item_count`] reads them from its message.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    fn free_legs(item: &str, legs: u64) -> Option<u64> {
+        match item {
+            "legs" => Some(legs),
+            PAID_LEGS => Some(0),
+            _ => None,
+        }
+    }
+
     /// Whether the pin `k` is a counted entry's at one count (`…_n4_fresh_…`), which its line is at or above, and not the line's own.
     fn counted_at(k: &str) -> bool {
         k.split('_').any(|p| {
@@ -2881,7 +2892,7 @@ mod tests {
                 let sum = form.and_then(|f| of(f).unwrap());
                 let op = OpGas {
                     sum: sum.as_ref(),
-                    count: &|i| (i == "legs").then_some(legs),
+                    count: &|i| free_legs(i, legs),
                     statement: statement(entry, "pqz"),
                     precompiled,
                     ..OpGas::PLAIN
@@ -2921,7 +2932,7 @@ mod tests {
                     v.map(of).into_iter().max().unwrap() - check
                 };
                 let op = OpGas {
-                    count: &|i| (i == "legs").then_some(legs),
+                    count: &|i| free_legs(i, legs),
                     statement: statement(entry, "pqz"),
                     ..OpGas::PLAIN
                 };
@@ -2942,6 +2953,7 @@ mod tests {
     }
 
     /// The largest pin of `pre` over the token kinds measured, its variants `v`.
+    #[cfg(feature = "zether")]
     fn worst(m: &serde_json::Value, pre: &str, v: &[&str], part: &str) -> Option<u64> {
         let of = |v: &&str| m.get(format!("{pre}_{v}{part}")).and_then(|x| x.as_u64());
         v.iter().filter_map(of).max()
@@ -3045,7 +3057,7 @@ mod tests {
         let m = sdk_gas_pins();
         let whole = |entry: &str, audited: bool, legs: u64, bytes: usize| {
             let op = OpGas {
-                count: &|i| (i == "legs").then_some(legs),
+                count: &|i| free_legs(i, legs),
                 ..OpGas::PLAIN
             };
             let own = [AUDITED.to_owned()];
@@ -3770,6 +3782,17 @@ mod tests {
             Some(3),
             "a multi-recipient transfer's legs"
         );
+        for (fee, paid) in [
+            (j!("0"), 0),
+            (j!(0), 0),
+            (j!("1"), 4),
+            (j!(1), 4),
+            (j!("0x00"), 4),
+        ] {
+            let m = j!({"args": {"legs": [{}, {}, {}], "decoyFee": fee}});
+            assert_eq!(item_count(&m, PAID_LEGS), Some(paid), "{m}");
+        }
+        assert_eq!(item_count(&multi, PAID_LEGS), Some(0), "none named");
         assert_eq!(
             item_count(&j!({"legs": [{}, {}]}), "legs"),
             Some(2),
