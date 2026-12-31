@@ -381,7 +381,7 @@ pub fn profile_of(
 }
 
 /// More chain profiles of the same chain beside [`CHAIN`]'s, from `(rpc, uid, registry, factory)` (the e2e's: another finality,
-/// another endpoint list).
+/// another endpoint list); one with [`CHAIN`]'s own key takes its place.
 pub type Extra<'a> = &'a (dyn Fn(&str, &str, &str, &str) -> Vec<ChainProfile> + Sync);
 
 /// The SDK over the anvil at `rpc` (chain profile [`CHAIN`], its final block the latest) and `extra`, with the repository seed
@@ -401,6 +401,9 @@ async fn sdk_at(
         factory,
         Finality::Depth(0),
     )];
+    if extra.iter().any(|p| p.key == CHAIN) {
+        chain_profiles.clear();
+    }
     chain_profiles.extend(extra);
     let sdk = Sdk::open(SdkConfig {
         chain_profiles,

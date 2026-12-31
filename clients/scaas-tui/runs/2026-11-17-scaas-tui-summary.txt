@@ -14,4 +14,4 @@ tui-group | 2eaaece5c | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-clippy | f9c87acc7 | 0 | -
 tui-chat | f9c87acc7 | 0 | 219 passed, 0 failed, 0 ignored (25 binaries)
 mutants-check | f9c87acc7 | 0 | -
-tui-tree-chain | 095e94ffe | 101 | 0 passed, 1 failed, 0 ignored (1 binaries)
+tui-tree-chain | 09eb5bbf5 | 101 | 0 passed, 1 failed, 0 ignored (1 binaries)
