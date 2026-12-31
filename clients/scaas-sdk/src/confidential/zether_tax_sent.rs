@@ -23,6 +23,7 @@ use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::wallet::Error;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use zether_prover::aud2_state::{second, Form};
 use zether_prover::schnorr::entry_ref;
 use zether_prover::state::{device_bits, SentReference, TaxedSent};
 use zether_prover::tax_build::ENVELOPE_LEN;
@@ -78,7 +79,8 @@ pub struct ZetherTaxSentPayment {
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxSent {
     pub payments: Vec<ZetherTaxSentPayment>,
-    /// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+    /// counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
+    /// this list does not read yet: named, never a value
     pub refused: Vec<u64>,
     /// what the next call takes as `from`
     pub next: u64,
@@ -115,6 +117,8 @@ struct Raw {
     last: u64,
     next: u64,
     sent: Vec<Sent>,
+    /// taxed payments with a second auditor, and entries whose second-auditor words are none a payment writes
+    unread: Vec<u64>,
     number: u64,
     hash: W,
 }
@@ -126,6 +130,7 @@ pub(super) struct EntryWords {
     ptr: W,
     blob: Option<Vec<u8>>,
     memo: Words,
+    second: SecondWords,
     /// the entry's auditor: its epoch, check and shared bit, its UA, and the key they name
     auditor: (W, W, Words),
 }
@@ -144,6 +149,7 @@ impl EntryWords {
         ] {
             set(v, k, x)?;
         }
+        set_second(v, &self.second)?;
         // an inline entry has neither
         if let Some(c) = &self.blob {
             set(v, "blob", code_of(&self.ptr, c))?;
@@ -151,6 +157,37 @@ impl EntryWords {
         }
         Ok(())
     }
+}
+
+/// The two second-auditor words of an entry, or of a payout by its nullifier.
+pub(super) type SecondWords = [W; 2];
+const SECOND: [(&str, &str); 2] = [
+    ("entrySecondAuditor", "entrySecondAuditor[V]"),
+    ("entrySecondAuditorMeta", "entrySecondAuditorMeta[V]"),
+];
+
+/// SAU-0038: the words every reader of the entry `key` takes, 0 at one without a second auditor. One with a second auditor is not
+/// read by this SDK yet: its record is in slots of its own, which no read here asks for, so `ua-rs` refuses the request. A reader that
+/// passes over an entry by its built record alone asks for them first: a taxed payment's class is in that record of its own too.
+pub(super) async fn second_at(
+    pool: &EvmPool,
+    at: &At,
+    token: Address,
+    key: &W,
+) -> Result<SecondWords, ReadError> {
+    let mut words = [[0; 32]; 2];
+    for (w, (_, l)) in words.iter_mut().zip(SECOND) {
+        let s = ns(l).map_err(|_| malformed(at, "the token's layout"))?;
+        *w = word(pool, at, token, &map_slot(key, &s)).await?;
+    }
+    Ok(words)
+}
+
+pub(super) fn set_second(v: &mut Value, words: &SecondWords) -> Result<(), SdkError> {
+    for (w, (k, _)) in words.iter().zip(SECOND) {
+        set(v, k, json!(hex(w)))?;
+    }
+    Ok(())
 }
 
 /// The three words of the record of the entry `key` (PFS-0002): zeros at none and at a deposit into the pool.
@@ -184,6 +221,7 @@ pub(super) async fn entry_at(
     let ptr = word(pool, at, token, &of("entryPtrs[V]")?).await?;
     let blob = pointed(pool, at, &ptr).await?;
     let memo = bytes_at(pool, at, token, of("memos[V]")?).await?;
+    let second = second_at(pool, at, token, key).await?;
     // the epoch is the low four bytes of the word that holds `auditorCheck` and `shared` too
     let meta = word(pool, at, token, &of("entryAuditorEpoch[V]")?).await?;
     let named = word(pool, at, token, &of("entryAuditorUA[V]")?).await?;
@@ -202,6 +240,7 @@ pub(super) async fn entry_at(
         ptr,
         blob,
         memo,
+        second,
         auditor,
     })
 }
@@ -270,6 +309,7 @@ async fn fetch(
         last,
         next: from,
         sent: vec![],
+        unread: vec![],
         number: at.number,
         hash: at.hash.0,
     };
@@ -283,23 +323,34 @@ async fn fetch(
     let read = each(counters, |counter| async move {
         let key = entry_ref(chain_id, uid, &token.into_array(), ua, counter);
         let record = tax_record_at(pool, at, token, &key).await?;
-        // another payment than a taxed one, or none
         if field(&record[0].1, "entryRecords[V].taxClass").map_err(|_| malformed(at, "layout"))?
             == 0
         {
-            return Ok(None);
+            let mut two = json!({});
+            set_second(&mut two, &second_at(pool, at, token, &key).await?)
+                .map_err(|_| malformed(at, "layout"))?;
+            return Ok(match second(&two).map(|s| s.map(|s| s.form)) {
+                // another payment than a taxed one, or none
+                Ok(None | Some(Form::Transfer)) => None,
+                _ => Some(Err(counter)),
+            });
         }
         let envelopes = pointed(pool, at, &record[0].1).await?;
         let entry = entry_at(pool, at, token, &key, &modes).await?;
-        Ok(Some(Sent {
+        Ok(Some(Ok(Sent {
             counter,
             record,
             envelopes,
             entry,
             kem: [None, None],
-        }))
+        })))
     });
-    raw.sent = read.await?.into_iter().flatten().collect();
+    for s in read.await?.into_iter().flatten() {
+        match s {
+            Ok(s) => raw.sent.push(s),
+            Err(counter) => raw.unread.push(counter),
+        }
+    }
     let named: Vec<_> = raw.sent.iter().map(Sent::sealed).collect();
     let distinct: BTreeSet<_> = named.iter().flatten().flatten().copied().collect();
     let read = each(distinct, |(ua, version)| async move {
@@ -438,7 +489,9 @@ pub(super) async fn sent(
         words.push((s.counter, v));
     }
     sdk.heavy(move || {
-        let (payments, refused) = opened(&words, |w| open(&key, w))?;
+        let (payments, mut refused) = opened(&words, |w| open(&key, w))?;
+        refused.extend(raw.unread);
+        refused.sort_unstable();
         Ok(ZetherTaxSent {
             payments,
             refused,

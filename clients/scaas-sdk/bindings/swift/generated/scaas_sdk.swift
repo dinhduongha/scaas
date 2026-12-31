@@ -47714,7 +47714,8 @@ public func FfiConverterTypeZetherTaxReview_lower(_ value: ZetherTaxReview) -> R
 public struct ZetherTaxSent: Equatable, Hashable {
     public var payments: [ZetherTaxSentPayment]
     /**
-     * counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+     * counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
+     * this list does not read yet: named, never a value
      */
     public var refused: [UInt64]
     /**
@@ -47735,7 +47736,8 @@ public struct ZetherTaxSent: Equatable, Hashable {
     // declare one manually.
     public init(payments: [ZetherTaxSentPayment], 
         /**
-         * counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+         * counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
+         * this list does not read yet: named, never a value
          */refused: [UInt64], 
         /**
          * what the next call takes as `from`

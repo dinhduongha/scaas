@@ -48626,7 +48626,8 @@ func (_ FfiDestroyerZetherTaxReview) Destroy(value ZetherTaxReview) {
 // The taxed payments between `from` and `next`, a payment from the pool not among them.
 type ZetherTaxSent struct {
 	Payments []ZetherTaxSentPayment
-	// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+	// counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
+	// this list does not read yet: named, never a value
 	Refused []uint64
 	// what the next call takes as `from`
 	Next uint64

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """pqz-pool L2 Task 28 Steps 1-2: the pool's deploy e2e on the local Nethermind copy (pqz-core/nethermind/chain/copy.sh,
-the plugin with ops 8-15 and the pool schedule), with REAL proofs over the statements the deployed tokens' views return.
+the plugin with the pool ops and the pool schedule), with REAL proofs over the statements the deployed tokens' views return.
 
 script/pqz/e2e.py is imported unchanged and deploys (its sections 1-3: verifiers, registry, factory, the releases of
 Task 27 with the sink pointer, the PQZ holders with real R_REG proofs); its section 7 is replaced by `pool`:
@@ -1603,30 +1603,38 @@ def _pcall(inp, what, want, cap):
 
 def precompile_rows(cap):
     """Task 28 Step 1's precompile rows (CTR-PQZ's frame u8(op) ‖ be4(len(statement)) ‖ statement ‖ proof): per op the
-    smallest `proofs/` positive answers …01; only then one cheat.json row of the op …00; forced.json's four rows …00."""
+    smallest positive of stmts.json and stmts-aud2.json answers …01, only then one cheat row of the op …00; the op 22 tags an
+    opening alone uses …00 (SAU-0028); forced.json's four rows …00. cheat-aud2.json is the design set's alone."""
     V = os.path.join(VEC, SET)
-    st = json.load(open(os.path.join(V, "stmts.json")))["rows"]
+    rows = lambda f: json.load(open(os.path.join(V, f)))["rows"]
+    st, aud2 = rows("stmts.json"), rows("stmts-aud2.json")
     pos = {}
-    for r in st:
+    for r in st + aud2:
         if not r.get("proofFile"):
             continue
         pf = json.load(open(os.path.join(V, r["proofFile"])))["proof"]
         inp = _pre(int(r["op"]), bytes.fromhex(r["stmt"][2:]), bytes.fromhex(pf[2:]))
-        if int(r["op"]) not in pos or len(inp) < len(pos[int(r["op"])][1]):
+        if r.get("openingOnly"):
+            _pcall(inp, f"op {r['op']} opening-only {r['relation']} {r['flags']} {r['matrix']}", 0, cap)
+        elif int(r["op"]) not in pos or len(inp) < len(pos[int(r["op"])][1]):
             pos[int(r["op"])] = (f"{r['relation']} {r['flags']} {r['matrix']}", inp)
     ok = {op: _pcall(inp, f"op {op} positive {n}", 1, cap) for op, (n, inp) in sorted(pos.items())}
-    cheat = json.load(open(os.path.join(V, "cheat.json")))["rows"]
+    none = set() if SET == "n2304-kmax4096" else {int(r["op"]) for r in aud2}  # by name: a lost file is an error there
+    cheat = rows("cheat.json") + ([] if none else rows("cheat-aud2.json"))
     done = set()
     for r in cheat:
         op = int(r["op"])
         if op in done or not ok.get(op):
             continue
-        pf = json.load(open(os.path.join(V, r["proofFile"])))["proof"]
+        pf = r.get("proof") or json.load(open(os.path.join(V, r["proofFile"])))["proof"]
         inp = _pre(op, bytes.fromhex(r["stmt"][2:]), bytes.fromhex(pf[2:]))
         done.add(op)
         _pcall(inp, f"op {op} cheat {r['name']}", 0, cap)
-    E.check(done == {op for op, v in ok.items() if v}, f"precompile: a cheat row for every op ({sorted(done)})")
-    for r in json.load(open(os.path.join(V, "forced.json")))["rows"]:
+    E.check(
+        done == {op for op, v in ok.items() if v} - none,
+        f"precompile: a cheat row for every op ({sorted(done)})",
+    )
+    for r in rows("forced.json"):
         if ok.get(int(r["op"])):
             inp = _pre(int(r["op"]), bytes.fromhex(r["stmt"][2:]), bytes.fromhex(r["proof"][2:]))
             _pcall(inp, f"forced {r['matrix']} {r['circuit']} as {r['opTag']} (reaches {r['reaches']})", 0, cap)

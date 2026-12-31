@@ -1,0 +1,85 @@
+{
+  "schedules": [
+    {
+      "timestamp": "0x0",
+      "pqz": [
+        {
+          "op": 11,
+          "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
+          "stmtLen": 49712,
+          "gas": 4550000
+        },
+        {
+          "op": 20,
+          "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+          "stmtLen": 49712,
+          "gas": 4680000
+        },
+        {
+          "op": 20,
+          "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+          "stmtLen": 66224,
+          "gas": 4755000
+        },
+        {
+          "op": 21,
+          "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+          "stmtLen": 49848,
+          "gas": 7982000
+        },
+        {
+          "op": 21,
+          "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+          "stmtLen": 49880,
+          "gas": 7805000
+        },
+        {
+          "op": 21,
+          "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+          "stmtLen": 66360,
+          "gas": 7690000
+        },
+        {
+          "op": 21,
+          "id": "0xaaa813c6c836967e54e60e2619ddd92408e5fc2a1f97d50425a34e99885fd0c4",
+          "stmtLen": 66392,
+          "gas": 8377000
+        },
+        {
+          "op": 22,
+          "id": "0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336",
+          "stmtLen": 66608,
+          "gas": 4879000
+        },
+        {
+          "op": 22,
+          "id": "0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336",
+          "stmtLen": 83120,
+          "gas": 5137000
+        },
+        {
+          "op": 22,
+          "id": "0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336",
+          "stmtLen": 99504,
+          "gas": 8480000
+        },
+        {
+          "op": 22,
+          "id": "0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336",
+          "stmtLen": 99632,
+          "gas": 11520000
+        },
+        {
+          "op": 22,
+          "id": "0x98a5573fb62d49ada34c0ad1098718ca8266b6a1a975e29594e227c6b2a4d336",
+          "stmtLen": 116272,
+          "gas": 8161000
+        }
+      ],
+      "poolAppendMdsGas": 51000,
+      "poolAppendP2Gas": 68000,
+      "poolPathMdsGas": 64000,
+      "poolPathP2Gas": 60000
+    }
+  ]
+}

@@ -221,6 +221,8 @@ async fn carrier_says_a_signature_is_there_and_never_that_it_holds() {
 async fn carrier_of_an_issued_invoice_is_read_back() {
     let w = one_node().await;
     let cf = w.s.confidential();
+    // the time once: an invoice of the same fields is the same invoice, whenever it is made
+    let until = now() + 3_600;
     let of = |to: u32| TaxInvoice {
         chain_uid: fake_chain::uid(),
         token: TOKEN.into(),
@@ -233,7 +235,7 @@ async fn carrier_of_an_issued_invoice_is_read_back() {
             salt: hx(&[5; 32]),
             pay_no: hx(&[6; 32]),
         }),
-        valid_until: Some(now() + 3_600),
+        valid_until: Some(until),
     };
     let from = log(&w.nodes[0]).len();
     let by = |key: u32| InvoiceSigner::Holder {

@@ -155,7 +155,7 @@ def holder_bands(ks, debit, keep, gone):
 
 def self_test():
     """R3-2's regression: a 2-of-2 cached mldsa87 + ed25519 holder (w 9,287,626, A 6,048) is turned away at n2304-kmax4096,
-    its line 1 15,895,816 -> 16,830,816; a member kind outside the verifier kinds is in the holder enumeration."""
+    its line 1 15,907,816 -> 16,842,816; a member kind outside the verifier kinds is in the holder enumeration."""
     s = src("../../pqz-core/params/sets/n2304-kmax4096/PqzSet.sol")
     debit, keep = const(s, "PQZ_DEBIT_MIN_GAS"), const(s, "PQZ_DEBIT_RETENTION_GAS")
     ks, groups = holder_kinds(False)
@@ -164,9 +164,9 @@ def self_test():
     w, a = worst(ks, q, False)
     assert (w, a) == (9_287_626, 6_048), (w, a)
     one = w + w // 63 + MARGIN + debit + 16 * a
-    assert (one, one + keep) == (15_895_816, 16_830_816), (one, one + keep)
+    assert (one, one + keep) == (15_907_816, 16_842_816), (one, one + keep)
     _, gone = holder_quorums(ks, debit, keep)
-    assert (2, 16_830_816, q) in gone, "the 2-of-2 is listed"
+    assert (2, 16_842_816, q) in gone, "the 2-of-2 is listed"
     lo, hi, _ = holder_bands(ks, debit, keep, gone)[(("mldsa87",), 1, 0)]
     assert lo < ks["ed25519"][0] <= hi, "and inside its band"
 

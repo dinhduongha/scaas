@@ -332,7 +332,8 @@ contract UARegistryPqzBoundTest is UARegistryBase {
     /// Owner 2026-12-19 (CTR-UA-0016's Change "debit-retention"): the positive control of `PQZ_DEBIT_RETENTION_GAS`. A single
     /// `mldsa65` holder at the largest cap the bound admits registers, one gas more is `UAPqzHolder`; at the chain's set that cap
     /// is one whose debit ran on a Nethermind copy of the testnet image (the bound's debit form, burn 1 relayed by `uaExecute`:
-    /// the holder's check ran to 9,274,850 and not one gas more, smartcontracts/evm/runs/2026-12-20-pqz-pool-l2-chain-gap.txt).
+    /// the holder's check ran to 9,262,725 and not one gas more, smartcontracts/evm/runs/2026-12-31-pqz-debit-chain-edge.txt; 9,274,850
+    /// before the proof's hash went into the debit's record, CTR-PQZ-0083).
     function test_debitBound_insideTheChainEdge() public {
         uint256 lo = 400_000;
         uint256 hi = 16_000_000;
@@ -350,7 +351,7 @@ contract UARegistryPqzBoundTest is UARegistryBase {
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAPqzHolder.selector, r2.uaOf(0x0131, pk)));
         UACall.register(r2, 0x0131, pk, _pqzOnly(_pk(0x0142, 930)), hex"01", hex"01");
         if (keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096")) return;
-        assertLe(lo, 9_274_850, "the largest registrable holder is one whose debit ran on the chain");
-        assertGt(lo + 1_000, 9_274_850, "and the term is that gap, rounded up to 1,000");
+        assertLe(lo, 9_262_725, "the largest registrable holder is one whose debit ran on the chain");
+        assertGt(lo + 1_000, 9_262_725, "and the term is that gap, rounded up to 1,000");
     }
 }

@@ -11,13 +11,13 @@ namespace Nethermind.Pqz;
 public static class SelfTest
 {
 #if PQZ_SET_N2048_KMAX1024
-    public const string Set = "n2048-kmax1024", ExpectedHash = "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d", ExpectedLibrarySha256 = "0692e1fa2ad3f5d3fecc175b7490eb117f2a88e9c79ea0424673787f4fc3d7ed";
+    public const string Set = "n2048-kmax1024", ExpectedHash = "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d", ExpectedLibrarySha256 = "4cc0351bc3afe513ac07708cc53c2632ddbf48e9739c53635ed4474934c51eb0";
 #elif PQZ_SET_N2304_KMAX4096
-    public const string Set = "n2304-kmax4096", ExpectedHash = "d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d", ExpectedLibrarySha256 = "4a3967fbd5c2570e438a4c995b1e732f3b1d7719d5fa48c04bc4ca545a630343";
+    public const string Set = "n2304-kmax4096", ExpectedHash = "d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d", ExpectedLibrarySha256 = "6d9a7ebbb8ea12c2266a7459b66e69274ddccf941e69e57be278f57f926b61f0";
 #elif PQZ_SET_N2560_KMAX16384
-    public const string Set = "n2560-kmax16384", ExpectedHash = "fb14244dbd6a4ca4c44f673ef878937d2437f164246260ef45f427a9f98de1cb", ExpectedLibrarySha256 = "9d995d0666d9ebe79d8bd3ffc760dd98f8101df4290f0e242bdde0a9f895b681";
+    public const string Set = "n2560-kmax16384", ExpectedHash = "fb14244dbd6a4ca4c44f673ef878937d2437f164246260ef45f427a9f98de1cb", ExpectedLibrarySha256 = "cfac7191db48027545d3033563941d61dd92b3c367e03945fc6673fcdfb33afd";
 #elif PQZ_SET_N2816_KMAX65536
-    public const string Set = "n2816-kmax65536", ExpectedHash = "1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740", ExpectedLibrarySha256 = "bf40a7ff3b021ce28153bce581474621494edc31d143434e8db76a33dfcafad1";
+    public const string Set = "n2816-kmax65536", ExpectedHash = "1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740", ExpectedLibrarySha256 = "7eb794b1f45cf0d20a33dd315eb52cc0ac917b32193b986584fe2a4e57742165";
 #else
 #error "unknown PqzSet (MSBuild -p:PqzSet=<set>, a directory of pqz-core/params/sets)"
 #endif
@@ -26,9 +26,10 @@ public static class SelfTest
     // the set's reviewed libpqz_ffi.so, the Dockerfile's `ffi` stage with --build-arg PQZ_SET=<set> (a reproducible
     // build: features pqzl-rust + set-<set>, no prove, no test-hooks). The plugin refuses to start with any other
     // library; build-image.sh reads the set's line and refuses an image whose freshly built library differs. A library
-    // change = a reviewed new value here. The values above: the taxed payment's library (plan 2026-12-22-pqz-taxed-payment
-    // Part A, op 16 and op 17; group A's tip 204f71a40), built by ffi-hashes.sh from 204f71a40's archive without the build
-    // cache, rustc 1.100.1 (UNAUDITED until the group's review); before them the pool L1 final review's fixes and their re-review
+    // change = a reviewed new value here. The values above: the second auditor's library (plan 2026-12-27-second-auditor
+    // P1 to P7, ops 18 to 22 and op 5 under PQZL_AUD2_ID), built by ffi-hashes.sh from b73960332's archive without the
+    // build cache, rustc 1.100.1 (UNAUDITED); before them the taxed payment's (plan 2026-12-22-pqz-taxed-payment Part A,
+    // op 16 and op 17; group A's tip 204f71a40), built the same way; before them the pool L1 final review's fixes and their re-review
     // (0c1c097e0 F-1; 52a1701b7 B-1, B-3, A-1..A-4, E-3, B-2, F-2, F-3; f56d06f86 A-5, A-6, B-5, B-6; 3362a5ad8 X-2,
     // preload records the row counts; e46043bd8 X-4, pool::CIRCUIT_CACHE_MODE; n2816-kmax65536, without PQZH,
     // unchanged), built by ffi-hashes.sh from commit 49aae719b's archive twice without the build cache, on the

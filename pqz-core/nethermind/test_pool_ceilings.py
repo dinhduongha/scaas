@@ -418,9 +418,10 @@ class PoolCeilings(unittest.TestCase):
                     n += 1
                 ms = x["msig"]
                 self.assertEqual(ms["figureBeforeAuth"], P.figure(x["kind"], x["calldata"], base), (s, rel, fl, mx))
-                # the debit bound's line 1 with PQZ_DEBIT_RETENTION_GAS (CTR-UA-0016); 9,274,679 is the edge a chain run
-                # checked (runs/2026-12-20-pqz-pool-l2-chain-gap.txt)
-                self.assertEqual(ms["registrableW"], {N2048: 8_170_211, N2304: 9_274_679}[s])
+                # the debit bound's line 1 with PQZ_DEBIT_RETENTION_GAS (CTR-UA-0016). debit_min_gas + 12,000, the proof's
+                # hash in the debit's record (CTR-PQZ-0083): 8,170,211 -> 8,158,398, 9,274,679 -> 9,262,867. The edge the
+                # chain run checked is the old one (runs/2026-12-20-pqz-pool-l2-chain-gap.txt)
+                self.assertEqual(ms["registrableW"], {N2048: 8_158_398, N2304: 9_262_867}[s])
                 if rel == "RAGEQUIT-PUB":
                     self.assertEqual(x["figure"], min(r["figure"] for r in x["depositorKinds"]), (s, fl, mx))
                 else:
