@@ -32,7 +32,8 @@ import {PqzPoolWithdrawLib} from "./PqzPoolWithdrawLib.sol";
 ///        merged one (op 21), step A (op 9, the built relation) and step B (op 20).
 /// @notice **UNAUDITED.** Linked library over the token's `scaas.pqz` and `scaas.pqz.pool`, `address(this)` the token. Module O forwards
 ///         an entry's own calldata, first to its `check…`, and after the token's hooks to its `finish…`, behind which two words follow
-///         (`_tailWords`). The proof is checked here and not by the layer's `_poolVerify`, whose verdict names a built id.
+///         (`_tailWords`). The proof is checked here and not by the layer's `_poolVerify`, whose verdict names a built id. Step A's
+///         relation and id are the built ones: module O checks its proof as the twin's, and no copy of the proof is made here.
 library PqzPoolSecondAuditorLib {
     uint8 private constant OP_NOTE_OUT = 20;
     uint8 private constant OP_WITHDRAW_HIDDEN = 21;
@@ -183,7 +184,8 @@ library PqzPoolSecondAuditorLib {
         IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a,
         bytes32 proofHash
     ) private {
-        uint32 ci = _insert(w.changeLeaf);
+        (, address hash) = _tailWords();
+        uint32 ci = _insert(w.changeLeaf, hash);
         bytes32 k = PqzPoolDigestLib.nfKey(w.nullifier);
         PqzPoolStore.Spend storage s = PqzPoolStore.layout().spends[k];
         (s.kind, s.changeIndex, s.fee, s.salt) = (KIND_WITHDRAW_HIDDEN, ci, w.fee, w.salt);
@@ -243,22 +245,6 @@ library PqzPoolSecondAuditorLib {
         if (to == p.auditorUA) revert IPqzToken.AuditorAsParty(to);
     }
 
-    /// @notice The delivery's lengths, op 9's proof under the built id over this entry's `ctx`, then `PqzPoolWithdrawLib.spendStepA`'s
-    ///         effects with the record of its own (nullifier kind 4, spend event 7). C gets no record word and no list entry before
-    ///         step B. The token pays `fee`, or with the link `mtxPoolLink`.
-    function finishStepA(
-        PqzPoolWithdrawStepA calldata w,
-        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a,
-        bytes calldata proof,
-        IPqzToken.PqzSignedVerdict calldata pqzVerdict
-    ) public {
-        PqzPoolDepositLib.requireDelivery(w.delivery);
-        bytes memory s = _stepAStatement(w, a);
-        ProofInput memory x = _open(PqzPoolStmtLib.OP_WITHDRAW, s.length, proof.length);
-        _add(x, s);
-        _spendStepA(w, a, _verify(x, PqzPoolStore.layout().psid, proof, pqzVerdict));
-    }
-
     /// @notice The statement `mtxPoolWithdrawStepASecondAuditor` verifies; no state check.
     function poolStepASecondAuditorStatement(
         PqzPoolWithdrawStepA calldata w,
@@ -280,12 +266,16 @@ library PqzPoolSecondAuditorLib {
         }
     }
 
-    function _spendStepA(
+    /// @notice `PqzPoolWithdrawLib.spendStepA`'s effects after the proof `proofHash`, with the record of its own (nullifier kind 4,
+    ///         spend event 7); `hash` the pool hash's address. C gets no record word and no list entry before step B. The token pays
+    ///         `fee`, or with the link `mtxPoolLink`.
+    function spendStepA(
         PqzPoolWithdrawStepA calldata w,
         IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a,
-        bytes32 proofHash
-    ) private {
-        uint32 ci = _insert(w.changeLeaf);
+        bytes32 proofHash,
+        address hash
+    ) public {
+        uint32 ci = _insert(w.changeLeaf, hash);
         bytes32 k = PqzPoolDigestLib.nfKey(w.nullifier);
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
         PqzPoolStore.Spend storage s = l.spends[k];
@@ -662,9 +652,8 @@ library PqzPoolSecondAuditorLib {
         return PqzSecondAuditorStore.tail(kv, _origin(nf));
     }
 
-    function _insert(PqzPoolDigest calldata leaf) private returns (uint32) {
+    function _insert(PqzPoolDigest calldata leaf, address hash) private returns (uint32) {
         PqzPoolStore.Layout storage l = PqzPoolStore.layout();
-        (, address hash) = _tailWords();
         bool op = PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN;
         return uint32(PqzPoolTree.insert(l.notes, leaf, l.config.hashMatrix, op, hash));
     }

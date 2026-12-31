@@ -475,20 +475,24 @@ abstract contract PqzPoolLayer is PqzLayer {
         _fromPool(w.feeRecipient, w.fee);
     }
 
-    /// @notice Step A with C, in the twin's order; with the link the fee and its hook are `mtxPoolLink`'s.
+    /// @notice Step A with C, in the twin's order; with the link the fee and its hook are `mtxPoolLink`'s. The proof is checked here,
+    ///         as the twin's: it is the built relation under the built id, and the library never gets a copy of it.
     function _mtxPoolWithdrawStepASecondAuditorBody(
         PqzPoolWithdrawStepA calldata w,
-        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata,
-        bytes calldata,
-        IPqzToken.PqzSignedVerdict calldata
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal {
         _poolCommon(w.chainUid, w.token, w.validUntilBlock);
         _poolPaused();
-        _libAnswer(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.checkStepA.selector);
+        PqzPoolSecondAuditorLib.checkStepA(w, a);
         _regReceiver(w.recipient);
         bool link = PqzPoolStore.layout().config.auditorLink;
         if (!link) _regFeeTo(w.feeRecipient, w.fee);
-        _poolFinish(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.finishStepA.selector);
+        PqzPoolDepositLib.requireDelivery(w.delivery);
+        bytes memory st = PqzPoolSecondAuditorLib.poolStepASecondAuditorStatement(w, a);
+        bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, st, proof, pqzVerdict);
+        PqzPoolSecondAuditorLib.spendStepA(w, a, ph, _poolHash(PqzPoolStore.layout().config.hashMatrix));
         if (!link) _fromPool(w.feeRecipient, w.fee);
     }
 

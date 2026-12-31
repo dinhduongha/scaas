@@ -363,6 +363,51 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         assertEq(PqzPoolSecondAuditorTyped.WITHDRAW_STEP_B_TYPEHASH, keccak256(bytes(string.concat(B_TYPE, G_TYPE))));
     }
 
+    /// Step A's proof is checked by the module and not by the library that writes: a proof with one bit changed, or a statement whose
+    /// verdict is over another, is refused by the twin's names with no word written, no spend listed; the proven call lands, and the
+    /// record keeps the hash of the proof that was checked.
+    function test_stepA_wrongProof_refused() public {
+        PqzPoolWithdrawStepA memory w = _saC(1, 0);
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs memory a = _argsA(PAY_ID);
+        bytes memory bad = bytes.concat(PROOF);
+        bad[0] ^= 0x01;
+        _exact(9, _second().poolStepASecondAuditorStatement(w, a));
+        _wrongStepA(w, a, bad, noVerdict(), _err(IPqzToken.ProofRejected.selector));
+        _wrongStepA(w, a, "", noVerdict(), _err(IPqzToken.ProofRejected.selector));
+        _landedStepA(w, a, noVerdict());
+        _useOff(false, "wrong");
+        w = _saC(1, 0);
+        bytes32 id = _pool().poolPsid();
+        IPqzToken.PqzSignedVerdict memory v = _signTax(_second().poolStepASecondAuditorStatement(w, a), id);
+        _wrongStepA(w, a, bad, v, abi.encodeWithSelector(IPqzToken.PqzVerdictMismatch.selector, uint8(4)));
+        IPqzToken.PqzSignedVerdict memory twin = _signTax(_pool().poolStepAStatement(w), id);
+        _wrongStepA(w, a, PROOF, twin, abi.encodeWithSelector(IPqzToken.PqzVerdictMismatch.selector, uint8(3)));
+        _landedStepA(w, a, v);
+    }
+
+    function _wrongStepA(
+        PqzPoolWithdrawStepA memory w,
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs memory a,
+        bytes memory proof,
+        IPqzToken.PqzSignedVerdict memory v,
+        bytes memory err
+    ) internal {
+        (, uint64 spends) = _pool().poolSpends(0, 0);
+        _refusedCall(abi.encodeCall(IPqzSecondAuditor.mtxPoolWithdrawStepASecondAuditor, (w, a, proof, v)), err);
+        (, uint64 after_) = _pool().poolSpends(0, 0);
+        assertEq(abi.encode(_pool().poolNullifier(w.nullifier).kind, after_), abi.encode(uint8(0), spends), "unspent");
+    }
+
+    function _landedStepA(
+        PqzPoolWithdrawStepA memory w,
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs memory a,
+        IPqzToken.PqzSignedVerdict memory v
+    ) internal {
+        _second().mtxPoolWithdrawStepASecondAuditor(w, a, PROOF, v);
+        PqzPoolNullifierRecord memory n = _pool().poolNullifier(w.nullifier);
+        assertEq(abi.encode(n.kind, n.proofHash), abi.encode(uint8(4), keccak256(PROOF)), "the checked proof's hash");
+    }
+
     function _in(uint8 op, bytes memory st) internal pure returns (bytes memory) {
         return abi.encodePacked(op, uint32(st.length), st, PROOF);
     }

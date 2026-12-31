@@ -176,11 +176,40 @@ TASKS["P11s"] = [
     ),
     _m11(
         "verdict-of-the-new-id-at-step-a",
-        _l11(
-            "_verify(x, PqzPoolStore.layout().psid, proof",
-            "_verify(x, psid(), proof",
+        _y11(
+            "        bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, st, proof, pqzVerdict);\n        PqzPoolSecondAuditorLib.",
+            "        bytes32 id = PqzPoolStore.layout().psid;\n        PqzPoolStore.layout().psid = PqzPoolSecondAuditorLib.psid();\n        bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, st, proof, pqzVerdict);\n        PqzPoolStore.layout().psid = id;\n        PqzPoolSecondAuditorLib.",
         ),
         "test_verdict_idOfTheForm",
+    ),
+    _m11(
+        "step-as-proof-not-checked",
+        _y11(
+            "        bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, st, proof, pqzVerdict);\n        PqzPoolSecondAuditorLib.",
+            "        bytes32 ph = keccak256(proof);\n        (st, pqzVerdict);\n        PqzPoolSecondAuditorLib.",
+        ),
+        "test_stepA_wrongProof_refused",
+    ),
+    _m11(
+        "step-as-proof-over-the-twins-ctx",
+        _y11(
+            "bytes memory st = PqzPoolSecondAuditorLib.poolStepASecondAuditorStatement(w, a);",
+            "bytes memory st = PqzPoolStmtLib.stepA(w);",
+        ),
+        "test_stepA_wrongProof_refused",
+    ),
+    _m11(
+        "step-as-hash-not-the-checked-proofs",
+        _y11("PqzPoolSecondAuditorLib.spendStepA(w, a, ph, ", "PqzPoolSecondAuditorLib.spendStepA(w, a, keccak256(st), "),
+        "test_stepA_wrongProof_refused",
+    ),
+    _m11(
+        "step-as-proof-under-step-bs-op",
+        _y11(
+            "_poolVerify(PqzPoolStmtLib.OP_WITHDRAW, st, proof, pqzVerdict);\n        PqzPoolSecondAuditorLib.",
+            "_poolVerify(PqzPoolStmtLib.OP_NOTE_OUT, st, proof, pqzVerdict);\n        PqzPoolSecondAuditorLib.",
+        ),
+        "test_steps_precompile",
     ),
     _m11(
         "one-id-for-both-matrices",
@@ -354,8 +383,8 @@ TASKS["P11h"] = [
     _m11(
         "step-a-open-under-pause",
         _y11(
-            "        _poolPaused();\n        _libAnswer(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.checkStepA.selector);\n",
-            "        _libAnswer(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.checkStepA.selector);\n",
+            "        _poolPaused();\n        PqzPoolSecondAuditorLib.checkStepA(w, a);\n",
+            "        PqzPoolSecondAuditorLib.checkStepA(w, a);\n",
         ),
         "test_hooks",
     ),
@@ -378,14 +407,17 @@ TASKS["P11h"] = [
     _m11(
         "step-a-payee-not-checked",
         _y11(
-            "PqzPoolSecondAuditorLib.checkStepA.selector);\n        _regReceiver(w.recipient);\n",
-            "PqzPoolSecondAuditorLib.checkStepA.selector);\n",
+            "PqzPoolSecondAuditorLib.checkStepA(w, a);\n        _regReceiver(w.recipient);\n",
+            "PqzPoolSecondAuditorLib.checkStepA(w, a);\n",
         ),
         "test_hooks",
     ),
     _m11(
         "step-a-fee-recipient-not-checked",
-        _y11("        if (!link) _regFeeTo(w.feeRecipient, w.fee);\n        _poolFinish", "        _poolFinish"),
+        _y11(
+            "        if (!link) _regFeeTo(w.feeRecipient, w.fee);\n        PqzPoolDepositLib.requireDelivery(w.delivery);\n        bytes memory st = PqzPoolSecondAuditorLib.",
+            "        PqzPoolDepositLib.requireDelivery(w.delivery);\n        bytes memory st = PqzPoolSecondAuditorLib.",
+        ),
         "test_hooks",
     ),
     _m11(
