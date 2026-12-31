@@ -22,7 +22,7 @@ FLAT = T + "stores the_stores_that_wait_are_confirmed_as_shown"
 SIGHT = T + "stores a_store_added_out_of_sight_says_so"
 LONG = T + "stores a_store_added_long_ago_says_so"
 TOLD = T + "stores a_store_added_to_an_empty_list_is_told"
-TREE = T + "tree_scenarios a_tree_session_names_who_added_a_store"
+TREE = T + "tree_scenarios --features vectors a_tree_session_names_who_added_a_store"
 
 MUTANTS = [
     (

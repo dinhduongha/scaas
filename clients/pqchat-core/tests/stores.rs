@@ -1007,7 +1007,7 @@ async fn the_stores_that_wait_are_confirmed_as_shown() {
             .collect::<Vec<_>>()
     };
     let bobs = (1, "chain", 1, w.bob.ua.clone(), false);
-    assert_eq!(said(&shown), [bobs.clone()]);
+    assert_eq!(said(&shown), std::slice::from_ref(&bobs));
     assert_eq!(shown[0].chain.as_deref(), Some(CHAIN));
     // an admin's rekey between the list and the confirmation: another list, nothing confirmed
     let three = vec![chain(HOME), chain(REPLICA), room()];
@@ -1031,12 +1031,28 @@ async fn the_stores_that_wait_are_confirmed_as_shown() {
         (0, 0),
         "nothing asked of a store that waits"
     );
+    // left waiting, it stays out across a restart of the device
+    let again = PqChat::with_net(w.app.clone(), w.net.clone(), w.store.clone(), conf());
+    let ep = again
+        .open_epoch(&s, &e2.e.id, &w.alice.key, &w.alice.ua, None)
+        .await
+        .unwrap();
+    let ep = again.use_epoch(&s, ep).await.unwrap();
+    let r = again.read_chain_store(&ep, &entry(&chain(REPLICA))).await;
+    assert_eq!(code(r), "StoreUnconfirmed");
     // the list as shown now: confirmed, local, the gas asked again
     let before = w.net.writes();
-    w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+    assert!(w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap());
     assert_eq!(w.net.writes(), before);
     assert!(w.pq.chain_spend_asked(&ep2).await.unwrap());
     assert_eq!(w.pq.stores_waiting(&s, &alice, None).await.unwrap(), []);
+    let hint = w.app.pqchat_hint(ep2.k.clone()).unwrap();
+    w.net.answer(
+        REPLICA,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+        json!({ "0": [] }),
+    );
     w.pq.read_chain_store(&ep2, &entry(&chain(REPLICA)))
         .await
         .unwrap();
@@ -1049,31 +1065,31 @@ async fn a_store_added_out_of_sight_says_so() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let both = || vec![chain(HOME), chain(REPLICA)];
-    let (us, them) = ([&w.alice, &w.bob], [&w.bob, &w.carol]);
-    // joined later: the session's epoch 0, not alice's, lists it already. A gap: epoch 1, not alice's, adds it
+    let (us, them) = ([&w.bob, &w.alice], [&w.alice, &w.carol]);
+    // joined later: the session's epoch 0, not bob's, lists it already. A gap: epoch 1, not bob's, adds it
     for gap in [false, true] {
         let n = if gap { 10 } else { 20 };
         let e0 = match gap {
-            true => signed_epoch(&w, &w.bob, None, n, &us, vec![chain(HOME)]).await,
-            false => signed_epoch(&w, &w.bob, None, n, &them, both()).await,
+            true => signed_epoch(&w, &w.alice, None, n, &us, vec![chain(HOME)]).await,
+            false => signed_epoch(&w, &w.alice, None, n, &them, both()).await,
         };
         let mut last = e0;
         if gap {
-            let e1 = signed_epoch(&w, &w.bob, Some(&last.e), n + 1, &them, both()).await;
+            let e1 = signed_epoch(&w, &w.alice, Some(&last.e), n + 1, &them, both()).await;
             child(&w.net, HOME, &last.e.id, &e1.e.id);
             last = e1;
         }
-        let e = signed_epoch(&w, &w.bob, Some(&last.e), n + 2, &us, both()).await;
+        let e = signed_epoch(&w, &w.alice, Some(&last.e), n + 2, &us, both()).await;
         child(&w.net, HOME, &last.e.id, &e.e.id);
         let s = sref(&e.e);
         w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
             .await
             .unwrap();
         w.pq.accept(&s, false).await.unwrap();
-        let (key, ua) = (&w.alice.key, &w.alice.ua);
+        let (key, ua) = (&w.bob.key, &w.bob.ua);
         let ep = w.pq.open_epoch(&s, &e.e.id, key, ua, None).await.unwrap();
         w.pq.use_epoch(&s, ep).await.unwrap();
-        let shown = w.pq.stores_waiting(&s, &me(&w.alice), None).await.unwrap();
+        let shown = w.pq.stores_waiting(&s, &me(&w.bob), None).await.unwrap();
         assert_eq!(shown.len(), 1, "gap {gap}");
         assert_eq!(
             (shown[0].index, &shown[0].added),
@@ -1083,22 +1099,22 @@ async fn a_store_added_out_of_sight_says_so() {
         w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
     }
     // a read at home that fails: named before it (the control), then not
-    let e0 = signed_epoch(&w, &w.bob, None, 30, &us, vec![chain(HOME)]).await;
-    let e = signed_epoch(&w, &w.bob, Some(&e0.e), 31, &us, both()).await;
+    let e0 = signed_epoch(&w, &w.alice, None, 30, &us, vec![chain(HOME)]).await;
+    let e = signed_epoch(&w, &w.alice, Some(&e0.e), 31, &us, both()).await;
     child(&w.net, HOME, &e0.e.id, &e.e.id);
     let s = sref(&e.e);
     w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
         .await
         .unwrap();
     w.pq.accept(&s, false).await.unwrap();
-    let (key, ua) = (&w.alice.key, &w.alice.ua);
+    let (key, ua) = (&w.bob.key, &w.bob.ua);
     let ep = w.pq.open_epoch(&s, &e.e.id, key, ua, None).await.unwrap();
     w.pq.use_epoch(&s, ep).await.unwrap();
     for down in [false, true] {
         if down {
             w.net.forget("IPqChat.sessionOf");
         }
-        let shown = w.pq.stores_waiting(&s, &me(&w.alice), None).await.unwrap();
+        let shown = w.pq.stores_waiting(&s, &me(&w.bob), None).await.unwrap();
         assert_eq!(shown.len(), 1, "down {down}");
         assert_eq!(shown[0].added == StoreAdded::Unknown, down, "{shown:?}");
     }

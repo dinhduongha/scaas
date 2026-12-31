@@ -328,19 +328,21 @@ impl PqChat {
 
     /// The stores `shown` ([`PqChat::stores_waiting`]'s answer as the user saw it) confirmed, these and no other: local, no
     /// request. `StoreListChanged` when others wait by now (a rekey between the two): nothing confirmed. A chain store clears
-    /// the spend consent, asked again (CLI-PQC-0006 #store-confirmed, point 4).
+    /// the spend consent (CLI-PQC-0006 #store-confirmed, point 4). Whether the gas is to be asked now
+    /// ([`PqChat::chain_spend_asked`]; a choice that cannot be read: asked).
     pub async fn confirm_waiting(
         &self,
         session: &str,
         shown: &[WaitingStore],
-    ) -> Result<(), PqChatError> {
-        let (_, now) = self.waiting_now(session).await?;
+    ) -> Result<bool, PqChatError> {
+        let (ep, now) = self.waiting_now(session).await?;
         let same = |(n, w): (&(u32, StoreEntry), &WaitingStore)| n.0 == w.index && n.1 == w.entry;
         if now.len() != shown.len() || !now.iter().zip(shown).all(same) {
             return Err(PqChatError::StoreListChanged);
         }
         let stores: Vec<StoreEntry> = now.into_iter().map(|x| x.1).collect();
-        self.confirm_list(session, &stores).await
+        self.confirm_list(session, &stores).await?;
+        Ok(self.chain_spend_asked(&ep).await.unwrap_or(true))
     }
 
     /// The stores `ep` lists confirmed on the session's first open on this device where no preview showed a list; at every
