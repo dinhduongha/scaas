@@ -129,6 +129,9 @@ codes! {
     /// the session ended for this device: its UA left or was removed, at the epoch and for the reason named; a send, a commit, a
     /// rekey, a removal and a leave are refused before anything is signed, the epochs it was in stay readable
     SessionEnded(Ended = Ended { epoch: 0, reason: ExitReason::Left }),
+    /// the UA is not in the flat session at its head, and the epochs below it are not read to its exit yet (a bounded number a
+    /// call, or a record that did not read): refused all the same, ask again, the progress kept
+    ExitUnread,
 }
 
 impl fmt::Display for PqChatError {

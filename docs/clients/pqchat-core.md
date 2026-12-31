@@ -429,7 +429,8 @@ leave are refused for such a UA (`NotMember`). **One test decides (b):** a membe
 with no rekey after it, opens the session and sends; the rule holds if the open says ended and the send is refused
 with nothing signed. If the code already does it, the test is green as written and only the name and the epoch are
 added. *Tests:* that one, for a removal and for a leave (control: a member that did not exit opens and sends); case
-(a) answers `SessionEnded` with the epoch of its exit. *Mutants:* the head's exits not read at the open; the send not
+(a) answers `SessionEnded` with the epoch of its exit, `ExitUnread` while the epochs from the head down to it are not
+all read. *Mutants:* the head's exits not read at the open; the send not
 held to them.
 
 <a id="CLI-PQC-0009"></a>**CLI-PQC-0009** — **Recovery from contract state alone; the local store is a cache with no secret and no

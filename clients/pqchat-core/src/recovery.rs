@@ -222,7 +222,8 @@ impl PqChat {
             // left or removed before the latest epoch
             _ => true,
         };
-        let consent = if left {
+        // K11 is for a session never accepted here: an accepted one the UA went out of stays accepted, and its open says ended
+        let consent = if left && !self.is_accepted(sid).await? {
             self.set_consent(&s, Consent::Declined, true).await?
         } else {
             self.set_consent(&s, Consent::Pending, false).await?

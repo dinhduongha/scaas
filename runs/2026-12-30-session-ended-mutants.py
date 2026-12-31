@@ -12,7 +12,7 @@ from mutants_lib import main
 
 SRC = "clients/pqchat-core/src/"
 ENDED, TREE, CONSENT = SRC + "ended.rs", SRC + "tree.rs", SRC + "consent.rs"
-MESSAGE, SESSION = SRC + "message.rs", SRC + "session.rs"
+MESSAGE, SESSION, RECOVERY = SRC + "message.rs", SRC + "session.rs", SRC + "recovery.rs"
 CARGO = "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors"
 
 
@@ -26,6 +26,9 @@ TREE_WRITES = one("tree_scenarios", "an_ended_tree_device_writes_nothing")
 AFTER_REPLAY = one("tree_scenarios", "a_tree_exit_after_the_replay_ends_the_writes")
 UNDER_HEAD = one("recovery", "a_member_that_exited_under_the_head_sends_nothing")
 TAKEN_OUT = one("recovery", "a_member_a_rekey_took_out_is_told_its_exit")
+AT_START = one("recovery", "a_start_after_an_exit_keeps_an_accepted_session")
+WALK = one("recovery", "the_walk_to_an_exit_is_bounded_and_kept")
+UNREAD = one("recovery", "a_walk_that_does_not_read_is_not_a_missing_member")
 AT_HEAD = one("session", "exits_are_checked_at_the_head")
 
 _EXIT = "        self.tree_exit_refused(s, &me.ua).await?;\n"
@@ -196,6 +199,48 @@ MUTANTS = [
         ],
         TAKEN_OUT,
         "rekey",
+    ),
+    (
+        "an-accepted-session-declined-at-the-start",
+        [(RECOVERY, "if left && !self.is_accepted(sid).await? {", "if left {")],
+        AT_START,
+        "accepted here",
+    ),
+    (
+        "a-left-session-never-accepted-not-declined",
+        [(RECOVERY, "if left && !self.is_accepted(sid).await? {", "if false {")],
+        AT_START,
+        "never accepted there",
+    ),
+    (
+        "a-walk-with-no-cap",
+        [(ENDED, "if steps == EXIT_STEPS {", "if false {")],
+        WALK,
+        "records read",
+    ),
+    (
+        "a-walk-not-kept",
+        [
+            (
+                ENDED,
+                "        if e.id != head.id {\n            self.walks()",
+                "        if false {\n            self.walks()",
+            )
+        ],
+        WALK,
+        "ExitUnread",
+    ),
+    (
+        "a-kept-end-taken-before-the-epochs-above-it",
+        [(ENDED, "kept.take_if(|(from, _)| *from == e.id)", "kept.take()")],
+        WALK,
+        "ended at",
+    ),
+    (
+        "a-record-not-read-as-never-a-member",
+        [(ENDED, "            Err(x) if matches!(e, PqChatError::NotMember) => x,\n", "")],
+        UNREAD,
+        "ExitUnread",
     ),
     (
         "a-flat-exit-not-held-to-the-heads",

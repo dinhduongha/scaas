@@ -141,6 +141,8 @@ pub struct PqChat {
     /// complete children seen before their finality, by parent (CLI-PQC-0007: sends held)
     pub(crate) unfinal: Mutex<std::collections::HashMap<String, String>>,
     pub(crate) in_use: Mutex<message::InUse>,
+    /// where the walks for a flat session's ended state stopped ([`ended`])
+    pub(crate) walks: Mutex<ended::Walks>,
     pub(crate) timelines: Mutex<std::collections::HashMap<String, order::Timeline>>,
     pub(crate) matrix: Mutex<Option<Arc<dyn matrix::MatrixTransport>>>,
     /// the seed is locked: Matrix events are kept, never read (CLI-PQC-0010)
@@ -232,6 +234,7 @@ impl PqChat {
             unfinal: Mutex::new(Default::default()),
             tree_epochs: Mutex::new(Default::default()),
             in_use: Mutex::new(Default::default()),
+            walks: Mutex::new(Default::default()),
             timelines: Mutex::new(Default::default()),
             matrix: Mutex::new(None),
             seed_locked: Default::default(),

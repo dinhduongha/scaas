@@ -3,7 +3,7 @@
 //! it. Before that the crate reads it from contract state only, opens its own wrap and `sealedInfo` only when the user looks
 //! at it ([`PqChat::preview`]), hands its room to the transport to hold the invite, and makes no store read, no Matrix join,
 //! no subscription, no receipt and no write; declining writes nothing. Acceptance is local and the store is a cache: on a
-//! fresh device the user is asked again (spec §13 O6 (a), open with the owner), and a session the UA left is declined (K11).
+//! fresh device the user is asked again (spec §13 O6 (a), open with the owner), and a session the UA left before it was accepted here is declined (K11).
 use crate::ended::Ended;
 use crate::matrix::room_of;
 use crate::message::OpenEpoch;
@@ -235,7 +235,8 @@ impl PqChat {
     /// chain stores (`storedRange`) and the room's history. A chain store that cannot be read is skipped with its code
     /// ([`Opened::skipped`]), the others and the room read. A spend consent given with no gas figure is asked again once the
     /// release has one ([`Opened::ask_spend`]). A UA that left or was removed under the head opens it as ended
-    /// ([`Opened::ended`]); one a rekey took out is `SessionEnded` with its last epoch, which [`PqChat::open_epoch`] still opens.
+    /// ([`Opened::ended`]); one a rekey took out is `SessionEnded` with its last epoch, which [`PqChat::open_epoch`] still opens (`ExitUnread`: the way
+    /// down to that epoch is not read yet, ask again).
     pub async fn open_session(&self, s: &SessionRef, me: &Me) -> Result<Opened, PqChatError> {
         self.require_accepted(&s.session_id).await?;
         let ua = me.ua.to_ascii_lowercase();
