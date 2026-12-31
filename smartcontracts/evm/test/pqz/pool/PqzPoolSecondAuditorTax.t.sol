@@ -79,7 +79,7 @@ abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
         _packC(p);
         if (!s) return p;
         (p.o.openingPayee, p.o.openingTax, p.o.openingSecondAuditor) =
-            (_opening(seed + 20), _opening(seed + 30), _opening(seed + 70));
+        (_opening(seed + 20), _opening(seed + 30), _opening(seed + 70));
         if (a_) p.o.openingAuditor = _opening(seed + 40);
         if (f) p.o.openingFee = _opening(seed + 50);
         if (f && a_) p.o.openingFeeAuditor = _opening(seed + 60);
@@ -117,17 +117,14 @@ abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
     }
 
     function _landC(PayC memory p) internal returns (bytes32) {
-        IPqzToken.PqzSignedVerdict memory v = _verdictAt(
-            _taxC().poolPayWithTaxSecondAuditorStatement(p.b, p.o), _taxC().poolTaxSecondAuditorPsid()
-        );
+        IPqzToken.PqzSignedVerdict memory v =
+            _verdictAt(_taxC().poolPayWithTaxSecondAuditorStatement(p.b, p.o), _taxC().poolTaxSecondAuditorPsid());
         _taxC().mtxPoolPayWithTaxSecondAuditor(p.b, p.o, PROOF, v);
         return _entry(p.b.nullifier);
     }
 
     function _callC(PayC memory p) internal pure returns (bytes memory) {
-        return abi.encodeCall(
-            IPqzSecondAuditorTax.mtxPoolPayWithTaxSecondAuditor, (p.b, p.o, PROOF, noVerdict())
-        );
+        return abi.encodeCall(IPqzSecondAuditorTax.mtxPoolPayWithTaxSecondAuditor, (p.b, p.o, PROOF, noVerdict()));
     }
 
     // ------------------------------------------------------------------ the expected bytes
@@ -370,9 +367,8 @@ abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
     /// Every op 22 row of the set's committed statements is one a token gives: its tag, id, length and ciphertexts' place; the rows over
     /// the set's hint count an opening token's alone.
     function test_statementView_vectors() public {
-        string memory j = vm.readFile(
-            string.concat(vm.projectRoot(), "/../vectors/pqz-pool/", PqzSet.NAME, "/stmts-aud2.json")
-        );
+        string memory j =
+            vm.readFile(string.concat(vm.projectRoot(), "/../vectors/pqz-pool/", PqzSet.NAME, "/stmts-aud2.json"));
         uint256 seen;
         for (uint256 i; vm.keyExistsJson(j, string.concat(".rows[", vm.toString(i), "]")); ++i) {
             string memory r = string.concat(".rows[", vm.toString(i), "]");
@@ -423,9 +419,7 @@ abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
         for (uint256 i; i < words.length / 32; ++i) {
             uint256 k = 32 * i + (i == 4 ? 0 : 31); // the salt is left-aligned
             words[k] ^= 0x01;
-            bytes32 h = PqzPoolSecondAuditorTyped.ctxOfPayWithTax(
-                abi.decode(words, (PqzPoolPayWithTaxSecondAuditor))
-            );
+            bytes32 h = PqzPoolSecondAuditorTyped.ctxOfPayWithTax(abi.decode(words, (PqzPoolPayWithTaxSecondAuditor)));
             assertTrue(h != at, vm.toString(i));
             assertEq(h, vm.eip712HashStruct(PAY_C_TYPE, words), vm.toString(i));
             words[k] ^= 0x01;
@@ -472,9 +466,8 @@ abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
             _useOff(false, bytes32(uint256(0xCA00) + carry));
             _stepAC(1, 0, 0);
             PayC memory p = _payC(true, 1);
-            IPqzToken.PqzSignedVerdict memory v = _verdictAt(
-                _taxC().poolPayWithTaxSecondAuditorStatement(p.b, p.o), _taxC().poolTaxSecondAuditorPsid()
-            );
+            IPqzToken.PqzSignedVerdict memory v =
+                _verdictAt(_taxC().poolPayWithTaxSecondAuditorStatement(p.b, p.o), _taxC().poolTaxSecondAuditorPsid());
             bytes memory none = abi.encodeCall(IPqzSecondAuditorTax.mtxPoolPayWithTaxSecondAuditor, (p.b, p.o, "", v));
             _refusedCall(
                 abi.encodeCall(IPqzSecondAuditorTax.mtxPoolPayWithTaxSecondAuditor, (p.b, p.o, hex"0bad", v)),
@@ -560,6 +553,27 @@ abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
         }
     }
 
+    /// Where the twin keeps a fee blob of its own it writes a record word for each blob, the payment with C one word for both: the
+    /// three new slots are two net. An opening token with a fee leg has that shape at every set.
+    function test_slots_separateFeeBlob() public {
+        _useOff(true, "feeblob");
+        _stepA(1, 0);
+        _stepAC(2, 0, 0);
+        _stepAC(3, 0, 0);
+        _landC(_payC(true, 3));
+        Pay memory p = _pp(true, true, true, 1);
+        PayC memory c = _payC(true, 2);
+        assertTrue(p.o.uFee.length != 0 && c.o.uFee.length != 0, "control: two blobs each");
+        IPqzToken.PqzSignedVerdict memory v =
+            _verdictAt(_ptax().poolPayWithTaxStatement(p.b, p.o), _ptax().poolTaxPsid());
+        uint256 twin = _newSlots(abi.encodeCall(IPqzPoolTax.mtxPoolPayWithTax, (p.b, p.o, PROOF, v)));
+        v = _verdictAt(_taxC().poolPayWithTaxSecondAuditorStatement(c.b, c.o), _taxC().poolTaxSecondAuditorPsid());
+        uint256 second =
+            _newSlots(abi.encodeCall(IPqzSecondAuditorTax.mtxPoolPayWithTaxSecondAuditor, (c.b, c.o, PROOF, v)));
+        console2.log("SLOTS separate fee blob: twin, with C", twin, second);
+        assertEq(second, twin + 2, "one record word for the two blobs");
+    }
+
     function test_link() public {
         pLink = true;
         _fresh("link");
@@ -593,9 +607,7 @@ abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
         _refusedCall(_callC(p), _err(IConfidentialTax.FeeFloorMismatch.selector));
         p = _payC(true, 1);
         p.b.taxAccount = feeUA;
-        _refusedCall(
-            _callC(p), abi.encodeWithSelector(IConfidentialTax.TaxAccountMismatch.selector, carol, feeUA)
-        );
+        _refusedCall(_callC(p), abi.encodeWithSelector(IConfidentialTax.TaxAccountMismatch.selector, carol, feeUA));
         uint256 snap = vm.snapshotState();
         _retire(1);
         _refusedCall(
@@ -824,9 +836,7 @@ abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
         _refusedCall(_callC(p), _bad(0));
         p = _payC(false, 1);
         p.b.openingsHash = keccak256(
-            abi.encode(
-                p.o.openingPayee, p.o.openingTax, p.o.openingAuditor, p.o.openingFee, p.o.openingFeeAuditor
-            )
+            abi.encode(p.o.openingPayee, p.o.openingTax, p.o.openingAuditor, p.o.openingFee, p.o.openingFeeAuditor)
         );
         _refusedCall(_callC(p), no); // the twin's five
         _landC(_payC(false, 1));

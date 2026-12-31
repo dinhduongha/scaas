@@ -137,9 +137,7 @@ library PqzPoolSecondAuditorLib {
                     ? (p.aud ? WITHDRAW_HIDDEN_C1U1 : WITHDRAW_HIDDEN_C1U0)
                     : (p.aud ? WITHDRAW_HIDDEN_C0U1 : WITHDRAW_HIDDEN_C0U0),
                 psid(),
-                PqzPoolSecondAuditorTyped.ctxOfWithdrawHidden(
-                    w, a.secondAuditorUA, a.secondAuditorKeyVersion, a.payId
-                )
+                PqzPoolSecondAuditorTyped.ctxOfWithdrawHidden(w, a.secondAuditorUA, a.secondAuditorKeyVersion, a.payId)
             ),
             abi.encode(w.root, w.nullifier, w.changeLeaf)
         );
@@ -150,9 +148,7 @@ library PqzPoolSecondAuditorLib {
     /// @dev `C1`'s words, as `PqzPoolStmtLib` builds them for the twin.
     function _memoSalt(uint256 vMemo0, bytes16 salt) private pure returns (bytes memory) {
         uint64 q = uint64(PqzSet.Q);
-        return abi.encodePacked(
-            bytes16(bytes32(vMemo0)), uint64(bytes8(salt)) % q, uint64(bytes8(salt << 64)) % q
-        );
+        return abi.encodePacked(bytes16(bytes32(vMemo0)), uint64(bytes8(salt)) % q, uint64(bytes8(salt << 64)) % q);
     }
 
     function _spendHidden(
@@ -348,8 +344,8 @@ library PqzPoolSecondAuditorLib {
         PqzPoolWithdrawStepB calldata b,
         IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a
     ) private view returns (Payout memory p) {
-        PqzPoolStore.StepASecondAuditor storage r =
-            PqzPoolStore.layout().stepASecondAuditor[PqzPoolDigestLib.nfKey(b.nullifier)];
+        PqzPoolStore.StepASecondAuditor storage r = PqzPoolStore.layout()
+        .stepASecondAuditor[PqzPoolDigestLib.nfKey(b.nullifier)];
         (p.to, p.kv) = (r.a.recipient, b.recipientKeyVersion);
         (p.secondAuditorUA, p.secondAuditorKeyVersion) = (r.secondAuditorUA, a.secondAuditorKeyVersion);
         _auditor(p, r.a.auditorEpoch);
@@ -378,9 +374,7 @@ library PqzPoolSecondAuditorLib {
     ) private {
         bytes32 k = PqzPoolDigestLib.nfKey(b.nullifier);
         Payout memory p = _ofStepB(b, a);
-        _creditPayout(
-            p, PqzPoolStore.layout().spends[k], out, a.vSecondAuditor, a.openingSecondAuditor, b.nullifier
-        );
+        _creditPayout(p, PqzPoolStore.layout().spends[k], out, a.vSecondAuditor, a.openingSecondAuditor, b.nullifier);
         uint64 feeB = _consume(k, proofHash, EVENT_STEP_B);
         emit IPqzPool.PoolStepB(b.nullifier, p.to, feeB);
     }
@@ -442,9 +436,7 @@ library PqzPoolSecondAuditorLib {
         if (PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN) {
             ph = PqzCore.offchainProofHash(proof, pqzVerdict);
             (bytes32 separator,) = _tailWords();
-            PqzPoolStmtLib.requireVerdict(
-                keccak256(statement), ph, pqzVerdict, id, ChainEnvCode.registry(), separator
-            );
+            PqzPoolStmtLib.requireVerdict(keccak256(statement), ph, pqzVerdict, id, ChainEnvCode.registry(), separator);
             return ph;
         }
         bytes memory buf = bytes.concat(bytes1(op), bytes4(uint32(statement.length)), statement, proof);
@@ -456,9 +448,7 @@ library PqzPoolSecondAuditorLib {
 
     /// @notice SAU-0025: the id of ops 20 and 21 by the pool's `hashMatrix`.
     function psid() internal view returns (bytes32) {
-        return PqzPoolStore.layout().config.hashMatrix == 0
-            ? PqzSet.PQZH_POOL_AUD2_ID_MDS
-            : PqzSet.PQZH_POOL_AUD2_ID_P2;
+        return PqzPoolStore.layout().config.hashMatrix == 0 ? PqzSet.PQZH_POOL_AUD2_ID_MDS : PqzSet.PQZH_POOL_AUD2_ID_P2;
     }
 
     /// @dev What `PqzPoolLayer._poolFinish` put behind the call's own arguments: the token's domain separator, which a verdict is
@@ -505,16 +495,16 @@ library PqzPoolSecondAuditorLib {
         IPqzToken.PqzOpening calldata openingSecondAuditor,
         bytes32 openingsHash
     ) private view {
-        if (out.u.length != PqzCt.PKP) revert IPqzToken.BadPayload(out.u.length); // an empty `u` is no zero `u`
+        if (out.u.length != PqzCt.PKP) {
+            revert IPqzToken.BadPayload(out.u.length); // an empty `u` is no zero `u`
+        }
         if (PqzCt.isZero(out.u)) revert IPqzToken.ZeroU();
         PqzCore.PqzStorage storage s = PqzCore.$();
         bool open = s.pqzOpening;
         PqzCore._opening(out.openingTo, open);
         PqzCore._opening(out.openingAuditor, open && s.auditorMode != ZetherTypes.AuditorMode.NONE);
         PqzCore._opening(openingSecondAuditor, open);
-        bytes32 h = open
-            ? keccak256(abi.encode(out.openingTo, out.openingAuditor, openingSecondAuditor))
-            : bytes32(0);
+        bytes32 h = open ? keccak256(abi.encode(out.openingTo, out.openingAuditor, openingSecondAuditor)) : bytes32(0);
         if (openingsHash != h) revert IPqzPool.PoolFieldForMode();
     }
 

@@ -125,6 +125,15 @@ contract PqzBlobBoundsTest is Test {
         assertLe(U + 2 * V + 32 + 2 * PqzCore.OPEN + pool + 16, BOUND, "taxed pool payout, the fee blob");
     }
 
+    /// The same of the pool's payouts with C (SAU-0038 form 4, SAU-0039): one copy, one opening and one version more; a split shape's
+    /// second blob holds the tax leg too.
+    function test_poolWithASecondAuditor() public pure {
+        uint256 pool = 32 + POOL_ORIGIN + 1;
+        assertLe(48 + U + 3 * V + U + V + 3 * PqzCore.OPEN + pool + 24, BOUND, "a pool payout with C");
+        assertLe(188 + U + 7 * V + 64 + REFS + 5 * PqzCore.OPEN + pool + 40, BOUND, "taxed with C, main");
+        assertLe(U + 4 * V + 64 + 2 * PqzCore.OPEN + pool + 24, BOUND, "taxed with C, the second blob");
+    }
+
     /// op 18 (SAU-0078): each blob of every shape of the transfer with C. The opening token's has one payee.
     function test_transferWithASecondAuditor() public pure {
         for (uint256 m = 1; m <= 8; m *= 2) {
@@ -189,12 +198,14 @@ contract PqzBlobBoundsTest is Test {
         assertEq(_calls("pool/PqzPoolDepositLib.sol"), 1);
         assertEq(_calls("pool/PqzPoolWithdrawLib.sol"), 1);
         assertEq(_calls("pool/PqzPoolTaxLib.sol"), 4);
+        assertEq(_calls("pool/PqzPoolSecondAuditorLib.sol"), 1);
+        assertEq(_calls("pool/PqzPoolSecondAuditorTaxLib.sol"), 6);
         uint256 all;
         Vm.DirEntry[] memory d = vm.readDir("src/pqz", 2);
         for (uint256 i; i < d.length; ++i) {
             if (!d[i].isDir) all += _count(vm.readFile(d[i].path));
         }
-        assertEq(all, 19, "a call in another file");
+        assertEq(all, 26, "a call in another file");
     }
 
     function _several(uint256 m, uint256 copies, uint256 groups, uint256 versions) private pure returns (uint256) {

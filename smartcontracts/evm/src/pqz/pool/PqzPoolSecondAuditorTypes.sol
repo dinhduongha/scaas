@@ -124,12 +124,12 @@ library PqzPoolSecondAuditorTyped {
                     s.salt, s.recipient, PqzPoolTyped.hashDigest(s.cw), s.wMemo, s.relayer, s.fee, s.feeRecipient
                 ),
                 abi.encode(
-                    s.feeB,
-                    PqzPoolTyped.hashDelivery(s.delivery),
-                    PqzPoolTyped.hashDigest(s.linkCommit),
-                    s.feeL,
-                    s.validUntilBlock
-                ),
+                        s.feeB,
+                        PqzPoolTyped.hashDelivery(s.delivery),
+                        PqzPoolTyped.hashDigest(s.linkCommit),
+                        s.feeL,
+                        s.validUntilBlock
+                    ),
                 abi.encode(secondAuditorUA, payId)
             )
         );

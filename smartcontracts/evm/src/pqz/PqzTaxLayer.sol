@@ -12,10 +12,7 @@ import {IPqzTaxedPayment} from "./IPqzTaxedPayment.sol";
 import {PqzCore} from "./PqzCore.sol";
 import {PqzTaxLib} from "./PqzTaxLib.sol";
 import {PqzPoolLayer} from "./pool/PqzPoolLayer.sol";
-import {
-    PqzPoolPayWithTaxSecondAuditor,
-    PqzPoolTaxSecondAuditorOutput
-} from "./pool/PqzPoolSecondAuditorTypes.sol";
+import {PqzPoolPayWithTaxSecondAuditor, PqzPoolTaxSecondAuditorOutput} from "./pool/PqzPoolSecondAuditorTypes.sol";
 import {PqzPoolSecondAuditorTaxLib} from "./pool/PqzPoolSecondAuditorTaxLib.sol";
 import {PqzPoolTaxLib} from "./pool/PqzPoolTaxLib.sol";
 import {IPqzPoolTax} from "./pool/IPqzPoolTax.sol";

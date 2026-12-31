@@ -12,7 +12,7 @@ import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IAdmin} from "../../../src/governance/IAdmin.sol";
 import {IMetaTx} from "../../../src/metatx/IMetaTx.sol";
 import {IUALedger} from "../../../src/metatx/IUALedger.sol";
-import {IPqzSecondAuditor} from "../../../src/pqz/IPqzSecondAuditor.sol";
+import {IPqzSecondAuditor, IPqzSecondAuditorTax} from "../../../src/pqz/IPqzSecondAuditor.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
@@ -70,8 +70,7 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
     }
 
     function _hiddenRef(Merged memory m, bytes32 epochAud) internal view returns (bytes memory st) {
-        string memory flags =
-            string.concat(creator ? "A0C1L0U" : "A0C0L0U", epochAud == 0 ? "0" : "1");
+        string memory flags = string.concat(creator ? "A0C1L0U" : "A0C0L0U", epochAud == 0 ? "0" : "1");
         st = bytes.concat(
             _headRef(_tagRef2("WITHDRAW-HIDDEN-AUD2", flags), PqzSet.PQZH_POOL_AUD2_ID_MDS, _ctxHidden(m)),
             abi.encode(m.w.root, m.w.nullifier, m.w.changeLeaf)
@@ -131,8 +130,7 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
             emit IPqzPool.PoolStepB(s.b.nullifier, bob, feeB);
             _landB(s);
             _checkPayout(s.x, s.b.nullifier, epochAud, payId, i);
-            IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord memory r =
-                _second().poolStepASecondAuditor(s.b.nullifier);
+            IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord memory r = _second().poolStepASecondAuditor(s.b.nullifier);
             assertTrue(r.stepA.consumed);
             assertEq(r.stepA.proofHash, keccak256(PROOF), "step B's, in the record it consumed");
             assertEq(r.payId, payId);
@@ -187,9 +185,8 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
 
     /// The set's committed statements of ops 20 and 21: the tag, the id, the length and the ciphertexts' place.
     function test_statementViews_vectors() public {
-        string memory j = vm.readFile(
-            string.concat(vm.projectRoot(), "/../vectors/pqz-pool/", PqzSet.NAME, "/stmts-aud2.json")
-        );
+        string memory j =
+            vm.readFile(string.concat(vm.projectRoot(), "/../vectors/pqz-pool/", PqzSet.NAME, "/stmts-aud2.json"));
         uint256 seen;
         for (uint256 i; vm.keyExistsJson(j, string.concat(".rows[", vm.toString(i), "]")); ++i) {
             string memory r = string.concat(".rows[", vm.toString(i), "]");
@@ -345,14 +342,16 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         PqzPoolWithdrawStepA memory w = _saC(1, 0);
         bytes memory st = _second().poolStepASecondAuditorStatement(w, _argsA(0));
         IPqzToken.PqzSignedVerdict memory v = _signTax(st, own);
-        _refusedCall(
-            abi.encodeCall(IPqzSecondAuditor.mtxPoolWithdrawStepASecondAuditor, (w, _argsA(0), PROOF, v)), no
-        );
+        _refusedCall(abi.encodeCall(IPqzSecondAuditor.mtxPoolWithdrawStepASecondAuditor, (w, _argsA(0), PROOF, v)), no);
         _stepAC(1, 0, 0); // the control: under `built`
         StepB memory s = _stepBC(1);
         st = _second().poolStepBSecondAuditorStatement(s.b, s.x.o, s.a);
-        bytes32[4] memory ids =
-            [built, _second().poolTaxSecondAuditorPsid(), tok.proofSystemId(), PqzSet.PQZH_POOL_AUD2_ID_P2];
+        bytes32[4] memory ids = [
+            built,
+            IPqzSecondAuditorTax(address(tok)).poolTaxSecondAuditorPsid(),
+            tok.proofSystemId(),
+            PqzSet.PQZH_POOL_AUD2_ID_P2
+        ];
         for (uint256 i; i < 4; ++i) {
             v = _signTax(st, ids[i]);
             _refusedCall(
@@ -467,9 +466,7 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         m.a.secondAuditorUA = 0;
         _refusedCall(_callMerged(m), _err(IPqzSecondAuditor.SecondAuditorRequired.selector));
         m.a.secondAuditorUA = _mldsaUA(77);
-        _refusedCall(
-            _callMerged(m), _err(IPqzSecondAuditor.SecondAuditorKeyMissing.selector, m.a.secondAuditorUA)
-        );
+        _refusedCall(_callMerged(m), _err(IPqzSecondAuditor.SecondAuditorKeyMissing.selector, m.a.secondAuditorUA));
         (m.a.secondAuditorUA, m.a.secondAuditorKeyVersion) = (cAud, 3);
         _refusedCall(
             _callMerged(m),
@@ -527,9 +524,7 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         );
         _scoped(bob, address(tok), _spk(++keySeed), false);
         old.a.secondAuditorKeyVersion = 1;
-        _refusedCall(
-            _callB(old), abi.encodeWithSelector(IPqzToken.StaleKeyVersion.selector, bob, uint64(0), uint64(1))
-        );
+        _refusedCall(_callB(old), abi.encodeWithSelector(IPqzToken.StaleKeyVersion.selector, bob, uint64(0), uint64(1)));
         assertFalse(_second().poolStepASecondAuditor(_nf(1)).stepA.consumed);
         StepB memory s = _stepBC(1);
         _landB(s);
@@ -694,9 +689,7 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
             _refusedCall(_callA(w, _argsA(0)), err[i]);
         }
         _stepAC(1, 0, 0);
-        _refusedCall(
-            _callMerged(_merged(2, 0)), abi.encodeWithSelector(IPqzPool.PoolWithdrawForm.selector, uint8(2))
-        );
+        _refusedCall(_callMerged(_merged(2, 0)), abi.encodeWithSelector(IPqzPool.PoolWithdrawForm.selector, uint8(2)));
         if (!PqzSet.POOL_MERGED_WITHDRAW) return;
         _useMerged("common");
         for (uint256 i; i < 11; ++i) {

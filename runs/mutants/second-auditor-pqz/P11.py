@@ -150,8 +150,8 @@ TASKS["P11s"] = [
     _m11(
         "merged-ctx-without-c",
         _l11(
-            "                    w, a.secondAuditorUA, a.secondAuditorKeyVersion, a.payId\n",
-            "                    w, bytes32(0), a.secondAuditorKeyVersion, a.payId\n",
+            "ctxOfWithdrawHidden(w, a.secondAuditorUA, a.secondAuditorKeyVersion, a.payId)",
+            "ctxOfWithdrawHidden(w, bytes32(0), a.secondAuditorKeyVersion, a.payId)",
         ),
         "test_addedWords_boundByTheProof",
     ),
@@ -184,7 +184,7 @@ TASKS["P11s"] = [
     ),
     _m11(
         "one-id-for-both-matrices",
-        _l11("            : PqzSet.PQZH_POOL_AUD2_ID_P2;", "            : PqzSet.PQZH_POOL_AUD2_ID_MDS;"),
+        _l11("PqzSet.PQZH_POOL_AUD2_ID_MDS : PqzSet.PQZH_POOL_AUD2_ID_P2;", "PqzSet.PQZH_POOL_AUD2_ID_MDS : PqzSet.PQZH_POOL_AUD2_ID_MDS;"),
         "test_steps_noAuditor",
         "step B's statement",
     ),

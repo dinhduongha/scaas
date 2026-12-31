@@ -77,13 +77,11 @@ library PqzPoolSecondAuditorTaxLib {
     /// @dev The form is the token's and never the call's: the two shapes over a set's hint count are an opening token's alone, and a
     ///      token without the opening whose payee's group cannot take C's copy too gets the split ones.
     function _obligationOf(PqzPoolDigest calldata nf, bytes32 feePayee) private view returns (Obligation memory o) {
-        PqzPoolStore.StepASecondAuditor storage r =
-            PqzPoolStore.layout().stepASecondAuditor[PqzPoolDigestLib.nfKey(nf)];
+        PqzPoolStore.StepASecondAuditor storage r = PqzPoolStore.layout().stepASecondAuditor[PqzPoolDigestLib.nfKey(nf)];
         PqzCore.PqzStorage storage s = PqzCore.$();
         (o.payee, o.secondAuditorUA, o.epoch) = (r.a.recipient, r.secondAuditorUA, r.a.auditorEpoch);
         o.payId = s.entrySecondAuditorPayId[PqzPoolSecondAuditorLib._refOf(nf)];
-        (o.open, o.aud, o.feeLeg) =
-            (s.pqzOpening, s.auditorMode != ZetherTypes.AuditorMode.NONE, feePayee != 0);
+        (o.open, o.aud, o.feeLeg) = (s.pqzOpening, s.auditorMode != ZetherTypes.AuditorMode.NONE, feePayee != 0);
         if (o.aud) o.auditorUA = PqzCore.auditorAt(o.epoch);
         o.split = o.aud && !o.open && PqzSet.TAX_AUD2_TWO_GROUPS;
         if (!o.feeLeg || o.split) return o;
@@ -144,13 +142,10 @@ library PqzPoolSecondAuditorTaxLib {
     }
 
     /// @dev Each leg's owner: not the sink, not the auditor, a credit key of the token's class at the version named; its hash into `h`.
-    function _checkLegKeys(
-        address reg,
-        bytes32[5] memory ua,
-        bytes32[5] memory h,
-        uint64[3] memory v,
-        bool aud
-    ) private view {
+    function _checkLegKeys(address reg, bytes32[5] memory ua, bytes32[5] memory h, uint64[3] memory v, bool aud)
+        private
+        view
+    {
         for (uint256 j; j < 3; ++j) {
             if (j == 2 && ua[2] == 0) break; // no fee leg
             if (ua[j] == POOL_SINK) revert IPqzPool.PoolSinkReserved();
@@ -182,8 +177,7 @@ library PqzPoolSecondAuditorTaxLib {
     ) private view returns (bytes memory) {
         bytes memory ct = _ciphertexts(out, o);
         _fields(b, out, o);
-        bytes memory head =
-            PqzPoolSecondAuditorLib._head(_tag(o), psid(), PqzPoolSecondAuditorTyped.ctxOfPayWithTax(b));
+        bytes memory head = PqzPoolSecondAuditorLib._head(_tag(o), psid(), PqzPoolSecondAuditorTyped.ctxOfPayWithTax(b));
         PqzPoolDigest memory cw = PqzPoolStore.layout().stepASecondAuditor[PqzPoolDigestLib.nfKey(b.nullifier)].a.cw;
         return bytes.concat(head, abi.encode(cw), _block(b, out, o), _keys(b, o), ct);
     }
@@ -241,9 +235,7 @@ library PqzPoolSecondAuditorTaxLib {
             PqzPoolStmtLib.unpack(x.uTax, o.split ? pk : 0),
             PqzPoolStmtLib.unpack(x.vNet, v)
         );
-        c = bytes.concat(
-            c, PqzPoolStmtLib.unpack(x.vNetAuditor, va), PqzPoolStmtLib.unpack(x.vNetSecondAuditor, v)
-        );
+        c = bytes.concat(c, PqzPoolStmtLib.unpack(x.vNetAuditor, va), PqzPoolStmtLib.unpack(x.vNetSecondAuditor, v));
         c = bytes.concat(
             c,
             PqzPoolStmtLib.unpack(x.vTax, v),
@@ -324,7 +316,9 @@ library PqzPoolSecondAuditorTaxLib {
         Obligation memory o
     ) private view returns (bytes32) {
         if (o.open) {
-            if (x.envPayee.length != 0) revert IPqzToken.BadPayload(x.envPayee.length);
+            if (x.envPayee.length != 0) {
+                revert IPqzToken.BadPayload(x.envPayee.length);
+            }
             if (x.envTax.length != 0) revert IPqzToken.BadPayload(x.envTax.length);
         } else if (x.sealedRef.length != 0) {
             revert IPqzToken.BadPayload(x.sealedRef.length);
@@ -390,12 +384,9 @@ library PqzPoolSecondAuditorTaxLib {
 
     /// @dev The payee's `v` after `salt ‖ P(u_pay)`; its leg is one copy longer than the others. A second blob starts with its own `u`
     ///      and its first leg's `v`.
-    function _credits(
-        PqzPoolPayWithTaxSecondAuditor calldata b,
-        Obligation memory o,
-        address main,
-        address second
-    ) private {
+    function _credits(PqzPoolPayWithTaxSecondAuditor calldata b, Obligation memory o, address main, address second)
+        private
+    {
         bytes32 ref = PqzPoolSecondAuditorLib._refOf(b.nullifier);
         uint256 leg = 32 + PqzCt.VP * (o.aud ? 2 : 1);
         uint256 v = 16 + PqzCt.PKP;
@@ -432,12 +423,11 @@ library PqzPoolSecondAuditorTaxLib {
     }
 
     /// @dev One word for both blobs: each one's origin leads to `ref`.
-    function _record(
-        uint8 taxClass,
-        PqzPoolTaxSecondAuditorOutput calldata x,
-        Obligation memory o,
-        address second
-    ) private view returns (PqzCore.TaxedBlob memory) {
+    function _record(uint8 taxClass, PqzPoolTaxSecondAuditorOutput calldata x, Obligation memory o, address second)
+        private
+        view
+        returns (PqzCore.TaxedBlob memory)
+    {
         uint8 part = 1 | PqzCore.PART_POOL | (o.feeShared ? PqzCore.PART_FEE_SHARED : 0)
             | (o.split ? PqzCore.PART_SPLIT : 0) | (o.aud && PqzCore.$().auditorList ? PqzCore.PART_SHARED : 0);
         return PqzCore.TaxedBlob(

@@ -175,10 +175,7 @@ abstract contract PqzPoolSecondAuditorKit is PqzPoolTaxFixture {
     }
 
     function _verdictB(StepB memory s) internal view returns (IPqzToken.PqzSignedVerdict memory) {
-        return
-            _verdictAt(
-                _second().poolStepBSecondAuditorStatement(s.b, s.x.o, s.a), _second().poolSecondAuditorPsid()
-            );
+        return _verdictAt(_second().poolStepBSecondAuditorStatement(s.b, s.x.o, s.a), _second().poolSecondAuditorPsid());
     }
 
     function _landB(StepB memory s) internal returns (bytes32) {
@@ -200,9 +197,8 @@ abstract contract PqzPoolSecondAuditorKit is PqzPoolTaxFixture {
     }
 
     function _callMerged(Merged memory m) internal pure returns (bytes memory) {
-        return abi.encodeCall(
-            IPqzSecondAuditor.mtxPoolWithdrawHiddenSecondAuditor, (m.w, m.x.o, m.a, PROOF, noVerdict())
-        );
+        return
+            abi.encodeCall(IPqzSecondAuditor.mtxPoolWithdrawHiddenSecondAuditor, (m.w, m.x.o, m.a, PROOF, noVerdict()));
     }
 
     function _callA(PqzPoolWithdrawStepA memory w, IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs memory a)
@@ -214,9 +210,8 @@ abstract contract PqzPoolSecondAuditorKit is PqzPoolTaxFixture {
     }
 
     function _callB(StepB memory s) internal pure returns (bytes memory) {
-        return abi.encodeCall(
-            IPqzSecondAuditor.mtxPoolWithdrawStepBSecondAuditor, (s.b, s.x.o, s.a, PROOF, noVerdict())
-        );
+        return
+            abi.encodeCall(IPqzSecondAuditor.mtxPoolWithdrawStepBSecondAuditor, (s.b, s.x.o, s.a, PROOF, noVerdict()));
     }
 
     // ------------------------------------------------------------------ the expected bytes
