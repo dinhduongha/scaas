@@ -1,0 +1,42 @@
+# P6f calibration (2026-12-31-calib-aud2cal-n2048-kmax1024-pass1-p2) 2026-12-31 01:43:46Z  host ff2528f5d5aa  cpus 4  .NET 10.0.13
+# libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 4cc0351bc3afe513ac07708cc53c2632ddbf48e9739c53635ed4474934c51eb0; n = 1000 per set; cold self-test 0 processes
+# model name	: AMD Ryzen 5 7235HS
+t_ecMul median 0.016 ms (p99 0.021, n 10000) ⇒ 0.373 M gas per ms; min of 5 medians after 2 s warm-up: 0.016 0.016 0.016 0.016 0.016
+# rows 0: 
+
+| op | id | stmtLen [M, auditorOn] | forms | valid n | p50 valid ms | p95 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | + calldata floor of the largest honest input (direct tx) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+
+# --pool-rows: 12 of the set's pool rows, 11:3d3bed26:49712, 20:b6e40a02:49712, 20:b6e40a02:66224, 21:b6e40a02:49848, 21:b6e40a02:49880, 21:b6e40a02:66360, 21:b6e40a02:66392, 22:53761a84:116272, 22:53761a84:66608, 22:53761a84:83120, 22:53761a84:99504, 22:53761a84:99632
+| op | id | stmtLen | valid inputs | valid n | p50 valid ms | p95 valid ms | p99 valid ms | p99 adversarial ms | worst adversarial set | t_row ms | gas | gas at p95 (information) | peak MiB | dispositions per shape (Task 30 Step 2) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 11 | 3d3bed26 | 49712 | NOTE-OUT A0C0L0U1 p2 | 1 | 11.654 | 13.277 | 14.443 | 2.069 | NOTE-OUT A0C0L0U1 p2: proof bit flips (1000) | 14.443 | 5,383,000 | 4,949,000 | 2678.047 | NOTE-OUT A0C0L0U1 p2 basic: ok: 5,820,090 under its 7825-margin ceiling |
+| 20 | b6e40a02 | 49712 | NOTE-OUT-AUD2 A0C0L0U0 P2 | 1 | 11.620 | 13.174 | 14.515 | 1.652 | NOTE-OUT-AUD2 A0C0L0U0 P2: proof bit flips (1000) | 14.515 | 5,410,000 | 4,910,000 | 2674.840 |  |
+| 20 | b6e40a02 | 66224 | NOTE-OUT-AUD2 A0C0L0U1 p2 | 1 | 11.967 | 13.928 | 15.752 | 1.768 | NOTE-OUT-AUD2 A0C0L0U1 p2: proof bit flips (1000) | 15.752 | 5,871,000 | 5,191,000 | 2672.684 |  |
+| 21 | b6e40a02 | 49848 | WITHDRAW-HIDDEN-AUD2 A0C0L0U0 P2 | 1 | 21.701 | 23.646 | 25.784 | 2.160 | WITHDRAW-HIDDEN-AUD2 A0C0L0U0 P2: proof bit flips (1000) | 25.784 | 9,609,000 | 8,813,000 | 2676.375 |  |
+| 21 | b6e40a02 | 49880 | WITHDRAW-HIDDEN-AUD2 A0C1L0U0 P2 | 1 | 22.199 | 24.135 | 25.232 | 2.345 | WITHDRAW-HIDDEN-AUD2 A0C1L0U0 P2: proof bit flips (1000) | 25.232 | 9,404,000 | 8,995,000 | 2678.059 |  |
+| 21 | b6e40a02 | 66360 | WITHDRAW-HIDDEN-AUD2 A0C0L0U1 P2 | 1 | 21.975 | 23.891 | 25.958 | 2.570 | WITHDRAW-HIDDEN-AUD2 A0C0L0U1 P2: proof bit flips (1000) | 25.958 | 9,674,000 | 8,904,000 | 2678.055 |  |
+| 21 | b6e40a02 | 66392 | WITHDRAW-HIDDEN-AUD2 A0C1L0U1 p2 | 1 | 22.434 | 24.337 | 25.875 | 2.283 | WITHDRAW-HIDDEN-AUD2 A0C1L0U1 p2: proof bit flips (1000) | 25.875 | 9,643,000 | 9,070,000 | 2678.129 |  |
+| 22 | 53761a84 | 66608 | NOTE-OUT-TAX-AUD2 A0C0L0U0 P2 | 1 | 12.493 | 14.185 | 16.105 | 2.477 | NOTE-OUT-TAX-AUD2 A0C0L0U0 P2: proof bit flips (1000) | 16.105 | 6,002,000 | 5,287,000 | 2678.145 |  |
+| 22 | 53761a84 | 83120 | NOTE-OUT-TAX-FEE-AUD2 A0C0L0U0 P2 | 1 | 12.960 | 14.524 | 15.192 | 1.890 | NOTE-OUT-TAX-FEE-AUD2 A0C0L0U0 P2: proof bit flips (1000) | 15.192 | 5,662,000 | 5,413,000 | 2678.016 |  |
+| 22 | 53761a84 | 99504 | NOTE-OUT-TAX-FEE2-AUD2 A0C0L0U0 P2 | 1 | 20.413 | 22.530 | 24.900 | 2.570 | NOTE-OUT-TAX-FEE2-AUD2 A0C0L0U0 P2: proof bit flips (1000) | 24.900 | 9,280,000 | 8,397,000 | 2678.457 |  |
+| 22 | 53761a84 | 99632 | NOTE-OUT-TAX-SPLIT-AUD2 A0C0L0U1 P2 | 1 | 20.299 | 22.819 | 25.375 | 2.653 | NOTE-OUT-TAX-SPLIT-AUD2 A0C0L0U1 P2: proof bit flips (1000) | 25.375 | 9,457,000 | 8,505,000 | 2680.398 |  |
+| 22 | 53761a84 | 116272 | NOTE-OUT-TAX-FEE-SPLIT-AUD2 A0C0L0U1 p2 | 1 | 21.312 | 24.372 | 27.001 | 3.158 | NOTE-OUT-TAX-FEE-SPLIT-AUD2 A0C0L0U1 p2: proof bit flips (1000) | 27.001 | 10,063,000 | 9,083,000 | 2681.445 |  |
+
+| op 13 | mode | matrix | p99 by shape (ms) | p99 controls (ms) | price p99 ms | gas |
+|---|---|---|---|---|---|---|
+| 13 | unknown selector | - | - | 0.001 | - | - |
+| 13 | APPEND | mds | append-31 0.204, append-32 0.179 | 0.004 | 0.204 (append-31) | 77,000 |
+| 13 | APPEND | p2 | append-31 0.207, append-32 0.212 | 0.002 | 0.212 (append-32) | 80,000 |
+| 13 | PATH | mds | path 0.171 | 0.002 | 0.171 (path) | 64,000 |
+| 13 | PATH | p2 | path 0.241 | 0.002 | 0.241 (path) | 90,000 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+op 15: the set's digest (30d5bbd49efb1fc1…, PqzSetIds.PoolSelftest 30d5bbd49efb1fc1…)
+pool rows 12; smallest 5,383,000
+--pool-rows: a part of the pool rows, no poolSelftestGas written
+
+OP_SELFTEST warm (cached): p50 0.000 ms, p99 0.001 ms; no op 1 .. 7 row timed: no selftestGas written
+
+sanity: every t_row ≤ 60 ms; every honest and MAX_PROOF input fits a direct transaction
+# image scaas/nethermind-pqz:2.2.0-aud2cal-n2048-kmax1024-calib sha256:df820924499db77f5cc3189865a92ae534470a7138fbb55ff0e57c930b696185; host load before: 2.80 2.51 2.49, after: 2.23 2.25 2.38
+# quiet (CTR-PQZ-0011 #calibration-passes): start 1-minute load 2.80; capped slots held at the start: none; at the end: none
