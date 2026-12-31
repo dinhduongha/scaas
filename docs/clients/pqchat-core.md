@@ -285,6 +285,79 @@ required; the short text's figure shown for both sizes; an estimate used where t
 names the store; none drawn as 0; the consent taken as given when no figure was shown and one appears; the size left
 out of the answer.
 
+<a id="gas-answer-standing"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, the read written on
+branch `scaas-tui` and not yet built, UNAUDITED): the question on the gas of a session's messages is asked again
+while no answer stands.** The consent of the rule above is the core's fact, so its rule stands here and a client
+keeps only its screen.
+
+1. **One public read tells a client that a session wants the answer and has none** (on branch `scaas-tui`:
+   `PqChat::chain_spend_asked`): true when the session lists a chain store the user has confirmed and no yes stands
+   for it. No yes stands when the question was never answered, when the answer was lost (the device's store failed
+   at the creation), after a no, and after a newly confirmed chain store cleared the consent (the rule above). As
+   read on that branch, the read counts every chain store the open epoch lists, a store not yet confirmed too: the
+   build narrows it to confirmed stores, since nothing is sent to an unconfirmed one (`Delivery::Unconfirmed`).
+2. **The answer never confirms a store list.** A store a later epoch added is confirmed first, with its author
+   shown, as the rule above says; only then is the gas of the session asked, with the figure of
+   [the message's cost](#message-cost). One step does not do both.
+3. **A creation's answer is kept once the creation is signed, and a failure to keep it never holds the signed
+   creation back.** The creation goes on to its send; the session then has no answer and point 1 says so.
+4. **Until a yes, a send to a chain store is refused before any signature** (`ChainCostUnconfirmed`), as today;
+   the Matrix room is not held back by it. A no is an answer the user may change: a client says on the open session
+   that its chain stores are not written to and offers the question, and does not stop the user with it at every
+   open. The question is local and signs nothing.
+5. **The second asking of [the message's cost](#message-cost), point 4** (a yes given with no figure, asked once
+   more when a figure exists) is this read's too: one place tells a client to ask, whatever the reason, and names
+   the reason.
+
+*Tests:* a session with a confirmed chain store and no answer: the read is true and a send is
+`ChainCostUnconfirmed` with no signing call (control: after a yes, false, and the send goes); after a no: true,
+and no send; a session of Matrix only: false; a store added by a later epoch and not confirmed: false, and the
+yes given then does not confirm it (its sends stay `Delivery::Unconfirmed`); that store confirmed: true again; a
+creation whose answer could not be stored is still sent, and its session reads true. *Mutants:* the read true for
+an unconfirmed store; a yes confirming the list; the creation held back by the store's failure; a no read as a
+yes; the reason left out.
+
+<a id="store-confirmed"></a>**Change (controller call 2026-12-31; owner: no, the owner may override; SPECIFIED, UNAUDITED; the tree
+open's mend written on branch `scaas-tui` and not yet built): a store is confirmed by the user's own act, never by
+an open.** The rule above says it for a rekey's store; this states it for every open and both session kinds, since
+the tree session's open confirmed the whole list each time it ran, so a store a later epoch added was read and
+written to without the user.
+
+1. **One act confirms a list: the acceptance, or the session's first open on the device where there was no
+   preview** (as above). No later open, of a flat session ([CLI-PQC-0008](#CLI-PQC-0008)) or of a tree session
+   ([CLI-PQC-0017](#CLI-PQC-0017)), confirms anything, and no other call does as a side effect: not the answer on
+   the gas ([above](#gas-answer-standing)), not a send, not a replay.
+2. **The core tells a client what waits.** One read gives, for a session, each listed store the user has not
+   confirmed: its index, its kind, its chain or host, the epoch that added it, that epoch's author, and whether the
+   author was an admin then. It reads state the device already holds and the session's home; it asks nothing of the
+   store that waits. `Opened.skipped` keeps naming it at each open.
+3. **Until confirmed the store is not used, in either direction.** No request goes to it or names it: not a read,
+   not a join of its room, not a quote of its write (its figure comes from the gas table's row,
+   [the message's cost](#message-cost)). A send goes to the confirmed stores and reports the other
+   (`Delivery::Unconfirmed`); a call that names it alone is `StoreUnconfirmed`. Why also no read: a read tells the
+   store's host or node that this device follows this session, and that is what the user has not agreed to.
+4. **The confirmation is one call for the stores the user was shown**, local, with no signature and no request. It
+   takes the list as the read of point 2 gave it and refuses when the list has changed since (a rekey between the
+   two: the client shows the new list). After it the store is read from its start and written to; a confirmed chain
+   store the session did not list before clears the spend consent, so the gas question follows
+   ([above](#gas-answer-standing)). A user who leaves it unconfirmed keeps the session on the stores confirmed
+   before; nothing asks again by itself and the read of point 2 keeps answering.
+5. **What a client says of a store before the user confirms it**, by kind, in these words' sense: a **Matrix room**:
+   its homeserver sees the room, the Matrix ids in it, and each message's time and size, and the network address
+   this device reaches it from; a **chain store**: each message's sealed envelope is kept in that chain's public
+   state for good, under the session's id, and each of this user's messages is a transaction of the payer's, public
+   with its time and size, paid in gas; the nodes this device reads it from see which session it follows. No store
+   reads a message's text. The kind and the chain or host are drawn inert: they come from a member's rekey.
+
+*Tests, for a flat and for a tree session each:* a later epoch adds a store; every open after it leaves the store
+unconfirmed, and a recorder on the ports shows no request to it or naming it (control: the first open of a session
+accepted without a preview confirms its list); the read lists it with epoch and author, a non-admin's flagged; a
+send reaches the confirmed stores and reports `Delivery::Unconfirmed` for it; after the confirmation it is read and
+written to; left unconfirmed, it stays out across a restart; a rekey between the read and the confirmation refuses
+the confirmation; a chain store confirmed clears the spend consent. *Mutants:* confirmed at open; confirmed by the
+gas answer; a read of the waiting store before the confirmation; the confirmation taking the latest list instead of
+the one shown; the author left out.
+
 <a id="CLI-PQC-0007"></a>**CLI-PQC-0007** — **Every record read is checked before it is shown or used; a record that fails is dropped
 silently, and nothing sent depends on whether anything opened or checked** (UA-7 P25, P49, P12; [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)
 as amended on 2026-11-13; BUILT).
@@ -338,6 +411,23 @@ accepting; nothing else: no store read or joined, no Matrix invite answered, no 
 transport holds an invite to a room a pending session's `sealedInfo` names, unanswered. Acceptance is the user's act on this device;
 declining writes nothing. A session found in any instance is shown only when its home instance is listed and reachable, holds the
 equal record and has `epochCount > 0` (CTR-CHAT-0014).
+
+<a id="flat-session-ended"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED; as the
+code was read, half built; UNAUDITED): a flat session that ended for this device.** The rule of
+[a tree session](#session-ended) holds for a flat one (`groupMode` 0): the open's answer says that the device's UA left
+or was removed, at which epoch and why; a send, a rekey, a removal and a leave by that UA are `SessionEnded` before
+anything is signed; the epochs it was in stay readable. **What the code does today, read on 2026-12-30 and not run:**
+`open_session` opens the home's `latestEpoch` for the device. (a) After a rekey that dropped the UA, that epoch holds
+no key of it, so the open is `NotMember`: the session is not drawn as current, but the answer names no epoch and no
+reason, and the earlier epochs are not opened by that call. (b) Between a UA's signed leave or its removal and the
+next rekey, the latest epoch still holds the UA's wrap, and nothing read in the open or in the send holds the
+session against the head's exits (`leftIn`, `removedIn`): there the session opens as current. Rekey, remove and
+leave are refused for such a UA (`NotMember`). **One test decides (b):** a member removed by a record under the head,
+with no rekey after it, opens the session and sends; the rule holds if the open says ended and the send is refused
+with nothing signed. If the code already does it, the test is green as written and only the name and the epoch are
+added. *Tests:* that one, for a removal and for a leave (control: a member that did not exit opens and sends); case
+(a) answers `SessionEnded` with the epoch of its exit. *Mutants:* the head's exits not read at the open; the send not
+held to them.
 
 <a id="CLI-PQC-0009"></a>**CLI-PQC-0009** — **Recovery from contract state alone; the local store is a cache with no secret and no
 source of truth, encrypted at rest by the app, and bound to the device** (owner 2026-11-10,
@@ -625,6 +715,41 @@ user's threshold, and a pinned `contentHash` is checked; BUILT, UNAUDITED ([CLI-
 profile's sealed store: `PqChat::{draft, set_draft}` per (topic, parent), `Argument` on a store that is not sealed (BUILT on branch
 `user-profiles`, plan W1, UNAUDITED). The contract's entry times, batched rows and version nonce are BUILT
 ([CTR-CHAT-0029](../contracts/pqchat.md#CTR-CHAT-0029) to [CTR-CHAT-0031](../contracts/pqchat.md#CTR-CHAT-0031)).
+
+<a id="session-ended"></a>**Change to [CLI-PQC-0017](#CLI-PQC-0017) (controller call 2026-12-30; owner: no, the owner may
+override; SPECIFIED, nothing built, UNAUDITED): the session's head and the device's range are two things, and the
+replay says which.** Found in a client: a removed member's replay ends at the last epoch it was in, the client took
+that epoch for the head and drew the session as current. Any client can make the same mistake, so the rule is the
+crate's.
+
+1. **The head is the session's.** It is the home's head as the replay's commit records give it, read to the head also
+   after the device's key was taken out (above). The last epoch the device followed is never taken for it.
+2. **The replay's answer says where the device's range ends.** Beside the head it gives the device's range in the
+   session and, where the range ends before the head because its UA left or was removed, **the ended state**: the
+   epoch at which it ended and the reason, `left` or `removed`. A device that is in the tree at the head has no ended
+   state. "Not followed" (a ciphertext that did not open) and the compromise warning stay states of their own and
+   are never this one.
+3. **Its own name.** A call that needs a member at the head and meets the ended state is refused `SessionEnded`, with
+   the epoch and the reason, never `EpochIncomplete` (which says that a parent is not complete, a passing condition)
+   and never `NotMember` alone (which gives no epoch).
+4. **The crate refuses the writes itself, before anything is signed:** a message sent under an epoch of an ended
+   device, a commit (path or path-less, a refresh included) and a leave are `SessionEnded` at the build, with the
+   signing port not reached and nothing sent. Today a send meets `EpochTaken` only later, when it finds a newer
+   epoch at home.
+5. **Earlier messages stay readable.** An epoch inside the device's range opens for reading as before, and its
+   stores are read on the user's request; the ended state changes no read and starts none
+   ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md): the reads of a replay do not depend on what opened).
+6. **A client draws the session as ended for this device**, with the epoch and the reason, from the answer; it offers
+   reading and no write.
+
+*Tests:* a device whose UA was removed, and one whose UA left, each get the ended state with its epoch and its
+reason, while a member at the head gets none (the control); the head in each answer is the home's, above the ended
+epoch; a send, a path commit, a path-less commit and a leave built for the ended device are each `SessionEnded` with
+the signing port's counter at zero and no request to send (control: the same calls by a member at the head sign
+once); an epoch inside the ended device's range still opens and its stored messages are read; a device that did not
+follow one epoch and is still in the tree has no ended state. *Mutants:* the last replayed epoch taken as the head;
+the ended state left out of the answer; the reason swapped; the refusal made after the signature; the refusal
+answered `EpochIncomplete`; a read refused for an ended device.
 
 <a id="CLI-PQC-0021"></a>**CLI-PQC-0021** — **Every write is a `Prepared` until the user's confirm; a topic write is relayed by default;
 feeds are ranked over a window by one deterministic arithmetic; a pinned `contentHash` is checked** (controller calls 2026-11-28
