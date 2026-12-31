@@ -186,7 +186,7 @@ CREATE TABLE chain (
                            -- Required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
                            -- chain: the salt of every SCaaS EIP-712 domain (NODE-GW-0007, NET-ALL-0024)
   max_attempts INTEGER NOT NULL DEFAULT 5,                        -- NODE-LANE-0014: attempt_count > it ⇒ dead ATTEMPTS_EXHAUSTED
-  max_value_out TEXT NOT NULL DEFAULT '0',                        -- NODE-LANE-0017, smallest native unit; GRAM profile 50000000
+  max_value_out TEXT NOT NULL DEFAULT '0',                        -- NODE-LANE-0017, smallest native unit; GRAM profile 100000000
   max_deposit_per_job TEXT NOT NULL DEFAULT '0',                  -- NODE-LANE-0018 (c)
   grief_cost_cap TEXT,                                            -- NODE-LANE-0015; NULL = count only
   gossip INTEGER NOT NULL DEFAULT 0,                              -- gossip.md; a private profile forces 0

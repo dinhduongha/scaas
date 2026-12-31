@@ -247,7 +247,7 @@ Status: SPECIFIED.
 - **SCaaS families (rows 16–23).** The node relays and indexes all eight (the job API's pull path); the public gateway door
   (`POST /v1/ops`, SDK plan T28) takes Soroban only, keyed on the digest the node rebuilds; the other seven are
   `FAMILY_NOT_SUPPORTED` there until their slice builds the node-side digest (after the freeze). The SDK reads balances on all eight (plan T24; TON last, T24.ton); its writes are BUILT on Soroban (T28, T29.soroban) and after the freeze on the other seven (owner 2026-11-22). `ua-rs` signs NEAR's, Algorand's and Soroban's operations (T27.soroban); the other five families' envelopes are after the freeze. TON's paths other
-  than the job API's pull path stay blocked until the forward-TON cap lands ([NET-TON-0014](ton.md#NET-TON-0014)).
+  than the job API's pull path stay blocked until the TON a lane sends is metered ([NET-TON-0014](ton.md#NET-TON-0014)).
 - **Native BTC (row 24).** No SCaaS contract, so every column but Native is n/a (owner 2026-11-22; Relay and Index were n/a by the
   owner's rule of 2026-11-21). Its Native cell: `ua-rs` `BitcoinTx` (SDK plan T35), the `scaas-rpc` `bitcoin` module (T36: Esplora
   reads, Bitcoin Core sends and cross-checks), the SDK's balance, UTXOs, history and send (T37).

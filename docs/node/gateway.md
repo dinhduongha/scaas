@@ -172,8 +172,8 @@ node's. Limits: 64 KiB body (a body nested past serde_json's depth limit is refu
 (`BREAKER_OPEN`) and the gateway concurrency limit. Errors follow [NODE-GW-0006](#NODE-GW-0006) (`{error, code, detail}`).
 
 As built (plan T28): the chain is the family's chain key (`sui:testnet`); Hedera is not served here (its EVM side is
-`/v1/op`'s). **GRAM is refused by name**, `FAMILY_NOT_SUPPORTED`, before any other check, until the node half of the
-forward cap is in code ([NET-TON-0014](../networks/ton.md#NET-TON-0014), blocking). Step 3's digest is the family adapter's
+`/v1/op`'s). **GRAM is refused by name**, `FAMILY_NOT_SUPPORTED`, before any other check, until the value its
+lane sends is metered ([NODE-LANE-0013](submit-lanes.md#NODE-LANE-0013), [NET-TON-0014](../networks/ton.md#NET-TON-0014), blocking). Step 3's digest is the family adapter's
 `ChainAdapter::ops_digest`, never the client's `op.digest`: Soroban rebuilds the bytes its subject signed (`sha256` of the
 main entry's `HashIdPreimage::SorobanAuthorization` on the chain's network id) and that digest is the intent id, the origin
 key, the G2 key and the duplicate check's; the client's `op.digest` is compared with it and not stored. Every other family is
@@ -182,7 +182,7 @@ refused by name, `FAMILY_NOT_SUPPORTED`, until its node computes the digest (its
 took the client's field, so step 3's comparison could not fail and the intent was client-chosen). Step 4 reads the chain's registered tokens
 in the family's canonical form (refreshed every 30 s; none while the chain is paused). Steps 6–8 are the lane's own build on
 lane 0 (build and simulation, as the lane runs it again at lease): a refusal starting `BAD_SIGNATURE`, `RELAYER_NOT_OURS`,
-`TOKEN_NOT_SERVED` or `BAD_PAYLOAD` (a JSON copy that differs from the signed field, [NODE-LANE-0016](submit-lanes.md#NODE-LANE-0016)) keeps that code, any other is `SIMULATION_REVERT` (422), an RPC failure `RPC_UNAVAILABLE` (503). Step
+`TOKEN_NOT_SERVED`, `VALUE_OUT_TOO_HIGH` or `BAD_PAYLOAD` (a JSON copy that differs from the signed field, [NODE-LANE-0016](submit-lanes.md#NODE-LANE-0016)) keeps that code, any other is `SIMULATION_REVERT` (422), an RPC failure `RPC_UNAVAILABLE` (503). Step
 9 inserts the `signed_op` row in `~gateway` (origin `gateway/gateway/<digest>`, `bus_scope = restricted`); a second
 submission of the same op answers `200` with the stored state. (SPECIFIED, plan SH-8.) For a proof-carrying PQZ entry whose highest-generation row is `dead`, the
 post is a first post and, passed, is inserted at the next origin generation ([NODE-JOB-0022](job-api.md#NODE-JOB-0022));

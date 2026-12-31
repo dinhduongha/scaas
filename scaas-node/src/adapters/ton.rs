@@ -1877,6 +1877,8 @@ pub struct TonAdapter {
     global_id: i32,
     attach: u128,
     forward: u128,
+    /// `params.max_forward_nanoton` (NET-TON-0014): the most TON one job sends on to an address its signer chose.
+    max_forward: u128,
     /// master ⇒ its jetton wallet code (hash, depth), `None` = not a jetton master; immutable, one call per master.
     codes: RwLock<HashMap<Addr, WalletCode>>,
     relay_fee: RelayFeePolicy,
@@ -1904,7 +1906,8 @@ fn param_u128(cfg: &ChainCfg, k: &str, default: u128) -> u128 {
 
 impl TonAdapter {
     /// `params`: `global_id` (default by network: `-239`, `-3`; required otherwise), `attach_nanoton` (default
-    /// 0.15 TON), `forward_nanoton` (default 0; never below the floor the payer signed), `api_key_env`.
+    /// 0.15 TON), `forward_nanoton` (default 0; never below the floor the payer signed), `max_forward_nanoton`
+    /// (default 0.1 TON: under the wallet's own floors no DEX leg or late cancel would pass), `api_key_env`.
     /// Jetton masters are NOT configured here: they are ExternalPull's token list (`node_config`, review H1).
     pub fn new(cfg: &ChainCfg, signers: &[LocalSigner]) -> Result<Self> {
         let net = cfg.network.clone().unwrap_or_default();
@@ -1917,6 +1920,17 @@ impl TonAdapter {
                 )
             })?,
         };
+        let forward = param_u128(cfg, "forward_nanoton", 0);
+        let max_forward = match cfg.params.get("max_forward_nanoton") {
+            None => MIN_LEG_TON.max(CANCEL_TON),
+            Some(v) => v
+                .as_integer()
+                .and_then(|v| u128::try_from(v).ok())
+                .ok_or_else(|| anyhow!("params.max_forward_nanoton is no nanoton amount: {v}"))?,
+        };
+        if forward > max_forward {
+            bail!("params.forward_nanoton {forward} is above max_forward_nanoton {max_forward}: every job would be refused");
+        }
         let mut w5 = Vec::new();
         let mut lanes = Vec::new();
         for (s, &i) in signers.iter().zip(&cfg.lanes) {
@@ -1947,7 +1961,8 @@ impl TonAdapter {
                 .map_err(|e| anyhow!("chain {}: {e}", cfg.chain_key()))?,
             global_id,
             attach: param_u128(cfg, "attach_nanoton", 150_000_000),
-            forward: param_u128(cfg, "forward_nanoton", 0),
+            forward,
+            max_forward,
             codes: RwLock::new(HashMap::new()),
             relay_fee: RelayFeePolicy::from_cfg(cfg)
                 .with_context(|| format!("chain {}", cfg.chain_key()))?,
@@ -2054,6 +2069,18 @@ impl TonAdapter {
         Ok(None)
     }
 
+    /// NET-TON-0014, NODE-LANE-0017: the forward does not come back to the lane, it goes to an address the signer chose; so no job, in
+    /// any form or from any intake, is built with more than the cap.
+    fn cap_forward(&self, forward: u128) -> std::result::Result<u128, SimError> {
+        if forward > self.max_forward {
+            return Err(SimError::Revert(format!(
+                "VALUE_OUT_TOO_HIGH: forward {forward} nanoton above params.max_forward_nanoton {}",
+                self.max_forward
+            )));
+        }
+        Ok(forward)
+    }
+
     /// Simulation by getters (R27) of a signed op on its contract: lane/nonce unused, key bound or provable, signature
     /// valid. Returns the lane's next nonce.
     async fn simulate_signed(
@@ -2140,6 +2167,7 @@ impl TonAdapter {
         let transport = |e: anyhow::Error| SimError::Transport(format!("{e:#}"));
         let (op, auth, params, state_init, response, forward) =
             parse_signed_op(&rc.call).map_err(revert)?;
+        self.cap_forward(forward)?;
         let m = parse_metaop(&op).map_err(revert)?;
         let auth = auth_of_cell(&auth, state_init).map_err(revert)?;
         if m.contract != rc.target
@@ -2317,7 +2345,7 @@ impl TonAdapter {
                 "the payment must stay valid more than {RELAY_DEADLINE_S} s"
             )));
         }
-        pay_forward_floor(m).map_err(revert)?; // the router prices the signed floor into get_relay_value
+        self.cap_forward(pay_forward_floor(m).map_err(revert)?)?; // the router prices the signed floor into get_relay_value
         let auth = parse_auth(op["signature"].as_str().unwrap_or_default()).map_err(revert)?;
         let (h, d) = self
             .wallet_code(&rc.master)
@@ -2676,6 +2704,7 @@ impl TonAdapter {
                 .map(u128::from)
                 .unwrap_or(self.forward)
                 .max(floor);
+            self.cap_forward(forward)?;
             signed_op_body(
                 &cell,
                 &auth_cell(&auth).map_err(revert)?,
@@ -4020,68 +4049,10 @@ pub(crate) mod tests {
     /// when larger, and sizes the lane's TON from that job's forward (not the node default).
     #[tokio::test]
     async fn build_attaches_the_signed_forward_floor_and_sizes_value_per_job() {
-        let url = fake_api(Fake {
-            getters: HashMap::from([
-                ("get_lane_nonce".into(), num(0)),
-                ("get_owner_pubkey".into(), num(0)),
-            ]),
-            ..Default::default()
-        })
-        .await;
-        let a = adapter(&url);
-        let key = LocalSigner::new(Curve::Ed25519, &[1; 32]).unwrap();
-        let w5 = W5::new(key.public_key().try_into().unwrap(), -239).unwrap();
-        let (from, contract) = (
-            w5.address().unwrap(),
-            Addr {
-                wc: 0,
-                hash: [0xc0; 32],
-            },
-        );
+        let cap = toml::Table::from_iter([("max_forward_nanoton".into(), 500_000_000.into())]);
+        let a = adapter_with(&fake_api(lane_at(0)).await, cap, vec![]).unwrap();
         let floor: u128 = 300_000_000;
-        let mut extra = [0u8; 32];
-        extra[16..].copy_from_slice(&floor.to_be_bytes());
-        let vu = crate::submit::now() + 600;
-        let op = Builder::new()
-            .bytes(b"scaas.metaop.v1")
-            .int(-239, 32)
-            .uint(1, 8)
-            .uint(10, 128)
-            .uint(0, 64)
-            .uint(vu as u128, 64)
-            .addr(Some(&contract))
-            .reference(
-                Builder::new()
-                    .addr(Some(&from))
-                    .addr(Some(&Addr {
-                        wc: 0,
-                        hash: [2; 32],
-                    }))
-                    .addr(None)
-                    .end()
-                    .unwrap(),
-            )
-            .reference(
-                Builder::new()
-                    .bytes(&[3; 32])
-                    .bytes(&[4; 32])
-                    .bytes(&extra)
-                    .end()
-                    .unwrap(),
-            )
-            .end()
-            .unwrap();
-        let ts = 1_800_000_000u64;
-        let sig = key
-            .sign(&envelope_hash(&from, ts, "pay.example", &op).unwrap())
-            .unwrap();
-        let signature = json!({"kind": "ton_connect", "signature": b64encode(&sig), "timestamp": ts, "domain": "pay.example",
-                               "state_init": b64encode(&boc_serialize(&w5.state_init().unwrap()))});
-        let job = |extra: Value| -> Job {
-            serde_json::from_value(json!({"id": 1, "kind": "signed_op", "op": {"contract": contract.raw(), "op_kind": "pay",
-                "payload": alloy::hex::encode(boc_serialize(&op)), "signature": signature.to_string(), "digest": hex0x(&op.hash()), "extra": extra}}))
-            .unwrap()
-        };
+        let job = |extra: Value| signed_op_of(1, floor_of(floor), extra);
         let b = a.build(&job(json!({})), 0).await.unwrap();
         assert_eq!(
             forward_and_value(&b),
@@ -6117,6 +6088,11 @@ pub(crate) mod tests {
 
     /// A TON Connect-signed plain pay of 10 at lane nonce 0, valid ten minutes, bound to no relayer.
     fn signed_pay() -> Job {
+        signed_op_of(1, [0; 32], json!({}))
+    }
+
+    /// [`signed_pay`] with the op code, the signed `extra` and the job's unsigned `extra` given.
+    fn signed_op_of(code: u8, signed: [u8; 32], extra: Value) -> Job {
         let key = LocalSigner::new(Curve::Ed25519, &[1; 32]).unwrap();
         let w5 = W5::new(key.public_key().try_into().unwrap(), -239).unwrap();
         let (from, contract) = (
@@ -6130,7 +6106,7 @@ pub(crate) mod tests {
         let op = Builder::new()
             .bytes(b"scaas.metaop.v1")
             .int(-239, 32)
-            .uint(1, 8)
+            .uint(code as u128, 8)
             .uint(10, 128)
             .uint(0, 64)
             .uint(vu as u128, 64)
@@ -6150,7 +6126,7 @@ pub(crate) mod tests {
                 Builder::new()
                     .bytes(&[3; 32])
                     .bytes(&[4; 32])
-                    .bytes(&[0; 32])
+                    .bytes(&signed)
                     .end()
                     .unwrap(),
             )
@@ -6163,8 +6139,119 @@ pub(crate) mod tests {
         let signature = json!({"kind": "ton_connect", "signature": b64encode(&sig), "timestamp": ts, "domain": "pay.example",
                                "state_init": b64encode(&boc_serialize(&w5.state_init().unwrap()))});
         serde_json::from_value(json!({"id": 1, "kind": "signed_op", "op": {"contract": contract.raw(), "op_kind": "pay",
-            "payload": alloy::hex::encode(boc_serialize(&op)), "signature": signature.to_string(), "digest": hex0x(&op.hash()), "extra": {}}}))
+            "payload": alloy::hex::encode(boc_serialize(&op)), "signature": signature.to_string(), "digest": hex0x(&op.hash()), "extra": extra}}))
         .unwrap()
+    }
+
+    /// `MetaOp.extra` of a pay whose payer signs `floor` nanoton of forward.
+    fn floor_of(floor: u128) -> [u8; 32] {
+        let mut x = [0; 32];
+        x[16..].copy_from_slice(&floor.to_be_bytes());
+        x
+    }
+
+    /// `TradeParams` with a signed forward floor.
+    fn trade_params(floor: u128) -> Arc<Cell> {
+        Builder::new()
+            .addr(Some(&MASTER))
+            .addr(Some(&MASTER))
+            .uint(1, 128)
+            .addr(None)
+            .uint(0, 32)
+            .coins(floor)
+            .end()
+            .unwrap()
+    }
+
+    fn value_refused(r: std::result::Result<Built, SimError>, what: &str) {
+        match r {
+            Err(SimError::Revert(e)) => assert!(e.starts_with("VALUE_OUT_TOO_HIGH"), "{what}: {e}"),
+            other => panic!("{what}: {other:?}"),
+        }
+    }
+
+    /// NET-TON-0014, NODE-LANE-0017: the forward leaves the lane for an address the payer signs, so whoever names it (the signed
+    /// floor of a pay or a trade, the job's unsigned field) stays within `max_forward_nanoton`, by default the contract's own
+    /// smallest leg. One nanoton over is refused by name before anything is signed; the control at the cap is built.
+    #[tokio::test]
+    async fn a_forward_over_the_cap_is_refused_by_name() {
+        let url = fake_api(lane_at(0)).await;
+        let a = adapter(&url);
+        let cap = MIN_LEG_TON;
+        let pay = |f| signed_op_of(1, floor_of(f), json!({}));
+        let asked = |f: u128| signed_op_of(1, [0; 32], json!({"forward_nanoton": f as u64}));
+        let trade = |f| {
+            let p = trade_params(f);
+            let boc = alloy::hex::encode(boc_serialize(&p));
+            signed_op_of(2, p.hash(), json!({ "params": boc }))
+        };
+        for (what, at, over) in [
+            ("signed pay floor", pay(cap), pay(cap + 1)),
+            ("unsigned job field", asked(cap), asked(cap + 1)),
+            ("signed trade floor", trade(cap), trade(cap + 1)),
+        ] {
+            let b = a.build(&at, 0).await.unwrap();
+            let want = (cap, (cap + 100_000_000).max(150_000_000));
+            assert_eq!(forward_and_value(&b), want, "{what}: control");
+            value_refused(a.build(&over, 0).await, what);
+        }
+        value_refused(a.build(&pay(u128::MAX), 0).await, "the largest floor");
+        // the operator's cap, not a constant
+        let with = |k: &str, v: toml::Value| {
+            adapter_with(&url, toml::Table::from_iter([(k.to_string(), v)]), vec![])
+        };
+        let tight = with("max_forward_nanoton", 5.into()).unwrap();
+        assert!(tight.build(&pay(5), 0).await.is_ok(), "control");
+        value_refused(tight.build(&pay(6), 0).await, "a configured cap");
+        // a cap that does not read, or one under the node's own forward, stops the chain at start
+        for (k, v) in [
+            ("max_forward_nanoton", toml::Value::from(-1)),
+            ("max_forward_nanoton", "all".into()),
+            ("forward_nanoton", (cap as i64 + 1).into()),
+        ] {
+            let e = with(k, v).err().map(|e| format!("{e:#}"));
+            assert!(e.is_some_and(|e| e.contains("max_forward_nanoton")), "{k}");
+        }
+        assert!(
+            with("forward_nanoton", (cap as i64).into()).is_ok(),
+            "control"
+        );
+    }
+
+    /// The same cap on a relay, whether or not the token's rule converts its fee: the forward the payment signs and the one the
+    /// relayed revoke carries on. Refused before the router is asked for a price.
+    #[tokio::test]
+    async fn a_relays_forward_over_the_cap_is_refused_by_name() {
+        let (url, sh) = fake_api_shared(Fake {
+            getters: relay_getters(),
+            ..Default::default()
+        })
+        .await;
+        let mut free = relay_params(1);
+        free["relay_fee"][&MASTER.raw()] = toml::Value::Table(toml::Table::new());
+        let revoke = |f| {
+            let c = signed_call_at(&target(), &[1; 32], |m| m.op = 4);
+            resign(&c, None, None, None, Some(f))
+        };
+        let job =
+            |floor, forward| relay_job_with(25, revoke(forward), |m| m.extra = floor_of(floor)).0;
+        for (rule, params) in [("converts", relay_params(12_266_667)), ("does not", free)] {
+            let tok = crate::config::TokenCfg {
+                address: MASTER.raw(),
+                decimals: 9,
+            };
+            let a = adapter_with(&url, params, vec![tok]).unwrap();
+            let cap = MIN_LEG_TON;
+            assert!(
+                a.build(&job_of(&job(cap, cap)), 0).await.is_ok(),
+                "{rule}: control"
+            );
+            for (floor, forward) in [(cap + 1, 0), (0, cap + 1)] {
+                let o = job(floor, forward);
+                let e = job_refused_before_send(&a, &sh, &o, "VALUE_OUT_TOO_HIGH").await;
+                assert!(e.starts_with("VALUE_OUT_TOO_HIGH"), "{rule}: {e}");
+            }
+        }
     }
 
     fn lane_at(next: u128) -> Fake {

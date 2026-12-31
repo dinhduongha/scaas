@@ -11,10 +11,10 @@ Status tags: **BUILT**, **SPECIFIED**, **PLANNED**. The job API, the feeds and t
 from the example connector over its RPC (the legacy pull path, [NODE-JOB-0010](node/job-api.md#NODE-JOB-0010)). New
 integrations target the push model. The public gateway `POST /v1/metatx` and `/v1/dex/*` are **BUILT**.
 
-**GRAM is blocked on every push, mesh and gateway path** until the node enforces the forward-TON cap
-([NET-TON-0014](networks/ton.md#NET-TON-0014)): an unbounded forward-TON floor drains a lane. Until then no job API, mesh
-or gateway submission may reach a GRAM lane, and no GRAM chain is cut over to push. The legacy pull path is safe: it
-builds `extra = 0` and no `forward_nanoton`.
+**GRAM is blocked on every push, mesh and gateway path** until the node meters the TON its lane sends
+([NET-TON-0014](networks/ton.md#NET-TON-0014)): each job's forward is capped, the sum of many jobs is not. Until then no job API, mesh
+or gateway submission may reach a GRAM lane, and no GRAM chain is cut over to push. The legacy pull path is served, under
+the same cap; the example connector builds `extra = 0`.
 
 **Contents**
 

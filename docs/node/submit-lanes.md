@@ -593,11 +593,13 @@ field could hold a lane past the payload's death, query the wrong contract — a
 The mesh decoders already read the signed body.
 
 <a id="value-out"></a><a id="NODE-LANE-0017"></a>**NODE-LANE-0017** — **Value out per job is capped.** A job makes our lane
-send native value beyond fees only up to `chain.max_value_out` (hot; GRAM default 0.05 GRAM above the fixed attach, i.e.
-50000000 nanoton; every other family 0). A signed floor or job field above the cap ⇒ `422 VALUE_OUT_TOO_HIGH` at intake
+send native value beyond fees only up to `chain.max_value_out` (hot; GRAM default 0.1 GRAM above the fixed attach, i.e.
+100000000 nanoton, its contract's own smallest leg; every other family 0). A signed floor or job field above the cap ⇒ `422 VALUE_OUT_TOO_HIGH` at intake
 and again at lease (config is hot). (One signed GRAM `pay` with a large forward floor would otherwise send the lane's
 balance to an address the signer chooses, [NET-TON-0014](../networks/ton.md#NET-TON-0014).) A flow that needs more forward
-value needs config.
+value needs config. Status: BUILT for GRAM, UNAUDITED: `params.max_forward_nanoton`, checked in the lane's own build, which the
+gateway's intake runs too; the store's column is SPECIFIED. The other lanes send no native value: an amount that a job can move
+there is a deposit ([NODE-LANE-0018](#NODE-LANE-0018)).
 
 <a id="deposits"></a><a id="NODE-LANE-0018"></a>**NODE-LANE-0018** — **Lane-funded deposits come back to the lane, or are
 bounded.** A job may make the lane fund rent or storage only if (a) the contract refunds it to the lane (`rent_payer` +
