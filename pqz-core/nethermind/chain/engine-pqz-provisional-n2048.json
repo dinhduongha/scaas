@@ -219,92 +219,79 @@
           "op": 18,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 83104,
-          "gas": 6681000,
-          "provisional": "provisional: the dearest of op 7's pqzl rows of auditor flag 0 up to rank 0 by statement length, x 1.3"
+          "gas": 3414000
         },
         {
           "op": 18,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 99616,
-          "gas": 6126000,
-          "provisional": "provisional: the dearest of op 7's pqzl rows of auditor flag 1 up to rank 0 by statement length, x 1.3"
+          "gas": 3941000
         },
         {
           "op": 18,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 99744,
-          "gas": 6681000,
-          "provisional": "provisional: the dearest of op 7's pqzl rows of auditor flag 0 up to rank 1 by statement length, x 1.3"
+          "gas": 3539000
         },
         {
           "op": 18,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 132768,
-          "gas": 6270000,
-          "provisional": "provisional: the dearest of op 7's pqzl rows of auditor flag 1 up to rank 1 by statement length, x 1.3"
+          "gas": 4568000
         },
         {
           "op": 18,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 149408,
-          "gas": 6713000,
-          "provisional": "provisional: the dearest of op 7's pqzl rows of auditor flag 0 up to rank 2 by statement length, x 1.3"
+          "gas": 4718000
         },
         {
           "op": 18,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 199072,
-          "gas": 6964000,
-          "provisional": "provisional: the dearest of op 7's pqzl rows of auditor flag 1 up to rank 2 by statement length, x 1.3"
+          "gas": 8061000
         },
         {
           "op": 18,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 248736,
-          "gas": 9023000,
-          "provisional": "provisional: the dearest of op 7's pqzl rows of auditor flag 0 up to rank 3 by statement length, x 1.3"
+          "gas": 8663000
         },
         {
           "op": 18,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 331680,
-          "gas": 10439000,
-          "provisional": "provisional: the dearest of op 7's pqzl rows of auditor flag 1 up to rank 3 by statement length, x 1.3"
+          "gas": 13016000
         },
         {
           "op": 19,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 99968,
-          "gas": 8685000,
-          "provisional": "provisional: the dearest of op 16's pqzl_tax rows of auditor flag 0 up to rank 0 by statement length, x 1.3"
+          "gas": 3863000
         },
         {
           "op": 19,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 132864,
-          "gas": 8685000,
-          "provisional": "provisional: the dearest of op 16's pqzl_tax rows of auditor flag 0 up to rank 1 by statement length, x 1.3"
+          "gas": 5073000
         },
         {
           "op": 19,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 132992,
-          "gas": 7964000,
-          "provisional": "provisional: the dearest of op 16's pqzl_tax rows of auditor flag 1 up to rank 0 by statement length, x 1.3"
+          "gas": 4822000
         },
         {
           "op": 19,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 149632,
-          "gas": 8151000,
-          "provisional": "provisional: the dearest of op 16's pqzl_tax rows of auditor flag 1 up to rank 1 by statement length, x 1.3"
+          "gas": 5461000
         },
         {
           "op": 5,
           "id": "0x3106bc298d92c3b3c95f411f1b695de154ed60257cf24a030e81c8f5c314d8d1",
           "stmtLen": 33184,
-          "gas": 4338000,
-          "provisional": "provisional: the dearest of op 5's pqzl rows of auditor flag 0 up to rank 0 by statement length, x 1.3"
+          "gas": 2375000
         }
       ],
       "selftestGas": 3337000,

@@ -50,7 +50,7 @@ pub struct PqzPoolLinkWords<'a> {
     /// `keccak256(abi.encode(nf))`, as `poolSpends` gives it.
     pub nullifier_key: [u8; 32],
     /// The record's first slot and its five words: `linkCommit` (2), `blob ‖ feeL ‖ auditorEpoch`,
-    /// `linked ‖ keyVersion ‖ pqzVerifierEpoch`, `proofHash` (PFS-0031; the last two 0 on a `PRECOMPILE` token).
+    /// `linked ‖ keyVersion ‖ pqzVerifierEpoch`, `proofHash` (CTR-PQZ-0083: on every token; PFS-0031: the epoch 0 on a `PRECOMPILE` one).
     pub slot: [u8; 32],
     pub words: [[u8; 32]; 5],
     /// The SSTORE2 code read at `pointer`.
@@ -69,7 +69,7 @@ impl PqzPoolLinkWords<'_> {
         instance(self.token)?;
         let [_, _, at, landed, proof_hash] = &self.words;
         only_low(landed, 13)?;
-        // PFS-0031: every link landed on an `OFFCHAIN` token holds its proof's hash
+        // CTR-PQZ-0083: every landed link holds its proof's hash; asked here of an `OFFCHAIN` token's, whose reader finds the proof by it
         if offchain && *proof_hash == [0; 32] {
             return Err(Error::Argument);
         }

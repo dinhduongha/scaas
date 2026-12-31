@@ -157,6 +157,7 @@ const CONF = [
   ["verifierFeeMax", "uint64"],
   ["pqzOwnKey", "bool"],
   ["pqzOpening", "bool"],
+  ["pqzProofCarry", "uint8"], // CTR-PQZ-0082: 0 `PROOF`, 1 `HASH`; 0 for every other kind
   // PQP-0001, ZAP-0001: the two anonymity designs' pool fields, `pqzPool` then `zetherPool`, every field named (`mode` too)
   [
     "pqzPool",

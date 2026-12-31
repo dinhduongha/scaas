@@ -508,7 +508,8 @@ contract PqzStateVectorsTest is PqzSlots {
         );
     }
 
-    /// `debitRec[ua][k]` (PqzStorage slot 19): the two words as stored and the view's answer, every debit of `ua`.
+    /// `debitRec[ua][k]` (PqzStorage slot 19): the three words as stored (the last the proof's hash,
+    /// CTR-PQZ-0083) and the view's answer, every debit of `ua`.
     function _records(bytes32 ua, bool last) internal {
         uint64 n = tok.pqzAccount(ua, 0).sendCounter;
         for (uint64 k; k < n; ++k) {
@@ -525,6 +526,8 @@ contract PqzStateVectorsTest is PqzSlots {
                     _hx32(w0),
                     ", \"w1\": ",
                     _hx32(w1),
+                    ", \"proofHash\": ",
+                    _hx32(_load(address(tok), s0 + 2)),
                     ", \"view\": ",
                     _view(tok.pqzDebitRecord(ua, k)),
                     "}",
@@ -555,6 +558,8 @@ contract PqzStateVectorsTest is PqzSlots {
             vm.toString(uint256(v.prevCounter)),
             ", \"hasPrev\": ",
             v.hasPrev ? "true" : "false",
+            ", \"proofHash\": ",
+            _hx32(v.proofHash),
             "}"
         );
     }

@@ -83,6 +83,7 @@ library PqzCore {
         uint32 auditorEpoch;
         /// @dev Created with bit 32 (ABS-0008), fixed at `init`; slot 0 byte 30. Disabling the bit later does not clear it.
         bool auditorList;
+        uint8 pqzProofCarry; // CTR-PQZ-0082: byte 31 of slot 0, the last free one: `PROOF` 0 / `HASH` 1, written by `init` only
         address verifier;
         bytes32 psid;
         uint256 shieldScale;
@@ -227,10 +228,11 @@ library PqzCore {
     /// @dev Group 3h (pqz-proof-path spec §2.2, PP-2): `w0 = prevBlob(160) ‖ p(64) ‖ Δp(16) ‖ proofStore(8) ‖ flags(8)`
     ///      (`flags` bit 0 `RECORD` always, so a written record is never the zero word; bit 1 `WIDE` = `w1` written);
     ///      `w1 = shieldIn(64) ‖ keyVersion(64) ‖ prevCounter(64) ‖ 0(64)`, written only when `shieldIn ≠ 0`, `keyVersion
-    ///      ≠ 0` or the account's previous debit is not `k − 1` (R1).
+    ///      ≠ 0` or the account's previous debit is not `k − 1` (R1); `proofHash` the hash of the debit's proof, always (CTR-PQZ-0083).
     struct DebitRecord {
         uint256 w0;
         uint256 w1;
+        bytes32 proofHash;
     }
 
     /// @notice The token's immutables a call needs and the statement's `envelopeBinding` word (0 direct).
@@ -285,6 +287,7 @@ library PqzCore {
         bytes32 chainUid;
         ZetherTypes.TransferMode mode;
         bytes32 domainSeparator;
+        bytes32 proofHash; // CTR-PQZ-0083, set by `_check`: here and not on its stack, which via-IR has no slot left on
     }
 
     /// @dev What a settled debit moved through `totalShielded`, for the token to move through `SHIELD_POOL` exactly
@@ -397,6 +400,9 @@ library PqzCore {
     /// @notice `pqzVerifyMode` (spec §3, AV-2): the precompile's verdict, or a verdict signed by the token's verifier UA.
     uint8 internal constant PRECOMPILE = 0;
     uint8 internal constant OFFCHAIN = 1;
+    /// @notice `pqzProofCarry` (CTR-PQZ-0082): every transaction of an `OFFCHAIN` token carries its proof (0, `PROOF`, the default), or
+    ///         each may leave it out (1), its hash alone in the verdict.
+    uint8 internal constant CARRY_HASH = 1;
     /// @notice Spec §5.1 (AV-5): the verifier's typed struct, in the token's domain, purpose `pqz-verdict`.
     bytes32 internal constant VERDICT_TYPEHASH = keccak256(
         "PqzVerdict(address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil)"
@@ -1434,11 +1440,15 @@ library PqzCore {
     }
 
     /// @dev The authority (registry: the signing UA `from` itself over `authDigest`, purpose `zether-auth`; UA-6 U7), over
-    ///      the statement and `keccak256(proof)` (hashed once, the `OFFCHAIN` verdict's `proofHash` too), then the proof. A starved registry is `UAVerifyGas`, never `AuthRejected` (T-AUTH-4, as `UAStore.via`): its own
+    ///      the statement and the proof's hash, then the proof. The hash comes first, for the authority signs it: `keccak256(proof)`,
+    ///      hashed once, or on an `OFFCHAIN` token `offchainProofHash`, whose refusals of an empty proof (`PqzProofMissing`,
+    ///      `PqzVerdictMismatch(4)`) so precede `AuthRejected` and the verdict's status. A starved registry
+    ///      is `UAVerifyGas`, never `AuthRejected` (T-AUTH-4, as `UAStore.via`): its own
     ///      `UAVerifyGas`, or its frame out of gas (no revert data, at most the 1/64 kept here; review M5). The proof
     ///      (group 3f, spec §5.3): `PRECOMPILE` the precompile's verdict, `pqzVerdict` never read;
     ///      `OFFCHAIN` the verdict of the token's verifier over this statement and this proof (`requireVerdict`), the
-    ///      precompile never called.
+    ///      precompile never called. The proof's hash goes into the debit's record on every token (CTR-PQZ-0083: calldata is no
+    ///      state, and by the hash a proof from any other source is matched); `_record` writes the record's other words.
     function _check(
         Op memory o,
         bytes memory buf,
@@ -1446,18 +1456,37 @@ library PqzCore {
         IUARegistry.UASig calldata authSig,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal {
-        bytes32 ph = keccak256(proof);
-        _auth(o, buf, ph, authSig);
-        if ($().pqzVerifyMode == OFFCHAIN) return _offchain(o, buf, ph, pqzVerdict);
-        uint256 len = o.stLen;
-        assembly ("memory-safe") {
-            calldatacopy(add(add(buf, 37), len), proof.offset, proof.length)
+        bool offchain = $().pqzVerifyMode == OFFCHAIN;
+        o.proofHash = offchain ? offchainProofHash(proof, pqzVerdict) : keccak256(proof);
+        _auth(o, buf, authSig);
+        if (offchain) {
+            _offchain(o, buf, pqzVerdict);
+        } else {
+            uint256 len = o.stLen;
+            assembly ("memory-safe") {
+                calldatacopy(add(add(buf, 37), len), proof.offset, proof.length)
+            }
+            if (!verdict($().pqz, buf)) revert IPqzToken.ProofRejected();
         }
-        if (!verdict($().pqz, buf)) revert IPqzToken.ProofRejected();
+        $().debitRec[o.from][o.sendCounter].proofHash = o.proofHash;
     }
 
-    function _auth(Op memory o, bytes memory buf, bytes32 ph, IUARegistry.UASig calldata authSig) internal view {
-        requireHolder(o.registry, o.from, authDigest(buf, o.stLen, ph, o.named, o.domainSeparator), authSig);
+    /// @notice CTR-PQZ-0082: the proof's hash of an `OFFCHAIN` token's call. A carried proof is hashed, and `requireVerdict` compares
+    ///         that hash with the verdict's; an empty one is `PqzProofMissing` on a `PROOF` token, and on a `HASH` token the hash
+    ///         is the verdict's own (0: `PqzVerdictMismatch(4)`).
+    function offchainProofHash(bytes calldata proof, IPqzToken.PqzSignedVerdict calldata pqzVerdict)
+        internal
+        view
+        returns (bytes32 ph)
+    {
+        if (proof.length != 0) return keccak256(proof);
+        if ($().pqzProofCarry != CARRY_HASH) revert IPqzToken.PqzProofMissing();
+        ph = pqzVerdict.pqzVerdict.proofHash;
+        if (ph == 0) revert IPqzToken.PqzVerdictMismatch(4);
+    }
+
+    function _auth(Op memory o, bytes memory buf, IUARegistry.UASig calldata authSig) internal view {
+        requireHolder(o.registry, o.from, authDigest(buf, o.stLen, o.proofHash, o.named, o.domainSeparator), authSig);
     }
 
     /// @notice The holder's own signature over `d` (purpose `zether-auth`: `PqzAuth`, CTR-PQZ-0041's `PqzRollOver`): a refusal
@@ -1485,14 +1514,12 @@ library PqzCore {
     }
 
     /// @dev The `OFFCHAIN` proof: the statement hashed in place (`buf + 37`, `stLen`: exactly the statement views' bytes),
-    ///      `ph` the calldata proof's keccak256 (`_check`).
-    function _offchain(Op memory o, bytes memory buf, bytes32 ph, IPqzToken.PqzSignedVerdict calldata pqzVerdict)
-        internal
-    {
+    ///      `o.proofHash` the proof's (`offchainProofHash`).
+    function _offchain(Op memory o, bytes memory buf, IPqzToken.PqzSignedVerdict calldata pqzVerdict) internal {
         uint256 len = o.stLen;
         bytes32 sh;
         assembly ("memory-safe") { sh := keccak256(add(buf, 37), len) }
-        PqzPoolStmtLib.requireVerdict(sh, ph, pqzVerdict, $().psid, o.registry, o.domainSeparator);
+        PqzPoolStmtLib.requireVerdict(sh, o.proofHash, pqzVerdict, $().psid, o.registry, o.domainSeparator);
     }
 
     // ------------------------------------------------------------------ the verifier (group 3f, spec §4, §5)

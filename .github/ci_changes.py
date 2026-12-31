@@ -423,6 +423,8 @@ RUNS_READ = {
     ],
     # the taxed payments' calibration (ops 16 and 17): Installed_schedule_starts_with_pool reads its prices
     "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json": ["nethermind-plugin"],
+    # and the second auditor's (ops 18 to 22 and its op 5)
+    "pqz-core/nethermind/runs/2026-12-31-aud2-n2304-kmax4096-prices-held.json": ["nethermind-plugin"],
     # contract-evm-pins runs it (the step "gas tests behind a flag")
     "runs/2026-12-22-zether-tax-local-chain.py": ["contract-evm-pins"],
     # the calibrated pool schedule per set: the pool tests' op 12 / 13 stand-in prices it (PqzPoolPrecompile, PqzPoolGas),
@@ -1068,6 +1070,7 @@ if __name__ == "__main__":
         ),
         "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json",
         "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json",
+        "pqz-core/nethermind/runs/2026-12-31-aud2-n2304-kmax4096-prices-held.json",
     ):
         assert needed([p]) == {j: j in ("nethermind-plugin", "docs") for j in JOBS}, (p, needed([p]))
     for p in ("copy-genesis.py", "test_local_chain.py", "local-chain.sh", "copy.sh", "scaas-testnet/genesis.json"):

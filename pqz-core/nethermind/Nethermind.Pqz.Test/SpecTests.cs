@@ -311,7 +311,8 @@ public class SpecTests
     /// <summary>CTR-PQZ-0011 calibration-raise (owner 2026-12-13): the ops 1 to 7 rows of the genesis schedule raised from the
     /// archived reset-5 price to the figure of the quiet-host passes 3 and 4 (<c>runs/2026-12-13-t30-calib.md</c> §12):
     /// (op, id prefix, stmtLen, legs, auditorOn, old, new). The two PQZL rows of op 1 rose again, 3,552,000 and 3,888,000 to
-    /// the figures of the two passes of 2026-12-26 (<c>runs/2026-12-26-calib-taxcal-n2304-kmax4096-pass{1,2}-op16.txt</c>).
+    /// the figures of the two passes of 2026-12-26 (<c>runs/2026-12-26-calib-taxcal-n2304-kmax4096-pass{1,2}-op16.txt</c>),
+    /// the two rows of op 5, 3,748,000 and 2,797,000, to those of 2026-12-31 (<c>runs/2026-12-31-calib-aud2cal-n2304-kmax4096-pass{1,2}-aud2.txt</c>).
     /// Every other row keeps the archive's price.</summary>
     private static readonly (int Op, string Id, int StmtLen, int? Legs, int? AuditorOn, long Old, long New)[] RaisedRows =
     [
@@ -324,8 +325,8 @@ public class SpecTests
         (3, "13c3adfc", 18528, null, null, 3_313_000, 3_546_000),
         (3, "9c2af7b3", 18528, null, null, 2_093_000, 2_232_000),
         (4, "9c2af7b3", 37280, null, null, 2_438_000, 2_458_000),
-        (5, "13c3adfc", 37280, null, null, 3_525_000, 3_748_000),
-        (5, "9c2af7b3", 37280, null, null, 2_012_000, 2_797_000),
+        (5, "13c3adfc", 37280, null, null, 3_525_000, 3_755_000),
+        (5, "9c2af7b3", 37280, null, null, 2_012_000, 2_974_000),
         (7, "13c3adfc", 93312, 1, 1, 4_745_000, 4_792_000),
         (7, "13c3adfc", 130432, 4, 0, 5_344_000, 5_907_000),
         (7, "13c3adfc", 167808, 4, 1, 6_075_000, 7_621_000),
@@ -408,7 +409,8 @@ public class SpecTests
     /// with the PQZL, PQZH and both pool ids, <c>CheckPool</c> with the library's rows and the two pool ids), holds the
     /// complete pool set and op 15 answers the pinned digest. Every price is a saved run's or the preceding schedule's:
     /// the rows of ops 16 and 17 as a map equal to <c>runs/2026-12-26-tax-n2304-kmax4096-prices.json</c>'s (the taxed
-    /// payments' calibration), the second auditor's marked <c>provisional</c> until theirs (SAU-0025), the other pool proof rows to
+    /// payments' calibration), the second auditor's to <c>runs/2026-12-31-aud2-n2304-kmax4096-prices-held.json</c>'s (theirs,
+    /// SAU-0025; held for two controls alone, CTR-PQZ-0011 aud2-calibration), the other pool proof rows to
     /// <c>runs/2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json</c>'s (op 11 over the passes of 2026-12-26 too),
     /// <c>poolSelftestGas</c> the smallest of them and the four op 13 fields that file's; the ordinary rows (op 7's
     /// <c>legs</c> and <c>auditorOn</c> included) and the raw JSON of <c>selftestGas</c> and the three ML-DSA keys the
@@ -423,6 +425,7 @@ public class SpecTests
         JsonObject run = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json")))!["schedules"]![0]!.AsObject();
         JsonObject table = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-12-13-t30-pq-prices.json")))!.AsObject();
         JsonObject taxRun = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-12-26-tax-n2304-kmax4096-prices.json")))!["schedules"]![0]!.AsObject();
+        JsonObject aud2Run = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-12-31-aud2-n2304-kmax4096-prices-held.json")))!["schedules"]![0]!.AsObject();
         JsonArray sch = file["schedules"]!.AsArray();
         // the fndsa-multi plan's schedule 2 follows (Installed_schedule_activates_fndsa_multi); this test reads schedule 1
         Assert.That(sch.Count, Is.GreaterThanOrEqualTo(2), "the genesis schedule and the one installed after it");
@@ -446,24 +449,17 @@ public class SpecTests
             x["pqz"]!.AsArray().Where(r => PqzSchedule.IsPoolOp((int)r!["op"]!) == pool).ToDictionary(r => Key(r!), r => r!.ToJsonString());
         System.Collections.Generic.Dictionary<string, string> got = Rows(now, true), want = Rows(run, true);
         Assert.That(got.Count, Is.EqualTo(PqzNative.PoolRows().Length));
-        // the second auditor's rows (SAU-0025; provisional until their calibration): exactly the rows marked so, one per library row
-        // of ops 20 to 22, and among the ordinary ones ops 18, 19 and C's op 5 under PQZL_AUD2_ID
+        // the second auditor's rows (SAU-0025), as their calibration of 2026-12-31 gives them: one per library row of ops 20 to 22,
+        // and among the ordinary ones ops 18, 19 and C's op 5 under PQZL_AUD2_ID
         static int Op(string key) => int.Parse(key.Split('/')[0]);
-        System.Collections.Generic.Dictionary<string, string> Taken(System.Collections.Generic.Dictionary<string, string> rows)
-        {
-            var marked = rows.Where(r => r.Value.Contains("\"provisional\":\"provisional: ")).ToDictionary();
-            Assert.That(marked.Keys, Is.EquivalentTo(rows.Keys.Where(k => Op(k) is 18 or 19 or >= 20 || k.StartsWith("5/0x" + PqzSetIds.PqzlAud2Id))), "provisional: the second auditor's rows alone");
-            foreach (string k in marked.Keys) rows.Remove(k);
-            return marked;
-        }
-        Assert.That(Taken(got), Has.Count.EqualTo(PqzNative.PoolRows().Count(r => r.Op >= 20)), "ops 20 to 22: every library row");
-        var ordinary = Rows(now, false);
-        Assert.That(Taken(ordinary).Keys.GroupBy(Op).ToDictionary(g => g.Key, g => g.Count()),
+        System.Collections.Generic.Dictionary<string, string> ordinary = Rows(now, false), aud2 = Rows(aud2Run, true), aud2Ordinary = Rows(aud2Run, false);
+        Assert.That(aud2, Has.Count.EqualTo(PqzNative.PoolRows().Count(r => r.Op >= 20)), "ops 20 to 22: every library row");
+        Assert.That(aud2Ordinary.Keys.GroupBy(Op).ToDictionary(g => g.Key, g => g.Count()),
             Is.EquivalentTo(new System.Collections.Generic.Dictionary<int, int> { [5] = 1, [18] = 8, [19] = 4 }), "one per form of PQZL_AUD2_ID");
         // op 17's rows are the taxed payments' calibration's, one per library row; every other pool row is the pool run's
         var tax = Rows(taxRun, true);
         Assert.That(tax, Has.Count.EqualTo(PqzNative.PoolRows().Count(r => r.Op == PqzSchedule.OpPoolNoteOutTax)), "op 17: every library row");
-        Assert.That(got, Is.EquivalentTo(want.Concat(tax)), "the pool proof rows: the two saved runs'");
+        Assert.That(got, Is.EquivalentTo(want.Concat(tax).Concat(aud2)), "the pool proof rows: the three saved runs'");
         Assert.That((long)now["poolSelftestGas"]!, Is.EqualTo(s.Pqz.Where(r => PqzSchedule.IsPoolOp(r.Op)).Min(r => r.Gas)), "poolSelftestGas: the smallest pool row");
         Assert.That((long)now["poolSelftestGas"]!, Is.EqualTo((long)run["poolSelftestGas"]!));
         foreach (string f in MerkleFields)
@@ -474,7 +470,7 @@ public class SpecTests
         var op16 = Rows(taxRun, false);
         Assert.That(op16.Keys.Count(k => k.StartsWith("16/")), Is.EqualTo(4), "op 16: the four S = 0 forms");
         Assert.That(op16, Has.Count.EqualTo(4), "the calibration: ops 16 and 17 alone");
-        Assert.That(ordinary, Is.EquivalentTo(Rows(prev, false).Concat(op16)), "the ordinary rows: the preceding schedule's and op 16's");
+        Assert.That(ordinary, Is.EquivalentTo(Rows(prev, false).Concat(op16).Concat(aud2Ordinary)), "the ordinary rows: the preceding schedule's, op 16's and the second auditor's");
         foreach (string f in new[] { "selftestGas", "mldsa44Gas", "mldsa65Gas", "mldsa87Gas" })
             Assert.That(JsonNode.DeepEquals(now[f], prev[f]) && now.ContainsKey(f) == prev.ContainsKey(f), $"{f}: {now[f]?.ToJsonString()} != the preceding {prev[f]?.ToJsonString()}");
         // Falcon: exactly the kinds the price table holds, a first activation

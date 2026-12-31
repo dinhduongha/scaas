@@ -394,7 +394,7 @@ library ZetherLib {
         // and its cap too
         if (
             c.pqzVerifyMode != 0 || c.pqzVerifierUA != 0 || c.pqzVerifierFixed || c.proofStore != 0
-                || c.verifierFee != 0 || c.verifierFeeMax != 0 || c.pqzOwnKey || c.pqzOpening
+                || c.verifierFee != 0 || c.verifierFeeMax != 0 || c.pqzOwnKey || c.pqzOpening || c.pqzProofCarry != 0
         ) {
             revert IFactoryToken.ConfigFieldForOtherKind(4);
         }

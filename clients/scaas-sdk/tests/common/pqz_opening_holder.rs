@@ -244,7 +244,7 @@ async fn a_failing_credit_ends_the_sum_until_the_holder_marks_it() {
             accept_token_key_exposure: None,
         };
         let list = o.s.confidential().pqz_received(list).await.unwrap();
-        let of = |x: &scaas_sdk::confidential::PqzReceived| (x.amount.clone(), x.unread.clone());
+        let of = |x: &scaas_sdk::confidential::PqzReceived| (x.amount.clone(), x.unread);
         let some = |n: &str| (Some(n.to_owned()), None);
         let failed = (None, Some(PqzUnread::NotOpened));
         let got: Vec<_> = list.credits.iter().map(of).collect();

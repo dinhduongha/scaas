@@ -1,7 +1,7 @@
 {
   "generator": "clients/clientkeys/scripts/pqz-pool-vectors.mjs seeds",
   "status": "UNAUDITED; fixed test inputs: mnemonic pq_kat (ua/keys.json), UAs and tags keccak256('pqz-pool.seeds.<name>'); W words and nf decimal",
-  "inputs": {"hash-mds.json":"aa8720dbb614fc095720a4b4cac31ff160e98baa8f0b5a875e01d25378fb403e","hash-p2.json":"9febb3cf44dd9e9eb2f9bfa2107690e65fbd034444594141a2df6c0d0f56c5c0","derive.json":"8531d3d1c39d18f3dd7b7c9c4c772f551b18e24ad7349e3dcd61e189a136e004","notes.json":"a3179861c51ca8fe4cb1350f50e2bc69a826ea9dab08233d93773fcde1277873","step1.json":"046fde88c6c7cbc458a74e69acf795770d7684be6ad8530a8a4319255408bfeb","../../pqz/statement_transfer.json":"2d899ccd78bf3b7bcf5b4fd55c6cbe8ec46f22f4f51f0b977977b2580ae82005","../../pqz/proof_pqzl_split.json":"96cff9e9cf226ca843774b531de4f1c7e4073bb1aae79ba0875b125b39e9d2e3","../../ua/keys.json":"c357a07d9a2e1291ae194eee1871a32e7ec4eb098c9d281559f9d9522195ad67"},
+  "inputs": {"hash-mds.json":"177b6c0d2c82624a2e2d15d4bc5bb66514d337b6ecf33ca04ce0f9acfd1b4909","hash-p2.json":"5d62e940b1b537326b6bcd8b7f516ed9405381c7a03ce5ab61e71bd2e7288eb8","derive.json":"853a832a48c7414c2ca85405b65dbf263f857bccb6b4977b025b43365b4ec093","notes.json":"2511f26f7c2e5791abd3bda0c03881c19917508e88fa91bf27d84b91ff374fc6","step1.json":"4329b7f739da191d0196f0f836b4052ff874d73a35540f6340c7d77ad33a7d0c","../../pqz/statement_transfer.json":"2d899ccd78bf3b7bcf5b4fd55c6cbe8ec46f22f4f51f0b977977b2580ae82005","../../pqz/proof_pqzl_split.json":"96cff9e9cf226ca843774b531de4f1c7e4073bb1aae79ba0875b125b39e9d2e3","../../ua/keys.json":"c357a07d9a2e1291ae194eee1871a32e7ec4eb098c9d281559f9d9522195ad67"},
   "set": "n2048-kmax1024",
   "q": "4398046510889",
   "mnemonic": "pq_kat",

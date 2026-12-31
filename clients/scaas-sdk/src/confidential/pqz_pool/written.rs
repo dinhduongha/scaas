@@ -160,8 +160,8 @@ pub(super) fn step_b(s: &mut Spend, event: u8, blob: Address) {
     s.stepA.consumed = true;
 }
 
-/// `mtxPoolLink`: `of` the landed record, its `keyVersion` that of its epoch's auditor, its proof's hash and verifier epoch
-/// those of the verdict on an `OFFCHAIN` token (PFS-0031).
+/// `mtxPoolLink`: `of` the landed record, its `keyVersion` that of its epoch's auditor, its proof's hash on every
+/// token (CTR-PQZ-0083), the verifier epoch that of the verdict on an `OFFCHAIN` one (PFS-0031).
 pub(super) fn link(s: &mut Spend, of: &Link) {
     s.spendEvent = 4;
     let l = &mut s.link;
@@ -286,7 +286,8 @@ pub(super) fn hidden_deposit(
     }
 }
 
-/// `mtxPoolDepositComplete`: its number goes to the completion log beside it.
+/// `mtxPoolDepositComplete`: its number goes to the completion log beside it, its proof's hash to the record (CTR-PQZ-0083).
 pub(super) fn complete(d: &mut Deposit, leaf: u32) {
     (d.leafIndex, d.status) = (leaf, LANDED);
+    d.proofHash = [0xf0; 32].into();
 }

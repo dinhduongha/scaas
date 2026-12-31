@@ -165,11 +165,8 @@ impl Linked {
                 auditorEpoch: 0,
                 linked: true,
                 keyVersion: VERSION,
-                // PFS-0031: an `OFFCHAIN` token's alone
-                proofHash: match scope {
-                    Some(_) => scaas_ua::keccak256(&built.proof).into(),
-                    None => B256::ZERO,
-                },
+                // CTR-PQZ-0083: on every token; PFS-0031: the epoch on an `OFFCHAIN` one alone
+                proofHash: scaas_ua::keccak256(&built.proof).into(),
                 pqzVerifierEpoch: if scope.is_some() { 3 } else { 0 },
             },
         );

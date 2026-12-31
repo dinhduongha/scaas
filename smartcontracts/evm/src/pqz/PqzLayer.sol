@@ -168,6 +168,10 @@ abstract contract PqzLayer is MetaTokenBase {
         return PqzCore.$().proofStore;
     }
 
+    function _pqzProofCarryBody() internal view returns (uint8) {
+        return PqzCore.$().pqzProofCarry;
+    }
+
     /// @notice The account of `(ua, keyVersion)` (D13; group 3g KV-6): counters, the `acc` reference, `accUnits`, flags, the
     ///         UA's `sendCounter` (one for every version), `accHash`, `lastDebit` (group 3h PP-2).
     function _pqzAccountBody(bytes32 ua, uint64 keyVersion) internal view returns (IPqzToken.AccountState memory) {

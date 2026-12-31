@@ -1173,7 +1173,9 @@ state a pruned node lacks. Topology, enodes, start / stop order and recovery: [R
   `runs/2026-12-29-second-auditor-probes-summary.txt`, and which form is over which limit, with the ways studied to
   fit, is [SAU-0061](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0061). The figure is a pool default,
   not consensus: a chain's own endpoint or a builder's may take a larger transaction, and no form relies on that
-  everywhere. No rule assumes our figure on another chain.
+  everywhere. No rule assumes our figure on another chain. A chain profile may state the largest transaction its
+  nodes accept, and the SDK and the node then refuse a larger one before the proof and before a signature
+  ([scaas-sdk.md](../clients/scaas-sdk.md#tx-bytes); controller call 2026-12-31; owner: no, the owner may override; SPECIFIED).
 - PQZ `PRECOMPILE` tokens run only on the SCaaS testnet; `OFFCHAIN` tokens run wherever the code and deploy gas fit, under the
   trust model of [CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027).
 

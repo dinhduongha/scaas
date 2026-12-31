@@ -48,8 +48,8 @@ M = [
         [
             (
                 C,
-                "        if ($().pqzVerifyMode == OFFCHAIN) return _offchain(o, buf, ph, pqzVerdict);",
-                "        if ($().pqzVerifyMode == OFFCHAIN) return _offchain(o, buf, bytes32(0), pqzVerdict);",
+                "            _offchain(o, buf, ph, pqzVerdict);",
+                "            _offchain(o, buf, bytes32(0), pqzVerdict);",
             )
         ],
     ),

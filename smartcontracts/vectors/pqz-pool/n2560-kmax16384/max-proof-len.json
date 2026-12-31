@@ -1,7 +1,7 @@
 {
   "generator": "pqz-core/ffi/src/bin/pqz-pool-vectors.rs proofs (max-proof-len)",
   "status": "UNAUDITED; fixed prover seed 32 x 0x03 under test-hooks: no proof here is zero knowledge",
-  "inputs": {"typed.json":"f182dcfb376bd0f0220e1c84568710c881b6a9c5352b048bb08f694ae62bd372","notes.json":"ff55a6323e8e5e1010e77b4495e9c350aee4863ada65c7a70b8ebde5239e7ea6"},
+  "inputs": {"typed.json":"ef405dc05fdfbb88a6c3ef737461ea86bb5d65d9340e876807cf23163e4d8454","notes.json":"2ef3e4b1995ffbcd32bfaf866cae42840fb6623d867474ac8e557e5785a85eec"},
   "set": "n2560-kmax16384",
   "rows": [
     {"relation":"NOTE-IN","flags":"A0C0L0U0","matrix":"mds","op":8,"maxProofLen":234238},

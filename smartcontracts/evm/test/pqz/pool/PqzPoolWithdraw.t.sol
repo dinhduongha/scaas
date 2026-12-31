@@ -198,6 +198,7 @@ contract PqzPoolWithdrawTest is PqzPoolWithdrawBase {
             pq.loadRow(ain, aout);
             IPqzPool(t).mtxPoolWithdraw(w, proof, noVerdict());
             assertEq(_kind(t, w.nullifier), 1, "the row lands");
+            assertEq(IPqzPool(t).poolNullifier(w.nullifier).proofHash, keccak256(proof), "CTR-PQZ-0083 on PRECOMPILE");
             assertEq(uint64(_pw(t, 0)), 3, "the change at index 2");
         }
         address c = _cTok(false);

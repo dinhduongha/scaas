@@ -4,6 +4,8 @@ pragma solidity ^0.8.24;
 import {Vm} from "forge-std/Vm.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
+import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
+import {PqzPoolDigest} from "../../../src/pqz/pool/PqzPoolTypes.sol";
 
 /// @notice PFS-0003 as a payee reads it, from the slot's word alone: the origin of the blob a pending slot names, read from the
 ///         blob's end, and the payment's reference recomputed from it. UNAUDITED.
@@ -41,6 +43,20 @@ library PqzOrigin {
         return o.kind == 1
             ? keccak256(abi.encode(PqzCore.TAG_ENTRY, block.chainid, uid, t, o.a, o.b))
             : keccak256(abi.encode("SCAAS-PQZ-POOL-ENTRY-V1", uid, t, o.a, o.b));
+    }
+
+    /// CTR-PQZ-0083: the proofs' hashes of a pool payout as a reader finds them from its blob's bytes alone: the nullifier from
+    /// the blob's end, then the three keyed views (the spend's, step B's or op 17's, the link's).
+    function proofHashes(bytes memory blob, address t) internal view returns (bytes32[3] memory h) {
+        require(uint8(blob[blob.length - 1]) != 0 && uint8(blob[blob.length - 2]) == 2, "a pool payout's blob");
+        PqzPoolDigest memory nf;
+        assembly ("memory-safe") {
+            let p := add(blob, sub(mload(blob), 34)) // 32 + length - 2 - 64
+            mstore(nf, mload(p))
+            mstore(add(nf, 32), mload(add(p, 32)))
+        }
+        IPqzPool p_ = IPqzPool(t);
+        return [p_.poolNullifier(nf).proofHash, p_.poolStepA(nf).proofHash, p_.poolLink(nf).proofHash];
     }
 
     /// The whole word `entryPtr[ref]`, read raw, is `ptr` and nothing else (field 9 of `scaas.pqz`): every entry but op 16's,
