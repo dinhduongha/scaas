@@ -423,7 +423,8 @@ error (recheck 3 R3-1), and so is a refusal read from its *value* (recheck 4 R4-
 failover answers, and a refusal while the count moved is `FAILOVER_ANSWER: …`, back in the queue, on the pipelined lane and the
 generic lane runner (Hedera); at a restart such a tracked job (or an unread tracked transaction) fails the start: the node exits, its
 supervisor restarts it (all chains and the gateway down meanwhile). The venue's evidence, maker health and list reads are no verdict
-(the order stays; 503, `LIST_UNREAD`); the gateway, order intake and both cancels answer 503, not 400 (recheck 6). No job goes `dead`
+(the order stays; 503, `LIST_UNREAD`). The guard keeps for later jobs (a contract's class by the factory, `chainUid()`, UA ledger, domain name,
+chat-store code) only what it read while the count stood still; its services, read once at the start, fail the start instead. The gateway, order intake and both cancels answer 503, not 400 (recheck 6). No job goes `dead`
 on an unread chain or on a failover endpoint's answer; an expiry (`expired before submit`, `expired before inclusion`) is
 `dead` only after the first endpoint said, at a block past the deadline, that the op did not land (recheck 7,
 [the expiry read](#expiry-read)); a first endpoint's revert
