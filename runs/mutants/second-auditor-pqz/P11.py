@@ -416,3 +416,44 @@ TASKS["P11h"] = [
         "test_batch_refused",
     ),
 ]
+
+_KIND4 = "PqzPoolSecondAuditorKind4Test"
+_KIND5 = "PqzPoolSecondAuditorKind5Test"
+
+
+def _m11k(name, path, old, new, contract, test):
+    """A mutant of code the plain kinds alone run, killed on `contract`'s token."""
+    return (name, [(path, old, new)], f"{forge(_T11, test)} --match-contract '^{contract}$'", test)
+
+
+# P11k: kinds 4 and 5. Their entries' checks are the library's and the layer's, killed above on every kind; these are the bodies the
+# regulated kinds override. The generated faces and modules hold no check of the entries, only the way to the layer's body.
+_PLAIN_BATCH = "        return PqzLayer._batchable(sel);\n"
+TASKS["P11k"] = [
+    _m11k("batch-open-on-kind-4", f"{_PQZ}/NormalPqzTokenCore.sol", _PLAIN_BATCH, "        return sel != 0;\n", _KIND4, "test_batch_refused"),
+    _m11k("batch-open-on-kind-5", f"{_PQZ}/WrappedPqzTokenCore.sol", _PLAIN_BATCH, "        return sel != 0;\n", _KIND5, "test_batch_refused"),
+    _m11k(
+        "plain-payee-refused",
+        _Y11,
+        "    function _regReceives(bytes32, bool) internal view virtual returns (bool) {\n        return true;\n",
+        "    function _regReceives(bytes32, bool) internal view virtual returns (bool) {\n        return false;\n",
+        _KIND4,
+        "test_steps_precompile",
+    ),
+    _m11k(
+        "plain-fee-recipient-refused",
+        _Y11,
+        "        return (false, true);\n",
+        "        return (true, false);\n",
+        _KIND5,
+        "test_stepB_relayerAndFee",
+    ),
+    _m11k(
+        "plain-token-paused",
+        _Y11,
+        "    function _poolPaused() internal view virtual {}\n",
+        "    function _poolPaused() internal view virtual {\n        revert IPqzPool.PoolDisabled();\n    }\n",
+        _KIND5,
+        "test_merged_everyShapeLands",
+    ),
+]

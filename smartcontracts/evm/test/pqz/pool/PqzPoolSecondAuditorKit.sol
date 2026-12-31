@@ -4,11 +4,15 @@ pragma solidity ^0.8.24;
 import {PqzPoolTaxFixture} from "./PqzPoolTaxFixture.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
+import {nid} from "../../helpers/Ids.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
+import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
+import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../../src/pqz/WrappedPqzToken.sol";
 import {IPqzSecondAuditor} from "../../../src/pqz/IPqzSecondAuditor.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
+import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {
@@ -20,8 +24,8 @@ import {
     PqzPoolWithdrawStepB
 } from "../../../src/pqz/pool/PqzPoolTypes.sol";
 
-/// @notice The client of the pool's payouts with a second auditor C on the tokens of `PqzPoolTaxFixture` (kinds 12 and 13): a call's
-///         fields from filler ciphertexts, and the statement, the blob and `ctx` it computes itself (SAU-0026, SAU-0033, SAU-0038).
+/// @notice The client of the pool's payouts with a second auditor C on the tokens of `PqzPoolTaxFixture` (kinds 12 and 13), or
+///         where `_regulated` is false on ones of kinds 4 and 5: a call's fields from filler ciphertexts, and the statement, the blob and `ctx` it computes itself (SAU-0026, SAU-0033, SAU-0038).
 ///         The proofs are mocked: ops 9 and 20 to 22 answer 1 unless a test changes it. UNAUDITED.
 abstract contract PqzPoolSecondAuditorKit is PqzPoolTaxFixture {
     uint64 internal constant FEE_A = 5;
@@ -54,6 +58,53 @@ abstract contract PqzPoolSecondAuditorKit is PqzPoolTaxFixture {
         _mockOp(21, 1);
         _mockOp(22, 1);
         cAud = _pqzUA(_pk(90), 90);
+        if (_regulated()) return;
+        if (_isWrapped()) _releaseWrapped();
+        pMatrix = 1; // without a tax feature a `PRECOMPILE` token of the Cauchy matrix has the merged form and no step A
+        _newPool("plain");
+    }
+
+    /// False on the suite's tokens of kinds 4 and 5: the same settings without the regulated layer and the tax features.
+    function _regulated() internal pure virtual returns (bool) {
+        return true;
+    }
+
+    function _plainCfg() internal view returns (IFactoryToken.TokenConfig memory c) {
+        c = _cfg(uint256(1) << 40);
+        if (_isWrapped()) {
+            (c.features, c.lockedFeatures, c.roles.minter) = (uint256(1) << GovernanceBits.PAYABLE, 0, 0);
+            c.legs = new IFactoryToken.Leg[](1);
+            c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
+        }
+        (c.conf.pqzPool.mode, c.conf.pqzPool.maxFee, c.conf.pqzPool.hashMatrix) = (1, 100, pMatrix);
+        c.conf.pqzPool.auditorLink = pLink;
+        if (creator) c.conf.pqzPool.ragequitMode = 1;
+        if (!audBit) return c;
+        c.features |= uint256(1) << GovernanceBits.AUDITOR;
+        (c.admin, c.lockedFeatures) = (nid(ownerA), 0);
+    }
+
+    /// A fresh token with a pool, of the settings in force and the suite's kind.
+    function _newPool(bytes32 id) internal {
+        if (_regulated()) _fresh(id);
+        else _usePlain(_plainCfg(), id);
+    }
+
+    function _usePlain(IFactoryToken.TokenConfig memory c, bytes32 id) private {
+        delete pend[alice];
+        delete accOf[alice];
+        address t = factory.createToken(_kindOf(), 1, abi.encode(c), id);
+        bytes32[4] memory us = [alice, bob, carol, aud];
+        for (uint256 i; vMode == PqzCore.OFFCHAIN && i < 4; ++i) {
+            _scoped(us[i], t, _spk(++keySeed), vOpening);
+        }
+        (tok, w) = (NormalPqzToken(t), WrappedPqzToken(payable(t)));
+        _shieldTo(alice, FUND);
+    }
+
+    function _kindOf() internal pure returns (IOpenFactory.TokenKind) {
+        if (_regulated()) return _kind();
+        return _isWrapped() ? IOpenFactory.TokenKind.WRAPPED_PQZ : IOpenFactory.TokenKind.NORMAL_PQZ;
     }
 
     function _taxCfg() internal view virtual override returns (IFactoryToken.TokenConfig memory c) {
@@ -67,7 +118,8 @@ abstract contract PqzPoolSecondAuditorKit is PqzPoolTaxFixture {
 
     /// `_useOffchain` with C's scoped key.
     function _useOff(bool open, bytes32 id) internal {
-        _useOffchain(open, id);
+        (vMode, vUA, vOwnKey, vOpening) = (PqzCore.OFFCHAIN, vA, true, open);
+        _newPool(id);
         _scoped(cAud, address(tok), _spk(++keySeed), open);
     }
 
@@ -75,6 +127,13 @@ abstract contract PqzPoolSecondAuditorKit is PqzPoolTaxFixture {
     /// no merged form the caller skips.
     function _useMerged(bytes32 id) internal {
         vm.skip(!PqzSet.POOL_MERGED_WITHDRAW);
+        if (!_regulated()) {
+            IFactoryToken.TokenConfig memory p = _plainCfg();
+            (p.conf.pqzPool.hashMatrix, p.conf.pqzPool.auditorLink) = (0, false);
+            _usePlain(p, id);
+            assertEq(_pool().poolWithdrawForm(), 1, "the merged form");
+            return;
+        }
         IFactoryToken.TokenConfig memory c = _regCfg();
         c.grantDelay = 0;
         (c.conf.pqzPool.mode, c.conf.pqzPool.maxFee) = (1, 100);

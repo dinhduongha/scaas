@@ -8,6 +8,7 @@ import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
+import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IAdmin} from "../../../src/governance/IAdmin.sol";
 import {IMetaTx} from "../../../src/metatx/IMetaTx.sol";
@@ -28,12 +29,16 @@ import {
     PqzPoolWithdrawStepA,
     PqzPoolWithdrawStepB
 } from "../../../src/pqz/pool/PqzPoolTypes.sol";
-import {PqzPoolSecondAuditorTyped} from "../../../src/pqz/pool/PqzPoolSecondAuditorTypes.sol";
+import {
+    PqzPoolPayWithTaxSecondAuditor,
+    PqzPoolSecondAuditorTyped,
+    PqzPoolTaxSecondAuditorOutput
+} from "../../../src/pqz/pool/PqzPoolSecondAuditorTypes.sol";
 import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 
 /// @notice The pool's payouts with a second auditor C (spec 2026-12-27-second-auditor.md, SAU-0004, SAU-0025, SAU-0026, SAU-0033,
-///         SAU-0038, SAU-0076) on kinds 12 and 13: the merged one, step A and step B, each shape landing with its statement and its
+///         SAU-0038, SAU-0076) on kinds 4, 5, 12 and 13: the merged one, step A and step B, each shape landing with its statement and its
 ///         bytes in state, and every refusal beside the same call landing. The taxed step B: `PqzPoolSecondAuditorTax.t.sol`. UNAUDITED.
 abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
     // ------------------------------------------------------------------ the shapes land
@@ -90,7 +95,7 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
 
     function test_steps_noAuditor() public {
         (aMode, pMatrix, creator) = (0, 1, true);
-        _fresh("none");
+        _newPool("none");
         _bothSteps(0);
     }
 
@@ -202,10 +207,13 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         bytes memory flags = bytes(vm.parseJsonString(j, string.concat(r, ".flags")));
         (creator, aMode) = (flags[3] == "1", flags[7] == "1" ? 2 : 0);
         pMatrix = keccak256(bytes(vm.parseJsonString(j, string.concat(r, ".matrix")))) == keccak256("p2") ? 1 : 0;
-        _fresh("vec");
+        bool steps = vm.parseJsonUint(j, string.concat(r, ".op")) == 20;
+        // a plain token of the Cauchy matrix has the two steps when it is `OFFCHAIN`
+        if (steps && !_regulated() && pMatrix == 0) _useOff(false, "vec");
+        else _newPool("vec");
         bytes memory st = vm.parseJsonBytes(j, string.concat(r, ".stmt"));
         bytes memory got;
-        if (vm.parseJsonUint(j, string.concat(r, ".op")) == 20) {
+        if (steps) {
             _stepAC(1, 0, 0);
             StepB memory s = _stepBC(1);
             _raw(s.x, st);
@@ -244,7 +252,7 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         _mockOp(11, 1);
         for (uint256 i; i < 2; ++i) {
             pLink = i == 1;
-            _fresh(bytes32(0x510 + i));
+            _newPool(bytes32(0x510 + i));
             PqzPoolWithdrawStepA memory w = _saC(1, 0);
             uint256 twin = _newSlots(abi.encodeCall(IPqzPool.mtxPoolWithdrawStepA, (w, PROOF, noVerdict())));
             assertEq(_newSlots(_callA(w, _argsA(0))), twin + 1 + i, "step A");
@@ -305,6 +313,33 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         _landMerged(m);
     }
 
+    /// One byte of C's copy changed after the proof, still a canonical ciphertext: refused at each entry that carries it, the proven
+    /// call lands, and no second time.
+    function test_changedCopyByte_refused() public {
+        bytes memory no = _err(IPqzToken.ProofRejected.selector);
+        _stepAC(1, 0, PAY_ID);
+        StepB memory s = _stepBC(1);
+        _exact(20, _second().poolStepBSecondAuditorStatement(s.b, s.x.o, s.a));
+        s.a.vSecondAuditor[s.a.vSecondAuditor.length - 1] ^= 0x01;
+        _second().poolStepBSecondAuditorStatement(s.b, s.x.o, s.a); // control: the decoder takes it
+        _refusedCall(_callB(s), no);
+        s.a.vSecondAuditor[s.a.vSecondAuditor.length - 1] ^= 0x01;
+        _landB(s);
+        _refusedCall(_callB(s), _err(IPqzPool.PoolStepAConsumed.selector));
+        PqzPoolWithdrawStepA memory w = _saC(1, 0);
+        _refusedCall(_callA(w, _argsA(PAY_ID)), _err(IPqzPool.NullifierSpent.selector));
+        if (!PqzSet.POOL_MERGED_WITHDRAW) return;
+        _useMerged("byte");
+        Merged memory m = _merged(1, 0);
+        _exact(21, _second().poolWithdrawHiddenSecondAuditorStatement(m.w, m.x.o, m.a));
+        m.a.vSecondAuditor[m.a.vSecondAuditor.length - 1] ^= 0x01;
+        _second().poolWithdrawHiddenSecondAuditorStatement(m.w, m.x.o, m.a);
+        _refusedCall(_callMerged(m), no);
+        m.a.vSecondAuditor[m.a.vSecondAuditor.length - 1] ^= 0x01;
+        _landMerged(m);
+        _refusedCall(_callMerged(m), _err(IPqzPool.NullifierSpent.selector));
+    }
+
     /// A built step A's proof is none of the entry with C, and the reverse; the typehashes are the type strings'.
     function test_proofOfTheTwin_refused() public {
         PqzPoolWithdrawStepA memory w = _saC(1, 0);
@@ -348,9 +383,9 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         st = _second().poolStepBSecondAuditorStatement(s.b, s.x.o, s.a);
         bytes32[4] memory ids = [
             built,
-            IPqzSecondAuditorTax(address(tok)).poolTaxSecondAuditorPsid(),
+            pMatrix == 0 ? PqzSet.PQZH_POOL_TAX_AUD2_ID_MDS : PqzSet.PQZH_POOL_TAX_AUD2_ID_P2,
             tok.proofSystemId(),
-            PqzSet.PQZH_POOL_AUD2_ID_P2
+            pMatrix == 0 ? PqzSet.PQZH_POOL_AUD2_ID_P2 : PqzSet.PQZH_POOL_AUD2_ID_MDS
         ];
         for (uint256 i; i < 4; ++i) {
             v = _signTax(st, ids[i]);
@@ -502,7 +537,7 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
     /// The UA other tokens take as their auditor is C like any other where the payout has no auditor's copy.
     function test_c_anAuditorOfOtherTokens() public {
         aMode = 0;
-        _fresh("roles");
+        _newPool("roles");
         PqzPoolWithdrawStepA memory w = _saC(1, 0);
         IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs memory a = _argsA(0);
         a.secondAuditorUA = aud; // no auditor on this token: a UA like any other
@@ -539,8 +574,10 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         _mockOp(11, 1);
         (PqzPoolWithdrawStepB memory b, PqzPoolOutput memory o) = _untaxed(2, true);
         _refusedCall(abi.encodeCall(IPqzPool.mtxPoolWithdrawStepB, (b, o, PROOF, noVerdict())), no);
-        Pay memory p = _pp(false, false, true, 2);
-        _refusedCall(abi.encodeCall(IPqzPoolTax.mtxPoolPayWithTax, (p.b, p.o, PROOF, noVerdict())), no);
+        if (_regulated()) {
+            Pay memory p = _pp(false, false, true, 2);
+            _refusedCall(abi.encodeCall(IPqzPoolTax.mtxPoolPayWithTax, (p.b, p.o, PROOF, noVerdict())), no);
+        }
         StepB memory s = _stepBC(1);
         _refusedCall(_callB(s), no);
         PqzPoolWithdrawStepA memory w = _saC(1, 0);
@@ -558,10 +595,10 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
     }
 
     /// The built link serves a step A with C: step B waits for it; it pays the fee to the fee recipient step A named, or, that one
-    /// refused, to the payout's payee, both read from the nullifier record.
+    /// refused (kinds 12 and 13), to the payout's payee, both read from the nullifier record.
     function test_link() public {
         pLink = true;
-        _fresh("link");
+        _newPool("link");
         for (uint256 i; i < 2; ++i) {
             _stepAC(i + 1, 0, 0);
             StepB memory s = _stepBC(i + 1);
@@ -569,10 +606,11 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
             PqzPoolNullifierRecord memory n = _pool().poolNullifier(s.b.nullifier);
             assertEq(abi.encode(n.recipient, n.feeRecipient), abi.encode(bob, feeTo));
             (uint256 had, uint256 bobs) = (tok.balanceOf(feeToA()), IUALedger(address(tok)).balanceOfUA(bob));
-            if (i == 1) _freeze(feeTo);
+            bool refused = i == 1 && _regulated();
+            if (refused) _freeze(feeTo);
             _landLink(i + 1);
-            assertEq(tok.balanceOf(feeToA()), had + (i == 0 ? FEE_A * SCALE : 0));
-            assertEq(IUALedger(address(tok)).balanceOfUA(bob), bobs + (i == 0 ? 0 : FEE_A * SCALE), "redirected");
+            assertEq(tok.balanceOf(feeToA()), had + (refused ? 0 : FEE_A * SCALE));
+            assertEq(IUALedger(address(tok)).balanceOfUA(bob), bobs + (refused ? FEE_A * SCALE : 0), "redirected");
             _landB(s);
         }
     }
@@ -580,7 +618,7 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
     /// The auditor replaced between the steps: the copy is the recorded epoch's, and the new auditor may be no party of it.
     function test_between_auditorReplaced() public {
         audBit = true;
-        _fresh("aud");
+        _newPool("aud");
         bytes32 uid = _uid();
         vm.prank(ownerA);
         tok.grantRole(GovernanceBits.AUDITOR, nid(address(0xA0D)), uid);
@@ -716,6 +754,55 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         _refusedCall(_callMerged(again), _err(IPqzPool.NullifierSpent.selector));
     }
 
+    function test_stepB_relayerAndFee() public {
+        _stepAC(1, FEEB, 0);
+        StepB memory s = _stepBC(1);
+        s.b.relayer = address(0xBEEF);
+        _refusedCall(_callB(s), _err(IPqzPool.PoolNotRelayer.selector));
+        s.b.relayer = address(this);
+        s.b.feeRecipient = 0;
+        _refusedCall(_callB(s), _err(IPqzPool.PoolFeeRecipient.selector));
+        s.b.feeRecipient = feeTo;
+        uint256 had = tok.balanceOf(feeToA());
+        _landB(s);
+        assertEq(tok.balanceOf(feeToA()), had + FEEB * SCALE);
+    }
+
+    /// PQP-0124: no entry of the pool is batchable, these neither.
+    function test_batch_refused() public {
+        bytes4[3] memory sel = [
+            IPqzSecondAuditor.mtxPoolWithdrawHiddenSecondAuditor.selector,
+            IPqzSecondAuditor.mtxPoolWithdrawStepASecondAuditor.selector,
+            IPqzSecondAuditor.mtxPoolWithdrawStepBSecondAuditor.selector
+        ];
+        for (uint256 i; i < 3; ++i) {
+            MetaTxLib.UAMetaTransaction[] memory ms = new MetaTxLib.UAMetaTransaction[](1);
+            ms[0].data = abi.encodePacked(sel[i]);
+            IUARegistry.UASig[] memory sigs = new IUARegistry.UASig[](1);
+            vm.expectRevert(abi.encodeWithSelector(IMetaTx.MtxNotBatchable.selector, sel[i]));
+            tok.mtxBatch(ms, sigs);
+        }
+    }
+
+    /// A token without a pool has the entries and refuses each by the pool's name; its views too.
+    function test_noPool_refused() public {
+        PqzPoolWithdrawStepA memory w = _saC(1, 0);
+        IFactoryToken.TokenConfig memory c = _regulated() ? _regCfg() : _plainCfg();
+        delete c.conf.pqzPool;
+        c.conf.pqzPool.mode = 2; // off by name: the default is a pool on a plain `PRECOMPILE` token
+        address off = factory.createToken(_kindOf(), 1, abi.encode(c), "nopool");
+        bytes memory no = _err(IPqzPool.PoolDisabled.selector);
+        vm.expectRevert(no);
+        IPqzSecondAuditor(off).mtxPoolWithdrawStepASecondAuditor(w, _argsA(0), PROOF, noVerdict());
+        vm.expectRevert(no);
+        IPqzSecondAuditor(off).poolStepASecondAuditorStatement(w, _argsA(0));
+        assertEq(IPqzSecondAuditor(off).poolSecondAuditorPsid(), 0);
+        _stepAC(1, 0, 0);
+    }
+}
+
+/// @notice What the regulated layer adds to them on kinds 12 and 13. UNAUDITED.
+abstract contract PqzPoolSecondAuditorRegulated is PqzPoolSecondAuditorBase {
     /// The hooks of the twins, C under none of them: `PAUSE` closes the merged payout and step A and leaves step B open; the payee
     /// takes the receiver check, a frozen one receiving; the fee recipient its own.
     function test_hooks() public {
@@ -762,52 +849,40 @@ abstract contract PqzPoolSecondAuditorBase is PqzPoolSecondAuditorKit {
         _landB(s);
         assertEq(IUALedger(address(tok)).balanceOfUA(bob), had + FEEB * SCALE);
     }
+}
 
-    function test_stepB_relayerAndFee() public {
-        _stepAC(1, FEEB, 0);
-        StepB memory s = _stepBC(1);
-        s.b.relayer = address(0xBEEF);
-        _refusedCall(_callB(s), _err(IPqzPool.PoolNotRelayer.selector));
-        s.b.relayer = address(this);
-        s.b.feeRecipient = 0;
-        _refusedCall(_callB(s), _err(IPqzPool.PoolFeeRecipient.selector));
-        s.b.feeRecipient = feeTo;
-        uint256 had = tok.balanceOf(feeToA());
-        _landB(s);
-        assertEq(tok.balanceOf(feeToA()), had + FEEB * SCALE);
+/// @notice Kinds 4 and 5, which have neither that layer nor the tax: the base's tests on their own faces and modules. UNAUDITED.
+abstract contract PqzPoolSecondAuditorPlain is PqzPoolSecondAuditorBase {
+    function _regulated() internal pure override returns (bool) {
+        return false;
     }
 
-    /// PQP-0124: no entry of the pool is batchable, these neither.
-    function test_batch_refused() public {
-        bytes4[3] memory sel = [
-            IPqzSecondAuditor.mtxPoolWithdrawHiddenSecondAuditor.selector,
-            IPqzSecondAuditor.mtxPoolWithdrawStepASecondAuditor.selector,
-            IPqzSecondAuditor.mtxPoolWithdrawStepBSecondAuditor.selector
-        ];
-        for (uint256 i; i < 3; ++i) {
-            MetaTxLib.UAMetaTransaction[] memory ms = new MetaTxLib.UAMetaTransaction[](1);
-            ms[0].data = abi.encodePacked(sel[i]);
-            IUARegistry.UASig[] memory sigs = new IUARegistry.UASig[](1);
-            vm.expectRevert(abi.encodeWithSelector(IMetaTx.MtxNotBatchable.selector, sel[i]));
-            tok.mtxBatch(ms, sigs);
-        }
-    }
-
-    /// A token without a pool has the entries and refuses each by the pool's name; its views too.
-    function test_noPool_refused() public {
-        PqzPoolWithdrawStepA memory w = _saC(1, 0);
-        address off = factory.createToken(_kind(), 1, abi.encode(_regCfg()), "nopool");
-        bytes memory no = _err(IPqzPool.PoolDisabled.selector);
-        vm.expectRevert(no);
-        IPqzSecondAuditor(off).mtxPoolWithdrawStepASecondAuditor(w, _argsA(0), PROOF, noVerdict());
-        vm.expectRevert(no);
-        IPqzSecondAuditor(off).poolStepASecondAuditorStatement(w, _argsA(0));
-        assertEq(IPqzSecondAuditor(off).poolSecondAuditorPsid(), 0);
+    /// No taxed step B: the face has no such entry, a step A with C is paid by step B alone.
+    function test_taxedEntry_absent() public {
         _stepAC(1, 0, 0);
+        PqzPoolPayWithTaxSecondAuditor memory b;
+        PqzPoolTaxSecondAuditorOutput memory o;
+        (b.chainUid, b.token, b.nullifier) = (_uid(), address(tok), _nf(1));
+        _refusedCall(
+            abi.encodeCall(IPqzSecondAuditorTax.mtxPoolPayWithTaxSecondAuditor, (b, o, PROOF, noVerdict())), ""
+        );
+        _landB(_stepBC(1));
     }
 }
 
-contract PqzPoolSecondAuditorKind12Test is PqzPoolSecondAuditorBase {
+contract PqzPoolSecondAuditorKind4Test is PqzPoolSecondAuditorPlain {
+    function _isWrapped() internal pure override returns (bool) {
+        return false;
+    }
+}
+
+contract PqzPoolSecondAuditorKind5Test is PqzPoolSecondAuditorPlain {
+    function _isWrapped() internal pure override returns (bool) {
+        return true;
+    }
+}
+
+contract PqzPoolSecondAuditorKind12Test is PqzPoolSecondAuditorRegulated {
     function _isWrapped() internal pure override returns (bool) {
         return false;
     }
@@ -817,7 +892,7 @@ contract PqzPoolSecondAuditorKind12Test is PqzPoolSecondAuditorBase {
     }
 }
 
-contract PqzPoolSecondAuditorKind13Test is PqzPoolSecondAuditorBase {
+contract PqzPoolSecondAuditorKind13Test is PqzPoolSecondAuditorRegulated {
     function _isWrapped() internal pure override returns (bool) {
         return true;
     }
