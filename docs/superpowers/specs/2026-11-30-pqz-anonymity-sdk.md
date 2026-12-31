@@ -1259,12 +1259,49 @@ answer alone. **The action per answer** (VS-0018's steps, VS-0011's records, VS-
 | `404 UNKNOWN_REQUEST` | a fetch of an id the signer does not hold (never taken, or past VS-0023's retention) | the same request again while it is usable (a repeat creates the record if absent, VS-0022) |
 | `REQUEST_EXPIRED`, `VALID_UNTIL_RANGE` | step 2: the times outside that signer's caps (VS-0004) | a new request with shorter times (PQP-0105), down to `verdictValidUntil = expiresAt` |
 | `CHAIN_MISMATCH`, `NOT_THIS_VERIFIER`, `OP_NOT_SERVED`, `NOT_A_TOKEN`, `UNKNOWN_RELEASE`, `FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID` | steps 2 and 3: that endpoint does not serve the request | the signer's next configured endpoint; none left: that signer is not reached (PQP-0098) |
+| `UNKNOWN_ENTRY` | step 1: the endpoint's release has no such entry in its map (VS-0007) | the signer's next configured endpoint, as the row above; it is not the signer's answer on the request and nothing is counted against the signer for it; none left: see [below](#PQP-0100-unknown-entry) |
 | `BODY_TOO_LARGE`, `JSON_TOO_DEEP`, `BAD_REQUEST`, `STATEMENT_LENGTH`, `PROOF_TOO_LARGE`, `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` | steps 1, 2 and 4: the request is wrong | never sent again unchanged; a new request only after the client fixed what it built |
 | `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY`, `VERIFIER_FAULT`, `KEY_RECORD_FULL`, a quota hook's code | a final `refused` record (steps 5 to 9; a final record never changes) | a new request (another `expiresAt`, so another `requestId`) after a back-off, or another member; never the same request, which its record answers again |
 | `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` | step 6 | read the chain again: a new request once the client's own rebuild at a newer block equals the statement, else the op is rebuilt (the state moved); for a step B and a link the chain is read again by the next scheduled scan ([PKR-0004](2026-12-23-pqz-pool-key-refresh.md#PKR-0004)) |
 | `KEY_*`, `POP_*`, `KEY_SINK_MISMATCH` | step 7 | no new request over that statement to that signer (a key the statement names fails CTR-PQZ-0030 there) |
 | `VERDICT_ZERO` | step 8 | no new request over that proof to that signer; other members' results still fetched until `verdictValidUntil`; never a re-prove for this answer alone |
 | `RESULT_TOO_LARGE` | step 9 | asked in JSON: a new request in ABI (PQP-0098 sizes first, so this is rare); asked in ABI: that signer is not counted |
+
+<a id="PQP-0100-unknown-entry"></a>**Change (controller call 2026-12-31, the review of the OFFCHAIN pool landing, row S-10;
+owner: no, the owner may override; SPECIFIED; UNAUDITED).** **`UNKNOWN_ENTRY` has its row.** The service answers it
+for an entry outside its map (VS-0007), which for an entry this SDK builds means an endpoint on a release older than
+the entry. So it is that endpoint's limit, never a fault of the request: the same request goes to the signer's next
+endpoint, the request is not marked wrong and the signer is not ended by it. When every configured endpoint of a
+signer says it, that signer is not reached (PQP-0098) and is reported with this code; when that leaves fewer than k
+signers, the user is told that the signers' services do not serve this entry yet, by the signers' names, and that the
+operation waits: nothing is built again and nothing is proved again for it. Test (required): a signer whose first
+endpoint answers `UNKNOWN_ENTRY` and whose second signs gives its part, and with every endpoint answering it the
+signer is reported not reached with the code while the other signers' parts are still fetched (the control: the same
+with `BAD_REQUEST` ends the request).
+
+<a id="PQP-0100-continuation"></a>**Change (controller call 2026-12-31, the same review, row S-9; owner: no, the owner
+may override; SPECIFIED; UNAUDITED).** **A continuation is asked only once the first spend's record is final here.**
+A step B, a taxed step B and a link take their subject from the record of the spend before them (VS-0003:
+`poolStepA(nf)`, for a link of another spend `poolNullifier(nf)`), and a service that does not find that record at its
+pinned block answers `SUBJECT_MISMATCH`, which the table above never sends again unchanged. The table stays; the
+request is not sent early. The SDK sends a verdict request for one of these three entries only when its own read at
+its final block ([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)) shows that record with the recipient the
+request's subject is. This holds for a request over an operation the SDK built and for one over an operation it was
+handed, and it is PQP-0101's rule for a relayer (a dependent child's request only once its parent's record is
+canonical, NODE-JOB-0032), now said for the SDK's own request. Until then no request exists: no `requestId` is made,
+no endpoint is asked, nothing is counted against any signer, and the user is told that the operation waits for the
+first spend to be final, with that spend's block and the final block read, and that no verifier was asked yet.
+**Why the final block is margin enough.** The service pins its node's latest block (one block under it when it asks a
+strict majority of its nodes; `scaas-pqz-verifier` at `379f08383`), not a final one, so a service node that follows
+the chain sees the record before this SDK's final block does, by the whole finality lag; and a record at a final
+block cannot leave. No further margin and no temporary reading of `SUBJECT_MISMATCH` is added. What remains: a
+signer whose every node is behind the chain's final block answers the mismatch and is not asked again over that
+request, as the table says; the other signers are still asked, and a service that came to pin a final block would
+need this paragraph written again. **The cost** is the wait: a continuation's verdict is asked one finality lag
+after the first spend lands, which is minutes on a chain with slow finality, and the continuation's last block must leave room
+for it. Test (required): with the record at the head and not at the final block the SDK sends no request and reports
+the wait (the fake service counts zero calls), and at the next final block that shows the record it sends one (the
+control: a first spend's request is sent at once); the mutant that reads the record at the head is caught.
 
 <a id="PQP-0101"></a>**PQP-0101 (was VS-0070) — Clients.** The SDK builds the request from the op it is preparing (VS-0001:
 the statement, the proof, the op's `pqzAuth`, the token's config read through `scaas-rpc`), sends it to the signers
