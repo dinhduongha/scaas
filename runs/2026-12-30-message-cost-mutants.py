@@ -126,6 +126,12 @@ TASKS["M2"] = [
         "AssertionError",
     ),
     (
+        "a-kept-row-without-its-state-gas",
+        [(GEN, "if any(b <= a for a, b in zip(state, state[1:])):", "if False:")],
+        TABLE,
+        "a kept length without its state gas",
+    ),
+    (
         "a-range-past-the-largest-length",
         [(GEN, '"measured_max": pts[-1][0],', '"measured_max": 2 * pts[-1][0],')],
         TABLE,

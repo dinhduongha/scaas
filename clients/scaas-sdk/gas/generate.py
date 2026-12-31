@@ -568,13 +568,17 @@ def kept_rows(inputs, m, src):
     `kept_bytes`: `<kind>:<entry>` -> the `input` and its measured `points`, a length -> its pin): its per-byte part the
     steepest slope between two neighbouring points, whole (`gas`) and regular (`regular`) apart, both rounded up, and
     `measured_max` the largest length; its figure and its regular one the largest point less slope x length, so the line is
-    at or above every point. A contract call has no lane: the row is not fresh."""
+    at or above every point. The state gas grows from each length to the next, else the bytes are not kept and the row is
+    refused. A contract call has no lane: the row is not fresh."""
     out = []
     for key, k in inputs.get("kept_bytes", {}).items():
         kind, entry = key.split(":")
         pts = sorted((int(n), pin) for n, pin in k["points"].items())
         if len(pts) < 2:
             raise SystemExit(f"{key}: one length is no line")
+        state = [m[pin] - m[pin + "_regular"] for _, pin in pts]
+        if any(b <= a for a, b in zip(state, state[1:])):
+            raise SystemExit(f"{key}: its state gas does not grow with its bytes, so they are not kept")
 
         def line(part):
             v = [(n, m[pin + part]) for n, pin in pts]

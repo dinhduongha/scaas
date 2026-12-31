@@ -403,6 +403,10 @@ def main():
     one = copy.deepcopy(inputs)
     one["kept_bytes"]["app_3:storeMessage"]["points"] = {"64": k["points"]["64"]}
     assert refused(lambda: generate.kept_rows(one, real, "pins"), "one length"), "a line through one length"
+    # bytes kept in state cost state gas: a longer length with the state gas of a shorter one refuses the row
+    pins = [k["points"][n] for n in sorted(k["points"], key=int)]
+    flat = dict(real, **{pins[-1]: real[pins[-1] + "_regular"] + real[pins[-2]] - real[pins[-2] + "_regular"]})
+    assert refused(lambda: generate.kept_rows(inputs, flat, "pins"), "not kept"), "a kept length without its state gas"
     # every row whose per-byte input is kept in state has both regular figures: each stripped in turn is refused
     whole = generate.table(inputs, real)["base"]
     kept = [b for b in whole if b.get("per_byte", {}).get("input") in generate.KEPT]
