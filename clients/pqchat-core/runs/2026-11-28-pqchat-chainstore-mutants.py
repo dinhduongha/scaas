@@ -64,7 +64,7 @@ MUTANTS = [
     ),
     (
         "a pin that is not the build's accepted (the release data's hash)",
-        [(REL, '"runtimeCodeHash": "0xb7c1', '"runtimeCodeHash": "0xb7c2')],
+        [(REL, '"runtimeCodeHash": "0x889e', '"runtimeCodeHash": "0x889f')],
         CHAIN + "chain_chainstore_over_matrix_and_pqchatstore",
     ),
     (
@@ -126,8 +126,8 @@ MUTANTS = [
         [
             (
                 CS,
-                '            .prepare(&c.chain, &contract, "IPqChat.storeMessage", a, payer)',
-                '            .prepare(&c.chain, &c.factory, "IPqChat.storeMessage", a, payer)',
+                '            .prepare(&c.chain, &contract, "IPqChat.storeMessage", a, payer, None)',
+                '            .prepare(&c.chain, &c.factory, "IPqChat.storeMessage", a, payer, None)',
             )
         ],
         STORES + "chainstore_written_and_read",
