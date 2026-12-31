@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** T1 BUILT and T4's node test written on branch `flat-session-gone` (2027-01-01), not reviewed; T2 and T3 not started. The code it touches is **UNAUDITED**.
+**Status:** T1 and T4's node test BUILT on branch `flat-session-gone` (2027-01-01), not reviewed; T2 and T3 not started. The code it touches is **UNAUDITED**.
 
 **The rules (the authority):** [the contract's](../../contracts/pqchat.md#gone-member-post) (owner 2027-01-01) and
 [the client's](../../clients/pqchat-core.md#gone-member-post). Names of fields, types and tests are the build's
@@ -46,7 +46,7 @@ side by side after it.
 
 ## T4. Node and end to end
 
-- [ ] **Required:** no node rule. One test that a gone member's `postMessage` job is refused at the lane's
+- [x] **Required:** no node rule. One test that a gone member's `postMessage` job is refused at the lane's
   simulation with the contract's error as its reason, zero transactions sent; the operators' note is not needed
   (no job shape moves).
 - [ ] **Shows it:** the node's tests touched and the chat e2e (`cargo test --test e2e -- --ignored`, the chat

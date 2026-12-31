@@ -645,6 +645,8 @@ refused post costs no signature check.
   ([submit-lanes.md](../node/submit-lanes.md#simulation)), so a gone member's `postMessage` is refused there with
   the contract's `PqChatNotMember` and nothing is sent or paid. An exit that lands between the simulation and the
   inclusion costs the lane one reverted call; no guard read closes that, since it would be made at the same block.
+  BUILT as a test on a local chain with the real contract: `scaas-node/tests/e2e.rs`,
+  `pqchat_gone_member_refused_at_the_simulation`.
 - Tests (required): a member that left posts, at home and in a replica: `PqChatNotMember`, nothing stored, the
   count unchanged; the same for a removed member; the control, the same member before its exit and another member
   after it, lands; a member dropped by a rekey and taken back by a later one posts under the new epoch and is
