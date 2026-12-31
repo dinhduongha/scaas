@@ -358,10 +358,11 @@ written to without the user.
    state for good, under the session's id, and each of this user's messages is a transaction of the payer's, public
    with its time and size, paid in gas; the nodes this device reads it from see which session it follows; a **store
    of a kind this build does not use** (HCS or Waku in this round): "This build uses no store of this kind:
-   confirmed, it stays unused here." (controller call 2026-12-31; BUILT in scaas-tui), which is all that can be
-   said of it: the build has no code that would read or write it, and the refusal of a send while the list names
-   such a kind (`StoreUnsupported`, above) stands whether it is confirmed or not. No store
-   reads a message's text. The kind and the chain or host are drawn inert: they come from a member's rekey.
+   confirmed, it stays unused here." (controller call 2026-12-31; BUILT in scaas-tui) and, before the confirm:
+   "This build cannot send in this session while the store is on its list." (controller call 2027-01-01; BUILT in
+   scaas-tui), which is all that can be said of it: the build has no code that would read or write it, and the
+   refusal of a send while the list names such a kind (`StoreUnsupported`, above) stands whether it is confirmed or
+   not. No store reads a message's text. The kind and the chain or host are drawn inert: they come from a member's rekey.
 
 *Tests, for a flat and for a tree session each:* a later epoch adds a store; every open after it leaves the store
 unconfirmed, and a recorder on the ports shows no request to it or naming it (control: the first open of a session

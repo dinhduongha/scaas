@@ -95,6 +95,11 @@ MUTANTS = [
         PANE,
     ),
     (
+        "a store kind this build does not use without the word on sending",
+        [(S + "ui/chat.rs", "        if sees == UNUSED_KIND {\n", "        if false && sees == UNUSED_KIND {\n")],
+        PANE,
+    ),
+    (
         "a changed list confirmed on lines not seen",
         [(S + "app/chat.rs", "        r.void();\n", "")],
         PANE,

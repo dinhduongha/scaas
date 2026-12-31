@@ -1645,6 +1645,28 @@ fn the_stores_that_wait_are_reviewed_on_the_pane() {
         });
         let spend = Kind::Op(Op::Chat(ChatOp::SessionSpend));
         assert!(matches!(&a.app.dialog, Some(Dialog::Form(f)) if f.kind == spend));
+        a.key(KeyCode::Esc);
+        // a kind this build does not use: every send of the session is refused while the list names it, said before the
+        // confirm; of the kinds it knows (the control) it says neither
+        let hcs = Waiting {
+            kind: "hcs",
+            ..chain(true)
+        };
+        for (read, list, said) in [
+            (7, vec![chain(true), room.clone()], false),
+            (8, vec![hcs], true),
+        ] {
+            open(&mut a, read, list);
+            a.op(ChatOp::SessionStores);
+            let f = squeezed(&a.frame(120, 60));
+            for x in [
+                scaas_tui::ui::chat::UNUSED_KIND,
+                scaas_tui::ui::chat::NO_SEND,
+            ] {
+                assert_eq!(f.contains(&squeeze(x)), said, "{x:?}: {f}");
+            }
+            assert!(a.key(KeyCode::Esc).is_empty());
+        }
     }
 }
 

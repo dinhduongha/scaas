@@ -317,6 +317,7 @@ pub const CHAIN_SEES: &str =
     "Each message's sealed envelope is kept in that chain's public state for good, under the session's id. Each of your messages is a transaction of the payer's, public with its time and size, paid in gas. The nodes this device reads it from see which session it follows.";
 pub const UNUSED_KIND: &str =
     "This build uses no store of this kind: confirmed, it stays unused here.";
+pub const NO_SEND: &str = "This build cannot send in this session while the store is on its list.";
 pub const NO_TEXT: &str = "No store reads a message's text.";
 pub const NOT_ADMIN: &str = "NOT an admin at that time";
 
@@ -374,6 +375,9 @@ pub fn stores(x: &StoresReview, look: Look, w: usize) -> Vec<Line<'static>> {
             _ => UNUSED_KIND,
         };
         put(&mut doc, "  ".into(), sees, look, w);
+        if sees == UNUSED_KIND {
+            put(&mut doc, "  ".into(), NO_SEND, look, w);
+        }
     }
     doc.push(Line::from(""));
     say(&mut doc, NO_TEXT, w);
