@@ -4,7 +4,7 @@
 3 V1 skipped | killed | 9e559b6f8 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | test e2e_run ... FAILED
 4 membership read from the replica | killed | 9e559b6f8 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | test e2e_run ... FAILED
 5 the home slot ignored | killed | 9e559b6f8 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | test e2e_run ... FAILED
-6 the counter check dropped | killed | 9e559b6f8 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | test e2e_run ... FAILED
+6 the counter check dropped | killed | a7ddd1b42 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | assertion `left == right` failed: mutant 6: the second record shown
 7 the messageId dedupe dropped | killed | 9e559b6f8 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | test e2e_run ... FAILED
 8 the replica equality skipped | killed | 9e559b6f8 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | test e2e_run ... FAILED
 9 the factory listing skipped | killed | 9e559b6f8 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | test e2e_run ... FAILED
