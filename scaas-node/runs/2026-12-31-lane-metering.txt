@@ -22,3 +22,24 @@ ton-value-sent-not-counted | ton_tx_fee | killed
 older-gate-passes-a-landed-one | a_claim_asks_for_what_was_sent_before_it_builds | killed
 older-gate-ends-on-the-first-failed-one | a_claim_asks_for_what_was_sent_before_it_builds | killed
 older-unread-job-not-followed-beside | an_unreadable_sent_job_does_not_hold_its_lane | killed
+
+the mends of the review of 200684b1f
+step | commit | rc | counts
+red: the new tests on the old code | 200684b1f with the tests | 101 | 8 failed, 75 passed
+lib, adapter + adapters + breaker + gateway + config | bdd3a8126 before its last change of the docs | 0 | 654 passed
+e2e_ton on the sandbox shim | the same | 0 | 1 passed
+dex.spec.ts in the TON sandbox | the same | 0 | 11 passed
+
+mutant (one change each, on bdd3a8126) | test | result
+a1-wallet-code-of-a-failover-kept | a_failover_endpoints_wallet_code | killed
+a2-gram-lane-starts-without-limits | gram_lanes_need_both | killed
+a3-fee-read-before-the-report | the_report_does_not_wait | killed
+a3-landed-revert-not-metered | a_landed_failure_counts | killed
+a3-rejected-not-metered | requeue_loop_of_a_billed_failure | killed
+a3-met-transaction-spent-again | requeue_loop_of_a_billed_failure | killed
+a4-algorand-unknown-group-is-free | spent_entries_end_with_the_group | killed
+a6-mandate-owner-is-the-delegate | an_owners_op_on_a_mandate | killed
+a6-mandate-takes-every-op | an_owners_op_on_a_mandate | killed
+a6-mandate-nonce-not-compared | an_owners_op_on_a_mandate | killed
+a7-cosmos-success-without-a-fee-is-free | cosmos_the_fees_kept | killed
+a8-cosmos-fees-without-a-bound | cosmos_the_fees_kept | killed
