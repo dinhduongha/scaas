@@ -820,6 +820,11 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
   the statement view takes the same struct. No struct that another entry shares gains a member. The structs' names
   are controller calls, made with the contract task. Tests: each entry's ABI holds the twin's structs unchanged
   (their typehashes pinned as built) and one struct more; a field of this spec passed outside it has no entry.
+- **The pool's taxed payout is the one exception: both its structs are its own** (controller call 2026-12-31; owner: no, the owner may override;
+  [SAU-0039](#SAU-0039) said so already and this rule did not). On PQZ its signed struct is the twin's without the
+  Reference group, so the twin's cannot stand unchanged, and its output struct is a type of its own; on Zether the
+  struct, the credit and the link are each a type of its own. The twin's structs are in no parameter of that entry
+  and are not edited. Test: its ABI holds no struct of the twin, and the twin's typehashes stay pinned as built.
 - **A flat parameter of the twin may stand in that struct** (controller call 2026-12-29, the owner may override;
   a general allowance, of which the state's auditor's fields above are one case). Found by the size probe: every
   entry compiles in the one-struct shape except Zether's `mtxPoolPayWithTaxSecondAuditor`, which is one stack slot
@@ -933,7 +938,9 @@ names are controller calls.
   epoch the record keeps) and writes its step-A record, the built record's fields and `secondAuditorUA`, **into a
   mapping of its own**, and the nullifier record with kind 4 (below). A `payId` that is not 0 it writes once, as the
   reference's word under the payout's `ref`, which the nullifier already fixes
-  ([SAU-0034](#SAU-0034)); the step-A view returns it. It writes no record word, no entry of C's list and no
+  ([SAU-0034](#SAU-0034)); the step-A view returns it. With a reference the step-A record also keeps that `ref`
+  (one word more, never for 0): the page of [SAU-0038](#SAU-0038) owes the reference at a spend's position, where it
+  has the nullifier's hash and no way to `ref`. It writes no record word, no entry of C's list and no
   `SecondAuditorNamed`: between the steps C has no credit and no entry in its list. The step is public all the
   same: the step-A record, its view and spend event 7 name C. A step A without its step B is no payment for C.
 - **Step B with C** reads that mapping only. Its own struct names `recipientKeyVersion`, as built, and
@@ -959,7 +966,9 @@ names are controller calls.
     (`linkCommit`, `feeL`, the epoch) and writes the payout's recipient into the nullifier record's own `recipient`
     field, which the built link reads for every kind but 3. The nullifier record's other fields are written as
     the built step A writes them, `feeRecipient` with the link included, so the link pays the fee where the
-    spender said. Its `PoolLinkPending` test before step B is repeated by
+    spender said. **`recipient` is written there only where the token has the link** (controller call 2026-12-31; owner: no, the owner may override): the link is its one reader, step B with C and the taxed step B with C take the payee
+    from the step-A record, and without the link the word would be a slot (97,920 state gas) nothing reads; it stays
+    0 there, as `feeRecipient` does. Its `PoolLinkPending` test before step B is repeated by
     step B with C.
   - The spend log: event **7** a step A with C, **8** a step B with C landed, **9** a merged payout with C, **10** a
     taxed step B with C landed; the built link's event 4 as built. Events 1 to 6 keep their meaning.
@@ -1027,7 +1036,8 @@ names are controller calls.
   transfer does; a word that is a nullifier leads to the spend's kind, 5 or 6 for a payout with C. On PQZ a payee has
   its pending slot, and the blob's origin gives the reference ([SAU-0038](#SAU-0038)).
 - **Cost.** Three new slots and one count update per payment: the two record words and the list word. A fourth slot,
-  the reference's word, only for a `payId` that is not 0 on a transfer or a pool payout. Zether: the credit index's
+  the reference's word, only for a `payId` that is not 0 on a transfer or a pool payout. A two-step payout's step A
+  adds its own words to these (one to four: [SAU-0080](#SAU-0080) row 9 counts them by step). Zether: the credit index's
   word per leg and the origin's record are the token's, written by every transfer entry and no cost of C. PQZ: the
   origin in each op blob is every blob's ([PFS-0003](2026-12-27-payment-from-state.md#PFS-0003)), and no slot. No
   built word, layout or gas moves.
@@ -1275,8 +1285,12 @@ the taxed step B, so that a disable closes no way out of a record
   and a reference is public from step A on, before the payee is credited. The shape is the token's, from its key
   class, set, `A` and `F` ([SAU-0028](#SAU-0028)). A field its shape does not use is `BadPayload`, one case per shape
   and field (`uFee`, `uTax`, the fee leg's fields, each envelope, the sealed reference); an opening or `openingsHash`
-  on the wrong token class is `PoolFieldForMode()`; both as the twin's. A shape its set does not generate, and an
-  opening-only one on a token without the opening, is `OpUnsupported()`. `PoolStepAUnknown` answers "no step A" and "a
+  on the wrong token class is `PoolFieldForMode()`; both as the twin's. **The entry has no `OpUnsupported()`**
+  (controller call 2026-12-31; owner: no, the owner may override; the sentence that gave it one is withdrawn): the token
+  picks the shape and the call never names one, so a shape the set does not generate, or an opening-only one on a
+  token without the opening, cannot be asked of the contract; a proof made for such a shape fails as any proof of
+  another statement. The SDK and the verifier service refuse to build one, under that name
+  ([SAU-0028](#SAU-0028)). `PoolStepAUnknown` answers "no step A" and "a
   step A of the other kind" alike: the SDK tells them apart from the nullifier record's kind. The verdict's id on an
   `OFFCHAIN` token is `poolTaxSecondAuditorPsid()`.
 - **A step A with C is not marked taxed**, as the built one is not
@@ -1809,7 +1823,9 @@ public-fee form built only on the second request (control: the same payment on a
 <a id="SAU-0076"></a>**SAU-0076 — The entries with C on a token whose transactions may carry the proof's hash alone**
 (owner 2026-12-30; SPECIFIED, nothing built, UNAUDITED). Every PQZ entry of this spec follows
 [CTR-PQZ-0082](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0082) as its twin does: one entry per operation, on a
-`HASH` token the hash required, the `proof` parameter carried or empty by the transaction's choice; and on every token the
+`HASH` token the hash required, the `proof` parameter carried or empty by the transaction's choice (the merged pool
+payout with C has no such case: it is a `PRECOMPILE` token's form alone, [SAU-0061](#SAU-0061), and always carries
+its proof); and on every token the
 proof's hash written to state ([CTR-PQZ-0083](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0083)); SAU-0030's
 shape does not move. They are written once, with that rule, since none is written yet. C's reader on an own-key token
 without the opening has, for a landing without the bytes, no chain source for the proof ([§6](#6-cs-reader-arch-pos-0013-and-what-c-may-conclude--specified)):
@@ -1817,7 +1833,7 @@ the payer or spender, else the verifier's kept item by the hash in state, else `
 payer before it proves, as SAU-0040 has it, and where the landing will carry no bytes says that the chain will not hold the proof.
 Accepted by the owner (2026-12-30): `HASH` is not refused on such a token; the exposure is stated at the token's
 creation and in the review before signing (CTR-PQZ-0082 point 5, PQP-0171). Zether is
-not concerned. Tests: each entry with C on a `HASH` token lands with an empty `proof` and with the proof, the hash in state both times
+not concerned. Tests: each entry with C that an `OFFCHAIN` token has (every one but the merged pool payout) on a `HASH` token lands with an empty `proof` and with the proof, the hash in state both times
 (control: a `PROOF` token);
 C's reader refuses `ProofUnavailable` when no copy is found, reads with a proof that verifies against the rebuilt
 statement, also one whose hash is not state's, and refuses a proof that does not verify under state's hash (PQP-0171
@@ -2020,8 +2036,15 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
    UA's does not; no record of this spec repeats the sender or the counter; C's reader handed no origin for a payment
    from a balance, or one of another sender or counter, refuses before the key (SAU-0040); a `payId` that is not 0 is
    read back from `secondAuditorOf` on each of the five forms after calldata and logs are discarded, a two-step
-   payout's from its step A on; `payId = 0` writes no slot (a storage diff: three new slots, four with a reference on
-   a transfer or a pool payout, none more on a taxed payment). Mutants: the sender or the counter written into a
+   payout's from its step A on; `payId = 0` writes no slot (a storage diff against the twin: three new slots, four with a reference on
+   a transfer or a one-step pool payout, none more on a taxed payment). **A two-step payout with C (PQZ), by step**
+   (controller call 2026-12-31; owner: no, the owner may override; the first text counted three and five over
+   both steps and left step A's own words out): step A, one new slot (`secondAuditorUA`), two where the token has the
+   link (the nullifier record's `recipient`), and with a reference two more (the reference's word and the record's
+   `ref`): 1 or 2 without a reference, 3 or 4 with one; step B, three (the two record words and the list word), the
+   same with a reference, and the taxed step B with C the same three. Over both steps: 4 without the link, 5 with
+   it; with a reference 6 and 7. The storage diff is taken per step, on a token with the link and on one without. Mutants: `recipient` written to the nullifier record on a token without the link; the record's `ref` written for a
+   reference of 0; the sender or the counter written into a
    record of this spec; the reference's word written for 0; the reference dropped between step A and step B.
 10. **C's reader.** It decrypts the entries recorded to it; it refuses, before its secret is used (a spy on the key
     object): an entry of another C, an absent record, a `ref` not in its list, an unknown key version, an input not
