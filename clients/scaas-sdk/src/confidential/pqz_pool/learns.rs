@@ -272,6 +272,7 @@ fn by_relayer(message: &Value, request: &Value) -> bool {
 /// The review of `p` holds the common line once with its class's own words, and VS-0062's row of the same request: the party `asks`, `field`
 /// in it, `hides` hidden, on a token of its own key on its condition alone.
 #[cfg(test)]
+#[cfg_attr(not(feature = "vectors"), allow(dead_code))]
 #[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 pub(crate) fn said(p: &crate::op::Prepared, asks: &str, field: &str, hides: &str) {
     let of = |name: &str| {

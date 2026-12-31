@@ -207,6 +207,7 @@ impl Quorum {
 }
 
 /// A quorum of three `mldsa65` members, two of them enough, as the verifier of another suite's token, each member with a mailbox.
+#[cfg_attr(not(feature = "vectors"), allow(dead_code))]
 pub(in super::super) struct Board {
     q: Quorum,
     on: scaas_ua::Domain,
@@ -216,6 +217,7 @@ pub(in super::super) struct Board {
     pub(in super::super) answer: std::sync::atomic::AtomicUsize,
 }
 
+#[cfg_attr(not(feature = "vectors"), allow(dead_code))]
 impl Board {
     pub(in super::super) fn new(on: scaas_ua::Domain, pool_psid: W) -> Arc<Board> {
         Arc::new(Board {
@@ -267,6 +269,7 @@ impl Board {
 }
 
 /// The mailbox of a [`Board`]'s member.
+#[cfg_attr(not(feature = "vectors"), allow(dead_code))]
 struct Mailbox(usize, Arc<Board>);
 
 impl VerifyStore for Mailbox {
