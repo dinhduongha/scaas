@@ -885,6 +885,7 @@ plans = [
   "2026-12-28-sdk-client-calls.md",
   "2026-12-30-pool-screens-tui.md",
   "2026-12-30-message-cost.md",
+  "2026-12-31-tx-bytes.md",
 ]
 note = "Built on branch `scaas-tui`, not merged"
 
