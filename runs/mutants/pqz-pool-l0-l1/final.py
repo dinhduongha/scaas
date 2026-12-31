@@ -441,6 +441,6 @@ MUTANTS = [
             )
         ],
         FFI + " --test pool_circuit_cache",
-        "right: (79, 4)",
+        "the forced rows",
     ),
 ]
