@@ -11,6 +11,7 @@ import {GovernanceBits} from "../../governance/GovernanceBits.sol";
 import {PqzLayer} from "../PqzLayer.sol";
 import {PqzCore} from "../PqzCore.sol";
 import {IPqzToken} from "../IPqzToken.sol";
+import {IPqzSecondAuditor} from "../IPqzSecondAuditor.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {MetaTxLib} from "../../common/MetaTxLib.sol";
 import {PqzViewLib} from "../PqzViewLib.sol";
@@ -18,6 +19,7 @@ import {PqzPoolDepositLib} from "./PqzPoolDepositLib.sol";
 import {PqzPoolStmtLib} from "./PqzPoolStmtLib.sol";
 import {PqzPoolWithdrawLib} from "./PqzPoolWithdrawLib.sol";
 import {PqzPoolExitLib} from "./PqzPoolExitLib.sol";
+import {PqzPoolSecondAuditorLib} from "./PqzPoolSecondAuditorLib.sol";
 import {PqzPoolViewLib} from "./PqzPoolViewLib.sol";
 import {IMetaTx} from "../../metatx/IMetaTx.sol";
 import {
@@ -451,6 +453,84 @@ abstract contract PqzPoolLayer is PqzLayer {
         );
         PqzPoolWithdrawLib.spendStepB(b, out);
         _payFee(b.nullifier, b.feeRecipient, feeB, to, r);
+    }
+
+    // ------------------------------------------------------------------ the payouts with a second auditor C (SAU-0033)
+
+    /// @notice The merged payout with C, in the twin's order: §6's common checks, `PAUSE`, the library's checks, the payee's and the
+    ///         fee recipient's hooks, the library's proof and effects, `fee`. C is checked against no hook (SAU-0036).
+    function _mtxPoolWithdrawHiddenSecondAuditorBody(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) internal {
+        _poolCommon(w.chainUid, w.token, w.validUntilBlock);
+        _poolPaused();
+        _libAnswer(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.checkHidden.selector);
+        _regReceiver(w.recipient);
+        _regFeeTo(w.feeRecipient, w.fee);
+        _poolFinish(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.finishHidden.selector);
+        _fromPool(w.feeRecipient, w.fee);
+    }
+
+    /// @notice Step A with C, in the twin's order; with the link the fee and its hook are `mtxPoolLink`'s.
+    function _mtxPoolWithdrawStepASecondAuditorBody(
+        PqzPoolWithdrawStepA calldata w,
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) internal {
+        _poolCommon(w.chainUid, w.token, w.validUntilBlock);
+        _poolPaused();
+        _libAnswer(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.checkStepA.selector);
+        _regReceiver(w.recipient);
+        bool link = PqzPoolStore.layout().config.auditorLink;
+        if (!link) _regFeeTo(w.feeRecipient, w.fee);
+        _poolFinish(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.finishStepA.selector);
+        if (!link) _fromPool(w.feeRecipient, w.fee);
+    }
+
+    /// @notice Step B with C, in the twin's order, open under `PAUSE` as it is.
+    function _mtxPoolWithdrawStepBSecondAuditorBody(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) internal {
+        _poolCommon(b.chainUid, b.token, b.validUntilBlock);
+        (bytes32 to, uint64 feeB) =
+            _poolObligation(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.checkStepB.selector);
+        bool r = _deferred(to, true, b.feeRecipient, feeB);
+        _poolFinish(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.finishStepB.selector);
+        _payFee(b.nullifier, b.feeRecipient, feeB, to, r);
+    }
+
+    /// @dev A step B's checks in `lib`: the payee and `feeB` of the step-A record.
+    function _poolObligation(address lib, bytes4 sel) internal returns (bytes32, uint64) {
+        return abi.decode(_libAnswer(lib, sel), (bytes32, uint64));
+    }
+
+    /// @dev This call's arguments under `lib`'s entry `sel`, as `_libAnswer`, then the two words a library cannot find by itself: the
+    ///      domain separator, which a verdict is signed under (0 on a `PRECOMPILE` token, which reads none), and the pool hash's
+    ///      address. They are values its sender could have written: an argument whose offset reached them would gain nothing.
+    function _poolFinish(address lib, bytes4 sel) internal {
+        bytes32 separator = PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN ? _envOf(0).domainSeparator : bytes32(0);
+        address hash = _poolHash(PqzPoolStore.layout().config.hashMatrix);
+        assembly ("memory-safe") {
+            let p := mload(0x40)
+            let n := calldatasize()
+            mstore(p, sel)
+            calldatacopy(add(p, 4), 4, sub(n, 4))
+            mstore(add(p, n), separator)
+            mstore(add(add(p, n), 0x20), hash)
+            if iszero(delegatecall(gas(), lib, p, add(n, 0x40), 0, 0)) {
+                returndatacopy(p, 0, returndatasize())
+                revert(p, returndatasize())
+            }
+        }
     }
 
     // ------------------------------------------------------------------ the auditor link (PQP-0029, PQP-0036)

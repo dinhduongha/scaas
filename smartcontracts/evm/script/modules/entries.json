@@ -19955,6 +19955,176 @@
     "group": "Q",
     "lib": "PqzSecondAuditorLib",
     "libsel": true
+   },
+   {
+    "sel": "b7a97217",
+    "sig": "mtxPoolWithdrawHiddenSecondAuditor((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,bytes32,bytes,(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawHiddenSecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "out",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6b61cf7b",
+    "sig": "poolWithdrawHiddenSecondAuditorStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,bytes32,bytes,(bytes,bytes32,bytes)))",
+    "name": "poolWithdrawHiddenSecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "w",
+     "out",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "97f0220e",
+    "sig": "mtxPoolWithdrawStepASecondAuditor((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),(bytes32,bytes32),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepASecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "8c638e86",
+    "sig": "poolStepASecondAuditorStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),(bytes32,bytes32))",
+    "name": "poolStepASecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "w",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "1024bb53",
+    "sig": "mtxPoolWithdrawStepBSecondAuditor((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint64,bytes,(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepBSecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ecfb4b19",
+    "sig": "poolStepBSecondAuditorStatement((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint64,bytes,(bytes,bytes32,bytes)))",
+    "name": "poolStepBSecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "b",
+     "out",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
    }
   ],
   "WrappedPqzToken": [
@@ -26308,6 +26478,176 @@
     "domain": "pqz",
     "group": "Q",
     "lib": "PqzSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "b7a97217",
+    "sig": "mtxPoolWithdrawHiddenSecondAuditor((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,bytes32,bytes,(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawHiddenSecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "out",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6b61cf7b",
+    "sig": "poolWithdrawHiddenSecondAuditorStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,bytes32,bytes,(bytes,bytes32,bytes)))",
+    "name": "poolWithdrawHiddenSecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "w",
+     "out",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "97f0220e",
+    "sig": "mtxPoolWithdrawStepASecondAuditor((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),(bytes32,bytes32),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepASecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "8c638e86",
+    "sig": "poolStepASecondAuditorStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),(bytes32,bytes32))",
+    "name": "poolStepASecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "w",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "1024bb53",
+    "sig": "mtxPoolWithdrawStepBSecondAuditor((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint64,bytes,(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepBSecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ecfb4b19",
+    "sig": "poolStepBSecondAuditorStatement((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint64,bytes,(bytes,bytes32,bytes)))",
+    "name": "poolStepBSecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "b",
+     "out",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
     "libsel": true
    }
   ],
@@ -51738,6 +52078,230 @@
     "group": "Q",
     "lib": "PqzSecondAuditorLib",
     "libsel": true
+   },
+   {
+    "sel": "b7a97217",
+    "sig": "mtxPoolWithdrawHiddenSecondAuditor((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,bytes32,bytes,(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawHiddenSecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "out",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6b61cf7b",
+    "sig": "poolWithdrawHiddenSecondAuditorStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,bytes32,bytes,(bytes,bytes32,bytes)))",
+    "name": "poolWithdrawHiddenSecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "w",
+     "out",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "97f0220e",
+    "sig": "mtxPoolWithdrawStepASecondAuditor((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),(bytes32,bytes32),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepASecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "8c638e86",
+    "sig": "poolStepASecondAuditorStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),(bytes32,bytes32))",
+    "name": "poolStepASecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "w",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "1024bb53",
+    "sig": "mtxPoolWithdrawStepBSecondAuditor((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint64,bytes,(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepBSecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ecfb4b19",
+    "sig": "poolStepBSecondAuditorStatement((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint64,bytes,(bytes,bytes32,bytes)))",
+    "name": "poolStepBSecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "b",
+     "out",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "553f82c0",
+    "sig": "mtxPoolPayWithTaxSecondAuditor((bytes32,address,(uint256,uint256),bytes16,bytes32,bytes32,uint64,uint64,uint64,uint64,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes,uint64,bytes,uint64,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolPayWithTaxSecondAuditor",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPayWithTaxSecondAuditor calldata b",
+     "PqzPoolTaxSecondAuditorOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "b29794d0",
+    "sig": "poolPayWithTaxSecondAuditorStatement((bytes32,address,(uint256,uint256),bytes16,bytes32,bytes32,uint64,uint64,uint64,uint64,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes,uint64,bytes,uint64,bytes))",
+    "name": "poolPayWithTaxSecondAuditorStatement",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolPayWithTaxSecondAuditor calldata b",
+     "PqzPoolTaxSecondAuditorOutput calldata out"
+    ],
+    "names": [
+     "b",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorTaxLib",
+    "libsel": true
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -59348,6 +59912,230 @@
     "group": "Q",
     "lib": "PqzSecondAuditorLib",
     "libsel": true
+   },
+   {
+    "sel": "b7a97217",
+    "sig": "mtxPoolWithdrawHiddenSecondAuditor((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,bytes32,bytes,(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawHiddenSecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "out",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "6b61cf7b",
+    "sig": "poolWithdrawHiddenSecondAuditorStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,uint64,address,uint64,bytes32,bytes32,(uint8,bytes,bytes,bytes),uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(bytes32,uint64,bytes32,bytes,(bytes,bytes32,bytes)))",
+    "name": "poolWithdrawHiddenSecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawHidden calldata w",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "w",
+     "out",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "97f0220e",
+    "sig": "mtxPoolWithdrawStepASecondAuditor((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),(bytes32,bytes32),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepASecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "w",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "8c638e86",
+    "sig": "poolStepASecondAuditorStatement((bytes32,address,(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),(uint256,uint256),bytes16,bytes32,(uint256,uint256),bytes8,address,uint64,bytes32,uint64,(uint8,bytes,bytes,bytes),(uint256,uint256),uint64,uint64),(bytes32,bytes32))",
+    "name": "poolStepASecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepA calldata w",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "w",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "1024bb53",
+    "sig": "mtxPoolWithdrawStepBSecondAuditor((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint64,bytes,(bytes,bytes32,bytes)),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolWithdrawStepBSecondAuditor",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "a",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "ecfb4b19",
+    "sig": "poolStepBSecondAuditorStatement((bytes32,address,(uint256,uint256),uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes)),(uint64,bytes,(bytes,bytes32,bytes)))",
+    "name": "poolStepBSecondAuditorStatement",
+    "decl": "PqzPoolLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolWithdrawStepB calldata b",
+     "PqzPoolOutput calldata out",
+     "IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a"
+    ],
+    "names": [
+     "b",
+     "out",
+     "a"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditor"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorLib",
+    "libsel": true
+   },
+   {
+    "sel": "553f82c0",
+    "sig": "mtxPoolPayWithTaxSecondAuditor((bytes32,address,(uint256,uint256),bytes16,bytes32,bytes32,uint64,uint64,uint64,uint64,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes,uint64,bytes,uint64,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolPayWithTaxSecondAuditor",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPayWithTaxSecondAuditor calldata b",
+     "PqzPoolTaxSecondAuditorOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "b29794d0",
+    "sig": "poolPayWithTaxSecondAuditorStatement((bytes32,address,(uint256,uint256),bytes16,bytes32,bytes32,uint64,uint64,uint64,uint64,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes,uint64,bytes,uint64,bytes))",
+    "name": "poolPayWithTaxSecondAuditorStatement",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolPayWithTaxSecondAuditor calldata b",
+     "PqzPoolTaxSecondAuditorOutput calldata out"
+    ],
+    "names": [
+     "b",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzSecondAuditorTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O",
+    "lib": "PqzPoolSecondAuditorTaxLib",
+    "libsel": true
    }
   ]
  },
@@ -59622,6 +60410,10 @@
   "IPqzSecondAuditor": "src/pqz/IPqzSecondAuditor.sol",
   "IPqzSecondAuditorTax": "src/pqz/IPqzSecondAuditor.sol",
   "PqzSecondAuditorViewLib": "src/pqz/PqzSecondAuditorViewLib.sol",
-  "PqzSecondAuditorLib": "src/pqz/PqzSecondAuditorLib.sol"
+  "PqzSecondAuditorLib": "src/pqz/PqzSecondAuditorLib.sol",
+  "PqzPoolPayWithTaxSecondAuditor": "src/pqz/pool/PqzPoolSecondAuditorTypes.sol",
+  "PqzPoolTaxSecondAuditorOutput": "src/pqz/pool/PqzPoolSecondAuditorTypes.sol",
+  "PqzPoolSecondAuditorLib": "src/pqz/pool/PqzPoolSecondAuditorLib.sol",
+  "PqzPoolSecondAuditorTaxLib": "src/pqz/pool/PqzPoolSecondAuditorTaxLib.sol"
  }
 }
