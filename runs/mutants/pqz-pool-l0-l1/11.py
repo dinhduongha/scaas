@@ -28,7 +28,7 @@ MUTANTS = [
             (
                 RF,
                 "    let pad = tcompress(b, m, TAG_PAD, &pd, &rho2, sp.nf);\n",
-                "    let pn = frees8(b, &if cheat!(PadNf) { h::sponge(m, super::hash::TAG_NF, &h::nf_dom(pid, w.idx + 1), &w.rho) } else { vals(sp.nf) });\n"
+                "    let pn = frees8(b, &if cheat!(PadNf) { X::sponge(m, super::hash::TAG_NF, &h::nf_dom(pid, w.idx + 1), &w.rho.map(X::from)) } else { vals(sp.nf) });\n"
                 "    let pad = tcompress(b, m, TAG_PAD, &pd, &rho2, &pn);\n",
             )
         ],

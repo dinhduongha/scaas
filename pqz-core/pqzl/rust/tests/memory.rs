@@ -115,8 +115,8 @@ fn measure<R>(cap: Option<usize>, deny: u64, f: impl FnOnce() -> R) -> (R, usize
     (r, peak, COUNT.with(Cell::get), DENIED.with(Cell::get))
 }
 
-/// one row per relation code of the vectors, the first of each; with feature `bench` also the taxed form with every object and the
-/// longest form with the second auditor, their honest statements
+/// one row per relation code of the vectors, the first of each, but of ops 16, 18 and 19 (26 codes, each a sweep of a minute and
+/// more): with feature `bench` their two largest, the taxed form with every object and the longest form with the second auditor
 fn rows() -> Vec<Row> {
     let mut v: Vec<Row> = Vec::new();
     #[cfg(feature = "bench")]
@@ -142,6 +142,9 @@ fn rows() -> Vec<Row> {
         }
     }
     for r in common::pqzl_rows() {
+        if [16, 18, 19].contains(&r.op) {
+            continue;
+        }
         if !v.iter().any(|x| x.code == r.code) {
             v.push(r);
         }

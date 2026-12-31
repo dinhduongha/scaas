@@ -17,6 +17,6 @@ MUTANTS = [
         "Keys printed a secret",
     ),
     ("rv1-keys-ask-kept", [(RF, "        ask.wipe();\n", "")], T, "a word survived the wipe"),
-    ("rv1-builder-rows-kept", [(CSF, "        self.vals.wipe();\n", "")], T, "a witness row survived"),
+    ("rv1-builder-rows-kept", [(CSF, "        X::wipe_rows(&mut self.vals);\n", "")], T, "a witness row survived"),
     ("rv1-builder-ring-x-kept", [(CSF, "            r.x.wipe();\n", "")], T, "a ring form's value survived"),
 ]

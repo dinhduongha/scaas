@@ -104,10 +104,16 @@ test("a full check refuses a missing set or stage", () => {
     }
     const ok = run("--check", "--set", set, "--dir", d);
     assert.equal(ok.status, 0, "the positive control: every stage of the set " + ok.stdout);
+    // a pool set the copy holds nothing of is asked for too: the sets are PqzSet.sol's, never the directories found
+    rmSync(join(d, "n2560-kmax16384"), { recursive: true });
     const sets = run("--check", "--dir", d);
     assert.equal(sets.status, 1, sets.stdout);
-    // the other sets' hash rows are there (viewkeys.json's inputs), their stages not
+    assert.match(sets.stdout, /missing n2560-kmax16384\/hash-mds\.json/);
+    // n2048-kmax1024's hash rows are there (viewkeys.json's inputs), its stages not
     assert.match(sets.stdout, /missing n2048-kmax1024\/derive\.json/);
+    mkdirSync(join(d, "n2560-kmax16384"));
+    for (const f of ["n2560-kmax16384/hash-mds.json", "n2560-kmax16384/hash-p2.json"])
+      copyFileSync(join(DIR, f), join(d, f));
     rmSync(join(d, set, "notes.json"));
     const notes = run("--check", "--set", set, "--dir", d);
     assert.equal(notes.status, 1, notes.stdout);

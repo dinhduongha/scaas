@@ -661,20 +661,24 @@ run on that tree is the gate.
   (all four sets; works before the workflow is on the default branch), or, once it is on the default branch, Actions >
   pqz-gate > Run workflow (input `sets`: `all` or one set), `gh workflow run pqz-gate.yml -f sets=all --ref <branch>`.
   A newer push to the same branch cancels the run in progress.
-- **Jobs:** two per set on `ubuntu-26.04` (6 h each at most): part `a` runs `kat tbox sv ct cth ub diff`, part `b` runs
-  `fnv vectors ffi ct-pool rust cargo xcheck fuzz fndsa-multi`. One set's whole gate does not fit 6 h: the 2026-10-26 runs (four sets at once on
+- **Jobs:** four per set on `ubuntu-26.04` (6 h each at most): part `a1` runs `kat tbox sv ct cth ub`, `a2` `diff`, `b1`
+  `fnv vectors ffi ct-pool cargo xcheck`, `b2` `rust fuzz fndsa-multi`. One set's whole gate does not fit 6 h: the 2026-10-26 runs (four sets at once on
   the owner's 8-core machine) took about 5 h at `n2816-kmax65536` before `ct` and `ub` existed (`diff` 2 h 23 min,
   `vectors` 53 min, `rust` 46 min, `fnv` 33 min), and the 2026-11-27 `n2304-kmax4096` run's steps took about 4 h 20 min with them
-  (`diff` 1 h 58 min, `rust` 1 h 1 min, `ct` 29 min); a hosted runner (4 vCPU, cold builds) is no faster. Estimated per job:
-  part `a` 1.5 h (`n2048-kmax1024`) to 4 h (`n2816-kmax65536`), part `b` 1.5 h to 3 h. The parts are chosen with the
-  gate's own resume: the job records the other part's steps as passed at the tree `gate.sh` computes (`resume.sh`
-  `gate_tree`), so `gate.sh` reports them "resumed" and runs only its own; neither script is changed for it. A step in
-  neither list runs in both parts. Nothing waits for a slot: `gate.sh` calls no `scripts/capped` itself (the differential
+  (`diff` 1 h 58 min, `rust` 1 h 1 min, `ct` 29 min); a hosted runner (4 vCPU, cold builds) is no faster. Two
+  parts were enough until ops 18 and 19: at `n2304-kmax4096` part `b` then ran into the 6 h (2026-12-30, `fuzz` 1 h 43 min,
+  `rust` 1 h 34 min, `vectors` 59 min; `diff` 2 h 47 min). Estimated per job, the 2026-12-29 run's times scaled by that one's:
+  `a1` 1 h (`n2048-kmax1024`) to 2 h (`n2816-kmax65536`), `a2` 2 h 10 min to 4 h 30 min, `b1` 1 h 40 min to 2 h 50 min,
+  `b2` 3 h 20 min to 4 h 10 min (30 to 35 min of it for ops 16, 18 and 19 in `rust`'s tests, an estimate from a local run: the
+  first run gives the figure). The parts are chosen with the
+  gate's own resume: the job records the other parts' steps as passed at the tree `gate.sh` computes (`resume.sh`
+  `gate_tree`), so `gate.sh` reports them "resumed" and runs only its own; neither script is changed for it. Each job
+  first checks that every step of `gate.sh` is in exactly one part. Nothing waits for a slot: `gate.sh` calls no `scripts/capped` itself (the differential
   runs with `CAPPED=env`), and each job has its runner to itself.
 - **Output:** each job uploads `runs/gate/<set>-*`, the step scripts' `gate-<set>` logs and the wallet module's logs (30
-  days) and writes its step table to the job summary; the job `summary` merges each set's two parts, with the tree id, and
-  says PASS only when both parts end PASS at one tree and every step ran in one of them
-  (`.github/pqz_gate_summary.py`). A part's own `gate.sh` summary lists the other part's steps as "resumed": read the merged
+  days) and writes its step table to the job summary; the job `summary` merges each set's parts, with the tree id, and
+  says PASS only when every part ends PASS at one tree and every step ran in exactly one of them
+  (`.github/pqz_gate_summary.py`). A part's own `gate.sh` summary lists the other parts' steps as "resumed": read the merged
   table. The logs are public; the jobs read no secret and print no environment.
 - **Record:** copy the `summary` job's table (rows `step | commit | rc | time | parts`) and the run URL into
   `runs/<date>-pqz-gate-<sets>-summary.txt` (for example `runs/2026-11-27-pqz-gate-n2304-summary.txt`, kept in the same

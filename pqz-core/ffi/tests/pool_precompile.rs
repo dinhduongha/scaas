@@ -9,31 +9,32 @@ mod pool_common;
 #[cfg(feature = "pqzh")]
 mod pool_op17;
 
+use std::collections::BTreeSet;
+
 use pool_common::*;
 use pqz_ffi::{decode, precompile, INVALID, VALID};
 use pqz_stmt::pool::{
-    HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
+    self as sp, PoolName, HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS,
+    PQZH_POOL_TAX_ID_P2,
 };
 use pqz_stmt::{Reject, MAX_PROOF_PQZH, SET};
 
-/// a positive row: `(relation flags matrix, op, stmt, proof)`
-type Pos = (String, u8, Vec<u8>, Vec<u8>);
-
 /// the positive rows of this set that store their proof
 fn positives() -> Vec<Pos> {
-    stmt_rows_of(SET)
-        .iter()
-        .filter_map(|r| {
-            let pf = stored_proof_of(SET, r)?;
-            let name = format!(
-                "{} {} {}",
-                field(r, "relation"),
-                field(r, "flags"),
-                field(r, "matrix")
-            );
-            Some((name, num(r, "op") as u8, unhex(field(r, "stmt")), pf))
-        })
-        .collect()
+    positives_of(SET)
+}
+
+/// every op of a pool relation, from the statement crate's names: at a set without a pool too, whose tables of variants are
+/// empty
+fn pool_ops() -> BTreeSet<u8> {
+    let names = PoolName::ALL.iter().chain(&PoolName::TAX);
+    let names = names.chain(&PoolName::AUD2).chain(&PoolName::TAX_AUD2);
+    names.map(|n| n.op()).collect()
+}
+
+/// the ops of `ps`
+fn ops_of(ps: &[Pos]) -> BTreeSet<u8> {
+    ps.iter().map(|p| p.1).collect()
 }
 
 /// the positive row `relation flags matrix`
@@ -67,12 +68,13 @@ fn pool_valid_rows() {
     }
     let ps = positives();
     assert!(ps.len() >= 16, "the stored positives: {}", ps.len());
+    assert_eq!(ops_of(&ps), pool_ops(), "a stored positive of every op");
     for (name, op, st, pf) in &ps {
         assert_eq!(answer(&input(*op, st, pf)), VALID, "{name}");
     }
 }
 
-/// another op byte (1-17) over a positive: `…00`, refused by the decoder before any verify
+/// every other op byte over a positive: `…00`, refused by the decoder before any verify
 #[test]
 fn op_byte_changed() {
     if !HAS_POOL {
@@ -81,7 +83,7 @@ fn op_byte_changed() {
     for (name, op, st, pf) in positives() {
         let ok = input(op, &st, &pf);
         assert_eq!(answer(&ok), VALID, "{name}: the positive control");
-        for o in (1..=17u8).filter(|&o| o != op) {
+        for o in (0..=u8::MAX).filter(|&o| o != op) {
             let inp = input(o, &st, &pf);
             assert_eq!(answer(&inp), INVALID, "{name} as op {o}");
             assert!(decode(&inp).is_err(), "{name} as op {o} decodes");
@@ -97,12 +99,15 @@ fn other_matrix_pool_id() {
     }
     for (name, op, mut st, pf) in positives() {
         let ok = input(op, &st, &pf);
-        let ids = if op == 17 {
-            [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2]
-        } else {
-            [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2]
-        };
-        let other = ids[usize::from(st[32..64] == ids[0])];
+        let ids = [
+            [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2],
+            [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2],
+            [sp::PQZH_POOL_AUD2_ID_MDS, sp::PQZH_POOL_AUD2_ID_P2],
+            [sp::PQZH_POOL_TAX_AUD2_ID_MDS, sp::PQZH_POOL_TAX_AUD2_ID_P2],
+        ];
+        let own = ids.iter().find(|p| p.iter().any(|id| st[32..64] == *id));
+        let own = own.expect("an id of the pool");
+        let other = own[usize::from(st[32..64] == own[0])];
         st[32..64].copy_from_slice(&other);
         let inp = input(op, &st, &pf);
         assert_eq!(refused(&ok, &inp), None, "{name}: decodes");
@@ -117,7 +122,7 @@ fn pool_tax_rows() {
     for (name, op, st, pf) in pool_op17::positives() {
         let ok = input(*op, st, pf);
         assert_eq!(answer(&ok), VALID, "{name}");
-        for o in (1..=16u8).chain([18]) {
+        for o in (0..=u8::MAX).filter(|o| o != op) {
             let inp = input(o, st, pf);
             assert_eq!(answer(&inp), INVALID, "{name} as op {o}");
             assert!(decode(&inp).is_err(), "{name} as op {o} decodes");
@@ -377,27 +382,18 @@ fn selftest_moved_to_op15() {
     }
 }
 
-/// a set without a pool (`n2816-kmax65536`): ops 8-12, 14 and 17 answer `…00`, op 15 the zero word too; the inputs are
+/// a set without a pool (`n2816-kmax65536`): ops 8-12, 14, 17 and 20-22 answer `…00`, op 15 the zero word too; the inputs are
 /// n2304-kmax4096's positives (this set has no pool vectors). At a pool set the test has nothing to check.
 #[test]
 fn n2816_pool_ops_zero() {
     if HAS_POOL {
         return;
     }
-    let set = "n2304-kmax4096";
-    let mut ops = std::collections::BTreeSet::new();
-    for r in stmt_rows_of(set) {
-        let Some(pf) = stored_proof_of(set, &r) else {
-            continue;
-        };
-        let op = num(&r, "op") as u8;
-        ops.insert(op);
-        assert_eq!(answer(&input(op, &unhex(field(&r, "stmt")), &pf)), INVALID);
+    let ps = positives_of("n2304-kmax4096");
+    for (name, op, st, pf) in &ps {
+        assert_eq!(answer(&input(*op, st, pf)), INVALID, "{name}");
     }
-    assert_eq!(
-        ops.into_iter().collect::<Vec<_>>(),
-        [8, 9, 10, 11, 12, 14, 17]
-    );
+    assert_eq!(ops_of(&ps), pool_ops(), "every op of the pool");
     assert_eq!(answer(&[15, 0, 0, 0, 0]), INVALID);
     assert_eq!(answer(&[13, 0, 0, 0, 0]), INVALID);
 }
@@ -408,7 +404,7 @@ fn negatives_answer_zero() {
     if !HAS_POOL {
         return;
     }
-    let ps = positives();
+    let ps = positives_in(SET, "stmts.json"); // stmts-aud2.json's: offchain/tests/pool_aud2.rs, both paths
     let ns = rows(SET, "negatives.json", "\"edits\":");
     assert!(ns.len() >= 16 * ps.len());
     let mut seen = std::collections::BTreeSet::new();

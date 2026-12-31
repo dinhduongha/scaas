@@ -9,7 +9,7 @@ JS = "clients/clientkeys/src/pqz-pool.js"
 KAT = "smartcontracts/vectors/pqz/pqz_kat.py"
 TJS = "cd clients/clientkeys && node --test test/pqz-pool.test.js"
 TKAT = "python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096"
-BE = "                        hex(&w.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>())\n"
+BE = "                    |w: &[u64]| hex(&w.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>());\n"
 
 MUTANTS = [
     # clientkeys hashes the be8 form (64 bits a lane: no packing)
@@ -26,9 +26,9 @@ MUTANTS = [
             (
                 VBIN,
                 BE,
-                "                        hex(&pqz_ffi::opening::pack(\n"
+                "                    |w: &[u64]| hex(&pqz_ffi::opening::pack(\n"
                 "                            &w.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>(),\n"
-                "                        ))\n",
+                "                        ));\n",
             )
         ],
         kat_pool("notes"),
