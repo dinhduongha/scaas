@@ -5,7 +5,7 @@
 //! Mạng: CometBFT RPC (`rpc_urls`, read on the first: `status`, `block`, `block_results`) + REST gateways (`params.rest`, a
 //! list, owner 2026-11-18: account, simulate, broadcast, tx), both through `scaas-rpc` (plan T21). Protobuf (TxBody/AuthInfo/SignDoc/TxRaw, SIGN_MODE_DIRECT) viết tay:
 //! sáu kiểu, không kéo `cosmrs`.
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -624,8 +624,45 @@ fn lowest_height(error: &str) -> Option<u64> {
         .ok()
 }
 
+/// How many figures are kept for [`ChainAdapter::tx_fee`], which not every status is asked for.
+const FEES_MAX: usize = 4096;
+
+/// The fee in `denom` that a transaction's `tx` event names (the fee is taken before the messages run, so a failed one has it too).
+/// `None`: no such event, or another denomination alone.
+fn fee_paid(events: &Value, denom: &str) -> Option<u128> {
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
+    let plain = |s: String| match B64.decode(&s).ok().map(String::from_utf8) {
+        Some(Ok(t)) => t,
+        _ => s,
+    };
+    let of_tx = events.as_array()?.iter().filter(|e| e["type"] == "tx");
+    let mut attrs = of_tx.filter_map(|e| e["attributes"].as_array()).flatten();
+    // an application on CometBFT 0.34 answers its attributes in base64
+    let coins = attrs.find_map(|a| match a["key"].as_str()? {
+        "fee" => Some(text(&a["value"])),
+        "ZmVl" => Some(plain(text(&a["value"]))),
+        _ => None,
+    })?;
+    if coins.is_empty() {
+        return Some(0);
+    }
+    coins.split(',').find_map(|c| {
+        let at = c.find(|x: char| !x.is_ascii_digit())?;
+        (&c[at..] == denom).then(|| c[..at].parse().ok())?
+    })
+}
+
 /// Trạng thái tx `tx_id` (= sha256 bytes) nếu nó nằm trong khối (`block` + `block_results` của RPC CometBFT).
 pub fn tx_in_block(block: &Value, results: &Value, tx_id: &str) -> Option<TxStatus> {
+    result_in_block(block, results, tx_id).map(|r| r.0)
+}
+
+/// [`tx_in_block`], and the transaction's events.
+fn result_in_block<'a>(
+    block: &Value,
+    results: &'a Value,
+    tx_id: &str,
+) -> Option<(TxStatus, &'a Value)> {
     let want = tx_id.trim_start_matches("0x").to_ascii_lowercase();
     let i = block["block"]["data"]["txs"]
         .as_array()?
@@ -636,7 +673,7 @@ pub fn tx_in_block(block: &Value, results: &Value, tx_id: &str) -> Option<TxStat
         })?;
     let height = block["block"]["header"]["height"].as_str()?.parse().ok()?;
     let r = results["txs_results"].as_array()?.get(i)?;
-    Some(match r["code"].as_u64().unwrap_or(0) {
+    let st = match r["code"].as_u64().unwrap_or(0) {
         0 => TxStatus::Mined {
             height,
             tx_hash: None,
@@ -644,7 +681,8 @@ pub fn tx_in_block(block: &Value, results: &Value, tx_id: &str) -> Option<TxStat
         _ => TxStatus::Reverted {
             reason: r["log"].as_str().unwrap_or("failed").to_string(),
         },
-    })
+    };
+    Some((st, &r["events"]))
 }
 
 /// Event của một tx (`block_results.txs_results[i].events`) ⇒ event chuẩn hoá (thiếu `block_hash`, adapter điền).
@@ -751,6 +789,9 @@ pub struct CosmosAdapter {
     /// tx đã gửi ⇒ khối kế tiếp cần quét khi indexer tx không trả lời (review M2).
     /// ponytail: mục của tx chết hết hạn không bị xoá (vài byte mỗi job), dọn theo `valid_until` nếu cần.
     scan_from: Mutex<HashMap<String, u64>>,
+    /// What each landed transaction paid, from the answer that showed its status, until [`ChainAdapter::tx_fee`] takes it: a block
+    /// scan's transaction is not found again by its hash.
+    fees: Mutex<VecDeque<(String, u128)>>,
 }
 
 impl CosmosAdapter {
@@ -841,6 +882,7 @@ impl CosmosAdapter {
             relay_fee,
             executor: tokio::sync::OnceCell::new(),
             executor_warned: Mutex::new(None),
+            fees: Default::default(),
             scan_from: Mutex::new(HashMap::new()),
         })
     }
@@ -934,6 +976,20 @@ impl CosmosAdapter {
                 ))
             }
             Err(e) => Err(crate::adapters::evm::all_failed(path, &e)),
+        }
+    }
+
+    /// A failure with no `tx` event at all was refused before its fee was taken (the ante handler, whose events go with it).
+    fn saw_fee(&self, tx_id: &str, failed: bool, events: &Value) {
+        let of_tx = |e: &Value| e["type"] == "tx";
+        let free = failed && !events.as_array().is_some_and(|e| e.iter().any(of_tx));
+        let fee = fee_paid(events, &self.denom).or(free.then_some(0));
+        if let (Some(fee), Ok(mut m)) = (fee, self.fees.lock()) {
+            m.retain(|f| f.0 != tx_id);
+            if m.len() == FEES_MAX {
+                m.pop_front();
+            }
+            m.push_back((tx_id.to_string(), fee));
         }
     }
 
@@ -1351,6 +1407,7 @@ impl ChainAdapter for CosmosAdapter {
                     None => None,
                 };
                 if let Some(st) = st {
+                    self.saw_fee(tx_id, matches!(st, TxStatus::Reverted { .. }), &r["events"]);
                     if let Ok(mut m) = self.scan_from.lock() {
                         m.remove(tx_id);
                     }
@@ -1386,7 +1443,8 @@ impl ChainAdapter for CosmosAdapter {
                     .is_some_and(|t| !t.is_empty())
                 {
                     let r = self.rpc(&format!("block_results?height={height}")).await?;
-                    if let Some(st) = tx_in_block(&b, &r, tx_id) {
+                    if let Some((st, events)) = result_in_block(&b, &r, tx_id) {
+                        self.saw_fee(tx_id, matches!(st, TxStatus::Reverted { .. }), events);
                         if let Ok(mut m) = self.scan_from.lock() {
                             m.remove(tx_id);
                         }
@@ -1409,6 +1467,36 @@ impl ChainAdapter for CosmosAdapter {
 
     async fn sequence(&self, lane: usize) -> Result<u64> {
         Ok(self.account(lane).await?.1)
+    }
+
+    /// In the chain's `denom`, which its gas price is in.
+    async fn lane_balance(&self, lane: usize) -> Result<Option<u128>> {
+        let owner = &self
+            .lanes
+            .get(lane)
+            .ok_or_else(|| anyhow!("no lane {lane}"))?
+            .address;
+        let path = format!(
+            "/cosmos/bank/v1beta1/balances/{owner}/by_denom?denom={}",
+            self.denom
+        );
+        let (code, v) = self
+            .failover(&path, |i| self.net.rest.get(i, &path))
+            .await?;
+        let b = v["balance"]["amount"].as_str().and_then(|b| b.parse().ok());
+        Ok(Some(b.ok_or_else(|| {
+            anyhow!("GET {path}: HTTP {code}, no balance.amount")
+        })?))
+    }
+
+    async fn tx_fee(&self, tx_id: &str) -> Result<Option<u128>> {
+        let fee = self.fees.lock().ok().and_then(|mut m| {
+            let at = m.iter().position(|f| f.0 == tx_id)?;
+            m.remove(at)
+        });
+        Ok(Some(fee.map(|f| f.1).ok_or_else(|| {
+            anyhow!("{tx_id}: its status showed no fee in {}", self.denom)
+        })?))
     }
 
     /// CometBFT: khối đã commit là final (BFT). ponytail: một endpoint, không quorum nhiều RPC.
@@ -2466,6 +2554,90 @@ pub(crate) mod tests {
     /// The adapter on REST gateways `rest` (CometBFT unused here), with a router.
     fn adapter_on(rest: &[&str]) -> CosmosAdapter {
         adapter_rpc("http://r", rest)
+    }
+
+    /// NODE-LANE-0013: the fee is the one its status showed, by the REST gateway or in a block, plain or base64, of a failed transaction
+    /// too; an answer without one in the lane's `denom` is unread, never 0.
+    #[tokio::test]
+    async fn cosmos_tx_fee_is_the_one_its_status_showed_or_unread() {
+        let tx = [7u8, 7, 7];
+        let id = format!("0x{}", alloy::hex::encode(Sha256::digest(tx)));
+        let event = |k: &str, v: Value| {
+            json!([{"type": "coin_spent", "attributes": [{"key": "fee", "value": "9stake"}]},
+            {"type": "tx", "attributes": [{"key": k, "value": v}]}])
+        };
+        for (events, fee) in [
+            (event("fee", json!("2500stake")), Some(2_500)),
+            (event("fee", json!("7ibc/AA,2500stake")), Some(2_500)),
+            (event("ZmVl", json!(B64.encode("2500stake"))), Some(2_500)),
+            (event("fee", json!("")), Some(0)),
+            (event("fee", json!("7ibc/AA")), None),
+            (event("fee_payer", json!("wasm1")), None),
+            // refused before its fee was taken (the ante handler): the answer has no event
+            (json!([]), Some(0)),
+        ] {
+            for in_block in [false, true] {
+                let events = events.clone();
+                let url = crate::adapters::stub(move |p, _| {
+                    let rpc = |v: Value| (200, json!({"jsonrpc": "2.0", "id": -1, "result": v}));
+                    match p {
+                        p if p.contains("/txs/") && in_block => (404, json!({"code": 5})),
+                        p if p.contains("/txs/") => (200, json!({"tx_response": {"height": "3", "code": 5, "raw_log": "?", "events": events}})),
+                        p if p.contains("block_results") => rpc(json!({"txs_results": [{"code": 5, "log": "?", "events": events}]})),
+                        p if p.contains("block?") => rpc(json!({"block": {"header": {"height": "3"}, "data": {"txs": [B64.encode(tx)]}}})),
+                        _ => rpc(json!({"node_info": {"network": "c-1"}, "sync_info": {"latest_block_height": "3",
+                            "latest_block_hash": "AA".repeat(32), "latest_block_time": "2033-05-18T03:33:20Z"}})),
+                    }
+                })
+                .await;
+                let mut a = adapter_rpc(&url, &[&url]);
+                a.denom = "stake".into();
+                a.scan_from.lock().unwrap().insert(id.clone(), 3);
+                let st = a.tx_status(&id).await.unwrap();
+                assert!(matches!(st, TxStatus::Reverted { .. }), "{st:?}");
+                assert_eq!(
+                    a.tx_fee(&id).await.ok(),
+                    fee.map(Some),
+                    "in a block: {in_block}"
+                );
+                assert!(a.tx_fee(&id).await.is_err(), "taken");
+            }
+        }
+    }
+
+    /// A figure that nothing takes does not stay for good, and a success with no `tx` event is unread, never 0.
+    #[tokio::test]
+    async fn cosmos_the_fees_kept_are_bounded() {
+        let a = adapter_on(&["http://127.0.0.1:9"]);
+        let paid = json!([{"type": "tx", "attributes": [{"key": "fee", "value": format!("7{}", a.denom)}]}]);
+        for i in 0..5_000 {
+            a.saw_fee(&i.to_string(), false, &paid);
+        }
+        assert_eq!(a.fees.lock().unwrap().len(), 4_096);
+        assert_eq!(a.tx_fee("4999").await.unwrap(), Some(7));
+        a.saw_fee("ok", false, &json!([]));
+        assert!(a.tx_fee("ok").await.is_err());
+    }
+
+    /// ARCH-POS-0015: the lane's balance fails over; an answer without one is an error, so the last balance stands.
+    #[tokio::test]
+    async fn cosmos_lane_balance_is_read_through_the_list() {
+        for (balance, read) in [
+            (
+                json!({"balance": {"denom": "stake", "amount": "5000"}}),
+                Some(5_000),
+            ),
+            (json!({"balance": {}}), None),
+        ] {
+            let url = crate::adapters::stub(move |p, _| match p {
+                p if p.contains("/by_denom?denom=stake") => (200, balance.clone()),
+                _ => (200, json!({"default_node_info": {"network": "c-1"}, "block": {"header": {"chain_id": "c-1", "height": "3"}}})),
+            })
+            .await;
+            let mut a = adapter_on(&["http://127.0.0.1:9", &url]);
+            a.denom = "stake".into();
+            assert_eq!(a.lane_balance(0).await.ok(), read.map(Some));
+        }
     }
 
     /// Row M4: the blocks since a send, pruned, answer an error for ever: the transaction reads as not seen, so its job is held by no

@@ -603,12 +603,13 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
         );
     }
     let family = c.adapter.family();
-    // NET-TON-0014 (blocking): no gateway path reaches a GRAM lane until the node half of the forward cap is in code
+    // NET-TON-0014: the lane's build caps one job's forward and its budget counts the sum of many; this door stays closed until the node
+    // computes a GRAM op's digest (step 3)
     if family == Family::Ton {
         return refuse(
             StatusCode::BAD_REQUEST,
             "FAMILY_NOT_SUPPORTED",
-            "GRAM: no gateway path reaches a lane until the node half of the forward cap is in code (NET-TON-14); the pull path only",
+            "GRAM: no gateway path reaches a lane until the node computes the op's digest (NET-TON-0014); the pull path only",
         );
     }
     // 2. the op's family is the chain's
@@ -678,6 +679,7 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
             let code = [
                 "BAD_SIGNATURE",
                 "RELAYER_NOT_OURS",
+                "VALUE_OUT_TOO_HIGH",
                 "TOKEN_NOT_SERVED",
                 "BAD_PAYLOAD",
             ]
@@ -2666,6 +2668,10 @@ mod ops_tests {
                     "BAD_PAYLOAD: op.valid_until 9 is later than the signed valid_until 8".into(),
                 ),
                 "BAD_PAYLOAD",
+            ),
+            (
+                SimError::Revert("VALUE_OUT_TOO_HIGH: forward 2".into()),
+                "VALUE_OUT_TOO_HIGH",
             ),
             (SimError::Revert("out of gas".into()), "SIMULATION_REVERT"),
             (SimError::Transport("timeout".into()), "RPC_UNAVAILABLE"),
