@@ -573,9 +573,10 @@ contract PqChatEpochsTest is PqChatBase {
         chat.leave(l, sig);
     }
 
-    /// Open, no rule yet (found 2026-12-31 by the client's `flat-session-ended` test, docs/clients/pqchat-core.md): a member that
-    /// left or was removed under the head, with no rekey after it, posts there. A tree session refuses a gone member. What happens is
-    /// logged and nothing of it asserted until the text rules it; the control is a member that did not exit.
+    /// Ruled, not built here (owner 2027-01-01, CTR-CHAT-0011): a member that left or was removed under the head, with no rekey after
+    /// it, posts nothing there, as in a tree session; the contract refuses it at once. The check comes with branch
+    /// `flat-session-gone`; where the two meet, the two logged answers become assertions (`refused`). Until then they are logged
+    /// alone. The control is a member that did not exit.
     function test_open_postOfAMemberThatExitedUnderTheHead() public {
         _leave(chat, sid, ids[1], 1);
         _remove(chat, _rm(sid, 1, _list(ids[2]), ids[0], 7));

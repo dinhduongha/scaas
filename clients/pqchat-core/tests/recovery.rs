@@ -774,9 +774,10 @@ async fn a_member_a_rekey_took_out_is_told_its_exit() {
     }
 }
 
-/// Open, no rule yet (found 2026-12-31 by `a_member_that_exited_under_the_head_sends_nothing` on the source before it): a stored
-/// message whose sender left or was removed under the head, read by a member that stayed. `storeMessage` checks no sender. What the
-/// reader shows is printed and not asserted until the text rules it; the control is a sender that did not exit.
+/// The reader's half of a gone member's message: one stored by a member that left or was removed under the head, read by a member
+/// that stayed. `storeMessage` checks no sender. The owner ruled the contract's half on 2027-01-01 (CTR-CHAT-0011: `postMessage`
+/// refuses it at once); that text and the reader's rule beside it (a reader drops nothing for its sender's exit) come with branch
+/// `flat-session-gone`. Where the two meet, what is printed here becomes an assertion. The control is a sender that did not exit.
 #[tokio::test(flavor = "multi_thread")]
 async fn open_a_stored_message_of_a_member_that_exited() {
     let _one = ONE.lock().await;
