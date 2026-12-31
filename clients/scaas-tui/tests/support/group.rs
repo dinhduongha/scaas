@@ -128,7 +128,8 @@ impl World {
         self.instance_extra(i, chain_profiles, &[]).await
     }
 
-    /// [`World::instance_with`] with more UA rows of the seed (`(account, kind, name)`, index 0), never registered.
+    /// [`World::instance_with`] with more rows of the seed (`(account, kind, name)`): a UA of `account`, index 0, never
+    /// registered; of the kind 0 (the native space) the native EVM key of index `account`.
     pub async fn instance_extra(
         &self,
         i: u32,
@@ -174,6 +175,16 @@ impl World {
                 "the instance's UA is the registered one"
             );
             for (account, kind, name) in extra {
+                if *kind == 0 {
+                    let row = AddNative {
+                        seed: seed.clone(),
+                        network: "evm".into(),
+                        index: *account,
+                        name: (*name).into(),
+                    };
+                    sdk.account().add_native(row).await.unwrap();
+                    continue;
+                }
                 sdk.account()
                     .add_ua(AddUa {
                         seed: seed.clone(),
@@ -482,6 +493,11 @@ impl Instance {
         self.wait("[Activity]");
         // rows are listed in the order sent: the last one selected, so the newest is drawn
         self.key(b"\x1b[F");
+        self.newest(entry, state);
+    }
+
+    /// The activity's selected row (the newest one after [`Instance::sent`]) of `entry` in the state `state` within 3 minutes.
+    pub fn newest(&self, entry: &str, state: &str) {
         // the selected row (the newest), never an earlier one of the same entry
         let want = format!("> {state}  {entry}  ");
         let want2 = want.clone();

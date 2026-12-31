@@ -64,6 +64,11 @@ fn scanned(i: &Instance) {
         "[{}] the Matrix password reached the terminal",
         i.user
     );
+    assert!(
+        !contains(&b, user_profile::PROFILE_PASS.as_bytes()),
+        "[{}] the user profile's passphrase reached the terminal",
+        i.user
+    );
     assert_eq!(foreign_sequences(&b), Vec::<String>::new(), "[{}]", i.user);
 }
 
@@ -408,12 +413,23 @@ async fn tree_session() {
 
 /// The seed's native EVM key 0 (the funded payer of every instance): its address.
 fn payer_address() -> String {
+    native_address(0)
+}
+
+/// The seed's native EVM key `index`: its address.
+fn native_address(index: u32) -> String {
     scaas_ua::wallet::Wallet::from_mnemonic(chain::REPO, "")
         .unwrap()
-        .native_key(scaas_ua::wallet::Network::Evm, 0, None)
+        .native_key(scaas_ua::wallet::Network::Evm, index, None)
         .unwrap()
         .address()
         .unwrap()
+}
+
+/// An EVM address's native id: the address in the low 20 bytes of a word.
+fn native_id(address: &str) -> String {
+    let a = address.trim_start_matches("0x").to_ascii_lowercase();
+    format!("0x{a:0>64}")
 }
 
 fn balance_at(rpc: &str, who: &str) -> String {
@@ -552,10 +568,16 @@ async fn b3_register() {
 }
 
 /// A Normal token created by the deployer through the factory's `createToken` (kind 0, release 1; `cast`), its config
-/// `name`, `features`, `admin` the UA id and its minter, every other field zero: its address. The router's `UACreateToken` through the TUI
-/// waits for the gas rows (decisions CLI-TUI-0032, the controller's Change (j)).
-#[cfg(feature = "admin")]
-fn create_normal(w: &World, name: &str, features: u64, admin: &str) -> String {
+/// `name`, `features`, `admin` the UA id and its minter, its supply `supply` (the amount, its holder), every other field zero: its
+/// address. The router's `UACreateToken` through the TUI waits for the gas rows (decisions CLI-TUI-0032, the controller's Change (j)).
+fn create_normal(
+    w: &World,
+    name: &str,
+    features: u64,
+    admin: &str,
+    supply: (&str, &str),
+) -> String {
+    let (amount, holder) = supply;
     let z32 = format!("0x{}", "0".repeat(64));
     let z20 = format!("0x{}", "0".repeat(40));
     let ty = "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,\
@@ -564,7 +586,7 @@ fn create_normal(w: &World, name: &str, features: u64, admin: &str) -> String {
               (uint8,uint64[],uint8,bool,uint8,bytes32,uint8)),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,\
               bytes32)))";
     let v = format!(
-        "({name},{name},6,{features},0,{admin},({admin},{z32},{z32},{z32},{z32},{z32}),0,{z20},[],(0,0),\
+        "({name},{name},6,{features},0,{admin},({admin},{z32},{z32},{z32},{z32},{z32}),{amount},{holder},[],(0,0),\
          (0x,0,0,0,0,0,0,0,{z32},false,0,0,0,false,false,0,(0,0,0,0,0,{z32},false,[],0),(0,[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
     );
     let init = chain::cast(&["abi-encode", ty, &v]);
@@ -604,6 +626,139 @@ fn create_normal(w: &World, name: &str, features: u64, admin: &str) -> String {
         "no token at {token}"
     );
     token
+}
+
+/// Plan S9's `b3_activity` (owner 2026-11-28, 3): the ends of an operation on the activity list, on the real binary; three pays of
+/// one Normal token by the seed's native key 1, its gas paid by key 0, each reviewed and confirmed. The first lands (the
+/// control). The second is held in the pool (automine off) while a plain transfer of the holder's own moves most of its
+/// tokens away in the same block ahead of it: it reverts, and is drawn as reverted and still able to land, never as an end.
+/// The third is dropped from the pool: a block before its deadline leaves it in flight (the control), one past it makes it
+/// `expired`, and the second with it. The contract's error name is not on the operation (CLI-TUI-0032 Change (i)). The
+/// stream scanned.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-activity)"]
+async fn b3_activity() {
+    let w = World::chain(1).await;
+    group::clock_to_now(&w);
+    let rpc = w.chain.rpc.clone();
+    let node = |m: &[&str]| chain::cast(&[&["rpc", "--rpc-url", &rpc][..], m].concat());
+    let payer = payer_address();
+    let holder = native_address(1);
+    let n = native_id(&holder);
+    let to = w.mes[0].ua.clone();
+    let token = create_normal(&w, "TUIA", 7, &n, ("1000", &holder));
+    let bal = |who: &str| group::view(&w.chain, &token, "balanceOfUA(bytes32)(uint256)", &[who]);
+    let mut a = w
+        .instance_extra(0, &w.chain_profiles, &[(1, 0, "holder")])
+        .await;
+    a.unlock();
+    let deadline = || -> u64 {
+        let at = ["block", "latest", "--field", "timestamp", "--rpc-url", &rpc];
+        chain::cast(&at).parse::<u64>().unwrap() + 1800
+    };
+    let pay = |a: &mut Instance, value: &str, no: &str, until: u64| {
+        a.row("holder");
+        a.p.write(b"p");
+        a.wait("Pay (with its PayMeta)");
+        let until = until.to_string();
+        let v = [
+            &token,
+            &to,
+            value,
+            no,
+            "no",
+            "b3",
+            &until,
+            "0",
+            "0",
+            "",
+            "",
+            "self-relay",
+        ];
+        a.fill(&v, &payer);
+    };
+    let no = |i: u8| format!("01890a5d-ac96-774b-bcce-b302099a805{i}");
+    // the control: it lands
+    pay(&mut a, "100", &no(1), deadline());
+    a.sent("mtxPay", "landed");
+    assert_eq!((bal(&n), bal(&to)), ("900".into(), "100".into()));
+    println!("[activity] landed");
+    // its balance taken in its own block, ahead of it
+    node(&["evm_setAutomine", "false"]);
+    pay(&mut a, "500", &no(2), deadline());
+    a.sent("mtxPay", "in flight: sent");
+    node(&["anvil_setBalance", &holder, "0x8ac7230489e80000"]);
+    node(&["anvil_impersonateAccount", &holder]);
+    // its gas limit given: an estimate runs on the pending block, where the pay took its 500 already
+    let first = [
+        "--gas-limit",
+        "500000",
+        "--gas-price",
+        "300gwei",
+        "--priority-gas-price",
+        "200gwei",
+    ];
+    let by = [
+        "send",
+        "--async",
+        "--rpc-url",
+        &rpc,
+        "--unlocked",
+        "--from",
+        &holder,
+    ];
+    let to_other = "transfer(address,uint256)";
+    let what = [token.as_str(), to_other, chain::DEPLOYER_ADDRESS, "800"];
+    chain::cast(&[&by[..], &first, &what].concat());
+    node(&["evm_mine"]);
+    assert_eq!(
+        (bal(&n), bal(&to)),
+        ("100".into(), "100".into()),
+        "taken ahead of the pay"
+    );
+    a.newest(
+        "mtxPay",
+        "in flight: its transaction reverted, it may still land",
+    );
+    println!("[activity] reverted, still in flight");
+    // the holder's gas taken back: the picker's default payer is the first one with a balance, read one block below the head
+    node(&["anvil_setBalance", &holder, "0x0"]);
+    node(&["evm_mine"]);
+    node(&["evm_mine"]);
+    // dropped from the pool: in flight until the chain's time is past its deadline
+    let until = deadline();
+    pay(&mut a, "10", &no(3), until);
+    a.sent("mtxPay", "in flight: sent");
+    node(&["anvil_dropAllTransactions"]);
+    node(&["evm_mine"]);
+    // longer than the follow's interval: it was read again since that block
+    std::thread::sleep(scaas_tui::app::FOLLOW + std::time::Duration::from_secs(10));
+    let t = a.text();
+    assert!(t.contains("> in flight: ") && !t.contains("expired"), "{t}");
+    node(&["evm_setNextBlockTimestamp", &(until + 1).to_string()]);
+    node(&["evm_mine"]);
+    a.newest("mtxPay", "expired");
+    let ends = |b: &[u8]| {
+        let t = pty::screen(b).contents();
+        (
+            t.matches("expired  mtxPay").count(),
+            t.matches("landed  mtxPay").count(),
+        ) == (2, 1)
+    };
+    assert!(
+        a.p.wait_until(std::time::Duration::from_secs(60), ends),
+        "two expired, one landed\n{}",
+        a.text()
+    );
+    assert_eq!(
+        (bal(&n), bal(&to)),
+        ("100".into(), "100".into()),
+        "neither moved a token"
+    );
+    println!("{}", a.text());
+    assert!(a.quit().success());
+    scanned(&a);
+    println!("b3_activity: landed, reverted in flight, expired");
 }
 
 /// The envelope's fields of a form after its own (lane, chain word where the entry has one, valid until, fee mode, fee,
@@ -651,11 +806,9 @@ async fn b3_tokens() {
         .await;
     a.unlock();
     let payer = payer_address();
-    let n = format!(
-        "0x{:0>64}",
-        payer.trim_start_matches("0x").to_ascii_lowercase()
-    );
-    let token = create_normal(&w, "TUIN", 7, &n);
+    let n = native_id(&payer);
+    let nobody = format!("0x{}", "0".repeat(40));
+    let token = create_normal(&w, "TUIN", 7, &n, ("0", &nobody));
     let env = envelope(&w.chain.rpc, false);
     let envc = envelope(&w.chain.rpc, true);
     let with = |head: &[&str], env: &[String]| -> Vec<String> {
