@@ -238,17 +238,17 @@ TASKS["22"] += [
         # a caller's credit bytes taken in place of the slots' record
         "pc-caller-bytes-path",
         [
-            (_ZS, '        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob"]),', '        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob", "record"]),'),
+            (_ZS, '        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob", "payIdWords"]),', '        "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob", "payIdWords", "record"]),'),
             (
                 # (T23 moved the record's parse into `credit_record`; the bytes path enters `credit` as before)
                 _ZS,
-                '    let nf = wordf(v, "nf")?;\n    let (key_epoch, rw) = credit_record(v, &nf)?',
+                '    let nf = wordf(v, "nf")?;\n    let (key_epoch, rw) = credit_record(v, &nf, second)?',
                 '    let nf = wordf(v, "nf")?;\n'
                 '    if let Some(r) = v.get("record") {\n'
                 '        let rw = hexb(r)?;\n'
                 '        return Ok(Credit { nf, key_epoch: 0, ct: Ciphertext { c: point(&rw[p..2 * p])?, d: point(&rw[2 * p..3 * p])? } });\n'
                 '    }\n'
-                '    let (key_epoch, rw) = credit_record(v, &nf)?',
+                '    let (key_epoch, rw) = credit_record(v, &nf, second)?',
             ),
         ],
         _T22,
@@ -268,7 +268,7 @@ TASKS["22"] += [
     ),
     (
         "rec-credit-not-a-spend",
-        [(_R, '                            Some(4) => "poolTaxed",\n                            _ => return Err(Error::Argument),', '                            Some(4) => "poolTaxed",\n                            _ => "poolCredit",')],
+        [(_R, '                            Some(4 | 6) => "poolTaxed",\n                            _ => return Err(Error::Argument),', '                            Some(4 | 6) => "poolTaxed",\n                            _ => "poolCredit",')],
         _T22,
         "no kind-3 record names its nf",
     ),

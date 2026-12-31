@@ -686,7 +686,7 @@ Open for the owner, stated as open: an `msig` whose `pop` has a `G…` member's 
 `UARegistry.kindName(uint16 kind) external pure returns (string)` is `UAKinds.name(kind)`. Every id of the kind table answers, enabled or
 not: it is a name table, not an enablement view (`kindEnabled` is that). An unknown id reverts `UAKindUnknown(kind)`, which an app reads as
 "unknown" (owner 2026-10-31). The records a user signs carry the `uint16` only ([CTR-UA-0007](#CTR-UA-0007)); this view, or the kind table, gives
-the name a review shows ([CLI-APP-0009](../clients/app.md#CLI-APP-0009)). Every family with a UA registry offers the same view
+the name a review shows ([CLI-SDK-0035](../decisions/CLI-SDK-0035.md)). Every family with a UA registry offers the same view
 ([NET-ALL-0084](../networks/README.md#NET-ALL-0084)).
 
 <a id="CTR-UA-0036"></a>**CTR-UA-0036** — **The registry's ABI is explicit: named typed parameters, no packed blob of several fields** (owner
@@ -3336,7 +3336,7 @@ destruction.
 - **Clients**: derivation, `UAKey` and the signers ([CLI-SGN-0029](../clients/signers-clientkeys.md#CLI-SGN-0029),
   [CLI-SGN-0030](../clients/signers-clientkeys.md#CLI-SGN-0030)); the typed portable digests, the PQZ key record, the KEM record and the
   registry-argument builders in the UA libraries ([ua-libraries.md](../clients/ua-libraries.md)); the app's default "create account" makes a
-  `webauthn-p256` UA and registers it gaslessly ([clients/app.md](../clients/app.md)).
+  `webauthn-p256` UA and registers it gaslessly ([CLI-SDK-0008](../clients/scaas-sdk.md#CLI-SDK-0008)).
 - **ERP**: UAs are stored as addresses of a new kind, never as off-chain policy ([integration.md](../integration.md#accounts)).
 
 ### 1.13 Migration from the legacy registry

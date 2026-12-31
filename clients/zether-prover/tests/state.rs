@@ -73,7 +73,7 @@ fn entry_req(rows: &Value, k: &K, e: &Value) -> Value {
     let mut v = with(
         base(rows, k),
         &json!({"fromUA": e["fromUA"], "sendCounter": e["sendCounter"], "entryWords": e["entryWords"],
-        "entryPtr": e["entryPtr"]}),
+        "entryPtr": e["entryPtr"], "entrySecondAuditor": hw(&[0; 32]), "entrySecondAuditorMeta": hw(&[0; 32])}),
     );
     for f in ["blob", "memoWords"] {
         if !e[f].is_null() {
@@ -134,6 +134,8 @@ fn auditor_read_refuses_one_change() {
             "auditorKeyWords",
             "entryWords",
             "entryPtr",
+            "entrySecondAuditor",
+            "entrySecondAuditorMeta",
         ] {
             let mut x = v.clone();
             x.as_object_mut().unwrap().remove(f);
@@ -352,6 +354,9 @@ fn received_credit_refuses_one_change() {
         (&shield, ks, "taxWords"),
         (&shield, ks, "nullifierWords"),
         (&shield, ks, "entryWords"),
+        (&shield, ks, "entrySecondAuditor"),
+        (&plain, k, "secondTaxWords"),
+        (&plain, k, "payIdWords"),
     ] {
         let with_it = with(v.clone(), &json!({more: taxed["taxWords"]}));
         refused(more, "receivedCredit", &with_it, k);
@@ -360,6 +365,8 @@ fn received_credit_refuses_one_change() {
         (&plain, k, "taxWords"),
         (&plain, k, "nullifierWords"),
         (&plain, k, "entryWords"),
+        (&plain, k, "entrySecondAuditor"),
+        (&plain, k, "entrySecondAuditorMeta"),
         (&shield, ks, "shieldWords"),
     ] {
         let mut v = v.clone();
@@ -1094,7 +1101,8 @@ fn the_sender_recovers_its_own_entries_from_words() {
         let sc = rows["accounts"][0]["view"]["sendCounter"].clone();
         let mut req = with(
             base(&rows, &alice),
-            &json!({"fromUA": rows["accounts"][0]["ua"], "sendCounter": sc}),
+            &json!({"fromUA": rows["accounts"][0]["ua"], "sendCounter": sc,
+                "entrySecondAuditor": hw(&[0; 32]), "entrySecondAuditorMeta": hw(&[0; 32])}),
         );
         if mode == "bundle" {
             req["entryWords"] = bytes_words(&map(&entry_ref, 9), &r);
@@ -1243,7 +1251,8 @@ fn the_sender_recovers_with_the_entry_epoch_key() {
     let req = with(
         base(&rows, &alice),
         &json!({"fromUA": rows["accounts"][0]["ua"], "sendCounter": sc,
-        "entryWords": bytes_words(&map(&entry_ref, 9), &r), "entryPtr": hw(&[0; 32]), "modes": ep["modes"]}),
+        "entryWords": bytes_words(&map(&entry_ref, 9), &r), "entryPtr": hw(&[0; 32]), "modes": ep["modes"],
+        "entrySecondAuditor": hw(&[0; 32]), "entrySecondAuditorMeta": hw(&[0; 32])}),
     );
     let shared = |epoch: u8| {
         let mut w = [0u8; 32];

@@ -96,8 +96,9 @@ static class Cal
     internal static long? SelftestGas(JsonArray rows) =>
         rows.Where(r => (int)r!["op"]! <= PqzSchedule.OpMulti).Min(r => (long?)(long)r!["gas"]!);
 
-    /// <summary>The ops of corpus.jsonl's rows: 0 .. 7, the taxed payment 16 and the payments with the second auditor, 18 and 19.</summary>
-    static bool IsOrdinary(int op) => op is (>= 0 and <= 7) or 16 or 18 or 19;
+    /// <summary>The ops of corpus.jsonl's rows: every op outside the pool group (its proof ops, 13 and 15). No list of its own: a
+    /// new op is ordinary or, in the plugin's own table, a pool op.</summary>
+    static bool IsOrdinary(int op) => !PqzSchedule.IsPoolOp(op) && op is not (PqzSchedule.OpPoolMerkleHash or PqzSchedule.OpPoolSelftest);
 
     static void W(string s)
     {
@@ -212,7 +213,13 @@ static class Cal
         // every row of pqz-ffi's forms (D12): the distinct keys of the honest inputs; one schedule admitting all
         var keys = corpus.Where(r => r.kind == "honest").Select(r => (k: Key(r.input), r.id)).Distinct().OrderBy(r => r.k.op).ThenBy(r => r.id).ThenByDescending(r => r.k.len).ThenBy(r => r.k.legs).ThenBy(r => r.k.aud).ToList();
         JsonArray rows0 = new(keys.Select(k => (JsonNode)Row(k.k, 1)).ToArray());
-        if (ops is not null) keys = keys.Where(k => ops.Contains(k.k.op)).ToList();
+        keys = keys.Where(k => IsOrdinary(k.k.op) && (ops is null || ops.Contains(k.k.op))).ToList();
+        // a named op that no row prices (ops 0 and 6 have none by design) is refused by name, never skipped
+        if (ops?.Where(o => o is not (0 or 6) && IsOrdinary(o) && keys.All(k => k.k.op != o)).Order().ToList() is { Count: > 0 } none)
+        {
+            Console.WriteLine($"# --ops {string.Join(",", none)}: no honest corpus input, so no calibration row; nothing timed, no schedule written");
+            return 2;
+        }
         // --keys a-b: only rows a..b (0-based, inclusive) of the sorted list, so a run splits into short slices (fs3 Task 13:
         // each slice must end within the shell's 3-minute limit); a > b selects none (a --cold-only slice)
         if (Array.IndexOf(a, "--keys") is var ki and >= 0 && a[ki + 1].Split('-') is [var k0, var k1])

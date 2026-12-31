@@ -638,6 +638,14 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
         );
     }
 
+    /// The two second-auditor words of `ref`, which every reader of an entry requires (SAU-0038); 0 on every entry here.
+    function _secondWords(bytes32 ref) internal view returns (string memory) {
+        return string.concat(
+            string.concat(", ", _k("entrySecondAuditor", _hx32(_load(_map(ref, 26))))),
+            string.concat(", ", _k("entrySecondAuditorMeta", _hx32(_load(_map(ref, 27)))))
+        );
+    }
+
     /// The words of the entry `ref`: its record inline or behind its pointer, then its memo.
     function _entryOf(bytes32 ref) internal view returns (string memory s) {
         bytes32 w = _load(_map(ref, 10));
@@ -666,7 +674,8 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
             _where(_uaOfKey(r.x)),
             string.concat(", ", _k("fromUA", _hx32(r.from))),
             string.concat(", ", _k("sendCounter", vm.toString(uint256(r.counter)))),
-            _entryOf(r.ref)
+            _entryOf(r.ref),
+            _secondWords(r.ref)
         );
         s = string.concat(
             s,
@@ -809,7 +818,7 @@ contract ZetherStateVectorsTest is ZetherTaxFixture {
             s = string.concat(
                 s, _slots("nullifierWords", address(tok), uint256(keccak256(abi.encode(ref, POOL + NULLIFIERS))), 1)
             );
-            s = string.concat(s, _entryOf(ref));
+            s = string.concat(s, _entryOf(ref), _secondWords(ref));
             (bytes32 from, uint64 c) = tok.entryOrigin(ref);
             a = string.concat(
                 string.concat(_k("entryRef", _hx32(ref)), ", ", _k("fromUA", _hx32(from))),

@@ -21,11 +21,13 @@ use super::tax_read::{
     payment_kem, KemCache, PayReference, PaymentKemRead, SealTo, Served, TaxPayment, TermsRead,
 };
 use super::zether::{prover_error, run_error, ZetherKey, CMD_DEPTH, CMD_MAX};
+use super::zether_second::{second_binding, second_key, SecondAuditorOf};
 use crate::pay::meta_pay_id_v3;
 use crate::tax::{payment_class, FeeLeg, StatedTax, TaxClass, TaxRefusal, TaxedAmounts};
 use crate::wallet::{bounded, to_hex, Error, PaymentKemKey, PoolAmount, PoolTaxCredit, Result};
 use rand_core::OsRng;
 use serde_json::{json, Value};
+use zether_prover::aud2_tax::{self, SecondTaxPayment};
 use zether_prover::bulletproofs::Gens;
 use zether_prover::curve::{decode_point, encode_point, Bls12381, G};
 use zether_prover::envelope::NamedAuditor;
@@ -171,7 +173,7 @@ impl ZetherProvenTax {
     }
 }
 
-fn point(b: &[u8]) -> Result<G<Bls12381>> {
+pub(crate) fn point(b: &[u8]) -> Result<G<Bls12381>> {
     decode_point::<Bls12381>(b).map_err(|_| Error::Argument)
 }
 
@@ -367,6 +369,16 @@ impl Plan {
         })
     }
 
+    /// Whom a second auditor may not be beside the payer (SAU-0004): the state's auditor only where it has its copies.
+    pub(crate) fn parties(&self) -> Vec<Word> {
+        let b = &self.block;
+        let auditor = self.auditor.filter(|_| self.audited).map(|a| a.0);
+        [b.payee, b.tax_account, b.fee_payee]
+            .into_iter()
+            .chain(auditor)
+            .collect()
+    }
+
     pub(crate) fn shown(&self, auditor_check: u8) -> ZetherTaxShown {
         let [net, tax, hidden_fee] = self.amounts;
         let auditor = self.auditor.filter(|_| self.audited).map(|a| a.0);
@@ -442,7 +454,7 @@ fn args(st: &TaxStatement<Bls12381>, memo: &[u8], envelopes: &[Envelope]) -> Val
 
 impl ZetherKey {
     /// This handle's words of the state command `cmd`, parsed and bound to its key ([`state::prepare`]).
-    fn prepared(&self, cmd: &str, words: &[u8]) -> Result<state::Prepared> {
+    pub(crate) fn prepared_words(&self, cmd: &str, words: &[u8]) -> Result<state::Prepared> {
         let v = bounded::json(words, CMD_MAX, CMD_DEPTH)?;
         state::prepare(cmd, &v, &point(&self.y())?).map_err(|_| Error::Argument)
     }
@@ -458,8 +470,23 @@ impl ZetherKey {
         pay: &TaxPayment,
         cache: &mut KemCache,
     ) -> Checked<ZetherProvenTax> {
+        Ok(self.tax_payment(d, r, pay, cache, None)?.0)
+    }
+
+    /// [`Self::prove_tax_payment`], with the second auditor `second` and then its copy of the payee's leg as a typed `G1`.
+    pub(crate) fn tax_payment(
+        &self,
+        d: &ZetherTaxDebit,
+        r: &ZetherBuildRead,
+        pay: &TaxPayment,
+        cache: &mut KemCache,
+        second: Option<&AuditorKey>,
+    ) -> Checked<(ZetherProvenTax, Option<Value>)> {
         let plan = Plan::new(r, pay, cache, Some(self.ua()), d.fee)?;
-        let words = self.prepared("checkBalance", d.account)?;
+        let y_c = second
+            .map(|c| second_key(c, &[&[self.ua()][..], &plan.parties()].concat()))
+            .transpose()?;
+        let words = self.prepared_words("checkBalance", d.account)?;
         let location = [
             words.chain_id() == r.chain_id,
             words.chain_uid() == r.chain_uid,
@@ -476,6 +503,10 @@ impl ZetherKey {
         let auditor = plan.auditor.unwrap_or(([0; 32], o));
         // ABS-0011: a direct payment with the copies binds the auditor and the check; a relayed one, the envelope that signs them
         let binding = match (d.envelope_binding, plan.audited) {
+            (w, audited) if y_c.is_some() => {
+                let named = if audited { auditor.0 } else { [0; 32] };
+                second_binding(w, named, d.auditor_check)
+            }
             (Some(w), _) => Binding::Relayed(w),
             (None, false) => Binding::Direct,
             (None, true) => {
@@ -489,51 +520,66 @@ impl ZetherKey {
         let key = |j: usize| plan.keys.get(j).copied().ok_or(Error::InternalFault);
         let (payee, tax) = (key(0)?, key(1)?);
         let [n, t, f] = plan.amounts.map(u128::from);
-        let b = self.with_key(|k| {
-            let (acc, balance) = state::debit(&words, k).map_err(run_error)?;
-            let p = tax_proof::TaxPayment {
-                header: Header {
-                    chain_id: r.chain_id,
-                    chain_uid: r.chain_uid,
-                    token: r.token,
-                    binding,
-                    send_counter: acc.send_counter,
-                    acc_seq: acc.acc_seq,
-                    fee: d.fee,
-                    beneficiary: d.beneficiary,
-                    amount: 0,
-                    recipient: [0; 32],
-                    salt: [0; 16],
-                    memo_hash: [0; 32],
-                    valid_until_block: d.valid_until_block,
-                },
-                block: plan.block.clone(),
-                tax_class: plan.class.id,
-                payee: (payee, n),
-                tax: (tax, t),
-                relay_fee: plan.keys.get(2).map(|y| (*y, f)),
-                token_auditor: auditor.1,
-                auditor: plan.audited,
-                acc: acc.acc,
-                balance,
-                reference: plan.reference.clone(),
-                envelopes: plan.envelopes.clone(),
-            };
-            let wide = plan.block.ranges().map_err(|_| Error::Argument)?;
-            let gens = if zether_prover::tax::is_wide(&wide) {
-                Gens::wide()
-            } else {
-                Gens::new()
-            };
-            Ok(tax_proof::prove_tax(&gens, k, &p, &mut OsRng))
-        })?;
-        let b = b.map_err(refusal)?;
-        Ok(ZetherProvenTax {
-            statement: b.statement.encode(),
-            proof: b.proof.encode(),
-            args: args(&b.statement, &b.witness.memo, &b.envelopes),
+        let (statement, proof, args, copy) = self
+            .with_key(|k| {
+                let (acc, balance) = state::debit(&words, k).map_err(run_error)?;
+                let p = tax_proof::TaxPayment {
+                    header: Header {
+                        chain_id: r.chain_id,
+                        chain_uid: r.chain_uid,
+                        token: r.token,
+                        binding,
+                        send_counter: acc.send_counter,
+                        acc_seq: acc.acc_seq,
+                        fee: d.fee,
+                        beneficiary: d.beneficiary,
+                        amount: 0,
+                        recipient: [0; 32],
+                        salt: [0; 16],
+                        memo_hash: [0; 32],
+                        valid_until_block: d.valid_until_block,
+                    },
+                    block: plan.block.clone(),
+                    tax_class: plan.class.id,
+                    payee: (payee, n),
+                    tax: (tax, t),
+                    relay_fee: plan.keys.get(2).map(|y| (*y, f)),
+                    token_auditor: auditor.1,
+                    auditor: plan.audited,
+                    acc: acc.acc,
+                    balance,
+                    reference: plan.reference.clone(),
+                    envelopes: plan.envelopes.clone(),
+                };
+                let wide = plan.block.ranges().map_err(|_| Error::Argument)?;
+                let gens = if zether_prover::tax::is_wide(&wide) {
+                    Gens::wide()
+                } else {
+                    Gens::new()
+                };
+                Ok(match y_c {
+                    None => tax_proof::prove_tax(&gens, k, &p, &mut OsRng).map(|b| {
+                        let a = args(&b.statement, &b.witness.memo, &b.envelopes);
+                        (b.statement.encode(), b.proof.encode(), a, None)
+                    }),
+                    Some(y_c) => {
+                        let p = SecondTaxPayment { tax: p, y_c };
+                        aud2_tax::prove_tax_second(&gens, k, &p, &mut OsRng).map(|b| {
+                            let a = args(&b.statement.tax, &b.witness.memo, &b.envelopes);
+                            let copy = Some(g1(&b.statement.c_aud2));
+                            (b.statement.encode(), b.proof.encode(), a, copy)
+                        })
+                    }
+                })
+            })?
+            .map_err(refusal)?;
+        let tax = ZetherProvenTax {
+            statement,
+            proof,
+            args,
             shown: plan.shown(d.auditor_check),
-        })
+        };
+        Ok((tax, copy))
     }
 }
 
@@ -549,6 +595,8 @@ pub struct ZetherTaxCredit {
     /// The versions of the class's terms, of the least amounts and of the fee floors (0 without a fee leg) its landing was held to
     /// (PFS-0011).
     pub versions: [u16; 3],
+    /// The payment's second auditor, `None` for one without.
+    pub second: Option<SecondAuditorOf>,
     chain_uid: Word,
     token: [u8; 20],
 }
@@ -576,6 +624,7 @@ pub enum ZetherCredit {
         send_counter: u64,
         leg: usize,
         amount: u64,
+        second: Option<SecondAuditorOf>,
     },
     Taxed(ZetherTaxCredit),
     /// The pool's withdraw of a public amount.
@@ -594,6 +643,7 @@ pub enum ZetherCredit {
     PoolHidden {
         nullifier: Word,
         amount: u64,
+        second: Option<SecondAuditorOf>,
     },
     PoolTaxed(PoolTaxCredit),
     /// The index's word names a transfer and a spend (`both`), or neither: told, never guessed.
@@ -681,7 +731,7 @@ impl ZetherKey {
             if v.get("pendingSeq").and_then(Value::as_u64) != Some(seq) {
                 return Err(Error::Argument);
             }
-            parsed.push((seq, self.prepared("receivedCredit", w)));
+            parsed.push((seq, self.prepared_words("receivedCredit", w)));
         }
         parsed
             .into_iter()
@@ -718,6 +768,7 @@ impl ZetherKey {
                     send_counter: e.send_counter,
                     leg,
                     amount: opened()?,
+                    second: SecondAuditorOf::of(p)?,
                 }
             }
             Credited::Taxed => {
@@ -733,6 +784,7 @@ impl ZetherKey {
                     credit,
                     envelope: role.cloned().flatten(),
                     versions: p.entry().ok_or(Error::InternalFault)?.versions,
+                    second: SecondAuditorOf::of(p)?,
                     chain_uid: p.chain_uid(),
                     token: p.token(),
                 })
@@ -754,6 +806,7 @@ impl ZetherKey {
             Credited::PoolHidden => ZetherCredit::PoolHidden {
                 nullifier: p.credit().ok_or(Error::InternalFault)?.nf,
                 amount: opened()?,
+                second: SecondAuditorOf::of(p)?,
             },
             Credited::PoolTaxed => ZetherCredit::PoolTaxed(
                 PoolTaxCredit::of(p, PoolAmount::Value(opened()?)).ok_or(Error::InternalFault)?,
@@ -766,7 +819,7 @@ impl ZetherKey {
     /// and each envelope's reference re-opened with the recipient's KEM key at the recorded version. One that does not open is
     /// [`SentReference::Unavailable`], never a `payNo` (ZTX-0005).
     pub fn recover_taxed_payment(&self, words: &[u8]) -> Result<TaxedSent> {
-        let p = self.prepared("taxedSent", words)?;
+        let p = self.prepared_words("taxedSent", words)?;
         self.with_key(|k| state::taxed_sent(&p, k, &mut OsRng).map_err(run_error))
     }
 }

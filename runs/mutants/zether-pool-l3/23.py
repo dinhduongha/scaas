@@ -58,9 +58,9 @@ TASKS["23"] = [
         [
             (
                 _ZS,
-                "            (ct.c != o || ct.d != o).then_some(AuditorRecord { key_epoch, ct })",
+                "            present.then_some(AuditorRecord { key_epoch, ct })",
                 "            let _ = key_epoch;\n"
-                "            (ct.c != o || ct.d != o).then_some(AuditorRecord { key_epoch: link.as_ref().map_or(0, |l| l.key_epoch), ct })",
+                "            present.then_some(AuditorRecord { key_epoch: link.as_ref().map_or(0, |l| l.key_epoch), ct })",
             )
         ],
         _T23,
