@@ -1100,7 +1100,13 @@ async fn step_b(sdk: &Arc<Sdk>, b: StepB, one_deposit: bool) -> Result<Arc<Prepa
     let own = b.step.by.door.is_none();
     let (subject, by) = party(own, &b.step.by.relayer, &b.payee, &b.scan)?;
     let of_entry = (Entry::PayWithTax.name(), &args);
-    let verdict = super::auth::verdict((&at, &b.t), of_entry, &made, (&subject, Some(by)))?;
+    let verdict = super::auth::verdict(
+        (&at, &b.t),
+        of_entry,
+        &made,
+        (&subject, Some(by)),
+        Some(&b.payee),
+    )?;
     let p = finish(Built {
         at: &at,
         name: "PqzPoolPayWithTax",
@@ -1488,7 +1494,7 @@ impl Confidential {
     /// Builds the transaction `review` is of, once the person confirmed every field of it: step A, or a taxed step B that was shown
     /// again. No read is made. `one_deposit`: the person confirmed on its own that the payment shows, or may show, which deposit paid
     /// ([`PqzAnonTaxReview::one_deposit`]); `ConfirmationMissing` without it, and the review still serves. Else it serves this one call:
-    /// `Argument` on a second. `VerdictRefused`: a token of the off-chain verifier, nothing proved.
+    /// `Argument` on a second.
     pub async fn pqz_anon_tax_pay(
         &self,
         review: Arc<PqzAnonTaxReview>,

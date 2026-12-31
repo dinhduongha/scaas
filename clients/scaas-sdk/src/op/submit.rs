@@ -1198,7 +1198,7 @@ async fn resumed(sdk: &Arc<Sdk>, mut row: Row) -> bool {
                     let _ = pending_refused(sdk, &mut row, &e).await;
                 } else {
                     // OPL-0008: a Ready row stays Ready, the reason recorded
-                    let why = moved(&row);
+                    let why = said(&row);
                     row.refusal = Some(why.unwrap_or_else(|| e.code().into()));
                     let _ = state::put_held(sdk, &row, &read).await;
                 }
@@ -1217,7 +1217,9 @@ async fn resumed(sdk: &Arc<Sdk>, mut row: Row) -> bool {
 #[cfg(feature = "pqz")]
 async fn waiting(sdk: &Sdk, op: &str) -> Result<(Row, Ask), SdkError> {
     let row = state::row(sdk, op).await?;
-    if row.state != "signed" || !row.at_request() || !awaiting(&row) {
+    let out = matches!(row.state.as_str(), "signed" | "sent") && row.at_request();
+    // one whose verdict lapsed waits for the next one, whether or not it was sent with it
+    if !out || verdict_holds(sdk, &row).await? {
         return Err(SdkError::Argument);
     }
     let pending = row.verdict.as_ref().ok_or(SdkError::Internal)?;
@@ -1302,7 +1304,14 @@ pub(crate) async fn renew(sdk: &Arc<Sdk>, op: &str, block: u64) -> Result<(), Sd
         let (was, id) = (row.op_json.clone(), row.digest.clone());
         let verdict = async || {
             let (mut now, mut read) = (row.clone(), row.clone());
-            let turn = ensure(sdk, &mut now, &mut read, false).await?;
+            let turn = match ensure(sdk, &mut now, &mut read, false).await {
+                Ok(turn) => turn,
+                Err(e) => {
+                    // what was asked is on the stored row, and stays there
+                    row = read;
+                    return Err(e);
+                }
+            };
             if !keep(sdk, &now, &read, turn).await? {
                 return Err(SdkError::Argument);
             }
@@ -1336,6 +1345,12 @@ pub(crate) fn moved(row: &Row) -> Option<String> {
     why.as_str().map(str::to_owned)
 }
 
+/// [`moved`], else what the row waits for before a signer's answer can count (PQP-0100).
+fn said(row: &Row) -> Option<String> {
+    let waits = || row.verdict.as_ref()?.pointer("/asked/waits")?.as_str();
+    moved(row).or_else(|| waits().map(str::to_owned))
+}
+
 /// A verdict not attached at `submit` or `resume` (core-l0 G-1): the row kept unsent, its state `VerdictPending` (an `at-request`
 /// one's `VerdictCommitted`), the reason's code for `Op::refusal`, the event.
 async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), SdkError> {
@@ -1346,7 +1361,7 @@ async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), S
         InFlight::VerdictPending
     };
     row.detail = format!("{detail:?}");
-    row.refusal = Some(moved(row).unwrap_or_else(|| e.code().into()));
+    row.refusal = Some(said(row).unwrap_or_else(|| e.code().into()));
     if state::put_held(sdk, row, &read).await? != state::Held::Written {
         return Ok(()); // removed (OPL-0005 (a)), or attached by another call, meanwhile
     }
@@ -1474,7 +1489,7 @@ async fn keep_asked(
     let put = |r: &mut Row| {
         let v = r.verdict.as_mut().and_then(Value::as_object_mut);
         v.map(|v| v.insert("asked".into(), asked.clone()))?;
-        if let Some(why) = moved(r) {
+        if let Some(why) = said(r) {
             r.refusal = Some(why);
         }
         Some(())

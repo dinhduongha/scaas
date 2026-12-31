@@ -714,7 +714,11 @@ pub(crate) struct KeptScopedKey {
     pub version: u64,
     /// the registry both writes go to
     pub to: String,
+    /// of the record signed last
     pub valid_until_block: u64,
+    /// the highest of every record signed over `pop`: each of them may land until its own
+    #[serde(default)]
+    pub last_signed: u64,
     /// the hedged proof (`0x` hex) until both writes are on the chain
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pop: Option<String>,

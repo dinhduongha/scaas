@@ -92,12 +92,14 @@ async fn built(t: &T, entry: &str, until: u64) -> Arc<Prepared> {
             .try_into()
             .unwrap(),
     };
+    recorded(t, &op, Some(&subject));
     let mut verdict = stored(
         ("local", TOKEN),
         op.clone(),
         (&statement(), PROOF),
         &subject,
-    );
+    )
+    .unwrap();
     let mut extra = op["args"].clone();
     extra["proof"] = PROOF.into();
     extra["pqzVerdict"] = crate::confidential::no_verdict();
@@ -179,6 +181,20 @@ async fn built(t: &T, entry: &str, until: u64) -> Arc<Prepared> {
     };
     assert!(p.t.pqz_pool.set(row).is_ok());
     p
+}
+
+/// The record of the first spend before `op` names `to`; `None`: there is no record. Of another entry nothing.
+fn recorded(t: &T, op: &Value, to: Option<&W>) {
+    use crate::confidential::pqz_pool::{pages::step_a_slot, withdraw};
+    use crate::confidential::words::add;
+    let Some(of) = ["b", "l"].iter().find_map(|k| op["args"].get(*k)) else {
+        return;
+    };
+    let nf = withdraw::field(of, "nullifier").unwrap();
+    let slot = add(&step_a_slot(&withdraw::nullifier_key(&nf)), 2);
+    let at = (TOKEN.to_ascii_lowercase(), hex(&slot));
+    let to = hex(to.unwrap_or(&[0; 32]));
+    t.chain.lock().unwrap().storage.insert(at, to);
 }
 
 /// The registry takes a `requestSig` over this digest, of this subject, alone; `None`: over none.
@@ -465,6 +481,130 @@ async fn a_late_signature_asks_nothing_and_the_next_one_lands() {
         assert_eq!(of(0)[k], of(1)[k], "{k}");
     }
     assert_ne!(id_of(of(0)), id_of(of(1)));
+}
+
+/// PQP-0104, PQP-0143 point 4: a handed payout whose attached verdict lapsed before it landed, sent with it or not, waits for its recipient's
+/// next signature and goes out with the next verdict. While the verdict holds nobody is asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lapsed_verdict_of_a_handed_payout_is_asked_again() {
+    for state in ["signed", "sent"] {
+        let (t, shelf) = offchain().await;
+        shelf.answers.store(true, SeqCst);
+        let op = sent(&t, WITHDRAW, 1_000_000).await;
+        let signed = async |n: usize| {
+            let h = handoff(&t, &op).await;
+            let (a, digest) = answer(&h, (minute(&t, 5), minute(&t, 10)), PROOF);
+            takes(&t, Some(digest));
+            assert_eq!(attach(&t, &op, &a).await, "Ok", "{state}");
+            assert_eq!(shelf.put.lock().unwrap().len(), n, "{state}");
+            let body = bodies(&t, n).await.remove(n - 1);
+            let body: Value = serde_json::from_str(&body).unwrap();
+            let v = &body["op"]["args"]["pqzVerdict"]["pqzVerdict"]["validUntil"];
+            assert_eq!(v, &json!(a.verdict_valid_until.to_string()), "{state}");
+        };
+        signed(1).await;
+        let c = t.sdk.confidential();
+        let held = c.pqz_anon_payout_handoff(op.clone()).await;
+        assert_eq!(code(held), "Argument", "{state}: its verdict holds");
+        let read = state::row(&t.sdk, &op).await.unwrap();
+        let mut row = read.clone();
+        row.state = state.into();
+        state::put_held(&t.sdk, &row, &read).await.unwrap();
+        later(&t, 900, 0);
+        signed(2).await;
+    }
+}
+
+/// PQP-0100: over a statement known to have moved, no signature is asked and none is taken.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_moved_statement_is_signed_by_nobody() {
+    let (t, shelf) = offchain().await;
+    let op = sent(&t, WITHDRAW, 1_000_000).await;
+    let h = handoff(&t, &op).await;
+    let (a, digest) = answer(&h, (minute(&t, 5), minute(&t, 10)), PROOF);
+    takes(&t, Some(digest));
+    let read = state::row(&t.sdk, &op).await.unwrap();
+    let mut row = read.clone();
+    row.verdict.as_mut().unwrap()["asked"] = json!({"lives": [], "ended": [], "abi": [], "shorter": 0, "renew": false,
+        "moved": "StatementMoved"});
+    state::put_held(&t.sdk, &row, &read).await.unwrap();
+    let c = t.sdk.confidential();
+    let h = c.pqz_anon_payout_handoff(op.clone()).await;
+    assert_eq!(code(h), "PreparedStale");
+    assert_eq!(attach(&t, &op, &a).await, "PreparedStale");
+    assert!(shelf.put.lock().unwrap().is_empty());
+}
+
+/// PQP-0100: a continuation is asked, and its recipient's signature with it, only once a final block has the first spend's record with that
+/// recipient. The control is every other test of these entries, whose record is there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_continuation_waits_for_the_record_before_it() {
+    for (entry, ..) in &CLASSES[3..6] {
+        let (t, shelf) = offchain().await;
+        let p = built(&t, entry, 1_000_000).await;
+        let of = json!({"args": wire(entry)["op"]["args"]});
+        let mut of = of;
+        small(&mut of);
+        let party: W = unhex(wire(entry)["subject"].as_str().unwrap())
+            .unwrap()
+            .try_into()
+            .unwrap();
+        recorded(&t, &of, None);
+        let q = gateway_quote(&t, &p).await;
+        let op = t.sdk.op().submit(p, q).await.unwrap();
+        let c = t.sdk.confidential();
+        for (to, why) in [
+            (None, "this step waits for the first spend to be final"),
+            (
+                Some([9; 32]),
+                "the first spend's record names another recipient",
+            ),
+        ] {
+            recorded(&t, &of, to.as_ref());
+            assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+            let said = t.sdk.op().refusal(op.clone()).await.unwrap().unwrap();
+            assert!(said.starts_with(why), "{entry}: {said}");
+            let h = c.pqz_anon_payout_handoff(op.clone()).await;
+            assert_eq!(code(h), "RecipientUnverified", "{entry}");
+        }
+        assert!(shelf.put.lock().unwrap().is_empty(), "{entry}");
+        recorded(&t, &of, Some(&party));
+        shelf.answers.store(true, SeqCst);
+        assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+        assert!(signs_on(&t, &t.sdk, &op).await, "{entry}");
+        assert_eq!(shelf.put.lock().unwrap().len(), 1, "{entry}");
+        bodies(&t, 1).await;
+    }
+}
+
+/// PQP-0100: an endpoint that does not find the statement of a continuation is asked again over the same proof once the token's own view, read at
+/// a newer final block, still says it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_continuations_statement_is_read_again() {
+    use alloy::sol_types::SolValue;
+    // `poolStepBStatement`, `poolLinkStatement`, `poolPayWithTaxStatement`, from the contract's ABI
+    for (entry, view) in [
+        ("mtxPoolWithdrawStepB", "0xdcedb503"),
+        ("mtxPoolLink", "0xf16718b0"),
+        ("mtxPoolPayWithTax", "0x7267a860"),
+    ] {
+        let (t, _, d) = Direct::world(false).await;
+        let s = alloy::primitives::Bytes::from(statement()).abi_encode();
+        let answer = (TOKEN.to_ascii_lowercase(), view.into(), hex(&s));
+        t.chain.lock().unwrap().answers.push(answer);
+        let op = sent(&t, entry, 1_000_000).await;
+        assert!(signs_on(&t, &t.sdk, &op).await, "{entry}");
+        assert_eq!(d.posts(), 1, "{entry}");
+        *d.no.lock().unwrap() = None;
+        later(&t, 120, 1);
+        assert_eq!(t.sdk.op().resume().await.unwrap(), 0, "{entry}");
+        let why = t.sdk.op().refusal(op.clone()).await.unwrap();
+        assert!(signs_on(&t, &t.sdk, &op).await, "{entry}: {why:?}");
+        let seen = d.seen.lock().unwrap().clone();
+        assert_eq!(seen.len(), 2, "{entry}: one new request");
+        assert_eq!(seen[1]["proof"], seen[0]["proof"], "{entry}");
+        bodies(&t, 1).await;
+    }
 }
 
 // ---------------------------------------------------------------- OPL-0003's Change: the two thresholds; what a restart asks

@@ -2,11 +2,15 @@
 //! VWF-0006, VWF-0007: the SDK's verdict request and its answer reader against `smartcontracts/vectors/pqz/verdict_wire.json`,
 //! which the verifier service writes from its own code. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+use super::super::pqz_debit::requested;
+use super::super::pqz_pool::ask::Commitment;
 use super::*;
+use serde_json::Map;
 
 const FILE: &str = include_str!("../../../../smartcontracts/vectors/pqz/verdict_wire.json");
 /// The entries `pqz_debit` builds a verdict request for.
-const BUILT: [&str; 6] = [
+const BUILT: [&str; 7] = [
+    "mtxConfidentialPayWithTax",
     "mtxConfidentialTransfer",
     "mtxConfidentialTransferCompact",
     "mtxConfidentialTransferSingle",
@@ -30,7 +34,7 @@ fn built(r: &Value) -> bool {
         && r["name"] != "mtxConfidentialTransferSingle/binding-absent"
 }
 
-/// The SDK's body from a row's typed values, through the code `submit` uses.
+/// The SDK's body from a row's typed values, every number in them a decimal string, through the code `prepare` and `submit` use.
 fn sdk_body(v: &Value) -> Value {
     let named = [
         "amount",
@@ -40,25 +44,21 @@ fn sdk_body(v: &Value) -> Value {
         "auditorKeyVersion",
         "auditorCheck",
     ];
-    let mut rest: Map<_, _> = named
+    let rest: Map<_, _> = named
         .iter()
         .filter_map(|k| Some((k.to_string(), v.get(*k)?.clone())))
         .collect();
-    // a `uint8` is a JSON number in the SDK's own message
-    if let Some(n) = rest
-        .get("auditorCheck")
-        .map(|n| s(n).parse::<u8>().unwrap())
-    {
-        rest.insert("auditorCheck".into(), n.into());
-    }
     let args = v["args"].as_object().unwrap().clone();
-    let r = PqzVerdictRequest {
-        chain: "local".into(),
-        token: s(&v["token"]),
-        op: verifier_op(&s(&v["entry"]), &s(&v["binding"]), args, rest).unwrap(),
-        statement: s(&v["statement"]),
-        proof: s(&v["proof"]),
-    };
+    let binding = unhex(&s(&v["binding"])).unwrap().try_into().unwrap();
+    let r = requested(
+        Commitment::Send,
+        ("local", &s(&v["token"])),
+        (&s(&v["entry"]), &binding, args, rest),
+        (&unhex(&s(&v["statement"])).unwrap(), &s(&v["proof"])),
+        &[0; 32],
+        &mut vec![],
+    );
+    let r: PqzVerdictRequest = serde_json::from_value(r.unwrap()).unwrap();
     let n = |k: &str| s(&v[k]).parse::<u64>().unwrap();
     body(
         &addr20(&s(&v["token"])).unwrap(),
@@ -71,14 +71,14 @@ fn sdk_body(v: &Value) -> Value {
 #[test]
 fn sdk_request_equals_a_request_row() {
     let rows: Vec<_> = rows("requests").into_iter().filter(built).collect();
-    assert_eq!(rows.len(), 12, "six entries, direct and signed");
+    assert_eq!(rows.len(), 14, "seven entries, direct and signed");
     for r in rows {
         assert!(r["body"]["op"]["args"]["p"].is_u64(), "core L0 G-3");
         assert_eq!(sdk_body(&r["values"]), r["body"], "{}", r["name"]);
     }
 }
 
-/// A row the SDK does not build is named here, never passed over (VWF-0006): the taxed payment and the disclosure have no
+/// A row the SDK does not build is named here, never passed over (VWF-0006): the disclosure has no
 /// verdict request in the SDK, it always states `binding`, and the probe is the issuer's.
 #[test]
 fn entries_not_built_are_named() {
@@ -90,8 +90,6 @@ fn entries_not_built_are_named() {
     assert_eq!(
         names,
         [
-            "mtxConfidentialPayWithTax/direct",
-            "mtxConfidentialPayWithTax/signed",
             "verifyTransferAmount/direct",
             "mtxConfidentialTransferSingle/binding-absent",
             "probe",

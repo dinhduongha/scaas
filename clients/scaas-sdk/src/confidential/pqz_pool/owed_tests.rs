@@ -7,6 +7,7 @@ use super::super::scan::PqzAnonNotes;
 use super::super::world::*;
 use super::super::written;
 use super::*;
+use crate::confidential::words::add;
 use crate::op::pool_door::ConfirmPayerLink;
 use crate::op::tests::committed::{configure, Shelf};
 use crate::op::SubmitPath;
@@ -51,6 +52,34 @@ async fn pays_out(w: &mut World) -> PqzAnonNotes {
 }
 
 impl World {
+    /// The record of the spend `nf` as the chain has it from the block `from` on.
+    fn record_from(&self, nf: &str, from: u64) {
+        use super::super::pages::{spend_slot, step_a_slot};
+        let key = nullifier_key(&unhex(nf).unwrap());
+        let of = [step_a_slot(&key), spend_slot(&key)];
+        let of: Vec<_> = of.iter().flat_map(|s| (0..6).map(|i| add(s, i))).collect();
+        let mut c = self.node.c.lock().unwrap();
+        let served = c.on_rpc.take().unwrap();
+        c.on_rpc = Some(Arc::new(move |c, r| {
+            let p = &r["params"];
+            let slot = || {
+                unhex(&format!(
+                    "0x{:0>64}",
+                    p[1].as_str()?.trim_start_matches("0x")
+                ))
+                .ok()
+            };
+            let ours = r["method"] == "eth_getStorageAt"
+                && of.iter().any(|s| slot().as_deref() == Some(&s[..]));
+            let at = p[2]["blockHash"]
+                .as_str()
+                .and_then(fake_chain::number_of_hash);
+            match ours && at.is_some_and(|n| n < from) {
+                true => Some(json!({"result": hex(&[0u8; 32])})),
+                false => served(c, r),
+            }
+        }));
+    }
     async fn owed(&self, nf: &str, by: PqzAnonOwedBy) -> Result<PqzAnonOwed, SdkError> {
         let c = self.sdk.confidential();
         c.pqz_anon_withdraw_owed(self.r.clone(), nf.into(), by, 100)
@@ -348,6 +377,30 @@ async fn what_is_owed_above_the_cap_is_refused_and_stays_owed() {
     assert!(matches!(landed, PqzAnonOwed::Landed), "{landed:?}");
 }
 
+/// PQP-0114, VS-0062: of a link that the recipient on the spend's record sends from its own account the review says what the request links,
+/// though the link's struct names no recipient. The control: another account, the next test.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_link_its_recipient_sends_is_the_recipients_request() {
+    let (mut w, nf) = super::super::trace::owing_a_link_to(true).await;
+    w.offchain(VERIFIER);
+    w.over_at(&[], every_shape(&[])).await;
+    configure(
+        &w.sdk,
+        &Shelf::over(w.store.clone(), Some(token().pool_psid)),
+    );
+    let payer = own_account(&w.sdk, &w.r.seed).0.unwrap();
+    w.later();
+    w.scan().await;
+    let by = PqzAnonOwedBy::Own {
+        account: payer,
+        linked: true,
+        fee_recipient: Some(hex(&TO)),
+    };
+    let p = ready(w.owed(&nf, by).await.unwrap());
+    let hides = "auditor-ciphertext-content";
+    super::super::learns::said(&p, "recipient", "args.l.linkHash", hides);
+}
+
 /// VS-0003, PQP-0143 point 4: a step B and a link on an `OFFCHAIN` token are asked by the account bound as their relayer, else by the
 /// recipient on the record, never by the spender as such; nothing is sent before the verdict, and the one made for these bytes lands them.
 #[tokio::test(flavor = "multi_thread")]
@@ -394,6 +447,9 @@ async fn an_owed_step_is_asked_by_whom_the_verifier_admits() {
             _ => ("args.b.nullifier", "amount"),
         };
         super::super::learns::said(&p, asks, field, hides);
+        // the record before it came in the block `head`, above the final one
+        let head = w.node.c.lock().unwrap().head;
+        w.record_from(&nf, head);
         let op = w.sdk.op();
         let path = SubmitPath::SelfRelay {
             payer: native(&w.r.seed, 0),
@@ -404,6 +460,30 @@ async fn an_owed_step_is_asked_by_whom_the_verifier_admits() {
         };
         let id = op.submit_linked(p.clone(), q, link).await.unwrap();
         let sent = || w.node.c.lock().unwrap().sent.len();
+        // PQP-0100: until a final block has it no request exists, and nobody is asked for a signature of one
+        let why = op.refusal(id.clone()).await.unwrap().unwrap();
+        let last = w.node.c.lock().unwrap().finalized;
+        let said = format!(
+            "it is in block {head}, the final block read is {last}: no verifier was asked yet"
+        );
+        assert!(why.ends_with(&said), "{what}: {why}");
+        assert!(shelf.put.lock().unwrap().is_empty(), "{what}");
+        let row = state::row(&w.sdk, &id).await.unwrap();
+        assert_eq!(row.verdict.unwrap()["asked"]["lives"], json!([]), "{what}");
+        let c = w.sdk.confidential();
+        let h = code(c.pqz_anon_payout_handoff(id.clone()).await);
+        let none = if own {
+            "Argument"
+        } else {
+            "RecipientUnverified"
+        };
+        assert_eq!(h, none, "{what}");
+        {
+            let mut c = w.node.c.lock().unwrap();
+            c.finalized = head;
+            c.head = head + 2;
+        }
+        assert_eq!(op.resume().await.unwrap(), 0, "{what}");
         let put = shelf.put.lock().unwrap().clone();
         assert_eq!(sent(), 0, "{what}: sent without a verdict");
         if !own {
@@ -426,6 +506,7 @@ async fn an_owed_step_is_asked_by_whom_the_verifier_admits() {
         let why = op.refusal(id.clone()).await.unwrap();
         assert_eq!(put.len(), 1, "{what}: asked at the submit: {why:?}");
         let r = &put[0].0["request"];
+        fake_chain::made("lean", r);
         let subject = format!("0x{:0>64}", payer[2..].to_ascii_lowercase());
         assert_eq!(
             (&r["subject"], &r["op"]["entry"]),
@@ -442,6 +523,7 @@ async fn an_owed_step_is_asked_by_whom_the_verifier_admits() {
         }
         assert_eq!(sent(), 1, "{what}");
         let row = state::row(&w.sdk, &id).await.unwrap();
+        fake_chain::posted(&row.op_json, Some(&row.calldata));
         let args = &row.op_json["args"];
         assert_eq!(args["proof"], r["proof"], "{what}");
         let of = &args["pqzVerdict"]["pqzVerdict"]["proofHash"];

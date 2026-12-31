@@ -768,6 +768,8 @@ pub(super) struct World {
     pub depositors: (W, W),
     /// the token's auditor epoch
     pub epoch: u32,
+    /// whom every payout pays
+    pub to: W,
 }
 
 fn sec(s: &str) -> Arc<SecretBytes> {
@@ -1115,6 +1117,7 @@ impl World {
             done: vec![],
             depositors: (OWNER_UA, OTHER),
             epoch: 0,
+            to: OTHER,
         }
     }
     /// The owner under its own key's UA, so that it signs: the deposits of this pool are that UA's.
@@ -1426,12 +1429,12 @@ impl World {
         });
         match w.kind {
             1 if w.hidden => written::merged(first, payout_ptr(key), self.epoch),
-            1 => written::withdraw(first, w.w, OTHER, link.as_ref()),
+            1 => written::withdraw(first, w.w, self.to, link.as_ref()),
             2 => written::ragequit(*key, w.salt, w.w),
             _ => {
                 let owed = written::Owed {
                     cw: digest(&w.cw),
-                    to: OTHER,
+                    to: self.to,
                     w_memo: w.w_memo,
                     fee_b: w.fee_b,
                     epoch: self.epoch,

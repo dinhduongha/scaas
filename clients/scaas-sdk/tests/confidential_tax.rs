@@ -1849,6 +1849,48 @@ async fn taxpay_decided_row_is_small() {
     );
 }
 
+/// The token of `c` as an `OFFCHAIN` one of its own key, its holders' keys and its verifier, whose key is returned.
+fn verified(c: &fake_chain::Fake) -> (Wallet, scaas_ua::wallet::UaKey) {
+    own_key_token(c);
+    own_key(c, 1, "B:", 250);
+    for i in [0, 2] {
+        set_scoped(c, &ua(i), i);
+    }
+    let k = verifier_key(7);
+    name_verifier(c, 7);
+    verifier_read(c, &k.1);
+    // the tax id its verdict names (PQP-0101)
+    let id = fake_chain::keccak_hex(b"proofSystemIdTax()")[..10].to_owned();
+    let view = (TOKEN.to_owned(), id, hx(&[0x7a; 32]));
+    c.lock().unwrap().answers.push(view);
+    k
+}
+
+/// OPL-0005: on a chain profile that names no path of the verifier's signer the same payment asks at its send, by `POST /v1/pqz-verdict`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tax_payment_without_a_signers_path_is_asked_at_its_send() {
+    let named = scaas_rpc::Class::Named;
+    let w = world_with(1, named, scaas_rpc::Policy::Failover, |p| {
+        p.verifiers = p.gateways.clone();
+    })
+    .await;
+    let c = &w.nodes[0];
+    verified(c);
+    let p = pay(
+        &w,
+        PqzTaxPayment {
+            accept_token_key_exposure: accepted(TOKEN),
+            ..w.pay("a")
+        },
+    );
+    let p = p.await.unwrap();
+    assert_eq!(of(&p, "commitment"), "at-send");
+    let q = w.s.op().quote(p.clone(), SubmitPath::Gateway).await;
+    w.s.op().submit(p, q.unwrap()).await.unwrap();
+    let asked = c.lock().unwrap().verdict_bodies.clone();
+    fake_chain::made("kept", &serde_json::from_str(&asked[0]).unwrap());
+}
+
 /// PQP-0143 point 7, OPL-0005 (b): on a token of its own key without the opening the buyer pays under that key and its word on the key's
 /// exposure, refused by name without it; the payment's `pqzAuth` authenticates its verdict's request, which leaves once it is submitted
 /// and is the operation's own fields.
@@ -1856,18 +1898,7 @@ async fn taxpay_decided_row_is_small() {
 async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     let w = measured().await;
     let c = &w.nodes[0];
-    own_key_token(c);
-    own_key(c, 1, "B:", 250);
-    for i in [0, 2] {
-        set_scoped(c, &ua(i), i);
-    }
-    let (_w, k) = verifier_key(7);
-    name_verifier(c, 7);
-    verifier_read(c, &k);
-    // the tax id its verdict names (PQP-0101)
-    let id = fake_chain::keccak_hex(b"proofSystemIdTax()")[..10].to_owned();
-    let view = (TOKEN.to_owned(), id, hx(&[0x7a; 32]));
-    c.lock().unwrap().answers.push(view);
+    let (_w, k) = verified(c);
     let url = fake_chain::serve(c.clone()).await;
     w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
     let with = |id: &str, token: &str| PqzTaxPayment {
@@ -1899,23 +1930,35 @@ async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     assert_eq!(row["detail"], "VerdictCommitted");
     let sent = asked();
     assert_eq!(sent.len(), 1, "refused: {}", row["refusal"]);
+    fake_chain::made("lean", &sent[0]);
     let (o, m) = (&sent[0]["op"], &row["message"]);
     assert_eq!(o["entry"], "mtxConfidentialPayWithTax");
-    // the request writes every number as a decimal string, the row's struct a short one as a number
-    fn told(v: &Value) -> Value {
-        match v {
-            Value::Number(n) => json!(n.to_string()),
-            Value::Array(a) => a.iter().map(told).collect(),
-            Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), told(v))).collect(),
-            v => v.clone(),
-        }
-    }
     for k in ["args", "auditorUA", "auditorKeyVersion", "auditorCheck"] {
         assert!(!m[k].is_null(), "{k}");
-        assert_eq!(told(&o[k]), told(&m[k]), "{k}");
+        assert_eq!(o[k], m[k], "{k}");
     }
     assert_eq!(sent[0]["proof"], m["proof"]);
     assert_eq!(sent[0]["pqzAuth"], row["verdict"]["extra"]["pqzAuth"]);
+    // with its verdict it goes to the gateway
+    {
+        let mut c = c.lock().unwrap();
+        c.verify_fn = Some(|body| verify_answers_by(body, &hx(&[0x7a; 32])));
+        let auth = "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
+        let auth = fake_chain::keccak_hex(auth.as_bytes())[..10].to_owned();
+        c.answers.push((REGISTRY.into(), auth, "0x".into()));
+    }
+    let landed = w.s.op().resume().await.unwrap();
+    let why = w.s.op().refusal(op).await.unwrap();
+    assert_eq!(landed, 1, "{why:?}");
+    for _ in 0..200 {
+        if !c.lock().unwrap().bodies.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let body = c.lock().unwrap().bodies[0].clone();
+    let body: Value = serde_json::from_str(&body).unwrap();
+    fake_chain::posted(&body["op"], None);
 }
 
 /// On an `OFFCHAIN` token too, a payment whose form has no row is refused nothing before its proof: the gateways take it, the holder's

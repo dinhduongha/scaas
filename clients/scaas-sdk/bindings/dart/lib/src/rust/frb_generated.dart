@@ -70790,7 +70790,7 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
   /// The recipient's signature `auth` for the operation `op` that waits for it, checked at this device's own head (PQP-0143 point 4), then
   /// its request asked as by `Op::resume`. `RequestAuthRefused`, nothing asked and nothing sent: times that are past, beyond the caps
   /// held for the signers or no multiples of 60, another verifier or epoch, an operation whose last block is not ahead, or a signature
-  /// that is not the recipient's over this statement and proof; ask the recipient again.
+  /// that is not the recipient's over this statement and proof; ask the recipient again. Else as [`Self::pqz_anon_payout_handoff`].
   Future<void> pqzAnonPayoutAttach({
     required String op,
     required PqzAnonRequestAuth auth,
@@ -70820,7 +70820,9 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
   );
 
   /// What the recipient of a payout signs, for the operation `op` of this install that waits for its signature (`RequestAuthDue`): to be
-  /// given to the recipient off the node, and again after each request that expired. No proof is made. `Argument`: another operation.
+  /// given to the recipient off the node, and again after each request that expired. No proof is made. `Argument`: another operation,
+  /// or one whose verdict still holds; `PreparedStale`: its last block is reached or its statement moved; `RecipientUnverified`: the first
+  /// spend it follows is not final yet (`Op::refusal` says where it stands).
   Future<PqzAnonPayoutHandoff> pqzAnonPayoutHandoff({required String op}) =>
       ScaasSdk.instance.api
           .scaasSdkConfidentialConfidentialPqzAnonPayoutHandoff(
@@ -71082,7 +71084,7 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
   /// Builds the transaction `review` is of, once the person confirmed every field of it: step A, or a taxed step B that was shown
   /// again. No read is made. `one_deposit`: the person confirmed on its own that the payment shows, or may show, which deposit paid
   /// ([`PqzAnonTaxReview::one_deposit`]); `ConfirmationMissing` without it, and the review still serves. Else it serves this one call:
-  /// `Argument` on a second. `VerdictRefused`: a token of the off-chain verifier, nothing proved.
+  /// `Argument` on a second.
   Future<ArcPrepared> pqzAnonTaxPay({
     required ArcPqzAnonTaxReview review,
     required bool oneDeposit,
@@ -73067,7 +73069,7 @@ class OpImpl extends RustOpaque implements Op {
   /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
   /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }` or `{ VerdictCommitted }`, core-l0 G-1): the code of why none is attached
   /// (`VerdictRefused`, `PreparedStale`, ...); `StatementMoved`, then the revert's words where there is one: the token no longer builds
-  /// the statement that was proved, so no verifier is asked again and a payment may be built again (PQP-0100). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
+  /// the statement that was proved, so no verifier is asked again and a payment may be built again (PQP-0100); else, in words, what it waits for: its first spend to be final, or a verifier's services that do not know the entry yet (`UNKNOWN_ENTRY`). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
   /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
   /// import). `Argument`: no such operation.
   Future<String?> refusal({required String op}) =>

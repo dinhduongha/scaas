@@ -42,6 +42,7 @@ use scaas_ua::facade::pqz::{
     bind_mode, envelope_binding, pqz_auth_message, pqz_set, unwrap_envelope, Mode, NamedAuditor,
     PqzEnvelope, Verification, V_BYTES,
 };
+use scaas_ua::facade::pqz_pool::pqz_verdict_op;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
@@ -340,15 +341,14 @@ pub(crate) fn requested(
     review: &mut Vec<ReviewField>,
 ) -> Result<Value, SdkError> {
     let mut say = |k: &str, v: &str| review.push(field(k, v, v, Source::Derived));
+    rest.insert("entry".into(), json!(entry));
+    rest.insert("binding".into(), json!(hex(binding)));
+    rest.insert("args".into(), Value::Object(args));
+    let op = Value::Object(rest);
     if commitment == ask::Commitment::Request {
         // OPL-0005 (b): the request carries `pqzAuth`, so what lands the debit leaves with it
         say("commitment", "at-request");
-        // VS-0007: every integer of 64 bits a decimal string, as the job names them
-        rest.insert("entry".into(), json!(entry));
-        rest.insert("binding".into(), json!(hex(binding)));
-        rest.insert("args".into(), Value::Object(args));
-        let op = Value::Object(rest);
-        return Ok(ask::stored((chain, token), op, (stmt, proof), ua));
+        return ask::stored((chain, token), op, (stmt, proof), ua);
     }
     // the verifier's direct endpoint, nothing that lands leaving before the send
     say("commitment", "at-send");
@@ -358,7 +358,7 @@ pub(crate) fn requested(
     let q = PqzVerdictRequest {
         chain: chain.into(),
         token: token.into(),
-        op: super::verdict::verifier_op(entry, &hex(binding), args, rest)?,
+        op: pqz_verdict_op(&op)?,
         statement: hex(stmt),
         proof: proof.into(),
     };

@@ -6805,6 +6805,48 @@ pub(crate) mod tests {
             "auth": {"keyData": "0x", "signature": format!("0x{}", "11".repeat(65)), "members": []}, "validUntil": (now() + 300).to_string()}})
     }
 
+    /// The jobs the SDK posts at `POST /v1/op` for an `OFFCHAIN` token's pool and its taxed payment, each written by the SDK's own test
+    /// from an operation it made, its verdict with it (`clients/scaas-sdk/tests/common/fake_chain.rs`, `posted`): read as the gateway
+    /// reads them, each builds the SDK's own calldata. An enveloped entry's verdict is not in its bytes yet: it is read by its fields.
+    #[test]
+    fn the_sdks_ops_are_read() {
+        let dir = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../clients/scaas-sdk/tests/data/gateway_ops"
+        );
+        let (mut met, mut enveloped) = (0, 0);
+        for f in std::fs::read_dir(dir).unwrap() {
+            let name = f.unwrap().file_name().into_string().unwrap();
+            let row = std::fs::read_to_string(format!("{dir}/{name}")).unwrap();
+            let row: Value = serde_json::from_str(&row).unwrap();
+            let op = &row["op"];
+            let (w, ua) = work_of_op(None, op, None).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+            assert_eq!(format!("{:#x}", w.data), row["calldata"], "{name}");
+            assert_eq!(json!(format!("{:#x}", w.to)), op["token"], "{name}");
+            // what the chain takes the bytes until: the envelope's or the verdict's own time, no field of the job's beside them
+            let until = match ua {
+                true => &op["envelope"]["validUntil"],
+                false => &op["args"]["pqzVerdict"]["pqzVerdict"]["validUntil"],
+            };
+            assert_eq!(json!(w.valid_until.to_string()), *until, "{name}");
+            let t = w.typed.unwrap();
+            assert_eq!(ua, op["envelope"].is_object(), "{name}");
+            if ua {
+                let (v, of) = (t.pqz_verdict.unwrap(), &op["args"]["pqz_verdict"]);
+                assert_eq!(json!(v.epoch), of["pqzVerifierEpoch"], "{name}");
+                assert_eq!(json!(v.valid_until.to_string()), of["validUntil"], "{name}");
+                let sig = format!("{:#x}", v.auth.signature);
+                assert_eq!(json!(sig), of["auth"]["signature"], "{name}");
+                let fee = t.pqz_fee.unwrap().to_string();
+                assert_eq!(json!(fee), op["args"]["pqz_fee"], "{name}");
+                enveloped += 1;
+            }
+            met += 1;
+        }
+        // every pool entry of the SDK but the merged withdraw, and the taxed payment from a balance; that and step 1 have an envelope
+        assert_eq!((met, enveloped), (9, 2));
+    }
+
     /// The token's order entries on ids (R12, R38: `UATradeOrder`, `UASig`) as `ua_metatx` jobs (job-api.md): the cancel and the
     /// invalidation of every signer row of `uatrade_kat.json` (clientkeys, cross-checked by forge's `UATradeVectors.t.sol`) give its
     /// digests; their bytes are `typed_ops_kat_every_entry`'s (`CancelUAOrder`) and `invalidate_digests_match_the_vectors`'.

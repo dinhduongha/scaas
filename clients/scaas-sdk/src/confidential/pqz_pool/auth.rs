@@ -62,12 +62,13 @@ const NOT_ARGS: [&str; 3] = ["proof", "poolAuth", "pqzVerdict"];
 
 /// The verdict's request of a pool operation on an `OFFCHAIN` token, as its row keeps it (`None`: a token that asks no verifier): `entry`
 /// with its call's `args`, the statement and the proof its proving call `built`, and the party that authenticates it. A ragequit's `by`
-/// is `None`: its own `poolAuth` does.
+/// is `None`: its own `poolAuth` does. `to`: the recipient a record names, where the struct does not (VS-0003).
 pub(super) fn verdict(
     (at, t): (&At<'_>, &Terms),
     (entry, args): (&str, &Value),
     built: &Value,
     (subject, by): (&W, Option<By>),
+    to: Option<&W>,
 ) -> Result<Option<Value>, SdkError> {
     if !t.offchain {
         return Ok(None);
@@ -82,10 +83,13 @@ pub(super) fn verdict(
         op,
         (&unhex(stmt)?, proof),
         subject,
-    );
+    )?;
     if let Some(by) = by {
         let by = serde_json::to_value(by).map_err(|_| SdkError::Internal)?;
         super::door::set(&mut v, "by", by)?;
+    }
+    if let Some(to) = to {
+        super::door::set(&mut v, "recipient", hex(to).into())?;
     }
     Ok(Some(v))
 }
@@ -308,7 +312,9 @@ fn step_two(h: &PqzAnonPayoutHandoff) -> Result<PqzAnonHandoff, SdkError> {
 
 impl crate::confidential::Confidential {
     /// What the recipient of a payout signs, for the operation `op` of this install that waits for its signature (`RequestAuthDue`): to be
-    /// given to the recipient off the node, and again after each request that expired. No proof is made. `Argument`: another operation.
+    /// given to the recipient off the node, and again after each request that expired. No proof is made. `Argument`: another operation,
+    /// or one whose verdict still holds; `PreparedStale`: its last block is reached or its statement moved; `RecipientUnverified`: the first
+    /// spend it follows is not final yet (`Op::refusal` says where it stands).
     pub async fn pqz_anon_payout_handoff(
         &self,
         op: String,
@@ -358,7 +364,7 @@ impl crate::confidential::Confidential {
     /// The recipient's signature `auth` for the operation `op` that waits for it, checked at this device's own head (PQP-0143 point 4), then
     /// its request asked as by `Op::resume`. `RequestAuthRefused`, nothing asked and nothing sent: times that are past, beyond the caps
     /// held for the signers or no multiples of 60, another verifier or epoch, an operation whose last block is not ahead, or a signature
-    /// that is not the recipient's over this statement and proof; ask the recipient again.
+    /// that is not the recipient's over this statement and proof; ask the recipient again. Else as [`Self::pqz_anon_payout_handoff`].
     pub async fn pqz_anon_payout_attach(
         &self,
         op: String,

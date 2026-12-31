@@ -207,7 +207,7 @@ abstract class Confidential implements RustOpaqueInterface {
   /// The recipient's signature `auth` for the operation `op` that waits for it, checked at this device's own head (PQP-0143 point 4), then
   /// its request asked as by `Op::resume`. `RequestAuthRefused`, nothing asked and nothing sent: times that are past, beyond the caps
   /// held for the signers or no multiples of 60, another verifier or epoch, an operation whose last block is not ahead, or a signature
-  /// that is not the recipient's over this statement and proof; ask the recipient again.
+  /// that is not the recipient's over this statement and proof; ask the recipient again. Else as [`Self::pqz_anon_payout_handoff`].
   Future<void> pqzAnonPayoutAttach({
     required String op,
     required PqzAnonRequestAuth auth,
@@ -227,7 +227,9 @@ abstract class Confidential implements RustOpaqueInterface {
   });
 
   /// What the recipient of a payout signs, for the operation `op` of this install that waits for its signature (`RequestAuthDue`): to be
-  /// given to the recipient off the node, and again after each request that expired. No proof is made. `Argument`: another operation.
+  /// given to the recipient off the node, and again after each request that expired. No proof is made. `Argument`: another operation,
+  /// or one whose verdict still holds; `PreparedStale`: its last block is reached or its statement moved; `RecipientUnverified`: the first
+  /// spend it follows is not final yet (`Op::refusal` says where it stands).
   Future<PqzAnonPayoutHandoff> pqzAnonPayoutHandoff({required String op});
 
   /// What [`Self::pqz_anon_payout_auth`] would sign for `handoff` (PQP-0172): the request's terms and what the verifier learns from it, to be
@@ -393,7 +395,7 @@ abstract class Confidential implements RustOpaqueInterface {
   /// Builds the transaction `review` is of, once the person confirmed every field of it: step A, or a taxed step B that was shown
   /// again. No read is made. `one_deposit`: the person confirmed on its own that the payment shows, or may show, which deposit paid
   /// ([`PqzAnonTaxReview::one_deposit`]); `ConfirmationMissing` without it, and the review still serves. Else it serves this one call:
-  /// `Argument` on a second. `VerdictRefused`: a token of the off-chain verifier, nothing proved.
+  /// `Argument` on a second.
   Future<ArcPrepared> pqzAnonTaxPay({
     required ArcPqzAnonTaxReview review,
     required bool oneDeposit,

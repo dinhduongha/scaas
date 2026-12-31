@@ -182,7 +182,11 @@ pub(crate) fn sink_slot(no: u64) -> W {
     map_slot(&be(no), &add(&POOL_ROOT, SINK_CREDIT))
 }
 
-/// The first slots of `spends[key]` and `links[key]`.
+/// The first slots of `stepsA[key]`, `spends[key]` and `links[key]`.
+pub(crate) fn step_a_slot(key: &W) -> W {
+    map_slot(key, &add(&POOL_ROOT, STEPS_A))
+}
+
 pub(crate) fn spend_slot(key: &W) -> W {
     map_slot(key, &add(&POOL_ROOT, SPENDS))
 }

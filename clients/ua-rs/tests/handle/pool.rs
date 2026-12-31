@@ -582,8 +582,8 @@ fn step_1_under_an_own_key_asks_the_acceptance() {
     w.step2(&c, &c.key, &d.commitment, &credit).unwrap();
 }
 
-/// The same gate at the two reads of a taxed payment (its sender's, its auditor's): refused with the key unused. Control: with the
-/// acceptance the words are read, and these are no payment's. The debits', the taxed payment's, the link's and the payout's gates:
+/// The same gate at the two reads of a taxed payment (its sender's, its auditor's), before the words are read: with the acceptance they
+/// are, and these are no payment's. That a refusal leaves the key unused is `tax_payment_by_a_token_key`'s, over a real one. The debits', the taxed payment's, the link's and the payout's gates:
 /// `handle::debit`, `tax_build.rs`, `pqz_pool_link.rs`.
 #[test]
 fn the_reads_of_a_taxed_payment_ask_the_acceptance() {
@@ -630,7 +630,6 @@ fn the_reads_of_a_taxed_payment_ask_the_acceptance() {
         code: &[0],
         record: &record,
     };
-    let before = uses();
     let other = AcceptTokenKeyExposure {
         token: T2,
         ..ACCEPT
@@ -653,11 +652,10 @@ fn the_reads_of_a_taxed_payment_ask_the_acceptance() {
     assert_eq!(read, Some(Error::Argument));
     let read = k.audit_tax(&CU, &T1, &audit, Some(&ACCEPT)).err();
     assert_eq!(read, Some(Error::PqzSetMismatch));
-    assert_eq!(uses(), before);
 }
 
-/// CLI-SGN-0051 at step 1: a credit that does not pass the holder check, whatever is wrong with it, is one refusal with nothing proved
-/// until it is marked; marked, the deposit spends what passed and no more. Control: an honest one is spent.
+/// CLI-SGN-0051 at step 1, as at every debit: a credit that does not pass the holder check, whatever is wrong with it, stops no deposit:
+/// marked or not, the deposit spends what passed and no more. Control: an honest one is spent.
 #[test]
 fn step_1_spends_only_what_the_holder_check_passed() {
     let w = World::new();
@@ -679,15 +677,16 @@ fn step_1_spends_only_what_the_holder_check_passed() {
         .enumerate()
     {
         let bad = credit_to(h, &c.ua, &CU, &T1, 50, plant, 0x31 + i as u8);
-        let before = uses();
-        let e = step((SLOT, &bad), 1).err();
-        assert_eq!(e, Some(Error::Argument), "{i}: not marked");
-        assert_eq!(uses()[1], before[1], "{i}: nothing proved");
-        let d = step((marked(SLOT), &bad), whole).unwrap();
-        let got = hidden_deposit_amount(&d.stmt, c.key.get()).unwrap();
-        assert_eq!(got.amount(), whole, "{i}: what passed");
-        let e = step((marked(SLOT), &bad), whole + 1).err();
-        assert_eq!(e, Some(Error::Argument), "{i}: no more");
+        for (what, slot) in [("not marked", SLOT), ("marked", marked(SLOT))] {
+            let d = step((slot, &bad), whole);
+            let d = d.unwrap_or_else(|e| panic!("{i}, {what}: {e:?}"));
+            let got = hidden_deposit_amount(&d.stmt, c.key.get()).unwrap();
+            assert_eq!(got.amount(), whole, "{i}, {what}: what passed");
+            let before = uses();
+            let e = step((slot, &bad), whole + 1).err();
+            assert_eq!(e, Some(Error::Argument), "{i}, {what}: no more");
+            assert_eq!(uses()[1], before[1], "{i}, {what}: nothing proved");
+        }
     }
     let good = credit_to(h, &c.ua, &CU, &T1, 50, Plant::Honest, 0x41);
     step((SLOT, &good), whole + 50).unwrap();
@@ -817,14 +816,17 @@ fn an_opening_tokens_holder_calls() {
             }
         }
         let a = account(&c, c.modes, &[]);
+        // a command of the class without the opening, over a request that this one's own transfer takes
+        let one = debit(&a, json!({"to": party, "amount": 1, "mode": "HASH"}));
+        call("proveTransfer", &one).unwrap();
         let before = uses()[1];
-        assert_eq!(
-            call("proveMulti", &json!({"account": a})),
-            Err(Error::Argument)
-        );
+        let got = call("proveTransferMulti", &one);
+        assert_eq!(got, Err(Error::Argument), "{}", c.name);
         let mut far = a.clone();
         far["token"] = json!(hx(&T2));
-        assert!(call("balance", &json!({"account": far})).is_err() || c.modes == SHARED);
+        // the registry's key is one for every token of its chain, a token's own key for that token alone
+        let got = call("balance", &json!({"account": far}));
+        assert_eq!(got.is_ok(), c.modes == SHARED, "{}: {got:?}", c.name);
         let mut old = a.clone();
         // `latest` and `current` both 1
         old["keyVersions"] = json!(word(0, &[1u64.to_be_bytes(), 1u64.to_be_bytes()].concat()));

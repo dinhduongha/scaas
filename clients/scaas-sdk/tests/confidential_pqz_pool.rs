@@ -595,6 +595,10 @@ async fn an_offchain_step_one_is_accepted_shown_and_asked() {
     assert_eq!((asked(), w.sent()), (0, 0), "nothing leaves in `prepare`");
     let (op, _, _) = w.send(p).await;
     assert_eq!(asked(), 1);
+    let all = w.c.lock().unwrap().requests.clone();
+    let of = all.iter().find(|b| b.contains("\"pqzAuth\"")).unwrap();
+    fake_chain::made("lean", &serde_json::from_str(of).unwrap());
+    fake_chain::posted(&op, None);
     let epoch = &op["args"]["pqz_verdict"]["pqzVerifierEpoch"];
     assert_eq!(epoch.as_u64(), Some(EPOCH), "{op}");
 

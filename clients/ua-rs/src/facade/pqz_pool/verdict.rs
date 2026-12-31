@@ -39,7 +39,7 @@ use crate::facade::pqz_pack::unpack;
 use crate::ua_portable::{
     abi_bytes, msig_prefix, version_tag, Accepted, MemberSig, Members, MsigAt, UASig,
 };
-use crate::wallet::entries::{abi_call, abi_encode, abi_fields};
+use crate::wallet::entries::{abi_call, abi_encode, abi_fields, spelled};
 use crate::wallet::{
     encode_atom, from_hex, pqz_verdict_typed_data, pqz_verify_request_typed_data, to_hex, Error,
     Result, TypedData,
@@ -110,6 +110,12 @@ const BINDING: &[&str] = &["binding"];
 /// The auditor a payment names: `op`'s own fields in JSON, `<Args>`' last three in ABI, so in `requestId` (VS-0007's Change of
 /// 2026-12-26).
 const AUDITOR: [&str; 3] = ["auditorUA", "auditorKeyVersion", "auditorCheck"];
+/// What a burn names in `op` beside its struct, by type.
+const BURN: [(&str, &str); 3] = [
+    ("uint256", "amount"),
+    ("bytes32", "recipient"),
+    ("PqzVerifyUnwrap", "unwrap"),
+];
 const PAYMENT: &[&str] = &["binding", AUDITOR[0], AUDITOR[1], AUDITOR[2]];
 const fn out(op: u8) -> Auth {
     Auth::Request(PqzPoolVerifyClass::NoteOut, op)
@@ -225,11 +231,7 @@ fn params<'a>(
             }
         }
     }
-    for (ty, name) in [
-        ("uint256", "amount"),
-        ("bytes32", "recipient"),
-        ("PqzVerifyUnwrap", "unwrap"),
-    ] {
+    for (ty, name) in BURN {
         out.extend(op.get(name).map(|v| (ty.to_owned(), v)));
     }
     Ok(out)
@@ -372,6 +374,40 @@ pub fn pqz_request_id(request: &Value) -> Result<[u8; 32]> {
     Parts::of(request)?.id()
 }
 
+/// `op` (a request's `{entry, args, …}`, each value in any form its type takes) as VS-0007's JSON writes it and the service alone
+/// takes it: each value by its type in the entry's `<Args>`, an integer of more than 32 bits a canonical decimal string, a shorter one
+/// a number. [`pqz_request_id`] is the same over both. `Argument` as there.
+pub fn pqz_request_op(op: &Value) -> Result<Value> {
+    op_spelled(op, 32)
+}
+
+/// [`pqz_request_op`] as the kept route `POST /v1/pqz-verdict` takes it (VS-0020): an integer of 64 bits a number too.
+pub fn pqz_verdict_op(op: &Value) -> Result<Value> {
+    op_spelled(op, 64)
+}
+
+fn op_spelled(op: &Value, bits: usize) -> Result<Value> {
+    let op = op.as_object().ok_or(Error::Argument)?;
+    let of = entry_of(op)?;
+    let mut all = spelled(of.args, view_args(of, op)?.as_ref(), bits)?;
+    let mut out = Map::new();
+    if of.named == PAYMENT {
+        // the auditor's three are the type's last and `op`'s own
+        let o = all.as_object_mut().ok_or(Error::InternalFault)?;
+        let t = o.remove("t").ok_or(Error::InternalFault)?;
+        out.extend(std::mem::take(o));
+        all = t;
+    }
+    out.insert("entry".into(), of.name.into());
+    out.insert("args".into(), all);
+    for (ty, name) in [("bytes32", "binding")].into_iter().chain(BURN) {
+        if let Some(v) = op.get(name) {
+            out.insert(name.into(), spelled(ty, v, bits)?);
+        }
+    }
+    Ok(Value::Object(out))
+}
+
 /// VS-0007's binary form of a whole request, what an endpoint takes as `application/x-scaas-pqzv-abi`: [`pqz_request_id`]'s fields
 /// and the entry's authentication (`pqzAuth` of a debit or step 1, `poolAuth` of a ragequit, `requestSig` of any other), a `UASig` by
 /// its named fields. It encodes; it checks no signature. `Argument` as [`pqz_request_id`], and for that authentication missing, empty
@@ -437,8 +473,8 @@ pub fn pqz_request_row_abi(row: &Value) -> Result<Vec<u8>> {
 }
 
 /// The calldata of the token's statement view for `op` (a request's `{entry, args, …}`; VS-0003's map): the statement the token
-/// builds from its state at the block the view is called at. It encodes. `Argument`: a field unknown or missing, and an entry outside
-/// those here: the ones whose operation's own signature authenticates their request, the taxed payment excepted.
+/// builds from its state at the block the view is called at. It encodes. `Argument`: a field unknown or missing, an entry outside
+/// VS-0003's map, and a disclosure, which has no view here.
 pub fn pqz_statement_calldata(op: &Value) -> Result<Vec<u8>> {
     let op = op.as_object().ok_or(Error::Argument)?;
     let of = entry_of(op)?;
@@ -449,6 +485,14 @@ pub fn pqz_statement_calldata(op: &Value) -> Result<Vec<u8>> {
         ("PqzBurnArgs", true) => "unshieldUnwrapStatement",
         ("PqzVerifyDepositHidden", _) => "poolDepositHiddenStatement",
         ("PqzVerifyRagequit", _) => "poolRagequitStatement",
+        ("PqzVerifyTax", _) => "taxStatement",
+        ("PqzVerifyNoteIn", _) => "poolNoteInStatement",
+        ("PqzVerifyWithdraw", _) => "poolWithdrawStatement",
+        ("PqzVerifyStepA", _) => "poolStepAStatement",
+        ("PqzVerifyHidden", _) => "poolWithdrawHiddenStatement",
+        ("PqzVerifyStepB", _) => "poolStepBStatement",
+        ("PqzVerifyLink", _) => "poolLinkStatement",
+        ("PqzVerifyPayWithTax", _) => "poolPayWithTaxStatement",
         _ => return Err(Error::Argument),
     };
     let args = view_args(of, op)?;

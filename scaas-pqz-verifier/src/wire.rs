@@ -982,6 +982,59 @@ fn lean_request_rows_decode_to_their_values() {
     assert_eq!(abis, 19);
 }
 
+/// The requests the SDK makes, written by its own tests from real operations (`clients/scaas-sdk/tests/common/fake_chain.rs`, `made`), one
+/// an entry and route, read here by the routes' own decoders with the values that stand in them. A form that moves on either side is red.
+#[test]
+fn the_sdks_requests_decode() {
+    /// `v` as [`meaning`] names it: every number as text.
+    fn text(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => n.to_string().into(),
+            Value::Array(a) => a.iter().map(text).collect(),
+            Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), text(v))).collect(),
+            v => v.clone(),
+        }
+    }
+    let dir = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../clients/scaas-sdk/tests/data/verdict_requests"
+    );
+    let mut met = std::collections::BTreeMap::new();
+    for f in std::fs::read_dir(dir).unwrap() {
+        let name = f.unwrap().file_name().into_string().unwrap();
+        let row = std::fs::read_to_string(format!("{dir}/{name}")).unwrap();
+        let row: Value = serde_json::from_str(&row).unwrap();
+        let (route, entry) = name.trim_end_matches(".json").split_once('-').unwrap();
+        let (body, bytes) = (&row["body"], row["body"].to_string());
+        assert_eq!(body["op"]["entry"], entry);
+        match route {
+            "lean" => {
+                let q = decode(Encoding::Json, bytes.as_bytes())
+                    .unwrap_or_else(|e| panic!("{name}: {}", e.detail));
+                // the SDK's own id over the same values, each of them bound (VS-0002)
+                assert_eq!(json!(q.id), row["requestId"], "{name}");
+            }
+            "kept" => {
+                let m = meaning(VERDICT, bytes.as_bytes())
+                    .unwrap_or_else(|e| panic!("{name}: {}", e.detail));
+                let mut want = text(body);
+                let op = want.as_object_mut().unwrap().remove("op").unwrap();
+                want.as_object_mut()
+                    .unwrap()
+                    .extend(op.as_object().unwrap().clone());
+                assert_eq!(m, want, "{name}");
+            }
+            x => panic!("{x}: no route"),
+        }
+        *met.entry(route.to_owned()).or_insert(0) += 1;
+    }
+    // every entry the SDK asks for: all but the merged withdraw and the disclosure; the debits alone on the other route
+    assert_eq!(
+        met,
+        [("kept".to_owned(), 7), ("lean".to_owned(), 15)].into()
+    );
+}
+
 /// VS-0018 step 1: each body of the file is refused by its code; the row it differs from is taken.
 #[tokio::test]
 async fn lean_refusal_rows() {

@@ -1268,7 +1268,7 @@ answer alone. **The action per answer** (VS-0018's steps, VS-0011's records, VS-
 | `RESULT_TOO_LARGE` | step 9 | asked in JSON: a new request in ABI (PQP-0098 sizes first, so this is rare); asked in ABI: that signer is not counted |
 
 <a id="PQP-0100-unknown-entry"></a>**Change (controller call 2026-12-31, the review of the OFFCHAIN pool landing, row S-10;
-owner: no, the owner may override; SPECIFIED; UNAUDITED).** **`UNKNOWN_ENTRY` has its row.** The service answers it
+owner: no, the owner may override; BUILT, UNAUDITED).** **`UNKNOWN_ENTRY` has its row.** The service answers it
 for an entry outside its map (VS-0007), which for an entry this SDK builds means an endpoint on a release older than
 the entry. So it is that endpoint's limit, never a fault of the request: the same request goes to the signer's next
 endpoint, the request is not marked wrong and the signer is not ended by it. When every configured endpoint of a
@@ -1280,7 +1280,7 @@ signer is reported not reached with the code while the other signers' parts are 
 with `BAD_REQUEST` ends the request).
 
 <a id="PQP-0100-continuation"></a>**Change (controller call 2026-12-31, the same review, row S-9; owner: no, the owner
-may override; SPECIFIED; UNAUDITED).** **A continuation is asked only once the first spend's record is final here.**
+may override; BUILT, UNAUDITED).** **A continuation is asked only once the first spend's record is final here.**
 A step B, a taxed step B and a link take their subject from the record of the spend before them (VS-0003:
 `poolStepA(nf)`, for a link of another spend `poolNullifier(nf)`), and a service that does not find that record at its
 pinned block answers `SUBJECT_MISMATCH`, which the table above never sends again unchanged. The table stays; the

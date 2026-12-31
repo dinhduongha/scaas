@@ -7,8 +7,8 @@ use super::carrier::signed_form;
 use super::handoff::{PqzAnonAskedSigner, PqzAnonRequestAuth};
 use super::price::{counted, Admission, Asked, Encoding, Verifier, Worst, SIG_MAX_FLOOR};
 use super::verifier::{
-    reach, read, read_with, renewal, times, About, Action, Direct, Life, On, Paths, Phase, Renewal,
-    Side, Times, ENTRIES,
+    reach, read, read_with, renewal, times, About, Action, Before, Direct, Life, On, Paths, Phase,
+    Renewal, Side, Times, ENTRIES, UNKNOWN_ENTRY,
 };
 use crate::config::{PqzSignerConfig, PqzStoreConfig};
 use crate::op::row::STATEMENT_MOVED;
@@ -19,7 +19,7 @@ use alloy::primitives::Bytes;
 use alloy::sol_types::SolValue;
 use scaas_rpc::verify::{VerifyClient, VerifyStore};
 use scaas_rpc::NodeList;
-use scaas_ua::facade::pqz_pool::{pqz_statement_calldata, PqzPoolDomain};
+use scaas_ua::facade::pqz_pool::{pqz_request_op, pqz_statement_calldata, PqzPoolDomain};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -238,6 +238,26 @@ struct Kept {
     /// over this statement any more; what was asked is read on, since a verdict over it still wins
     #[serde(default, skip_serializing_if = "Option::is_none")]
     moved: Option<String>,
+    /// what the operation waits for where no answer of a signer to it says so, in the words shown (PQP-0100): the record before it to be
+    /// final, or services that know the entry. Said anew by every call
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    waits: Option<String>,
+}
+
+/// How what a continuation waits for begins, in the words shown (PQP-0100).
+const FIRST_SPEND: &str = "this step waits for the first spend to be final: it is";
+
+/// The record before a continuation is final and is not the one the operation was built over.
+const OTHER_RECIPIENT: &str =
+    "the first spend's record names another recipient: no verifier was asked";
+
+/// Whether `subject` is the relayer the struct of `op` binds, a party of its request beside the recipient (VS-0003).
+fn relayed(op: &Value, subject: &str) -> Result<bool, SdkError> {
+    let args = op.get("args").and_then(Value::as_object);
+    let of = args.and_then(|a| a.get("b").or(a.get("l")));
+    let relayer = super::withdraw::field(of.ok_or(SdkError::Internal)?, "relayer")?;
+    let relayer: [u8; 20] = relayer.try_into().map_err(|_| SdkError::Internal)?;
+    Ok(relayer != [0; 20] && hex(&crate::confidential::words::pad(&relayer)) == subject)
 }
 
 /// What every request over one proof shares: kept once on the row, not in each.
@@ -288,9 +308,9 @@ fn leaves(sig: &Value, out: &mut Vec<usize>) {
 
 impl Ask {
     /// The requests of the row whose stored part is `pending` (`{request, sig, extra, asked?}`) and message `message`, a new one among them
-    /// where one is due; nothing has left yet: [`Ask::kept`] is written first. Before a signer answered: `SignerPathUnconfigured`,
-    /// `NoFittingPath`, the chain profile's paths or the verifier changed since `prepare`. `VerdictRefused`: after what the signers answered
-    /// too few are left, or no time is.
+    /// where one is due; nothing has left yet: [`Ask::kept`] is written first. Why none could be made is [`Ask::unanswered`]'s, after the
+    /// round: `SignerPathUnconfigured`, `NoFittingPath`, the chain profile's paths or the verifier changed since `prepare`;
+    /// `VerdictRefused`, after what the signers answered too few are left, or no time is.
     pub(crate) async fn open(
         sdk: &Sdk,
         chain: &str,
@@ -314,16 +334,17 @@ impl Ask {
         let lean = sdk.lean(chain).ok_or(SdkError::SignerPathUnconfigured)?;
         let mut kept: Kept = match pending.get("asked") {
             None => Kept::default(),
-            Some(k) => serde_json::from_value(k.clone()).map_err(|_| SdkError::Internal)?,
+            // one that another build wrote otherwise is none: the signers are asked again
+            Some(k) => serde_json::from_value(k.clone()).unwrap_or_default(),
         };
+        let op = request.get("op").ok_or(SdkError::Internal)?;
         let view = match kept.reread {
-            Some(at) => {
-                let op = request.get("op").ok_or(SdkError::Internal)?;
-                Some((at, pqz_statement_calldata(op)?.into()))
-            }
+            Some(at) => Some((at, pqz_statement_calldata(op)?.into())),
             None => None,
         };
-        let ((side, at, viewed), line) = read_with(sdk, chain, text("token")?, view).await?;
+        let before = Before::of(op)?;
+        let ((side, at, viewed, to), line) =
+            read_with(sdk, chain, text("token")?, view, before.as_ref()).await?;
         if let Some(v) = viewed {
             let same = Bytes::from(unhex(text("statement")?)?).abi_encode();
             kept.reread = None;
@@ -338,6 +359,21 @@ impl Ask {
         }
         let (chain_profile, chain_id, pool) = crate::op::evm(sdk, chain)?;
         let (number, head) = crate::op::head(&pool).await?;
+        kept.waits = match (&before, to) {
+            (Some(before), Some(to)) if to == W::default() => {
+                let token = addr20(&text("token")?.to_ascii_lowercase())?.into();
+                let block = before.block(&pool, token, (at, number)).await;
+                let block =
+                    block.map_or(format!("no block up to {number}"), |b| format!("block {b}"));
+                Some(format!("{FIRST_SPEND} in {block}, the final block read is {at}: no verifier was asked yet"))
+            }
+            (Some(_), Some(to)) => {
+                let subject = text("subject")?;
+                let party = hex(&to) == subject || relayed(op, subject)?;
+                (!party).then(|| OTHER_RECIPIENT.into())
+            }
+            _ => None,
+        };
         let uid: W = unhex(&chain_profile.chain_uid)?
             .try_into()
             .map_err(|_| SdkError::Argument)?;
@@ -383,13 +419,15 @@ impl Ask {
         if held.is_some() || waits || (open && !self.kept.renew) {
             return Ok(());
         }
-        let none = self.kept.lives.is_empty();
+        // no request exists before the record its subject comes from is final here (PQP-0100)
+        if self.kept.waits.is_some() {
+            self.why = Some(SdkError::RecipientUnverified);
+            return Ok(());
+        }
         match self.renewed(sdk, message, pending, margin).await {
             Ok(Some(l)) => self.begin(l),
-            Ok(None) if none => return Err(self.unanswered()),
-            Err(e) if none => return Err(e),
             Ok(None) => {}
-            // an earlier request may still be answered
+            // the row is kept as it is read now, and an earlier request may still be answered: the round says it
             Err(e) => self.why = Some(e),
         }
         Ok(())
@@ -527,18 +565,29 @@ impl Ask {
         })
     }
 
+    /// No signature is asked, or taken, for a request that is not sent: `PreparedStale`, the statement moved; `RecipientUnverified`, the
+    /// record before a continuation is not final yet ([`Kept::waits`]).
+    fn asks(&self) -> Result<(), SdkError> {
+        match (&self.kept.moved, &self.kept.waits) {
+            (Some(_), _) => Err(SdkError::PreparedStale),
+            (None, Some(_)) => Err(SdkError::RecipientUnverified),
+            (None, None) => Ok(()),
+        }
+    }
+
     /// PQP-0143 point 4: what the recipient signs for the row of `op`, which waits for it. `VerdictRefused`: no signer is left to ask;
-    /// `Argument`: a row another party's signature is not waited for.
+    /// `Argument`: a row another party's signature is not waited for; else as [`Ask::asks`].
     pub(crate) fn handoff(&self, sdk: &Sdk, op: &str) -> Result<PqzAnonPayoutHandoff, SdkError> {
         if self.by()? != By::Handed {
             return Err(SdkError::Argument);
         }
+        self.asks()?;
         let of = self.admitted(&[SIG_MAX_FLOOR], sdk.limits.verdict_margin_secs)?;
         self.handed(&self.about()?, of.ok_or(SdkError::VerdictRefused)?, op)
     }
 
     /// Takes the recipient's signature `a` as the row's next request once this device's own checks pass (PQP-0143 point 4); nothing is
-    /// asked. `RequestAuthRefused`: one of them does not.
+    /// asked. `RequestAuthRefused`: one of them does not; else as [`Ask::asks`].
     pub(crate) async fn attach(
         &mut self,
         sdk: &Sdk,
@@ -548,6 +597,7 @@ impl Ask {
         if self.by()? != By::Handed {
             return Err(SdkError::Argument);
         }
+        self.asks()?;
         let margin = sdk.limits.verdict_margin_secs;
         let sig: Value = serde_json::from_str(&a.request_sig).map_err(|_| NO)?;
         let mut lens = vec![];
@@ -743,19 +793,36 @@ impl Ask {
                 Action::SameAgain | Action::NextEndpoint => {}
             }
         }
-        on.usable(sdk, chain, &kept.lives).await
+        let verdict = on.usable(sdk, chain, &kept.lives).await;
+        // a signature that is due says more
+        if let (Ok(None), None, Some(l)) = (&verdict, &self.why, kept.lives.first()) {
+            let of = l.unserved(&lean.paths);
+            if !of.is_empty() {
+                let of: Vec<_> = of.iter().map(|ua| hex(ua)).collect();
+                let of = of.join(", ");
+                kept.waits = Some(format!(
+                    "{UNKNOWN_ENTRY}: the services of {of} do not serve {} yet",
+                    l.entry
+                ));
+            }
+        }
+        verdict
     }
 }
 
-/// The verdict request of an operation written ahead Committed, as its row keeps it.
+/// The verdict request of an operation written ahead Committed, as its row keeps it: `op` as the service reads it (VS-0007), whatever
+/// form its values were made in.
 pub(crate) fn stored(
     (chain, token): (&str, &str),
     op: Value,
     (statement, proof): (&[u8], &str),
     subject: &W,
-) -> Value {
-    json!({"commitment": "at-request", "chain": chain, "token": token, "op": op, "statement": hex(statement), "proof": proof,
-        "subject": hex(subject)})
+) -> Result<Value, SdkError> {
+    let op = pqz_request_op(&op)?;
+    Ok(
+        json!({"commitment": "at-request", "chain": chain, "token": token, "op": op, "statement": hex(statement), "proof": proof,
+        "subject": hex(subject)}),
+    )
 }
 
 #[cfg(all(test, feature = "vectors"))]

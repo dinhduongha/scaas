@@ -3,9 +3,10 @@
 //! times and its life across a restart; what each answer makes the client do; the verdict it expects, rebuilt from its own request and
 //! never taken from the answer; the parts of an `msig` assembled by `scaas-ua` and checked by the chain before use. A refusal never makes
 //! the client prove again. The operations and the sealed store that keeps a [`Life`] call these. UNAUDITED.
+use super::pages::{spend_slot, step_a_slot};
 use super::price::{lists, Admission, Cost, Encoding, Reach, Signer, Verifier};
 use crate::confidential::verdict::{holds, slot_of};
-use crate::confidential::words::word;
+use crate::confidential::words::{add, word};
 use crate::line::{call_at, read_line, At, Line};
 use crate::op::{addr20, final_block, hex};
 use crate::records::MSIG;
@@ -14,7 +15,7 @@ use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, Bytes};
 use alloy::sol_types::SolCall;
 use scaas_rpc::evm::EvmPool;
-use scaas_rpc::pool::ReadError;
+use scaas_rpc::pool::{BlockChoice, ReadError};
 use scaas_rpc::verify::{self, PqzOutcome, PqzResult, PqzVerdictFields, VerifyAnswer};
 use scaas_rpc::verify::{VerifyClient, VerifyStore};
 use scaas_rpc::Purpose;
@@ -55,21 +56,81 @@ pub(crate) struct Side {
 /// PQP-0097: the keys come from the chain. `RecipientUnverified`: a read that cannot be made, or a token that names no verifier; nothing
 /// is asked then.
 pub(crate) async fn read(sdk: &Sdk, chain: &str, token: &str) -> Result<(Side, Line), SdkError> {
-    let ((side, ..), line) = read_with(sdk, chain, token, None).await?;
+    let ((side, ..), line) = read_with(sdk, chain, token, None, None).await?;
     Ok((side, line))
 }
 
 /// What the token's statement view answered: its bytes as they came, or its revert's text.
 pub(super) type Viewed = Result<Bytes, String>;
 
-/// [`read`] with the number of the final block it was read at and, of `view` (a block, the calldata of a statement view), that view's
-/// answer at the same block; `None`: no view, or the final block is not above the one named.
+/// The record before a continuation: its recipient is a party of the continuation's request (VS-0003).
+pub(super) struct Before {
+    /// its nullifier's key
+    key: W,
+    /// the entry is a link: the spend itself may name the recipient
+    link: bool,
+}
+
+impl Before {
+    /// Of `op`, `{entry, args}`; `None`: an entry whose party no record names.
+    pub(super) fn of(op: &Value) -> Result<Option<Before>, SdkError> {
+        let (arg, link) = match op.get("entry").and_then(Value::as_str) {
+            Some("mtxPoolWithdrawStepB" | "mtxPoolPayWithTax") => ("/args/b", false),
+            Some("mtxPoolLink") => ("/args/l", true),
+            _ => return Ok(None),
+        };
+        let of = op.pointer(arg).ok_or(SdkError::Internal)?;
+        let nf = super::withdraw::field(of, "nullifier")?;
+        let key = super::withdraw::nullifier_key(&nf);
+        Ok(Some(Before { key, link }))
+    }
+
+    /// The recipient it names on the token `t` at `at`'s block; zero: there is no such record there.
+    async fn recipient(&self, pool: &EvmPool, at: &At, t: Address) -> Result<W, ReadError> {
+        let to = word(pool, at, t, &add(&step_a_slot(&self.key), 2)).await?;
+        match self.link && to == W::default() {
+            true => word(pool, at, t, &add(&spend_slot(&self.key), 3)).await,
+            false => Ok(to),
+        }
+    }
+
+    /// The first block above `above` and up to `head` that has it, by the record alone; `None`: none has, or a node does not say.
+    pub(super) async fn block(
+        &self,
+        pool: &EvmPool,
+        t: Address,
+        (above, head): (u64, u64),
+    ) -> Option<u64> {
+        let has = async |n| {
+            let read = |at| async move { self.recipient(pool, &at, t).await };
+            let to = pool.read_at_block(BlockChoice::Number(n), Purpose::Plain, read);
+            Some(to.await.ok()?.value != W::default())
+        };
+        let (mut without, mut with) = (above, head);
+        if !has(with).await? {
+            return None;
+        }
+        while with - without > 1 {
+            let mid = without + (with - without) / 2;
+            match has(mid).await? {
+                true => with = mid,
+                false => without = mid,
+            }
+        }
+        Some(with)
+    }
+}
+
+/// [`read`] with the number of the final block it was read at and, at the same block, of `view` (a block, the calldata of a statement
+/// view) that view's answer (`None`: no view, or the final block is not above the one named), and the recipient `before` names.
+#[allow(clippy::type_complexity)]
 pub(super) async fn read_with(
     sdk: &Sdk,
     chain: &str,
     token: &str,
     view: Option<(u64, Bytes)>,
-) -> Result<((Side, u64, Option<Viewed>), Line), SdkError> {
+    before: Option<&Before>,
+) -> Result<((Side, u64, Option<Viewed>, Option<W>), Line), SdkError> {
     let t = Address::from(addr20(&token.to_ascii_lowercase())?);
     let (chain_profile, ..) = crate::op::evm(sdk, chain)?;
     let view = &view;
@@ -85,7 +146,11 @@ pub(super) async fn read_with(
             }
             _ => None,
         };
-        Ok((side, at.number, viewed))
+        let to = match before {
+            Some(b) => Some(b.recipient(&pool, &at, t).await?),
+            None => None,
+        };
+        Ok((side, at.number, viewed, to))
     };
     let read = read_line(
         sdk,
@@ -311,6 +376,9 @@ pub(crate) struct AskedOf {
     passed: BTreeSet<String>,
     /// those that answered that they do not serve this request
     not_served: BTreeSet<String>,
+    /// of those, the ones on a release without the entry
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    unknown: BTreeSet<String>,
     /// the stores its request row is put on, by name; one not here is never read
     puts: BTreeMap<String, Put>,
     state: State,
@@ -336,6 +404,11 @@ impl AskedOf {
     fn turn(&self, names: &[String]) -> Option<usize> {
         let out = |n: &String| self.passed.contains(n) || self.not_served.contains(n);
         names.iter().position(|n| !out(n))
+    }
+
+    /// Whether the endpoint `name` took the request at the head's time `head` and is not passed over.
+    fn has(&self, name: &str, head: u64) -> bool {
+        self.sent.get(name) == Some(&Some(head)) && !self.passed.contains(name)
     }
 
     /// The endpoints a renewal at `head` does not begin with: those that failed, and one that took the request and gave nothing in time.
@@ -379,6 +452,9 @@ pub(crate) enum Action {
     AskInAbi,
 }
 
+/// The endpoint's release has no such entry in its map: its own limit, no fault of the request (PQP-0100).
+pub(super) const UNKNOWN_ENTRY: &str = "UNKNOWN_ENTRY";
+
 /// The action for `code`; `recorded`: it is a final record's, which answers the same request the same for ever. An unknown code ends the
 /// request, as a wrong one does.
 pub(crate) fn action(code: &str, recorded: bool) -> Action {
@@ -387,7 +463,9 @@ pub(crate) fn action(code: &str, recorded: bool) -> Action {
         "RPC_UNAVAILABLE" | "RPC_NO_MAJORITY" if !recorded => Action::SameAgain,
         "REQUEST_EXPIRED" | "VALID_UNTIL_RANGE" => Action::ShorterTimes,
         "CHAIN_MISMATCH" | "NOT_THIS_VERIFIER" | "OP_NOT_SERVED" | "NOT_A_TOKEN"
-        | "UNKNOWN_RELEASE" | "FOREIGN_REGISTRY" | "FOREIGN_CHAIN_UID" => Action::NextEndpoint,
+        | "UNKNOWN_RELEASE" | "FOREIGN_REGISTRY" | "FOREIGN_CHAIN_UID" | UNKNOWN_ENTRY => {
+            Action::NextEndpoint
+        }
         "BODY_TOO_LARGE"
         | "JSON_TOO_DEEP"
         | "BAD_REQUEST"
@@ -446,7 +524,7 @@ const LIST_MAX: usize = 16;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Life {
     pub(super) request: Value,
-    entry: String,
+    pub(super) entry: String,
     /// of `request`, and not kept with it (VS-0002): the row's reader makes it again
     #[serde(skip)]
     pub(super) id: W,
@@ -587,6 +665,7 @@ impl Life {
                 sent: BTreeMap::new(),
                 passed: BTreeSet::new(),
                 not_served: BTreeSet::new(),
+                unknown: BTreeSet::new(),
                 puts: BTreeMap::new(),
                 state: State::Due,
             })
@@ -649,27 +728,33 @@ impl Life {
         })
     }
 
-    /// Holds `b` for the signer `i` once its signature verifies, a part's here and a single key's verdict by the chain; one that does
-    /// not, or that the chain could not be asked about, is dropped and the signer is asked on.
-    async fn hold(&mut self, i: usize, b: Brought, on: &On<'_>, chain: (&Sdk, &str)) -> bool {
+    /// Holds `b` for the signer `i` once its signature verifies, a part's here and a single key's verdict by the chain; `false`: it does
+    /// not, and is dropped. `None`: the chain could not be asked, which says nothing of `b`.
+    async fn hold(
+        &mut self,
+        i: usize,
+        b: Brought,
+        on: &On<'_>,
+        chain: (&Sdk, &str),
+    ) -> Option<bool> {
         match b {
             Brought::Part(index, sig) => {
                 if !on.part_ok(&self.expected, index, &sig) {
-                    return false;
+                    return Some(false);
                 }
                 self.parts.push((index, sig));
             }
             Brought::Verdict(key_data, signature) => {
                 let sig = single(&key_data, &signature);
                 let ok = on.authorized(chain.0, chain.1, self, &sig).await;
-                if !matches!(ok, Ok(true)) {
-                    return false;
+                if !ok.ok()? {
+                    return Some(false);
                 }
                 self.verdicts.push((key_data, signature));
             }
         }
         self.set(i, |a| a.state = State::Held);
-        true
+        Some(true)
     }
 
     /// Its store row, in the encoding its signer answers in.
@@ -724,6 +809,16 @@ impl Life {
     pub(super) fn goes_on(&self) -> bool {
         let ended = |a: &AskedOf| matches!(a.state, State::Held | State::Ended);
         !self.asked.iter().all(ended)
+    }
+
+    /// The signers not reached because every endpoint of theirs is on a release without this entry (PQP-0100).
+    pub(super) fn unserved(&self, paths: &Paths) -> Vec<W> {
+        let none = |a: &&AskedOf| {
+            let names = paths.endpoints.get(&a.ua).map_or(&[][..], |d| &d.names);
+            let all = !names.is_empty() && names.iter().all(|n| a.unknown.contains(n));
+            all && a.state == State::Ended
+        };
+        self.asked.iter().filter(none).map(|a| a.ua).collect()
     }
 
     /// What the signer `ua` was asked in.
@@ -796,9 +891,9 @@ impl Life {
                     break;
                 };
                 let answer = d.client.post(n, &body, encoding).await;
-                taken = matches!(answer, Ok(VerifyAnswer::Pending));
                 let at = (i, name, Some(head));
                 out.extend(self.answered(at, answer, on, chain).await);
+                taken = self.asked.get(i).is_some_and(|a| a.has(name, head));
                 if taken {
                     break;
                 }
@@ -875,15 +970,20 @@ impl Life {
                 Ok(b) => {
                     let held = match b {
                         Some(b) => self.hold(i, b, on, chain).await,
-                        None => false,
+                        None => Some(false),
                     };
-                    // another request's, another verdict or a signature that does not verify: not an answer
-                    if !held {
-                        self.set(i, |a| {
+                    self.set(i, |a| match (held, posted) {
+                        (Some(true), _) | (None, None) => {}
+                        // another request's, another verdict or a signature that does not verify: not an answer
+                        (Some(false), _) => {
                             a.sent.remove(&name);
                             a.passed.insert(name);
-                        });
-                    }
+                        }
+                        // it has the request, and its answer is fetched once the chain can be asked about it
+                        (None, Some(head)) => {
+                            a.sent.insert(name, Some(head));
+                        }
+                    });
                     return None;
                 }
                 Err(code) => action(&code, true),
@@ -895,6 +995,11 @@ impl Life {
                         a.passed.insert(name);
                     });
                     return None;
+                }
+                if code == UNKNOWN_ENTRY {
+                    self.set(i, |a| {
+                        a.unknown.insert(name.clone());
+                    });
                 }
                 action(&code, false)
             }
@@ -942,7 +1047,7 @@ impl Life {
             for r in rows.unwrap_or_default() {
                 // a refusal read from a store is anyone's: no answer
                 if let Ok(Some(b)) = self.take(i, r) {
-                    if self.hold(i, b, on, chain).await {
+                    if self.hold(i, b, on, chain).await == Some(true) {
                         return;
                     }
                 }

@@ -389,7 +389,7 @@ impl Step1<'_> {
         };
         let (p, r) = s
             .account
-            .debit(k, s.shield_in, false, op1)
+            .debit(k, s.shield_in, true, op1)
             .map_err(|e| e.error())?;
         let openings: Vec<&[u8]> = r.openings.iter().map(|o| &o[..]).collect();
         Ok(Proved {

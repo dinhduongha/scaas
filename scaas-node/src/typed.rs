@@ -3241,7 +3241,7 @@ fn payment_lane(p: &Val) -> Option<(B256, U256, U256)> {
     Some((word_of(&t[0])?, t[4].as_uint()?.0, t[5].as_uint()?.0))
 }
 
-/// A job's deadline: what the chain enforces on the op (the envelope, a fee's, the sooner of a payee fee and its payment)
+/// A job's deadline: what the chain enforces on the op (the envelope, a fee's, the sooner of a payee fee and its payment, a verdict's)
 /// and `op.validUntil`, the job's own, whichever comes first: a job deadline narrows a signed one, never extends it. A cancel
 /// has no enforced deadline, so its order's `validUntil` is used only when the job names none. With it, the enforced one alone:
 /// the job's stops new sends, only the chain's ends the bytes (NODE-LANE-0009).
@@ -3281,10 +3281,19 @@ fn deadline(o: &Map<String, Value>, a: &Assembled, row: &Row) -> Result<(u64, Op
                 .map(|x| x.0)
         })
         .flatten();
+    // the verdict a pool entry carries, `pqzVerdict.pqzVerdict.validUntil`: the token refuses it past that time; an empty one (a
+    // `PRECOMPILE` token's) names none
+    let verdict = a
+        .vals
+        .get("pqzVerdict")
+        .and_then(|v| v.as_tuple()?.first()?.as_tuple()?.get(6)?.as_uint())
+        .map(|x| x.0)
+        .filter(|t| !t.is_zero());
     let enforced = own
         .into_iter()
         .chain(nested("payment", 6))
         .chain(plan)
+        .chain(verdict)
         .min();
     let t = match (enforced, job) {
         (Some(x), Some(y)) => x.min(y),

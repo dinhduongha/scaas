@@ -254,7 +254,8 @@ pub(crate) fn handed(
     ))
 }
 
-/// Whether the struct's relayer signs the request, and is not also whom the struct pays (VS-0003): anything else is the recipient's.
+/// Whether the struct's relayer signs the request, and is not also whom the struct, or the record before it, pays (VS-0003): anything
+/// else is the recipient's.
 fn by_relayer(message: &Value, request: &Value) -> bool {
     let id = |v: Option<&Value>| -> Option<W> {
         let b = unhex(v?.as_str()?).ok()?;
@@ -266,7 +267,7 @@ fn by_relayer(message: &Value, request: &Value) -> bool {
     let subject = id(request.get("subject"));
     subject.is_some_and(|s| s != [0; 32])
         && subject == id(message.get("relayer"))
-        && subject != id(message.get("recipient"))
+        && subject != id(message.get("recipient").or(request.get("recipient")))
 }
 
 /// The review of `p` holds the common line once with its class's own words, and VS-0062's row of the same request: the party `asks`, `field`

@@ -461,10 +461,15 @@ fn verdict_sig(m: &Value, index: u32) -> (String, String) {
 
 /// The verifier of index 7 answering a request of the lean route: its row, signed over exactly what it was sent.
 pub fn verify_answers(body: &Value) -> (u16, Value) {
+    let st = unhex(body["statement"].as_str().unwrap());
+    verify_answers_by(body, &hx(&st[32..64]))
+}
+
+/// [`verify_answers`] whose verdict names the proof system `psid`.
+pub fn verify_answers_by(body: &Value, psid: &str) -> (u16, Value) {
     let hash = |k: &str| hx(&keccak256(&unhex(body[k].as_str().unwrap())));
     let until: u64 = body["verdictValidUntil"].as_str().unwrap().parse().unwrap();
-    let st = unhex(body["statement"].as_str().unwrap());
-    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
+    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": psid,
         "statementHash": hash("statement"), "proofHash": hash("proof"), "pqzVerifierEpoch": EPOCH, "validUntil": until});
     let (key_data, signature) = verdict_sig(&m, 7);
     let row = fake_verifier::lean()["answers"][0]["text"].clone();

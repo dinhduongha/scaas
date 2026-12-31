@@ -514,6 +514,7 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         (entry.name(), &args),
         &built,
         (&x.by.0, None),
+        None,
     )?;
     let p = finish(Built {
         at: &x.f.at,

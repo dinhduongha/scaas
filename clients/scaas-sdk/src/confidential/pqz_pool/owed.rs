@@ -625,7 +625,7 @@ pub(super) async fn owed(
     }
     let (subject, by) = party(!door, &o.relayer, &to, &r)?;
     let of_entry = (entry.name(), &args);
-    let verdict = verdict((&at, &t), of_entry, &built, (&subject, Some(by)))?;
+    let verdict = verdict((&at, &t), of_entry, &built, (&subject, Some(by)), Some(&to))?;
     let prepared = finish(Built {
         at: &at,
         name,

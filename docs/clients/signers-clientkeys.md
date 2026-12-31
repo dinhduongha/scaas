@@ -1289,8 +1289,9 @@ the bindings not built; UNAUDITED. Mandatory in `clientkeys`, `ua-rs` (the only 
   `kept.rs`; tests `tests/handle/`). The SDK's reads, `prepare` and `submit` on these tokens
   are BUILT for a holder with a single key ([scaas-sdk.md](scaas-sdk.md), P-T16-7) and PLANNED for an `msig`.
   - **Send, migrate, burn, unwrap, refresh** (`prove_transfer`, `prove_burn`, `prove_refresh`): one call takes the debit `open_debit`
-    takes, the public terms by name and, for a send, each reader's keys from a scoped key record verified for that UA
-    (`ReaderKeys`). The gates, `T`, the balance, the encryption, the openings and the proof run in one lease of the store. The
+    takes, the public terms by name and, for a send, each reader's keys (`ReaderKeys`): from a scoped key record verified for that
+    UA, or, on the JSON call's path, as the caller read them, which rests on the caller's reads alone
+    ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)). The gates, `T`, the balance, the encryption, the openings and the proof run in one lease of the store. The
     window has no gap and starts at the last debit's cut; a balance below the amount and its fee is refused before a salt is
     drawn. A send to the holder's own UA goes to a newer key version only: the migration.
   - **The signature** (`sign_debit`) takes what those calls built and the terms the wallet showed, compares them and signs

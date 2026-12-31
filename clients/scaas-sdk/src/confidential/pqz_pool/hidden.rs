@@ -534,7 +534,7 @@ fn assemble(
             let op = json!({"entry": STEP_ONE, "binding": hex(&y.binding),
                 "args": {"t": args, "commitment": commitment, "delivery": o.delivery}});
             let of = (r.chain.as_str(), r.token.as_str());
-            Some(super::ask::stored(of, op, (&o.stmt, &o.proof), &y.by.ua))
+            Some(super::ask::stored(of, op, (&o.stmt, &o.proof), &y.by.ua)?)
         }
     };
     let mut review = shown(

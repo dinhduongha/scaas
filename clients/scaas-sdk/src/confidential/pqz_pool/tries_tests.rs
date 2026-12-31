@@ -9,7 +9,7 @@ use super::super::scan::PqzAnonNoteId;
 use super::super::spend::{
     PqzAnonAttempt, PqzAnonCarrier, PqzAnonPayout, PqzAnonRelayer, PqzAnonWithdrawState,
 };
-use super::super::world::fake_chain::{fake, serve, Fake, Gw, CHAIN_ID};
+use super::super::world::fake_chain::{fake, made, serve, Fake, Gw, CHAIN_ID};
 use super::super::world::*;
 use super::*;
 use crate::confidential::receive::AnonPayee;
@@ -1211,6 +1211,7 @@ impl Asked {
         }
         assert_eq!(put.len(), 1, "{what}: {:?}", self.why(op).await);
         let r = &put[0].0["request"];
+        made("lean", r);
         let account = own_account(&self.o.w.sdk, &self.o.w.r.seed).0.unwrap();
         let subject = match who {
             Asks::Own => format!("0x{:0>64}", account[2..].to_ascii_lowercase()),
@@ -1231,6 +1232,7 @@ impl Asked {
         }
         assert_eq!(self.sent(), 1, "{what}: {:?}", self.why(op).await);
         let row = state::row(&self.o.w.sdk, op).await.unwrap();
+        super::super::world::fake_chain::posted(&row.op_json, Some(&row.calldata));
         let args = &row.op_json["args"];
         assert_eq!(args["proof"], r["proof"], "{what}");
         let v = &args["pqzVerdict"]["pqzVerdict"];

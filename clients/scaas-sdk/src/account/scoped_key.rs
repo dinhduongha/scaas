@@ -322,9 +322,11 @@ async fn signed(
     p: &Arc<Parts>,
 ) -> Result<PqzScopedKeyRegistration, SdkError> {
     let id = p.id();
-    let kept = state::kept_scoped_key(sdk, &id).await?.and_then(|k| k.pop);
+    let kept = state::kept_scoped_key(sdk, &id).await?;
+    let kept = kept.and_then(|k| Some((k.pop?, k.last_signed.max(k.valid_until_block))));
+    let before = kept.as_ref().map_or(0, |k| k.1);
     let pop = match kept {
-        Some(pop) => unhex(&pop)?,
+        Some((pop, _)) => unhex(&pop)?,
         None => {
             let of = p.clone();
             #[cfg(test)]
@@ -347,6 +349,7 @@ async fn signed(
         version: p.version,
         to: hex(p.to.as_slice()),
         valid_until_block: p.last,
+        last_signed: before.max(p.last),
         pop: Some(hex(&pop)),
         record: None,
         ended: None,
@@ -434,8 +437,8 @@ async fn followed(sdk: &Sdk, id: String) -> Result<PqzScopedKeyRegistration, Sdk
         Some(h) if h != keccak256(&pop) => ScopedKeyStage::Superseded,
         Some(_) if now.proof => ScopedKeyStage::Landed,
         Some(_) => ScopedKeyStage::Proof,
-        // the final block is the last one the registry takes it in, or past it
-        None if now.number >= row.valid_until_block => ScopedKeyStage::Expired,
+        // the final block is the last one the registry takes any record over this proof in, or past it
+        None if now.number >= row.last_signed.max(row.valid_until_block) => ScopedKeyStage::Expired,
         None => ScopedKeyStage::Record,
     };
     if !matches!(stage, ScopedKeyStage::Record | ScopedKeyStage::Proof) {

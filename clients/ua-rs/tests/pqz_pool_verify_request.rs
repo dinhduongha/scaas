@@ -18,15 +18,16 @@ use pqz_ffi::pqzl::{enc, keygen, Key};
 use pqz_ffi::stmt::{self as st, Disclose, Form, Stmt};
 use scaas_ua::facade::pqz::{Mode, PqzKey, Verification};
 use scaas_ua::facade::pqz_pool::{
-    deposit_lines, pqz_direct_calldata, pqz_key_hash, pqz_request_abi, pqz_request_id,
-    pqz_request_row_abi, pqz_statement_calldata, sign_verify_request, verify_request_typed_data,
-    Elem, PqzPoolCompleteArgs, PqzPoolDepositComplete, PqzPoolDomain, PqzPoolIssueRead,
-    PqzPoolKeyRecord, PqzPoolLinkAuditor, PqzPoolModes, PqzPoolOutput, PqzPoolOwnNote,
-    PqzPoolPayTo, PqzPoolPayoutWords, PqzPoolReaderKey, PqzPoolRecordWords, PqzPoolRequest,
-    PqzPoolRequestOrigin, PqzPoolRules, PqzPoolSender, PqzPoolSignature, PqzPoolSigner,
-    PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolStepARecord,
-    PqzPoolStepBArgs, PqzPoolStepBTo, PqzPoolToken, PqzPoolVerifiedProof, PqzPoolVerifier,
-    PqzPoolVerifyClass, PqzPoolVerifyOf, PqzPoolVerifyShown, PqzPoolWithdrawBuilt,
+    deposit_lines, pqz_direct_calldata, pqz_key_hash, pqz_request_abi, pqz_request_entries,
+    pqz_request_id, pqz_request_op, pqz_request_row_abi, pqz_statement_calldata, pqz_verdict_op,
+    sign_verify_request, verify_request_typed_data, Elem, PqzPoolCompleteArgs,
+    PqzPoolDepositComplete, PqzPoolDomain, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolLinkAuditor,
+    PqzPoolModes, PqzPoolOutput, PqzPoolOwnNote, PqzPoolPayTo, PqzPoolPayoutWords,
+    PqzPoolReaderKey, PqzPoolRecordWords, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolRules,
+    PqzPoolSender, PqzPoolSignature, PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args,
+    PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolStepARecord, PqzPoolStepBArgs, PqzPoolStepBTo,
+    PqzPoolToken, PqzPoolVerifiedProof, PqzPoolVerifier, PqzPoolVerifyClass, PqzPoolVerifyOf,
+    PqzPoolVerifyShown, PqzPoolWithdrawBuilt,
 };
 use scaas_ua::ua_portable::{MsigMember, MsigStructure};
 use scaas_ua::verify::{native_ecdsa, verify};
@@ -528,11 +529,77 @@ fn auditor_field_on_another_entry_is_bad_request() {
     }
 }
 
-/// VS-0003: the statement view of each entry whose own signature authenticates its request, by the selectors of the token's ABI; its
-/// arguments are the direct call's own up to the proof, `binding` last where the view takes one. No other entry has one here.
+/// VS-0007, VS-0020: an `op` whose values have any form their types take is written as the service's own rows are, whichever route asks,
+/// and is the same request.
+#[test]
+fn an_op_is_spelled_as_the_service_reads_it() {
+    /// Each number a decimal string and each decimal string a `0x` number: what no row holds.
+    fn other(v: &mut Value) {
+        match v {
+            Value::Number(n) => *v = n.to_string().into(),
+            Value::Array(a) => a.iter_mut().for_each(other),
+            Value::Object(o) => o
+                .iter_mut()
+                .filter(|(k, _)| *k != "entry")
+                .for_each(|(_, v)| other(v)),
+            Value::String(s) if !s.starts_with("0x") => {
+                let mut w = [0u8; 32];
+                for d in s.bytes() {
+                    let mut carry = u32::from(d - b'0');
+                    for b in w.iter_mut().rev() {
+                        carry += u32::from(*b) * 10;
+                        *b = carry as u8;
+                        carry >>= 8;
+                    }
+                }
+                *v = hx(&w).into();
+            }
+            _ => {}
+        }
+    }
+    let p = "/../../smartcontracts/vectors/pqz/verdict_wire.json";
+    let f = std::fs::read_to_string(format!("{}{p}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let f: Value = serde_json::from_str(&f).unwrap();
+    let mut met = std::collections::BTreeSet::new();
+    for r in list(&f["lean"], "requests") {
+        let body = &r["body"];
+        let mut x = body.clone();
+        other(&mut x["op"]);
+        assert_ne!(x["op"], body["op"], "{}", r["name"]);
+        assert_eq!(
+            pqz_request_op(&x["op"]).unwrap(),
+            body["op"],
+            "{}",
+            r["name"]
+        );
+        assert_eq!(pqz_request_id(&x).unwrap(), pqz_request_id(body).unwrap());
+        met.insert(body["op"]["entry"].as_str().unwrap());
+    }
+    assert_eq!(met.len(), pqz_request_entries().count());
+    let mut kept = 0;
+    for r in list(&f, "requests") {
+        let op = &r["body"]["op"];
+        // a probe has none, a disclosure of this route is of another form, and the SDK always names the binding
+        if op.get("binding").is_none() || op["entry"] == "verifyTransferAmount" {
+            continue;
+        }
+        let mut x = op.clone();
+        other(&mut x);
+        assert_eq!(pqz_verdict_op(&x).unwrap(), *op, "{}", r["name"]);
+        kept += 1;
+    }
+    assert_eq!(kept, 14, "seven entries, direct and signed");
+    for op in [json!(7), json!({"entry": "none", "args": {}})] {
+        assert_eq!(pqz_request_op(&op), Err(Error::Argument));
+    }
+}
+
+/// VS-0003: the statement view of every entry, by the selectors of the token's ABI; its arguments are the direct call's own up to the
+/// proof, `binding` last where the view takes one. A disclosure alone has none here.
 #[test]
 fn an_operation_has_its_statement_view() {
-    const VIEWS: [(&str, &str); 8] = [
+    const VIEWS: [(&str, &str); 16] = [
+        ("mtxConfidentialPayWithTax", "0x08a51b58"),
         ("mtxConfidentialTransferSingle", "0x422d9eb6"),
         ("mtxConfidentialTransferSingleCompact", "0x422d9eb6"),
         ("mtxConfidentialTransfer", "0xd70229ff"),
@@ -541,6 +608,13 @@ fn an_operation_has_its_statement_view() {
         ("mtxUnshieldUnwrap", "0x8e4ccf2e"),
         ("mtxPoolDepositHidden", "0xfe15708b"),
         ("mtxPoolRagequit", "0xe0e9ce9b"),
+        ("mtxPoolDepositComplete", "0xb331a93d"),
+        ("mtxPoolWithdraw", "0x2a7f1cfd"),
+        ("mtxPoolWithdrawStepA", "0xf570c3f5"),
+        ("mtxPoolWithdrawHidden", "0xae647193"),
+        ("mtxPoolWithdrawStepB", "0xdcedb503"),
+        ("mtxPoolLink", "0xf16718b0"),
+        ("mtxPoolPayWithTax", "0x7267a860"),
     ];
     let f = rows();
     let mut met = std::collections::BTreeSet::new();

@@ -513,6 +513,34 @@ async fn a_scoped_key_keeps_its_one_proof() {
     let over = at(UNTIL).await;
     assert_eq!((over.stage, over.job), (ScopedKeyStage::Expired, None));
 
+    // signed again with an earlier last block: the first record is anyone's to post until its own, so the proof stays till then
+    let t = registry().await;
+    let first = made(&t.sdk, asked(&t, None)).await;
+    let earlier = RegisterPqzScopedKey {
+        valid_until_block: UNTIL - 5,
+        ..asked(&t, None)
+    };
+    let again = made(&t.sdk, earlier).await;
+    let last = |r: &PqzScopedKeyRegistration| r.job.as_ref().unwrap().valid_until_block;
+    assert_eq!((last(&first), last(&again)), (Some(UNTIL), Some(UNTIL - 5)));
+    let at = |n: u64| {
+        let mut c = t.chain.lock().unwrap();
+        (c.finalized, c.head) = (n, n + 2);
+    };
+    let now = async || {
+        let acc = t.sdk.account();
+        let r = acc.pqz_scoped_key_registration(first.id.clone()).await;
+        r.unwrap()
+    };
+    at(UNTIL - 5);
+    assert_eq!(now().await, again, "ended while the first may land");
+    lands(&t, first.job.as_ref().unwrap(), true);
+    assert_eq!(
+        now().await.stage,
+        ScopedKeyStage::Proof,
+        "its proof is kept"
+    );
+
     // another device's record of the same version
     let t = registry().await;
     let first = made(&t.sdk, asked(&t, None)).await;

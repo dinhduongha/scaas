@@ -453,6 +453,7 @@ async fn an_offchain_step_two_is_asked_by_its_depositor() {
     let request = &put[0].0["request"];
     assert_eq!(request["subject"], json!(ua));
     assert_eq!(request["statement"], json!(hex(&real_of(true).done.stmt)));
+    super::super::world::fake_chain::made("lean", request);
     let bare = |r: &Value| {
         let mut r = r.clone();
         r.as_object_mut().unwrap().remove("requestSig");
@@ -474,6 +475,8 @@ async fn an_offchain_step_two_is_asked_by_its_depositor() {
     assert_eq!(t.w.sdk.proofs.load(SeqCst), 0);
     assert_eq!(shelf.put.lock().unwrap().len(), 1, "not asked again");
     let body = t.posts(1).await.remove(0);
+    let row = crate::op::state::row(&t.w.sdk, &op).await.unwrap();
+    super::super::world::fake_chain::posted(&body["op"], Some(&row.calldata));
     let args = &body["op"]["args"];
     assert_eq!(args["proof"], request["proof"]);
     let until = &args["pqzVerdict"]["pqzVerdict"]["validUntil"];
@@ -531,6 +534,15 @@ async fn an_expired_verdict_is_renewed_at_the_door() {
     t.posts(3).await;
     let why = t.w.sdk.op().refusal(op.clone()).await.unwrap();
     assert_eq!(why.as_deref(), Some("VerdictRefused"));
+    // what was asked is on the row: the next call asks no other request, and lands by the one that is out
+    let asked = shelf.put.lock().unwrap().len();
+    shelf.answers.store(true, SeqCst);
+    again().await;
+    let third = t.posts(4).await.remove(3);
+    let put = shelf.put.lock().unwrap().clone();
+    assert_eq!(put.len(), asked, "asked once");
+    let last = &put[asked - 1].0["request"]["verdictValidUntil"];
+    assert_eq!(&json!(until(&third).to_string()), last);
 }
 
 /// PQP-0097, PQP-0099: the same under an `msig` verifier: one member's part sends nothing, the threshold's does.

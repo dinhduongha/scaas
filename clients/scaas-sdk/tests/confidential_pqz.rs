@@ -2564,6 +2564,34 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
     }
 }
 
+/// VS-0007, VS-0020: the request of every debit, by either route, has the form the verifier service reads: [`fake_chain::made`].
+#[tokio::test(flavor = "multi_thread")]
+async fn every_debits_request_is_the_services() {
+    let (_w, k) = verifier_key(7);
+    for at_request in [false, true] {
+        for (n, op) in [1, 11, 7, 17, 0, 3].into_iter().enumerate() {
+            let (s, seed, c, a, _, _) = debit_setup(true).await;
+            if at_request {
+                let url = serve(c.clone()).await;
+                verifier_read(&c, &k);
+                s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+            }
+            let p = debit(&s, &seed, &a, op, "100").await.unwrap();
+            assert_eq!(p.entry(), DEBITS[n]);
+            let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+            s.op().submit(p, q).await.unwrap();
+            let c = c.lock().unwrap();
+            let (route, all) = match at_request {
+                true => ("lean", &c.requests),
+                false => ("kept", &c.verdict_bodies),
+            };
+            let all = all.iter().filter_map(|b| serde_json::from_str(b).ok());
+            let mut all = all.filter(|b: &Value| b["op"]["entry"] == DEBITS[n]);
+            fake_chain::made(route, &all.next().unwrap());
+        }
+    }
+}
+
 /// G-1 (+ codex D-4): a refused verdict at `submit` answers the written-ahead row's id, its state `VerdictPending`, nothing
 /// sent; an explicit `resend` while the verifier still refuses is `VerdictRefused` by name (never `Ok` with zero sends);
 /// `Op::drop_unsent` ends the never-sent row, and a later `resume` sends nothing; a sent row is not dropped (`Argument`).

@@ -19,8 +19,8 @@ use pqz_ffi::stmt::{
 use pqz_ffi::tax::{open_envelope, EnvelopeAt};
 use scaas_ua::facade::pqz::{
     bind_mode, AuditorRead, BuildRead, Draw, HiddenFee, KemLatest, KeyCache, KeyRecord, Mode,
-    PartyRead, PayReference, PaymentKemRead, PaymentKemRecord, PqzKey, ProvenTax, SealTo, Served,
-    TaxError, TaxPayment, TaxShown, TermsRead, TokenKeyClass, Verification,
+    PartyRead, PayReference, PaymentKemRead, PaymentKemRecord, PqzKey, ProvenTax, ReferenceKeys,
+    SealTo, Served, TaxError, TaxPayment, TaxShown, TermsRead, TokenKeyClass, Verification,
 };
 use scaas_ua::facade::{vectors_seals, vectors_unlock, TestOnly};
 use scaas_ua::pay::PayMeta;
@@ -516,6 +516,22 @@ fn tax_payment_by_a_token_key() {
     let p = pay(&plain, &PQZL_ID, &r).unwrap();
     assert!(valid(&p) && p.openings().is_empty());
     drawn_anew("a token's key", &p, &pay(&plain, &PQZL_ID, &r).unwrap());
+    // the payment read back by its sender decrypts under the same key, so it asks the same acceptance (PQP-0142)
+    let l = reading::land(&p, [1; 4]);
+    let pk = k.pk();
+    let keys = ReferenceKeys::Group {
+        pk_payee: &pk,
+        pk_tax: &pk,
+    };
+    let at = reading::sent(&l, b.ua, keys);
+    let before = counters();
+    for a in [None, accept(UID, [0x12; 20]), accept([0xC6; 32], TOKEN)] {
+        let e = k.read_sent_tax(&at, a.as_ref()).err();
+        assert_eq!(e, Some(Error::TokenKeyExposureNotAccepted), "{a:?}");
+    }
+    assert_eq!(counters(), before, "the key unused");
+    k.read_sent_tax(&at, accept(UID, TOKEN).as_ref()).unwrap();
+    assert!(counters() > before, "the control uses it");
     let before = counters();
     let argument = Err(TaxError::Sender(Refused::Wallet(Error::Argument)));
     let mut opening = plain;

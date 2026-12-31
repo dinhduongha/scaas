@@ -385,6 +385,14 @@ impl World {
                 let forged = forged(self, h);
                 let same = c.pqz_anon_request_auth(r, h.clone(), forged).await;
                 assert_eq!(same.unwrap_err().code(), e.code(), "the signing's own name");
+                // with no review to refuse, by the handoff alone
+                let own = async {
+                    let k = spend_handle(&self.sdk, &self.r)?;
+                    let on = On::of(&self.sdk, &self.r, &k, Tier::Spend)?;
+                    request_auth(&on, h, Act::Sign(None)).await?.signed()
+                };
+                let own = own.await.unwrap_err();
+                assert_eq!(own.code(), e.code(), "the signing's own check");
                 Err(e)
             }
         }

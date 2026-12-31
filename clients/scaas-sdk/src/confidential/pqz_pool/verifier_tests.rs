@@ -5,7 +5,7 @@
 #[allow(clippy::duplicate_mod)]
 #[path = "../../../tests/common/fake_chain.rs"]
 mod fake_chain;
-use fake_chain::fake_verifier::{lean, same_form};
+use fake_chain::fake_verifier::{lean, lean_refusal, same_form};
 
 use super::super::price::{Encoding, Worst};
 use super::*;
@@ -279,6 +279,12 @@ impl VerifyStore for Mailbox {
         _: scaas_rpc::verify::Encoding,
     ) -> StoreFuture<'a, ()> {
         let row: Value = serde_json::from_slice(row).unwrap();
+        assert_eq!(
+            lean_refusal(&row["request"]),
+            None,
+            "{}",
+            row["request"]["op"]
+        );
         self.1.asked.lock().unwrap().push(row["request"].clone());
         Box::pin(async { Ok(()) })
     }
@@ -399,6 +405,11 @@ async fn endpoint(script: Vec<(u16, String)>) -> (String, Script, Seen) {
             let Some((line, body)) = received(&mut c).await else {
                 continue;
             };
+            // a request in JSON is one the service takes; a fetch has no body, and an ABI one is no JSON
+            let json = serde_json::from_str::<Value>(&body).ok();
+            let json = json.filter(|_| line.starts_with("POST /v1/pqz-verify"));
+            let no = json.and_then(|r| lean_refusal(&r));
+            assert_eq!(no, None, "{line}: {body}");
             q.lock().unwrap().push((line, body));
             let (status, body) = {
                 let mut s = s.lock().unwrap();
@@ -451,6 +462,9 @@ struct Shelf {
 
 impl VerifyStore for Shelf {
     fn put_request<'a>(&'a self, row: &'a [u8], _: verify::Encoding) -> StoreFuture<'a, ()> {
+        if let Ok(r) = serde_json::from_slice::<Value>(row) {
+            assert_eq!(lean_refusal(&r["request"]), None, "{}", r["request"]["op"]);
+        }
         self.put.lock().unwrap().push(row.to_vec());
         Box::pin(async { Ok(()) })
     }
@@ -765,7 +779,7 @@ fn every_answer_has_its_action() {
         ("STATEMENT_VIEW_REVERTED", ReadChain, ReadChain),
         ("SUBJECT_MISMATCH", FixRequest, FixRequest),
         ("SUBJECT_SIG_INVALID", FixRequest, FixRequest),
-        ("UNKNOWN_ENTRY", FixRequest, NewRequest),
+        ("UNKNOWN_ENTRY", NextEndpoint, NextEndpoint),
         ("UNKNOWN_RELEASE", NextEndpoint, NextEndpoint),
         ("UNKNOWN_REQUEST", SameAgain, SameAgain),
         ("VALID_UNTIL_RANGE", ShorterTimes, ShorterTimes),
@@ -852,7 +866,12 @@ async fn the_same_bytes_go_to_the_next_endpoint() {
     let l = q.life(t(at(12, 2, 0), at(12, 10, 0)));
     let ua = uas(&l)[0];
     let good = (200, answer(2, &l, &ua, 0, &q.sign(0, &l.expected)));
-    for first in ["RPC_UNAVAILABLE", "RATE_LIMITED", "NOT_THIS_VERIFIER"] {
+    for first in [
+        "RPC_UNAVAILABLE",
+        "RATE_LIMITED",
+        "NOT_THIS_VERIFIER",
+        "UNKNOWN_ENTRY",
+    ] {
         let (a, _, seen_a) = endpoint(vec![code(first)]).await;
         let (b, _, seen_b) = endpoint(vec![good.clone()]).await;
         let p = paths(vec![(ua, client(&[&a, &b]))], vec![]);
@@ -878,6 +897,31 @@ async fn the_same_bytes_go_to_the_next_endpoint() {
         q.round(&mut l.clone(), &p, at(12, 1, 0)).await,
         [(ua, Action::NextEndpoint)]
     );
+}
+
+/// PQP-0100: a signer whose every endpoint says `UNKNOWN_ENTRY` is not reached, with that code, and the other signers' parts are fetched
+/// on. The control: `BAD_REQUEST` ends the request, `NOT_THIS_VERIFIER` is another reason.
+#[tokio::test]
+async fn a_signer_without_the_entry_is_not_reached() {
+    let q = Quorum::new(1, &[1, 1], 0, 0b11);
+    for (no, out, named) in [
+        ("UNKNOWN_ENTRY", Action::NextEndpoint, true),
+        ("NOT_THIS_VERIFIER", Action::NextEndpoint, false),
+        ("BAD_REQUEST", Action::FixRequest, false),
+    ] {
+        let mut l = q.life(t(at(12, 2, 0), at(12, 10, 0)));
+        let ua = uas(&l);
+        let part = (200, answer(2, &l, &ua[1], 1, &q.sign(1, &l.expected)));
+        let (a, _, _) = endpoint(vec![code(no)]).await;
+        let (b, _, _) = endpoint(vec![pending(), part]).await;
+        let p = paths(vec![(ua[0], client(&[&a])), (ua[1], client(&[&b]))], vec![]);
+        let said = q.round(&mut l, &p, at(12, 1, 0)).await;
+        assert_eq!(said, [(ua[0], out)], "{no}");
+        let mut l = restarted(&l);
+        assert_eq!(q.round(&mut l, &p, at(12, 3, 0)).await, [], "{no}");
+        assert_eq!(l.unserved(&p), &ua[..usize::from(named)], "{no}");
+        assert_eq!(l.parts.len(), 1, "{no}");
+    }
 }
 
 /// A final refusal answers the same request the same for ever: it is never sent again, a new request is due and the proof stays.
@@ -1108,12 +1152,14 @@ async fn a_junk_verdict_of_a_single_key_hides_nothing() {
     });
     let mut l = q.life(t(at(12, 5, 0), at(12, 10, 0)));
     let ua = q.side.ua;
-    let row = |sig: u8| {
+    let verdict = |sig: u8| {
         let v = answer(0, &l, &ua, 0, &[]);
         let mut v: Value = serde_json::from_str(&v).unwrap();
         v["pqzVerdictSig"]["signature"] = hex(&[sig; 65]).into();
-        store_row(&v.to_string())
+        v.to_string()
     };
+    let row = |sig: u8| store_row(&verdict(sig));
+    let direct = verdict(2);
     let s = Arc::new(Shelf::default());
     *s.rows.lock().unwrap() = vec![row(1), row(2), row(3)];
     let c = fake_chain::fake();
@@ -1140,6 +1186,21 @@ async fn a_junk_verdict_of_a_single_key_hides_nothing() {
             })
         })
     };
+    // an endpoint's verdict that the chain could not be asked about is no wrong answer: it is fetched there again, no other endpoint is asked
+    let (a, _, seen_a) = endpoint(vec![(200, direct)]).await;
+    let (b, _, seen_b) = endpoint(vec![code("BUSY")]).await;
+    let p = paths(vec![(ua, client(&[&a, &b]))], vec![]);
+    let mut of = l.clone();
+    c.lock().unwrap().on_rpc = Some(judge(true));
+    for s in [0, 1] {
+        of.round(&q.on(), (&sdk, "local"), &p, at(12, 1, s)).await;
+        assert!(of.verdicts.is_empty());
+    }
+    c.lock().unwrap().on_rpc = Some(judge(false));
+    of.round(&q.on(), (&sdk, "local"), &p, at(12, 1, 2)).await;
+    assert_eq!(of.verdicts, [(vec![], vec![2; 65])]);
+    let n = |s: &Seen| s.lock().unwrap().len();
+    assert_eq!((n(&seen_a), n(&seen_b)), (3, 0), "one post, two fetches");
     let p = paths(vec![], vec![(ua, s)]);
     c.lock().unwrap().on_rpc = Some(judge(true));
     l.round(&q.on(), (&sdk, "local"), &p, at(12, 1, 0)).await;

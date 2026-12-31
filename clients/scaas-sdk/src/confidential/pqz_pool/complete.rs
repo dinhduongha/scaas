@@ -222,6 +222,7 @@ async fn complete(
         (STEP_TWO, &args),
         &built,
         (&ua, Some(super::auth::By::Key(req.clone()))),
+        None,
     )?;
     let prepared = finish(Built {
         at: &at,

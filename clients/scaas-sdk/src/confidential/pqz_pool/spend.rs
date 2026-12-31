@@ -625,7 +625,7 @@ pub(super) async fn entered(
     // the caller's own account, or the payout's recipient: never the note's owner as such (VS-0003)
     let (subject, by) = party(!by_gateway, &o.relayer, &word(&recipient)?, &r.scan)?;
     let of_entry = (entry.name(), &args);
-    let verdict = super::auth::verdict((&at, &t), of_entry, &built, (&subject, Some(by)))?;
+    let verdict = super::auth::verdict((&at, &t), of_entry, &built, (&subject, Some(by)), None)?;
     let keep = Keep {
         seed: r.scan.seed.clone(),
         scope: Scope::Pool {

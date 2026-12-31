@@ -44,7 +44,14 @@ impl VerifyStore for Shelf {
         Box::pin(async {
             let s = self.state.get("sdk.state".into(), String::new()).await;
             let s = serde_json::from_slice(&s.unwrap().unwrap().bytes).unwrap();
-            let row = serde_json::from_slice(row).unwrap();
+            let row: Value = serde_json::from_slice(row).unwrap();
+            // the service skips another form without a word; here it is said
+            let no = fake_chain::fake_verifier::lean_refusal(&row["request"]);
+            assert_eq!(
+                no, None,
+                "no request of the service: {}",
+                row["request"]["op"]
+            );
             self.put.lock().unwrap().push((row, s));
             if self.full.load(SeqCst) {
                 return Err(FailureKind::Http);
@@ -182,9 +189,10 @@ async fn burn_until(
     let recipient = hex(&[0x77; 32]);
     let named = json!({"entry": "mtxUnshield", "args": args, "binding": hex(&[0x16; 32]), "amount": "4", "recipient": recipient});
     let me: W = unhex(&ua()).unwrap().try_into().unwrap();
-    let mut verdict = stored(("local", TOKEN), named, (&statement, PROOF), &me);
+    let mut verdict = stored(("local", TOKEN), named, (&statement, PROOF), &me).unwrap();
     if !at_request {
-        verdict = json!({"chain": "local", "token": TOKEN, "op": verdict["op"], "statement": verdict["statement"], "proof": PROOF});
+        let op = scaas_ua::facade::pqz_pool::pqz_verdict_op(&verdict["op"]).unwrap();
+        verdict = json!({"chain": "local", "token": TOKEN, "op": op, "statement": verdict["statement"], "proof": PROOF});
     }
     let auth = scaas_ua::facade::pqz::pqz_auth_message(
         2,
@@ -427,6 +435,9 @@ impl Direct {
             let r = match m {
                 "POST" => {
                     let r: Value = serde_json::from_slice(body).unwrap();
+                    if let Some((status, no)) = fake_chain::fake_verifier::lean_refusal(&r) {
+                        return (status, no.to_string().into_bytes());
+                    }
                     of.seen.lock().unwrap().push(r.clone());
                     let now = disk.puts.lock().unwrap().last().cloned();
                     let now = serde_json::from_slice(&now.unwrap()).unwrap();
@@ -440,6 +451,11 @@ impl Direct {
                 }
             };
             let no = *of.no.lock().unwrap();
+            // told before any record
+            if let Some(no) = no.filter(|no| ["UNKNOWN_ENTRY", "BAD_REQUEST"].contains(no)) {
+                let (status, b) = fake_chain::fake_verifier::lean_error(no);
+                return (status, b.to_string().into_bytes());
+            }
             if no == Some("PENDING") {
                 return (202, json!({"status": "pending"}).to_string().into_bytes());
             }
@@ -628,6 +644,49 @@ async fn an_open_request_over_a_moved_statement_is_not_posted_again() {
         assert!(a.round(&t.sdk).await.unwrap().is_none());
         assert_eq!(d.posts(), posts, "moved: {moved}");
     }
+}
+
+/// PQP-0100: where every endpoint of too many signers is on a release without the entry, the operation waits and says so by their names, and is
+/// asked again. The control: a wrong request ends there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_service_without_the_entry_is_waited_for() {
+    let named = format!(
+        "UNKNOWN_ENTRY: the services of {} do not serve mtxUnshield yet",
+        hex(&NATIVE)
+    );
+    for (no, why, lands) in [
+        ("UNKNOWN_ENTRY", named.as_str(), 1),
+        ("BAD_REQUEST", "VerdictRefused", 0),
+    ] {
+        let (t, _, d) = Direct::world(false).await;
+        *d.no.lock().unwrap() = Some(no);
+        let op = submitted(&t, true).await;
+        assert_eq!(d.posts(), 1);
+        let said = async || t.sdk.op().refusal(op.clone()).await;
+        assert_eq!(said().await.unwrap().as_deref(), Some(why));
+        // in the same minute: nothing new to ask, and the same is said
+        assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+        assert_eq!(said().await.unwrap().as_deref(), Some(why));
+        assert_eq!(d.posts(), 1, "{no}");
+        *d.no.lock().unwrap() = None;
+        later(&t, 120, 1);
+        assert_eq!(t.sdk.op().resume().await.unwrap(), lands, "{no}");
+        assert_eq!(d.posts(), 1 + lands as usize, "{no}");
+    }
+}
+
+/// What another build kept of the asking is none: the row is asked anew.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_asking_of_another_build_is_none() {
+    let (t, _, d) = Direct::world(false).await;
+    *d.no.lock().unwrap() = Some("BUSY");
+    let op = submitted(&t, true).await;
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    let mut pending = row.verdict.clone().unwrap();
+    pending["asked"]["lives"][0]["asked"][0]["posted"] = 1.into();
+    let a = Ask::open(&t.sdk, &row.chain, &row.message, &pending).await;
+    let a = a.unwrap_or_else(|e| panic!("{e:?}")).kept().unwrap();
+    assert_eq!(a["lives"].as_array().unwrap().len(), 1);
 }
 
 /// An endpoint that fails at the view is no revert: the round ends with nothing decided, and the next one reads it.

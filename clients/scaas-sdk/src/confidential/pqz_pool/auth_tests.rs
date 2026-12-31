@@ -107,8 +107,11 @@ impl Paid {
         match c.pqz_anon_payout_review(r.clone(), h.clone()).await {
             Ok(shown) => c.pqz_anon_payout_auth(r, h.clone(), shown).await,
             Err(e) => {
-                let same = c.pqz_anon_payout_auth(r, h.clone(), forged(&self.w, h));
+                let same = c.pqz_anon_payout_auth(r.clone(), h.clone(), forged(&self.w, h));
                 assert_eq!(code(same.await), e.code(), "the signing's own name");
+                // with no review to refuse, by the handoff alone
+                let own = recipients(&self.w.sdk, &r, h, Act::Sign(None)).await;
+                assert_eq!(code(own), e.code(), "the signing's own check");
                 Err(e)
             }
         }
@@ -346,6 +349,58 @@ async fn a_handed_payout_is_shown_before_it_is_signed() {
         "HandoffMismatch",
         "signed with no review shown"
     );
+}
+
+/// PQP-0172 point 5: a handed step B carries a ciphertext for its recipient, and neither its review nor its signing decapsulates.
+// on one thread, whose signatures and decapsulations are counted
+#[tokio::test(flavor = "current_thread")]
+async fn a_handed_step_b_is_signed_with_no_decapsulation() {
+    use super::super::owed::{PqzAnonOwed, PqzAnonOwedBy};
+    use crate::op::{pool_door::ConfirmPayerLink, SubmitPath};
+    let mut w = World::payee(false).await;
+    w.keyed(1);
+    let note = w.sim.paid(1_000, false, (1, 5));
+    w.land();
+    w.scan().await;
+    w.sim.theirs(&note, 300);
+    let me = holder(&w, 0);
+    w.to = key(&w, 0).0;
+    w.land();
+    let nf = one(&w.scan().await).spends[0].nullifier.clone();
+    w.offchain(VERIFIER);
+    w.over_at(&[], every_shape(&[])).await;
+    configure(
+        &w.sdk,
+        &Shelf::over(w.store.clone(), Some(token().pool_psid)),
+    );
+    w.later();
+    w.scan().await;
+    let c = w.sdk.confidential();
+    let by = PqzAnonOwedBy::Anyone {
+        linked: true,
+        fee_recipient: Some(hex(&[0x7e; 32])),
+    };
+    let owed = c.pqz_anon_withdraw_owed(w.r.clone(), nf, by, 100).await;
+    let PqzAnonOwed::Ready { prepared: p } = owed.unwrap() else {
+        panic!("not ready")
+    };
+    let (op, payer) = (w.sdk.op(), native(&w.r.seed, 0));
+    let from = payer_address(&w.sdk, &payer).unwrap();
+    let q = op.quote(p.clone(), SubmitPath::SelfRelay { payer }).await;
+    let link = ConfirmPayerLink {
+        payer: from.to_string(),
+    };
+    let id = op.submit_linked(p, q.unwrap(), link).await.unwrap();
+    let h = c.pqz_anon_payout_handoff(id).await.unwrap();
+    assert_eq!(h.entry, "mtxPoolWithdrawStepB");
+    assert!(h.args.contains("\"u\""), "its ciphertext: {}", h.args);
+    let none = used();
+    let r = recipients(&w.sdk, &me, &h, Act::Show).await.unwrap();
+    let r = r.shown().unwrap();
+    assert_eq!(used(), none, "the review used a key");
+    let a = recipients(&w.sdk, &me, &h, Act::Sign(Some(&r))).await;
+    a.unwrap().signed().unwrap();
+    assert_eq!(used(), (none.0 + 1, none.1), "one signature");
 }
 
 /// PQP-0143 point 4: a handoff that names another thing than the chain and this statement hold gets no signature.
