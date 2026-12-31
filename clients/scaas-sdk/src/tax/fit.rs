@@ -105,6 +105,10 @@ mod chain {
         pub credits: u64,
         /// the account's `acc` is in state words and the payment gives no hint
         pub materialised: bool,
+        /// the token's every payment is compact: it keeps the memo
+        pub memo: bool,
+        /// the buyer's first debit, at another key version than 0: its record has a second word
+        pub version: bool,
         /// the envelope pays its relayer a fee above 0
         pub public_fee: bool,
     }
@@ -141,6 +145,8 @@ mod chain {
             ("pqz.epoch", u64::from(f.auditor_word)),
             ("pqz.credit", f.credits),
             ("pqz.materialised", u64::from(f.materialised)),
+            ("pqz.memo", u64::from(f.memo)),
+            ("pqz.version", u64::from(f.version)),
         ];
         for (kind, n) in parts.into_iter().filter(|p| p.1 > 0) {
             let ((regular, total), of) = row(kind, false, false).ok_or(SdkError::GasUnquoted)?;

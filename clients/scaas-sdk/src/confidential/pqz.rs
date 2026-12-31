@@ -226,11 +226,25 @@ pub(crate) struct PqzRead {
 }
 
 impl PqzRead {
-    /// What the account's state and the auditor's record add to the row of a debit ([`crate::op::gas::debit_sum`]): each entry of
+    /// Whether a debit now is the UA's first and at another key version than 0: its record has a second word (`PqzCore._record`), a new
+    /// slot that no later debit's makes up for (a later one finds the UA's counter written).
+    pub(super) fn first_at_version(&self) -> bool {
+        let word = |k: &str| {
+            self.words
+                .get(k)
+                .and_then(Value::as_str)
+                .and_then(|w| unhex(w).ok())
+        };
+        let version = self.words.get("keyVersion").and_then(Value::as_u64);
+        version != Some(0) && word("sendCounterWord").is_none_or(|w| w.iter().all(|b| *b == 0))
+    }
+
+    /// What the account's state and the token's settings add to the row of a debit ([`crate::op::gas::debit_sum`]): each entry of
     /// the window it folds, at a received payment's figure (a shield's costs less), and the blob of its last debit as one more;
     /// `acc` in state words, which the SDK's empty hint makes the token read; the word a token with an auditor list keeps of a
-    /// copy's auditor (ABS-0008), where the payment has the copy.
-    pub(super) fn gas_parts(&self, audited: bool) -> [(&'static str, u64); 3] {
+    /// copy's auditor (ABS-0008), where the payment has the copy; the proof a token of `proofStore` 1 logs; a first debit's second word
+    /// ([`Self::first_at_version`]).
+    pub(super) fn gas_parts(&self, audited: bool) -> [(&'static str, u64); 5] {
         let of = |k: &str| self.words.get(k).and_then(Value::as_array);
         let len = |k: &str| of(k).map_or(0, |a| a.len() as u64);
         let words = u64::from(len("accWords") > 0);
@@ -241,6 +255,8 @@ impl PqzRead {
             ("pqz.credit", len("pending") + u64::from(words == 0 && blob)),
             ("pqz.materialised", words),
             ("pqz.epoch", u64::from(audited && auditor_list(&self.slot0))),
+            ("pqz.log", u64::from(field(&self.slot0, "proofStore") == 1)),
+            ("pqz.version", u64::from(self.first_at_version())),
         ]
     }
 }
@@ -988,6 +1004,7 @@ mod tests {
     #[test]
     fn a_debits_parts_are_its_accounts_words() {
         let hex = super::hex;
+        let log = 31 - super::lay("proofStore").2;
         let read = |pending: usize, blob: bool, words: bool, list: bool| {
             let (mut s1, mut slot0) = ([0u8; 32], [0u8; 32]);
             s1[31] = u8::from(blob);
@@ -995,7 +1012,7 @@ mod tests {
             super::PqzRead {
                 block: 1,
                 words: super::json!({"account": [hex(&[0; 32]), hex(&s1)], "pending": vec![0; pending],
-                    "accWords": vec![0; if words { 3 } else { 0 }]}),
+                    "accWords": vec![0; if words { 3 } else { 0 }], "keyVersion": 0, "sendCounterWord": hex(&[0; 32])}),
                 slot0,
                 psid: [0; 32],
                 registry: [0; 20],
@@ -1004,18 +1021,38 @@ mod tests {
                 verifier_fee: 0,
             }
         };
+        let set = |store: Option<u8>, version: u64, counter: u8| {
+            let mut r = read(0, false, false, false);
+            r.slot0[log] = store.unwrap_or(0);
+            let mut word = [0; 32];
+            word[31] = counter;
+            r.words["keyVersion"] = super::json!(version);
+            r.words["sendCounterWord"] = super::json!(hex(&word));
+            r
+        };
         for (r, audited, want) in [
-            (read(0, false, false, false), true, [0, 0, 0]),
-            (read(2, false, false, true), false, [2, 0, 0]),
-            (read(16, true, false, true), true, [17, 0, 1]),
+            (read(0, false, false, false), true, [0, 0, 0, 0, 0]),
+            (read(2, false, false, true), false, [2, 0, 0, 0, 0]),
+            (read(16, true, false, true), true, [17, 0, 1, 0, 0]),
             // a roll-over leaves the pointer: the words are what is read
-            (read(1, true, true, false), true, [1, 1, 0]),
+            (read(1, true, true, false), true, [1, 1, 0, 0, 0]),
+            (set(Some(1), 0, 0), true, [0, 0, 0, 1, 0]),
+            // a first debit at another version; one after any other debit of the UA finds its counter written
+            (set(None, 3, 0), true, [0, 0, 0, 0, 1]),
+            (set(None, 3, 1), true, [0; 5]),
+            (set(None, 0, 1), true, [0; 5]),
         ] {
             let got = r.gas_parts(audited);
             assert_eq!(got.map(|x| x.1), want);
             assert_eq!(
                 got.map(|x| x.0),
-                ["pqz.credit", "pqz.materialised", "pqz.epoch"]
+                [
+                    "pqz.credit",
+                    "pqz.materialised",
+                    "pqz.epoch",
+                    "pqz.log",
+                    "pqz.version"
+                ]
             );
         }
     }

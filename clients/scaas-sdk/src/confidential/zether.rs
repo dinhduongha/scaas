@@ -1306,21 +1306,28 @@ impl super::Confidential {
                     Some(e) => reopened(&sdk, e, reads, same, |_| false).await?,
                     None => (reads, vec![]),
                 };
-                let reads = reads.with_quote(&sdk, &p.chain, &signer, t).await?;
+                let mut reads = reads.with_quote(&sdk, &p.chain, &signer, t).await?;
                 // CLI-SDK-0042: an operation no block takes is refused before the decryption and the proof
                 let mut shape = json!({"mode": e.mode, "fee": e.fee});
                 if p.multi.is_some() {
-                    set(&mut shape, "args", json!({"legs": vec![(); r.ys.len()]}))?;
+                    let fee = p.fields.get("decoyFee");
+                    let args = json!({"legs": vec![(); r.ys.len()], "decoyFee": fee});
+                    set(&mut shape, "args", args)?;
                 } else if let Some(a) = p.named.get("amount") {
                     set(&mut shape, "amount", a.clone())?;
                 }
                 if !burn {
                     set(&mut shape, "auditorUA", json!(auditor_ua))?;
                 }
-                match p.name == "UAZetherTransfer" {
+                let mut variants = vec![];
+                if p.name == "UAZetherTransfer" && r.disclosure_mode == 1 {
+                    let of = (p.name, "zether", true);
+                    variants = reads.debits(&sdk, &p.chain, of, None, &shape, &[])?;
+                }
+                match p.name == "UAZetherTransfer" && variants.is_empty() {
                     true => reads.fits_or_compact(&sdk, &p.chain, &signer, &shape)?,
                     false => {
-                        reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?
+                        reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &variants)?
                     }
                 }
                 // nor is one whose row could not be written: above the calldata of so many legs
@@ -1410,6 +1417,10 @@ impl super::Confidential {
                     target: None,
                 };
                 let prepared = Op::build(&sdk, d, None, reads, None)?;
+                if !variants.is_empty() {
+                    let set = prepared.t.gas_variants.set(variants);
+                    set.map_err(|_| SdkError::Internal)?;
+                }
                 if !burn {
                     let attempt = attempt(earlier.as_ref(), &prepared, tag, beside);
                     let set = prepared.t.attempt.set(attempt);

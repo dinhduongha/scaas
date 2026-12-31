@@ -5,6 +5,7 @@ import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
 import {WrappedToken} from "../../src/metatx/WrappedToken.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
+import {IERC20MetaTx} from "../../src/metatx/IERC20MetaTx.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {nid} from "../helpers/Ids.sol";
@@ -116,12 +117,25 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
 
     // ------------------------------------------------------------------ fixture
 
-    /// `units` public units of `t` to `to`: a mint, or a 1:1 wrap of `usd` on a Wrapped.
+    /// The ledger token the Wrapped of the unwrap's row wraps (`_pLegToken`), 0 for `usd`: a leg with a UA ledger pays a derived UA, the
+    /// dearer payee, where an ERC-20 pays a native address alone.
+    address internal pLeg;
+
+    /// A Wrapped of a plain Normal of the kind, funded as `_pToken`'s; `tok` is it.
+    function _pLegToken(bool reg) internal returns (address t) {
+        pLeg = _sgCreate(false, false, address(0), keccak256(abi.encode("sgp-leg", reg)));
+        t = _sgCreate(true, reg, pLeg, keccak256(abi.encode("sgp-leg-w", reg)));
+        _pPrep(t, true);
+    }
+
+    /// `units` public units of `t` to `to`: a mint, or a 1:1 wrap of `usd` (`pLeg` where set) on a Wrapped.
     function _pPub(address t, bool wrapped, address to, uint256 units) internal {
         if (!wrapped) return _public(NormalPqzToken(t), to, units);
-        usd.mint(address(this), units);
-        usd.approve(t, units);
-        WrappedToken(payable(t)).wrap(address(usd), units);
+        address leg = pLeg == address(0) ? address(usd) : pLeg;
+        if (pLeg == address(0)) usd.mint(address(this), units);
+        else _public(NormalPqzToken(pLeg), address(this), units);
+        IERC20MetaTx(leg).approve(t, units);
+        WrappedToken(payable(t)).wrap(leg, units);
         if (to != address(this)) WrappedToken(payable(t)).transfer(to, units);
     }
 
@@ -145,6 +159,7 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
             _sgAttest(nid(ps[i]));
         }
         _sgAttest(UAKinds.uaOf(sgUaKind, sgUaKey)); // G2: the derived reference signer
+        _sgAttest(_sgPayeeUa());
         bytes32[5] memory us = [alice, bob, carol, more[3], more[4]];
         for (uint256 i; i < us.length; ++i) {
             _sgAttest(us[i]);
@@ -182,11 +197,20 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         vm.store(address(tok), bytes32(_acctSlot(ua)), bytes32(k));
     }
 
+    /// `ua` has debited before and rolled nothing since: `acc` is in its last debit's blob, which the next call of the account loads.
+    /// The dearest `acc` of a roll-over: nothing to load before a first debit, state words cheaper than the blob and written in place.
+    function _pDebited(bytes32 ua) internal {
+        address b = address(uint160(0x5EED0000));
+        uint256 at = uint256(16) << 160 | uint256(16 + PqzCt.PKP) << 176 | uint256(1) << 192;
+        vm.store(address(tok), bytes32(_acctSlot(ua) + 1), bytes32(at | uint160(b)));
+    }
+
     /// I1 part 2: `mtxRollOver` of `more[3]` at each count, on the Normal (`wrapped` false) or the Wrapped token.
     function _pRollRows(bool reg, bool wrapped) internal {
         if (reg) _pAttest();
         (address t, string memory v) = _pToken(wrapped, reg);
         _pCredits(more[3], PqzSet.ROLL_MAX);
+        _pDebited(more[3]);
         assertEq(tok.pqzAccount(more[3], 0).pendingCount, PqzSet.ROLL_MAX, "ROLL_MAX entries");
         tok.mtxPrepareAcc(more[3], 0, 0);
         tok.mtxPrepareAcc(more[3], 0, 1);
@@ -202,8 +226,8 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         }
         counts[k] = PqzSet.ROLL_MAX;
         if (_sgPinned()) assertEq(PqzSet.ROLL_MAX, 64, "the table's set: its rows n1 .. n64");
-        // P4 (owner 2026-11-19): the chord does not hold (the rise an entry steps from 5,531 to 5,574 between 16
-        // and 32 and back), so the worst slope's line, about 2,000 above the largest count; the excess pinned and stated
+        // P4 (owner 2026-11-19): the chord does not hold (the rise an entry is not the same between every two counts), so the worst
+        // slope's line; its excess at the largest count is pinned and stated
         sgLineLoose = true;
         _bothN("pqz", "mtxRollOver", v, t, _sgFrom(), _pRoll, counts);
     }
@@ -250,13 +274,17 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     function _pDebitRows(bool reg, bool wrapped) internal {
         if (reg) _pAttest();
         (address t, string memory v) = _pToken(wrapped, reg);
+        address tl = wrapped ? _pLegToken(reg) : t;
+        (tok, w) = (NormalPqzToken(t), WrappedPqzToken(payable(t)));
         bytes32 from = _sgFrom();
         _pStandIns("TRANSFER");
         _both("pqz", "mtxConfidentialTransferSingle", v, t, from, _pSingle);
         _both("pqz", "mtxConfidentialTransferSingleCompact", v, t, from, _pSingleCompact);
         _pStandIns("BURN");
         _both("pqz", "mtxUnshield", v, t, from, _pUnshield);
-        if (wrapped) _both("pqz", "mtxUnshieldUnwrap", v, t, from, _pUnwrap);
+        if (!wrapped) return;
+        (tok, w) = (NormalPqzToken(tl), WrappedPqzToken(payable(tl)));
+        _both("pqz", "mtxUnshieldUnwrap", v, tl, from, _pUnwrap);
     }
 
     function test_sdkGas_pqzConfDebit() public {
@@ -348,6 +376,8 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
 
     /// The entries a debit folds; the fixture's own is the one shield that funds `alice`.
     uint256 internal pWin = 1;
+    /// The key version `alice` debits at.
+    uint64 internal pKv;
     /// A listed auditor named under the check `pCheck` in place of the shared one (0).
     bytes32 internal pListed;
     uint8 internal pCheck;
@@ -355,7 +385,7 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     bool internal pList;
 
     function _pEnd() internal view returns (uint64) {
-        return uint64(tok.pqzAccount(alice, 0).rolled + pWin);
+        return uint64(tok.pqzAccount(alice, pKv).rolled + pWin);
     }
 
     function _pNamed(bytes32 shared) internal view returns (bytes32) {
@@ -381,16 +411,13 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         string memory op,
         function(address, uint256) internal view returns (bytes memory) build
     ) internal {
-        address t = address(tok);
         string[5] memory names = ["n0", "n1", "n16", "blob", "words"];
         for (uint256 i; i < names.length; ++i) {
             uint256 s = vm.snapshotState();
             _pCredits(alice, 17);
             pWin = i == 1 ? 1 : i == 2 ? 16 : 0;
             if (i == 3) {
-                address b = address(uint160(0x5EED0000));
-                uint256 at = uint256(16) << 160 | uint256(16 + PqzCt.PKP) << 176 | uint256(1) << 192;
-                vm.store(t, bytes32(_acctSlot(alice) + 1), bytes32(at | uint160(b)));
+                _pDebited(alice);
             } else if (i == 4) {
                 tok.mtxPrepareAcc(alice, 0, 0);
                 tok.mtxPrepareAcc(alice, 0, 1);
@@ -420,7 +447,7 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     }
 
     function test_sdkGas_pqzDebitStatesUnwrap() public {
-        _pToken(true, false);
+        _pLegToken(false);
         _pStates("mtxUnshieldUnwrap", "BURN", _pUnwrap);
     }
 
@@ -467,6 +494,90 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         _pState("mtxConfidentialTransferCompact", "listed", "M8-on", _pMultiCompact);
     }
 
+    /// Each debit on a token of another setting, the state its rows never had: `log` a token that logs each proof (`proofStore` 1),
+    /// `hash` the inline entries on a token whose every transfer is compact (`disclosureMode` 1), `version` a first debit at key version 1
+    /// (the second word of its record).
+    function _pSettings(string memory state) internal {
+        _pEight();
+        _pToken(false, false);
+        if (pKv != 0) {
+            _proofs(1);
+            bytes memory pop = hex"aa";
+            reg.setPqzKey(alice, pKv, _pk(91), keccak256(pop), _pqAuth());
+            reg.storePqzPop(alice, pKv, pop);
+            _pPub(address(tok), false, address(this), SCALE);
+            tok.mtxShield(alice, 1);
+            vm.roll(block.number + 1);
+            assertEq(tok.pqzAccount(alice, pKv).pendingCount, 1, "the entry is of the new version");
+        }
+        uint256 s = vm.snapshotState();
+        _pState("mtxConfidentialTransferSingle", state, "TRANSFER", _pSingle);
+        vm.revertToState(s);
+        _pState("mtxConfidentialTransfer", state, "M8-on", _pMultiFull);
+        vm.revertToState(s);
+        if (dMode == 1) return;
+        _pState("mtxConfidentialTransferSingleCompact", state, "TRANSFER", _pSingleCompact);
+        vm.revertToState(s);
+        _pState("mtxConfidentialTransferCompact", state, "M8-on", _pMultiCompact);
+        vm.revertToState(s);
+        _pState("mtxUnshield", state, "BURN", _pUnshield);
+    }
+
+    function test_sdkGas_pqzDebitStatesLog() public {
+        pStore = 1;
+        _pSettings("log");
+    }
+
+    function test_sdkGas_pqzDebitStatesHash() public {
+        dMode = 1;
+        _pSettings("hash");
+    }
+
+    function test_sdkGas_pqzDebitStatesVersion() public {
+        pKv = 1;
+        _pSettings("version");
+    }
+
+    /// `_sgPaidLegs`: the count's own price of the precompile, and the fee.
+    function _sgPaidPrep(uint256 legs, uint256 fee) internal override {
+        _pStandIns(string.concat("M", vm.toString(legs), "-on"));
+        decoy = fee;
+    }
+
+    function _pPaidLegs(bool compact, bool wrapped) internal {
+        pRec = [bob, carol, more[2], more[4], more[5], more[6], more[7], _pqzUA(_pk(90), 90)];
+        (address t, string memory v) = _pToken(wrapped, false);
+        string memory entry = compact ? "mtxConfidentialTransferCompact_le" : "mtxConfidentialTransfer_le";
+        for (uint256 i; i < 2; ++i) {
+            PaidRow memory r = PaidRow({
+                kind: "pqz",
+                entry: string.concat(entry, i == 0 ? "2" : "8"),
+                variant: v,
+                c: t,
+                from: _sgFrom(),
+                top: i == 0 ? 2 : 8,
+                low: i == 0 ? 1 : 4
+            });
+            _sgPaidLegs(r, compact ? _pMultiCompact : _pMultiFull);
+        }
+    }
+
+    function test_sdkGas_pqzPaidLegs() public {
+        _pPaidLegs(false, false);
+    }
+
+    function test_sdkGas_pqzPaidLegsWrapped() public {
+        _pPaidLegs(false, true);
+    }
+
+    function test_sdkGas_pqzPaidLegsCompact() public {
+        _pPaidLegs(true, false);
+    }
+
+    function test_sdkGas_pqzPaidLegsCompactWrapped() public {
+        _pPaidLegs(true, true);
+    }
+
     function test_sdkGas_pqzConf() public {
         _pRows(false);
     }
@@ -505,8 +616,8 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     /// `alice`'s single transfer of the fixture to `bob`, bound to the envelope, signed by the reference signer.
     function _pSingleOf(bool compact, uint256 nonce) internal view returns (bytes memory) {
         MetaTxLib.UAEnvelope memory u = _sgE(nonce);
-        IPqzToken.PqzTransferArgs memory x = _single(compact, bob, 0, 0, compact ? 83 : 82);
-        x.p = _pEnd();
+        IPqzToken.PqzTransferArgs memory x = _single(compact || dMode == 1, bob, 0, 0, compact ? 83 : 82);
+        (x.p, x.keyVersion) = (_pEnd(), pKv);
         bytes32 named = _pNamed(PqzNamed.aud(address(tok), x));
         IUARegistry.UASig memory s = _sgUaSig(
             typedDigest(
@@ -543,8 +654,8 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         for (uint256 i; i < rec.length; ++i) {
             rec[i] = pRec[i];
         }
-        IPqzToken.PqzMultiArgs memory x = _multi(compact, rec, 0, 0, compact ? 87 : 86);
-        x.p = _pEnd();
+        IPqzToken.PqzMultiArgs memory x = _multi(compact || dMode == 1, rec, 0, 0, compact ? 87 : 86);
+        (x.p, x.keyVersion) = (_pEnd(), pKv);
         bytes32 named = _pNamed(PqzNamed.aud(address(tok), x));
         IUARegistry.UASig memory s = _sgUaSig(
             typedDigest(
@@ -573,12 +684,13 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         return _pMultiOf(true, nonce);
     }
 
-    /// `alice`'s unshield of 5 to `0xD00D`.
+    /// `alice`'s unshield of 5 to a derived UA, the dearer payee: its ledger entry and the ledger's pool, two first credits where a
+    /// native address is one.
     function _pUnshield(address, uint256 nonce) internal view returns (bytes memory) {
         MetaTxLib.UAEnvelope memory u = _sgE(nonce);
         IPqzToken.PqzBurnArgs memory b = _burnArgs(0, 0, 84);
-        b.p = _pEnd();
-        IPqzToken.Payout memory p = IPqzToken.Payout(_amt(5), MetaTxLib.pad(address(0xD00D)));
+        (b.p, b.keyVersion) = (_pEnd(), pKv);
+        IPqzToken.Payout memory p = IPqzToken.Payout(_amt(5), _sgPayeeUa());
         string memory pj = string.concat('"amount":', n(p.amount), ',"recipient":', h(p.recipient), ",");
         IUARegistry.UASig memory s = _sgUaSig(
             typedDigest(
@@ -594,13 +706,12 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         return abi.encodeCall(IPqzSigned.mtxUnshield, (u, b, p, pProof, _pqAuth(), "", s, noVerdict()));
     }
 
-    /// `alice`'s unshield-unwrap of 5 to `0xD00D` through `usd` (`minOut` 0: a regulated variant's tax lowers the payout).
+    /// `alice`'s unshield-unwrap of 5 to a derived UA through the ledger leg `pLeg` (`minOut` 0: a regulated variant's tax lowers the payout).
     function _pUnwrap(address, uint256 nonce) internal view returns (bytes memory) {
         MetaTxLib.UAEnvelope memory u = _sgE(nonce);
         IPqzToken.PqzBurnArgs memory b = _burnArgs(0, 0, 85);
-        b.p = _pEnd();
-        IConfidentialWrappedToken.Unwrap memory x =
-            IConfidentialWrappedToken.Unwrap(address(usd), MetaTxLib.pad(address(0xD00D)), _amt(5), 0);
+        (b.p, b.keyVersion) = (_pEnd(), pKv);
+        IConfidentialWrappedToken.Unwrap memory x = IConfidentialWrappedToken.Unwrap(pLeg, _sgPayeeUa(), _amt(5), 0);
         string memory xj = string.concat(
             '"unwrap":{"underlying":',
             a(x.underlying),

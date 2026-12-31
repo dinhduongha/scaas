@@ -820,38 +820,48 @@ impl Reads {
         )?)
     }
 
-    /// The quote of a PQZ debit over its own row and what its account's state adds, `parts` ([`super::gas::debit_sum`]); `shape` and
-    /// `variant` as [`Self::fits`] takes them. The variants to quote it by: none, or [`super::gas::UNMEASURED`] where the table has
+    /// The quote of the debit `name` of `kind` over its own row and what its account's state adds, `parts` ([`super::gas::debit_sum`]);
+    /// `shape` and `variant` as [`Self::fits`] takes them. `compact`: the token's every transfer is compact, so the inline entry stores what
+    /// the compact one does and is priced by that entry's row. The variants to quote it by: none, or [`super::gas::UNMEASURED`] where the table has
     /// its row and not one of a part it has: like a debit without a row it is built, and only the app's figure prices it.
-    #[cfg(feature = "pqz")]
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn debits(
         &mut self,
         sdk: &Sdk,
         chain: &str,
-        name: &str,
+        (name, kind, compact): (&str, &str, bool),
         variant: Option<&str>,
         shape: &Value,
         parts: &[(&str, u64)],
     ) -> Result<Vec<String>, SdkError> {
         let (chain_profile, _, _) = evm(sdk, chain)?;
         let signer = self.quote.as_ref().ok_or(SdkError::Internal)?.signer;
-        let entry = entry_named(name, "pqz").ok_or(SdkError::Argument)?;
+        let entry = entry_named(name, kind).ok_or(SdkError::Argument)?;
+        // a pool entry's rows are each a fresh lane's
         let fresh = variant.is_some() || self.nonce.is_some_and(|n| n.is_zero());
+        let variant =
+            variant.or(super::gas::audited((entry, kind), shape).then_some(super::gas::AUDITED));
+        let inline = entry.starts_with("mtxConfidentialTransfer") && !entry.ends_with("Compact");
+        let row = match compact && inline {
+            true => format!("{entry}Compact"),
+            false => entry.to_owned(),
+        };
         let fee = scaas_ua::wallet::fee_due(name, shape).is_ok_and(|f| f != "0");
         let rows = (
             &chain_profile.gas,
             &chain_profile.gas_opt_in[..],
             &sdk.gas_tables[..],
         );
-        let key = (entry, "pqz", signer, fresh);
+        let key = (row.as_str(), kind, signer, fresh);
         match super::gas::debit_sum(rows, key, variant, (shape, fee), parts) {
             Err(SdkError::GasUnquoted) => Ok(vec![super::gas::UNMEASURED.to_owned()]),
+            Ok(None) if row != entry => Ok(vec![super::gas::UNMEASURED.to_owned()]),
             sum => self.quoted_over(sum?).map(|()| vec![]),
         }
     }
 
     /// The quote over `sum` in place of one base row ([`super::gas::OpGas::sum`]).
-    #[cfg(feature = "pqz")]
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn quoted_over(&mut self, sum: Option<super::gas::Sum>) -> Result<(), SdkError> {
         self.quote.as_mut().ok_or(SdkError::Internal)?.sum = sum;
         Ok(())

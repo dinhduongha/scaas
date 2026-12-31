@@ -204,7 +204,7 @@ struct Ready<'a> {
     terms: Value,
     reads: Reads,
     /// what the depositor's account adds to its row
-    parts: [(&'static str, u64); 3],
+    parts: [(&'static str, u64); 5],
     /// the own account of step 1 and of step 2, where the person chose it
     sends: [Option<Address>; 2],
 }
@@ -279,7 +279,7 @@ async fn ready<'a>(
     };
     // step 1 with both checks of its signer, no calldata yet: what is over here is over whatever its proof's length
     let own_step = (request.is_some(), w.auditor.is_some());
-    // its row holds the word of its auditor's record already
+    // its row holds the word of its auditor's record and the memo of a compact token already
     let parts = w.gas_parts(false);
     f.step_one((sdk, &chain_profile), (0, &by), own_step, &parts, &later)?;
     let entry = Entry::DepositHidden {
@@ -287,7 +287,8 @@ async fn ready<'a>(
     };
     let variant = entry.variant(&t.modes(own_step.1));
     let shape = json!({"mode": r.envelope.mode, "fee": r.envelope.fee});
-    reads.debits(sdk, &r.chain, NAME, Some(&variant), &shape, &parts)?;
+    let of = (NAME, "pqz", false);
+    reads.debits(sdk, &r.chain, of, Some(&variant), &shape, &parts)?;
     // its own row and its step 2's: neither is proved for an item that could not take it
     super::public::room(sdk, 2).await?;
     let offchain = slot(&w.slot0, "pqzVerifyMode") == 1;

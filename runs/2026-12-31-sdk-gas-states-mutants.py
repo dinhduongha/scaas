@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Mutants of the SDK's gas figures by the state of the account and of the payment (CLI-SDK-0009's Change of 2026-12-31): DEBIT (a
-PQZ debit's waiting entries, its last blob, its state words, its auditor's record) and AUDITED (a Zether transfer that names an
+PQZ debit's waiting entries, its last blob, its state words, its auditor's record, the proof a token logs, a first debit's second
+word, the compact row on a compact token, the legs a decoy fee pays, a hidden deposit's parts) and AUDITED (a Zether transfer that names an
 auditor, and the compact entry named where the inline one does not fit). One list per task, chosen by SGS_TASK=<id>; record
 runs/2026-12-31-sdk-gas-states-<id>-mutants.txt (full output in the git-ignored .log beside it). runs/mutants_lib.py on
 scripts/mutant_guard.py. Each mutant names its killing test and that test's failure text.
@@ -19,7 +20,7 @@ FEATURES = (
 )
 SRC = "clients/scaas-sdk/src/"
 GAS, QUOTE, PREPARED = SRC + "op/gas.rs", SRC + "op/quote.rs", SRC + "op/prepared.rs"
-READ, DEBIT, ZETHER = (SRC + f"confidential/{x}.rs" for x in ("pqz", "pqz_debit", "zether"))
+READ, HIDDEN, ZETHER = (SRC + f"confidential/{x}.rs" for x in ("pqz", "pqz_pool/hidden", "zether"))
 RUN = "CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline"
 
 
@@ -31,6 +32,9 @@ def sdk(target, name):
 _COUNTS = sdk("--test confidential_pqz", "pqz_debit_quote_counts_its_waiting_entries")
 _STATES = sdk("--lib", "op::gas::tests::a_pqz_debit_is_quoted_by_the_state_of_its_account")
 _PARTS = sdk("--lib", "confidential::pqz::tests::a_debits_parts_are_its_accounts_words")
+_SETTINGS = sdk("--test confidential_pqz", "a_quote_reads_the_tokens_settings")
+_PAID = sdk("--lib", "op::gas::tests::a_fee_paid_to_every_leg_is_counted")
+_DEPOSIT = sdk("--test confidential_pqz_pool", "a_step_one_counts_its_waiting_entries")
 _OFFER = sdk("--test confidential", "zether_audited_payees_above_the_block_are_offered_the_compact_entry")
 _NAMED = sdk("--lib", "op::gas::tests::a_transfer_is_audited_by_the_auditor_it_names")
 
@@ -83,6 +87,60 @@ TASKS = {
             ],
             _COUNTS,
             "GasUnquoted",
+        ),
+        (
+            "the-proof-log-free",
+            [(READ, '("pqz.log", u64::from(field(&self.slot0, "proofStore") == 1))', '("pqz.log", 0)')],
+            _SETTINGS,
+            "panicked",
+        ),
+        (
+            "a-first-debits-second-word-free",
+            [(READ, '("pqz.version", u64::from(self.first_at_version()))', '("pqz.version", 0)')],
+            _PARTS,
+            "left",
+        ),
+        (
+            "every-debit-at-a-later-version",
+            [(READ, "version != Some(0) && word(", "version != Some(0) || word(")],
+            _PARTS,
+            "left",
+        ),
+        (
+            "the-inline-row-on-a-compact-token",
+            [(PREPARED, "        let row = match compact && inline {", "        let row = match compact && inline && false {")],
+            _SETTINGS,
+            "panicked",
+        ),
+        (
+            "the-legs-paid-for-nothing",
+            [(GAS, 'true => len(args.get("legs"))?.checked_add(1)?,', "true => 0,")],
+            _PAID,
+            "panicked",
+        ),
+        (
+            "the-ledgers-pool-not-paid",
+            [(GAS, 'true => len(args.get("legs"))?.checked_add(1)?,', 'true => len(args.get("legs"))?,')],
+            _PAID,
+            "panicked",
+        ),
+        (
+            "a-row-without-the-paid-legs-answers",
+            [(GAS, "is_some_and(|n| n > 0) && !named(&b.per_item_also)", "is_some_and(|n| n > 0) && false && !named(&b.per_item_also)")],
+            _PAID,
+            "panicked",
+        ),
+        (
+            "a-hidden-deposits-check-without-its-entries",
+            [(HIDDEN, "(0, &by), own_step, &parts, &later)?;", "(0, &by), own_step, &[], &later)?;")],
+            _DEPOSIT,
+            "50000000",
+        ),
+        (
+            "a-hidden-deposits-quote-without-its-entries",
+            [(HIDDEN, "    reads.debits(sdk, &r.chain, of, Some(&variant), &shape, &parts)?;\n", "    let _ = (of, variant, shape);\n")],
+            _DEPOSIT,
+            "panicked",
         ),
     ],
     "AUDITED": [

@@ -3359,7 +3359,7 @@ async fn zether_audited_payees_above_the_block_are_offered_the_compact_entry() {
     let auditor = keys.pop().unwrap();
     list(&c, &keys.iter().chain([&k]).collect::<Vec<_>>());
     let (s, seed) = sdk_on(p, MemoryStore::new()).await;
-    let pay = |n: usize, compact: bool| {
+    let pay_with = |n: usize, compact: bool, fee: &str| {
         let recipients = keys[..n].iter().map(|x| ZetherLeg {
             to_ua: x.ua.clone(),
             amount: "1".into(),
@@ -3372,7 +3372,7 @@ async fn zether_audited_payees_above_the_block_are_offered_the_compact_entry() {
             batch: "0".into(),
             recipients: recipients.collect(),
             decoys: 0,
-            decoy_fee: "0".into(),
+            decoy_fee: fee.into(),
             ua_signer_gas: 0,
             valid_until_block: 1000,
             envelope: env(),
@@ -3391,6 +3391,7 @@ async fn zether_audited_payees_above_the_block_are_offered_the_compact_entry() {
             }
         }
     };
+    let pay = |n, compact| pay_with(n, compact, "0");
     let block = |n| c.lock().unwrap().block_gas_limit = n;
     block(60_000_000);
     modes(&c, 0, 0, None);
@@ -3409,6 +3410,18 @@ async fn zether_audited_payees_above_the_block_are_offered_the_compact_entry() {
             (60_000_000, Some(1 << 25))
         );
     }
+    // a fee paid to every leg is in the figure: thirteen are over a block that takes them without one
+    block(57_500_000);
+    assert_eq!(code(pay(13, false).await), "Argument", "no fee to a leg");
+    let Err(SdkError::TxExceedsChainLimit(f)) = pay_with(13, false, "1").await else {
+        panic!("thirteen paid legs")
+    };
+    assert_eq!(f.fits, [TaxFitOffer::Compact]);
+    // a token whose every transfer is compact takes the sixteen by either entry
+    block(60_000_000);
+    modes(&c, 1, 1, Some(&auditor));
+    assert_eq!(code(pay(16, false).await), "Argument", "a compact token");
+    modes(&c, 0, 1, Some(&auditor));
     // a block neither form fits offers none
     block(40_000_000);
     assert_eq!(code(pay(16, false).await), "GasAboveTxCap");

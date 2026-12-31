@@ -648,6 +648,50 @@ async fn a_step_one_whose_two_checks_pass_the_cap_is_not_proved() {
     }
 }
 
+/// The entries a hidden deposit folds are in its two figures (the depositor has two waiting): at a block's limit that they alone exceed it is
+/// refused before anything is proved, so an amount its balance does not cover has the same name; and its quote carries them.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_one_counts_its_waiting_entries() {
+    const EACH: u64 = 50_000_000;
+    let credit = |gas: u64| {
+        move |c: &mut ChainProfile| {
+            c.gas.base.push(scaas_sdk::GasBase {
+                entry: "mtxConfidentialPayWithTax".into(),
+                kind: "pqz.credit".into(),
+                variant: None,
+                gas,
+                regular: Some(1),
+                ..passed()
+            });
+        }
+    };
+    let gas = |w: &World, p: Arc<Prepared>| {
+        let s = w.s.clone();
+        async move {
+            let q = s.op().quote(p, scaas_sdk::op::SubmitPath::Gateway).await;
+            q.unwrap().gas.unwrap()
+        }
+    };
+    let mut quoted = vec![];
+    for (each, refused) in [(1, false), (EACH, true)] {
+        let w = World::new(1, credit(each)).await;
+        let p = w.prepare(w.deposit(None)).await.unwrap();
+        quoted.push(gas(&w, p).await);
+        w.c.lock().unwrap().block_gas_limit = 2 * EACH;
+        let all = code(w.prepare(w.deposit(None)).await);
+        assert_eq!(all, if refused { "GasAboveTxCap" } else { "Ok" }, "{each}");
+        let more = PqzAnonDepositHidden {
+            amount: "9999999999".into(),
+            ..w.deposit(None)
+        };
+        let more = code(w.prepare(more).await);
+        assert_eq!(more == "GasAboveTxCap", refused, "{each}: {more}");
+    }
+    // the limit asked is the figure and its half; two proofs differ by some words of calldata
+    let over = quoted[1].checked_sub(quoted[0]).unwrap();
+    assert!(over.abs_diff(3 * EACH) < 1_000_000, "{quoted:?}");
+}
+
 /// A step 1 is proved only where the operations' item has room for its row and for its step 2's.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_step_one_needs_room_for_both_rows() {

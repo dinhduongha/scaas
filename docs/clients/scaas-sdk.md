@@ -1082,11 +1082,19 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
   here, the quote and a `resend` alike). A PQZ debit's figure is its row and what the account's public words add, by the rows of the
   taxed payment's parts: `pqz.credit` for each entry of the window it folds (a received payment's figure, a shield costs less)
   and for the blob of the account's last debit, `pqz.materialised` for an `acc` in state words, `pqz.epoch` for the record of an auditor's
-  copy on a token with an auditor list; the hidden deposit into the PQZ pool takes the first two (its row has the third). A table with
+  copy on a token with an auditor list, `pqz.log` on a token that logs each proof (`proofStore` 1), `pqz.version` for a UA's first debit at
+  another key version than 0; the hidden deposit into the PQZ pool takes all but the third, which its row has, and a taxed payment
+  `pqz.memo` besides, on a token whose every payment is compact. On such a token an inline transfer, PQZ or Zether, is priced by
+  its compact entry's row: it stores the same. A `decoyFee` above 0, which pays every leg's public balance, is counted (`paid_legs`: a
+  credit a leg and the ledger's pool's); a row without its figure answers no such transfer (`GasCountUnknown`). A table with
   the debit's row and not a part's gives no figure (`GasUnquoted` at a self-relay's quote), and `prepare` builds the debit as without
   a row. A Zether transfer whose message names an auditor takes its entry's row of the variant `audited`, never the plain one, and one
-  that names none the plain one (`pqz_debit_quote_counts_its_waiting_entries`,
-  `a_pqz_debit_is_quoted_by_the_state_of_its_account`, `an_audited_zether_transfer_has_a_row_of_its_own`).
+  that names none the plain one. What the SDK cannot know when it quotes is in the row at its dearest: a roll-over's (its call names no
+  state of the account) and a public payee's kind. A roll-over by anyone between the quote and the landing leaves the proof valid and
+  moves `acc` into state words, about 0.9 M gas more than its blob: the half on the gas limit holds it, the figure at a cap does not
+  (`pqz_debit_quote_counts_its_waiting_entries`, `a_step_one_counts_its_waiting_entries`, `a_quote_reads_the_tokens_settings`,
+  `a_pqz_debit_is_quoted_by_the_state_of_its_account`, `an_audited_zether_transfer_has_a_row_of_its_own`,
+  `a_fee_paid_to_every_leg_is_counted`).
 - **The limits** are read with `prepare`'s other reads, before anything is decrypted (the read of
   [CLI-SDK-0010](#CLI-SDK-0010)'s Change of 2026-12-05, which the quote uses). The check makes no request of its own.
 - **Only from a row the table has.** Without a row of the shape nothing is refused here and the operation goes on to its

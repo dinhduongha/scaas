@@ -697,6 +697,8 @@ async fn before_proof(
         materialised: account("accWords", &|v| {
             u64::from(v.as_array().is_some_and(|a| !a.is_empty()))
         }) != 0,
+        memo: super::pqz::field(&words.slot0, "disclosureMode") == 1,
+        version: words.first_at_version(),
         public_fee: r.envelope.fee.bytes().any(|b| b != b'0'),
     };
     reads.tax_fits(sdk, &chain_profile, &form)?;
