@@ -5,6 +5,8 @@
 Writes <out> = <genesis> with engine.Pqz = <engine-pqz.json> whose first schedule's timestamp is <timestamp>
 (decimal or 0x hex; later schedules keep theirs and must be later). Refuses if engine.Pqz is already there or a
 precompile address has an allocation (PQ_ALLOC_RESERVED, fndsa-precompile FP-4: the PQZ, ML-DSA and Falcon addresses).
+A row marked `provisional` (provisional-rows.py: priced from its nearest built op, never measured) is refused by name
+(PQ_PROVISIONAL_ROW) but by --testnet-reset, which takes chain id 22779 alone.
 Prints the diff: exactly one added key, engine.Pqz.
 
 The first timestamp must lie at least 5 minutes in the future (wall clock, as in add-schedule.py): an activation at a
@@ -86,6 +88,21 @@ def placeholder(where, schedules):
     return None
 
 
+PROVISIONAL_NAME = "PQ_PROVISIONAL_ROW"
+
+
+def provisional(where, schedules):
+    """the refusal of the first row marked `provisional` (provisional-rows.py: a price nobody measured), or None. Only a
+    reset of the SCaaS testnet (chain id 22779) takes such a row; the plugin itself starts on it and warns"""
+    for s, r in ((s, r) for s in schedules or [] for r in s.get("pqz") or []):
+        if "provisional" in r:
+            return (
+                f"{PROVISIONAL_NAME} {where} schedule {s.get('timestamp')}: op {r.get('op')} id {str(r.get('id'))[:10]} stmtLen"
+                f" {r.get('stmtLen')}: no measured price; only --testnet-reset of chain {TESTNET} takes it"
+            )
+    return None
+
+
 MAINNET = 22777  # scaas-mainnet, the owner's only: never a RescueVault alloc (NET-EVM-0014)
 RESCUE_VAULT = "ea6267e8e26fee29babcd5da1aeedaa02168d099"  # RescueLib.SCAAS_DEV_RESCUE
 RESCUE_ALLOC = os.path.join(
@@ -133,6 +150,9 @@ def main(src, eng, ts, out, *flags):
     g0 = int(str(g["genesis"]["timestamp"]), 0)
     if reset and int(str(g["params"].get("chainId", "0")), 0) != TESTNET:
         sys.exit(f"--testnet-reset: chainId {g['params'].get('chainId')} is not the SCaaS testnet's {TESTNET} (0x58fb)")
+    # past this line a reset is chain 22779's: every other way, and every other chain, refuses a provisional row
+    if not reset and (why := provisional(eng, e.get("schedules"))):
+        sys.exit(why)
     if reset and t != g0:
         sys.exit(f"--testnet-reset: timestamp {t} is not the genesis timestamp {g0}")
     if not reset and t < time.time() + 300:
@@ -310,6 +330,28 @@ def check():
             except SystemExit as e:
                 assert isinstance(e.code, str) and why in e.code, (bad, e.code)
                 print(f"  refused ({' '.join(bad)}): {e.code}")
+        # a row marked provisional: taken by a reset of 22779 only; the mainnet (22777) refuses it with and without the reset
+        # flag, a first activation on any chain by name; the same row without the mark passes
+        json.dump(json.load(open(src)) | {"params": {"chainId": hex(MAINNET)}}, open(other, "w"))
+        later = str(now + 900)
+        for gs, args, why in (
+            (src, ["0", "--testnet-reset"], None),
+            (src, [later], PROVISIONAL_NAME),
+            (other, [later], PROVISIONAL_NAME),
+            (other, ["0", "--testnet-reset"], "--testnet-reset: chainId 0x58f9 is not the SCaaS testnet's"),
+        ):
+            for mark in ({}, {"provisional": "x 1.3"}):
+                row = {"op": 18, "id": "0xfdc98ccd", "stmtLen": 93344, "gas": 5000} | mark
+                json.dump({"schedules": [{"timestamp": "0x0", "pqz": [row]}]}, open(eng, "w"))
+                want = why if mark or gs == other and "--testnet-reset" in args else None
+                open(out, "w").write("before")
+                try:
+                    main(gs, eng, args[0], out, *args[1:])
+                    assert want is None, f"provisional row accepted: {os.path.basename(gs)} {args}"
+                    assert json.load(open(out))["engine"]["Pqz"]["schedules"][0]["pqz"] == [row]
+                except SystemExit as e:
+                    assert want and str(e.code).startswith(want) and open(out).read() == "before", (want, e.code)
+                    print(f"  refused (a provisional row, {os.path.basename(gs)}, {' '.join(args)}): {e.code[:72]}")
         # spec §9 item 21 (plan Task 20): fndsaMulti[k=10] at 8,000,000 is the placeholder of the test fixtures; no
         # chainspec holds it. Refused by name in the chainspec read and in the result, whatever the chain id or the reset
         # mode, before anything is written; each case beside its control at 7,999,999, which passes

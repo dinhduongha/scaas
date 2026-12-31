@@ -4,12 +4,11 @@
 
 use crate::fq::Fq;
 use crate::pool::hooks::Cheat;
-use crate::pool::rel::{ChangeWit, Keys, NoteOutWit, OutWit, Wit, WithdrawWit};
+use crate::pool::rel::{pool_id, ChangeWit, Keys, NoteOutWit, OutWit, Wit, WithdrawWit};
 use crate::pool::{self as h, PoolMatrix, D8, DEPTH};
 use crate::ring::{digits, encrypt, keypair, polys, Poly, N};
 use pqz_stmt::pool::{
-    op_tag, Body, Flags, Header, NoteOut, PoolName, PoolStmt, WithdrawHidden, PQZH_POOL_ID_MDS,
-    PQZH_POOL_ID_P2,
+    op_tag, Body, Flags, Header, NoteOut, PoolName, PoolStmt, SecondCopy, WithdrawHidden,
 };
 
 pub const OP_H: u8 = 10;
@@ -84,6 +83,12 @@ pub struct Fx {
     pub e1: Vec<i64>,
     pub e2_r: Vec<i64>,
     pub e2_a: Vec<i64>,
+    /// ops 20 and 21: the second auditor's copy, over these digits or the witness's
+    pub c2: bool,
+    pub enc_c: Option<[u64; 16]>,
+    pub e2_c: Vec<i64>,
+    /// `v_c` under `r` with `r_0 + 1`
+    pub r_c_bump: bool,
     /// `v_a` under `r` with `r_0 + 1` (the mutant's second `r` reads the hook)
     pub r_a_bump: bool,
     /// the value a key-chain hook places, the statement built from it
@@ -98,6 +103,8 @@ impl Fx {
         e2_r[2] = 9;
         let mut e2_a = vec![0i64; 16];
         e2_a[5] = -11;
+        let mut e2_c = vec![0i64; 16];
+        e2_c[8] = 13;
         Fx {
             c1,
             u1,
@@ -110,6 +117,10 @@ impl Fx {
             e1: small(N, 3, 2),
             e2_r,
             e2_a,
+            c2: false,
+            enc_c: None,
+            e2_c,
+            r_c_bump: false,
             r_a_bump: false,
             cheat: None,
             cw_other: false,
@@ -155,6 +166,7 @@ impl Fx {
             e1: self.e1.clone(),
             e2_r: self.e2_r.clone(),
             e2_a: self.u1.then(|| self.e2_a.clone()),
+            e2_c: self.c2.then(|| self.e2_c.clone()),
         };
         (
             canon(&pk_r),
@@ -166,6 +178,25 @@ impl Fx {
         )
     }
 
+    /// the second auditor's key and copy, `None` for ops 10 and 11
+    fn second(&self) -> Option<SecondCopy> {
+        let pk = keypair(&polys(&small(N, 12, 1)), &polys(&small(N, 15, 1)));
+        let d: [u8; 16] = self.enc_c.unwrap_or(self.digits).map(|x| x as u8);
+        let mut r = self.r.clone();
+        r[0] += i64::from(self.r_c_bump);
+        let (_, v) = encrypt(
+            &[&pk],
+            &[d],
+            &polys(&r),
+            &polys(&self.e1),
+            std::slice::from_ref(&self.e2_c),
+        );
+        self.c2.then(|| SecondCopy {
+            pk_c: canon(&pk),
+            v_c: v16(&v[0]),
+        })
+    }
+
     pub fn header(&self, name: PoolName) -> Header {
         let f = Flags {
             a: false,
@@ -175,11 +206,7 @@ impl Fx {
         };
         Header {
             op_tag: op_tag(name, f),
-            psid: if self.m == PoolMatrix::Mds {
-                PQZH_POOL_ID_MDS
-            } else {
-                PQZH_POOL_ID_P2
-            },
+            psid: pool_id(name, self.m),
             chain_id: [1; 32],
             token: [0x11; 20],
             chain_uid: [7; 32],
@@ -187,7 +214,7 @@ impl Fx {
         }
     }
 
-    /// op 10's statement and witness: a `β = 0` note at `IDX`, its change kept
+    /// op 10's (`c2`: op 21's) statement and witness: a `β = 0` note at `IDX`, its change kept
     pub fn hidden(&self) -> (Vec<u8>, Wit) {
         let (m, pi) = (self.m, pi());
         let on = |x: Cheat| self.cheat == Some(x);
@@ -253,9 +280,16 @@ impl Fx {
             v_r,
             v_a,
         };
+        let (name, body) = match self.second() {
+            Some(c) => (
+                PoolName::WithdrawHiddenAud2,
+                Body::WithdrawHiddenAud2(body, c),
+            ),
+            None => (PoolName::WithdrawHidden, Body::WithdrawHidden(body)),
+        };
         let stmt = PoolStmt {
-            header: self.header(PoolName::WithdrawHidden),
-            body: Body::WithdrawHidden(body),
+            header: self.header(name),
+            body,
         }
         .encode()
         .expect("a canonical statement");
@@ -277,7 +311,7 @@ impl Fx {
         (stmt, Wit::Withdraw(wit))
     }
 
-    /// op 11's statement and witness
+    /// op 11's (`c2`: op 20's) statement and witness
     pub fn note_out(&self) -> (Vec<u8>, Wit) {
         let (m, pi) = (self.m, pi());
         let rho_w = w8("rho_w");
@@ -295,9 +329,13 @@ impl Fx {
             v_r,
             v_a,
         };
+        let (name, body) = match self.second() {
+            Some(c) => (PoolName::NoteOutAud2, Body::NoteOutAud2(body, c)),
+            None => (PoolName::NoteOut, Body::NoteOut(body)),
+        };
         let stmt = PoolStmt {
-            header: self.header(PoolName::NoteOut),
-            body: Body::NoteOut(body),
+            header: self.header(name),
+            body,
         }
         .encode()
         .expect("a canonical statement");

@@ -30,7 +30,7 @@ import {SdkGasRouterBase} from "./SdkGasRouter.t.sol";
 /// `GovRouterAdminTest._everyOp`, on a factory whose admin is `eoa` (configured for this router, env 1 and release 1 of the
 /// Normal kind, the DEX and class 4 kind 0 published) and a `ComplianceRegistry(eoa, router)`: env 9 of each published
 /// (every `Env` array of two), release 2 of each approved, the token approval revoked, release 1 of each deprecated, the
-/// Wrapped kind and class 4 kind 0 enabled, a KYC provider enabled, one account's compliance set (a first write; each
+/// Wrapped kind (no other token kind on) and class 4 kind 0 enabled, a KYC provider enabled, one account's compliance set (a first write; each
 /// further account adds its own), the chain's directory entries set. Variant `factory` (the registry's two: `registry`).
 contract SdkGasRouterAdminTest is SdkGasRouterBase {
     uint16 internal constant CLS = 4;
@@ -282,8 +282,22 @@ contract SdkGasRouterAdminTest is SdkGasRouterBase {
         );
         for (uint8 k; k < 3; ++k) {
             adWhich = k;
+            assertFalse(_adDeprecated(), "not deprecated yet");
             _grRow(["mtxDeprecateToken", "mtxDeprecateDex", "mtxDeprecateRelease"][k], v, eoa, _adDeprecate);
+            assertTrue(_adDeprecated(), "deprecated by the row's call");
         }
+        // the factory starts with the Normal and Wrapped kinds on: both off first, so the row writes the word's first bit
+        for (uint8 k; k < 2; ++k) {
+            _grDo(
+                T.UA_SET_TOKEN_KIND_ENABLED,
+                router.mtxSetTokenKindEnabled.selector,
+                eoa,
+                t,
+                abi.encode(k, false, chainUidA)
+            );
+        }
+        assertFalse(f.tokenKindEnabled(IOpenFactory.TokenKind.NORMAL), "no token kind is on");
+        assertFalse(f.tokenKindEnabled(IOpenFactory.TokenKind.WRAPPED), "no token kind is on");
         _adStatic(
             "mtxSetTokenKindEnabled",
             T.UA_SET_TOKEN_KIND_ENABLED,
@@ -291,6 +305,9 @@ contract SdkGasRouterAdminTest is SdkGasRouterBase {
             t,
             abi.encode(uint8(1), true, chainUidA)
         );
+        assertFalse(f.classKindEnabled(CLS, 0), "the class kind is off");
+        assertEq(cr.kycProviderId(PROV), 0, "an unknown provider");
+        assertEq(f.relayFeeRouter(), address(0), "no directory entry yet");
         _adStatic(
             "mtxSetClassKindEnabled",
             T.UA_SET_CLASS_KIND_ENABLED,
@@ -325,6 +342,12 @@ contract SdkGasRouterAdminTest is SdkGasRouterBase {
             abi.encode(keccak256(bytes.concat(T.CHAIN_ENTRIES, nine)), chainUidA)
         );
         _grRow("mtxSetChainEntries", v, eoa, _grStatic);
+    }
+
+    function _adDeprecated() internal view returns (bool) {
+        if (adWhich == 0) return f.isTokenDeprecated(IOpenFactory.TokenKind.NORMAL, 1);
+        if (adWhich == 1) return f.isDexDeprecated(1);
+        return f.classReleaseOf(IOpenFactory.ReleaseId(CLS, 0, 1)).deprecated;
     }
 
     /// The first two words of an approval's tail (the code hashes): the token approval's key ends with them.

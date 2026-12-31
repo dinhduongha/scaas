@@ -25,6 +25,8 @@ and per shape the entry can submit (a PRECOMPILE token: no opening, an empty ver
     "7825-margin": floor <= 2^24 - 1,000,000: figure 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge
     "floor-bound": 2^24 - 1,000,000 < floor <= 2^24: figure 48 B - E - lengthCharge, a hard limit
     "over-cap":    floor > 2^24: no figure, no price fits
+The rows of an op whose entry fixes no ABI figure yet (17; 20 to 22, the second auditor's) are listed by their keys alone
+("noCeiling"), so the ceilings and that list together are the library's price rows.
 A missing vector row is an error, never a default. An execution input without a value (op 13's prices before the
 owner's run, read from pool-prices.json; an EVM side or the codec without its bound in pool-evm-bounds/bounds.json,
 Task 12's forge harness, each bound entering E once) leaves the shape unresolved: no figure, it has not passed. n2560-kmax16384 is a customer set: its
@@ -73,6 +75,7 @@ ABI = {
 # the output ciphertext's v legs: "U" (one, two with the auditor copy U1), 1 (the link, whatever its flags), 0 (none)
 LEGS = {"WITHDRAW-HIDDEN": "U", "NOTE-OUT": "U", "RAGEQUIT-HID": "U", "LINK": 1}
 TAX_OP = 17  # the taxed payout
+AUD2 = "stmts-aud2.json"  # ops 20 to 22, the payouts with the second auditor (SAU-0025), each row with its maxProofLen
 PASS = ("WITHDRAW", "WITHDRAW-COMMIT", "WITHDRAW-HIDDEN")  # a CREATOR (C1) row's pass delivery shape
 # the ragequits' own work by (relation, v legs), measured in place of the spike's 100,000 and 200,000 (L2 re-review R2-7,
 # 2026-12-19): the largest over 135 ragequits landed at n2304-kmax4096 on local copies (both matrices, every depositor kind
@@ -169,6 +172,13 @@ MERKLE_FIELD = {
 
 class InputError(Exception):
     pass
+
+
+def key_row(r):
+    """a statement row's variant and its price row's key"""
+    return {
+        k: r["psid" if k == "id" else k] for k in ("relation", "flags", "matrix", "op", "id", "stmtLen", "maxProofLen")
+    }
 
 
 def legs(set_):
@@ -310,27 +320,18 @@ def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
         for k in st:
             if k not in ml:
                 raise InputError(f"{s} {' '.join(k)}: no max-proof-len.json row")
-        rows, keys = [], {}
+        rows, keys, bare = [], {}, []
         for k, m in ml.items():
-            # op 17 has no ceiling yet: its rows are priced with the plugin's (the taxed payment plan, Task B1), whose entry fixes
-            # the ABI figure
-            if m["op"] == TAX_OP:
-                continue
             r = st.get(k)
             if r is None or r["op"] != m["op"] or r["maxProofLen"] != m["maxProofLen"]:
                 raise InputError(f"{s} {m['relation']} {m['flags']} {m['matrix']}: no equal stmts.json row")
+            # op 17 has no ceiling yet: its rows are priced with the plugin's (the taxed payment plan, Task B1), whose entry fixes
+            # the ABI figure
+            if m["op"] == TAX_OP:
+                bare.append(key_row(r))
+                continue
             rel, fl, mx, mpl = r["relation"], r["flags"], r["matrix"], r["maxProofLen"]
-            rows.append(
-                {
-                    "relation": rel,
-                    "flags": fl,
-                    "matrix": mx,
-                    "op": r["op"],
-                    "id": r["psid"],
-                    "stmtLen": r["stmtLen"],
-                    "maxProofLen": mpl,
-                }
-            )
+            rows.append(key_row(r))
             nv = {"U": 1 + (fl[6:8] == "U1"), 1: 1}.get(LEGS.get(rel), 0)
             for sh in row_shapes(rel, fl):
                 cd = (mpl + 31) // 32 * 32 + ABI[rel] + (u + nv * v if nv else 0) + (DELIVERY if sh == "pass" else 0)
@@ -378,8 +379,12 @@ def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
                                 " (AnonExitUnfit) and exits by the public ragequit (owner 2026-12-13)",
                             }
                 keys.setdefault((r["op"], r["psid"], r["stmtLen"]), []).append(x)
+        # nor have ops 20 to 22 (the second-auditor plan's Task P7): their entries are not built. An opening-only tag has no row
+        # of its own on the precompile (SAU-0028)
+        bare += [key_row(r) for r in variants(s, AUD2).values() if not r["openingOnly"]]
         out[s] = {
             "rows": rows,
+            "noCeiling": bare,
             "keys": [{"op": k[0], "id": k[1], "stmtLen": k[2], "shapes": v} for k, v in sorted(keys.items())],
         }
     return {
@@ -389,7 +394,8 @@ def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
         " over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass"
         " delivery; a shape with an execution input lacking a value is unresolved; a ragequit per depositor kind: E + the"
         " kind's verifier cap + the registry's overhead at its signature bytes, an msig's figure before its w (owner"
-        " 2026-12-13); n2560-kmax16384 bytes and kind only",
+        " 2026-12-13); n2560-kmax16384 bytes and kind only; noCeiling: the price rows of the ops whose entry fixes no ABI"
+        " figure yet (17, 20 to 22)",
         "sets": out,
     }
 

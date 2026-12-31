@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Mutants of the second set of the SDK's open items: MSIGDEX (CLI-SDK-0041: an `msig` signs a DEX order), SETTERS (the six calls
 that set a token's tax: their gas rows), ROOM (CLI-SDK-0030: a plain debit whose row has no room is refused before its proof),
-SENT (ZTX-0033, PTX-0045: the lists of what was paid ask together, a shared key once).
+SENT (ZTX-0033, PTX-0045: the lists of what was paid ask together, a shared key once), RESEND (a send or a poll that was on its way
+when the user sent the operation again takes neither its path nor its signed transaction from the row).
 One list per task, chosen by SM2_TASK=<id>; record runs/2026-12-27-sdk-missing-2-<id>-mutants.txt (full output in the
 git-ignored .log beside it). runs/mutants_lib.py on scripts/mutant_guard.py. Each mutant names its killing test and that test's
 failure text. Usage: SM2_TASK=<id> python3 runs/2026-12-27-sdk-missing-2-mutants.py check | run [name ...]. UNAUDITED
@@ -179,6 +180,56 @@ TASKS["SENT"] = [
         [(CONF + "zether_tax_sent.rs", "let distinct: BTreeSet<_> = named", "let distinct: Vec<_> = named")],
         sdk("--lib", _ZETHER_SENT + "ztax_sent_requests_by_payments"),
         "panicked",
+    ),
+]
+
+_OPS = "op::tests::"
+_SOROBAN = sdk("--test soroban_ops", "a_submit_that_another_overtook_sends_nothing")
+_POSTS = "// it ended meanwhile, or another call sends it another way\n"
+_SENDS = "// as above: a transaction no row holds is not sent\n"
+_OVER = "                        if !state::put_over(&sdk, &row, &read).await?"
+TASKS["RESEND"] = [
+    (
+        "a-late-send-over-the-resend",
+        [(STATE, "            Some(r) if !read.same_send(r) => return r.keep_facts(row),\n", "")],
+        sdk("--lib", _OPS + "a_send_cut_across_by_a_resend_leaves_its_transaction"),
+        "left",
+    ),
+    (
+        "a-resend-over-another",
+        [(SRC + "op/submit.rs", "put_over(&sdk, &row, &read)", "put_over(&sdk, &row, &state::row(&sdk, &op).await?)")],
+        sdk("--lib", _OPS + "a_resend_that_another_overtook_sends_nothing"),
+        "panicked",
+    ),
+    (
+        "the-path-not-compared",
+        [(STATE, "(&self.path, &self.raw) == (&now.path, &now.raw)", "self.raw == now.raw")],
+        sdk("--lib", _OPS + "a_held_copy_is_written_over_an_unmoved_row_alone"),
+        "another way",
+    ),
+    (
+        "a-dead-job-forgotten-with-its-copy",
+        [(STATE, "let dead = self.keep_dead(&mut late.clone());", "let dead = false;")],
+        sdk("--lib", "confidential::pool_withdraw::tests::no_attempt_while_a_relayer_holds_the_job"),
+        "left",
+    ),
+    (
+        "a-landing-dropped-with-its-copy",
+        [(STATE, 'let landed = late.state == "landed" && self.state != "landed";', "let landed = false;")],
+        sdk("--lib", _OPS + "a_send_cut_across_by_a_resend_leaves_its_transaction"),
+        "a landing",
+    ),
+    (
+        "soroban-gateway-post-though-overtaken",
+        [(SRC + "wallet/families/soroban_ops.rs", _POSTS + _OVER, _POSTS + _OVER + " && false")],
+        _SOROBAN,
+        "by the gateways",
+    ),
+    (
+        "soroban-transaction-though-overtaken",
+        [(SRC + "wallet/families/soroban_ops.rs", _SENDS + _OVER, _SENDS + _OVER + " && false")],
+        _SOROBAN,
+        "by an own account",
     ),
 ]
 

@@ -10,7 +10,8 @@
 #   copy.sh up <image> <genesis file>  start signer + follower + rpc (detached)
 #   copy.sh stop                       stop the containers, kept as they are (local-chain.sh)
 #   copy.sh down                       stop and remove the containers (data kept)
-#   copy.sh patch <engine.json> <ts>   genesis.pqz.json = genesis.stock.json + engine.Pqz (first timestamp ts)
+#   copy.sh patch <engine.json> <ts>   genesis.pqz.json = genesis.stock.json + engine.Pqz (first timestamp ts); refuses an
+#                                      engine file with a row marked provisional (PQ_PROVISIONAL_ROW): genesis0 takes one
 #   copy.sh genesis0 <engine.json>     genesis.pqz0.json: engine.Pqz from block 0 + --testnet-reset, from the faithful
 #                                      replica (the SCaaS testnet reset of Task 10, owner 2026-10-15)
 #   copy.sh backup <label> | restore <label>   data dirs + chainspecs + configs, through alpine:3 (cp -a)

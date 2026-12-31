@@ -114,7 +114,9 @@ core keeps its arena, base mark, sticky error and SV tables in global variables.
 **Arenas (C backend only; STATUS.md Open 2).** The C core works in one fixed memory area (an *arena*), allocated
 once:
 
-- `ARENA_SMALL`, 1 GiB (native; 512 MiB until op 16), verify only: the precompile path. The taxed payment `R_TX_TAX` raised
+- `ARENA_SMALL`, 2 GiB (native; 1 GiB until ops 18 and 19, 512 MiB until op 16), verify only: the precompile path. The forms with
+  the second auditor raised it by the same rule, at least 1.5 × the peak with every relation's keys and tables loaded (42 of them:
+  1,068,615,760 B at n2048-kmax1024, 1,100,704,096 B at n2816-kmax65536: 2.01 × and 1.95 ×; `tests/tax_arena.rs`). Before them, the taxed payment `R_TX_TAX` raised
   it (controller 2026-12-23, [CTR-PQZ-0010](../../docs/decisions/CTR-PQZ-0010.md)'s Change): with every form and op 7 shape and the four
   taxed forms the precompile serves, the peak at n2304-kmax4096 is 397,900,752 B, 1.35 × in 512 MiB; with all eight taxed
   forms 530,738,352 B, 2.02 × in 1 GiB (`tests/tax_arena.rs` asserts ≥ 1.5 ×). The 512 MiB before was sized when the multi-recipient transfer was added (owner
@@ -130,8 +132,12 @@ once:
   eight taxed forms loaded too: 1,514,163,408 / 1,663,265,888 / 1,895,315,888 / 2,160,060,064 B, 1.60 / 1.45 / 0.99 / 0.99 ×
   then, 2.21 / 2.01 / 1.77 / 1.55 × now. The size is address space, not resident memory: a process holds the pages it has
   touched, up to about the peak of what it ran. The first prove or generic verify moves the core to it,
-  once. Running out inside LaZer stops the process (a trap: no write may follow a failed allocation), so the size is
-  set above the largest relation's peak.
+  once. Running out inside LaZer stops the process (a trap: no write may follow a failed allocation), so the prover and
+  the generic verifier compute a form's need first (`pqzl::relation_arena`, from its length): over the arena, `prove` gives
+  `ProveError::PqzlArena`, which names the backend that proves it, and `verify_generic` a node fault, before anything is
+  allocated; where only the keys and tables kept from other relations are in the way, the core starts again. Today that is one form at one set: `aud2m81` (op 18, `M` = 8 with an
+  auditor and a second one, eight groups) at n2048-kmax1024, computed 4,186 MB (5 % over the fit). The specialised verifier keeps the form
+  (peak 79 MB) and the Rust backend, the default, proves it (`tests/arena_refusal.rs`).
 - wasm32 has one 512 MiB arena for both. There, `prove` refuses PQZL multi-recipient transfers above the set's
   `[pqzl_c] wasm_max_legs` (`ProveError::Statement(Reject::Legs)`); larger M is for native clients. Measured: at
   n2816-kmax65536 1 (C wasm32 peaks R_TXM M = 1 / 2 / 4: 481 / 501 / 530 MiB, gate `fnv/cwasm`); at n2048-kmax1024 /

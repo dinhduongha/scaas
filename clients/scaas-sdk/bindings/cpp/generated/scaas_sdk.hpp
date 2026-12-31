@@ -8094,7 +8094,8 @@ struct PqzAnonAuditSpend {
 struct ZetherTaxSent {
     std::vector<ZetherTaxSentPayment> payments;
     /**
-     * counters whose words do not hold together, or whose amounts are above the bound: named, never a value
+     * counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
+     * this list does not read yet: named, never a value
      */
     std::vector<uint64_t> refused;
     /**

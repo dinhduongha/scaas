@@ -1,0 +1,14 @@
+# The PQZ core of the second auditor (P1 to P5), local runs of 2026-12-29/30 at n2304-kmax4096 unless a set is named. UNAUDITED.
+# The pqz-gate matrix, the mutants and the gas and timing measurements are not in this list: none was run here.
+step | commit | rc | counts
+PQZL vectors, write then pqz-vectors --check, pqz_kat.py; four sets | 807d5429d 43485813f a27a1d2c2 225cbe8d2 | 0 | three new files a set, none moved
+pool vectors ops 20 to 22, --check, pqz_kat.py --pool; three sets | d812f15fd | 0 | 53 older files move in their inputs line only
+pqz-ffi, offchain, pqz-stmt, pqzh-ligero suites | 3f5cfc45f | 0 | stmt 56, ligero 87, ligero pool 169, pool_vectors 20
+wasm32 replay; cached replay | 3f5cfc45f | 0 | 668 aud2 rows; 59 positives, 120 cheats, 4 forced
+fuzz, 10 runs of 20 s | 3f5cfc45f | 0 | no finding
+bench proofs C = Rust = wasm32, the 18 forms | 0309f4ce1 | 0 | 18 of 18 equal
+check_tbox_fixes; ub_test | 0309f4ce1 | 0 | ok; PASS
+check_sv_fixes | 0309f4ce1 | 0 | 84 honest cases, 0 mismatches; each reverted fix seen in 84
+ct: C, Rust (aud2m10, aud2s0, aud2t000); pool | 0309f4ce1 | 0 | 0 reports each
+pqz_sv_diff 0 1 1 1 3 0 0 0 0 0 0 (R_TX, the tax forms, the 18 forms; tampered) | 7ac633d24 | 0 | 862 cases, 0 mismatches
+C prover, aud2m81 at n2048-kmax1024 | - | - | not run at this form: its arena is over this machine's cap; CI's step runs it

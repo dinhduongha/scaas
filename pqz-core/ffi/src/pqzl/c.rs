@@ -16,7 +16,8 @@
 //! next call), which the precompile entry reports as `PQZ_FFI_NODE_FAULT` with no output. Arena exhaustion is graceful
 //! only in the specialised verifier's own allocations; inside LaZer (keys, A, the prover, the generic verifier) the
 //! core traps and the process stops (review round 2, Q-C: no write may follow a failed allocation), so the arenas
-//! below are sized from measurement with margin.
+//! below are sized from measurement with margin, and the prover and the generic verifier refuse a relation whose
+//! computed need is over the arena before they allocate anything ([`relation_arena`]).
 #[cfg(feature = "test-hooks")]
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
@@ -42,12 +43,15 @@ pub static TEST_ARENA_FILL: AtomicU32 = AtomicU32::new(0);
 /// 1 GiB since the taxed payment (controller 2026-12-23, CTR-PQZ-0010 Change; 512 MiB before): with the eight forms of
 /// `R_TX_TAX` loaded too the margin in 512 MiB fell below 1.5 ×. Measured at n2304-kmax4096, every table kept: the
 /// precompile's forms 397,900,752 B (1.35 × in 512 MiB); all eight taxed forms loaded, 24 relations, 530,738,352 B (2.02 ×
-/// in 1 GiB; `tests/tax_arena.rs`). At n2816-kmax65536 the same is 861 to 918 MiB, an estimate, not a measurement. wasm32
-/// keeps 512 MiB, its one arena (`ARENA_BIG`), which `C_WASM_MAX_LEGS` was measured in.
+/// in 1 GiB; `tests/tax_arena.rs`). At n2816-kmax65536 the same is 861 to 918 MiB, an estimate, not a measurement.
+///
+/// 2 GiB since the forms with the second auditor (the same rule; 42 relations' keys and tables: 1,068,615,760 B at n2048-kmax1024,
+/// 1.00 × in 1 GiB, and over 1 GiB at n2816-kmax65536; `tests/tax_arena.rs`).
+/// wasm32 keeps 512 MiB, its one arena (`ARENA_BIG`), which `C_WASM_MAX_LEGS` was measured in.
 pub const ARENA_SMALL: usize = if cfg!(target_arch = "wasm32") {
     512 << 20
 } else {
-    1 << 30
+    2 << 30
 };
 /// Prover and generic-verifier arena: native per set (set.toml [pqzl_c] prove_arena_mib, pqz-stmt `C_PROVE_ARENA`; review
 /// R1-C2 / R4-C1: 1 GiB for every set before, below the C peaks at n2560-kmax16384 / n2816-kmax65536; ≥ 1.5 × the gate's
@@ -65,6 +69,7 @@ extern "C" {
     fn pqz_init(arena: *mut u8, len: usize) -> i32;
     fn pqz_arena_peak_bytes() -> usize;
     fn pqz_arena_used() -> usize;
+    fn pqz_prove_arena_bytes(op: u8, stmt: *const u8, stmt_len: usize) -> u64;
     fn pqz_verify(
         op: u8,
         stmt: *const u8,
@@ -149,10 +154,34 @@ static STATE: Mutex<State> = Mutex::new(State {
     worker: None,
 });
 
-/// Runs `f` under the lock, on the worker, with the core initialised on an arena of at least `need` bytes.
+/// The arena in bytes that the C prover and the generic verifier need for the statement's relation (0: no such relation),
+/// computed from the form's size (`pqz_prove_arena_bytes`, pqz_rel.c)
+pub fn relation_arena(op: u8, stmt: &[u8]) -> u64 {
+    // SAFETY: a read-only buffer with its length; no arena and no global of the core written
+    unsafe { pqz_prove_arena_bytes(op, stmt.as_ptr(), stmt.len()) }
+}
+
+/// [`relation_arena`] if [`ARENA_BIG`] holds it. A relation that does not fit never reaches the core: running out inside
+/// LaZer stops the process.
+fn room(op: u8, stmt: &[u8]) -> Option<usize> {
+    let n = usize::try_from(relation_arena(op, stmt)).ok()?;
+    (n <= ARENA_BIG).then_some(n)
+}
+
+/// [`with_core_room`] for a call that needs little beside the relations' kept keys and tables
+fn with_core<T: Send>(need: usize, f: impl FnOnce() -> T + Send) -> Result<T, NodeFault> {
+    with_core_room(need, 0, f)
+}
+
+/// Runs `f` under the lock, on the worker, with the core initialised on an arena of at least `need` bytes, `room` of them
+/// free: the core keeps every relation's keys and tables, and starts again where they are in the way.
 /// `Err(NodeFault)` if the core or the worker cannot be set up, `f` panicked, or the core ran out of arena; the core is
 /// then dropped (re-initialised at the next call). A poisoned lock is recovered and the core re-initialised.
-fn with_core<T: Send>(need: usize, f: impl FnOnce() -> T + Send) -> Result<T, NodeFault> {
+fn with_core_room<T: Send>(
+    need: usize,
+    room: usize,
+    f: impl FnOnce() -> T + Send,
+) -> Result<T, NodeFault> {
     let mut g = STATE.lock().unwrap_or_else(|e| {
         STATE.clear_poison();
         let mut g = e.into_inner();
@@ -166,7 +195,11 @@ fn with_core<T: Send>(need: usize, f: impl FnOnce() -> T + Send) -> Result<T, No
             0 => need,
             n => n,
         };
-        if core.as_ref().is_none_or(|c| c.arena.capacity() * 16 < need) {
+        if core.as_ref().is_none_or(|c| {
+            let cap = c.arena.capacity() * 16;
+            // SAFETY: reads one global, under the lock
+            cap < need || unsafe { pqz_arena_used() }.saturating_add(room) > cap
+        }) {
             *core = None; // drop the old arena first
             let mut arena: Vec<u128> = Vec::new();
             arena.try_reserve_exact(need.div_ceil(16)).ok()?;
@@ -192,11 +225,17 @@ fn with_core<T: Send>(need: usize, f: impl FnOnce() -> T + Send) -> Result<T, No
     r.flatten().ok_or(NodeFault)
 }
 
+/// Test hook: no core and no arena until the next call that needs one.
+#[cfg(feature = "test-hooks")]
+pub fn drop_core() {
+    STATE.lock().unwrap_or_else(|e| e.into_inner()).core = None;
+}
+
 /// Re-initialise the core on a fresh arena of `bytes` (measurement: the verify-only peak needs a core that has never
 /// proved). Test and bench hook.
 #[cfg(feature = "test-hooks")]
 pub fn reinit(bytes: usize) -> bool {
-    STATE.lock().unwrap_or_else(|e| e.into_inner()).core = None;
+    drop_core();
     with_core(bytes, || ()).is_ok()
 }
 
@@ -261,7 +300,7 @@ pub fn test_mutate(
     r1: u64,
     r2: u64,
 ) -> Result<Option<Vec<u8>>, NodeFault> {
-    let mut out = vec![0u8; 2 * super::MAX_PROOF];
+    let mut out = vec![0u8; 2 * super::MAX_PROOF_AUD2];
     let mut n = out.len();
     let ok = with_core(ARENA_SMALL, || unsafe {
         pqz_test_mutate(
@@ -279,9 +318,11 @@ pub fn test_mutate(
     Ok((ok == 1).then_some(out))
 }
 
-/// The generic verifier (LaZer's), the reference for differential tests; never on the precompile path.
+/// The generic verifier (LaZer's), the reference for differential tests; never on the precompile path. A relation the arena
+/// does not hold is `NodeFault`, no verdict ([`verify_fast`] serves it).
 pub fn verify_generic(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
-    with_core(ARENA_BIG, || unsafe {
+    let room = room(op, stmt).ok_or(NodeFault)?;
+    with_core_room(ARENA_BIG, room, || unsafe {
         pqz_verify(op, stmt.as_ptr(), stmt.len(), proof.as_ptr(), proof.len())
     })
     .map(|r| r == 1)
@@ -449,12 +490,25 @@ fn try_dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Result<Option<De
 }
 }
 
-/// `pqz_prove`: the proof, or the core's error code (-1: a node fault, `with_core`).
+/// [`crate::ProveError::PqzlArena`]'s text
 #[cfg(feature = "prove")]
-pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>, i32> {
-    let mut proof = vec![0u8; super::MAX_PROOF];
+pub const ARENA_REFUSED: &str =
+    "the C core's arena does not hold the prover of this form at this parameter set; the default Rust backend \
+     (feature pqzl-rust) proves it";
+
+/// `pqz_prove`: the proof, or the core's error code as `ProveError::Pqzl` (-1: a node fault, `with_core`), or
+/// `ProveError::PqzlArena` before anything is allocated or the witness is read.
+#[cfg(feature = "prove")]
+pub fn prove(
+    op: u8,
+    stmt: &[u8],
+    wit: &[u8],
+    rnd32: &[u8; 32],
+) -> Result<Vec<u8>, crate::ProveError> {
+    let room = room(op, stmt).ok_or(crate::ProveError::PqzlArena(ARENA_REFUSED))?;
+    let mut proof = vec![0u8; super::MAX_PROOF_AUD2];
     let mut len = proof.len();
-    let rc = with_core(ARENA_BIG, || unsafe {
+    let rc = with_core_room(ARENA_BIG, room, || unsafe {
         pqz_prove(
             op,
             stmt.as_ptr(),
@@ -468,7 +522,7 @@ pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8
     })
     .unwrap_or(-1);
     if rc != 0 {
-        return Err(rc);
+        return Err(crate::ProveError::Pqzl(rc));
     }
     proof.truncate(len);
     Ok(proof)

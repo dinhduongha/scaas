@@ -29,6 +29,15 @@ static void tax_word(uint8_t *p, uint64_t v) {
     be8(p + 24, v);
 }
 
+/* the rule block: 10 %, minAmt 500, with a fee leg (f) at least 1 % + 3 */
+static void tax_block(uint8_t *p, unsigned f) {
+    const uint64_t w[7] = {100000, 0, 100000, 0, 500, 10000 * (uint64_t)f, 3 * (uint64_t)f};
+    memset(p, 0x11, 32), memset(p + 32, 0x22, 32), memset(p + 64, f ? 0x33 : 0, 32);
+    for (unsigned k = 0; k < 7; k++)
+        tax_word(p + 32 * (3 + k), w[k]);
+    memset(p + 320, 0x44, 32), memset(p + 352, 0x55, 32);
+}
+
 /* the statement and witness of form t; 0 if an encryption failed or a length is not the form's */
 static int tax_build(unsigned t) {
     static const uint8_t TAG[32] = PQZ_TAX_OP_TAG, ID[2][32] = {PQZ_PROOF_SYSTEM_TAX_ID, PQZ_PROOF_SYSTEM_TAX_SPLIT_ID};
@@ -63,12 +72,7 @@ static int tax_build(unsigned t) {
     tax_word(p + PQZ_HDR_AUDITOR_ON, a);
     memset(p + PQZ_HDR_SALT, 0, 16);
     p += PQZ_HEADER_BYTES;
-    memset(p, 0x11, 32), memset(p + 32, 0x22, 32), memset(p + 64, f ? 0x33 : 0, 32);
-    const uint64_t w[7] = {100000, 0, 100000, 0, 500, 10000 * (uint64_t)f, 3 * (uint64_t)f};
-    for (k = 0; k < 7; k++)
-        tax_word(p + 32 * (3 + k), w[k]);
-    memset(p + 320, 0x44, 32), memset(p + 352, 0x55, 32);
-    p += PQZ_TAX_BLOCK_BYTES;
+    tax_block(p, f), p += PQZ_TAX_BLOCK_BYTES;
     for (j = 0; j < 1 + m; j++)
         memcpy(p, KTX[j].pk, PQZ_POLYVEC_BYTES), p += PQZ_POLYVEC_BYTES;
     if (a)

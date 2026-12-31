@@ -1394,31 +1394,31 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CLI-APP-0001](decisions/CLI-APP-0001.md) | One SPA, two halves, one build | current | no |
 | [CLI-APP-0002](decisions/CLI-APP-0002.md) | React, TanStack Query, hash routes | current | no |
 | [CLI-APP-0003](decisions/CLI-APP-0003.md) | App has no server and no secrets | current | no |
-| [CLI-APP-0004](decisions/CLI-APP-0004.md) | One adapter interface per family | current | yes |
-| [CLI-APP-0005](decisions/CLI-APP-0005.md) | App builds and decodes every signed byte | current | no |
-| [CLI-APP-0006](decisions/CLI-APP-0006.md) | App signer set and key paths | current | no |
-| [CLI-APP-0007](decisions/CLI-APP-0007.md) | Relayed submission for Hedera and non-EVM | current | yes |
-| [CLI-APP-0008](decisions/CLI-APP-0008.md) | Intent status is chain truth | current | no |
-| [CLI-APP-0009](decisions/CLI-APP-0009.md) | Signing review from decoded bytes | current | no |
+| [CLI-APP-0004](decisions/CLI-APP-0004.md) | One adapter interface per family | withdrawn | yes |
+| [CLI-APP-0005](decisions/CLI-APP-0005.md) | App builds and decodes every signed byte | superseded | no |
+| [CLI-APP-0006](decisions/CLI-APP-0006.md) | App signer set and key paths | open | no |
+| [CLI-APP-0007](decisions/CLI-APP-0007.md) | Relayed submission for Hedera and non-EVM | superseded | yes |
+| [CLI-APP-0008](decisions/CLI-APP-0008.md) | Intent status is chain truth | superseded | no |
+| [CLI-APP-0009](decisions/CLI-APP-0009.md) | Signing review from decoded bytes | superseded | no |
 | [CLI-APP-0010](decisions/CLI-APP-0010.md) | Static mode config.json and CSP | current | no |
 | [CLI-APP-0011](decisions/CLI-APP-0011.md) | Admin tokens in memory only | current | no |
 | [CLI-APP-0012](decisions/CLI-APP-0012.md) | OIDC public client with PKCE | current | no |
-| [CLI-APP-0013](decisions/CLI-APP-0013.md) | Zether runs in a session worker | current | no |
+| [CLI-APP-0013](decisions/CLI-APP-0013.md) | Zether runs in a session worker | withdrawn | no |
 | [CLI-APP-0014](decisions/CLI-APP-0014.md) | Passkeys origin-bound; backup de-duplication | current | no |
 | [CLI-APP-0015](decisions/CLI-APP-0015.md) | Pinned supply chain, one dev flag | current | no |
 | [CLI-APP-0016](decisions/CLI-APP-0016.md) | Risk disclosures English beside translation | current | yes |
 | [CLI-APP-0017](decisions/CLI-APP-0017.md) | Role gating is UI only | current | no |
-| [CLI-APP-0018](decisions/CLI-APP-0018.md) | Contract-held roles receive calldata | current | no |
+| [CLI-APP-0018](decisions/CLI-APP-0018.md) | Contract-held roles receive calldata | open | no |
 | [CLI-APP-0019](decisions/CLI-APP-0019.md) | App dials only allowlisted origins | current | no |
 | [CLI-APP-0020](decisions/CLI-APP-0020.md) | Metrics are a dashboard link | current | no |
 | [CLI-APP-0021](decisions/CLI-APP-0021.md) | Non-EVM DEX books after EVM | current | yes |
-| [CLI-APP-0022](decisions/CLI-APP-0022.md) | Chain identity and metadata verified | current | no |
-| [CLI-APP-0023](decisions/CLI-APP-0023.md) | approve only on outside tokens, spender allowlist | current | no |
+| [CLI-APP-0022](decisions/CLI-APP-0022.md) | Chain identity and metadata verified | superseded | no |
+| [CLI-APP-0023](decisions/CLI-APP-0023.md) | approve only on outside tokens, spender allowlist | withdrawn | no |
 | [CLI-APP-0024](decisions/CLI-APP-0024.md) | Keys run in a dedicated worker | current | no |
-| [CLI-APP-0025](decisions/CLI-APP-0025.md) | Account model follows UA spec | current | no |
-| [CLI-APP-0026](decisions/CLI-APP-0026.md) | Token kinds decoded from versionOf | current | no |
+| [CLI-APP-0025](decisions/CLI-APP-0025.md) | Account model follows UA spec | withdrawn | no |
+| [CLI-APP-0026](decisions/CLI-APP-0026.md) | Token kinds decoded from versionOf | withdrawn | no |
 | [CLI-APP-0027](decisions/CLI-APP-0027.md) | Untrusted text sanitised | current | no |
-| [CLI-APP-0028](decisions/CLI-APP-0028.md) | The app is a layer that reads the chain for a confidential balance | current | yes |
+| [CLI-APP-0028](decisions/CLI-APP-0028.md) | The app is a layer that reads the chain for a confidential balance | superseded | yes |
 
 ## 39. Clients — UA libraries
 
@@ -1634,7 +1634,7 @@ The rules are in [clients/scaas-tui.md](clients/scaas-tui.md); the design is the
 | [CLI-TUI-0006](decisions/CLI-TUI-0006.md) | The user may add named endpoints; the TUI discovers none and shows no full URL | current | no |
 | [CLI-TUI-0007](decisions/CLI-TUI-0007.md) | Every screen works by keyboard alone, without colour and on a plain terminal | current | no |
 | [CLI-TUI-0008](decisions/CLI-TUI-0008.md) | Confirm is a deliberate key at a settled prompt, after every line of this review and this quote was drawn | current | no |
-| [CLI-TUI-0009](decisions/CLI-TUI-0009.md) | After confirm there are two outcomes only: nothing signed, or an activity row; a second operation on a busy lane or `payNo` is blocked | current | no |
+| [CLI-TUI-0009](decisions/CLI-TUI-0009.md) | After confirm a payment has two outcomes only, nothing signed or an activity row; a UA registration has further ones; a second operation on a busy lane or `payNo` is blocked | current | no |
 | [CLI-TUI-0010](decisions/CLI-TUI-0010.md) | A panic, or `Internal` from the SDK, ends the process after the terminal is restored | current | no |
 | [CLI-TUI-0011](decisions/CLI-TUI-0011.md) | Release profiles are integrity-pinned; a profile file from the command line exists only in a development build, under a banner | current | no |
 | [CLI-TUI-0012](decisions/CLI-TUI-0012.md) | Fee and gas caps come from the build, may be lowered and never raised, and are shown on the quote | current | no |
@@ -1763,7 +1763,7 @@ The rules are in [clients/pqchat-core.md](clients/pqchat-core.md); the design is
 <!-- BEGIN alias-index (generated by scripts/docs_check.py --write) -->
 | Old id | New id(s) | Status |
 |---|---|---|
-| APP:Q1 | [CLI-APP-0007](decisions/CLI-APP-0007.md) | current |
+| APP:Q1 | [CLI-APP-0007](decisions/CLI-APP-0007.md) | superseded |
 | APP:Q2 | [CLI-APP-0021](decisions/CLI-APP-0021.md) | current |
 | APP:Q3 | [CLI-APP-0016](decisions/CLI-APP-0016.md) | current |
 | CR-ADW-1 | [CTR-ACC-0007](decisions/CTR-ACC-0007.md) | current |
@@ -2005,34 +2005,34 @@ The rules are in [clients/pqchat-core.md](clients/pqchat-core.md); the design is
 | R150 | [CLI-APP-0001](decisions/CLI-APP-0001.md) | current |
 | R151 | [CLI-APP-0002](decisions/CLI-APP-0002.md) | current |
 | R152 | [CLI-APP-0003](decisions/CLI-APP-0003.md) | current |
-| R153 | [CLI-APP-0004](decisions/CLI-APP-0004.md) | current |
-| R154 | [CLI-APP-0005](decisions/CLI-APP-0005.md) | current |
-| R155 | [CLI-APP-0006](decisions/CLI-APP-0006.md) | current |
-| R156 | [CLI-APP-0007](decisions/CLI-APP-0007.md) | current |
-| R157 | [CLI-APP-0008](decisions/CLI-APP-0008.md) | current |
-| R158 | [CLI-APP-0009](decisions/CLI-APP-0009.md) | current |
+| R153 | [CLI-APP-0004](decisions/CLI-APP-0004.md) | withdrawn |
+| R154 | [CLI-APP-0005](decisions/CLI-APP-0005.md) | superseded |
+| R155 | [CLI-APP-0006](decisions/CLI-APP-0006.md) | open |
+| R156 | [CLI-APP-0007](decisions/CLI-APP-0007.md) | superseded |
+| R157 | [CLI-APP-0008](decisions/CLI-APP-0008.md) | superseded |
+| R158 | [CLI-APP-0009](decisions/CLI-APP-0009.md) | superseded |
 | R159 | [NODE-ADM-0010](decisions/NODE-ADM-0010.md)(serving), [NODE-GW-0005](decisions/NODE-GW-0005.md)(gateway) | current (split) |
 | R160 | [NODE-ADM-0011](decisions/NODE-ADM-0011.md) | current |
 | R161 | [CLI-APP-0010](decisions/CLI-APP-0010.md) | current |
 | R162 | [CLI-APP-0011](decisions/CLI-APP-0011.md) | current |
 | R163 | [CLI-APP-0012](decisions/CLI-APP-0012.md) | current |
-| R164 | [CLI-APP-0013](decisions/CLI-APP-0013.md) | current |
+| R164 | [CLI-APP-0013](decisions/CLI-APP-0013.md) | withdrawn |
 | R165 | [CLI-APP-0014](decisions/CLI-APP-0014.md) | current |
 | R166 | [CLI-APP-0015](decisions/CLI-APP-0015.md) | current |
 | R167 | [CLI-APP-0016](decisions/CLI-APP-0016.md) | current |
 | R168 | [CLI-APP-0017](decisions/CLI-APP-0017.md) | current |
-| R169 | [CLI-APP-0018](decisions/CLI-APP-0018.md) | current |
+| R169 | [CLI-APP-0018](decisions/CLI-APP-0018.md) | open |
 | R170 | [CLI-APP-0019](decisions/CLI-APP-0019.md) | current |
 | R171 | [CLI-APP-0020](decisions/CLI-APP-0020.md) | current |
 | R172 | [CLI-APP-0021](decisions/CLI-APP-0021.md) | current |
-| R173 | [CLI-APP-0022](decisions/CLI-APP-0022.md) | current |
-| R173a | [CLI-APP-0022](decisions/CLI-APP-0022.md) | current |
-| R173b | [CLI-APP-0022](decisions/CLI-APP-0022.md) | current |
-| R173c | [CLI-APP-0022](decisions/CLI-APP-0022.md) | current |
-| R174 | [CLI-APP-0023](decisions/CLI-APP-0023.md) | current |
+| R173 | [CLI-APP-0022](decisions/CLI-APP-0022.md) | superseded |
+| R173a | [CLI-APP-0022](decisions/CLI-APP-0022.md) | superseded |
+| R173b | [CLI-APP-0022](decisions/CLI-APP-0022.md) | superseded |
+| R173c | [CLI-APP-0022](decisions/CLI-APP-0022.md) | superseded |
+| R174 | [CLI-APP-0023](decisions/CLI-APP-0023.md) | withdrawn |
 | R175 | [CLI-APP-0024](decisions/CLI-APP-0024.md) | current |
-| R176 | [CLI-APP-0025](decisions/CLI-APP-0025.md) | current |
-| R177 | [CLI-APP-0026](decisions/CLI-APP-0026.md) | current |
+| R176 | [CLI-APP-0025](decisions/CLI-APP-0025.md) | withdrawn |
+| R177 | [CLI-APP-0026](decisions/CLI-APP-0026.md) | withdrawn |
 | R178 | [NODE-GW-0006](decisions/NODE-GW-0006.md) | current |
 | R179 | [CLI-APP-0027](decisions/CLI-APP-0027.md) | current |
 | R180 | [CTR-TND-0001](decisions/CTR-TND-0001.md) | current |

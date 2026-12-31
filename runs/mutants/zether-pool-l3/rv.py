@@ -161,7 +161,7 @@ TASKS["rv"] = [
     # A-1 (ZAP-0053 (2)): a change at or below the spent index refused (the turn bound past it is unreachable: no mutant)
     (
         "A1-change-index-unchecked",
-        [(_REC, "matches!(kind, 1 | 3 | 4) || ci <= n.at {", "matches!(kind, 1 | 3 | 4) {")],
+        [(_REC, "matches!(kind, 1 | 3..=6) || ci <= n.at {", "matches!(kind, 1 | 3..=6) {")],
         _RECT,
         "lineage_bundle: a change at the spent index refused",
     ),

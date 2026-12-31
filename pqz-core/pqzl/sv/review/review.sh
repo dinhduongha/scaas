@@ -9,7 +9,8 @@
 #                                    both accepted; lazer#26), fixed as P6-Z21: check_tbox_fixes.sh runs this mode
 #   sv/review/review.sh zdiff [N J M] P6-Z21 differential: z21-inflated proofs of all six relations, the eight
 #                                    built R_TXM shapes, R_TXS / R_TXS0 and the eight
-#                                    forms of R_TX_TAX (mask M, default 16777215; k = 1.25^0..J,
+#                                    forms of R_TX_TAX, then in a second process the 18 forms of ops 18 and 19 (mask M,
+#                                    default 16777215 and 4398029733888; k = 1.25^0..J,
 #                                    N seeds), generic and fast must agree and accept iff ||(z21, z22)||^2 <= Bsq
 #   sv/review/review.sh fuzz SECS    libFuzzer, fast verifier alone, six relations, ASan + UBSan
 set -eu
@@ -105,7 +106,13 @@ case "${1:-}" in
         # P6-Z21 differential: z21-inflated proofs of every relation, both verifiers in-process (sv/review/z21diff.c)
         poc
         $CC -std=gnu11 -O2 -w -I$PB/include -Isrc -o $B/z21diff sv/review/z21diff.c $B/poc/libpqz.a -lm
-        PQZ_ARENA_MB=${PQZ_ARENA_MB:-3072} $B/z21diff "${2:-1}" "${3:-31}" "${4:-16777215}" # mask: six P6e forms + eight R_TXM + R_TXS, R_TXS0 + eight R_TX_TAX
+        # masks: six P6e forms + eight R_TXM + R_TXS, R_TXS0 + eight R_TX_TAX; the 18 forms of ops 18 and 19 (the arena
+        # holds one half's keys)
+        rc=0
+        for m in ${4:-16777215 4398029733888}; do
+            PQZ_ARENA_MB=${PQZ_ARENA_MB:-6144} $B/z21diff "${2:-1}" "${3:-31}" "$m" || rc=1
+        done
+        exit $rc
         ;;
     fuzz)
         T=${2:-600}

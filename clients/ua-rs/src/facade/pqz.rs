@@ -2461,6 +2461,7 @@ impl Drop for WipedMulti {
         self.0.e2.zeroize();
         self.0.e2_f.zeroize();
         self.0.e2_a.zeroize();
+        self.0.e2_c.zeroize();
     }
 }
 

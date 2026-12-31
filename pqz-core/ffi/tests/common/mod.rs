@@ -244,12 +244,14 @@ pub fn negatives(h: &Honest) -> Vec<(String, Vec<u8>, Option<Reject>)> {
     let mut v: Vec<(String, Vec<u8>, Option<Reject>)> = vec![
         ("op 0".into(), inp(0, st, pf), Some(Reject::Op)),
         // ops 8-12 and 14 are the pool's since pqz-pool L1 Task 22 (PQP-0050): a PQZ statement there fails the pool
-        // decoder's first check, the opTag of the op (was `Op` while op 8 was unknown); 15 and 18 stay unknown ops to
-        // the decoder (op 15, the pool self-test, is pqz-ffi's exact input; 16 and 17 are the taxed payment's ops).
+        // decoder's first check, the opTag of the op (was `Op` while op 8 was unknown); 15 and 23 stay unknown ops to
+        // the decoder (op 15, the pool self-test, is pqz-ffi's exact input; 16 and 17 are the taxed payment's ops, 18 to
+        // 22 the second auditor's).
         // Op 13, the Merkle hash, answers by its own rule (PQP-0054; tests/pool_merkle.rs; the Merkle hash plan's
         // controller call 3 dropped its row here)
         ("op 8".into(), inp(8, st, pf), Some(Reject::OpTag)),
-        ("op 18".into(), inp(18, st, pf), Some(Reject::Op)),
+        ("op 18".into(), inp(18, st, pf), Some(Reject::OpTag)),
+        ("op 23".into(), inp(23, st, pf), Some(Reject::Op)),
         (
             "op 1 <-> op 7".into(),
             inp(

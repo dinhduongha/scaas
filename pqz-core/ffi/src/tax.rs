@@ -45,15 +45,48 @@
 //! keccak256("SCAAS-PQZ-SEAL-GUARD-TAX-V1" ‖ chainUid ‖ token(20) ‖ u8(S) ‖ u8(F) ‖ u8(G) ‖ u8(A) ‖ nf(64) ‖ salt(16) ‖ P(u_pay)
 //!           ‖ [P(u_fee)] ‖ the legs, the auditor, payId and the reference's inputs as above)               G groups
 //! ```
+//!
+//! **With the second auditor C** (spec 2026-12-27-second-auditor SAU-0024, SAU-0028; [`Payment::second`]) the same build under
+//! labels of its own, [`Labels`]: no opening, seal guard or sealed reference of a payment with C is one of a payment without.
+//! C is one more reader of the payment group (role 2, `leg` 1, `v` its copy of the payee's leg); `ctx` has `secondAuditorUA`
+//! after `auditorUA`; the fingerprint has `party_c ‖ P(v_c)` after the auditor's party.
 use crate::opening::{digits, keccak, open_from, seal_to, Hasher, Role, SealError, Sealer};
 use crate::opening::{KEM_PK, MLKEM_CT, OPENING};
 use crate::pqzl::{self as pl, EncMulti, NodeFault, PK_BYTES};
-use crate::tax_enc::{self, enc_tax, enc_tax_pool, grp_seed, pool_groups};
+use crate::tax_enc::{self, balance_groups, grp_seed, pool_groups_aud2, Auditors};
+use crate::tax_enc::{enc_tax_aud2, enc_tax_pool_aud2};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use hkdf::Hkdf;
 use sha2::Sha256;
 use shake::{ExtendableOutput, Shake256, Update, XofReader};
+
+/// What a payment seals under: the built labels, or those of a payment with the second auditor.
+struct Labels {
+    coins: &'static [u8],
+    kek: &'static [u8],
+    pay_ref: &'static [u8],
+    guard: &'static [u8],
+}
+const BUILT: Labels = Labels {
+    coins: b"SCAAS-PQZ-OPEN-TAX-COINS-V1",
+    kek: b"SCAAS-PQZ-OPEN-TAX-KEK-V1",
+    pay_ref: b"SCAAS-PQZ-TAX-PAYREF-V1",
+    guard: b"SCAAS-PQZ-SEAL-GUARD-TAX-V1",
+};
+const AUD2: Labels = Labels {
+    coins: b"SCAAS-PQZ-OPEN-TAX-AUD2-COINS-V1",
+    kek: b"SCAAS-PQZ-OPEN-TAX-AUD2-KEK-V1",
+    pay_ref: b"SCAAS-PQZ-TAX-AUD2-PAYREF-V1",
+    guard: b"SCAAS-PQZ-SEAL-GUARD-TAX-AUD2-V1",
+};
+const fn labels(second: bool) -> &'static Labels {
+    if second {
+        &AUD2
+    } else {
+        &BUILT
+    }
+}
 
 /// One reader of a taxed payment: its UA, its PQZ key at `key_version`, its opening KEM key (`S = 1`; not read otherwise).
 #[derive(Clone, Copy)]
@@ -91,6 +124,8 @@ pub struct Payment<'a> {
     /// the payee, the tax account and, with a hidden fee, the fee payee, each with its amount's digits
     pub legs: &'a [(Party<'a>, [u8; 16])],
     pub auditor: Option<Party<'a>>,
+    /// the payer's second auditor C (SAU-0024): a copy of the payee's leg, on an opening token an opening of the payment group
+    pub second: Option<Party<'a>>,
     /// the block word, 0 without a reference
     pub pay_id: &'a [u8; 32],
     /// the reference to seal, which `pay_id` commits to: `None` seals none (it may be handed over off chain). With `S = 0` and no
@@ -135,13 +170,14 @@ pub struct EnvelopeTo<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Opening {
     pub role: Role,
-    /// the recipient's leg; the auditor's group number
+    /// the recipient's leg; an auditor's group number
     pub leg: u8,
     pub bytes: Vec<u8>,
 }
 
 /// A built payment: the groups in the statement's order (`u_pay`, `[u_fee]`, `[u_f]`; a pool payout has no `u_f` and its
-/// `v_f` is 0); with `S = 1` its openings, group by group, the recipients in leg order, then the auditor.
+/// `v_f` is 0); with `S = 1` its openings, group by group, the recipients in leg order, then the auditor, then the payment
+/// group's second auditor.
 pub struct Built {
     pub enc: EncMulti,
     pub openings: Vec<Opening>,
@@ -298,6 +334,8 @@ pub struct RefContext<'a> {
     pub tax_account: &'a [u8; 32],
     /// 0 with the auditor off
     pub auditor: &'a [u8; 32],
+    /// the payment's second auditor: its context, key and label are then SAU-0024's
+    pub second_auditor: Option<&'a [u8; 32]>,
     pub pay_id: &'a [u8; 32],
 }
 
@@ -309,6 +347,7 @@ impl RefContext<'_> {
             self.payee,
             self.tax_account,
             self.auditor,
+            self.second_auditor.map_or(&[][..], |c| c),
             self.pay_id,
         ]
         .concat()
@@ -317,7 +356,10 @@ impl RefContext<'_> {
     fn key(&self, seed_grp1: &[u8; 32]) -> [u8; 32] {
         let mut k = [0; 32];
         Hkdf::<Sha256>::new(None, seed_grp1)
-            .expand_multi_info(&[b"SCAAS-PQZ-TAX-PAYREF-V1", &self.bytes()], &mut k)
+            .expand_multi_info(
+                &[labels(self.second_auditor.is_some()).pay_ref, &self.bytes()],
+                &mut k,
+            )
             .expect("HKDF length");
         k
     }
@@ -384,13 +426,15 @@ fn ref_context<'a>(p: &Payment<'a>) -> RefContext<'a> {
         payee: p.legs[0].0.ua,
         tax_account: p.legs[1].0.ua,
         auditor: p.auditor.map_or(&[0; 32], |a| a.ua),
+        second_auditor: p.second.map(|c| c.ua),
         pay_id: p.pay_id,
     }
 }
 
 /// What every step after it takes for granted, checked before anything is copied, hashed or encrypted: two or three legs, a third
 /// one with a UA (the block's `feePayee = 0` says there is none, so no statement could carry it), at most two envelopes, and
-/// each KEM key that is read of scheme 1's length.
+/// each KEM key that is read of scheme 1's length. On an opening token a second auditor's opening KEM key is not the fee payee's
+/// (`EQUAL_OPENING_KEYS`, SAU-0024): equal bytes are one secret, and each would read the other's group.
 fn shape_ok(p: &Payment) -> bool {
     let kem = |k: &[u8]| k.len() == KEM_PK;
     matches!(p.legs.len(), 2 | 3)
@@ -402,7 +446,12 @@ fn shape_ok(p: &Payment) -> bool {
                 .iter()
                 .map(|l| &l.0)
                 .chain(&p.auditor)
+                .chain(&p.second)
                 .all(|w| kem(w.kem_pk)))
+        && (!p.split
+            || p.second
+                .zip(p.legs.get(2))
+                .is_none_or(|(c, (fee, _))| c.kem_pk != fee.kem_pk))
 }
 
 /// What a payment may ask to seal: a reference its `payId` commits to, under a salt that is not 0; envelopes only with `S = 0` and a reference, each role
@@ -460,9 +509,9 @@ fn seal_reference(p: &Payment, seed_enc: &[u8; 32]) -> Option<Sealed> {
 }
 
 /// The encapsulation coins of an opening: `m ‖ e`.
-fn coins(seed_grp: &[u8; 32], role: Role, leg: u8, kem_pk: &[u8]) -> [u8; 64] {
+fn coins(l: &Labels, seed_grp: &[u8; 32], role: Role, leg: u8, kem_pk: &[u8]) -> [u8; 64] {
     let mut h = Shake256::default();
-    h.update(b"SCAAS-PQZ-OPEN-TAX-COINS-V1");
+    h.update(l.coins);
     h.update(seed_grp);
     h.update(&[role as u8, leg]);
     h.update(&keccak(&[kem_pk]));
@@ -472,8 +521,8 @@ fn coins(seed_grp: &[u8; 32], role: Role, leg: u8, kem_pk: &[u8]) -> [u8; 64] {
 }
 
 /// The `info` of an opening's `kek`.
-fn kek_info(role: Role, leg: u8) -> Vec<u8> {
-    [&b"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &[role as u8, leg]].concat()
+fn kek_info(l: &Labels, role: Role, leg: u8) -> Vec<u8> {
+    [l.kek, &[role as u8, leg]].concat()
 }
 
 /// An opening's `aad`: `who`'s, over the group's `u` and the ciphertexts `who` reads.
@@ -498,22 +547,36 @@ fn aad(
 }
 
 /// The opening of a group's seed to `who`, a function of the seed.
-fn seal_opening(seed: &[u8; 32], role: Role, leg: u8, who: &Party, aad: &[u8]) -> Option<Vec<u8>> {
-    let mut cn = coins(seed, role, leg, who.kem_pk);
-    let o = seal_to(who.kem_pk, &cn, &kek_info(role, leg), seed, aad);
+fn seal_opening(
+    l: &Labels,
+    seed: &[u8; 32],
+    role: Role,
+    leg: u8,
+    who: &Party,
+    aad: &[u8],
+) -> Option<Vec<u8>> {
+    let mut cn = coins(l, seed, role, leg, who.kem_pk);
+    let o = seal_to(who.kem_pk, &cn, &kek_info(l, role, leg), seed, aad);
     pl::clear(&mut cn);
     o
 }
 
 /// A group's number and legs: 1 the payment's (payee, tax account; the fee payee too where a pool payout's groups are one), 2
-/// the fee's.
+/// the fee's. With a second auditor and no opening the payee's leg may be a group alone, the others the second.
 fn groups(p: &Payment) -> impl Iterator<Item = (u8, std::ops::Range<usize>)> {
     let n = p.legs.len();
     let [a, b] = match p.source {
-        Source::Balance { .. } => [0..2, 2..n],
-        Source::Pool { .. } => pool_groups(p.split, n, p.auditor.is_some()),
+        Source::Balance { .. } => balance_groups(p.split, n, &auditors(p)),
+        Source::Pool { .. } => pool_groups_aud2(p.split, n, &auditors(p)),
     };
     [(1, a), (2, b)].into_iter().filter(|(_, r)| !r.is_empty())
+}
+
+fn auditors<'a>(p: &Payment<'a>) -> Auditors<'a> {
+    Auditors {
+        state: p.auditor.map(|a| a.pk),
+        second: p.second.map(|c| c.pk),
+    }
 }
 
 /// The legs as the encryption takes them; without `digits` with zero ones, for the seeds and the masks.
@@ -540,7 +603,7 @@ fn fingerprint(p: &Payment, c: &EncMulti) -> [u8; 32] {
         }
     };
     let (fee, aud) = (p.legs.len() == 3, p.auditor.is_some());
-    h.put(b"SCAAS-PQZ-SEAL-GUARD-TAX-V1")
+    h.put(labels(p.second.is_some()).guard)
         .put(p.chain_uid)
         .put(p.token);
     let n = groups(p).count();
@@ -571,6 +634,10 @@ fn fingerprint(p: &Payment, c: &EncMulti) -> [u8; 32] {
     if let Some(a) = &p.auditor {
         party(&mut h, a);
     }
+    if let Some(s) = &p.second {
+        party(&mut h, s);
+        c.v_c.iter().for_each(|v| _ = h.packed(v));
+    }
     h.put(p.pay_id);
     let plain = p.reference.as_ref().map(|r| keccak(&[&r.plain().0]));
     if p.split {
@@ -587,6 +654,7 @@ fn fingerprint(p: &Payment, c: &EncMulti) -> [u8; 32] {
 /// The openings of an opening token's payment, each group's seed derived here from `seed_enc`.
 fn openings(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Option<Vec<Opening>> {
     let legs = raw_legs(p, false);
+    let names = labels(p.second.is_some());
     let mut out = Vec::new();
     let mut ok = true;
     for (g, js) in groups(p) {
@@ -594,6 +662,7 @@ fn openings(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Option<Vec<Openin
         let u = &c.groups[g as usize - 1].u;
         let mut one = |role: Role, leg: u8, who: &Party, vs: &[[u8; 128]]| {
             let o = seal_opening(
+                names,
                 &seed,
                 role,
                 leg,
@@ -609,6 +678,9 @@ fn openings(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Option<Vec<Openin
         if let Some(a) = &p.auditor {
             one(Role::Auditor, g, a, &c.v_a[js]);
         }
+        if let Some(s) = p.second.as_ref().filter(|_| g == 1) {
+            one(Role::SecondAuditor, g, s, &c.v_c);
+        }
         pl::clear(&mut seed);
     }
     ok.then_some(out)
@@ -617,13 +689,13 @@ fn openings(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Option<Vec<Openin
 /// The payment's encryption; without `digits` its masks.
 fn encrypt(p: &Payment, digits: bool, seed: &[u8; 32]) -> Result<Option<EncMulti>, NodeFault> {
     let mut legs = raw_legs(p, digits);
-    let pk_a = p.auditor.map(|a| a.pk);
+    let a = auditors(p);
     let enc = match p.source {
         Source::Balance { pk_f, d_f } => {
             let d_f = if digits { d_f } else { [0; 16] };
-            enc_tax(p.split, pk_f, d_f, &legs, pk_a, seed)
+            enc_tax_aud2(p.split, pk_f, d_f, &legs, a, seed)
         }
-        Source::Pool { .. } => enc_tax_pool(p.split, &legs, pk_a, seed),
+        Source::Pool { .. } => enc_tax_pool_aud2(p.split, &legs, a, seed),
     };
     legs.iter_mut().for_each(|l| pl::clear(&mut l.d));
     enc
@@ -655,7 +727,8 @@ impl Sealer {
     /// holds nothing of it, and that retry is `Refused`.
     ///
     /// `Refused`: not two or three legs, a third one with UA 0, two equal PQZ keys (compared before any draw) or one that is
-    /// not canonical, a digit above 15, a KEM key that is not scheme 1 (a party's opening key with `S = 1`, an envelope's
+    /// not canonical, a digit above 15, on an opening token a second auditor whose opening KEM key is the fee payee's, a form the set
+    /// does not have, a KEM key that is not scheme 1 (a party's opening key with `S = 1`, an envelope's
     /// recipient's), a reference `payId` does not commit to or with a zero salt, an envelope its form does not take, or not
     /// in role order. It does not say which, nor whose key. `NodeFault`: a fault of this process, never a verdict on the payment.
     /// Nothing is returned, and the seed is not recorded, on any error.
@@ -727,7 +800,24 @@ pub fn opening_inputs(
     leg: u8,
     kem_pk: &[u8],
 ) -> ([u8; 64], Vec<u8>) {
-    (coins(seed_grp, role, leg, kem_pk), kek_info(role, leg))
+    (
+        coins(&BUILT, seed_grp, role, leg, kem_pk),
+        kek_info(&BUILT, role, leg),
+    )
+}
+
+/// [`opening_inputs`] of a payment with the second auditor.
+#[cfg(feature = "test-hooks")]
+pub fn opening_inputs_aud2(
+    seed_grp: &[u8; 32],
+    role: Role,
+    leg: u8,
+    kem_pk: &[u8],
+) -> ([u8; 64], Vec<u8>) {
+    (
+        coins(&AUD2, seed_grp, role, leg, kem_pk),
+        kek_info(&AUD2, role, leg),
+    )
 }
 
 /// Test hooks: an envelope and a sealed reference outside the guard, the reference's key (the vectors' rows), and the KEM and
@@ -781,6 +871,18 @@ pub struct Group<'a> {
     pub legs: &'a [GroupLeg<'a>],
     /// the auditor of the landing (the blob record's, never the token's current one)
     pub auditor: Option<GroupAuditor<'a>>,
+    /// the payment's second auditor (the entry's second-auditor words'), in every group of the payment: it chooses the openings'
+    /// labels
+    pub second: Option<GroupSecond<'a>>,
+}
+
+/// The second auditor in a [`Group`] of its payment.
+#[derive(Clone, Copy)]
+pub enum GroupSecond<'a> {
+    /// the payment group: its one copy, of the payee's leg, and its opening
+    Reads(GroupAuditor<'a>),
+    /// the fee group: the payment has a second auditor, which reads nothing here
+    Named,
 }
 
 /// A leg of a [`Group`]: its reader, the ciphertext and the opening stored for it.
@@ -823,6 +925,9 @@ pub struct AuditedLeg {
     /// the recipient's own ciphertext and opening are good too; `false`: an honest recipient skips the credit
     /// (`recipient-unreadable`, CLI-SGN-0051). For the auditor's own report alone: never sent, and no payment depends on it
     pub recipient_reads: bool,
+    /// the payee's leg of a payment with a second auditor: whether C can read it (`v_c` the same digits, `O_c` the seed's);
+    /// `None` on another leg or without one. For the report alone, as above
+    pub second_reads: Option<bool>,
 }
 
 impl Drop for AuditedLeg {
@@ -837,12 +942,31 @@ impl Group<'_> {
     /// The group's number, 1 the payment's, 2 the fee's; `None`: no group has these legs and copies.
     fn number(&self) -> Option<u8> {
         let n = self.legs.len();
-        let copies = self.auditor.is_none_or(|a| a.vs.len() == n);
-        (matches!(n, 1 | 2) && copies).then(|| 3 - n as u8)
+        if !matches!(n, 1 | 2) {
+            return None;
+        }
+        let copies = self.auditor.is_none_or(|a| a.vs.len() == n)
+            && self.second.is_none_or(|c| match c {
+                GroupSecond::Reads(c) => n == 2 && c.vs.len() == 1,
+                GroupSecond::Named => n == 1,
+            });
+        copies.then(|| 3 - n as u8)
     }
 
     fn aad(&self, who: &Party, vs: &[[u8; 128]]) -> Vec<u8> {
         aad(self.chain_uid, self.token, who, self.u, vs)
+    }
+
+    fn labels(&self) -> &'static Labels {
+        labels(self.second.is_some())
+    }
+
+    /// C with its copy: the payment group's.
+    fn reader_c(&self) -> Option<GroupAuditor<'_>> {
+        match self.second? {
+            GroupSecond::Reads(c) => Some(c),
+            GroupSecond::Named => None,
+        }
     }
 
     /// The seed in one stored opening; `None` for every failure. A seed alone accepts nothing: [`Group::verify`].
@@ -858,7 +982,7 @@ impl Group<'_> {
         if opening.len() != OPENING {
             return None;
         }
-        let info = kek_info(role, leg);
+        let info = kek_info(self.labels(), role, leg);
         let mut pt = open_from(kem_seed, who.kem_pk, opening, &info, &self.aad(who, vs))?;
         let seed = pt.as_slice().try_into().ok().map(GroupSeed);
         pl::clear(&mut pt);
@@ -878,16 +1002,9 @@ impl Group<'_> {
             })
             .collect();
         let pk_a = self.auditor.map(|a| a.who.pk);
-        let mut e = EncMulti {
-            groups: Vec::with_capacity(1),
-            v: Vec::with_capacity(2),
-            e2: Vec::with_capacity(2),
-            v_f: [0; 128],
-            e2_f: [0; 16],
-            v_a: Vec::with_capacity(2),
-            e2_a: Vec::with_capacity(2),
-        };
-        if tax_enc::enc_group(&mut e, &raw, None, pk_a, &seed.0)?.is_none()
+        let pk_c = self.reader_c().map(|c| c.who.pk);
+        let mut e = tax_enc::empty();
+        if tax_enc::enc_group(&mut e, &raw, None, pk_a, pk_c, &seed.0)?.is_none()
             || e.groups[0].u[..] != self.u[..]
         {
             return Ok(None);
@@ -895,12 +1012,17 @@ impl Group<'_> {
         // a KEM key of another length is refused before it is hashed, so it decides only its own reader's opening (X2-2)
         let sealed = |role, leg, who: &Party, vs: &[[u8; 128]], stored: &[u8]| {
             who.kem_pk.len() == KEM_PK
-                && seal_opening(&seed.0, role, leg, who, &self.aad(who, vs))
+                && seal_opening(self.labels(), &seed.0, role, leg, who, &self.aad(who, vs))
                     .is_some_and(|o| o == stored)
         };
         let auditor = self
             .auditor
             .is_none_or(|a| sealed(Role::Auditor, g, &a.who, a.vs, a.opening));
+        let second = self.reader_c().map(|c| {
+            let d = c.vs.first().and_then(|v| digits(v, &e.v_c[0]));
+            let opening = sealed(Role::SecondAuditor, g, &c.who, c.vs, c.opening);
+            d.filter(|_| opening)
+        });
         let first = 2 * (g - 1);
         let legs = self.legs.iter().enumerate().map(|(i, l)| {
             let vs = std::slice::from_ref(l.v);
@@ -909,6 +1031,7 @@ impl Group<'_> {
                 copy: self.auditor.and_then(|a| digits(&a.vs[i], &e.v_a[i])),
                 opening: sealed(Role::Recipient, first + i as u8, &l.who, vs, l.opening),
                 auditor,
+                second: second.filter(|_| i == 0),
             }
         });
         Ok(Some(legs.collect()))
@@ -921,11 +1044,29 @@ struct CheckedLeg {
     copy: Option<[u8; 16]>,
     opening: bool,
     auditor: bool,
+    /// the payee's leg of a group with a second auditor: the digits of its copy where its opening is the seed's too
+    second: Option<Option<[u8; 16]>>,
+}
+
+impl CheckedLeg {
+    /// The recipient's verdict on its own leg: its digits, where its opening and the auditor's part are good.
+    fn held(&self, audited: bool) -> Option<[u8; 16]> {
+        let d = self.own.filter(|_| self.opening && self.auditor);
+        d.filter(|_| !audited || self.copy == self.own)
+    }
+
+    fn second_reads(&self) -> Option<bool> {
+        let d = self.second?;
+        Some(d.is_some() && d == self.own)
+    }
 }
 
 impl Drop for CheckedLeg {
     fn drop(&mut self) {
         for d in [&mut self.own, &mut self.copy].into_iter().flatten() {
+            pl::clear(d);
+        }
+        if let Some(Some(d)) = &mut self.second {
             pl::clear(d);
         }
     }
@@ -967,12 +1108,54 @@ pub fn check_recipient(
         return Ok(None);
     };
     let x = &legs[i];
-    let d = x.own.filter(|_| x.opening && x.auditor);
-    let d = d.filter(|_| c.auditor.is_none() || x.copy == x.own);
+    let d = x.held(c.auditor.is_some());
     // the payee's other leg is the tax account's and the reverse; a fee payee has none (a pool's group of three legs too)
     let other = [Some(1), Some(0)].get(i).copied().flatten();
     let other = other.and_then(|k| legs.get(k)).and_then(|y| y.own);
-    Ok(d.map(|d| Recipient { d, other, seed }))
+    let second_reads = legs[0].second_reads();
+    Ok(d.map(|d| Recipient {
+        d,
+        other,
+        second_reads,
+        seed,
+    }))
+}
+
+/// C's own check of a payment on an opening token (SAU-0024), with its opening KEM seed and without its PQZ secret: its own part
+/// (`u_pay`, `v_c`, `O_c`, byte for byte), then the recipient's check for the payee's leg and for the tax account's (both `v`,
+/// both openings, with the state's auditor its two copies and its opening). The payee's digits, the tax account's and the
+/// payment group's seed (the sealed reference's reader); `Ok(None)` (`unreadable`) for every failure alike: to C the payment did
+/// not happen. `Err(NodeFault)`: the check did not run, no outcome. The caller's part is [`check_recipient`]'s.
+pub fn check_second_auditor(
+    open_kem_seed: &[u8; 96],
+    c: &Group,
+) -> Result<Option<Recipient>, NodeFault> {
+    let (Some(g @ 1), Some(s)) = (c.number(), c.reader_c()) else {
+        return Ok(None);
+    };
+    let seed = c.unseal(
+        open_kem_seed,
+        Role::SecondAuditor,
+        g,
+        &s.who,
+        s.vs,
+        s.opening,
+    );
+    let Some(seed) = seed else {
+        return Ok(None);
+    };
+    let Some(legs) = c.verify(g, &seed)? else {
+        return Ok(None);
+    };
+    let audited = c.auditor.is_some();
+    let read = legs[0].held(audited).zip(legs[1].held(audited));
+    let read = read.filter(|_| legs[0].second_reads() == Some(true));
+    Ok(read.map(|(d, tax)| Recipient {
+        d,
+        other: Some(tax),
+        second_reads: Some(true),
+        seed,
+    }))
 }
 
 /// What [`check_recipient`] accepts. Its `Debug` names no digit: a log line would publish both legs' amounts. The digits are
@@ -982,6 +1165,9 @@ pub struct Recipient {
     pub d: [u8; 16],
     /// the group's other leg's digits, if it has them
     pub other: Option<[u8; 16]>,
+    /// whether the payment's second auditor can read it; `None` without one. It decided nothing: to C an unreadable payment did
+    /// not happen, to its recipients it did (SAU-0023)
+    pub second_reads: Option<bool>,
     /// the group's seed
     pub seed: GroupSeed,
 }
@@ -1034,6 +1220,7 @@ pub fn check_auditor(
     let read = legs.iter().map(|x| AuditedLeg {
         d: x.copy,
         recipient_reads: x.copy.is_some() && x.opening && x.own == x.copy,
+        second_reads: x.second.map(|d| d.is_some() && d == x.copy),
     });
     Ok(Some((read.collect(), seed)))
 }
@@ -1055,6 +1242,7 @@ pub fn open_opening_hook(
             let (_, js) = groups(p).find(|(g, _)| *g == o.leg)?;
             (p.auditor?, o.leg as usize - 1, c.v_a.get(js)?)
         }
+        Role::SecondAuditor => (p.second?, 0, &c.v_c[..]),
     };
     let group = Group {
         chain_uid: p.chain_uid,
@@ -1062,6 +1250,8 @@ pub fn open_opening_hook(
         u: &c.groups.get(g)?.u,
         legs: &[],
         auditor: None,
+        // the labels' choice; a hook's group has no copy of its own
+        second: p.second.map(|_| GroupSecond::Named),
     };
     let seed = group.unseal(open_kem_seed, o.role, o.leg, &who, vs, &o.bytes)?;
     Some(seed.0)

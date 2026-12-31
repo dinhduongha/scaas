@@ -7,6 +7,7 @@ q = 61275424977257                                                  # 2^45.80, q
 pqz_delta = 1.00366                                                 # e-s1.txt: every spec meets MSIS beta >= 450
 s_aud = 3                                                           # legs per randomness group of an audited R_TXM (owner 2026-10-25, R0-1 direction 2: the hint study
 # pqzl/params/anon/hints-s.txt, 32 s_aud worst-case hints); without the auditor groups of 4
+s_aud2 = 2                                                                   # legs per randomness group with the state's auditor and the second auditor, 48 hints a leg inside 32 s_aud (SAU-0021; owner 2026-12-27)
 kmlwe_min = 36                                                               # e-s1.txt: hiding MLWE uSVP and dual_hybrid beta >= 450
 pqzh = true                                                                  # PQZH (Ligero over this q) is built for this set
 pqzh_value = false                                                           # no PQZH value token (init refuses PQZH_ID; registration and disclosure only): no PQZH debit fits one transaction under EIP-7976 (C2-1; owner 2026-10-27)
@@ -23,6 +24,9 @@ pqzl_id = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/v7"                             # P
 pqzl_split_id = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/split-v2"                 # PQZL_SPLIT_ID: opening tokens (K3-0001b / K3-0004, R_TXS split randomness; owner 2026-11-13; OFFCHAIN only, PQZL only; split-v1 retired 2026-12-02 with v6)
 pqzl_tax_id = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-v1"                     # PQZL_TAX_ID: R_TX_TAX, the forms with S = 0 (PTX-0021)
 pqzl_tax_split_id = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-split-v1"         # PQZL_TAX_SPLIT_ID: R_TX_TAX, S = 1, opening tokens (PTX-0021; OFFCHAIN only)
+pqzl_aud2_id = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/aud2-v1"                   # PQZL_AUD2_ID: the payments with the second auditor on a token without the opening, and its disclosure (SAU-0025)
+pqzl_aud2_split_id = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/aud2-split-v1"       # PQZL_AUD2_SPLIT_ID: the same on an opening token (SAU-0025; OFFCHAIN only)
+pqzl_aud2_max_proof = 147456                                                 # MAX_PROOF of these two ids, 144 KiB (owner 2026-12-29); the built PQZL ids keep 98,304 B
 pqzh_id = "scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v4" # PQZH proofSystemId (the same bump, K3-0004b: T-35 one-byte role tags in the Ligero Merkle tree / transcript, T-36; v3 retired; field and [pqzh_preset] named)
 
 [pqzh_preset] # PQZH's Ligero preset: gen_set.py writes pqzh_set.rs (+ q - 1's factors, generator, non-square)

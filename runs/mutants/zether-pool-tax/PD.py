@@ -51,7 +51,7 @@ TASKS["PD"] = [
     ),
     (
         "credit-record-not-the-tax-records",
-        [(STATE, "        if ua_of::<B>(&key) != *ua || (l[3] != o) != on(2) {", "        if (l[3] != o) != on(2) {")],
+        [(STATE, "        if ua_of::<B>(&key) != *ua || (copy != o) != on(2) {", "        if (copy != o) != on(2) {")],
         ua("zpool_tax_read", "zpool_tax_words_refused"),
         "FAILED",
     ),

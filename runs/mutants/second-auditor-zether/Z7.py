@@ -23,6 +23,9 @@ def _tp7(old, new):
 
 _choice7 = forge(_T7, "test_auditorChoice_refused")
 _BADSIG7 = "MetaTxBadSignature()] test_signedEntry_andItsFields"
+# without its check the call lands: the refusal the test expects never comes
+_LANDS7 = "next call did not revert as expected] test_twinHooks"
+_LANDS7S = "next call did not revert as expected] test_signedEntry_andItsFields"
 _hook7 = _hooks(
     f"{_EVM}/ZetherLayer.sol",
     """ZetherSecondAuditorTaxLib.payOpen.selector, ""), (bytes32, bytes32));
@@ -73,7 +76,7 @@ TASKS["Z7"] = [
         "envelope-without-the-flag",
         _t5("hashTaxPay(t), a.auditorUA, a.auditorCheck", "hashTaxPay(t), a.auditorUA, uint8(0)"),
         _signed7,
-        _ERR,
+        _LANDS7S,
     ),
     ("c-the-payer", _t5("        A2._notParty(ua, ZetherTypes.UA.unwrap(from));\n", ""), _party7, _ERR),
     (
@@ -131,7 +134,7 @@ TASKS["Z7"] = [
             "",
         ),
         _hooks7,
-        _ERR,
+        _LANDS7,
     ),
     (
         "no-live-class",
@@ -139,18 +142,18 @@ TASKS["Z7"] = [
         _hooks7,
         _ERR,
     ),
-    ("terms-not-checked", _t5("        ZetherTaxLib._config(t);\n", ""), _hooks7, _ERR),
+    ("terms-not-checked", _t5("        ZetherTaxLib._config(t);\n", ""), _hooks7, _LANDS7),
     (
         "fee-payee-not-seated",
         _t5("            feePayee = ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.relayFee.yTo));\n", ""),
         _hooks7,
-        _ERR,
+        _LANDS7,
     ),
     (
         "tax-account-not-seated",
         _t5("        taxAccount = ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.tax.yTo));\n", ""),
         _hooks7,
-        _ERR,
+        _LANDS7,
     ),
     ("auditor-choice-not-checked", _t5("        ZetherAuditorLib.select(s, c, a.auditorUA);\n", ""), _choice7, _ERR),
     (

@@ -80,7 +80,7 @@ TASKS["A10"] = [
     ),
     (
         "payid-out-of-the-reference-key",
-        [(TRS, "&self.bytes()], &mut k)", "&self.bytes()[..148]], &mut k)")],
+        [(TRS, ".pay_ref, &self.bytes()]", ".pay_ref, &self.bytes()[..148]]")],
         ffi("tax_envelope", "sealedref_key_per_pay_id"),
         "another payId",
     ),

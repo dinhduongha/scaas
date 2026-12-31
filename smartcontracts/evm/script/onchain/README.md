@@ -85,7 +85,7 @@ RPC_SCAAS_TESTNET=http://127.0.0.1:9 COPY=$PWD/../../scratchpad/onchain-copy sh 
   pqoff, pqzpool and pqzpublicwraps, which need its PQZ and ML-DSA precompiles; e2e.py signs for chain id 22779, so the copy keeps it. Its compose
   file caps each container (1700 MB per node, 64 MB nginx); `matrix.sh` stops it after (`copy.sh down`).
 - Without `COPY`: `LOCAL_PQ_RPC` names a copy already up, or the PQ groups are listed as not run.
-- The defaults serve every PQ group: `COPY_ENGINE` `pqz-core/nethermind/chain/engine-pqz.json` (ops 1-5, 7-12, 14, 16, 17)
+- The defaults serve every PQ group: `COPY_ENGINE` `pqz-core/nethermind/chain/engine-pqz.json` (ops 1-5, 7-12, 14, 16-22)
   and `COPY_IMAGE` `scaas/nethermind-pqz:2.2.0-taxcal-n2304-kmax4096`, which `pqz-core/nethermind/build-image.sh
   taxcal-n2304-kmax4096` builds. An image from before 2026-12-24 (`2.2.0-pqz7` to `2.2.0-pqz11`, `2.2.0-pooll2-*`) has no
   op 16 (its plugin does not hold the id): the taxed payments of `pq` and `pqoff` fail on it, and those before

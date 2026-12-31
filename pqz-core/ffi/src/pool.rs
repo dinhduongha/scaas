@@ -58,7 +58,7 @@ pub use pqzh_ligero::pool::{fixture, PoolMatrix};
 #[cfg(feature = "pqzh")]
 pub use pqzh_ligero::pool::circuit_cache::MODE as CIRCUIT_CACHE_MODE;
 
-/// The pool verify: `Ok(true)` only for a canonical pool statement of op `op` (8-12, 14, 17) whose proof Q2's verifier
+/// The pool verify: `Ok(true)` only for a canonical pool statement of op `op` (8-12, 14, 17, 20-22) whose proof Q2's verifier
 /// accepts within the relation's `max_proof_len`. The statement's `π` is not checked against its `chainUid` and `token`
 /// (PQP-0005's `pool_dom`): a caller that does not take `π` from the pool itself checks it (L0 review Fable C-3).
 #[cfg(feature = "pqzh")]
@@ -133,7 +133,8 @@ pub fn verify(_op: u8, _stmt: &[u8], _proof: &[u8]) -> Result<bool, NodeFault> {
 }
 
 /// `max_proof_len` of the relation named by `(op, opTag)` over the matrix of the pool id `psid` (Q4); `None` for a
-/// pair that names no pool relation or an id that does not serve `op`: op 17 has the tax pool ids, every other op the pool ids
+/// pair that names no pool relation or an id that does not serve `op`: op 17 has the tax pool ids, ops 20 to 22 their own,
+/// every other op the pool ids
 pub fn max_proof_len(op: u8, op_tag: &Word, psid: &Word) -> Option<usize> {
     bound(op, op_tag, psid)
 }

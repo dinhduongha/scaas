@@ -10,7 +10,9 @@ use crate::arith::ntt::D;
 use crate::arith::poly::{Poly, RING_Q};
 use crate::arith::polyvec::{self, PolyVec};
 use crate::params::Tbox;
-use crate::{Error, MAX_PROOF};
+#[cfg(feature = "test-hooks")]
+use crate::MAX_PROOF;
+use crate::{Error, MAX_PROOF_AUD2};
 use alloc::vec::Vec;
 
 /// `dcompress_params_t`
@@ -291,7 +293,8 @@ impl Rd<'_> {
     }
 }
 
-// core-l0 F-CPZ-4: `grandom` decodes a coefficient to 2^(s+1) z1 + z0 with |z0| <= 2^s and z1 from at most 8 MAX_PROOF
+// core-l0 F-CPZ-4 (MAX_PROOF here the larger of the two limits, for every relation): `grandom` decodes a coefficient to
+// 2^(s+1) z1 + z0 with |z0| <= 2^s and z1 from at most 8 MAX_PROOF
 // unary bits (|z1| <= 4 MAX_PROOF), so |value| <= 2^(s+1) (4 MAX_PROOF + 1), below q / 2 when 2^(s+1) (8 MAX_PROOF + 2) < q:
 // no decoded value of a proof within the cap wraps past the centred representative. Checked at build time for every
 // relation's four Gaussian widths (log2stdev1..4), at every set and with `oversize`.
@@ -306,7 +309,7 @@ const _: () = {
         let mut j = 0;
         while j < 4 {
             assert!(
-                (1u128 << (w[j] + 1)) * (8 * MAX_PROOF as u128 + 2) < q,
+                (1u128 << (w[j] + 1)) * (8 * MAX_PROOF_AUD2 as u128 + 2) < q,
                 "F-CPZ-4: a Gaussian width whose largest decodable value reaches q / 2"
             );
             j += 1;
@@ -316,11 +319,11 @@ const _: () = {
 };
 
 /// The proof of relation `p` from `b`, with the reductions every C caller applies after `pqz_decproof` (`do_verify`,
-/// `pqz_sv_verify`, `pqz_test_mutate`: the length cap MAX_PROOF before it; h, c, z1, z21, z3, z4 to centred
+/// `pqz_sv_verify`, `pqz_test_mutate`: the length cap `cap` (`rel::max_proof`) before it; h, c, z1, z21, z3, z4 to centred
 /// representatives mod q after it). `Err(Input)` where C's decoding fails: a read past the end, a fixed-width value
-/// >= its modulus, a missing pad one or nonzero bits after it, trailing bytes, more than MAX_PROOF bytes.
-pub(crate) fn decode_proof(p: &'static Tbox, b: &[u8]) -> Result<ProofParts, Error> {
-    if b.len() > MAX_PROOF {
+/// >= its modulus, a missing pad one or nonzero bits after it, trailing bytes, more than `cap` bytes.
+pub(crate) fn decode_proof(p: &'static Tbox, b: &[u8], cap: usize) -> Result<ProofParts, Error> {
+    if b.len() > cap {
         return Err(Error::Input);
     }
     let qm = p.quad_eval.quad_many;
@@ -530,7 +533,7 @@ pub(crate) fn encode_proof(f: &ProofParts, cap: usize) -> Result<Vec<u8>, Error>
 
 /// `pqz_test_mutate` (test hook): decode `proof` as relation `code`, change one field (`kind` 0..15 with `r1`, `r2`;
 /// any other kind re-encodes only) and re-encode. `Ok(None)` where C returns 0: an unknown code, a proof that does
-/// not decode, an encoding over 2 MAX_PROOF bytes (the hook's buffer) or a fixed-width value out of range.
+/// not decode, an encoding over twice the relation's limit (the hook's buffer) or a fixed-width value out of range.
 #[cfg(feature = "test-hooks")]
 pub(crate) fn test_mutate(
     code: u8,
@@ -540,10 +543,18 @@ pub(crate) fn test_mutate(
     r2: u64,
 ) -> Result<Option<Vec<u8>>, Error> {
     use crate::arith::ntt::Q;
-    let Some(p) = crate::rel::tbox_by_code(code) else {
+    let Some(r) = crate::rel::by_code(code) else {
         return Ok(None);
     };
-    let mut f = match decode_proof(p, proof) {
+    let (p, cap) = (
+        r.p,
+        if r.aud2.is_some() {
+            MAX_PROOF_AUD2
+        } else {
+            MAX_PROOF
+        },
+    );
+    let mut f = match decode_proof(p, proof, cap) {
         Err(Error::Input) => return Ok(None),
         r => r?,
     };
@@ -617,7 +628,7 @@ pub(crate) fn test_mutate(
         }
         _ => {}
     }
-    match encode_proof(&f, 2 * MAX_PROOF) {
+    match encode_proof(&f, 2 * cap) {
         Ok(v) => Ok(Some(v)),
         Err(Error::Input | Error::Internal) => Ok(None),
         Err(e) => Err(e),

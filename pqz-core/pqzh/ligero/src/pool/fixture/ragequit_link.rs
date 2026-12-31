@@ -217,6 +217,7 @@ impl Rq {
                     e1,
                     e2_r: e2_d,
                     e2_a: self.u1.then_some(e2_a),
+                    e2_c: None,
                 }),
             )
         } else {

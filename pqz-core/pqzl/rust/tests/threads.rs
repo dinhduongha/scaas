@@ -90,3 +90,10 @@ fn concurrent_eq_sequential() {
     println!("one Ctx handed between {THREADS} threads: {n} rows (prove, verify, verify_fast) + {} negative rows: equal",
              negs.len());
 }
+
+/// what `Ctx`'s doc says of its inline size: more tables inline are seen here before a small stack sees them
+#[test]
+fn ctx_inline_size() {
+    let n = size_of::<Ctx>();
+    assert!(n <= 122_880, "Ctx is {n} B inline");
+}

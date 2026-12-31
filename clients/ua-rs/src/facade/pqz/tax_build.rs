@@ -357,6 +357,7 @@ impl Plan {
                 pay_id: &self.pay_id,
                 reference: self.seal,
                 envelopes: &to,
+                second: None,
             },
         );
         legs.iter_mut().for_each(|l| l.1.zeroize());

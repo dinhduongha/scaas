@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! What the Zether taxed payment's test files share: the holders and alice's account words of `vectors/zether/state.json`, a build read
 //! over them with real payment KEM records, and a payment. Accounts of [`key`]: alice pays, bob sells, dave is the tax account, erin the
-//! hidden fee's payee, the auditor audits. UNAUDITED.
+//! hidden fee's payee, the auditor audits, carol is a payment's second auditor. UNAUDITED.
 #![allow(dead_code)] // each test file uses a part
 use scaas_ua::facade::tax_read::*;
 use scaas_ua::facade::zether::{vectors_key_uses, ZetherKey};
@@ -39,6 +39,7 @@ pub fn key(w: &Wallet, name: &str) -> ZetherKey {
         "dave" => (1, 8),
         "erin" => (2, 7),
         "auditor" => (0, 8),
+        "carol" => (2, 8),
         _ => panic!("{name}"),
     };
     w.zether_key(60, a, u).unwrap()
@@ -312,11 +313,11 @@ pub fn slot_at(key: &Word, slot: u8, inner: u8) -> Word {
     base[31] += slot;
     plus(scaas_ua::keccak256(&[&key[..], &base].concat()), inner)
 }
-fn word(slot: &Word, w: &[u8]) -> Value {
+pub fn word(slot: &Word, w: &[u8]) -> Value {
     json!({"slot": hw(slot), "word": hw(w)})
 }
 /// `bytes` of 32 bytes or more at `slot`.
-fn bytes_words(slot: &Word, b: &[u8]) -> Value {
+pub fn bytes_words(slot: &Word, b: &[u8]) -> Value {
     let mut len = [0; 32];
     len[24..].copy_from_slice(&(2 * b.len() as u64 + 1).to_be_bytes());
     let mut at = scaas_ua::keccak256(slot);
@@ -334,7 +335,7 @@ fn bytes_words(slot: &Word, b: &[u8]) -> Value {
     }
     out.into()
 }
-fn blob(address: &[u8; 20], data: &[u8]) -> Value {
+pub fn blob(address: &[u8; 20], data: &[u8]) -> Value {
     json!({"address": hw(address), "code": hw(&[&[0], data].concat())})
 }
 
@@ -390,6 +391,8 @@ pub fn landed(x: &World, b: &ZetherProvenTax) -> Value {
     let memo = [&salt[..], &h(&a["sealedMemo"])].concat();
     let mut v = json!({
         "entryRef": hw(&entry_ref),
+        "entrySecondAuditor": hw(&[0; 32]),
+        "entrySecondAuditorMeta": hw(&[0; 32]),
         "taxWords": [word(&at(0), &w), word(&at(1), &from), word(&at(2), &h(&a["payId"]))],
         "entryWords": [word(&slot_at(&entry_ref, 9, 0), &[0; 32])],
         // the versions of the fee floors 1 (0 without a fee leg), of the least amounts 2, of the terms 3 (PFS-0011)
@@ -431,6 +434,11 @@ pub fn credit_words(x: &World, k: &ZetherKey, seq: u64, land: &Value) -> Value {
     let entry_ref: Word = h(&entry_ref).try_into().unwrap();
     if entry_ref != [0; 32] {
         v["nullifierWords"] = spend_word(&entry_ref, &[0; 32]);
+        for n in ["entrySecondAuditor", "entrySecondAuditorMeta"] {
+            if v[n].is_null() {
+                v[n] = json!(hw(&[0; 32]));
+            }
+        }
     }
     v["tableBits"] = json!(18);
     v["boundBits"] = json!(20);

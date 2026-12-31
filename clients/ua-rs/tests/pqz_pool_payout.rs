@@ -902,6 +902,7 @@ mod v {
                     e1: small(3, 2),
                     e2_r: e2_r.clone(),
                     e2_a: None,
+                    e2_c: None,
                 },
             })
         };

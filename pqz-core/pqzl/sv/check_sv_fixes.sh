@@ -7,13 +7,14 @@
 # Each reverted build must show mismatches (honest proofs the generic verifier accepts and it rejects); the tree's
 # own build must show none. Needs build/native (./build.sh native). Heavy: run under scripts/capped.
 #   sv/check_sv_fixes.sh [pqz_sv_diff args]     (default "1 1 0 1 0 1 1 1 1 1": one honest proof per relation, every
-#                                               built R_TXM shape included; PQZ_ARENA_MB 3072 for R_TX_TAX at n2816)
+#                                               built R_TXM shape included; PQZ_ARENA_MB 6144 of
+#                                               capacity: R_TXM2 M = 8, A = 1 at n2048 needs 4.0 GB)
 # Exit 0 = both fixes in place and both reversions detected.
 set -eu
 cd "$(dirname "$0")/.."
 PB=build${PQZ_BUILD_TAG:+/$PQZ_BUILD_TAG} # the C build root; gate.sh sets PQZ_BUILD_TAG = the set (concurrent gates: build/<set>/)
 A=${1:-"1 1 0 1 0 1 1 1 1 1"}
-export PQZ_ARENA_MB=${PQZ_ARENA_MB:-3072}
+export PQZ_ARENA_MB=${PQZ_ARENA_MB:-6144}
 B=$PB/svfix
 mkdir -p $B
 CC=${CC:-clang}

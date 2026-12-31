@@ -13,7 +13,7 @@ are marked there, and what the TUI asks of the SDK is one list in its §15 (D9, 
 rules are claimed only on the platforms the plan gates (Linux, then macOS). UNAUDITED.
 
 These rules live in their own doc, not in [scaas-sdk.md](scaas-sdk.md) or [app.md](app.md): the SDK doc holds the rules every app
-inherits, `app.md` the browser console and dApp; what a terminal adds (the screen, scrollback, escape sequences, SSH) belongs to this
+inherits, `app.md` the browser console of a node; what a terminal adds (the screen, scrollback, escape sequences, SSH) belongs to this
 one program. Rules marked owner below carry the owner's words only; every means and every proposal is in a rule of its own.
 
 **Contents**
@@ -106,7 +106,7 @@ as failed or dead while it may still land. Resend (the same signed bytes, shown 
 quote) and cancel (a new operation on the lane, reviewed like any other) are the user's actions only. Nothing is sent, resent, rolled
 over or cancelled by a timer, an event or a decrypted value; the only automatic action is locking.
 
-<a id="CLI-TUI-0009"></a>**CLI-TUI-0009** — **After confirm there are two outcomes only: nothing signed, or an activity row; a second
+<a id="CLI-TUI-0009"></a>**CLI-TUI-0009** — **After confirm a payment has two outcomes only, nothing signed or an activity row, and a UA registration the further ones of the Changes below; a second
 operation on a busy lane or `payNo` is blocked** (controller call; BUILT, UNAUDITED: `tests/activity.rs`, `nothing_signed_says_so` and
 `send_failure_is_a_row` in `tests/review.rs`, `quit_waits_for_sent` in `tests/pty.rs`). An error before the SDK wrote the operation's
 row returns to the review with the words "nothing was signed". Once a row exists the result is that row in the activity list, in flight

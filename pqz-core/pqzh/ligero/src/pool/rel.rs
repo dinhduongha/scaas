@@ -6,12 +6,15 @@
 //! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) and `CREATOR` (`C1`, PQP-0033) with association (`A1`) and link (`L1`);
 //! op 8 (`NOTE-IN`, `R_NOTE_IN`) under `C0` and `C1`; op 10 (`WITHDRAW-HIDDEN`, §7.4: op 9's circuit with the payout
 //! hidden) at `C0/C1 × U0/U1`; op 11 (`NOTE-OUT`, `R_NOTE_OUT`, step B) at `U0/U1`; op 12 (`RAGEQUIT-PUB`,
-//! `RAGEQUIT-HID`) at `C0/C1` (`HID` at `U0/U1`); op 14 (`LINK`); op 17 (`NOTE-OUT-TAX*`, `tax.rs`). UNAUDITED.
+//! `RAGEQUIT-HID`) at `C0/C1` (`HID` at `U0/U1`); op 14 (`LINK`); op 17 (`NOTE-OUT-TAX*`, `tax.rs`). Ops 20, 21 and
+//! 22 are ops 11, 10 and 17 with the second auditor's copy (SAU-0026, SAU-0028). UNAUDITED.
 
 use pqz_stmt::pool::{
     decode_pool, from_op_tag, op_tag, variants, Amount, Body, Flags, Header, Link, NoteIn, NoteOut,
-    NoteOutTax, Payout, PoolName, PoolStmt, Ragequit, TaxLeg, Withdraw, WithdrawHidden, OP_TAGS,
-    PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
+    NoteOutTax, Payout, PoolName, PoolStmt, Ragequit, SecondCopy, TaxLeg, Withdraw, WithdrawHidden,
+    OP_POOL_NOTE_OUT_TAX, OP_POOL_NOTE_OUT_TAX_AUD2, OP_TAGS, PQZH_POOL_AUD2_ID_MDS,
+    PQZH_POOL_AUD2_ID_P2, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_AUD2_ID_MDS,
+    PQZH_POOL_TAX_AUD2_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
 };
 use pqz_stmt::tax::TaxBlock;
 use pqz_stmt::Word;
@@ -43,11 +46,24 @@ const OP_NOTE_IN: u8 = 8;
 /// op 12, `RAGEQUIT`
 const OP_RAGEQUIT: u8 = 12;
 
-/// the token's matrix from the statement's pool id (PQP-0051) or tax pool id (PPX-0011; which op an id serves is the decoder's)
+/// the token's matrix from the statement's pool id (PQP-0051) or tax pool id (PPX-0011), with the second auditor or
+/// without (SAU-0025); which op an id serves is the decoder's
 pub fn matrix(psid: &Word) -> Option<PoolMatrix> {
-    if [PQZH_POOL_ID_MDS, PQZH_POOL_TAX_ID_MDS].contains(psid) {
+    let mds = [
+        PQZH_POOL_ID_MDS,
+        PQZH_POOL_TAX_ID_MDS,
+        PQZH_POOL_AUD2_ID_MDS,
+        PQZH_POOL_TAX_AUD2_ID_MDS,
+    ];
+    let p2 = [
+        PQZH_POOL_ID_P2,
+        PQZH_POOL_TAX_ID_P2,
+        PQZH_POOL_AUD2_ID_P2,
+        PQZH_POOL_TAX_AUD2_ID_P2,
+    ];
+    if mds.contains(psid) {
         Some(PoolMatrix::Mds)
-    } else if [PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_P2].contains(psid) {
+    } else if p2.contains(psid) {
         Some(PoolMatrix::P2)
     } else {
         None
@@ -159,7 +175,7 @@ impl WithdrawWit {
                 _ => None,
             },
             out: match s.amount {
-                Pay::Hidden(x) => Some(OutWit::zero(x.pk_a.is_some())),
+                Pay::Hidden(x, c) => Some(OutWit::zero(x.pk_a.is_some(), c.is_some())),
                 Pay::Open(_) => None,
             },
         }
@@ -192,8 +208,8 @@ impl NoteInWit {
     }
 }
 
-/// an encryption of the payout digits `δ` (`δ_i < 16`) to the recipient and, under `U1`, the auditor with one short
-/// `(r, e1)` (CTR-PQZ-0004's shared randomness; core §7.4, §7.5)
+/// an encryption of the payout digits `δ` (`δ_i < 16`) to the recipient, under `U1` the auditor and, on ops 20 and 21, the
+/// second auditor with one short `(r, e1)` (CTR-PQZ-0004's shared randomness; core §7.4, §7.5; SAU-0026)
 #[derive(Clone)]
 pub struct OutWit {
     pub digits: [u64; 16],
@@ -201,17 +217,19 @@ pub struct OutWit {
     pub e1: Vec<i64>,
     pub e2_r: Vec<i64>,
     pub e2_a: Option<Vec<i64>>,
+    pub e2_c: Option<Vec<i64>>,
 }
 
 impl OutWit {
-    /// zeros of the statement's shape (`aud`: `U1`)
-    pub fn zero(aud: bool) -> OutWit {
+    /// zeros of the statement's shape (`aud`: `U1`; `second`: with the second auditor)
+    pub fn zero(aud: bool, second: bool) -> OutWit {
         OutWit {
             digits: [0; 16],
             r: vec![0; N],
             e1: vec![0; N],
             e2_r: vec![0; 16],
             e2_a: aud.then(|| vec![0; 16]),
+            e2_c: second.then(|| vec![0; 16]),
         }
     }
 }
@@ -236,10 +254,10 @@ struct Spend<'a> {
     amount: Pay<'a>,
 }
 
-/// op 9's payout (public, or step A's commitment) or op 10's encryption
+/// op 9's payout (public, or step A's commitment) or op 10's encryption (op 21's: with the second auditor's copy)
 enum Pay<'a> {
     Open(&'a Amount),
-    Hidden(&'a WithdrawHidden),
+    Hidden(&'a WithdrawHidden, Option<&'a SecondCopy>),
 }
 
 impl<'a> From<&'a Withdraw> for Spend<'a> {
@@ -258,8 +276,8 @@ impl<'a> From<&'a Withdraw> for Spend<'a> {
     }
 }
 
-impl<'a> From<&'a WithdrawHidden> for Spend<'a> {
-    fn from(s: &'a WithdrawHidden) -> Spend<'a> {
+impl<'a> Spend<'a> {
+    fn hidden(s: &'a WithdrawHidden, c: Option<&'a SecondCopy>) -> Spend<'a> {
         Spend {
             pi: &s.pi,
             root: &s.root,
@@ -269,7 +287,7 @@ impl<'a> From<&'a WithdrawHidden> for Spend<'a> {
             v_memo_salt: s.v_memo_salt.as_ref(),
             fee: s.fee,
             link: None,
-            amount: Pay::Hidden(s),
+            amount: Pay::Hidden(s, c),
         }
     }
 }
@@ -311,7 +329,7 @@ impl RagequitWit {
             },
             out: match &s.payout {
                 Payout::Public(_) => None,
-                Payout::Hidden { pk_a, .. } => Some(OutWit::zero(pk_a.is_some())),
+                Payout::Hidden { pk_a, .. } => Some(OutWit::zero(pk_a.is_some(), false)),
             },
         }
     }
@@ -432,12 +450,14 @@ impl Wipe for OutWit {
             e1,
             e2_r,
             e2_a,
+            e2_c,
         } = self;
         digits.wipe();
         r.wipe();
         e1.wipe();
         e2_r.wipe();
         e2_a.wipe();
+        e2_c.wipe();
     }
 }
 
@@ -701,7 +721,7 @@ fn withdraw<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
             lhs.push(pub_limbs(s.fee));
             lhs.push(pub_limbs(*fee_b));
         }
-        Pay::Hidden(hw) => {
+        Pay::Hidden(hw, c) => {
             let o = w.out.as_ref().expect("op 10: the payout's encryption");
             // one short (r, e1) at op 1's bounds; the recipient's leg and U1's auditor leg over the same r
             let rv = b.long(&o.r, BETA_S);
@@ -717,6 +737,7 @@ fn withdraw<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
                 b.norm(&sq, e2a, BETA_2);
                 enc_v(b, &polys_of(pa), &polys_of(va)[0], &rv, &e2v, &dg);
             }
+            enc_second(b, *c, &rv, o, &dg);
             lhs.push(dl);
             lhs.push(pub_limbs(s.fee));
         }
@@ -786,9 +807,31 @@ fn withdraw<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
     eq_pub8(b, &cl, &d8(s.change_leaf));
 }
 
+/// SAU-0020, SAU-0026: the second auditor's copy `v_c = pk_cᵀ r + e2_c + Δ·δ`, at window 0 of the payout's `(r, e1)`, over the
+/// payout's own digit wires; no row without the auditor
+fn enc_second<X: Val>(
+    b: &mut B<X>,
+    c: Option<&SecondCopy>,
+    r: &[V<X>],
+    o: &OutWit,
+    dg: &[V<X>; 16],
+) {
+    if let Some(c) = c {
+        let e2c = o.e2_c.as_ref().expect("the second auditor's e2");
+        enc_leg(b, &polys_of(&c.pk_c), &polys_of(&c.v_c)[0], r, e2c, dg);
+    }
+}
+
 /// op 11 (core §7.5, step B): `cw = H_4(w_lo, w_hi, ρ_w; π)` with `w`'s limbs from the digits, and §7.4's
-/// encryption of the digits (one short `(r, e1)`, the recipient's leg, `U1`'s auditor leg)
-fn note_out<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &NoteOut, x: &NoteOutWit) {
+/// encryption of the digits (one short `(r, e1)`, the recipient's leg, `U1`'s auditor leg); op 20 the same with the second
+/// auditor's copy (SAU-0026)
+fn note_out<X: Val>(
+    b: &mut B<X>,
+    m: PoolMatrix,
+    s: &NoteOut,
+    c: Option<&SecondCopy>,
+    x: &NoteOutWit,
+) {
     let pi = konst6(&dom(&s.pi));
     let o = &x.out;
     let rv = b.long(&o.r, BETA_S);
@@ -802,6 +845,7 @@ fn note_out<X: Val>(b: &mut B<X>, m: PoolMatrix, s: &NoteOut, x: &NoteOutWit) {
         let e2a = o.e2_a.as_ref().expect("U1: the auditor leg's e2");
         enc_leg(b, &polys_of(pa), &polys_of(va)[0], &rv, e2a, &dg);
     }
+    enc_second(b, c, &rv, o, &dg);
     let rwv = frees8(b, &x.rho_w);
     let msg: Vec<V<X>> = wl.iter().chain(&rwv).cloned().collect();
     let c = sponge(b, m, TAG_CW, &pi, &msg);
@@ -1005,17 +1049,22 @@ fn c_flag(s: &PoolStmt) -> bool {
 
 /// the zero witness of `s`'s shape (the verifier's circuit; the shape a prover's witness must have)
 fn zero_wit(s: &PoolStmt) -> Wit {
+    let c = s.body.second();
     match &s.body {
         Body::Withdraw(x) => Wit::Withdraw(WithdrawWit::zero(&x.into())),
-        Body::WithdrawHidden(x) => Wit::Withdraw(WithdrawWit::zero(&x.into())),
+        Body::WithdrawHidden(x) | Body::WithdrawHiddenAud2(x, _) => {
+            Wit::Withdraw(WithdrawWit::zero(&Spend::hidden(x, c)))
+        }
         Body::Ragequit(x) => Wit::Ragequit(RagequitWit::zero(c_flag(s), x)),
         Body::Link(_) => Wit::Link(LinkWit::zero()),
-        Body::NoteOut(x) => Wit::NoteOut(NoteOutWit {
+        Body::NoteOut(x) | Body::NoteOutAud2(x, _) => Wit::NoteOut(NoteOutWit {
             rho_w: Z8,
-            out: OutWit::zero(x.pk_a.is_some()),
+            out: OutWit::zero(x.pk_a.is_some(), c.is_some()),
         }),
         Body::NoteIn(_) => Wit::NoteIn(NoteInWit::zero()),
-        Body::NoteOutTax(x) => Wit::NoteOutTax(NoteOutTaxWit::zero(x)),
+        Body::NoteOutTax(x) | Body::NoteOutTaxAud2(x, _) => {
+            Wit::NoteOutTax(NoteOutTaxWit::zero(x, c.is_some()))
+        }
     }
 }
 
@@ -1025,15 +1074,15 @@ fn zero_wit(s: &PoolStmt) -> Wit {
 /// `vMemo, salt`)
 fn fits(w: &Wit, z: &Wit, creator: bool) -> bool {
     let len = |a: &Vec<i64>, b: &Vec<i64>| a.len() == b.len();
+    let opt = |a: &Option<Vec<i64>>, b: &Option<Vec<i64>>| {
+        a.as_ref().map(Vec::len) == b.as_ref().map(Vec::len)
+    };
     let out = |a: &OutWit, b: &OutWit| {
         len(&a.r, &b.r)
             && len(&a.e1, &b.e1)
             && len(&a.e2_r, &b.e2_r)
-            && match (&a.e2_a, &b.e2_a) {
-                (Some(a), Some(b)) => len(a, b),
-                (None, None) => true,
-                _ => false,
-            }
+            && opt(&a.e2_a, &b.e2_a)
+            && opt(&a.e2_c, &b.e2_c)
     };
     let opt_out = |a: &Option<OutWit>, b: &Option<OutWit>| match (a, b) {
         (Some(a), Some(b)) => out(a, b),
@@ -1091,7 +1140,7 @@ fn build_mode<X: Val>(
     let z = zero_wit(s);
     let creator = match &s.body {
         Body::Withdraw(x) => x.v_memo_salt.is_some(),
-        Body::WithdrawHidden(x) => x.v_memo_salt.is_some(),
+        Body::WithdrawHidden(x) | Body::WithdrawHiddenAud2(x, _) => x.v_memo_salt.is_some(),
         _ => false,
     };
     let w = match w {
@@ -1103,14 +1152,27 @@ fn build_mode<X: Val>(
     b.honest = honest;
     b.factor = factor;
     let c1 = c_flag(s);
+    let c = s.body.second();
     match (&s.body, w) {
         (Body::Withdraw(x), Wit::Withdraw(w)) => withdraw(&mut b, m, &x.into(), w),
-        (Body::WithdrawHidden(x), Wit::Withdraw(w)) => withdraw(&mut b, m, &x.into(), w),
+        (Body::WithdrawHidden(x) | Body::WithdrawHiddenAud2(x, _), Wit::Withdraw(w)) => {
+            withdraw(&mut b, m, &Spend::hidden(x, c), w)
+        }
         (Body::Ragequit(x), Wit::Ragequit(w)) => ragequit(&mut b, m, c1, x, w),
         (Body::Link(x), Wit::Link(w)) => link_open(&mut b, m, x, w),
-        (Body::NoteOut(x), Wit::NoteOut(w)) => note_out(&mut b, m, x, w),
+        (Body::NoteOut(x) | Body::NoteOutAud2(x, _), Wit::NoteOut(w)) => {
+            note_out(&mut b, m, x, c, w)
+        }
         (Body::NoteIn(x), Wit::NoteIn(w)) => note_in(&mut b, m, c1, x, w),
-        (Body::NoteOutTax(x), Wit::NoteOutTax(w)) => note_out_tax(&mut b, m, x, w),
+        (Body::NoteOutTax(x) | Body::NoteOutTaxAud2(x, _), Wit::NoteOutTax(w)) => {
+            let op = if c.is_some() {
+                OP_POOL_NOTE_OUT_TAX_AUD2
+            } else {
+                OP_POOL_NOTE_OUT_TAX
+            };
+            let (n, _) = from_op_tag(op, &s.header.op_tag)?;
+            note_out_tax(&mut b, m, n.leg_groups(), x, c, w)
+        }
         _ => return None,
     }
     Some(b)
@@ -1214,8 +1276,8 @@ pub fn prove(
     if crate::ct::verdict(not_below_q(w) != 0) {
         return Err("witness");
     }
-    // op 17: the amounts against the block's terms and `w`, by name, before anything is built (PPX-0046)
-    if let (Body::NoteOutTax(x), Wit::NoteOutTax(y)) = (&s.body, w) {
+    // ops 17 and 22: the amounts against the block's terms and `w`, by name, before anything is built (PPX-0046)
+    if let (Body::NoteOutTax(x) | Body::NoteOutTaxAud2(x, _), Wit::NoteOutTax(y)) = (&s.body, w) {
         if !fits(w, &zero_wit(&s), false) {
             return Err("witness");
         }
@@ -1231,13 +1293,18 @@ pub fn prove(
     pf
 }
 
-/// the id of `n`'s statements over `m`: the tax pool id for op 17, the pool id for every other
+/// the id of `n`'s statements over `m`: the tax pool id for op 17, the ids with the second auditor for ops 20 and 21 and for
+/// op 22 (SAU-0025), the pool id for every other
 pub fn pool_id(n: PoolName, m: PoolMatrix) -> Word {
-    match (n.tax_form().is_some(), m) {
-        (false, PoolMatrix::Mds) => PQZH_POOL_ID_MDS,
-        (false, PoolMatrix::P2) => PQZH_POOL_ID_P2,
-        (true, PoolMatrix::Mds) => PQZH_POOL_TAX_ID_MDS,
-        (true, PoolMatrix::P2) => PQZH_POOL_TAX_ID_P2,
+    let (mds, p2) = match (n.aud2(), !n.leg_groups().is_empty()) {
+        (false, false) => (PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2),
+        (false, true) => (PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2),
+        (true, false) => (PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2),
+        (true, true) => (PQZH_POOL_TAX_AUD2_ID_MDS, PQZH_POOL_TAX_AUD2_ID_P2),
+    };
+    match m {
+        PoolMatrix::Mds => mds,
+        PoolMatrix::P2 => p2,
     }
 }
 
@@ -1246,6 +1313,10 @@ pub fn zero_stmt(n: PoolName, f: Flags, m: PoolMatrix) -> PoolStmt {
     let (z6, z8, zn, z16) = ([0u64; 6], [0u64; 8], vec![0u64; N], [0u64; 16]);
     let aud = || f.u.then(|| zn.clone());
     let aud16 = f.u.then_some(z16);
+    let c = || SecondCopy {
+        pk_c: zn.clone(),
+        v_c: z16,
+    };
     let body = match n {
         PoolName::NoteIn => Body::NoteIn(NoteIn {
             pi: z6,
@@ -1271,28 +1342,42 @@ pub fn zero_stmt(n: PoolName, f: Flags, m: PoolMatrix) -> PoolStmt {
             fee: 0,
             link: f.l.then_some((z8, 0)),
         }),
-        PoolName::WithdrawHidden => Body::WithdrawHidden(WithdrawHidden {
-            pi: z6,
-            root: z8,
-            nf: z8,
-            change_leaf: z8,
-            v_memo_salt: f.c.then_some(([0; 2], [0; 2])),
-            fee: 0,
-            pk_r: zn.clone(),
-            pk_a: aud(),
-            u: zn.clone(),
-            v_r: z16,
-            v_a: aud16,
-        }),
-        PoolName::NoteOut => Body::NoteOut(NoteOut {
-            pi: z6,
-            cw: z8,
-            pk_r: zn.clone(),
-            pk_a: aud(),
-            u: zn.clone(),
-            v_r: z16,
-            v_a: aud16,
-        }),
+        PoolName::WithdrawHidden | PoolName::WithdrawHiddenAud2 => {
+            let x = WithdrawHidden {
+                pi: z6,
+                root: z8,
+                nf: z8,
+                change_leaf: z8,
+                v_memo_salt: f.c.then_some(([0; 2], [0; 2])),
+                fee: 0,
+                pk_r: zn.clone(),
+                pk_a: aud(),
+                u: zn.clone(),
+                v_r: z16,
+                v_a: aud16,
+            };
+            if n.aud2() {
+                Body::WithdrawHiddenAud2(x, c())
+            } else {
+                Body::WithdrawHidden(x)
+            }
+        }
+        PoolName::NoteOut | PoolName::NoteOutAud2 => {
+            let x = NoteOut {
+                pi: z6,
+                cw: z8,
+                pk_r: zn.clone(),
+                pk_a: aud(),
+                u: zn.clone(),
+                v_r: z16,
+                v_a: aud16,
+            };
+            if n.aud2() {
+                Body::NoteOutAud2(x, c())
+            } else {
+                Body::NoteOut(x)
+            }
+        }
         PoolName::RagequitPub | PoolName::RagequitHid => Body::Ragequit(Ragequit {
             depositor: [0; 32],
             pi: z6,
@@ -1319,23 +1404,30 @@ pub fn zero_stmt(n: PoolName, f: Flags, m: PoolMatrix) -> PoolStmt {
             u_l: zn.clone(),
             v_l: z16,
         }),
-        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
-            let (fee, groups) = n.tax_form().unwrap_or_default();
+        // op 17 and op 22 (every name left is a taxed payout)
+        _ => {
+            let groups = n.leg_groups();
+            let legs: usize = groups.iter().sum();
             let mut block = TaxBlock::default();
-            block.fee_payee[31] = fee as u8;
+            block.fee_payee[31] = (legs == 3) as u8;
             let leg = || TaxLeg {
                 pk: zn.clone(),
                 v: z16,
                 v_a: aud16,
             };
-            Body::NoteOutTax(NoteOutTax {
+            let x = NoteOutTax {
                 pi: z6,
                 cw: z8,
                 block,
-                legs: (0..2 + fee as usize).map(|_| leg()).collect(),
+                legs: (0..legs).map(|_| leg()).collect(),
                 pk_a: aud(),
-                u: (0..groups).map(|_| zn.clone()).collect(),
-            })
+                u: groups.iter().map(|_| zn.clone()).collect(),
+            };
+            if n.aud2() {
+                Body::NoteOutTaxAud2(x, c())
+            } else {
+                Body::NoteOutTax(x)
+            }
         }
     };
     PoolStmt {
@@ -1369,8 +1461,10 @@ pub fn verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> bool {
 /// aborts the process (the combination's buffers after the build are fallible)
 pub const BUILD_RESERVE: usize = 24 << 20;
 
-/// the variants of a set, at most: the 31, then op 17's three names with and without the auditor
-pub(crate) const VARIANTS: usize = OP_TAGS.len() + 2 * PoolName::TAX.len();
+/// the variants of a set, at most: the 31, then op 17's three names with and without the auditor, op 20's two, op 21's four and
+/// op 22's five names with and without the auditor
+pub(crate) const VARIANTS: usize =
+    OP_TAGS.len() + 2 * PoolName::TAX.len() + 2 + 4 + 2 * PoolName::TAX_AUD2.len();
 
 /// each pool variant's row count at a column count (`variants()`' order, then the matrix): `ell << 32 | rows`, 0 until a
 /// circuit of the variant is built (L0 review group 4: the length bound before any build; fixed per set and preset)
@@ -1389,8 +1483,10 @@ pub(crate) const SCALES: usize = 3;
 pub(crate) fn scales_mut(s: &mut PoolStmt) -> Vec<&mut u64> {
     match &mut s.body {
         Body::Withdraw(x) => x.v_memo_salt.iter_mut().flat_map(|v| &mut v.1).collect(),
-        Body::WithdrawHidden(x) => x.v_memo_salt.iter_mut().flat_map(|v| &mut v.1).collect(),
-        Body::NoteOutTax(x) => {
+        Body::WithdrawHidden(x) | Body::WithdrawHiddenAud2(x, _) => {
+            x.v_memo_salt.iter_mut().flat_map(|v| &mut v.1).collect()
+        }
+        Body::NoteOutTax(x) | Body::NoteOutTaxAud2(x, _) => {
             let fee = x.block.fee_leg();
             let b = &mut x.block;
             let mut v = vec![&mut b.tax_rate_lo, &mut b.tax_rate_hi];
@@ -1407,8 +1503,10 @@ pub(crate) fn scales_mut(s: &mut PoolStmt) -> Vec<&mut u64> {
 pub(crate) fn scales_of(s: &PoolStmt) -> [Fq; SCALES] {
     let [a, b, c] = match &s.body {
         Body::Withdraw(x) => x.v_memo_salt.map_or([0; 3], |v| [v.1[0], v.1[1], 0]),
-        Body::WithdrawHidden(x) => x.v_memo_salt.map_or([0; 3], |v| [v.1[0], v.1[1], 0]),
-        Body::NoteOutTax(x) => [
+        Body::WithdrawHidden(x) | Body::WithdrawHiddenAud2(x, _) => {
+            x.v_memo_salt.map_or([0; 3], |v| [v.1[0], v.1[1], 0])
+        }
+        Body::NoteOutTax(x) | Body::NoteOutTaxAud2(x, _) => [
             x.block.tax_rate_lo,
             x.block.tax_rate_hi,
             x.block.fee_rate_lo,
@@ -1886,6 +1984,7 @@ mod secret_tests {
             e1: vec![W as i64; 4],
             e2_r: vec![W as i64; 4],
             e2_a: Some(vec![W as i64; 4]),
+            e2_c: Some(vec![W as i64; 4]),
         }
     }
     fn wits() -> Vec<Wit> {
@@ -1961,6 +2060,7 @@ mod secret_tests {
                         digits: [W; 16],
                         e2: vec![W as i64; 4],
                         e2_a: (j == 0).then(|| vec![W as i64; 4]),
+                        e2_c: (j == 1).then(|| vec![W as i64; 4]),
                     })
                     .collect(),
                 groups: vec![TaxGroupWit {
@@ -1978,7 +2078,8 @@ mod secret_tests {
         let k = |x: &Keys| [d(&x.ask), d(&x.nk), d(&x.d_k)].concat();
         let o = |x: &OutWit| {
             let a = x.e2_a.as_deref().map(i).unwrap_or_default();
-            [x.digits.to_vec(), i(&x.r), i(&x.e1), i(&x.e2_r), a].concat()
+            let c = x.e2_c.as_deref().map(i).unwrap_or_default();
+            [x.digits.to_vec(), i(&x.r), i(&x.e1), i(&x.e2_r), a, c].concat()
         };
         match w {
             Wit::Withdraw(x) => [
@@ -2033,7 +2134,8 @@ mod secret_tests {
                     .iter()
                     .flat_map(|l| {
                         let a = l.e2_a.as_deref().map(i).unwrap_or_default();
-                        [l.digits.to_vec(), i(&l.e2), a].concat()
+                        let c = l.e2_c.as_deref().map(i).unwrap_or_default();
+                        [l.digits.to_vec(), i(&l.e2), a, c].concat()
                     })
                     .collect(),
                 x.groups

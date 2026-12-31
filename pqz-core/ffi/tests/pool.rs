@@ -323,6 +323,7 @@ mod with_pool {
             e1: vec![7],
             e2_r: vec![7],
             e2_a: Some(vec![7]),
+            e2_c: None,
         };
         let note_in = || NoteInWit {
             r: vec![7],
@@ -406,7 +407,14 @@ mod with_pool {
             | PoolName::Link
             | PoolName::NoteOutTax
             | PoolName::NoteOutTaxFee
-            | PoolName::NoteOutTaxFee2 => honest(n, Z, PoolMatrix::Mds),
+            | PoolName::NoteOutTaxFee2
+            | PoolName::NoteOutAud2
+            | PoolName::WithdrawHiddenAud2
+            | PoolName::NoteOutTaxAud2
+            | PoolName::NoteOutTaxFeeAud2
+            | PoolName::NoteOutTaxFee2Aud2
+            | PoolName::NoteOutTaxSplitAud2
+            | PoolName::NoteOutTaxFeeSplitAud2 => honest(n, Z, PoolMatrix::Mds),
         }
     }
 
@@ -502,7 +510,7 @@ mod with_pool {
                 }
                 true
             }
-            Body::WithdrawHidden(w) => {
+            Body::WithdrawHidden(w) | Body::WithdrawHiddenAud2(w, _) => {
                 w.fee += 1;
                 true
             }
@@ -513,11 +521,11 @@ mod with_pool {
                 }
                 Payout::Hidden { .. } => false,
             },
-            Body::NoteOutTax(b) => {
+            Body::NoteOutTax(b) | Body::NoteOutTaxAud2(b, _) => {
                 b.block.min_amt += 1;
                 true
             }
-            Body::NoteIn(_) | Body::NoteOut(_) | Body::Link(_) => false,
+            Body::NoteIn(_) | Body::NoteOut(_) | Body::NoteOutAud2(..) | Body::Link(_) => false,
         }
     }
 
