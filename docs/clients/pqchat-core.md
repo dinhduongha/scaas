@@ -317,8 +317,9 @@ an unconfirmed store; a yes confirming the list; the creation held back by the s
 yes; the reason left out.
 
 <a id="store-confirmed"></a>**Change (controller call 2026-12-31; owner: no, the owner may override; points 1 and 3 BUILT
-(`095e94ffe`: `confirm_first_stores`, `stores_shown`; `tests/stores.rs`, scaas-tui's `tree_session` on a local chain), points 2, 4 and 5 SPECIFIED,
-UNAUDITED): a store is confirmed by the user's own act, never by
+(`095e94ffe`: `confirm_first_stores`, `stores_shown`; `tests/stores.rs`, scaas-tui's `tree_session` on a local chain), points 2 and 4 BUILT
+(`507432232`: `stores_waiting`, `confirm_waiting`; mutants 15/15), point 5 BUILT in scaas-tui (`124c8cf44`); not tested yet: a send to
+a confirmed store of a tree session; UNAUDITED): a store is confirmed by the user's own act, never by
 an open.** The rule above says it for a rekey's store; this states it for every open and both session kinds, since
 the tree session's open confirmed the whole list each time it ran, so a store a later epoch added was read and
 written to without the user.
@@ -331,8 +332,8 @@ written to without the user.
    confirmed: its index, its kind, its chain or host, the epoch that added it, that epoch's author, and whether the
    author was an admin then. It reads state the device already holds and the session's home; it asks nothing of the
    store that waits. `Opened.skipped` keeps naming it at each open.
-   **Who added it has three states, never two** (controller call 2026-12-31; owner: no, the owner may override; SPECIFIED, its code
-   written on branch `scaas-tui-s9` and not compiled, UNAUDITED): the adding epoch with its author and whether the
+   **Who added it has three states, never two** (controller call 2026-12-31; owner: no, the owner may override; BUILT,
+   `507432232`, UNAUDITED): the adding epoch with its author and whether the
    author was an admin then, or **not known to this device**. A store is listed in either case: one whose adding
    epoch the device cannot read still waits and is still shown. Not known is the answer when the device cannot read
    the epoch before the first one that lists the store (it joined later, or was out of the session meanwhile); when
