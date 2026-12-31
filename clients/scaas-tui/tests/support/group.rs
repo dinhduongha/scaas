@@ -23,6 +23,7 @@ use crate::user_profile;
 use pqchat_core::session::Me;
 use scaas_sdk::account::{AddNative, AddUa};
 use scaas_sdk::vault::ImportWords;
+use scaas_sdk::Sdk;
 use scaas_ua::wallet::SecretBytes;
 use serde_json::json;
 use std::sync::Arc;
@@ -148,63 +149,7 @@ impl World {
                     .unwrap(),
             )
             .await;
-            let seed = sdk
-                .vault()
-                .import_words(ImportWords {
-                    label: format!("seed {i}"),
-                    words: sec(REPO),
-                    vault_passphrase: sec(&pass),
-                })
-                .await
-                .unwrap()
-                .id;
-            let ua = sdk
-                .account()
-                .add_ua(AddUa {
-                    seed: seed.clone(),
-                    kind: KIND,
-                    account: i,
-                    index: 0,
-                    name: format!("ua{i}"),
-                })
-                .await
-                .unwrap();
-            assert_eq!(
-                ua.id_text.to_ascii_lowercase(),
-                self.mes[i as usize].ua,
-                "the instance's UA is the registered one"
-            );
-            for (account, kind, name) in extra {
-                if *kind == 0 {
-                    let row = AddNative {
-                        seed: seed.clone(),
-                        network: "evm".into(),
-                        index: *account,
-                        name: (*name).into(),
-                    };
-                    sdk.account().add_native(row).await.unwrap();
-                    continue;
-                }
-                sdk.account()
-                    .add_ua(AddUa {
-                        seed: seed.clone(),
-                        kind: *kind,
-                        account: *account,
-                        index: 0,
-                        name: (*name).into(),
-                    })
-                    .await
-                    .unwrap();
-            }
-            sdk.account()
-                .add_native(AddNative {
-                    seed,
-                    network: "evm".into(),
-                    index: 0,
-                    name: "payer".into(),
-                })
-                .await
-                .unwrap();
+            self.seed_into(&sdk, i, &pass, extra).await;
             let _ = sdk.vault().lock_all().await;
             drop(sdk);
             up.lock().await;
@@ -217,6 +162,70 @@ impl World {
             ua: self.mes[i as usize].ua.clone(),
             user: user(i),
         }
+    }
+}
+
+impl World {
+    /// The repository seed `seed {i}` in `sdk`'s user profile under the vault passphrase `pass`: the UA of account `i` (`ua{i}`),
+    /// the rows `extra` ([`World::instance_extra`]) and the payer.
+    pub async fn seed_into(&self, sdk: &Arc<Sdk>, i: u32, pass: &str, extra: &[(u32, u16, &str)]) {
+        let seed = sdk
+            .vault()
+            .import_words(ImportWords {
+                label: format!("seed {i}"),
+                words: sec(REPO),
+                vault_passphrase: sec(pass),
+            })
+            .await
+            .unwrap()
+            .id;
+        let ua = sdk
+            .account()
+            .add_ua(AddUa {
+                seed: seed.clone(),
+                kind: KIND,
+                account: i,
+                index: 0,
+                name: format!("ua{i}"),
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            ua.id_text.to_ascii_lowercase(),
+            self.mes[i as usize].ua,
+            "the instance's UA is the registered one"
+        );
+        for (account, kind, name) in extra {
+            if *kind == 0 {
+                let row = AddNative {
+                    seed: seed.clone(),
+                    network: "evm".into(),
+                    index: *account,
+                    name: (*name).into(),
+                };
+                sdk.account().add_native(row).await.unwrap();
+                continue;
+            }
+            sdk.account()
+                .add_ua(AddUa {
+                    seed: seed.clone(),
+                    kind: *kind,
+                    account: *account,
+                    index: 0,
+                    name: (*name).into(),
+                })
+                .await
+                .unwrap();
+        }
+        sdk.account()
+            .add_native(AddNative {
+                seed,
+                network: "evm".into(),
+                index: 0,
+                name: "payer".into(),
+            })
+            .await
+            .unwrap();
     }
 }
 

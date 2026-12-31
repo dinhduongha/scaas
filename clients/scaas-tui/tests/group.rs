@@ -761,6 +761,194 @@ async fn b3_activity() {
     println!("b3_activity: landed, reverted in flight, expired");
 }
 
+/// A hidden user profile's name: a canary, in no stream.
+const HIDDEN_NAME: &str = "umbra-violet-73 hidden canary";
+
+/// The connections established from this machine to `base` (`http://127.0.0.1:<port>`): the TUI's sync holds one. Read from the
+/// kernel's table: the TUI is not dumpable, so its own open files cannot be read.
+fn connections_to(base: &str) -> usize {
+    let port: u16 = base.rsplit(':').next().unwrap().parse().unwrap();
+    let to = format!("0100007F:{port:04X}");
+    let t = std::fs::read_to_string("/proc/net/tcp").unwrap();
+    let rows = t.lines().map(|l| l.split_whitespace().collect::<Vec<_>>());
+    rows.filter(|c| c.get(2) == Some(&to.as_str()) && c.get(3) == Some(&"01"))
+        .count()
+}
+
+/// Plan S9's `b3_profiles` (owner 2026-11-28, 7): two visible user profiles and a hidden one of one data directory, made by the
+/// fixture through the SDK, opened in turn by a switch, each with its own UA. After each switch the bytes written since hold
+/// no row of the ones before (the control: each one's rows are in its own part of the stream). The first signs in to Matrix and
+/// accepts a PqChat session another UA made; its Matrix client is connected until the switch (the control) and not after; in
+/// a new process over the same directory the session is still accepted. The hidden one's name is in no stream. Each stream scanned.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib and Docker (gate tui-b3-user-profiles)"]
+async fn b3_profiles() {
+    for what in ["create", "export", "import"] {
+        println!("NOT RUN {what}: no action of the TUI does it before plan S9a");
+    }
+    let w = World::start(4).await;
+    // a session of account 3's with account 0, pending there
+    let t = Topics::with(w.chain.pq());
+    let (made, _) = t
+        .create(
+            chain::CHAIN,
+            (31337, w.chain.uid.clone()),
+            &w.mes[3],
+            vec![w.mes[0].ua.clone()],
+            ("kept".into(), "S9".into()),
+            w.chain.payer.clone(),
+            false,
+            true,
+        )
+        .await
+        .unwrap();
+    chain::land(&w.chain, call_of(t.confirm(made).await.unwrap())).await;
+    let chains = || {
+        scaas_tui::chain_profiles::parse(&w.chain_profiles)
+            .map_err(|r| r.code)
+            .unwrap()
+    };
+    let d = pty::dirs();
+    let file = d.path().join("chain profiles.json");
+    std::fs::write(&file, &w.chain_profiles).unwrap();
+    let args = ["--chain-profiles", file.to_str().unwrap()];
+    let pass = group::canary();
+    let (up, sdk) = user_profile::default_open(d.path(), chains()).await;
+    w.seed_into(&sdk, 0, &pass, &[]).await;
+    drop(sdk);
+    up.lock().await;
+    let all = user_profile::root(d.path()).await;
+    let word = || user_profile::sec(user_profile::PROFILE_PASS);
+    let id = all.create("Second".into()).await.unwrap().id;
+    let second = all.open(id, None).await.unwrap();
+    let kdf = user_profile::kdf();
+    second
+        .set_passphrase(word(), kdf, None, None)
+        .await
+        .unwrap();
+    let hidden = all
+        .create_hidden(user_profile::sec(HIDDEN_NAME), word(), user_profile::kdf())
+        .await
+        .unwrap();
+    for (i, up) in [(1, second), (2, hidden)] {
+        let sdk = up.sdk(user_profile::sdk_config(chains())).await.unwrap();
+        w.seed_into(&sdk, i, &pass, &[]).await;
+        drop(sdk);
+        up.lock().await;
+    }
+    drop(all);
+    let mut a = Instance {
+        p: pty::Pty::spawn(&args, &[], d),
+        pass,
+        ua: w.mes[0].ua.clone(),
+        user: group::user(0),
+    };
+    // the picker's row `name` opened; what is drawn of an open one waited for
+    let open = |a: &mut Instance, name: &str| {
+        a.wait("The user profile to open:");
+        a.select(name, b"\x1b[B", 3);
+        a.p.write(b"\r");
+        a.p.open_with(user_profile::PROFILE_PASS);
+    };
+    // the accounts screen of the one open, its UA (account `i`) on it
+    let accounts = |a: &mut Instance, i: usize| {
+        a.ua = w.mes[i].ua.clone();
+        a.row(&format!("ua{i}"));
+    };
+    // switched: the first byte of the next one's part
+    let switch = |a: &mut Instance| {
+        let at = a.p.bytes().len();
+        a.p.write(b"U");
+        let picker = |b: &[u8]| {
+            pty::screen(&b[at..])
+                .contents()
+                .contains("The user profile to open:")
+        };
+        assert!(
+            a.p.wait_until(pty::DEADLINE, picker),
+            "no picker\n{}",
+            a.text()
+        );
+        // the locked one's last frames end where the terminal is cleared for the picker
+        let b = a.p.bytes();
+        let clear = scaas_tui::term::clear_bytes(80, 24);
+        let from = b[at..].windows(clear.len()).position(|w| w == clear);
+        at + from.expect("the terminal cleared at a switch")
+    };
+    let mut starts = vec![0];
+    open(&mut a, "default");
+    a.unlock();
+    a.chat();
+    a.login(&w.synapse().base, synapse::PASSWORD);
+    a.wait_long(
+        std::time::Duration::from_secs(60),
+        "PqChat sessions pending",
+    );
+    a.select("session 0x", b"\x1b[A", 8);
+    a.op("PqChat: preview this pending session");
+    a.wait_long(std::time::Duration::from_secs(60), "  name kept");
+    a.op("PqChat: accept this session");
+    a.wait(scaas_tui::vm::chat::CHAIN_SPEND);
+    a.submit(&["no"]);
+    a.wait("accepted: Enter opens it");
+    let base = w.synapse().base.clone();
+    assert!(connections_to(&base) > 0, "the control: the client's sync");
+    println!("[user profiles] the first: signed in, a session accepted");
+    a.p.write(b"\x1b");
+    a.p.write(b"\x1b");
+    starts.push(switch(&mut a));
+    let left = connections_to(&base);
+    assert_eq!(left, 0, "the switch closed the Matrix client");
+    open(&mut a, "Second");
+    accounts(&mut a, 1);
+    starts.push(switch(&mut a));
+    a.p.write(b"a");
+    a.wait("profile name");
+    a.submit(&[HIDDEN_NAME, user_profile::PROFILE_PASS]);
+    a.wait(scaas_tui::vm::user_profile::HIDDEN);
+    accounts(&mut a, 2);
+    starts.push(switch(&mut a));
+    open(&mut a, "default");
+    accounts(&mut a, 0);
+    println!("[user profiles] opened in turn: default, Second, the hidden one, default");
+    assert!(a.quit().success());
+    scanned(&a);
+    let b = a.p.bytes();
+    starts.push(b.len());
+    let parts: Vec<&[u8]> = starts.windows(2).map(|x| &b[x[0]..x[1]]).collect();
+    for (at, part) in parts.iter().enumerate() {
+        let own = at % 3;
+        for (i, me) in w.mes.iter().enumerate().take(3) {
+            for row in [format!("ua{i}"), me.ua[..18].to_owned()] {
+                assert_eq!(contains(part, row.as_bytes()), i == own, "part {at}: {row}");
+            }
+        }
+    }
+    assert!(
+        !contains(&b, HIDDEN_NAME.as_bytes()),
+        "the hidden name drawn"
+    );
+    // a new process over the same directory
+    let d = std::mem::replace(&mut a.p.dirs, pty::dirs());
+    a.p = pty::Pty::spawn(&args, &[], d);
+    open(&mut a, "default");
+    a.unlock();
+    a.chat();
+    a.wait_long(
+        std::time::Duration::from_secs(90),
+        "accepted: Enter opens it",
+    );
+    assert!(
+        !a.text().contains("PqChat sessions pending"),
+        "{}",
+        a.text()
+    );
+    assert!(a.quit().success());
+    scanned(&a);
+    assert!(!contains(&a.p.bytes(), HIDDEN_NAME.as_bytes()));
+    println!("b3_profiles: three opened in turn, one session accepted across a restart, both streams scanned");
+}
+
 /// The envelope's fields of a form after its own (lane, chain word where the entry has one, valid until, fee mode, fee,
 /// relayer, fee recipient, path): lane 1, the chain profile's word, half an hour after the chain's last block (the SDK checks
 /// it against its own clock, the signing policy against the chain's: [`group::clock_to_now`] first), fee 0, self-relay.

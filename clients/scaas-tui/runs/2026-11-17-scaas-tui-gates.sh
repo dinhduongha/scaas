@@ -38,6 +38,7 @@ STEPS=(
     "tui-tree-chain|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks --test group tree_session -- --ignored --nocapture"
     "tui-b3-chain|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks --test group -- --ignored --nocapture --test-threads 1 b3_node_list b3_register"
     "tui-b3-activity|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks --test group b3_activity -- --ignored --nocapture"
+    "tui-b3-user-profiles|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks --test group b3_profiles -- --ignored --nocapture"
     "tui-b3-tokens|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks,admin --test group b3_tokens -- --ignored --nocapture --test-threads 1"
     "tui-e2e-vault|clients/scaas-tui|$cap cargo test $C --features pqvault,dev-chain-profiles,test-hooks --test e2e_vault -- --ignored --nocapture"
     "sdk-test|clients/scaas-sdk|$cap cargo test $C --features $F"
