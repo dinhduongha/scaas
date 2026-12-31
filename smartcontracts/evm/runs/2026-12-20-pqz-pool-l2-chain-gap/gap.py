@@ -5,8 +5,8 @@ cache/test-fixtures/) on a Nethermind copy with eth_simulateV1 and state overrid
 for the entry to run offered 60,000,000 gas (2^24 regular, the rest state), against what the bound admits. The holder debit
 (`gap-debit`: its env has `cap` and names the ML-DSA-65 stand-in as the burned account) runs with the PQZ and ML-DSA
 precompiles moved aside (`movePrecompileToAddress`) for the stand-ins, and prints the retention term its edge needs. The
-2026-12-20 figure of that entry came from a driver that was not kept; this one is written 2026-12-31 and not run yet: its
-control is that figure on the tree of that day (edge 9,274,850, term 934,827). UNAUDITED research tooling.
+2026-12-20 figure of that entry came from a driver that was not kept; this one, written 2026-12-31, gives the same on the
+tree of that day (edge 9,274,850, term 934,827). UNAUDITED research tooling.
   GAP_RPC=<follower url> GAP_FIXTURES=<dir> python3 -I gap.py <name> [W]"""
 
 import json, os, sys, urllib.request

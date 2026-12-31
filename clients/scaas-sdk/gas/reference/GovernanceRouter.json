@@ -1559,7 +1559,7 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 570000,
-      "measured": 569148,
+      "measured": 569215,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorUA_fresh_delay,gov_router_mtxSetAuditorUA_fresh_pqz",
       "regular": {
         "gas": 190000,
@@ -1572,7 +1572,7 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 472000,
-      "measured": 471228,
+      "measured": 471295,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorUA_used_delay,gov_router_mtxSetAuditorUA_used_pqz",
       "regular": {
         "gas": 190000,
