@@ -1138,6 +1138,54 @@ signature. PLANNED with the `OFFCHAIN` landing of the pool.
 The end-user dApp left [app.md](app.md), which is the node console's document now. These rules bind every client
 that shows a token or holds a passkey; they stand here unchanged, and "the app" in them reads "a client".
 
+<a id="tx-bytes"></a>**Change (controller call 2026-12-31; owner: no, the owner may override; SPECIFIED, nothing built, UNAUDITED): the
+largest transaction in bytes is a limit of the fit, beside the two gas limits.** Found with the transfer to eight
+payees: 145,764 B, under every gas limit, and above the 131,072 B that the transaction pool of common node software
+takes by default; no check of the SDK or the node read a transaction's size on an EVM chain.
+
+1. **A chain profile may carry the largest transaction, in bytes, that the nodes it names accept.** It is a fact of
+   those nodes (their pool's setting), not of a kind of chain, a family or a fork, and it is optional. The SCaaS
+   testnet's is 2,097,152 (2 MiB), taken from its nodes' configuration ([evm.md](../networks/evm.md)). No figure is
+   assumed for a chain that states none: not 131,072, not ours.
+2. **Given, it is a limit of the fit decision** ([PTX-0041](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0041),
+   the check above): an operation over it is refused before the decryption and the proof and before anything is
+   signed, by a name of its own beside `GasAboveTxCap` (the name is the build's; the rule calls it the size
+   refusal), with the size, the limit and, as the gas refusals do, which forms of the same payment fit: fewer
+   payees in each of several payments, the compact form, two steps, a public fee. The SDK never changes the
+   operation itself.
+3. **The size counted is the serialised signed transaction as it is sent**: the relayed one where the operation is
+   relayed (the relayer's envelope and signature around it), the payer's own where it is self-relayed, the proof and
+   every signature at their longest, as the gas row's shape takes them. Calldata alone is not the figure.
+4. **Not given, nothing is refused for size** ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)). Where the size is
+   above 131,072 B the review says so in words, before the confirm: the size, and that a node's transaction pool
+   may refuse a transaction of that size. 131,072 is here a threshold of a warning and of nothing else.
+5. **A refusal met after the send**: a node that refuses the transaction for its size is a final, named refusal of
+   that operation on that node list; the SDK does not send the same bytes again and does not read it as a timeout.
+   Writes still go as the same signed bytes to the list ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)): the
+   operation is refused for size only when no node of the list took it.
+6. **One rule for every chain and family that has such a limit.** Where the network itself states it, the value is
+   read from the network and needs no chain-profile field: Soroban's `tx_max_size_bytes` is that limit, read by the
+   lane and held before signing as built ([job-api.md](../node/job-api.md#tx-bytes)); a client of that family
+   holds its operations to the same read. A chain-profile value there may only lower it.
+
+**Built forms above 131,072 B today** (read from `runs/2026-12-29-second-auditor-probes-summary.txt`, the twins'
+side, and the measurement of 2026-12-31; not measured again for this rule): every PQZ pool payout form at the three
+pool sets, the taxed one too (198,000 to 346,000 B); the PQZ taxed payment on an opening token with a hidden fee at
+every set, and at `n2816-kmax65536` every taxed form but a registry key without a hidden fee; the relayed PQZ
+transfer to eight payees with the state's auditor at `n2048-kmax1024` (160,196 B), `n2304-kmax4096` (145,060 B) and
+`n2816-kmax65536` (133,668 B), under at `n2560-kmax16384` (123,108 B). With a second auditor: four payees with both
+at `n2048-kmax1024` (157,188 B), eight with both at every set, eight with the second auditor alone at every set but
+`n2560-kmax16384`. No Zether row is above it. Every one is under 2 MiB.
+
+*Tests:* one operation against two chain profiles that differ only in this value: under it built, over it refused
+by the size refusal with the prover and the signer never called (call counters), the answer naming the size, the
+limit and a form that fits (control: the same with the value raised lands); the relayed form of an operation that
+fits self-relayed is refused where only its envelope puts it over; a chain profile without the value builds the
+same operation and its review holds the size and the words (control: an operation under 131,072 B has neither); a
+node answering "too large" ends the operation by name with one send per node and no second round. *Mutants:*
+calldata counted in place of the transaction; the self-relayed size used for a relayed operation; 131,072 used as
+a limit where none is given; the check after the proof; the size refusal read as a timeout and sent again.
+
 <a id="passkeys"></a><a id="CLI-APP-0014"></a>**CLI-APP-0014** — **Passkeys are origin-bound, and backup counting
 de-duplicates credentials across origins.** The relying-party id is the deployment's (`SdkConfig.rp_id`, above); a
 second deployment origin needs a key added for that origin; backup counting de-duplicates credentials by `(x, y)`
