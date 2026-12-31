@@ -26,10 +26,9 @@ import {POOL_SINK, PoolNotCanonical, PqzPoolDigest} from "../../../src/pqz/pool/
 import {IConfidentialTax, IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 
-/// @notice The pool's taxed step B with a second auditor C (spec 2026-12-27-second-auditor.md, SAU-0028, SAU-0039) on kinds 12 and
-///         13: every shape the set gives a token lands with its statement and its bytes in state, and every refusal stands beside the
-///         same call landing. UNAUDITED.
-abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
+/// @notice The client of the pool's taxed step B with C: the call in the shape the set gives the token, and the statement and the blobs it
+///         computes itself (SAU-0028, SAU-0039). No test of its own. UNAUDITED.
+abstract contract PqzPoolSecondAuditorTaxKit is PqzPoolSecondAuditorKit {
     /// The call and what it was made of in 64-bit lanes, in the statement's order: `u_1`, `u_2`, then `v`, `[v_a]` and C's `v_c` of
     /// the payee's leg, `v`, `[v_a]` of the tax leg and of the fee leg.
     struct PayC {
@@ -229,7 +228,12 @@ abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorKit {
             _tailC(p, kv)
         );
     }
+}
 
+/// @notice The pool's taxed step B with a second auditor C (spec 2026-12-27-second-auditor.md, SAU-0028, SAU-0039) on kinds 12 and
+///         13: every shape the set gives a token lands with its statement and its bytes in state, and every refusal stands beside the
+///         same call landing. UNAUDITED.
+abstract contract PqzPoolSecondAuditorTaxBase is PqzPoolSecondAuditorTaxKit {
     // ------------------------------------------------------------------ every shape lands
 
     /// Without a fee leg and with one, each with every choice of envelopes or of the reference sealed, the reference step A's.
