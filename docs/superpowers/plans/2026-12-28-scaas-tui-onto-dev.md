@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** S1 (`aa7e6ff56`) and S2 (`5f1476289`) done, S3 to S5 done, S6 run with one gate red (`tui-b3-tokens`, at `mtxRevokeRole`: the SDK's gas row was measured on an account that never held the role, so a holder's revoke is refused at the simulation; a defect of `dev`'s release data), S7's docs done, its CI run waits for the owner's word to push; S8's code, tests, mutants and docs written, not yet built or run (2026-12-30). Not reviewed. Written by reading: branch `scaas-tui` at `b5c5c1fa3`
+**Status:** S1 (`aa7e6ff56`) and S2 (`5f1476289`) done, S3 to S5 done, S6 done (`tui-b3-tokens` green at `79bc152cf`, once `dev` had measured `mtxRevokeRole`'s gas row on a holder), S7's docs done; S8 built, its suites green (`63efb8450`), its mutants not run yet (2026-12-31). Not reviewed. Written by reading: branch `scaas-tui` at `b5c5c1fa3`
 (2026-11-30) and `dev` at `17739fc16`; a trial merge was computed with `git merge-tree` and nothing was built or
 run. A statement below about what compiles is therefore a reading, and step S3 is where it is tested. The code
 this plan moves is **UNAUDITED**. Where it stands among the other L7 work: [the order of L7](2026-12-28-l7-order.md).

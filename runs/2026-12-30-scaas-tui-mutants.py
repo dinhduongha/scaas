@@ -8,8 +8,8 @@ The commands build offline in clients/scaas-tui, clients/pqchat-core and clients
 fetches their lockfiles).
 What a cell needs beyond cargo: `b2c`, `b3`, `b3t`, `t11` and `gaps` hold rows whose test starts anvil and deploys the
 contracts (the cell's Foundry and vendor/ are enough). `b3a` starts Synapse in Docker: `LOCAL_ONLY` (ARCH-POS-0032), the
-sweep names its record and is red without one. `HELD`: `b3t`'s two rows on `b3_tokens` stay out of the verdict until the
-mtxRevokeRole row is in dev; each run prints them."""
+sweep names its record and is red without one. `HELD` names a test that is red without a mutant: its rows stay out of the
+verdict and each run prints them; empty since `b3_tokens` is green (79bc152cf)."""
 
 import importlib.util
 import os
@@ -46,10 +46,7 @@ LISTS = {NAME.search(p.name)[1]: rows(p) for p in sorted((ROOT / "clients/scaas-
 LOCAL_ONLY = {"b3a"}
 
 # A test red without a mutant judges nothing: its rows are left out, by name and reason, until it is green.
-HELD = {
-    "b3_tokens": "red without a mutant (gate tui-b3-tokens: the SDK's gas row allows less than the call uses), "
-    "until the mtxRevokeRole row is in dev",
-}
+HELD = {}
 
 
 def held(row):
