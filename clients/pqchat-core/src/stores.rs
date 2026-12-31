@@ -30,6 +30,9 @@ pub(crate) struct Prefs {
     /// before this field was asked with none
     #[serde(default)]
     pub figure_shown: bool,
+    /// a consent given with no figure was cleared because there is one now, and the user has not answered again yet
+    #[serde(default)]
+    pub asked: bool,
 }
 
 /// How one message goes on chain: the payer of its chain writes, and the user's choices for it.
@@ -40,6 +43,18 @@ pub struct SendOpts {
     pub post: bool,
     /// the user confirmed the cost of a `postMessage` above the 1,024-B bucket
     pub post_cost_confirmed: bool,
+}
+
+/// The user's answer to the question whether messages may be stored on a chain for gas (asked at creation, at acceptance, and when
+/// [`Opened::ask_spend`](crate::consent::Opened::ask_spend) says so).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChainSpend {
+    /// nothing is written to a chain store
+    No,
+    /// yes, with [`PqChat::message_cost`]'s figure shown with the question for every chain store of the session
+    YesWithFigure,
+    /// yes, with no figure shown (there was none): asked again once there is one
+    YesWithoutFigure,
 }
 
 /// One store's outcome of a send.
@@ -116,19 +131,18 @@ impl PqChat {
         Ok(())
     }
 
-    /// The user's per-session consent to chain-store gas (asked with the figure per message at creation or acceptance);
-    /// `figure_shown`: [`PqChat::message_cost`]'s figure was shown with the question for every chain store of the session. A
-    /// consent given without one is asked again, once, by the first [`PqChat::open_session`] that finds a figure.
+    /// The user's per-session consent to chain-store gas (asked with the figure per message at creation or acceptance). A consent
+    /// given without a figure is asked again, once: the first [`PqChat::open_session`] that finds a figure clears it, and every
+    /// open says so ([`Opened::ask_spend`](crate::consent::Opened::ask_spend)) until this call answers.
     pub async fn consent_chain_spend(
         &self,
         session: &str,
-        yes: bool,
-        figure_shown: bool,
+        spend: ChainSpend,
     ) -> Result<(), PqChatError> {
         self.set_prefs(session, |p| {
-            p.chain_spend = yes;
-            // once asked again (message-cost, point 4) it stays asked
-            p.figure_shown |= figure_shown;
+            (p.chain_spend, p.asked) = (spend != ChainSpend::No, false);
+            // once asked again (message-cost, point 4) it is not a third time
+            p.figure_shown |= spend == ChainSpend::YesWithFigure;
         })
         .await
     }

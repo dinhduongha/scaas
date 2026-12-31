@@ -8,6 +8,7 @@ use crate::session::StoreEntry;
 use crate::{PqChat, PqChatError};
 use scaas_sdk::op::{KeyRef, SubmitQuote};
 use scaas_sdk::pqchat_keys::pqchat_envelope_len;
+use scaas_sdk::SdkError;
 use serde_json::{json, Value};
 
 const STORE: &str = "IPqChat.storeMessage";
@@ -42,7 +43,8 @@ pub struct SizeCost {
     pub bytes: usize,
     /// the payer's quote of one `storeMessage`; `None`: no figure, never 0
     pub quote: Option<SubmitQuote>,
-    /// why there is no figure, by its code: `GasUnquoted` (the chain has no row), `GasCountUnknown` (above the lengths the row
+    /// why there is no figure, by its code: `GasUnquoted` (the chain has no row, or its fees follow
+    /// the call itself: `L1Fee::Linea`), `GasCountUnknown` (above the lengths the row
     /// was measured at), `GasAboveTxCap`, `FeeAboveCap`
     pub code: Option<&'static str>,
 }
@@ -65,8 +67,8 @@ impl PqChat {
     /// What one message costs `payer` on the chain store `contract` of `chain`, for each of [`MessageSize::ALL`], signed by a
     /// sender's key of `signer_kind`. For a creation before the session exists and for a pending one: no session is read, nothing
     /// is signed, and the requests are the chain's fee read and the payer's own (`contract` is answered back, asked of no
-    /// node). `Err` where the question is malformed (a chain not served, no contract address, a kind that signs no message) or
-    /// a read failed; a size without a figure is in the answer.
+    /// node). `Err` where a chain is not served (`InstanceUnlisted`), the question is malformed (`Argument`: no contract address, a
+    /// kind that signs no message) or a read failed; a size without a figure is in the answer.
     #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
     pub async fn message_cost(
         &self,
@@ -78,13 +80,13 @@ impl PqChat {
         let c = self.conf(chain)?;
         let contract = contract.to_ascii_lowercase();
         if !crate::model::unhex(&contract).is_ok_and(|b| b.len() == 20) {
-            return Err(PqChatError::InstanceUnlisted);
+            return Err(SdkError::Argument.into());
         }
         let sizes = MessageSize::ALL
             .iter()
             .map(|s| Some((*s, s.bytes(signer_kind)?)))
             .collect::<Option<Vec<_>>>()
-            .ok_or(PqChatError::NotMember)?;
+            .ok_or(SdkError::Argument)?;
         let calls = sizes.iter().map(|(_, n)| args(*n)).collect();
         let quotes = self.net.cost(&c.chain, STORE, calls, payer).await?;
         if quotes.len() != sizes.len() {

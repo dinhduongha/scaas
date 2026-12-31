@@ -10,6 +10,7 @@ use crate::message::OpenEpoch;
 use crate::model::{at, h};
 use crate::reads::SessionRef;
 use crate::session::Me;
+use crate::stores::ChainSpend;
 use crate::{DropReason, Items, PqChat, PqChatError};
 use scaas_sdk::op::KeyRef;
 use serde_json::json;
@@ -60,7 +61,7 @@ pub struct Opened {
     /// payloads left: read on with [`PqChat::read_chain_store`] or the next open, never a complete history (review R-3)
     pub behind: Vec<(u32, u64)>,
     /// the chain-store spend consent, given while the release had no gas figure, was cleared since it has one now: the app asks
-    /// again with [`PqChat::message_cost`]'s, once; a send to a chain store waits for it (`ChainCostUnconfirmed`)
+    /// again with [`PqChat::message_cost`]'s, and every open says so until [`PqChat::consent_chain_spend`] answers; a send to a chain store waits for it (`ChainCostUnconfirmed`)
     pub ask_spend: bool,
     /// the session ended for this device under its head (its UA left or was removed there, no rekey yet): to be drawn so, read
     /// alone; a send, a rekey, a removal and a leave are `SessionEnded` (docs/clients/pqchat-core.md, flat-session-ended)
@@ -143,13 +144,8 @@ impl PqChat {
     /// The user's acceptance of `s` on this device, with the chain-store spend consent (local; the reads follow in
     /// [`PqChat::open_session`]): the store list of the epoch last shown by [`PqChat::preview`] is confirmed with it, so a
     /// later epoch's new store waits for the user's confirmation (CLI-PQC-0006). Accepted without a preview, the list of the
-    /// latest epoch at the first open is confirmed. `figure_shown` as [`PqChat::consent_chain_spend`]'s.
-    pub async fn accept(
-        &self,
-        s: &SessionRef,
-        chain_spend: bool,
-        figure_shown: bool,
-    ) -> Result<(), PqChatError> {
+    /// latest epoch at the first open is confirmed. `spend` as [`PqChat::consent_chain_spend`]'s.
+    pub async fn accept(&self, s: &SessionRef, spend: ChainSpend) -> Result<(), PqChatError> {
         self.set_consent(s, Consent::Accepted, true).await?;
         self.set_prefs(&s.session_id, |p| {
             for e in &p.seen.clone() {
@@ -159,8 +155,7 @@ impl PqChat {
             }
         })
         .await?;
-        self.consent_chain_spend(&s.session_id, chain_spend, figure_shown)
-            .await
+        self.consent_chain_spend(&s.session_id, spend).await
     }
 
     /// The user declines `s`: recorded on this device, nothing written, nothing sent.
@@ -293,7 +288,7 @@ impl PqChat {
     }
 
     /// Message-cost, point 4: a chain-store spend consent given with no figure, on a session whose every chain store has one now,
-    /// cleared so that the user is asked again with it; once (no request: the gas rows alone).
+    /// cleared so that the user is asked again with it, once; whether an answer to that is due (no request: the gas rows alone).
     async fn ask_spend_again(
         &self,
         s: &SessionRef,
@@ -307,10 +302,10 @@ impl PqChat {
         let again = p.chain_spend && !p.figure_shown && self.has_figure(&info.stores, kind);
         if again {
             self.set_prefs(&s.session_id, |p| {
-                (p.chain_spend, p.figure_shown) = (false, true);
+                (p.chain_spend, p.figure_shown, p.asked) = (false, true, true);
             })
             .await?;
         }
-        Ok(again)
+        Ok(again || p.asked)
     }
 }

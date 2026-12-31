@@ -268,7 +268,8 @@ write is inside a session.
    row's measured range, the answer is none, and the creation or the acceptance shows **"no gas figure for this chain
    in this release"** in the figure's place and asks `pay gas per message` all the same, with no default. The
    consent then records that no figure was shown; once the call first gives a figure for that session's stores, the
-   session's next open asks again with it, once (as a new chain store asks again).
+   session's next open asks again with it, once (as a new chain store asks again); an open says so until the user
+   has answered.
 5. **A message carried by a gateway.** Where a message goes relayed (only the six topic records do today), the
    gateway's lane pays the gas and the user pays the relayer's fee the gateway announces, 0 at the open door. The
    screen shows the path, that fee and "no transaction from you", and no gas figure; the consent of this rule is

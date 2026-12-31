@@ -198,10 +198,7 @@ async fn no_figure_is_none_with_its_code() {
         (None, Some("GasCountUnknown"))
     );
 
-    for (contract, kind, want) in [
-        ("0x5c", KIND, "InstanceUnlisted"),
-        (HOME, 0x0121, "NotMember"),
-    ] {
+    for (contract, kind, want) in [("0x5c", KIND, "Argument"), (HOME, 0x0121, "Argument")] {
         assert_eq!(c.ask(contract, kind).await.unwrap_err().code(), want);
     }
     let e = c.pq.message_cost("elsewhere", HOME, &c.payer, KIND).await;

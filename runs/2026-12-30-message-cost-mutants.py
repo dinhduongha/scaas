@@ -240,30 +240,53 @@ TASKS["M4"] = [
         [
             (
                 STORES,
-                "    #[serde(default)]\n    pub figure_shown: bool,\n}\n",
-                '    #[serde(default = "shown")]\n    pub figure_shown: bool,\n}\n\nfn shown() -> bool {\n    true\n}\n',
-            )
+                "    #[serde(default)]\n    pub figure_shown: bool,\n",
+                '    #[serde(default = "shown")]\n    pub figure_shown: bool,\n',
+            ),
+            (
+                STORES,
+                "/// How one message goes on chain",
+                "fn shown() -> bool {\n    true\n}\n\n/// How one message goes on chain",
+            ),
         ],
         AGAIN,
         "shown true, old true: a figure exists",
     ),
     (
         "asked-at-every-open",
-        [(CONSENT, "(p.chain_spend, p.figure_shown) = (false, true);", "(p.chain_spend, p.figure_shown) = (false, false);")],
+        [(CONSENT, "p.asked) = (false, true, true);", "p.asked) = (false, false, true);")],
         AGAIN,
         "not again",
     ),
     (
         "a-shown-figure-not-recorded",
-        [(STORES, "p.figure_shown |= figure_shown;", "p.figure_shown |= figure_shown && false;")],
+        [(STORES, "p.figure_shown |= spend == ChainSpend::YesWithFigure;", "p.figure_shown |= false;")],
         AGAIN,
         "shown true, old false: a figure exists",
     ),
     (
         "the-consent-kept-while-asked-again",
-        [(CONSENT, "(p.chain_spend, p.figure_shown) = (false, true);", "p.figure_shown = true;")],
+        [
+            (
+                CONSENT,
+                "(p.chain_spend, p.figure_shown, p.asked) = (false, true, true);",
+                "(p.figure_shown, p.asked) = (true, true);",
+            )
+        ],
         AGAIN,
         "ChainCostUnconfirmed",
+    ),
+    (
+        "asked-once-and-not-until-answered",
+        [(CONSENT, "Ok(again || p.asked)", "Ok(again)")],
+        AGAIN,
+        "said until it is answered",
+    ),
+    (
+        "asked-after-the-answer",
+        [(STORES, "(spend != ChainSpend::No, false)", "(spend != ChainSpend::No, p.asked)")],
+        AGAIN,
+        "not again",
     ),
 ]
 

@@ -18,6 +18,7 @@ use common::{called, confirmed};
 use async_trait::async_trait;
 use pqchat_core::net::Net;
 use pqchat_core::reads::SessionRef;
+use pqchat_core::stores::ChainSpend;
 use pqchat_core::{Ended, ExitReason, MemoryStore, PqChat, PqChatError};
 use scaas_sdk::app_core::AppCall;
 use scaas_sdk::op::KeyRef;
@@ -1826,7 +1827,7 @@ async fn a_tree_epoch_sends_no_receipt_by_default() {
         info.with(|b| String::from_utf8(b.to_vec()).unwrap()),
         head.in_force.clone().unwrap()
     );
-    r.pq.accept(&s, false, true).await.unwrap();
+    r.pq.accept(&s, ChainSpend::No).await.unwrap();
     let me = pqchat_core::session::Me {
         key: KeyRef::Ua {
             seed: w.seed.clone(),
@@ -1982,7 +1983,7 @@ async fn a_tree_send_meets_its_child_and_an_exit_its_lag() {
         .unwrap();
     let ep = r.pq.tree_open(&s, &st, &older.epoch_id).unwrap();
     r.pq.use_epoch(&s, ep).await.unwrap();
-    r.pq.accept(&s, false, true).await.unwrap();
+    r.pq.accept(&s, ChainSpend::No).await.unwrap();
     let me = pqchat_core::session::Me {
         key: KeyRef::Ua {
             seed: w.seed.clone(),
@@ -2107,7 +2108,7 @@ async fn an_ended_tree_device_writes_nothing() {
             r.pq.use_epoch(&s, ep).await.unwrap();
         }
         assert_eq!(st.replay.epochs.last().unwrap().epoch, epoch, "{name}");
-        r.pq.accept(&s, true, true).await.unwrap();
+        r.pq.accept(&s, ChainSpend::YesWithFigure).await.unwrap();
         if !under_head {
             is(r.pq.tree_open(&s, &st, &head).err(), "the head opened");
         }
@@ -2198,7 +2199,7 @@ async fn a_tree_exit_after_the_replay_ends_the_writes() {
     assert_eq!(st.ended, None, "in the tree at the head");
     let ep = r.pq.tree_open(&s, &st, &head).unwrap();
     r.pq.use_epoch(&s, ep).await.unwrap();
-    r.pq.accept(&s, true, true).await.unwrap();
+    r.pq.accept(&s, ChainSpend::YesWithFigure).await.unwrap();
     // a commit on the head by C, signed before the exit: the vectors' next step with C as its author
     let mut c = signed_of(&w, &sc["steps"][0]);
     c.record["author"] = json!(me.ua);
@@ -2649,7 +2650,7 @@ async fn a_send_without_the_info_in_force_is_refused() {
     );
     let ep = r.pq.tree_open(&s, &st, &head.epoch_id).unwrap();
     r.pq.use_epoch(&s, ep).await.unwrap();
-    r.pq.accept(&s, false, true).await.unwrap();
+    r.pq.accept(&s, ChainSpend::No).await.unwrap();
     let me = pqchat_core::session::Me {
         key: KeyRef::Ua {
             seed: w.seed.clone(),

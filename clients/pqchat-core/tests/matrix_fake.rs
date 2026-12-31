@@ -25,7 +25,7 @@ use pqchat_core::matrix::{self, MatrixIn, RoomEvent, RoomRefusal, RoomUse};
 use pqchat_core::message::{Incoming, OpenEpoch};
 use pqchat_core::model::hex;
 use pqchat_core::session::{CreateSession, Info, Rekey, StoreEntry};
-use pqchat_core::stores::Delivery;
+use pqchat_core::stores::{ChainSpend, Delivery};
 use pqchat_core::{DropReason, Event};
 use scaas_sdk::pqchat_records::PqChatCard;
 use serde_json::{json, Value};
@@ -64,7 +64,9 @@ async fn ev_of(w: &World, from: &Acc, s: &Signed, counter: u64, mxid: &str) -> R
 async fn in_use(w: &World, s: &Signed) -> Arc<OpenEpoch> {
     let ep = w.pq.use_epoch(&sref(&s.e), s.open()).await.unwrap();
     w.pq.confirm_stores(&ep).await.unwrap();
-    w.pq.accept(&sref(&s.e), true, true).await.unwrap();
+    w.pq.accept(&sref(&s.e), ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     ep
 }
 
@@ -537,7 +539,7 @@ async fn room_id_in_no_chain_write() {
         .await
         .unwrap();
     w.pq.confirm_stores(&ep).await.unwrap();
-    w.pq.consent_chain_spend(&s.session_id, true, true)
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
         .await
         .unwrap();
     child(&w.net, HOME, &b.epoch_id, pqchat_core::model::ZERO32);

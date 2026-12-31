@@ -12,6 +12,7 @@
 )]
 
 use pqchat_core::profile_store::ProfileStore;
+use pqchat_core::stores::ChainSpend;
 use pqchat_core::{Items, MemoryStore, PqChat, PqChatConfig, PqChatStore};
 use scaas_sdk::user_profile::{
     KdfParams, ProfileSdkConfig, ProfileUnlock, ProfilesConfig, Step, UserProfile, UserProfiles,
@@ -561,10 +562,14 @@ async fn a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused() {
             .collect::<Vec<_>>()
     };
     let prefs = format!("prefs/{EPOCH}");
-    pq.consent_chain_spend(EPOCH, true, true).await.unwrap();
+    pq.consent_chain_spend(EPOCH, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let pf = item_path(&up, &prefs);
     let old = std::fs::read(&pf).unwrap();
-    pq.consent_chain_spend(EPOCH, true, true).await.unwrap();
+    pq.consent_chain_spend(EPOCH, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     pq.set_receipts(EPOCH, false).await.unwrap();
     std::fs::write(&pf, &old).unwrap();
     assert_eq!(
@@ -604,10 +609,10 @@ async fn a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused() {
         home: pqchat_core::model::ZERO32.into(),
         session_id: EPOCH.into(),
     };
-    pq.accept(&sr, false, true).await.unwrap();
+    pq.accept(&sr, ChainSpend::No).await.unwrap();
     let sf = item_path(&up, "sessions");
     let old = std::fs::read(&sf).unwrap();
-    pq.accept(&sr, true, true).await.unwrap();
+    pq.accept(&sr, ChainSpend::YesWithFigure).await.unwrap();
     std::fs::write(&sf, &old).unwrap();
     assert!(pq.known().await.unwrap().is_empty());
     assert_eq!(resets(), [Event::ItemReset { session: None }]);
@@ -620,7 +625,7 @@ async fn a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused() {
         "ProfileRollback",
         "refused before the rebuild"
     );
-    pq.accept(&sr, true, true).await.unwrap();
+    pq.accept(&sr, ChainSpend::YesWithFigure).await.unwrap();
     assert_eq!(resets().len(), 1, "accept's write deleted it unread");
     assert_eq!(pq.known().await.unwrap().len(), 1);
     std::fs::write(&sf, &old).unwrap();

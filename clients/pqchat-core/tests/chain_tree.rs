@@ -18,7 +18,7 @@ use common::chain::*;
 use pqchat_core::content::Content;
 use pqchat_core::reads::SessionRef;
 use pqchat_core::session::{Info, Me, StoreEntry};
-use pqchat_core::stores::{Delivery, SendOpts};
+use pqchat_core::stores::{ChainSpend, Delivery, SendOpts};
 use pqchat_core::tree::{CreateTree, TreeBuilt, TreeCommit, TreeState};
 use pqchat_core::{Ended, ExitReason, PqChat, PqChatError};
 use scaas_sdk::OpState;
@@ -385,7 +385,7 @@ async fn chain_tree_session() {
         .await
         .unwrap();
     pq.confirm_stores(&ea).await.unwrap();
-    pq.consent_chain_spend(&s.session_id, true, true)
+    pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
         .await
         .unwrap();
     let o = SendOpts {
@@ -407,7 +407,7 @@ async fn chain_tree_session() {
         .await
         .unwrap();
     pc.confirm_stores(&ec).await.unwrap();
-    pc.accept(&s, true, true).await.unwrap();
+    pc.accept(&s, ChainSpend::YesWithFigure).await.unwrap();
     let store = info(&l).stores[0].clone();
     assert_eq!(pc.read_chain_store(&ec, &store).await.unwrap(), 1);
     assert!(pc
@@ -535,7 +535,7 @@ async fn chain_tree_session() {
     );
     let pd = device();
     let d3b = pd.tree_state(&s, &dave, 0, None).await.unwrap();
-    pd.accept(&s, true, true).await.unwrap();
+    pd.accept(&s, ChainSpend::YesWithFigure).await.unwrap();
     let e1 = pd.tree_open(&s, &d3b, &head1).unwrap();
     let e1 = pd.use_epoch(&s, e1).await.unwrap();
     pd.confirm_stores(&e1).await.unwrap();
