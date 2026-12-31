@@ -963,9 +963,10 @@ pub(crate) mod tests {
             k: &Mutex<crate::breaker::Breaker>,
             (slot, until): (u64, u64),
         ) {
-            let mut n = s.lock().unwrap();
-            (n.count, n.jobs) = (Some(slot), vec![job(until)]);
-            drop(n);
+            {
+                let mut n = s.lock().unwrap();
+                (n.count, n.jobs) = (Some(slot), vec![job(until)]);
+            }
             let run = crate::adapter::lane_step_metered(a, o, 0, "t#0", Some(k));
             run.await.unwrap();
         }
