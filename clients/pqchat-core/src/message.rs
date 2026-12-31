@@ -722,7 +722,6 @@ impl PqChat {
                     .map(|(_, e)| e.clone())
             })
         };
-        crate::ended::refuse(self.tree_ended(&sid, &me.ua))?;
         let ua = me.ua.to_ascii_lowercase();
         let mut ep = latest(&self.in_use()).ok_or(PqChatError::SessionUnknown)?;
         // a child seen and not final yet: its parent's final state at home decides
@@ -736,10 +735,13 @@ impl PqChat {
         if let Some(p) = parent.and_then(|p| in_use(&p)) {
             ep = p;
         }
+        if self.tree_epoch(&ep.epoch.id).is_some() {
+            self.tree_exit_refused(s, &ua).await?;
+        }
         for _ in 0..EPOCH_STEPS {
             let id = self.send_epoch(s, &ep.epoch.id).await?;
             if id == ep.epoch.id {
-                // a flat session's exits under its head, read at each send; a tree's are the replay's
+                // a flat session's exits under its head, read at each send (a tree's: above, `goneOf`)
                 if self.tree_epoch(&id).is_none() {
                     crate::ended::refuse(self.flat_ended(s, &ep.epoch, &ua).await?)?;
                 }

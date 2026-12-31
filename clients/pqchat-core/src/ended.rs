@@ -4,7 +4,7 @@
 //! (ARCH-POS-0013: nothing read here depends on what opened); it refuses the writes, never a read of an epoch in the range.
 //! UNAUDITED.
 use crate::consent::drop_err;
-use crate::model::{at, num, Epoch, ZERO32};
+use crate::model::{at, h, num, Epoch, ZERO32};
 use crate::reads::SessionRef;
 use crate::{PqChat, PqChatError};
 use serde_json::{json, Value};
@@ -44,17 +44,24 @@ pub struct Ended {
     pub reason: ExitReason,
 }
 
-/// The ended state of the UA `ua` in a tree replay whose device is out of the tree from epoch `end` on: the reason is the
-/// `gone` register's of the walk's pin (`[ua, kind, epoch]`, 1 left, 2 removed). `None` while the device is in the tree, and
-/// for a key taken out of a UA that stayed (R16).
+/// The ended state of the UA `ua` in a tree replay, from the walk's pin of the head. A device out of the tree from epoch `end` on:
+/// the reason is the `gone` register's (`[ua, kind, epoch]`, 1 left, 2 removed). One whose leaf is live at the head: ended there
+/// when the exits kept under the head (`exits`, `[ua, kind]`) name its UA, since no commit has to follow an exit. `None` for a UA
+/// that is in the session, and for a key taken out of a UA that stayed (R16).
 pub(crate) fn in_tree(end: Option<u64>, pin: &Value, ua: &str) -> Option<Ended> {
-    let epoch = end?.checked_sub(1)?;
-    let row = pin.get("gone")?.as_array()?.iter().find(|g| {
-        g.get(0)
-            .and_then(Value::as_str)
-            .is_some_and(|u| u.eq_ignore_ascii_case(ua))
-    })?;
-    let reason = ExitReason::of(row.get(1)?.as_u64()?)?;
+    let kind = |list: &str| {
+        let row = pin.get(list)?.as_array()?.iter().find(|g| {
+            g.get(0)
+                .and_then(Value::as_str)
+                .is_some_and(|u| u.eq_ignore_ascii_case(ua))
+        })?;
+        row.get(1)?.as_u64()
+    };
+    let (epoch, kind) = match end {
+        Some(end) => (end.checked_sub(1)?, kind("gone").or_else(|| kind("exits"))?),
+        None => (pin.get("epoch")?.as_u64()?, kind("exits")?),
+    };
+    let reason = ExitReason::of(kind)?;
     Some(Ended { epoch, reason })
 }
 
@@ -118,44 +125,37 @@ impl PqChat {
         self.flat_ended(s, &head, ua).await
     }
 
-    /// The ended state the last replay of the tree session `session` found for `ua` on this device.
-    pub(crate) fn tree_ended(&self, session: &str, ua: &str) -> Option<Ended> {
-        self.ended
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(&(session.to_ascii_lowercase(), ua.to_ascii_lowercase()))
-            .copied()
-    }
-
-    /// `SessionEnded` before a tree exit is built when `ua` is out of the tree session `s`: by the last replay here, else by the
-    /// home's `goneOf` (a public view, the epoch the home names its exit at).
+    /// `SessionEnded` before a write of `ua` in the tree session `s` when it is out of it by the home's `goneOf` (a trusted read
+    /// at the final block): asked at each write, since an exit after this device's last replay, with no commit after it, shows
+    /// nowhere else, and `storeMessage` checks no sender.
     pub(crate) async fn tree_exit_refused(
         &self,
         s: &SessionRef,
         ua: &str,
     ) -> Result<(), PqChatError> {
-        refuse(self.tree_ended(&s.session_id, ua))?;
-        let a =
-            json!({"sessionId": s.session_id.to_ascii_lowercase(), "ua": ua.to_ascii_lowercase()});
-        let g = self
-            .net
-            .read(&s.chain, &s.home, "IPqChatTreeViews.goneOf", a)
-            .await?;
-        let epoch = num(at(&g, "epoch"))?;
-        refuse(ExitReason::of(num(at(&g, "kind"))?).map(|reason| Ended { epoch, reason }))
-    }
-
-    /// What a replay found, kept for the writes that take no state (a send, an exit).
-    pub(crate) fn keep_tree_ended(&self, session: &str, ua: &str, ended: Option<Ended>) {
-        let key = (session.to_ascii_lowercase(), ua.to_ascii_lowercase());
-        let mut m = self
-            .ended
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        match ended {
-            Some(e) => m.insert(key, e),
-            None => m.remove(&key),
+        let (sid, ua) = (s.session_id.to_ascii_lowercase(), ua.to_ascii_lowercase());
+        let read = |item, args| self.net.read(&s.chain, &s.home, item, args);
+        let g = read(
+            "IPqChatTreeViews.goneOf",
+            json!({"sessionId": sid, "ua": ua}),
+        )
+        .await?;
+        let Some(reason) = ExitReason::of(num(at(&g, "kind"))?) else {
+            return Ok(());
         };
+        let mut epoch = num(at(&g, "epoch"))?;
+        if reason == ExitReason::Removed {
+            // a removal's record names the last epoch the UA was in and flags it there; a commit's Remove leaves no flag, and the
+            // epoch named is the commit's own, the first one without the UA
+            let a = json!({"sessionId": sid, "offset": epoch.to_string(), "limit": "1"});
+            let ids = read("IPqChat.epochsOf", a).await?;
+            let id = h(at(&ids, "0").get(0).unwrap_or(&Value::Null))?;
+            let a = json!({"epochId": id, "member": ua});
+            if at(&read("IPqChat.removedIn", a).await?, "0") != true {
+                epoch = epoch.saturating_sub(1);
+            }
+        }
+        Err(PqChatError::SessionEnded(Ended { epoch, reason }))
     }
 }
 
@@ -169,15 +169,19 @@ mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
 
-    /// The reason is the register's kind of this UA alone; a device in the tree, or a key taken out of a UA that stayed, has
-    /// no ended state.
+    /// The reason is the register's kind of this UA alone, or of its exit under the head; a device in the tree whose UA did not
+    /// exit, or a key taken out of a UA that stayed, has no ended state.
     #[test]
     fn a_tree_ended_state_is_the_registers() {
-        let pin = json!({"gone": [["0xAA", 1, 3], ["0xbb", 2, 4]]});
+        let pin = json!({"epoch": 6, "gone": [["0xAA", 1, 3], ["0xbb", 2, 4]], "exits": [["0xDD", 1], ["0xee", 2]]});
         let e = |epoch, reason| Some(Ended { epoch, reason });
         assert_eq!(in_tree(Some(4), &pin, "0xaa"), e(3, ExitReason::Left));
         assert_eq!(in_tree(Some(5), &pin, "0xBB"), e(4, ExitReason::Removed));
         assert_eq!(in_tree(None, &pin, "0xaa"), None);
         assert_eq!(in_tree(Some(4), &pin, "0xcc"), None);
+        assert_eq!(in_tree(None, &pin, "0xdd"), e(6, ExitReason::Left));
+        assert_eq!(in_tree(None, &pin, "0xEE"), e(6, ExitReason::Removed));
+        assert_eq!(in_tree(Some(3), &pin, "0xee"), e(2, ExitReason::Removed));
+        assert_eq!(in_tree(None, &pin, "0xcc"), None);
     }
 }

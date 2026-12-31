@@ -23,6 +23,7 @@ def one(target, name):
 
 EVERY = one("tree_scenarios", "recovery_every_scenario_device")
 TREE_WRITES = one("tree_scenarios", "an_ended_tree_device_writes_nothing")
+AFTER_REPLAY = one("tree_scenarios", "a_tree_exit_after_the_replay_ends_the_writes")
 UNDER_HEAD = one("recovery", "a_member_that_exited_under_the_head_sends_nothing")
 TAKEN_OUT = one("recovery", "a_member_a_rekey_took_out_is_told_its_exit")
 AT_HEAD = one("session", "exits_are_checked_at_the_head")
@@ -64,13 +65,13 @@ MUTANTS = [
     ),
     (
         "the-first-epoch-out-as-the-last-in",
-        [(ENDED, "let epoch = end?.checked_sub(1)?;", "let epoch = end?;")],
+        [(ENDED, "(end.checked_sub(1)?, ", "(end, ")],
         EVERY,
         " ended",
     ),
     (
         "a-commit-by-an-ended-device",
-        [(TREE, "        crate::ended::refuse(st.ended)?;\n", "")],
+        [(TREE, "        self.tree_exit_refused(s, &c.me.ua).await?;\n", "")],
         TREE_WRITES,
         "a refresh's plan",
     ),
@@ -78,15 +79,63 @@ MUTANTS = [
     ("a-removal-by-an-ended-device", [(TREE, _EXIT + _REMOVE, _REMOVE)], TREE_WRITES, "removal before a replay"),
     (
         "the-homes-gone-of-not-read",
-        [(ENDED, "refuse(ExitReason::of(num(at(&g, \"kind\"))?)", "refuse(ExitReason::of(0 * num(at(&g, \"kind\"))?)")],
+        [(ENDED, 'ExitReason::of(num(at(&g, "kind"))?)', 'ExitReason::of(0 * num(at(&g, "kind"))?)')],
         TREE_WRITES,
         "leave before a replay",
     ),
     (
-        "a-tree-send-not-held-to-the-replay",
-        [(MESSAGE, "        crate::ended::refuse(self.tree_ended(&sid, &me.ua))?;\n", "")],
+        "a-tree-send-not-held-to-the-home",
+        [(MESSAGE, "            self.tree_exit_refused(s, &ua).await?;\n", "")],
         TREE_WRITES,
         "a send",
+    ),
+    (
+        "the-heads-exits-left-out-of-the-replays-answer",
+        [(ENDED, '        None => (pin.get("epoch")?.as_u64()?, kind("exits")?),\n', "        None => return None,\n")],
+        EVERY,
+        " ended",
+    ),
+    (
+        "a-commits-remove-named-at-the-first-epoch-out",
+        [(ENDED, "epoch = epoch.saturating_sub(1);", "")],
+        TREE_WRITES,
+        "before a replay",
+    ),
+    (
+        "a-removals-record-named-one-epoch-early",
+        [(ENDED, '"0") != true {', '"0") != Value::Null {')],
+        TREE_WRITES,
+        "before a replay",
+    ),
+    (
+        "a-send-after-the-replay-not-held-to-the-home",
+        [(MESSAGE, "            self.tree_exit_refused(s, &ua).await?;\n", "")],
+        AFTER_REPLAY,
+        "a send after the exit",
+    ),
+    (
+        "a-commit-on-a-state-older-than-the-exit",
+        [
+            (
+                TREE,
+                "        self.tree_exit_refused(s, &c.me.ua).await?;\n",
+                "        crate::ended::refuse(st.ended)?;\n",
+            )
+        ],
+        AFTER_REPLAY,
+        "after the exit",
+    ),
+    (
+        "a-gone-authors-commit-carried-on",
+        [
+            (
+                TREE,
+                "        self.tree_exit_refused(s, author.ok_or(PqChatError::Internal)?)\n            .await?;\n",
+                "        let _ = author;\n",
+            )
+        ],
+        AFTER_REPLAY,
+        "a piece after the exit",
     ),
     (
         "the-refusal-as-epoch-incomplete",

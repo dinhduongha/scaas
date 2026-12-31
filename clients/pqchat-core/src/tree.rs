@@ -45,6 +45,7 @@ pub const TREE_READS: &[&str] = &[
     "IPqChat.removalAt",
     "IPqChat.removalCount",
     "IPqChat.removalSig",
+    "IPqChat.removedIn",
     "IPqChat.sessionOf",
     "IPqChat.sessionSig",
     "IPqChat.wrapAt",
@@ -213,8 +214,9 @@ pub struct TreeState {
     /// the store's pin was a twin: a strict majority served the walk's record at its number, and it replaced the pin (C26,
     /// fable-r3-3); the app shows the event
     pub pin_replaced: bool,
-    /// the session ended for this device: its UA left or was removed and its key is out of the tree, its range ending at
-    /// `ended.epoch` while the session's head is `head`; `None` for a device in the tree at the head, whatever it followed.
+    /// the session ended for this device: its UA left or was removed, its range ending at `ended.epoch` while the session's head is
+    /// `head` (the same number while no commit took its key out of the tree yet); `None` for a device in the tree at the head
+    /// whose UA did not go out under it, whatever it followed.
     /// The app draws the session so and offers reading alone; every write is `SessionEnded`
     /// (docs/clients/pqchat-core.md, session-ended)
     pub ended: Option<Ended>,
@@ -1194,7 +1196,6 @@ impl PqChat {
             r.adopt(f);
         }
         let ended = crate::ended::in_tree(r.end_epoch, &r.pin, ua);
-        self.keep_tree_ended(&s.session_id, ua, ended);
         Ok(TreeState {
             ended,
             closed: closed_of(&r.pin),
@@ -1568,7 +1569,6 @@ impl PqChat {
         leaf: u32,
         preview: bool,
     ) -> Result<(pt::PqTreeCommit, bool, Result<(), &'static str>), PqChatError> {
-        crate::ended::refuse(st.ended)?;
         // ARCH-POS-0033: a session of 1,024 takes no ML-DSA-87 author
         if st.replay.tree_leaves > 512 && self.signer_kind(&c.me)? == "mldsa87" {
             return Err(PqChatError::TreeSigner);
@@ -1581,6 +1581,8 @@ impl PqChat {
             (None, held) => held.cloned(),
         };
         let changed = c.info.is_some() && c.info.as_ref() != st.replay.info_to_seal.as_ref();
+        // the home's word, not `st`'s: `st` may be older than the exit, on the same head
+        self.tree_exit_refused(s, &c.me.ua).await?;
         let mut reads = PqTreeReads::default();
         self.tree_view(s, &mut reads, "treeOf()").await?;
         let seen = reads.views.get("treeOf()").cloned().unwrap_or_default();
@@ -1787,6 +1789,10 @@ impl PqChat {
             PqTreeNext::Void(_) => return Err(PqChatError::TreeVoid),
             PqTreeNext::Send(t) => t,
         };
+        // an author that went out since it signed completes no commit (the contract's `gone`): no piece more is paid for
+        let author = at(&c.record, "author").as_str();
+        self.tree_exit_refused(s, author.ok_or(PqChatError::Internal)?)
+            .await?;
         let whole = plan.txs.len() == 1 && !landed.record;
         let (item, args) = piece_args(c, &tx, whole)?;
         // the piece's figure from the plan (the chain's tree rows; owner 2026-12-01, the tree-creation ruling); a plan made

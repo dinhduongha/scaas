@@ -730,15 +730,16 @@ crate's.
 2. **The replay's answer says where the device's range ends.** Beside the head it gives the device's range in the
    session and, where the range ends before the head because its UA left or was removed, **the ended state**: the
    epoch at which it ended and the reason, `left` or `removed`. A device that is in the tree at the head has no ended
-   state. "Not followed" (a ciphertext that did not open) and the compromise warning stay states of their own and
+   state, unless its UA left or was removed under that head (no commit has to follow an exit): then its range ends at the
+   head. "Not followed" (a ciphertext that did not open) and the compromise warning stay states of their own and
    are never this one.
 3. **Its own name.** A call that needs a member at the head and meets the ended state is refused `SessionEnded`, with
    the epoch and the reason, never `EpochIncomplete` (which says that a parent is not complete, a passing condition)
    and never `NotMember` alone (which gives no epoch).
 4. **The crate refuses the writes itself, before anything is signed:** a message sent under an epoch of an ended
    device, a commit (path or path-less, a refresh included) and a leave are `SessionEnded` at the build, with the
-   signing port not reached and nothing sent. Today a send meets `EpochTaken` only later, when it finds a newer
-   epoch at home.
+   signing port not reached and nothing sent. Each of these writes asks the home (`goneOf`), so an exit after the
+   device's last replay ends them too, before any commit applies it.
 5. **Earlier messages stay readable.** An epoch inside the device's range opens for reading as before, and its
    stores are read on the user's request; the ended state changes no read and starts none
    ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md): the reads of a replay do not depend on what opened).
