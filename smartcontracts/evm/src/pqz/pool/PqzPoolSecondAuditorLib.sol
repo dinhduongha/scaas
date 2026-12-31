@@ -64,6 +64,17 @@ library PqzPoolSecondAuditorLib {
         uint64 secondAuditorKeyVersion;
     }
 
+    /// @dev What a proof is checked over, each part written once into one buffer of the exact length: on a `PRECOMPILE` token the op's
+    ///      input, `u8(op) ‖ be32(|statement|) ‖ statement ‖ proof`, else the statement alone. Memory costs the square of its end, so a
+    ///      statement joined step by step, every step a copy of the one before, cost more than C's whole entry.
+    struct ProofInput {
+        bytes data;
+        uint256 at; // where the next part goes
+    }
+
+    /// @dev `_head`'s bytes: six words and `π`.
+    uint256 internal constant HEAD_BYTES = 240;
+
     // ------------------------------------------------------------------ the merged payout (op 21)
 
     /// @notice `PqzPoolWithdrawLib.checkHidden` with C's checks before the payee's and the auditor's (SAU-0032).
@@ -100,8 +111,9 @@ library PqzPoolSecondAuditorLib {
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) public {
         PqzPoolDepositLib.requireDelivery(w.delivery);
-        bytes32 ph = _verify(OP_WITHDRAW_HIDDEN, psid(), _hiddenStatement(w, out, a), proof, pqzVerdict);
-        _spendHidden(w, out, a, ph);
+        ProofInput memory x = _open(OP_WITHDRAW_HIDDEN, _hiddenLength(), proof.length);
+        _hiddenStatement(x, w, out, a);
+        _spendHidden(w, out, a, _verify(x, psid(), proof, pqzVerdict));
     }
 
     /// @notice The statement `mtxPoolWithdrawHiddenSecondAuditor` verifies; `out` and C's copy through the entry's decoder, no other
@@ -112,41 +124,55 @@ library PqzPoolSecondAuditorLib {
         IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a
     ) external view returns (bytes memory) {
         PqzPoolStmtLib._on();
-        return _hiddenStatement(w, out, a);
+        ProofInput memory x = ProofInput(new bytes(_hiddenLength()), 0);
+        _hiddenStatement(x, w, out, a);
+        return _whole(x);
     }
 
     function _ofHidden(
         PqzPoolWithdrawHidden calldata w,
         IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a
-    ) private view returns (Payout memory p) {
+    ) internal view returns (Payout memory p) {
         (p.to, p.kv) = (w.recipient, w.recipientKeyVersion);
         (p.secondAuditorUA, p.secondAuditorKeyVersion) = (a.secondAuditorUA, a.secondAuditorKeyVersion);
         _auditor(p, PqzCore.$().auditorEpoch);
     }
 
+    function _creator() private view returns (bool) {
+        return PqzPoolStore.layout().config.ragequitMode == 1;
+    }
+
+    /// @dev The header, `root`, `nullifier` and `changeLeaf`, `C1`'s words, `fee`, the readers and the output.
+    function _hiddenLength() internal view returns (uint256) {
+        return HEAD_BYTES + 192 + (_creator() ? 32 : 0) + 8 + _readersAndOutputLength();
+    }
+
     function _hiddenStatement(
+        ProofInput memory x,
         PqzPoolWithdrawHidden calldata w,
         PqzPoolOutput calldata out,
         IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata a
-    ) private view returns (bytes memory s) {
+    ) internal view {
         Payout memory p = _ofHidden(w, a);
-        bool creator = PqzPoolStore.layout().config.ragequitMode == 1;
-        s = bytes.concat(
+        bool creator = _creator();
+        _add(
+            x,
             _head(
                 creator
                     ? (p.aud ? WITHDRAW_HIDDEN_C1U1 : WITHDRAW_HIDDEN_C1U0)
                     : (p.aud ? WITHDRAW_HIDDEN_C0U1 : WITHDRAW_HIDDEN_C0U0),
                 psid(),
                 PqzPoolSecondAuditorTyped.ctxOfWithdrawHidden(w, a.secondAuditorUA, a.secondAuditorKeyVersion, a.payId)
-            ),
-            abi.encode(w.root, w.nullifier, w.changeLeaf)
+            )
         );
-        if (creator) s = bytes.concat(s, _memoSalt(w.vMemo.w0, w.salt));
-        return bytes.concat(s, abi.encodePacked(w.fee), _readersAndOutput(p, out, a.vSecondAuditor));
+        _add(x, abi.encode(w.root, w.nullifier, w.changeLeaf));
+        if (creator) _add(x, _memoSalt(w.vMemo.w0, w.salt));
+        _add(x, abi.encodePacked(w.fee));
+        _readersAndOutput(x, p, out, a.vSecondAuditor);
     }
 
     /// @dev `C1`'s words, as `PqzPoolStmtLib` builds them for the twin.
-    function _memoSalt(uint256 vMemo0, bytes16 salt) private pure returns (bytes memory) {
+    function _memoSalt(uint256 vMemo0, bytes16 salt) internal pure returns (bytes memory) {
         uint64 q = uint64(PqzSet.Q);
         return abi.encodePacked(bytes16(bytes32(vMemo0)), uint64(bytes8(salt)) % q, uint64(bytes8(salt << 64)) % q);
     }
@@ -227,9 +253,10 @@ library PqzPoolSecondAuditorLib {
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) public {
         PqzPoolDepositLib.requireDelivery(w.delivery);
-        bytes32 id = PqzPoolStore.layout().psid;
-        bytes32 ph = _verify(PqzPoolStmtLib.OP_WITHDRAW, id, _stepAStatement(w, a), proof, pqzVerdict);
-        _spendStepA(w, a, ph);
+        bytes memory s = _stepAStatement(w, a);
+        ProofInput memory x = _open(PqzPoolStmtLib.OP_WITHDRAW, s.length, proof.length);
+        _add(x, s);
+        _spendStepA(w, a, _verify(x, PqzPoolStore.layout().psid, proof, pqzVerdict));
     }
 
     /// @notice The statement `mtxPoolWithdrawStepASecondAuditor` verifies; no state check.
@@ -324,7 +351,9 @@ library PqzPoolSecondAuditorLib {
         bytes calldata proof,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) public {
-        bytes32 ph = _verify(OP_NOTE_OUT, psid(), _stepBStatement(b, out, a), proof, pqzVerdict);
+        ProofInput memory x = _open(OP_NOTE_OUT, _stepBLength(), proof.length);
+        _stepBStatement(x, b, out, a);
+        bytes32 ph = _verify(x, psid(), proof, pqzVerdict);
         _spendStepB(b, out, a, ph);
     }
 
@@ -336,14 +365,16 @@ library PqzPoolSecondAuditorLib {
         IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a
     ) external view returns (bytes memory) {
         PqzPoolStmtLib._on();
-        return _stepBStatement(b, out, a);
+        ProofInput memory x = ProofInput(new bytes(_stepBLength()), 0);
+        _stepBStatement(x, b, out, a);
+        return _whole(x);
     }
 
     /// @dev C is the record's: this entry names the version of its key alone.
     function _ofStepB(
         PqzPoolWithdrawStepB calldata b,
         IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a
-    ) private view returns (Payout memory p) {
+    ) internal view returns (Payout memory p) {
         PqzPoolStore.StepASecondAuditor storage r = PqzPoolStore.layout()
         .stepASecondAuditor[PqzPoolDigestLib.nfKey(b.nullifier)];
         (p.to, p.kv) = (r.a.recipient, b.recipientKeyVersion);
@@ -351,19 +382,29 @@ library PqzPoolSecondAuditorLib {
         _auditor(p, r.a.auditorEpoch);
     }
 
+    /// @dev The header, `cw`, the readers and the output.
+    function _stepBLength() internal view returns (uint256) {
+        return HEAD_BYTES + 64 + _readersAndOutputLength();
+    }
+
     function _stepBStatement(
+        ProofInput memory x,
         PqzPoolWithdrawStepB calldata b,
         PqzPoolOutput calldata out,
         IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata a
-    ) private view returns (bytes memory) {
+    ) internal view {
         Payout memory p = _ofStepB(b, a);
-        bytes memory head = _head(
-            p.aud ? NOTE_OUT_U1 : NOTE_OUT_U0,
-            psid(),
-            PqzPoolSecondAuditorTyped.ctxOfWithdrawStepB(b, a.secondAuditorKeyVersion)
+        _add(
+            x,
+            _head(
+                p.aud ? NOTE_OUT_U1 : NOTE_OUT_U0,
+                psid(),
+                PqzPoolSecondAuditorTyped.ctxOfWithdrawStepB(b, a.secondAuditorKeyVersion)
+            )
         );
         PqzPoolDigest memory cw = PqzPoolStore.layout().stepASecondAuditor[PqzPoolDigestLib.nfKey(b.nullifier)].a.cw;
-        return bytes.concat(head, abi.encode(cw), _readersAndOutput(p, out, a.vSecondAuditor));
+        _add(x, abi.encode(cw));
+        _readersAndOutput(x, p, out, a.vSecondAuditor);
     }
 
     function _spendStepB(
@@ -424,24 +465,55 @@ library PqzPoolSecondAuditorLib {
         );
     }
 
-    /// @notice A proof of `op` over `statement`: the precompile's word, or on an `OFFCHAIN` token its verifier's verdict, which must
+    /// @notice The buffer of a proof of `op` over a statement of `n` bytes, which the caller adds; `_verify` puts the proof behind it.
+    function _open(uint8 op, uint256 n, uint256 proofLength) internal view returns (ProofInput memory x) {
+        if (PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN) {
+            x.data = new bytes(n);
+            return x;
+        }
+        x.data = new bytes(5 + n + proofLength);
+        _add(x, abi.encodePacked(op, uint32(n)));
+    }
+
+    /// @dev The next part; one that would pass the end is refused, so a wrong length is a panic and never a write behind the buffer.
+    function _add(ProofInput memory x, bytes memory part) internal pure {
+        uint256 end = x.at + part.length;
+        assert(end <= x.data.length);
+        PqzCore._put(x.data, x.at, part);
+        x.at = end;
+    }
+
+    /// @dev The buffer, when its parts filled it exactly.
+    function _whole(ProofInput memory x) internal pure returns (bytes memory) {
+        assert(x.at == x.data.length);
+        return x.data;
+    }
+
+    /// @notice A proof over the statement in `x`: the precompile's word, or on an `OFFCHAIN` token its verifier's verdict, which must
     ///         name `id`. Returns the proof's hash, which every landing keeps (CTR-PQZ-0083).
     function _verify(
-        uint8 op,
+        ProofInput memory x,
         bytes32 id,
-        bytes memory statement,
         bytes calldata proof,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal returns (bytes32 ph) {
         if (PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN) {
+            bytes32 sh = keccak256(_whole(x));
             ph = PqzCore.offchainProofHash(proof, pqzVerdict);
             (bytes32 separator,) = _tailWords();
-            PqzPoolStmtLib.requireVerdict(keccak256(statement), ph, pqzVerdict, id, ChainEnvCode.registry(), separator);
+            PqzPoolStmtLib.requireVerdict(sh, ph, pqzVerdict, id, ChainEnvCode.registry(), separator);
             return ph;
         }
-        bytes memory buf = bytes.concat(bytes1(op), bytes4(uint32(statement.length)), statement, proof);
-        if (!PqzCore.verdict(PqzCore.$().pqz, buf)) revert IPqzToken.ProofRejected();
-        return keccak256(proof);
+        uint256 at = x.at;
+        x.at += proof.length;
+        bytes memory input = _whole(x);
+        assembly ("memory-safe") {
+            calldatacopy(add(add(input, 32), at), proof.offset, proof.length) // up to the buffer's end, by `_whole`
+        }
+        if (!PqzCore.verdict(PqzCore.$().pqz, input)) revert IPqzToken.ProofRejected();
+        assembly ("memory-safe") {
+            ph := keccak256(add(add(input, 32), at), proof.length) // the proof where the precompile read it
+        }
     }
 
     // ------------------------------------------------------------------ what the forms of ops 20 and 21 share
@@ -510,27 +582,31 @@ library PqzPoolSecondAuditorLib {
 
     /// @dev SAU-0026: `pk_R ‖ [pk_a] ‖ pk_c ‖ u ‖ v_R ‖ [v_a] ‖ v_c`, the keys at the versions named (the auditor's current one), the
     ///      ciphertexts by PQP-0027's decoder.
-    function _readersAndOutput(Payout memory p, PqzPoolOutput calldata out, bytes calldata vSecondAuditor)
-        private
-        view
-        returns (bytes memory s)
-    {
+    function _readersAndOutput(
+        ProofInput memory x,
+        Payout memory p,
+        PqzPoolOutput calldata out,
+        bytes calldata vSecondAuditor
+    ) private view {
         address reg = ChainEnvCode.registry();
         (address k,) = PqzCore._keyAtOf(reg, p.to, p.kv);
-        s = PqzPoolStmtLib._sinkKey(k);
+        _add(x, PqzPoolStmtLib._sinkKey(k));
         if (p.aud) {
             (, k,) = PqzCore._keyOf(reg, p.auditorUA);
-            s = bytes.concat(s, PqzPoolStmtLib._sinkKey(k));
+            _add(x, PqzPoolStmtLib._sinkKey(k));
         }
         (k,) = PqzCore._keyAtOf(reg, p.secondAuditorUA, p.secondAuditorKeyVersion);
-        s = bytes.concat(s, PqzPoolStmtLib._sinkKey(k), PqzPoolStmtLib.unpack(out.u, PqzCt.PK / 32));
+        _add(x, PqzPoolStmtLib._sinkKey(k));
         uint256 vk = PqzCt.V / 32;
-        return bytes.concat(
-            s,
-            PqzPoolStmtLib.unpack(out.vRecipient, vk),
-            PqzPoolStmtLib.unpack(out.vAuditor, p.aud ? vk : 0),
-            PqzPoolStmtLib.unpack(vSecondAuditor, vk)
-        );
+        _add(x, PqzPoolStmtLib.unpack(out.u, PqzCt.PK / 32));
+        _add(x, PqzPoolStmtLib.unpack(out.vRecipient, vk));
+        _add(x, PqzPoolStmtLib.unpack(out.vAuditor, p.aud ? vk : 0));
+        _add(x, PqzPoolStmtLib.unpack(vSecondAuditor, vk));
+    }
+
+    function _readersAndOutputLength() private view returns (uint256) {
+        uint256 readers = PqzCore.$().auditorMode != ZetherTypes.AuditorMode.NONE ? 3 : 2;
+        return (readers + 1) * PqzCt.PK + readers * PqzCt.V;
     }
 
     /// @dev The payout's credit: its blob, the payee's pending slot, the entry's pointer in C's mapping (no built reader knows the

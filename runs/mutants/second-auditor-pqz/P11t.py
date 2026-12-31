@@ -16,8 +16,8 @@ def _y11t(old, new):
     return [(_Y11T, old, new)]
 
 
-def _m11t(name, change, test, says=None):
-    return (name, change, forge(_T11T, test), says or test)
+def _m11t(name, change, test, says=None, path=_T11T):
+    return (name, change, forge(path, test), says or test)
 
 
 TASKS["P11tc"] = [
@@ -92,12 +92,12 @@ TASKS["P11tc"] = [
 TASKS["P11ts"] = [
     _m11t(
         "u-tax-not-refused",
-        _l11t("            PqzPoolStmtLib.unpack(x.uTax, o.split ? pk : 0),\n", "            PqzPoolStmtLib.unpack(x.uTax, x.uTax.length == 0 ? 0 : pk),\n"),
+        _l11t("PqzPoolStmtLib.unpack(x.uTax, o.split ? pk : 0)", "PqzPoolStmtLib.unpack(x.uTax, x.uTax.length == 0 ? 0 : pk)"),
         "test_fields_refused",
     ),
     _m11t(
         "u-fee-not-refused",
-        _l11t("            PqzPoolStmtLib.unpack(x.uFee, o.feeOwn ? pk : 0),\n", "            PqzPoolStmtLib.unpack(x.uFee, x.uFee.length == 0 ? 0 : pk),\n"),
+        _l11t("PqzPoolStmtLib.unpack(x.uFee, o.feeOwn ? pk : 0)", "PqzPoolStmtLib.unpack(x.uFee, x.uFee.length == 0 ? 0 : pk)"),
         "test_fields_refused",
     ),
     _m11t(
@@ -118,9 +118,19 @@ TASKS["P11ts"] = [
     ),
     _m11t(
         "cs-key-not-in-the-statement",
-        _l11t("_key(reg, o.secondAuditorUA, b.secondAuditorKeyVersion)", "_key(reg, o.payee, b.payeeKeyVersion)"),
+        _l11t("_key(x, reg, o.secondAuditorUA, b.secondAuditorKeyVersion)", "_key(x, reg, o.payee, b.payeeKeyVersion)"),
         "test_everyShape_precompile",
         "the statement",
+    ),
+    _m11t(
+        "ciphertexts-refused-after-the-fields",
+        _l11t(
+            "        _ciphertexts(x, out, o);\n        assert(x.at == end);\n        _fields(b, out, o);\n",
+            "        _fields(b, out, o);\n        _ciphertexts(x, out, o);\n        assert(x.at == end);\n",
+        ),
+        "test_taxed_asTheJoinedOne",
+        None,
+        "test/pqz/pool/PqzPoolSecondAuditorStatement.t.sol",
     ),
     _m11t(
         "cs-copy-not-in-the-statement",
@@ -130,7 +140,7 @@ TASKS["P11ts"] = [
     ),
     _m11t(
         "verdict-of-the-twins-id",
-        _l11t("_verify(OP, psid(),", "_verify(OP, PqzPoolStore.layout().psid,"),
+        _l11t("_verify(x, psid(),", "_verify(x, PqzPoolStore.layout().psid,"),
         "test_verdict_idOfTheForm",
     ),
     _m11t(

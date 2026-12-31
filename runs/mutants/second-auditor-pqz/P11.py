@@ -171,14 +171,14 @@ TASKS["P11s"] = [
     ),
     _m11(
         "verdict-of-the-built-id-at-step-b",
-        _l11("_verify(OP_NOTE_OUT, psid(),", "_verify(OP_NOTE_OUT, PqzPoolStore.layout().psid,"),
+        _l11("bytes32 ph = _verify(x, psid(),", "bytes32 ph = _verify(x, PqzPoolStore.layout().psid,"),
         "test_verdict_idOfTheForm",
     ),
     _m11(
         "verdict-of-the-new-id-at-step-a",
         _l11(
-            "        bytes32 id = PqzPoolStore.layout().psid;\n",
-            "        bytes32 id = psid();\n",
+            "_verify(x, PqzPoolStore.layout().psid, proof",
+            "_verify(x, psid(), proof",
         ),
         "test_verdict_idOfTheForm",
     ),
@@ -191,10 +191,21 @@ TASKS["P11s"] = [
     _m11(
         "refused-proof-lands",
         _l11(
-            "        if (!PqzCore.verdict(PqzCore.$().pqz, buf)) revert IPqzToken.ProofRejected();\n",
-            "        PqzCore.verdict(PqzCore.$().pqz, buf);\n",
+            "        if (!PqzCore.verdict(PqzCore.$().pqz, input)) revert IPqzToken.ProofRejected();\n",
+            "        PqzCore.verdict(PqzCore.$().pqz, input);\n",
         ),
         "test_addedWords_boundByTheProof",
+    ),
+    _m11(
+        "proof-hash-of-another-place",
+        _l11("ph := keccak256(add(add(input, 32), at), proof.length)", "ph := keccak256(add(input, 32), proof.length)"),
+        "test_merged_everyShapeLands",
+        "CTR-PQZ-0083",
+    ),
+    _m11(
+        "statement-length-without-the-memo",
+        _l11("HEAD_BYTES + 192 + (_creator() ? 32 : 0) + 8", "HEAD_BYTES + 192 + 8"),
+        "test_merged_everyShapeLands",
     ),
     _m11(
         "empty-proof-on-a-proof-token",

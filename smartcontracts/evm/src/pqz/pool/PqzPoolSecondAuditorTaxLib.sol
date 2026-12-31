@@ -76,7 +76,7 @@ library PqzPoolSecondAuditorTaxLib {
 
     /// @dev The form is the token's and never the call's: the two shapes over a set's hint count are an opening token's alone, and a
     ///      token without the opening whose payee's group cannot take C's copy too gets the split ones.
-    function _obligationOf(PqzPoolDigest calldata nf, bytes32 feePayee) private view returns (Obligation memory o) {
+    function _obligationOf(PqzPoolDigest calldata nf, bytes32 feePayee) internal view returns (Obligation memory o) {
         PqzPoolStore.StepASecondAuditor storage r = PqzPoolStore.layout().stepASecondAuditor[PqzPoolDigestLib.nfKey(nf)];
         PqzCore.PqzStorage storage s = PqzCore.$();
         (o.payee, o.secondAuditorUA, o.epoch) = (r.a.recipient, r.secondAuditorUA, r.a.auditorEpoch);
@@ -165,24 +165,52 @@ library PqzPoolSecondAuditorTaxLib {
         PqzPoolTaxSecondAuditorOutput calldata out
     ) external view returns (bytes memory) {
         PqzPoolStmtLib._on();
-        return _statement(b, out, _obligationOf(b.nullifier, b.feePayee));
+        Obligation memory o = _obligationOf(b.nullifier, b.feePayee);
+        PqzPoolSecondAuditorLib.ProofInput memory x = PqzPoolSecondAuditorLib.ProofInput(new bytes(_length(o)), 0);
+        _statement(x, b, out, o);
+        return PqzPoolSecondAuditorLib._whole(x);
     }
 
-    /// @dev The twin's order with `pk_c` after the keys and `v_cN` after the payee's leg's; `688 + 8N·(3 + F + A + G) + 128·((2 + F)·(1
-    ///      + A) + 1)` bytes.
+    /// @dev The keys' bytes, then the ciphertexts': `8N · (3 + F + A)` and `8N · G + 128 · ((2 + F) · (1 + A) + 1)`, `G` the groups.
+    function _lengths(Obligation memory o) private pure returns (uint256 keys, uint256 ct) {
+        (uint256 f, uint256 a) = (o.feeLeg ? 1 : 0, o.aud ? 1 : 0);
+        keys = PqzCt.PK * (3 + f + a);
+        ct = PqzCt.PK * (o.split || o.feeOwn ? 2 : 1) + PqzCt.V * ((2 + f) * (1 + a) + 1);
+    }
+
+    /// @dev The header, `cw` and the twelve words (688 bytes), the keys, the ciphertexts.
+    function _length(Obligation memory o) internal pure returns (uint256) {
+        (uint256 keys, uint256 ct) = _lengths(o);
+        return PqzPoolSecondAuditorLib.HEAD_BYTES + 64 + 384 + keys + ct;
+    }
+
+    /// @dev The twin's order with `pk_c` after the keys and `v_cN` after the payee's leg's. The ciphertexts are read first, at their place
+    ///      at the end: their refusals come before the fields'.
     function _statement(
+        PqzPoolSecondAuditorLib.ProofInput memory x,
         PqzPoolPayWithTaxSecondAuditor calldata b,
         PqzPoolTaxSecondAuditorOutput calldata out,
         Obligation memory o
-    ) private view returns (bytes memory) {
-        bytes memory ct = _ciphertexts(out, o);
+    ) internal view {
+        (uint256 start, uint256 end) = (x.at, x.at + _length(o));
+        (, uint256 ct) = _lengths(o);
+        x.at = end - ct;
+        _ciphertexts(x, out, o);
+        assert(x.at == end);
         _fields(b, out, o);
-        bytes memory head = PqzPoolSecondAuditorLib._head(_tag(o), psid(), PqzPoolSecondAuditorTyped.ctxOfPayWithTax(b));
+        x.at = start;
+        PqzPoolSecondAuditorLib._add(
+            x, PqzPoolSecondAuditorLib._head(_tag(o), psid(), PqzPoolSecondAuditorTyped.ctxOfPayWithTax(b))
+        );
         PqzPoolDigest memory cw = PqzPoolStore.layout().stepASecondAuditor[PqzPoolDigestLib.nfKey(b.nullifier)].a.cw;
-        return bytes.concat(head, abi.encode(cw), _block(b, out, o), _keys(b, o), ct);
+        PqzPoolSecondAuditorLib._add(x, abi.encode(cw));
+        PqzPoolSecondAuditorLib._add(x, _block(b, out, o));
+        _keys(x, b, o);
+        assert(x.at == end - ct);
+        x.at = end;
     }
 
-    function _tag(Obligation memory o) private pure returns (bytes32) {
+    function _tag(Obligation memory o) internal pure returns (bytes32) {
         if (o.split) return o.feeLeg ? FEE_SPLIT_U1 : SPLIT_U1;
         if (o.feeShared) return o.aud ? FEE_U1 : FEE_U0;
         if (o.feeOwn) return o.aud ? FEE2_U1 : FEE2_U0;
@@ -194,55 +222,52 @@ library PqzPoolSecondAuditorTaxLib {
         PqzPoolPayWithTaxSecondAuditor calldata b,
         PqzPoolTaxSecondAuditorOutput calldata out,
         Obligation memory o
-    ) private view returns (bytes memory) {
+    ) internal view returns (bytes memory) {
         return bytes.concat(
             abi.encode(o.payee, b.taxAccount, b.feePayee, b.taxRateLo, b.taxFloor, b.taxRateHi, b.taxCap),
             abi.encode(b.minAmt, b.feeRateLo, b.feeFloor, o.payId, _envHash(b, out, o))
         );
     }
 
-    function _keys(PqzPoolPayWithTaxSecondAuditor calldata b, Obligation memory o)
-        private
-        view
-        returns (bytes memory k)
-    {
+    function _keys(
+        PqzPoolSecondAuditorLib.ProofInput memory x,
+        PqzPoolPayWithTaxSecondAuditor calldata b,
+        Obligation memory o
+    ) private view {
         address reg = ChainEnvCode.registry();
-        k = bytes.concat(_key(reg, o.payee, b.payeeKeyVersion), _key(reg, b.taxAccount, b.taxKeyVersion));
-        if (o.feeLeg) k = bytes.concat(k, _key(reg, b.feePayee, b.feeKeyVersion));
+        _key(x, reg, o.payee, b.payeeKeyVersion);
+        _key(x, reg, b.taxAccount, b.taxKeyVersion);
+        if (o.feeLeg) _key(x, reg, b.feePayee, b.feeKeyVersion);
         if (o.aud) {
             (, address ka,) = PqzCore._keyOf(reg, o.auditorUA);
-            k = bytes.concat(k, PqzPoolStmtLib._sinkKey(ka));
+            PqzPoolSecondAuditorLib._add(x, PqzPoolStmtLib._sinkKey(ka));
         }
-        return bytes.concat(k, _key(reg, o.secondAuditorUA, b.secondAuditorKeyVersion));
+        _key(x, reg, o.secondAuditorUA, b.secondAuditorKeyVersion);
     }
 
-    function _key(address reg, bytes32 ua, uint64 v) private view returns (bytes memory) {
+    function _key(PqzPoolSecondAuditorLib.ProofInput memory x, address reg, bytes32 ua, uint64 v) private view {
         (address p,) = PqzCore._keyAtOf(reg, ua, v);
-        return PqzPoolStmtLib._sinkKey(p);
+        PqzPoolSecondAuditorLib._add(x, PqzPoolStmtLib._sinkKey(p));
     }
 
     /// @dev Every part by PQP-0027's decoder: its exact length, or empty where the shape lacks it (`BadPayload`), every coefficient
     ///      below `q` (`PoolNotCanonical`); then no `u` all zero. In the statement's order.
-    function _ciphertexts(PqzPoolTaxSecondAuditorOutput calldata x, Obligation memory o)
-        private
-        pure
-        returns (bytes memory c)
-    {
+    function _ciphertexts(
+        PqzPoolSecondAuditorLib.ProofInput memory c,
+        PqzPoolTaxSecondAuditorOutput calldata x,
+        Obligation memory o
+    ) private pure {
         (uint256 pk, uint256 v, uint256 va) = (PqzCt.PK / 32, PqzCt.V / 32, o.aud ? PqzCt.V / 32 : 0);
-        c = bytes.concat(
-            PqzPoolStmtLib.unpack(x.uPay, pk),
-            PqzPoolStmtLib.unpack(x.uFee, o.feeOwn ? pk : 0),
-            PqzPoolStmtLib.unpack(x.uTax, o.split ? pk : 0),
-            PqzPoolStmtLib.unpack(x.vNet, v)
-        );
-        c = bytes.concat(c, PqzPoolStmtLib.unpack(x.vNetAuditor, va), PqzPoolStmtLib.unpack(x.vNetSecondAuditor, v));
-        c = bytes.concat(
-            c,
-            PqzPoolStmtLib.unpack(x.vTax, v),
-            PqzPoolStmtLib.unpack(x.vTaxAuditor, va),
-            PqzPoolStmtLib.unpack(x.vFee, o.feeLeg ? v : 0),
-            PqzPoolStmtLib.unpack(x.vFeeAuditor, o.feeLeg ? va : 0)
-        );
+        PqzPoolSecondAuditorLib._add(c, PqzPoolStmtLib.unpack(x.uPay, pk));
+        PqzPoolSecondAuditorLib._add(c, PqzPoolStmtLib.unpack(x.uFee, o.feeOwn ? pk : 0));
+        PqzPoolSecondAuditorLib._add(c, PqzPoolStmtLib.unpack(x.uTax, o.split ? pk : 0));
+        PqzPoolSecondAuditorLib._add(c, PqzPoolStmtLib.unpack(x.vNet, v));
+        PqzPoolSecondAuditorLib._add(c, PqzPoolStmtLib.unpack(x.vNetAuditor, va));
+        PqzPoolSecondAuditorLib._add(c, PqzPoolStmtLib.unpack(x.vNetSecondAuditor, v));
+        PqzPoolSecondAuditorLib._add(c, PqzPoolStmtLib.unpack(x.vTax, v));
+        PqzPoolSecondAuditorLib._add(c, PqzPoolStmtLib.unpack(x.vTaxAuditor, va));
+        PqzPoolSecondAuditorLib._add(c, PqzPoolStmtLib.unpack(x.vFee, o.feeLeg ? v : 0));
+        PqzPoolSecondAuditorLib._add(c, PqzPoolStmtLib.unpack(x.vFeeAuditor, o.feeLeg ? va : 0));
         if (
             PqzCt.isZero(x.uPay) || (x.uFee.length != 0 && PqzCt.isZero(x.uFee))
                 || (x.uTax.length != 0 && PqzCt.isZero(x.uTax))
@@ -255,7 +280,7 @@ library PqzPoolSecondAuditorTaxLib {
         PqzPoolPayWithTaxSecondAuditor calldata b,
         PqzPoolTaxSecondAuditorOutput calldata x,
         Obligation memory o
-    ) private pure {
+    ) internal pure {
         if (!o.feeLeg) {
             uint256 w = b.feeRateLo != 0 ? b.feeRateLo : b.feeFloor != 0 ? b.feeFloor : b.feeKeyVersion;
             if (w != 0) revert IPqzToken.BadPayload(w);
@@ -350,7 +375,9 @@ library PqzPoolSecondAuditorTaxLib {
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) public {
         Obligation memory o = _obligationOf(b.nullifier, b.feePayee);
-        bytes32 ph = PqzPoolSecondAuditorLib._verify(OP, psid(), _statement(b, out, o), proof, pqzVerdict);
+        PqzPoolSecondAuditorLib.ProofInput memory x = PqzPoolSecondAuditorLib._open(OP, _length(o), proof.length);
+        _statement(x, b, out, o);
+        bytes32 ph = PqzPoolSecondAuditorLib._verify(x, psid(), proof, pqzVerdict);
         _spend(b, out, o, ph);
     }
 
