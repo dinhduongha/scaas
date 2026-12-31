@@ -976,7 +976,7 @@ async fn an_own_account_review_names_the_other_side_from_the_rows_alone() {
     assert!(r.c.lock().unwrap().requests.is_empty(), "no node asked");
 }
 
-/// PQP-0116: past its last block no entry of the pool is signed or posted, whatever its class.
+/// PQP-0116, OPL-0003 (a): once the head is at its last block no entry of the pool is signed or posted, whatever its class.
 #[tokio::test(flavor = "multi_thread")]
 async fn nothing_is_sent_past_its_last_block() {
     let p = Pub::new(&["mtxPoolDepositPublic", "mtxPoolPostAspRoot"]).await;
@@ -988,13 +988,15 @@ async fn nothing_is_sent_past_its_last_block() {
         (c.head, c.finalized) = (n, n);
     };
     let signs = r.s.signs.load(SeqCst);
-    head(FAR + 1);
-    for x in [&a, &b] {
-        let got = p.submits(x, SubmitPath::Gateway).await;
-        assert_eq!(code(got), "PreparedStale", "{}", x.entry());
+    for n in [FAR + 1, FAR] {
+        head(n);
+        for x in [&a, &b] {
+            let got = p.submits(x, SubmitPath::Gateway).await;
+            assert_eq!(code(got), "PreparedStale", "{} at {n}", x.entry());
+        }
     }
     assert_eq!((p.d.posts(), r.s.signs.load(SeqCst)), (0, signs));
-    head(FAR);
+    head(FAR - 1);
     assert_eq!(code(p.submits(&a, SubmitPath::Gateway).await), "Ok");
 }
 

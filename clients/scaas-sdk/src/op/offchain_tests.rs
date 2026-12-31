@@ -786,10 +786,10 @@ async fn a_verdict_of_another_thing_sends_nothing() {
         let v = &row.verdict.unwrap()["attached"]["pqzVerdict"];
         assert_eq!(v["proofSystemId"], json!(id), "{entry}: its own id");
         assert!(row.calldata.contains(&id[2..]), "{entry}: in its bytes");
-        // a burn's job leaves the id out, the node's to rebuild; a pool entry's names it
+        // an enveloped entry's job (a burn, step 1) leaves the id out, the node's to rebuild; another's names it
         let of = &body["op"]["args"];
         match entry {
-            "mtxUnshield" => {
+            "mtxUnshield" | "mtxPoolDepositHidden" => {
                 assert_eq!(of["pqz_verdict"]["validUntil"], v["validUntil"]);
                 assert!(of["pqz_verdict"].get("proofSystemId").is_none());
             }

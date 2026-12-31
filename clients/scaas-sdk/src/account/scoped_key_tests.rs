@@ -497,9 +497,10 @@ async fn a_scoped_key_keeps_its_one_proof() {
     let t = registry().await;
     let first = made(&t.sdk, asked(&t, None)).await;
     let at = async |n: u64| {
-        let mut c = t.chain.lock().unwrap();
-        (c.finalized, c.head) = (n, n + 2);
-        drop(c);
+        {
+            let mut c = t.chain.lock().unwrap();
+            (c.finalized, c.head) = (n, n + 2);
+        }
         let acc = t.sdk.account();
         let r = acc.pqz_scoped_key_registration(first.id.clone()).await;
         r.unwrap()
@@ -515,16 +516,22 @@ async fn a_scoped_key_keeps_its_one_proof() {
     // another device's record of the same version
     let t = registry().await;
     let first = made(&t.sdk, asked(&t, None)).await;
-    let mut job = first.job.clone().unwrap();
-    let other = made(&setup_as(&t).await, asked(&t, None)).await;
-    std::mem::swap(&mut job, &mut other.job.unwrap());
-    lands(&t, &job, true);
+    let (sdk, seed) = setup_as(&t).await;
+    let mut r = asked(&t, None);
+    r.signer = KeyRef::Ua {
+        seed,
+        kind: PQZ_KIND,
+        account: 0,
+        index: 0,
+    };
+    let other = made(&sdk, r).await;
+    lands(&t, &other.job.unwrap(), true);
     let s = t.sdk.account().pqz_scoped_key_registration(first.id).await;
     assert_eq!(s.unwrap().stage, ScopedKeyStage::Superseded);
 }
 
-/// The same words on another device over `t`'s chain: its own store, so its own proof.
-async fn setup_as(t: &T) -> Arc<Sdk> {
+/// The same words on another device over `t`'s chain: its own store, so its own proof; its id of the seed.
+async fn setup_as(t: &T) -> (Arc<Sdk>, String) {
     let mut cfg = t.cfg.clone();
     cfg.store = MemoryStore::new();
     let sdk = Sdk::open(cfg).await.unwrap();
@@ -534,6 +541,5 @@ async fn setup_as(t: &T) -> Arc<Sdk> {
         vault_passphrase: sec(PASS),
     };
     let seed = sdk.vault().import_words(words).await.unwrap().id;
-    assert_eq!(seed, t.seed, "the seed's id is of its words");
-    sdk
+    (sdk, seed)
 }

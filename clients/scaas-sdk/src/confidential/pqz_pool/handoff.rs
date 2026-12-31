@@ -146,7 +146,7 @@ impl Signer for NoSignature<'_> {
 impl Act<'_> {
     /// The hash of the whole `handoff`. `HandoffMismatch`: it is not the one that was shown.
     pub(super) fn handed(self, handoff: &impl serde::Serialize) -> Result<String, SdkError> {
-        let b = serde_json::to_vec(handoff).map_err(|_| SdkError::Internal)?;
+        let b = crate::confidential::tax_shared::json_bytes(handoff)?;
         let hash = hex(&scaas_ua::keccak256(&b));
         match self {
             Act::Sign(Some(shown)) if shown.handoff_hash != hash => Err(SdkError::HandoffMismatch),

@@ -162,18 +162,12 @@ async fn an_opening_tokens_holder_reads_and_debits() {
             let p = p.unwrap_or_else(|e| panic!("own {own}, {n}: {e:?}"));
             assert!(p.review().iter().all(|f| f.name != "exposure.tokenKey"));
             let (m, d) = auth_of(&p);
-            o.c.lock().unwrap().requests.clear();
+            o.c.lock().unwrap().verdict_bodies.clear();
             let (_, op) = relay(&o.s, &o.c, &o.store, p).await;
             pqz_auth_ok(&op, &d);
             assert_eq!(m["psid"], hx(&stmt::PQZL_SPLIT_ID), "own {own}, {n}");
-            let asked = o.c.lock().unwrap().requests.clone();
-            let asked = asked
-                .iter()
-                .filter_map(|r| serde_json::from_str::<Value>(r).ok());
-            let asked = asked
-                .filter(|r| r.get("statement").is_some())
-                .last()
-                .unwrap();
+            let asked = o.c.lock().unwrap().verdict_bodies.last().cloned().unwrap();
+            let asked: Value = serde_json::from_str(&asked).unwrap();
             let of = |k: &str| unhex(asked[k].as_str().unwrap());
             let id = [1, 2, 2][usize::from(n)];
             assert!(
@@ -309,13 +303,19 @@ async fn a_failing_credit_ends_the_sum_until_the_holder_marks_it() {
     let path = scaas_sdk::op::SubmitPath::Gateway;
     let q = o.s.op().quote(p.clone(), path).await.unwrap();
     o.s.op().submit(p, q).await.unwrap();
-    let held = code(cf.prepare_pqz_owner_roll_over(roll(1)).await);
-    assert_eq!(held, "LaneCommitted");
+    let other = PqzOwnerRollOver {
+        valid_until_block: 999,
+        ..roll(1)
+    };
+    let held = async || code(cf.prepare_pqz_owner_roll_over(other.clone()).await);
+    assert_eq!(held().await, "LaneCommitted");
+    let again = code(cf.prepare_pqz_owner_roll_over(roll(1)).await);
+    assert_eq!(again, "Ok", "its own retry, the same message");
     let base = map(&be(0), &map(&o.b, &add(&root(), 8)));
     let mut counters = [0u8; 32];
     counters[23] = 1;
     put(&o.c, TOKEN, &add(&base, 2), &counters);
-    assert_eq!(code(cf.prepare_pqz_owner_roll_over(roll(1)).await), "Ok");
+    assert_eq!(held().await, "Ok");
 }
 
 /// CTR-PQZ-0037, CTR-PQZ-0038: the split relation goes with the opening and with nothing else. A token without it that names that relation, and

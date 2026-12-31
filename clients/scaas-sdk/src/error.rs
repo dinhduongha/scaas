@@ -419,6 +419,9 @@ pub const SHARED_CODES: &[&str] = &[
     // PQP-0104: a proof and a handoff refused before a verifier request is signed, by `scaas-ua`'s signer and by the SDK's own checks
     "ProofNotValid",
     "HandoffMismatch",
+    // CTR-PQZ-0037: a call that decrypts under a token's own key without the opening, without the holder's or the auditor's acceptance of
+    // that key's exposure: `scaas-ua` for its handle, the SDK before it reads a word of the holder
+    "TokenKeyExposureNotAccepted",
 ];
 
 impl std::fmt::Display for SdkError {

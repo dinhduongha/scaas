@@ -1183,13 +1183,8 @@ impl World {
             let of = to.as_object_mut().unwrap();
             of.insert("auditor".into(), hex::encode_prefixed(ua).into());
             of.insert("auditorKeyVersion".into(), one.into());
-            let own = wallet(OWNER).pqz_key_version(0, 0, 1).unwrap().pk();
+            let own = self.auditor_keyed(ua);
             of.insert("auditorKey".into(), hex::encode_prefixed(&own).into());
-            // the registry has that key as the auditor's own
-            let at = Address::repeat_byte(0x4c);
-            self.node.s.lock().unwrap().keyed_apart = Some((ua, at));
-            let code = hex::encode_prefixed([&[0u8][..], &own].concat());
-            self.node.c.lock().unwrap().code.insert(low(at), code);
         }
         let keys = PqzPoolPayoutKeys::read(&to).unwrap();
         let p = by.vectors_payout(&token(), PqzPoolPayoutOp::Withdraw, &nf, &keys, w);
@@ -1199,6 +1194,15 @@ impl World {
         let (key, nf) = (key_of(&nf), el(&digest(&nf)));
         self.pays(&key, &nf, salt, &pack(&e.u[..]).unwrap(), &vs);
         next
+    }
+    /// The registry has a key of its own as the auditor `ua`'s, not the one [`World::keyed`] gave every UA; it.
+    pub(super) fn auditor_keyed(&self, ua: W) -> Vec<u8> {
+        let own = wallet(OWNER).pqz_key_version(0, 0, 1).unwrap().pk();
+        let at = Address::repeat_byte(0x4c);
+        self.node.s.lock().unwrap().keyed_apart = Some((ua, at));
+        let code = hex::encode_prefixed([&[0u8][..], &own].concat());
+        self.node.c.lock().unwrap().code.insert(low(at), code);
+        own
     }
     /// The token's hidden withdraw is one transaction: `poolWithdrawForm()` 1, which PQP-0003 allows with no association mode alone.
     pub(super) fn one_step(&self) {

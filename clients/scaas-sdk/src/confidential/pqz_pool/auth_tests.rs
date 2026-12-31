@@ -274,12 +274,12 @@ async fn a_handed_payout_is_shown_before_it_is_signed() {
     let terms = told(&r, &p.typed(&h, &a, &p.to).1);
     let args: Value = serde_json::from_str(&h.args).unwrap();
     let own = json!({"class": "poolNoteOut", "entry": h.entry, "chainId": fake_chain::CHAIN_ID, "token": hex(TOKEN.as_slice()),
-        "args": args, "relayer": hex(&p.from), "recipient": hex(&p.to), "validUntilBlock": h.valid_until_block,
+        "args": args, "relayer": hex(&pad(&p.from)), "recipient": hex(&p.to), "validUntilBlock": h.valid_until_block,
         "linksRecipient": true});
     for (k, v) in own.as_object().unwrap() {
         assert_eq!(terms[k], *v, "{k}");
     }
-    let parties = json!({"relayer": hex(&p.from), "recipient": hex(&p.to)});
+    let parties = json!({"relayer": hex(&pad(&p.from)), "recipient": hex(&p.to)});
     let asked = json!({"subject": hex(&p.to)});
     let line = super::super::learns::line(&h.entry, &parties, &asked, false).unwrap();
     let said = r.learns.strip_prefix(&line).unwrap();

@@ -1864,6 +1864,10 @@ async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     let (_w, k) = verifier_key(7);
     name_verifier(c, 7);
     verifier_read(c, &k);
+    // the tax id its verdict names (PQP-0101)
+    let id = fake_chain::keccak_hex(b"proofSystemIdTax()")[..10].to_owned();
+    let view = (TOKEN.to_owned(), id, hx(&[0x7a; 32]));
+    c.lock().unwrap().answers.push(view);
     let url = fake_chain::serve(c.clone()).await;
     w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
     let with = |id: &str, token: &str| PqzTaxPayment {
@@ -1894,7 +1898,7 @@ async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     let row = row.clone().find(|r| r["op"] == json!(op)).unwrap().clone();
     assert_eq!(row["detail"], "VerdictCommitted");
     let sent = asked();
-    assert_eq!(sent.len(), 1);
+    assert_eq!(sent.len(), 1, "refused: {}", row["refusal"]);
     let (o, m) = (&sent[0]["op"], &row["message"]);
     assert_eq!(o["entry"], "mtxConfidentialPayWithTax");
     for k in ["args", "auditorUA", "auditorKeyVersion", "auditorCheck"] {

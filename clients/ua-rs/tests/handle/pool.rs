@@ -442,6 +442,7 @@ fn every_class_makes_both_steps() {
             let done = w
                 .step2(&c, &c.key, &d.commitment, &credit)
                 .unwrap_or_else(|e| panic!("{what}: step 2: {e:?}"));
+            pqz_ffi::pool::init().unwrap();
             let ok = pqz_ffi::pool::verify(8, &done.stmt, &done.proof);
             assert_eq!(ok, Ok(true), "{what}: step 2");
             #[cfg(feature = "vectors")]

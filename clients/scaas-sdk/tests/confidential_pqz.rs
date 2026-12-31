@@ -118,9 +118,13 @@ async fn set_mismatch_before_parse() {
     );
     assert_eq!(
         count(&c, "eth_getStorageAt"),
-        2,
-        "the factory record and psid only"
+        3,
+        "the token's key class, the factory record and psid only"
     );
+    let words = map(&be(0), &map(&ua, &add(&root, 8)));
+    let asked = c.lock().unwrap().requests.clone();
+    let of = &hx(&words)[2..];
+    assert!(!asked.iter().any(|r| r.contains(of)), "its account");
     assert_eq!(count(&c, "eth_getCode"), 1, "the token's code only");
 }
 

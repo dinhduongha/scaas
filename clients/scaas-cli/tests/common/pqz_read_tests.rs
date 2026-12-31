@@ -286,7 +286,7 @@ fn a_holders_read_never_accepts_an_exposed_key_by_itself() {
     let (w, _s, _) = holding("pqz-rd-exposed");
     pqz::own_key(&w, TOKEN);
     let who = json!({"Ua": {"seed": w.seed, "kind": MLDSA65, "account": 0, "index": 0}});
-    let uid = hex(&chain_uid());
+    let uid = fake_chain::uid();
     let accept = json!({"chain_uid": uid, "token": TOKEN});
     let req = |more: Value| {
         let mut r = json!({"signer": who, "chain": "local", "token": TOKEN, "key_version": 0});

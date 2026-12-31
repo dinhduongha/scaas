@@ -685,11 +685,8 @@ async fn a_handed_step_two_is_shown_before_it_is_signed() {
     assert_eq!(code(e), "HandoffMismatch", "signed with no review shown");
 
     // the recorder of decapsulations counts
-    let k = wallet(OWNER)
-        .ua_key(KIND, 0, 0)
-        .unwrap()
-        .kem_key(0)
-        .unwrap();
+    let own = wallet(OWNER);
+    let k = own.ua_key(KIND, 0, 0).unwrap().kem_key(0).unwrap();
     let (ct, eph, _) = scaas_ua::wallet::kem_encaps(&k.kem_pk()).unwrap();
     k.decaps(&ct, &eph).unwrap();
     assert_eq!(used().1, one.1 + 1);

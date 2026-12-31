@@ -936,6 +936,8 @@ async fn without_a_gas_row_no_gateway_is_given_what_owes_a_second_transaction() 
     w.keyed(1);
     // the shape that has its rows: a named association list, the spender's change, an auditor
     w.audited([0xa0; 32], None);
+    // the hidden exit's two readers hold two keys (`KeyReused`)
+    w.auditor_keyed([0xa0; 32]);
     w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
     let g = fake();
     let urls = vec![serve(g.clone()).await];
