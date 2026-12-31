@@ -18,6 +18,7 @@ use super::scan::{spend_handle, On, PqzAnonScanRequest};
 use super::spend::modes_of;
 use super::verifier::{read, request, About, Side, Verified};
 use crate::confidential::words::{pad, W};
+use crate::op::quote::payer_address;
 use crate::op::{addr20, evm, hex, unhex, Key, KeyRef};
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::pqz_pool::PqzPoolHandles;
@@ -270,11 +271,18 @@ async fn recipients(
     h: &PqzAnonPayoutHandoff,
     act: Act<'_>,
 ) -> Result<Acted, SdkError> {
-    // another UA's signer is refused before anything is read
-    drop(spend_handle(sdk, req)?);
     let at = (req.chain.as_str(), addr20(&req.token.to_ascii_lowercase())?);
     let ua = super::scan::word32(&req.ua)?;
     let key = req.signer.as_ref().ok_or(SdkError::Argument)?;
+    // another UA's signer is refused before anything is read; a recipient may be of any kind, one that holds no PQZ key too
+    let own = match crate::op::key(sdk, key)? {
+        Key::Ua(_, k) => k.ua(),
+        Key::Native(..) => Some(pad(&payer_address(sdk, key)?.into_array())),
+        _ => None,
+    };
+    if own != Some(ua) {
+        return Err(SdkError::Argument);
+    }
     payout_auth(sdk, at, h, &ua, key, act).await
 }
 

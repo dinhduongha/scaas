@@ -114,7 +114,14 @@ impl Opens {
     ) -> Result<Opens, SdkError> {
         // a locked wallet asks nothing of a node
         holder_ua(sdk, signer)?;
-        let (space, chain_uid, token) = key_space(sdk, chain, token).await?;
+        Self::over(key_space(sdk, chain, token).await?, accept)
+    }
+
+    /// [`Self::of`] over what was read of the token.
+    pub(crate) fn over(
+        (space, chain_uid, token): (KeySpace, W, [u8; 20]),
+        accept: Option<&AcceptPqzTokenKeyExposure>,
+    ) -> Result<Opens, SdkError> {
         let accept = accepted(&space, (&chain_uid, &token), accept)?;
         Ok(Opens {
             space,

@@ -3837,7 +3837,7 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 22] = [
+    const ELSEWHERE: [&str; 26] = [
         // asks only where it approves (`read_tests`)
         "confidential zether-anon-custody-check",
         // a pool, a note or an `msig` first (`exit_tests`)
@@ -3868,6 +3868,11 @@ fn every_signing_command_asks_first() {
         "confidential pqz-anon-deposit-hidden-propose",
         "confidential pqz-anon-custody-attest",
         "confidential pqz-anon-custody-check",
+        // an operation of an `OFFCHAIN` token handed over first, and a registry's scoped views (`pqz_offchain_tests`)
+        "confidential pqz-anon-request-auth",
+        "confidential pqz-anon-payout-auth",
+        "confidential pqz-anon-payout-attach",
+        "account sign-pqz-scoped-key",
     ];
     use fake_chain::{fake, keccak_hex, serve, CHAIN_ID};
     use serde_json::json;

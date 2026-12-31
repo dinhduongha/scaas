@@ -711,15 +711,41 @@ pub fn holds(w: &World, s: &mut Served, kind: u16, amount: u64) {
     held(w, &s.token, ua, 0, amount);
 }
 
+/// [`holds`] on a token of its own key without the opening, which takes no proof but by a verdict of `by`: the balance and the record at the
+/// token's scope are of the key the wallet derives for that token (CTR-PQZ-0037).
+pub fn holds_apart(w: &World, s: &mut Served, kind: u16, amount: u64, by: [u8; 20]) {
+    holds(w, s, kind, amount);
+    offchain(w, &s.token, by);
+    let mut mode = [0u8; 32];
+    for label in ["pqzVerifyMode", "pqzOwnKey"] {
+        mode[31 - token_row(label).1] = 1;
+    }
+    put(&w.chain, &s.token, &token_row("pqzVerifyMode").0, &mode);
+    let (uid, token) = (unhex(&fake_chain::uid()), unhex(&s.token));
+    let (uid, token) = (uid.try_into().unwrap(), token.try_into().unwrap());
+    let own = super::registry_world::wallet();
+    let pk = own.pqz_token_key_without_opening(0, 0, &uid, &token, 0);
+    let code = hex(&[&[0u8][..], &pk.unwrap().pk()].concat());
+    w.chain.lock().unwrap().code.insert(hex(&KEY_PTR), code);
+    let ua = super::registry_world::ua(kind);
+    let at = |slot| map_slot(&word_of(&token), &map_slot(&ua, &be(slot)));
+    recorded(w, &map_slot(&be(0), &at(20)), &at(24), &KEY_PTR);
+}
+
 /// The registry's own words of `ua`'s PQZ key: version 0 at `ptr`, proven.
 fn registered(w: &World, ua: &W, ptr: &[u8; 20]) {
+    let at = map_slot(&be(0), &map_slot(ua, &be(2)));
+    recorded(w, &at, &map_slot(ua, &be(17)), ptr);
+}
+
+/// The key at `ptr` in the registry's record `at`, its only version by the word `versions`.
+fn recorded(w: &World, at: &W, versions: &W, ptr: &[u8; 20]) {
     let mut record = word_of(ptr);
     record[11] = 1;
-    let mut versions = [0u8; 32];
-    versions[15] = 1;
-    let at = map_slot(&be(0), &map_slot(ua, &be(2)));
-    put(&w.chain, World::REGISTRY, &at, &record);
-    put(&w.chain, World::REGISTRY, &map_slot(ua, &be(17)), &versions);
+    let mut only = [0u8; 32];
+    only[15] = 1;
+    put(&w.chain, World::REGISTRY, at, &record);
+    put(&w.chain, World::REGISTRY, versions, &only);
 }
 
 /// `ua` has the seed's PQZ key `index` at version 0 and one credit of `amount` of `token`, public.

@@ -793,7 +793,12 @@ async fn a_verdict_of_another_thing_sends_nothing() {
                 assert_eq!(of["pqz_verdict"]["validUntil"], v["validUntil"]);
                 assert!(of["pqz_verdict"].get("proofSystemId").is_none());
             }
-            _ => assert_eq!(&of["pqzVerdict"]["pqzVerdict"], v, "{entry}"),
+            _ => {
+                // the job's numbers are decimal strings
+                let mut v = v.clone();
+                v["chainId"] = json!(v["chainId"].to_string());
+                assert_eq!(of["pqzVerdict"]["pqzVerdict"], v, "{entry}");
+            }
         }
     }
 }

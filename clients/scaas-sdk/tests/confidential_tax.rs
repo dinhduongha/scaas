@@ -1851,7 +1851,7 @@ async fn taxpay_decided_row_is_small() {
 
 /// PQP-0143 point 7, OPL-0005 (b): on a token of its own key without the opening the buyer pays under that key and its word on the key's
 /// exposure, refused by name without it; the payment's `pqzAuth` authenticates its verdict's request, which leaves once it is submitted
-/// and is the operation's own fields. The same token with the sealed opening but the plain relation: refused by name, nothing proven.
+/// and is the operation's own fields.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     let w = measured().await;
@@ -1901,26 +1901,21 @@ async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     assert_eq!(sent.len(), 1, "refused: {}", row["refusal"]);
     let (o, m) = (&sent[0]["op"], &row["message"]);
     assert_eq!(o["entry"], "mtxConfidentialPayWithTax");
+    // the request writes every number as a decimal string, the row's struct a short one as a number
+    fn told(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => json!(n.to_string()),
+            Value::Array(a) => a.iter().map(told).collect(),
+            Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), told(v))).collect(),
+            v => v.clone(),
+        }
+    }
     for k in ["args", "auditorUA", "auditorKeyVersion", "auditorCheck"] {
         assert!(!m[k].is_null(), "{k}");
-        assert_eq!(o[k], m[k], "{k}");
+        assert_eq!(told(&o[k]), told(&m[k]), "{k}");
     }
     assert_eq!(sent[0]["proof"], m["proof"]);
     assert_eq!(sent[0]["pqzAuth"], row["verdict"]["extra"]["pqzAuth"]);
-
-    // with the sealed opening, the plain tax relation: none of the factory's tokens
-    let w = one_node().await;
-    w.all(|c| {
-        own_key_token(c);
-        let mut s = slot0(c);
-        s[32 - 25 - 1] = 1;
-        put(c, TOKEN, &root(), &s);
-    });
-    let r = PqzTaxPayment {
-        accept_token_key_exposure: accepted(TOKEN),
-        ..w.pay("a")
-    };
-    assert_eq!(code(pay(&w, r).await), "PqzSetMismatch");
 }
 
 /// On an `OFFCHAIN` token too, a payment whose form has no row is refused nothing before its proof: the gateways take it, the holder's
@@ -1997,7 +1992,8 @@ async fn a_tax_payment_without_its_forms_row_goes_by_the_gateways() {
 }
 
 /// PTX-0015, PQP-0142: the taxed payment of a token with the sealed opening, of its own key and of the shared one: built from the scoped records
-/// under the holder's key there, an opening for the payee and one for the tax account in the job, asked at its request like any other.
+/// under the holder's key there, an opening for the payee and one for the tax account in the job, asked at its request like any other. The
+/// same token that names the plain relation is refused by name.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tax_payment_on_an_opening_token_seals_to_its_readers() {
     use alloy::primitives::{Address, B256};
@@ -2039,6 +2035,13 @@ async fn a_tax_payment_on_an_opening_token_seals_to_its_readers() {
         verifier_read(c, &k);
         let url = fake_chain::serve(c.clone()).await;
         w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+        // the plain relation on such a token: none of the factory's, nothing proven
+        let psid = add(&root(), 2);
+        let split = scaas_ua::facade::pqz::PQZL_SPLIT_ID;
+        let plain = pqz_world::row("A v1")["request"]["psid"].clone();
+        put(c, TOKEN, &psid, &pqz_world::w(&plain));
+        assert_eq!(code(pay(&w, w.pay("z")).await), "PqzSetMismatch");
+        put(c, TOKEN, &psid, &split);
         let p = pay(&w, w.pay("a")).await.unwrap();
         assert_eq!(shown(&p, "exposure.tokenKey"), None, "own {own}");
         assert_eq!(of(&p, "commitment"), "at-request");

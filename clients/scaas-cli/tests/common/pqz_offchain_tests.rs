@@ -3,17 +3,41 @@
 //! request printed before the question, nothing signed at a no, and a refusal that prints nothing to confirm; and the registration of a
 //! scoped key, whose writes another server posts (PQP-0143 point 7). UNAUDITED.
 use super::deposit_tests::row;
-use super::pqz_deposit_tests::{asked, key};
+use super::exit_tests::{posts, FAR};
+use super::pqz_deposit_tests::{asked, hidden, key, plain, taking};
 use super::pqz_read_tests::scan_req;
 use super::pqz_withdraw_tests::{word, Ops};
 use super::pqz_world as pqz;
 use super::registry_world::*;
 use super::withdraw_tests::op_of;
-use super::zether_world::hex;
+use super::zether_world::{hex, unhex};
 use super::*;
 use serde_json::json;
 
 const VERIFIER: &str = "0x0909090909090909090909090909090909090909";
+
+/// The verifier's one signer takes its requests in a directory that this machine's processes share: it.
+fn by_mail(w: &World) -> std::path::PathBuf {
+    let mail = w.dir.join("mail");
+    std::fs::create_dir(&mail).unwrap();
+    pqz::chain_profile(w, |c| {
+        c["pqz_signers"] = json!([{"ua": word(VERIFIER), "stores": [{"name": "mail", "adapter": "dir", "place": mail}]}]);
+    });
+    let auth = "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
+    let auth = fake_chain::keccak_hex(auth.as_bytes())[..10].to_owned();
+    let row = (World::REGISTRY.into(), auth, "0x".into());
+    w.chain.lock().unwrap().answers.push(row);
+    mail
+}
+
+/// The requests put in `mail`.
+fn requests(mail: &std::path::Path) -> Vec<Value> {
+    let Ok(d) = std::fs::read_dir(mail.join("requests")) else {
+        return vec![];
+    };
+    let of = |f: std::fs::DirEntry| serde_json::from_slice(&std::fs::read(f.path()).unwrap());
+    d.map(|f| of(f.unwrap()).unwrap()).collect()
+}
 
 /// A withdraw to another UA waits for that UA's signature, handed over and back as files; the recipient is shown the request it signs, and
 /// the verifier is asked once the spender attached the answer.
@@ -21,22 +45,8 @@ const VERIFIER: &str = "0x0909090909090909090909090909090909090909";
 fn a_handed_payout_is_printed_before_it_is_signed() {
     let p = Ops::new("pqz-oc-payout", true, &[json!({"fee": "2"})]);
     pqz::offchain(&p.w, TOKEN, [9; 20]);
-    let mail = p.w.dir.join("mail");
-    std::fs::create_dir(&mail).unwrap();
-    pqz::chain_profile(&p.w, |c| {
-        c["pqz_signers"] = json!([{"ua": word(VERIFIER), "stores": [{"name": "mail", "adapter": "dir", "place": mail}]}]);
-    });
-    let auth = "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
-    let auth = fake_chain::keccak_hex(auth.as_bytes())[..10].to_owned();
-    p.w.chain
-        .lock()
-        .unwrap()
-        .answers
-        .push((World::REGISTRY.into(), auth, "0x".into()));
-    let rows = || {
-        let d = std::fs::read_dir(mail.join("requests"));
-        d.map_or(0, Iterator::count)
-    };
+    let mail = by_mail(&p.w);
+    let rows = || requests(&mail).len();
 
     let recipient = hex(&ua(P256));
     let mut r = p.ask("30", &p.by("2"));
@@ -48,7 +58,8 @@ fn a_handed_payout_is_printed_before_it_is_signed() {
     assert_eq!(handoff["entry"], "mtxPoolWithdraw");
 
     let sign = |h: &Value, kind: u16, a: &str| {
-        let req: Value = serde_json::from_str(&scan_req(&p.w, kind)).unwrap();
+        let mut req: Value = serde_json::from_str(&scan_req(&p.w, kind)).unwrap();
+        req["signer"] = json!({"Ua": {"seed": p.w.seed, "kind": kind, "account": 0, "index": 0}});
         let file = p.w.file("handoff", &h.to_string(), 0o600);
         asked(
             &p.w,
@@ -110,6 +121,60 @@ fn a_handed_payout_is_printed_before_it_is_signed() {
     assert_eq!(p.posts(), [0], "sent without a verdict");
 }
 
+/// A step 2 that a submitter made of this wallet's deposit is printed before the depositor's signature is asked, and a no signs nothing. The
+/// submitter's proof is the one of the wallet's own step 2, taken from the request its verifier was put.
+#[test]
+fn a_handed_step_two_is_printed_before_it_is_signed() {
+    let entries = ["mtxPoolDepositHidden", "mtxPoolDepositComplete"];
+    let (w, s) = taking("pqz-oc-handed", &entries);
+    plain(&w, &s);
+    pqz::holds_apart(&w, &mut s.lock().unwrap(), MLDSA65, 5000, [9; 20]);
+    let mail = by_mail(&w);
+    let put = |entry: &str| {
+        let all = requests(&mail).into_iter().map(|r| r["request"].clone());
+        let mut of = all.filter(|r| r["op"]["entry"] == entry);
+        of.next().unwrap_or_else(|| panic!("no request of {entry}"))
+    };
+    let mut r = hidden(&w);
+    let of = json!({"chain_uid": fake_chain::uid(), "token": TOKEN});
+    r["accept_token_key_exposure"] = of;
+    let o = asked(&w, "deposit-hidden", &r, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let first = put(entries[0]);
+    let no = pqz::land_hidden(&w, &mut s.lock().unwrap(), &first["op"]["args"]);
+    pqz::later(&w);
+    let mut scan: Value = serde_json::from_str(&scan_req(&w, MLDSA65)).unwrap();
+    scan["signer"] = key(&w);
+    let o = asked(&w, "scan", &json!({"req": scan}), "");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let two = json!({"req": scan, "deposit_no": no, "valid_until_block": FAR});
+    let o = asked(&w, "deposit-complete", &two, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let made = put(entries[1]);
+    let n = &made["op"]["args"]["n"];
+    let raw = |v: &Value| unhex(v.as_str().unwrap());
+    let hash = |v: &Value| hex(&scaas_ua::keccak256(&raw(v)));
+    let leaf = [raw(&n["leaf"]["w0"]), raw(&n["leaf"]["w1"])].concat();
+    let h = json!({"deposit_no": no, "leaf": hex(&leaf), "valid_until_block": FAR, "statement": made["statement"],
+        "proof": made["proof"], "statement_hash": hash(&made["statement"]), "proof_hash": hash(&made["proof"]),
+        "verifier": word(VERIFIER), "pqz_verifier_epoch": made["pqzVerifierEpoch"], "signers": [], "verdict_valid_until": null,
+        "origin": "job 1"});
+    let file = w.file("handoff", &h.to_string(), 0o600);
+    let ask = json!({"req": scan, "handoff_file": file});
+    let o = asked(&w, "request-auth", &ask, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    let shown = lines(&o);
+    assert_eq!(shown.len(), 1, "signed without a yes: {shown:?}");
+    let terms = &shown[0]["verifier_request"]["terms"];
+    assert_eq!(terms["entry"], entries[1]);
+    assert_eq!(terms["subject"], json!(hex(&ua(MLDSA65))));
+    let o = asked(&w, "request-auth", &ask, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let all = lines(&o);
+    assert_eq!((all.len(), &all[1]["origin"]), (2, &json!("job 1")));
+    assert_eq!(posts(&w), 0, "sent without a verdict");
+}
+
 /// The depositor's side of a step 2 goes the same way: a handoff of no deposit of this wallet is refused by name, nothing shown or signed.
 #[test]
 fn a_handed_step_two_of_another_is_refused_by_name() {
@@ -119,10 +184,12 @@ fn a_handed_step_two_of_another_is_refused_by_name() {
         "statement_hash": hex(&[2; 32]), "proof_hash": hex(&[3; 32]), "verifier": word(VERIFIER), "pqz_verifier_epoch": 1,
         "signers": [], "verdict_valid_until": null, "origin": "job 1"});
     let file = p.w.file("handoff", &h.to_string(), 0o600);
+    let mut req = p.req();
+    req["signer"] = key(&p.w);
     let o = asked(
         &p.w,
         "request-auth",
-        &json!({"req": p.req(), "handoff_file": file}),
+        &json!({"req": req, "handoff_file": file}),
         "y\n",
     );
     let said = (code(&o), out(&o));
@@ -215,7 +282,8 @@ fn what_the_verifier_learns_is_printed_before_it_is_asked() {
     let told: Value = serde_json::from_str(&row(review, "verifier.row")).unwrap();
     assert_eq!(
         (&told["asks"], &told["address"]),
-        (&json!("relayer"), &json!(["own-device"]))
+        // a gateway relays it and signs nothing of the wallet's: the recipient is the party (VS-0003)
+        (&json!("recipient"), &json!(["own-device"]))
     );
     let has = |k: &str, x: &str| told[k].as_array().unwrap().contains(&json!(x));
     assert!(

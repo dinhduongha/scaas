@@ -597,14 +597,10 @@ async fn before_proof(
     }
     let on = (r.chain.as_str(), r.token.as_str());
     let accept = r.accept_token_key_exposure.as_ref();
-    // the token's key class is this payment's first read: a list with no node that may serve it has PTX-0043's name for that
-    let opens = Opens::of(sdk, &r.signer, on, accept).await;
-    let opens = opens.map_err(|e| match e {
-        SdkError::Rpc(scaas_rpc::RpcError::NoTrustedEndpoint) => {
-            SdkError::Tax(scaas_ua::tax::TaxRefusal::ReadUnverified)
-        }
-        e => e,
-    })?;
+    // a locked wallet asks nothing of a node
+    super::pqz::holder_ua(sdk, &r.signer)?;
+    let space = super::pqz::key_space_served(sdk, on, r.read_agreed).await?;
+    let opens = Opens::over(space, accept)?;
     let (ua, key) = opens.key(sdk, (&r.signer, r.key_version))?;
     let t = crate::op::addr20(&r.token.to_ascii_lowercase())?;
     let batch = dec(&json!(r.batch))?;

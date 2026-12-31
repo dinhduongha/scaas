@@ -1270,15 +1270,16 @@ async fn keep(sdk: &Sdk, row: &Row, read: &Row, _turn: Option<Turn<'_>>) -> Resu
     Ok(kept? == state::Held::Written)
 }
 
-/// A step 2 posted at gateways, at an app's call (PQP-0091, PQP-0130): each of them is asked for its job, and the same entry goes there
+/// A step 2 with a verdict posted at gateways, at an app's call (PQP-0091, PQP-0130): each of them is asked for its job, and the same entry goes there
 /// again where the job waits for another verdict, or where there is none: over the same proof, the new verdict on the row before it
 /// leaves. A verdict nobody gives, or a gateway that does not answer, leaves the row as it is, the reason recorded: the next call tries
-/// again. `block`: the final one.
+/// again. One without a verdict has nothing to renew: it is asked nowhere and goes again by `Op::resend` alone. `block`: the final one.
 #[cfg(feature = "pqz")]
 pub(crate) async fn renew(sdk: &Arc<Sdk>, op: &str, block: u64) -> Result<(), SdkError> {
     use crate::confidential::pqz_pool::deposit::{at_door, At, Pending};
     let mut row = state::row(sdk, op).await?;
-    if row.state != "sent" || row.path != "gateway" || row.op_json.is_null() {
+    let renews = row.verdict.is_some() && !row.op_json.is_null();
+    if row.state != "sent" || row.path != "gateway" || !renews {
         return Ok(());
     }
     let until = row.last_block()?.ok_or(SdkError::Internal)?;
@@ -1293,7 +1294,7 @@ pub(crate) async fn renew(sdk: &Arc<Sdk>, op: &str, block: u64) -> Result<(), Sd
             until,
             block,
             moved: false,
-            offchain: row.verdict.is_some(),
+            offchain: true,
             verdict_holds: verdict_holds(sdk, &row).await?,
             at: At::Nowhere,
             reason: None,

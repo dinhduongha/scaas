@@ -285,6 +285,7 @@ fn the_other_pqz_reads_answer_by_name() {
 fn a_holders_read_never_accepts_an_exposed_key_by_itself() {
     let (w, _s, _) = holding("pqz-rd-exposed");
     pqz::own_key(&w, TOKEN);
+    pqz::set_id(&w, TOKEN, &pqz_ffi::stmt::PQZL_ID);
     let who = json!({"Ua": {"seed": w.seed, "kind": MLDSA65, "account": 0, "index": 0}});
     let uid = fake_chain::uid();
     let accept = json!({"chain_uid": uid, "token": TOKEN});
@@ -293,22 +294,25 @@ fn a_holders_read_never_accepts_an_exposed_key_by_itself() {
         r.as_object_mut()
             .unwrap()
             .extend(more.as_object().unwrap().clone());
-        r.to_string()
+        as_flags(&r)
     };
     // the environment is not the holder
     std::env::set_var("SCAAS_ACCEPT_TOKEN_KEY_EXPOSURE", accept.to_string());
     let received = json!({"handled": 0, "payers": 0});
-    for (call, more) in [
-        ("pqz-balance", json!({})),
-        ("pqz-balance-all", json!({})),
-        ("pqz-received", received),
+    // accepted: a balance checks the key next, and this token's registry holds none in its scope; the payments received are of the
+    // registry's own versions, and there is none
+    for (call, more, then) in [
+        ("pqz-balance", json!({}), "LegKeyMismatch"),
+        ("pqz-balance-all", json!({}), "LegKeyMismatch"),
+        ("pqz-received", received, "Ok"),
     ] {
         let run = |accept: Option<&Value>, answer: &str| {
             let mut more = more.clone();
             if let Some(a) = accept {
                 more["accept_token_key_exposure"] = a.clone();
             }
-            w.run(&["confidential", call, "--req", &req(more)], answer)
+            let a = [&["confidential".into(), call.into()][..], &req(more)].concat();
+            w.run(&a.iter().map(String::as_str).collect::<Vec<_>>(), answer)
         };
         let o = run(None, "y\n");
         let said = err(&o);
@@ -321,8 +325,8 @@ fn a_holders_read_never_accepts_an_exposed_key_by_itself() {
         assert_eq!(said["accept_token_key_exposure"], accept, "{call}");
         assert!(said["exposed"].as_str().unwrap().contains("verifier"));
         assert_eq!(w.asked(), before, "{call}: read before the answer");
-        // accepted: the next check is of the key, and this token's registry holds none in its scope
         let o = run(Some(&accept), "y\n");
-        assert_eq!(code(&o), "LegKeyMismatch", "{call}: {}", err(&o));
+        assert_eq!(code(&o), then, "{call}: {}", err(&o));
+        assert!(w.asked() > before, "{call}: no node was asked");
     }
 }

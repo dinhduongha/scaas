@@ -672,8 +672,6 @@ pub(crate) async fn key_space(
 ) -> Result<(KeySpace, W, [u8; 20]), SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
     let t = addr20(&token.to_ascii_lowercase())?;
-    let uid = unhex(&chain_profile.chain_uid)?;
-    let uid = uid.try_into().map_err(|_| SdkError::Argument)?;
     let (of, pool) = (Address::from(t), &pool);
     let slot0 = pool
         .read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
@@ -681,7 +679,33 @@ pub(crate) async fn key_space(
         })
         .await?
         .value;
-    Ok((KeySpace::of(&slot0, of, Address::ZERO), uid, t))
+    space_of(&chain_profile, t, &slot0)
+}
+
+/// [`key_space`] of the token of a taxed payment, its first read: served as its build read is (PTX-0043), `majority` the caller's own word
+/// for the agreement where there are nodes enough for one: that fewer are refused is the build read's to say. `Tax(ReadUnverified)`: no node that rule admits gave it.
+pub(crate) async fn key_space_served(
+    sdk: &Sdk,
+    (chain, token): (&str, &str),
+    majority: bool,
+) -> Result<(KeySpace, W, [u8; 20]), SdkError> {
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let t = addr20(&token.to_ascii_lowercase())?;
+    let (of, p) = (Address::from(t), &pool);
+    let majority = majority && p.list().endpoints().len() >= 3;
+    let read = |at| async move { word(p, &at, of, &ns("disclosureMode")).await };
+    let (slot0, _) = super::tax_shared::serve(p, majority, read).await?;
+    space_of(&chain_profile, t, &slot0)
+}
+
+fn space_of(
+    chain_profile: &crate::ChainProfile,
+    t: [u8; 20],
+    slot0: &W,
+) -> Result<(KeySpace, W, [u8; 20]), SdkError> {
+    let uid = unhex(&chain_profile.chain_uid)?;
+    let uid = uid.try_into().map_err(|_| SdkError::Argument)?;
+    Ok((KeySpace::of(slot0, Address::from(t), Address::ZERO), uid, t))
 }
 
 /// The latest key version a `pqzVersions` word names.

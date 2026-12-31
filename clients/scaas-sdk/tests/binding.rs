@@ -418,7 +418,8 @@ fn the_named_calls_are_rows() {
     }
     let pool = |of: &str| list.iter().filter(|r| r.1.starts_with(of)).count();
     assert_eq!(pool("zether_anon_"), 45, "the Zether pool's rows");
-    assert_eq!(pool("pqz_anon_"), 54, "the PQZ pool's rows");
+    // 54, a payout's handoff, review, signature and its attaching, and the review of a step 2's (PQP-0143 point 4, PQP-0172)
+    assert_eq!(pool("pqz_anon_"), 59, "the PQZ pool's rows");
 }
 
 /// The lines of `src/binding_list.rs`: the rows, one per line.
