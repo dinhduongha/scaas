@@ -92,7 +92,7 @@ pub struct PqzPoolPaidWords<'a> {
 pub struct PqzPoolSpendWords<'a> {
     /// `keccak256(abi.encode(nf))`, the spend log's.
     pub key: [u8; 32],
-    /// 1 withdraw, 2 ragequit, 3 step A
+    /// 1 withdraw, 2 ragequit, 3 step A; with the payer's second auditor 4 step A, 5 the merged hidden payout (SAU-0036)
     pub kind: u8,
     pub change_index: u32,
     pub w: u64,
@@ -105,7 +105,7 @@ pub struct PqzPoolSpendWords<'a> {
     /// A step A's.
     pub cw: Elem,
     pub w_memo: [u8; 8],
-    /// A withdraw's `outBlob` is set: `w` is hidden.
+    /// A withdraw's `outBlob` is set: `w` is hidden. Always of kind 5.
     pub hidden: bool,
     /// That payout's words; without them the line of this UA's own note waits.
     pub paid: Option<PqzPoolPaidWords<'a>>,
@@ -254,6 +254,18 @@ struct Checked<'a> {
     credits: Vec<Option<SinkCredit>>,
 }
 
+impl PqzPoolSpendWords<'_> {
+    /// A kind this build knows (another's page is refused, never read as less), a merged payout's words named with the second auditor
+    /// exactly where its record is one's.
+    fn formed(&self) -> bool {
+        let second = self.kind == 5;
+        let paid = self
+            .paid
+            .is_none_or(|p| p.keys.second().is_some() == second);
+        (1..=5).contains(&self.kind) && (self.hidden || !second) && paid
+    }
+}
+
 /// Whether `r` carries its leaf: a withdraw's change, or a public deposit's below the tree's last leaf.
 fn has_leaf(r: &PqzPoolDeliveryWords) -> bool {
     r.deposit_no == POOL_NO_DEPOSIT || r.leaf_index != PENDING
@@ -335,7 +347,7 @@ fn checked<'a>(p: &PqzPoolRecoverRead<'a>, slot: &Slot) -> Result<Checked<'a>> {
             .fee
             .checked_add(s.fee_b)
             .and_then(|x| x.checked_add(s.fee_l));
-        if !(1..=3).contains(&s.kind) || fees.is_none() {
+        if !s.formed() || fees.is_none() {
             return Err(Error::Argument);
         }
         // one transaction writes the record and inserts its change, and one index takes one insert (controller call 15 (c))
@@ -887,7 +899,7 @@ impl Leased<'_> {
         if n.e.other {
             return Ok(Paid::No);
         }
-        if s.kind == 1 {
+        if matches!(s.kind, 1 | 5) {
             let Some(b) = &s.paid else {
                 return Ok(Paid::Wait);
             };

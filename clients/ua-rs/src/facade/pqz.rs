@@ -114,7 +114,7 @@ pub(crate) mod tax_build;
 /// The taxed payment's build read.
 pub(crate) mod tax_read;
 /// The rebuild of a past taxed statement.
-mod tax_rebuild;
+pub(crate) mod tax_rebuild;
 pub(crate) mod token_key;
 pub use super::tax_read::{
     HiddenFee, KemLatest, PayReference, PaymentKemRead, PaymentKemRecord, SealTo, Served,
@@ -130,8 +130,8 @@ pub use pqz_ffi::tax::Reference;
 pub use second_build::{ProvenSecond, SecondShown, SecondTransfer};
 pub use second_disclose::PqzSecondDisclosure;
 pub use second_read::{
-    PqzSecondNamed, PqzSecondRead, SecondAt, SecondCopy, SecondEntry, SecondForm, SecondKey,
-    SecondLeg, SecondTax, SecondWords, SECOND_AUDITOR_KIND,
+    PqzSecondNamed, PqzSecondRead, PqzSecondStored, SecondAt, SecondCopy, SecondEntry, SecondForm,
+    SecondKey, SecondLeg, SecondTax, SecondWords, SECOND_AUDITOR_KIND,
 };
 pub use second_rebuild::{SecondLanded, SecondOutcome, SecondProof, SecondProven};
 pub use second_sent::SecondSentAt;

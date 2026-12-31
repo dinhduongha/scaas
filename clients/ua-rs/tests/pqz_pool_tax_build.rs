@@ -646,7 +646,11 @@ fn pool_tax_only_checked_build_proves() {
             }
         }
     }
-    assert_eq!(named, ["tax.rs"]);
+    // the other one rebuilds a landed statement to verify a proof over it (SAU-0040), and proves nothing
+    named.sort();
+    assert_eq!(named, ["second_proven.rs", "tax.rs"]);
+    let src = include_str!("../src/facade/pqz_pool/second_proven.rs");
+    assert!(!src.contains(".prove("));
 }
 
 /// The key encrypted to is the read's; a bundle of the seller's request that says otherwise is reported and not used.

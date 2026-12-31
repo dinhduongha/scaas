@@ -1,0 +1,158 @@
+{
+ "generator": "clients/clientkeys/scripts/pqz-pool-second-vectors.mjs",
+ "status": "UNAUDITED; fixed test values, the relayer and the fee recipient non-zero (ctx hashes the struct as given)",
+ "twins": "n2304-kmax4096/typed.json",
+ "rows": [
+  {
+   "struct": "PqzPoolWithdrawHiddenSecondAuditor",
+   "typeString": "PqzPoolWithdrawHiddenSecondAuditor(bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 recipientKeyVersion,address relayer,uint64 fee,bytes32 feeRecipient,bytes32 openingsHash,PqzPoolDelivery delivery,uint64 validUntilBlock,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId)PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo)PqzPoolDigest(uint256 w0,uint256 w1)",
+   "typehash": "0xf2a3aa03b7cbca52479a720de3aa52cf1c6ec9815801a8204dd1c84fd4ceed8c",
+   "value": {
+    "chainUid": "0x0707070707070707070707070707070707070707070707070707070707070707",
+    "token": "0x1111111111111111111111111111111111111111",
+    "root": {
+     "w0": "0x000029d6aa52eeea000036a7296981b1000023bdbe3321fb0000283f578efdc7",
+     "w1": "0x000010d1cae571a300000832ca73c80f000031ad05bbfe190000217e8185b768"
+    },
+    "nullifier": {
+     "w0": "0x000011736950570d000002c7cb0d0e0100001bad03d99aa10000043a13833018",
+     "w1": "0x000018511230bac60000200d72d9615b000001981f5af9d700000e943fe74be4"
+    },
+    "changeLeaf": {
+     "w0": "0x00002802d2fe6f1e000025e3ce9cf38e00000bf81a6654d300001f5c3e1d14b8",
+     "w1": "0x000003f2cdfdeda20000198b6c52e17c00000953a66f5d6500002feded195f6f"
+    },
+    "vMemo": {
+     "w0": "0x000022fc6f88b63600001ae3e4aff56b00000000000000000000000000000000",
+     "w1": "0x0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "salt": "0xf1f2f3f4f5f6f7f8e1e2e3e4e5e6e7e8",
+    "recipient": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "recipientKeyVersion": 3,
+    "relayer": "0xabababababababababababababababababababab",
+    "fee": "12345",
+    "feeRecipient": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "openingsHash": "0x0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "delivery": {
+     "kemScheme": 1,
+     "kemCt": "0x0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30",
+     "sealedNote": "0xf0efeeedecebeae9e8e7e6e5e4e3e2e1e0dfdedddcdbdad9d8d7d6d5d4d3d2d1d0cfcecdcccbcac9c8c7c6c5c4c3c2c1c0bfbebdbcbbbab9b8b7b6b5b4b3b2b1b0afaeadacab",
+     "creatorMemo": "0xaabbcc"
+    },
+    "validUntilBlock": 1000000,
+    "secondAuditorUA": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+    "secondAuditorKeyVersion": "18446744073709551615",
+    "payId": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d"
+   },
+   "ctx": "0xede9723b4845de4903a1dfc1a2678b8790be4df6f7f4fcca59afd3aa0cdb8969"
+  },
+  {
+   "struct": "PqzPoolWithdrawStepASecondAuditor",
+   "typeString": "PqzPoolWithdrawStepASecondAuditor(bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock,bytes32 secondAuditorUA,bytes32 payId)PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo)PqzPoolDigest(uint256 w0,uint256 w1)",
+   "typehash": "0x43579f4a37471a9e3648ff2281dfa9f8f950e2ef85db4850e6d8b1a5339b5ba3",
+   "value": {
+    "chainUid": "0x0707070707070707070707070707070707070707070707070707070707070707",
+    "token": "0x1111111111111111111111111111111111111111",
+    "root": {
+     "w0": "0x000030fa41ffcc6100001a931f566ee900001699f5234aaf000034ac375464e4",
+     "w1": "0x000034823052402400001df3c2deabe6000020c66afaa69500002a7d9ee2cee6"
+    },
+    "aspRoot": {
+     "w0": "0x00001dfbf258bf2700000fc2af8493be0000351f12df2912000012fdcd2ba104",
+     "w1": "0x0000134273a729a8000036b8a42baf9300002243030df1d4000004c73eeec15e"
+    },
+    "nullifier": {
+     "w0": "0x000011736950570d000002c7cb0d0e0100001bad03d99aa10000043a13833018",
+     "w1": "0x000018511230bac60000200d72d9615b000001981f5af9d700000e943fe74be4"
+    },
+    "changeLeaf": {
+     "w0": "0x00002802d2fe6f1e000025e3ce9cf38e00000bf81a6654d300001f5c3e1d14b8",
+     "w1": "0x000003f2cdfdeda20000198b6c52e17c00000953a66f5d6500002feded195f6f"
+    },
+    "vMemo": {
+     "w0": "0x000022fc6f88b63600001ae3e4aff56b00000000000000000000000000000000",
+     "w1": "0x0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "salt": "0xf1f2f3f4f5f6f7f8e1e2e3e4e5e6e7e8",
+    "recipient": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "cw": {
+     "w0": "0x0000317b82af1e940000222b18df5f450000237cdc9f435f0000071757792090",
+     "w1": "0x00000aaa0c68b1cd000032fa6254450b0000192ba2960341000009457a4c023e"
+    },
+    "wMemo": "0x7e7e7e7e7e7e7e7e",
+    "relayer": "0xabababababababababababababababababababab",
+    "fee": "12345",
+    "feeRecipient": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "feeB": "777",
+    "delivery": {
+     "kemScheme": 1,
+     "kemCt": "0x0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30",
+     "sealedNote": "0xf0efeeedecebeae9e8e7e6e5e4e3e2e1e0dfdedddcdbdad9d8d7d6d5d4d3d2d1d0cfcecdcccbcac9c8c7c6c5c4c3c2c1c0bfbebdbcbbbab9b8b7b6b5b4b3b2b1b0afaeadacab",
+     "creatorMemo": "0xaabbcc"
+    },
+    "linkCommit": {
+     "w0": "0x000005b0de91937200000052009ab8fd0000295992d913ba000036834cc1c9c2",
+     "w1": "0x00000d7fcaa97e250000254f1ab90da7000032607a63a2f20000099fdda08ddd"
+    },
+    "feeL": "99",
+    "validUntilBlock": 1000000,
+    "secondAuditorUA": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+    "payId": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d"
+   },
+   "ctx": "0xc06c624933399ace0319b762786b10879f061832b144aec6d3457cd1a555f2d7"
+  },
+  {
+   "struct": "PqzPoolWithdrawStepBSecondAuditor",
+   "typeString": "PqzPoolWithdrawStepBSecondAuditor(bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock,uint64 secondAuditorKeyVersion)PqzPoolDigest(uint256 w0,uint256 w1)",
+   "typehash": "0xcae88fc25902449ded101f77e8815a30c6696482022b3e78694de6b76170da1c",
+   "value": {
+    "chainUid": "0x0707070707070707070707070707070707070707070707070707070707070707",
+    "token": "0x1111111111111111111111111111111111111111",
+    "nullifier": {
+     "w0": "0x00000db62f682eec000027aefe9e600f00000754a5f114f700003595a709db4e",
+     "w1": "0x00000952f554a0ef00002cd8c3c2b018000003f98898231c00000951ba937ed6"
+    },
+    "recipientKeyVersion": 3,
+    "openingsHash": "0x0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "relayer": "0xabababababababababababababababababababab",
+    "feeRecipient": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "validUntilBlock": 1000000,
+    "secondAuditorKeyVersion": "18446744073709551615"
+   },
+   "ctx": "0x7dea352f5a577401828274d5f6c22ceec6c5c14c950961d68acd2d55945d0782"
+  },
+  {
+   "struct": "PqzPoolPayWithTaxSecondAuditor",
+   "typeString": "PqzPoolPayWithTaxSecondAuditor(bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint64 secondAuditorKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
+   "typehash": "0x32d18e512c777b700eddc83d945d02183ff5f82efd1f165ac0021c059308071f",
+   "value": {
+    "chainUid": "0x0707070707070707070707070707070707070707070707070707070707070707",
+    "token": "0x1111111111111111111111111111111111111111",
+    "nullifier": {
+     "w0": "0x00000db62f682eec000027aefe9e600f00000754a5f114f700003595a709db4e",
+     "w1": "0x00000952f554a0ef00002cd8c3c2b018000003f98898231c00000951ba937ed6"
+    },
+    "salt": "0x5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f",
+    "taxAccount": "0x2222222222222222222222222222222222222222222222222222222222222222",
+    "feePayee": "0x2323232323232323232323232323232323232323232323232323232323232323",
+    "payeeKeyVersion": 3,
+    "taxKeyVersion": 4,
+    "feeKeyVersion": 5,
+    "secondAuditorKeyVersion": "18446744073709551615",
+    "taxClass": 2,
+    "taxRateLo": "100000",
+    "taxFloor": "0",
+    "taxRateHi": "100000",
+    "taxCap": "0",
+    "minAmt": "500",
+    "feeRateLo": "10000",
+    "feeFloor": "7",
+    "openingsHash": "0x0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "relayer": "0xabababababababababababababababababababab",
+    "feeRecipient": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "validUntilBlock": 1000000
+   },
+   "ctx": "0x8d7f2d323c5acfa44bb8cf547dfc68d74304f24bc743d8c8ed5703bed4f1c56c"
+  }
+ ]
+}

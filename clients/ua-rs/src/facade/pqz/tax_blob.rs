@@ -504,7 +504,7 @@ impl SentAt<'_> {
 }
 
 /// The sender's own envelope to `role` of a payment to `to`, opened again from the debit's seed and the recipient's KEM key.
-pub(super) fn own_envelope(
+pub(crate) fn own_envelope(
     envelopes: &[Option<StoredEnvelope>; 2],
     role: u8,
     (chain_uid, token): (&Word, &[u8; 20]),

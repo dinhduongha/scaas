@@ -656,7 +656,7 @@ fn paid<T>(
     let open = |n: &str| out.get(n).ok_or(Error::Argument);
     let (o_t, o_a) = (open("openingTo")?, open("openingAuditor")?);
     let hash = if rules.opening {
-        openings_hash(o_t, o_a)?
+        openings_hash(&[o_t, o_a])?
     } else {
         let none = opening_fields(None)?;
         if *o_t != none || *o_a != none {
@@ -676,6 +676,7 @@ fn paid<T>(
         u: &u,
         v_r: &v_r,
         v_a: pk_a.map(|_| &v_a[..]),
+        second: None,
     })
 }
 

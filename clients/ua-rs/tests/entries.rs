@@ -714,7 +714,7 @@ fn entries_zether() {
 fn entries_second_auditor() {
     let n = node();
     let (rows, unsigned) = (second_auditor_rows(), unsigned_second_auditor_rows());
-    assert_eq!((rows.len(), unsigned.len()), (4, 2));
+    assert_eq!((rows.len(), unsigned.len()), (4, 6));
     let src = std::fs::read_to_string(root("scaas-node/src/typed.rs")).unwrap();
     for e in unsigned
         .iter()

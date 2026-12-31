@@ -311,7 +311,7 @@ impl PqzKeyHandle {
         let h = self.payment_header(d, terms, r, mode)?;
         let pk = Some(&self.pk[..]);
         let plan = Plan::new(r, pay, cache, pk, h.fee())?;
-        let plan = plan.with_second(r, cache, *second_auditor, &self.ua, pk)?;
+        let plan = plan.with_second(r, cache, *second_auditor, Some(&self.ua), pk)?;
         self.sender(d, |s| {
             let store = self.secret.store_id();
             Ok(ProvenSecondTax::prove(

@@ -240,6 +240,10 @@ const SECOND_AUDITOR: &[(&str, &str)] = &[
     ("ZetherPoolPayWithTaxSecondAuditor", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass,bytes32 secondAuditorUA"),
     ("ZetherPoolTaxCreditLegSecondAuditor", "G1 c,G1 cA,G1 dA,G1 cA2,G1 v"),
     ("ZetherPoolTaxCreditSecondAuditor", "G1 dW,G1 cCpW,ZetherPoolTaxCreditLegSecondAuditor net,ZetherPoolTaxCreditLeg tax,ZetherPoolTaxCreditLeg relayFee"),
+    ("PqzPoolWithdrawHiddenSecondAuditorArgs", "bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId,bytes vSecondAuditor,PqzOpening openingSecondAuditor"),
+    ("PqzPoolWithdrawStepASecondAuditorArgs", "bytes32 secondAuditorUA,bytes32 payId"),
+    ("PqzPoolWithdrawStepBSecondAuditorArgs", "uint64 secondAuditorKeyVersion,bytes vSecondAuditor,PqzOpening openingSecondAuditor"),
+    ("PqzPoolTaxSecondAuditorOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vNetSecondAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,bytes uTax,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
     ("ZetherPoolPayWithTaxSecondAuditorArgs", "bytes32 secondAuditorUA,G1 cA2,G1 a7,bytes envelopePayee,bytes envelopeTax,bytes splitMemo"),
 ];
 

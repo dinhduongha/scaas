@@ -999,6 +999,11 @@ const STRUCTS: &[(&str, &str)] = &[
     ("PqzPoolWithdrawStepB", "bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
     // the taxed step B (spec 2026-12-22-pqz-pool-taxed-payment PPX-0041)
     ("PqzPoolPayWithTax", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    // SAU-0033, SAU-0039: the four payouts with a second auditor, C's fields after the twin's; the taxed one names no `payId`, its step A did
+    ("PqzPoolWithdrawHiddenSecondAuditor", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 recipientKeyVersion,address relayer,uint64 fee,bytes32 feeRecipient,bytes32 openingsHash,PqzPoolDelivery delivery,uint64 validUntilBlock,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId"),
+    ("PqzPoolWithdrawStepASecondAuditor", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock,bytes32 secondAuditorUA,bytes32 payId"),
+    ("PqzPoolWithdrawStepBSecondAuditor", "bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock,uint64 secondAuditorKeyVersion"),
+    ("PqzPoolPayWithTaxSecondAuditor", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint64 secondAuditorKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
     ("PqzPoolLinkOpen", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
     ("Env", "address registry,address smartKeyAccountImpl,bool hedera,address[] deps,bytes32[] params,address[] libs,bytes32[] libCodeHashes"),
     ("ChainEntries", "address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash"),
@@ -1565,9 +1570,9 @@ pub fn pqz_verdict_typed_data(
 }
 
 /// The structs of the PQZ pool with no row in the op table (PQP-0109; pqz-pool L3 Task 11): three signed by the pool's
-/// checked calls alone, and the eight whose `hashStruct` is a proof's `ctx`. `UAPqzPoolDepositHidden`, the relayed envelope,
+/// checked calls alone, and the twelve whose `hashStruct` is a proof's `ctx`. `UAPqzPoolDepositHidden`, the relayed envelope,
 /// is an op.
-const PQZ_POOL_STRUCTS: [&str; 11] = [
+const PQZ_POOL_STRUCTS: [&str; 15] = [
     "PqzPoolPublicDeposit",
     "PqzPoolRagequitAuth",
     "PqzPoolAspRoot",
@@ -1579,6 +1584,10 @@ const PQZ_POOL_STRUCTS: [&str; 11] = [
     "PqzPoolWithdrawStepB",
     "PqzPoolPayWithTax",
     "PqzPoolLinkOpen",
+    "PqzPoolWithdrawHiddenSecondAuditor",
+    "PqzPoolWithdrawStepASecondAuditor",
+    "PqzPoolWithdrawStepBSecondAuditor",
+    "PqzPoolPayWithTaxSecondAuditor",
 ];
 
 /// Every `PqzPoolDigest` of the struct `ty` valued `v`, nested structs' included: each 64-bit lane of `w0` and `w1` below

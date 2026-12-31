@@ -32,6 +32,7 @@ mod recover;
 mod relayed;
 mod request;
 mod resend;
+mod second_proven;
 mod sink;
 mod slot;
 mod tax;
@@ -126,6 +127,7 @@ pub use request::{
     PqzPoolPublishRead, PqzPoolPublishedStep, PqzPoolToken, PublishedCarry,
 };
 pub use resend::PqzPoolPaid;
+pub use second_proven::{SecondPayout, SecondPoolProof, SecondPoolProven};
 pub use sink::{PqzPoolLineWords, PqzPoolSinkWords};
 #[cfg(feature = "vectors")]
 pub use slot::{vectors_pqz_pool_pause_at, PqzPoolUse};
@@ -134,7 +136,7 @@ pub use tax::{
     PqzPoolTaxBuilt, PqzPoolTaxConfirmed, PqzPoolTaxDeposits, PqzPoolTaxFeasible, PqzPoolTaxLanded,
     PqzPoolTaxLink, PqzPoolTaxPay, PqzPoolTaxPrepared, PqzPoolTaxShown, PqzPoolTaxWarning,
 };
-pub use tax_read::{PqzPoolTaxAt, PqzPoolTaxKey, PqzPoolTaxPaid};
+pub use tax_read::{PqzPoolTaxAt, PqzPoolTaxKey, PqzPoolTaxPaid, PqzPoolTaxSecondAt};
 pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 pub use verdict::{
     assemble_verdict, pqz_direct_calldata, pqz_request_abi, pqz_request_entries, pqz_request_id,
@@ -157,8 +159,9 @@ pub use wire::vectors_pqz_pool_wire_decodes;
 pub use wire::{PqzPoolBundle, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolResend};
 pub use withdraw::{
     pass_lines, PqzPoolNoteSpent, PqzPoolOpening, PqzPoolOutput, PqzPoolPass, PqzPoolPassLine,
-    PqzPoolPassShown, PqzPoolPayTo, PqzPoolReaderKey, PqzPoolRules, PqzPoolSender,
-    PqzPoolSpendArgs, PqzPoolStepARecord, PqzPoolStepBArgs, PqzPoolStepBTo, PqzPoolWithdrawBuilt,
+    PqzPoolPassShown, PqzPoolPayTo, PqzPoolReaderKey, PqzPoolRules, PqzPoolSecondAuditor,
+    PqzPoolSender, PqzPoolSpendArgs, PqzPoolStepARecord, PqzPoolStepASecond, PqzPoolStepBArgs,
+    PqzPoolStepBTo, PqzPoolWithdrawBuilt,
 };
 #[cfg(feature = "vectors")]
 pub use withdraw::{

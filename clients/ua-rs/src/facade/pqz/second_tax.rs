@@ -199,7 +199,7 @@ impl PqzKey {
         d: &Draw,
     ) -> Checked<ProvenSecondTax> {
         let (plan, h, t, version) = words_plan(debit, r, pay, cache, self)?;
-        let plan = plan.with_second(r, cache, *second_auditor, &h.from_ua, Some(&self.pk))?;
+        let plan = plan.with_second(r, cache, *second_auditor, Some(&h.from_ua), Some(&self.pk))?;
         let proof_needed = r.class != TokenKeyClass::Registry;
         self.with_sender(&t, |s| {
             let store = self.store_id();

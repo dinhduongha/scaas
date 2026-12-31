@@ -469,9 +469,59 @@ impl<'a> SecondAt<'a> {
         copies(&e, |l| l.auditor)
     }
 
+    /// Whose keys the entry's blobs record and the payee's stored ciphertext, all public: what a scan reads beside each entry of a page,
+    /// whoever paid it (SAU-0038). `Argument` as [`Self::named`], and for a copy of the state's auditor's whose UA is not given.
+    pub fn stored(&self) -> Result<PqzSecondStored<'a>> {
+        let e = self.entry()?;
+        let auditor = self.state_auditor(&e)?;
+        let version = |of: fn(&SecondLeg<'a>) -> Option<SecondCopy<'a>>| {
+            let mut all = e.legs.iter().filter_map(of).map(|c| c.key_version);
+            let first = all.next();
+            // one landing, one key: the second blob's is the main one's
+            all.all(|v| Some(v) == first)
+                .then_some(first)
+                .ok_or(Error::Argument)
+        };
+        let second = version(|l| l.second)?.ok_or(Error::Argument)?;
+        let envelopes = e.legs.iter().zip(e.envelopes);
+        let kems = envelopes.filter_map(|(l, e)| Some((l.ua, e?.kem_version)));
+        let payee = e.legs.first().ok_or(Error::Argument)?;
+        Ok(PqzSecondStored {
+            legs: e.legs.iter().map(|l| (l.ua, l.own.key_version)).collect(),
+            auditor: auditor.zip(version(|l| l.auditor)?),
+            second: (e.words.ua, second),
+            kems: kems.collect(),
+            u: payee.pu,
+            v: payee.own.pv,
+        })
+    }
+
     /// What the words say of the entry to whoever is paid by it, before it delivers (SAU-0070): no key, no amount.
     pub fn named(&self) -> Result<PqzSecondNamed> {
         Ok(PqzSecondNamed::of(&self.entry()?))
+    }
+}
+
+/// The public words of a stored entry that a reader asks its nodes with ([`SecondAt::stored`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PqzSecondStored<'a> {
+    /// `(ua, version)` of the PQZ key of each leg's owner, in the entry's order.
+    pub legs: Vec<(Word, u64)>,
+    /// The same of the state's auditor, where the entry has its copies, and of the second auditor.
+    pub auditor: Option<(Word, u64)>,
+    pub second: (Word, u64),
+    /// The same of the payment KEM keys its envelopes were sealed to.
+    pub kems: Vec<(Word, u64)>,
+    /// The first leg's `u` and its owner's `v`, packed as stored.
+    pub u: &'a [u8],
+    pub v: &'a [u8],
+}
+
+impl PqzSecondStored<'_> {
+    /// Every reader's `(ua, version)`: the legs' owners, the state's auditor, the second auditor.
+    pub fn keys(&self) -> impl Iterator<Item = (Word, u64)> + '_ {
+        let more = self.auditor.into_iter().chain([self.second]);
+        self.legs.iter().copied().chain(more)
     }
 }
 

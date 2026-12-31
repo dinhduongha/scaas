@@ -18,6 +18,10 @@
 //! **One path proves op 17.** [`PqzPoolSpend::prove_tax_step_b`] builds the statement, `ctx` and the witness itself, `ρ_w` under the
 //! lease of the one call. `PqzPoolPayWithTax` is signed by nobody: every signing route refuses the pool's structs.
 //!
+//! **With the payer's second auditor C** (op 22, SAU-0028, SAU-0039) step A names C and the reference, step B carries C's copy of the net
+//! and, on an opening token, its opening of the payment group; `seed_pay` is then `pqz_ffi::payout_seed`'s, and the shape is the
+//! relation's own for that token. C is one of the values shown, and a landed step A's is not changed at its step B.
+//!
 //! **Who is encrypted to** is the read's answer and never a request's bundle, which is only compared with it. UNAUDITED.
 use super::derive::{Derived, Elem, Line};
 use super::exit::{PqzPoolLinkArgs, PqzPoolLinkBuilt, PqzPoolLinkFor, PqzPoolLinkRecord};
@@ -27,8 +31,9 @@ use super::slot::Leased;
 use super::typed::{digest_elem, PqzPoolDomain};
 use super::wire::PqzPoolBundle;
 use super::withdraw::{
-    coeffs, header, lanes, opening_fields, spent_id, Hash, Pay, PqzPoolReaderKey, PqzPoolRules,
-    PqzPoolSender, PqzPoolSpendArgs, PqzPoolStepARecord, PqzPoolWithdrawBuilt, Stage,
+    coeffs, header, lanes, opening_fields, openings_hash, spent_id, Hash, Pay, PqzPoolReaderKey,
+    PqzPoolRules, PqzPoolSender, PqzPoolSpendArgs, PqzPoolStepARecord, PqzPoolStepASecond,
+    PqzPoolWithdrawBuilt, Stage,
 };
 use super::PqzPoolSpend;
 use crate::facade::pqz::tax_build::Plan;
@@ -36,10 +41,12 @@ use crate::facade::pqz::tax_read::Checked;
 use crate::facade::pqz::{AuditorRead, BuildRead, KeyCache, TaxPayment, TokenKeyClass};
 use crate::facade::pqz_pack::pack;
 use crate::tax::{pool_least, public_fee_floor, TaxClass, TaxRefusal};
-use crate::wallet::entries::abi_encode;
 use crate::wallet::{encode_atom, pool_digest, to_hex, Error, Result};
 use pqz_ffi::opening::Role;
-use pqz_ffi::stmt::pool::{Body, Flags, NoteOutTax, PoolName, PoolStmt, TaxLeg};
+use pqz_ffi::payout_seed;
+use pqz_ffi::stmt::pool::{
+    aud2_tax_shape, Body, Flags, NoteOutTax, PoolName, PoolStmt, SecondCopy, TaxLeg,
+};
 use pqz_ffi::stmt::u64_word;
 use pqz_ffi::tax::{Built, Source};
 use serde_json::{json, Value};
@@ -54,6 +61,8 @@ pub struct PqzPoolTaxPay<'a> {
     /// In shielded units; `payee` is step A's recipient. `audited` is not read: a pool payout carries the auditor's copy wherever
     /// the token has an auditor.
     pub pay: &'a TaxPayment,
+    /// The payer's second auditor, a landed step A's where one is prepared again; its key is the read's.
+    pub second_auditor: Option<Word>,
     /// Step B's own.
     pub sender: PqzPoolSender,
     /// The seller's payout-key bundle, if its request had one: compared with the read, never encrypted to.
@@ -153,6 +162,10 @@ pub struct PqzPoolTaxShown {
     /// The auditor at the read and its epoch and key version: the auditor in force when step A lands is the one that reads the
     /// payment. `None`: the token has none.
     pub auditor: Option<(Word, u64, u64)>,
+    /// The payer's second auditor, its key version and the reference step A names beside it: public from step A on.
+    pub second_auditor: Option<(Word, u64, Word)>,
+    /// That auditor reads the payment only with its proof, which the payer hands over ([`PqzPoolRules::second_auditor_needs_proof`]).
+    pub proof_needed_by_second_auditor: bool,
     /// Who will read a sealed `payNo`.
     pub pay_no_readers: Vec<Word>,
     /// `(role, payment KEM version)` of each envelope: role 0 the payee's, 1 the tax account's.
@@ -184,6 +197,8 @@ pub struct PqzPoolTaxLanded {
     pub fee_b: u64,
     /// The auditor epoch the token recorded when it landed.
     pub auditor_epoch: u64,
+    /// The second auditor it named, with its reference; `None` for a step A that named none.
+    pub second_auditor: Option<PqzPoolStepASecond>,
 }
 
 name_alone!(PqzPoolTaxLanded);
@@ -221,9 +236,9 @@ impl core::fmt::Debug for PqzPoolTaxPrepared {
 /// A taxed step B, proved. Public outputs only.
 #[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolTaxBuilt {
-    /// The entry's `PqzPoolPayWithTax`.
+    /// The entry's `PqzPoolPayWithTax`, with a second auditor its `PqzPoolPayWithTaxSecondAuditor`.
     pub op: Value,
-    /// The entry's `PqzPoolTaxOutput` by its field names: each ciphertext part in the token's stored form, a field its form does
+    /// The entry's `PqzPoolTaxOutput`, or `PqzPoolTaxSecondAuditorOutput`, by its field names: each ciphertext part in the token's stored form, a field its form does
     /// not use empty or 0.
     pub out: Value,
     pub stmt: Vec<u8>,
@@ -277,7 +292,10 @@ impl PqzPoolTaxPay<'_> {
         if epoch.is_some() != rules.auditor {
             return Err(Error::Argument.into());
         }
-        let plan = Plan::new(r, self.pay, cache, None, 0)?;
+        let mut plan = Plan::new(r, self.pay, cache, None, 0)?;
+        if let Some(c) = self.second_auditor {
+            plan = plan.with_second(r, cache, c, None, None)?;
+        }
         Ok((plan, epoch.unwrap_or(0)))
     }
 }
@@ -338,6 +356,11 @@ impl PqzPoolTaxPrepared {
         ] {
             op[k] = v;
         }
+        // step A fixed the reference with the second auditor: the struct names its key's version alone
+        if let (Some(c), Some(o)) = (&plan.second, op.as_object_mut()) {
+            o.remove("payId");
+            o.insert("secondAuditorKeyVersion".into(), c.version.into());
+        }
 
         let [net, tax, hidden_fee] = plan.amounts;
         let floor = |at| public_fee_floor(plan.fee_rate_lo, plan.fee_floor, at);
@@ -394,6 +417,9 @@ impl PqzPoolTaxPrepared {
                 .auditor
                 .as_ref()
                 .map(|a| (a.ua, after.auditor_epoch, a.version)),
+            second_auditor: (plan.second.as_ref()).map(|c| (c.ua, c.version, plan.pay_id)),
+            proof_needed_by_second_auditor: plan.second.is_some()
+                && rules.second_auditor_needs_proof(),
             pay_no_readers: plan.pay_no_readers(),
             envelopes: plan.envelopes.iter().map(|e| (e.0, e.1)).collect(),
             warnings: warnings
@@ -461,12 +487,16 @@ impl PqzPoolSpend {
         }
         // the plan's rule bounds the sum
         let amount = plan.amounts.iter().sum();
-        let s = self.spend(
-            a,
-            plan.payee.ua,
-            &Pay::StepA { amount, fee_b },
-            Stage::Prepare,
-        )?;
+        let second = plan.second.as_ref().map(|c| PqzPoolStepASecond {
+            ua: c.ua,
+            pay_id: plan.pay_id,
+        });
+        let pay = Pay::StepA {
+            amount,
+            fee_b,
+            second,
+        };
+        let s = self.spend(a, plan.payee.ua, &pay, Stage::Prepare)?;
         let op = s.built.op;
         let el = |k: &str| digest_elem(op.get(k).ok_or(Error::Argument)?);
         let link = match link {
@@ -492,6 +522,7 @@ impl PqzPoolSpend {
                 record,
                 fee_b,
                 auditor_epoch,
+                second_auditor: second,
             },
             link,
             p,
@@ -507,8 +538,8 @@ impl PqzPoolSpend {
     ///
     /// The refusals of [`Self::prepare_tax_payment`] for the payment, and: `POOL_TAX_SUM` for amounts that are not `w`
     /// ([`crate::tax::pool_split`] finds a split, [`crate::tax::pool_ways_out`] what is left without one), `TAX_READ_UNVERIFIED`
-    /// for a read at another auditor epoch than the record's, `Argument` for a payee that is not its recipient or a record that is
-    /// not this seed's.
+    /// for a read at another auditor epoch than the record's, `Argument` for a payee that is not its recipient, a second auditor or
+    /// a reference with it that is not what it named, or a record that is not this seed's.
     /// ```compile_fail,E0599
     /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prepare_tax_step_b;
     /// ```
@@ -531,7 +562,11 @@ impl PqzPoolSpend {
         if epoch != after.auditor_epoch {
             return Err(TaxRefusal::ReadUnverified.into());
         }
-        if plan.payee.ua != after.record.recipient || (link.is_some() && !rules.auditor_link) {
+        let named = after.second_auditor.map(|c| (c.ua, c.pay_id));
+        if plan.payee.ua != after.record.recipient
+            || named != plan.second.as_ref().map(|c| (c.ua, plan.pay_id))
+            || (link.is_some() && !rules.auditor_link)
+        {
             return Err(Error::Argument.into());
         }
         let h = Hash::of(t)?;
@@ -574,6 +609,7 @@ impl PqzPoolSpend {
         let pay = Pay::StepA {
             amount: p.shown.total,
             fee_b: p.after.fee_b,
+            second: p.after.second_auditor,
         };
         Ok(self
             .spend(a, p.plan.payee.ua, &pay, Stage::Prove(op))?
@@ -657,9 +693,20 @@ impl PqzPoolSpend {
         let h = Hash::of(t)?;
         Ok(self.0.leased(|l| {
             let (a, rho_w) = l.checked_step_a(&h, t, r, Some(p.shown.total))?;
-            let legs = p.plan.legs().map(|(x, _)| (x.ua, &x.pk[..], x.version));
-            let auditor = p.plan.auditor.as_ref().map(|x| (&x.pk[..], x.version));
-            let seed = l.seed_pay(t, &r.nullifier, p.salt, legs, auditor)?;
+            let seed = match &p.plan.second {
+                None => {
+                    let legs = p.plan.legs().map(|(x, _)| (x.ua, &x.pk[..], x.version));
+                    let auditor = p.plan.auditor.as_ref().map(|x| (&x.pk[..], x.version));
+                    l.seed_pay(t, &r.nullifier, p.salt, legs, auditor)?
+                }
+                Some(c) => {
+                    let legs: Vec<_> = p.plan.legs().map(|(x, _)| Plan::core(x)).collect();
+                    let (a, c) = (p.plan.auditor.as_ref().map(Plan::core), Plan::core(c));
+                    l.second_seed(t, &r.nullifier, p.salt, |fvk, spent| {
+                        payout_seed::seed_pay(fvk, spent, p.rules.opening, &legs, a.as_ref(), &c)
+                    })?
+                }
+            };
             let nf: Vec<u8> = r.nullifier.iter().flat_map(|w| w.to_be_bytes()).collect();
             let source = Source::Pool {
                 nf: nf[..].try_into().map_err(|_| Error::InternalFault)?,
@@ -717,7 +764,22 @@ fn atom<const N: usize>(ty: &str, op: &Value, k: &str) -> Result<[u8; N]> {
         .ok_or(Error::Argument)?)
 }
 
-/// The entry's output, and `openingsHash`: the five openings' hash in the output's order on an opening token, else zero.
+/// The shape of the payout: op 17's by its legs and groups, with a second auditor op 22's for this token (SAU-0028).
+fn shape(p: &PqzPoolTaxPrepared, b: &Built) -> Result<PoolName> {
+    let (legs, groups) = (b.enc.v.len(), b.enc.groups.len());
+    let name = match (&p.plan.second, legs, groups) {
+        (None, 2, 1) => Some(PoolName::NoteOutTax),
+        (None, 3, 1) => Some(PoolName::NoteOutTaxFee),
+        (None, 3, 2) => Some(PoolName::NoteOutTaxFee2),
+        (Some(_), 2 | 3, _) => aud2_tax_shape(p.rules.opening, legs == 3, p.plan.auditor.is_some())
+            .filter(|n| n.leg_groups().len() == groups),
+        _ => None,
+    };
+    name.ok_or(Error::InternalFault)
+}
+
+/// The entry's output, and `openingsHash`: the hash of its five openings, six with a second auditor's, in the output's order on an
+/// opening token, else zero.
 fn output(p: &PqzPoolTaxPrepared, b: &Built) -> Result<(Value, Word)> {
     let part = |x: &[u8]| -> Result<String> { Ok(to_hex(&pack(x).ok_or(Error::InternalFault)?)) };
     let v = |vs: &[[u8; 128]], j: usize| vs.get(j).map_or(Ok(to_hex(&[])), |v| part(v));
@@ -736,31 +798,47 @@ fn output(p: &PqzPoolTaxPrepared, b: &Built) -> Result<(Value, Word)> {
         opening(Role::Recipient, 0)?,
         opening(Role::Recipient, 1)?,
         opening(Role::Auditor, 1)?,
+        opening(Role::SecondAuditor, 1)?,
         opening(Role::Recipient, 2)?,
         opening(Role::Auditor, 2)?,
     ];
     let hash = if p.rules.opening {
-        crate::keccak256(&abi_encode(&["PqzOpening"; 5], &openings.each_ref())?)
+        let mut all: Vec<&Value> = openings.iter().collect();
+        if p.plan.second.is_none() {
+            all.remove(3);
+        }
+        openings_hash(&all)?
     } else {
         [0; 32]
     };
-    let [payee, tax, auditor, fee, fee_auditor] = openings;
+    let [payee, tax, auditor, second, fee, fee_auditor] = openings;
     let envelope = |role: u8| {
         let at = p.plan.envelopes.iter().zip(&b.envelopes);
         let e = at.clone().find(|(e, _)| e.0 == role);
         e.map_or((to_hex(&[]), 0), |(e, bytes)| (to_hex(bytes), e.1))
     };
     let [(env_payee, kem_payee), (env_tax, kem_tax)] = [0, 1].map(envelope);
-    let out = json!({"uPay": u(0)?, "vNet": v(&b.enc.v, 0)?, "vTax": v(&b.enc.v, 1)?,
+    let mut out = json!({"uPay": u(0)?, "vNet": v(&b.enc.v, 0)?, "vTax": v(&b.enc.v, 1)?,
         "vNetAuditor": v(&b.enc.v_a, 0)?, "vTaxAuditor": v(&b.enc.v_a, 1)?, "vFee": v(&b.enc.v, 2)?,
         "vFeeAuditor": v(&b.enc.v_a, 2)?, "uFee": u(1)?, "openingPayee": payee, "openingTax": tax,
         "openingAuditor": auditor, "openingFee": fee, "openingFeeAuditor": fee_auditor, "envPayee": env_payee,
         "envPayeeKemVersion": kem_payee, "envTax": env_tax, "envTaxKemVersion": kem_tax,
         "sealedRef": to_hex(b.sealed_ref.as_deref().unwrap_or_default())});
+    if p.plan.second.is_some() {
+        out["vNetSecondAuditor"] = v(&b.enc.v_c, 0)?.into();
+        out["openingSecondAuditor"] = second;
+        // the second group is the fee's alone, or holds the tax leg
+        let taxed_apart = shape(p, b)?.leg_groups()[0] == 1;
+        out["uTax"] = to_hex(&[]).into();
+        if taxed_apart {
+            out["uTax"] = out["uFee"].take();
+            out["uFee"] = to_hex(&[]).into();
+        }
+    }
     Ok((out, hash))
 }
 
-/// Op 17's statement (PPX-0014) of the struct `op`, `cw` its record's.
+/// Op 17's statement (PPX-0014) of the struct `op`, op 22's with a second auditor, `cw` its record's.
 fn statement(
     p: &PqzPoolTaxPrepared,
     h: &Hash,
@@ -769,12 +847,7 @@ fn statement(
     b: &Built,
 ) -> Result<Vec<u8>> {
     let c = &b.enc;
-    let name = match (c.v.len(), c.groups.len()) {
-        (2, 1) => PoolName::NoteOutTax,
-        (3, 1) => PoolName::NoteOutTaxFee,
-        (3, 2) => PoolName::NoteOutTaxFee2,
-        _ => return Err(Error::InternalFault),
-    };
+    let name = shape(p, b)?;
     let f = Flags {
         a: false,
         c: false,
@@ -789,22 +862,34 @@ fn statement(
         })
     });
     let chain_id = u64_word(p.domain.chain_id);
+    let body = NoteOutTax {
+        pi: h.pi,
+        cw: *cw,
+        block: p.plan.block(b.env_hash),
+        legs: legs.collect::<Result<_>>()?,
+        pk_a: p.plan.auditor.as_ref().map(|a| coeffs(&a.pk[..])),
+        u: c.groups.iter().map(|g| coeffs(&g.u[..])).collect(),
+    };
+    let (ty, body) = match &p.plan.second {
+        None => ("PqzPoolPayWithTax", Body::NoteOutTax(body)),
+        Some(s) => {
+            let copy = SecondCopy {
+                pk_c: coeffs(&s.pk[..]),
+                v_c: lanes(c.v_c.first().ok_or(Error::InternalFault)?)?,
+            };
+            let ty = "PqzPoolPayWithTaxSecondAuditor";
+            (ty, Body::NoteOutTaxAud2(body, copy))
+        }
+    };
     let stmt = PoolStmt {
-        header: header(&p.token, chain_id, (name, f), "PqzPoolPayWithTax", op)?,
-        body: Body::NoteOutTax(NoteOutTax {
-            pi: h.pi,
-            cw: *cw,
-            block: p.plan.block(b.env_hash),
-            legs: legs.collect::<Result<_>>()?,
-            pk_a: p.plan.auditor.as_ref().map(|a| coeffs(&a.pk[..])),
-            u: c.groups.iter().map(|g| coeffs(&g.u[..])).collect(),
-        }),
+        header: header(&p.token, chain_id, (name, f), ty, op)?,
+        body,
     };
     // every word of it was checked
     stmt.encode().map_err(|_| Error::InternalFault)
 }
 
-/// Op 17's witness, built at the prover's call and wiped by its own drop.
+/// Op 17's and op 22's witness, built at the prover's call and wiped by its own drop.
 mod wit {
     use super::*;
 
@@ -829,7 +914,8 @@ mod wit {
                     digits: d.map(u64::from),
                     e2: ints(e2),
                     e2_a: b.enc.e2_a.get(j).map(|e| ints(e)),
-                    e2_c: None,
+                    // C's copy is the payee's leg's
+                    e2_c: b.enc.e2_c.get(j).map(|e| ints(e)),
                 })
                 .collect(),
             groups: b
@@ -842,7 +928,11 @@ mod wit {
                 })
                 .collect(),
         });
-        l.prove(PoolName::NoteOutTax.op(), stmt, &wit)
+        let name = match b.enc.v_c.is_empty() {
+            true => PoolName::NoteOutTax,
+            false => PoolName::NoteOutTaxAud2,
+        };
+        l.prove(name.op(), stmt, &wit)
     }
 
     /// A build without a pool proves nothing (its `instance` refused before).

@@ -1650,7 +1650,9 @@ fn withdraw_answers_hold_no_secret() {
             stmt,
             proof,
             out,
+            second,
         } = b;
+        assert_eq!(second, None);
         let mut all = [op.to_string().as_bytes(), &stmt, &proof].concat();
         if let Some(PqzPoolOutput {
             u,

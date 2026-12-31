@@ -256,18 +256,19 @@ impl Plan {
         })
     }
 
-    /// The plan with the second auditor `ua` (SAU-0004, SAU-0024): no party of the payment, whose payer is `from`, its key nobody's, and
-    /// with a fee leg on an opening token its opening KEM key not the fee payee's. `pk_f` as [`Self::new`] takes it.
+    /// The plan with the second auditor `ua` (SAU-0004, SAU-0024): no party of the payment, whose payer is `from` (`None`: a payout of the PQZ
+    /// pool, which names none), its key nobody's, and with a fee leg on an opening token its opening KEM key not the fee payee's.
+    /// `pk_f` as [`Self::new`] takes it.
     pub(crate) fn with_second(
         mut self,
         r: &BuildRead,
         cache: &mut KeyCache,
         ua: Word,
-        from: &Word,
+        from: Option<&Word>,
         pk_f: Option<&[u8]>,
     ) -> Checked<Self> {
         let of = |p: &Option<Party>| p.as_ref().map(|p| p.ua);
-        let named = [Some(*from), of(&self.fee_payee), of(&self.auditor)];
+        let named = [from.copied(), of(&self.fee_payee), of(&self.auditor)];
         let mut parties = vec![self.payee.ua, self.tax_account.ua];
         parties.extend(named.into_iter().flatten());
         let c = second_party(r, cache, ua, &parties)?;
@@ -344,6 +345,16 @@ impl Plan {
         }
     }
 
+    /// A party as L0 takes it.
+    pub(crate) fn core(p: &Party) -> core_tax::Party<'_> {
+        core_tax::Party {
+            ua: &p.ua,
+            key_version: p.version,
+            pk: &p.pk,
+            kem_pk: &p.open_kem,
+        }
+    }
+
     /// The payment's encryption with everything sealed in it, from `seed` in one call of the process's sealer.
     pub(crate) fn encrypt(
         &self,
@@ -352,19 +363,11 @@ impl Plan {
         token: &[u8; 20],
         source: core_tax::Source,
     ) -> Result<Encrypted> {
-        fn party(p: &Party) -> core_tax::Party<'_> {
-            core_tax::Party {
-                ua: &p.ua,
-                key_version: p.version,
-                pk: &p.pk,
-                kem_pk: &p.open_kem,
-            }
-        }
         let d_legs = Zeroizing::new(self.legs().map(|(_, a)| digits(a)).collect::<Vec<_>>());
         let mut legs: Vec<_> = self
             .legs()
             .zip(d_legs.iter())
-            .map(|((p, _), d)| (party(p), *d))
+            .map(|((p, _), d)| (Self::core(p), *d))
             .collect();
         let to: Vec<_> = self
             .envelopes
@@ -388,11 +391,11 @@ impl Plan {
                 split: self.split,
                 source,
                 legs: &legs,
-                auditor: self.auditor.as_ref().map(party),
+                auditor: self.auditor.as_ref().map(Self::core),
                 pay_id: &self.pay_id,
                 reference: self.seal,
                 envelopes: &to,
-                second: self.second.as_ref().map(party),
+                second: self.second.as_ref().map(Self::core),
             },
         );
         legs.iter_mut().for_each(|l| l.1.zeroize());

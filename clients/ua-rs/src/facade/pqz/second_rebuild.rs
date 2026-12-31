@@ -9,6 +9,7 @@ use super::tax_rebuild::{env_hash, sum, KeyAt, LandedFee, PendingAt, Predecessor
 use super::token_key::PqzTokenKey;
 use super::*;
 use crate::facade::pqz_path::{record, Record};
+use crate::facade::pqz_pool::SecondPoolProven;
 use pqz_ffi::stmt::aud2::{aud2_form, Aud2, OP_TRANSFER_AUD2, OP_TRANSFER_TAX_AUD2};
 use pqz_ffi::stmt::tax::TaxBlock;
 
@@ -73,7 +74,7 @@ impl SecondProven<'_> {
             send_counter,
         } = e.origin
         else {
-            // a payout of the pool: its statement is over the pool's words, which nothing here takes yet
+            // a payout of the pool: [`PqzTokenKey::read_second_auditor_pool`] takes the pool's words
             return Ok(None);
         };
         let [w0, w1] = &self.record;
@@ -219,19 +220,66 @@ impl PqzTokenKey {
             .transpose()
     }
 
+    /// [`Self::read_second_auditor`] of a payout of the pool (ops 20 to 22), its statement rebuilt from the pool's records.
+    pub fn read_second_auditor_pool(
+        &self,
+        p: &SecondPoolProven,
+        c: &SecondKey,
+    ) -> Result<SecondOutcome> {
+        let Some((key, e)) = self.second_pool_proven(p, c)? else {
+            return Ok(SecondOutcome::ProofUnavailable);
+        };
+        Ok(SecondOutcome::Read(key.second_read(&p.at, &e)?))
+    }
+
+    /// [`Self::disclose_second_auditor`] of a payout of the pool: C's copy is the payee's leg's.
+    pub fn disclose_second_auditor_pool(
+        &self,
+        p: &SecondPoolProven,
+        c: &SecondKey,
+    ) -> Result<Option<PqzSecondDisclosure>> {
+        self.second_pool_proven(p, c)?
+            .map(|(key, e)| key.opened(&p.at, &e, &p.registry, 0, SECOND_AUDITOR_KIND))
+            .transpose()
+    }
+
+    fn second_pool_proven<'a>(
+        &self,
+        p: &SecondPoolProven<'a>,
+        c: &SecondKey,
+    ) -> Result<Option<(&PqzKey, SecondEntry<'a>)>> {
+        let (key, e) = self.second_entry(&p.at, c)?;
+        if !e.words.pool() {
+            return Err(Error::Argument);
+        }
+        let Some(s) = &p.source else {
+            return Ok(None);
+        };
+        let block = e.terms.as_ref().map(|t| tax_block(&e, t)).transpose()?;
+        Ok(p.holds(&e, s, &key.pk, block)?.then_some((key, e)))
+    }
+
+    /// The key and the entry `at` after every refusal on public words. The key is not used.
+    fn second_entry<'a>(
+        &self,
+        at: &SecondAt<'a>,
+        c: &SecondKey,
+    ) -> Result<(&PqzKey, SecondEntry<'a>)> {
+        let key = self.of_words(&at.slot0, &at.chain_uid, &at.token)?;
+        system(&at.slot2)?;
+        if c.registered != key.pk {
+            return Err(Error::Argument);
+        }
+        Ok((key, at.checked(&c.ua, c.version)?))
+    }
+
     /// The key and the entry once its proof is verified; `None`: no such proof. The key is not used.
     fn second_proven<'a>(
         &self,
         p: &SecondProven<'a>,
         c: &SecondKey,
     ) -> Result<Option<(&PqzKey, SecondEntry<'a>)>> {
-        let at = &p.at;
-        let key = self.of_words(&at.slot0, &at.chain_uid, &at.token)?;
-        system(&at.slot2)?;
-        if c.registered != key.pk {
-            return Err(Error::Argument);
-        }
-        let e = at.checked(&c.ua, c.version)?;
+        let (key, e) = self.second_entry(&p.at, c)?;
         let Some(s) = &p.source else {
             return Ok(None);
         };
