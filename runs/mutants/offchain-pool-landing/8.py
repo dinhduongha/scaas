@@ -22,8 +22,8 @@ TASKS["8"] = [
         [
             (
                 f"{POOL}/spend.rs",
-                "    let verdict = super::auth::verdict((&at, &t), of_entry, &built, (&subject, Some(by)))?;\n",
-                "    let verdict = super::auth::verdict((&at, &t), of_entry, &built, (&subject, Some(by)))?.filter(|_| false);\n",
+                "    let verdict = super::auth::verdict((&at, &t), of_entry, &built, (&subject, Some(by)), None)?;\n",
+                "    let verdict = super::auth::verdict((&at, &t), of_entry, &built, (&subject, Some(by)), None)?.filter(|_| false);\n",
             )
         ],
         sdk(_SPEND),

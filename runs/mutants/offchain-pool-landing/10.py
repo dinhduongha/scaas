@@ -22,8 +22,8 @@ TASKS["10"] = [
         [
             (
                 f"{POOL}/ragequit.rs",
-                "        (&x.by.0, None),\n    )?;\n",
-                "        (&x.by.0, None),\n    )?\n    .filter(|_| !x.handed);\n",
+                "        (&x.by.0, None),\n        None,\n    )?;\n",
+                "        (&x.by.0, None),\n        None,\n    )?\n    .filter(|_| !x.handed);\n",
             )
         ],
         sdk(_EXIT),

@@ -25,8 +25,8 @@ TASKS["RV"] = [
     _rv(
         "S-1-verdict-held-unverified",
         _K,
-        "if !matches!(ok, Ok(true)) {",
-        "if ok.is_err() {",
+        "if !ok.ok()? {",
+        "if !(ok.ok()? || true) {",
         "a_junk_verdict_of_a_single_key_hides_nothing",
     ),
     _rv(

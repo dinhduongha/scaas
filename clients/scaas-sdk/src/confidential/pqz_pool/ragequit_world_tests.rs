@@ -693,6 +693,8 @@ async fn lands(sdk: &Arc<Sdk>, node: &World, p: Arc<Prepared>, shelf: &Arc<Shelf
     };
     let payer = native(&seed, 0);
     let sent = || node.node.c.lock().unwrap().sent.len();
+    let asks = p.review().iter().any(|f| f.name == "commitment");
+    assert!(asks, "{what}: it asks no verdict");
     super::super::learns::said(&p, "depositor", "args.r.depositNo", "hidden-payout-value");
     let made = proofs(sdk);
     let q = op.quote(p.clone(), SubmitPath::SelfRelay { payer }).await;

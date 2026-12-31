@@ -386,7 +386,7 @@ TASKS["LEARNS"] = [
     ),
     (
         "a-relayers-line-for-the-recipient",
-        [(_LEARNS, "        && subject != id(message.get(\"recipient\"))", "")],
+        [(_LEARNS, '        && subject != id(message.get("recipient").or(request.get("recipient")))', "")],
         _WORDS + "a_relayers_request_is_not_the_recipients",
         "panicked",
     ),

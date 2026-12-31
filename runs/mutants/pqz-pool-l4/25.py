@@ -39,7 +39,7 @@ TASKS["25"] = [
     _t25(
         "kept-requests-not-read-back",
         _A,
-        "Some(k) => serde_json::from_value(k.clone()).map_err(|_| SdkError::Internal)?,",
+        "Some(k) => serde_json::from_value(k.clone()).unwrap_or_default(),",
         "Some(_) => Kept::default(),",
         "committed_resume_asks_the_same_request",
         "the same request, its row with it",

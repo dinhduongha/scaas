@@ -307,8 +307,6 @@ runs/2026-12-21-pq-kind-path-mutants.py | 11 | profile-check-skipped | finished 
 runs/2026-12-21-pq-kind-path-mutants.py | 11 | reading-last-byte | finished round, moved before 2026-12-27
 runs/2026-12-21-pq-kind-path-mutants.py | 2 | gated-site-deleted | finished round, moved before 2026-12-27
 runs/2026-12-21-pq-kind-path-mutants.py | 4 | chatstore-local-exemption | finished round, moved before 2026-12-27
-runs/2026-12-22-pqz-tax-mutants.py | C1 | init-keeps-the-built-bound | the check is gone: PFS-0015 took `NONE_FEE` out, `LOG` is the bound again (payment-from-state B4)
-runs/2026-12-22-pqz-tax-mutants.py | C1 | setter-keeps-the-built-bound | the check is gone: PFS-0015 took `NONE_FEE` out, `LOG` is the bound again (payment-from-state B4)
 smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | ff1-red-mutant-refused | finished round, moved before 2026-12-27
 smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | ff2-clientkeys-prefix-dropped | finished round, moved before 2026-12-27
 smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py | followup | mlib-mutant-zero-allowed | finished round, moved before 2026-12-27
