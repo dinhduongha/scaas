@@ -38,6 +38,7 @@ SPLIT = sdk("op::gas::tests::gas_kept_bytes_split_the_regular_bound")
 PARSE = sdk("op::gas::tests::gas_table_kept_bytes_parse")
 LENGTH = sdk("app_core::tests::an_app_rows_length_is_a_bytes_argument")
 CLASS = sdk("a_class_call_is_quoted_without_its_contract", "--test app_core")
+RAISED = sdk("a_class_quote_never_leaves_out_a_fee_the_send_pays", "--test app_core")
 TABLE = "python3 -I clients/scaas-sdk/gas/test_generate.py"
 PRICED = chat("message_cost", "a_message_is_priced_without_a_session")
 NONE = chat("message_cost", "no_figure_is_none_with_its_code")
@@ -45,7 +46,7 @@ SEALED = chat("message_cost", "the_sizes_are_sealed_envelopes")
 AGAIN = chat("recovery", "a_consent_without_a_figure_is_asked_again_once")
 
 _PAIR = "                split && !own || GAS_KEPT_INPUTS.contains(&p.input.as_str()) && split != own\n"
-_UNQUOTED = ".and_then(|f| f.ok_or(SdkError::GasUnquoted));"
+_UNQUOTED = ".and_then(|f| f.filter(|_| !raised).ok_or(SdkError::GasUnquoted));"
 _FIGURE = "crate::op::gas::Figure::whole({}, crate::op::gas::GasSources::both(crate::op::gas::GasFrom::Estimate))"
 _CONF = "        let c = self.conf(chain)?;\n        let contract = contract.to_ascii_lowercase();\n"
 
@@ -219,6 +220,14 @@ TASKS["M3"] = [
         "GasCountUnknown",
     ),
 ]
+TASKS["M3"].append(
+    (
+        "a-raised-fee-left-out-of-the-figure",
+        [(APP, "f.filter(|_| !raised).ok_or(", "f.ok_or(")],
+        RAISED,
+        "Some(Linea)",
+    )
+)
 TASKS["M4"] = [
     (
         "the-consent-taken-as-given",

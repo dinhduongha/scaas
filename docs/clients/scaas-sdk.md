@@ -1449,7 +1449,7 @@ for bytes kept in state](#gas-bytes-kept), BUILT), and every other PqChat entry 
 `AppCore::quote_app_class_calls(chain, entry, args, payer)` (BUILT, UNAUDITED; `tests/app_core.rs`
 `a_class_call_is_quoted_without_its_contract`) prices calls of the scope's own class before there is a contract to name, the
 SDK's half of [the cost of a message](pqchat-core.md#message-cost): each of `args` its quote from the class's rows, or
-`GasUnquoted`, `GasCountUnknown`, `GasAboveTxCap` or `FeeAboveCap` in its place; one read of the chain's block and fees for all of
+`GasUnquoted` (no row, or a chain whose `l1_fee` is `linea`, where a send's fees come from an estimate of the call itself), `GasCountUnknown`, `GasAboveTxCap` or `FeeAboveCap` in its place; one read of the chain's block and fees for all of
 them, none where no call has a figure, and no request that names a contract. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-0021](pqchat-core.md#CLI-PQC-0021)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3;

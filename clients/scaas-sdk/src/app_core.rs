@@ -1932,7 +1932,9 @@ impl AppCore {
     }
 
     /// `entry` with `args` priced by the rows of the scope's own class, a call that carries no record signature: its calldata and
-    /// figure, `GasUnquoted` without a row, `GasCountUnknown` outside the row's measured range. No request.
+    /// figure, `GasUnquoted` without a row, `GasCountUnknown` outside the row's measured range. No request. `GasUnquoted` too on a
+    /// chain whose fees grow with the call (`L1Fee::Linea`): a send there asks the node for them over the call itself, contract
+    /// included, and a figure without that raise would be under the send's.
     fn own_class_figure(
         &self,
         chain_profile: &crate::ChainProfile,
@@ -1943,16 +1945,17 @@ impl AppCore {
         let (f, o, data) = entry_call(entry, args)?;
         let len = crate::op::gas::Calldata::Signed(data.len());
         let native = crate::op::gas::NATIVE_EVM;
+        let raised = chain_profile.l1_fee == Some(crate::L1Fee::Linea);
         let fig = self
             .class_figure(chain_profile, class, &f.name, &o, len, native, &[])
-            .and_then(|f| f.ok_or(SdkError::GasUnquoted));
+            .and_then(|f| f.filter(|_| !raised).ok_or(SdkError::GasUnquoted));
         Ok((data, fig))
     }
 
     /// The payer's quotes of `entry` with each of `args`, on a contract of the scope's own class that is not named: what such a
     /// call costs before the app has one to make (docs/clients/pqchat-core.md, message-cost). `entry` carries no record signature. Each
     /// figure is the gas rows' ([`Self::quote_app_call`]'s, the calldata as it is sent), never an estimate: without a row
-    /// `GasUnquoted`, outside its measured range `GasCountUnknown`, above a cap `GasAboveTxCap` or `FeeAboveCap`, each in its own
+    /// `GasUnquoted` (also on a chain whose fees follow the call itself, `L1Fee::Linea`), outside its measured range `GasCountUnknown`, above a cap `GasAboveTxCap` or `FeeAboveCap`, each in its own
     /// place. One read of the chain's block and fees (and, on a rollup, of its L1 fee over public bytes) serves them all,
     /// none where no call has a figure; no request names a contract, and nothing is signed. `Argument`: a payer that is no
     /// native EVM key, a scope without a class, an entry or arguments that do not parse. Not a transaction.
