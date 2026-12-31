@@ -2976,8 +2976,10 @@ mod tests {
                     over.is_some_and(|o| o < 250_000),
                     "{entry} {state}: {over:?}"
                 );
-                // the recipients' check reads each payee's group, eight here: under flag 2 alone, which the SDK names on no PQZ payment
-                let flag = if *state == "listed" { 20_000 } else { 0 };
+                // the recipients' check reads the group of each payee, under flag 2 alone, which the SDK names on no PQZ payment:
+                // eight payees are more than the row's own excess
+                let eight = *state == "listed" && !entry.contains("Single");
+                let flag = if eight { 20_000 } else { 0 };
                 let over = (regular + check + flag).checked_sub(pin("_regular"));
                 assert!(
                     over.is_some_and(|o| o < 45_000),
