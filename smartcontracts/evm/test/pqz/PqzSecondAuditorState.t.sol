@@ -185,7 +185,7 @@ contract PqzSecondAuditorToken {
 ///         object from the spec's own layout text and read back through the token's readers; no form is told by a length, a
 ///         built reader answers such a payment as unknown and reads none of its words. No proof, no precompile. The writers
 ///         of the payments themselves are held to the same readers where they stand. UNAUDITED.
-contract PqzSecondAuditorStateTest is Test {
+abstract contract PqzSecondAuditorStateKit is Test {
     PqzSecondAuditorToken internal t;
     bytes32 internal constant C = keccak256("second auditor");
     bytes32 internal constant AUD = keccak256("the token's auditor");
@@ -210,7 +210,7 @@ contract PqzSecondAuditorStateTest is Test {
 
     uint256 internal n; // cases so far: each its own ref
 
-    function setUp() public {
+    function setUp() public virtual {
         t = new PqzSecondAuditorToken();
         t.config(false, PqzSet.PQZL_ID, AUD, 7);
     }
@@ -493,7 +493,10 @@ contract PqzSecondAuditorStateTest is Test {
         (bytes32 id,,) = t.psids();
         return id == PqzSet.PQZL_AUD2_SPLIT_ID;
     }
+}
 
+/// The tests of the readers.
+contract PqzSecondAuditorStateTest is PqzSecondAuditorStateKit {
     function test_transfer() public {
         for (uint256 m = 1; m <= 8; ++m) {
             for (uint256 a; a < 2; ++a) {

@@ -140,7 +140,7 @@ library PqzSecondAuditorTaxLib {
     ) private view {
         (PqzCore.Op memory o, PqzTaxLib.Form memory f, PqzSecondAuditorLib.Second memory c) = (x.o, x.f, x.c);
         PqzCore.PqzStorage storage s = PqzCore.$();
-        if (s.psid == PqzSet.PQZH_ID) revert IPqzToken.OpUnsupported(); // no relation with C there
+        if (s.psid == PqzSet.PQZH_ID) revert IPqzToken.OpUnsupported(); // SAU-0025: PQZL alone
         c.open = s.pqzOpening;
         c.id = c.open ? PqzSet.PQZL_AUD2_SPLIT_ID : PqzSet.PQZL_AUD2_ID;
         (f.open, f.feeLeg, f.aud) = (c.open, t.feePayee != 0, t.vNetAuditor.length != 0);

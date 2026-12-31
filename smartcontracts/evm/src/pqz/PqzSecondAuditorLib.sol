@@ -153,7 +153,8 @@ library PqzSecondAuditorLib {
     ) private view returns (PqzCore.Op memory o, Second memory c, bytes memory buf) {
         PqzCore.PqzStorage storage s = PqzCore.$();
         c.open = s.pqzOpening;
-        // SAU-0030: several payees on an opening token, before any field; a PQZH token has no relation with C
+        // SAU-0030: several payees on an opening token, before any field. SAU-0025: a payment with C from a balance is
+        // PQZL alone, as the taxed payment is, so a token whose own proofs are PQZH has none
         if ((c.open && t.legs.length != 1) || s.psid == PqzSet.PQZH_ID) revert IPqzToken.OpUnsupported();
         c.id = c.open ? PqzSet.PQZL_AUD2_SPLIT_ID : PqzSet.PQZL_AUD2_ID;
         if (

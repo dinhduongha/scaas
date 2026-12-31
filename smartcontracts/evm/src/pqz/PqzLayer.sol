@@ -609,8 +609,8 @@ abstract contract PqzLayer is MetaTokenBase {
 
     // ------------------------------------------------------------------ the transfer with a second auditor (SAU-0030)
 
-    /// @notice The transfer with C: `_multi`'s hooks, the rest in `PqzSecondAuditorLib`. C is checked against no hook: it is no
-    ///         party of the money (SAU-0036).
+    /// @notice The transfer with C: `_multi`'s hooks, the rest in `PqzSecondAuditorLib`. No hook is given C: it is no party of
+    ///         the money, and no rule of the token or of its regulator can forbid it (SAU-0036).
     function _mtxConfidentialTransferSecondAuditorBody(
         IPqzToken.PqzMultiArgs calldata t,
         IPqzSecondAuditor.PqzSecondAuditorArgs calldata a,

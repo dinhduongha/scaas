@@ -112,8 +112,8 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
 
     // ------------------------------------------------------------------ the taxed payment with a second auditor (SAU-0030)
 
-    /// @notice The twin's hooks in the twin's order, the rest in `PqzSecondAuditorTaxLib`. C is checked against no hook: it is no
-    ///         party of the money (SAU-0036).
+    /// @notice The twin's hooks in the twin's order, the rest in `PqzSecondAuditorTaxLib`. No hook is given C: it is no party
+    ///         of the money, and no rule of the token or of its regulator can forbid it (SAU-0036).
     function _mtxConfidentialPayWithTaxSecondAuditorBody(
         IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
         IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a,

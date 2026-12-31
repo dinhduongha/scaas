@@ -103,6 +103,7 @@ library PqzSecondAuditorStore {
         uint256 kv;
         uint256 kvAuditor;
         uint256 kvSecondAuditor;
+        uint256 window; // the leg's place in its randomness group, the coefficient window of its copies (SAU-0050)
     }
 
     /// @notice The legs of one randomness group of a transfer (SAU-0021).
@@ -159,6 +160,7 @@ library PqzSecondAuditorStore {
         if (j >= m.here) return m.taxed ? _secondLeg(m, j - m.here) : _otherLeg(otherOf(m), j - m.here);
         bool c = !m.taxed || j == 0; // C has a copy of every leg of a transfer, of the payee's alone of a taxed payment
         l.blob = m.blob;
+        l.window = m.taxed ? j : j % groupLegs(m.a);
         l.u = 16 + (m.taxed ? 0 : PqzCt.PKP * (j / groupLegs(m.a)));
         l.v = m.at + j * _step(m.a) + PqzCt.VP * (m.taxed && j != 0 ? 1 : j);
         l.ua = l.v + PqzCt.VP * (1 + m.a);
@@ -179,7 +181,7 @@ library PqzSecondAuditorStore {
 
     /// @dev Leg `i` of that blob, each group's `u` in it; only a token without the opening has one.
     function _otherLeg(Main memory x, uint256 i) private pure returns (Leg memory l) {
-        l.blob = x.blob;
+        (l.blob, l.window) = (x.blob, i % groupLegs(x.a));
         l.u = PqzCt.PKP * (i / groupLegs(x.a));
         l.v = x.at + i * (_step(x.a) + PqzCt.VP);
         l.vSecondAuditor = l.v + PqzCt.VP * (1 + x.a);
@@ -196,7 +198,7 @@ library PqzSecondAuditorStore {
         uint256 n = k + m.a;
         uint256 kv = o + (m.open ? n * PqzCore.OPEN : 0);
         _end(m.t.other, kv, n, m.pool);
-        l.blob = m.t.other;
+        (l.blob, l.window) = (m.t.other, i);
         l.v = PqzCt.PKP + i * _step(m.a);
         l.ua = l.v + PqzCt.VP * (1 + m.a);
         _readers(l, m.a, i, k, m.open ? o : 0, kv);

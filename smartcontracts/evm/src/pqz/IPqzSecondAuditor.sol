@@ -95,7 +95,7 @@ interface IPqzSecondAuditor {
     /// @notice A transfer to `t.legs.length` payees, 1, 2, 4 or 8 (one on an opening token), with C's copy on every leg; returns the
     ///         `entryRef`. `pqzAuth` is the holder's signature over `PqzSecondAuditorAuth`; relayed by the signed overload or
     ///         `executeMetaTransaction`. The token's auditor's copies follow the token's auditor mode, C having its own beside
-    ///         them or alone. One payee: `t.decoyFee` 0, whatever `minDecoyFee` is.
+    ///         them or alone. No rule of the token sees or can forbid C, a regulated kind's included (SAU-0036). One payee: `t.decoyFee` 0, whatever `minDecoyFee` is.
     function mtxConfidentialTransferSecondAuditor(
         IPqzToken.PqzMultiArgs calldata t,
         PqzSecondAuditorArgs calldata a,
@@ -142,6 +142,46 @@ interface IPqzSecondAuditor {
     /// @notice Leg `leg`, in the order of the payment's own (a taxed one: the payee, the tax account, the fee payee).
     ///         `UnknownEntry` for an entry without C, `BadPayload` for a leg it does not have.
     function secondAuditorLeg(bytes32 ref, uint256 leg) external view returns (SecondAuditorLeg memory);
+
+    // ------------------------------------------------------------------ the disclosure of an entry with C (SAU-0050)
+
+    /// @notice C has no copy of the leg: the tax leg and the fee leg of a taxed payment.
+    error NoSecondAuditorCopy(uint8 leg);
+
+    /// @notice As `disclosureStatement`, of an entry with C, which that view answers as unknown. `kind`: 0 `SENDER_S`, 1 `RECEIVER_X`,
+    ///         2 `AUDITOR` (an entry with the token's auditor's copies) under the token's own id, and 3 `SECOND_AUDITOR`, C's
+    ///         opening of its copy, under `PQZL_AUD2_ID` with an op tag of its own; on an opening token 0 alone (`OpUnsupported`).
+    ///         `keyVersion`: the registered key the opening is checked against, for kind 3 the version the entry records and no
+    ///         other (`KeyVersionUnknown`). `UnknownEntry` for an entry without C.
+    function disclosureSecondAuditorStatement(
+        bytes32 entryRef,
+        uint256 leg,
+        uint256 amount,
+        uint8 kind,
+        uint64 keyVersion
+    ) external view returns (bytes memory);
+    /// @notice As `verifyTransferAmount`: whether `proof` opens leg `leg` to `amount`. False for an empty proof, an entry without C,
+    ///         no such leg, no such copy of the token's auditor, `kind` above 3 and `amount` from 2^64; the three errors above
+    ///         are not made false. An `OFFCHAIN` token needs the verdict (`PqzVerdictRequired`).
+    function verifyTransferAmountSecondAuditor(
+        bytes32 entryRef,
+        uint256 leg,
+        uint256 amount,
+        uint8 kind,
+        uint64 keyVersion,
+        bytes calldata proof
+    ) external view returns (bool);
+    /// @notice The same with the verifier's verdict, which on an `OFFCHAIN` token carries the statement's own id: the token's for
+    ///         kinds 0 to 2, `PQZL_AUD2_ID` for kind 3; a `PRECOMPILE` token ignores it.
+    function verifyTransferAmountSecondAuditor(
+        bytes32 entryRef,
+        uint256 leg,
+        uint256 amount,
+        uint8 kind,
+        uint64 keyVersion,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external view returns (bool);
 
     // ------------------------------------------------------------------ the pool (SAU-0033, SAU-0038)
 

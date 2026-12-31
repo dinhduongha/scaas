@@ -5,6 +5,8 @@ import {SSTORE2} from "../common/SSTORE2.sol";
 import {IOpenFactory} from "../factory/IOpenFactory.sol";
 import {IPqzSecondAuditor} from "./IPqzSecondAuditor.sol";
 import {IPqzTaxedPayment} from "./IPqzTaxedPayment.sol";
+import {IPqzToken} from "./IPqzToken.sol";
+import {PqzAuditorLib} from "./PqzAuditorLib.sol";
 import {PqzCore} from "./PqzCore.sol";
 import {PqzCt} from "./PqzCt.sol";
 import {PqzSecondAuditorStore} from "./PqzSecondAuditorStore.sol";
@@ -113,6 +115,115 @@ library PqzSecondAuditorViewLib {
         (l.termsVersion, l.minAmtVersion, l.feeFloorsVersion) = (e.termsVersion, e.minAmtVersion, e.feeFloorsVersion);
         l.verifierFee = s.verifierFeeRows[e.verifierFeeVersion].fee;
         l.fee = l.verifierFee + (e.publicFee ? uint64(s.confidentialFee) : 0);
+    }
+
+    // ------------------------------------------------------------------ the disclosure (SAU-0050)
+
+    uint8 private constant AUDITOR = 2;
+    uint8 private constant SECOND_AUDITOR = 3;
+
+    function disclosureSecondAuditorStatement(
+        bytes32 entryRef,
+        uint256 leg,
+        uint256 amount,
+        uint8 kind,
+        uint64 keyVersion
+    ) external view returns (bytes memory) {
+        PqzCore.PqzStorage storage s = PqzCore.$();
+        if (kind > SECOND_AUDITOR || amount > type(uint64).max) revert IPqzToken.BadPayload(kind);
+        if (kind != 0 && s.pqzOpening) revert IPqzToken.OpUnsupported();
+        PqzSecondAuditorStore.Leg memory l = PqzSecondAuditorStore.legOf(entryRef, leg);
+        (uint256 v, bytes32 owner) = (l.v, bytes32(0));
+        if (kind == SECOND_AUDITOR) {
+            if (l.vSecondAuditor == 0) revert IPqzSecondAuditor.NoSecondAuditorCopy(uint8(leg));
+            (v, owner) = (l.vSecondAuditor, s.entrySecondAuditor[entryRef]);
+            // C's copy was made for the recorded version's key: no other opens it
+            if (keyVersion != _version(l.blob, l.kvSecondAuditor)) {
+                revert IPqzToken.KeyVersionUnknown(owner, keyVersion);
+            }
+        } else if (kind == AUDITOR) {
+            if (l.vAuditor == 0) revert IPqzToken.BadPayload(leg);
+            (v, owner) = (l.vAuditor, PqzCore.auditorUAOf(entryRef));
+        } else {
+            owner = bytes32(SSTORE2.read(l.blob, l.ua, 32));
+        }
+        PqzCore.Env memory e = PqzCore.viewEnv(0);
+        bytes memory buf = PqzCore._buffer(_op(kind), PqzCore.DISCLOSE, 0);
+        PqzCore._discHead(buf, entryRef, amount, kind < AUDITOR ? kind : kind + 256 * l.window, e);
+        if (kind == SECOND_AUDITOR) PqzCore._mem(buf, 0, abi.encode(PqzSet.AUD2_DISCLOSE_TAG, PqzSet.PQZL_AUD2_ID));
+        PqzCore._key(buf, 288, PqzCore._discKey(e.registry, owner, keyVersion));
+        bytes memory ct = bytes.concat(SSTORE2.read(l.blob, l.u, PqzCt.PKP), SSTORE2.read(l.blob, v, PqzCt.VP));
+        PqzCore._discCt(buf, ct, 0, PqzCt.PKP);
+        return PqzCore._stmtOf(buf);
+    }
+
+    function verifyTransferAmountSecondAuditor(
+        bytes32 entryRef,
+        uint256 leg,
+        uint256 amount,
+        uint8 kind,
+        uint64 keyVersion,
+        bytes calldata proof
+    ) external view returns (bool) {
+        if (PqzCore.$().pqzVerifyMode != PqzCore.PRECOMPILE) revert IPqzToken.PqzVerdictRequired();
+        bytes memory st = _disclosed(entryRef, leg, amount, kind, keyVersion, proof);
+        return st.length != 0 && _precompile(kind, st, proof);
+    }
+
+    function verifyTransferAmountSecondAuditorWithVerdict(
+        bytes32 entryRef,
+        uint256 leg,
+        uint256 amount,
+        uint8 kind,
+        uint64 keyVersion,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external view returns (bool) {
+        PqzCore.PqzStorage storage s = PqzCore.$();
+        bytes memory st = _disclosed(entryRef, leg, amount, kind, keyVersion, proof);
+        if (st.length == 0) return false;
+        if (s.pqzVerifyMode == PqzCore.PRECOMPILE) return _precompile(kind, st, proof);
+        PqzCore.Env memory e = PqzCore.viewEnv(0);
+        bytes32 id = kind == SECOND_AUDITOR ? PqzSet.PQZL_AUD2_ID : s.psid;
+        return PqzCore.verdictStatus(
+            keccak256(st), keccak256(proof), pqzVerdict, id, e.registry, PqzAuditorLib._domain(e.chainUid)
+        ) == 0;
+    }
+
+    function _op(uint8 kind) private pure returns (uint8) {
+        return kind == 0 ? 4 : 5;
+    }
+
+    /// @dev C2-6: a precompile call that fails reverts, whoever sets the gas.
+    function _precompile(uint8 kind, bytes memory st, bytes calldata proof) private view returns (bool) {
+        return PqzCore.verdict(PqzCore.$().pqz, abi.encodePacked(_op(kind), uint32(st.length), st, proof));
+    }
+
+    /// @dev The statement by the token's own entry, empty for an empty proof and on the statement's shape errors. An empty revert (out
+    ///      of gas in the sub-call), an unknown version, a kind the token does not open and a leg without C's copy propagate.
+    function _disclosed(
+        bytes32 entryRef,
+        uint256 leg,
+        uint256 amount,
+        uint8 kind,
+        uint64 keyVersion,
+        bytes calldata proof
+    ) private view returns (bytes memory st) {
+        if (proof.length == 0) return st;
+        try IPqzSecondAuditor(address(this))
+            .disclosureSecondAuditorStatement(entryRef, leg, amount, kind, keyVersion) returns (
+            bytes memory r
+        ) {
+            st = r;
+        } catch (bytes memory err) {
+            bytes4 e = bytes4(err);
+            if (
+                err.length == 0 || e == IPqzToken.KeyVersionUnknown.selector || e == IPqzToken.OpUnsupported.selector
+                    || e == IPqzSecondAuditor.NoSecondAuditorCopy.selector
+            ) {
+                assembly ("memory-safe") { revert(add(err, 32), mload(err)) }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ the pool
