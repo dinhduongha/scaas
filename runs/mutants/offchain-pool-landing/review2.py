@@ -49,8 +49,20 @@ TASKS["review2"] = [
     (
         "continuation-asked-at-once",
         [(_K, "        if self.kept.waits.is_some() {\n", "        if false {\n")],
+        sdk("an_owed_step_is_asked_by_whom_the_verifier_admits"),
+        "mtxPoolWithdrawStepB, own true",
+    ),
+    (
+        "continuation-signature-asked-at-once",
+        [
+            (
+                _K,
+                "            (None, Some(_)) => Err(SdkError::RecipientUnverified),\n",
+                "            (None, Some(_)) => Ok(()),\n",
+            )
+        ],
         sdk(_WAITS),
-        "mtxPoolWithdrawStepB: RequestAuthDue",
+        'right: "RecipientUnverified"',
     ),
     (
         "first-spend-read-at-the-head",
@@ -86,7 +98,7 @@ TASKS["review2"] = [
         "unknown-entry-ends-the-request",
         [(_V, ' | "FOREIGN_CHAIN_UID" | UNKNOWN_ENTRY => {\n', ' | "FOREIGN_CHAIN_UID" => {\n')],
         sdk("a_service_without_the_entry_is_waited_for"),
-        "do not serve mtxUnshield yet",
+        "assertion `left == right` failed: UNKNOWN_ENTRY",
     ),
     (
         "unread-chain-drops-an-answer",
