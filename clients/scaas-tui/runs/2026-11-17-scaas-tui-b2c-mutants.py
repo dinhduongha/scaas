@@ -43,7 +43,7 @@ MUTANTS = [
      [("clients/scaas-tui/src/ui/chat.rs", ", ENDED for this device at epoch {n}:", ", followed, epoch {n}:")],
      T + "a_removed_members_session_is_ended_and_readable"),
     ("an ended session offered its writes",
-     [("clients/scaas-tui/src/vm/chat.rs", "if p.s.accepted && p.ended().is_some() => vec![],", "if false => vec![],")],
+     [("clients/scaas-tui/src/vm/chat.rs", "                        if p.ended().is_none() {\n", "                        if true {\n")],
      T + "a_removed_members_session_is_ended_and_readable"),
     ("a tree session's every open confirms its stores",
      [("clients/scaas-tui/src/topics.rs", "        pq.confirm_first_stores(&ep).await.map_err(c)?;\n",
