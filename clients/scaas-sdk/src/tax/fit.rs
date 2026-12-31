@@ -10,7 +10,7 @@
 #[cfg(any(feature = "pqz", feature = "zether"))]
 use crate::SdkError;
 
-/// Something that fits this chain where the payment asked for does not.
+/// Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
@@ -21,6 +21,8 @@ pub enum TaxFitOffer {
     WithoutEnvelope,
     /// the same payment without its sealed reference
     WithoutReference,
+    /// a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+    Compact,
 }
 
 /// Why a payment does not fit: its two figures, the chain's two limits (`regular_cap` `None`: the chain names none) and what

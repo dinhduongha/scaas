@@ -1314,7 +1314,15 @@ impl super::Confidential {
                 } else if let Some(a) = p.named.get("amount") {
                     set(&mut shape, "amount", a.clone())?;
                 }
-                reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?;
+                if !burn {
+                    set(&mut shape, "auditorUA", json!(auditor_ua))?;
+                }
+                match p.name == "UAZetherTransfer" {
+                    true => reads.fits_or_compact(&sdk, &p.chain, &signer, &shape)?,
+                    false => {
+                        reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?
+                    }
+                }
                 // nor is one whose row could not be written: above the calldata of so many legs
                 let calldata = 32 * 1024 + 8 * 1024 * r.ys.len();
                 state::room(&sdk, state::row_room(calldata)).await?;

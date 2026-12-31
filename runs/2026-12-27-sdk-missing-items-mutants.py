@@ -101,7 +101,14 @@ _NONE = "signer, shape, variants)? else {\n            return Ok(());"
 _COUNT = "            Err(SdkError::GasCountUnknown) => Ok(None),\n"
 _PQZ = '                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &variants)?;\n'
 _PQZ_PROOF = "                let proved = call(&sdk, key, cmd, &req).await?;\n"
-_ZETHER = '                reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?;\n'
+_ZETHER = (
+    '                match p.name == "UAZetherTransfer" {\n'
+    "                    true => reads.fits_or_compact(&sdk, &p.chain, &signer, &shape)?,\n"
+    "                    false => {\n"
+    '                        reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?\n'
+    "                    }\n"
+    "                }\n"
+)
 _ZETHER_PROOF = "                let proof = call(&sdk, key, p.cmd, prove).await?;\n"
 TASKS["PREPARE"] = [
     (

@@ -264,6 +264,18 @@ def bands(inputs, m, base):
         row["entry"] = name
 
 
+def by_variant(inputs, base):
+    """The rows measured in a state the SDK tells apart by variant (`inputs`' `by_variant`, the measured name -> the entry and its
+    variant): a row of the entry's own beside the plain one."""
+    left = set(inputs.get("by_variant", {}))
+    for row in base:
+        if (name := row["entry"]) in inputs.get("by_variant", {}):
+            row["entry"], row["variant"] = inputs["by_variant"][name]
+            left.discard(name)
+    if left:
+        raise SystemExit(f"by_variant: no row of {sorted(left)}")
+
+
 def overshoots(m, base):
     """The counted rows whose line the harness let sit above the largest count (owner 2026-11-19, P1, P2; proposal P4):
     one assumption each, its worst excess over the variants and signers."""
@@ -487,12 +499,14 @@ def table(inputs, m):
             verify.append({**row, "sig_bytes": m[f"{k}_sig_bytes"], "path": path})
     verify += line_rows(inputs, m, src)
     bands(inputs, m, base)
+    assumptions = inputs["assumptions"] + overshoots(m, base)
+    by_variant(inputs, base)
     return {
         "format": "scaas.gas-table",
         "v": 2,
         "name": inputs["name"],
         "family": inputs["family"],
-        "assumptions": inputs["assumptions"] + overshoots(m, base),
+        "assumptions": assumptions,
         "base": base,
         "verify": verify,
     }

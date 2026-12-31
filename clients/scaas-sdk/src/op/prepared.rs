@@ -912,6 +912,42 @@ impl Reads {
         super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block).map(drop)
     }
 
+    /// [`Self::fits`] of a Zether transfer to several inline: one above a cap whose compact entry is not is
+    /// `TxExceedsChainLimit`, which names that entry. The form stays the caller's: the two keep their proof's word differently.
+    #[cfg(feature = "zether")]
+    pub(crate) fn fits_or_compact(
+        &self,
+        sdk: &Sdk,
+        chain: &str,
+        signer: &KeyRef,
+        shape: &Value,
+    ) -> Result<(), SdkError> {
+        const INLINE: (&str, &str) = ("UAZetherTransfer", "zether");
+        const COMPACT: (&str, &str) = ("UAZetherTransferCompact", "zether");
+        let over = match self.fits(sdk, chain, INLINE, signer, shape, &[]) {
+            Err(SdkError::GasAboveTxCap) => SdkError::GasAboveTxCap,
+            other => return other,
+        };
+        let (chain_profile, _, _) = evm(sdk, chain)?;
+        let l = self.limits(sdk, &chain_profile)?;
+        let of = |name| self.shaped(sdk, chain, name, signer, shape, &[]);
+        let (Some(f), Some(_)) = (of(INLINE)?, of(COMPACT)?) else {
+            return Err(over);
+        };
+        if self.fits(sdk, chain, COMPACT, signer, shape, &[]).is_err() {
+            return Err(over);
+        }
+        Err(SdkError::TxExceedsChainLimit(Box::new(
+            crate::tax::fit::TaxFit {
+                regular_gas: f.regular,
+                total_gas: f.whole,
+                regular_cap: l.regular,
+                block_gas_limit: l.block,
+                fits: vec![crate::tax::fit::TaxFitOffer::Compact],
+            },
+        )))
+    }
+
     /// The figure of the shape [`Self::fits`] holds to the caps. `None`: no row of it.
     #[cfg(any(feature = "pqz", feature = "zether"))]
     fn shaped(

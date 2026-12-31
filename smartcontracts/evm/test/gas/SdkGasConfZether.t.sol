@@ -12,6 +12,11 @@ import {typedDigest, burnJson, hexJson, T_G1, T_BURN, T_UNWRAP} from "../zether/
 import {n, a, h} from "../metatx/NamedEntry.t.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {nid} from "../helpers/Ids.sol";
+import {EnvKit} from "../helpers/EnvKit.sol";
+import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
+import {IGovernance} from "../../src/governance/IGovernance.sol";
+import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
+import {ZetherKeys} from "../zether/helpers/ZetherKeys.sol";
 import {SdkGasZetherBase} from "./SdkGasConfidential.t.sol";
 import {IZetherSigned} from "../as/confidential/ZetherRegFixture.sol";
 
@@ -93,6 +98,9 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
     User[] internal zRoll;
     /// the counted rows are measured (`_zRows`), on the Normal (1) or the Wrapped (2) token only
     uint256 internal zCounted;
+    /// the tokens have an auditor list and the payments name an auditor of it (`_zAuditedRows`)
+    bool internal zAudited;
+    uint256 internal constant Z_LISTED = 0x63a37d32de25c85eafe97a566343e5cae9bf7b957229c247f3ab2c8dc20b1c5a; // m/12381/60/1/7
 
     function setUp() public override {
         super.setUp();
@@ -137,7 +145,7 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
         }
     }
 
-    function _zRows(bool reg) internal {
+    function _zAttest(bool reg) internal {
         if (reg) {
             address[6] memory ps = [payer, SG_PAYEE, SG_TAX_TO, SG_RELAYER, SG_FEE_TO, address(this)];
             for (uint256 i; i < ps.length; ++i) {
@@ -154,6 +162,10 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
                 _sgAttest(ZetherTypes.UA.unwrap(zRoll[i].ua));
             }
         }
+    }
+
+    function _zRows(bool reg) internal {
+        _zAttest(reg);
         for (uint256 w; w < 2; ++w) {
             if (zCounted != 0 && zCounted != w + 1) continue;
             bool wrapped = w == 1;
@@ -192,6 +204,50 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
             _both("zether", "mtxRollOver", v, t, from, _zRoll);
             _both("zether", "mtxRollOverSigned", v, t, from, _zRollSigned);
         }
+    }
+
+    /// The audited variant: the direct transfers of a token with a shared auditor and an auditor list, naming a listed auditor
+    /// under the recipients' check (ABS-0008, ABS-0015: its UA and the flag recorded, two slots; every recipient resolved through its
+    /// group). The auditor's copy is five points a leg inline, zero words without one: eight slots a leg.
+    function _zAuditedRows(bool reg, bool wrapped) internal {
+        zAudited = true;
+        _zAttest(reg);
+        string memory v = wrapped ? (reg ? "wrapped_reg" : "wrapped") : (reg ? "normal_reg" : "normal");
+        address t = _sgCreate(wrapped, reg, wrapped ? address(usd) : address(0), keccak256(abi.encode("sgz-aud", v)));
+        _zPrep(t, wrapped);
+        _zList(EnvKit.codeUidOf(t));
+        bytes32 from = _sgFrom();
+        _both("zether", "mtxConfidentialTransferSingle_audited", v, t, from, _zTransferSingle);
+        uint256[] memory legs = new uint256[](5);
+        (legs[0], legs[1], legs[2], legs[3], legs[4]) = (1, 2, 4, 8, Z_LEGS);
+        sgLineLoose = true;
+        _bothN("zether", "mtxConfidentialTransfer_audited", v, t, from, _zMultiFull, legs);
+        _bothN("zether", "mtxConfidentialTransferCompact_audited", v, t, from, _zMultiCompact, legs);
+        sgLineLoose = false;
+    }
+
+    /// A second auditor on `tok`'s list, the auditor of group 7, and every recipient of the rows in that group.
+    function _zList(bytes32 u) internal {
+        IGovernance(address(tok)).grantRole(GovernanceBits.AUDITOR, nid(address(this)), u);
+        tok.enrolAuditorKey(ZetherKeys.pub(Z_LISTED, bls), _listPop(tok, Z_LISTED), u);
+        bytes32 a = _uaOfKey(Z_LISTED);
+        tok.setGroupAuditor(7, a, u);
+        tok.setUaAuditorGroup(bId, 7, u);
+        for (uint256 i; i < Z_LEGS; ++i) {
+            tok.setUaAuditorGroup(ZetherTypes.UA.unwrap(zTo[i].ua), 7, u);
+        }
+        _nameAuditor(Z_LISTED, 2);
+        (uint8 level, bytes32 theirs) = tok.auditorOf(bId);
+        assertTrue(
+            level == 1 && theirs == a && a != _uaOfKey(X_AUD), "the recipients' auditor is the listed one, by group"
+        );
+    }
+
+    function _sgCfg(bool reg) internal view override returns (IFactoryToken.TokenConfig memory c) {
+        if (!zAudited) return super._sgCfg(reg);
+        c = reg ? _regCfg(true, uint256(1) << 40) : _cfg(true, uint256(1) << 40);
+        c.features |= uint256(1) << GovernanceBits.AUDITOR;
+        (c.admin, c.lockedFeatures, c.grantDelay) = (nid(address(this)), 0, 0);
     }
 
     /// `alice` pays 20 to each of `to`, landed: what waits there then has both points set, so their first roll-over writes both
@@ -249,6 +305,22 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
     function test_sdkGas_zetherConfCountedRegulated() public {
         zCounted = 1;
         _zRows(true);
+    }
+
+    function test_sdkGas_zetherAudited() public {
+        _zAuditedRows(false, false);
+    }
+
+    function test_sdkGas_zetherAuditedWrapped() public {
+        _zAuditedRows(false, true);
+    }
+
+    function test_sdkGas_zetherAuditedRegulated() public {
+        _zAuditedRows(true, false);
+    }
+
+    function test_sdkGas_zetherAuditedRegulatedWrapped() public {
+        _zAuditedRows(true, true);
     }
 
     function test_sdkGas_zetherConfCountedRegulatedWrapped() public {
@@ -387,8 +459,8 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
         IZetherToken.ZetherMulti memory x = _zMulti(y.payload, _none());
         IUARegistry.UASig memory s = _auth(e, _multiDigest(compact, e, x, y.proof), false);
         return compact
-            ? abi.encodeCall(IZetherSigned.mtxConfidentialTransferCompact, (e, x, _namedAud(x), 0, y.proof, s))
-            : abi.encodeCall(IZetherSigned.mtxConfidentialTransfer, (e, x, _namedAud(x), 0, y.proof, s));
+            ? abi.encodeCall(IZetherSigned.mtxConfidentialTransferCompact, (e, x, _namedAud(x), audCheck, y.proof, s))
+            : abi.encodeCall(IZetherSigned.mtxConfidentialTransfer, (e, x, _namedAud(x), audCheck, y.proof, s));
     }
 
     function _zMultiFull(address, uint256 nonce) internal view returns (bytes memory) {

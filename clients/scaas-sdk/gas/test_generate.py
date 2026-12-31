@@ -87,6 +87,24 @@ def bands():
         assert refused(lambda n=first: generate.table(inputs, pins({n: 900, 8: 1_000}))), first
 
 
+def by_variant():
+    """A state the SDK tells apart: a row of the entry's own with its variant, the plain row untouched."""
+    m = {"verify_native_sig_bytes": 96}
+    m.update({**lanes("zether", "send", "normal", 5_000), **lanes("zether", "send_audited", "normal", 7_000)})
+    inputs = {
+        **{"name": "t", "family": "evm", "assumptions": [], "ua_signer": 0x0108, "transaction": TX},
+        "measurements": "m.json",
+        "ua_native": {"kinds": ["zether"], "entries": []},
+        **{"per_byte": {}, "save": [], "verify": [], "margin": {}, "stand_in": {}},
+        "base": [{"kinds": ["zether"], "entries": ["send", "send_audited"]}],
+    }
+    named = {**inputs, "by_variant": {"send_audited": ["send", "audited"]}}
+    rows = [r for r in generate.table(named, m)["base"] if r["kind"] == "zether" and r["fresh"]]
+    assert [(r["entry"], r.get("variant"), r["gas"]) for r in rows] == [("send", None, 5_000), ("send", "audited", 7_000)]
+    absent = {**named, "by_variant": {"other_audited": ["other", "audited"]}}
+    assert refused(lambda: generate.table(absent, m), "by_variant: no row of ['other_audited']")
+
+
 def lanes(kind, entry, variant, fresh):
     return {f"{kind}_{entry}_fresh_{variant}": fresh, f"{kind}_{entry}_used_{variant}": fresh - 100}
 
@@ -102,6 +120,7 @@ def refused(f, name=""):
 
 def main():
     bands()
+    by_variant()
     m = {**lanes("token", "mtxPay", "normal", 10_000), **lanes("token", "mtxPay", "normal_reg", 12_000)}
     m.update(lanes("zether", "mtxPay", "normal", 10_000))
     m["token_mtxPay_ua_normal"] = 15_000  # 15,000 - 10,000 - 1,000 = 4,000

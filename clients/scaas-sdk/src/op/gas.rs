@@ -1637,6 +1637,20 @@ pub(crate) fn attached_msig<'a>(
 #[cfg(feature = "pqz")]
 pub(crate) const UNMEASURED: &str = "unmeasured";
 
+/// The variant of a direct confidential transfer that carries the auditor's copy: a row of its own, the copy and the auditor's
+/// record written (CTR-GOV-0037), which a transfer without one never pays for.
+pub(crate) const AUDITED: &str = "audited";
+
+/// Whether the message of a Zether transfer names the auditor of its copy (ABS-0001: `auditorUA`, 0 without one), the UA its
+/// prepare took from the read that gave the proof its key. A PQZ transfer's rows hold the copy already; the word of its record
+/// is a part ([`debit_sum`]).
+pub(crate) fn audited((entry, kind): (&str, &str), message: &serde_json::Value) -> bool {
+    let ua = message.get("auditorUA").and_then(|a| a.as_str());
+    kind == "zether"
+        && entry.starts_with("mtxConfidentialTransfer")
+        && ua.is_some_and(|a| a.trim_start_matches("0x").bytes().any(|b| b != b'0'))
+}
+
 /// Whether an entry debits a third party besides its signer that is, or may be, a derived UA (PR A review, finding 4; G1's
 /// "either debited party" read on the holder): `mtxOperatorTransfer` moves the message's `account` (derived unless a native
 /// id); `mtxForceTransfer` the holder of its court-order record, which the message names only by `recordId`, so it counts as
@@ -2911,6 +2925,12 @@ mod tests {
         }
     }
 
+    /// The largest pin of `pre` over the token kinds measured, its variants `v`.
+    fn worst(m: &serde_json::Value, pre: &str, v: &[&str], part: &str) -> Option<u64> {
+        let of = |v: &&str| m.get(format!("{pre}_{v}{part}")).and_then(|x| x.as_u64());
+        v.iter().filter_map(of).max()
+    }
+
     /// A PQZ debit's figure holds its measurement in every state of its account: over no waiting entry, one and the window's sixteen,
     /// received payments all; after a debit before it; with `acc` in state words; naming a listed auditor of a token with a list.
     /// The parts are the taxed payment's rows: one function of the token forms every debit's statement.
@@ -2974,6 +2994,102 @@ mod tests {
         let at = |n| debit_sum(of, key, None, (&shape, false), &[(credit, n)]);
         assert!(matches!(at(1), Err(SdkError::GasUnquoted)));
         assert!(matches!(at(0), Ok(Some(_))));
+    }
+
+    /// A Zether transfer that names an auditor has a row of its own, at or above its measurement at every count of legs, and one that
+    /// names none keeps the row it had. The rows are the figure's own parts; the calldata is taken at the most a row is kept for.
+    #[cfg(feature = "zether")]
+    #[test]
+    fn an_audited_zether_transfer_has_a_row_of_its_own() {
+        const BLOCK: u64 = 60_000_000;
+        let kinds = ["normal", "normal_reg", "wrapped", "wrapped_reg"];
+        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let opt_in = all(&[REFERENCE]);
+        let m = sdk_gas_pins();
+        let whole = |entry: &str, audited: bool, legs: u64, bytes: usize| {
+            let op = OpGas {
+                count: &|i| (i == "legs").then_some(legs),
+                ..OpGas::PLAIN
+            };
+            let own = [AUDITED.to_owned()];
+            let variants = if audited { &own[..] } else { &[] };
+            let key = (entry, "zether", NATIVE_EVM, true);
+            let len = Calldata::Unsigned(bytes);
+            let f = quoted_over(
+                &GasRows::default(),
+                &opt_in,
+                &tables,
+                None,
+                key,
+                variants,
+                len,
+                &op,
+            );
+            let f = f.unwrap().unwrap();
+            (f.whole, f.regular)
+        };
+        let (single, inline, compact) = (
+            "mtxConfidentialTransferSingle",
+            "mtxConfidentialTransfer",
+            "mtxConfidentialTransferCompact",
+        );
+        for (entry, counts) in [
+            (single, &[0][..]),
+            (inline, &[1, 2, 4, 8, 16]),
+            (compact, &[1, 2, 4, 8, 16]),
+        ] {
+            for n in counts {
+                let at = if *n == 0 {
+                    String::new()
+                } else {
+                    format!("_n{n}")
+                };
+                let pin = |audited: &str, part: &str| {
+                    let pre = format!("zether_{entry}{audited}{at}_fresh");
+                    worst(&m, &pre, &kinds, part).unwrap()
+                };
+                let (got, plain) = (whole(entry, true, *n, 0), whole(entry, false, *n, 0));
+                assert!(got.0 >= pin("_audited", "") && got.1 >= pin("_audited", "_regular"));
+                assert!(plain.0 >= pin("", "") && plain.1 >= pin("", "_regular"));
+                // the control: the plain row is short of the audited payment (the compact one's copy is zero words or points in one
+                // blob, so its two rows are close)
+                assert!(
+                    entry == compact || plain.0 < pin("_audited", ""),
+                    "{entry} {n}"
+                );
+            }
+        }
+        // the calldata a transfer of `n` legs has at the most (`zether.rs` keeps its row by the same bound, in hex)
+        let bytes = |n: u64| usize::try_from((16 + 4 * n) * 1024).unwrap();
+        let largest = |entry, audited| {
+            let fits = |n: &u64| whole(entry, audited, *n, bytes(*n)).0 <= BLOCK;
+            (1..=16).rev().find(fits).unwrap()
+        };
+        assert_eq!((largest(inline, false), largest(inline, true)), (16, 13));
+        assert_eq!((largest(compact, false), largest(compact, true)), (16, 16));
+        assert!(
+            whole(inline, true, 14, 0).0 > BLOCK,
+            "whatever its calldata"
+        );
+    }
+
+    /// Which row a message takes: the audited one where a Zether transfer names an auditor, on no other entry or domain.
+    #[test]
+    fn a_transfer_is_audited_by_the_auditor_it_names() {
+        let named = |a: &str| serde_json::json!({"auditorUA": a});
+        let zero = format!("0x{}", "0".repeat(64));
+        let one = format!("0x{}1", "0".repeat(63));
+        for entry in [
+            "mtxConfidentialTransferSingle",
+            "mtxConfidentialTransfer",
+            "mtxConfidentialTransferCompact",
+        ] {
+            assert!(audited((entry, "zether"), &named(&one)));
+            assert!(!audited((entry, "zether"), &named(&zero)));
+            assert!(!audited((entry, "zether"), &serde_json::json!({})));
+            assert!(!audited((entry, "pqz"), &named(&one)));
+        }
+        assert!(!audited(("mtxUnshield", "zether"), &named(&one)));
     }
 
     /// Each signature the entry has checked, at this chain's check for its key: a debit's two are its holder's kind's row twice, on
