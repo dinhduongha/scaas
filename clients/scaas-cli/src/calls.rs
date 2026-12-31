@@ -1071,6 +1071,7 @@ calls! { cx;
         let p = cx.secret("key-passphrase")?; sdk(cx)?.vault().unlock_key(seed, key, Unlock::Passphrase(p)).await?; ok()
     };
     "vault lock-key" "Vault::lock_key" {seed: String, key: ImportedKey} => { sdk(cx)?.vault().lock_key(seed, key).await?; ok() };
+    "vault imported-keys" "Vault::imported_keys" {seed: String} => js(sdk(cx)?.vault().imported_keys(seed).await?);
     "vault lock-key-separately" "Vault::lock_key_separately" {seed: String, key: ImportedKey} ["key-passphrase"] => {
         let p = cx.secret("key-passphrase")?; sdk(cx)?.vault().lock_key_separately(seed, key, p).await?; ok()
     };

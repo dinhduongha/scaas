@@ -2760,6 +2760,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: clients/scaas-tui
+      # tests/feature_tree.rs reads `cargo tree --offline` over every feature, not only the default build's packages
+      - name: cargo fetch
+        run: cargo fetch --locked
       - name: cargo test (the default build)
         run: cargo test --locked
       - name: cargo test (no default features)

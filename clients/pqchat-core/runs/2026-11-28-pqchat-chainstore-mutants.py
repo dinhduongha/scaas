@@ -210,7 +210,7 @@ MUTANTS = [
     ),
     (
         "E-3: every open confirms the latest list",
-        [(CO, "        if self.prefs(&s.session_id).await?.confirmed.is_empty() {", "        if true {")],
+        [(ST, "        if p.confirmed.is_empty() && !p.listed {", "        if true {")],
         RECOVERY + "open_does_not_confirm_a_rekeyed_store",
     ),
     (
@@ -341,7 +341,7 @@ MUTANTS = [
     ),
     (
         "R-1: the preview keeps no list",
-        [(CO, "        self.set_prefs(&s.session_id, |p| p.seen = info.stores.clone())\n            .await?;\n", "")],
+        [(CO, "        self.stores_shown(&s.session_id, &info.stores).await?;\n", "")],
         RECOVERY + "accept_confirms_the_previewed_list",
     ),
     (

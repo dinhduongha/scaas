@@ -352,7 +352,7 @@ pub struct ImportedKey {
 
 /// One of a seed's imported keys as [`Vault::imported_keys`] lists it (owner 2026-11-30, CLI-TUI-0013's payer list): its network
 /// and number, whether it is key-locked and not open in this session, and its address while open. No secret.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct ImportedRow {
     pub network: String,
     pub index: u32,
