@@ -1620,6 +1620,15 @@ fn the_stores_that_wait_are_reviewed_on_the_pane() {
         assert!(f.contains(&squeeze("The list has changed")), "{f}");
         assert!(!f.contains("22779"), "{f}");
         assert_eq!(yes(&mut a), Some(4));
+        // the refusal and the new list between two frames: a list not drawn yet is not confirmed
+        a.msg(Msg::ChatStores {
+            session: session(),
+            r,
+        });
+        open(&mut a, 5, vec![chain(false), room.clone()]);
+        a.ms += 1200;
+        assert!(a.input(&[ctrl_y()]).is_empty(), "confirmed unseen");
+        assert_eq!(yes(&mut a), Some(5));
         // confirmed, the gas not asked, then asked
         let c = a.msg(Msg::ChatStores {
             session: session(),
@@ -1627,9 +1636,9 @@ fn the_stores_that_wait_are_reviewed_on_the_pane() {
         });
         assert_eq!(names(&c), ["pqchat open-session"]);
         assert!(a.app.dialog.is_none() && a.frame(120, 60).contains(STORES_CONFIRMED));
-        open(&mut a, 5, vec![chain(true)]);
+        open(&mut a, 6, vec![chain(true)]);
         a.op(ChatOp::SessionStores);
-        assert_eq!(yes(&mut a), Some(5));
+        assert_eq!(yes(&mut a), Some(6));
         a.msg(Msg::ChatStores {
             session: session(),
             r: Ok(true),
