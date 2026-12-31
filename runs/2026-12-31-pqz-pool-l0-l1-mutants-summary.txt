@@ -91,3 +91,7 @@ wasm-peak          | abdc0076f | 52892058002 | 2 / 0
 # lacked inputs (74caf0c47); seven lists lacked an input or called a changed signature (abdc0076f). Three survivors: rv12-js-sets-found
 # and rv45-count-not-recorded, whose tests had stopped seeing a check the product holds, and merkle-0's sel-both, an edit without
 # effect since op 13 is the Merkle hash (e920e74b7).
+# wasm-peak compared with the record of 2026-12-09 (pqz-core/nethermind/runs/2026-12-09-wasm-peak-n2304-kmax4096.json) until abdc0076f.
+# The wasm32 prover's peak at f03a5f502, n2304-kmax4096, `run_wasm.mjs --dry` on the owner's machine, every proof verified; the other
+# cases were not measured, and which change moved the figure was not looked for (under 10 %):
+# case 38 (op 10 Mds, U1) 78.1 -> 78.2 MiB; case 39 (op 10 P2, U1) 83.4 -> 83.5; case 43 (op 10 P2, C1 U1) 85.1 -> 85.3
