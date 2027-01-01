@@ -30,20 +30,21 @@ mod anvil_chain;
 mod pty;
 #[path = "support/user_profile.rs"]
 mod user_profile;
+#[path = "support/vault.rs"]
+mod vault;
 
 use anvil_chain::{anvil, chain_uid_at, deploy, funded_holder, REPO};
-use pqvault_core::records::{hex, unhex, Addr, MemberKey, Num, B32};
-use pqvault_core::{Instance, Mode, Passphrase, PqVault, VaultInfo, VaultState, FNDSA512};
-use pty::{contains, dirs, foreign_sequences, screen, Pty};
-use scaas_sdk::account::{AddNative, AddUa, PaymentKemAttrs, Register, RegisterAttrs};
-use scaas_sdk::app_core::AppCall;
-use scaas_sdk::op::{KeyRef, OpState};
+use pqvault_core::records::{hex, unhex, Addr};
+use pqvault_core::{Instance, Passphrase, PqVault, FNDSA512};
+use pty::{contains, dirs, foreign_sequences, on_screen, screen, Pty};
+use scaas_sdk::account::{AddNative, AddUa};
+use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::ImportWords;
-use scaas_sdk::Sdk;
 use scaas_ua::wallet::SecretBytes;
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
+use vault::{create, register, send, KNOWN};
 use zeroize::Zeroizing;
 
 /// 128 random bits from the standard library's hasher keys, as hex, after `tag`.
@@ -94,25 +95,6 @@ fn wait(p: &Pty, d: Duration, what: &str) {
     assert!(shows(p, d, what), "never shown: {what:?}\n{}", text(p));
 }
 
-/// Whether the screen replayed from `b` showed `what` at an input mark in `from..=to` (or at the end, when `to` is it).
-fn on_screen(b: &[u8], from: usize, to: usize, what: &str) -> bool {
-    let nz = |n: u16| std::num::NonZeroU16::new(n).unwrap();
-    let mut v = vt100::Parser::new(nz(24), nz(80), 0);
-    let mark = scaas_tui::INPUT_MARK;
-    let mut at = 0;
-    for (i, w) in b.windows(mark.len()).enumerate() {
-        if w == mark {
-            v.process(&b[at..i]);
-            at = i;
-            if (from..=to).contains(&i) && v.screen().contents().contains(what) {
-                return true;
-            }
-        }
-    }
-    v.process(&b[at..]);
-    to >= b.len() && v.screen().contents().contains(what)
-}
-
 /// Down until the selected line (`> `) holds `what`.
 fn select(p: &mut Pty, what: &str) {
     for _ in 0..64 {
@@ -123,97 +105,6 @@ fn select(p: &mut Pty, what: &str) {
         key(p, b"\x1b[B");
     }
     panic!("{what} never selected: {}", text(p));
-}
-
-async fn follow(sdk: &Arc<Sdk>, op: String) -> OpState {
-    for _ in 0..240 {
-        let s = sdk.op().state(op.clone()).await.unwrap();
-        if s.is_terminal() {
-            return s;
-        }
-        tokio::time::sleep(Duration::from_millis(250)).await;
-    }
-    sdk.op().state(op).await.unwrap()
-}
-
-/// The fixture's operations (their ids), told apart from the binary's on the activity screen.
-static KNOWN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-
-fn known(op: &str) {
-    KNOWN.lock().unwrap().push(op.to_string());
-}
-
-/// `key`'s UA registered with its KEM key through the SDK, each write followed to `Landed` (PqVault's e2e's `register`).
-async fn register(sdk: &Arc<Sdk>, key: &KeyRef, payer: &KeyRef) {
-    let acc = sdk.account();
-    let reviewed = acc
-        .review_register(Register {
-            key: key.clone(),
-            chain: "anvil".into(),
-            attrs: RegisterAttrs {
-                pqz_key: false,
-                kem: true,
-                payment_kem: PaymentKemAttrs::NONE,
-            },
-            payer: payer.clone(),
-        })
-        .await
-        .unwrap();
-    for w in acc.prepare_register(reviewed).await.unwrap() {
-        // `None`: stored on chain already, no transaction
-        let Some(q) = acc.quote_registry_write(w.clone()).await.unwrap() else {
-            continue;
-        };
-        let op = acc.submit_registry_write(w.clone(), q).await.unwrap();
-        known(&op);
-        let s = follow(sdk, op).await;
-        assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());
-    }
-}
-
-async fn send(sdk: &Arc<Sdk>, call: AppCall) {
-    let op = sdk.wallet().submit_native_send(call.quote).await.unwrap();
-    known(&op);
-    let s = follow(sdk, op).await;
-    assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
-}
-
-/// A vault of `key` alone at `at` (PqVault's e2e's `create`).
-async fn create(
-    pv: &PqVault,
-    sdk: &Arc<Sdk>,
-    payer: &KeyRef,
-    at: &Instance,
-    key: &KeyRef,
-    pass: &Passphrase,
-    name: &str,
-) -> VaultState {
-    let me = MemberKey {
-        ua: pv.ua(key).unwrap(),
-        key_id: Num(0),
-        via: B32::default(),
-    };
-    let info = VaultInfo {
-        name: name.into(),
-        shared: false,
-        icon: None,
-        settings: None,
-    };
-    let p = pv
-        .create_vault(key, &info, &[me], at, Mode::Portable, pass, payer.clone())
-        .await
-        .unwrap();
-    let c = pv.confirm(p).await.unwrap();
-    send(sdk, c.call.unwrap()).await;
-    let s = c.signed;
-    let vid = pqvault_core::records::vault_id(
-        s.record.creator,
-        s.record.nonce.0,
-        0,
-        s.record.home_chain,
-        s.record.home_vault_contract,
-    );
-    pv.load(at, vid, pv.ua(key).unwrap()).await.unwrap()
 }
 
 /// On its own runtime with 8 MiB worker stacks (the TUI tests' `run`: pqvault-core's work overflows the default 2 MiB at
@@ -315,7 +206,17 @@ async fn vault_on_anvil() {
             chain_id: 31337,
             contract: Addr(unhex(&instance, 20).unwrap().try_into().unwrap()),
         };
-        let idx = create(&pv, &sdk, &payer, &at, &k0, &Passphrase::Off, "index").await;
+        let idx = create(
+            &pv,
+            &sdk,
+            &payer,
+            &at,
+            &k0,
+            &Passphrase::Off,
+            "index",
+            false,
+        )
+        .await;
         let per = create(
             &pv,
             &sdk,
@@ -324,6 +225,7 @@ async fn vault_on_anvil() {
             &k1,
             &Passphrase::On(sec(&vpass)),
             "personal",
+            false,
         )
         .await;
         let iu = pv.unlock(&k0, idx, &Passphrase::Off).await.unwrap();

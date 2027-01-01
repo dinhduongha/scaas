@@ -126,6 +126,8 @@ codes! {
     /// a chain store answered behind the read's kept position (a count below it, a page shorter than its count): an endpoint
     /// that lags, retried at the next read, the position kept
     StoreBehind,
+    /// the stores that wait for the user are not the ones shown (a rekey between the two): nothing confirmed, shown again
+    StoreListChanged,
     /// the session ended for this device: its UA left or was removed, at the epoch and for the reason named; a send, a commit, a
     /// rekey, a removal and a leave are refused before anything is signed, the epochs it was in stay readable
     SessionEnded(Ended = Ended { epoch: 0, reason: ExitReason::Left }),

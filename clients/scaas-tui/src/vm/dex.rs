@@ -28,6 +28,9 @@ pub const UNLISTED: &str = "unlisted";
 /// At most this many lines of one answer are drawn (the rest counted).
 pub const LINES_MAX: usize = 200;
 
+/// At most this many markets, and this many open orders, are listed (the rest counted): the view is built again each frame.
+pub const ROWS_MAX: usize = 1024;
+
 /// A read of the venue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Read {
@@ -96,6 +99,8 @@ pub struct Dex {
     pub orders: Lines,
     /// the open orders as objects (a cancel form takes its terms from the selected one)
     pub open: Vec<Value>,
+    /// the markets and the orders the answers named past [`ROWS_MAX`]
+    pub more: (usize, usize),
     /// the chain profile's listed tokens (`wallet tokens`), lower case; `None` until read: every token unlisted
     pub listed: Option<Vec<String>>,
     /// the selected row: a market (below `pairs.len()`) or an open order
@@ -123,6 +128,7 @@ impl Dex {
             trades: None,
             orders: None,
             open: vec![],
+            more: (0, 0),
             listed: None,
             sel: 0,
             note: None,
@@ -184,6 +190,7 @@ impl Dex {
             if let Ok(v) = &parsed {
                 self.dex = v.get("dex").and_then(Value::as_str).map(str::to_string);
                 self.pairs = pairs(v);
+                self.more.0 = cap(&mut self.pairs);
             }
         }
         if read == Read::Orders {
@@ -194,6 +201,7 @@ impl Dex {
                 .and_then(Value::as_array)
                 .cloned()
                 .unwrap_or_default();
+            self.more.1 = cap(&mut self.open);
         }
         // the selection stays on the same market or order
         let keys = self.pairs.iter().map(|p| format!("market {}", p.id));
@@ -234,6 +242,13 @@ impl Dex {
             }
         }
     }
+}
+
+/// `v` cut to [`ROWS_MAX`]; how many were cut.
+fn cap<T>(v: &mut Vec<T>) -> usize {
+    let more = v.len().saturating_sub(ROWS_MAX);
+    v.truncate(ROWS_MAX);
+    more
 }
 
 fn order_key(o: &Value) -> String {
