@@ -17,7 +17,8 @@ alloy::sol! {
         function poolConfig() external view;
         function poolNullifier(PoolDigest nf) external view;
         function poolStepA(PoolDigest nf) external view;
-        function poolStepASecondAuditor(PoolDigest nullifier) external view;
+        // the record's ten words: `PqzPoolStepARecord`'s eight, C's UA, the `payId`
+        function poolStepASecondAuditor(PoolDigest nullifier) external view returns (bytes32[10] memory);
         function poolLink(PoolDigest nf) external view;
         function poolDeposit(uint64 n) external view;
         function pqzAccount(bytes32 ua, uint64 keyVersion) external view;

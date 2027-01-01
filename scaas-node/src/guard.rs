@@ -23,7 +23,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, RwLock};
 
 use alloy::primitives::{Address, Bytes, B256, U256};
-use alloy::sol_types::{SolCall, SolValue};
+use alloy::sol_types::{SolCall, SolError, SolValue};
 use tracing::warn;
 
 use crate::abi::{
@@ -173,9 +173,11 @@ fn with_second_auditor(w: &Work) -> Option<&'static typed::Row> {
 }
 
 /// SAU-0004: what a refusal about C means for a job. Final only what the same bytes can never pass: a signed version of C's key below
-/// the current one, and every refusal not named here (the default, `dead` by name). C may register a key, and a key that two parties
-/// share may be rotated: those wait while the payment is valid.
-fn second_auditor_refusal(reason: &str) -> Option<Verdict> {
+/// the current one, and every refusal not named here (the default, `dead` by name). C may register a key, and C's key, when a party
+/// has the same one, may be rotated: those wait while the payment is valid. `KeyReused` names the later key of the pair: of
+/// any UA but C's it is what it is on a payment without C.
+async fn second_auditor_refusal(chain: &Chain, w: &Work, reason: &str) -> Option<Verdict> {
+    let r = with_second_auditor(w)?;
     let word = |k| crate::abi::gov_word::<u64>(reason, "SecondAuditorKeyMoved", k);
     if let (Some(signed), Some(current)) = (word("signedVersion"), word("currentVersion")) {
         let named = format!("SECOND_AUDITOR_KEY_MOVED: {reason}");
@@ -185,11 +187,51 @@ fn second_auditor_refusal(reason: &str) -> Option<Verdict> {
             Verdict::Requeue(named)
         });
     }
-    ["SecondAuditorKeyMissing(", "KeyReused("]
-        .iter()
-        .any(|n| reason.starts_with(n))
-        .then(|| Verdict::Requeue(format!("SECOND_AUDITOR_REFUSED: {reason}")))
+    let waits = || Verdict::Requeue(format!("SECOND_AUDITOR_REFUSED: {reason}"));
+    if reason.starts_with("SecondAuditorKeyMissing(") {
+        return Some(waits());
+    }
+    if !reason.starts_with("KeyReused(") {
+        return None;
+    }
+    match second_auditor_ua(chain, w, r).await {
+        Ok(ua) => {
+            let own =
+                crate::abi::decode_revert(&SolError::abi_encode(&IPqzToken::KeyReused { ua }));
+            reason.starts_with(&own).then(waits)
+        }
+        Err(SimError::Revert(e) | SimError::Transport(e)) => Some(Verdict::Requeue(format!(
+            "SECOND_AUDITOR_REFUSED read: {e}; {reason}"
+        ))),
+    }
 }
+
+/// C's UA on the payment `w` of `r`: the one it names, or for a pool's second step, which names none, the one its step A recorded (SAU-0033).
+async fn second_auditor_ua(chain: &Chain, w: &Work, r: &typed::Row) -> Result<B256, SimError> {
+    use crate::mark::IPqzMarks::poolStepASecondAuditorCall as Record;
+    let inner = relayed(&w.data);
+    let named = typed::call_values(r, inner.as_ref().unwrap_or(&w.data))
+        .ok()
+        .and_then(|v| {
+            ["", "second.", "a."]
+                .iter()
+                .find_map(|at| typed::arg_of(r, &v, &format!("{at}secondAuditorUA")))
+        });
+    if let Some(c) = named.and_then(|(_, v)| typed::word_of(&v)) {
+        return Ok(c);
+    }
+    for m in w.marks() {
+        if let crate::mark::Ask::Call(data) = &m.ask {
+            if let Ok(call) = Record::abi_decode(data) {
+                return Ok(chain.call_view(m.at, call).await?[STEP_A_SECOND_AUDITOR]);
+            }
+        }
+    }
+    Err(SimError::Revert("BAD_PAYLOAD: no secondAuditorUA".into()))
+}
+
+/// The word of `poolStepASecondAuditor`'s answer that is C's UA: after the eight of the built record.
+const STEP_A_SECOND_AUDITOR: usize = 8;
 
 /// SAU-0022, SAU-0072: a PQZ transfer with both auditors to more payees than its token takes, refused by the entry's own name before
 /// anything is simulated. The cap is the token's view, never this node's configuration; a token that does not answer it leaves
@@ -753,10 +795,8 @@ pub(crate) async fn revert_verdict(
             return Verdict::Requeue(format!("AUDITOR_REFUSED: {reason}"));
         }
     }
-    if with_second_auditor(w).is_some() {
-        if let Some(v) = second_auditor_refusal(&reason) {
-            return v;
-        }
+    if let Some(v) = second_auditor_refusal(chain, w, &reason).await {
+        return v;
     }
     // round 3zb (CTR-GOV-0029, spec §4; NODE-LANE-0009's class): a burner's or a minter's grant window spent (`GrantExhausted(3)`):
     // the next window lifts it. Every other grant refusal (the job's own subject lacks the power) stays `dead` by name.
