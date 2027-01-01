@@ -1485,7 +1485,10 @@ for bytes kept in state](#gas-bytes-kept), BUILT), and every other PqChat entry 
 SDK's half of [the cost of a message](pqchat-core.md#message-cost): each of `args` its quote from the class's rows, or
 `GasUnquoted` (no row, or a chain whose `l1_fee` is `linea`, where a send's fees come from an estimate of the call itself),
 `GasCountUnknown`, `GasAboveTxCap` or `FeeAboveCap` in its place; one read of the chain's block and fees for all of
-them, none where no call has a figure, and no request that names a contract. `AppCore::seal` wipes the plaintext it is given.
+them, none where no call has a figure, and no request that names a contract. **A known gap, PLANNED to be mended:** two
+other places still give a figure on a chain whose `l1_fee` is `linea`, where this quote answers `GasUnquoted`: the
+local quote of a decrypting operation (`op/quote.rs`) and the payer's check of a hidden pool deposit's step 2
+(`confidential/pqz_pool/hidden.rs`); a figure from either is without the raise a send there pays. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-0021](pqchat-core.md#CLI-PQC-0021)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3;
 BUILT, UNAUDITED): `AppCore::relay_app_call(chain, kind, contract, entry, args)` checks `entry` and `args` as `prepare_app_call`
