@@ -1164,6 +1164,17 @@ pub fn total_cap(max_gas_per_tx: u64, block: BlockGas) -> u64 {
     }
 }
 
+/// [`total_cap`] of an `mtxSettle` job, the venue's simulations of one included. NODE-DEX-0083: the reservoir an outside token can draw
+/// from is the gas limit above 2^24.
+pub fn settle_cap(max_gas_per_tx: u64, block: BlockGas) -> u64 {
+    let cap = total_cap(max_gas_per_tx, block);
+    if block.amsterdam {
+        cap.min(MAX_TX_GAS + DEX_SETTLE_STATE_GAS)
+    } else {
+        cap
+    }
+}
+
 /// What the node knows of a `call` target.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Facts {
@@ -2959,13 +2970,7 @@ pub async fn gas_capped(
     let max_cfg = max;
     let max = total_cap(max, block);
     let g = if w.meta.is_none() && w.data.get(..4) == Some(&SEL_MTX_SETTLE[..]) {
-        // NODE-DEX-0083: the reservoir an outside token can draw from is the gas limit above 2^24
-        let cap = if block.amsterdam {
-            max.min(MAX_TX_GAS + DEX_SETTLE_STATE_GAS)
-        } else {
-            max
-        };
-        settle_gas(chain, w.to, &w.data, est, cap).await?
+        settle_gas(chain, w.to, &w.data, est, settle_cap(max_cfg, block)).await?
     } else if w.meta.is_none()
         && w.data.get(..4) == Some(&crate::abi::IUARegistry::cacheExpandedKeyCall::SELECTOR[..])
     {

@@ -53,6 +53,8 @@ pub struct Chain {
     /// The lane's final block (`finality.mode`): `tag` the `finalized` block, `depth` the head less `finality.depth`,
     /// `instant` the head.
     final_choice: scaas_rpc::pool::BlockChoice,
+    /// The lane's `max_gas_per_tx`.
+    pub max_gas_per_tx: u64,
 }
 
 /// The gas of one read of a job's mark: the contract is the job's own choice. Of the views of ours, read in the contracts, the dearest
@@ -207,6 +209,7 @@ impl Chain {
                 "depth" => scaas_rpc::pool::BlockChoice::Depth(cfg.finality.depth),
                 _ => scaas_rpc::pool::BlockChoice::Latest,
             },
+            max_gas_per_tx: cfg.max_gas_per_tx,
         })
     }
 

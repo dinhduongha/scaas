@@ -45,6 +45,8 @@ use crate::submit::now;
 
 /// Rounds of "drop the maker at fault and match again" before giving up (NODE-DEX-0002).
 const MAX_ROUNDS: usize = 3;
+/// Simulations of one sync round beyond the first of each market (they run under the book's lock): what is left over waits for the next.
+const SPLIT_SIMULATIONS: usize = 24;
 const RECENT_TRADES: usize = 200;
 /// On-chain cancels cost relayer gas: at most this many per signer per hour (review D14).
 const ONCHAIN_CANCELS_PER_HOUR: usize = 20;
@@ -123,6 +125,13 @@ struct FailedTrade {
     tag: String,
     taker: FailedLeg,
     makers: Vec<FailedLeg>,
+}
+
+/// Failed trades of one market matched again ([`Venue::rematch`]): the book after it, what settles and the orders handed back.
+struct Rematch {
+    book: Book,
+    settlements: Vec<PlannedSettlement>,
+    touched: Vec<(i64, Resting)>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -234,6 +243,8 @@ pub struct Venue {
     /// The SCaaS tokens whose own answer could not be read, each with its alert's name: their markets halt, nothing of them is dropped,
     /// until [`Venue::read_odd`] reads the whole leg.
     odd: std::sync::Mutex<HashMap<Address, &'static str>>,
+    /// The tags of the failed trades that waited in the last sync round, the first to be tried first.
+    waited: std::sync::Mutex<Vec<String>>,
     /// The chain's `compliance_registry`, its code hash checked when the chain was loaded (fail closed); `None`: a regulated
     /// leg with a list on is refused `REGISTRY_NOT_CONFIGURED`.
     registry: Option<Address>,
@@ -340,6 +351,7 @@ impl Venue {
             regulated: Default::default(),
             list_halted: Default::default(),
             odd: Default::default(),
+            waited: Default::default(),
             registry: me_registry,
         });
         me.load_pending(&mut *me.book.lock().await)
@@ -355,13 +367,18 @@ impl Venue {
     /// The unmined part of each partly filled order, from the chain: `amount − pulled` there minus the book's
     /// `remaining` (review T3 I1). After a restart or reload an unmined remainder is still never planned as closing.
     async fn load_pending(&self, book: &mut Book) -> Result<()> {
+        let mark = self.chain.failover_answers();
         for r in partly_filled(book, |_| true) {
             if self.odd_answer(r.sell).is_some() {
                 continue; // read with the rest of the leg ([`Venue::read_odd`])
             }
             match self.remaining(r.sell, r.hash, &r.order).await {
                 Ok(left) => set_pending(book, &r, left),
-                Err(e) if is_odd(&e) && self.kind(r.sell) == KIND_SCAAS => {
+                Err(e)
+                    if is_odd(&e)
+                        && self.kind(r.sell) == KIND_SCAAS
+                        && may_keep(&self.chain, mark) =>
+                {
                     self.set_odd(r.sell, TOKEN_ANSWER_ODD, &e)
                 }
                 Err(e) => return Err(e),
@@ -1084,40 +1101,140 @@ impl Venue {
         Ok(ok)
     }
 
-    /// Simulate `mtxSettle` from the lane: `Ok(ok per settlement)`; all failed ⇒ `NothingSettled` ⇒ all `false`. A
-    /// whole-call `SigCheckGasStarved` (CTR-DEX-0008) is split and each settlement simulated alone, never retried whole
-    /// with more gas: a party's hook-token destination can forge that selector (P2b-2 H5).
+    /// Simulate `mtxSettle` from the lane with the gas its job may have: `Ok(ok per settlement)`; all failed ⇒ `NothingSettled` ⇒
+    /// all `false`. A `SigCheckGasStarved` of one settlement (CTR-DEX-0008) is its own failure, never retried with more gas: a party's
+    /// hook-token destination can forge that selector (P2b-2 H5). Of several, it is an error, as `UAVerifyGas` is: no verdict on any.
     async fn simulate(&self, ps: &[PlannedSettlement]) -> std::result::Result<Vec<bool>, SimError> {
-        let s: Vec<_> = ps.iter().map(PlannedSettlement::to_settlement).collect();
-        match self
-            .call(
-                self.relayer(),
-                self.dex,
-                ISCaaSDex::mtxSettleCall { s: s.clone() }.abi_encode(),
-                BlockNumberOrTag::Pending,
-            )
-            .await
-        {
+        let s = ps.iter().map(PlannedSettlement::to_settlement).collect();
+        let block = self.chain.block_gas().await;
+        let block = block.map_err(|e| SimError::Transport(format!("block gas limit: {e:#}")))?;
+        let tx = TransactionRequest::default()
+            .from(self.relayer())
+            .to(self.dex)
+            .input(ISCaaSDex::mtxSettleCall { s }.abi_encode().into())
+            .gas_limit(crate::guard::settle_cap(self.chain.max_gas_per_tx, block));
+        match self.chain.call_tx(tx, BlockNumberOrTag::Pending).await {
             Ok(out) => ISCaaSDex::mtxSettleCall::abi_decode_returns(&out)
                 .map_err(|e| SimError::Revert(format!("decode: {e}"))),
             Err(SimError::Revert(r)) if r.starts_with("NothingSettled") => {
                 Ok(vec![false; ps.len()])
             }
-            Err(SimError::Revert(r)) if r.starts_with("SigCheckGasStarved") && ps.len() > 1 => {
-                let mut ok = vec![];
-                for p in ps {
-                    ok.push(
-                        Box::pin(self.simulate(std::slice::from_ref(p)))
-                            .await?
-                            .first()
-                            .copied()
-                            .unwrap_or(false),
-                    );
-                }
-                Ok(ok)
+            Err(SimError::Revert(r)) if r.starts_with("SigCheckGasStarved") && ps.len() == 1 => {
+                Ok(vec![false])
             }
-            Err(SimError::Revert(r)) if r.starts_with("SigCheckGasStarved") => Ok(vec![false]),
             Err(e) => Err(e),
+        }
+    }
+
+    /// Match `trades` of one market again on `base`, its job's one `mtxSettle` simulated within `left` simulations. A settlement that fails
+    /// on its own leaves its orders out, in `skip` (still acked): one bad order never jams the chain (review I3). `None`: no verdict, the trades
+    /// wait: the call halts or reverts as a whole, a settlement fails beside the others only (their gas), or `left` is used up.
+    // ponytail: drops the healthy legs of a bad settlement too; split per leg if that ever costs real fills.
+    async fn rematch(
+        &self,
+        base: &Book,
+        trades: &[&FailedTrade],
+        chain: &HashMap<B256, OnChain>,
+        skip: &mut Vec<B256>,
+        left: &mut usize,
+    ) -> Result<Option<Rematch>> {
+        let mut round = 0;
+        loop {
+            let give_up = round >= MAX_ROUNDS; // the last round hands nothing back: ack, never jam
+            if give_up && trades.len() > 1 {
+                return Ok(None); // the last trade's own, never the others' loss
+            }
+            let mut out = Rematch {
+                book: base.clone(),
+                settlements: vec![],
+                touched: vec![],
+            };
+            for ft in trades {
+                // makers first: each goes back as it rested, then the taker takes again in its original role
+                for leg in ft.makers.iter().chain(std::iter::once(&ft.taker)) {
+                    let Some(row) = &leg.row else { continue };
+                    let r = row.resting()?;
+                    let fill = crate::metatx::uint(&leg.fill)?;
+                    let next = &mut out.book;
+                    next.settled(r.hash, fill); // a failed fill is never mined: no longer pending
+                    if give_up
+                        || skip.contains(&r.hash)
+                        || r.order.flags & FLAG_IOC != 0
+                        || r.order.validUntil < U256::from(now())
+                    {
+                        continue;
+                    }
+                    let Some(market_id) =
+                        next.market_of(r.sell, r.order.receiveToken).map(|m| m.id)
+                    else {
+                        continue;
+                    };
+                    let in_book = next.get(r.hash).map(|x| x.remaining).unwrap_or_default();
+                    let Some(c) = chain.get(&r.hash) else {
+                        continue;
+                    };
+                    let add = restorable(fill, c.remaining, in_book, next.pending_of(r.hash));
+                    if add.is_zero() || c.fundable < in_book + add {
+                        continue;
+                    }
+                    // Through the matcher: two healthy sides trade again, never a crossed book.
+                    out.settlements
+                        .extend(next.restore(r.clone(), add).settlement);
+                    out.touched.push((market_id, r));
+                }
+            }
+            let ss = &out.settlements;
+            if ss.is_empty() {
+                return Ok(Some(out));
+            }
+            let Some(ok) = self.verdicts(ss, left).await? else {
+                return Ok(None);
+            };
+            if ok.iter().all(|ok| *ok) {
+                return Ok(Some(out));
+            }
+            for (s, _) in ss.iter().zip(&ok).filter(|(_, ok)| !**ok) {
+                if ss.len() > 1
+                    && self.verdicts(std::slice::from_ref(s), left).await? != Some(vec![false])
+                {
+                    return Ok(None);
+                }
+                warn!(chain = self.chain.number, market = s.market_id, taker = %s.taker.hash, "a re-matched settlement does not simulate; not restoring its orders");
+                skip.extend(
+                    s.makers
+                        .iter()
+                        .map(|(m, _, _)| m.hash)
+                        .chain([s.taker.hash]),
+                );
+            }
+            round += 1;
+        }
+    }
+
+    /// [`Venue::simulate`] as one of the `left` simulations; `None`: no verdict, or none left. Only the endpoint's failure is an error.
+    async fn verdicts(
+        &self,
+        ss: &[PlannedSettlement],
+        left: &mut usize,
+    ) -> Result<Option<Vec<bool>>> {
+        if *left == 0 {
+            return Ok(None);
+        }
+        *left -= 1;
+        match self.simulate(ss).await {
+            Ok(v) => Ok(Some(v)),
+            Err(SimError::Transport(e)) if !crate::chain::halted(&e) => {
+                bail!("re-match simulation: transport: {e}")
+            }
+            Err(e) => {
+                info!(
+                    chain = self.chain.number,
+                    market = ss[0].market_id,
+                    n = ss.len(),
+                    "re-match simulation: {e}"
+                );
+                Ok(None)
+            }
         }
     }
 
@@ -1890,10 +2007,6 @@ impl Venue {
         let mut book = self.book.lock().await;
         book.purge(now());
         let mut commit = Commit::default();
-        // Match again; a settlement that does not simulate leaves its orders out of this round (still acked): one bad
-        // order never jams the chain (review I3). ponytail: drops the healthy legs of a bad settlement too; split
-        // per leg if that ever costs real fills.
-        let mut skip: Vec<B256> = vec![];
         // a failed trade on a halted market (a regulated leg paused) waits, unacked, until the market reopens
         let at = now();
         let open = |ft: &&FailedTrade| {
@@ -1931,105 +2044,71 @@ impl Venue {
             }
             failed.push(ft);
         }
-        let (mut next, mut settlements, mut touched);
-        let (mut round, mut give_up) = (0, false);
-        loop {
-            next = book.clone();
-            settlements = Vec::<PlannedSettlement>::new();
-            touched = Vec::<(i64, Resting)>::new();
-            for ft in &failed {
-                // makers first: each goes back as it rested, then the taker takes again in its original role
-                for leg in ft.makers.iter().chain(std::iter::once(&ft.taker)) {
-                    let Some(row) = &leg.row else { continue };
-                    let r = row.resting()?;
-                    let fill = crate::metatx::uint(&leg.fill)?;
-                    next.settled(r.hash, fill); // a failed fill is never mined: no longer pending
-                    if give_up
-                        || skip.contains(&r.hash)
-                        || r.order.flags & FLAG_IOC != 0
-                        || r.order.validUntil < U256::from(now())
-                    {
-                        continue;
-                    }
-                    let Some(market_id) =
-                        next.market_of(r.sell, r.order.receiveToken).map(|m| m.id)
-                    else {
-                        continue;
-                    };
-                    let in_book = next.get(r.hash).map(|x| x.remaining).unwrap_or_default();
-                    let Some(c) = chain.get(&r.hash) else {
-                        continue;
-                    };
-                    let add = restorable(fill, c.remaining, in_book, next.pending_of(r.hash));
-                    if add.is_zero() || c.fundable < in_book + add {
-                        continue;
-                    }
-                    // Through the matcher: two healthy sides trade again, never a crossed book.
-                    settlements.extend(next.restore(r.clone(), add).settlement);
-                    touched.push((market_id, r));
-                }
-            }
-            if settlements.is_empty() {
-                break;
-            }
-            // each market alone, as its job is: a token that burns the call's gas takes its own market's settlements with it only
-            settlements = by_market(&settlements, |s| s.market_id).concat();
-            let (mut ok, mut stuck) = (Vec::<bool>::new(), None);
-            for ss in settlements.chunk_by(|a, b| a.market_id == b.market_id) {
-                match self.simulate(ss).await {
-                    Ok(v) => ok.extend(v),
-                    Err(SimError::Transport(e)) if !crate::chain::halted(&e) => {
-                        bail!("re-match simulation: transport: {e}")
-                    }
-                    Err(e) => {
-                        warn!(
-                            chain = self.chain.number,
-                            market = ss[0].market_id,
-                            "its failed trades wait: re-match simulation: {e}"
-                        );
-                        stuck = Some(ss[0].market_id);
-                        break;
-                    }
-                }
-            }
-            if let Some(market) = stuck {
-                // no verdict on any order: nothing of this market is handed back or acked this round
-                failed.retain(|ft| {
-                    !ft.makers
-                        .iter()
-                        .chain(std::iter::once(&ft.taker))
-                        .filter_map(|l| l.row.as_ref()?.resting().ok())
-                        .any(|r| {
-                            book.market_of(r.sell, r.order.receiveToken)
-                                .is_some_and(|m| m.id == market)
-                        })
-                });
-                continue;
-            }
-            let failed: Vec<B256> = settlements
-                .iter()
-                .zip(&ok)
-                .filter(|(_, ok)| !**ok)
-                .flat_map(|(s, _)| {
-                    s.makers
-                        .iter()
-                        .map(|(m, _, _)| m.hash)
-                        .chain([s.taker.hash])
-                })
-                .collect();
-            if failed.is_empty() {
-                break;
-            }
-            warn!(
-                chain = self.chain.number,
-                n = failed.len(),
-                "re-matched settlements do not simulate; not restoring them"
-            );
-            skip.extend(failed);
-            round += 1;
-            give_up = round >= MAX_ROUNDS; // the last round hands nothing back: ack, never jam
+        // the trades that waited before, in their order, then the new ones
+        if let Ok(w) = self.waited.lock() {
+            failed.sort_by_key(|ft| w.iter().position(|t| *t == ft.tag).unwrap_or(w.len()));
         }
-        commit.acks.extend(failed.iter().map(|ft| ft.tag.clone()));
+        let mut markets: Vec<(Option<i64>, Vec<&FailedTrade>)> = vec![];
+        for ft in failed {
+            let market = ft
+                .makers
+                .iter()
+                .chain(std::iter::once(&ft.taker))
+                .filter_map(|l| l.row.as_ref()?.resting().ok())
+                .find_map(|r| Some(book.market_of(r.sell, r.order.receiveToken)?.id));
+            match markets.iter_mut().find(|(m, _)| *m == market) {
+                Some((_, trades)) => trades.push(ft),
+                None => markets.push((market, vec![ft])),
+            }
+        }
+        // Each market alone, as its job is: one simulation of all its trades, and if that is not clean, trade by trade: each is kept if the
+        // call of all the kept ones and it passes, which is the job's own.
+        let mut next = book.clone();
+        let mut settlements = Vec::<PlannedSettlement>::new();
+        let mut touched = Vec::<(i64, Resting)>::new();
+        let (mut wait, mut wait_last) = (vec![], vec![]);
+        let mut left = SPLIT_SIMULATIONS;
+        for (market, trades) in markets {
+            let mut done = None;
+            let (mut kept, mut skip) = (vec![], vec![]);
+            if trades.len() > 1 {
+                done = self
+                    .rematch(&next, &trades, &chain, &mut vec![], &mut 1)
+                    .await?;
+            }
+            if done.is_some() {
+                kept = trades;
+            } else {
+                for ft in trades {
+                    let alone = kept.is_empty() && left > 0;
+                    let skipped = skip.len();
+                    kept.push(ft);
+                    match self
+                        .rematch(&next, &kept, &chain, &mut skip, &mut left)
+                        .await?
+                    {
+                        Some(r) => done = Some(r),
+                        None => {
+                            kept.pop();
+                            skip.truncate(skipped);
+                            warn!(chain = self.chain.number, market, tag = %ft.tag, alone, "a failed trade waits for the next round");
+                            // refused beside others or not tried: among the first next time, so alone; refused alone: behind them
+                            if alone { &mut wait_last } else { &mut wait }.push(ft.tag.clone());
+                        }
+                    }
+                }
+            }
+            if let Some(r) = done {
+                next = r.book;
+                settlements.extend(r.settlements);
+                touched.extend(r.touched);
+            }
+            commit.acks.extend(kept.iter().map(|ft| ft.tag.clone()));
+        }
+        if let Ok(mut w) = self.waited.lock() {
+            wait.append(&mut wait_last);
+            *w = wait;
+        }
         self.add_settlements(&mut commit, &next, &settlements);
         // Every order handed back (re-matched or not) is written to the client, or a restart loses it.
         for (market_id, r) in &touched {
@@ -3498,6 +3577,16 @@ mod tests {
         odd_pulled: HashMap<Address, Value>,
         /// A settlement with a leg selling one of these burns the call's gas.
         burns: HashSet<Address>,
+        /// Orders whose checks fit one transaction one at a time only: a second one in the same `mtxSettle` is `UAVerifyGas`.
+        heavy: HashSet<B256>,
+        /// ... or a plain out of gas of its own settlement, as of one whose token call starves.
+        starves_alone: bool,
+        /// Every settlement is heavy.
+        all_heavy: bool,
+        /// Orders whose settlement reverts the whole call alone too.
+        too_heavy: HashSet<B256>,
+        /// `mtxSettle` simulations asked.
+        settles: usize,
     }
     const FACTORY: Address = Address::repeat_byte(0xfa);
     const REG_REGISTRY: Address = Address::repeat_byte(0xc0);
@@ -3704,6 +3793,7 @@ mod tests {
                         }
                     } else if sel == ISCaaSDex::mtxSettleCall::SELECTOR {
                         let c = ISCaaSDex::mtxSettleCall::abi_decode(&input).unwrap();
+                        assert_eq!(p[0]["gas"], "0x1000000", "the most its job may have");
                         if c.s
                             .iter()
                             .any(|s| legs(s).iter().any(|(t, _)| w.burns.contains(t)))
@@ -3712,11 +3802,25 @@ mod tests {
                                 json!({"jsonrpc": "2.0", "id": r["id"], "error": {"code": -32000, "message": "out of gas"}}),
                             );
                         }
-                        let ok: Vec<bool> =
-                            c.s.iter()
-                                .map(|s| legs(s).iter().all(|(t, o)| fails(&w, *t, o).is_none()))
-                                .collect();
-                        if ok.iter().any(|x| *x) {
+                        let has = |s, set: &HashSet<B256>| {
+                            legs(s).iter().any(|(_, o)| set.contains(&oh(o)))
+                        };
+                        let mut heavy = 0;
+                        let ok: Vec<bool> = c
+                            .s
+                            .iter()
+                            .map(|s| {
+                                heavy += usize::from(w.all_heavy || has(s, &w.heavy));
+                                let starved = w.starves_alone && heavy > 1 && has(s, &w.heavy);
+                                !starved && legs(s).iter().all(|(t, o)| fails(&w, *t, o).is_none())
+                            })
+                            .collect();
+                        let whole = heavy > 1 && !w.starves_alone
+                            || c.s.iter().any(|s| has(s, &w.too_heavy));
+                        w.settles += 1;
+                        if whole {
+                            revert(ISCaaSDex::UAVerifyGas {}.abi_encode())
+                        } else if ok.iter().any(|x| *x) {
                             Ok(hexs(&ok.abi_encode()))
                         } else {
                             revert(ISCaaSDex::NothingSettled {}.abi_encode())
@@ -3858,6 +3962,7 @@ mod tests {
             evm_chain_number: 31337,
             chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 31337))),
             rpc_urls,
+            max_gas_per_tx: 64_000_000,
             ..Default::default()
         };
         Arc::new(Chain::with_signer(&cfg, relayer_key()).unwrap())
@@ -3915,6 +4020,7 @@ mod tests {
             family: "evm".into(),
             evm_chain_number: 31337,
             rpc_urls: vec![url],
+            max_gas_per_tx: 64_000_000,
             chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 31337))),
             ..Default::default()
         };
@@ -3953,6 +4059,7 @@ mod tests {
             regulated: Default::default(),
             list_halted: Default::default(),
             odd: Default::default(),
+            waited: Default::default(),
             registry: None,
         };
         (v, world)
@@ -4559,6 +4666,19 @@ mod tests {
             assert_eq!(pending(&*v.book.lock().await), [six, six]);
             assert_eq!(v.halted(ODD, now()), None);
         }
+        // review E-2: a failover endpoint's odd answer halts nothing: the read fails as an endpoint's
+        let odd = World {
+            odd_pulled: [(ODD, odd_answers()[0].clone())].into(),
+            ..Default::default()
+        };
+        let (v, _, _, asks) = two_markets(World::default()).await;
+        let mut book = v.book.lock().await.clone();
+        let mut r = book.remove(oh(&asks[1])).unwrap();
+        r.remaining = U256::from(4);
+        book.insert(r);
+        let (v, _) = on_failover(v, odd).await;
+        assert!(v.load_pending(&mut book).await.is_err());
+        assert_eq!(v.halted(ODD, now()), None);
         // the control: the endpoint fails, the start fails
         let down = World {
             lists_down: true,
@@ -4628,12 +4748,125 @@ mod tests {
             let orders = commits[0]["orders"].as_array().unwrap();
             assert!(!orders.is_empty() && orders.iter().all(|o| o["market_id"] == 1));
         }
-        let (r, commits) = run(World::default()).await;
+        // the control: both answer, and each market's call is its own
+        let heavy = World {
+            all_heavy: true,
+            ..Default::default()
+        };
+        let (r, commits) = run(heavy).await;
         r.unwrap();
-        assert_eq!(commits[0]["acks"], json!(["0x01", "0x02"]), "both answer");
+        assert_eq!(commits[0]["acks"], json!(["0x01", "0x02"]));
         let busy = json!({"error": {"code": -32000, "message": "busy"}});
         let (r, commits) = run(odd_pulled(busy)).await;
         assert!(r.unwrap_err().contains("busy") && commits.is_empty());
+    }
+
+    /// A failed trade of a maker (10 base for 30) and a taker, and the maker's order hash.
+    fn failed_trade(tag: &str) -> (Value, B256) {
+        let [m, t] = [(); 2].map(|()| PrivateKeySigner::random());
+        let (ask, bid) = (
+            order(m.address(), QUOTE, 10, 30, 1),
+            order(t.address(), BASE, 30, 10, 1),
+        );
+        let leg = |sell: Address, k: &PrivateKeySigner, o: &UATradeOrder| {
+            let r = Resting {
+                hash: oh(o),
+                sell,
+                order: o.clone(),
+                auth: Auth::Ua(ua(sig_of(k, oh(o)))),
+                remaining: o.amount,
+                seq: 50,
+            };
+            json!({"row": Row::of(&r), "fill": o.amount.to_string()})
+        };
+        (
+            json!({"tag": tag, "taker": leg(QUOTE, &t, &bid), "makers": [leg(BASE, &m, &ask)]}),
+            oh(&ask),
+        )
+    }
+
+    /// Settlement rounds of one venue, each given its failed trades: the tags each acked, its trades and its simulations.
+    async fn sync_rounds(w: World, rounds: Vec<Vec<Value>>) -> Vec<(Vec<String>, usize, usize)> {
+        let (v, world) = venue(w, vec![]).await;
+        let (relay, client) =
+            crate::adapter::tests::fake_external_pull(crate::adapter::tests::Fake::default()).await;
+        let v = Venue { relay, ..v };
+        let mut out = vec![];
+        for failed in rounds {
+            client.lock().unwrap().dex_sync = json!({"failed": failed});
+            v.sync_once().await.unwrap();
+            let commits = std::mem::take(&mut client.lock().unwrap().commits);
+            let all = |k: &str| -> Vec<Value> {
+                commits
+                    .iter()
+                    .flat_map(|c| c[k].as_array().cloned().unwrap_or_default())
+                    .collect()
+            };
+            // the job is the call that was simulated
+            assert_eq!(all("jobs").len(), usize::from(!all("trades").is_empty()));
+            let acks = all("acks");
+            let tags = acks.iter().map(|a| a.as_str().unwrap().into());
+            let settles = std::mem::take(&mut world.lock().unwrap().settles);
+            out.push((tags.collect(), all("trades").len(), settles));
+        }
+        out
+    }
+
+    /// Review E-1 (NODE-DEX-0011): failed trades of one market that fit a transaction alone and not together settle in turn, the one
+    /// that waited first, whether the call reverts whole (`UAVerifyGas`) or the last one starves in its own item; a trade that fits no
+    /// transaction waits behind the others.
+    #[tokio::test]
+    async fn failed_trades_too_heavy_together_settle_in_turn() {
+        for starves_alone in [false, true] {
+            let [(a, ha), (b, hb), (c, hc), (d, _)] = ["a", "b", "c", "d"].map(failed_trade);
+            let w = World {
+                heavy: [ha, hb, hc].into(),
+                starves_alone,
+                ..Default::default()
+            };
+            let rounds = vec![vec![a, b.clone(), d], vec![c.clone(), b], vec![c]];
+            let got = sync_rounds(w, rounds).await;
+            let acked: Vec<_> = got.iter().map(|(a, n, _)| (a.join(" "), *n)).collect();
+            let want = [("a d", 2), ("b", 1), ("c", 1)].map(|(a, n)| (a.to_string(), n));
+            assert_eq!(acked, want, "starves_alone {starves_alone}");
+        }
+        let [(x, hx), (a, _), (b, _)] = ["x", "a", "b"].map(failed_trade);
+        let w = World {
+            too_heavy: [hx].into(),
+            ..Default::default()
+        };
+        let got = sync_rounds(w, vec![vec![x.clone(), a], vec![x, b]]).await;
+        assert_eq!((&got[0].0[..], got[0].1), (&["a".to_string()][..], 1));
+        assert_eq!((&got[1].0[..], got[1].1), (&["b".to_string()][..], 1));
+    }
+
+    /// Review E-1, its control and its bound: a bad trade is acked and left out by its own verdict and holds no good one; a round
+    /// asks at most one simulation of the market and [`SPLIT_SIMULATIONS`], and trades that fit none hold a good one some rounds at most.
+    #[tokio::test]
+    async fn a_bad_failed_trade_holds_no_good_one() {
+        let [(x, hx), (a, _), (b, _)] = ["x", "a", "b"].map(failed_trade);
+        let w = World {
+            named: [hx].into(),
+            ..Default::default()
+        };
+        let got = sync_rounds(w, vec![vec![a.clone(), x, b]]).await;
+        assert_eq!((got[0].0.join(" "), got[0].1), ("a x b".into(), 2));
+        let stuck: Vec<_> = (0..SPLIT_SIMULATIONS * 2)
+            .map(|i| failed_trade(&format!("s{i}")))
+            .collect();
+        let w = World {
+            too_heavy: stuck.iter().map(|(_, h)| *h).collect(),
+            ..Default::default()
+        };
+        let failed: Vec<_> = stuck.into_iter().map(|(t, _)| t).chain([a]).collect();
+        let got = sync_rounds(w, vec![failed; 3]).await;
+        assert!(
+            got.iter().all(|r| r.2 <= 1 + SPLIT_SIMULATIONS),
+            "{:?}",
+            got.iter().map(|r| r.2).collect::<Vec<_>>()
+        );
+        assert!(got[0].0.is_empty() && got[1].0.is_empty());
+        assert_eq!((got[2].0.join(" "), got[2].1), ("a".into(), 1));
     }
 
     /// PFS-0024 (D-1): a token of a regulated kind that does not answer this build's `IRegulatedToken` is no plain leg: its markets

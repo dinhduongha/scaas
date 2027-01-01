@@ -295,9 +295,9 @@ and never guessed.** An `mtxSettle` settlement that fails in simulation is attri
 [NODE-DEX-0015](#NODE-DEX-0015)) names the order; without one, each maker's on-chain state is read (open amount, nonce,
 balance or allowance to the puller, signature) and a maker that can no longer settle is the one at fault; failing
 both, each SCaaS leg's own `mtxTrade` called as the DEX calls it (outside legs name themselves); no evidence ⇒ `503`.
-Built (P5). A `SigCheckGasStarved` revert of a multi-settlement simulation is split and each settlement simulated alone, never retried whole with more gas (CTR-DEX-0008). Only a reason that points at the new order
+Built (P5). A `SigCheckGasStarved` revert of one settlement is its own failure, never retried with more gas (CTR-DEX-0008); of several, they are [added one by one](#rematch). Only a reason that points at the new order
 answers `400`; one that points at the maker ⇒ the maker is dropped (`invalid`) and matching retries (≤ 3 rounds). Not
-built: removing a maker that fails in 2 pairs with 2 different takers; `sync_once` leaves out every leg of a re-matched
+built: removing a maker that fails in 2 pairs with 2 different takers; the settlement round (`sync_once`) leaves out every leg of a re-matched
 settlement that does not simulate (planned: only the side at fault).
 
 <a id="oog-pairs"></a><a id="NODE-DEX-0006"></a>**NODE-DEX-0006** — **ERC-1271 orders whose check ran out of gas are never
@@ -580,14 +580,25 @@ alerted `TOKEN_ANSWER_ODD` with its address, and intake refuses by that name. Th
 the round, the start and every other market go on. Only the endpoint's failure stops them. **What ends it:** the venue's loop reads
 each such token again at every poll, with or without a new block, an event or an indexer module: its interface and config, its halt,
 the list flag of every maker and receiver of its orders (the list events of meanwhile) and its unmined fills. The halt ends when all of it is
-read from the first endpoint and stored; the accounts refused then leave as above. A frozen account's orders leave by
+read from the first endpoint and stored; the accounts refused then leave the book as above. *Known limit:* a maker refused while its
+failed trade waited is not in the book then: its order rests again until a match or the token refuses it, and never settles. A frozen account's orders leave by
 `AccountFrozen` meanwhile too. A token of a regulated kind that does not answer this node's interface id (below) is read again the
-same way. At the settlement round a failed trade whose token does not answer, or whose market's re-match simulation halts or
-reverts as a whole, waits unacked and holds no other; the re-match is simulated market by market. The registry's answers are not a
-token's: an unread one refuses the order with 503, or is named in the alert. *Known limit:* an endpoint that ends such a simulation by its own
-time limit answers as a failed transport, and the round is read again. Tests: `a_tokens_odd_list_answer_halts_its_own_markets_only`,
+same way. At the settlement round a failed trade whose token does not answer waits unacked and holds no other. The registry's answers are not a
+token's: an unread one refuses the order with 503, or is named in the alert. Tests: `a_tokens_odd_list_answer_halts_its_own_markets_only`,
 `a_tokens_odd_answer_at_start_halts_its_own_markets_only`, `a_tokens_odd_answer_holds_its_own_failed_trades_only`.
-`FeatureEnabled(28)` reruns the venue's `VENUE_NOT_ELIGIBLE` alert (tests `list_effects_follow_the_live_bit`,
+
+<a id="rematch"></a>**Failed trades of one market go back in one job only if that job fits** (review E-1, 2027-01-01; BUILT, UNAUDITED).
+The re-match is simulated market by market, as the one `mtxSettle` its job is, with the gas that job may have
+([NODE-DEX-0083](#NODE-DEX-0083)). If that call is not clean (`UAVerifyGas` and `SigCheckGasStarved` revert it whole, and a settlement
+may starve behind the others), the market's trades are added one by one, each kept if the call of all the kept ones and it passes. A trade
+whose settlement fails on its own is acked and its orders are left out. One that only does not fit beside the others waits unacked and is tried
+first, so alone, in the next round; one that fits no transaction waits behind all the others until its orders expire. A round asks one
+simulation per market with failed trades and at most 24 more (`SPLIT_SIMULATIONS`; they run under the book's lock); what is left over keeps
+its place for the next round. The order is kept in memory: after a restart it is the client's. *Known limit:* an endpoint that ends a
+simulation by its own time limit answers as a failed transport, and the round is read again. Tests:
+`failed_trades_too_heavy_together_settle_in_turn`, `a_bad_failed_trade_holds_no_good_one`.
+
+On a regulated leg `FeatureEnabled(28)` reruns the venue's `VENUE_NOT_ELIGIBLE` alert (tests `list_effects_follow_the_live_bit`,
 `list_halt_is_computed_from_live_reads`, `an_unreadable_list_fails_the_round_before_the_cursor`; Fable review of ua-mtx-merge,
 venue P2-1, P2-2, P3-1, P3-2). *Known limits* (recheck R-3, R-4; PLANNED, open): the drops of a round (lists and
 `AccountFrozen`) are applied after the client ingested the range; if `dex_book_commit` then fails, the book is reloaded from the
