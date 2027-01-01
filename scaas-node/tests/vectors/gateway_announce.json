@@ -10,6 +10,26 @@
       "tokens": ["0x5ca00000000000000000000000000000000000a1"],
       "fee_recipient": "0xfefefefefefefefefefefefefefefefefefefefe",
       "breaker_open": false
+    },
+    {
+      "chain": 31338,
+      "chain_key": "evm:31338",
+      "chain_uid": "0x4322a5330d0945a8fb170162487dfcb4a0330a14d21872e433e8f10c4405d5e8",
+      "family": "evm",
+      "routes": ["op", "ua-metatx", "dex"],
+      "tokens": [],
+      "breaker_open": false,
+      "dex": {
+        "address": "0xd0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0",
+        "relayer": "0x17c5185167401ed00cf5f5b2fc97d9bbfdb7d025",
+        "markets": [
+          {"id": 1, "min_base_amount": "0", "maker_fee_ppm": 0, "taker_fee_ppm": 0},
+          {"id": 2, "min_base_amount": "0", "maker_fee_ppm": 1000, "taker_fee_ppm": 2000}
+        ],
+        "max_open_per_maker": 50,
+        "min_ttl_secs": 5,
+        "max_ttl_secs": 2592000
+      }
     }
   ]
 }

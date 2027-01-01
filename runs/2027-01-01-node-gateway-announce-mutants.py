@@ -23,13 +23,18 @@ def m(name, file, old, new, test):
     return (name, [("scaas-node/src/" + file, old, new)], run, test.split("::")[-1])
 
 
+def rpc(name, old, new, test):
+    (_, _, run, short) = m(name, "", old, new, test)
+    return (name, [("clients/scaas-rpc/src/soroban.rs", old, new)], run, short)
+
+
 G = "gateway.rs"
 MUTANTS = [
     m(
         "unread-chain-announced",
         G,
-        "    let uid = c.chain.uid().await.ok()?;\n",
-        "    let uid = c.chain.uid().await.unwrap_or_default();\n",
+        "    let uid = identity_of(c.chain.uid()).await?;\n",
+        "    let uid = identity_of(c.chain.uid()).await.unwrap_or_default();\n",
         BOUND,
     ),
     m(
@@ -65,15 +70,15 @@ MUTANTS = [
     m(
         "family-without-a-door-announced",
         G,
-        "c.adapter.ops_chain_uid().await.ok()??;",
-        "c.adapter.ops_chain_uid().await.ok()?.unwrap_or_default();",
+        "identity_of(c.adapter.ops_chain_uid()).await??;",
+        "identity_of(c.adapter.ops_chain_uid()).await?.unwrap_or_default();",
         DOOR,
     ),
     m(
         "unread-family-announced",
         G,
-        "c.adapter.ops_chain_uid().await.ok()??;",
-        "c.adapter.ops_chain_uid().await.unwrap_or(Some(B256::ZERO))?;",
+        "identity_of(c.adapter.ops_chain_uid()).await??;",
+        "identity_of(c.adapter.ops_chain_uid()).await.unwrap_or(Some(B256::ZERO))?;",
         DOOR,
     ),
     m(
@@ -83,20 +88,35 @@ MUTANTS = [
         'if req.uri().path() == "/healthz" || req.uri().path() == "/v1/gateway" {',
         AUTH,
     ),
-    m(
-        "soroban-word-of-the-configuration",
-        "adapters/soroban.rs",
-        "            self.net.latest_ledger(0).await?;\n        }\n        Ok(Some(",
-        "        }\n        Ok(Some(",
+    m("soroban-word-of-the-configuration", "adapters/soroban.rs", "self.net.named_by_any().await?;", "", SOROBAN),
+    rpc("soroban-word-read-each-time", "if (0..n).any(|i| pool.identity_of(i) == Some(true)) {", "if false {", SOROBAN),
+    rpc("soroban-first-endpoint-only", "let asked = (0..n).map(", "let asked = (0..1).map(", SOROBAN),
+    rpc(
+        "soroban-one-after-another",
+        "futures::future::select_ok(asked).await?;",
+        "let mut r = Ok(());\n        for a in asked {\n            r = a.await;\n            if r.is_ok() {\n                break;\n"
+        "            }\n        }\n        r?;",
         SOROBAN,
     ),
-    m(
-        "soroban-word-read-each-time",
-        "adapters/soroban.rs",
-        "if self.net.client.pool().identity_of(0) != Some(true) {",
-        "if true {",
-        SOROBAN,
+    rpc(
+        "soroban-another-network-counts", "pool.identity_of(i) == Some(true)", "pool.identity_of(i).is_some()", SOROBAN
     ),
+    m(
+        "announce-waits-for-the-book",
+        "dex/venue.rs",
+        "self.served.read().map(|s| s.clone()).unwrap_or_default()",
+        "self.book.try_lock().map(|b| markets_of(&b)).unwrap_or_default()",
+        VENUE,
+    ),
+    m(
+        "opened-market-not-announced",
+        "dex/venue.rs",
+        "            *s = markets_of(book);\n",
+        "            let _ = &mut s;\n",
+        VENUE,
+    ),
+    m("maker-rate-left-out", G, '"maker_fee_ppm": m.maker_fee_ppm,', "", VENUE),
+    m("taker-rate-is-the-makers", G, '"taker_fee_ppm": m.taker_fee_ppm', '"taker_fee_ppm": m.maker_fee_ppm', VENUE),
 ]
 
 # one task by this name: the CI sweep cuts it into shards

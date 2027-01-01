@@ -70,31 +70,35 @@ only) and the error contract ([errors](#errors)).
 {"api": 1, "chains": [
   {"chain": 100, "chain_key": "evm:100", "chain_uid": "0x…", "family": "evm", "routes": ["op", "ua-metatx", "dex"],
    "tokens": ["0x…"], "fee_recipient": "0x…", "breaker_open": false,
-   "dex": {"address": "0x…", "relayer": "0x…", "markets": [{"id": 1, "min_base_amount": "1000"}],
+   "dex": {"address": "0x…", "relayer": "0x…", "markets": [{"id": 1, "min_base_amount": "1000", "maker_fee_ppm": 1000, "taker_fee_ppm": 2000}],
            "max_open_per_maker": 50, "min_ttl_secs": 5, "max_ttl_secs": 2592000}},
   {"chain_key": "soroban:testnet", "chain_uid": "0x…", "family": "soroban", "routes": ["ops"],
    "tokens": ["C…"], "breaker_open": false, "max_valid_for_secs": 3600}]}
 ```
 
 Status: **BUILT**, UNAUDITED, except what is marked SPECIFIED. Shape: `{"api": 1, "chains": [{chain?, chain_key, chain_uid, family, routes,
-tokens, fee_recipient?, breaker_open, max_valid_for_secs?, dex?: {address, relayer, markets: [{id, min_base_amount}],
+tokens, fee_recipient?, breaker_open, max_valid_for_secs?, dex?: {address, relayer, markets: [{id, min_base_amount, maker_fee_ppm, taker_fee_ppm}],
 max_open_per_maker, min_ttl_secs, max_ttl_secs}}]}`, the chains in the order of their keys. The answer holds what this node does now; a field
 whose value is not enforced, or whose feature is not built, is left out.
 
-- **`chain_uid`** is always there, and it is the word the node derived itself ([NET-ALL-0022](../networks/README.md#NET-ALL-0022)), configured
-  or not: on an EVM chain from its RPC's block 0 and chain id, on Soroban from the network id once an endpoint's `getNetwork` named the
-  configured passphrase. **A chain whose identity was not read in this process, or is not the configured one, is not announced**
-  ([chain binding](#chain-binding)); once read it stays announced while its RPC is down. The route waits at most 3 s for an identity
-  not read yet. A client compares it with its own pinned profile, never with this answer alone
+- **`chain_uid`** is always there, and it is the word the node derived itself ([NET-ALL-0022](../networks/README.md#NET-ALL-0022)),
+  configured or not: on an EVM chain from its RPC's block 0 and chain id, on Soroban from the network id once the `getNetwork` of any of
+  its endpoints named the configured passphrase (an endpoint of another network never counts). One exception: for an RPC that serves no
+  block 0 and matched its configured checkpoint, nothing is derived and the word is the configured one. **A chain whose identity was not
+  read in this process, or is not the configured one, is not announced** ([chain binding](#chain-binding)); once read it stays announced
+  while its RPC is down. The route waits at most 3 s for an identity not read yet, and for nothing else: what a venue announces is read
+  without its book. A client compares it with its own pinned profile, never with this answer alone
   ([CLI-SGN-0033](../clients/signers-clientkeys.md#CLI-SGN-0033), [CLI-SGN-0035](../clients/signers-clientkeys.md#CLI-SGN-0035)).
 - **`chain`** is the number of the `/v1/op` body, EVM chains only. Hedera (chain ids 295–298, [hedera.md](../networks/hedera.md)) has no gateway route and is
   not announced (SPECIFIED).
 - **`routes`**: `op` and `ua-metatx` on an EVM chain, `dex` beside them where the node runs a venue, `ops` on a family chain. A family whose ops
   `/v1/ops` refuses (`FAMILY_NOT_SUPPORTED`: every one but Soroban today) is not announced. `/v1/metatx` only refuses, and is never
   listed; `ua-register` is listed once it is built (SPECIFIED).
-- **`tokens`**: the registered tokens; none while the chain is paused. **`fee_recipient`**: left out when none is configured; an unbound fee
-  then goes to the lane that submits. **`max_valid_for_secs`**: only `/v1/ops` refuses a longer validity, so only a family chain
-  has it. **`breaker_open`**: new work is answered 503.
+- **`tokens`**: the registered tokens; none while the chain is paused. **`fee_recipient`**: left out when none is configured; an unbound
+  fee then goes to the lane that submits. **`max_valid_for_secs`**: only `/v1/ops` refuses a longer validity, so only a family chain has
+  it. **`breaker_open`**: new work on `op`, `ua-metatx` and `ops` is answered 503.
+- **`dex.markets`**: the smallest base amount of a fill, and the two rates an order's signed `fee` must reach for the role it plays
+  (`FEE_TOO_LOW`, [dex-venue.md](dex-venue.md)), in millionths.
 - **`dex.relayer`** is the address an order binds ([dex-venue.md](dex-venue.md#NODE-DEX-0018)), the chain's single lane there. Nothing else of a
   lane, and no endpoint, key or path, is in the answer.
 - SPECIFIED: `pool_tokens` ([below](#NODE-GW-0003)), left out while this door takes no pool entry; `dex.addresses` in the place of `dex.address`,

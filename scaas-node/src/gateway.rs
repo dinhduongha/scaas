@@ -225,24 +225,20 @@ async fn get_gateway(State(s): State<AppState>) -> Json<Value> {
     let mut all = tokio::task::JoinSet::new();
     for (id, c) in s.chains.iter() {
         let (id, c) = (*id, c.clone());
-        all.spawn(tokio::time::timeout(IDENTITY_WAIT, async move {
-            evm_announce(id, &c).await
-        }));
+        all.spawn(async move { evm_announce(id, &c).await });
     }
     for (key, c) in s.families.iter() {
         let (key, c) = (key.clone(), c.clone());
-        all.spawn(tokio::time::timeout(IDENTITY_WAIT, async move {
-            family_announce(&key, &c).await
-        }));
+        all.spawn(async move { family_announce(&key, &c).await });
     }
-    let mut chains: Vec<Value> = all
-        .join_all()
-        .await
-        .into_iter()
-        .filter_map(|c| c.ok().flatten())
-        .collect();
+    let mut chains: Vec<Value> = all.join_all().await.into_iter().flatten().collect();
     chains.sort_by(|a, b| a["chain_key"].as_str().cmp(&b["chain_key"].as_str()));
     Json(json!({"api": 1, "chains": chains}))
+}
+
+/// A chain's identity, waited for no longer than [`IDENTITY_WAIT`]: the one read of an announce that may ask an RPC.
+async fn identity_of<T>(read: impl std::future::Future<Output = anyhow::Result<T>>) -> Option<T> {
+    tokio::time::timeout(IDENTITY_WAIT, read).await.ok()?.ok()
 }
 
 /// What both kinds of chain announce; `None`: the tokens or the breaker are unreadable.
@@ -270,7 +266,7 @@ fn announce<T: serde::Serialize>(
 async fn evm_announce(id: u64, c: &GwChain) -> Option<Value> {
     let key = &c.queue.chain_key;
     // what a lane requires of the chain before it starts (NODE-GW-0007)
-    let uid = c.chain.uid().await.ok()?;
+    let uid = identity_of(c.chain.uid()).await?;
     crate::config::check_resolved_pair(key, id, uid).ok()?;
     let mut routes = vec!["op", "ua-metatx"];
     if c.dex.is_some() {
@@ -284,9 +280,11 @@ async fn evm_announce(id: u64, c: &GwChain) -> Option<Value> {
     if let Some(v) = &c.dex {
         let markets: Vec<Value> = v
             .markets()
-            .await
             .iter()
-            .map(|m| json!({"id": m.id, "min_base_amount": m.min_base_amount}))
+            .map(|m| {
+                json!({"id": m.id, "min_base_amount": m.min_base_amount, "maker_fee_ppm": m.maker_fee_ppm,
+                    "taker_fee_ppm": m.taker_fee_ppm})
+            })
             .collect();
         out["dex"] = json!({
             "address": v.dex,
@@ -301,7 +299,7 @@ async fn evm_announce(id: u64, c: &GwChain) -> Option<Value> {
 }
 
 async fn family_announce(key: &str, c: &GwFamily) -> Option<Value> {
-    let uid = c.adapter.ops_chain_uid().await.ok()??;
+    let uid = identity_of(c.adapter.ops_chain_uid()).await??;
     let mut out = announce(key, uid, &["ops"], &c.tokens, &c.breaker)?;
     // the one door that holds an op to it
     out["max_valid_for_secs"] =
@@ -955,7 +953,7 @@ async fn dex_markets(State(s): State<AppState>, Query(q): Query<MarketQuery>) ->
     match venue(&s, q.chain) {
         Ok(v) => (
             StatusCode::OK,
-            Json(json!({"dex": format!("{:#x}", v.dex), "markets": v.markets().await})),
+            Json(json!({"dex": format!("{:#x}", v.dex), "markets": v.markets()})),
         ),
         Err(e) => e,
     }
@@ -1171,8 +1169,9 @@ mod tests {
     /// endpoint, key or lane.
     #[tokio::test]
     async fn the_gateway_announces_what_it_serves() {
-        let sample: Value =
+        let mut sample: Value =
             serde_json::from_str(include_str!("../tests/vectors/gateway_announce.json")).unwrap();
+        sample["chains"].as_array_mut().unwrap().truncate(1); // the second has a venue: `a_venue_is_announced`
         let (mut gw, _) = identity(31337, B256::repeat_byte(0x60), None).await;
         gw.fee_recipient = Some(Address::repeat_byte(0xfe));
         *gw.tokens.write().unwrap() = vec!["0x5ca00000000000000000000000000000000000a1"

@@ -1570,12 +1570,9 @@ impl ChainAdapter for SorobanAdapter {
         }
     }
 
-    /// The configured passphrase is this chain's once endpoint 0's `getNetwork` named it (CLI-RPC-0003: read before any other read of that
-    /// endpoint, and kept).
+    /// The configured passphrase is this chain's once the `getNetwork` of an endpoint, whichever, named it; kept once read.
     async fn ops_chain_uid(&self) -> Result<Option<alloy::primitives::B256>> {
-        if self.net.client.pool().identity_of(0) != Some(true) {
-            self.net.latest_ledger(0).await?;
-        }
+        self.net.named_by_any().await?;
         Ok(Some(
             scaas_ua::chain_uid_family("soroban", &self.network_id)?.into(),
         ))
@@ -11904,8 +11901,9 @@ pub(crate) mod tests {
         );
     }
 
-    /// NODE-GW-0005, NET-ALL-0022: the gateway's word of this chain is the vectors' for the network, once endpoint 0 named the network
-    /// itself; another network's endpoint, or one that does not answer, gives none; once read it holds while the endpoint is down.
+    /// NODE-GW-0005, NET-ALL-0022: the gateway's word of this chain is the vectors' for the network, once an endpoint named the network
+    /// itself, whichever: one that is down, hangs or is of another network keeps no other back; those alone give none; once read it holds
+    /// while the endpoint is down.
     #[tokio::test]
     async fn soroban_ops_chain_uid_is_the_checked_networks_word() {
         let v: Value = serde_json::from_str(include_str!(
@@ -11931,11 +11929,11 @@ pub(crate) mod tests {
             }
         })
         .await;
-        let adapter = |passphrase: &str| {
+        let adapter_on = |passphrase: &str, rpc_urls: Vec<String>| {
             let mut c = ChainCfg {
                 family: "soroban".into(),
                 network: Some("local".into()),
-                rpc_urls: vec![rpc.clone()],
+                rpc_urls,
                 ..Default::default()
             };
             c.params
@@ -11945,6 +11943,7 @@ pub(crate) mod tests {
             let s = LocalSigner::Ed(ed25519_dalek::SigningKey::from_bytes(&[1; 32]));
             SorobanAdapter::new(&c, &[s]).unwrap()
         };
+        let adapter = |passphrase: &str| adapter_on(passphrase, vec![rpc.clone()]);
         let a = adapter(STANDALONE);
         assert!(a.ops_chain_uid().await.is_err(), "never read");
         set_up(true);
@@ -11954,6 +11953,26 @@ pub(crate) mod tests {
             adapter("another network").ops_chain_uid().await.is_err(),
             "the endpoint is of another network than the configured one"
         );
+        let other = crate::adapters::testkit::scripted(true, |m, _| {
+            (m == "getNetwork").then(|| json!({"passphrase": "another network"}))
+        })
+        .await;
+        let down = "http://127.0.0.1:9".to_string();
+        let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let hangs = format!("http://{}", silent.local_addr().unwrap());
+        for first in [&down, &hangs, &other] {
+            let a = adapter_on(STANDALONE, vec![first.clone(), rpc.clone()]);
+            let read =
+                tokio::time::timeout(std::time::Duration::from_secs(2), a.ops_chain_uid()).await;
+            assert_eq!(read.unwrap().unwrap(), Some(word), "{first}");
+        }
+        let neither = adapter_on(STANDALONE, vec![down, other]);
+        for _ in 0..2 {
+            assert!(
+                neither.ops_chain_uid().await.is_err(),
+                "none is this network"
+            );
+        }
         set_up(false);
         assert_eq!(a.ops_chain_uid().await.unwrap(), Some(word), "read once");
     }

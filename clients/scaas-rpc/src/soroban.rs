@@ -35,6 +35,18 @@ impl Soroban {
         self.client.rpc_at(i, method, params).await
     }
 
+    /// An endpoint named this network itself (`getNetwork`), now or before. All are asked at once, so one that hangs keeps no other back;
+    /// one of another network never counts.
+    pub async fn named_by_any(&self) -> Result<(), FamilyError> {
+        let (pool, n) = (self.client.pool(), self.client.len());
+        if (0..n).any(|i| pool.identity_of(i) == Some(true)) {
+            return Ok(());
+        }
+        let asked = (0..n).map(|i| Box::pin(pool.admit(self, i, None)));
+        futures::future::select_ok(asked).await?;
+        Ok(())
+    }
+
     /// `getLedgers` of ledger `seq` on endpoint `i`: its hash (an endpoint without it is an error).
     pub async fn ledger_hash(&self, i: usize, seq: u64) -> Result<String, FamilyError> {
         let r = self
