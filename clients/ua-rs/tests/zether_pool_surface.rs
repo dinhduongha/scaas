@@ -33,9 +33,13 @@ a digest or a message the caller built and nothing to check it against.";
 /// entry's public arguments, the amounts its own caller gave and the note's change, never an opening or a key;
 /// `typed.rs` `pay_with_tax` hashes public fields into the statement and its `ctx`, with no handle.
 /// The `…second_auditor` names (SAU-0013, SAU-0014) are their twins' with a copy for C: they return C's copy and its commitment beside
-/// what the twin returns, both public in the entry.
+/// what the twin returns, both public in the entry. No key signs one: the payment's proof is over the `ctx` of the statement
+/// `ZetherPoolPayWithTaxSecondAuditorCtx` (`cmd.rs` `pool_pay_with_tax_second_auditor`: the twin's fields, C's UA as the struct's last
+/// member and C's copy in the credit's hash) or `ZetherPoolWithdrawHiddenSecondAuditorCtx` (`poolWithdraw` with
+/// `payout.hidden.secondAuditor`: C's UA, the reference and the copy, the same); the copy's commitment is in no digest, and the proof's
+/// link absorbs it. That member of `poolWithdraw`'s arguments is no command and no name of its own.
 const SURFACE: &[(&str, &str)] = &[
-    ("facade/zether_pool/cmd.rs", "FREE FULL INCOMING pool_call pool_call pool_call pool_call pool_call pool_commands_json PoolCommand POOL_COMMANDS PoolHandles pool_keys_load pool_pay_with_tax POOL_RUN_PAGES POOL_RUN_RECORDS POOL_RUN_WORDS pool_view_import pool_view_key_export pool_view_key_export SPEND vectors_pool_count_refusals vectors_pool_dispatched vectors_pool_keys_test_string"),
+    ("facade/zether_pool/cmd.rs", "FREE FULL INCOMING pool_call pool_call pool_call pool_call pool_call pool_commands_json PoolCommand POOL_COMMANDS PoolHandles pool_keys_load pool_pay_with_tax pool_pay_with_tax_second_auditor POOL_RUN_PAGES POOL_RUN_RECORDS POOL_RUN_WORDS pool_view_import pool_view_key_export pool_view_key_export SPEND vectors_pool_count_refusals vectors_pool_dispatched vectors_pool_keys_test_string"),
     ("facade/zether_pool/cmd/vectors.rs", "vectors_pool_call"),
     ("facade/zether_pool/keys.rs", "build CIRCUIT_LEGO from_transcript key_digest PoolKeys POOL_TRANSCRIPT_LEN vectors_key_builds vectors_test_string vectors_transcript_hashes"),
     ("facade/zether_pool/link.rs", "LinkCredit LinkLabel LinkRead pool_deposit_read pool_link_read pool_taxed_copies TaxedCopies"),

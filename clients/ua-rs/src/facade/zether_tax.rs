@@ -824,8 +824,11 @@ impl ZetherKey {
     }
 }
 
-/// Whether `proof` holds over `statement`, both a taxed payment's own bytes: the reference verifier's answer, public data only. A
+/// Whether `proof` holds over `statement`, both a taxed payment's own bytes, with a second auditor or without (each has a transcript and
+/// a length of its own, so bytes of one never hold as the other's): the reference verifier's answer, public data only. A
 /// token that refuses such a proof took another value from its state than the statement has.
 pub fn tax_proof_holds(statement: &[u8], proof: &[u8]) -> bool {
-    tax_proof::verify_tax(&Gens::<Bls12381>::wide(), statement, proof).is_ok()
+    let g = Gens::<Bls12381>::wide();
+    tax_proof::verify_tax(&g, statement, proof).is_ok()
+        || zether_prover::aud2_tax::verify_tax_second(&g, statement, proof).is_ok()
 }

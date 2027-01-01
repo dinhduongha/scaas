@@ -14,7 +14,8 @@ FZ = (
     f"{ENV} ${{CAPPED:-scripts/capped}} pqz-core/fuzz/build.sh"
     f" && {ENV} ${{CAPPED:-scripts/capped}} sh -c 'cd pqz-core/fuzz && B=$(cd .. && pwd)/build/fuzz-merkle-t7c-mutant"
     ' && python3 -I seeds.py "$B" && PQZ_FUZZ_HONEST=$B/honest.bin PQZ_FUZZ_SPLIT=$B/honest_split.bin'
-    ' PQZ_FUZZ_POOL=$B/pool_honest.bin ASAN_OPTIONS=detect_leaks=0 "$B/fndsa" -rss_limit_mb=3072'
+    ' PQZ_FUZZ_POOL=$B/pool_honest.bin PQZ_FUZZ_TAX=$B/tax_honest.bin'
+    ' PQZ_FUZZ_FNDSA_MULTI=$B/fndsa_multi_honest.bin ASAN_OPTIONS=detect_leaks=0 "$B/fndsa" -rss_limit_mb=3072'
     ' -artifact_prefix="$B/crash-fndsa-" "$B"/seeds/fndsa/*\''
 )
 

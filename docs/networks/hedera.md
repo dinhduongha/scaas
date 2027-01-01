@@ -287,11 +287,11 @@ codes.
 
 <a id="NET-HED-0012"></a>**NET-HED-0012** — **`HederaAdapter` reports `tx_fee` (`gasUsed × price` of every receipt,
 including `status 0x0`) and `lane_balance`**, which the runner feeds to the breaker
-([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)). SPECIFIED. Why: as built the adapter implements neither (both
-default to `None`, `adapter.rs:112-118`; `hedera.rs` implements only `op_consumed/build/sign/submit/tx_status/…`), so
-neither `gas_budget` nor `min_relayer_balance` ever sees a Hedera sample; only the zero-balance check in `build`
-(`hedera.rs:163-166`) stops a drain loop. Tests: a failed receipt still adds to `spent`; a balance below
-the floor stops the lane taking work.
+([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)), both in weibar, the relay's unit for every amount. BUILT, UNAUDITED
+(branch `lane-metering`). A failure that ran no contract puts its job back in the queue and is billed all the same, so its fee
+counts too. Why: neither `gas_budget` nor `min_relayer_balance` saw a Hedera sample, and only the zero-balance check in `build`
+stopped a drain loop. Tests: `hedera_the_requeue_loop_of_a_billed_failure_trips_the_budget`, `hedera_tx_fee_is_the_receipts_or_unread`,
+`hedera_lane_balance_is_read_through_the_list`.
 
 <a id="NET-HED-0013"></a>**NET-HED-0013** — **Mesh and gateway verify a 64-byte Hedera ED25519 signature locally under
 `sig_kind = "hedera_ed25519"`** before any simulation ([NODE-MESH-0016](../node/mesh.md#NODE-MESH-0016)): the decoder checks
@@ -312,7 +312,7 @@ fields from the payload ([NODE-LANE-0016](../node/submit-lanes.md#NODE-LANE-0016
 (no lane-paid rent; factory implementations are already immutable).
 
 Endpoints (BUILT, scaas-rpc T14): the relay is read through the chain's `rpc_urls` pool as on EVM. `build`'s reads (the lane
-balance, the simulation, the views) fail over ([CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004)); the receipt status, the
+balance, which the breaker's floor reads the same way, the simulation, the views) fail over ([CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004)); the receipt status and fee, the
 lane nonce, `op_consumed` and the gas price are the first endpoint's only, so no failover endpoint's answer makes a job `dead`.
 
 ## 5. Finality and events

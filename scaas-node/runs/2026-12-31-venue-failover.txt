@@ -1,0 +1,9 @@
+venue-failover: the DEX venue keeps the first endpoint's word only (ARCH-POS-0015, NODE-DEX-0020). UNAUDITED. The dex and guard modules only; the whole
+suite, clippy and the e2e are CI's.
+
+step | commit | rc | counts
+red: the new tests on the old code, dex | 75e0b2575 with the tests | 101 | 3 failed, 69 passed
+lib, dex + guard | ce33a172f | 0 | 132 passed
+
+mutant (on ce33a172f) | test | result
+venue-keeps-a-failover-answer | dex::venue | killed (3 failed)

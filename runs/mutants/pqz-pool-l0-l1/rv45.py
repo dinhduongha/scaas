@@ -2,6 +2,7 @@
 """The pool L0 / L1 mutants of task rv45 (runs/2026-12-02-pqz-pool-l0-l1-mutants.py loads this directory)."""
 
 from _common import RF, T16
+from final import COLD
 
 T = T16 + " length_refusal_builds_no_circuit"
 
@@ -32,5 +33,12 @@ MUTANTS = [
         [(RF, "    rows_record(slot, p.ell, b.m());\n    let c = b.circuit();", "    let c = b.circuit();")],
         T,
         "a length refusal builds no circuit",
+    ),
+    # the same record on the cached path; under preload the provider has made it already, so on-demand shows it
+    (
+        "rv45-cached-count-not-recorded",
+        [(RF, "    rows_record(slot, p.ell, k.m);\n    if proof.len()", "    if proof.len()")],
+        COLD,
+        "a verify over a kept shape records the row count",
     ),
 ]

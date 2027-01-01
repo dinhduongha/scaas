@@ -28,25 +28,21 @@ fn both(ctx: &mut Ctx, op: u8, stmt: &[u8], proof: &[u8]) -> (bool, bool) {
     })
 }
 
-/// one honest row per relation code (`common::ncodes`: the six forms and the eight R_TXM shapes, + R_TXS / R_TXS0 from
-/// the bench on a set without vectors)
+/// [`common::per_code`], the C core's arena made for its largest relation
 fn per_code() -> Vec<common::Row> {
-    let mut out: Vec<common::Row> = Vec::new();
-    for r in common::pqzl_rows() {
-        if !out.iter().any(|x| x.code == r.code) {
-            out.push(r);
-        }
-    }
-    assert_eq!(out.len(), common::ncodes());
-    out
+    let rows = common::per_code();
+    common::c_arena_for(&rows);
+    rows
 }
 
 #[test]
 fn negative_eq_c() {
+    per_code(); // the arena
     let mut ctx = Ctx::new();
     let mut n = 0;
     for (name, b) in common::negative_inputs() {
         if let Some((op, stmt, proof)) = common::split(&b) {
+            common::renew(&mut ctx, n);
             assert_eq!(both(&mut ctx, op, stmt, proof), (false, false), "{name}");
             n += 1;
         }
@@ -58,8 +54,8 @@ fn negative_eq_c() {
 /// (test_mutate None) and rejected by both verifiers
 #[test]
 fn c_out_of_range_rejected() {
-    let mut ctx = Ctx::new();
     for r in per_code() {
+        let mut ctx = Ctx::new();
         let (off, bits, omega) = proof_c_field(r.code).unwrap();
         for (k, v) in [(0usize, 2 * omega + 1), (17, (1 << bits) - 1)] {
             let mut p = r.proof.clone();
@@ -90,20 +86,21 @@ fn c_out_of_range_rejected() {
 }
 
 /// `test_mutate` outputs (kinds 0..15 and re-encode only, chained within a seed as in oracle_codec) over every
-/// relation code: Rust verdict = C verdict. PQZL_MUTATED_N outputs (default 280, 20 per code; the brief's full
-/// sample is 20,000: about 0.3 s per output, so hours; run it as a separate job).
+/// relation code: Rust verdict = C verdict. PQZL_MUTATED_N outputs (default 20 per code; the brief's full
+/// sample is 20,000: about 0.3 s per output, so hours; run it as a separate job), one code after the other, so that neither core
+/// builds a relation's keys twice.
 #[test]
 fn mutated_eq_c() {
+    let rows = per_code();
     let n: usize = std::env::var("PQZL_MUTATED_N")
         .ok()
         .and_then(|s| s.parse().ok())
-        .unwrap_or(280);
-    let rows = per_code();
-    let mut ctx = Ctx::new();
+        .unwrap_or(20 * rows.len());
     let mut g = Rnd(0x7E57_5EED);
     let (mut done, mut acc) = (0, 0);
-    'outer: for seed in 0.. {
-        for r in &rows {
+    for r in &rows {
+        let mut ctx = Ctx::new();
+        for seed in 0..n.div_ceil(rows.len()) {
             let mut cur = r.proof.clone();
             let kind = (g.next() % 16) as u32;
             let (r1, r2) = (g.next(), g.next());
@@ -121,9 +118,6 @@ fn mutated_eq_c() {
             assert_eq!(a, b, "{} seed {seed} kind {kind}", r.name);
             acc += a as usize;
             done += 1;
-            if done == n {
-                break 'outer;
-            }
         }
     }
     eprintln!("mutated_eq_c: {done} outputs, Rust = C ({acc} accepted by both)");
@@ -134,6 +128,7 @@ fn mutated_eq_c() {
 #[test]
 fn cheating_eq_c() {
     use pqzl::c_oracle::c_verify_fast;
+    per_code(); // the arena
     let mut ctx = Ctx::new();
     for (case, op, stmt, proof, honest) in common::cheating() {
         assert_eq!(
@@ -152,9 +147,9 @@ fn cheating_eq_c() {
 #[test]
 fn bad_length_eq_c() {
     use pqzl::c_oracle::c_verify_fast;
-    let mut ctx = Ctx::new();
-    let big = vec![0u8; pqzl::MAX_PROOF + 1];
     for r in per_code() {
+        let mut ctx = Ctx::new();
+        let big = vec![0u8; common::max_proof_of(r.code) + 1];
         let mut long = r.stmt.clone();
         long.push(0);
         let cases = [

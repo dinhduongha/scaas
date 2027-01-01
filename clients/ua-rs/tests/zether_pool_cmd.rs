@@ -293,7 +293,9 @@ fn the_largest_command_fits_the_cap() {
     };
     let record = json!({"label": hx(&[0x22; 32]), "depositor": hx(&[0x22; 32]), "reference": hx(&[0x22; 32]),
         "leafIndex": u64::MAX, "source": 255});
-    let spend = json!({"nf": hx(&[0x33; 32]), "record": hx(&[0x33; 32]), "wMemo": hx(&[0x33; 32])});
+    let w = hx(&[0x33; 32]);
+    let spend = json!({"nf": w, "record": w, "wMemo": w,
+        "entrySecondAuditor": w, "entrySecondAuditorMeta": w, "entrySecondAuditorPayId": w});
     let recover = |pages, entries| {
         let mut m = largest(pages, entries);
         for (k, v) in [

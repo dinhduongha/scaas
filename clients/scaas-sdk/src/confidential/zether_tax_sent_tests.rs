@@ -82,6 +82,7 @@ async fn paid(t: &T, n: u64, r: &ZetherTaxPayment) -> Paid {
         hidden_fee: if fee { "5" } else { "0" }.into(),
         payee_reference: opened(both || seal == ZetherTaxSeal::Payee),
         tax_reference: opened(both),
+        second_auditor: None,
     };
     Paid { n, entry_ref, want }
 }

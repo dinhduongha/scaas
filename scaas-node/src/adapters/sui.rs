@@ -10,8 +10,8 @@ use base64::Engine;
 use serde_json::{json, Value};
 
 use crate::adapter::{
-    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, Rejected, Signed,
-    TxStatus,
+    signed_op, Built, ChainAdapter, Expiry, Family, Head, Lane, NoReading, NotLanded, Rejected,
+    Signed, TxStatus,
 };
 use crate::adapters::evm::{building, BUILDING};
 use crate::chain::SimError;
@@ -1452,23 +1452,30 @@ impl SuiAdapter {
         e.ok_or_else(|| anyhow!("a checkpoint without its epoch"))
     }
 
-    /// The first endpoint's answer for a transaction, whatever its epoch.
-    async fn status_once(&self, tx_id: &str) -> Result<TxStatus> {
+    /// The first endpoint's transaction with its effects, `None` where it has none of that digest.
+    async fn effects(&self, tx_id: &str) -> Result<Option<Value>> {
         let d = bs58::encode(parse_addr(tx_id)?).into_string();
-        let r = match self
+        match self
             .rpc_first("sui_getTransactionBlock", json!([d, {"showEffects": true}]))
             .await
         {
-            Ok(r) => r,
+            Ok(r) => Ok(Some(r)),
             // T24.12: "not found" is the error object's invalid-params code (-32602), never a text search
             Err(e)
                 if e.downcast_ref::<FamilyError>()
                     .and_then(FamilyError::rpc_error)
                     .is_some_and(|x| x["code"] == -32602) =>
             {
-                return Ok(TxStatus::Unknown)
+                Ok(None)
             }
-            Err(e) => return Err(e),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// The first endpoint's answer for a transaction, whatever its epoch.
+    async fn status_once(&self, tx_id: &str) -> Result<TxStatus> {
+        let Some(r) = self.effects(tx_id).await? else {
+            return Ok(TxStatus::Unknown);
         };
         let height = r["checkpoint"]
             .as_str()
@@ -2003,6 +2010,33 @@ impl ChainAdapter for SuiAdapter {
         st
     }
 
+    /// MIST, over all of the lane's coins.
+    async fn lane_balance(&self, lane: usize) -> Result<Option<u128>> {
+        let owner = &self
+            .lanes
+            .get(lane)
+            .ok_or_else(|| anyhow!("no lane {lane}"))?
+            .address;
+        let ask = self.rpc("suix_getBalance", json!([owner, "0x2::sui::SUI"]));
+        // a read failed over, as `build`'s
+        let v = BUILDING.scope((), ask).await?;
+        let b = str_or_num(&v["totalBalance"]).and_then(|b| b.parse().ok());
+        Ok(Some(b.ok_or_else(|| {
+            anyhow!("suix_getBalance: no totalBalance")
+        })?))
+    }
+
+    /// Computation and storage less the storage rebate, whether or not it succeeded; a rebate above both is no spend.
+    async fn tx_fee(&self, tx_id: &str) -> Result<Option<u128>> {
+        let r = self.effects(tx_id).await?.ok_or(NotLanded)?;
+        let cost = |k: &str| {
+            let v = str_or_num(&r["effects"]["gasUsed"][k]).and_then(|v| v.parse::<u128>().ok());
+            v.ok_or_else(|| anyhow!("effects of {tx_id}: no {k}"))
+        };
+        let paid = cost("computationCost")?.saturating_add(cost("storageCost")?);
+        Ok(Some(paid.saturating_sub(cost("storageRebate")?)))
+    }
+
     async fn sequence(&self, _lane: usize) -> Result<u64> {
         Ok(0) // Sui: không nonce tài khoản (R62).
     }
@@ -2361,6 +2395,11 @@ pub(crate) mod tests {
         digest: u8,
         status_reads: u32,
         dry_fail: bool,
+        /// `gasUsed` of a landed transaction, and `suix_getBalance`'s answer
+        gas_used: Value,
+        balance: Value,
+        /// a status is this JSON-RPC error
+        status_error: Option<i64>,
         /// every request unanswered (503): the endpoint down
         down: bool,
         /// the latest checkpoint's time, the lane's next nonce (`None`: no entry), the coins at an unmoved version beside 0xaa
@@ -2409,10 +2448,14 @@ pub(crate) mod tests {
                 }
                 "sui_getTransactionBlock" => {
                     f.status_reads += 1;
+                    if let Some(code) = f.status_error {
+                        return Json(json!({"error": {"code": code, "message": "?"}}))
+                            .into_response();
+                    }
                     let landed = f.lands_at > 0 && f.status_reads >= f.lands_at;
                     match f.status.or(landed.then_some("success")) {
                         None => return Json(json!({"error": {"code": -32602, "message": "Could not find the referenced transaction"}})).into_response(),
-                        Some(st) => json!({"checkpoint": "9", "effects": {"status": {"status": st}}}),
+                        Some(st) => json!({"checkpoint": "9", "effects": {"status": {"status": st}, "gasUsed": f.gas_used}}),
                     }
                 }
                 "sui_getObject" if p[0] == addr_hex(&[0xaa; 32]) && f.gas_error.is_some() => {
@@ -2443,6 +2486,10 @@ pub(crate) mod tests {
                 "sui_executeTransactionBlock" => {
                     f.executed.push(p[0].as_str().unwrap().to_string());
                     json!({"digest": "x"})
+                }
+                "suix_getBalance" => {
+                    assert_eq!(p[1], "0x2::sui::SUI");
+                    f.balance.clone()
                 }
                 "suix_getReferenceGasPrice" => json!("1000"),
                 "suix_getCoins" => {
@@ -2741,6 +2788,51 @@ pub(crate) mod tests {
         }
     }
 
+    /// NODE-LANE-0013: such a transaction never landed, so the budget misses nothing and nothing is counted; any other error of the fee
+    /// read is a fee unread. A landed one costs computation and storage less the rebate, failed or not; without a figure it is unread.
+    #[tokio::test]
+    async fn sui_tx_fee_is_net_of_the_rebate_or_unread() {
+        let used = |c: &str, s: &str, r: &str| json!({"computationCost": c, "storageCost": s, "storageRebate": r});
+        let a = |f| async { journal_adapter(&fake_sui(f).await.0, &tmp_dir("tx-fee")) };
+        let id = addr_hex(&[1; 32]);
+        for (status, gas_used, fee) in [
+            ("success", used("1000", "500", "300"), Some(1_200)),
+            ("failure", used("1000", "500", "300"), Some(1_200)),
+            ("success", used("10", "5", "300"), Some(0)),
+            ("success", json!({"computationCost": "1000"}), None),
+        ] {
+            let a = a(FakeSui {
+                status: Some(status),
+                gas_used,
+                ..Default::default()
+            })
+            .await;
+            assert_eq!(a.tx_fee(&id).await.ok(), fee.map(Some));
+        }
+        let not_found = a(FakeSui::default()).await.tx_fee(&id).await.unwrap_err();
+        assert!(not_found.is::<NotLanded>(), "{not_found:#}");
+        let other = a(FakeSui {
+            status_error: Some(-32000),
+            ..Default::default()
+        });
+        let other = other.await.tx_fee(&id).await.unwrap_err();
+        assert!(!other.is::<NotLanded>(), "{other:#}");
+    }
+
+    /// ARCH-POS-0015: the lane's balance fails over; an answer without one is an error, so the last balance stands.
+    #[tokio::test]
+    async fn sui_lane_balance_is_read_through_the_list() {
+        let with = |balance| FakeSui { balance, ..coin() };
+        let (a, _f, _g) = primed(
+            with(json!({"totalBalance": "5000"})),
+            &tmp_dir("lane-balance"),
+        )
+        .await;
+        assert_eq!(a.lane_balance(0).await.unwrap(), Some(5_000));
+        let (a, _f, _g) = primed(with(json!({})), &tmp_dir("lane-balance-none")).await;
+        assert!(a.lane_balance(0).await.is_err());
+    }
+
     /// The same over a restart, by the runner: the job of a transaction whose epoch ended is `queued`, never left `broadcast`.
     #[tokio::test]
     async fn a_job_whose_transactions_epoch_ended_is_queued_at_the_restart() {
@@ -2762,10 +2854,13 @@ pub(crate) mod tests {
             ..Default::default()
         };
         let (pull, o) = crate::adapter::tests::fake_external_pull(fake).await;
-        let recover = crate::adapter::recover_lane(&a, &pull, 0, "n#0");
+        let k = std::sync::Mutex::new(crate::breaker::Breaker::new(Default::default()));
+        let recover = crate::adapter::recover_lane_metered(&a, &pull, 0, "n#0", Some(&k));
         let done = tokio::time::timeout(std::time::Duration::from_secs(10), recover).await;
         assert!(done.expect("still open").unwrap().is_empty());
         assert_eq!(o.lock().unwrap().reports[0]["chain_state"], "queued");
+        let k = k.lock().unwrap();
+        assert_eq!((k.spent(), k.fees_unread()), (0, 0), "it never landed");
     }
 
     /// NODE-LANE-0014: an unreadable job of an earlier process ends when the epoch after the one it was first unseen in ends. Signed by
@@ -2805,7 +2900,12 @@ pub(crate) mod tests {
             assert!(o.lock().unwrap().reports.is_empty(), "the next epoch");
             f.lock().unwrap().epoch = 414;
         };
-        let ends = async { tokio::join!(crate::adapter::rejoin(&a, &pull, 0, &beside[0]), later) };
+        let ends = async {
+            tokio::join!(
+                crate::adapter::rejoin(&a, &pull, 0, &beside[0], None),
+                later
+            )
+        };
         let ends = tokio::time::timeout(std::time::Duration::from_secs(10), ends).await;
         assert!(ends.is_ok(), "still open");
         assert_eq!(o.lock().unwrap().reports[0]["chain_state"], "consumed");

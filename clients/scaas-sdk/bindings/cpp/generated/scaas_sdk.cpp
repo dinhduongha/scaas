@@ -936,6 +936,9 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden_blocking() != 58119) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden_second_auditor_review_blocking() != 48483) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next_blocking() != 40288) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -963,6 +966,18 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_received_blocking() != 47664) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_check_blocking() != 34013) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_disclose_blocking() != 7479) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_list_blocking() != 48610) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_read_blocking() != 22906) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits_blocking() != 60633) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -979,6 +994,9 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent_blocking() != 64074) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_transfer_second_auditor_review_blocking() != 29103) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_dex_cancel_all_blocking() != 61337) {
@@ -3722,6 +3740,12 @@ std::shared_ptr<Prepared> Confidential::zether_anon_withdraw_hidden_blocking(con
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeZetherAnonWithdrawHidden::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
+ZetherSecondReview Confidential::zether_anon_withdraw_hidden_second_auditor_review_blocking(const ZetherAnonWithdrawHidden &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeZetherSecondReview::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden_second_auditor_review_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeZetherAnonWithdrawHidden::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
 std::shared_ptr<Prepared> Confidential::zether_anon_withdraw_next_blocking(const std::string &op, std::optional<std::string> own_account, std::optional<ConfirmPayerLink> own_link, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_next_blocking,
@@ -3776,6 +3800,30 @@ ZetherReceivedPage Confidential::zether_received_blocking(const ZetherTaxCredits
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeZetherTaxCreditsRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
+ZetherSecondAuditorChecked Confidential::zether_second_auditor_check_blocking(const ZetherSecondAuditorCheckRequest &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeZetherSecondAuditorChecked::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_check_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeZetherSecondAuditorCheckRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+ZetherSecondAuditorDisclosure Confidential::zether_second_auditor_disclose_blocking(const ZetherSecondAuditorDisclosureRequest &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeZetherSecondAuditorDisclosure::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_disclose_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeZetherSecondAuditorDisclosureRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+ZetherSecondAuditorList Confidential::zether_second_auditor_list_blocking(const ZetherSecondAuditorListRequest &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeZetherSecondAuditorList::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_list_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeZetherSecondAuditorListRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+ZetherSecondAuditorRead Confidential::zether_second_auditor_read_blocking(const ZetherSecondAuditorReadRequest &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeZetherSecondAuditorRead::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_read_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeZetherSecondAuditorReadRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
 ZetherTaxCredits Confidential::zether_tax_credits_blocking(const ZetherTaxCreditsRequest &r, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterTypeZetherTaxCredits::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_confidential_zether_tax_credits_blocking,
@@ -3811,6 +3859,12 @@ ZetherTaxSent Confidential::zether_tax_sent_blocking(const ZetherTaxSentRequest 
         uniffi_scaas_sdk_fn_method_confidential_zether_tax_sent_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeZetherTaxSentRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+ZetherSecondReview Confidential::zether_transfer_second_auditor_review_blocking(const ZetherTransferMulti &r, bool compact, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeZetherSecondReview::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_zether_transfer_second_auditor_review_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeZetherTransferMulti::lower(r), uniffi::FfiConverterBool::lower(compact), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 
 Confidential::~Confidential() {
@@ -6048,6 +6102,58 @@ uint64_t ZetherAnonViewKey::_uniffi_internal_clone_handle() const {
         this->instance
     );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -11369,6 +11475,48 @@ uint64_t FfiConverterTypeGenerate::allocation_size(const Generate &val) {
     return 
         FfiConverterString::allocation_size(val.label) +
         FfiConverterSecretBytes::allocation_size(val.vault_passphrase);
+    
+}
+
+
+HiddenFeeFit FfiConverterTypeHiddenFeeFit::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeHiddenFeeFit::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeHiddenFeeFit::lower(const HiddenFeeFit &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeHiddenFeeFit::write(stream, val);
+
+    return std::move(buf);
+}
+
+HiddenFeeFit FfiConverterTypeHiddenFeeFit::read(RustStream &stream) {
+    return {
+        FfiConverterTypeTaxFit::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypeHiddenFeeFit::write(RustStream &stream, const HiddenFeeFit &val) {
+    FfiConverterTypeTaxFit::write(stream, val.hidden);
+    FfiConverterUInt64::write(stream, val.public_regular_gas);
+    FfiConverterUInt64::write(stream, val.public_total_gas);
+}
+
+uint64_t FfiConverterTypeHiddenFeeFit::allocation_size(const HiddenFeeFit &val) {
+    
+    return 
+        FfiConverterTypeTaxFit::allocation_size(val.hidden) +
+        FfiConverterUInt64::allocation_size(val.public_regular_gas) +
+        FfiConverterUInt64::allocation_size(val.public_total_gas);
     
 }
 
@@ -25701,20 +25849,23 @@ RustBuffer FfiConverterTypeZetherAnonCredit::lower(const ZetherAnonCredit &val) 
 ZetherAnonCredit FfiConverterTypeZetherAnonCredit::read(RustStream &stream) {
     return {
         FfiConverterString::read(stream),
-        FfiConverterZetherAnonAmount::read(stream)
+        FfiConverterZetherAnonAmount::read(stream),
+        FfiConverterOptionalTypeZetherSecondAuditorOf::read(stream)
     };
 }
 
 void FfiConverterTypeZetherAnonCredit::write(RustStream &stream, const ZetherAnonCredit &val) {
     FfiConverterString::write(stream, val.nf);
     FfiConverterZetherAnonAmount::write(stream, val.amount);
+    FfiConverterOptionalTypeZetherSecondAuditorOf::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherAnonCredit::allocation_size(const ZetherAnonCredit &val) {
     
     return 
         FfiConverterString::allocation_size(val.nf) +
-        FfiConverterZetherAnonAmount::allocation_size(val.amount);
+        FfiConverterZetherAnonAmount::allocation_size(val.amount) +
+        FfiConverterOptionalTypeZetherSecondAuditorOf::allocation_size(val.second_auditor);
     
 }
 
@@ -26089,7 +26240,8 @@ ZetherAnonDepositHidden FfiConverterTypeZetherAnonDepositHidden::read(RustStream
         FfiConverterOptionalTypeConfirmPayerLink::read(stream),
         FfiConverterOptionalZetherAuditorChoice::read(stream),
         FfiConverterOptionalUInt32::read(stream),
-        FfiConverterOptionalUInt32::read(stream)
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -26109,6 +26261,7 @@ void FfiConverterTypeZetherAnonDepositHidden::write(RustStream &stream, const Ze
     FfiConverterOptionalZetherAuditorChoice::write(stream, val.auditor);
     FfiConverterOptionalUInt32::write(stream, val.table_bits);
     FfiConverterOptionalUInt32::write(stream, val.bound_bits);
+    FfiConverterOptionalString::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherAnonDepositHidden::allocation_size(const ZetherAnonDepositHidden &val) {
@@ -26128,7 +26281,8 @@ uint64_t FfiConverterTypeZetherAnonDepositHidden::allocation_size(const ZetherAn
         FfiConverterOptionalTypeConfirmPayerLink::allocation_size(val.own_link) +
         FfiConverterOptionalZetherAuditorChoice::allocation_size(val.auditor) +
         FfiConverterOptionalUInt32::allocation_size(val.table_bits) +
-        FfiConverterOptionalUInt32::allocation_size(val.bound_bits);
+        FfiConverterOptionalUInt32::allocation_size(val.bound_bits) +
+        FfiConverterOptionalString::allocation_size(val.second_auditor);
     
 }
 
@@ -26163,7 +26317,8 @@ ZetherAnonDepositPublic FfiConverterTypeZetherAnonDepositPublic::read(RustStream
         FfiConverterUInt64::read(stream),
         FfiConverterBool::read(stream),
         FfiConverterOptionalTypeZetherAnonGroupDeposit::read(stream),
-        FfiConverterOptionalTypeZetherAnonCustodyAttestation::read(stream)
+        FfiConverterOptionalTypeZetherAnonCustodyAttestation::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -26179,6 +26334,7 @@ void FfiConverterTypeZetherAnonDepositPublic::write(RustStream &stream, const Ze
     FfiConverterBool::write(stream, val.dummy);
     FfiConverterOptionalTypeZetherAnonGroupDeposit::write(stream, val.group);
     FfiConverterOptionalTypeZetherAnonCustodyAttestation::write(stream, val.attestation);
+    FfiConverterOptionalString::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherAnonDepositPublic::allocation_size(const ZetherAnonDepositPublic &val) {
@@ -26194,7 +26350,8 @@ uint64_t FfiConverterTypeZetherAnonDepositPublic::allocation_size(const ZetherAn
         FfiConverterUInt64::allocation_size(val.valid_until_block) +
         FfiConverterBool::allocation_size(val.dummy) +
         FfiConverterOptionalTypeZetherAnonGroupDeposit::allocation_size(val.group) +
-        FfiConverterOptionalTypeZetherAnonCustodyAttestation::allocation_size(val.attestation);
+        FfiConverterOptionalTypeZetherAnonCustodyAttestation::allocation_size(val.attestation) +
+        FfiConverterOptionalString::allocation_size(val.second_auditor);
     
 }
 
@@ -26880,7 +27037,8 @@ ZetherAnonTaxCredit FfiConverterTypeZetherAnonTaxCredit::read(RustStream &stream
         FfiConverterString::read(stream),
         FfiConverterUInt8::read(stream),
         FfiConverterString::read(stream),
-        FfiConverterOptionalTypeInvoiceReference::read(stream)
+        FfiConverterOptionalTypeInvoiceReference::read(stream),
+        FfiConverterOptionalTypeZetherSecondAuditorOf::read(stream)
     };
 }
 
@@ -26893,6 +27051,7 @@ void FfiConverterTypeZetherAnonTaxCredit::write(RustStream &stream, const Zether
     FfiConverterUInt8::write(stream, val.tax_class);
     FfiConverterString::write(stream, val.pay_id);
     FfiConverterOptionalTypeInvoiceReference::write(stream, val.reference);
+    FfiConverterOptionalTypeZetherSecondAuditorOf::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherAnonTaxCredit::allocation_size(const ZetherAnonTaxCredit &val) {
@@ -26905,7 +27064,8 @@ uint64_t FfiConverterTypeZetherAnonTaxCredit::allocation_size(const ZetherAnonTa
         FfiConverterString::allocation_size(val.tax_account) +
         FfiConverterUInt8::allocation_size(val.tax_class) +
         FfiConverterString::allocation_size(val.pay_id) +
-        FfiConverterOptionalTypeInvoiceReference::allocation_size(val.reference);
+        FfiConverterOptionalTypeInvoiceReference::allocation_size(val.reference) +
+        FfiConverterOptionalTypeZetherSecondAuditorOf::allocation_size(val.second_auditor);
     
 }
 
@@ -26940,7 +27100,8 @@ ZetherAnonTaxDetail FfiConverterTypeZetherAnonTaxDetail::read(RustStream &stream
         FfiConverterZetherAnonAmount::read(stream),
         FfiConverterZetherAnonAmount::read(stream),
         FfiConverterZetherAnonTaxReference::read(stream),
-        FfiConverterZetherAnonTaxReference::read(stream)
+        FfiConverterZetherAnonTaxReference::read(stream),
+        FfiConverterOptionalTypeZetherSecondAuditorOf::read(stream)
     };
 }
 
@@ -26956,6 +27117,7 @@ void FfiConverterTypeZetherAnonTaxDetail::write(RustStream &stream, const Zether
     FfiConverterZetherAnonAmount::write(stream, val.hidden_fee);
     FfiConverterZetherAnonTaxReference::write(stream, val.payee_reference);
     FfiConverterZetherAnonTaxReference::write(stream, val.tax_reference);
+    FfiConverterOptionalTypeZetherSecondAuditorOf::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherAnonTaxDetail::allocation_size(const ZetherAnonTaxDetail &val) {
@@ -26971,7 +27133,8 @@ uint64_t FfiConverterTypeZetherAnonTaxDetail::allocation_size(const ZetherAnonTa
         FfiConverterZetherAnonAmount::allocation_size(val.tax) +
         FfiConverterZetherAnonAmount::allocation_size(val.hidden_fee) +
         FfiConverterZetherAnonTaxReference::allocation_size(val.payee_reference) +
-        FfiConverterZetherAnonTaxReference::allocation_size(val.tax_reference);
+        FfiConverterZetherAnonTaxReference::allocation_size(val.tax_reference) +
+        FfiConverterOptionalTypeZetherSecondAuditorOf::allocation_size(val.second_auditor);
     
 }
 
@@ -27010,7 +27173,8 @@ ZetherAnonTaxPay FfiConverterTypeZetherAnonTaxPay::read(RustStream &stream) {
         FfiConverterOptionalTypeAnonPayeeTerms::read(stream),
         FfiConverterUInt64::read(stream),
         FfiConverterSequenceString::read(stream),
-        FfiConverterOptionalUInt64::read(stream)
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -27030,6 +27194,7 @@ void FfiConverterTypeZetherAnonTaxPay::write(RustStream &stream, const ZetherAno
     FfiConverterUInt64::write(stream, val.valid_blocks);
     FfiConverterSequenceString::write(stream, val.read_with);
     FfiConverterOptionalUInt64::write(stream, val.least_deposits);
+    FfiConverterOptionalString::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherAnonTaxPay::allocation_size(const ZetherAnonTaxPay &val) {
@@ -27049,7 +27214,8 @@ uint64_t FfiConverterTypeZetherAnonTaxPay::allocation_size(const ZetherAnonTaxPa
         FfiConverterOptionalTypeAnonPayeeTerms::allocation_size(val.confirmed) +
         FfiConverterUInt64::allocation_size(val.valid_blocks) +
         FfiConverterSequenceString::allocation_size(val.read_with) +
-        FfiConverterOptionalUInt64::allocation_size(val.least_deposits);
+        FfiConverterOptionalUInt64::allocation_size(val.least_deposits) +
+        FfiConverterOptionalString::allocation_size(val.second_auditor);
     
 }
 
@@ -27362,7 +27528,8 @@ ZetherAnonWithdraw FfiConverterTypeZetherAnonWithdraw::read(RustStream &stream) 
         FfiConverterOptionalAnonPayee::read(stream),
         FfiConverterOptionalTypeAnonPayeeTerms::read(stream),
         FfiConverterOptionalString::read(stream),
-        FfiConverterUInt64::read(stream)
+        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -27380,6 +27547,7 @@ void FfiConverterTypeZetherAnonWithdraw::write(RustStream &stream, const ZetherA
     FfiConverterOptionalTypeAnonPayeeTerms::write(stream, val.confirmed);
     FfiConverterOptionalString::write(stream, val.change);
     FfiConverterUInt64::write(stream, val.valid_blocks);
+    FfiConverterOptionalString::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherAnonWithdraw::allocation_size(const ZetherAnonWithdraw &val) {
@@ -27397,7 +27565,8 @@ uint64_t FfiConverterTypeZetherAnonWithdraw::allocation_size(const ZetherAnonWit
         FfiConverterOptionalAnonPayee::allocation_size(val.payee) +
         FfiConverterOptionalTypeAnonPayeeTerms::allocation_size(val.confirmed) +
         FfiConverterOptionalString::allocation_size(val.change) +
-        FfiConverterUInt64::allocation_size(val.valid_blocks);
+        FfiConverterUInt64::allocation_size(val.valid_blocks) +
+        FfiConverterOptionalString::allocation_size(val.second_auditor);
     
 }
 
@@ -27435,7 +27604,8 @@ ZetherAnonWithdrawHidden FfiConverterTypeZetherAnonWithdrawHidden::read(RustStre
         FfiConverterOptionalAnonPayee::read(stream),
         FfiConverterOptionalTypeAnonPayeeTerms::read(stream),
         FfiConverterOptionalString::read(stream),
-        FfiConverterUInt64::read(stream)
+        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalTypeZetherSecondAuditor::read(stream)
     };
 }
 
@@ -27454,6 +27624,7 @@ void FfiConverterTypeZetherAnonWithdrawHidden::write(RustStream &stream, const Z
     FfiConverterOptionalTypeAnonPayeeTerms::write(stream, val.confirmed);
     FfiConverterOptionalString::write(stream, val.change);
     FfiConverterUInt64::write(stream, val.valid_blocks);
+    FfiConverterOptionalTypeZetherSecondAuditor::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherAnonWithdrawHidden::allocation_size(const ZetherAnonWithdrawHidden &val) {
@@ -27472,7 +27643,8 @@ uint64_t FfiConverterTypeZetherAnonWithdrawHidden::allocation_size(const ZetherA
         FfiConverterOptionalAnonPayee::allocation_size(val.payee) +
         FfiConverterOptionalTypeAnonPayeeTerms::allocation_size(val.confirmed) +
         FfiConverterOptionalString::allocation_size(val.change) +
-        FfiConverterUInt64::allocation_size(val.valid_blocks);
+        FfiConverterUInt64::allocation_size(val.valid_blocks) +
+        FfiConverterOptionalTypeZetherSecondAuditor::allocation_size(val.second_auditor);
     
 }
 
@@ -28207,7 +28379,8 @@ ZetherReceived FfiConverterTypeZetherReceived::read(RustStream &stream) {
     return {
         FfiConverterUInt64::read(stream),
         FfiConverterOptionalString::read(stream),
-        FfiConverterZetherReceivedFrom::read(stream)
+        FfiConverterZetherReceivedFrom::read(stream),
+        FfiConverterOptionalTypeZetherSecondAuditorOf::read(stream)
     };
 }
 
@@ -28215,6 +28388,7 @@ void FfiConverterTypeZetherReceived::write(RustStream &stream, const ZetherRecei
     FfiConverterUInt64::write(stream, val.pending_seq);
     FfiConverterOptionalString::write(stream, val.amount);
     FfiConverterZetherReceivedFrom::write(stream, val.from);
+    FfiConverterOptionalTypeZetherSecondAuditorOf::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherReceived::allocation_size(const ZetherReceived &val) {
@@ -28222,7 +28396,8 @@ uint64_t FfiConverterTypeZetherReceived::allocation_size(const ZetherReceived &v
     return 
         FfiConverterUInt64::allocation_size(val.pending_seq) +
         FfiConverterOptionalString::allocation_size(val.amount) +
-        FfiConverterZetherReceivedFrom::allocation_size(val.from);
+        FfiConverterZetherReceivedFrom::allocation_size(val.from) +
+        FfiConverterOptionalTypeZetherSecondAuditorOf::allocation_size(val.second_auditor);
     
 }
 
@@ -28376,6 +28551,660 @@ uint64_t FfiConverterTypeZetherRollOverBatch::allocation_size(const ZetherRollOv
         FfiConverterString::allocation_size(val.batch) +
         FfiConverterSequenceString::allocation_size(val.uas) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
+ZetherSecondAuditor FfiConverterTypeZetherSecondAuditor::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditor::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditor::lower(const ZetherSecondAuditor &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditor::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditor FfiConverterTypeZetherSecondAuditor::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalString::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditor::write(RustStream &stream, const ZetherSecondAuditor &val) {
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterOptionalString::write(stream, val.pay_id);
+    FfiConverterOptionalString::write(stream, val.confirm);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditor::allocation_size(const ZetherSecondAuditor &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterOptionalString::allocation_size(val.pay_id) +
+        FfiConverterOptionalString::allocation_size(val.confirm);
+    
+}
+
+
+ZetherSecondAuditorCheckRequest FfiConverterTypeZetherSecondAuditorCheckRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorCheckRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorCheckRequest::lower(const ZetherSecondAuditorCheckRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorCheckRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorCheckRequest FfiConverterTypeZetherSecondAuditorCheckRequest::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorCheckRequest::write(RustStream &stream, const ZetherSecondAuditorCheckRequest &val) {
+    FfiConverterString::write(stream, val.y);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.entry_ref);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorCheckRequest::allocation_size(const ZetherSecondAuditorCheckRequest &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.y) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.entry_ref);
+    
+}
+
+
+ZetherSecondAuditorChecked FfiConverterTypeZetherSecondAuditorChecked::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorChecked::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorChecked::lower(const ZetherSecondAuditorChecked &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorChecked::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorChecked FfiConverterTypeZetherSecondAuditorChecked::read(RustStream &stream) {
+    return {
+        FfiConverterTypeZetherSecondAuditorPlace::read(stream),
+        FfiConverterOptionalTypeZetherSecondAuditorPayer::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceString::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorChecked::write(RustStream &stream, const ZetherSecondAuditorChecked &val) {
+    FfiConverterTypeZetherSecondAuditorPlace::write(stream, val.place);
+    FfiConverterOptionalTypeZetherSecondAuditorPayer::write(stream, val.payer);
+    FfiConverterString::write(stream, val.pay_id);
+    FfiConverterSequenceString::write(stream, val.payees);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorChecked::allocation_size(const ZetherSecondAuditorChecked &val) {
+    
+    return 
+        FfiConverterTypeZetherSecondAuditorPlace::allocation_size(val.place) +
+        FfiConverterOptionalTypeZetherSecondAuditorPayer::allocation_size(val.payer) +
+        FfiConverterString::allocation_size(val.pay_id) +
+        FfiConverterSequenceString::allocation_size(val.payees);
+    
+}
+
+
+ZetherSecondAuditorDisclosure FfiConverterTypeZetherSecondAuditorDisclosure::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorDisclosure::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorDisclosure::lower(const ZetherSecondAuditorDisclosure &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorDisclosure::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorDisclosure FfiConverterTypeZetherSecondAuditorDisclosure::read(RustStream &stream) {
+    return {
+        FfiConverterTypeZetherSecondAuditorPlace::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt8::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorDisclosure::write(RustStream &stream, const ZetherSecondAuditorDisclosure &val) {
+    FfiConverterTypeZetherSecondAuditorPlace::write(stream, val.place);
+    FfiConverterUInt64::write(stream, val.index);
+    FfiConverterString::write(stream, val.amount);
+    FfiConverterUInt8::write(stream, val.kind);
+    FfiConverterString::write(stream, val.opening);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorDisclosure::allocation_size(const ZetherSecondAuditorDisclosure &val) {
+    
+    return 
+        FfiConverterTypeZetherSecondAuditorPlace::allocation_size(val.place) +
+        FfiConverterUInt64::allocation_size(val.index) +
+        FfiConverterString::allocation_size(val.amount) +
+        FfiConverterUInt8::allocation_size(val.kind) +
+        FfiConverterString::allocation_size(val.opening);
+    
+}
+
+
+ZetherSecondAuditorDisclosureRequest FfiConverterTypeZetherSecondAuditorDisclosureRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorDisclosureRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorDisclosureRequest::lower(const ZetherSecondAuditorDisclosureRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorDisclosureRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorDisclosureRequest FfiConverterTypeZetherSecondAuditorDisclosureRequest::read(RustStream &stream) {
+    return {
+        FfiConverterTypeZetherSecondAuditorReadRequest::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorDisclosureRequest::write(RustStream &stream, const ZetherSecondAuditorDisclosureRequest &val) {
+    FfiConverterTypeZetherSecondAuditorReadRequest::write(stream, val.entry);
+    FfiConverterUInt64::write(stream, val.index);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorDisclosureRequest::allocation_size(const ZetherSecondAuditorDisclosureRequest &val) {
+    
+    return 
+        FfiConverterTypeZetherSecondAuditorReadRequest::allocation_size(val.entry) +
+        FfiConverterUInt64::allocation_size(val.index);
+    
+}
+
+
+ZetherSecondAuditorEntry FfiConverterTypeZetherSecondAuditorEntry::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorEntry::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorEntry::lower(const ZetherSecondAuditorEntry &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorEntry::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorEntry FfiConverterTypeZetherSecondAuditorEntry::read(RustStream &stream) {
+    return {
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterZetherSecondAuditorForm::read(stream),
+        FfiConverterUInt32::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorEntry::write(RustStream &stream, const ZetherSecondAuditorEntry &val) {
+    FfiConverterUInt64::write(stream, val.index);
+    FfiConverterString::write(stream, val.entry_ref);
+    FfiConverterZetherSecondAuditorForm::write(stream, val.form);
+    FfiConverterUInt32::write(stream, val.legs);
+    FfiConverterBool::write(stream, val.state_copy);
+    FfiConverterUInt64::write(stream, val.landed_block);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorEntry::allocation_size(const ZetherSecondAuditorEntry &val) {
+    
+    return 
+        FfiConverterUInt64::allocation_size(val.index) +
+        FfiConverterString::allocation_size(val.entry_ref) +
+        FfiConverterZetherSecondAuditorForm::allocation_size(val.form) +
+        FfiConverterUInt32::allocation_size(val.legs) +
+        FfiConverterBool::allocation_size(val.state_copy) +
+        FfiConverterUInt64::allocation_size(val.landed_block);
+    
+}
+
+
+ZetherSecondAuditorList FfiConverterTypeZetherSecondAuditorList::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorList::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorList::lower(const ZetherSecondAuditorList &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorList::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorList FfiConverterTypeZetherSecondAuditorList::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceTypeZetherSecondAuditorEntry::read(stream),
+        FfiConverterSequenceUInt64::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceString::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorList::write(RustStream &stream, const ZetherSecondAuditorList &val) {
+    FfiConverterString::write(stream, val.chain_uid);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterSequenceTypeZetherSecondAuditorEntry::write(stream, val.entries);
+    FfiConverterSequenceUInt64::write(stream, val.refused);
+    FfiConverterUInt64::write(stream, val.next);
+    FfiConverterBool::write(stream, val.complete);
+    FfiConverterUInt64::write(stream, val.block);
+    FfiConverterString::write(stream, val.block_hash);
+    FfiConverterSequenceString::write(stream, val.sources);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorList::allocation_size(const ZetherSecondAuditorList &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.chain_uid) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterSequenceTypeZetherSecondAuditorEntry::allocation_size(val.entries) +
+        FfiConverterSequenceUInt64::allocation_size(val.refused) +
+        FfiConverterUInt64::allocation_size(val.next) +
+        FfiConverterBool::allocation_size(val.complete) +
+        FfiConverterUInt64::allocation_size(val.block) +
+        FfiConverterString::allocation_size(val.block_hash) +
+        FfiConverterSequenceString::allocation_size(val.sources);
+    
+}
+
+
+ZetherSecondAuditorListRequest FfiConverterTypeZetherSecondAuditorListRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorListRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorListRequest::lower(const ZetherSecondAuditorListRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorListRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorListRequest FfiConverterTypeZetherSecondAuditorListRequest::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorListRequest::write(RustStream &stream, const ZetherSecondAuditorListRequest &val) {
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterUInt64::write(stream, val.from);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorListRequest::allocation_size(const ZetherSecondAuditorListRequest &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterUInt64::allocation_size(val.from);
+    
+}
+
+
+ZetherSecondAuditorOf FfiConverterTypeZetherSecondAuditorOf::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorOf::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorOf::lower(const ZetherSecondAuditorOf &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorOf::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorOf FfiConverterTypeZetherSecondAuditorOf::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorOf::write(RustStream &stream, const ZetherSecondAuditorOf &val) {
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterBool::write(stream, val.state_copy);
+    FfiConverterString::write(stream, val.pay_id);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorOf::allocation_size(const ZetherSecondAuditorOf &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterBool::allocation_size(val.state_copy) +
+        FfiConverterString::allocation_size(val.pay_id);
+    
+}
+
+
+ZetherSecondAuditorPayer FfiConverterTypeZetherSecondAuditorPayer::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorPayer::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorPayer::lower(const ZetherSecondAuditorPayer &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorPayer::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorPayer FfiConverterTypeZetherSecondAuditorPayer::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorPayer::write(RustStream &stream, const ZetherSecondAuditorPayer &val) {
+    FfiConverterString::write(stream, val.ua);
+    FfiConverterUInt64::write(stream, val.send_counter);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorPayer::allocation_size(const ZetherSecondAuditorPayer &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.ua) +
+        FfiConverterUInt64::allocation_size(val.send_counter);
+    
+}
+
+
+ZetherSecondAuditorPlace FfiConverterTypeZetherSecondAuditorPlace::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorPlace::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorPlace::lower(const ZetherSecondAuditorPlace &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorPlace::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorPlace FfiConverterTypeZetherSecondAuditorPlace::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceString::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorPlace::write(RustStream &stream, const ZetherSecondAuditorPlace &val) {
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.chain_uid);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterBool::write(stream, val.of_the_read);
+    FfiConverterString::write(stream, val.entry_ref);
+    FfiConverterUInt64::write(stream, val.landed_block);
+    FfiConverterUInt64::write(stream, val.block);
+    FfiConverterString::write(stream, val.block_hash);
+    FfiConverterSequenceString::write(stream, val.sources);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorPlace::allocation_size(const ZetherSecondAuditorPlace &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.chain_uid) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterBool::allocation_size(val.of_the_read) +
+        FfiConverterString::allocation_size(val.entry_ref) +
+        FfiConverterUInt64::allocation_size(val.landed_block) +
+        FfiConverterUInt64::allocation_size(val.block) +
+        FfiConverterString::allocation_size(val.block_hash) +
+        FfiConverterSequenceString::allocation_size(val.sources);
+    
+}
+
+
+ZetherSecondAuditorRead FfiConverterTypeZetherSecondAuditorRead::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorRead::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorRead::lower(const ZetherSecondAuditorRead &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorRead::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorRead FfiConverterTypeZetherSecondAuditorRead::read(RustStream &stream) {
+    return {
+        FfiConverterTypeZetherSecondAuditorPlace::read(stream),
+        FfiConverterOptionalTypeZetherSecondAuditorPayer::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterSequenceTypeZetherAuditLeg::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorRead::write(RustStream &stream, const ZetherSecondAuditorRead &val) {
+    FfiConverterTypeZetherSecondAuditorPlace::write(stream, val.place);
+    FfiConverterOptionalTypeZetherSecondAuditorPayer::write(stream, val.payer);
+    FfiConverterString::write(stream, val.pay_id);
+    FfiConverterSequenceTypeZetherAuditLeg::write(stream, val.legs);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorRead::allocation_size(const ZetherSecondAuditorRead &val) {
+    
+    return 
+        FfiConverterTypeZetherSecondAuditorPlace::allocation_size(val.place) +
+        FfiConverterOptionalTypeZetherSecondAuditorPayer::allocation_size(val.payer) +
+        FfiConverterString::allocation_size(val.pay_id) +
+        FfiConverterSequenceTypeZetherAuditLeg::allocation_size(val.legs);
+    
+}
+
+
+ZetherSecondAuditorReadRequest FfiConverterTypeZetherSecondAuditorReadRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondAuditorReadRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondAuditorReadRequest::lower(const ZetherSecondAuditorReadRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondAuditorReadRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorReadRequest FfiConverterTypeZetherSecondAuditorReadRequest::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterUInt32::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterOptionalUInt32::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondAuditorReadRequest::write(RustStream &stream, const ZetherSecondAuditorReadRequest &val) {
+    FfiConverterString::write(stream, val.seed);
+    FfiConverterUInt32::write(stream, val.account);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.entry_ref);
+    FfiConverterOptionalUInt32::write(stream, val.table_bits);
+    FfiConverterOptionalUInt32::write(stream, val.bound_bits);
+}
+
+uint64_t FfiConverterTypeZetherSecondAuditorReadRequest::allocation_size(const ZetherSecondAuditorReadRequest &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.seed) +
+        FfiConverterUInt32::allocation_size(val.account) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.entry_ref) +
+        FfiConverterOptionalUInt32::allocation_size(val.table_bits) +
+        FfiConverterOptionalUInt32::allocation_size(val.bound_bits);
+    
+}
+
+
+ZetherSecondReview FfiConverterTypeZetherSecondReview::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeZetherSecondReview::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeZetherSecondReview::lower(const ZetherSecondReview &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeZetherSecondReview::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondReview FfiConverterTypeZetherSecondReview::read(RustStream &stream) {
+    return {
+        FfiConverterSequenceTypeReviewField::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypeZetherSecondReview::write(RustStream &stream, const ZetherSecondReview &val) {
+    FfiConverterSequenceTypeReviewField::write(stream, val.fields);
+    FfiConverterString::write(stream, val.confirm);
+}
+
+uint64_t FfiConverterTypeZetherSecondReview::allocation_size(const ZetherSecondReview &val) {
+    
+    return 
+        FfiConverterSequenceTypeReviewField::allocation_size(val.fields) +
+        FfiConverterString::allocation_size(val.confirm);
     
 }
 
@@ -28780,7 +29609,8 @@ ZetherTaxPayment FfiConverterTypeZetherTaxPayment::read(RustStream &stream) {
         FfiConverterTypeEnvelope::read(stream),
         FfiConverterSequenceString::read(stream),
         FfiConverterOptionalUInt32::read(stream),
-        FfiConverterOptionalUInt32::read(stream)
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -28803,6 +29633,7 @@ void FfiConverterTypeZetherTaxPayment::write(RustStream &stream, const ZetherTax
     FfiConverterSequenceString::write(stream, val.read_with);
     FfiConverterOptionalUInt32::write(stream, val.table_bits);
     FfiConverterOptionalUInt32::write(stream, val.bound_bits);
+    FfiConverterOptionalString::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherTaxPayment::allocation_size(const ZetherTaxPayment &val) {
@@ -28825,7 +29656,8 @@ uint64_t FfiConverterTypeZetherTaxPayment::allocation_size(const ZetherTaxPaymen
         FfiConverterTypeEnvelope::allocation_size(val.envelope) +
         FfiConverterSequenceString::allocation_size(val.read_with) +
         FfiConverterOptionalUInt32::allocation_size(val.table_bits) +
-        FfiConverterOptionalUInt32::allocation_size(val.bound_bits);
+        FfiConverterOptionalUInt32::allocation_size(val.bound_bits) +
+        FfiConverterOptionalString::allocation_size(val.second_auditor);
     
 }
 
@@ -28861,7 +29693,8 @@ ZetherTaxReceived FfiConverterTypeZetherTaxReceived::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
-        FfiConverterOptionalTypeInvoiceReference::read(stream)
+        FfiConverterOptionalTypeInvoiceReference::read(stream),
+        FfiConverterOptionalTypeZetherSecondAuditorOf::read(stream)
     };
 }
 
@@ -28878,6 +29711,7 @@ void FfiConverterTypeZetherTaxReceived::write(RustStream &stream, const ZetherTa
     FfiConverterString::write(stream, val.payee);
     FfiConverterString::write(stream, val.tax_account);
     FfiConverterOptionalTypeInvoiceReference::write(stream, val.reference);
+    FfiConverterOptionalTypeZetherSecondAuditorOf::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherTaxReceived::allocation_size(const ZetherTaxReceived &val) {
@@ -28894,7 +29728,8 @@ uint64_t FfiConverterTypeZetherTaxReceived::allocation_size(const ZetherTaxRecei
         FfiConverterString::allocation_size(val.pay_id) +
         FfiConverterString::allocation_size(val.payee) +
         FfiConverterString::allocation_size(val.tax_account) +
-        FfiConverterOptionalTypeInvoiceReference::allocation_size(val.reference);
+        FfiConverterOptionalTypeInvoiceReference::allocation_size(val.reference) +
+        FfiConverterOptionalTypeZetherSecondAuditorOf::allocation_size(val.second_auditor);
     
 }
 
@@ -29065,7 +29900,8 @@ ZetherTaxSentPayment FfiConverterTypeZetherTaxSentPayment::read(RustStream &stre
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterTaxSentReference::read(stream),
-        FfiConverterTaxSentReference::read(stream)
+        FfiConverterTaxSentReference::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -29082,6 +29918,7 @@ void FfiConverterTypeZetherTaxSentPayment::write(RustStream &stream, const Zethe
     FfiConverterString::write(stream, val.hidden_fee);
     FfiConverterTaxSentReference::write(stream, val.payee_reference);
     FfiConverterTaxSentReference::write(stream, val.tax_reference);
+    FfiConverterOptionalString::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherTaxSentPayment::allocation_size(const ZetherTaxSentPayment &val) {
@@ -29098,7 +29935,8 @@ uint64_t FfiConverterTypeZetherTaxSentPayment::allocation_size(const ZetherTaxSe
         FfiConverterString::allocation_size(val.tax) +
         FfiConverterString::allocation_size(val.hidden_fee) +
         FfiConverterTaxSentReference::allocation_size(val.payee_reference) +
-        FfiConverterTaxSentReference::allocation_size(val.tax_reference);
+        FfiConverterTaxSentReference::allocation_size(val.tax_reference) +
+        FfiConverterOptionalString::allocation_size(val.second_auditor);
     
 }
 
@@ -29271,7 +30109,8 @@ ZetherTransferMulti FfiConverterTypeZetherTransferMulti::read(RustStream &stream
         FfiConverterOptionalZetherAuditorChoice::read(stream),
         FfiConverterOptionalZetherAuditorOf::read(stream),
         FfiConverterUInt8::read(stream),
-        FfiConverterOptionalString::read(stream)
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalTypeZetherSecondAuditor::read(stream)
     };
 }
 
@@ -29293,6 +30132,7 @@ void FfiConverterTypeZetherTransferMulti::write(RustStream &stream, const Zether
     FfiConverterOptionalZetherAuditorOf::write(stream, val.auditor_of);
     FfiConverterUInt8::write(stream, val.auditor_check);
     FfiConverterOptionalString::write(stream, val.rebuilds);
+    FfiConverterOptionalTypeZetherSecondAuditor::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherTransferMulti::allocation_size(const ZetherTransferMulti &val) {
@@ -29314,7 +30154,8 @@ uint64_t FfiConverterTypeZetherTransferMulti::allocation_size(const ZetherTransf
         FfiConverterOptionalZetherAuditorChoice::allocation_size(val.auditor) +
         FfiConverterOptionalZetherAuditorOf::allocation_size(val.auditor_of) +
         FfiConverterUInt8::allocation_size(val.auditor_check) +
-        FfiConverterOptionalString::allocation_size(val.rebuilds);
+        FfiConverterOptionalString::allocation_size(val.rebuilds) +
+        FfiConverterOptionalTypeZetherSecondAuditor::allocation_size(val.second_auditor);
     
 }
 
@@ -29349,7 +30190,8 @@ ZetherUnshield FfiConverterTypeZetherUnshield::read(RustStream &stream) {
         FfiConverterUInt64::read(stream),
         FfiConverterTypeEnvelope::read(stream),
         FfiConverterOptionalUInt32::read(stream),
-        FfiConverterOptionalUInt32::read(stream)
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -29365,6 +30207,7 @@ void FfiConverterTypeZetherUnshield::write(RustStream &stream, const ZetherUnshi
     FfiConverterTypeEnvelope::write(stream, val.envelope);
     FfiConverterOptionalUInt32::write(stream, val.table_bits);
     FfiConverterOptionalUInt32::write(stream, val.bound_bits);
+    FfiConverterOptionalString::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherUnshield::allocation_size(const ZetherUnshield &val) {
@@ -29380,7 +30223,8 @@ uint64_t FfiConverterTypeZetherUnshield::allocation_size(const ZetherUnshield &v
         FfiConverterUInt64::allocation_size(val.valid_until_block) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope) +
         FfiConverterOptionalUInt32::allocation_size(val.table_bits) +
-        FfiConverterOptionalUInt32::allocation_size(val.bound_bits);
+        FfiConverterOptionalUInt32::allocation_size(val.bound_bits) +
+        FfiConverterOptionalString::allocation_size(val.second_auditor);
     
 }
 
@@ -29417,7 +30261,8 @@ ZetherUnshieldUnwrap FfiConverterTypeZetherUnshieldUnwrap::read(RustStream &stre
         FfiConverterUInt64::read(stream),
         FfiConverterTypeEnvelope::read(stream),
         FfiConverterOptionalUInt32::read(stream),
-        FfiConverterOptionalUInt32::read(stream)
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -29435,6 +30280,7 @@ void FfiConverterTypeZetherUnshieldUnwrap::write(RustStream &stream, const Zethe
     FfiConverterTypeEnvelope::write(stream, val.envelope);
     FfiConverterOptionalUInt32::write(stream, val.table_bits);
     FfiConverterOptionalUInt32::write(stream, val.bound_bits);
+    FfiConverterOptionalString::write(stream, val.second_auditor);
 }
 
 uint64_t FfiConverterTypeZetherUnshieldUnwrap::allocation_size(const ZetherUnshieldUnwrap &val) {
@@ -29452,7 +30298,8 @@ uint64_t FfiConverterTypeZetherUnshieldUnwrap::allocation_size(const ZetherUnshi
         FfiConverterUInt64::allocation_size(val.valid_until_block) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope) +
         FfiConverterOptionalUInt32::allocation_size(val.table_bits) +
-        FfiConverterOptionalUInt32::allocation_size(val.bound_bits);
+        FfiConverterOptionalUInt32::allocation_size(val.bound_bits) +
+        FfiConverterOptionalString::allocation_size(val.second_auditor);
     
 }
 
@@ -36655,27 +37502,42 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::QrDigestMismatch>(FfiConverterString::read(stream));
     
     case 165:
-        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::SecondAuditorRequired>(FfiConverterString::read(stream));
     
     case 166:
-        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::SecondAuditorFormUnsupported>(FfiConverterString::read(stream));
     
     case 167:
-        return std::make_shared<sdk_error::PayIdPaid>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
     
     case 168:
-        return std::make_shared<sdk_error::RegistrationPqzKeyInUse>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
     
     case 169:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::PayIdPaid>(FfiConverterString::read(stream));
     
     case 170:
-        return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::RegistrationPqzKeyInUse>(FfiConverterString::read(stream));
     
     case 171:
-        return std::make_shared<sdk_error::Qr>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::SecondAuditorKeyMissing>(FfiConverterString::read(stream));
     
     case 172:
+        return std::make_shared<sdk_error::SecondAuditorAsParty>(FfiConverterString::read(stream));
+    
+    case 173:
+        return std::make_shared<sdk_error::HiddenFeeUnfit>(FfiConverterString::read(stream));
+    
+    case 174:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 175:
+        return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
+    
+    case 176:
+        return std::make_shared<sdk_error::Qr>(FfiConverterString::read(stream));
+    
+    case 177:
         return std::make_shared<sdk_error::PayEnvelopeNoKey>(FfiConverterString::read(stream));
     
     default:
@@ -39866,6 +40728,76 @@ uint64_t FfiConverterZetherReceivedFrom::allocation_size(const ZetherReceivedFro
 }
 
 
+ZetherSecondAuditorForm FfiConverterZetherSecondAuditorForm::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterZetherSecondAuditorForm::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterZetherSecondAuditorForm::lower(const ZetherSecondAuditorForm &val) {
+    auto buf = rustbuffer_alloc(FfiConverterZetherSecondAuditorForm::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterZetherSecondAuditorForm::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherSecondAuditorForm FfiConverterZetherSecondAuditorForm::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return ZetherSecondAuditorForm::kTransfer;
+        
+    case 2:
+        return ZetherSecondAuditorForm::kTaxed;
+        
+    case 3:
+        return ZetherSecondAuditorForm::kPoolWithdraw;
+        
+    case 4:
+        return ZetherSecondAuditorForm::kPoolTaxed;
+        
+    default:
+        throw std::runtime_error("No matching ZetherSecondAuditorForm variant");
+    }
+}
+
+void FfiConverterZetherSecondAuditorForm::write(RustStream &stream, const ZetherSecondAuditorForm &val) {
+    switch (val) {
+        
+    case ZetherSecondAuditorForm::kTransfer:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case ZetherSecondAuditorForm::kTaxed:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case ZetherSecondAuditorForm::kPoolWithdraw:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    case ZetherSecondAuditorForm::kPoolTaxed:
+        stream << static_cast<int32_t>(4);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching ZetherSecondAuditorForm variant");
+    }
+}
+
+uint64_t FfiConverterZetherSecondAuditorForm::allocation_size(const ZetherSecondAuditorForm &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
 ZetherTaxPay FfiConverterZetherTaxPay::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterZetherTaxPay::read(stream);
@@ -42759,6 +43691,147 @@ uint64_t FfiConverterOptionalTypeZetherPoolRelease::allocation_size(const std::o
 
     if (val) {
         ret += FfiConverterTypeZetherPoolRelease::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<ZetherSecondAuditor> FfiConverterOptionalTypeZetherSecondAuditor::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypeZetherSecondAuditor::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypeZetherSecondAuditor::lower(const std::optional<ZetherSecondAuditor>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypeZetherSecondAuditor::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypeZetherSecondAuditor::write(stream, val);
+
+    return buf;
+}
+
+std::optional<ZetherSecondAuditor> FfiConverterOptionalTypeZetherSecondAuditor::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypeZetherSecondAuditor::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypeZetherSecondAuditor::write(RustStream &stream, const std::optional<ZetherSecondAuditor>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypeZetherSecondAuditor::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypeZetherSecondAuditor::allocation_size(const std::optional<ZetherSecondAuditor> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypeZetherSecondAuditor::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<ZetherSecondAuditorOf> FfiConverterOptionalTypeZetherSecondAuditorOf::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypeZetherSecondAuditorOf::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypeZetherSecondAuditorOf::lower(const std::optional<ZetherSecondAuditorOf>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypeZetherSecondAuditorOf::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypeZetherSecondAuditorOf::write(stream, val);
+
+    return buf;
+}
+
+std::optional<ZetherSecondAuditorOf> FfiConverterOptionalTypeZetherSecondAuditorOf::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypeZetherSecondAuditorOf::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypeZetherSecondAuditorOf::write(RustStream &stream, const std::optional<ZetherSecondAuditorOf>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypeZetherSecondAuditorOf::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypeZetherSecondAuditorOf::allocation_size(const std::optional<ZetherSecondAuditorOf> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypeZetherSecondAuditorOf::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<ZetherSecondAuditorPayer> FfiConverterOptionalTypeZetherSecondAuditorPayer::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypeZetherSecondAuditorPayer::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypeZetherSecondAuditorPayer::lower(const std::optional<ZetherSecondAuditorPayer>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypeZetherSecondAuditorPayer::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypeZetherSecondAuditorPayer::write(stream, val);
+
+    return buf;
+}
+
+std::optional<ZetherSecondAuditorPayer> FfiConverterOptionalTypeZetherSecondAuditorPayer::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypeZetherSecondAuditorPayer::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypeZetherSecondAuditorPayer::write(RustStream &stream, const std::optional<ZetherSecondAuditorPayer>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypeZetherSecondAuditorPayer::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypeZetherSecondAuditorPayer::allocation_size(const std::optional<ZetherSecondAuditorPayer> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypeZetherSecondAuditorPayer::allocation_size(val.value());
     }
 
     return ret;
@@ -47355,6 +48428,57 @@ uint64_t FfiConverterSequenceTypeZetherReceived::allocation_size(const std::vect
 
     for (const auto &elem : val) {
         size += FfiConverterTypeZetherReceived::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<ZetherSecondAuditorEntry> FfiConverterSequenceTypeZetherSecondAuditorEntry::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypeZetherSecondAuditorEntry::lower(const std::vector<ZetherSecondAuditorEntry> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<ZetherSecondAuditorEntry> FfiConverterSequenceTypeZetherSecondAuditorEntry::read(RustStream &stream) {
+    std::vector<ZetherSecondAuditorEntry> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypeZetherSecondAuditorEntry::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypeZetherSecondAuditorEntry::write(RustStream &stream, const std::vector<ZetherSecondAuditorEntry> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypeZetherSecondAuditorEntry::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypeZetherSecondAuditorEntry::allocation_size(const std::vector<ZetherSecondAuditorEntry> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypeZetherSecondAuditorEntry::allocation_size(elem);
     }
 
     return size;

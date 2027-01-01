@@ -3516,7 +3516,7 @@ impl ChainAdapter for AlgorandAdapter {
             match v["pool-error"].as_str().filter(|s| !s.is_empty()) {
                 Some(e) => {
                     if let Ok(mut m) = self.spent.lock() {
-                        m.remove(tx_id);
+                        m.insert(tx_id.into(), (0, std::time::Instant::now()));
                     }
                     Ok(TxStatus::Reverted {
                         reason: e.to_string(),
@@ -3553,14 +3553,12 @@ impl ChainAdapter for AlgorandAdapter {
         )
     }
 
-    /// What the lane paid for its group: the pooled fee + its MBR payments (known since `sign`; read once, at mined).
+    /// What the lane paid for its group: the pooled fee + its MBR payments (known since `sign`; read once), nothing at a pool error.
+    /// A group signed before a restart has no figure here: unread.
     async fn tx_fee(&self, tx_id: &str) -> Result<Option<u128>> {
-        Ok(self
-            .spent
-            .lock()
-            .ok()
-            .and_then(|mut m| m.remove(tx_id))
-            .map(|(n, _)| n))
+        let paid = self.spent.lock().ok().and_then(|mut m| m.remove(tx_id));
+        let (n, _) = paid.ok_or_else(|| anyhow!("group {tx_id}: not signed by this process"))?;
+        Ok((n > 0).then_some(n))
     }
 
     /// The last round (one-round finality); with `quorum > 1` further endpoints must agree on its hash.
@@ -5890,6 +5888,8 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
             None,
             "a reverted group leaves nothing behind"
         );
+        // signed before a restart: its figure is not known, which is no 0
+        assert!(a.tx_fee(&hex0x(&[9; 32])).await.is_err());
     }
 
     async fn router_build(

@@ -97,7 +97,7 @@ TASKS["TABLE"] = [
 ]
 
 _CAPS = "super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)"
-_NONE = "Ok(None) | Err(SdkError::GasCountUnknown) => Ok(()),"
+_NONE = "Ok(None) | Err(SdkError::GasCountUnknown) => Ok(false),"
 _PQZ = '                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &[])?;\n'
 _PQZ_PROOF = "                let proved = call(&sdk, key, cmd, &req).await?;\n"
 _ZETHER = '                reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?;\n'
@@ -130,7 +130,7 @@ TASKS["PREPARE"] = [
     ),
     (
         "a-missing-row-refused",
-        [(PREPARED, _NONE, _NONE.replace("Ok(()),", "Err(SdkError::GasAboveTxCap),"))],
+        [(PREPARED, _NONE, _NONE.replace("Ok(false),", "Err(SdkError::GasAboveTxCap),"))],
         NO_ROW,
         "no row",
     ),
@@ -139,13 +139,13 @@ TASKS["PREPARE"] = [
     ("the-legs-not-counted", [(CONF + "zether.rs", "vec![(); r.ys.len()]", "vec![(); 1]")], PLAIN, "regular, 3"),
     (
         "a-count-past-the-row-refused",
-        [(PREPARED, _NONE, "Ok(None) => Ok(()),")],
+        [(PREPARED, _NONE, "Ok(None) => Ok(false),")],
         NO_ROW,
         "GasCountUnknown",
     ),
     (
         "a-withdraw-not-held",
-        [(CONF + "pool_withdraw.rs", "    reads.fits(sdk, at.chain, op, &signer, &Value::Null, &variants)?;\n", "")],
+        [(CONF + "pool_withdraw.rs", "    let priced = reads.fits(sdk, at.chain, op, &signer, &Value::Null, &variants)?;\n", "    let priced = true;\n")],
         POOL,
         "withdraw",
     ),

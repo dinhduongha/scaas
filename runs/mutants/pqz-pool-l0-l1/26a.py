@@ -2,6 +2,7 @@
 """The pool L0 / L1 mutants of task 26a (runs/2026-12-02-pqz-pool-l0-l1-mutants.py loads this directory)."""
 
 REL = "pqz-core/pqzh/ligero/src/pool/rel.rs"
+CS = "pqz-core/pqzh/ligero/src/pool/cs.rs"
 
 
 def ct(mask):
@@ -25,9 +26,9 @@ MUTANTS = [
         "ct-pool-branch-on-beta",
         [
             (
-                REL,
-                "    let z = 1 ^ ((beta2.v.0 | beta2.v.0.wrapping_neg()) >> 63);",
-                "    let z = if beta2.v.0 == 0 { core::hint::black_box(1u64) } else { core::hint::black_box(0u64) };",
+                CS,  # Fq::select_kept, which creator_change calls with β′
+                "        let z = 1 ^ ((beta.0 | beta.0.wrapping_neg()) >> 63);",
+                "        let z = if beta.0 == 0 { core::hint::black_box(1u64) } else { core::hint::black_box(0u64) };",
             )
         ],
         T26A,

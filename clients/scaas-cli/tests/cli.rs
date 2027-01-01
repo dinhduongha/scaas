@@ -3302,6 +3302,8 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "create_public_wraps",
             // Zether pool L6 T20-0: signed with the account's Zether key, which also spends
             "zether_tax_invoice",
+            // SAU-0050: the opening of one amount for a third party
+            "zether_second_auditor_disclose",
             // the SDK's client calls, Part 2: with the seller's UA key, which also spends
             "pqz_tax_invoice",
             // Part 1: the payee's own key
@@ -3362,7 +3364,7 @@ const POOL_CONFIRMS: [(&str, &str); 32] = [
 ];
 
 /// The others: none proves, signs, seals or sends, so its command asks nothing.
-const POOL_READS: [&str; 30] = [
+const POOL_READS: [&str; 31] = [
     "Confidential::zether_anon_audit_scan",
     "Confidential::zether_anon_import_opening",
     "Confidential::zether_anon_load_reference",
@@ -3383,6 +3385,7 @@ const POOL_READS: [&str; 30] = [
     "Confidential::zether_anon_view_key_terms",
     "Confidential::zether_anon_view_notes",
     "Confidential::zether_anon_view_scan",
+    "Confidential::zether_anon_withdraw_hidden_second_auditor_review",
     "Confidential::zether_anon_withdraw_relayers",
     "Confidential::zether_anon_withdraw_state",
     "Confidential::zether_payment_auditors",
@@ -4133,6 +4136,12 @@ fn every_signing_command_asks_first() {
                 "confidential zether-tax-invoice" => {
                     let mut a = s(&["confidential", "zether-tax-invoice", "--stdout"]);
                     a.extend(as_flags(&zero::<scaas_sdk::confidential::ZetherTaxInvoiceRequest>()));
+                    Run::One(a)
+                }
+                "confidential zether-second-auditor-disclose" => {
+                    let entry = zero::<scaas_sdk::confidential::ZetherSecondAuditorReadRequest>();
+                    let mut a = s(&["confidential", "zether-second-auditor-disclose"]);
+                    a.extend(s(&["--entry", &entry.to_string(), "--index", "0"]));
                     Run::One(a)
                 }
                 "qr sign-request" => zf(&["qr", "sign-request", "--stdout"],
@@ -5130,7 +5139,9 @@ fn amount_flags_name_the_process_list() {
             "pqz_anon_deposit_hidden" => vec!["amount", "group"],
             "zether_anon_ragequit_sign" | "pqz_anon_ragequit_sign" => vec!["handoff"],
             "pqz_anon_audit_import" => vec!["item"],
-            "zether_anon_withdraw_hidden" | "pqz_anon_withdraw" => vec!["amount", "change"],
+            "zether_anon_withdraw_hidden"
+            | "zether_anon_withdraw_hidden_second_auditor_review"
+            | "pqz_anon_withdraw" => vec!["amount", "change"],
             "zether_anon_withdraw" => vec!["change"],
             // a hidden exit states no amount on the chain
             "pqz_anon_ragequit" => vec!["value"],
@@ -5178,7 +5189,7 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 51);
+    assert_eq!(noted, 53);
 }
 
 #[cfg(feature = "dev-chain-profiles")]

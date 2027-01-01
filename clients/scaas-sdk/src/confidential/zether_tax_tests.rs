@@ -651,6 +651,7 @@ impl T {
             read_with: vec![],
             table_bits: Some(18),
             bound_bits: Some(18),
+            second_auditor: None,
         }
     }
 
@@ -2263,6 +2264,7 @@ async fn ztax_batch_read_hides_the_payee() {
                 fee_payees: vec![],
                 envelopes: [true, true],
                 auditor_of: ZetherAuditorOf::Recipient,
+                second: None,
                 also: batch
                     .iter()
                     .filter(|a| **a != paid)
@@ -4100,5 +4102,7 @@ async fn taxpay_guarantee_is_per_store() {
 
 #[path = "zether_audit_tests.rs"]
 mod audit;
+#[path = "zether_second_tests.rs"]
+pub(in crate::confidential) mod second;
 #[path = "zether_tax_sent_tests.rs"]
 mod sent;

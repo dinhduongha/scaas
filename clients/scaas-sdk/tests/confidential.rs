@@ -962,6 +962,7 @@ async fn zether_prepare_requests_equal_for_every_outcome() {
                         envelope: env(),
                         table_bits: Some(18),
                         bound_bits: Some(18),
+                        second_auditor: None,
                     })
                     .await
                 }
@@ -980,6 +981,7 @@ async fn zether_prepare_requests_equal_for_every_outcome() {
                         envelope: env(),
                         table_bits: Some(18),
                         bound_bits: Some(18),
+                        second_auditor: None,
                     })
                     .await
                 }
@@ -1005,6 +1007,7 @@ async fn zether_prepare_requests_equal_for_every_outcome() {
                         auditor_of: None,
                         auditor_check: 0,
                         rebuilds: None,
+                        second_auditor: None,
                     })
                     .await
                 }
@@ -1090,6 +1093,7 @@ async fn zether_review_quote_requests_equal_for_every_outcome() {
                         envelope: env(),
                         table_bits: Some(18),
                         bound_bits: Some(18),
+                        second_auditor: None,
                     })
                     .await
                 }
@@ -1108,6 +1112,7 @@ async fn zether_review_quote_requests_equal_for_every_outcome() {
                         envelope: env(),
                         table_bits: Some(18),
                         bound_bits: Some(18),
+                        second_auditor: None,
                     })
                     .await
                 }
@@ -1133,6 +1138,7 @@ async fn zether_review_quote_requests_equal_for_every_outcome() {
                         auditor_of: None,
                         auditor_check: 0,
                         rebuilds: None,
+                        second_auditor: None,
                     })
                     .await
                 }
@@ -1208,6 +1214,7 @@ async fn zether_unshield_pair() {
             envelope: env(),
             table_bits: Some(18),
             bound_bits: Some(18),
+            second_auditor: None,
         })
         .await
         .unwrap();
@@ -1449,6 +1456,7 @@ async fn zether_unshield_unwrap_pair() {
             envelope: env(),
             table_bits: Some(18),
             bound_bits: Some(18),
+            second_auditor: None,
         })
         .await
         .unwrap();
@@ -1489,6 +1497,7 @@ async fn zether_unshield_to_a_derived_recipient() {
             envelope: env(),
             table_bits: Some(18),
             bound_bits: Some(18),
+            second_auditor: None,
         };
         let unwrap = ZetherUnshieldUnwrap {
             seed: seed.clone(),
@@ -1504,6 +1513,7 @@ async fn zether_unshield_to_a_derived_recipient() {
             envelope: env(),
             table_bits: Some(18),
             bound_bits: Some(18),
+            second_auditor: None,
         };
         let cf = &cf;
         async move {
@@ -1571,6 +1581,7 @@ async fn zether_decoy_list_sampled() {
             auditor_of: None,
             auditor_check: 0,
             rebuilds: None,
+            second_auditor: None,
         })
         .await;
     let n = log(&c)
@@ -1610,6 +1621,7 @@ async fn zether_transfer_multi_pairs() {
         auditor_of: None,
         auditor_check: 0,
         rebuilds: None,
+        second_auditor: None,
     };
     // more decoys than the list holds besides the holder and the recipient: refused before anything is proved
     assert_eq!(
@@ -1728,6 +1740,7 @@ async fn zether_ua_verify_gas_from_the_table_then_the_request() {
                 auditor_of: None,
                 auditor_check: 0,
                 rebuilds: None,
+                second_auditor: None,
             })
             .await;
         assert_eq!(
@@ -2004,6 +2017,7 @@ async fn zether_decoy_list_at_kind_home() {
         auditor_of: None,
         auditor_check: 0,
         rebuilds: None,
+        second_auditor: None,
     };
     let count = map(&be(0x0141), &be(4));
     let reads_at = |c: &Fake, who: &str| {
@@ -2144,6 +2158,7 @@ async fn zether_auditor_choice() {
         envelope: env(),
         table_bits: Some(18),
         bound_bits: Some(18),
+        second_auditor: None,
     };
     let unwrap = || ZetherUnshieldUnwrap {
         seed: seed.clone(),
@@ -2159,6 +2174,7 @@ async fn zether_auditor_choice() {
         envelope: env(),
         table_bits: Some(18),
         bound_bits: Some(18),
+        second_auditor: None,
     };
     let cf = s.confidential();
     let mut sent = 0;
@@ -2275,6 +2291,7 @@ async fn zether_compact_token_refuses_the_single_transfer() {
             auditor_of: None,
             auditor_check: 0,
             rebuilds: None,
+            second_auditor: None,
         })
         .await
         .unwrap();
@@ -2308,6 +2325,7 @@ async fn zether_leg_count_refused_before_any_request() {
         auditor_of: None,
         auditor_check: 0,
         rebuilds: None,
+        second_auditor: None,
     };
     for decoys in [16, u32::MAX] {
         c.lock().unwrap().requests.clear();
@@ -2374,6 +2392,7 @@ async fn zether_auditor_rotated_between_the_reads() {
             auditor_of: None,
             auditor_check: 0,
             rebuilds: None,
+            second_auditor: None,
         })
         .await;
     assert_eq!(
@@ -2419,6 +2438,7 @@ async fn zether_auditor_never_a_decoy() {
                 auditor_of: None,
                 auditor_check: 0,
                 rebuilds: None,
+                second_auditor: None,
             })
             .await;
         assert_eq!(code(r), "Ok", "run {i}");
@@ -2646,6 +2666,7 @@ async fn zether_multi_one_transfer_per_auditor() {
             auditor_of: Some(Recipient),
             auditor_check: check,
             rebuilds: None,
+            second_auditor: None,
         })
     };
     list(&c, &[&k, &k2, &k3, &own]);
@@ -2711,6 +2732,7 @@ async fn zether_rebuild_keeps_its_legs_and_their_order() {
                 auditor_of: None,
                 auditor_check: check,
                 rebuilds: rebuilds.map(Into::into),
+                second_auditor: None,
             })
         };
         refuse(&c, &by_name("AuditorNotListed(bytes32)"));
@@ -2962,6 +2984,7 @@ async fn zether_rebuild_is_the_same_payment() {
         auditor_of: None,
         auditor_check: 0,
         rebuilds: Some(first.clone()),
+        second_auditor: None,
     };
     for (to, want) in [
         (vec![(&k2, "1"), (&k3, "1")], "LaneCommitted"),
@@ -3280,6 +3303,7 @@ async fn zether_multi_above_a_cap_refused_before_the_proof() {
                     auditor_of: None,
                     auditor_check: 0,
                     rebuilds: None,
+                    second_auditor: None,
                 })
                 .await;
             let mut t: Vec<String> = log(&c).iter().map(|r| r.to_string()).collect();

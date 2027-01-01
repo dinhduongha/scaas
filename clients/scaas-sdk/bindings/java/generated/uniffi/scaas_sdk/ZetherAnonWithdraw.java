@@ -47,6 +47,11 @@ public class ZetherAnonWithdraw {
      * one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
      */
     private long validBlocks;
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    private java.lang.String secondAuditor;
 
     public ZetherAnonWithdraw(
         ZetherAnonScanRequest scan, 
@@ -61,7 +66,8 @@ public class ZetherAnonWithdraw {
         AnonPayee payee, 
         AnonPayeeTerms confirmed, 
         java.lang.String change, 
-        long validBlocks
+        long validBlocks, 
+        java.lang.String secondAuditor
     ) {
         
         this.scan = scan;
@@ -89,6 +95,8 @@ public class ZetherAnonWithdraw {
         this.change = change;
         
         this.validBlocks = validBlocks;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public ZetherAnonScanRequest scan() {
@@ -142,6 +150,10 @@ public class ZetherAnonWithdraw {
     public long validBlocks() {
         return this.validBlocks;
     }
+    
+    public java.lang.String secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setScan(ZetherAnonScanRequest scan) {
         this.scan = scan;
     }
@@ -181,6 +193,9 @@ public class ZetherAnonWithdraw {
     public void setValidBlocks(long validBlocks) {
         this.validBlocks = validBlocks;
     }
+    public void setSecondAuditor(java.lang.String secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -214,7 +229,9 @@ public class ZetherAnonWithdraw {
               
               java.util.Objects.equals(change, t.change) && 
               
-              validBlocks == t.validBlocks
+              validBlocks == t.validBlocks && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -236,6 +253,7 @@ public class ZetherAnonWithdraw {
         result = 31 * result + java.util.Objects.hashCode(confirmed);
         result = 31 * result + java.util.Objects.hashCode(change);
         result = 31 * result + java.lang.Long.hashCode(validBlocks);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

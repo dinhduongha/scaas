@@ -10,6 +10,8 @@
 //! The proofs are committed as `tests/fixtures/cheating[/<set>]/eval_<case>.{stmt,proof}` (`common::cheating()`:
 //! `vectors.rs`, `sv_diff.rs`, `oracle_verify.rs` read them without `test-hooks`); this test requires the committed
 //! bytes equal to the fresh ones, and writes them instead under `PQZL_WRITE_EVAL=1` (`export.sh`).
+use std::collections::BTreeSet;
+
 use pqzl::{Ctx, Error, PREFIX_BYTES as P};
 
 mod common;
@@ -28,7 +30,7 @@ const DISC_AMOUNT: usize = P + 5 * 32;
 const DISC_KIND: usize = DISC_AMOUNT + 32;
 
 /// (fixture name, the vector row, the changed word, its new value from the old): one row false at the witness each
-fn cases() -> [(&'static str, &'static str, usize, fn(u64) -> u64); 6] {
+fn cases() -> [(&'static str, &'static str, usize, fn(u64) -> u64); 9] {
     [
         // row 7: M_i + c_(i-1) = d'_i + d_i + f_i + 16 c_i, the declared fee one above what the balance pays
         ("eval_overspend", "TRANSFER", FEE, |f| f + 1),
@@ -55,6 +57,11 @@ fn cases() -> [(&'static str, &'static str, usize, fn(u64) -> u64); 6] {
         }),
         // R_TXM row 7: the legs' digits summed against the balance, the fee one above
         ("eval_txm_leg_sum", "M4-on", FEE, |f| f + 1),
+        // the same of a taxed payment with every leg (op 16: payee, tax account, fee payee), of a payment with the second auditor
+        // (op 18, two legs) and of a taxed one (op 19)
+        ("eval_tax_overspend", "S0F1A1", FEE, |f| f + 1),
+        ("eval_aud2_overspend", "aud2m21", FEE, |f| f + 1),
+        ("eval_tax_aud2_overspend", "aud2t011", FEE, |f| f + 1),
     ]
 }
 
@@ -96,6 +103,11 @@ fn eval_rows_cheating_rejected() {
     let mut ctx = Ctx::new();
     let mut accepted = Vec::new();
     let cs = cases();
+    // a case for every op of the relation table, but R_REG's (3: no evaluation row of its statement's words)
+    let ops: BTreeSet<u8> = common::per_code().iter().map(|r| r.op).collect();
+    let mut have: BTreeSet<u8> = common::EVAL_CHEATS.iter().map(|c| c.1).collect();
+    have.insert(3);
+    assert_eq!(have, ops, "an op without a false evaluation row");
     assert_eq!(
         cs.map(|c| c.0),
         common::EVAL_CHEATS.map(|c| c.0),

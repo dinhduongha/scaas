@@ -15,7 +15,12 @@ MUTANTS = [
                 "    let l = limbs(b, value_of(&n.digits) + u64::from(cheat!(CmValue)));\n"
                 "    let cm = leaf(b, m, &pi, &l, &beta, &label, &pv);\n",
             ),
-            (RF, "fn polys_of(", "fn value_of(d: &[u64; 16]) -> u64 { d.iter().enumerate().map(|(i, x)| x << (4 * i)).sum() }\nfn polys_of("),
+            (
+                RF,
+                "pub(super) fn polys_of(",
+                "fn value_of(d: &[u64; 16]) -> u64 { d.iter().enumerate().map(|(i, x)| x << (4 * i)).sum() }\n"
+                "pub(super) fn polys_of(",
+            ),
         ],
         T12,
         "cheat_cm_value",
