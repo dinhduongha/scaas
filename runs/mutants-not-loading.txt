@@ -1,10 +1,6 @@
 # Mutant rows whose text is no longer in the code (runs/test_mutants_lib.py EveryListLoads): runner | task | row | why.
 # A change that moves a mutated line repairs the row; a row is added here only where its list is a finished round's or its check
 # is gone for good. Not covered: the 206 older lists with a runner of their own instead of runs/mutants_lib.py.
-clients/pqchat-core/runs/2026-11-17-pqchat-core-t8-mutants.py | one | send a Matrix read receipt in a bound room | finished round, moved before 2026-12-27
-clients/pqchat-core/runs/2026-11-28-pqchat-chainstore-mutants.py | chainstore | a pin that is not the build's accepted (the release data's hash) | finished round, moved before 2026-12-27
-clients/pqchat-core/runs/2026-11-28-pqchat-chainstore-mutants.py | chainstore | the store written at another address than its own | finished round, moved before 2026-12-27
-clients/pqchat-core/runs/2026-11-28-pqchat-core-confirm-mutants.py | confirm | a session's record signed when it is built | finished round, moved before 2026-12-27
 clients/pqvault-core/runs/2026-11-22-pqvault-core-mutants.py | v10 | a tombstone migrated | finished round, moved before 2026-12-27
 clients/pqvault-core/runs/2026-11-22-pqvault-core-mutants.py | v10 | the padding not compared on read | finished round, moved before 2026-12-27
 clients/pqvault-core/runs/2026-11-22-pqvault-core-mutants.py | v10 | the signature chain not checked | finished round, moved before 2026-12-27

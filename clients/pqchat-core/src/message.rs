@@ -502,6 +502,11 @@ impl PqChat {
         self.set_locked(true);
         self.chains().clear();
         self.in_use().0.clear();
+        // `sealedInfo` plaintext (a waiting room's id): found again after the unlock
+        self.added
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
         // R2-C-6 of the T4-T9 re-check: the tree epochs' info goes with their `K` (opened again by `tree_open`)
         self.tree_epochs
             .lock()
@@ -513,6 +518,16 @@ impl PqChat {
         self.in_use
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// `session`'s newest epoch in use.
+    pub(crate) fn newest(&self, session: &str) -> Option<Arc<OpenEpoch>> {
+        let u = self.in_use();
+        let v = u.0.get(&session.to_ascii_lowercase())?;
+        v.iter()
+            .map(|x| &x.1)
+            .max_by_key(|e| e.epoch.epoch)
+            .cloned()
     }
 
     fn timelines(&self) -> std::sync::MutexGuard<'_, HashMap<String, order::Timeline>> {
