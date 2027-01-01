@@ -1921,6 +1921,70 @@ async fn a_rekey_keeps_nobody_who_went_() {
     assert_eq!(d.signs(), signs, "nothing signed");
 }
 
+/// An unlocked vault without a passphrase, opened again after a new epoch was listed: unlocked anew, so its next write names the
+/// new epoch. The control, opened again in the same state: the epoch it has.
+async fn a_vault_listed_anew_is_unlocked_anew_() {
+    let _h = HEAVY.lock().await;
+    let w = world().await;
+    let (pv, off, pay) = (&w.vaults.pv, Passphrase::Off, || w.payer.clone());
+    let m = [key(w.a, 1)];
+    let info = VaultInfo {
+        name: "open".into(),
+        shared: true,
+        icon: None,
+        settings: None,
+    };
+    let here = at();
+    let p = pv.create_vault(&w.k1, &info, &m, &here, Mode::Portable, &off, pay());
+    let c = pv.confirm(p.await.unwrap()).await.unwrap();
+    let mut st = state_of(&c.signed, &c.wraps, w.a);
+    let vault = st.vault_id;
+    let named = || async {
+        w.vaults.unlock(vault, None).await.unwrap();
+        let value = as_item(&login("mail", PASSWORD));
+        let b = w
+            .vaults
+            .write(scaas_tui::vault::VaultReq::Item { vault, value }, pay());
+        value_of(&b.await.unwrap().review, "args.it")
+            .unwrap()
+            .to_owned()
+    };
+    w.vaults.keep(&w.k1, st.clone()).await;
+    w.vaults.unlock(vault, None).await.unwrap();
+    let old = format!("\"epochId\":\"{}\"", hex(&vault.0));
+    assert!(named().await.contains(&old), "the control: the same state");
+    // another device's re-key, landed and listed
+    let u = pv.unlock(&w.k1, st.clone(), &off).await.unwrap();
+    let p = pv
+        .rekey(&u, &m, &[w.a], None, pqvault_core::Link::Prev, pay())
+        .await;
+    let c = pv.confirm(p.unwrap().0).await.unwrap();
+    let e = c.signed.record;
+    let id = pqvault_core::records::epoch_id(vault, w.a, e.nonce.0);
+    st.epochs.push(EpochState {
+        id,
+        number: 1,
+        parent: vault,
+        author: w.a,
+        admins: e.admins,
+        members: e.members,
+        wrap_hashes: e.wrap_hashes,
+        pass_kdf: 0,
+        pass_salt: B32::default(),
+        sealed_info: e.sealed_info.0,
+        nonce: e.nonce.0,
+        sig: c.signed.sig,
+        removals: vec![],
+        own_wraps: vec![(0, c.wraps[0].clone())],
+    });
+    w.vaults.keep(&w.k1, st).await;
+    let new = format!("\"epochId\":\"{}\"", hex(&id.0));
+    assert!(
+        named().await.contains(&new),
+        "the write names the new epoch"
+    );
+}
+
 /// Spec §6 for every vault write the TUI offers (an item, an edit, a delete, share, remove, leave, a passphrase change):
 /// pqvault-core's record, then the SDK's prepared call reviewed with every field of its review (the contract, the entry,
 /// each argument), never a digest alone; nothing submitted before the confirm; a secret value only as the placeholder.
@@ -2141,6 +2205,11 @@ fn reveal_hidden_by_the_app() {
 #[test]
 fn no_copy_of_a_secret() {
     run(no_copy_of_a_secret_())
+}
+
+#[test]
+fn a_vault_listed_anew_is_unlocked_anew() {
+    run(a_vault_listed_anew_is_unlocked_anew_())
 }
 
 #[test]

@@ -379,10 +379,11 @@ impl Vaults {
         if s.pending {
             return Err("Pending");
         }
-        // unlocked already and no passphrase given: its items read again (no unlock)
+        // unlocked already in the state just listed and no passphrase given: its items read again (no unlock); in another (a
+        // new epoch, an exit) it is unlocked anew, or its next write would name the old epoch
         if pass.is_none() {
             let open = self.open.lock().await;
-            if let Some(u) = open.get(&vault) {
+            if let Some(u) = open.get(&vault).filter(|u| u.state == s) {
                 let opened = self.pv.open_latest(u).await.map_err(c)?;
                 let items = opened.iter().map(Item::of).collect();
                 self.items.lock().await.insert(vault, opened);

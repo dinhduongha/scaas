@@ -53,6 +53,12 @@ MUTANTS = [
         'Share Some("leftIn"): the review says it had left',
     ),
     (
+        "an unlocked vault kept in its old state",
+        [(V, "open.get(&vault).filter(|u| u.state == s)", "open.get(&vault)")],
+        T.replace("a_rekey_keeps_nobody_who_went", "a_vault_listed_anew_is_unlocked_anew"),
+        "the write names the new epoch",
+    ),
+    (
         "one that left wrapped the new key, on a chain",
         [("clients/pqvault-core/src/vault.rs", "!removed.contains(ua) && !left.contains(ua)", "!removed.contains(ua)")],
         "cd clients/scaas-tui && PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 "
