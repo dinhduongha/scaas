@@ -117,8 +117,8 @@ contract SdkGasConfZetherSecondTest is SdkGasConfZetherBase {
         _bothN("zether", name, v, address(tok), _sgFrom(), _zSecond, counts);
     }
 
-    /// The forms of `lo` to `hi` payees on the regulated wrapper, or of 1 and 16 on the plain token (`lo` 0) The groups run side by
-    /// side: the prover runs in the EVM.
+    /// The forms of `lo` to `hi` payees on the regulated wrapper, or of 1 and 16 on the plain token (`lo` 0). A group is what
+    /// the gas of one test holds: the prover runs in the EVM.
     function _forms(bool copy, uint8 mode, uint256 lo, uint256 hi) private {
         bool reg = lo != 0;
         zAudited = true;
@@ -140,63 +140,111 @@ contract SdkGasConfZetherSecondTest is SdkGasConfZetherBase {
         _forms(true, 1, 0, 0);
     }
 
-    function test_sdkGas_zetherSecondBothTo7() public {
-        _forms(true, 1, 1, 7);
+    function test_sdkGas_zetherSecondBothTo5() public {
+        _forms(true, 1, 1, 5);
     }
 
-    function test_sdkGas_zetherSecondBothTo12() public {
-        _forms(true, 1, 8, 12);
+    function test_sdkGas_zetherSecondBothTo8() public {
+        _forms(true, 1, 6, 8);
+    }
+
+    function test_sdkGas_zetherSecondBothTo11() public {
+        _forms(true, 1, 9, 11);
+    }
+
+    function test_sdkGas_zetherSecondBothTo13() public {
+        _forms(true, 1, 12, 13);
+    }
+
+    function test_sdkGas_zetherSecondBothTo15() public {
+        _forms(true, 1, 14, 15);
     }
 
     function test_sdkGas_zetherSecondBothTo16() public {
-        _forms(true, 1, 13, 16);
+        _forms(true, 1, 16, 16);
     }
 
     function test_sdkGas_zetherSecondCommitBothPlain() public {
         _forms(true, 0, 0, 0);
     }
 
-    function test_sdkGas_zetherSecondCommitBothTo7() public {
-        _forms(true, 0, 1, 7);
+    function test_sdkGas_zetherSecondCommitBothTo5() public {
+        _forms(true, 0, 1, 5);
     }
 
-    function test_sdkGas_zetherSecondCommitBothTo12() public {
-        _forms(true, 0, 8, 12);
+    function test_sdkGas_zetherSecondCommitBothTo8() public {
+        _forms(true, 0, 6, 8);
+    }
+
+    function test_sdkGas_zetherSecondCommitBothTo11() public {
+        _forms(true, 0, 9, 11);
+    }
+
+    function test_sdkGas_zetherSecondCommitBothTo13() public {
+        _forms(true, 0, 12, 13);
+    }
+
+    function test_sdkGas_zetherSecondCommitBothTo15() public {
+        _forms(true, 0, 14, 15);
     }
 
     function test_sdkGas_zetherSecondCommitBothTo16() public {
-        _forms(true, 0, 13, 16);
+        _forms(true, 0, 16, 16);
     }
 
     function test_sdkGas_zetherSecondAlonePlain() public {
         _forms(false, 1, 0, 0);
     }
 
-    function test_sdkGas_zetherSecondAloneTo7() public {
-        _forms(false, 1, 1, 7);
+    function test_sdkGas_zetherSecondAloneTo5() public {
+        _forms(false, 1, 1, 5);
     }
 
-    function test_sdkGas_zetherSecondAloneTo12() public {
-        _forms(false, 1, 8, 12);
+    function test_sdkGas_zetherSecondAloneTo8() public {
+        _forms(false, 1, 6, 8);
+    }
+
+    function test_sdkGas_zetherSecondAloneTo11() public {
+        _forms(false, 1, 9, 11);
+    }
+
+    function test_sdkGas_zetherSecondAloneTo13() public {
+        _forms(false, 1, 12, 13);
+    }
+
+    function test_sdkGas_zetherSecondAloneTo15() public {
+        _forms(false, 1, 14, 15);
     }
 
     function test_sdkGas_zetherSecondAloneTo16() public {
-        _forms(false, 1, 13, 16);
+        _forms(false, 1, 16, 16);
     }
 
     function test_sdkGas_zetherSecondCommitAlonePlain() public {
         _forms(false, 0, 0, 0);
     }
 
-    function test_sdkGas_zetherSecondCommitAloneTo7() public {
-        _forms(false, 0, 1, 7);
+    function test_sdkGas_zetherSecondCommitAloneTo5() public {
+        _forms(false, 0, 1, 5);
     }
 
-    function test_sdkGas_zetherSecondCommitAloneTo12() public {
-        _forms(false, 0, 8, 12);
+    function test_sdkGas_zetherSecondCommitAloneTo8() public {
+        _forms(false, 0, 6, 8);
+    }
+
+    function test_sdkGas_zetherSecondCommitAloneTo11() public {
+        _forms(false, 0, 9, 11);
+    }
+
+    function test_sdkGas_zetherSecondCommitAloneTo13() public {
+        _forms(false, 0, 12, 13);
+    }
+
+    function test_sdkGas_zetherSecondCommitAloneTo15() public {
+        _forms(false, 0, 14, 15);
     }
 
     function test_sdkGas_zetherSecondCommitAloneTo16() public {
-        _forms(false, 0, 13, 16);
+        _forms(false, 0, 16, 16);
     }
 }
