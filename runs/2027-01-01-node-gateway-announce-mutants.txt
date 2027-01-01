@@ -27,3 +27,9 @@ maker-rate-left-out | killed | ../scripts/capped cargo test --locked -j 2 --lib 
 taker-rate-is-the-makers | killed | ../scripts/capped cargo test --locked -j 2 --lib -- dex::venue::tests::a_venue_is_announced
 12 mutants, 11 killed, 1 survived (0 killed elsewhere), 0 not loaded
 # soroban-word-read-each-time survived because the check it took back was redundant (the pool keeps an endpoint's identity): the check is removed, the row with it
+# node-gateway-announce mutants at commit a15a9dbe2 (name | outcome | test)
+soroban-word-of-the-configuration | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-first-endpoint-only | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-one-after-another | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-another-network-counts | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
