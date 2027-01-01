@@ -1402,6 +1402,33 @@ func TestZetherWordsOnTheForgeRows(t *testing.T) {
 			t.Fatal(r["name"], err)
 		}
 	}
+	// SAU-0038: the auditor's read of a payment with a second auditor (the other readers have no door here)
+	second := vec(t, "smartcontracts/vectors/zether/state_second_auditor.json")
+	read := func(r obj) (string, error) { return auds[r["key"].(string)].Call("auditorRead", js(r["request"])) }
+	n := [2]int{}
+	for _, r := range rows(second["reads"]) {
+		if r["cmd"] != "auditorRead" {
+			continue
+		}
+		n[0]++
+		var out any
+		must0(json.Unmarshal([]byte(must(read(r))), &out))
+		if js(out) != js(r["answer"]) {
+			t.Fatal(r["name"], out)
+		}
+	}
+	for _, r := range rows(second["refused"]) {
+		if r["cmd"] != "auditorRead" {
+			continue
+		}
+		n[1]++
+		if _, err := read(r); code(err) != r["error"] {
+			t.Fatal(r["name"], err)
+		}
+	}
+	if n != [2]int{2, 2} {
+		t.Fatal("the auditor's rows of a payment with a second auditor", n)
+	}
 }
 
 // T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge

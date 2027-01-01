@@ -51,6 +51,27 @@ fn list<'a>(v: &'a Value, k: &str) -> &'a Vec<Value> {
     v[k].as_array().unwrap()
 }
 
+/// SAU-0033, SAU-0039: the spend word of each pool payout with a second auditor as the contract wrote it, at the slot this SDK reads, and
+/// what it takes the word for (`ZetherSecondAuditorStateVectors.t.sol`).
+#[test]
+fn rows_second_auditor_spends() {
+    use crate::confidential::pool_read::{is_credit, is_second, is_taxed, slot_of};
+    let v = load("zether/state_second_auditor.json");
+    let mut kinds = vec![];
+    for r in list(&v, "spends") {
+        let w = &r["nullifierWords"][0];
+        let at = slot_of("nullifiers[V]", &arr(&r["nf"])).unwrap();
+        assert_eq!(hx(&at), w["slot"].as_str().unwrap());
+        let word: [u8; 32] = arr(&w["word"]);
+        let kind = num(&r["kind"]);
+        assert_eq!(u64::from(word[31]), kind);
+        assert!(is_second(&word));
+        assert_eq!((is_credit(&word), is_taxed(&word)), (kind == 5, kind == 6));
+        kinds.push(kind);
+    }
+    assert_eq!(kinds, [5, 6, 5, 6]);
+}
+
 /// An SDK over a memory store with the fixture mnemonic `pq_kat` imported (its passphrase empty, as the SDK's import
 /// takes it): the seed id.
 async fn sdk_with_pq_kat() -> (Arc<Sdk>, String) {

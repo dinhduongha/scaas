@@ -3875,6 +3875,36 @@ mod tests {
         }
     }
 
+    /// CTR-PQZ-0082: the digest of every PQZ operation the node relays, as a `HASH` token takes it, its `proof` empty. The calldata
+    /// stands apart: the vector's verdict names the hash of a proof the job does not carry.
+    #[test]
+    fn typed_ops_pqz_without_proof_digests() {
+        let v: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/vectors/typed/typed_ops_pqz_hash.json"
+        ))
+        .unwrap();
+        let mut n = 0;
+        for (name, o) in v["ops"].as_object().unwrap() {
+            // the second auditor's two have no row here yet (SAU-0072)
+            if name.ends_with("SecondAuditor") {
+                continue;
+            }
+            let row = row_of(name, "pqz");
+            let (env, args, sig) = split(row, name, "pqz", &v);
+            assert_eq!(args["proof"], "0x", "{name}");
+            let h = assemble(row, env.as_ref(), &args, sig.as_ref(), FEE)
+                .unwrap()
+                .struct_hash
+                .unwrap();
+            let d = &o["domains"]["pqz"];
+            let (chain_id, at, uid) = domain_of(d);
+            let digest = typed("pqz", at, h).digest_on(chain_id, uid).unwrap();
+            assert_eq!(format!("{digest:#x}"), d["digest"], "{name}");
+            n += 1;
+        }
+        assert_eq!(n, 8);
+    }
+
     /// Every row and domain of `typed_ops.json`: encodeType, struct hash, digest, entry selector, calldata; the signature
     /// recovers to the vector's key over the node's digest. Counted, so a row the walk skips fails here.
     #[test]

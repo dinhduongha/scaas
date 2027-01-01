@@ -759,6 +759,34 @@ fn entries_second_auditor() {
     }
 }
 
+/// CTR-PQZ-0082: the calldata of every signed PQZ operation as a `HASH` token takes it, without its proof and with a verdict over the
+/// proof's hash.
+#[test]
+fn entries_pqz_without_proof() {
+    let v = load("smartcontracts/vectors/typed/typed_ops_pqz_hash.json");
+    let file = v["ops"].as_object().unwrap();
+    let all = entry_rows().into_iter().chain(second_auditor_rows());
+    let rows: Vec<_> = all.filter(|r| file.contains_key(r.name)).collect();
+    assert_eq!((rows.len(), file.len()), (10, 10));
+    for r in rows {
+        let (name, o) = (r.name, &file[r.name]);
+        let d = &o["domains"]["pqz"];
+        let verdict = &d["extra"]["pqzVerdict"]["pqzVerdict"];
+        assert_eq!(o["message"]["proof"], "0x", "{name}");
+        let hash = scaas_ua::keccak256(&bytes(&o["proof"]));
+        assert_eq!(bytes(&verdict["proofHash"]), hash, "{name}");
+        let x = Value::Object(extra_of(name, r.plan, d));
+        let sig = sig_of(sig_form(name, "pqz", r.plan), &d["signature"]);
+        let at = b20(&d["domain"]["verifyingContract"]);
+        let b = entry(name, "pqz", &at, &o["message"], &x, &sig).unwrap();
+        assert_eq!(
+            hex::encode(&b.calldata),
+            hex::encode(bytes(&d["calldata"])),
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn entries_pqz() {
     table_both_ways("pqz");
