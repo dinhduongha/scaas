@@ -233,6 +233,7 @@ async fn complete(
         signer,
         kind: NATIVE_EVM,
         reads,
+        hash_carry: t.hash_carry,
         review,
         ends: Ends::StepTwo {
             deposit_no: no,

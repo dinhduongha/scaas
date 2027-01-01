@@ -15,10 +15,10 @@ use crate::abi::{
     IGovernance, IPqzEvents, IPqzToken, IRegulatedToken, IRelayFeeRouter, IToken, IUALedger,
     IUARegistry,
 };
-use crate::chain::{Chain, SimError};
+use crate::chain::{halted, Chain, SimError, VIEW_GAS};
 use crate::external_pull::ExternalPull;
 use crate::finality::{next_range, quorum_ok, safe_head, Mode};
-use crate::store::{AuditorChange, AuditorEntry, AuditorRows, Backend};
+use crate::store::{AuditorChange, AuditorEntry, AuditorRows, Backend, SecondAuditorEntry};
 
 const MAX_SPAN: u64 = 1000;
 
@@ -1124,7 +1124,8 @@ pub async fn step_with(
 }
 
 /// The auditor list's and the entries' events the index reads (ABS-0012); every entry event names its `entryRef` first. A pool
-/// payout's record is not read: its events belong to the pool jobs.
+/// payout's record of the token's auditor is not read: its events belong to the pool jobs. `SecondAuditorNamed` (SAU-0034) names a second
+/// auditor first and its `ref` second, a pool payout's too.
 fn auditor_topics() -> Vec<B256> {
     use crate::abi::{IAuditorList as L, IPqzEvents as C, IPqzTaxEvents, IZetherTaxEvents};
     vec![
@@ -1138,6 +1139,7 @@ fn auditor_topics() -> Vec<B256> {
         C::ConfidentialTransferMulti::SIGNATURE_HASH,
         IPqzTaxEvents::ConfidentialPaymentTaxed::SIGNATURE_HASH,
         IZetherTaxEvents::ConfidentialPaymentTaxed::SIGNATURE_HASH,
+        crate::abi::ISecondAuditor::SecondAuditorNamed::SIGNATURE_HASH,
     ]
 }
 
@@ -1168,8 +1170,8 @@ fn auditor_change(log: &Log) -> Option<AuditorChange> {
     })
 }
 
-/// `token`'s view `call` on `p` at block `state`, by its hash. A revert (`None`) is "no such view"; a transport error stops the range,
-/// which is read again.
+/// `token`'s view `call` on `p` at block `state`, by its hash. `None`, the token's own answer: a revert ("no such view"), a halt within
+/// [`VIEW_GAS`], bytes that do not decode. Only the endpoint's failure is an error: it stops the range, which is read again.
 async fn auditor_view<C: SolCall>(
     p: &DynProvider,
     state: B256,
@@ -1178,11 +1180,13 @@ async fn auditor_view<C: SolCall>(
 ) -> anyhow::Result<Option<C::Return>> {
     let tx = TransactionRequest::default()
         .with_to(token)
-        .with_input(call.abi_encode());
+        .with_input(call.abi_encode())
+        .with_gas_limit(VIEW_GAS);
     match p.call(tx).block(at_hash(state)).await {
         Ok(b) => Ok(C::abi_decode_returns(&b).ok()),
         Err(e) => match scaas_rpc::evm::classify(&e) {
             SimError::Revert(_) => Ok(None),
+            SimError::Transport(e) if halted(&e) => Ok(None),
             SimError::Transport(e) => Err(anyhow::anyhow!("the entry's auditor: {e}")),
         },
     }
@@ -1209,8 +1213,57 @@ fn at_hash(h: B256) -> BlockId {
     })
 }
 
+/// SAU-0038, the first guard: the two second-auditor words of an entry, read before anything else of it. `None`: the token did not give
+/// them, and nobody reads the entry as one without a second auditor.
+async fn second_auditor_words(
+    p: &DynProvider,
+    state: B256,
+    token: Address,
+    entry_ref: B256,
+) -> anyhow::Result<Option<crate::abi::ISecondAuditor::SecondAuditorWords>> {
+    let of = crate::abi::ISecondAuditor::secondAuditorOfCall { r#ref: entry_ref };
+    let words = auditor_view(p, state, token, of).await?;
+    if words.is_none() {
+        tracing::warn!("{token:#x} entry {entry_ref:#x}: no second-auditor words: not indexed");
+    }
+    Ok(words)
+}
+
+/// The row of `SecondAuditorNamed`'s `entry_ref`, from the record in state (SAU-0034); `None`: no such record, or another second auditor's.
+async fn second_entry(
+    p: &DynProvider,
+    state: B256,
+    token: Address,
+    (ua, entry_ref): (B256, B256),
+    at: (i64, i64),
+) -> anyhow::Result<Option<SecondAuditorEntry>> {
+    let words = second_auditor_words(p, state, token, entry_ref).await?;
+    let Some(r) = words.filter(|r| r.secondAuditorUA == ua && !ua.is_zero()) else {
+        return Ok(None);
+    };
+    let Ok(idx) = r.index.try_into() else {
+        warn!(
+            "{token:#x} entry {entry_ref:#x}: its place {} is none: not indexed",
+            r.index
+        );
+        return Ok(None);
+    };
+    Ok(Some(SecondAuditorEntry {
+        second_auditor: ua.to_vec(),
+        block: at.0,
+        log_index: at.1,
+        entry_ref: entry_ref.to_vec(),
+        idx,
+        state_copy: r.stateCopy,
+        pool: r.pool,
+        legs: r.legs.into(),
+        form: r.form.into(),
+    }))
+}
+
 /// Entry `entry_ref`'s auditor and flag from the token's views at block `state` (ABS-0008): the record in state, never the current
-/// auditor. `None`: no auditor recorded, or a contract without the views. The record never changes once written.
+/// auditor. `None`: no auditor recorded, a contract without the views, or a payment with a second auditor that carries no copy of
+/// the token's auditor (SAU-0038). The record never changes once written.
 async fn entry_auditor(
     p: &DynProvider,
     state: B256,
@@ -1220,9 +1273,14 @@ async fn entry_auditor(
 ) -> anyhow::Result<Option<AuditorEntry>> {
     use crate::abi::IAuditorList as L;
     let entry = entry_ref;
+    match second_auditor_words(p, state, token, entry).await? {
+        Some(w) if w.secondAuditorUA.is_zero() || w.stateCopy => {}
+        _ => return Ok(None),
+    }
     let ua = auditor_view(p, state, token, L::entryAuditorUACall { entryRef: entry }).await?;
     let meta = auditor_view(p, state, token, L::entryAuditorMetaCall { entryRef: entry }).await?;
     let (Some(ua), Some(meta)) = (ua, meta) else {
+        warn!("{token:#x} entry {entry:#x}: no auditor words: not indexed");
         return Ok(None);
     };
     let recorded = !ua.is_zero() || meta.shared || meta.auditorCheck != 0 || meta.epoch != 0;
@@ -1245,9 +1303,13 @@ async fn entry_auditor(
     } else {
         // Zether answers the key: its UA is `ZetherTypes.toUA`
         let key = auditor_view(p, state, token, L::auditorKeyOfCall { entryRef: entry }).await?;
-        match key.filter(|k| !k.is_empty()) {
+        match key {
+            Some(k) if k.is_empty() => B256::ZERO,
             Some(k) => crate::guard::zether_ua(&k),
-            None => B256::ZERO,
+            None => {
+                warn!("{token:#x} entry {entry:#x}: its shared auditor not told: not indexed");
+                B256::ZERO
+            }
         }
     };
     Ok((!auditor.is_zero()).then(|| AuditorEntry {
@@ -1266,7 +1328,7 @@ async fn entry_auditor(
 /// (ARCH-POS-0015): the logs, and each entry's record at block `state` (by its hash, at or after `to`: a node drops an old block's
 /// state, and a record never changes). `hash` is the one the quorum agreed on for block `agreed`, `to` or a later one; when it has
 /// another at the end, or a read fails, nothing is written and the range is read again.
-// ponytail: 2 to 4 reads an entry, one after the other; a multicall when a range holds thousands of entries
+// ponytail: 3 to 5 reads an entry, one after the other; a multicall when a range holds thousands of entries
 async fn index_auditors(
     chain: &Chain,
     (store, chain_key): (&dyn Backend, &str),
@@ -1295,6 +1357,13 @@ async fn index_auditors(
         };
         if let Some(c) = auditor_change(&l) {
             rows[i].1.changes.push((block, log, c));
+        } else if l.topic0()
+            == Some(&crate::abi::ISecondAuditor::SecondAuditorNamed::SIGNATURE_HASH)
+        {
+            if let [_, ua, r] = *l.topics() {
+                let e = second_entry(p, state, l.address(), (ua, r), (block, log)).await?;
+                rows[i].1.second.extend(e);
+            }
         } else if let Some(r) = l.topics().get(1) {
             let e = entry_auditor(p, state, l.address(), *r, (block, log)).await?;
             rows[i].1.entries.extend(e);
@@ -2670,6 +2739,8 @@ mod tests {
                 2 => (true, U256::from(1), U256::from(4)).abi_encode(),
                 _ => (false, U256::ZERO, U256::ZERO).abi_encode(),
             },
+            // SAU-0038: no second auditor on any of them
+            crate::abi::ISecondAuditor::secondAuditorOfCall::SELECTOR => vec![0; 8 * 32],
             L::auditorUAOfCall::SELECTOR if to != ZETHER => SHARED.abi_encode(),
             L::auditorKeyOfCall::SELECTOR if to == ZETHER => {
                 alloy::primitives::Bytes::from(vec![7u8; 48]).abi_encode()
@@ -2762,6 +2833,220 @@ mod tests {
         );
         assert!(of(PQZ, A).await.is_empty());
         assert_eq!(of(PQZ, SHARED).await, [(12, 0, true, 1, 4, true)]);
+    }
+
+    /// SAU-0038, SAU-0072 (row 15, the index as a reader): the two second-auditor words are read first. An entry with C has a row of the
+    /// token's auditor only with that auditor's copy; an entry whose words the token does not give has none, its other views
+    /// answering or not. `SecondAuditorNamed` gives C's own row from the record in state, of either family and a pool payout's too,
+    /// none when the record names another; a range read again takes its rows back.
+    #[tokio::test]
+    async fn auditor_index_reads_the_second_auditor_first() {
+        use crate::abi::{IAuditorList as L, ISecondAuditor as S};
+        use alloy::sol_types::SolCall;
+        const C: B256 = B256::repeat_byte(0xc0);
+        fn chain_with_c(r: &Value) -> Value {
+            let mut built = auditor_chain(r);
+            if r["method"] == "eth_getLogs" {
+                let logs = built["result"].as_array_mut().unwrap();
+                if r["params"][0]["fromBlock"] == "0xc" {
+                    return built;
+                }
+                for (token, entry, i, pool) in [
+                    (PQZ, 1, 0, false),
+                    (PQZ, 2, 1, false),
+                    (ZETHER, 5, 2, true),
+                    (PQZ, 6, 3, false),
+                ] {
+                    let d = S::SecondAuditorNamed {
+                        secondAuditorUA: C,
+                        r#ref: B256::repeat_byte(entry),
+                        index: i,
+                        pool,
+                    }
+                    .encode_log_data();
+                    let mut l = logs[0].clone();
+                    (l["address"], l["topics"], l["data"]) =
+                        (json!(token), json!(d.topics()), json!(d.data));
+                    (l["blockNumber"], l["logIndex"]) = (json!("0x10"), json!(format!("{i:#x}")));
+                    logs.push(l);
+                }
+                return built;
+            }
+            let p = &r["params"][0];
+            let input = p["input"].as_str().or(p["data"].as_str()).unwrap_or("0x");
+            let input = alloy::hex::decode(input).unwrap_or_default();
+            let list = [
+                L::entryAuditorUACall::SELECTOR,
+                L::entryAuditorMetaCall::SELECTOR,
+            ];
+            if r["method"] == "eth_call" && list.iter().any(|x| input[..4] == *x) {
+                assert!(
+                    ![2, 3, 5, 6].contains(&input[4]),
+                    "read before its two words"
+                );
+            }
+            if r["method"] != "eth_call" || input[..4] != S::secondAuditorOfCall::SELECTOR {
+                return built;
+            }
+            // entry 1: with the copy of the token's auditor; 2 and 5: without; 6: another C's; 3: not answered
+            let (ua, copy, form) = match input[4] {
+                1 => (C, 1, 1),
+                2 | 5 => (C, 0, 2),
+                6 => (B256::repeat_byte(0xc1), 0, 1),
+                _ => {
+                    return json!({"error": {"code": 3, "message": "execution reverted", "data": "0x"}})
+                }
+            };
+            // the record's words: eight on a Zether token, twelve on a PQZ token
+            let n = if p["to"] == json!(ZETHER) { 8 } else { 12 };
+            let mut w = vec![B256::ZERO; n];
+            w[0] = ua;
+            for (i, v) in [(1, 7), (2, copy), (3, u8::from(n == 8)), (4, 3), (5, form)] {
+                w[i] = B256::with_last_byte(v);
+            }
+            json!({"result": format!("0x{}", alloy::hex::encode(w.concat()))})
+        }
+        let (url, _) = crate::chain::tests::fake_rpc(chain_with_c).await;
+        let chain = auditor_chain_of(vec![url]);
+        let (_t, st) = crate::store::tests::scratch().await;
+        let tokens = [PQZ, ZETHER, PLAIN];
+        let read = |from: u64| {
+            let (chain, st) = (&chain, &st);
+            async move {
+                index_auditors(chain, (st, "evm:296"), &tokens, (from, 19), (19, TO), STATE)
+                    .await
+                    .unwrap()
+            }
+        };
+        let second = |token: Address| {
+            let st = &st;
+            async move {
+                let r = st.second_auditor_entries("evm:296", &token[..], &C[..], (-1, -1), 9);
+                let r = r.await.unwrap();
+                r.iter()
+                    .map(|e| {
+                        assert_eq!((e.idx, e.legs, &e.second_auditor[..]), (7, 3, &C[..]));
+                        let at = (e.block, e.log_index, e.entry_ref[0]);
+                        (at, e.state_copy, e.pool, e.form)
+                    })
+                    .collect::<Vec<_>>()
+            }
+        };
+        read(10).await;
+        let of = |token: Address, ua: B256| {
+            let st = &st;
+            async move {
+                let r = st.auditor_entries("evm:296", &token[..], &ua[..], (-1, -1), 9);
+                r.await.unwrap().len()
+            }
+        };
+        assert_eq!(of(PQZ, A).await, 2, "entry 1 carries the copy");
+        assert_eq!(of(PQZ, SHARED).await, 0, "entry 2 does not");
+        assert_eq!(of(PLAIN, SHARED).await, 0, "the words are not supplied");
+        assert_eq!(
+            second(PQZ).await,
+            [((16, 0, 1), true, false, 1), ((16, 1, 2), false, false, 2)]
+        );
+        assert_eq!(second(ZETHER).await, [((16, 2, 5), false, true, 2)]);
+        read(12).await;
+        assert!(second(PQZ).await.is_empty() && second(ZETHER).await.is_empty());
+    }
+
+    /// Review C-1: a token's own odd answer is no row and stops no other token: a place above 2^63, a view that reverts, one that runs out
+    /// of gas, one whose answer is no word. Only an endpoint that fails stops the range, which is read again.
+    #[tokio::test]
+    async fn auditor_index_outlives_a_bad_token() {
+        use crate::abi::{IAuditorList as L, ISecondAuditor as S};
+        use alloy::sol_types::{SolCall, SolValue};
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+        const BAD: Address = Address::repeat_byte(0xbd);
+        static BUSY: AtomicBool = AtomicBool::new(false);
+        fn with_a_bad_token(r: &Value) -> Value {
+            let p = &r["params"][0];
+            if r["method"] == "eth_getLogs" {
+                let mut built = auditor_chain(r);
+                let logs = built["result"].as_array_mut().unwrap();
+                let paid = logs[2].clone();
+                for entry in 1..=7u8 {
+                    let (mut l, r) = (paid.clone(), B256::repeat_byte(entry));
+                    l["address"] = json!(BAD);
+                    l["logIndex"] = json!(format!("{entry:#x}"));
+                    if entry == 1 {
+                        let d = S::SecondAuditorNamed {
+                            secondAuditorUA: A,
+                            r#ref: r,
+                            index: 0,
+                            pool: false,
+                        };
+                        let d = d.encode_log_data();
+                        (l["topics"], l["data"]) = (json!(d.topics()), json!(d.data));
+                    } else {
+                        l["topics"][1] = json!(r);
+                    }
+                    logs.insert(0, l);
+                }
+                return built;
+            }
+            if r["method"] != "eth_call" || p["to"] != json!(BAD) {
+                return auditor_chain(r);
+            }
+            let input = p["input"].as_str().or(p["data"].as_str()).unwrap();
+            let input = alloy::hex::decode(input).unwrap();
+            let (view, entry) = (<[u8; 4]>::try_from(&input[..4]).unwrap(), input[4]);
+            let error = |m: &str| json!({"error": {"code": -32000, "message": m}});
+            let out = match (view, entry) {
+                (S::secondAuditorOfCall::SELECTOR, 1) => {
+                    let mut w = [B256::ZERO; 8];
+                    (w[0], w[1]) = (A, U256::from(u64::MAX).into());
+                    w.concat()
+                }
+                (S::secondAuditorOfCall::SELECTOR, 2) if BUSY.load(SeqCst) => return error("busy"),
+                // it burns what it is given: without a bound the endpoint's own time limit ends the call
+                (S::secondAuditorOfCall::SELECTOR, 2) => {
+                    return error(match p["gas"] == "0x989680" {
+                        true => "out of gas",
+                        false => "request timed out",
+                    })
+                }
+                (S::secondAuditorOfCall::SELECTOR, _) => vec![0; 8 * 32],
+                (L::entryAuditorUACall::SELECTOR, 3) => return error("execution reverted"),
+                (L::entryAuditorUACall::SELECTOR, 4) => return error("EVM error: InvalidFEOpcode"),
+                (L::entryAuditorUACall::SELECTOR, _) => B256::ZERO.abi_encode(),
+                (L::entryAuditorMetaCall::SELECTOR, 5) => vec![1],
+                (L::entryAuditorMetaCall::SELECTOR, 7) => {
+                    return error("gas required exceeds allowance (1)")
+                }
+                (L::entryAuditorMetaCall::SELECTOR, _) => {
+                    (true, U256::from(1), U256::from(4)).abi_encode()
+                }
+                // entry 6: a shared auditor recorded, and neither view gives it
+                _ => return error("out of gas"),
+            };
+            json!({"result": alloy::hex::encode_prefixed(out)})
+        }
+        let (url, _) = crate::chain::tests::fake_rpc(with_a_bad_token).await;
+        let chain = auditor_chain_of(vec![url]);
+        let (_t, st) = crate::store::tests::scratch().await;
+        let read = || {
+            let all = [BAD, PQZ];
+            let (chain, st) = (&chain, &st);
+            async move {
+                let r = index_auditors(chain, (st, "evm:296"), &all, (10, 19), (19, TO), STATE);
+                let r = r.await;
+                let good = st.auditor_entries("evm:296", &PQZ[..], &A[..], (-1, -1), 9);
+                let bad = st.second_auditor_entries("evm:296", &BAD[..], &A[..], (-1, -1), 9);
+                let line = st.auditor_line("evm:296", &PQZ[..]).await.unwrap();
+                let (good, bad) = (good.await.unwrap().len(), bad.await.unwrap().len());
+                (r.map_err(|e| format!("{e:#}")), good, bad, line)
+            }
+        };
+        // the control: an endpoint that does not answer
+        BUSY.store(true, SeqCst);
+        let (r, good, _, line) = read().await;
+        assert!(r.unwrap_err().contains("busy"));
+        assert_eq!((good, line), (0, None), "nothing written, read again");
+        BUSY.store(false, SeqCst);
+        assert_eq!(read().await, (Ok(()), 2, 0, Some((10, 19))));
     }
 
     /// Review M-8: a read of the auditor index that fails stops no payment: the range is ingested and the client's cursor moves. The

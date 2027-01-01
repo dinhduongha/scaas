@@ -93,6 +93,12 @@ pub(crate) fn auditor_list(slot0: &W) -> bool {
     slot0.get(31 - 30).is_some_and(|b| *b != 0)
 }
 
+/// CTR-PQZ-0082: whether the token takes a proof by its hash (`pqzProofCarry` is `HASH`): byte 31 of slot 0, written at its creation alone,
+/// which `STATE_LAYOUT` does not list. `OFFCHAIN` tokens alone have it.
+pub(crate) fn hash_carry(slot0: &W) -> bool {
+    slot0[0] == 1
+}
+
 /// The address at byte `byte` (from the low end) of `w`.
 pub(super) fn low_addr(w: &W, byte: usize) -> [u8; 20] {
     w.get(12 - byte..32 - byte)

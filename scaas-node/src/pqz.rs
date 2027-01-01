@@ -20,7 +20,7 @@ use alloy::primitives::{keccak256, Bytes, B256, U256};
 use alloy::sol_types::SolValue;
 use serde_json::{json, Map, Value};
 
-use crate::abi::{IPqzToken, UAMetaTransaction, PQZ_OFFCHAIN};
+use crate::abi::{IPqzToken, ISecondAuditor, UAMetaTransaction, PQZ_OFFCHAIN};
 use crate::chain::{Chain, SimError};
 use crate::config::PqzVerifierCfg;
 use crate::guard::Refusal;
@@ -99,6 +99,50 @@ fn debit_row(w: &Work) -> Option<&'static Row> {
 /// A payment's named inputs of its statement view (ABS-0010): the arguments, then the auditor it names.
 const PAYMENT: &[&str] = &["args", "auditorUA", "auditorKeyVersion", "auditorCheck"];
 
+/// A PQZ pool entry that carries the verdict its job names whole (`pqzVerdict` in its arguments), sent directly or as a relay
+/// fee's call, and its token (job-api.md#pqz-proof-carry).
+fn own_verdict_token(w: &Work) -> Option<alloy::primitives::Address> {
+    let own = |data: &[u8]| {
+        let r = crate::guard::row(data.get(..4)?.try_into().ok()?, "pqz")?;
+        r.fields.iter().any(|f| f.1 == "pqzVerdict").then_some(())
+    };
+    match crate::guard::relayed_to(&w.data) {
+        Some((to, call)) => own(&call).map(|_| to),
+        None => own(&w.data).map(|_| w.to),
+    }
+}
+
+/// CTR-PQZ-0082: whether `token` takes a debit's proof by its hash. A contract without the view takes the proof.
+async fn carries_hash(chain: &Chain, token: alloy::primitives::Address) -> Result<bool, Refusal> {
+    match chain
+        .call_view(token, IPqzToken::pqzProofCarryCall {})
+        .await
+    {
+        Ok(c) => Ok(c == crate::abi::PQZ_CARRY_HASH),
+        Err(SimError::Revert(_)) => Ok(false),
+        Err(SimError::Transport(e)) => Err(Refusal::Transport(format!("pqzProofCarry(): {e}"))),
+    }
+}
+
+/// CTR-PQZ-0082: `args.proof_hash` is named on a `HASH` token and only there. A job on the other shape is refused, never read as the
+/// one it is not.
+fn carry_ok(
+    token: alloy::primitives::Address,
+    hash: bool,
+    named: Option<B256>,
+) -> Result<(), Refusal> {
+    let why = match (hash, named) {
+        (true, None) => "takes the proof's hash (pqzProofCarry HASH): name args.proof_hash",
+        (false, Some(_)) => {
+            "takes the proof itself (pqzProofCarry PROOF): send args.proof and no args.proof_hash"
+        }
+        _ => return Ok(()),
+    };
+    Err(Refusal::Policy(format!(
+        "PROOF_FIELD_MISMATCH: {token:#x} {why}"
+    )))
+}
+
 /// The token's statement view of a PQZ debit row and its named inputs before `binding` (the forge artifact's ABI,
 /// `tests::views_are_the_contracts`).
 fn view_of(row: &str) -> Option<(String, &'static [&'static str])> {
@@ -133,6 +177,23 @@ fn view_of(row: &str) -> Option<(String, &'static [&'static str])> {
                 typed::abi_of("PqzPayWithTaxArgs")
             ),
             PAYMENT,
+        ),
+        // SAU-0030, SAU-0039: the payments with a second auditor, all of C's part in `second`
+        "UAPqzTransferSecondAuditor" => (
+            format!(
+                "transferSecondAuditorStatement({},{},bytes,bytes32)",
+                typed::abi_of("PqzMultiArgs"),
+                typed::abi_of("PqzSecondAuditorArgs")
+            ),
+            &["args", "second", "accHint"],
+        ),
+        "UAPqzPayWithTaxSecondAuditor" => (
+            format!(
+                "taxSecondAuditorStatement({},{},bytes32)",
+                typed::abi_of("PqzPayWithTaxArgs"),
+                typed::abi_of("PqzTaxSecondAuditorArgs")
+            ),
+            &["args", "second"],
         ),
         // PQP-0020, PQP-0061: step 1 of the pool's hidden deposit, the commitment and delivery beside op 1's `args`
         "UAPqzPoolDepositHidden" => (
@@ -272,6 +333,11 @@ pub const NO_SOURCE: &str = "no [pqz_verifier] endpoints on this node";
 /// F1-1; job-api.md).
 pub const POOL_OWN_VERDICT: &str = "PQZ_VERDICT_MISSING: a pool entry's verdict is the job's own";
 
+/// The start of a `HASH` debit's refusal that carries neither its proof nor a usable verdict (CTR-PQZ-0082): a verifier is asked with the
+/// proof, so nobody is asked; it waits and is answered as [`POOL_OWN_VERDICT`].
+pub const HASH_OWN_VERDICT: &str =
+    "PQZ_VERDICT_MISSING: a job without its proof carries its own verdict";
+
 /// The `PQZ_FEE_MISMATCH` reason (spec §10): what was proved, the token's word and its three terms.
 pub fn fee_mismatch(p: u64, e: U256, tx: U256, vf: u64, md: U256) -> String {
     format!("PQZ_FEE_MISMATCH: proved {p}, the token's fee word is {e} (txFee {tx}, verifierFee {vf}, M·d {md}); rebuild the \
@@ -310,8 +376,12 @@ impl Verifier {
     /// Change): first the fee pre-check, `args.pqz_fee` against word 256 of the statement the token's view builds
     /// ([`fee_check`]): required on an `OFFCHAIN` token, on a `PRECOMPILE` one checked when named (one view call).
     pub async fn fill(&self, chain: &Chain, w: &mut Work) -> Result<(), Refusal> {
+        let proof_hash = w.typed.as_ref().and_then(|t| t.proof_hash);
         let Some(row) = debit_row(w) else {
-            return Ok(());
+            let Some(token) = own_verdict_token(w) else {
+                return Ok(());
+            };
+            return carry_ok(token, carries_hash(chain, token).await?, proof_hash);
         };
         let slot = typed::verdict_slot(row).expect("a debit row");
         let bad = |e: anyhow::Error| Refusal::Policy(format!("{e:#}"));
@@ -319,6 +389,7 @@ impl Verifier {
         let job = w.typed.as_ref().and_then(|t| t.pqz_verdict.clone());
         let pqz_fee = w.typed.as_ref().and_then(|t| t.pqz_fee);
         let Some(c) = offchain_config(chain, w.to).await? else {
+            carry_ok(w.to, false, proof_hash)?; // `HASH` exists on an OFFCHAIN token only (`PqzProofCarryInvalid`)
             if job.is_some() {
                 return Err(Refusal::Policy(format!("PQZ_VERDICT_NOT_EXPECTED: {:#x} is a PRECOMPILE token: it takes the empty verdict and \
                     never reads one; send the job without pqz_verdict", w.to)));
@@ -330,6 +401,7 @@ impl Verifier {
             }
             return Ok(()); // the empty verdict of the parse
         };
+        carry_ok(w.to, carries_hash(chain, w.to).await?, proof_hash)?;
         if c.verifier == B256::ZERO {
             return Err(Refusal::Transport(format!(
                 "PQZ_VERDICT_REFUSED: PqzVerifierRevoked: {:#x}'s verifier is revoked (epoch {}); \
@@ -338,7 +410,11 @@ impl Verifier {
             )));
         }
         // PTX-0021: a taxed payment's verdict carries the tax id, from the token's own view
-        let psid = if row.name == "UAPqzPayWithTax" {
+        let psid = if typed::second_auditor(row) {
+            // SAU-0073: both payments with a second auditor under one id of their own
+            let psid = ISecondAuditor::secondAuditorPsidCall {};
+            chain.call_view(w.to, psid).await
+        } else if row.name == "UAPqzPayWithTax" {
             chain
                 .call_view(w.to, IPqzToken::proofSystemIdTaxCall {})
                 .await
@@ -371,9 +447,15 @@ impl Verifier {
         // NODE-JOB-0034 (the Fable review's C-1): `POST /v1/pqz-verdict` serves the debits only, so a pool entry's
         // verdict is the job's own: without a usable one, no request and no renewal; the job waits as NODE-JOB-0022's
         // sourceless job does (zero sends, to its envelope's deadline)
-        if row.entry.starts_with("mtxPool") && !job.as_ref().is_some_and(usable) {
+        // CTR-PQZ-0082: so is a proof-less `HASH` debit's, a request being made of the proof
+        let own = if row.entry.starts_with("mtxPool") {
+            Some(format!("{POOL_OWN_VERDICT} until NODE-JOB-0034"))
+        } else {
+            (proof_hash.is_some() && proof.is_empty()).then(|| HASH_OWN_VERDICT.to_string())
+        };
+        if let Some(own) = own.filter(|_| !job.as_ref().is_some_and(usable)) {
             return Err(Refusal::Transport(format!(
-                "{POOL_OWN_VERDICT} until NODE-JOB-0034 (the job's: {}); nothing is asked of /v1/pqz-verdict",
+                "{own} (the job's: {}); nothing is asked of /v1/pqz-verdict",
                 match &job {
                     Some(x) => format!(
                         "epoch {} until {}, the token's epoch {}",
@@ -420,7 +502,7 @@ impl Verifier {
                 chainId: U256::from(chain.number),
                 proofSystemId: psid,
                 statementHash: keccak256(&statement),
-                proofHash: keccak256(&proof),
+                proofHash: proof_hash.unwrap_or_else(|| keccak256(&proof)),
                 pqzVerifierEpoch: v.epoch,
                 validUntil: v.valid_until,
             },
@@ -622,7 +704,7 @@ mod tests {
             IPqzToken::envelopeBindingCall::SELECTOR,
             [0x35, 0xad, 0x08, 0xaa]
         );
-        const VIEWS: [(&str, [u8; 4]); 8] = [
+        const VIEWS: [(&str, [u8; 4]); 10] = [
             ("UAPqzTransferSingle", [0x42, 0x2d, 0x9e, 0xb6]),
             ("UAPqzTransferSingleCompact", [0x42, 0x2d, 0x9e, 0xb6]),
             ("UAPqzTransfer", [0xd7, 0x02, 0x29, 0xff]),
@@ -633,6 +715,9 @@ mod tests {
             ("UAPqzPoolDepositHidden", [0xfe, 0x15, 0x70, 0x8b]),
             // PTX-0033 (pqz-tax C8): the taxed payment's, `IPqzTaxedPayment.taxStatement`
             ("UAPqzPayWithTax", [0x08, 0xa5, 0x1b, 0x58]),
+            // SAU-0030, SAU-0039: `IPqzSecondAuditor.transferSecondAuditorStatement`, `.taxSecondAuditorStatement`
+            ("UAPqzTransferSecondAuditor", [0x82, 0x71, 0xbd, 0xee]),
+            ("UAPqzPayWithTaxSecondAuditor", [0xbb, 0x62, 0xbb, 0x38]),
         ];
         for (row, sel) in VIEWS {
             let v = statement_view(row).unwrap_or_else(|| panic!("{row}: no statement view"));

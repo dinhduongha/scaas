@@ -45,8 +45,8 @@ MUTANTS = [
     m(
         "view-read-in-the-pool",
         "chain.rs",
-        "                VIEW_GAS,\n                BlockNumberOrTag::Latest,",
-        "                VIEW_GAS,\n                BlockNumberOrTag::Pending,",
+        "self.call_view_at(to, call, BlockNumberOrTag::Latest).await",
+        "self.call_view_at(to, call, BlockNumberOrTag::Pending).await",
         STATE,
     ),
     m(
@@ -129,8 +129,8 @@ MUTANTS = [
     m(
         "settlement-simulated-at-the-latest-block",
         V,
-        "mtxSettleCall { s: s.clone() }.abi_encode(),\n                BlockNumberOrTag::Pending,",
-        "mtxSettleCall { s: s.clone() }.abi_encode(),\n                BlockNumberOrTag::Latest,",
+        "call_tx(tx, BlockNumberOrTag::Pending)",
+        "call_tx(tx, BlockNumberOrTag::Latest)",
         HOSTILE,
     ),
 ]

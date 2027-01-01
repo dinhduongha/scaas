@@ -28,11 +28,14 @@ pub fn made(route: &str, body: &Value) {
 
 /// The job `op` the SDK posted at `POST /v1/op`, its verdict with it, is the one `tests/data/gateway_ops/<entry>.json` holds but for its
 /// values, as [`made`]: `scaas-node` reads those files as its gateway does (`the_sdks_ops_are_read`) and builds the `calldata` beside
-/// each. `sent`: the operation's own calldata, for an entry with no envelope; a file's is of its `op`, its long bytes cut, and an
+/// each; a file is of a token that takes its proof whole ([`carried`] reads the other's field). `sent`: the operation's own calldata, for an entry with no envelope; a file's is of its `op`, its long bytes cut, and an
 /// enveloped entry's has no verdict, which the node puts in itself.
 pub fn posted(op: &Value, sent: Option<&str>) {
     use scaas_ua::wallet::entries::{entry, unsigned_entry, unsigned_rows};
     let name = op["entry"].as_str().unwrap();
+    let mut op = op.clone();
+    op["args"].as_object_mut().unwrap().remove("proof_hash");
+    let op = &op;
     let call = |op: &Value| {
         let token = alloy::hex::decode(op["token"].as_str().unwrap()).unwrap();
         let (token, args) = (token.try_into().unwrap(), &op["args"]);
@@ -69,6 +72,24 @@ pub fn posted(op: &Value, sent: Option<&str>) {
     cut(&mut op);
     let row = json!({"calldata": hex(call(&op).calldata), "op": op});
     held(&format!("gateway_ops/{name}"), &row);
+}
+
+/// CTR-PQZ-0082 (job-api.md#pqz-proof-carry): the job `op` names the proof beside it by its hash on a token that takes one so, and has no
+/// such field on any other.
+pub fn carried(op: &Value, hash: bool) {
+    let args = &op["args"];
+    let proof = alloy::hex::decode(args["proof"].as_str().unwrap()).unwrap();
+    let of = format!("0x{}", alloy::hex::encode(scaas_ua::keccak256(&proof)));
+    let name = op["entry"].as_str().unwrap();
+    assert_eq!(
+        args.get("proof_hash"),
+        hash.then(|| json!(of)).as_ref(),
+        "{name}"
+    );
+    // a pool entry's verdict stands in its own arguments, and is of the same proof
+    if let Some(v) = args.pointer("/pqzVerdict/pqzVerdict/proofHash") {
+        assert_eq!(*v, of, "{name}: the verdict's");
+    }
 }
 
 /// The long bytes of `v` cut to 5, no width of a fixed type.

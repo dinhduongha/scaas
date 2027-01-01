@@ -1,0 +1,3 @@
+# node-pool-state mutants at commit 9b1f94e4a (name | outcome | test)
+settlement-simulated-at-the-latest-block | killed | ../scripts/capped cargo test --locked -j 2 --lib -- dex::venue::tests::a_hostile_1271_maker_at_the_best_price_never_blocks_a_taker
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

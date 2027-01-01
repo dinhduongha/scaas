@@ -4961,7 +4961,7 @@ mod tests {
     fn reference_table_covers_every_quotable_key() {
         use super::super::prepared::signed_rows;
         use super::super::prepared::{BY_FORM, BY_VARIANT, QUOTABLE, UNMEASURED};
-        use scaas_ua::wallet::entries::{unsigned_rows, unsigned_second_auditor_rows};
+        use scaas_ua::wallet::entries::unsigned_rows;
         let t = GasTable::parse(reference_file()).unwrap();
         let mut preparable: Vec<(String, String)> = signed_rows()
             .filter(|r| !r.entry.is_empty()) // a struct without an entry of its own
@@ -4974,7 +4974,6 @@ mod tests {
             .chain(
                 unsigned_rows()
                     .into_iter()
-                    .chain(unsigned_second_auditor_rows())
                     .map(|r| (r.entry.to_string(), r.kind.to_string())),
             )
             .collect();

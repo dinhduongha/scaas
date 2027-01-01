@@ -133,7 +133,7 @@ manual wallet send also trips it — the right default ([submit-lanes.md#lane-ke
 ## <a id="schema"></a>4. Schema
 
 <a id="schema"></a>Logical schema in SQLite dialect; the per-backend rules above apply. Migrations: `sqlx::migrate!`,
-one directory per backend, `meta.schema_version = '4'` (`meta.schema_version = '2'` until `auditor_hold`, SQLite `0002_auditor_hold.sql`; `'3'` until the auditor index, SQLite `0003_auditor_index.sql`; both BUILT); every implementing change ships one numbered migration per
+one directory per backend, `meta.schema_version = '6'` (`meta.schema_version = '2'` until `auditor_hold`, SQLite `0002_auditor_hold.sql`; `'3'` until the auditor index, SQLite `0003_auditor_index.sql`; `'4'` until [the durable doors' rows](#door-store); `'5'` until the second auditors' rows, SQLite `0005_second_auditor_index.sql`; all BUILT); every implementing change ships one numbered migration per
 backend directory (`schema_version` + 1). Every key/hash/address column compares **byte-exact** on every backend.
 Nonces are `BIGINT` (i64); adapters refuse values > `i64::MAX` (every family fits: EVM nonce, Cosmos/Aptos sequence,
 Stellar `ledger << 32`, GRAM u32).
@@ -173,7 +173,7 @@ CREATE TABLE chain (
   max_gas_per_tx INTEGER NOT NULL, max_fee_cap_gwei INTEGER NOT NULL, max_index_lag INTEGER NOT NULL,
   breaker TEXT NOT NULL,                                          -- BreakerCfg as JSON text (small metadata)
   dex TEXT, updated_at INTEGER NOT NULL,
-  max_valid_for_secs INTEGER NOT NULL DEFAULT 3600,               -- job accept step 5, /v1/gateway, mesh accept
+  max_valid_for_secs INTEGER NOT NULL DEFAULT 3600,               -- job accept step 5, mesh accept
   max_inflight INTEGER NOT NULL DEFAULT 16,                       -- per-lane in-flight depth (NODE-LANE-0024, PLANNED)
   pool_max_valid_for_secs INTEGER NOT NULL DEFAULT 2592000,       -- a pool job's deadline bound (NODE-JOB-0030; the column BUILT)
   pool_release_margin_blocks INTEGER,                             -- PQZ pool groups (NODE-JOB-0032); no default: required on a
@@ -181,8 +181,8 @@ CREATE TABLE chain (
   ua_registry TEXT, ua_registry_gen INTEGER,                      -- NULL = no UA routes
   chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; NET-ALL-0022's word. EVM/Hedera: derived from block 0 and the chain id and
                            -- checked against the RPC (BUILT 2026-12-02). Other families:
-                           -- NET-ALL-0022's non-EVM word when the profile sets one; the node neither derives nor checks it
-                           -- (its adapter compares `network`; the derivation is PLANNED with GET /v1/gateway).
+                           -- NET-ALL-0022's non-EVM word when the profile sets one; the node does not check this column
+                           -- (its adapter compares `network`; GET /v1/gateway derives Soroban's word itself).
                            -- Required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
                            -- chain: the salt of every SCaaS EIP-712 domain (NODE-GW-0007, NET-ALL-0024)
   max_attempts INTEGER NOT NULL DEFAULT 5,                        -- NODE-LANE-0014: attempt_count > it ⇒ dead ATTEMPTS_EXHAUSTED
@@ -304,6 +304,14 @@ CREATE TABLE auditor_entry (chain_key TEXT NOT NULL, contract BLOB NOT NULL, aud
   epoch INTEGER NOT NULL, recorded INTEGER NOT NULL,
   PRIMARY KEY (chain_key, contract, auditor, block, log_index));
 CREATE INDEX auditor_entry_block ON auditor_entry (chain_key, contract, block);
+-- second_auditor_entry: an entry that named a second auditor as the token recorded it (SAU-0034, SAU-0072; BUILT on SQLite,
+-- 0005_second_auditor_index.sql, schema_version 6), over the blocks of auditor_line. entry_ref: with pool 1 the payout's
+-- nullifier on Zether, its entry reference (a hash over the nullifier) on PQZ; idx: its place in the token's own list of that second auditor; state_copy 1: the token's auditor's copy is there too
+CREATE TABLE second_auditor_entry (chain_key TEXT NOT NULL, contract BLOB NOT NULL, second_auditor BLOB NOT NULL,
+  block INTEGER NOT NULL, log_index INTEGER NOT NULL, entry_ref BLOB NOT NULL, idx INTEGER NOT NULL,
+  state_copy INTEGER NOT NULL, pool INTEGER NOT NULL, legs INTEGER NOT NULL, form INTEGER NOT NULL,
+  PRIMARY KEY (chain_key, contract, second_auditor, block, log_index));
+CREATE INDEX second_auditor_entry_block ON second_auditor_entry (chain_key, contract, block);
 CREATE TABLE subject_grief (chain_key TEXT NOT NULL, subject TEXT NOT NULL, day TEXT NOT NULL,  -- NODE-LANE-0015, 'YYYY-MM-DD'
   billed_failures INTEGER NOT NULL DEFAULT 0, cost TEXT NOT NULL DEFAULT '0', last_at BIGINT NOT NULL,
   PRIMARY KEY (chain_key, subject, day));                                         -- rows kept 30 d

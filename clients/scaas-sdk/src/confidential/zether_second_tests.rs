@@ -148,6 +148,18 @@ fn idle(t: &T) {
     assert_eq!(of, [0, 0], "signs, proofs");
 }
 
+/// The `op` of the one job `c` was given, waited for: the send runs after `submit` returns.
+async fn posted(c: &Fake) -> Value {
+    for _ in 0..600 {
+        if let Some(b) = c.lock().unwrap().bodies.first() {
+            let b: Value = serde_json::from_str(b).unwrap();
+            return b["op"].clone();
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("no job")
+}
+
 fn x(v: &Value) -> Vec<u8> {
     unhex(v.as_str().unwrap()).unwrap()
 }
@@ -413,12 +425,6 @@ async fn second_transfer_shown_built_and_read() {
     assert_eq!(p.t.message["secondAuditorUA"], hex(&ua(LISTED)));
     assert_eq!(p.t.message["payId"], id);
     assert_eq!(priced(&p, 1), "legs-1.audited.inline");
-    let q = t.s.op().quote(p.clone(), SubmitPath::Gateway).await;
-    let sent_by = match q {
-        Err(e) => Err(e),
-        Ok(q) => t.s.op().submit(p.clone(), q).await,
-    };
-    assert_eq!(code(sent_by), "SubmitPathNone", "the node has no such job");
     // control: without C the built form, and nothing says a second auditor
     let mut plain = r.clone();
     plain.second_auditor = None;
@@ -428,6 +434,18 @@ async fn second_transfer_shown_built_and_read() {
         .review()
         .iter()
         .any(|f| f.name.contains("econdAuditor")));
+    // the relayed job names C and carries the copies nobody signs: the node builds its calldata from these fields alone
+    let q =
+        t.s.op()
+            .quote(p.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
+    t.s.op().submit(p.clone(), q).await.unwrap();
+    let job = posted(&t.nodes[0]).await;
+    assert_eq!(job["entry"], TRANSFER);
+    assert_eq!(job["args"]["secondAuditorUA"], hex(&ua(LISTED)));
+    assert_eq!(job["args"]["cAud2"], p.t.extra["cAud2"]);
+    assert_eq!(job["args"]["cAud2"].as_array().unwrap().len(), 1);
 
     let c = &t.nodes[0];
     let of = land_second(c, &p, &[SELLER]);

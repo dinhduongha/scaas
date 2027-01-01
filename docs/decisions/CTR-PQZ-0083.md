@@ -15,4 +15,4 @@ withdraw's (0.69 to 1.57 M by its tree position and options); one hash of the pr
 the block limit is reported by the builder, and the verifier's `REST` figures move with the other pins.
 **Weighed and not taken (owner 2026-12-30).** The same word in Zether's state: the contract checks a Zether proof
 itself, and no Zether reader needs a landed proof later.
-**Status.** SPECIFIED, nothing built, UNAUDITED.
+**Status.** BUILT in the contracts, UNAUDITED.

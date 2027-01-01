@@ -27,7 +27,7 @@
 //! shuffles every leg's position, both draws by the facade's CSPRNG (`pickDecoys`) on public data only; the facade refuses a
 //! leg count outside the set's built ones.
 //! UNAUDITED.
-use super::pqz::{field as sfield, read, PqzRead};
+use super::pqz::{field as sfield, hash_carry, read, PqzRead};
 use super::pqz_key::{AcceptPqzTokenKeyExposure, HolderKey, Opens};
 use super::pqz_pool::ask;
 use super::verdict::PqzVerdictRequest;
@@ -918,7 +918,9 @@ impl super::Confidential {
                         target: None,
                     },
                     None,
-                    reads.sealed(sfield(&r.slot0, "pqzOpening") == 1),
+                    reads
+                        .sealed(sfield(&r.slot0, "pqzOpening") == 1)
+                        .hash_carry(hash_carry(&r.slot0)),
                     verdict,
                 )?;
                 if !variants.is_empty() {
