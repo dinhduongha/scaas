@@ -361,10 +361,12 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
     // SAU-0070: measured with the entries' own task; until then a payment with a second auditor is `GasUnquoted`
-    ("mtxConfidentialPayWithTaxSecondAuditor", &["zether"]),
-    ("mtxConfidentialTransferSecondAuditor", &["zether"]),
-    ("mtxPoolPayWithTaxSecondAuditor", &["zether"]),
-    ("mtxPoolWithdrawHiddenSecondAuditor", &["zether"]),
+    ("mtxConfidentialPayWithTaxSecondAuditor", &["pqz", "zether"]),
+    ("mtxConfidentialTransferSecondAuditor", &["pqz", "zether"]),
+    ("mtxPoolPayWithTaxSecondAuditor", &["pqz", "zether"]),
+    ("mtxPoolWithdrawHiddenSecondAuditor", &["pqz", "zether"]),
+    ("mtxPoolWithdrawStepASecondAuditor", &["pqz"]),
+    ("mtxPoolWithdrawStepBSecondAuditor", &["pqz"]),
 ];
 
 /// The entries whose reference rows are keyed by variant (PQP-0118, ZAP-0078: "The row's key"), each a fresh lane's alone: a
@@ -473,7 +475,9 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxPoolWithdrawHidden",
     "mtxPoolWithdrawHiddenSecondAuditor",
     "mtxPoolWithdrawStepA",
+    "mtxPoolWithdrawStepASecondAuditor",
     "mtxPoolWithdrawStepB",
+    "mtxPoolWithdrawStepBSecondAuditor",
     "mtxPqzCancelVerifier",
     "mtxPqzPoolExclude",
     "mtxPqzRevokeVerifier",

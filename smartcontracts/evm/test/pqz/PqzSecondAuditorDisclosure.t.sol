@@ -189,28 +189,31 @@ contract PqzSecondAuditorDisclosureTest is PqzSecondAuditorStateKit {
 
     // ------------------------------------------------------------------ every form
 
-    /// One, two, four and eight payees, with both auditors and with C alone, in one blob and in two.
+    /// One, two, four and eight payees, with both auditors and with C alone, in one blob where the form fits one, and in two.
     function test_transfer() public {
         for (uint256 m = 1; m <= 8; m *= 2) {
             for (uint256 a; a < 4; ++a) {
                 Case memory c;
                 (c.form, c.m, c.a, c.split) = (1, m, a & 1 != 0, a & 2 != 0);
-                if (c.split && _groupOf(c, m - 1) == 0) continue;
+                if (c.split ? _groupOf(c, m - 1) == 0 : _twoBlobs(c)) continue;
                 _disclose(c);
             }
         }
         assertGe(n, 8, "the cases ran");
     }
 
-    /// The window and the group where the built rule gives another: both auditors, leg 2 of four.
+    /// The window where the built rule gives another: both auditors, four payees, the first leg the two rules place apart.
     function test_theWindowIsOfTheFormsOwnGroup() public {
         Case memory c;
         (c.form, c.m, c.a) = (1, 4, true);
+        uint256 j;
+        while (j < c.m && j % PqzSet.S_AUD == j % PqzSet.S_AUD2) ++j;
+        vm.skip(j == c.m, "the set's two windows are equal on every leg of the form");
         (bytes32 ref,,,) = _store(c);
-        uint256 word = uint256(bytes32(_part(_statement(ref, 2, 3), 256, 32)));
-        assertEq(word, 3 + 256 * (2 % PqzSet.S_AUD2));
-        assertEq(uint256(bytes32(_part(_statement(ref, 2, 2), 256, 32))), 2 + 256 * (2 % PqzSet.S_AUD2));
-        if (PqzSet.S_AUD != PqzSet.S_AUD2) assertTrue(word != 3 + 256 * (2 % PqzSet.S_AUD), "the built window");
+        uint256 word = uint256(bytes32(_part(_statement(ref, j, 3), 256, 32)));
+        assertEq(word, 3 + 256 * (j % PqzSet.S_AUD2));
+        assertEq(uint256(bytes32(_part(_statement(ref, j, 2), 256, 32))), 2 + 256 * (j % PqzSet.S_AUD2));
+        assertTrue(word != 3 + 256 * (j % PqzSet.S_AUD), "the built window");
     }
 
     function test_openingTokenAndPoolPayout() public {
