@@ -45,8 +45,8 @@ MUTANTS = [
     m(
         "view-read-in-the-pool",
         "chain.rs",
-        "                VIEW_GAS,\n                BlockNumberOrTag::Latest,",
-        "                VIEW_GAS,\n                BlockNumberOrTag::Pending,",
+        "self.call_view_at(to, call, BlockNumberOrTag::Latest).await",
+        "self.call_view_at(to, call, BlockNumberOrTag::Pending).await",
         STATE,
     ),
     m(

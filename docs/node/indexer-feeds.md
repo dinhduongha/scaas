@@ -389,8 +389,8 @@ Drift A (inbound transfers that match no payment) and drift C (balances of watch
 height) are computed by the indexer from the watch lists and delivered as events; the client compares them with its
 books ([INT-ERP-0009](../integration.md#INT-ERP-0009)). Non-EVM drift needs a family `balanceOf` and transfer events
 (PLANNED per family). `/readyz` per chain: ≥ quorum RPCs answer within 3 s, indexer lag ≤ `max_index_lag`, finality
-not violated ([ops.md#health](ops.md#health)). A token whose `balanceOf` reverts, halts or does not decode has no row in the report and
-a warning in the log; the other tokens' balances are reported (test `balances_outlive_a_bad_token`).
+not violated ([ops.md#health](ops.md#health)). A token that does not give its balances stops no other token's
+report ([the rule](#token-answer-never-stops)).
 
 ## <a id="snapshots"></a>6. Snapshots
 
@@ -443,12 +443,16 @@ state is the authority and a row is an aid: the node never chooses an auditor, d
 this index ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 
 <a id="token-answer-never-stops"></a>**A token's own odd answer never stops an index or a scan over other tokens; only a
-failed transport does** (SPECIFIED; controller call 2027-01-01; owner: no, the owner may override; the node's half is being
-mended). A registered token that answers one of the reads below in a way its class does not allow (a revert, a word of
-another length, a view it does not have) is that token's matter: it gets no row for that entry, and the range is written
-for every other token. A request that fails as transport (no answer, a timeout, an endpoint error) is no answer of a
-token: nothing is written and the range is read again. Anybody can create a token, so a rule that let one token's answer
-hold the range would let one token stop the index of all. The clients' scans over several tokens follow the same rule.
+failed transport does** (controller call 2027-01-01; owner: no, the owner may override). Status: **BUILT** in the node's auditor index, balance
+report and TON feed, UNAUDITED (tests `auditor_index_outlives_a_bad_token`, `balances_outlive_a_bad_token`, `ton_events_outlive_a_bad_master`). A registered token that
+answers a read in a way its class does not allow (a revert, a halt within the 10,000,000 gas the node gives each of these views on EVM, a word
+that does not decode or fit, a view it does not have) is that token's matter: it gets no row for that entry and a warning in the
+log, and the range is written for every other token. In the balance report ([§5](#5-drift-and-readiness)) such a token has no row at all: a
+part of its balances would be a false difference. On TON a registered contract that gives no wallet code is no jetton master. A
+request that fails as transport (no answer, a timeout, an endpoint error) is no answer of a token: nothing is written and the
+range is read again. Anybody can create a token, so a rule that let one token's answer hold the range would let one token stop the
+index of all. The clients' scans over several tokens follow the same rule (SPECIFIED). Not under it today: the DEX
+watcher, whose round an unreadable list fails ([NODE-DEX-0011](../decisions/NODE-DEX-0011.md)).
 
 **What the index reads** (BUILT), for every registered token of the chain, up to the last block of each range the indexer
 delivers, written in one store transaction:
@@ -479,10 +483,6 @@ delivers, written in one store transaction:
   over; every record is read at the hash of the chain's newest final block (a record never changes once written, and a node
   drops an old block's state). The range's last block must still have the hash the quorum agreed on when the read ends; else, or
   when the endpoint fails to answer, nothing is written and the range is read again.
-- **A token's own answer stops no other token** (test `auditor_index_outlives_a_bad_token`): a view that reverts, halts within its gas
-  (10,000,000 a view), or answers what does not decode or fit gives no row for that entry and, where the entry's record cannot be told, a
-  warning in the log; the other entries and tokens are indexed and the range is done. Only the endpoint's failure makes the range be
-  read again.
 - **An aid beside the feed** (test `auditor_index_failure_does_not_stop_the_feed`): a read of the index that fails is logged and
   stops no payment: the range is delivered and the client's cursor moves. The index has its own place, each token's line: the
   next round reads on from there, at most `MAX_SPAN` blocks, so no block is skipped and `to_block` tells a reader how far it is.
