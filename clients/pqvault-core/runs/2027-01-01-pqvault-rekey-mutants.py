@@ -57,7 +57,7 @@ MUTANTS = [
     ),
     (
         "a removal known by its record only",
-        [(V, '[("removedIn", &mut removed), ("leftIn", &mut left)]', '[("leftIn", &mut left)]')],
+        [(V, '[("removedIn", &mut removed), ("leftIn", &mut left)]', '[("removedIn", &mut BTreeSet::new()), ("leftIn", &mut left)]')],
         KEPT,
         'record false, flag Some("removedIn"): a member',
     ),

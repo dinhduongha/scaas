@@ -24,7 +24,7 @@ MUTANTS = [
         "a share that adds nobody",
         [(V, "pv.kept(u, &[Add::Member(member)])", "pv.kept(u, &[])")],
         T,
-        'Some("MemberRemoved")',
+        'Share Some("leftIn"): the member kept',
     ),
     (
         "a share with one that left not said",
