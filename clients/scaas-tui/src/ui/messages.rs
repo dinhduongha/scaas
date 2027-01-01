@@ -648,6 +648,22 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "the auditor is not the one the payment's check asks for",
     ),
     (
+        "RequestAuthDue",
+        "the payout's recipient has to sign the verifier request first",
+    ),
+    (
+        "RequestAuthRefused",
+        "the recipient's signature is not valid here: it has to sign again",
+    ),
+    (
+        "SessionEnded",
+        "this account left or was removed from the session: read only",
+    ),
+    (
+        "ExitUnread",
+        "the session's history is still being read: ask again",
+    ),
+    (
         "SecondAuditorRequired",
         "a second auditor was asked for and none is named",
     ),
