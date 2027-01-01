@@ -1557,11 +1557,24 @@ Zether and of PQZ, and for that payer's check:
    no length. Nothing is decrypted for the figure, and no byte that depends on a ciphertext or a balance leaves the device
    ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): the endpoint learns less than from the call sent later.
 3. **The figure.** The priority fee per gas is the larger of the chain's own and
-   `1.2 × (variable_cost × L ÷ G + fixed_cost)`, rounded up, and the maximum fee per gas rises by as much. `L` is the
-   length in bytes of the signed transaction, counted from the operation's calldata length and the signature's, as
-   the figures of the other two fee models count it: the compressed size is taken as the whole length, the bound of
-   bytes that do not compress, which a proof nearly is. `G` is the operation's counted gas without the margin. The
-   maximum cost is then the gas limit times that fee, held to the caps (`FeeAboveCap`).
+   `1.2 × (variable_cost × C ÷ G + fixed_cost)`, rounded up, and the maximum fee per gas rises by as much. `C` is the
+   bound of the size the chain prices: `ceil(8 × (n + 3) ÷ 254) × 32`, with `n` = 20 (the sender) + the length in
+   bytes of the **unsigned** transaction. The chain compresses the sender and the transaction as encoded for signing, so
+   the signature is no part of it; where the result is longer than the input it takes the input plus a header of 3
+   bytes; and it packs the result into field elements of 254 bits, 32 bytes each, so bytes that do not compress, which
+   a proof nearly is, are priced about 0.8 % above their length (`TxEncodingUtils.encodeForCompressor`,
+   `BlobMaker.RawCompressedSize`, `Consensys/linea-monorepo` at `1fb70497e0e4`). The signed length is therefore no bound. `G` is the
+   operation's counted gas without the margin. The maximum cost is then the gas limit times that fee, held to the caps
+   (`FeeAboveCap`). **Above the compressor's input limit**, `n` over 262,144 bytes, the chain prices nothing: the
+   operation is refused by name before any quote, as a transaction above a limit of the chain, with no figure.
+   **The sequencer's two checks.** The sequencer holds a transaction to the same formula twice, by its gas limit before
+   it runs and by the gas it used after (`ProfitableTransactionSelector`), with a margin that is the operator's setting,
+   1.0 by default; the estimate divides by its own gas estimate with 1.2 on the live chain. The local figure passes the
+   first check always, since the gas limit is not below `G`. It passes the second while the gas used is at least `G`
+   times the sequencer's margin over 1.2 in the data term. An operation that uses less is not covered by the local
+   figure: what is sent is the estimate of point 4, which divides by the use it estimates, and a fee that still
+   fails the second check means the transaction is not included and nothing is charged; the row stays `sent` and its
+   `resend` asks again.
 4. **Never below what is sent, for every send on such a chain.** This point holds for every operation the SDK sends
    itself on a chain whose `l1_fee` is `linea`, decrypting or not: no raise above the confirmed maximum cost without a
    new confirmation. At `submit` the fees of `linea_estimateGas` over the signed call are taken as they are while the
@@ -1582,22 +1595,26 @@ Zether and of PQZ, and for that payer's check:
    - **A call that is of use to its sender alone** (the contract takes `msg.sender` as the account, no signed request
      in the calldata): nobody else can make it. It is treated as not sent, and the payer's nonce is given back as after
      a refused simulation.
-6. **A header the SDK cannot read.** An `extraData` of another layout or version than the one Linea documents gives
-   no local figure. The operation is still offered: its review says in words that the fee is known only once the proof
-   is made, and point 4's second confirmation is then always asked, with the chain's figure.
+6. **A header the SDK cannot read.** The layout is: a version byte of value 1, then the fixed cost, the variable cost
+   and the chain's gas price, 4 bytes each, big-endian, in units of 1,000 wei, and zero bytes for the rest
+   (`LineaExtraDataHandler`, `Consensys/linea-monorepo` at `1fb70497e0e4`). Another version byte, a shorter field, or a byte of
+   the rest that is not zero gives no local figure, never a guess. The operation is still offered: its review says in
+   words that the fee is known only once the proof is made, and point 4's second confirmation is then always asked,
+   with the chain's figure.
 
-*Open, settled by the code task before it builds* (none of the three is verified here):
-(a) the byte layout, the version and the units of `extraData`: read from Linea's own published source and from a real
-block header, not from this text; (b) that Linea's compressor never makes a transaction longer than its raw length by
-more than a fixed few bytes, which point 3's bound and the last test rest on; (c) which gas the sequencer divides by
-for a transaction that uses less than its limit. Until (b) and (c) are known the local figure is not proven high in
-every case, and point 4 is what holds the guarantee. That `linea_estimateGas` refuses a call that reverts is the code's
-own note in `src/op/quote.rs`; Linea's page does not say it.
+*What was open, and how it closed* (read in Linea's source at the commit named, by this text's writer for the layout,
+the compressor's input, the header, the packing, the input limit and the two checks; on the live chain by the code
+task, read only, not by this text): (a) the layout of `extraData` is point 6's; (b) the signed length is **not** a bound
+of the priced size, and point 3's `C` is: it equalled the chain's answer at five sizes of random bytes from 1,000 to
+100,000; (c) the estimate divides by its own gas estimate, the sequencer by the limit and then by the use. Still open:
+that the chain's own documentation says nowhere that `linea_estimateGas` refuses a call that reverts (the code's note in
+`src/op/quote.rs` says it), and that the margins are settings of the chain's operator, so 1.2 and 1.0 are what was
+read, not a promise.
 
 *Why this one.* A public probe of filler bytes does not work on this chain: `linea_estimateGas` runs the call, so
 filler bytes sent to the token revert, and sent to another address they are divided by another gas figure; and since the
 fee follows the compressed size, the answer for filler bytes is not the answer for a proof. A ceiling the person confirms
-alone tells nothing about the cost, while pricing the whole length with the chain's own two parameters is an upper bound of
+alone tells nothing about the cost, while pricing the chain's own bound of the size (point 3) with its own two parameters is an upper bound of
 the data term, sends nothing, and leaves the ceiling's role to point 4.
 
 *Code places (SPECIFIED):* `src/op/quote.rs` (`QuoteInputs` and `quote_inputs` for the two costs, `with_l1_local` for
@@ -1614,8 +1631,12 @@ quote, for a decrypting operation and for one that decrypts nothing; a declined 
 leaves a row that holds its lane's nonce, a prepare beside it is `LaneCommitted`, and it ends when its nonce is used
 or its deadline passes (control: a declined call of the sender's own account leaves no such row and its payer nonce
 is taken by the next quote); an `extraData` of another layout gives the words of point 5 and no number; against the formula of point 1 over
-calldata of every compressed size from 0 to `L` and a gas used of `G`, the local figure is never the lower one.
-*Mutants:* the declined `mtx` reported as not sent; the raise dropped; the margin 1.0; `L` without the signature; the comparison of point 4 dropped, and turned
+calldata of every compressed size from 0 to its length plus the header, packed as the chain packs it, and a gas
+used of `G`, the local figure is never the lower one, and it equals the chain's own size for bytes that do not
+compress at the five sizes read on the live chain (kept as fixed pairs of length and size; control: the signed length in
+`C`'s place is below them); an input of 262,144 bytes is quoted and one byte more is refused by name with no figure;
+an `extraData` with another version byte, and one with a non-zero rest, give no number.
+*Mutants:* the declined `mtx` reported as not sent; the raise dropped; the margin 1.0; the signed length taken as `C`; the packing into 254-bit elements left out; the 3 bytes of the header left out; the sender's 20 bytes left out; a non-zero rest of `extraData` accepted; an unknown version byte read as version 1; an input above 262,144 bytes quoted; the comparison of point 4 dropped, and turned
 to "above or equal"; the chain's own fee taken where the local one is larger.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-0021](pqchat-core.md#CLI-PQC-0021)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3;
