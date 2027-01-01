@@ -312,10 +312,10 @@ async fn tree_session() {
         .send(&s, &bob, "after".into(), l.payer.clone())
         .await
         .err();
-    assert_eq!(sent, Some("EpochIncomplete"), "a write");
+    assert_eq!(sent, Some("SessionEnded"), "a write");
     for x in [Exit::Leave, Exit::Refresh(true)] {
         let r = tb.exit(&s, &bob, &x, l.payer.clone(), true).await.err();
-        assert_eq!(r, Some("EpochIncomplete"), "{x:?}");
+        assert_eq!(r, Some("SessionEnded"), "{x:?}");
     }
     // carol's second device previews and accepts the session before the next epoch, and opens it only after
     let late = device();
@@ -380,7 +380,15 @@ async fn tree_session() {
     else {
         panic!("not a record")
     };
+    let in_it = tc.preview(&s, &carol, true).await.unwrap().tree.unwrap();
+    assert_eq!(in_it.ended, None, "the control: signed, not landed");
     chain::land(&l, call_of(tc.confirm(Write::Exit(w)).await.unwrap())).await;
+    // no commit follows her leave: the head still holds her leaf, and the session has ended for her there
+    let out = tc.preview(&s, &carol, true).await.unwrap().tree.unwrap();
+    assert_eq!(out.ended, Some(out.head), "ended under the head");
+    tc.open(&s, &carol, true).await.unwrap();
+    let sent = tc.send(&s, &carol, "after".into(), l.payer.clone()).await;
+    assert_eq!(sent.err(), Some("SessionEnded"), "a write after her leave");
     println!("[tree] bob removed, carol left");
 }
 

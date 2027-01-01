@@ -18,9 +18,9 @@ use common::chain::*;
 use pqchat_core::content::Content;
 use pqchat_core::reads::SessionRef;
 use pqchat_core::session::{Info, Me, StoreEntry};
-use pqchat_core::stores::{Delivery, SendOpts};
+use pqchat_core::stores::{ChainSpend, Delivery, SendOpts};
 use pqchat_core::tree::{CreateTree, TreeBuilt, TreeCommit, TreeState};
-use pqchat_core::PqChat;
+use pqchat_core::{Ended, ExitReason, PqChat, PqChatError};
 use scaas_sdk::OpState;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -385,7 +385,9 @@ async fn chain_tree_session() {
         .await
         .unwrap();
     pq.confirm_stores(&ea).await.unwrap();
-    pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let o = SendOpts {
         payer: l.payer.clone(),
         post: false,
@@ -405,7 +407,7 @@ async fn chain_tree_session() {
         .await
         .unwrap();
     pc.confirm_stores(&ec).await.unwrap();
-    pc.accept(&s, true).await.unwrap();
+    pc.accept(&s, ChainSpend::YesWithFigure).await.unwrap();
     let store = info(&l).stores[0].clone();
     assert_eq!(pc.read_chain_store(&ec, &store).await.unwrap(), 1);
     assert!(pc
@@ -467,6 +469,16 @@ async fn chain_tree_session() {
         .map(|x| x.1)
         .unwrap();
     land(&l, call).await;
+    // session-ended: the home says he is gone, so a second leave is not built
+    let ended = |epoch| Ended {
+        epoch,
+        reason: ExitReason::Left,
+    };
+    let again = pd.tree_leave(&s, &dave, &head_id, 8, &l.payer).await.err();
+    assert!(
+        matches!(again, Some(PqChatError::SessionEnded(e)) if e == ended(2)),
+        "{again:?}"
+    );
     let (leaf_d, key_d) = leaf_of(&d2, &dave);
     let TreeBuilt {
         signed: c3,
@@ -515,6 +527,43 @@ async fn chain_tree_session() {
     // dave, gone, follows nothing after his leave's honouring commit
     let d3 = device().tree_state(&s, &dave, 0, None).await.unwrap();
     assert!(!followed(&d3).contains(&3), "{:?}", followed(&d3));
+    // session-ended: his range ends below the head, his epochs open, his send and his refresh are refused, a member's state has
+    // no end
+    assert_eq!(
+        (d3.ended, d3.head, a3.ended, c3s.ended),
+        (Some(ended(2)), 3, None, None)
+    );
+    let pd = device();
+    let d3b = pd.tree_state(&s, &dave, 0, None).await.unwrap();
+    pd.accept(&s, ChainSpend::YesWithFigure).await.unwrap();
+    let e1 = pd.tree_open(&s, &d3b, &head1).unwrap();
+    let e1 = pd.use_epoch(&s, e1).await.unwrap();
+    pd.confirm_stores(&e1).await.unwrap();
+    assert_eq!(pd.read_chain_store(&e1, &store).await.unwrap(), 1);
+    let e2 = pd.tree_open(&s, &d3b, &head_id).unwrap();
+    pd.use_epoch(&s, e2).await.unwrap();
+    let e = pd.send_content(&s, &dave, &text, None, &o).await.err();
+    assert!(
+        matches!(e, Some(PqChatError::SessionEnded(e)) if e == ended(2)),
+        "{e:?}"
+    );
+    let refresh = TreeCommit {
+        me: dave.clone(),
+        key_id: 0,
+        removes: vec![],
+        adds: vec![],
+        admins: vec![alice.ua.to_ascii_lowercase()],
+        info: None,
+        info_reviewed: false,
+        payer: l.payer.clone(),
+        refresh: true,
+        review_acknowledged: false,
+    };
+    let e = pd.tree_commit(&s, &d3b, refresh, leaf_d).await.err();
+    assert!(
+        matches!(e, Some(PqChatError::SessionEnded(e)) if e == ended(2)),
+        "{e:?}"
+    );
     println!(
         "[tree] heads: alice {}, carol (fresh) {}, dave stopped at {:?}",
         a3.head, c3s.head, d3.replay.end_epoch

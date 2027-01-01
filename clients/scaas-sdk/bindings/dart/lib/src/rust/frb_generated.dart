@@ -31157,11 +31157,13 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   GasPerByte dco_decode_gas_per_byte(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return GasPerByte(
       input: dco_decode_String(arr[0]),
       gas: dco_decode_u_64(arr[1]),
+      regular: dco_decode_opt_box_autoadd_u_64(arr[2]),
+      measuredMax: dco_decode_opt_box_autoadd_u_64(arr[3]),
     );
   }
 
@@ -44879,7 +44881,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_input = sse_decode_String(deserializer);
     var var_gas = sse_decode_u_64(deserializer);
-    return GasPerByte(input: var_input, gas: var_gas);
+    var var_regular = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_measuredMax = sse_decode_opt_box_autoadd_u_64(deserializer);
+    return GasPerByte(
+      input: var_input,
+      gas: var_gas,
+      regular: var_regular,
+      measuredMax: var_measuredMax,
+    );
   }
 
   @protected
@@ -61732,6 +61741,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.input, serializer);
     sse_encode_u_64(self.gas, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.regular, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.measuredMax, serializer);
   }
 
   @protected

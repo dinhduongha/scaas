@@ -573,6 +573,29 @@ contract PqChatEpochsTest is PqChatBase {
         chat.leave(l, sig);
     }
 
+    /// CTR-CHAT-0011 (owner 2027-01-01): a member that left or was removed under the head, with no rekey after it, posts nothing
+    /// there, as in a tree session. The control is a member that did not exit.
+    function test_postOfAMemberThatExitedUnderTheHead() public {
+        _leave(chat, sid, ids[1], 1);
+        _remove(chat, _rm(sid, 1, _list(ids[2]), ids[0], 7));
+        assertTrue(chat.leftIn(sid, ids[1]) && chat.removedIn(sid, ids[2]), "both are out");
+        assertEq(_postTaken(ids[1]), "refused", "a post after a leave");
+        assertEq(_postTaken(ids[2]), "refused", "a post after a removal");
+        assertEq(_postTaken(ids[0]), "taken", "the control");
+    }
+
+    function _postTaken(bytes32 sender) internal returns (string memory) {
+        IPqChat.PqChatMessage memory m;
+        (m.sessionId, m.epochId, m.sender, m.device) = (sid, sid, sender, bytes16(uint128(1)));
+        m.ciphertext = new bytes(64);
+        IUARegistry.UASig memory sig = _sig(sender, h.message(m));
+        try chat.postMessage(m, sig) {
+            return "taken";
+        } catch {
+            return "refused";
+        }
+    }
+
     // ----- Fable code review of PqVault V1-V8, F1 / F2 / F7 in the shared base (controller call 2026-11-21) -----
 
     /// A session whose admins are `ids[0]` and `ids[1]` (sorted), three members.

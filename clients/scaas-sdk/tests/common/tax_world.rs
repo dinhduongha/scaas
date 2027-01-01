@@ -370,6 +370,8 @@ pub fn tx_row() -> scaas_sdk::GasBase {
         per_byte: Some(scaas_sdk::GasPerByte {
             input: "calldata".into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         save: None,
         fee_extra: None,
