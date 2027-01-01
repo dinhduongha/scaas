@@ -170,17 +170,20 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 161 -> new SdkException.MsigDexFormRefused(FfiConverterString.INSTANCE.read(buf));
             case 162 -> new SdkException.ReceiverKindNotAccepted(FfiConverterString.INSTANCE.read(buf));
             case 163 -> new SdkException.TokenKeyExposureNotAccepted(FfiConverterString.INSTANCE.read(buf));
-            case 164 -> new SdkException.RequestAuthDue(FfiConverterString.INSTANCE.read(buf));
-            case 165 -> new SdkException.RequestAuthRefused(FfiConverterString.INSTANCE.read(buf));
-            case 166 -> new SdkException.QrDigestMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 164 -> new SdkException.QrDigestMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 165 -> new SdkException.SecondAuditorRequired(FfiConverterString.INSTANCE.read(buf));
+            case 166 -> new SdkException.SecondAuditorFormUnsupported(FfiConverterString.INSTANCE.read(buf));
             case 167 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
             case 168 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
             case 169 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
             case 170 -> new SdkException.RegistrationPqzKeyInUse(FfiConverterString.INSTANCE.read(buf));
-            case 171 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 172 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
-            case 173 -> new SdkException.Qr(FfiConverterString.INSTANCE.read(buf));
-            case 174 -> new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.read(buf));
+            case 171 -> new SdkException.SecondAuditorKeyMissing(FfiConverterString.INSTANCE.read(buf));
+            case 172 -> new SdkException.SecondAuditorAsParty(FfiConverterString.INSTANCE.read(buf));
+            case 173 -> new SdkException.HiddenFeeUnfit(FfiConverterString.INSTANCE.read(buf));
+            case 174 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 175 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 176 -> new SdkException.Qr(FfiConverterString.INSTANCE.read(buf));
+            case 177 -> new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -682,13 +685,13 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.TokenKeyExposureNotAccepted x -> {
                 buf.putInt(163);
             }
-            case SdkException.RequestAuthDue x -> {
+            case SdkException.QrDigestMismatch x -> {
                 buf.putInt(164);
             }
-            case SdkException.RequestAuthRefused x -> {
+            case SdkException.SecondAuditorRequired x -> {
                 buf.putInt(165);
             }
-            case SdkException.QrDigestMismatch x -> {
+            case SdkException.SecondAuditorFormUnsupported x -> {
                 buf.putInt(166);
             }
             case SdkException.Tax x -> {
@@ -703,17 +706,26 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.RegistrationPqzKeyInUse x -> {
                 buf.putInt(170);
             }
-            case SdkException.Ua x -> {
+            case SdkException.SecondAuditorKeyMissing x -> {
                 buf.putInt(171);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.SecondAuditorAsParty x -> {
                 buf.putInt(172);
             }
-            case SdkException.Qr x -> {
+            case SdkException.HiddenFeeUnfit x -> {
                 buf.putInt(173);
             }
-            case SdkException.PayEnvelopeNoKey x -> {
+            case SdkException.Ua x -> {
                 buf.putInt(174);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(175);
+            }
+            case SdkException.Qr x -> {
+                buf.putInt(176);
+            }
+            case SdkException.PayEnvelopeNoKey x -> {
+                buf.putInt(177);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

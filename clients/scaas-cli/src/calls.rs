@@ -421,6 +421,10 @@ pub const OWN: &[(&str, &[&str])] = &[
     ("confidential zether-anon-deposit-hidden", &["own_link"]),
     ("confidential zether-anon-withdraw", &["own_link"]),
     ("confidential zether-anon-withdraw-hidden", &["own_link"]),
+    (
+        "confidential zether-anon-withdraw-hidden-second-auditor-review",
+        &["own_link"],
+    ),
     ("confidential zether-anon-tax-review", &["own_link"]),
     ("confidential zether-anon-tax-pay", &["own_link"]),
     ("confidential zether-anon-ragequit", &["own_account"]),
@@ -449,6 +453,10 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
     ("confidential zether-anon-withdraw", &["change"]),
     (
         "confidential zether-anon-withdraw-hidden",
+        &["amount", "change"],
+    ),
+    (
+        "confidential zether-anon-withdraw-hidden-second-auditor-review",
         &["amount", "change"],
     ),
     ("confidential pqz-anon-deposit-hidden", &["amount"]),
@@ -1457,6 +1465,17 @@ calls! { cx;
     "confidential zether-anon-audit-scan" "Confidential::zether_anon_audit_scan" (r: ZetherAnonAuditRequest) => js(sdk(cx)?.confidential().zether_anon_audit_scan(r).await?);
     "confidential zether-payment-auditors" "Confidential::zether_payment_auditors" (r: ZetherPaymentAuditors) => js(sdk(cx)?.confidential().zether_payment_auditors(r).await?);
     "confidential zether-audit-read" "Confidential::zether_audit_read" (r: ZetherAuditReadRequest) => js(sdk(cx)?.confidential().zether_audit_read(r).await?);
+    // a payment's second auditor (SAU-0070, SAU-0071): the review whose word the payment takes, and what the auditor itself reads
+    "confidential zether-transfer-second-auditor-review" "Confidential::zether_transfer_second_auditor_review" {payment: ZetherTransferMulti, compact: bool} => js(sdk(cx)?.confidential().zether_transfer_second_auditor_review(payment, compact).await?);
+    "confidential zether-second-auditor-list" "Confidential::zether_second_auditor_list" (r: ZetherSecondAuditorListRequest) => js(sdk(cx)?.confidential().zether_second_auditor_list(r).await?);
+    "confidential zether-second-auditor-read" "Confidential::zether_second_auditor_read" (r: ZetherSecondAuditorReadRequest) => js(sdk(cx)?.confidential().zether_second_auditor_read(r).await?);
+    "confidential zether-second-auditor-check" "Confidential::zether_second_auditor_check" (r: ZetherSecondAuditorCheckRequest) => js(sdk(cx)?.confidential().zether_second_auditor_check(r).await?);
+    "confidential zether-second-auditor-disclose" "Confidential::zether_second_auditor_disclose" {entry: ZetherSecondAuditorReadRequest, index: u64} @sign => {
+        cx.ask(json!({"disclose": entry.entry_ref, "leg": index, "chain": entry.chain, "token": entry.token,
+            "payee": "of this leg: confidential zether-second-auditor-check names it, with no key",
+            "note": "whoever holds the opening learns this amount, for good"}), "no opening was made")?;
+        js(sdk(cx)?.confidential().zether_second_auditor_disclose(ZetherSecondAuditorDisclosureRequest { entry, index }).await?)
+    };
     "confidential zether-anon-load-reference" "Confidential::zether_anon_load_reference" {chain: String} => { load_reference(cx, chain).await?; ok() };
     "confidential zether-anon-reference" "Confidential::zether_anon_reference" {chain: String} => js(sdk(cx)?.confidential().zether_anon_reference(chain)?);
     "confidential zether-anon-ready" "Confidential::zether_anon_ready" {} => named("ready", sdk(cx)?.confidential().zether_anon_ready());
@@ -1488,6 +1507,10 @@ calls! { cx;
         r.own_link = cx.own_link(r.own_account.as_ref(), "a withdrawal").await?;
         proves(cx, &r.scan.chain).await?;
         Withdraw { p: sdk(cx)?.confidential().zether_anon_withdraw(r).await?, of: None }
+    };
+    "confidential zether-anon-withdraw-hidden-second-auditor-review" "Confidential::zether_anon_withdraw_hidden_second_auditor_review" (r: ZetherAnonWithdrawHidden) => {
+        proves(cx, &r.scan.chain).await?;
+        js(sdk(cx)?.confidential().zether_anon_withdraw_hidden_second_auditor_review(r).await?)
     };
     "confidential zether-anon-withdraw-hidden" "Confidential::zether_anon_withdraw_hidden" (mut r: ZetherAnonWithdrawHidden) @op => {
         r.own_link = cx.own_link(r.own_account.as_ref(), "a withdrawal of a hidden amount").await?;
@@ -2388,7 +2411,8 @@ mod tests {
         let paid = |detail: Value| json!({"root": 1, "nf": "0x02", "total": {"Value": {"amount": "9"}}, "fee": "0", "detail": detail});
         let memo = json!({"Unverified": {"amount": "5"}});
         let detail = json!({"nf": "0x02", "payee": "0x03", "tax_account": "0x04", "fee_payee": null, "tax_class": 1, "pay_id": "0x05",
-            "net": memo, "tax": memo, "hidden_fee": memo, "payee_reference": "NoEnvelope", "tax_reference": "NoEnvelope"});
+            "net": memo, "tax": memo, "hidden_fee": memo, "payee_reference": "NoEnvelope", "tax_reference": "NoEnvelope",
+            "second_auditor": null});
         let v = json!({"block": 1, "paused_until": null, "credits": [], "taxed": [], "asp_refused": [1],
             "notes": [note(json!("Unknown"), json!("Unknown"), "Waiting"), note(json!("AboveBound"), memo.clone(), "SpendableOlderRoot")],
             "paid": [paid(Value::Null), paid(detail.clone())]});

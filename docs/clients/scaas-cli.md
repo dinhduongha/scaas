@@ -180,6 +180,14 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   `confidential pqz-audit-read` and `pqz-anon-audit-scan` do the same on a PQZ token; one whose key is its own without
   an opening is read only with `--accept-token-key-exposure true` and a yes. A taxed payment's reference is printed
   without its salt unless `--stdout` or `--out-file` asks for it.
+- **A second auditor of one Zether payment** ([SAU-0070](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0070),
+  [SAU-0042](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0042); BUILT, UNAUDITED). The payer: `confidential
+  zether-transfer-second-auditor-review` and `zether-anon-withdraw-hidden-second-auditor-review` print what naming one means and
+  the word (`confirm`) the payment takes in its `second_auditor`; the review of a taxed payment prints the same. No measured gas
+  row of these payments is there yet, so each is `GasUnquoted`. The second auditor: `zether-second-auditor-list` pages through the
+  payments that name a UA, `zether-second-auditor-read` opens one, `zether-second-auditor-check` names each leg's payee with a
+  public key alone and no amount, and `zether-second-auditor-disclose` asks first, for whoever holds its opening learns that
+  amount for good. The prompt names the leg and not its payee, for nothing is read before the answer: run the check first.
 - **Sessions.** `scaas [options] session` reads one command per line from stdin, each a JSON array of words; `["--as", "p",
   …]` names what the line returns (a prepared operation, registry writes, an order, a quote, an app key, a subscription, a seed
   backup), and later lines pass it by that name. An `op` command in a session keeps its object instead of submitting it; the

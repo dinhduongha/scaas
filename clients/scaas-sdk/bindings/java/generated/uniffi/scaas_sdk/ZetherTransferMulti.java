@@ -38,6 +38,11 @@ public class ZetherTransferMulti {
      * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     private java.lang.String rebuilds;
+    /**
+     * a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one): the payment is
+     * then `UAZetherTransferSecondAuditor`, reviewed first by [`super::Confidential::zether_transfer_second_auditor_review`]
+     */
+    private ZetherSecondAuditor secondAuditor;
 
     public ZetherTransferMulti(
         java.lang.String seed, 
@@ -56,7 +61,8 @@ public class ZetherTransferMulti {
         ZetherAuditorChoice auditor, 
         ZetherAuditorOf auditorOf, 
         byte auditorCheck, 
-        java.lang.String rebuilds
+        java.lang.String rebuilds, 
+        ZetherSecondAuditor secondAuditor
     ) {
         
         this.seed = seed;
@@ -92,6 +98,8 @@ public class ZetherTransferMulti {
         this.auditorCheck = auditorCheck;
         
         this.rebuilds = rebuilds;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public java.lang.String seed() {
@@ -161,6 +169,10 @@ public class ZetherTransferMulti {
     public java.lang.String rebuilds() {
         return this.rebuilds;
     }
+    
+    public ZetherSecondAuditor secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setSeed(java.lang.String seed) {
         this.seed = seed;
     }
@@ -212,6 +224,9 @@ public class ZetherTransferMulti {
     public void setRebuilds(java.lang.String rebuilds) {
         this.rebuilds = rebuilds;
     }
+    public void setSecondAuditor(ZetherSecondAuditor secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -253,7 +268,9 @@ public class ZetherTransferMulti {
               
               auditorCheck == t.auditorCheck && 
               
-              java.util.Objects.equals(rebuilds, t.rebuilds)
+              java.util.Objects.equals(rebuilds, t.rebuilds) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -279,6 +296,7 @@ public class ZetherTransferMulti {
         result = 31 * result + java.util.Objects.hashCode(auditorOf);
         result = 31 * result + java.lang.Byte.hashCode(auditorCheck);
         result = 31 * result + java.util.Objects.hashCode(rebuilds);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

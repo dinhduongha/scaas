@@ -901,12 +901,18 @@ impl Config {
                 bail!("chain {key}: breaker.call_budget_pct is a share of the budget, 1 to 100");
             }
             // NET-SOR-0014: a Soroban job is free to the client and its fee is the lane's, so the limits are the operator's to name.
+            // NET-TON-0014: a GRAM job makes the lane attach its own coin and send part of it on.
             let set = |v: Option<u128>| v.is_some_and(|v| v > 0);
-            if c.family == "soroban"
+            if matches!(c.family.as_str(), "soroban" | "ton")
                 && self.modules.submit
                 && !(set(c.breaker.gas_budget_per_hour) && set(c.breaker.min_relayer_balance))
             {
-                bail!("chain {key}: a soroban lane needs breaker.gas_budget_per_hour and breaker.min_relayer_balance, both above 0 (stroops; node.example.toml)");
+                let unit = if c.family == "ton" {
+                    "nanoton"
+                } else {
+                    "stroops"
+                };
+                bail!("chain {key}: a {} lane needs breaker.gas_budget_per_hour and breaker.min_relayer_balance, both above 0 ({unit}; node.example.toml)", c.family);
             }
             if c.family == "soroban"
                 && self.modules.submit
@@ -2864,6 +2870,38 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             "breaker = { gas_budget_per_hour = \"x\" }\nfinality ="
         ))
         .is_err());
+    }
+
+    /// NET-TON-0014: nor does a GRAM lane, whose jobs make it attach its own coin. The other families start without; the example names
+    /// both for each that has a unit to say.
+    #[test]
+    fn gram_lanes_need_both_spend_limits() {
+        let check = |family: &str, breaker: &str| {
+            let raw = format!("{OK}\n[keys]\nmnemonic = {{ env = \"SCAAS_TEST_MNEMONIC\" }}\n\
+                [[chains]]\nfamily = \"{family}\"\nnetwork = \"testnet\"\nrpc_urls = [\"http://p\"]\nlanes = [0]\n{breaker}\n");
+            toml::from_str::<Config>(&raw).unwrap().validate()
+        };
+        let both = "breaker = { gas_budget_per_hour = 1, min_relayer_balance = 1 }";
+        check("ton", both).unwrap();
+        for bad in [
+            "",
+            "breaker = { gas_budget_per_hour = 1 }",
+            "breaker = { min_relayer_balance = 1 }",
+        ] {
+            let e = check("ton", bad).unwrap_err().to_string();
+            assert!(
+                e.contains("a ton lane needs breaker.gas_budget_per_hour"),
+                "{bad}: {e}"
+            );
+            check("sui", bad).unwrap();
+        }
+        let example = include_str!("../node.example.toml");
+        let example: Config = toml::from_str(example).unwrap();
+        for f in ["hedera", "cosmos", "sui", "ton"] {
+            let c = example.chains.iter().find(|c| c.family == f).unwrap();
+            assert!(c.breaker.gas_budget_per_hour.is_some(), "{f}");
+            assert!(c.breaker.min_relayer_balance.is_some(), "{f}");
+        }
     }
 
     /// NET-SOR-0014: a Soroban lane does not start without both spend limits, a job being free to the client. One key differs per

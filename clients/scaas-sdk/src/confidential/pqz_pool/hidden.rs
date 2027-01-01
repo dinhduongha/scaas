@@ -210,6 +210,8 @@ struct Ready<'a> {
     reads: Reads,
     /// the holder's, of the exposure of the key that decrypts
     accept: Option<AcceptTokenKeyExposure>,
+    /// what the depositor's account adds to its row
+    parts: [(&'static str, u64); 5],
     /// the own account of step 1 and of step 2, where the person chose it
     sends: [Option<Address>; 2],
 }
@@ -283,13 +285,22 @@ async fn ready<'a, K>(
         .with_quote(sdk, &r.chain, &r.key, at.token)
         .await?
         .checked(f.check((sdk, &chain_profile))?)?;
-    let reads = match one {
+    let mut reads = match one {
         Some(a) => reads.by(Way::Own(a)),
         None => reads,
     };
     // step 1 with both checks of its signer, no calldata yet: what is over here is over whatever its proof's length
     let own_step = (request.is_some(), w.auditor.is_some());
-    f.step_one((sdk, &chain_profile), (0, &by), own_step, &later)?;
+    // its row holds the word of its auditor's record and the memo of a compact token already
+    let parts = w.gas_parts(false);
+    f.step_one((sdk, &chain_profile), (0, &by), own_step, &parts, &later)?;
+    let entry = Entry::DepositHidden {
+        delivery: Some(own_step.0),
+    };
+    let variant = entry.variant(&t.modes(own_step.1));
+    let shape = json!({"mode": r.envelope.mode, "fee": r.envelope.fee});
+    let of = (NAME, "pqz", false);
+    reads.debits(sdk, &r.chain, of, Some(&variant), &shape, &parts)?;
     // its own row and its step 2's: neither is proved for an item that could not take it
     super::public::room(sdk, 2).await?;
     let offchain = slot(&w.slot0, "pqzVerifyMode") == 1;
@@ -340,6 +351,7 @@ async fn ready<'a, K>(
         terms,
         reads,
         accept,
+        parts,
         sends: [one, two],
     };
     Ok((ready, own))
@@ -589,7 +601,8 @@ fn assemble(
     let bytes = crate::op::submit::unsigned(&p)?.calldata.len() as u64;
     let of = (for_other, audited);
     let (tx, later) = ((bytes, &y.by), &y.later);
-    y.fit.step_one((sdk, &chain_profile), tx, of, later)?;
+    y.fit
+        .step_one((sdk, &chain_profile), tx, of, &y.parts, later)?;
     let e = envelope(&p, domain(&y.t.token, y.at.chain_id), &o.stmt)?;
     Ok((p, e))
 }

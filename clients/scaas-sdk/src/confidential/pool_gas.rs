@@ -41,6 +41,8 @@ pub(crate) enum PoolEntry {
     WithdrawHidden {
         delivery: bool,
         link: bool,
+        /// with a second auditor: another entry, of the same columns
+        second: bool,
     },
     /// `hidden`: the label's source is a hidden deposit
     Ragequit {
@@ -55,7 +57,8 @@ impl PoolEntry {
             PoolEntry::DepositHidden { .. } => "mtxPoolDepositHidden",
             PoolEntry::DepositPublic { .. } => "mtxPoolDepositPublic",
             PoolEntry::Withdraw { .. } => "mtxPoolWithdraw",
-            PoolEntry::WithdrawHidden { .. } => "mtxPoolWithdrawHidden",
+            PoolEntry::WithdrawHidden { second: false, .. } => "mtxPoolWithdrawHidden",
+            PoolEntry::WithdrawHidden { second: true, .. } => "mtxPoolWithdrawHiddenSecondAuditor",
             PoolEntry::Ragequit { .. } => "mtxPoolRagequit",
             PoolEntry::SetAspRoot => "mtxPoolSetAspRoot",
         }
@@ -108,6 +111,7 @@ impl PoolEntry {
             PoolEntry::WithdrawHidden {
                 delivery: d,
                 link: l,
+                ..
             } => {
                 let creator = if p.creator { "creator" } else { "lineage" };
                 ["first", "pendc", "full"]

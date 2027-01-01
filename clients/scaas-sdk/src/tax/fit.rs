@@ -10,7 +10,7 @@
 #[cfg(any(feature = "pqz", feature = "zether"))]
 use crate::SdkError;
 
-/// Something that fits this chain where the payment asked for does not.
+/// Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
@@ -21,6 +21,8 @@ pub enum TaxFitOffer {
     WithoutEnvelope,
     /// the same payment without its sealed reference
     WithoutReference,
+    /// a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+    Compact,
 }
 
 /// Why a payment does not fit: its two figures, the chain's two limits (`regular_cap` `None`: the chain names none) and what
@@ -105,6 +107,10 @@ mod chain {
         pub credits: u64,
         /// the account's `acc` is in state words and the payment gives no hint
         pub materialised: bool,
+        /// the token's every payment is compact: it keeps the memo
+        pub memo: bool,
+        /// the buyer's first debit, at another key version than 0: its record has a second word
+        pub version: bool,
         /// the envelope pays its relayer a fee above 0
         pub public_fee: bool,
     }
@@ -144,6 +150,8 @@ mod chain {
             ("pqz.epoch", u64::from(f.auditor_word)),
             ("pqz.credit", f.credits),
             ("pqz.materialised", u64::from(f.materialised)),
+            ("pqz.memo", u64::from(f.memo)),
+            ("pqz.version", u64::from(f.version)),
         ];
         for (kind, n) in parts.into_iter().filter(|p| p.1 > 0) {
             let ((regular, total), of) =

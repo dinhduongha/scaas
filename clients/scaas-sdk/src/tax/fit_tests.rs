@@ -80,6 +80,8 @@ const FULL: TaxForm = TaxForm {
     signer: 0,
     credits: 0,
     materialised: false,
+    memo: false,
+    version: false,
     public_fee: false,
 };
 

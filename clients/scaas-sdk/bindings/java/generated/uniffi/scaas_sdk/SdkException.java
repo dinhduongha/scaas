@@ -1328,6 +1328,24 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * SAU-0004: a payment asked for with a second auditor that names the zero UA.
+     */
+    public static class SecondAuditorRequired extends SdkException {
+      public SecondAuditorRequired(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * SAU-0070: a call that has no form with a second auditor (a pool deposit, a burn, an unshield, a public withdraw).
+     */
+    public static class SecondAuditorFormUnsupported extends SdkException {
+      public SecondAuditorFormUnsupported(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
      */
     public static class Tax extends SdkException {
@@ -1337,8 +1355,9 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-     * figures, the limits and what fits instead (PTX-0041).
+     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+     * compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+     * CLI-SDK-0042).
      */
     public static class TxExceedsChainLimit extends SdkException {
       public TxExceedsChainLimit(java.lang.String message) {
@@ -1362,6 +1381,34 @@ public class SdkException extends java.lang.Exception {
      */
     public static class RegistrationPqzKeyInUse extends SdkException {
       public RegistrationPqzKeyInUse(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The token's own name (SAU-0004): no registered, listed or shared Zether key of the second auditor, this UA (`0x` hex).
+     */
+    public static class SecondAuditorKeyMissing extends SdkException {
+      public SecondAuditorKeyMissing(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * The token's own name (SAU-0004): the second auditor, this UA (`0x` hex), is a party of the payment.
+     */
+    public static class SecondAuditorAsParty extends SdkException {
+      public SecondAuditorAsParty(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * A payment with a hidden fee above a limit of the connected chain that the same payment with a public fee is under: refused,
+     * never replaced, before anything is drawn or signed (SAU-0070).
+     */
+    public static class HiddenFeeUnfit extends SdkException {
+      public HiddenFeeUnfit(java.lang.String message) {
         super(message);
       }
     }

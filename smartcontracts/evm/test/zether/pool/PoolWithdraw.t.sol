@@ -12,7 +12,7 @@ import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
-import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
+import {poolGasOf, poolGasRow, poolGasRowInUse, poolStandIns} from "../../gas/SdkGasConfZetherPool.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
@@ -273,10 +273,14 @@ contract PoolWithdrawTest is PoolWithdrawBase {
 
     /// zether-pool L2 Task 32 (ZAP-0080's withdraw rows): regular and state apart (`poolGasRow`), each from setUp's
     /// state: the `PUBLIC` leg (row 0, `circuitId` 0), the `ZETHER` leg's first credit (row 1) and the `CREATOR` in-pool
-    /// transfer with a delivery (row 5, `circuitId` 4).
+    /// transfer with a delivery (row 5, `circuitId` 4). Row 0 pays a native address: what a derived UA is more, the dearer payee, is
+    /// measured beside it (`_toUA`).
     function test_sdkGas_withdraw() public {
         uint256 s = vm.snapshotState();
-        _gasRow("zether_mtxPoolWithdraw_fresh_public", 0);
+        uint256[2] memory more = _toUA();
+        Row memory r = _row(0);
+        _send(r);
+        poolGasRowInUse("zether_mtxPoolWithdraw_fresh_public", _data(r), more);
         vm.revertToState(s);
         _gasRow("zether_mtxPoolWithdraw_fresh_zether_first_credit", 1);
         vm.revertToState(s);
@@ -286,7 +290,29 @@ contract PoolWithdrawTest is PoolWithdrawBase {
     function _gasRow(string memory key, uint256 i) internal {
         Row memory r = _row(i);
         _send(r);
-        poolGasRow(key, abi.encodeCall(IZetherPool.mtxPoolWithdraw, (r.w, r.delivery, r.link, r.proof)));
+        poolGasRow(key, _data(r));
+    }
+
+    function _data(Row memory r) internal pure returns (bytes memory) {
+        return abi.encodeCall(IZetherPool.mtxPoolWithdraw, (r.w, r.delivery, r.link, r.proof));
+    }
+
+    /// Row 0 paid to a derived UA holding nothing on a ledger whose pool holds nothing, less row 0 as it is, both under stand-ins: its
+    /// ledger entry and the pool's first credit where a native address has one.
+    function _toUA() internal returns (uint256[2] memory more) {
+        uint256 s = vm.snapshotState();
+        uint256[2][2] memory g;
+        for (uint256 i; i < 2; ++i) {
+            Row memory r = _row(0);
+            if (i == 1) r.w.recipient = ZetherTypes.UA.unwrap(alice.ua);
+            assertEq(NormalZetherToken(r.t).balanceOf(MetaTxLib.UA_POOL), 0, "the ledger's pool");
+            poolStandIns(_set(SET_OK));
+            _send(r);
+            (g[i][0], g[i][1]) = poolGasOf(_data(r));
+            vm.clearMockedCalls();
+            vm.revertToState(s);
+        }
+        more = [g[1][0] - g[0][0], g[1][1] - g[0][1]];
     }
 
     function test_gasPin() public {

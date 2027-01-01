@@ -368,6 +368,7 @@ async fn the_zether_pools_entries_hold_the_figure() {
         PoolEntry::WithdrawHidden {
             delivery: false,
             link: false,
+            second: false,
         },
         PoolEntry::Ragequit { hidden: false },
         PoolEntry::Ragequit { hidden: true },

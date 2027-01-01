@@ -1984,12 +1984,6 @@ static class _UniFFILib {
     
     
     
-    
-    
-    
-    
-    
-    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -2316,17 +2310,6 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ulong uniffi_scaas_sdk_fn_method_account_pqz_scoped_key_registration(ulong @ptr,RustBuffer @id
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
      ulong uniffi_scaas_sdk_fn_method_account_prepare_accept_membership(ulong @ptr,RustBuffer @req
     );
 
@@ -2569,29 +2552,7 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ulong uniffi_scaas_sdk_fn_method_account_review_pqz_scoped_key(ulong @ptr,RustBuffer @req
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
      ulong uniffi_scaas_sdk_fn_method_account_review_register(ulong @ptr,RustBuffer @req
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ulong uniffi_scaas_sdk_fn_method_account_sign_pqz_scoped_key(ulong @ptr,RustBuffer @req,RustBuffer @review
     );
 
     #if NET8_0_OR_GREATER
@@ -3856,50 +3817,6 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_attach(ulong @ptr,RustBuffer @op,RustBuffer @auth
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_auth(ulong @ptr,RustBuffer @req,RustBuffer @handoff,RustBuffer @review
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_handoff(ulong @ptr,RustBuffer @op
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_review(ulong @ptr,RustBuffer @req,RustBuffer @handoff
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
      ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem(ulong @ptr,RustBuffer @req
     );
 
@@ -4043,18 +3960,7 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(ulong @ptr,RustBuffer @req,RustBuffer @handoff,RustBuffer @review
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_review(ulong @ptr,RustBuffer @req,RustBuffer @handoff
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(ulong @ptr,RustBuffer @req,RustBuffer @handoff
     );
 
     #if NET8_0_OR_GREATER
@@ -4451,17 +4357,6 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(ulong @ptr,RustBuffer @r
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ulong uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over(ulong @ptr,RustBuffer @r
     );
 
     #if NET8_0_OR_GREATER
@@ -5286,6 +5181,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden_second_auditor_review(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_next(ulong @ptr,RustBuffer @op,RustBuffer @ownAccount,RustBuffer @ownLink
     );
 
@@ -5385,6 +5291,50 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_check(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_disclose(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_list(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_read(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_confidential_zether_tax_credits(ulong @ptr,RustBuffer @r
     );
 
@@ -5441,6 +5391,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_confidential_zether_tax_sent(ulong @ptr,RustBuffer @r
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_zether_transfer_second_auditor_review(ulong @ptr,RustBuffer @r,sbyte @compact
     );
 
     #if NET8_0_OR_GREATER
@@ -9411,17 +9372,6 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ushort uniffi_scaas_sdk_checksum_method_account_pqz_scoped_key_registration(
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
      ushort uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership(
     );
 
@@ -9664,29 +9614,7 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ushort uniffi_scaas_sdk_checksum_method_account_review_pqz_scoped_key(
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
      ushort uniffi_scaas_sdk_checksum_method_account_review_register(
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ushort uniffi_scaas_sdk_checksum_method_account_sign_pqz_scoped_key(
     );
 
     #if NET8_0_OR_GREATER
@@ -10907,50 +10835,6 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_attach(
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_auth(
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_handoff(
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_review(
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem(
     );
 
@@ -11095,17 +10979,6 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth(
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_review(
     );
 
     #if NET8_0_OR_GREATER
@@ -11502,17 +11375,6 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent(
-    );
-
-    #if NET8_0_OR_GREATER
-    [LibraryImport("scaas_sdk_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    public static partial
-#else
-    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
-    public static extern
-#endif
-     ushort uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over(
     );
 
     #if NET8_0_OR_GREATER
@@ -12337,6 +12199,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden_second_auditor_review(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next(
     );
 
@@ -12436,6 +12309,50 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_check(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_disclose(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_list(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_read(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits(
     );
 
@@ -12492,6 +12409,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_zether_transfer_second_auditor_review(
     );
 
     #if NET8_0_OR_GREATER
@@ -14850,12 +14778,6 @@ static class _UniFFILib {
             }
         }
         {
-            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_account_pqz_scoped_key_registration();
-            if (checksum != 24543) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_pqz_scoped_key_registration` checksum `24543`, library returned `{checksum}`");
-            }
-        }
-        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership();
             if (checksum != 50844) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership` checksum `50844`, library returned `{checksum}`");
@@ -14988,21 +14910,9 @@ static class _UniFFILib {
             }
         }
         {
-            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_account_review_pqz_scoped_key();
-            if (checksum != 50998) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_review_pqz_scoped_key` checksum `50998`, library returned `{checksum}`");
-            }
-        }
-        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_account_review_register();
             if (checksum != 32138) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_review_register` checksum `32138`, library returned `{checksum}`");
-            }
-        }
-        {
-            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_account_sign_pqz_scoped_key();
-            if (checksum != 13104) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_sign_pqz_scoped_key` checksum `13104`, library returned `{checksum}`");
             }
         }
         {
@@ -15666,30 +15576,6 @@ static class _UniFFILib {
             }
         }
         {
-            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_attach();
-            if (checksum != 13401) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_attach` checksum `13401`, library returned `{checksum}`");
-            }
-        }
-        {
-            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_auth();
-            if (checksum != 5736) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_auth` checksum `5736`, library returned `{checksum}`");
-            }
-        }
-        {
-            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_handoff();
-            if (checksum != 57018) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_handoff` checksum `57018`, library returned `{checksum}`");
-            }
-        }
-        {
-            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_review();
-            if (checksum != 27455) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_review` checksum `27455`, library returned `{checksum}`");
-            }
-        }
-        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem();
             if (checksum != 27472) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem` checksum `27472`, library returned `{checksum}`");
@@ -15769,14 +15655,8 @@ static class _UniFFILib {
         }
         {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth();
-            if (checksum != 31598) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth` checksum `31598`, library returned `{checksum}`");
-            }
-        }
-        {
-            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_review();
-            if (checksum != 33647) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_review` checksum `33647`, library returned `{checksum}`");
+            if (checksum != 5741) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth` checksum `5741`, library returned `{checksum}`");
             }
         }
         {
@@ -15993,12 +15873,6 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent();
             if (checksum != 60923) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent` checksum `60923`, library returned `{checksum}`");
-            }
-        }
-        {
-            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over();
-            if (checksum != 45706) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over` checksum `45706`, library returned `{checksum}`");
             }
         }
         {
@@ -16446,6 +16320,12 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden_second_auditor_review();
+            if (checksum != 40267) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden_second_auditor_review` checksum `40267`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next();
             if (checksum != 1674) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next` checksum `1674`, library returned `{checksum}`");
@@ -16500,6 +16380,30 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_check();
+            if (checksum != 58020) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_check` checksum `58020`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_disclose();
+            if (checksum != 56148) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_disclose` checksum `56148`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_list();
+            if (checksum != 56276) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_list` checksum `56276`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_read();
+            if (checksum != 43993) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_read` checksum `43993`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits();
             if (checksum != 47207) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits` checksum `47207`, library returned `{checksum}`");
@@ -16533,6 +16437,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent();
             if (checksum != 54375) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent` checksum `54375`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_zether_transfer_second_auditor_review();
+            if (checksum != 9802) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_zether_transfer_second_auditor_review` checksum `9802`, library returned `{checksum}`");
             }
         }
         {
@@ -17938,8 +17848,6 @@ internal interface IAccount {
     /// <exception cref="SdkException"></exception>
     Task<string[]> PqzDecoyCandidates(string @chain);
     /// <exception cref="SdkException"></exception>
-    Task<PqzScopedKeyRegistration> PqzScopedKeyRegistration(string @id);
-    /// <exception cref="SdkException"></exception>
     Task<RegistryWrite?> PrepareAcceptMembership(AcceptMembership @req);
     /// <exception cref="SdkException"></exception>
     Task<NativeQuote> PrepareCompleteRecovery(KeyRef @key, string @chain, string @account, SubjectKeyArgs @newKey);
@@ -17984,11 +17892,7 @@ internal interface IAccount {
     /// <exception cref="SdkException"></exception>
     Task<AccountInfo[]> Restore(Restore @req);
     /// <exception cref="SdkException"></exception>
-    Task<PqzScopedKeyReview> ReviewPqzScopedKey(RegisterPqzScopedKey @req);
-    /// <exception cref="SdkException"></exception>
     Task<UnsignedRegistration> ReviewRegister(Register @req);
-    /// <exception cref="SdkException"></exception>
-    Task<PqzScopedKeyRegistration> SignPqzScopedKey(RegisterPqzScopedKey @req, PqzScopedKeyReview @review);
     /// <exception cref="SdkException"></exception>
     Task<bool> Signs(string @seed, string @id);
     /// <exception cref="SdkException"></exception>
@@ -18303,28 +18207,6 @@ internal class Account : IAccount, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterSequenceString.INSTANCE.Lift(result),
-        // Error
-        FfiConverterTypeSdkError.INSTANCE
-    );
-    }
-    
-    /// <exception cref="SdkException"></exception>
-    public async Task<PqzScopedKeyRegistration> PqzScopedKeyRegistration(string @id) {
-    return await _UniFFIAsync.UniffiRustCallAsync(
-        // Get rust future
-        CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_account_pqz_scoped_key_registration(thisPtr, FfiConverterString.INSTANCE.Lower(@id));
-        }),
-        // Poll
-        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
-        // Complete
-        (ulong future, ref UniffiRustCallStatus status) => {
-            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
-        },
-        // Free
-        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
-        // Lift
-        (result) => FfiConverterTypePqzScopedKeyRegistration.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -18815,28 +18697,6 @@ internal class Account : IAccount, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task<PqzScopedKeyReview> ReviewPqzScopedKey(RegisterPqzScopedKey @req) {
-    return await _UniFFIAsync.UniffiRustCallAsync(
-        // Get rust future
-        CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_account_review_pqz_scoped_key(thisPtr, FfiConverterTypeRegisterPqzScopedKey.INSTANCE.Lower(@req));
-        }),
-        // Poll
-        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
-        // Complete
-        (ulong future, ref UniffiRustCallStatus status) => {
-            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
-        },
-        // Free
-        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
-        // Lift
-        (result) => FfiConverterTypePqzScopedKeyReview.INSTANCE.Lift(result),
-        // Error
-        FfiConverterTypeSdkError.INSTANCE
-    );
-    }
-    
-    /// <exception cref="SdkException"></exception>
     public async Task<UnsignedRegistration> ReviewRegister(Register @req) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -18853,28 +18713,6 @@ internal class Account : IAccount, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
         // Lift
         (result) => FfiConverterTypeUnsignedRegistration.INSTANCE.Lift(result),
-        // Error
-        FfiConverterTypeSdkError.INSTANCE
-    );
-    }
-    
-    /// <exception cref="SdkException"></exception>
-    public async Task<PqzScopedKeyRegistration> SignPqzScopedKey(RegisterPqzScopedKey @req, PqzScopedKeyReview @review) {
-    return await _UniFFIAsync.UniffiRustCallAsync(
-        // Get rust future
-        CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_account_sign_pqz_scoped_key(thisPtr, FfiConverterTypeRegisterPqzScopedKey.INSTANCE.Lower(@req), FfiConverterTypePqzScopedKeyReview.INSTANCE.Lower(@review));
-        }),
-        // Poll
-        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
-        // Complete
-        (ulong future, ref UniffiRustCallStatus status) => {
-            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
-        },
-        // Free
-        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
-        // Lift
-        (result) => FfiConverterTypePqzScopedKeyRegistration.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -21507,14 +21345,6 @@ internal interface IConfidential {
     /// <exception cref="SdkException"></exception>
     Task<AnonPayeeTerms> PqzAnonPayeeTerms(string @chain, string @token, AnonPayee @payee);
     /// <exception cref="SdkException"></exception>
-    Task PqzAnonPayoutAttach(string @op, PqzAnonRequestAuth @auth);
-    /// <exception cref="SdkException"></exception>
-    Task<PqzAnonRequestAuth> PqzAnonPayoutAuth(PqzAnonScanRequest @req, PqzAnonPayoutHandoff @handoff, PqzAnonRequestReview @review);
-    /// <exception cref="SdkException"></exception>
-    Task<PqzAnonPayoutHandoff> PqzAnonPayoutHandoff(string @op);
-    /// <exception cref="SdkException"></exception>
-    Task<PqzAnonRequestReview> PqzAnonPayoutReview(PqzAnonScanRequest @req, PqzAnonPayoutHandoff @handoff);
-    /// <exception cref="SdkException"></exception>
     Task<AnonReceive> PqzAnonPublishKem(AnonReceiveRequest @req);
     /// <exception cref="SdkException"></exception>
     Task<AnonReceive> PqzAnonPublishRequest(AnonReceiveRequest @req);
@@ -21541,9 +21371,7 @@ internal interface IConfidential {
     /// <exception cref="SdkException"></exception>
     Task<AnonReceive> PqzAnonRequest(AnonReceiveRequest @req);
     /// <exception cref="SdkException"></exception>
-    Task<PqzAnonRequestAuth> PqzAnonRequestAuth(PqzAnonScanRequest @req, PqzAnonHandoff @handoff, PqzAnonRequestReview @review);
-    /// <exception cref="SdkException"></exception>
-    Task<PqzAnonRequestReview> PqzAnonRequestReview(PqzAnonScanRequest @req, PqzAnonHandoff @handoff);
+    Task<PqzAnonRequestAuth> PqzAnonRequestAuth(PqzAnonScanRequest @req, PqzAnonHandoff @handoff);
     /// <exception cref="SdkException"></exception>
     Task<string> PqzAnonResendOpening(PqzAnonScanRequest @req, PqzAnonNoteId @at);
     /// <exception cref="SdkException"></exception>
@@ -21619,8 +21447,6 @@ internal interface IConfidential {
     Task<TaxSellerMatch> PqzTaxSellerMatch(TaxReceived @received, TaxInvoice @invoice, TaxOpened? @opened);
     /// <exception cref="SdkException"></exception>
     Task<PqzTaxSent> PqzTaxSent(PqzTaxSentRequest @r);
-    /// <exception cref="SdkException"></exception>
-    Task<Prepared> PreparePqzOwnerRollOver(PqzOwnerRollOver @r);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> PreparePqzPrepareAcc(PqzAccountOp @r);
     /// <exception cref="SdkException"></exception>
@@ -21784,6 +21610,8 @@ internal interface IConfidential {
     /// <exception cref="SdkException"></exception>
     Task<Prepared> ZetherAnonWithdrawHidden(ZetherAnonWithdrawHidden @req);
     /// <exception cref="SdkException"></exception>
+    Task<ZetherSecondReview> ZetherAnonWithdrawHiddenSecondAuditorReview(ZetherAnonWithdrawHidden @req);
+    /// <exception cref="SdkException"></exception>
     Task<Prepared> ZetherAnonWithdrawNext(string @op, string? @ownAccount, ConfirmPayerLink? @ownLink);
     /// <exception cref="SdkException"></exception>
     Task<ZetherAnonRelayer[]> ZetherAnonWithdrawRelayers(string @chain, string @token, bool @hidden);
@@ -21802,6 +21630,14 @@ internal interface IConfidential {
     /// <exception cref="SdkException"></exception>
     Task<ZetherReceivedPage> ZetherReceived(ZetherTaxCreditsRequest @r);
     /// <exception cref="SdkException"></exception>
+    Task<ZetherSecondAuditorChecked> ZetherSecondAuditorCheck(ZetherSecondAuditorCheckRequest @r);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherSecondAuditorDisclosure> ZetherSecondAuditorDisclose(ZetherSecondAuditorDisclosureRequest @r);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherSecondAuditorList> ZetherSecondAuditorList(ZetherSecondAuditorListRequest @r);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherSecondAuditorRead> ZetherSecondAuditorRead(ZetherSecondAuditorReadRequest @r);
+    /// <exception cref="SdkException"></exception>
     Task<ZetherTaxCredits> ZetherTaxCredits(ZetherTaxCreditsRequest @r);
     /// <exception cref="SdkException"></exception>
     Task<IssuedInvoice> ZetherTaxInvoice(ZetherTaxInvoiceRequest @r);
@@ -21813,6 +21649,8 @@ internal interface IConfidential {
     Task<ZetherTaxReview> ZetherTaxReview(ZetherTaxPayment @r, string? @reported);
     /// <exception cref="SdkException"></exception>
     Task<ZetherTaxSent> ZetherTaxSent(ZetherTaxSentRequest @r);
+    /// <exception cref="SdkException"></exception>
+    Task<ZetherSecondReview> ZetherTransferSecondAuditorReview(ZetherTransferMulti @r, bool @compact);
 }
 /// <summary>
 /// Zether and PQZ (spec §9).
@@ -22259,90 +22097,6 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task PqzAnonPayoutAttach(string @op, PqzAnonRequestAuth @auth) {await _UniFFIAsync.UniffiRustCallAsync(
-        // Get rust future
-        CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_attach(thisPtr, FfiConverterString.INSTANCE.Lower(@op), FfiConverterTypePqzAnonRequestAuth.INSTANCE.Lower(@auth));
-        }),
-        // Poll
-        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
-        // Complete
-        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
-        },
-        // Free
-        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
-        // Error
-        FfiConverterTypeSdkError.INSTANCE
-    );
-    }
-    
-    /// <exception cref="SdkException"></exception>
-    public async Task<PqzAnonRequestAuth> PqzAnonPayoutAuth(PqzAnonScanRequest @req, PqzAnonPayoutHandoff @handoff, PqzAnonRequestReview @review) {
-    return await _UniFFIAsync.UniffiRustCallAsync(
-        // Get rust future
-        CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_auth(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterTypePqzAnonPayoutHandoff.INSTANCE.Lower(@handoff), FfiConverterTypePqzAnonRequestReview.INSTANCE.Lower(@review));
-        }),
-        // Poll
-        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
-        // Complete
-        (ulong future, ref UniffiRustCallStatus status) => {
-            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
-        },
-        // Free
-        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
-        // Lift
-        (result) => FfiConverterTypePqzAnonRequestAuth.INSTANCE.Lift(result),
-        // Error
-        FfiConverterTypeSdkError.INSTANCE
-    );
-    }
-    
-    /// <exception cref="SdkException"></exception>
-    public async Task<PqzAnonPayoutHandoff> PqzAnonPayoutHandoff(string @op) {
-    return await _UniFFIAsync.UniffiRustCallAsync(
-        // Get rust future
-        CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_handoff(thisPtr, FfiConverterString.INSTANCE.Lower(@op));
-        }),
-        // Poll
-        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
-        // Complete
-        (ulong future, ref UniffiRustCallStatus status) => {
-            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
-        },
-        // Free
-        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
-        // Lift
-        (result) => FfiConverterTypePqzAnonPayoutHandoff.INSTANCE.Lift(result),
-        // Error
-        FfiConverterTypeSdkError.INSTANCE
-    );
-    }
-    
-    /// <exception cref="SdkException"></exception>
-    public async Task<PqzAnonRequestReview> PqzAnonPayoutReview(PqzAnonScanRequest @req, PqzAnonPayoutHandoff @handoff) {
-    return await _UniFFIAsync.UniffiRustCallAsync(
-        // Get rust future
-        CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_review(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterTypePqzAnonPayoutHandoff.INSTANCE.Lower(@handoff));
-        }),
-        // Poll
-        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
-        // Complete
-        (ulong future, ref UniffiRustCallStatus status) => {
-            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
-        },
-        // Free
-        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
-        // Lift
-        (result) => FfiConverterTypePqzAnonRequestReview.INSTANCE.Lift(result),
-        // Error
-        FfiConverterTypeSdkError.INSTANCE
-    );
-    }
-    
-    /// <exception cref="SdkException"></exception>
     public async Task<AnonReceive> PqzAnonPublishKem(AnonReceiveRequest @req) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -22629,11 +22383,11 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task<PqzAnonRequestAuth> PqzAnonRequestAuth(PqzAnonScanRequest @req, PqzAnonHandoff @handoff, PqzAnonRequestReview @review) {
+    public async Task<PqzAnonRequestAuth> PqzAnonRequestAuth(PqzAnonScanRequest @req, PqzAnonHandoff @handoff) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
         CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterTypePqzAnonHandoff.INSTANCE.Lower(@handoff), FfiConverterTypePqzAnonRequestReview.INSTANCE.Lower(@review));
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterTypePqzAnonHandoff.INSTANCE.Lower(@handoff));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
@@ -22645,28 +22399,6 @@ internal class Confidential : IConfidential, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterTypePqzAnonRequestAuth.INSTANCE.Lift(result),
-        // Error
-        FfiConverterTypeSdkError.INSTANCE
-    );
-    }
-    
-    /// <exception cref="SdkException"></exception>
-    public async Task<PqzAnonRequestReview> PqzAnonRequestReview(PqzAnonScanRequest @req, PqzAnonHandoff @handoff) {
-    return await _UniFFIAsync.UniffiRustCallAsync(
-        // Get rust future
-        CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_review(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterTypePqzAnonHandoff.INSTANCE.Lower(@handoff));
-        }),
-        // Poll
-        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
-        // Complete
-        (ulong future, ref UniffiRustCallStatus status) => {
-            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
-        },
-        // Free
-        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
-        // Lift
-        (result) => FfiConverterTypePqzAnonRequestReview.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -23433,28 +23165,6 @@ internal class Confidential : IConfidential, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterTypePqzTaxSent.INSTANCE.Lift(result),
-        // Error
-        FfiConverterTypeSdkError.INSTANCE
-    );
-    }
-    
-    /// <exception cref="SdkException"></exception>
-    public async Task<Prepared> PreparePqzOwnerRollOver(PqzOwnerRollOver @r) {
-    return await _UniFFIAsync.UniffiRustCallAsync(
-        // Get rust future
-        CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over(thisPtr, FfiConverterTypePqzOwnerRollOver.INSTANCE.Lower(@r));
-        }),
-        // Poll
-        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
-        // Complete
-        (ulong future, ref UniffiRustCallStatus status) => {
-            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
-        },
-        // Free
-        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
-        // Lift
-        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -25005,6 +24715,28 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<ZetherSecondReview> ZetherAnonWithdrawHiddenSecondAuditorReview(ZetherAnonWithdrawHidden @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden_second_auditor_review(thisPtr, FfiConverterTypeZetherAnonWithdrawHidden.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherSecondReview.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<Prepared> ZetherAnonWithdrawNext(string @op, string? @ownAccount, ConfirmPayerLink? @ownLink) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -25203,6 +24935,94 @@ internal class Confidential : IConfidential, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<ZetherSecondAuditorChecked> ZetherSecondAuditorCheck(ZetherSecondAuditorCheckRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_check(thisPtr, FfiConverterTypeZetherSecondAuditorCheckRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherSecondAuditorChecked.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherSecondAuditorDisclosure> ZetherSecondAuditorDisclose(ZetherSecondAuditorDisclosureRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_disclose(thisPtr, FfiConverterTypeZetherSecondAuditorDisclosureRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherSecondAuditorDisclosure.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherSecondAuditorList> ZetherSecondAuditorList(ZetherSecondAuditorListRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_list(thisPtr, FfiConverterTypeZetherSecondAuditorListRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherSecondAuditorList.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherSecondAuditorRead> ZetherSecondAuditorRead(ZetherSecondAuditorReadRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_read(thisPtr, FfiConverterTypeZetherSecondAuditorReadRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherSecondAuditorRead.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<ZetherTaxCredits> ZetherTaxCredits(ZetherTaxCreditsRequest @r) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -25329,6 +25149,28 @@ internal class Confidential : IConfidential, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterTypeZetherTaxSent.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ZetherSecondReview> ZetherTransferSecondAuditorReview(ZetherTransferMulti @r, bool @compact) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_zether_transfer_second_auditor_review(thisPtr, FfiConverterTypeZetherTransferMulti.INSTANCE.Lower(@r), FfiConverterBoolean.INSTANCE.Lower(@compact));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeZetherSecondReview.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -33129,54 +32971,6 @@ class FfiConverterTypeAcceptMembership: FfiConverterRustBuffer<AcceptMembership>
 
 
 /// <summary>
-/// The holder's acceptance of the exposure of its key of one token, `token` on the chain `chain_uid`, given with each request that
-/// decrypts under that key: a token of its own key without the opening. That token's verifier can recover the key, and whoever holds it
-/// reads every amount of the holder in that token. The caller's statement that the holder was shown this and agreed; the SDK keeps none,
-/// takes none of another token or chain, and makes none for the holder.
-/// </summary>
-/// <param name="ChainUid">
-/// `0x` + 64 hex
-/// </param>
-/// <param name="Token">
-/// `0x` + 40 hex
-/// </param>
-internal record AcceptPqzTokenKeyExposure (
-    /// <summary>
-    /// `0x` + 64 hex
-    /// </summary>
-    string ChainUid, 
-    /// <summary>
-    /// `0x` + 40 hex
-    /// </summary>
-    string Token
-) {
-}
-
-class FfiConverterTypeAcceptPqzTokenKeyExposure: FfiConverterRustBuffer<AcceptPqzTokenKeyExposure> {
-    public static FfiConverterTypeAcceptPqzTokenKeyExposure INSTANCE = new FfiConverterTypeAcceptPqzTokenKeyExposure();
-
-    public override AcceptPqzTokenKeyExposure Read(BigEndianStream stream) {
-        return new AcceptPqzTokenKeyExposure(
-            ChainUid: FfiConverterString.INSTANCE.Read(stream),
-            Token: FfiConverterString.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(AcceptPqzTokenKeyExposure value) {
-        return 0
-            + FfiConverterString.INSTANCE.AllocationSize(value.ChainUid)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Token);
-    }
-
-    public override void Write(AcceptPqzTokenKeyExposure value, BigEndianStream stream) {
-            FfiConverterString.INSTANCE.Write(value.ChainUid, stream);
-            FfiConverterString.INSTANCE.Write(value.Token, stream);
-    }
-}
-
-
-
-/// <summary>
 /// One account row as the app shows it.
 /// </summary>
 /// <param name="Seed">
@@ -36441,6 +36235,56 @@ class FfiConverterTypeGenerate: FfiConverterRustBuffer<Generate> {
     public override void Write(Generate value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Label, stream);
             FfiConverterTypeSecretBytes.INSTANCE.Write(value.VaultPassphrase, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A hidden fee that does not fit the connected chain where a public one does (SAU-0070): refused, never replaced. The payment with
+/// the public fee is built only when the caller asks for that one.
+/// </summary>
+/// <param name="Hidden">
+/// the payment as asked, with the chain's limits; what fits is `WithoutHiddenFee`
+/// </param>
+/// <param name="PublicRegularGas">
+/// the same payment with a public fee in its place
+/// </param>
+internal record HiddenFeeFit (
+    /// <summary>
+    /// the payment as asked, with the chain's limits; what fits is `WithoutHiddenFee`
+    /// </summary>
+    TaxFit Hidden, 
+    /// <summary>
+    /// the same payment with a public fee in its place
+    /// </summary>
+    ulong PublicRegularGas, 
+    ulong PublicTotalGas
+) {
+}
+
+class FfiConverterTypeHiddenFeeFit: FfiConverterRustBuffer<HiddenFeeFit> {
+    public static FfiConverterTypeHiddenFeeFit INSTANCE = new FfiConverterTypeHiddenFeeFit();
+
+    public override HiddenFeeFit Read(BigEndianStream stream) {
+        return new HiddenFeeFit(
+            Hidden: FfiConverterTypeTaxFit.INSTANCE.Read(stream),
+            PublicRegularGas: FfiConverterUInt64.INSTANCE.Read(stream),
+            PublicTotalGas: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(HiddenFeeFit value) {
+        return 0
+            + FfiConverterTypeTaxFit.INSTANCE.AllocationSize(value.Hidden)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.PublicRegularGas)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.PublicTotalGas);
+    }
+
+    public override void Write(HiddenFeeFit value, BigEndianStream stream) {
+            FfiConverterTypeTaxFit.INSTANCE.Write(value.Hidden, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.PublicRegularGas, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.PublicTotalGas, stream);
     }
 }
 
@@ -40319,10 +40163,6 @@ class FfiConverterTypePqzAnonDelivery: FfiConverterRustBuffer<PqzAnonDelivery> {
 /// <param name="Batch">
 /// the nonce batch of the depositor's UA; none: 0
 /// </param>
-/// <param name="AcceptTokenKeyExposure">
-/// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: step 1 decrypts
-/// its balance under that key. Shown to the holder before; none: not given
-/// </param>
 /// <param name="Payer">
 /// the user's own native account, a path only of the steps `own_steps` names
 /// </param>
@@ -40371,11 +40211,6 @@ internal record PqzAnonDepositHidden (
     ulong ValidUntilBlock, 
     Envelope Envelope, 
     /// <summary>
-    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: step 1 decrypts
-    /// its balance under that key. Shown to the holder before; none: not given
-    /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure, 
-    /// <summary>
     /// the user's own native account, a path only of the steps `own_steps` names
     /// </summary>
     KeyRef? Payer, 
@@ -40420,7 +40255,6 @@ class FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAnonDeposi
             Batch: FfiConverterOptionalString.INSTANCE.Read(stream),
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream),
             Payer: FfiConverterOptionalTypeKeyRef.INSTANCE.Read(stream),
             OwnSteps: FfiConverterOptionalTypePqzAnonOwnSteps.INSTANCE.Read(stream),
             OwnLink: FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Read(stream),
@@ -40443,7 +40277,6 @@ class FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAnonDeposi
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Batch)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure)
             + FfiConverterOptionalTypeKeyRef.INSTANCE.AllocationSize(value.Payer)
             + FfiConverterOptionalTypePqzAnonOwnSteps.INSTANCE.AllocationSize(value.OwnSteps)
             + FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.AllocationSize(value.OwnLink)
@@ -40464,7 +40297,6 @@ class FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAnonDeposi
             FfiConverterOptionalString.INSTANCE.Write(value.Batch, stream);
             FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
             FfiConverterOptionalTypeKeyRef.INSTANCE.Write(value.Payer, stream);
             FfiConverterOptionalTypePqzAnonOwnSteps.INSTANCE.Write(value.OwnSteps, stream);
             FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Write(value.OwnLink, stream);
@@ -41048,116 +40880,6 @@ class FfiConverterTypePqzAnonNotes: FfiConverterRustBuffer<PqzAnonNotes> {
 
 
 /// <summary>
-/// A verifier request of a payout that its recipient is asked to sign (PQP-0143 point 4): what the spender holds of its operation, public
-/// data, none of it trusted.
-/// </summary>
-/// <param name="Entry">
-/// the token's entry, and its arguments as JSON by their names
-/// </param>
-/// <param name="Statement">
-/// `0x` + hex, and the hash of each
-/// </param>
-/// <param name="ValidUntilBlock">
-/// the operation's last block
-/// </param>
-/// <param name="Verifier">
-/// the token's verifier (`0x` + 64 hex) and its epoch as the sender read them
-/// </param>
-/// <param name="VerdictValidUntil">
-/// the last one posted for this operation: the parts held for it count on
-/// </param>
-/// <param name="Origin">
-/// the sender's own name of the operation, given back as it is
-/// </param>
-internal record PqzAnonPayoutHandoff (
-    /// <summary>
-    /// the token's entry, and its arguments as JSON by their names
-    /// </summary>
-    string Entry, 
-    string Args, 
-    /// <summary>
-    /// `0x` + hex, and the hash of each
-    /// </summary>
-    string Statement, 
-    string Proof, 
-    string StatementHash, 
-    string ProofHash, 
-    /// <summary>
-    /// the operation's last block
-    /// </summary>
-    ulong ValidUntilBlock, 
-    /// <summary>
-    /// the token's verifier (`0x` + 64 hex) and its epoch as the sender read them
-    /// </summary>
-    string Verifier, 
-    uint PqzVerifierEpoch, 
-    PqzAnonAskedSigner[] Signers, 
-    /// <summary>
-    /// the last one posted for this operation: the parts held for it count on
-    /// </summary>
-    ulong? VerdictValidUntil, 
-    /// <summary>
-    /// the sender's own name of the operation, given back as it is
-    /// </summary>
-    string Origin
-) {
-}
-
-class FfiConverterTypePqzAnonPayoutHandoff: FfiConverterRustBuffer<PqzAnonPayoutHandoff> {
-    public static FfiConverterTypePqzAnonPayoutHandoff INSTANCE = new FfiConverterTypePqzAnonPayoutHandoff();
-
-    public override PqzAnonPayoutHandoff Read(BigEndianStream stream) {
-        return new PqzAnonPayoutHandoff(
-            Entry: FfiConverterString.INSTANCE.Read(stream),
-            Args: FfiConverterString.INSTANCE.Read(stream),
-            Statement: FfiConverterString.INSTANCE.Read(stream),
-            Proof: FfiConverterString.INSTANCE.Read(stream),
-            StatementHash: FfiConverterString.INSTANCE.Read(stream),
-            ProofHash: FfiConverterString.INSTANCE.Read(stream),
-            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
-            Verifier: FfiConverterString.INSTANCE.Read(stream),
-            PqzVerifierEpoch: FfiConverterUInt32.INSTANCE.Read(stream),
-            Signers: FfiConverterSequenceTypePqzAnonAskedSigner.INSTANCE.Read(stream),
-            VerdictValidUntil: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
-            Origin: FfiConverterString.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(PqzAnonPayoutHandoff value) {
-        return 0
-            + FfiConverterString.INSTANCE.AllocationSize(value.Entry)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Args)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Statement)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Proof)
-            + FfiConverterString.INSTANCE.AllocationSize(value.StatementHash)
-            + FfiConverterString.INSTANCE.AllocationSize(value.ProofHash)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Verifier)
-            + FfiConverterUInt32.INSTANCE.AllocationSize(value.PqzVerifierEpoch)
-            + FfiConverterSequenceTypePqzAnonAskedSigner.INSTANCE.AllocationSize(value.Signers)
-            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.VerdictValidUntil)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Origin);
-    }
-
-    public override void Write(PqzAnonPayoutHandoff value, BigEndianStream stream) {
-            FfiConverterString.INSTANCE.Write(value.Entry, stream);
-            FfiConverterString.INSTANCE.Write(value.Args, stream);
-            FfiConverterString.INSTANCE.Write(value.Statement, stream);
-            FfiConverterString.INSTANCE.Write(value.Proof, stream);
-            FfiConverterString.INSTANCE.Write(value.StatementHash, stream);
-            FfiConverterString.INSTANCE.Write(value.ProofHash, stream);
-            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
-            FfiConverterString.INSTANCE.Write(value.Verifier, stream);
-            FfiConverterUInt32.INSTANCE.Write(value.PqzVerifierEpoch, stream);
-            FfiConverterSequenceTypePqzAnonAskedSigner.INSTANCE.Write(value.Signers, stream);
-            FfiConverterOptionalUInt64.INSTANCE.Write(value.VerdictValidUntil, stream);
-            FfiConverterString.INSTANCE.Write(value.Origin, stream);
-    }
-}
-
-
-
-/// <summary>
 /// `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
 /// </summary>
 /// <param name="Key">
@@ -41682,80 +41404,6 @@ class FfiConverterTypePqzAnonRequestAuth: FfiConverterRustBuffer<PqzAnonRequestA
             FfiConverterUInt64.INSTANCE.Write(value.ExpiresAt, stream);
             FfiConverterString.INSTANCE.Write(value.RequestSig, stream);
             FfiConverterString.INSTANCE.Write(value.Origin, stream);
-    }
-}
-
-
-
-/// <summary>
-/// What the signer of a handed request is shown before it signs (PQP-0172): all of it is this SDK's own reading of the checked handoff and
-/// of the chain, none of it a word of whoever handed it. The signing call takes it back as it was shown.
-/// </summary>
-/// <param name="Terms">
-/// every field of the request that would be signed, as JSON by its name: the class, the entry with its arguments and its last block, the
-/// chain and the token, the UA that signs (`subject`), the verifier and its epoch, the times, the request's id and the hashes of its
-/// statement and proof, a payout's relayer and recipient, and whether it links the recipient to the payout
-/// </param>
-/// <param name="Learns">
-/// what the verifier asked learns from the request, and who sends it there
-/// </param>
-/// <param name="ExpiresAt">
-/// the times this wallet set at its own head
-/// </param>
-/// <param name="HandoffHash">
-/// the handoff it was read from, whole
-/// </param>
-internal record PqzAnonRequestReview (
-    /// <summary>
-    /// every field of the request that would be signed, as JSON by its name: the class, the entry with its arguments and its last block, the
-    /// chain and the token, the UA that signs (`subject`), the verifier and its epoch, the times, the request's id and the hashes of its
-    /// statement and proof, a payout's relayer and recipient, and whether it links the recipient to the payout
-    /// </summary>
-    string Terms, 
-    /// <summary>
-    /// what the verifier asked learns from the request, and who sends it there
-    /// </summary>
-    string Learns, 
-    /// <summary>
-    /// the times this wallet set at its own head
-    /// </summary>
-    ulong ExpiresAt, 
-    ulong VerdictValidUntil, 
-    /// <summary>
-    /// the handoff it was read from, whole
-    /// </summary>
-    string HandoffHash
-) {
-}
-
-class FfiConverterTypePqzAnonRequestReview: FfiConverterRustBuffer<PqzAnonRequestReview> {
-    public static FfiConverterTypePqzAnonRequestReview INSTANCE = new FfiConverterTypePqzAnonRequestReview();
-
-    public override PqzAnonRequestReview Read(BigEndianStream stream) {
-        return new PqzAnonRequestReview(
-            Terms: FfiConverterString.INSTANCE.Read(stream),
-            Learns: FfiConverterString.INSTANCE.Read(stream),
-            ExpiresAt: FfiConverterUInt64.INSTANCE.Read(stream),
-            VerdictValidUntil: FfiConverterUInt64.INSTANCE.Read(stream),
-            HandoffHash: FfiConverterString.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(PqzAnonRequestReview value) {
-        return 0
-            + FfiConverterString.INSTANCE.AllocationSize(value.Terms)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Learns)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ExpiresAt)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.VerdictValidUntil)
-            + FfiConverterString.INSTANCE.AllocationSize(value.HandoffHash);
-    }
-
-    public override void Write(PqzAnonRequestReview value, BigEndianStream stream) {
-            FfiConverterString.INSTANCE.Write(value.Terms, stream);
-            FfiConverterString.INSTANCE.Write(value.Learns, stream);
-            FfiConverterUInt64.INSTANCE.Write(value.ExpiresAt, stream);
-            FfiConverterUInt64.INSTANCE.Write(value.VerdictValidUntil, stream);
-            FfiConverterString.INSTANCE.Write(value.HandoffHash, stream);
     }
 }
 
@@ -43092,15 +42740,11 @@ class FfiConverterTypePqzBalanceAll: FfiConverterRustBuffer<PqzBalanceAll> {
 
 /// <summary>
 /// A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
-/// version `key_version`, whose PQZ key is the wallet's of the same account, index and version (spec §7), of the class the token
-/// reads (CTR-PQZ-0037).
+/// version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
+/// index (spec §7).
 /// </summary>
 /// <param name="Token">
 /// the token, `0x` + 40 hex
-/// </param>
-/// <param name="AcceptTokenKeyExposure">
-/// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-/// is decrypted under that key. Shown to the holder before; none: not given
 /// </param>
 internal record PqzBalanceRequest (
     KeyRef Signer, 
@@ -43109,12 +42753,7 @@ internal record PqzBalanceRequest (
     /// the token, `0x` + 40 hex
     /// </summary>
     string Token, 
-    ulong KeyVersion, 
-    /// <summary>
-    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-    /// is decrypted under that key. Shown to the holder before; none: not given
-    /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null
+    ulong KeyVersion
 ) {
 }
 
@@ -43126,8 +42765,7 @@ class FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer<PqzBalanceReques
             Signer: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
             Chain: FfiConverterString.INSTANCE.Read(stream),
             Token: FfiConverterString.INSTANCE.Read(stream),
-            KeyVersion: FfiConverterUInt64.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream)
+            KeyVersion: FfiConverterUInt64.INSTANCE.Read(stream)
         );
     }
 
@@ -43136,8 +42774,7 @@ class FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer<PqzBalanceReques
             + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Signer)
             + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
             + FfiConverterString.INSTANCE.AllocationSize(value.Token)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.KeyVersion)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.KeyVersion);
     }
 
     public override void Write(PqzBalanceRequest value, BigEndianStream stream) {
@@ -43145,7 +42782,6 @@ class FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer<PqzBalanceReques
             FfiConverterString.INSTANCE.Write(value.Chain, stream);
             FfiConverterString.INSTANCE.Write(value.Token, stream);
             FfiConverterUInt64.INSTANCE.Write(value.KeyVersion, stream);
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
     }
 }
 
@@ -43213,62 +42849,6 @@ class FfiConverterTypePqzLeg: FfiConverterRustBuffer<PqzLeg> {
     public override void Write(PqzLeg value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.ToUa, stream);
             FfiConverterString.INSTANCE.Write(value.Amount, stream);
-    }
-}
-
-
-
-/// <summary>
-/// The holder's own roll-over on a token with the opening (`mtxRollOverSigned`, CTR-PQZ-0041): the first `n` credits past the
-/// account's `rolled` (0: none), at key version `key_version`.
-/// </summary>
-/// <param name="Signer">
-/// the UA's key (`KeyRef::Ua`), the one that signs
-/// </param>
-internal record PqzOwnerRollOver (
-    /// <summary>
-    /// the UA's key (`KeyRef::Ua`), the one that signs
-    /// </summary>
-    KeyRef Signer, 
-    string Chain, 
-    string Token, 
-    ulong KeyVersion, 
-    ulong N, 
-    ulong ValidUntilBlock
-) {
-}
-
-class FfiConverterTypePqzOwnerRollOver: FfiConverterRustBuffer<PqzOwnerRollOver> {
-    public static FfiConverterTypePqzOwnerRollOver INSTANCE = new FfiConverterTypePqzOwnerRollOver();
-
-    public override PqzOwnerRollOver Read(BigEndianStream stream) {
-        return new PqzOwnerRollOver(
-            Signer: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
-            Chain: FfiConverterString.INSTANCE.Read(stream),
-            Token: FfiConverterString.INSTANCE.Read(stream),
-            KeyVersion: FfiConverterUInt64.INSTANCE.Read(stream),
-            N: FfiConverterUInt64.INSTANCE.Read(stream),
-            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(PqzOwnerRollOver value) {
-        return 0
-            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Signer)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.KeyVersion)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.N)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock);
-    }
-
-    public override void Write(PqzOwnerRollOver value, BigEndianStream stream) {
-            FfiConverterTypeKeyRef.INSTANCE.Write(value.Signer, stream);
-            FfiConverterString.INSTANCE.Write(value.Chain, stream);
-            FfiConverterString.INSTANCE.Write(value.Token, stream);
-            FfiConverterUInt64.INSTANCE.Write(value.KeyVersion, stream);
-            FfiConverterUInt64.INSTANCE.Write(value.N, stream);
-            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
     }
 }
 
@@ -43423,10 +43003,6 @@ class FfiConverterTypePqzReceivedPage: FfiConverterRustBuffer<PqzReceivedPage> {
 /// <param name="Payers">
 /// how many payers of a shield slot to read, at most 256
 /// </param>
-/// <param name="AcceptTokenKeyExposure">
-/// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-/// is decrypted under that key. Shown to the holder before; none: not given
-/// </param>
 internal record PqzReceivedRequest (
     /// <summary>
     /// the UA's key (`KeyRef::Ua`)
@@ -43445,12 +43021,7 @@ internal record PqzReceivedRequest (
     /// <summary>
     /// how many payers of a shield slot to read, at most 256
     /// </summary>
-    uint Payers, 
-    /// <summary>
-    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-    /// is decrypted under that key. Shown to the holder before; none: not given
-    /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null
+    uint Payers
 ) {
 }
 
@@ -43464,8 +43035,7 @@ class FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer<PqzReceivedRequ
             Token: FfiConverterString.INSTANCE.Read(stream),
             KeyVersion: FfiConverterUInt64.INSTANCE.Read(stream),
             Handled: FfiConverterUInt64.INSTANCE.Read(stream),
-            Payers: FfiConverterUInt32.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream)
+            Payers: FfiConverterUInt32.INSTANCE.Read(stream)
         );
     }
 
@@ -43476,8 +43046,7 @@ class FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer<PqzReceivedRequ
             + FfiConverterString.INSTANCE.AllocationSize(value.Token)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.KeyVersion)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.Handled)
-            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Payers)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Payers);
     }
 
     public override void Write(PqzReceivedRequest value, BigEndianStream stream) {
@@ -43487,7 +43056,6 @@ class FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer<PqzReceivedRequ
             FfiConverterUInt64.INSTANCE.Write(value.KeyVersion, stream);
             FfiConverterUInt64.INSTANCE.Write(value.Handled, stream);
             FfiConverterUInt32.INSTANCE.Write(value.Payers, stream);
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
     }
 }
 
@@ -43525,85 +43093,6 @@ class FfiConverterTypePqzReceivedTax: FfiConverterRustBuffer<PqzReceivedTax> {
             FfiConverterTypePqzTaxRole.INSTANCE.Write(value.Role, stream);
             FfiConverterUInt8.INSTANCE.Write(value.TaxClass, stream);
             FfiConverterString.INSTANCE.Write(value.PayId, stream);
-    }
-}
-
-
-
-/// <summary>
-/// A scoped key's registration as the chain has it.
-/// </summary>
-/// <param name="Id">
-/// what [`Account::pqz_scoped_key_registration`] takes, after a restart too
-/// </param>
-/// <param name="Job">
-/// the write to post now
-/// </param>
-internal record PqzScopedKeyRegistration (
-    /// <summary>
-    /// what [`Account::pqz_scoped_key_registration`] takes, after a restart too
-    /// </summary>
-    string Id, 
-    ScopedKeyStage Stage, 
-    /// <summary>
-    /// the write to post now
-    /// </summary>
-    RegistryJob? Job
-) {
-}
-
-class FfiConverterTypePqzScopedKeyRegistration: FfiConverterRustBuffer<PqzScopedKeyRegistration> {
-    public static FfiConverterTypePqzScopedKeyRegistration INSTANCE = new FfiConverterTypePqzScopedKeyRegistration();
-
-    public override PqzScopedKeyRegistration Read(BigEndianStream stream) {
-        return new PqzScopedKeyRegistration(
-            Id: FfiConverterString.INSTANCE.Read(stream),
-            Stage: FfiConverterTypeScopedKeyStage.INSTANCE.Read(stream),
-            Job: FfiConverterOptionalTypeRegistryJob.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(PqzScopedKeyRegistration value) {
-        return 0
-            + FfiConverterString.INSTANCE.AllocationSize(value.Id)
-            + FfiConverterTypeScopedKeyStage.INSTANCE.AllocationSize(value.Stage)
-            + FfiConverterOptionalTypeRegistryJob.INSTANCE.AllocationSize(value.Job);
-    }
-
-    public override void Write(PqzScopedKeyRegistration value, BigEndianStream stream) {
-            FfiConverterString.INSTANCE.Write(value.Id, stream);
-            FfiConverterTypeScopedKeyStage.INSTANCE.Write(value.Stage, stream);
-            FfiConverterOptionalTypeRegistryJob.INSTANCE.Write(value.Job, stream);
-    }
-}
-
-
-
-/// <summary>
-/// A scoped key's registration as the holder is shown it: what the signature is over, who has to post the writes, and what the key's
-/// exposure means where it has one. The signing takes it back as it was shown.
-/// </summary>
-internal record PqzScopedKeyReview (
-    ReviewField[] Fields
-) {
-}
-
-class FfiConverterTypePqzScopedKeyReview: FfiConverterRustBuffer<PqzScopedKeyReview> {
-    public static FfiConverterTypePqzScopedKeyReview INSTANCE = new FfiConverterTypePqzScopedKeyReview();
-
-    public override PqzScopedKeyReview Read(BigEndianStream stream) {
-        return new PqzScopedKeyReview(
-            Fields: FfiConverterSequenceTypeReviewField.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(PqzScopedKeyReview value) {
-        return 0
-            + FfiConverterSequenceTypeReviewField.INSTANCE.AllocationSize(value.Fields);
-    }
-
-    public override void Write(PqzScopedKeyReview value, BigEndianStream stream) {
-            FfiConverterSequenceTypeReviewField.INSTANCE.Write(value.Fields, stream);
     }
 }
 
@@ -43708,10 +43197,7 @@ class FfiConverterTypePqzShieldPayer: FfiConverterRustBuffer<PqzShieldPayer> {
 /// `0x` + 64 hex
 /// </param>
 /// <param name="Endpoints">
-/// asked first, in order with failover, each known to a row by its label (else a hash of its URL)
-/// </param>
-/// <param name="Stores">
-/// where the request is put when no endpoint took it; with none of either the signer has no path. A store sees the whole request
+/// asked in order with failover; none: the signer has no path
 /// </param>
 /// <param name="SigMax">
 /// the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
@@ -43728,13 +43214,9 @@ internal record PqzSignerConfig (
     /// </summary>
     string Ua, 
     /// <summary>
-    /// asked first, in order with failover, each known to a row by its label (else a hash of its URL)
+    /// asked in order with failover; none: the signer has no path
     /// </summary>
     EndpointConfig[] Endpoints, 
-    /// <summary>
-    /// where the request is put when no endpoint took it; with none of either the signer has no path. A store sees the whole request
-    /// </summary>
-    PqzStoreConfig[] Stores = null, 
     /// <summary>
     /// the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
     /// </summary>
@@ -43757,7 +43239,6 @@ class FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer<PqzSignerConfig> {
         return new PqzSignerConfig(
             Ua: FfiConverterString.INSTANCE.Read(stream),
             Endpoints: FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
-            Stores: FfiConverterSequenceTypePqzStoreConfig.INSTANCE.Read(stream),
             SigMax: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
             RequestMaxSecs: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
             ValidMaxSecs: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
@@ -43768,7 +43249,6 @@ class FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer<PqzSignerConfig> {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
             + FfiConverterSequenceTypeEndpointConfig.INSTANCE.AllocationSize(value.Endpoints)
-            + FfiConverterSequenceTypePqzStoreConfig.INSTANCE.AllocationSize(value.Stores)
             + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.SigMax)
             + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.RequestMaxSecs)
             + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.ValidMaxSecs);
@@ -43777,66 +43257,9 @@ class FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer<PqzSignerConfig> {
     public override void Write(PqzSignerConfig value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Ua, stream);
             FfiConverterSequenceTypeEndpointConfig.INSTANCE.Write(value.Endpoints, stream);
-            FfiConverterSequenceTypePqzStoreConfig.INSTANCE.Write(value.Stores, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.SigMax, stream);
             FfiConverterOptionalUInt64.INSTANCE.Write(value.RequestMaxSecs, stream);
             FfiConverterOptionalUInt64.INSTANCE.Write(value.ValidMaxSecs, stream);
-    }
-}
-
-
-
-/// <summary>
-/// A store of a signer's requests and results (VS-0036, PQP-0143 point 2). It has no field for a credential: the one built adapter takes
-/// none, and a place that carries one is `Argument` at `Sdk::open`.
-/// </summary>
-/// <param name="Name">
-/// its name among the signer's stores: a row keeps it, so it stays
-/// </param>
-/// <param name="Adapter">
-/// `dir`: rows as files in a directory that processes of this machine share
-/// </param>
-/// <param name="Place">
-/// `dir`: the directory's absolute path
-/// </param>
-internal record PqzStoreConfig (
-    /// <summary>
-    /// its name among the signer's stores: a row keeps it, so it stays
-    /// </summary>
-    string Name, 
-    /// <summary>
-    /// `dir`: rows as files in a directory that processes of this machine share
-    /// </summary>
-    string Adapter, 
-    /// <summary>
-    /// `dir`: the directory's absolute path
-    /// </summary>
-    string Place
-) {
-}
-
-class FfiConverterTypePqzStoreConfig: FfiConverterRustBuffer<PqzStoreConfig> {
-    public static FfiConverterTypePqzStoreConfig INSTANCE = new FfiConverterTypePqzStoreConfig();
-
-    public override PqzStoreConfig Read(BigEndianStream stream) {
-        return new PqzStoreConfig(
-            Name: FfiConverterString.INSTANCE.Read(stream),
-            Adapter: FfiConverterString.INSTANCE.Read(stream),
-            Place: FfiConverterString.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(PqzStoreConfig value) {
-        return 0
-            + FfiConverterString.INSTANCE.AllocationSize(value.Name)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Adapter)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Place);
-    }
-
-    public override void Write(PqzStoreConfig value, BigEndianStream stream) {
-            FfiConverterString.INSTANCE.Write(value.Name, stream);
-            FfiConverterString.INSTANCE.Write(value.Adapter, stream);
-            FfiConverterString.INSTANCE.Write(value.Place, stream);
     }
 }
 
@@ -44013,10 +43436,6 @@ class FfiConverterTypePqzTaxInvoiceRequest: FfiConverterRustBuffer<PqzTaxInvoice
 /// the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
 /// goes on
 /// </param>
-/// <param name="AcceptTokenKeyExposure">
-/// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-/// is decrypted under that key. Shown to the holder before; none: not given
-/// </param>
 internal record PqzTaxPayment (
     KeyRef Signer, 
     string Chain, 
@@ -44050,12 +43469,7 @@ internal record PqzTaxPayment (
     /// the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
     /// goes on
     /// </summary>
-    string[] PaidConfirmed, 
-    /// <summary>
-    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-    /// is decrypted under that key. Shown to the holder before; none: not given
-    /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null
+    string[] PaidConfirmed
 ) {
 }
 
@@ -44078,8 +43492,7 @@ class FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPayment> {
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
             ReadWith: FfiConverterSequenceString.INSTANCE.Read(stream),
             ReadAgreed: FfiConverterBoolean.INSTANCE.Read(stream),
-            PaidConfirmed: FfiConverterSequenceString.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream)
+            PaidConfirmed: FfiConverterSequenceString.INSTANCE.Read(stream)
         );
     }
 
@@ -44099,8 +43512,7 @@ class FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPayment> {
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.ReadWith)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.ReadAgreed)
-            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.PaidConfirmed)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.PaidConfirmed);
     }
 
     public override void Write(PqzTaxPayment value, BigEndianStream stream) {
@@ -44119,7 +43531,6 @@ class FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPayment> {
             FfiConverterSequenceString.INSTANCE.Write(value.ReadWith, stream);
             FfiConverterBoolean.INSTANCE.Write(value.ReadAgreed, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.PaidConfirmed, stream);
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
     }
 }
 
@@ -44615,10 +44026,6 @@ class FfiConverterTypePqzTaxSentRequest: FfiConverterRustBuffer<PqzTaxSentReques
 /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
 /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
 /// </param>
-/// <param name="AcceptTokenKeyExposure">
-/// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-/// is decrypted under that key. Shown to the holder before; none: not given
-/// </param>
 internal record PqzTransfer (
     KeyRef Signer, 
     string Chain, 
@@ -44633,12 +44040,7 @@ internal record PqzTransfer (
     /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
     /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
     /// </summary>
-    string? Rebuilds = null, 
-    /// <summary>
-    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-    /// is decrypted under that key. Shown to the holder before; none: not given
-    /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null
+    string? Rebuilds = null
 ) {
 }
 
@@ -44656,8 +44058,7 @@ class FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
             Amount: FfiConverterString.INSTANCE.Read(stream),
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
-            Rebuilds: FfiConverterOptionalString.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream)
+            Rebuilds: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -44672,8 +44073,7 @@ class FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Rebuilds)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Rebuilds);
     }
 
     public override void Write(PqzTransfer value, BigEndianStream stream) {
@@ -44687,7 +44087,6 @@ class FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
             FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Rebuilds, stream);
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
     }
 }
 
@@ -44701,10 +44100,6 @@ class FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
 /// <param name="Rebuilds">
 /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
 /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
-/// </param>
-/// <param name="AcceptTokenKeyExposure">
-/// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-/// is decrypted under that key. Shown to the holder before; none: not given
 /// </param>
 internal record PqzTransferMulti (
     KeyRef Signer, 
@@ -44721,12 +44116,7 @@ internal record PqzTransferMulti (
     /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
     /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
     /// </summary>
-    string? Rebuilds = null, 
-    /// <summary>
-    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-    /// is decrypted under that key. Shown to the holder before; none: not given
-    /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null
+    string? Rebuilds = null
 ) {
 }
 
@@ -44745,8 +44135,7 @@ class FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransferMulti>
             DecoyFee: FfiConverterString.INSTANCE.Read(stream),
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
-            Rebuilds: FfiConverterOptionalString.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream)
+            Rebuilds: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -44762,8 +44151,7 @@ class FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransferMulti>
             + FfiConverterString.INSTANCE.AllocationSize(value.DecoyFee)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Rebuilds)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Rebuilds);
     }
 
     public override void Write(PqzTransferMulti value, BigEndianStream stream) {
@@ -44778,7 +44166,6 @@ class FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransferMulti>
             FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Rebuilds, stream);
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
     }
 }
 
@@ -44787,10 +44174,6 @@ class FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransferMulti>
 /// <summary>
 /// `UAPqzUnshield`: `amount` out of the holder's account to `recipient` (a 32-byte id: a padded address or a registered UA).
 /// </summary>
-/// <param name="AcceptTokenKeyExposure">
-/// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-/// is decrypted under that key. Shown to the holder before; none: not given
-/// </param>
 internal record PqzUnshield (
     KeyRef Signer, 
     string Chain, 
@@ -44800,12 +44183,7 @@ internal record PqzUnshield (
     string Recipient, 
     string Amount, 
     ulong ValidUntilBlock, 
-    Envelope Envelope, 
-    /// <summary>
-    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-    /// is decrypted under that key. Shown to the holder before; none: not given
-    /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null
+    Envelope Envelope
 ) {
 }
 
@@ -44822,8 +44200,7 @@ class FfiConverterTypePqzUnshield: FfiConverterRustBuffer<PqzUnshield> {
             Recipient: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterString.INSTANCE.Read(stream),
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
-            Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream)
+            Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
 
@@ -44837,8 +44214,7 @@ class FfiConverterTypePqzUnshield: FfiConverterRustBuffer<PqzUnshield> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Recipient)
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
-            + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
+            + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
     public override void Write(PqzUnshield value, BigEndianStream stream) {
@@ -44851,7 +44227,6 @@ class FfiConverterTypePqzUnshield: FfiConverterRustBuffer<PqzUnshield> {
             FfiConverterString.INSTANCE.Write(value.Amount, stream);
             FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
     }
 }
 
@@ -44860,10 +44235,6 @@ class FfiConverterTypePqzUnshield: FfiConverterRustBuffer<PqzUnshield> {
 /// <summary>
 /// `UAPqzUnshieldUnwrap` (`WRAPPED_PQZ`): `amount` out, unwrapped by leg `underlying` to `recipient`, at least `min_out`.
 /// </summary>
-/// <param name="AcceptTokenKeyExposure">
-/// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-/// is decrypted under that key. Shown to the holder before; none: not given
-/// </param>
 internal record PqzUnshieldUnwrap (
     KeyRef Signer, 
     string Chain, 
@@ -44875,12 +44246,7 @@ internal record PqzUnshieldUnwrap (
     string Amount, 
     string MinOut, 
     ulong ValidUntilBlock, 
-    Envelope Envelope, 
-    /// <summary>
-    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-    /// is decrypted under that key. Shown to the holder before; none: not given
-    /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null
+    Envelope Envelope
 ) {
 }
 
@@ -44899,8 +44265,7 @@ class FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer<PqzUnshieldUnwra
             Amount: FfiConverterString.INSTANCE.Read(stream),
             MinOut: FfiConverterString.INSTANCE.Read(stream),
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
-            Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream)
+            Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
         );
     }
 
@@ -44916,8 +44281,7 @@ class FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer<PqzUnshieldUnwra
             + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
             + FfiConverterString.INSTANCE.AllocationSize(value.MinOut)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
-            + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
+            + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
     }
 
     public override void Write(PqzUnshieldUnwrap value, BigEndianStream stream) {
@@ -44932,7 +44296,6 @@ class FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer<PqzUnshieldUnwra
             FfiConverterString.INSTANCE.Write(value.MinOut, stream);
             FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
     }
 }
 
@@ -45655,79 +45018,6 @@ class FfiConverterTypeRegisterAttrs: FfiConverterRustBuffer<RegisterAttrs> {
 
 
 /// <summary>
-/// `review_pqz_scoped_key`: the key of `signer` that `token` reads, registered on `chain`.
-/// </summary>
-/// <param name="Token">
-/// an `OFFCHAIN` token (`0x` + 40 hex): the scope it reads; `None`: the chain's shared scope
-/// </param>
-/// <param name="ValidUntilBlock">
-/// the last block the registry takes the first write in
-/// </param>
-/// <param name="Path">
-/// `None`: the writes are given to the caller. A self-relay is `GasUnquoted`, a gateway `SubmitPathNone`
-/// </param>
-/// <param name="AcceptTokenKeyExposure">
-/// the holder's word for a token of its own key without the sealed opening ([`AcceptPqzTokenKeyExposure`])
-/// </param>
-internal record RegisterPqzScopedKey (
-    KeyRef Signer, 
-    string Chain, 
-    /// <summary>
-    /// an `OFFCHAIN` token (`0x` + 40 hex): the scope it reads; `None`: the chain's shared scope
-    /// </summary>
-    string? Token, 
-    /// <summary>
-    /// the last block the registry takes the first write in
-    /// </summary>
-    ulong ValidUntilBlock, 
-    /// <summary>
-    /// `None`: the writes are given to the caller. A self-relay is `GasUnquoted`, a gateway `SubmitPathNone`
-    /// </summary>
-    SubmitPath? Path, 
-    /// <summary>
-    /// the holder's word for a token of its own key without the sealed opening ([`AcceptPqzTokenKeyExposure`])
-    /// </summary>
-    AcceptPqzTokenKeyExposure? AcceptTokenKeyExposure = null
-) {
-}
-
-class FfiConverterTypeRegisterPqzScopedKey: FfiConverterRustBuffer<RegisterPqzScopedKey> {
-    public static FfiConverterTypeRegisterPqzScopedKey INSTANCE = new FfiConverterTypeRegisterPqzScopedKey();
-
-    public override RegisterPqzScopedKey Read(BigEndianStream stream) {
-        return new RegisterPqzScopedKey(
-            Signer: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
-            Chain: FfiConverterString.INSTANCE.Read(stream),
-            Token: FfiConverterOptionalString.INSTANCE.Read(stream),
-            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
-            Path: FfiConverterOptionalTypeSubmitPath.INSTANCE.Read(stream),
-            AcceptTokenKeyExposure: FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(RegisterPqzScopedKey value) {
-        return 0
-            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Signer)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Token)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
-            + FfiConverterOptionalTypeSubmitPath.INSTANCE.AllocationSize(value.Path)
-            + FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
-    }
-
-    public override void Write(RegisterPqzScopedKey value, BigEndianStream stream) {
-            FfiConverterTypeKeyRef.INSTANCE.Write(value.Signer, stream);
-            FfiConverterString.INSTANCE.Write(value.Chain, stream);
-            FfiConverterOptionalString.INSTANCE.Write(value.Token, stream);
-            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
-            FfiConverterOptionalTypeSubmitPath.INSTANCE.Write(value.Path, stream);
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
-    }
-}
-
-
-
-/// <summary>
 /// The sponsored registration's blob (spec §7.1; owner 2026-11-19, R2): public data only, every field named. Its text form is
 /// clientkeys' `registrationBlob` (`smartcontracts/vectors/ua/registration_blobs.json`).
 /// </summary>
@@ -45895,73 +45185,6 @@ class FfiConverterTypeRegistrationState: FfiConverterRustBuffer<RegistrationStat
             FfiConverterBoolean.INSTANCE.Write(value.KemStored, stream);
             FfiConverterBoolean.INSTANCE.Write(value.PqzPopStored, stream);
             FfiConverterBoolean.INSTANCE.Write(value.PqzProven, stream);
-    }
-}
-
-
-
-/// <summary>
-/// A write for the application's own server to post as a job (`POST /v1/jobs`, kind `call`; NODE-JOB-0028), which names its own
-/// deadline and credential there: this SDK holds neither. Every field is public data. Whoever posts it can land it or delay it, and can
-/// change nothing: the registry checks the signature over every argument, and the proof against the record.
-/// </summary>
-/// <param name="Entry">
-/// `setPqzScopedKey` or `storePqzScopedPop`
-/// </param>
-/// <param name="Contract">
-/// the registry the write goes to
-/// </param>
-/// <param name="Args">
-/// every argument by its name, as JSON
-/// </param>
-/// <param name="ValidUntilBlock">
-/// the last block the registry takes it in; `None`: it has none
-/// </param>
-internal record RegistryJob (
-    /// <summary>
-    /// `setPqzScopedKey` or `storePqzScopedPop`
-    /// </summary>
-    string Entry, 
-    /// <summary>
-    /// the registry the write goes to
-    /// </summary>
-    string Contract, 
-    /// <summary>
-    /// every argument by its name, as JSON
-    /// </summary>
-    string Args, 
-    /// <summary>
-    /// the last block the registry takes it in; `None`: it has none
-    /// </summary>
-    ulong? ValidUntilBlock
-) {
-}
-
-class FfiConverterTypeRegistryJob: FfiConverterRustBuffer<RegistryJob> {
-    public static FfiConverterTypeRegistryJob INSTANCE = new FfiConverterTypeRegistryJob();
-
-    public override RegistryJob Read(BigEndianStream stream) {
-        return new RegistryJob(
-            Entry: FfiConverterString.INSTANCE.Read(stream),
-            Contract: FfiConverterString.INSTANCE.Read(stream),
-            Args: FfiConverterString.INSTANCE.Read(stream),
-            ValidUntilBlock: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
-        );
-    }
-
-    public override int AllocationSize(RegistryJob value) {
-        return 0
-            + FfiConverterString.INSTANCE.AllocationSize(value.Entry)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Contract)
-            + FfiConverterString.INSTANCE.AllocationSize(value.Args)
-            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock);
-    }
-
-    public override void Write(RegistryJob value, BigEndianStream stream) {
-            FfiConverterString.INSTANCE.Write(value.Entry, stream);
-            FfiConverterString.INSTANCE.Write(value.Contract, stream);
-            FfiConverterString.INSTANCE.Write(value.Args, stream);
-            FfiConverterOptionalUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
     }
 }
 
@@ -54537,7 +53760,7 @@ class FfiConverterTypeZetherAnonAuditRequest: FfiConverterRustBuffer<ZetherAnonA
 /// A spend at its position in `poolSpends`.
 /// </summary>
 /// <param name="Kind">
-/// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+/// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment; 5 and 6 are 3 and 4 with a second auditor
 /// </param>
 /// <param name="Fee">
 /// the token fee, decimal
@@ -54546,7 +53769,7 @@ internal record ZetherAnonAuditSpend (
     ulong Position, 
     string Nf, 
     /// <summary>
-    /// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+    /// 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment; 5 and 6 are 3 and 4 with a second auditor
     /// </summary>
     byte Kind, 
     /// <summary>
@@ -54601,12 +53824,19 @@ class FfiConverterTypeZetherAnonAuditSpend: FfiConverterRustBuffer<ZetherAnonAud
 /// <param name="Nf">
 /// `0x` + 64 hex
 /// </param>
+/// <param name="SecondAuditor">
+/// the second auditor the payment names; `None`: none
+/// </param>
 internal record ZetherAnonCredit (
     /// <summary>
     /// `0x` + 64 hex
     /// </summary>
     string Nf, 
-    ZetherAnonAmount Amount
+    ZetherAnonAmount Amount, 
+    /// <summary>
+    /// the second auditor the payment names; `None`: none
+    /// </summary>
+    ZetherSecondAuditorOf? SecondAuditor
 ) {
 }
 
@@ -54616,19 +53846,22 @@ class FfiConverterTypeZetherAnonCredit: FfiConverterRustBuffer<ZetherAnonCredit>
     public override ZetherAnonCredit Read(BigEndianStream stream) {
         return new ZetherAnonCredit(
             Nf: FfiConverterString.INSTANCE.Read(stream),
-            Amount: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream)
+            Amount: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.Read(stream)
         );
     }
 
     public override int AllocationSize(ZetherAnonCredit value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Nf)
-            + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.Amount);
+            + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherAnonCredit value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Nf, stream);
             FfiConverterTypeZetherAnonAmount.INSTANCE.Write(value.Amount, stream);
+            FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -55036,6 +54269,10 @@ class FfiConverterTypeZetherAnonDelivery: FfiConverterRustBuffer<ZetherAnonDeliv
 /// <param name="TableBits">
 /// the BSGS bits of the balance the proof needs, as `zether_transfer`'s
 /// </param>
+/// <param name="SecondAuditor">
+/// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+/// anything is read (SAU-0070)
+/// </param>
 internal record ZetherAnonDepositHidden (
     string Seed, 
     uint Account, 
@@ -55067,7 +54304,12 @@ internal record ZetherAnonDepositHidden (
     /// the BSGS bits of the balance the proof needs, as `zether_transfer`'s
     /// </summary>
     uint? TableBits, 
-    uint? BoundBits
+    uint? BoundBits, 
+    /// <summary>
+    /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+    /// anything is read (SAU-0070)
+    /// </summary>
+    string? SecondAuditor = null
 ) {
 }
 
@@ -55090,7 +54332,8 @@ class FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer<ZetherAnon
             OwnLink: FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Read(stream),
             Auditor: FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Read(stream),
             TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
-            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -55110,7 +54353,8 @@ class FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer<ZetherAnon
             + FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.AllocationSize(value.OwnLink)
             + FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.AllocationSize(value.Auditor)
             + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
-            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherAnonDepositHidden value, BigEndianStream stream) {
@@ -55129,6 +54373,7 @@ class FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer<ZetherAnon
             FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Write(value.Auditor, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -55157,6 +54402,10 @@ class FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer<ZetherAnon
 /// </param>
 /// <param name="Attestation">
 /// of an `msig`'s deposit: the building member's attestation of it (role 1)
+/// </param>
+/// <param name="SecondAuditor">
+/// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+/// anything is read (SAU-0070)
 /// </param>
 internal record ZetherAnonDepositPublic (
     /// <summary>
@@ -55190,7 +54439,12 @@ internal record ZetherAnonDepositPublic (
     /// <summary>
     /// of an `msig`'s deposit: the building member's attestation of it (role 1)
     /// </summary>
-    ZetherAnonCustodyAttestation? Attestation
+    ZetherAnonCustodyAttestation? Attestation, 
+    /// <summary>
+    /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+    /// anything is read (SAU-0070)
+    /// </summary>
+    string? SecondAuditor = null
 ) {
 }
 
@@ -55209,7 +54463,8 @@ class FfiConverterTypeZetherAnonDepositPublic: FfiConverterRustBuffer<ZetherAnon
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Dummy: FfiConverterBoolean.INSTANCE.Read(stream),
             Group: FfiConverterOptionalTypeZetherAnonGroupDeposit.INSTANCE.Read(stream),
-            Attestation: FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.Read(stream)
+            Attestation: FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -55225,7 +54480,8 @@ class FfiConverterTypeZetherAnonDepositPublic: FfiConverterRustBuffer<ZetherAnon
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.Dummy)
             + FfiConverterOptionalTypeZetherAnonGroupDeposit.INSTANCE.AllocationSize(value.Group)
-            + FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.AllocationSize(value.Attestation);
+            + FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.AllocationSize(value.Attestation)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherAnonDepositPublic value, BigEndianStream stream) {
@@ -55240,6 +54496,7 @@ class FfiConverterTypeZetherAnonDepositPublic: FfiConverterRustBuffer<ZetherAnon
             FfiConverterBoolean.INSTANCE.Write(value.Dummy, stream);
             FfiConverterOptionalTypeZetherAnonGroupDeposit.INSTANCE.Write(value.Group, stream);
             FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.Write(value.Attestation, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -56174,6 +55431,9 @@ class FfiConverterTypeZetherAnonSetAspRoot: FfiConverterRustBuffer<ZetherAnonSet
 /// <param name="Reference">
 /// out of the envelope sealed to this account; `None` without one it can open
 /// </param>
+/// <param name="SecondAuditor">
+/// the second auditor the payment names; `None`: none
+/// </param>
 internal record ZetherAnonTaxCredit (
     /// <summary>
     /// the payment's nullifier, `0x` + 64 hex
@@ -56194,7 +55454,11 @@ internal record ZetherAnonTaxCredit (
     /// <summary>
     /// out of the envelope sealed to this account; `None` without one it can open
     /// </summary>
-    InvoiceReference? Reference
+    InvoiceReference? Reference, 
+    /// <summary>
+    /// the second auditor the payment names; `None`: none
+    /// </summary>
+    ZetherSecondAuditorOf? SecondAuditor
 ) {
 }
 
@@ -56210,7 +55474,8 @@ class FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer<ZetherAnonTaxC
             TaxAccount: FfiConverterString.INSTANCE.Read(stream),
             TaxClass: FfiConverterUInt8.INSTANCE.Read(stream),
             PayId: FfiConverterString.INSTANCE.Read(stream),
-            Reference: FfiConverterOptionalTypeInvoiceReference.INSTANCE.Read(stream)
+            Reference: FfiConverterOptionalTypeInvoiceReference.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.Read(stream)
         );
     }
 
@@ -56223,7 +55488,8 @@ class FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer<ZetherAnonTaxC
             + FfiConverterString.INSTANCE.AllocationSize(value.TaxAccount)
             + FfiConverterUInt8.INSTANCE.AllocationSize(value.TaxClass)
             + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
-            + FfiConverterOptionalTypeInvoiceReference.INSTANCE.AllocationSize(value.Reference);
+            + FfiConverterOptionalTypeInvoiceReference.INSTANCE.AllocationSize(value.Reference)
+            + FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherAnonTaxCredit value, BigEndianStream stream) {
@@ -56235,6 +55501,7 @@ class FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer<ZetherAnonTaxC
             FfiConverterUInt8.INSTANCE.Write(value.TaxClass, stream);
             FfiConverterString.INSTANCE.Write(value.PayId, stream);
             FfiConverterOptionalTypeInvoiceReference.INSTANCE.Write(value.Reference, stream);
+            FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -56248,6 +55515,9 @@ class FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer<ZetherAnonTaxC
 /// </param>
 /// <param name="PayeeReference">
 /// what the envelopes to the payee and to the tax account hold
+/// </param>
+/// <param name="SecondAuditor">
+/// the second auditor the payment names; `None`: none
 /// </param>
 internal record ZetherAnonTaxDetail (
     string Nf, 
@@ -56266,7 +55536,11 @@ internal record ZetherAnonTaxDetail (
     /// what the envelopes to the payee and to the tax account hold
     /// </summary>
     ZetherAnonTaxReference PayeeReference, 
-    ZetherAnonTaxReference TaxReference
+    ZetherAnonTaxReference TaxReference, 
+    /// <summary>
+    /// the second auditor the payment names; `None`: none
+    /// </summary>
+    ZetherSecondAuditorOf? SecondAuditor
 ) {
 }
 
@@ -56285,7 +55559,8 @@ class FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer<ZetherAnonTaxD
             Tax: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream),
             HiddenFee: FfiConverterTypeZetherAnonAmount.INSTANCE.Read(stream),
             PayeeReference: FfiConverterTypeZetherAnonTaxReference.INSTANCE.Read(stream),
-            TaxReference: FfiConverterTypeZetherAnonTaxReference.INSTANCE.Read(stream)
+            TaxReference: FfiConverterTypeZetherAnonTaxReference.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.Read(stream)
         );
     }
 
@@ -56301,7 +55576,8 @@ class FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer<ZetherAnonTaxD
             + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.Tax)
             + FfiConverterTypeZetherAnonAmount.INSTANCE.AllocationSize(value.HiddenFee)
             + FfiConverterTypeZetherAnonTaxReference.INSTANCE.AllocationSize(value.PayeeReference)
-            + FfiConverterTypeZetherAnonTaxReference.INSTANCE.AllocationSize(value.TaxReference);
+            + FfiConverterTypeZetherAnonTaxReference.INSTANCE.AllocationSize(value.TaxReference)
+            + FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherAnonTaxDetail value, BigEndianStream stream) {
@@ -56316,6 +55592,7 @@ class FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer<ZetherAnonTaxD
             FfiConverterTypeZetherAnonAmount.INSTANCE.Write(value.HiddenFee, stream);
             FfiConverterTypeZetherAnonTaxReference.INSTANCE.Write(value.PayeeReference, stream);
             FfiConverterTypeZetherAnonTaxReference.INSTANCE.Write(value.TaxReference, stream);
+            FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -56359,6 +55636,10 @@ class FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer<ZetherAnonTaxD
 /// </param>
 /// <param name="LeastDeposits">
 /// the review says to wait where fewer deposits than this are certain to be able to have funded the payment
+/// </param>
+/// <param name="SecondAuditor">
+/// the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never proposes
+/// one). The review says who it is, what it learns and what naming it costs a payer from a note
 /// </param>
 internal record ZetherAnonTaxPay (
     /// <summary>
@@ -56411,7 +55692,12 @@ internal record ZetherAnonTaxPay (
     /// <summary>
     /// the review says to wait where fewer deposits than this are certain to be able to have funded the payment
     /// </summary>
-    ulong? LeastDeposits
+    ulong? LeastDeposits, 
+    /// <summary>
+    /// the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never proposes
+    /// one). The review says who it is, what it learns and what naming it costs a payer from a note
+    /// </summary>
+    string? SecondAuditor = null
 ) {
 }
 
@@ -56434,7 +55720,8 @@ class FfiConverterTypeZetherAnonTaxPay: FfiConverterRustBuffer<ZetherAnonTaxPay>
             Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
             ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream),
             ReadWith: FfiConverterSequenceString.INSTANCE.Read(stream),
-            LeastDeposits: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
+            LeastDeposits: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -56454,7 +55741,8 @@ class FfiConverterTypeZetherAnonTaxPay: FfiConverterRustBuffer<ZetherAnonTaxPay>
             + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks)
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.ReadWith)
-            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.LeastDeposits);
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.LeastDeposits)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherAnonTaxPay value, BigEndianStream stream) {
@@ -56473,6 +55761,7 @@ class FfiConverterTypeZetherAnonTaxPay: FfiConverterRustBuffer<ZetherAnonTaxPay>
             FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
             FfiConverterSequenceString.INSTANCE.Write(value.ReadWith, stream);
             FfiConverterOptionalUInt64.INSTANCE.Write(value.LeastDeposits, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -56867,6 +56156,10 @@ class FfiConverterTypeZetherAnonViewScope: FfiConverterRustBuffer<ZetherAnonView
 /// <param name="ValidBlocks">
 /// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
 /// </param>
+/// <param name="SecondAuditor">
+/// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+/// anything is read (SAU-0070)
+/// </param>
 internal record ZetherAnonWithdraw (
     /// <summary>
     /// the pool, the UA whose note it is and how it is scanned
@@ -56910,7 +56203,12 @@ internal record ZetherAnonWithdraw (
     /// <summary>
     /// one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
     /// </summary>
-    ulong ValidBlocks
+    ulong ValidBlocks, 
+    /// <summary>
+    /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+    /// anything is read (SAU-0070)
+    /// </summary>
+    string? SecondAuditor = null
 ) {
 }
 
@@ -56931,7 +56229,8 @@ class FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer<ZetherAnonWithd
             Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
             Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
             Change: FfiConverterOptionalString.INSTANCE.Read(stream),
-            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream)
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -56949,7 +56248,8 @@ class FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer<ZetherAnonWithd
             + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
             + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Change)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks);
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherAnonWithdraw value, BigEndianStream stream) {
@@ -56966,6 +56266,7 @@ class FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer<ZetherAnonWithd
             FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Change, stream);
             FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -56992,6 +56293,10 @@ class FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer<ZetherAnonWithd
 /// </param>
 /// <param name="Auditor">
 /// the auditor's copy; absent, the token's mode decides
+/// </param>
+/// <param name="SecondAuditor">
+/// a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one), reviewed first
+/// by [`super::Confidential::zether_anon_withdraw_hidden_second_auditor_review`]
 /// </param>
 internal record ZetherAnonWithdrawHidden (
     ZetherAnonScanRequest Scan, 
@@ -57026,7 +56331,12 @@ internal record ZetherAnonWithdrawHidden (
     AnonPayee? Payee, 
     AnonPayeeTerms? Confirmed, 
     string? Change, 
-    ulong ValidBlocks
+    ulong ValidBlocks, 
+    /// <summary>
+    /// a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one), reviewed first
+    /// by [`super::Confidential::zether_anon_withdraw_hidden_second_auditor_review`]
+    /// </summary>
+    ZetherSecondAuditor? SecondAuditor = null
 ) {
 }
 
@@ -57048,7 +56358,8 @@ class FfiConverterTypeZetherAnonWithdrawHidden: FfiConverterRustBuffer<ZetherAno
             Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
             Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
             Change: FfiConverterOptionalString.INSTANCE.Read(stream),
-            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream)
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypeZetherSecondAuditor.INSTANCE.Read(stream)
         );
     }
 
@@ -57067,7 +56378,8 @@ class FfiConverterTypeZetherAnonWithdrawHidden: FfiConverterRustBuffer<ZetherAno
             + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
             + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Change)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks);
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks)
+            + FfiConverterOptionalTypeZetherSecondAuditor.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherAnonWithdrawHidden value, BigEndianStream stream) {
@@ -57085,6 +56397,7 @@ class FfiConverterTypeZetherAnonWithdrawHidden: FfiConverterRustBuffer<ZetherAno
             FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Change, stream);
             FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+            FfiConverterOptionalTypeZetherSecondAuditor.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -57908,13 +57221,20 @@ class FfiConverterTypeZetherPoolRelease: FfiConverterRustBuffer<ZetherPoolReleas
 /// <param name="Amount">
 /// decimal, in shielded units, of the account's own leg; `None`: not read, never 0
 /// </param>
+/// <param name="SecondAuditor">
+/// the second auditor the payment names; `None`: none, or a credit that was not read
+/// </param>
 internal record ZetherReceived (
     ulong PendingSeq, 
     /// <summary>
     /// decimal, in shielded units, of the account's own leg; `None`: not read, never 0
     /// </summary>
     string? Amount, 
-    ZetherReceivedFrom From
+    ZetherReceivedFrom From, 
+    /// <summary>
+    /// the second auditor the payment names; `None`: none, or a credit that was not read
+    /// </summary>
+    ZetherSecondAuditorOf? SecondAuditor
 ) {
 }
 
@@ -57925,7 +57245,8 @@ class FfiConverterTypeZetherReceived: FfiConverterRustBuffer<ZetherReceived> {
         return new ZetherReceived(
             PendingSeq: FfiConverterUInt64.INSTANCE.Read(stream),
             Amount: FfiConverterOptionalString.INSTANCE.Read(stream),
-            From: FfiConverterTypeZetherReceivedFrom.INSTANCE.Read(stream)
+            From: FfiConverterTypeZetherReceivedFrom.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.Read(stream)
         );
     }
 
@@ -57933,13 +57254,15 @@ class FfiConverterTypeZetherReceived: FfiConverterRustBuffer<ZetherReceived> {
         return 0
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.PendingSeq)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Amount)
-            + FfiConverterTypeZetherReceivedFrom.INSTANCE.AllocationSize(value.From);
+            + FfiConverterTypeZetherReceivedFrom.INSTANCE.AllocationSize(value.From)
+            + FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherReceived value, BigEndianStream stream) {
             FfiConverterUInt64.INSTANCE.Write(value.PendingSeq, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Amount, stream);
             FfiConverterTypeZetherReceivedFrom.INSTANCE.Write(value.From, stream);
+            FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -58117,6 +57440,793 @@ class FfiConverterTypeZetherRollOverBatch: FfiConverterRustBuffer<ZetherRollOver
 
 
 /// <summary>
+/// A second auditor the payer names on one payment (SAU-0070): it reads the amount of that payment beside the token's own auditor,
+/// and its UA is public on the payment for good.
+/// </summary>
+/// <param name="PayId">
+/// the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference
+/// </param>
+/// <param name="Confirm">
+/// the word of the review ([`ZetherSecondReview`]) the person confirmed. A review takes none; a payment without it is
+/// `ConfirmationMissing`
+/// </param>
+internal record ZetherSecondAuditor (
+    string Ua, 
+    /// <summary>
+    /// the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference
+    /// </summary>
+    string? PayId = null, 
+    /// <summary>
+    /// the word of the review ([`ZetherSecondReview`]) the person confirmed. A review takes none; a payment without it is
+    /// `ConfirmationMissing`
+    /// </summary>
+    string? Confirm = null
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditor: FfiConverterRustBuffer<ZetherSecondAuditor> {
+    public static FfiConverterTypeZetherSecondAuditor INSTANCE = new FfiConverterTypeZetherSecondAuditor();
+
+    public override ZetherSecondAuditor Read(BigEndianStream stream) {
+        return new ZetherSecondAuditor(
+            Ua: FfiConverterString.INSTANCE.Read(stream),
+            PayId: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Confirm: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditor value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Confirm);
+    }
+
+    public override void Write(ZetherSecondAuditor value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Ua, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Confirm, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One entry for a member of an `msig` second auditor to check.
+/// </summary>
+/// <param name="Y">
+/// the group's Zether public key, 128 bytes
+/// </param>
+internal record ZetherSecondAuditorCheckRequest (
+    /// <summary>
+    /// the group's Zether public key, 128 bytes
+    /// </summary>
+    string Y, 
+    string Chain, 
+    string Token, 
+    string EntryRef
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorCheckRequest: FfiConverterRustBuffer<ZetherSecondAuditorCheckRequest> {
+    public static FfiConverterTypeZetherSecondAuditorCheckRequest INSTANCE = new FfiConverterTypeZetherSecondAuditorCheckRequest();
+
+    public override ZetherSecondAuditorCheckRequest Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorCheckRequest(
+            Y: FfiConverterString.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            EntryRef: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorCheckRequest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Y)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef);
+    }
+
+    public override void Write(ZetherSecondAuditorCheckRequest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Y, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+    }
+}
+
+
+
+/// <summary>
+/// An entry that passed every check of the reader, with no amount: nothing was decrypted.
+/// </summary>
+/// <param name="Payees">
+/// the payees whose leg the second auditor has a copy of
+/// </param>
+internal record ZetherSecondAuditorChecked (
+    ZetherSecondAuditorPlace Place, 
+    ZetherSecondAuditorPayer? Payer, 
+    string PayId, 
+    /// <summary>
+    /// the payees whose leg the second auditor has a copy of
+    /// </summary>
+    string[] Payees
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorChecked: FfiConverterRustBuffer<ZetherSecondAuditorChecked> {
+    public static FfiConverterTypeZetherSecondAuditorChecked INSTANCE = new FfiConverterTypeZetherSecondAuditorChecked();
+
+    public override ZetherSecondAuditorChecked Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorChecked(
+            Place: FfiConverterTypeZetherSecondAuditorPlace.INSTANCE.Read(stream),
+            Payer: FfiConverterOptionalTypeZetherSecondAuditorPayer.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream),
+            Payees: FfiConverterSequenceString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorChecked value) {
+        return 0
+            + FfiConverterTypeZetherSecondAuditorPlace.INSTANCE.AllocationSize(value.Place)
+            + FfiConverterOptionalTypeZetherSecondAuditorPayer.INSTANCE.AllocationSize(value.Payer)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Payees);
+    }
+
+    public override void Write(ZetherSecondAuditorChecked value, BigEndianStream stream) {
+            FfiConverterTypeZetherSecondAuditorPlace.INSTANCE.Write(value.Place, stream);
+            FfiConverterOptionalTypeZetherSecondAuditorPayer.INSTANCE.Write(value.Payer, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Payees, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The second auditor's opening of one copy (SAU-0050): a proof of the amount, which binds the chain and the token. Of a payment from a
+/// balance the token's disclosure contract checks it; of a payout of the pool, whoever receives it, against the credit's record.
+/// </summary>
+/// <param name="Amount">
+/// decimal, in shielded units
+/// </param>
+/// <param name="Kind">
+/// the opening's kind at the disclosure contract
+/// </param>
+internal record ZetherSecondAuditorDisclosure (
+    ZetherSecondAuditorPlace Place, 
+    ulong Index, 
+    /// <summary>
+    /// decimal, in shielded units
+    /// </summary>
+    string Amount, 
+    /// <summary>
+    /// the opening's kind at the disclosure contract
+    /// </summary>
+    byte Kind, 
+    string Opening
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorDisclosure: FfiConverterRustBuffer<ZetherSecondAuditorDisclosure> {
+    public static FfiConverterTypeZetherSecondAuditorDisclosure INSTANCE = new FfiConverterTypeZetherSecondAuditorDisclosure();
+
+    public override ZetherSecondAuditorDisclosure Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorDisclosure(
+            Place: FfiConverterTypeZetherSecondAuditorPlace.INSTANCE.Read(stream),
+            Index: FfiConverterUInt64.INSTANCE.Read(stream),
+            Amount: FfiConverterString.INSTANCE.Read(stream),
+            Kind: FfiConverterUInt8.INSTANCE.Read(stream),
+            Opening: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorDisclosure value) {
+        return 0
+            + FfiConverterTypeZetherSecondAuditorPlace.INSTANCE.AllocationSize(value.Place)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Index)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.Kind)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Opening);
+    }
+
+    public override void Write(ZetherSecondAuditorDisclosure value, BigEndianStream stream) {
+            FfiConverterTypeZetherSecondAuditorPlace.INSTANCE.Write(value.Place, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Index, stream);
+            FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.Kind, stream);
+            FfiConverterString.INSTANCE.Write(value.Opening, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One copy for its second auditor to open to someone else.
+/// </summary>
+/// <param name="Index">
+/// the leg
+/// </param>
+internal record ZetherSecondAuditorDisclosureRequest (
+    ZetherSecondAuditorReadRequest Entry, 
+    /// <summary>
+    /// the leg
+    /// </summary>
+    ulong Index
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorDisclosureRequest: FfiConverterRustBuffer<ZetherSecondAuditorDisclosureRequest> {
+    public static FfiConverterTypeZetherSecondAuditorDisclosureRequest INSTANCE = new FfiConverterTypeZetherSecondAuditorDisclosureRequest();
+
+    public override ZetherSecondAuditorDisclosureRequest Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorDisclosureRequest(
+            Entry: FfiConverterTypeZetherSecondAuditorReadRequest.INSTANCE.Read(stream),
+            Index: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorDisclosureRequest value) {
+        return 0
+            + FfiConverterTypeZetherSecondAuditorReadRequest.INSTANCE.AllocationSize(value.Entry)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Index);
+    }
+
+    public override void Write(ZetherSecondAuditorDisclosureRequest value, BigEndianStream stream) {
+            FfiConverterTypeZetherSecondAuditorReadRequest.INSTANCE.Write(value.Entry, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Index, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One entry of the list, by its public words.
+/// </summary>
+/// <param name="Index">
+/// its position in the list
+/// </param>
+/// <param name="Legs">
+/// the payment's legs, of which the auditor may have a copy of the first alone
+/// </param>
+/// <param name="StateCopy">
+/// the token's own auditor has its copy too
+/// </param>
+/// <param name="LandedBlock">
+/// the block the payment landed in
+/// </param>
+internal record ZetherSecondAuditorEntry (
+    /// <summary>
+    /// its position in the list
+    /// </summary>
+    ulong Index, 
+    string EntryRef, 
+    ZetherSecondAuditorForm Form, 
+    /// <summary>
+    /// the payment's legs, of which the auditor may have a copy of the first alone
+    /// </summary>
+    uint Legs, 
+    /// <summary>
+    /// the token's own auditor has its copy too
+    /// </summary>
+    bool StateCopy, 
+    /// <summary>
+    /// the block the payment landed in
+    /// </summary>
+    ulong LandedBlock
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorEntry: FfiConverterRustBuffer<ZetherSecondAuditorEntry> {
+    public static FfiConverterTypeZetherSecondAuditorEntry INSTANCE = new FfiConverterTypeZetherSecondAuditorEntry();
+
+    public override ZetherSecondAuditorEntry Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorEntry(
+            Index: FfiConverterUInt64.INSTANCE.Read(stream),
+            EntryRef: FfiConverterString.INSTANCE.Read(stream),
+            Form: FfiConverterTypeZetherSecondAuditorForm.INSTANCE.Read(stream),
+            Legs: FfiConverterUInt32.INSTANCE.Read(stream),
+            StateCopy: FfiConverterBoolean.INSTANCE.Read(stream),
+            LandedBlock: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorEntry value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Index)
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef)
+            + FfiConverterTypeZetherSecondAuditorForm.INSTANCE.AllocationSize(value.Form)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Legs)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.StateCopy)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.LandedBlock);
+    }
+
+    public override void Write(ZetherSecondAuditorEntry value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Index, stream);
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+            FfiConverterTypeZetherSecondAuditorForm.INSTANCE.Write(value.Form, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Legs, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.StateCopy, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.LandedBlock, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The entries from `from` to `next`, each payment once: two entries are two payments, whatever reference they carry.
+/// </summary>
+/// <param name="Refused">
+/// positions whose reference names no entry of this list at this position: told, never counted
+/// </param>
+/// <param name="Next">
+/// what the next call takes as `from`
+/// </param>
+/// <param name="Block">
+/// the final block all of it was read at, and the nodes that served it
+/// </param>
+internal record ZetherSecondAuditorList (
+    string ChainUid, 
+    string Token, 
+    ZetherSecondAuditorEntry[] Entries, 
+    /// <summary>
+    /// positions whose reference names no entry of this list at this position: told, never counted
+    /// </summary>
+    ulong[] Refused, 
+    /// <summary>
+    /// what the next call takes as `from`
+    /// </summary>
+    ulong Next, 
+    bool Complete, 
+    /// <summary>
+    /// the final block all of it was read at, and the nodes that served it
+    /// </summary>
+    ulong Block, 
+    string BlockHash, 
+    string[] Sources
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorList: FfiConverterRustBuffer<ZetherSecondAuditorList> {
+    public static FfiConverterTypeZetherSecondAuditorList INSTANCE = new FfiConverterTypeZetherSecondAuditorList();
+
+    public override ZetherSecondAuditorList Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorList(
+            ChainUid: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Entries: FfiConverterSequenceTypeZetherSecondAuditorEntry.INSTANCE.Read(stream),
+            Refused: FfiConverterSequenceUInt64.INSTANCE.Read(stream),
+            Next: FfiConverterUInt64.INSTANCE.Read(stream),
+            Complete: FfiConverterBoolean.INSTANCE.Read(stream),
+            Block: FfiConverterUInt64.INSTANCE.Read(stream),
+            BlockHash: FfiConverterString.INSTANCE.Read(stream),
+            Sources: FfiConverterSequenceString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorList value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.ChainUid)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterSequenceTypeZetherSecondAuditorEntry.INSTANCE.AllocationSize(value.Entries)
+            + FfiConverterSequenceUInt64.INSTANCE.AllocationSize(value.Refused)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Next)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Complete)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
+            + FfiConverterString.INSTANCE.AllocationSize(value.BlockHash)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Sources);
+    }
+
+    public override void Write(ZetherSecondAuditorList value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.ChainUid, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterSequenceTypeZetherSecondAuditorEntry.INSTANCE.Write(value.Entries, stream);
+            FfiConverterSequenceUInt64.INSTANCE.Write(value.Refused, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Next, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Complete, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Block, stream);
+            FfiConverterString.INSTANCE.Write(value.BlockHash, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Sources, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A part of a second auditor's list on one token.
+/// </summary>
+/// <param name="Ua">
+/// the second auditor's UA; the list is public
+/// </param>
+/// <param name="From">
+/// the first position to read: 0, then the last answer's `next`
+/// </param>
+internal record ZetherSecondAuditorListRequest (
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// the second auditor's UA; the list is public
+    /// </summary>
+    string Ua, 
+    /// <summary>
+    /// the first position to read: 0, then the last answer's `next`
+    /// </summary>
+    ulong From
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorListRequest: FfiConverterRustBuffer<ZetherSecondAuditorListRequest> {
+    public static FfiConverterTypeZetherSecondAuditorListRequest INSTANCE = new FfiConverterTypeZetherSecondAuditorListRequest();
+
+    public override ZetherSecondAuditorListRequest Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorListRequest(
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Ua: FfiConverterString.INSTANCE.Read(stream),
+            From: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorListRequest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.From);
+    }
+
+    public override void Write(ZetherSecondAuditorListRequest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Ua, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.From, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The second auditor a payment names, as its receiver reads it out of the record. A receiver compares it with the one it agreed on, before
+/// it delivers: another one, or none, is told apart here alone.
+/// </summary>
+/// <param name="StateCopy">
+/// the token's own auditor has its copy too
+/// </param>
+/// <param name="PayId">
+/// the payment's reference, 32 bytes; 0: the payer gave none
+/// </param>
+internal record ZetherSecondAuditorOf (
+    string Ua, 
+    /// <summary>
+    /// the token's own auditor has its copy too
+    /// </summary>
+    bool StateCopy, 
+    /// <summary>
+    /// the payment's reference, 32 bytes; 0: the payer gave none
+    /// </summary>
+    string PayId
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorOf: FfiConverterRustBuffer<ZetherSecondAuditorOf> {
+    public static FfiConverterTypeZetherSecondAuditorOf INSTANCE = new FfiConverterTypeZetherSecondAuditorOf();
+
+    public override ZetherSecondAuditorOf Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorOf(
+            Ua: FfiConverterString.INSTANCE.Read(stream),
+            StateCopy: FfiConverterBoolean.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorOf value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.StateCopy)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId);
+    }
+
+    public override void Write(ZetherSecondAuditorOf value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Ua, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.StateCopy, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The payer of a payment from a balance, and its send counter then.
+/// </summary>
+internal record ZetherSecondAuditorPayer (
+    string Ua, 
+    ulong SendCounter
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorPayer: FfiConverterRustBuffer<ZetherSecondAuditorPayer> {
+    public static FfiConverterTypeZetherSecondAuditorPayer INSTANCE = new FfiConverterTypeZetherSecondAuditorPayer();
+
+    public override ZetherSecondAuditorPayer Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorPayer(
+            Ua: FfiConverterString.INSTANCE.Read(stream),
+            SendCounter: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorPayer value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Ua)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.SendCounter);
+    }
+
+    public override void Write(ZetherSecondAuditorPayer value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Ua, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.SendCounter, stream);
+    }
+}
+
+
+
+/// <summary>
+/// Where an entry was read (SAU-0077).
+/// </summary>
+/// <param name="OfTheRead">
+/// `true`, a payout of the pool: the chain and the token are where this SDK read it, and nothing in the entry names them.
+/// `false`: the entry's reference holds them. No statement to anyone else either way: that is the disclosure
+/// </param>
+/// <param name="LandedBlock">
+/// the block the payment landed in
+/// </param>
+/// <param name="Block">
+/// the final block all of it was read at, and the nodes that served it
+/// </param>
+internal record ZetherSecondAuditorPlace (
+    string Chain, 
+    string ChainUid, 
+    string Token, 
+    /// <summary>
+    /// `true`, a payout of the pool: the chain and the token are where this SDK read it, and nothing in the entry names them.
+    /// `false`: the entry's reference holds them. No statement to anyone else either way: that is the disclosure
+    /// </summary>
+    bool OfTheRead, 
+    string EntryRef, 
+    /// <summary>
+    /// the block the payment landed in
+    /// </summary>
+    ulong LandedBlock, 
+    /// <summary>
+    /// the final block all of it was read at, and the nodes that served it
+    /// </summary>
+    ulong Block, 
+    string BlockHash, 
+    string[] Sources
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorPlace: FfiConverterRustBuffer<ZetherSecondAuditorPlace> {
+    public static FfiConverterTypeZetherSecondAuditorPlace INSTANCE = new FfiConverterTypeZetherSecondAuditorPlace();
+
+    public override ZetherSecondAuditorPlace Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorPlace(
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            ChainUid: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            OfTheRead: FfiConverterBoolean.INSTANCE.Read(stream),
+            EntryRef: FfiConverterString.INSTANCE.Read(stream),
+            LandedBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            Block: FfiConverterUInt64.INSTANCE.Read(stream),
+            BlockHash: FfiConverterString.INSTANCE.Read(stream),
+            Sources: FfiConverterSequenceString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorPlace value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.ChainUid)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.OfTheRead)
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.LandedBlock)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
+            + FfiConverterString.INSTANCE.AllocationSize(value.BlockHash)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Sources);
+    }
+
+    public override void Write(ZetherSecondAuditorPlace value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.ChainUid, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.OfTheRead, stream);
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.LandedBlock, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Block, stream);
+            FfiConverterString.INSTANCE.Write(value.BlockHash, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Sources, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One payment as its second auditor reads it (SAU-0042).
+/// </summary>
+/// <param name="Payer">
+/// `None`: a payout of the pool, which names no payer
+/// </param>
+/// <param name="PayId">
+/// the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+/// </param>
+/// <param name="Legs">
+/// the legs the second auditor has a copy of, each with its amount
+/// </param>
+internal record ZetherSecondAuditorRead (
+    ZetherSecondAuditorPlace Place, 
+    /// <summary>
+    /// `None`: a payout of the pool, which names no payer
+    /// </summary>
+    ZetherSecondAuditorPayer? Payer, 
+    /// <summary>
+    /// the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+    /// </summary>
+    string PayId, 
+    /// <summary>
+    /// the legs the second auditor has a copy of, each with its amount
+    /// </summary>
+    ZetherAuditLeg[] Legs
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorRead: FfiConverterRustBuffer<ZetherSecondAuditorRead> {
+    public static FfiConverterTypeZetherSecondAuditorRead INSTANCE = new FfiConverterTypeZetherSecondAuditorRead();
+
+    public override ZetherSecondAuditorRead Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorRead(
+            Place: FfiConverterTypeZetherSecondAuditorPlace.INSTANCE.Read(stream),
+            Payer: FfiConverterOptionalTypeZetherSecondAuditorPayer.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream),
+            Legs: FfiConverterSequenceTypeZetherAuditLeg.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorRead value) {
+        return 0
+            + FfiConverterTypeZetherSecondAuditorPlace.INSTANCE.AllocationSize(value.Place)
+            + FfiConverterOptionalTypeZetherSecondAuditorPayer.INSTANCE.AllocationSize(value.Payer)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterSequenceTypeZetherAuditLeg.INSTANCE.AllocationSize(value.Legs);
+    }
+
+    public override void Write(ZetherSecondAuditorRead value, BigEndianStream stream) {
+            FfiConverterTypeZetherSecondAuditorPlace.INSTANCE.Write(value.Place, stream);
+            FfiConverterOptionalTypeZetherSecondAuditorPayer.INSTANCE.Write(value.Payer, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterSequenceTypeZetherAuditLeg.INSTANCE.Write(value.Legs, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One entry for its second auditor to read.
+/// </summary>
+/// <param name="Seed">
+/// the seed and its Zether account whose key is the second auditor's
+/// </param>
+/// <param name="EntryRef">
+/// the payment's reference, as the list gives it
+/// </param>
+/// <param name="TableBits">
+/// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+/// </param>
+internal record ZetherSecondAuditorReadRequest (
+    /// <summary>
+    /// the seed and its Zether account whose key is the second auditor's
+    /// </summary>
+    string Seed, 
+    uint Account, 
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// the payment's reference, as the list gives it
+    /// </summary>
+    string EntryRef, 
+    /// <summary>
+    /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+    /// </summary>
+    uint? TableBits, 
+    uint? BoundBits
+) {
+}
+
+class FfiConverterTypeZetherSecondAuditorReadRequest: FfiConverterRustBuffer<ZetherSecondAuditorReadRequest> {
+    public static FfiConverterTypeZetherSecondAuditorReadRequest INSTANCE = new FfiConverterTypeZetherSecondAuditorReadRequest();
+
+    public override ZetherSecondAuditorReadRequest Read(BigEndianStream stream) {
+        return new ZetherSecondAuditorReadRequest(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Account: FfiConverterUInt32.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            EntryRef: FfiConverterString.INSTANCE.Read(stream),
+            TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorReadRequest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Account)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+    }
+
+    public override void Write(ZetherSecondAuditorReadRequest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Account, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
+            FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a payment with a second auditor will do, for the person to see before anything is proven.
+/// </summary>
+/// <param name="Fields">
+/// the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+/// </param>
+/// <param name="Confirm">
+/// what [`ZetherSecondAuditor::confirm`] takes once the person has seen all of it
+/// </param>
+internal record ZetherSecondReview (
+    /// <summary>
+    /// the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+    /// </summary>
+    ReviewField[] Fields, 
+    /// <summary>
+    /// what [`ZetherSecondAuditor::confirm`] takes once the person has seen all of it
+    /// </summary>
+    string Confirm
+) {
+}
+
+class FfiConverterTypeZetherSecondReview: FfiConverterRustBuffer<ZetherSecondReview> {
+    public static FfiConverterTypeZetherSecondReview INSTANCE = new FfiConverterTypeZetherSecondReview();
+
+    public override ZetherSecondReview Read(BigEndianStream stream) {
+        return new ZetherSecondReview(
+            Fields: FfiConverterSequenceTypeReviewField.INSTANCE.Read(stream),
+            Confirm: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ZetherSecondReview value) {
+        return 0
+            + FfiConverterSequenceTypeReviewField.INSTANCE.AllocationSize(value.Fields)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Confirm);
+    }
+
+    public override void Write(ZetherSecondReview value, BigEndianStream stream) {
+            FfiConverterSequenceTypeReviewField.INSTANCE.Write(value.Fields, stream);
+            FfiConverterString.INSTANCE.Write(value.Confirm, stream);
+    }
+}
+
+
+
+/// <summary>
 /// `zether_shield` (`UAShield` on a Zether token): `amount` of the signer's public balance into `to_ua`'s pending balance.
 /// </summary>
 internal record ZetherShield (
@@ -58173,14 +58283,14 @@ class FfiConverterTypeZetherShield: FfiConverterRustBuffer<ZetherShield> {
 /// One value of a payment's build read that is no longer what it was.
 /// </summary>
 /// <param name="Item">
-/// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
+/// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, `second_auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
 /// </param>
 /// <param name="Was">
 /// `-`: not held before
 /// </param>
 internal record ZetherTaxChange (
     /// <summary>
-    /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
+    /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, `second_auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
     /// </summary>
     string Item, 
     /// <summary>
@@ -58583,6 +58693,10 @@ class FfiConverterTypeZetherTaxMeant: FfiConverterRustBuffer<ZetherTaxMeant> {
 /// <param name="TableBits">
 /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
 /// </param>
+/// <param name="SecondAuditor">
+/// the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never
+/// proposes one). The review says who it is and what it learns, and its word covers that
+/// </param>
 internal record ZetherTaxPayment (
     string Seed, 
     uint Account, 
@@ -58623,7 +58737,12 @@ internal record ZetherTaxPayment (
     /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
     /// </summary>
     uint? TableBits, 
-    uint? BoundBits
+    uint? BoundBits, 
+    /// <summary>
+    /// the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never
+    /// proposes one). The review says who it is and what it learns, and its word covers that
+    /// </summary>
+    string? SecondAuditor = null
 ) {
 }
 
@@ -58649,7 +58768,8 @@ class FfiConverterTypeZetherTaxPayment: FfiConverterRustBuffer<ZetherTaxPayment>
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
             ReadWith: FfiConverterSequenceString.INSTANCE.Read(stream),
             TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
-            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -58672,7 +58792,8 @@ class FfiConverterTypeZetherTaxPayment: FfiConverterRustBuffer<ZetherTaxPayment>
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
             + FfiConverterSequenceString.INSTANCE.AllocationSize(value.ReadWith)
             + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
-            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherTaxPayment value, BigEndianStream stream) {
@@ -58694,6 +58815,7 @@ class FfiConverterTypeZetherTaxPayment: FfiConverterRustBuffer<ZetherTaxPayment>
             FfiConverterSequenceString.INSTANCE.Write(value.ReadWith, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -58719,6 +58841,9 @@ class FfiConverterTypeZetherTaxPayment: FfiConverterRustBuffer<ZetherTaxPayment>
 /// </param>
 /// <param name="Reference">
 /// out of the envelope sealed to this account; `None` without one it can open
+/// </param>
+/// <param name="SecondAuditor">
+/// the second auditor the payment names; `None`: none
 /// </param>
 internal record ZetherTaxReceived (
     ulong PendingSeq, 
@@ -58750,7 +58875,11 @@ internal record ZetherTaxReceived (
     /// <summary>
     /// out of the envelope sealed to this account; `None` without one it can open
     /// </summary>
-    InvoiceReference? Reference
+    InvoiceReference? Reference, 
+    /// <summary>
+    /// the second auditor the payment names; `None`: none
+    /// </summary>
+    ZetherSecondAuditorOf? SecondAuditor
 ) {
 }
 
@@ -58770,7 +58899,8 @@ class FfiConverterTypeZetherTaxReceived: FfiConverterRustBuffer<ZetherTaxReceive
             PayId: FfiConverterString.INSTANCE.Read(stream),
             Payee: FfiConverterString.INSTANCE.Read(stream),
             TaxAccount: FfiConverterString.INSTANCE.Read(stream),
-            Reference: FfiConverterOptionalTypeInvoiceReference.INSTANCE.Read(stream)
+            Reference: FfiConverterOptionalTypeInvoiceReference.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.Read(stream)
         );
     }
 
@@ -58787,7 +58917,8 @@ class FfiConverterTypeZetherTaxReceived: FfiConverterRustBuffer<ZetherTaxReceive
             + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
             + FfiConverterString.INSTANCE.AllocationSize(value.Payee)
             + FfiConverterString.INSTANCE.AllocationSize(value.TaxAccount)
-            + FfiConverterOptionalTypeInvoiceReference.INSTANCE.AllocationSize(value.Reference);
+            + FfiConverterOptionalTypeInvoiceReference.INSTANCE.AllocationSize(value.Reference)
+            + FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherTaxReceived value, BigEndianStream stream) {
@@ -58803,6 +58934,7 @@ class FfiConverterTypeZetherTaxReceived: FfiConverterRustBuffer<ZetherTaxReceive
             FfiConverterString.INSTANCE.Write(value.Payee, stream);
             FfiConverterString.INSTANCE.Write(value.TaxAccount, stream);
             FfiConverterOptionalTypeInvoiceReference.INSTANCE.Write(value.Reference, stream);
+            FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -58919,8 +59051,7 @@ class FfiConverterTypeZetherTaxReview: FfiConverterRustBuffer<ZetherTaxReview> {
 /// The taxed payments between `from` and `next`, a payment from the pool not among them.
 /// </summary>
 /// <param name="Refused">
-/// counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
-/// this list does not read yet: named, never a value
+/// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
 /// </param>
 /// <param name="Next">
 /// what the next call takes as `from`
@@ -58934,8 +59065,7 @@ class FfiConverterTypeZetherTaxReview: FfiConverterRustBuffer<ZetherTaxReview> {
 internal record ZetherTaxSent (
     ZetherTaxSentPayment[] Payments, 
     /// <summary>
-    /// counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
-    /// this list does not read yet: named, never a value
+    /// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
     /// </summary>
     ulong[] Refused, 
     /// <summary>
@@ -58999,6 +59129,9 @@ class FfiConverterTypeZetherTaxSent: FfiConverterRustBuffer<ZetherTaxSent> {
 /// <param name="PayeeReference">
 /// what the envelopes to the payee and to the tax account hold
 /// </param>
+/// <param name="SecondAuditor">
+/// the UA of the payment's second auditor, which reads the net; `None`: none
+/// </param>
 internal record ZetherTaxSentPayment (
     ulong SendCounter, 
     string EntryRef, 
@@ -59017,7 +59150,11 @@ internal record ZetherTaxSentPayment (
     /// what the envelopes to the payee and to the tax account hold
     /// </summary>
     TaxSentReference PayeeReference, 
-    TaxSentReference TaxReference
+    TaxSentReference TaxReference, 
+    /// <summary>
+    /// the UA of the payment's second auditor, which reads the net; `None`: none
+    /// </summary>
+    string? SecondAuditor
 ) {
 }
 
@@ -59037,7 +59174,8 @@ class FfiConverterTypeZetherTaxSentPayment: FfiConverterRustBuffer<ZetherTaxSent
             Tax: FfiConverterString.INSTANCE.Read(stream),
             HiddenFee: FfiConverterString.INSTANCE.Read(stream),
             PayeeReference: FfiConverterTypeTaxSentReference.INSTANCE.Read(stream),
-            TaxReference: FfiConverterTypeTaxSentReference.INSTANCE.Read(stream)
+            TaxReference: FfiConverterTypeTaxSentReference.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -59054,7 +59192,8 @@ class FfiConverterTypeZetherTaxSentPayment: FfiConverterRustBuffer<ZetherTaxSent
             + FfiConverterString.INSTANCE.AllocationSize(value.Tax)
             + FfiConverterString.INSTANCE.AllocationSize(value.HiddenFee)
             + FfiConverterTypeTaxSentReference.INSTANCE.AllocationSize(value.PayeeReference)
-            + FfiConverterTypeTaxSentReference.INSTANCE.AllocationSize(value.TaxReference);
+            + FfiConverterTypeTaxSentReference.INSTANCE.AllocationSize(value.TaxReference)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherTaxSentPayment value, BigEndianStream stream) {
@@ -59070,6 +59209,7 @@ class FfiConverterTypeZetherTaxSentPayment: FfiConverterRustBuffer<ZetherTaxSent
             FfiConverterString.INSTANCE.Write(value.HiddenFee, stream);
             FfiConverterTypeTaxSentReference.INSTANCE.Write(value.PayeeReference, stream);
             FfiConverterTypeTaxSentReference.INSTANCE.Write(value.TaxReference, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -59278,6 +59418,10 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
 /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
 /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
 /// </param>
+/// <param name="SecondAuditor">
+/// a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one): the payment is
+/// then `UAZetherTransferSecondAuditor`, reviewed first by [`super::Confidential::zether_transfer_second_auditor_review`]
+/// </param>
 internal record ZetherTransferMulti (
     string Seed, 
     uint Account, 
@@ -59308,7 +59452,12 @@ internal record ZetherTransferMulti (
     /// the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
     /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
     /// </summary>
-    string? Rebuilds = null
+    string? Rebuilds = null, 
+    /// <summary>
+    /// a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one): the payment is
+    /// then `UAZetherTransferSecondAuditor`, reviewed first by [`super::Confidential::zether_transfer_second_auditor_review`]
+    /// </summary>
+    ZetherSecondAuditor? SecondAuditor = null
 ) {
 }
 
@@ -59333,7 +59482,8 @@ class FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<ZetherTransfer
             Auditor: FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Read(stream),
             AuditorOf: FfiConverterOptionalTypeZetherAuditorOf.INSTANCE.Read(stream),
             AuditorCheck: FfiConverterUInt8.INSTANCE.Read(stream),
-            Rebuilds: FfiConverterOptionalString.INSTANCE.Read(stream)
+            Rebuilds: FfiConverterOptionalString.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalTypeZetherSecondAuditor.INSTANCE.Read(stream)
         );
     }
 
@@ -59355,7 +59505,8 @@ class FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<ZetherTransfer
             + FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.AllocationSize(value.Auditor)
             + FfiConverterOptionalTypeZetherAuditorOf.INSTANCE.AllocationSize(value.AuditorOf)
             + FfiConverterUInt8.INSTANCE.AllocationSize(value.AuditorCheck)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Rebuilds);
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Rebuilds)
+            + FfiConverterOptionalTypeZetherSecondAuditor.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherTransferMulti value, BigEndianStream stream) {
@@ -59376,6 +59527,7 @@ class FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<ZetherTransfer
             FfiConverterOptionalTypeZetherAuditorOf.INSTANCE.Write(value.AuditorOf, stream);
             FfiConverterUInt8.INSTANCE.Write(value.AuditorCheck, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Rebuilds, stream);
+            FfiConverterOptionalTypeZetherSecondAuditor.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -59384,6 +59536,10 @@ class FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<ZetherTransfer
 /// <summary>
 /// `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).
 /// </summary>
+/// <param name="SecondAuditor">
+/// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+/// anything is read (SAU-0070)
+/// </param>
 internal record ZetherUnshield (
     string Seed, 
     uint Account, 
@@ -59395,7 +59551,12 @@ internal record ZetherUnshield (
     ulong ValidUntilBlock, 
     Envelope Envelope, 
     uint? TableBits, 
-    uint? BoundBits
+    uint? BoundBits, 
+    /// <summary>
+    /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+    /// anything is read (SAU-0070)
+    /// </summary>
+    string? SecondAuditor = null
 ) {
 }
 
@@ -59414,7 +59575,8 @@ class FfiConverterTypeZetherUnshield: FfiConverterRustBuffer<ZetherUnshield> {
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
             TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
-            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -59430,7 +59592,8 @@ class FfiConverterTypeZetherUnshield: FfiConverterRustBuffer<ZetherUnshield> {
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
             + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
-            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherUnshield value, BigEndianStream stream) {
@@ -59445,6 +59608,7 @@ class FfiConverterTypeZetherUnshield: FfiConverterRustBuffer<ZetherUnshield> {
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -59456,6 +59620,10 @@ class FfiConverterTypeZetherUnshield: FfiConverterRustBuffer<ZetherUnshield> {
 /// the leg. The burn proof binds `recipient` and `amount` (the contract's `unshieldWith(b, proof, x.amount, x.recipient, …)`);
 /// the relayed form binds the envelope, never `unwrapBinding` (the direct call's).
 /// </summary>
+/// <param name="SecondAuditor">
+/// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+/// anything is read (SAU-0070)
+/// </param>
 internal record ZetherUnshieldUnwrap (
     string Seed, 
     uint Account, 
@@ -59469,7 +59637,12 @@ internal record ZetherUnshieldUnwrap (
     ulong ValidUntilBlock, 
     Envelope Envelope, 
     uint? TableBits, 
-    uint? BoundBits
+    uint? BoundBits, 
+    /// <summary>
+    /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+    /// anything is read (SAU-0070)
+    /// </summary>
+    string? SecondAuditor = null
 ) {
 }
 
@@ -59490,7 +59663,8 @@ class FfiConverterTypeZetherUnshieldUnwrap: FfiConverterRustBuffer<ZetherUnshiel
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
             TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
-            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -59508,7 +59682,8 @@ class FfiConverterTypeZetherUnshieldUnwrap: FfiConverterRustBuffer<ZetherUnshiel
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
             + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
-            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor);
     }
 
     public override void Write(ZetherUnshieldUnwrap value, BigEndianStream stream) {
@@ -59525,6 +59700,7 @@ class FfiConverterTypeZetherUnshieldUnwrap: FfiConverterRustBuffer<ZetherUnshiel
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
     }
 }
 
@@ -65996,69 +66172,6 @@ class FfiConverterTypeRescueOp : FfiConverterRustBuffer<RescueOp>{
 
 
 /// <summary>
-/// Where a scoped key's registration is.
-/// </summary>
-internal enum ScopedKeyStage: int {
-    /// <summary>
-    /// its record is not on the chain at a final block: the first write is to be posted
-    /// </summary>
-    Record,
-    /// <summary>
-    /// its record is: the second write is to be posted
-    /// </summary>
-    Proof,
-    /// <summary>
-    /// both are
-    /// </summary>
-    Landed,
-    /// <summary>
-    /// the first write's last block is final without its record
-    /// </summary>
-    Expired,
-    /// <summary>
-    /// another record holds this version
-    /// </summary>
-    Superseded
-}
-
-class FfiConverterTypeScopedKeyStage: FfiConverterRustBuffer<ScopedKeyStage> {
-    public static FfiConverterTypeScopedKeyStage INSTANCE = new FfiConverterTypeScopedKeyStage();
-
-    public override ScopedKeyStage Read(BigEndianStream stream) {
-        var value = stream.ReadInt();
-        switch (value) {
-            case 1: return ScopedKeyStage.Record;
-            case 2: return ScopedKeyStage.Proof;
-            case 3: return ScopedKeyStage.Landed;
-            case 4: return ScopedKeyStage.Expired;
-            case 5: return ScopedKeyStage.Superseded;
-            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeScopedKeyStage.Read()", value));
-        }
-    }
-
-    public override int AllocationSize(ScopedKeyStage value) {
-        return 4;
-    }
-
-    public override void Write(ScopedKeyStage value, BigEndianStream stream) {
-        switch (value) {
-            case ScopedKeyStage.Record: stream.WriteInt(1); break;
-            case ScopedKeyStage.Proof: stream.WriteInt(2); break;
-            case ScopedKeyStage.Landed: stream.WriteInt(3); break;
-            case ScopedKeyStage.Expired: stream.WriteInt(4); break;
-            case ScopedKeyStage.Superseded: stream.WriteInt(5); break;
-            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeScopedKeyStage.Write()", value));
-        }
-    }
-}
-
-
-
-
-
-
-
-/// <summary>
 /// An SDK error. `Display` is the code; no variant carries an input, a URL, a body, a key or a ciphertext.
 /// </summary>
 internal class SdkException: UniffiException {
@@ -67028,27 +67141,24 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// PQP-0143 point 4: the operation waits for its payout recipient's signature of the verifier request
-    /// (`pqz_anon_payout_handoff`): none was attached yet, or the one attached expired with no verdict. Nothing was asked
-    /// </summary>
-    public class RequestAuthDue: SdkException {
-        public RequestAuthDue(string message): base(message) {}
-    }
-    
-    /// <summary>
-    /// PQP-0143 point 4: the recipient's signature handed for the verifier request is not one this device sends: its times passed or are
-    /// beyond the signers' caps, the operation's last block is not ahead, or it is not the recipient's over this statement and proof.
-    /// Nothing was asked and nothing sent: the recipient signs again, no proof is made again
-    /// </summary>
-    public class RequestAuthRefused: SdkException {
-        public RequestAuthRefused(string message): base(message) {}
-    }
-    
-    /// <summary>
     /// a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
     /// </summary>
     public class QrDigestMismatch: SdkException {
         public QrDigestMismatch(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// SAU-0004: a payment asked for with a second auditor that names the zero UA.
+    /// </summary>
+    public class SecondAuditorRequired: SdkException {
+        public SecondAuditorRequired(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// SAU-0070: a call that has no form with a second auditor (a pool deposit, a burn, an unshield, a public withdraw).
+    /// </summary>
+    public class SecondAuditorFormUnsupported: SdkException {
+        public SecondAuditorFormUnsupported(string message): base(message) {}
     }
     
     /// <summary>
@@ -67059,8 +67169,9 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-    /// figures, the limits and what fits instead (PTX-0041).
+    /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+    /// compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+    /// CLI-SDK-0042).
     /// </summary>
     public class TxExceedsChainLimit: SdkException {
         public TxExceedsChainLimit(string message): base(message) {}
@@ -67080,6 +67191,28 @@ internal class SdkException: UniffiException {
     /// </summary>
     public class RegistrationPqzKeyInUse: SdkException {
         public RegistrationPqzKeyInUse(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// The token's own name (SAU-0004): no registered, listed or shared Zether key of the second auditor, this UA (`0x` hex).
+    /// </summary>
+    public class SecondAuditorKeyMissing: SdkException {
+        public SecondAuditorKeyMissing(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// The token's own name (SAU-0004): the second auditor, this UA (`0x` hex), is a party of the payment.
+    /// </summary>
+    public class SecondAuditorAsParty: SdkException {
+        public SecondAuditorAsParty(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// A payment with a hidden fee above a limit of the connected chain that the same payment with a public fee is under: refused,
+    /// never replaced, before anything is drawn or signed (SAU-0070).
+    /// </summary>
+    public class HiddenFeeUnfit: SdkException {
+        public HiddenFeeUnfit(string message): base(message) {}
     }
     
     /// <summary>
@@ -67281,17 +67414,20 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 161: return new SdkException.MsigDexFormRefused(FfiConverterString.INSTANCE.Read(stream));
             case 162: return new SdkException.ReceiverKindNotAccepted(FfiConverterString.INSTANCE.Read(stream));
             case 163: return new SdkException.TokenKeyExposureNotAccepted(FfiConverterString.INSTANCE.Read(stream));
-            case 164: return new SdkException.RequestAuthDue(FfiConverterString.INSTANCE.Read(stream));
-            case 165: return new SdkException.RequestAuthRefused(FfiConverterString.INSTANCE.Read(stream));
-            case 166: return new SdkException.QrDigestMismatch(FfiConverterString.INSTANCE.Read(stream));
+            case 164: return new SdkException.QrDigestMismatch(FfiConverterString.INSTANCE.Read(stream));
+            case 165: return new SdkException.SecondAuditorRequired(FfiConverterString.INSTANCE.Read(stream));
+            case 166: return new SdkException.SecondAuditorFormUnsupported(FfiConverterString.INSTANCE.Read(stream));
             case 167: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
             case 168: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
             case 169: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
             case 170: return new SdkException.RegistrationPqzKeyInUse(FfiConverterString.INSTANCE.Read(stream));
-            case 171: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 172: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
-            case 173: return new SdkException.Qr(FfiConverterString.INSTANCE.Read(stream));
-            case 174: return new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.Read(stream));
+            case 171: return new SdkException.SecondAuditorKeyMissing(FfiConverterString.INSTANCE.Read(stream));
+            case 172: return new SdkException.SecondAuditorAsParty(FfiConverterString.INSTANCE.Read(stream));
+            case 173: return new SdkException.HiddenFeeUnfit(FfiConverterString.INSTANCE.Read(stream));
+            case 174: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 175: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 176: return new SdkException.Qr(FfiConverterString.INSTANCE.Read(stream));
+            case 177: return new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -67792,13 +67928,13 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.TokenKeyExposureNotAccepted:
                 stream.WriteInt(163);
                 break;
-            case SdkException.RequestAuthDue:
+            case SdkException.QrDigestMismatch:
                 stream.WriteInt(164);
                 break;
-            case SdkException.RequestAuthRefused:
+            case SdkException.SecondAuditorRequired:
                 stream.WriteInt(165);
                 break;
-            case SdkException.QrDigestMismatch:
+            case SdkException.SecondAuditorFormUnsupported:
                 stream.WriteInt(166);
                 break;
             case SdkException.Tax:
@@ -67813,17 +67949,26 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.RegistrationPqzKeyInUse:
                 stream.WriteInt(170);
                 break;
-            case SdkException.Ua:
+            case SdkException.SecondAuditorKeyMissing:
                 stream.WriteInt(171);
                 break;
-            case SdkException.Rpc:
+            case SdkException.SecondAuditorAsParty:
                 stream.WriteInt(172);
                 break;
-            case SdkException.Qr:
+            case SdkException.HiddenFeeUnfit:
                 stream.WriteInt(173);
                 break;
-            case SdkException.PayEnvelopeNoKey:
+            case SdkException.Ua:
                 stream.WriteInt(174);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(175);
+                break;
+            case SdkException.Qr:
+                stream.WriteInt(176);
+                break;
+            case SdkException.PayEnvelopeNoKey:
+                stream.WriteInt(177);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));
@@ -68793,7 +68938,7 @@ class FfiConverterTypeTaxDifference: FfiConverterRustBuffer<TaxDifference> {
 
 
 /// <summary>
-/// Something that fits this chain where the payment asked for does not.
+/// Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
 /// </summary>
 internal enum TaxFitOffer: int {
     /// <summary>
@@ -68807,7 +68952,11 @@ internal enum TaxFitOffer: int {
     /// <summary>
     /// the same payment without its sealed reference
     /// </summary>
-    WithoutReference
+    WithoutReference,
+    /// <summary>
+    /// a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+    /// </summary>
+    Compact
 }
 
 class FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer<TaxFitOffer> {
@@ -68819,6 +68968,7 @@ class FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer<TaxFitOffer> {
             case 1: return TaxFitOffer.WithoutHiddenFee;
             case 2: return TaxFitOffer.WithoutEnvelope;
             case 3: return TaxFitOffer.WithoutReference;
+            case 4: return TaxFitOffer.Compact;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeTaxFitOffer.Read()", value));
         }
     }
@@ -68832,6 +68982,7 @@ class FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer<TaxFitOffer> {
             case TaxFitOffer.WithoutHiddenFee: stream.WriteInt(1); break;
             case TaxFitOffer.WithoutEnvelope: stream.WriteInt(2); break;
             case TaxFitOffer.WithoutReference: stream.WriteInt(3); break;
+            case TaxFitOffer.Compact: stream.WriteInt(4); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeTaxFitOffer.Write()", value));
         }
     }
@@ -70710,7 +70861,7 @@ internal record ZetherReceivedFrom {
     
     /// <summary>
     /// a payout of the pool, by its spend's nullifier: `kind` 1 of a public amount, 3 of a hidden one, 4 a taxed payment, whose
-    /// class is `tax_class`
+    /// class is `tax_class`; 5 and 6 those two with a second auditor
     /// </summary>
     public record Pool (
         string Nullifier,
@@ -70860,6 +71011,63 @@ class FfiConverterTypeZetherReceivedFrom : FfiConverterRustBuffer<ZetherReceived
                 break;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherReceivedFrom.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// What a payment with a second auditor is.
+/// </summary>
+internal enum ZetherSecondAuditorForm: int {
+    /// <summary>
+    /// from a balance, to one recipient or several
+    /// </summary>
+    Transfer,
+    /// <summary>
+    /// from a balance, with tax
+    /// </summary>
+    Taxed,
+    /// <summary>
+    /// a hidden payout of the token's pool
+    /// </summary>
+    PoolWithdraw,
+    /// <summary>
+    /// a taxed payment from the token's pool
+    /// </summary>
+    PoolTaxed
+}
+
+class FfiConverterTypeZetherSecondAuditorForm: FfiConverterRustBuffer<ZetherSecondAuditorForm> {
+    public static FfiConverterTypeZetherSecondAuditorForm INSTANCE = new FfiConverterTypeZetherSecondAuditorForm();
+
+    public override ZetherSecondAuditorForm Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ZetherSecondAuditorForm.Transfer;
+            case 2: return ZetherSecondAuditorForm.Taxed;
+            case 3: return ZetherSecondAuditorForm.PoolWithdraw;
+            case 4: return ZetherSecondAuditorForm.PoolTaxed;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherSecondAuditorForm.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorForm value) {
+        return 4;
+    }
+
+    public override void Write(ZetherSecondAuditorForm value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherSecondAuditorForm.Transfer: stream.WriteInt(1); break;
+            case ZetherSecondAuditorForm.Taxed: stream.WriteInt(2); break;
+            case ZetherSecondAuditorForm.PoolWithdraw: stream.WriteInt(3); break;
+            case ZetherSecondAuditorForm.PoolTaxed: stream.WriteInt(4); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherSecondAuditorForm.Write()", value));
         }
     }
 }
@@ -71491,37 +71699,6 @@ class FfiConverterOptionalTypeZetherAnonViewKey: FfiConverterRustBuffer<ZetherAn
         } else {
             stream.WriteByte(1);
             FfiConverterTypeZetherAnonViewKey.INSTANCE.Write((ZetherAnonViewKey)value, stream);
-        }
-    }
-}
-
-
-
-
-class FfiConverterOptionalTypeAcceptPqzTokenKeyExposure: FfiConverterRustBuffer<AcceptPqzTokenKeyExposure?> {
-    public static FfiConverterOptionalTypeAcceptPqzTokenKeyExposure INSTANCE = new FfiConverterOptionalTypeAcceptPqzTokenKeyExposure();
-
-    public override AcceptPqzTokenKeyExposure? Read(BigEndianStream stream) {
-        if (stream.ReadByte() == 0) {
-            return null;
-        }
-        return FfiConverterTypeAcceptPqzTokenKeyExposure.INSTANCE.Read(stream);
-    }
-
-    public override int AllocationSize(AcceptPqzTokenKeyExposure? value) {
-        if (value == null) {
-            return 1;
-        } else {
-            return 1 + FfiConverterTypeAcceptPqzTokenKeyExposure.INSTANCE.AllocationSize((AcceptPqzTokenKeyExposure)value);
-        }
-    }
-
-    public override void Write(AcceptPqzTokenKeyExposure? value, BigEndianStream stream) {
-        if (value == null) {
-            stream.WriteByte(0);
-        } else {
-            stream.WriteByte(1);
-            FfiConverterTypeAcceptPqzTokenKeyExposure.INSTANCE.Write((AcceptPqzTokenKeyExposure)value, stream);
         }
     }
 }
@@ -72428,37 +72605,6 @@ class FfiConverterOptionalTypeRegistrationGas: FfiConverterRustBuffer<Registrati
 
 
 
-class FfiConverterOptionalTypeRegistryJob: FfiConverterRustBuffer<RegistryJob?> {
-    public static FfiConverterOptionalTypeRegistryJob INSTANCE = new FfiConverterOptionalTypeRegistryJob();
-
-    public override RegistryJob? Read(BigEndianStream stream) {
-        if (stream.ReadByte() == 0) {
-            return null;
-        }
-        return FfiConverterTypeRegistryJob.INSTANCE.Read(stream);
-    }
-
-    public override int AllocationSize(RegistryJob? value) {
-        if (value == null) {
-            return 1;
-        } else {
-            return 1 + FfiConverterTypeRegistryJob.INSTANCE.AllocationSize((RegistryJob)value);
-        }
-    }
-
-    public override void Write(RegistryJob? value, BigEndianStream stream) {
-        if (value == null) {
-            stream.WriteByte(0);
-        } else {
-            stream.WriteByte(1);
-            FfiConverterTypeRegistryJob.INSTANCE.Write((RegistryJob)value, stream);
-        }
-    }
-}
-
-
-
-
 class FfiConverterOptionalTypeStoredItem: FfiConverterRustBuffer<StoredItem?> {
     public static FfiConverterOptionalTypeStoredItem INSTANCE = new FfiConverterOptionalTypeStoredItem();
 
@@ -72855,6 +73001,99 @@ class FfiConverterOptionalTypeZetherPoolRelease: FfiConverterRustBuffer<ZetherPo
         } else {
             stream.WriteByte(1);
             FfiConverterTypeZetherPoolRelease.INSTANCE.Write((ZetherPoolRelease)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherSecondAuditor: FfiConverterRustBuffer<ZetherSecondAuditor?> {
+    public static FfiConverterOptionalTypeZetherSecondAuditor INSTANCE = new FfiConverterOptionalTypeZetherSecondAuditor();
+
+    public override ZetherSecondAuditor? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherSecondAuditor.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherSecondAuditor? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherSecondAuditor.INSTANCE.AllocationSize((ZetherSecondAuditor)value);
+        }
+    }
+
+    public override void Write(ZetherSecondAuditor? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherSecondAuditor.INSTANCE.Write((ZetherSecondAuditor)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherSecondAuditorOf: FfiConverterRustBuffer<ZetherSecondAuditorOf?> {
+    public static FfiConverterOptionalTypeZetherSecondAuditorOf INSTANCE = new FfiConverterOptionalTypeZetherSecondAuditorOf();
+
+    public override ZetherSecondAuditorOf? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherSecondAuditorOf.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorOf? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherSecondAuditorOf.INSTANCE.AllocationSize((ZetherSecondAuditorOf)value);
+        }
+    }
+
+    public override void Write(ZetherSecondAuditorOf? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherSecondAuditorOf.INSTANCE.Write((ZetherSecondAuditorOf)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherSecondAuditorPayer: FfiConverterRustBuffer<ZetherSecondAuditorPayer?> {
+    public static FfiConverterOptionalTypeZetherSecondAuditorPayer INSTANCE = new FfiConverterOptionalTypeZetherSecondAuditorPayer();
+
+    public override ZetherSecondAuditorPayer? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherSecondAuditorPayer.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorPayer? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherSecondAuditorPayer.INSTANCE.AllocationSize((ZetherSecondAuditorPayer)value);
+        }
+    }
+
+    public override void Write(ZetherSecondAuditorPayer? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherSecondAuditorPayer.INSTANCE.Write((ZetherSecondAuditorPayer)value, stream);
         }
     }
 }
@@ -73351,37 +73590,6 @@ class FfiConverterOptionalTypeProfileUnlock: FfiConverterRustBuffer<ProfileUnloc
         } else {
             stream.WriteByte(1);
             FfiConverterTypeProfileUnlock.INSTANCE.Write((ProfileUnlock)value, stream);
-        }
-    }
-}
-
-
-
-
-class FfiConverterOptionalTypeSubmitPath: FfiConverterRustBuffer<SubmitPath?> {
-    public static FfiConverterOptionalTypeSubmitPath INSTANCE = new FfiConverterOptionalTypeSubmitPath();
-
-    public override SubmitPath? Read(BigEndianStream stream) {
-        if (stream.ReadByte() == 0) {
-            return null;
-        }
-        return FfiConverterTypeSubmitPath.INSTANCE.Read(stream);
-    }
-
-    public override int AllocationSize(SubmitPath? value) {
-        if (value == null) {
-            return 1;
-        } else {
-            return 1 + FfiConverterTypeSubmitPath.INSTANCE.AllocationSize((SubmitPath)value);
-        }
-    }
-
-    public override void Write(SubmitPath? value, BigEndianStream stream) {
-        if (value == null) {
-            stream.WriteByte(0);
-        } else {
-            stream.WriteByte(1);
-            FfiConverterTypeSubmitPath.INSTANCE.Write((SubmitPath)value, stream);
         }
     }
 }
@@ -75569,52 +75777,6 @@ class FfiConverterSequenceTypePqzSignerConfig: FfiConverterRustBuffer<PqzSignerC
 
 
 
-class FfiConverterSequenceTypePqzStoreConfig: FfiConverterRustBuffer<PqzStoreConfig[]> {
-    public static FfiConverterSequenceTypePqzStoreConfig INSTANCE = new FfiConverterSequenceTypePqzStoreConfig();
-
-    public override PqzStoreConfig[]  Read(BigEndianStream stream) {
-        var length = stream.ReadInt();
-        if (length == 0) {
-            return [];
-        }
-
-        var result = new PqzStoreConfig[length];
-        var readFn = FfiConverterTypePqzStoreConfig.INSTANCE.Read;
-        for (int i = 0; i < length; i++) {
-            result[i] = readFn(stream);
-        }
-        return result;
-    }
-
-    public override int AllocationSize(PqzStoreConfig[]  value) {
-        var sizeForLength = 4;
-
-        // details/1-empty-list-as-default-method-parameter.md
-        if (value == null) {
-            return sizeForLength;
-        }
-
-        var allocationSizeFn = FfiConverterTypePqzStoreConfig.INSTANCE.AllocationSize;
-        var sizeForItems = value.Sum(item => allocationSizeFn(item));
-        return sizeForLength + sizeForItems;
-    }
-
-    public override void Write(PqzStoreConfig[] value, BigEndianStream stream) {
-        // details/1-empty-list-as-default-method-parameter.md
-        if (value == null) {
-            stream.WriteInt(0);
-            return;
-        }
-
-        stream.WriteInt(value.Length);
-        var writerFn = FfiConverterTypePqzStoreConfig.INSTANCE.Write;
-        value.ForEach(item => writerFn(item, stream));
-    }
-}
-
-
-
-
 class FfiConverterSequenceTypePqzTaxChange: FfiConverterRustBuffer<PqzTaxChange[]> {
     public static FfiConverterSequenceTypePqzTaxChange INSTANCE = new FfiConverterSequenceTypePqzTaxChange();
 
@@ -76804,6 +76966,52 @@ class FfiConverterSequenceTypeZetherReceived: FfiConverterRustBuffer<ZetherRecei
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeZetherReceived.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeZetherSecondAuditorEntry: FfiConverterRustBuffer<ZetherSecondAuditorEntry[]> {
+    public static FfiConverterSequenceTypeZetherSecondAuditorEntry INSTANCE = new FfiConverterSequenceTypeZetherSecondAuditorEntry();
+
+    public override ZetherSecondAuditorEntry[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ZetherSecondAuditorEntry[length];
+        var readFn = FfiConverterTypeZetherSecondAuditorEntry.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ZetherSecondAuditorEntry[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeZetherSecondAuditorEntry.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ZetherSecondAuditorEntry[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeZetherSecondAuditorEntry.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }

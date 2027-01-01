@@ -1975,6 +1975,35 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ZetherSecondAuditor dco_decode_box_autoadd_zether_second_auditor(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorCheckRequest
+  dco_decode_box_autoadd_zether_second_auditor_check_request(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorDisclosureRequest
+  dco_decode_box_autoadd_zether_second_auditor_disclosure_request(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorListRequest
+  dco_decode_box_autoadd_zether_second_auditor_list_request(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorOf dco_decode_box_autoadd_zether_second_auditor_of(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherSecondAuditorPayer dco_decode_box_autoadd_zether_second_auditor_payer(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherSecondAuditorReadRequest
+  dco_decode_box_autoadd_zether_second_auditor_read_request(dynamic raw);
+
+  @protected
   ZetherShield dco_decode_box_autoadd_zether_shield(dynamic raw);
 
   @protected
@@ -2531,6 +2560,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<ZetherReceived> dco_decode_list_zether_received(dynamic raw);
 
   @protected
+  List<ZetherSecondAuditorEntry> dco_decode_list_zether_second_auditor_entry(
+    dynamic raw,
+  );
+
+  @protected
   List<ZetherTaxChange> dco_decode_list_zether_tax_change(dynamic raw);
 
   @protected
@@ -2900,6 +2934,20 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   ZetherPoolRelease? dco_decode_opt_box_autoadd_zether_pool_release(
     dynamic raw,
   );
+
+  @protected
+  ZetherSecondAuditor? dco_decode_opt_box_autoadd_zether_second_auditor(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherSecondAuditorOf? dco_decode_opt_box_autoadd_zether_second_auditor_of(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherSecondAuditorPayer?
+  dco_decode_opt_box_autoadd_zether_second_auditor_payer(dynamic raw);
 
   @protected
   List<AnonDedication>? dco_decode_opt_list_anon_dedication(dynamic raw);
@@ -4043,6 +4091,61 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherRollOverBatch dco_decode_zether_roll_over_batch(dynamic raw);
+
+  @protected
+  ZetherSecondAuditor dco_decode_zether_second_auditor(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorCheckRequest
+  dco_decode_zether_second_auditor_check_request(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorChecked dco_decode_zether_second_auditor_checked(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherSecondAuditorDisclosure dco_decode_zether_second_auditor_disclosure(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherSecondAuditorDisclosureRequest
+  dco_decode_zether_second_auditor_disclosure_request(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorEntry dco_decode_zether_second_auditor_entry(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorForm dco_decode_zether_second_auditor_form(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorList dco_decode_zether_second_auditor_list(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorListRequest dco_decode_zether_second_auditor_list_request(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherSecondAuditorOf dco_decode_zether_second_auditor_of(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorPayer dco_decode_zether_second_auditor_payer(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorPlace dco_decode_zether_second_auditor_place(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorRead dco_decode_zether_second_auditor_read(dynamic raw);
+
+  @protected
+  ZetherSecondAuditorReadRequest dco_decode_zether_second_auditor_read_request(
+    dynamic raw,
+  );
+
+  @protected
+  ZetherSecondReview dco_decode_zether_second_review(dynamic raw);
 
   @protected
   ZetherShield dco_decode_zether_shield(dynamic raw);
@@ -6142,6 +6245,45 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ZetherSecondAuditor sse_decode_box_autoadd_zether_second_auditor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorCheckRequest
+  sse_decode_box_autoadd_zether_second_auditor_check_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorDisclosureRequest
+  sse_decode_box_autoadd_zether_second_auditor_disclosure_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorListRequest
+  sse_decode_box_autoadd_zether_second_auditor_list_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorOf sse_decode_box_autoadd_zether_second_auditor_of(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorPayer sse_decode_box_autoadd_zether_second_auditor_payer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorReadRequest
+  sse_decode_box_autoadd_zether_second_auditor_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ZetherShield sse_decode_box_autoadd_zether_shield(
     SseDeserializer deserializer,
   );
@@ -6816,6 +6958,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  List<ZetherSecondAuditorEntry> sse_decode_list_zether_second_auditor_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ZetherTaxChange> sse_decode_list_zether_tax_change(
     SseDeserializer deserializer,
   );
@@ -7287,6 +7434,22 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherPoolRelease? sse_decode_opt_box_autoadd_zether_pool_release(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditor? sse_decode_opt_box_autoadd_zether_second_auditor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorOf? sse_decode_opt_box_autoadd_zether_second_auditor_of(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorPayer?
+  sse_decode_opt_box_autoadd_zether_second_auditor_payer(
     SseDeserializer deserializer,
   );
 
@@ -8680,6 +8843,81 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ZetherRollOverBatch sse_decode_zether_roll_over_batch(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditor sse_decode_zether_second_auditor(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorCheckRequest
+  sse_decode_zether_second_auditor_check_request(SseDeserializer deserializer);
+
+  @protected
+  ZetherSecondAuditorChecked sse_decode_zether_second_auditor_checked(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorDisclosure sse_decode_zether_second_auditor_disclosure(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorDisclosureRequest
+  sse_decode_zether_second_auditor_disclosure_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorEntry sse_decode_zether_second_auditor_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorForm sse_decode_zether_second_auditor_form(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorList sse_decode_zether_second_auditor_list(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorListRequest sse_decode_zether_second_auditor_list_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorOf sse_decode_zether_second_auditor_of(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorPayer sse_decode_zether_second_auditor_payer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorPlace sse_decode_zether_second_auditor_place(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorRead sse_decode_zether_second_auditor_read(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondAuditorReadRequest sse_decode_zether_second_auditor_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ZetherSecondReview sse_decode_zether_second_review(
     SseDeserializer deserializer,
   );
 
@@ -11395,6 +11633,48 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_zether_second_auditor(
+    ZetherSecondAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_second_auditor_check_request(
+    ZetherSecondAuditorCheckRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_second_auditor_disclosure_request(
+    ZetherSecondAuditorDisclosureRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_second_auditor_list_request(
+    ZetherSecondAuditorListRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_second_auditor_of(
+    ZetherSecondAuditorOf self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_second_auditor_payer(
+    ZetherSecondAuditorPayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_zether_second_auditor_read_request(
+    ZetherSecondAuditorReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_zether_shield(
     ZetherShield self,
     SseSerializer serializer,
@@ -12251,6 +12531,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_list_zether_second_auditor_entry(
+    List<ZetherSecondAuditorEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_zether_tax_change(
     List<ZetherTaxChange> self,
     SseSerializer serializer,
@@ -12821,6 +13107,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_opt_box_autoadd_zether_pool_release(
     ZetherPoolRelease? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_second_auditor(
+    ZetherSecondAuditor? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_second_auditor_of(
+    ZetherSecondAuditorOf? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_zether_second_auditor_payer(
+    ZetherSecondAuditorPayer? self,
     SseSerializer serializer,
   );
 
@@ -14645,6 +14949,96 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_zether_roll_over_batch(
     ZetherRollOverBatch self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor(
+    ZetherSecondAuditor self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_check_request(
+    ZetherSecondAuditorCheckRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_checked(
+    ZetherSecondAuditorChecked self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_disclosure(
+    ZetherSecondAuditorDisclosure self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_disclosure_request(
+    ZetherSecondAuditorDisclosureRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_entry(
+    ZetherSecondAuditorEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_form(
+    ZetherSecondAuditorForm self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_list(
+    ZetherSecondAuditorList self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_list_request(
+    ZetherSecondAuditorListRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_of(
+    ZetherSecondAuditorOf self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_payer(
+    ZetherSecondAuditorPayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_place(
+    ZetherSecondAuditorPlace self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_read(
+    ZetherSecondAuditorRead self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_auditor_read_request(
+    ZetherSecondAuditorReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_zether_second_review(
+    ZetherSecondReview self,
     SseSerializer serializer,
   );
 

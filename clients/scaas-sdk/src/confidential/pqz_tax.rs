@@ -718,7 +718,9 @@ async fn before_proof(
         // ABS-0008: written for every audited entry of a token created with bit 32, by which alone an epoch moves
         auditor_word: audited && super::pqz::auditor_list(&words.slot0),
         credits: words.credits,
-        materialised: words.materialised,
+        materialised: words.materialised(),
+        memo: super::pqz::field(&words.slot0, "disclosureMode") == 1,
+        version: words.first_at_version(),
         public_fee: r.envelope.fee.bytes().any(|b| b != b'0'),
     };
     reads.tax_fits(sdk, &chain_profile, &form)?;

@@ -869,8 +869,6 @@ external fun uniffi_scaas_sdk_checksum_method_account_next_account(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates(
 ): Int
-external fun uniffi_scaas_sdk_checksum_method_account_pqz_scoped_key_registration(
-): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_complete_recovery(
@@ -915,11 +913,7 @@ external fun uniffi_scaas_sdk_checksum_method_account_registration_of(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_account_restore(
 ): Int
-external fun uniffi_scaas_sdk_checksum_method_account_review_pqz_scoped_key(
-): Int
 external fun uniffi_scaas_sdk_checksum_method_account_review_register(
-): Int
-external fun uniffi_scaas_sdk_checksum_method_account_sign_pqz_scoped_key(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_account_signs(
 ): Int
@@ -1141,14 +1135,6 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms(
 ): Int
-external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_attach(
-): Int
-external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_auth(
-): Int
-external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_handoff(
-): Int
-external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_review(
-): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request(
@@ -1176,8 +1162,6 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay(
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth(
-): Int
-external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_review(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening(
 ): Int
@@ -1250,8 +1234,6 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread(
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent(
-): Int
-external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc(
 ): Int
@@ -1401,6 +1383,8 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden_second_auditor_review(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_relayers(
@@ -1419,6 +1403,14 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_zether_payment_audito
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_received(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_check(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_disclose(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_list(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_read(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_invoice(
@@ -1430,6 +1422,8 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_match(
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_review(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_zether_transfer_second_auditor_review(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_cancel_all(
 ): Int
@@ -1878,8 +1872,6 @@ external fun uniffi_scaas_sdk_fn_method_account_next_account(`ptr`: Long,`seed`:
 ): Long
 external fun uniffi_scaas_sdk_fn_method_account_pqz_decoy_candidates(`ptr`: Long,`chain`: RustBuffer.ByValue,
 ): Long
-external fun uniffi_scaas_sdk_fn_method_account_pqz_scoped_key_registration(`ptr`: Long,`id`: RustBuffer.ByValue,
-): Long
 external fun uniffi_scaas_sdk_fn_method_account_prepare_accept_membership(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_account_prepare_complete_recovery(`ptr`: Long,`key`: RustBuffer.ByValue,`chain`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`newKey`: RustBuffer.ByValue,
@@ -1924,11 +1916,7 @@ external fun uniffi_scaas_sdk_fn_method_account_registration_of(`ptr`: Long,`cha
 ): Long
 external fun uniffi_scaas_sdk_fn_method_account_restore(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
-external fun uniffi_scaas_sdk_fn_method_account_review_pqz_scoped_key(`ptr`: Long,`req`: RustBuffer.ByValue,
-): Long
 external fun uniffi_scaas_sdk_fn_method_account_review_register(`ptr`: Long,`req`: RustBuffer.ByValue,
-): Long
-external fun uniffi_scaas_sdk_fn_method_account_sign_pqz_scoped_key(`ptr`: Long,`req`: RustBuffer.ByValue,`review`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_account_signs(`ptr`: Long,`seed`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,
 ): Long
@@ -2158,14 +2146,6 @@ external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes(`ptr`: Long,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms(`ptr`: Long,`chain`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,`payee`: RustBuffer.ByValue,
 ): Long
-external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_attach(`ptr`: Long,`op`: RustBuffer.ByValue,`auth`: RustBuffer.ByValue,
-): Long
-external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_auth(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,`review`: RustBuffer.ByValue,
-): Long
-external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_handoff(`ptr`: Long,`op`: RustBuffer.ByValue,
-): Long
-external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_review(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,
-): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request(`ptr`: Long,`req`: RustBuffer.ByValue,
@@ -2192,9 +2172,7 @@ external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay(`ptr`: Long
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
-external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,`review`: RustBuffer.ByValue,
-): Long
-external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_review(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening(`ptr`: Long,`req`: RustBuffer.ByValue,`at`: RustBuffer.ByValue,
 ): Long
@@ -2267,8 +2245,6 @@ external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(`ptr`: Long,
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_seller_match(`ptr`: Long,`received`: RustBuffer.ByValue,`invoice`: RustBuffer.ByValue,`opened`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(`ptr`: Long,`r`: RustBuffer.ByValue,
-): Long
-external fun uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_prepare_acc(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
@@ -2418,6 +2394,8 @@ external fun uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw(`ptr`:
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden_second_auditor_review(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_next(`ptr`: Long,`op`: RustBuffer.ByValue,`ownAccount`: RustBuffer.ByValue,`ownLink`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_relayers(`ptr`: Long,`chain`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,`hidden`: Byte,
@@ -2436,6 +2414,14 @@ external fun uniffi_scaas_sdk_fn_method_confidential_zether_payment_auditors(`pt
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_received(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_check(`ptr`: Long,`r`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_disclose(`ptr`: Long,`r`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_list(`ptr`: Long,`r`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_read(`ptr`: Long,`r`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_credits(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_invoice(`ptr`: Long,`r`: RustBuffer.ByValue,
@@ -2447,6 +2433,8 @@ external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_match(`ptr`: Lon
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_review(`ptr`: Long,`r`: RustBuffer.ByValue,`reported`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_zether_tax_sent(`ptr`: Long,`r`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_zether_transfer_second_auditor_review(`ptr`: Long,`r`: RustBuffer.ByValue,`compact`: Byte,
 ): Long
 external fun uniffi_scaas_sdk_fn_clone_dex(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
@@ -3233,9 +3221,6 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates() != 49782) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_pqz_scoped_key_registration() != 24543) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership() != 50844) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3302,13 +3287,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_account_restore() != 54884) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_review_pqz_scoped_key() != 50998) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_scaas_sdk_checksum_method_account_review_register() != 32138) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_sign_pqz_scoped_key() != 13104) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_account_signs() != 33018) {
@@ -3641,18 +3620,6 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms() != 13029) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_attach() != 13401) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_auth() != 5736) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_handoff() != 57018) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_review() != 27455) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem() != 27472) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3692,10 +3659,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request() != 4879) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth() != 31598) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_review() != 33647) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth() != 5741) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening() != 24853) {
@@ -3804,9 +3768,6 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent() != 60923) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over() != 45706) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc() != 32978) {
@@ -4031,6 +3992,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden() != 26667) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden_second_auditor_review() != 40267) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next() != 1674) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -4058,6 +4022,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_received() != 1507) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_check() != 58020) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_disclose() != 56148) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_list() != 56276) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_read() != 43993) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits() != 47207) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -4074,6 +4050,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent() != 54375) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_transfer_second_auditor_review() != 9802) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_dex_cancel_all() != 54752) {
@@ -5314,8 +5293,6 @@ public interface AccountInterface {
     
     suspend fun `pqzDecoyCandidates`(`chain`: kotlin.String): List<kotlin.String>
     
-    suspend fun `pqzScopedKeyRegistration`(`id`: kotlin.String): PqzScopedKeyRegistration
-    
     suspend fun `prepareAcceptMembership`(`req`: AcceptMembership): RegistryWrite?
     
     suspend fun `prepareCompleteRecovery`(`key`: KeyRef, `chain`: kotlin.String, `account`: kotlin.String, `newKey`: SubjectKeyArgs): NativeQuote
@@ -5360,11 +5337,7 @@ public interface AccountInterface {
     
     suspend fun `restore`(`req`: Restore): List<AccountInfo>
     
-    suspend fun `reviewPqzScopedKey`(`req`: RegisterPqzScopedKey): PqzScopedKeyReview
-    
     suspend fun `reviewRegister`(`req`: Register): UnsignedRegistration
-    
-    suspend fun `signPqzScopedKey`(`req`: RegisterPqzScopedKey, `review`: PqzScopedKeyReview): PqzScopedKeyRegistration
     
     suspend fun `signs`(`seed`: kotlin.String, `id`: kotlin.String): kotlin.Boolean
     
@@ -5679,27 +5652,6 @@ open class Account: Disposable, AutoCloseable, AccountInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterSequenceString.lift(it) },
-        // Error FFI converter
-        SdkException.ErrorHandler,
-    )
-    }
-
-    
-    @Throws(SdkException::class)
-    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzScopedKeyRegistration`(`id`: kotlin.String) : PqzScopedKeyRegistration {
-        return uniffiRustCallAsync(
-        callWithHandle { uniffiHandle ->
-            UniffiLib.uniffi_scaas_sdk_fn_method_account_pqz_scoped_key_registration(
-                uniffiHandle,
-                FfiConverterString.lower(`id`),
-            )
-        },
-        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
-        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
-        // lift function
-        { FfiConverterTypePqzScopedKeyRegistration.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -6170,27 +6122,6 @@ open class Account: Disposable, AutoCloseable, AccountInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `reviewPqzScopedKey`(`req`: RegisterPqzScopedKey) : PqzScopedKeyReview {
-        return uniffiRustCallAsync(
-        callWithHandle { uniffiHandle ->
-            UniffiLib.uniffi_scaas_sdk_fn_method_account_review_pqz_scoped_key(
-                uniffiHandle,
-                FfiConverterTypeRegisterPqzScopedKey.lower(`req`),
-            )
-        },
-        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
-        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
-        // lift function
-        { FfiConverterTypePqzScopedKeyReview.lift(it) },
-        // Error FFI converter
-        SdkException.ErrorHandler,
-    )
-    }
-
-    
-    @Throws(SdkException::class)
-    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `reviewRegister`(`req`: Register) : UnsignedRegistration {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -6204,27 +6135,6 @@ open class Account: Disposable, AutoCloseable, AccountInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
         // lift function
         { FfiConverterTypeUnsignedRegistration.lift(it) },
-        // Error FFI converter
-        SdkException.ErrorHandler,
-    )
-    }
-
-    
-    @Throws(SdkException::class)
-    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `signPqzScopedKey`(`req`: RegisterPqzScopedKey, `review`: PqzScopedKeyReview) : PqzScopedKeyRegistration {
-        return uniffiRustCallAsync(
-        callWithHandle { uniffiHandle ->
-            UniffiLib.uniffi_scaas_sdk_fn_method_account_sign_pqz_scoped_key(
-                uniffiHandle,
-                FfiConverterTypeRegisterPqzScopedKey.lower(`req`),FfiConverterTypePqzScopedKeyReview.lower(`review`),
-            )
-        },
-        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
-        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
-        // lift function
-        { FfiConverterTypePqzScopedKeyRegistration.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -9131,14 +9041,6 @@ public interface ConfidentialInterface {
     
     suspend fun `pqzAnonPayeeTerms`(`chain`: kotlin.String, `token`: kotlin.String, `payee`: AnonPayee): AnonPayeeTerms
     
-    suspend fun `pqzAnonPayoutAttach`(`op`: kotlin.String, `auth`: PqzAnonRequestAuth)
-    
-    suspend fun `pqzAnonPayoutAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonPayoutHandoff, `review`: PqzAnonRequestReview): PqzAnonRequestAuth
-    
-    suspend fun `pqzAnonPayoutHandoff`(`op`: kotlin.String): PqzAnonPayoutHandoff
-    
-    suspend fun `pqzAnonPayoutReview`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonPayoutHandoff): PqzAnonRequestReview
-    
     suspend fun `pqzAnonPublishKem`(`req`: AnonReceiveRequest): AnonReceive
     
     suspend fun `pqzAnonPublishRequest`(`req`: AnonReceiveRequest): AnonReceive
@@ -9165,9 +9067,7 @@ public interface ConfidentialInterface {
     
     suspend fun `pqzAnonRequest`(`req`: AnonReceiveRequest): AnonReceive
     
-    suspend fun `pqzAnonRequestAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff, `review`: PqzAnonRequestReview): PqzAnonRequestAuth
-    
-    suspend fun `pqzAnonRequestReview`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff): PqzAnonRequestReview
+    suspend fun `pqzAnonRequestAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff): PqzAnonRequestAuth
     
     suspend fun `pqzAnonResendOpening`(`req`: PqzAnonScanRequest, `at`: PqzAnonNoteId): kotlin.String
     
@@ -9243,8 +9143,6 @@ public interface ConfidentialInterface {
     suspend fun `pqzTaxSellerMatch`(`received`: TaxReceived, `invoice`: TaxInvoice, `opened`: TaxOpened?): TaxSellerMatch
     
     suspend fun `pqzTaxSent`(`r`: PqzTaxSentRequest): PqzTaxSent
-    
-    suspend fun `preparePqzOwnerRollOver`(`r`: PqzOwnerRollOver): Prepared
     
     suspend fun `preparePqzPrepareAcc`(`r`: PqzAccountOp): Prepared
     
@@ -9409,6 +9307,8 @@ public interface ConfidentialInterface {
     
     suspend fun `zetherAnonWithdrawHidden`(`req`: ZetherAnonWithdrawHidden): Prepared
     
+    suspend fun `zetherAnonWithdrawHiddenSecondAuditorReview`(`req`: ZetherAnonWithdrawHidden): ZetherSecondReview
+    
     suspend fun `zetherAnonWithdrawNext`(`op`: kotlin.String, `ownAccount`: kotlin.String?, `ownLink`: ConfirmPayerLink?): Prepared
     
     suspend fun `zetherAnonWithdrawRelayers`(`chain`: kotlin.String, `token`: kotlin.String, `hidden`: kotlin.Boolean): List<ZetherAnonRelayer>
@@ -9427,6 +9327,14 @@ public interface ConfidentialInterface {
     
     suspend fun `zetherReceived`(`r`: ZetherTaxCreditsRequest): ZetherReceivedPage
     
+    suspend fun `zetherSecondAuditorCheck`(`r`: ZetherSecondAuditorCheckRequest): ZetherSecondAuditorChecked
+    
+    suspend fun `zetherSecondAuditorDisclose`(`r`: ZetherSecondAuditorDisclosureRequest): ZetherSecondAuditorDisclosure
+    
+    suspend fun `zetherSecondAuditorList`(`r`: ZetherSecondAuditorListRequest): ZetherSecondAuditorList
+    
+    suspend fun `zetherSecondAuditorRead`(`r`: ZetherSecondAuditorReadRequest): ZetherSecondAuditorRead
+    
     suspend fun `zetherTaxCredits`(`r`: ZetherTaxCreditsRequest): ZetherTaxCredits
     
     suspend fun `zetherTaxInvoice`(`r`: ZetherTaxInvoiceRequest): IssuedInvoice
@@ -9438,6 +9346,8 @@ public interface ConfidentialInterface {
     suspend fun `zetherTaxReview`(`r`: ZetherTaxPayment, `reported`: kotlin.String?): ZetherTaxReview
     
     suspend fun `zetherTaxSent`(`r`: ZetherTaxSentRequest): ZetherTaxSent
+    
+    suspend fun `zetherTransferSecondAuditorReview`(`r`: ZetherTransferMulti, `compact`: kotlin.Boolean): ZetherSecondReview
     
     companion object
 }
@@ -9880,91 +9790,6 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzAnonPayoutAttach`(`op`: kotlin.String, `auth`: PqzAnonRequestAuth) {
-        return uniffiRustCallAsync(
-        callWithHandle { uniffiHandle ->
-            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_attach(
-                uniffiHandle,
-                FfiConverterString.lower(`op`),FfiConverterTypePqzAnonRequestAuth.lower(`auth`),
-            )
-        },
-        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
-        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
-        // lift function
-        { Unit },
-        
-        // Error FFI converter
-        SdkException.ErrorHandler,
-    )
-    }
-
-    
-    @Throws(SdkException::class)
-    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzAnonPayoutAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonPayoutHandoff, `review`: PqzAnonRequestReview) : PqzAnonRequestAuth {
-        return uniffiRustCallAsync(
-        callWithHandle { uniffiHandle ->
-            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_auth(
-                uniffiHandle,
-                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterTypePqzAnonPayoutHandoff.lower(`handoff`),FfiConverterTypePqzAnonRequestReview.lower(`review`),
-            )
-        },
-        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
-        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
-        // lift function
-        { FfiConverterTypePqzAnonRequestAuth.lift(it) },
-        // Error FFI converter
-        SdkException.ErrorHandler,
-    )
-    }
-
-    
-    @Throws(SdkException::class)
-    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzAnonPayoutHandoff`(`op`: kotlin.String) : PqzAnonPayoutHandoff {
-        return uniffiRustCallAsync(
-        callWithHandle { uniffiHandle ->
-            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_handoff(
-                uniffiHandle,
-                FfiConverterString.lower(`op`),
-            )
-        },
-        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
-        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
-        // lift function
-        { FfiConverterTypePqzAnonPayoutHandoff.lift(it) },
-        // Error FFI converter
-        SdkException.ErrorHandler,
-    )
-    }
-
-    
-    @Throws(SdkException::class)
-    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzAnonPayoutReview`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonPayoutHandoff) : PqzAnonRequestReview {
-        return uniffiRustCallAsync(
-        callWithHandle { uniffiHandle ->
-            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_review(
-                uniffiHandle,
-                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterTypePqzAnonPayoutHandoff.lower(`handoff`),
-            )
-        },
-        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
-        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
-        // lift function
-        { FfiConverterTypePqzAnonRequestReview.lift(it) },
-        // Error FFI converter
-        SdkException.ErrorHandler,
-    )
-    }
-
-    
-    @Throws(SdkException::class)
-    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `pqzAnonPublishKem`(`req`: AnonReceiveRequest) : AnonReceive {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -10238,31 +10063,10 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzAnonRequestAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff, `review`: PqzAnonRequestReview) : PqzAnonRequestAuth {
+    override suspend fun `pqzAnonRequestAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff) : PqzAnonRequestAuth {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(
-                uniffiHandle,
-                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterTypePqzAnonHandoff.lower(`handoff`),FfiConverterTypePqzAnonRequestReview.lower(`review`),
-            )
-        },
-        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
-        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
-        // lift function
-        { FfiConverterTypePqzAnonRequestAuth.lift(it) },
-        // Error FFI converter
-        SdkException.ErrorHandler,
-    )
-    }
-
-    
-    @Throws(SdkException::class)
-    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzAnonRequestReview`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff) : PqzAnonRequestReview {
-        return uniffiRustCallAsync(
-        callWithHandle { uniffiHandle ->
-            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_review(
                 uniffiHandle,
                 FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterTypePqzAnonHandoff.lower(`handoff`),
             )
@@ -10271,7 +10075,7 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
-        { FfiConverterTypePqzAnonRequestReview.lift(it) },
+        { FfiConverterTypePqzAnonRequestAuth.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -11028,27 +10832,6 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypePqzTaxSent.lift(it) },
-        // Error FFI converter
-        SdkException.ErrorHandler,
-    )
-    }
-
-    
-    @Throws(SdkException::class)
-    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `preparePqzOwnerRollOver`(`r`: PqzOwnerRollOver) : Prepared {
-        return uniffiRustCallAsync(
-        callWithHandle { uniffiHandle ->
-            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over(
-                uniffiHandle,
-                FfiConverterTypePqzOwnerRollOver.lower(`r`),
-            )
-        },
-        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
-        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
-        // lift function
-        { FfiConverterTypePrepared.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -12577,6 +12360,27 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherAnonWithdrawHiddenSecondAuditorReview`(`req`: ZetherAnonWithdrawHidden) : ZetherSecondReview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden_second_auditor_review(
+                uniffiHandle,
+                FfiConverterTypeZetherAnonWithdrawHidden.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherSecondReview.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `zetherAnonWithdrawNext`(`op`: kotlin.String, `ownAccount`: kotlin.String?, `ownLink`: ConfirmPayerLink?) : Prepared {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -12766,6 +12570,90 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherSecondAuditorCheck`(`r`: ZetherSecondAuditorCheckRequest) : ZetherSecondAuditorChecked {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_check(
+                uniffiHandle,
+                FfiConverterTypeZetherSecondAuditorCheckRequest.lower(`r`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherSecondAuditorChecked.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherSecondAuditorDisclose`(`r`: ZetherSecondAuditorDisclosureRequest) : ZetherSecondAuditorDisclosure {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_disclose(
+                uniffiHandle,
+                FfiConverterTypeZetherSecondAuditorDisclosureRequest.lower(`r`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherSecondAuditorDisclosure.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherSecondAuditorList`(`r`: ZetherSecondAuditorListRequest) : ZetherSecondAuditorList {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_list(
+                uniffiHandle,
+                FfiConverterTypeZetherSecondAuditorListRequest.lower(`r`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherSecondAuditorList.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherSecondAuditorRead`(`r`: ZetherSecondAuditorReadRequest) : ZetherSecondAuditorRead {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_read(
+                uniffiHandle,
+                FfiConverterTypeZetherSecondAuditorReadRequest.lower(`r`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherSecondAuditorRead.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `zetherTaxCredits`(`r`: ZetherTaxCreditsRequest) : ZetherTaxCredits {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -12884,6 +12772,27 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeZetherTaxSent.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `zetherTransferSecondAuditorReview`(`r`: ZetherTransferMulti, `compact`: kotlin.Boolean) : ZetherSecondReview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_transfer_second_auditor_review(
+                uniffiHandle,
+                FfiConverterTypeZetherTransferMulti.lower(`r`),FfiConverterBoolean.lower(`compact`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeZetherSecondReview.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -23099,56 +23008,6 @@ public object FfiConverterTypeAcceptMembership: FfiConverterRustBuffer<AcceptMem
 
 
 /**
- * The holder's acceptance of the exposure of its key of one token, `token` on the chain `chain_uid`, given with each request that
- * decrypts under that key: a token of its own key without the opening. That token's verifier can recover the key, and whoever holds it
- * reads every amount of the holder in that token. The caller's statement that the holder was shown this and agreed; the SDK keeps none,
- * takes none of another token or chain, and makes none for the holder.
- */
-data class AcceptPqzTokenKeyExposure (
-    /**
-     * `0x` + 64 hex
-     */
-    var `chainUid`: kotlin.String
-    , 
-    /**
-     * `0x` + 40 hex
-     */
-    var `token`: kotlin.String
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeAcceptPqzTokenKeyExposure: FfiConverterRustBuffer<AcceptPqzTokenKeyExposure> {
-    override fun read(buf: ByteBuffer): AcceptPqzTokenKeyExposure {
-        return AcceptPqzTokenKeyExposure(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: AcceptPqzTokenKeyExposure) = (
-            FfiConverterString.allocationSize(value.`chainUid`) +
-            FfiConverterString.allocationSize(value.`token`)
-    )
-
-    override fun write(value: AcceptPqzTokenKeyExposure, buf: ByteBuffer) {
-            FfiConverterString.write(value.`chainUid`, buf)
-            FfiConverterString.write(value.`token`, buf)
-    }
-}
-
-
-
-/**
  * One account row as the app shows it.
  */
 data class AccountInfo (
@@ -26764,6 +26623,59 @@ public object FfiConverterTypeGenerate: FfiConverterRustBuffer<Generate> {
     override fun write(value: Generate, buf: ByteBuffer) {
             FfiConverterString.write(value.`label`, buf)
             FfiConverterTypeSecretBytes.write(value.`vaultPassphrase`, buf)
+    }
+}
+
+
+
+/**
+ * A hidden fee that does not fit the connected chain where a public one does (SAU-0070): refused, never replaced. The payment with
+ * the public fee is built only when the caller asks for that one.
+ */
+data class HiddenFeeFit (
+    /**
+     * the payment as asked, with the chain's limits; what fits is `WithoutHiddenFee`
+     */
+    var `hidden`: TaxFit
+    , 
+    /**
+     * the same payment with a public fee in its place
+     */
+    var `publicRegularGas`: kotlin.ULong
+    , 
+    var `publicTotalGas`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHiddenFeeFit: FfiConverterRustBuffer<HiddenFeeFit> {
+    override fun read(buf: ByteBuffer): HiddenFeeFit {
+        return HiddenFeeFit(
+            FfiConverterTypeTaxFit.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: HiddenFeeFit) = (
+            FfiConverterTypeTaxFit.allocationSize(value.`hidden`) +
+            FfiConverterULong.allocationSize(value.`publicRegularGas`) +
+            FfiConverterULong.allocationSize(value.`publicTotalGas`)
+    )
+
+    override fun write(value: HiddenFeeFit, buf: ByteBuffer) {
+            FfiConverterTypeTaxFit.write(value.`hidden`, buf)
+            FfiConverterULong.write(value.`publicRegularGas`, buf)
+            FfiConverterULong.write(value.`publicTotalGas`, buf)
     }
 }
 
@@ -31099,12 +31011,6 @@ data class PqzAnonDepositHidden (
     var `envelope`: Envelope
     , 
     /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: step 1 decrypts
-     * its balance under that key. Shown to the holder before; none: not given
-     */
-    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure?
-    , 
-    /**
      * the user's own native account, a path only of the steps `own_steps` names
      */
     var `payer`: KeyRef?
@@ -31162,7 +31068,6 @@ public object FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAn
             FfiConverterOptionalString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterTypeEnvelope.read(buf),
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
             FfiConverterOptionalTypeKeyRef.read(buf),
             FfiConverterOptionalTypePqzAnonOwnSteps.read(buf),
             FfiConverterOptionalTypeConfirmPayerLink.read(buf),
@@ -31184,7 +31089,6 @@ public object FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAn
             FfiConverterOptionalString.allocationSize(value.`batch`) +
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`) +
             FfiConverterOptionalTypeKeyRef.allocationSize(value.`payer`) +
             FfiConverterOptionalTypePqzAnonOwnSteps.allocationSize(value.`ownSteps`) +
             FfiConverterOptionalTypeConfirmPayerLink.allocationSize(value.`ownLink`) +
@@ -31205,7 +31109,6 @@ public object FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAn
             FfiConverterOptionalString.write(value.`batch`, buf)
             FfiConverterULong.write(value.`validUntilBlock`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
             FfiConverterOptionalTypeKeyRef.write(value.`payer`, buf)
             FfiConverterOptionalTypePqzAnonOwnSteps.write(value.`ownSteps`, buf)
             FfiConverterOptionalTypeConfirmPayerLink.write(value.`ownLink`, buf)
@@ -31801,116 +31704,6 @@ public object FfiConverterTypePqzAnonNotes: FfiConverterRustBuffer<PqzAnonNotes>
 
 
 /**
- * A verifier request of a payout that its recipient is asked to sign (PQP-0143 point 4): what the spender holds of its operation, public
- * data, none of it trusted.
- */
-data class PqzAnonPayoutHandoff (
-    /**
-     * the token's entry, and its arguments as JSON by their names
-     */
-    var `entry`: kotlin.String
-    , 
-    var `args`: kotlin.String
-    , 
-    /**
-     * `0x` + hex, and the hash of each
-     */
-    var `statement`: kotlin.String
-    , 
-    var `proof`: kotlin.String
-    , 
-    var `statementHash`: kotlin.String
-    , 
-    var `proofHash`: kotlin.String
-    , 
-    /**
-     * the operation's last block
-     */
-    var `validUntilBlock`: kotlin.ULong
-    , 
-    /**
-     * the token's verifier (`0x` + 64 hex) and its epoch as the sender read them
-     */
-    var `verifier`: kotlin.String
-    , 
-    var `pqzVerifierEpoch`: kotlin.UInt
-    , 
-    var `signers`: List<PqzAnonAskedSigner>
-    , 
-    /**
-     * the last one posted for this operation: the parts held for it count on
-     */
-    var `verdictValidUntil`: kotlin.ULong?
-    , 
-    /**
-     * the sender's own name of the operation, given back as it is
-     */
-    var `origin`: kotlin.String
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypePqzAnonPayoutHandoff: FfiConverterRustBuffer<PqzAnonPayoutHandoff> {
-    override fun read(buf: ByteBuffer): PqzAnonPayoutHandoff {
-        return PqzAnonPayoutHandoff(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterSequenceTypePqzAnonAskedSigner.read(buf),
-            FfiConverterOptionalULong.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: PqzAnonPayoutHandoff) = (
-            FfiConverterString.allocationSize(value.`entry`) +
-            FfiConverterString.allocationSize(value.`args`) +
-            FfiConverterString.allocationSize(value.`statement`) +
-            FfiConverterString.allocationSize(value.`proof`) +
-            FfiConverterString.allocationSize(value.`statementHash`) +
-            FfiConverterString.allocationSize(value.`proofHash`) +
-            FfiConverterULong.allocationSize(value.`validUntilBlock`) +
-            FfiConverterString.allocationSize(value.`verifier`) +
-            FfiConverterUInt.allocationSize(value.`pqzVerifierEpoch`) +
-            FfiConverterSequenceTypePqzAnonAskedSigner.allocationSize(value.`signers`) +
-            FfiConverterOptionalULong.allocationSize(value.`verdictValidUntil`) +
-            FfiConverterString.allocationSize(value.`origin`)
-    )
-
-    override fun write(value: PqzAnonPayoutHandoff, buf: ByteBuffer) {
-            FfiConverterString.write(value.`entry`, buf)
-            FfiConverterString.write(value.`args`, buf)
-            FfiConverterString.write(value.`statement`, buf)
-            FfiConverterString.write(value.`proof`, buf)
-            FfiConverterString.write(value.`statementHash`, buf)
-            FfiConverterString.write(value.`proofHash`, buf)
-            FfiConverterULong.write(value.`validUntilBlock`, buf)
-            FfiConverterString.write(value.`verifier`, buf)
-            FfiConverterUInt.write(value.`pqzVerifierEpoch`, buf)
-            FfiConverterSequenceTypePqzAnonAskedSigner.write(value.`signers`, buf)
-            FfiConverterOptionalULong.write(value.`verdictValidUntil`, buf)
-            FfiConverterString.write(value.`origin`, buf)
-    }
-}
-
-
-
-/**
  * `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
  */
 data class PqzAnonPostAspRoot (
@@ -32468,77 +32261,6 @@ public object FfiConverterTypePqzAnonRequestAuth: FfiConverterRustBuffer<PqzAnon
             FfiConverterULong.write(value.`expiresAt`, buf)
             FfiConverterString.write(value.`requestSig`, buf)
             FfiConverterString.write(value.`origin`, buf)
-    }
-}
-
-
-
-/**
- * What the signer of a handed request is shown before it signs (PQP-0172): all of it is this SDK's own reading of the checked handoff and
- * of the chain, none of it a word of whoever handed it. The signing call takes it back as it was shown.
- */
-data class PqzAnonRequestReview (
-    /**
-     * every field of the request that would be signed, as JSON by its name: the class, the entry with its arguments and its last block, the
-     * chain and the token, the UA that signs (`subject`), the verifier and its epoch, the times, the request's id and the hashes of its
-     * statement and proof, a payout's relayer and recipient, and whether it links the recipient to the payout
-     */
-    var `terms`: kotlin.String
-    , 
-    /**
-     * what the verifier asked learns from the request, and who sends it there
-     */
-    var `learns`: kotlin.String
-    , 
-    /**
-     * the times this wallet set at its own head
-     */
-    var `expiresAt`: kotlin.ULong
-    , 
-    var `verdictValidUntil`: kotlin.ULong
-    , 
-    /**
-     * the handoff it was read from, whole
-     */
-    var `handoffHash`: kotlin.String
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypePqzAnonRequestReview: FfiConverterRustBuffer<PqzAnonRequestReview> {
-    override fun read(buf: ByteBuffer): PqzAnonRequestReview {
-        return PqzAnonRequestReview(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: PqzAnonRequestReview) = (
-            FfiConverterString.allocationSize(value.`terms`) +
-            FfiConverterString.allocationSize(value.`learns`) +
-            FfiConverterULong.allocationSize(value.`expiresAt`) +
-            FfiConverterULong.allocationSize(value.`verdictValidUntil`) +
-            FfiConverterString.allocationSize(value.`handoffHash`)
-    )
-
-    override fun write(value: PqzAnonRequestReview, buf: ByteBuffer) {
-            FfiConverterString.write(value.`terms`, buf)
-            FfiConverterString.write(value.`learns`, buf)
-            FfiConverterULong.write(value.`expiresAt`, buf)
-            FfiConverterULong.write(value.`verdictValidUntil`, buf)
-            FfiConverterString.write(value.`handoffHash`, buf)
     }
 }
 
@@ -33900,8 +33622,8 @@ public object FfiConverterTypePqzBalanceAll: FfiConverterRustBuffer<PqzBalanceAl
 
 /**
  * A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
- * version `key_version`, whose PQZ key is the wallet's of the same account, index and version (spec §7), of the class the token
- * reads (CTR-PQZ-0037).
+ * version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
+ * index (spec §7).
  */
 data class PqzBalanceRequest (
     var `signer`: KeyRef
@@ -33914,12 +33636,6 @@ data class PqzBalanceRequest (
     var `token`: kotlin.String
     , 
     var `keyVersion`: kotlin.ULong
-    , 
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -33940,7 +33656,6 @@ public object FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer<PqzBalan
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -33948,8 +33663,7 @@ public object FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer<PqzBalan
             FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
             FfiConverterString.allocationSize(value.`chain`) +
             FfiConverterString.allocationSize(value.`token`) +
-            FfiConverterULong.allocationSize(value.`keyVersion`) +
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
+            FfiConverterULong.allocationSize(value.`keyVersion`)
     )
 
     override fun write(value: PqzBalanceRequest, buf: ByteBuffer) {
@@ -33957,7 +33671,6 @@ public object FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer<PqzBalan
             FfiConverterString.write(value.`chain`, buf)
             FfiConverterString.write(value.`token`, buf)
             FfiConverterULong.write(value.`keyVersion`, buf)
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -34041,71 +33754,6 @@ public object FfiConverterTypePqzLeg: FfiConverterRustBuffer<PqzLeg> {
     override fun write(value: PqzLeg, buf: ByteBuffer) {
             FfiConverterString.write(value.`toUa`, buf)
             FfiConverterString.write(value.`amount`, buf)
-    }
-}
-
-
-
-/**
- * The holder's own roll-over on a token with the opening (`mtxRollOverSigned`, CTR-PQZ-0041): the first `n` credits past the
- * account's `rolled` (0: none), at key version `key_version`.
- */
-data class PqzOwnerRollOver (
-    /**
-     * the UA's key (`KeyRef::Ua`), the one that signs
-     */
-    var `signer`: KeyRef
-    , 
-    var `chain`: kotlin.String
-    , 
-    var `token`: kotlin.String
-    , 
-    var `keyVersion`: kotlin.ULong
-    , 
-    var `n`: kotlin.ULong
-    , 
-    var `validUntilBlock`: kotlin.ULong
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypePqzOwnerRollOver: FfiConverterRustBuffer<PqzOwnerRollOver> {
-    override fun read(buf: ByteBuffer): PqzOwnerRollOver {
-        return PqzOwnerRollOver(
-            FfiConverterTypeKeyRef.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterULong.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: PqzOwnerRollOver) = (
-            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
-            FfiConverterString.allocationSize(value.`chain`) +
-            FfiConverterString.allocationSize(value.`token`) +
-            FfiConverterULong.allocationSize(value.`keyVersion`) +
-            FfiConverterULong.allocationSize(value.`n`) +
-            FfiConverterULong.allocationSize(value.`validUntilBlock`)
-    )
-
-    override fun write(value: PqzOwnerRollOver, buf: ByteBuffer) {
-            FfiConverterTypeKeyRef.write(value.`signer`, buf)
-            FfiConverterString.write(value.`chain`, buf)
-            FfiConverterString.write(value.`token`, buf)
-            FfiConverterULong.write(value.`keyVersion`, buf)
-            FfiConverterULong.write(value.`n`, buf)
-            FfiConverterULong.write(value.`validUntilBlock`, buf)
     }
 }
 
@@ -34278,12 +33926,6 @@ data class PqzReceivedRequest (
      * how many payers of a shield slot to read, at most 256
      */
     var `payers`: kotlin.UInt
-    , 
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -34306,7 +33948,6 @@ public object FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer<PqzRece
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterUInt.read(buf),
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -34316,8 +33957,7 @@ public object FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer<PqzRece
             FfiConverterString.allocationSize(value.`token`) +
             FfiConverterULong.allocationSize(value.`keyVersion`) +
             FfiConverterULong.allocationSize(value.`handled`) +
-            FfiConverterUInt.allocationSize(value.`payers`) +
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
+            FfiConverterUInt.allocationSize(value.`payers`)
     )
 
     override fun write(value: PqzReceivedRequest, buf: ByteBuffer) {
@@ -34327,7 +33967,6 @@ public object FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer<PqzRece
             FfiConverterULong.write(value.`keyVersion`, buf)
             FfiConverterULong.write(value.`handled`, buf)
             FfiConverterUInt.write(value.`payers`, buf)
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -34374,95 +34013,6 @@ public object FfiConverterTypePqzReceivedTax: FfiConverterRustBuffer<PqzReceived
             FfiConverterTypePqzTaxRole.write(value.`role`, buf)
             FfiConverterUByte.write(value.`taxClass`, buf)
             FfiConverterString.write(value.`payId`, buf)
-    }
-}
-
-
-
-/**
- * A scoped key's registration as the chain has it.
- */
-data class PqzScopedKeyRegistration (
-    /**
-     * what [`Account::pqz_scoped_key_registration`] takes, after a restart too
-     */
-    var `id`: kotlin.String
-    , 
-    var `stage`: ScopedKeyStage
-    , 
-    /**
-     * the write to post now
-     */
-    var `job`: RegistryJob?
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypePqzScopedKeyRegistration: FfiConverterRustBuffer<PqzScopedKeyRegistration> {
-    override fun read(buf: ByteBuffer): PqzScopedKeyRegistration {
-        return PqzScopedKeyRegistration(
-            FfiConverterString.read(buf),
-            FfiConverterTypeScopedKeyStage.read(buf),
-            FfiConverterOptionalTypeRegistryJob.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: PqzScopedKeyRegistration) = (
-            FfiConverterString.allocationSize(value.`id`) +
-            FfiConverterTypeScopedKeyStage.allocationSize(value.`stage`) +
-            FfiConverterOptionalTypeRegistryJob.allocationSize(value.`job`)
-    )
-
-    override fun write(value: PqzScopedKeyRegistration, buf: ByteBuffer) {
-            FfiConverterString.write(value.`id`, buf)
-            FfiConverterTypeScopedKeyStage.write(value.`stage`, buf)
-            FfiConverterOptionalTypeRegistryJob.write(value.`job`, buf)
-    }
-}
-
-
-
-/**
- * A scoped key's registration as the holder is shown it: what the signature is over, who has to post the writes, and what the key's
- * exposure means where it has one. The signing takes it back as it was shown.
- */
-data class PqzScopedKeyReview (
-    var `fields`: List<ReviewField>
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypePqzScopedKeyReview: FfiConverterRustBuffer<PqzScopedKeyReview> {
-    override fun read(buf: ByteBuffer): PqzScopedKeyReview {
-        return PqzScopedKeyReview(
-            FfiConverterSequenceTypeReviewField.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: PqzScopedKeyReview) = (
-            FfiConverterSequenceTypeReviewField.allocationSize(value.`fields`)
-    )
-
-    override fun write(value: PqzScopedKeyReview, buf: ByteBuffer) {
-            FfiConverterSequenceTypeReviewField.write(value.`fields`, buf)
     }
 }
 
@@ -34588,14 +34138,9 @@ data class PqzSignerConfig (
     var `ua`: kotlin.String
     , 
     /**
-     * asked first, in order with failover, each known to a row by its label (else a hash of its URL)
+     * asked in order with failover; none: the signer has no path
      */
     var `endpoints`: List<EndpointConfig>
-    , 
-    /**
-     * where the request is put when no endpoint took it; with none of either the signer has no path. A store sees the whole request
-     */
-    var `stores`: List<PqzStoreConfig> = listOf() 
     , 
     /**
      * the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
@@ -34629,7 +34174,6 @@ public object FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer<PqzSignerC
         return PqzSignerConfig(
             FfiConverterString.read(buf),
             FfiConverterSequenceTypeEndpointConfig.read(buf),
-            FfiConverterSequenceTypePqzStoreConfig.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalULong.read(buf),
             FfiConverterOptionalULong.read(buf),
@@ -34639,7 +34183,6 @@ public object FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer<PqzSignerC
     override fun allocationSize(value: PqzSignerConfig) = (
             FfiConverterString.allocationSize(value.`ua`) +
             FfiConverterSequenceTypeEndpointConfig.allocationSize(value.`endpoints`) +
-            FfiConverterSequenceTypePqzStoreConfig.allocationSize(value.`stores`) +
             FfiConverterOptionalUInt.allocationSize(value.`sigMax`) +
             FfiConverterOptionalULong.allocationSize(value.`requestMaxSecs`) +
             FfiConverterOptionalULong.allocationSize(value.`validMaxSecs`)
@@ -34648,66 +34191,9 @@ public object FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer<PqzSignerC
     override fun write(value: PqzSignerConfig, buf: ByteBuffer) {
             FfiConverterString.write(value.`ua`, buf)
             FfiConverterSequenceTypeEndpointConfig.write(value.`endpoints`, buf)
-            FfiConverterSequenceTypePqzStoreConfig.write(value.`stores`, buf)
             FfiConverterOptionalUInt.write(value.`sigMax`, buf)
             FfiConverterOptionalULong.write(value.`requestMaxSecs`, buf)
             FfiConverterOptionalULong.write(value.`validMaxSecs`, buf)
-    }
-}
-
-
-
-/**
- * A store of a signer's requests and results (VS-0036, PQP-0143 point 2). It has no field for a credential: the one built adapter takes
- * none, and a place that carries one is `Argument` at `Sdk::open`.
- */
-data class PqzStoreConfig (
-    /**
-     * its name among the signer's stores: a row keeps it, so it stays
-     */
-    var `name`: kotlin.String
-    , 
-    /**
-     * `dir`: rows as files in a directory that processes of this machine share
-     */
-    var `adapter`: kotlin.String
-    , 
-    /**
-     * `dir`: the directory's absolute path
-     */
-    var `place`: kotlin.String
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypePqzStoreConfig: FfiConverterRustBuffer<PqzStoreConfig> {
-    override fun read(buf: ByteBuffer): PqzStoreConfig {
-        return PqzStoreConfig(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: PqzStoreConfig) = (
-            FfiConverterString.allocationSize(value.`name`) +
-            FfiConverterString.allocationSize(value.`adapter`) +
-            FfiConverterString.allocationSize(value.`place`)
-    )
-
-    override fun write(value: PqzStoreConfig, buf: ByteBuffer) {
-            FfiConverterString.write(value.`name`, buf)
-            FfiConverterString.write(value.`adapter`, buf)
-            FfiConverterString.write(value.`place`, buf)
     }
 }
 
@@ -34915,12 +34401,6 @@ data class PqzTaxPayment (
      * goes on
      */
     var `paidConfirmed`: List<kotlin.String>
-    , 
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -34952,7 +34432,6 @@ public object FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPaymen
             FfiConverterSequenceString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterSequenceString.read(buf),
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -34971,8 +34450,7 @@ public object FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPaymen
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterSequenceString.allocationSize(value.`readWith`) +
             FfiConverterBoolean.allocationSize(value.`readAgreed`) +
-            FfiConverterSequenceString.allocationSize(value.`paidConfirmed`) +
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
+            FfiConverterSequenceString.allocationSize(value.`paidConfirmed`)
     )
 
     override fun write(value: PqzTaxPayment, buf: ByteBuffer) {
@@ -34991,7 +34469,6 @@ public object FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPaymen
             FfiConverterSequenceString.write(value.`readWith`, buf)
             FfiConverterBoolean.write(value.`readAgreed`, buf)
             FfiConverterSequenceString.write(value.`paidConfirmed`, buf)
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -35527,12 +35004,6 @@ data class PqzTransfer (
      * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     var `rebuilds`: kotlin.String? = null 
-    , 
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -35559,7 +35030,6 @@ public object FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
             FfiConverterULong.read(buf),
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterOptionalString.read(buf),
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -35573,8 +35043,7 @@ public object FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
             FfiConverterString.allocationSize(value.`amount`) +
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
-            FfiConverterOptionalString.allocationSize(value.`rebuilds`) +
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
+            FfiConverterOptionalString.allocationSize(value.`rebuilds`)
     )
 
     override fun write(value: PqzTransfer, buf: ByteBuffer) {
@@ -35588,7 +35057,6 @@ public object FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
             FfiConverterULong.write(value.`validUntilBlock`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterOptionalString.write(value.`rebuilds`, buf)
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -35625,12 +35093,6 @@ data class PqzTransferMulti (
      * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     var `rebuilds`: kotlin.String? = null 
-    , 
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -35658,7 +35120,6 @@ public object FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransf
             FfiConverterULong.read(buf),
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterOptionalString.read(buf),
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -35673,8 +35134,7 @@ public object FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransf
             FfiConverterString.allocationSize(value.`decoyFee`) +
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
-            FfiConverterOptionalString.allocationSize(value.`rebuilds`) +
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
+            FfiConverterOptionalString.allocationSize(value.`rebuilds`)
     )
 
     override fun write(value: PqzTransferMulti, buf: ByteBuffer) {
@@ -35689,7 +35149,6 @@ public object FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransf
             FfiConverterULong.write(value.`validUntilBlock`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterOptionalString.write(value.`rebuilds`, buf)
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -35716,12 +35175,6 @@ data class PqzUnshield (
     var `validUntilBlock`: kotlin.ULong
     , 
     var `envelope`: Envelope
-    , 
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -35747,7 +35200,6 @@ public object FfiConverterTypePqzUnshield: FfiConverterRustBuffer<PqzUnshield> {
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterTypeEnvelope.read(buf),
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -35760,8 +35212,7 @@ public object FfiConverterTypePqzUnshield: FfiConverterRustBuffer<PqzUnshield> {
             FfiConverterString.allocationSize(value.`recipient`) +
             FfiConverterString.allocationSize(value.`amount`) +
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
-            FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
     )
 
     override fun write(value: PqzUnshield, buf: ByteBuffer) {
@@ -35774,7 +35225,6 @@ public object FfiConverterTypePqzUnshield: FfiConverterRustBuffer<PqzUnshield> {
             FfiConverterString.write(value.`amount`, buf)
             FfiConverterULong.write(value.`validUntilBlock`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -35805,12 +35255,6 @@ data class PqzUnshieldUnwrap (
     var `validUntilBlock`: kotlin.ULong
     , 
     var `envelope`: Envelope
-    , 
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -35838,7 +35282,6 @@ public object FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer<PqzUnshi
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterTypeEnvelope.read(buf),
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -35853,8 +35296,7 @@ public object FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer<PqzUnshi
             FfiConverterString.allocationSize(value.`amount`) +
             FfiConverterString.allocationSize(value.`minOut`) +
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
-            FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
     )
 
     override fun write(value: PqzUnshieldUnwrap, buf: ByteBuffer) {
@@ -35869,7 +35311,6 @@ public object FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer<PqzUnshi
             FfiConverterString.write(value.`minOut`, buf)
             FfiConverterULong.write(value.`validUntilBlock`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -36696,79 +36137,6 @@ public object FfiConverterTypeRegisterAttrs: FfiConverterRustBuffer<RegisterAttr
 
 
 /**
- * `review_pqz_scoped_key`: the key of `signer` that `token` reads, registered on `chain`.
- */
-data class RegisterPqzScopedKey (
-    var `signer`: KeyRef
-    , 
-    var `chain`: kotlin.String
-    , 
-    /**
-     * an `OFFCHAIN` token (`0x` + 40 hex): the scope it reads; `None`: the chain's shared scope
-     */
-    var `token`: kotlin.String?
-    , 
-    /**
-     * the last block the registry takes the first write in
-     */
-    var `validUntilBlock`: kotlin.ULong
-    , 
-    /**
-     * `None`: the writes are given to the caller. A self-relay is `GasUnquoted`, a gateway `SubmitPathNone`
-     */
-    var `path`: SubmitPath?
-    , 
-    /**
-     * the holder's word for a token of its own key without the sealed opening ([`AcceptPqzTokenKeyExposure`])
-     */
-    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeRegisterPqzScopedKey: FfiConverterRustBuffer<RegisterPqzScopedKey> {
-    override fun read(buf: ByteBuffer): RegisterPqzScopedKey {
-        return RegisterPqzScopedKey(
-            FfiConverterTypeKeyRef.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterOptionalString.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterOptionalTypeSubmitPath.read(buf),
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: RegisterPqzScopedKey) = (
-            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
-            FfiConverterString.allocationSize(value.`chain`) +
-            FfiConverterOptionalString.allocationSize(value.`token`) +
-            FfiConverterULong.allocationSize(value.`validUntilBlock`) +
-            FfiConverterOptionalTypeSubmitPath.allocationSize(value.`path`) +
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
-    )
-
-    override fun write(value: RegisterPqzScopedKey, buf: ByteBuffer) {
-            FfiConverterTypeKeyRef.write(value.`signer`, buf)
-            FfiConverterString.write(value.`chain`, buf)
-            FfiConverterOptionalString.write(value.`token`, buf)
-            FfiConverterULong.write(value.`validUntilBlock`, buf)
-            FfiConverterOptionalTypeSubmitPath.write(value.`path`, buf)
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
-    }
-}
-
-
-
-/**
  * The sponsored registration's blob (spec §7.1; owner 2026-11-19, R2): public data only, every field named. Its text form is
  * clientkeys' `registrationBlob` (`smartcontracts/vectors/ua/registration_blobs.json`).
  */
@@ -36946,71 +36314,6 @@ public object FfiConverterTypeRegistrationState: FfiConverterRustBuffer<Registra
             FfiConverterBoolean.write(value.`kemStored`, buf)
             FfiConverterBoolean.write(value.`pqzPopStored`, buf)
             FfiConverterBoolean.write(value.`pqzProven`, buf)
-    }
-}
-
-
-
-/**
- * A write for the application's own server to post as a job (`POST /v1/jobs`, kind `call`; NODE-JOB-0028), which names its own
- * deadline and credential there: this SDK holds neither. Every field is public data. Whoever posts it can land it or delay it, and can
- * change nothing: the registry checks the signature over every argument, and the proof against the record.
- */
-data class RegistryJob (
-    /**
-     * `setPqzScopedKey` or `storePqzScopedPop`
-     */
-    var `entry`: kotlin.String
-    , 
-    /**
-     * the registry the write goes to
-     */
-    var `contract`: kotlin.String
-    , 
-    /**
-     * every argument by its name, as JSON
-     */
-    var `args`: kotlin.String
-    , 
-    /**
-     * the last block the registry takes it in; `None`: it has none
-     */
-    var `validUntilBlock`: kotlin.ULong?
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeRegistryJob: FfiConverterRustBuffer<RegistryJob> {
-    override fun read(buf: ByteBuffer): RegistryJob {
-        return RegistryJob(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterOptionalULong.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: RegistryJob) = (
-            FfiConverterString.allocationSize(value.`entry`) +
-            FfiConverterString.allocationSize(value.`contract`) +
-            FfiConverterString.allocationSize(value.`args`) +
-            FfiConverterOptionalULong.allocationSize(value.`validUntilBlock`)
-    )
-
-    override fun write(value: RegistryJob, buf: ByteBuffer) {
-            FfiConverterString.write(value.`entry`, buf)
-            FfiConverterString.write(value.`contract`, buf)
-            FfiConverterString.write(value.`args`, buf)
-            FfiConverterOptionalULong.write(value.`validUntilBlock`, buf)
     }
 }
 
@@ -46505,7 +45808,7 @@ data class ZetherAnonAuditSpend (
     var `nf`: kotlin.String
     , 
     /**
-     * 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+     * 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment; 5 and 6 are 3 and 4 with a second auditor
      */
     var `kind`: kotlin.UByte
     , 
@@ -46574,6 +45877,11 @@ data class ZetherAnonCredit (
     var `nf`: kotlin.String
     , 
     var `amount`: ZetherAnonAmount
+    , 
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    var `secondAuditor`: ZetherSecondAuditorOf?
     
 ){
     
@@ -46592,17 +45900,20 @@ public object FfiConverterTypeZetherAnonCredit: FfiConverterRustBuffer<ZetherAno
         return ZetherAnonCredit(
             FfiConverterString.read(buf),
             FfiConverterTypeZetherAnonAmount.read(buf),
+            FfiConverterOptionalTypeZetherSecondAuditorOf.read(buf),
         )
     }
 
     override fun allocationSize(value: ZetherAnonCredit) = (
             FfiConverterString.allocationSize(value.`nf`) +
-            FfiConverterTypeZetherAnonAmount.allocationSize(value.`amount`)
+            FfiConverterTypeZetherAnonAmount.allocationSize(value.`amount`) +
+            FfiConverterOptionalTypeZetherSecondAuditorOf.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherAnonCredit, buf: ByteBuffer) {
             FfiConverterString.write(value.`nf`, buf)
             FfiConverterTypeZetherAnonAmount.write(value.`amount`, buf)
+            FfiConverterOptionalTypeZetherSecondAuditorOf.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -47083,6 +46394,12 @@ data class ZetherAnonDepositHidden (
     var `tableBits`: kotlin.UInt?
     , 
     var `boundBits`: kotlin.UInt?
+    , 
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    var `secondAuditor`: kotlin.String? = null 
     
 ){
     
@@ -47114,6 +46431,7 @@ public object FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer<Ze
             FfiConverterOptionalTypeZetherAuditorChoice.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -47132,7 +46450,8 @@ public object FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer<Ze
             FfiConverterOptionalTypeConfirmPayerLink.allocationSize(value.`ownLink`) +
             FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`) +
             FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
-            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`) +
+            FfiConverterOptionalString.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherAnonDepositHidden, buf: ByteBuffer) {
@@ -47151,6 +46470,7 @@ public object FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer<Ze
             FfiConverterOptionalTypeZetherAuditorChoice.write(value.`auditor`, buf)
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+            FfiConverterOptionalString.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -47202,6 +46522,12 @@ data class ZetherAnonDepositPublic (
      * of an `msig`'s deposit: the building member's attestation of it (role 1)
      */
     var `attestation`: ZetherAnonCustodyAttestation?
+    , 
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    var `secondAuditor`: kotlin.String? = null 
     
 ){
     
@@ -47229,6 +46555,7 @@ public object FfiConverterTypeZetherAnonDepositPublic: FfiConverterRustBuffer<Ze
             FfiConverterBoolean.read(buf),
             FfiConverterOptionalTypeZetherAnonGroupDeposit.read(buf),
             FfiConverterOptionalTypeZetherAnonCustodyAttestation.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -47243,7 +46570,8 @@ public object FfiConverterTypeZetherAnonDepositPublic: FfiConverterRustBuffer<Ze
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterBoolean.allocationSize(value.`dummy`) +
             FfiConverterOptionalTypeZetherAnonGroupDeposit.allocationSize(value.`group`) +
-            FfiConverterOptionalTypeZetherAnonCustodyAttestation.allocationSize(value.`attestation`)
+            FfiConverterOptionalTypeZetherAnonCustodyAttestation.allocationSize(value.`attestation`) +
+            FfiConverterOptionalString.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherAnonDepositPublic, buf: ByteBuffer) {
@@ -47258,6 +46586,7 @@ public object FfiConverterTypeZetherAnonDepositPublic: FfiConverterRustBuffer<Ze
             FfiConverterBoolean.write(value.`dummy`, buf)
             FfiConverterOptionalTypeZetherAnonGroupDeposit.write(value.`group`, buf)
             FfiConverterOptionalTypeZetherAnonCustodyAttestation.write(value.`attestation`, buf)
+            FfiConverterOptionalString.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -48219,6 +47548,11 @@ data class ZetherAnonTaxCredit (
      * out of the envelope sealed to this account; `None` without one it can open
      */
     var `reference`: InvoiceReference?
+    , 
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    var `secondAuditor`: ZetherSecondAuditorOf?
     
 ){
     
@@ -48243,6 +47577,7 @@ public object FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer<Zether
             FfiConverterUByte.read(buf),
             FfiConverterString.read(buf),
             FfiConverterOptionalTypeInvoiceReference.read(buf),
+            FfiConverterOptionalTypeZetherSecondAuditorOf.read(buf),
         )
     }
 
@@ -48254,7 +47589,8 @@ public object FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer<Zether
             FfiConverterString.allocationSize(value.`taxAccount`) +
             FfiConverterUByte.allocationSize(value.`taxClass`) +
             FfiConverterString.allocationSize(value.`payId`) +
-            FfiConverterOptionalTypeInvoiceReference.allocationSize(value.`reference`)
+            FfiConverterOptionalTypeInvoiceReference.allocationSize(value.`reference`) +
+            FfiConverterOptionalTypeZetherSecondAuditorOf.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherAnonTaxCredit, buf: ByteBuffer) {
@@ -48266,6 +47602,7 @@ public object FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer<Zether
             FfiConverterUByte.write(value.`taxClass`, buf)
             FfiConverterString.write(value.`payId`, buf)
             FfiConverterOptionalTypeInvoiceReference.write(value.`reference`, buf)
+            FfiConverterOptionalTypeZetherSecondAuditorOf.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -48302,6 +47639,11 @@ data class ZetherAnonTaxDetail (
     var `payeeReference`: ZetherAnonTaxReference
     , 
     var `taxReference`: ZetherAnonTaxReference
+    , 
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    var `secondAuditor`: ZetherSecondAuditorOf?
     
 ){
     
@@ -48329,6 +47671,7 @@ public object FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer<Zether
             FfiConverterTypeZetherAnonAmount.read(buf),
             FfiConverterTypeZetherAnonTaxReference.read(buf),
             FfiConverterTypeZetherAnonTaxReference.read(buf),
+            FfiConverterOptionalTypeZetherSecondAuditorOf.read(buf),
         )
     }
 
@@ -48343,7 +47686,8 @@ public object FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer<Zether
             FfiConverterTypeZetherAnonAmount.allocationSize(value.`tax`) +
             FfiConverterTypeZetherAnonAmount.allocationSize(value.`hiddenFee`) +
             FfiConverterTypeZetherAnonTaxReference.allocationSize(value.`payeeReference`) +
-            FfiConverterTypeZetherAnonTaxReference.allocationSize(value.`taxReference`)
+            FfiConverterTypeZetherAnonTaxReference.allocationSize(value.`taxReference`) +
+            FfiConverterOptionalTypeZetherSecondAuditorOf.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherAnonTaxDetail, buf: ByteBuffer) {
@@ -48358,6 +47702,7 @@ public object FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer<Zether
             FfiConverterTypeZetherAnonAmount.write(value.`hiddenFee`, buf)
             FfiConverterTypeZetherAnonTaxReference.write(value.`payeeReference`, buf)
             FfiConverterTypeZetherAnonTaxReference.write(value.`taxReference`, buf)
+            FfiConverterOptionalTypeZetherSecondAuditorOf.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -48432,6 +47777,12 @@ data class ZetherAnonTaxPay (
      * the review says to wait where fewer deposits than this are certain to be able to have funded the payment
      */
     var `leastDeposits`: kotlin.ULong?
+    , 
+    /**
+     * the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never proposes
+     * one). The review says who it is, what it learns and what naming it costs a payer from a note
+     */
+    var `secondAuditor`: kotlin.String? = null 
     
 ){
     
@@ -48463,6 +47814,7 @@ public object FfiConverterTypeZetherAnonTaxPay: FfiConverterRustBuffer<ZetherAno
             FfiConverterULong.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -48481,7 +47833,8 @@ public object FfiConverterTypeZetherAnonTaxPay: FfiConverterRustBuffer<ZetherAno
             FfiConverterOptionalTypeAnonPayeeTerms.allocationSize(value.`confirmed`) +
             FfiConverterULong.allocationSize(value.`validBlocks`) +
             FfiConverterSequenceString.allocationSize(value.`readWith`) +
-            FfiConverterOptionalULong.allocationSize(value.`leastDeposits`)
+            FfiConverterOptionalULong.allocationSize(value.`leastDeposits`) +
+            FfiConverterOptionalString.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherAnonTaxPay, buf: ByteBuffer) {
@@ -48500,6 +47853,7 @@ public object FfiConverterTypeZetherAnonTaxPay: FfiConverterRustBuffer<ZetherAno
             FfiConverterULong.write(value.`validBlocks`, buf)
             FfiConverterSequenceString.write(value.`readWith`, buf)
             FfiConverterOptionalULong.write(value.`leastDeposits`, buf)
+            FfiConverterOptionalString.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -48931,6 +48285,12 @@ data class ZetherAnonWithdraw (
      * one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
      */
     var `validBlocks`: kotlin.ULong
+    , 
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    var `secondAuditor`: kotlin.String? = null 
     
 ){
     
@@ -48960,6 +48320,7 @@ public object FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer<ZetherA
             FfiConverterOptionalTypeAnonPayeeTerms.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -48976,7 +48337,8 @@ public object FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer<ZetherA
             FfiConverterOptionalTypeAnonPayee.allocationSize(value.`payee`) +
             FfiConverterOptionalTypeAnonPayeeTerms.allocationSize(value.`confirmed`) +
             FfiConverterOptionalString.allocationSize(value.`change`) +
-            FfiConverterULong.allocationSize(value.`validBlocks`)
+            FfiConverterULong.allocationSize(value.`validBlocks`) +
+            FfiConverterOptionalString.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherAnonWithdraw, buf: ByteBuffer) {
@@ -48993,6 +48355,7 @@ public object FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer<ZetherA
             FfiConverterOptionalTypeAnonPayeeTerms.write(value.`confirmed`, buf)
             FfiConverterOptionalString.write(value.`change`, buf)
             FfiConverterULong.write(value.`validBlocks`, buf)
+            FfiConverterOptionalString.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -49048,6 +48411,12 @@ data class ZetherAnonWithdrawHidden (
     var `change`: kotlin.String?
     , 
     var `validBlocks`: kotlin.ULong
+    , 
+    /**
+     * a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one), reviewed first
+     * by [`super::Confidential::zether_anon_withdraw_hidden_second_auditor_review`]
+     */
+    var `secondAuditor`: ZetherSecondAuditor? = null 
     
 ){
     
@@ -49078,6 +48447,7 @@ public object FfiConverterTypeZetherAnonWithdrawHidden: FfiConverterRustBuffer<Z
             FfiConverterOptionalTypeAnonPayeeTerms.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterOptionalTypeZetherSecondAuditor.read(buf),
         )
     }
 
@@ -49095,7 +48465,8 @@ public object FfiConverterTypeZetherAnonWithdrawHidden: FfiConverterRustBuffer<Z
             FfiConverterOptionalTypeAnonPayee.allocationSize(value.`payee`) +
             FfiConverterOptionalTypeAnonPayeeTerms.allocationSize(value.`confirmed`) +
             FfiConverterOptionalString.allocationSize(value.`change`) +
-            FfiConverterULong.allocationSize(value.`validBlocks`)
+            FfiConverterULong.allocationSize(value.`validBlocks`) +
+            FfiConverterOptionalTypeZetherSecondAuditor.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherAnonWithdrawHidden, buf: ByteBuffer) {
@@ -49113,6 +48484,7 @@ public object FfiConverterTypeZetherAnonWithdrawHidden: FfiConverterRustBuffer<Z
             FfiConverterOptionalTypeAnonPayeeTerms.write(value.`confirmed`, buf)
             FfiConverterOptionalString.write(value.`change`, buf)
             FfiConverterULong.write(value.`validBlocks`, buf)
+            FfiConverterOptionalTypeZetherSecondAuditor.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -50029,6 +49401,11 @@ data class ZetherReceived (
     var `amount`: kotlin.String?
     , 
     var `from`: ZetherReceivedFrom
+    , 
+    /**
+     * the second auditor the payment names; `None`: none, or a credit that was not read
+     */
+    var `secondAuditor`: ZetherSecondAuditorOf?
     
 ){
     
@@ -50048,19 +49425,22 @@ public object FfiConverterTypeZetherReceived: FfiConverterRustBuffer<ZetherRecei
             FfiConverterULong.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterTypeZetherReceivedFrom.read(buf),
+            FfiConverterOptionalTypeZetherSecondAuditorOf.read(buf),
         )
     }
 
     override fun allocationSize(value: ZetherReceived) = (
             FfiConverterULong.allocationSize(value.`pendingSeq`) +
             FfiConverterOptionalString.allocationSize(value.`amount`) +
-            FfiConverterTypeZetherReceivedFrom.allocationSize(value.`from`)
+            FfiConverterTypeZetherReceivedFrom.allocationSize(value.`from`) +
+            FfiConverterOptionalTypeZetherSecondAuditorOf.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherReceived, buf: ByteBuffer) {
             FfiConverterULong.write(value.`pendingSeq`, buf)
             FfiConverterOptionalString.write(value.`amount`, buf)
             FfiConverterTypeZetherReceivedFrom.write(value.`from`, buf)
+            FfiConverterOptionalTypeZetherSecondAuditorOf.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -50262,6 +49642,852 @@ public object FfiConverterTypeZetherRollOverBatch: FfiConverterRustBuffer<Zether
 
 
 /**
+ * A second auditor the payer names on one payment (SAU-0070): it reads the amount of that payment beside the token's own auditor,
+ * and its UA is public on the payment for good.
+ */
+data class ZetherSecondAuditor (
+    var `ua`: kotlin.String
+    , 
+    /**
+     * the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference
+     */
+    var `payId`: kotlin.String? = null 
+    , 
+    /**
+     * the word of the review ([`ZetherSecondReview`]) the person confirmed. A review takes none; a payment without it is
+     * `ConfirmationMissing`
+     */
+    var `confirm`: kotlin.String? = null 
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditor: FfiConverterRustBuffer<ZetherSecondAuditor> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditor {
+        return ZetherSecondAuditor(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditor) = (
+            FfiConverterString.allocationSize(value.`ua`) +
+            FfiConverterOptionalString.allocationSize(value.`payId`) +
+            FfiConverterOptionalString.allocationSize(value.`confirm`)
+    )
+
+    override fun write(value: ZetherSecondAuditor, buf: ByteBuffer) {
+            FfiConverterString.write(value.`ua`, buf)
+            FfiConverterOptionalString.write(value.`payId`, buf)
+            FfiConverterOptionalString.write(value.`confirm`, buf)
+    }
+}
+
+
+
+/**
+ * One entry for a member of an `msig` second auditor to check.
+ */
+data class ZetherSecondAuditorCheckRequest (
+    /**
+     * the group's Zether public key, 128 bytes
+     */
+    var `y`: kotlin.String
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `entryRef`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorCheckRequest: FfiConverterRustBuffer<ZetherSecondAuditorCheckRequest> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorCheckRequest {
+        return ZetherSecondAuditorCheckRequest(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorCheckRequest) = (
+            FfiConverterString.allocationSize(value.`y`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`entryRef`)
+    )
+
+    override fun write(value: ZetherSecondAuditorCheckRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`y`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`entryRef`, buf)
+    }
+}
+
+
+
+/**
+ * An entry that passed every check of the reader, with no amount: nothing was decrypted.
+ */
+data class ZetherSecondAuditorChecked (
+    var `place`: ZetherSecondAuditorPlace
+    , 
+    var `payer`: ZetherSecondAuditorPayer?
+    , 
+    var `payId`: kotlin.String
+    , 
+    /**
+     * the payees whose leg the second auditor has a copy of
+     */
+    var `payees`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorChecked: FfiConverterRustBuffer<ZetherSecondAuditorChecked> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorChecked {
+        return ZetherSecondAuditorChecked(
+            FfiConverterTypeZetherSecondAuditorPlace.read(buf),
+            FfiConverterOptionalTypeZetherSecondAuditorPayer.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorChecked) = (
+            FfiConverterTypeZetherSecondAuditorPlace.allocationSize(value.`place`) +
+            FfiConverterOptionalTypeZetherSecondAuditorPayer.allocationSize(value.`payer`) +
+            FfiConverterString.allocationSize(value.`payId`) +
+            FfiConverterSequenceString.allocationSize(value.`payees`)
+    )
+
+    override fun write(value: ZetherSecondAuditorChecked, buf: ByteBuffer) {
+            FfiConverterTypeZetherSecondAuditorPlace.write(value.`place`, buf)
+            FfiConverterOptionalTypeZetherSecondAuditorPayer.write(value.`payer`, buf)
+            FfiConverterString.write(value.`payId`, buf)
+            FfiConverterSequenceString.write(value.`payees`, buf)
+    }
+}
+
+
+
+/**
+ * The second auditor's opening of one copy (SAU-0050): a proof of the amount, which binds the chain and the token. Of a payment from a
+ * balance the token's disclosure contract checks it; of a payout of the pool, whoever receives it, against the credit's record.
+ */
+data class ZetherSecondAuditorDisclosure (
+    var `place`: ZetherSecondAuditorPlace
+    , 
+    var `index`: kotlin.ULong
+    , 
+    /**
+     * decimal, in shielded units
+     */
+    var `amount`: kotlin.String
+    , 
+    /**
+     * the opening's kind at the disclosure contract
+     */
+    var `kind`: kotlin.UByte
+    , 
+    var `opening`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorDisclosure: FfiConverterRustBuffer<ZetherSecondAuditorDisclosure> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorDisclosure {
+        return ZetherSecondAuditorDisclosure(
+            FfiConverterTypeZetherSecondAuditorPlace.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorDisclosure) = (
+            FfiConverterTypeZetherSecondAuditorPlace.allocationSize(value.`place`) +
+            FfiConverterULong.allocationSize(value.`index`) +
+            FfiConverterString.allocationSize(value.`amount`) +
+            FfiConverterUByte.allocationSize(value.`kind`) +
+            FfiConverterString.allocationSize(value.`opening`)
+    )
+
+    override fun write(value: ZetherSecondAuditorDisclosure, buf: ByteBuffer) {
+            FfiConverterTypeZetherSecondAuditorPlace.write(value.`place`, buf)
+            FfiConverterULong.write(value.`index`, buf)
+            FfiConverterString.write(value.`amount`, buf)
+            FfiConverterUByte.write(value.`kind`, buf)
+            FfiConverterString.write(value.`opening`, buf)
+    }
+}
+
+
+
+/**
+ * One copy for its second auditor to open to someone else.
+ */
+data class ZetherSecondAuditorDisclosureRequest (
+    var `entry`: ZetherSecondAuditorReadRequest
+    , 
+    /**
+     * the leg
+     */
+    var `index`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorDisclosureRequest: FfiConverterRustBuffer<ZetherSecondAuditorDisclosureRequest> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorDisclosureRequest {
+        return ZetherSecondAuditorDisclosureRequest(
+            FfiConverterTypeZetherSecondAuditorReadRequest.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorDisclosureRequest) = (
+            FfiConverterTypeZetherSecondAuditorReadRequest.allocationSize(value.`entry`) +
+            FfiConverterULong.allocationSize(value.`index`)
+    )
+
+    override fun write(value: ZetherSecondAuditorDisclosureRequest, buf: ByteBuffer) {
+            FfiConverterTypeZetherSecondAuditorReadRequest.write(value.`entry`, buf)
+            FfiConverterULong.write(value.`index`, buf)
+    }
+}
+
+
+
+/**
+ * One entry of the list, by its public words.
+ */
+data class ZetherSecondAuditorEntry (
+    /**
+     * its position in the list
+     */
+    var `index`: kotlin.ULong
+    , 
+    var `entryRef`: kotlin.String
+    , 
+    var `form`: ZetherSecondAuditorForm
+    , 
+    /**
+     * the payment's legs, of which the auditor may have a copy of the first alone
+     */
+    var `legs`: kotlin.UInt
+    , 
+    /**
+     * the token's own auditor has its copy too
+     */
+    var `stateCopy`: kotlin.Boolean
+    , 
+    /**
+     * the block the payment landed in
+     */
+    var `landedBlock`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorEntry: FfiConverterRustBuffer<ZetherSecondAuditorEntry> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorEntry {
+        return ZetherSecondAuditorEntry(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeZetherSecondAuditorForm.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorEntry) = (
+            FfiConverterULong.allocationSize(value.`index`) +
+            FfiConverterString.allocationSize(value.`entryRef`) +
+            FfiConverterTypeZetherSecondAuditorForm.allocationSize(value.`form`) +
+            FfiConverterUInt.allocationSize(value.`legs`) +
+            FfiConverterBoolean.allocationSize(value.`stateCopy`) +
+            FfiConverterULong.allocationSize(value.`landedBlock`)
+    )
+
+    override fun write(value: ZetherSecondAuditorEntry, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`index`, buf)
+            FfiConverterString.write(value.`entryRef`, buf)
+            FfiConverterTypeZetherSecondAuditorForm.write(value.`form`, buf)
+            FfiConverterUInt.write(value.`legs`, buf)
+            FfiConverterBoolean.write(value.`stateCopy`, buf)
+            FfiConverterULong.write(value.`landedBlock`, buf)
+    }
+}
+
+
+
+/**
+ * The entries from `from` to `next`, each payment once: two entries are two payments, whatever reference they carry.
+ */
+data class ZetherSecondAuditorList (
+    var `chainUid`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `entries`: List<ZetherSecondAuditorEntry>
+    , 
+    /**
+     * positions whose reference names no entry of this list at this position: told, never counted
+     */
+    var `refused`: List<kotlin.ULong>
+    , 
+    /**
+     * what the next call takes as `from`
+     */
+    var `next`: kotlin.ULong
+    , 
+    var `complete`: kotlin.Boolean
+    , 
+    /**
+     * the final block all of it was read at, and the nodes that served it
+     */
+    var `block`: kotlin.ULong
+    , 
+    var `blockHash`: kotlin.String
+    , 
+    var `sources`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorList: FfiConverterRustBuffer<ZetherSecondAuditorList> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorList {
+        return ZetherSecondAuditorList(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeZetherSecondAuditorEntry.read(buf),
+            FfiConverterSequenceULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorList) = (
+            FfiConverterString.allocationSize(value.`chainUid`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterSequenceTypeZetherSecondAuditorEntry.allocationSize(value.`entries`) +
+            FfiConverterSequenceULong.allocationSize(value.`refused`) +
+            FfiConverterULong.allocationSize(value.`next`) +
+            FfiConverterBoolean.allocationSize(value.`complete`) +
+            FfiConverterULong.allocationSize(value.`block`) +
+            FfiConverterString.allocationSize(value.`blockHash`) +
+            FfiConverterSequenceString.allocationSize(value.`sources`)
+    )
+
+    override fun write(value: ZetherSecondAuditorList, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chainUid`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterSequenceTypeZetherSecondAuditorEntry.write(value.`entries`, buf)
+            FfiConverterSequenceULong.write(value.`refused`, buf)
+            FfiConverterULong.write(value.`next`, buf)
+            FfiConverterBoolean.write(value.`complete`, buf)
+            FfiConverterULong.write(value.`block`, buf)
+            FfiConverterString.write(value.`blockHash`, buf)
+            FfiConverterSequenceString.write(value.`sources`, buf)
+    }
+}
+
+
+
+/**
+ * A part of a second auditor's list on one token.
+ */
+data class ZetherSecondAuditorListRequest (
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    /**
+     * the second auditor's UA; the list is public
+     */
+    var `ua`: kotlin.String
+    , 
+    /**
+     * the first position to read: 0, then the last answer's `next`
+     */
+    var `from`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorListRequest: FfiConverterRustBuffer<ZetherSecondAuditorListRequest> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorListRequest {
+        return ZetherSecondAuditorListRequest(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorListRequest) = (
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`ua`) +
+            FfiConverterULong.allocationSize(value.`from`)
+    )
+
+    override fun write(value: ZetherSecondAuditorListRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`ua`, buf)
+            FfiConverterULong.write(value.`from`, buf)
+    }
+}
+
+
+
+/**
+ * The second auditor a payment names, as its receiver reads it out of the record. A receiver compares it with the one it agreed on, before
+ * it delivers: another one, or none, is told apart here alone.
+ */
+data class ZetherSecondAuditorOf (
+    var `ua`: kotlin.String
+    , 
+    /**
+     * the token's own auditor has its copy too
+     */
+    var `stateCopy`: kotlin.Boolean
+    , 
+    /**
+     * the payment's reference, 32 bytes; 0: the payer gave none
+     */
+    var `payId`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorOf: FfiConverterRustBuffer<ZetherSecondAuditorOf> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorOf {
+        return ZetherSecondAuditorOf(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorOf) = (
+            FfiConverterString.allocationSize(value.`ua`) +
+            FfiConverterBoolean.allocationSize(value.`stateCopy`) +
+            FfiConverterString.allocationSize(value.`payId`)
+    )
+
+    override fun write(value: ZetherSecondAuditorOf, buf: ByteBuffer) {
+            FfiConverterString.write(value.`ua`, buf)
+            FfiConverterBoolean.write(value.`stateCopy`, buf)
+            FfiConverterString.write(value.`payId`, buf)
+    }
+}
+
+
+
+/**
+ * The payer of a payment from a balance, and its send counter then.
+ */
+data class ZetherSecondAuditorPayer (
+    var `ua`: kotlin.String
+    , 
+    var `sendCounter`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorPayer: FfiConverterRustBuffer<ZetherSecondAuditorPayer> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorPayer {
+        return ZetherSecondAuditorPayer(
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorPayer) = (
+            FfiConverterString.allocationSize(value.`ua`) +
+            FfiConverterULong.allocationSize(value.`sendCounter`)
+    )
+
+    override fun write(value: ZetherSecondAuditorPayer, buf: ByteBuffer) {
+            FfiConverterString.write(value.`ua`, buf)
+            FfiConverterULong.write(value.`sendCounter`, buf)
+    }
+}
+
+
+
+/**
+ * Where an entry was read (SAU-0077).
+ */
+data class ZetherSecondAuditorPlace (
+    var `chain`: kotlin.String
+    , 
+    var `chainUid`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    /**
+     * `true`, a payout of the pool: the chain and the token are where this SDK read it, and nothing in the entry names them.
+     * `false`: the entry's reference holds them. No statement to anyone else either way: that is the disclosure
+     */
+    var `ofTheRead`: kotlin.Boolean
+    , 
+    var `entryRef`: kotlin.String
+    , 
+    /**
+     * the block the payment landed in
+     */
+    var `landedBlock`: kotlin.ULong
+    , 
+    /**
+     * the final block all of it was read at, and the nodes that served it
+     */
+    var `block`: kotlin.ULong
+    , 
+    var `blockHash`: kotlin.String
+    , 
+    var `sources`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorPlace: FfiConverterRustBuffer<ZetherSecondAuditorPlace> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorPlace {
+        return ZetherSecondAuditorPlace(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorPlace) = (
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`chainUid`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterBoolean.allocationSize(value.`ofTheRead`) +
+            FfiConverterString.allocationSize(value.`entryRef`) +
+            FfiConverterULong.allocationSize(value.`landedBlock`) +
+            FfiConverterULong.allocationSize(value.`block`) +
+            FfiConverterString.allocationSize(value.`blockHash`) +
+            FfiConverterSequenceString.allocationSize(value.`sources`)
+    )
+
+    override fun write(value: ZetherSecondAuditorPlace, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`chainUid`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterBoolean.write(value.`ofTheRead`, buf)
+            FfiConverterString.write(value.`entryRef`, buf)
+            FfiConverterULong.write(value.`landedBlock`, buf)
+            FfiConverterULong.write(value.`block`, buf)
+            FfiConverterString.write(value.`blockHash`, buf)
+            FfiConverterSequenceString.write(value.`sources`, buf)
+    }
+}
+
+
+
+/**
+ * One payment as its second auditor reads it (SAU-0042).
+ */
+data class ZetherSecondAuditorRead (
+    var `place`: ZetherSecondAuditorPlace
+    , 
+    /**
+     * `None`: a payout of the pool, which names no payer
+     */
+    var `payer`: ZetherSecondAuditorPayer?
+    , 
+    /**
+     * the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+     */
+    var `payId`: kotlin.String
+    , 
+    /**
+     * the legs the second auditor has a copy of, each with its amount
+     */
+    var `legs`: List<ZetherAuditLeg>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorRead: FfiConverterRustBuffer<ZetherSecondAuditorRead> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorRead {
+        return ZetherSecondAuditorRead(
+            FfiConverterTypeZetherSecondAuditorPlace.read(buf),
+            FfiConverterOptionalTypeZetherSecondAuditorPayer.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeZetherAuditLeg.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorRead) = (
+            FfiConverterTypeZetherSecondAuditorPlace.allocationSize(value.`place`) +
+            FfiConverterOptionalTypeZetherSecondAuditorPayer.allocationSize(value.`payer`) +
+            FfiConverterString.allocationSize(value.`payId`) +
+            FfiConverterSequenceTypeZetherAuditLeg.allocationSize(value.`legs`)
+    )
+
+    override fun write(value: ZetherSecondAuditorRead, buf: ByteBuffer) {
+            FfiConverterTypeZetherSecondAuditorPlace.write(value.`place`, buf)
+            FfiConverterOptionalTypeZetherSecondAuditorPayer.write(value.`payer`, buf)
+            FfiConverterString.write(value.`payId`, buf)
+            FfiConverterSequenceTypeZetherAuditLeg.write(value.`legs`, buf)
+    }
+}
+
+
+
+/**
+ * One entry for its second auditor to read.
+ */
+data class ZetherSecondAuditorReadRequest (
+    /**
+     * the seed and its Zether account whose key is the second auditor's
+     */
+    var `seed`: kotlin.String
+    , 
+    var `account`: kotlin.UInt
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    /**
+     * the payment's reference, as the list gives it
+     */
+    var `entryRef`: kotlin.String
+    , 
+    /**
+     * the BSGS table and bound bits (`None`: the facade's defaults for this target)
+     */
+    var `tableBits`: kotlin.UInt?
+    , 
+    var `boundBits`: kotlin.UInt?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorReadRequest: FfiConverterRustBuffer<ZetherSecondAuditorReadRequest> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorReadRequest {
+        return ZetherSecondAuditorReadRequest(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorReadRequest) = (
+            FfiConverterString.allocationSize(value.`seed`) +
+            FfiConverterUInt.allocationSize(value.`account`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`entryRef`) +
+            FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+    )
+
+    override fun write(value: ZetherSecondAuditorReadRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`seed`, buf)
+            FfiConverterUInt.write(value.`account`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`entryRef`, buf)
+            FfiConverterOptionalUInt.write(value.`tableBits`, buf)
+            FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+    }
+}
+
+
+
+/**
+ * What a payment with a second auditor will do, for the person to see before anything is proven.
+ */
+data class ZetherSecondReview (
+    /**
+     * the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+     */
+    var `fields`: List<ReviewField>
+    , 
+    /**
+     * what [`ZetherSecondAuditor::confirm`] takes once the person has seen all of it
+     */
+    var `confirm`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondReview: FfiConverterRustBuffer<ZetherSecondReview> {
+    override fun read(buf: ByteBuffer): ZetherSecondReview {
+        return ZetherSecondReview(
+            FfiConverterSequenceTypeReviewField.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ZetherSecondReview) = (
+            FfiConverterSequenceTypeReviewField.allocationSize(value.`fields`) +
+            FfiConverterString.allocationSize(value.`confirm`)
+    )
+
+    override fun write(value: ZetherSecondReview, buf: ByteBuffer) {
+            FfiConverterSequenceTypeReviewField.write(value.`fields`, buf)
+            FfiConverterString.write(value.`confirm`, buf)
+    }
+}
+
+
+
+/**
  * `zether_shield` (`UAShield` on a Zether token): `amount` of the signer's public balance into `to_ua`'s pending balance.
  */
 data class ZetherShield (
@@ -50332,7 +50558,7 @@ public object FfiConverterTypeZetherShield: FfiConverterRustBuffer<ZetherShield>
  */
 data class ZetherTaxChange (
     /**
-     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
+     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, `second_auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
      */
     var `item`: kotlin.String
     , 
@@ -50805,6 +51031,12 @@ data class ZetherTaxPayment (
     var `tableBits`: kotlin.UInt?
     , 
     var `boundBits`: kotlin.UInt?
+    , 
+    /**
+     * the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never
+     * proposes one). The review says who it is and what it learns, and its word covers that
+     */
+    var `secondAuditor`: kotlin.String? = null 
     
 ){
     
@@ -50839,6 +51071,7 @@ public object FfiConverterTypeZetherTaxPayment: FfiConverterRustBuffer<ZetherTax
             FfiConverterSequenceString.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -50860,7 +51093,8 @@ public object FfiConverterTypeZetherTaxPayment: FfiConverterRustBuffer<ZetherTax
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterSequenceString.allocationSize(value.`readWith`) +
             FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
-            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`) +
+            FfiConverterOptionalString.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherTaxPayment, buf: ByteBuffer) {
@@ -50882,6 +51116,7 @@ public object FfiConverterTypeZetherTaxPayment: FfiConverterRustBuffer<ZetherTax
             FfiConverterSequenceString.write(value.`readWith`, buf)
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+            FfiConverterOptionalString.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -50932,6 +51167,11 @@ data class ZetherTaxReceived (
      * out of the envelope sealed to this account; `None` without one it can open
      */
     var `reference`: InvoiceReference?
+    , 
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    var `secondAuditor`: ZetherSecondAuditorOf?
     
 ){
     
@@ -50960,6 +51200,7 @@ public object FfiConverterTypeZetherTaxReceived: FfiConverterRustBuffer<ZetherTa
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterOptionalTypeInvoiceReference.read(buf),
+            FfiConverterOptionalTypeZetherSecondAuditorOf.read(buf),
         )
     }
 
@@ -50975,7 +51216,8 @@ public object FfiConverterTypeZetherTaxReceived: FfiConverterRustBuffer<ZetherTa
             FfiConverterString.allocationSize(value.`payId`) +
             FfiConverterString.allocationSize(value.`payee`) +
             FfiConverterString.allocationSize(value.`taxAccount`) +
-            FfiConverterOptionalTypeInvoiceReference.allocationSize(value.`reference`)
+            FfiConverterOptionalTypeInvoiceReference.allocationSize(value.`reference`) +
+            FfiConverterOptionalTypeZetherSecondAuditorOf.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherTaxReceived, buf: ByteBuffer) {
@@ -50991,6 +51233,7 @@ public object FfiConverterTypeZetherTaxReceived: FfiConverterRustBuffer<ZetherTa
             FfiConverterString.write(value.`payee`, buf)
             FfiConverterString.write(value.`taxAccount`, buf)
             FfiConverterOptionalTypeInvoiceReference.write(value.`reference`, buf)
+            FfiConverterOptionalTypeZetherSecondAuditorOf.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -51112,8 +51355,7 @@ data class ZetherTaxSent (
     var `payments`: List<ZetherTaxSentPayment>
     , 
     /**
-     * counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
-     * this list does not read yet: named, never a value
+     * counters whose words do not hold together, or whose amounts are above the bound: named, never a value
      */
     var `refused`: List<kotlin.ULong>
     , 
@@ -51212,6 +51454,11 @@ data class ZetherTaxSentPayment (
     var `payeeReference`: TaxSentReference
     , 
     var `taxReference`: TaxSentReference
+    , 
+    /**
+     * the UA of the payment's second auditor, which reads the net; `None`: none
+     */
+    var `secondAuditor`: kotlin.String?
     
 ){
     
@@ -51240,6 +51487,7 @@ public object FfiConverterTypeZetherTaxSentPayment: FfiConverterRustBuffer<Zethe
             FfiConverterString.read(buf),
             FfiConverterTypeTaxSentReference.read(buf),
             FfiConverterTypeTaxSentReference.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -51255,7 +51503,8 @@ public object FfiConverterTypeZetherTaxSentPayment: FfiConverterRustBuffer<Zethe
             FfiConverterString.allocationSize(value.`tax`) +
             FfiConverterString.allocationSize(value.`hiddenFee`) +
             FfiConverterTypeTaxSentReference.allocationSize(value.`payeeReference`) +
-            FfiConverterTypeTaxSentReference.allocationSize(value.`taxReference`)
+            FfiConverterTypeTaxSentReference.allocationSize(value.`taxReference`) +
+            FfiConverterOptionalString.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherTaxSentPayment, buf: ByteBuffer) {
@@ -51271,6 +51520,7 @@ public object FfiConverterTypeZetherTaxSentPayment: FfiConverterRustBuffer<Zethe
             FfiConverterString.write(value.`hiddenFee`, buf)
             FfiConverterTypeTaxSentReference.write(value.`payeeReference`, buf)
             FfiConverterTypeTaxSentReference.write(value.`taxReference`, buf)
+            FfiConverterOptionalString.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -51525,6 +51775,12 @@ data class ZetherTransferMulti (
      * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     var `rebuilds`: kotlin.String? = null 
+    , 
+    /**
+     * a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one): the payment is
+     * then `UAZetherTransferSecondAuditor`, reviewed first by [`super::Confidential::zether_transfer_second_auditor_review`]
+     */
+    var `secondAuditor`: ZetherSecondAuditor? = null 
     
 ){
     
@@ -51558,6 +51814,7 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterOptionalTypeZetherAuditorOf.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeZetherSecondAuditor.read(buf),
         )
     }
 
@@ -51578,7 +51835,8 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`) +
             FfiConverterOptionalTypeZetherAuditorOf.allocationSize(value.`auditorOf`) +
             FfiConverterUByte.allocationSize(value.`auditorCheck`) +
-            FfiConverterOptionalString.allocationSize(value.`rebuilds`)
+            FfiConverterOptionalString.allocationSize(value.`rebuilds`) +
+            FfiConverterOptionalTypeZetherSecondAuditor.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherTransferMulti, buf: ByteBuffer) {
@@ -51599,6 +51857,7 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterOptionalTypeZetherAuditorOf.write(value.`auditorOf`, buf)
             FfiConverterUByte.write(value.`auditorCheck`, buf)
             FfiConverterOptionalString.write(value.`rebuilds`, buf)
+            FfiConverterOptionalTypeZetherSecondAuditor.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -51629,6 +51888,12 @@ data class ZetherUnshield (
     var `tableBits`: kotlin.UInt?
     , 
     var `boundBits`: kotlin.UInt?
+    , 
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    var `secondAuditor`: kotlin.String? = null 
     
 ){
     
@@ -51656,6 +51921,7 @@ public object FfiConverterTypeZetherUnshield: FfiConverterRustBuffer<ZetherUnshi
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -51670,7 +51936,8 @@ public object FfiConverterTypeZetherUnshield: FfiConverterRustBuffer<ZetherUnshi
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
-            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`) +
+            FfiConverterOptionalString.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherUnshield, buf: ByteBuffer) {
@@ -51685,6 +51952,7 @@ public object FfiConverterTypeZetherUnshield: FfiConverterRustBuffer<ZetherUnshi
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+            FfiConverterOptionalString.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -51722,6 +51990,12 @@ data class ZetherUnshieldUnwrap (
     var `tableBits`: kotlin.UInt?
     , 
     var `boundBits`: kotlin.UInt?
+    , 
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    var `secondAuditor`: kotlin.String? = null 
     
 ){
     
@@ -51751,6 +52025,7 @@ public object FfiConverterTypeZetherUnshieldUnwrap: FfiConverterRustBuffer<Zethe
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -51767,7 +52042,8 @@ public object FfiConverterTypeZetherUnshieldUnwrap: FfiConverterRustBuffer<Zethe
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
-            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`) +
+            FfiConverterOptionalString.allocationSize(value.`secondAuditor`)
     )
 
     override fun write(value: ZetherUnshieldUnwrap, buf: ByteBuffer) {
@@ -51784,6 +52060,7 @@ public object FfiConverterTypeZetherUnshieldUnwrap: FfiConverterRustBuffer<Zethe
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+            FfiConverterOptionalString.write(value.`secondAuditor`, buf)
     }
 }
 
@@ -59199,61 +59476,6 @@ public object FfiConverterTypeRescueOp : FfiConverterRustBuffer<RescueOp>{
 
 
 
-/**
- * Where a scoped key's registration is.
- */
-
-enum class ScopedKeyStage {
-    
-    /**
-     * its record is not on the chain at a final block: the first write is to be posted
-     */
-    RECORD,
-    /**
-     * its record is: the second write is to be posted
-     */
-    PROOF,
-    /**
-     * both are
-     */
-    LANDED,
-    /**
-     * the first write's last block is final without its record
-     */
-    EXPIRED,
-    /**
-     * another record holds this version
-     */
-    SUPERSEDED;
-
-    
-
-
-    companion object
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeScopedKeyStage: FfiConverterRustBuffer<ScopedKeyStage> {
-    override fun read(buf: ByteBuffer) = try {
-        ScopedKeyStage.values()[buf.getInt() - 1]
-    } catch (e: IndexOutOfBoundsException) {
-        throw RuntimeException("invalid enum value, something is very wrong!!", e)
-    }
-
-    override fun allocationSize(value: ScopedKeyStage) = 4UL
-
-    override fun write(value: ScopedKeyStage, buf: ByteBuffer) {
-        buf.putInt(value.ordinal + 1)
-    }
-}
-
-
-
-
-
 
 
 /**
@@ -59896,22 +60118,19 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class TokenKeyExposureNotAccepted(message: String) : SdkException(message)
         
     /**
-     * PQP-0143 point 4: the operation waits for its payout recipient's signature of the verifier request
-     * (`pqz_anon_payout_handoff`): none was attached yet, or the one attached expired with no verdict. Nothing was asked
-     */
-        class RequestAuthDue(message: String) : SdkException(message)
-        
-    /**
-     * PQP-0143 point 4: the recipient's signature handed for the verifier request is not one this device sends: its times passed or are
-     * beyond the signers' caps, the operation's last block is not ahead, or it is not the recipient's over this statement and proof.
-     * Nothing was asked and nothing sent: the recipient signs again, no proof is made again
-     */
-        class RequestAuthRefused(message: String) : SdkException(message)
-        
-    /**
      * a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
      */
         class QrDigestMismatch(message: String) : SdkException(message)
+        
+    /**
+     * SAU-0004: a payment asked for with a second auditor that names the zero UA.
+     */
+        class SecondAuditorRequired(message: String) : SdkException(message)
+        
+    /**
+     * SAU-0070: a call that has no form with a second auditor (a pool deposit, a burn, an unshield, a public withdraw).
+     */
+        class SecondAuditorFormUnsupported(message: String) : SdkException(message)
         
     /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -59919,8 +60138,9 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class Tax(message: String) : SdkException(message)
         
     /**
-     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-     * figures, the limits and what fits instead (PTX-0041).
+     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+     * compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+     * CLI-SDK-0042).
      */
         class TxExceedsChainLimit(message: String) : SdkException(message)
         
@@ -59935,6 +60155,22 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
      * and index among them. The way out is another account index (spec §7; CTR-UA-0016).
      */
         class RegistrationPqzKeyInUse(message: String) : SdkException(message)
+        
+    /**
+     * The token's own name (SAU-0004): no registered, listed or shared Zether key of the second auditor, this UA (`0x` hex).
+     */
+        class SecondAuditorKeyMissing(message: String) : SdkException(message)
+        
+    /**
+     * The token's own name (SAU-0004): the second auditor, this UA (`0x` hex), is a party of the payment.
+     */
+        class SecondAuditorAsParty(message: String) : SdkException(message)
+        
+    /**
+     * A payment with a hidden fee above a limit of the connected chain that the same payment with a public fee is under: refused,
+     * never replaced, before anything is drawn or signed (SAU-0070).
+     */
+        class HiddenFeeUnfit(message: String) : SdkException(message)
         
     /**
      * A `scaas-ua` wallet error, by its own code.
@@ -60132,17 +60368,20 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             161 -> SdkException.MsigDexFormRefused(FfiConverterString.read(buf))
             162 -> SdkException.ReceiverKindNotAccepted(FfiConverterString.read(buf))
             163 -> SdkException.TokenKeyExposureNotAccepted(FfiConverterString.read(buf))
-            164 -> SdkException.RequestAuthDue(FfiConverterString.read(buf))
-            165 -> SdkException.RequestAuthRefused(FfiConverterString.read(buf))
-            166 -> SdkException.QrDigestMismatch(FfiConverterString.read(buf))
+            164 -> SdkException.QrDigestMismatch(FfiConverterString.read(buf))
+            165 -> SdkException.SecondAuditorRequired(FfiConverterString.read(buf))
+            166 -> SdkException.SecondAuditorFormUnsupported(FfiConverterString.read(buf))
             167 -> SdkException.Tax(FfiConverterString.read(buf))
             168 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
             169 -> SdkException.PayIdPaid(FfiConverterString.read(buf))
             170 -> SdkException.RegistrationPqzKeyInUse(FfiConverterString.read(buf))
-            171 -> SdkException.Ua(FfiConverterString.read(buf))
-            172 -> SdkException.Rpc(FfiConverterString.read(buf))
-            173 -> SdkException.Qr(FfiConverterString.read(buf))
-            174 -> SdkException.PayEnvelopeNoKey(FfiConverterString.read(buf))
+            171 -> SdkException.SecondAuditorKeyMissing(FfiConverterString.read(buf))
+            172 -> SdkException.SecondAuditorAsParty(FfiConverterString.read(buf))
+            173 -> SdkException.HiddenFeeUnfit(FfiConverterString.read(buf))
+            174 -> SdkException.Ua(FfiConverterString.read(buf))
+            175 -> SdkException.Rpc(FfiConverterString.read(buf))
+            176 -> SdkException.Qr(FfiConverterString.read(buf))
+            177 -> SdkException.PayEnvelopeNoKey(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -60806,15 +61045,15 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(163)
                 Unit
             }
-            is SdkException.RequestAuthDue -> {
+            is SdkException.QrDigestMismatch -> {
                 buf.putInt(164)
                 Unit
             }
-            is SdkException.RequestAuthRefused -> {
+            is SdkException.SecondAuditorRequired -> {
                 buf.putInt(165)
                 Unit
             }
-            is SdkException.QrDigestMismatch -> {
+            is SdkException.SecondAuditorFormUnsupported -> {
                 buf.putInt(166)
                 Unit
             }
@@ -60834,20 +61073,32 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(170)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.SecondAuditorKeyMissing -> {
                 buf.putInt(171)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.SecondAuditorAsParty -> {
                 buf.putInt(172)
                 Unit
             }
-            is SdkException.Qr -> {
+            is SdkException.HiddenFeeUnfit -> {
                 buf.putInt(173)
                 Unit
             }
-            is SdkException.PayEnvelopeNoKey -> {
+            is SdkException.Ua -> {
                 buf.putInt(174)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(175)
+                Unit
+            }
+            is SdkException.Qr -> {
+                buf.putInt(176)
+                Unit
+            }
+            is SdkException.PayEnvelopeNoKey -> {
+                buf.putInt(177)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -61991,7 +62242,7 @@ public object FfiConverterTypeTaxDifference: FfiConverterRustBuffer<TaxDifferenc
 
 
 /**
- * Something that fits this chain where the payment asked for does not.
+ * Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
  */
 
 enum class TaxFitOffer {
@@ -62007,7 +62258,11 @@ enum class TaxFitOffer {
     /**
      * the same payment without its sealed reference
      */
-    WITHOUT_REFERENCE;
+    WITHOUT_REFERENCE,
+    /**
+     * a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+     */
+    COMPACT;
 
     
 
@@ -64109,7 +64364,7 @@ sealed class ZetherReceivedFrom {
     
     /**
      * a payout of the pool, by its spend's nullifier: `kind` 1 of a public amount, 3 of a hidden one, 4 a taxed payment, whose
-     * class is `tax_class`
+     * class is `tax_class`; 5 and 6 those two with a second auditor
      */
     data class Pool(
         val `nullifier`: kotlin.String, 
@@ -64297,6 +64552,57 @@ public object FfiConverterTypeZetherReceivedFrom : FfiConverterRustBuffer<Zether
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * What a payment with a second auditor is.
+ */
+
+enum class ZetherSecondAuditorForm {
+    
+    /**
+     * from a balance, to one recipient or several
+     */
+    TRANSFER,
+    /**
+     * from a balance, with tax
+     */
+    TAXED,
+    /**
+     * a hidden payout of the token's pool
+     */
+    POOL_WITHDRAW,
+    /**
+     * a taxed payment from the token's pool
+     */
+    POOL_TAXED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherSecondAuditorForm: FfiConverterRustBuffer<ZetherSecondAuditorForm> {
+    override fun read(buf: ByteBuffer) = try {
+        ZetherSecondAuditorForm.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorForm) = 4UL
+
+    override fun write(value: ZetherSecondAuditorForm, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
     }
 }
 
@@ -64948,38 +65254,6 @@ public object FfiConverterOptionalTypeZetherAnonViewKey: FfiConverterRustBuffer<
         } else {
             buf.put(1)
             FfiConverterTypeZetherAnonViewKey.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeAcceptPqzTokenKeyExposure: FfiConverterRustBuffer<AcceptPqzTokenKeyExposure?> {
-    override fun read(buf: ByteBuffer): AcceptPqzTokenKeyExposure? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeAcceptPqzTokenKeyExposure.read(buf)
-    }
-
-    override fun allocationSize(value: AcceptPqzTokenKeyExposure?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeAcceptPqzTokenKeyExposure.allocationSize(value)
-        }
-    }
-
-    override fun write(value: AcceptPqzTokenKeyExposure?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeAcceptPqzTokenKeyExposure.write(value, buf)
         }
     }
 }
@@ -65918,38 +66192,6 @@ public object FfiConverterOptionalTypeRegistrationGas: FfiConverterRustBuffer<Re
 /**
  * @suppress
  */
-public object FfiConverterOptionalTypeRegistryJob: FfiConverterRustBuffer<RegistryJob?> {
-    override fun read(buf: ByteBuffer): RegistryJob? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeRegistryJob.read(buf)
-    }
-
-    override fun allocationSize(value: RegistryJob?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeRegistryJob.allocationSize(value)
-        }
-    }
-
-    override fun write(value: RegistryJob?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeRegistryJob.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterOptionalTypeStoredItem: FfiConverterRustBuffer<StoredItem?> {
     override fun read(buf: ByteBuffer): StoredItem? {
         if (buf.get().toInt() == 0) {
@@ -66356,6 +66598,102 @@ public object FfiConverterOptionalTypeZetherPoolRelease: FfiConverterRustBuffer<
         } else {
             buf.put(1)
             FfiConverterTypeZetherPoolRelease.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeZetherSecondAuditor: FfiConverterRustBuffer<ZetherSecondAuditor?> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditor? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeZetherSecondAuditor.read(buf)
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditor?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeZetherSecondAuditor.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ZetherSecondAuditor?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeZetherSecondAuditor.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeZetherSecondAuditorOf: FfiConverterRustBuffer<ZetherSecondAuditorOf?> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorOf? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeZetherSecondAuditorOf.read(buf)
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorOf?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeZetherSecondAuditorOf.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ZetherSecondAuditorOf?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeZetherSecondAuditorOf.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeZetherSecondAuditorPayer: FfiConverterRustBuffer<ZetherSecondAuditorPayer?> {
+    override fun read(buf: ByteBuffer): ZetherSecondAuditorPayer? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeZetherSecondAuditorPayer.read(buf)
+    }
+
+    override fun allocationSize(value: ZetherSecondAuditorPayer?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeZetherSecondAuditorPayer.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ZetherSecondAuditorPayer?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeZetherSecondAuditorPayer.write(value, buf)
         }
     }
 }
@@ -66868,38 +67206,6 @@ public object FfiConverterOptionalTypeProfileUnlock: FfiConverterRustBuffer<Prof
         } else {
             buf.put(1)
             FfiConverterTypeProfileUnlock.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeSubmitPath: FfiConverterRustBuffer<SubmitPath?> {
-    override fun read(buf: ByteBuffer): SubmitPath? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeSubmitPath.read(buf)
-    }
-
-    override fun allocationSize(value: SubmitPath?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeSubmitPath.allocationSize(value)
-        }
-    }
-
-    override fun write(value: SubmitPath?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeSubmitPath.write(value, buf)
         }
     }
 }
@@ -68342,34 +68648,6 @@ public object FfiConverterSequenceTypePqzSignerConfig: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypePqzStoreConfig: FfiConverterRustBuffer<List<PqzStoreConfig>> {
-    override fun read(buf: ByteBuffer): List<PqzStoreConfig> {
-        val len = buf.getInt()
-        return List<PqzStoreConfig>(len) {
-            FfiConverterTypePqzStoreConfig.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<PqzStoreConfig>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypePqzStoreConfig.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<PqzStoreConfig>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypePqzStoreConfig.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterSequenceTypePqzTaxChange: FfiConverterRustBuffer<List<PqzTaxChange>> {
     override fun read(buf: ByteBuffer): List<PqzTaxChange> {
         val len = buf.getInt()
@@ -69088,6 +69366,34 @@ public object FfiConverterSequenceTypeZetherReceived: FfiConverterRustBuffer<Lis
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeZetherReceived.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeZetherSecondAuditorEntry: FfiConverterRustBuffer<List<ZetherSecondAuditorEntry>> {
+    override fun read(buf: ByteBuffer): List<ZetherSecondAuditorEntry> {
+        val len = buf.getInt()
+        return List<ZetherSecondAuditorEntry>(len) {
+            FfiConverterTypeZetherSecondAuditorEntry.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ZetherSecondAuditorEntry>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeZetherSecondAuditorEntry.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ZetherSecondAuditorEntry>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeZetherSecondAuditorEntry.write(it, buf)
         }
     }
 }

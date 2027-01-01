@@ -436,9 +436,9 @@ pub struct Sdk {
     /// the tests' count of SCaaS signatures made (`op::submit::signature`)
     #[cfg(all(test, feature = "evm"))]
     pub(crate) signs: std::sync::atomic::AtomicU32,
-    /// the tests' count of the withdraw proofs and of a registration's PQZ key proofs asked of `ua-rs`, and of the ragequit proofs
-    /// it made
-    #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
+    /// the tests' count of the withdraw proofs, of the transfers with a second auditor and of a registration's PQZ key proofs asked of
+    /// `ua-rs`, and of the ragequit proofs it made
+    #[cfg(all(test, any(feature = "zether", feature = "pqz")))]
     pub(crate) proofs: std::sync::atomic::AtomicU32,
     /// the tests' count of the pool scans that began to try and to match what they read
     #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
@@ -884,7 +884,7 @@ impl Sdk {
             state_seen: std::sync::atomic::AtomicU64::new(watch::REV_UNSEEN),
             #[cfg(all(test, feature = "evm"))]
             signs: std::sync::atomic::AtomicU32::new(0),
-            #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
+            #[cfg(all(test, any(feature = "zether", feature = "pqz")))]
             proofs: std::sync::atomic::AtomicU32::new(0),
             #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
             trials: std::sync::atomic::AtomicU32::new(0),

@@ -634,8 +634,6 @@ public protocol AccountProtocol: AnyObject, Sendable {
     
     func pqzDecoyCandidates(chain: String) async throws  -> [String]
     
-    func pqzScopedKeyRegistration(id: String) async throws  -> PqzScopedKeyRegistration
-    
     func prepareAcceptMembership(req: AcceptMembership) async throws  -> RegistryWrite?
     
     func prepareCompleteRecovery(key: KeyRef, chain: String, account: String, newKey: SubjectKeyArgs) async throws  -> NativeQuote
@@ -680,11 +678,7 @@ public protocol AccountProtocol: AnyObject, Sendable {
     
     func restore(req: Restore) async throws  -> [AccountInfo]
     
-    func reviewPqzScopedKey(req: RegisterPqzScopedKey) async throws  -> PqzScopedKeyReview
-    
     func reviewRegister(req: Register) async throws  -> UnsignedRegistration
-    
-    func signPqzScopedKey(req: RegisterPqzScopedKey, review: PqzScopedKeyReview) async throws  -> PqzScopedKeyRegistration
     
     func signs(seed: String, id: String) async throws  -> Bool
     
@@ -915,23 +909,6 @@ open func pqzDecoyCandidates(chain: String)async throws  -> [String]  {
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceString.lift,
-            errorHandler: FfiConverterTypeSdkError_lift
-        )
-}
-    
-open func pqzScopedKeyRegistration(id: String)async throws  -> PqzScopedKeyRegistration  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_scaas_sdk_fn_method_account_pqz_scoped_key_registration(
-                    self.uniffiCloneHandle(),
-                    FfiConverterString.lower(id)
-                )
-            },
-            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
-            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
-            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypePqzScopedKeyRegistration_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -1310,23 +1287,6 @@ open func restore(req: Restore)async throws  -> [AccountInfo]  {
         )
 }
     
-open func reviewPqzScopedKey(req: RegisterPqzScopedKey)async throws  -> PqzScopedKeyReview  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_scaas_sdk_fn_method_account_review_pqz_scoped_key(
-                    self.uniffiCloneHandle(),
-                    FfiConverterTypeRegisterPqzScopedKey_lower(req)
-                )
-            },
-            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
-            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
-            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypePqzScopedKeyReview_lift,
-            errorHandler: FfiConverterTypeSdkError_lift
-        )
-}
-    
 open func reviewRegister(req: Register)async throws  -> UnsignedRegistration  {
     return
         try  await uniffiRustCallAsync(
@@ -1340,23 +1300,6 @@ open func reviewRegister(req: Register)async throws  -> UnsignedRegistration  {
             completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
             freeFunc: ffi_scaas_sdk_rust_future_free_u64,
             liftFunc: FfiConverterTypeUnsignedRegistration_lift,
-            errorHandler: FfiConverterTypeSdkError_lift
-        )
-}
-    
-open func signPqzScopedKey(req: RegisterPqzScopedKey, review: PqzScopedKeyReview)async throws  -> PqzScopedKeyRegistration  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_scaas_sdk_fn_method_account_sign_pqz_scoped_key(
-                    self.uniffiCloneHandle(),
-                    FfiConverterTypeRegisterPqzScopedKey_lower(req),FfiConverterTypePqzScopedKeyReview_lower(review)
-                )
-            },
-            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
-            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
-            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypePqzScopedKeyRegistration_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -3522,14 +3465,6 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func pqzAnonPayeeTerms(chain: String, token: String, payee: AnonPayee) async throws  -> AnonPayeeTerms
     
-    func pqzAnonPayoutAttach(op: String, auth: PqzAnonRequestAuth) async throws 
-    
-    func pqzAnonPayoutAuth(req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff, review: PqzAnonRequestReview) async throws  -> PqzAnonRequestAuth
-    
-    func pqzAnonPayoutHandoff(op: String) async throws  -> PqzAnonPayoutHandoff
-    
-    func pqzAnonPayoutReview(req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff) async throws  -> PqzAnonRequestReview
-    
     func pqzAnonPublishKem(req: AnonReceiveRequest) async throws  -> AnonReceive
     
     func pqzAnonPublishRequest(req: AnonReceiveRequest) async throws  -> AnonReceive
@@ -3556,9 +3491,7 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func pqzAnonRequest(req: AnonReceiveRequest) async throws  -> AnonReceive
     
-    func pqzAnonRequestAuth(req: PqzAnonScanRequest, handoff: PqzAnonHandoff, review: PqzAnonRequestReview) async throws  -> PqzAnonRequestAuth
-    
-    func pqzAnonRequestReview(req: PqzAnonScanRequest, handoff: PqzAnonHandoff) async throws  -> PqzAnonRequestReview
+    func pqzAnonRequestAuth(req: PqzAnonScanRequest, handoff: PqzAnonHandoff) async throws  -> PqzAnonRequestAuth
     
     func pqzAnonResendOpening(req: PqzAnonScanRequest, at: PqzAnonNoteId) async throws  -> String
     
@@ -3634,8 +3567,6 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     func pqzTaxSellerMatch(received: TaxReceived, invoice: TaxInvoice, opened: TaxOpened?) async throws  -> TaxSellerMatch
     
     func pqzTaxSent(r: PqzTaxSentRequest) async throws  -> PqzTaxSent
-    
-    func preparePqzOwnerRollOver(r: PqzOwnerRollOver) async throws  -> Prepared
     
     func preparePqzPrepareAcc(r: PqzAccountOp) async throws  -> Prepared
     
@@ -3800,6 +3731,8 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func zetherAnonWithdrawHidden(req: ZetherAnonWithdrawHidden) async throws  -> Prepared
     
+    func zetherAnonWithdrawHiddenSecondAuditorReview(req: ZetherAnonWithdrawHidden) async throws  -> ZetherSecondReview
+    
     func zetherAnonWithdrawNext(op: String, ownAccount: String?, ownLink: ConfirmPayerLink?) async throws  -> Prepared
     
     func zetherAnonWithdrawRelayers(chain: String, token: String, hidden: Bool) async throws  -> [ZetherAnonRelayer]
@@ -3818,6 +3751,14 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     
     func zetherReceived(r: ZetherTaxCreditsRequest) async throws  -> ZetherReceivedPage
     
+    func zetherSecondAuditorCheck(r: ZetherSecondAuditorCheckRequest) async throws  -> ZetherSecondAuditorChecked
+    
+    func zetherSecondAuditorDisclose(r: ZetherSecondAuditorDisclosureRequest) async throws  -> ZetherSecondAuditorDisclosure
+    
+    func zetherSecondAuditorList(r: ZetherSecondAuditorListRequest) async throws  -> ZetherSecondAuditorList
+    
+    func zetherSecondAuditorRead(r: ZetherSecondAuditorReadRequest) async throws  -> ZetherSecondAuditorRead
+    
     func zetherTaxCredits(r: ZetherTaxCreditsRequest) async throws  -> ZetherTaxCredits
     
     func zetherTaxInvoice(r: ZetherTaxInvoiceRequest) async throws  -> IssuedInvoice
@@ -3829,6 +3770,8 @@ public protocol ConfidentialProtocol: AnyObject, Sendable {
     func zetherTaxReview(r: ZetherTaxPayment, reported: String?) async throws  -> ZetherTaxReview
     
     func zetherTaxSent(r: ZetherTaxSentRequest) async throws  -> ZetherTaxSent
+    
+    func zetherTransferSecondAuditorReview(r: ZetherTransferMulti, compact: Bool) async throws  -> ZetherSecondReview
     
 }
 /**
@@ -4159,74 +4102,6 @@ open func pqzAnonPayeeTerms(chain: String, token: String, payee: AnonPayee)async
         )
 }
     
-open func pqzAnonPayoutAttach(op: String, auth: PqzAnonRequestAuth)async throws   {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_attach(
-                    self.uniffiCloneHandle(),
-                    FfiConverterString.lower(op),FfiConverterTypePqzAnonRequestAuth_lower(auth)
-                )
-            },
-            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
-            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
-            freeFunc: ffi_scaas_sdk_rust_future_free_void,
-            liftFunc: { $0 },
-            errorHandler: FfiConverterTypeSdkError_lift
-        )
-}
-    
-open func pqzAnonPayoutAuth(req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff, review: PqzAnonRequestReview)async throws  -> PqzAnonRequestAuth  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_auth(
-                    self.uniffiCloneHandle(),
-                    FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterTypePqzAnonPayoutHandoff_lower(handoff),FfiConverterTypePqzAnonRequestReview_lower(review)
-                )
-            },
-            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
-            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
-            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypePqzAnonRequestAuth_lift,
-            errorHandler: FfiConverterTypeSdkError_lift
-        )
-}
-    
-open func pqzAnonPayoutHandoff(op: String)async throws  -> PqzAnonPayoutHandoff  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_handoff(
-                    self.uniffiCloneHandle(),
-                    FfiConverterString.lower(op)
-                )
-            },
-            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
-            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
-            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypePqzAnonPayoutHandoff_lift,
-            errorHandler: FfiConverterTypeSdkError_lift
-        )
-}
-    
-open func pqzAnonPayoutReview(req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff)async throws  -> PqzAnonRequestReview  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_review(
-                    self.uniffiCloneHandle(),
-                    FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterTypePqzAnonPayoutHandoff_lower(handoff)
-                )
-            },
-            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
-            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
-            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypePqzAnonRequestReview_lift,
-            errorHandler: FfiConverterTypeSdkError_lift
-        )
-}
-    
 open func pqzAnonPublishKem(req: AnonReceiveRequest)async throws  -> AnonReceive  {
     return
         try  await uniffiRustCallAsync(
@@ -4448,28 +4323,11 @@ open func pqzAnonRequest(req: AnonReceiveRequest)async throws  -> AnonReceive  {
         )
 }
     
-open func pqzAnonRequestAuth(req: PqzAnonScanRequest, handoff: PqzAnonHandoff, review: PqzAnonRequestReview)async throws  -> PqzAnonRequestAuth  {
+open func pqzAnonRequestAuth(req: PqzAnonScanRequest, handoff: PqzAnonHandoff)async throws  -> PqzAnonRequestAuth  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(
-                    self.uniffiCloneHandle(),
-                    FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterTypePqzAnonHandoff_lower(handoff),FfiConverterTypePqzAnonRequestReview_lower(review)
-                )
-            },
-            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
-            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
-            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypePqzAnonRequestAuth_lift,
-            errorHandler: FfiConverterTypeSdkError_lift
-        )
-}
-    
-open func pqzAnonRequestReview(req: PqzAnonScanRequest, handoff: PqzAnonHandoff)async throws  -> PqzAnonRequestReview  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_review(
                     self.uniffiCloneHandle(),
                     FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterTypePqzAnonHandoff_lower(handoff)
                 )
@@ -4477,7 +4335,7 @@ open func pqzAnonRequestReview(req: PqzAnonScanRequest, handoff: PqzAnonHandoff)
             pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypePqzAnonRequestReview_lift,
+            liftFunc: FfiConverterTypePqzAnonRequestAuth_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -5085,23 +4943,6 @@ open func pqzTaxSent(r: PqzTaxSentRequest)async throws  -> PqzTaxSent  {
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypePqzTaxSent_lift,
-            errorHandler: FfiConverterTypeSdkError_lift
-        )
-}
-    
-open func preparePqzOwnerRollOver(r: PqzOwnerRollOver)async throws  -> Prepared  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over(
-                    self.uniffiCloneHandle(),
-                    FfiConverterTypePqzOwnerRollOver_lower(r)
-                )
-            },
-            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
-            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
-            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
-            liftFunc: FfiConverterTypePrepared_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -6325,6 +6166,23 @@ open func zetherAnonWithdrawHidden(req: ZetherAnonWithdrawHidden)async throws  -
         )
 }
     
+open func zetherAnonWithdrawHiddenSecondAuditorReview(req: ZetherAnonWithdrawHidden)async throws  -> ZetherSecondReview  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden_second_auditor_review(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherAnonWithdrawHidden_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherSecondReview_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func zetherAnonWithdrawNext(op: String, ownAccount: String?, ownLink: ConfirmPayerLink?)async throws  -> Prepared  {
     return
         try  await uniffiRustCallAsync(
@@ -6478,6 +6336,74 @@ open func zetherReceived(r: ZetherTaxCreditsRequest)async throws  -> ZetherRecei
         )
 }
     
+open func zetherSecondAuditorCheck(r: ZetherSecondAuditorCheckRequest)async throws  -> ZetherSecondAuditorChecked  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_check(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherSecondAuditorCheckRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherSecondAuditorChecked_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherSecondAuditorDisclose(r: ZetherSecondAuditorDisclosureRequest)async throws  -> ZetherSecondAuditorDisclosure  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_disclose(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherSecondAuditorDisclosureRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherSecondAuditorDisclosure_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherSecondAuditorList(r: ZetherSecondAuditorListRequest)async throws  -> ZetherSecondAuditorList  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_list(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherSecondAuditorListRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherSecondAuditorList_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherSecondAuditorRead(r: ZetherSecondAuditorReadRequest)async throws  -> ZetherSecondAuditorRead  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_read(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherSecondAuditorReadRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherSecondAuditorRead_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func zetherTaxCredits(r: ZetherTaxCreditsRequest)async throws  -> ZetherTaxCredits  {
     return
         try  await uniffiRustCallAsync(
@@ -6576,6 +6502,23 @@ open func zetherTaxSent(r: ZetherTaxSentRequest)async throws  -> ZetherTaxSent  
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypeZetherTaxSent_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func zetherTransferSecondAuditorReview(r: ZetherTransferMulti, compact: Bool)async throws  -> ZetherSecondReview  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_zether_transfer_second_auditor_review(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeZetherTransferMulti_lower(r),FfiConverterBool.lower(compact)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeZetherSecondReview_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -13274,78 +13217,6 @@ public func FfiConverterTypeAcceptMembership_lower(_ value: AcceptMembership) ->
 
 
 /**
- * The holder's acceptance of the exposure of its key of one token, `token` on the chain `chain_uid`, given with each request that
- * decrypts under that key: a token of its own key without the opening. That token's verifier can recover the key, and whoever holds it
- * reads every amount of the holder in that token. The caller's statement that the holder was shown this and agreed; the SDK keeps none,
- * takes none of another token or chain, and makes none for the holder.
- */
-public struct AcceptPqzTokenKeyExposure: Equatable, Hashable {
-    /**
-     * `0x` + 64 hex
-     */
-    public var chainUid: String
-    /**
-     * `0x` + 40 hex
-     */
-    public var token: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * `0x` + 64 hex
-         */chainUid: String, 
-        /**
-         * `0x` + 40 hex
-         */token: String) {
-        self.chainUid = chainUid
-        self.token = token
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension AcceptPqzTokenKeyExposure: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeAcceptPqzTokenKeyExposure: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AcceptPqzTokenKeyExposure {
-        return
-            try AcceptPqzTokenKeyExposure(
-                chainUid: FfiConverterString.read(from: &buf), 
-                token: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: AcceptPqzTokenKeyExposure, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.chainUid, into: &buf)
-        FfiConverterString.write(value.token, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAcceptPqzTokenKeyExposure_lift(_ buf: RustBuffer) throws -> AcceptPqzTokenKeyExposure {
-    return try FfiConverterTypeAcceptPqzTokenKeyExposure.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeAcceptPqzTokenKeyExposure_lower(_ value: AcceptPqzTokenKeyExposure) -> RustBuffer {
-    return FfiConverterTypeAcceptPqzTokenKeyExposure.lower(value)
-}
-
-
-/**
  * One account row as the app shows it.
  */
 public struct AccountInfo: Equatable, Hashable {
@@ -18036,6 +17907,80 @@ public func FfiConverterTypeGenerate_lift(_ buf: RustBuffer) throws -> Generate 
 #endif
 public func FfiConverterTypeGenerate_lower(_ value: Generate) -> RustBuffer {
     return FfiConverterTypeGenerate.lower(value)
+}
+
+
+/**
+ * A hidden fee that does not fit the connected chain where a public one does (SAU-0070): refused, never replaced. The payment with
+ * the public fee is built only when the caller asks for that one.
+ */
+public struct HiddenFeeFit: Equatable, Hashable {
+    /**
+     * the payment as asked, with the chain's limits; what fits is `WithoutHiddenFee`
+     */
+    public var hidden: TaxFit
+    /**
+     * the same payment with a public fee in its place
+     */
+    public var publicRegularGas: UInt64
+    public var publicTotalGas: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the payment as asked, with the chain's limits; what fits is `WithoutHiddenFee`
+         */hidden: TaxFit, 
+        /**
+         * the same payment with a public fee in its place
+         */publicRegularGas: UInt64, publicTotalGas: UInt64) {
+        self.hidden = hidden
+        self.publicRegularGas = publicRegularGas
+        self.publicTotalGas = publicTotalGas
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HiddenFeeFit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHiddenFeeFit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HiddenFeeFit {
+        return
+            try HiddenFeeFit(
+                hidden: FfiConverterTypeTaxFit.read(from: &buf), 
+                publicRegularGas: FfiConverterUInt64.read(from: &buf), 
+                publicTotalGas: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HiddenFeeFit, into buf: inout [UInt8]) {
+        FfiConverterTypeTaxFit.write(value.hidden, into: &buf)
+        FfiConverterUInt64.write(value.publicRegularGas, into: &buf)
+        FfiConverterUInt64.write(value.publicTotalGas, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHiddenFeeFit_lift(_ buf: RustBuffer) throws -> HiddenFeeFit {
+    return try FfiConverterTypeHiddenFeeFit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHiddenFeeFit_lower(_ value: HiddenFeeFit) -> RustBuffer {
+    return FfiConverterTypeHiddenFeeFit.lower(value)
 }
 
 
@@ -23605,11 +23550,6 @@ public struct PqzAnonDepositHidden: Equatable, Hashable {
     public var validUntilBlock: UInt64
     public var envelope: Envelope
     /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: step 1 decrypts
-     * its balance under that key. Shown to the holder before; none: not given
-     */
-    public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
-    /**
      * the user's own native account, a path only of the steps `own_steps` names
      */
     public var payer: KeyRef?
@@ -23655,10 +23595,6 @@ public struct PqzAnonDepositHidden: Equatable, Hashable {
          * the nonce batch of the depositor's UA; none: 0
          */batch: String?, validUntilBlock: UInt64, envelope: Envelope, 
         /**
-         * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: step 1 decrypts
-         * its balance under that key. Shown to the holder before; none: not given
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?, 
-        /**
          * the user's own native account, a path only of the steps `own_steps` names
          */payer: KeyRef?, 
         /**
@@ -23689,7 +23625,6 @@ public struct PqzAnonDepositHidden: Equatable, Hashable {
         self.batch = batch
         self.validUntilBlock = validUntilBlock
         self.envelope = envelope
-        self.acceptTokenKeyExposure = acceptTokenKeyExposure
         self.payer = payer
         self.ownSteps = ownSteps
         self.ownLink = ownLink
@@ -23725,7 +23660,6 @@ public struct FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer {
                 batch: FfiConverterOptionString.read(from: &buf), 
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf), 
                 payer: FfiConverterOptionTypeKeyRef.read(from: &buf), 
                 ownSteps: FfiConverterOptionTypePqzAnonOwnSteps.read(from: &buf), 
                 ownLink: FfiConverterOptionTypeConfirmPayerLink.read(from: &buf), 
@@ -23747,7 +23681,6 @@ public struct FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.batch, into: &buf)
         FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
-        FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
         FfiConverterOptionTypeKeyRef.write(value.payer, into: &buf)
         FfiConverterOptionTypePqzAnonOwnSteps.write(value.ownSteps, into: &buf)
         FfiConverterOptionTypeConfirmPayerLink.write(value.ownLink, into: &buf)
@@ -24513,140 +24446,6 @@ public func FfiConverterTypePqzAnonNotes_lower(_ value: PqzAnonNotes) -> RustBuf
 
 
 /**
- * A verifier request of a payout that its recipient is asked to sign (PQP-0143 point 4): what the spender holds of its operation, public
- * data, none of it trusted.
- */
-public struct PqzAnonPayoutHandoff: Equatable, Hashable {
-    /**
-     * the token's entry, and its arguments as JSON by their names
-     */
-    public var entry: String
-    public var args: String
-    /**
-     * `0x` + hex, and the hash of each
-     */
-    public var statement: String
-    public var proof: String
-    public var statementHash: String
-    public var proofHash: String
-    /**
-     * the operation's last block
-     */
-    public var validUntilBlock: UInt64
-    /**
-     * the token's verifier (`0x` + 64 hex) and its epoch as the sender read them
-     */
-    public var verifier: String
-    public var pqzVerifierEpoch: UInt32
-    public var signers: [PqzAnonAskedSigner]
-    /**
-     * the last one posted for this operation: the parts held for it count on
-     */
-    public var verdictValidUntil: UInt64?
-    /**
-     * the sender's own name of the operation, given back as it is
-     */
-    public var origin: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * the token's entry, and its arguments as JSON by their names
-         */entry: String, args: String, 
-        /**
-         * `0x` + hex, and the hash of each
-         */statement: String, proof: String, statementHash: String, proofHash: String, 
-        /**
-         * the operation's last block
-         */validUntilBlock: UInt64, 
-        /**
-         * the token's verifier (`0x` + 64 hex) and its epoch as the sender read them
-         */verifier: String, pqzVerifierEpoch: UInt32, signers: [PqzAnonAskedSigner], 
-        /**
-         * the last one posted for this operation: the parts held for it count on
-         */verdictValidUntil: UInt64?, 
-        /**
-         * the sender's own name of the operation, given back as it is
-         */origin: String) {
-        self.entry = entry
-        self.args = args
-        self.statement = statement
-        self.proof = proof
-        self.statementHash = statementHash
-        self.proofHash = proofHash
-        self.validUntilBlock = validUntilBlock
-        self.verifier = verifier
-        self.pqzVerifierEpoch = pqzVerifierEpoch
-        self.signers = signers
-        self.verdictValidUntil = verdictValidUntil
-        self.origin = origin
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension PqzAnonPayoutHandoff: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypePqzAnonPayoutHandoff: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonPayoutHandoff {
-        return
-            try PqzAnonPayoutHandoff(
-                entry: FfiConverterString.read(from: &buf), 
-                args: FfiConverterString.read(from: &buf), 
-                statement: FfiConverterString.read(from: &buf), 
-                proof: FfiConverterString.read(from: &buf), 
-                statementHash: FfiConverterString.read(from: &buf), 
-                proofHash: FfiConverterString.read(from: &buf), 
-                validUntilBlock: FfiConverterUInt64.read(from: &buf), 
-                verifier: FfiConverterString.read(from: &buf), 
-                pqzVerifierEpoch: FfiConverterUInt32.read(from: &buf), 
-                signers: FfiConverterSequenceTypePqzAnonAskedSigner.read(from: &buf), 
-                verdictValidUntil: FfiConverterOptionUInt64.read(from: &buf), 
-                origin: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: PqzAnonPayoutHandoff, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.entry, into: &buf)
-        FfiConverterString.write(value.args, into: &buf)
-        FfiConverterString.write(value.statement, into: &buf)
-        FfiConverterString.write(value.proof, into: &buf)
-        FfiConverterString.write(value.statementHash, into: &buf)
-        FfiConverterString.write(value.proofHash, into: &buf)
-        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
-        FfiConverterString.write(value.verifier, into: &buf)
-        FfiConverterUInt32.write(value.pqzVerifierEpoch, into: &buf)
-        FfiConverterSequenceTypePqzAnonAskedSigner.write(value.signers, into: &buf)
-        FfiConverterOptionUInt64.write(value.verdictValidUntil, into: &buf)
-        FfiConverterString.write(value.origin, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzAnonPayoutHandoff_lift(_ buf: RustBuffer) throws -> PqzAnonPayoutHandoff {
-    return try FfiConverterTypePqzAnonPayoutHandoff.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzAnonPayoutHandoff_lower(_ value: PqzAnonPayoutHandoff) -> RustBuffer {
-    return FfiConverterTypePqzAnonPayoutHandoff.lower(value)
-}
-
-
-/**
  * `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
  */
 public struct PqzAnonPostAspRoot: Equatable, Hashable {
@@ -25365,104 +25164,6 @@ public func FfiConverterTypePqzAnonRequestAuth_lift(_ buf: RustBuffer) throws ->
 #endif
 public func FfiConverterTypePqzAnonRequestAuth_lower(_ value: PqzAnonRequestAuth) -> RustBuffer {
     return FfiConverterTypePqzAnonRequestAuth.lower(value)
-}
-
-
-/**
- * What the signer of a handed request is shown before it signs (PQP-0172): all of it is this SDK's own reading of the checked handoff and
- * of the chain, none of it a word of whoever handed it. The signing call takes it back as it was shown.
- */
-public struct PqzAnonRequestReview: Equatable, Hashable {
-    /**
-     * every field of the request that would be signed, as JSON by its name: the class, the entry with its arguments and its last block, the
-     * chain and the token, the UA that signs (`subject`), the verifier and its epoch, the times, the request's id and the hashes of its
-     * statement and proof, a payout's relayer and recipient, and whether it links the recipient to the payout
-     */
-    public var terms: String
-    /**
-     * what the verifier asked learns from the request, and who sends it there
-     */
-    public var learns: String
-    /**
-     * the times this wallet set at its own head
-     */
-    public var expiresAt: UInt64
-    public var verdictValidUntil: UInt64
-    /**
-     * the handoff it was read from, whole
-     */
-    public var handoffHash: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * every field of the request that would be signed, as JSON by its name: the class, the entry with its arguments and its last block, the
-         * chain and the token, the UA that signs (`subject`), the verifier and its epoch, the times, the request's id and the hashes of its
-         * statement and proof, a payout's relayer and recipient, and whether it links the recipient to the payout
-         */terms: String, 
-        /**
-         * what the verifier asked learns from the request, and who sends it there
-         */learns: String, 
-        /**
-         * the times this wallet set at its own head
-         */expiresAt: UInt64, verdictValidUntil: UInt64, 
-        /**
-         * the handoff it was read from, whole
-         */handoffHash: String) {
-        self.terms = terms
-        self.learns = learns
-        self.expiresAt = expiresAt
-        self.verdictValidUntil = verdictValidUntil
-        self.handoffHash = handoffHash
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension PqzAnonRequestReview: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypePqzAnonRequestReview: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonRequestReview {
-        return
-            try PqzAnonRequestReview(
-                terms: FfiConverterString.read(from: &buf), 
-                learns: FfiConverterString.read(from: &buf), 
-                expiresAt: FfiConverterUInt64.read(from: &buf), 
-                verdictValidUntil: FfiConverterUInt64.read(from: &buf), 
-                handoffHash: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: PqzAnonRequestReview, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.terms, into: &buf)
-        FfiConverterString.write(value.learns, into: &buf)
-        FfiConverterUInt64.write(value.expiresAt, into: &buf)
-        FfiConverterUInt64.write(value.verdictValidUntil, into: &buf)
-        FfiConverterString.write(value.handoffHash, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzAnonRequestReview_lift(_ buf: RustBuffer) throws -> PqzAnonRequestReview {
-    return try FfiConverterTypePqzAnonRequestReview.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzAnonRequestReview_lower(_ value: PqzAnonRequestReview) -> RustBuffer {
-    return FfiConverterTypePqzAnonRequestReview.lower(value)
 }
 
 
@@ -27253,8 +26954,8 @@ public func FfiConverterTypePqzBalanceAll_lower(_ value: PqzBalanceAll) -> RustB
 
 /**
  * A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
- * version `key_version`, whose PQZ key is the wallet's of the same account, index and version (spec §7), of the class the token
- * reads (CTR-PQZ-0037).
+ * version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
+ * index (spec §7).
  */
 public struct PqzBalanceRequest: Equatable, Hashable {
     public var signer: KeyRef
@@ -27264,27 +26965,17 @@ public struct PqzBalanceRequest: Equatable, Hashable {
      */
     public var token: String
     public var keyVersion: UInt64
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(signer: KeyRef, chain: String, 
         /**
          * the token, `0x` + 40 hex
-         */token: String, keyVersion: UInt64, 
-        /**
-         * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-         * is decrypted under that key. Shown to the holder before; none: not given
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil) {
+         */token: String, keyVersion: UInt64) {
         self.signer = signer
         self.chain = chain
         self.token = token
         self.keyVersion = keyVersion
-        self.acceptTokenKeyExposure = acceptTokenKeyExposure
     }
 
     
@@ -27306,8 +26997,7 @@ public struct FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer {
                 signer: FfiConverterTypeKeyRef.read(from: &buf), 
                 chain: FfiConverterString.read(from: &buf), 
                 token: FfiConverterString.read(from: &buf), 
-                keyVersion: FfiConverterUInt64.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf)
+                keyVersion: FfiConverterUInt64.read(from: &buf)
         )
     }
 
@@ -27316,7 +27006,6 @@ public struct FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer {
         FfiConverterString.write(value.chain, into: &buf)
         FfiConverterString.write(value.token, into: &buf)
         FfiConverterUInt64.write(value.keyVersion, into: &buf)
-        FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
     }
 }
 
@@ -27448,86 +27137,6 @@ public func FfiConverterTypePqzLeg_lift(_ buf: RustBuffer) throws -> PqzLeg {
 #endif
 public func FfiConverterTypePqzLeg_lower(_ value: PqzLeg) -> RustBuffer {
     return FfiConverterTypePqzLeg.lower(value)
-}
-
-
-/**
- * The holder's own roll-over on a token with the opening (`mtxRollOverSigned`, CTR-PQZ-0041): the first `n` credits past the
- * account's `rolled` (0: none), at key version `key_version`.
- */
-public struct PqzOwnerRollOver: Equatable, Hashable {
-    /**
-     * the UA's key (`KeyRef::Ua`), the one that signs
-     */
-    public var signer: KeyRef
-    public var chain: String
-    public var token: String
-    public var keyVersion: UInt64
-    public var n: UInt64
-    public var validUntilBlock: UInt64
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * the UA's key (`KeyRef::Ua`), the one that signs
-         */signer: KeyRef, chain: String, token: String, keyVersion: UInt64, n: UInt64, validUntilBlock: UInt64) {
-        self.signer = signer
-        self.chain = chain
-        self.token = token
-        self.keyVersion = keyVersion
-        self.n = n
-        self.validUntilBlock = validUntilBlock
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension PqzOwnerRollOver: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypePqzOwnerRollOver: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzOwnerRollOver {
-        return
-            try PqzOwnerRollOver(
-                signer: FfiConverterTypeKeyRef.read(from: &buf), 
-                chain: FfiConverterString.read(from: &buf), 
-                token: FfiConverterString.read(from: &buf), 
-                keyVersion: FfiConverterUInt64.read(from: &buf), 
-                n: FfiConverterUInt64.read(from: &buf), 
-                validUntilBlock: FfiConverterUInt64.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: PqzOwnerRollOver, into buf: inout [UInt8]) {
-        FfiConverterTypeKeyRef.write(value.signer, into: &buf)
-        FfiConverterString.write(value.chain, into: &buf)
-        FfiConverterString.write(value.token, into: &buf)
-        FfiConverterUInt64.write(value.keyVersion, into: &buf)
-        FfiConverterUInt64.write(value.n, into: &buf)
-        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzOwnerRollOver_lift(_ buf: RustBuffer) throws -> PqzOwnerRollOver {
-    return try FfiConverterTypePqzOwnerRollOver.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzOwnerRollOver_lower(_ value: PqzOwnerRollOver) -> RustBuffer {
-    return FfiConverterTypePqzOwnerRollOver.lower(value)
 }
 
 
@@ -27735,11 +27344,6 @@ public struct PqzReceivedRequest: Equatable, Hashable {
      * how many payers of a shield slot to read, at most 256
      */
     public var payers: UInt32
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -27755,18 +27359,13 @@ public struct PqzReceivedRequest: Equatable, Hashable {
          */keyVersion: UInt64, handled: UInt64, 
         /**
          * how many payers of a shield slot to read, at most 256
-         */payers: UInt32, 
-        /**
-         * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-         * is decrypted under that key. Shown to the holder before; none: not given
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil) {
+         */payers: UInt32) {
         self.signer = signer
         self.chain = chain
         self.token = token
         self.keyVersion = keyVersion
         self.handled = handled
         self.payers = payers
-        self.acceptTokenKeyExposure = acceptTokenKeyExposure
     }
 
     
@@ -27790,8 +27389,7 @@ public struct FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer {
                 token: FfiConverterString.read(from: &buf), 
                 keyVersion: FfiConverterUInt64.read(from: &buf), 
                 handled: FfiConverterUInt64.read(from: &buf), 
-                payers: FfiConverterUInt32.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf)
+                payers: FfiConverterUInt32.read(from: &buf)
         )
     }
 
@@ -27802,7 +27400,6 @@ public struct FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer {
         FfiConverterUInt64.write(value.keyVersion, into: &buf)
         FfiConverterUInt64.write(value.handled, into: &buf)
         FfiConverterUInt32.write(value.payers, into: &buf)
-        FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
     }
 }
 
@@ -27880,133 +27477,6 @@ public func FfiConverterTypePqzReceivedTax_lift(_ buf: RustBuffer) throws -> Pqz
 #endif
 public func FfiConverterTypePqzReceivedTax_lower(_ value: PqzReceivedTax) -> RustBuffer {
     return FfiConverterTypePqzReceivedTax.lower(value)
-}
-
-
-/**
- * A scoped key's registration as the chain has it.
- */
-public struct PqzScopedKeyRegistration: Equatable, Hashable {
-    /**
-     * what [`Account::pqz_scoped_key_registration`] takes, after a restart too
-     */
-    public var id: String
-    public var stage: ScopedKeyStage
-    /**
-     * the write to post now
-     */
-    public var job: RegistryJob?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * what [`Account::pqz_scoped_key_registration`] takes, after a restart too
-         */id: String, stage: ScopedKeyStage, 
-        /**
-         * the write to post now
-         */job: RegistryJob?) {
-        self.id = id
-        self.stage = stage
-        self.job = job
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension PqzScopedKeyRegistration: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypePqzScopedKeyRegistration: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzScopedKeyRegistration {
-        return
-            try PqzScopedKeyRegistration(
-                id: FfiConverterString.read(from: &buf), 
-                stage: FfiConverterTypeScopedKeyStage.read(from: &buf), 
-                job: FfiConverterOptionTypeRegistryJob.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: PqzScopedKeyRegistration, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.id, into: &buf)
-        FfiConverterTypeScopedKeyStage.write(value.stage, into: &buf)
-        FfiConverterOptionTypeRegistryJob.write(value.job, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzScopedKeyRegistration_lift(_ buf: RustBuffer) throws -> PqzScopedKeyRegistration {
-    return try FfiConverterTypePqzScopedKeyRegistration.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzScopedKeyRegistration_lower(_ value: PqzScopedKeyRegistration) -> RustBuffer {
-    return FfiConverterTypePqzScopedKeyRegistration.lower(value)
-}
-
-
-/**
- * A scoped key's registration as the holder is shown it: what the signature is over, who has to post the writes, and what the key's
- * exposure means where it has one. The signing takes it back as it was shown.
- */
-public struct PqzScopedKeyReview: Equatable, Hashable {
-    public var fields: [ReviewField]
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(fields: [ReviewField]) {
-        self.fields = fields
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension PqzScopedKeyReview: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypePqzScopedKeyReview: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzScopedKeyReview {
-        return
-            try PqzScopedKeyReview(
-                fields: FfiConverterSequenceTypeReviewField.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: PqzScopedKeyReview, into buf: inout [UInt8]) {
-        FfiConverterSequenceTypeReviewField.write(value.fields, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzScopedKeyReview_lift(_ buf: RustBuffer) throws -> PqzScopedKeyReview {
-    return try FfiConverterTypePqzScopedKeyReview.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzScopedKeyReview_lower(_ value: PqzScopedKeyReview) -> RustBuffer {
-    return FfiConverterTypePqzScopedKeyReview.lower(value)
 }
 
 
@@ -28159,13 +27629,9 @@ public struct PqzSignerConfig: Equatable, Hashable {
      */
     public var ua: String
     /**
-     * asked first, in order with failover, each known to a row by its label (else a hash of its URL)
+     * asked in order with failover; none: the signer has no path
      */
     public var endpoints: [EndpointConfig]
-    /**
-     * where the request is put when no endpoint took it; with none of either the signer has no path. A store sees the whole request
-     */
-    public var stores: [PqzStoreConfig]
     /**
      * the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
      */
@@ -28186,11 +27652,8 @@ public struct PqzSignerConfig: Equatable, Hashable {
          * `0x` + 64 hex
          */ua: String, 
         /**
-         * asked first, in order with failover, each known to a row by its label (else a hash of its URL)
+         * asked in order with failover; none: the signer has no path
          */endpoints: [EndpointConfig], 
-        /**
-         * where the request is put when no endpoint took it; with none of either the signer has no path. A store sees the whole request
-         */stores: [PqzStoreConfig] = [], 
         /**
          * the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
          */sigMax: UInt32? = nil, 
@@ -28202,7 +27665,6 @@ public struct PqzSignerConfig: Equatable, Hashable {
          */validMaxSecs: UInt64? = nil) {
         self.ua = ua
         self.endpoints = endpoints
-        self.stores = stores
         self.sigMax = sigMax
         self.requestMaxSecs = requestMaxSecs
         self.validMaxSecs = validMaxSecs
@@ -28226,7 +27688,6 @@ public struct FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer {
             try PqzSignerConfig(
                 ua: FfiConverterString.read(from: &buf), 
                 endpoints: FfiConverterSequenceTypeEndpointConfig.read(from: &buf), 
-                stores: FfiConverterSequenceTypePqzStoreConfig.read(from: &buf), 
                 sigMax: FfiConverterOptionUInt32.read(from: &buf), 
                 requestMaxSecs: FfiConverterOptionUInt64.read(from: &buf), 
                 validMaxSecs: FfiConverterOptionUInt64.read(from: &buf)
@@ -28236,7 +27697,6 @@ public struct FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer {
     public static func write(_ value: PqzSignerConfig, into buf: inout [UInt8]) {
         FfiConverterString.write(value.ua, into: &buf)
         FfiConverterSequenceTypeEndpointConfig.write(value.endpoints, into: &buf)
-        FfiConverterSequenceTypePqzStoreConfig.write(value.stores, into: &buf)
         FfiConverterOptionUInt32.write(value.sigMax, into: &buf)
         FfiConverterOptionUInt64.write(value.requestMaxSecs, into: &buf)
         FfiConverterOptionUInt64.write(value.validMaxSecs, into: &buf)
@@ -28256,86 +27716,6 @@ public func FfiConverterTypePqzSignerConfig_lift(_ buf: RustBuffer) throws -> Pq
 #endif
 public func FfiConverterTypePqzSignerConfig_lower(_ value: PqzSignerConfig) -> RustBuffer {
     return FfiConverterTypePqzSignerConfig.lower(value)
-}
-
-
-/**
- * A store of a signer's requests and results (VS-0036, PQP-0143 point 2). It has no field for a credential: the one built adapter takes
- * none, and a place that carries one is `Argument` at `Sdk::open`.
- */
-public struct PqzStoreConfig: Equatable, Hashable {
-    /**
-     * its name among the signer's stores: a row keeps it, so it stays
-     */
-    public var name: String
-    /**
-     * `dir`: rows as files in a directory that processes of this machine share
-     */
-    public var adapter: String
-    /**
-     * `dir`: the directory's absolute path
-     */
-    public var place: String
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * its name among the signer's stores: a row keeps it, so it stays
-         */name: String, 
-        /**
-         * `dir`: rows as files in a directory that processes of this machine share
-         */adapter: String, 
-        /**
-         * `dir`: the directory's absolute path
-         */place: String) {
-        self.name = name
-        self.adapter = adapter
-        self.place = place
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension PqzStoreConfig: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypePqzStoreConfig: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzStoreConfig {
-        return
-            try PqzStoreConfig(
-                name: FfiConverterString.read(from: &buf), 
-                adapter: FfiConverterString.read(from: &buf), 
-                place: FfiConverterString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: PqzStoreConfig, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.name, into: &buf)
-        FfiConverterString.write(value.adapter, into: &buf)
-        FfiConverterString.write(value.place, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzStoreConfig_lift(_ buf: RustBuffer) throws -> PqzStoreConfig {
-    return try FfiConverterTypePqzStoreConfig.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypePqzStoreConfig_lower(_ value: PqzStoreConfig) -> RustBuffer {
-    return FfiConverterTypePqzStoreConfig.lower(value)
 }
 
 
@@ -28574,11 +27954,6 @@ public struct PqzTaxPayment: Equatable, Hashable {
      * goes on
      */
     public var paidConfirmed: [String]
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -28600,11 +27975,7 @@ public struct PqzTaxPayment: Equatable, Hashable {
         /**
          * the operations [`PqzTaxReview::paid`] named, once the person saw that this reference, or this payment, is already paid and
          * goes on
-         */paidConfirmed: [String], 
-        /**
-         * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-         * is decrypted under that key. Shown to the holder before; none: not given
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil) {
+         */paidConfirmed: [String]) {
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -28620,7 +27991,6 @@ public struct PqzTaxPayment: Equatable, Hashable {
         self.readWith = readWith
         self.readAgreed = readAgreed
         self.paidConfirmed = paidConfirmed
-        self.acceptTokenKeyExposure = acceptTokenKeyExposure
     }
 
     
@@ -28653,8 +28023,7 @@ public struct FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer {
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
                 readWith: FfiConverterSequenceString.read(from: &buf), 
                 readAgreed: FfiConverterBool.read(from: &buf), 
-                paidConfirmed: FfiConverterSequenceString.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf)
+                paidConfirmed: FfiConverterSequenceString.read(from: &buf)
         )
     }
 
@@ -28674,7 +28043,6 @@ public struct FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer {
         FfiConverterSequenceString.write(value.readWith, into: &buf)
         FfiConverterBool.write(value.readAgreed, into: &buf)
         FfiConverterSequenceString.write(value.paidConfirmed, into: &buf)
-        FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
     }
 }
 
@@ -29387,11 +28755,6 @@ public struct PqzTransfer: Equatable, Hashable {
      * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     public var rebuilds: String?
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -29399,11 +28762,7 @@ public struct PqzTransfer: Equatable, Hashable {
         /**
          * the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
          * one of its attempts landed, `PaymentNonceSpent` where another operation took it
-         */rebuilds: String? = nil, 
-        /**
-         * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-         * is decrypted under that key. Shown to the holder before; none: not given
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil) {
+         */rebuilds: String? = nil) {
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -29414,7 +28773,6 @@ public struct PqzTransfer: Equatable, Hashable {
         self.validUntilBlock = validUntilBlock
         self.envelope = envelope
         self.rebuilds = rebuilds
-        self.acceptTokenKeyExposure = acceptTokenKeyExposure
     }
 
     
@@ -29442,8 +28800,7 @@ public struct FfiConverterTypePqzTransfer: FfiConverterRustBuffer {
                 amount: FfiConverterString.read(from: &buf), 
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
-                rebuilds: FfiConverterOptionString.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf)
+                rebuilds: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -29458,7 +28815,6 @@ public struct FfiConverterTypePqzTransfer: FfiConverterRustBuffer {
         FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
         FfiConverterOptionString.write(value.rebuilds, into: &buf)
-        FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
     }
 }
 
@@ -29499,11 +28855,6 @@ public struct PqzTransferMulti: Equatable, Hashable {
      * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     public var rebuilds: String?
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -29511,11 +28862,7 @@ public struct PqzTransferMulti: Equatable, Hashable {
         /**
          * the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
          * one of its attempts landed, `PaymentNonceSpent` where another operation took it
-         */rebuilds: String? = nil, 
-        /**
-         * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-         * is decrypted under that key. Shown to the holder before; none: not given
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil) {
+         */rebuilds: String? = nil) {
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -29527,7 +28874,6 @@ public struct PqzTransferMulti: Equatable, Hashable {
         self.validUntilBlock = validUntilBlock
         self.envelope = envelope
         self.rebuilds = rebuilds
-        self.acceptTokenKeyExposure = acceptTokenKeyExposure
     }
 
     
@@ -29556,8 +28902,7 @@ public struct FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer {
                 decoyFee: FfiConverterString.read(from: &buf), 
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
-                rebuilds: FfiConverterOptionString.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf)
+                rebuilds: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -29573,7 +28918,6 @@ public struct FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer {
         FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
         FfiConverterOptionString.write(value.rebuilds, into: &buf)
-        FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
     }
 }
 
@@ -29606,19 +28950,10 @@ public struct PqzUnshield: Equatable, Hashable {
     public var amount: String
     public var validUntilBlock: UInt64
     public var envelope: Envelope
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(signer: KeyRef, chain: String, token: String, batch: String, keyVersion: UInt64, recipient: String, amount: String, validUntilBlock: UInt64, envelope: Envelope, 
-        /**
-         * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-         * is decrypted under that key. Shown to the holder before; none: not given
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil) {
+    public init(signer: KeyRef, chain: String, token: String, batch: String, keyVersion: UInt64, recipient: String, amount: String, validUntilBlock: UInt64, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -29628,7 +28963,6 @@ public struct PqzUnshield: Equatable, Hashable {
         self.amount = amount
         self.validUntilBlock = validUntilBlock
         self.envelope = envelope
-        self.acceptTokenKeyExposure = acceptTokenKeyExposure
     }
 
     
@@ -29655,8 +28989,7 @@ public struct FfiConverterTypePqzUnshield: FfiConverterRustBuffer {
                 recipient: FfiConverterString.read(from: &buf), 
                 amount: FfiConverterString.read(from: &buf), 
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
-                envelope: FfiConverterTypeEnvelope.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf)
+                envelope: FfiConverterTypeEnvelope.read(from: &buf)
         )
     }
 
@@ -29670,7 +29003,6 @@ public struct FfiConverterTypePqzUnshield: FfiConverterRustBuffer {
         FfiConverterString.write(value.amount, into: &buf)
         FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
-        FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
     }
 }
 
@@ -29705,19 +29037,10 @@ public struct PqzUnshieldUnwrap: Equatable, Hashable {
     public var minOut: String
     public var validUntilBlock: UInt64
     public var envelope: Envelope
-    /**
-     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-     * is decrypted under that key. Shown to the holder before; none: not given
-     */
-    public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(signer: KeyRef, chain: String, token: String, batch: String, keyVersion: UInt64, underlying: String, recipient: String, amount: String, minOut: String, validUntilBlock: UInt64, envelope: Envelope, 
-        /**
-         * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
-         * is decrypted under that key. Shown to the holder before; none: not given
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil) {
+    public init(signer: KeyRef, chain: String, token: String, batch: String, keyVersion: UInt64, underlying: String, recipient: String, amount: String, minOut: String, validUntilBlock: UInt64, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
         self.token = token
@@ -29729,7 +29052,6 @@ public struct PqzUnshieldUnwrap: Equatable, Hashable {
         self.minOut = minOut
         self.validUntilBlock = validUntilBlock
         self.envelope = envelope
-        self.acceptTokenKeyExposure = acceptTokenKeyExposure
     }
 
     
@@ -29758,8 +29080,7 @@ public struct FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer {
                 amount: FfiConverterString.read(from: &buf), 
                 minOut: FfiConverterString.read(from: &buf), 
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
-                envelope: FfiConverterTypeEnvelope.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf)
+                envelope: FfiConverterTypeEnvelope.read(from: &buf)
         )
     }
 
@@ -29775,7 +29096,6 @@ public struct FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer {
         FfiConverterString.write(value.minOut, into: &buf)
         FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
-        FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
     }
 }
 
@@ -30800,103 +30120,6 @@ public func FfiConverterTypeRegisterAttrs_lower(_ value: RegisterAttrs) -> RustB
 
 
 /**
- * `review_pqz_scoped_key`: the key of `signer` that `token` reads, registered on `chain`.
- */
-public struct RegisterPqzScopedKey: Equatable, Hashable {
-    public var signer: KeyRef
-    public var chain: String
-    /**
-     * an `OFFCHAIN` token (`0x` + 40 hex): the scope it reads; `None`: the chain's shared scope
-     */
-    public var token: String?
-    /**
-     * the last block the registry takes the first write in
-     */
-    public var validUntilBlock: UInt64
-    /**
-     * `None`: the writes are given to the caller. A self-relay is `GasUnquoted`, a gateway `SubmitPathNone`
-     */
-    public var path: SubmitPath?
-    /**
-     * the holder's word for a token of its own key without the sealed opening ([`AcceptPqzTokenKeyExposure`])
-     */
-    public var acceptTokenKeyExposure: AcceptPqzTokenKeyExposure?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(signer: KeyRef, chain: String, 
-        /**
-         * an `OFFCHAIN` token (`0x` + 40 hex): the scope it reads; `None`: the chain's shared scope
-         */token: String?, 
-        /**
-         * the last block the registry takes the first write in
-         */validUntilBlock: UInt64, 
-        /**
-         * `None`: the writes are given to the caller. A self-relay is `GasUnquoted`, a gateway `SubmitPathNone`
-         */path: SubmitPath?, 
-        /**
-         * the holder's word for a token of its own key without the sealed opening ([`AcceptPqzTokenKeyExposure`])
-         */acceptTokenKeyExposure: AcceptPqzTokenKeyExposure? = nil) {
-        self.signer = signer
-        self.chain = chain
-        self.token = token
-        self.validUntilBlock = validUntilBlock
-        self.path = path
-        self.acceptTokenKeyExposure = acceptTokenKeyExposure
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension RegisterPqzScopedKey: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeRegisterPqzScopedKey: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RegisterPqzScopedKey {
-        return
-            try RegisterPqzScopedKey(
-                signer: FfiConverterTypeKeyRef.read(from: &buf), 
-                chain: FfiConverterString.read(from: &buf), 
-                token: FfiConverterOptionString.read(from: &buf), 
-                validUntilBlock: FfiConverterUInt64.read(from: &buf), 
-                path: FfiConverterOptionTypeSubmitPath.read(from: &buf), 
-                acceptTokenKeyExposure: FfiConverterOptionTypeAcceptPqzTokenKeyExposure.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: RegisterPqzScopedKey, into buf: inout [UInt8]) {
-        FfiConverterTypeKeyRef.write(value.signer, into: &buf)
-        FfiConverterString.write(value.chain, into: &buf)
-        FfiConverterOptionString.write(value.token, into: &buf)
-        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
-        FfiConverterOptionTypeSubmitPath.write(value.path, into: &buf)
-        FfiConverterOptionTypeAcceptPqzTokenKeyExposure.write(value.acceptTokenKeyExposure, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRegisterPqzScopedKey_lift(_ buf: RustBuffer) throws -> RegisterPqzScopedKey {
-    return try FfiConverterTypeRegisterPqzScopedKey.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRegisterPqzScopedKey_lower(_ value: RegisterPqzScopedKey) -> RustBuffer {
-    return FfiConverterTypeRegisterPqzScopedKey.lower(value)
-}
-
-
-/**
  * The sponsored registration's blob (spec §7.1; owner 2026-11-19, R2): public data only, every field named. Its text form is
  * clientkeys' `registrationBlob` (`smartcontracts/vectors/ua/registration_blobs.json`).
  */
@@ -31138,97 +30361,6 @@ public func FfiConverterTypeRegistrationState_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypeRegistrationState_lower(_ value: RegistrationState) -> RustBuffer {
     return FfiConverterTypeRegistrationState.lower(value)
-}
-
-
-/**
- * A write for the application's own server to post as a job (`POST /v1/jobs`, kind `call`; NODE-JOB-0028), which names its own
- * deadline and credential there: this SDK holds neither. Every field is public data. Whoever posts it can land it or delay it, and can
- * change nothing: the registry checks the signature over every argument, and the proof against the record.
- */
-public struct RegistryJob: Equatable, Hashable {
-    /**
-     * `setPqzScopedKey` or `storePqzScopedPop`
-     */
-    public var entry: String
-    /**
-     * the registry the write goes to
-     */
-    public var contract: String
-    /**
-     * every argument by its name, as JSON
-     */
-    public var args: String
-    /**
-     * the last block the registry takes it in; `None`: it has none
-     */
-    public var validUntilBlock: UInt64?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * `setPqzScopedKey` or `storePqzScopedPop`
-         */entry: String, 
-        /**
-         * the registry the write goes to
-         */contract: String, 
-        /**
-         * every argument by its name, as JSON
-         */args: String, 
-        /**
-         * the last block the registry takes it in; `None`: it has none
-         */validUntilBlock: UInt64?) {
-        self.entry = entry
-        self.contract = contract
-        self.args = args
-        self.validUntilBlock = validUntilBlock
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension RegistryJob: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeRegistryJob: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RegistryJob {
-        return
-            try RegistryJob(
-                entry: FfiConverterString.read(from: &buf), 
-                contract: FfiConverterString.read(from: &buf), 
-                args: FfiConverterString.read(from: &buf), 
-                validUntilBlock: FfiConverterOptionUInt64.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: RegistryJob, into buf: inout [UInt8]) {
-        FfiConverterString.write(value.entry, into: &buf)
-        FfiConverterString.write(value.contract, into: &buf)
-        FfiConverterString.write(value.args, into: &buf)
-        FfiConverterOptionUInt64.write(value.validUntilBlock, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRegistryJob_lift(_ buf: RustBuffer) throws -> RegistryJob {
-    return try FfiConverterTypeRegistryJob.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRegistryJob_lower(_ value: RegistryJob) -> RustBuffer {
-    return FfiConverterTypeRegistryJob.lower(value)
 }
 
 
@@ -42829,7 +41961,7 @@ public struct ZetherAnonAuditSpend: Equatable, Hashable {
     public var position: UInt64
     public var nf: String
     /**
-     * 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+     * 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment; 5 and 6 are 3 and 4 with a second auditor
      */
     public var kind: UInt8
     /**
@@ -42843,7 +41975,7 @@ public struct ZetherAnonAuditSpend: Equatable, Hashable {
     // declare one manually.
     public init(position: UInt64, nf: String, 
         /**
-         * 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment
+         * 1 a withdraw, 2 a ragequit, 3 a withdraw of a hidden amount, 4 a taxed payment; 5 and 6 are 3 and 4 with a second auditor
          */kind: UInt8, 
         /**
          * the token fee, decimal
@@ -42917,15 +42049,23 @@ public struct ZetherAnonCredit: Equatable, Hashable {
      */
     public var nf: String
     public var amount: ZetherAnonAmount
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    public var secondAuditor: ZetherSecondAuditorOf?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(
         /**
          * `0x` + 64 hex
-         */nf: String, amount: ZetherAnonAmount) {
+         */nf: String, amount: ZetherAnonAmount, 
+        /**
+         * the second auditor the payment names; `None`: none
+         */secondAuditor: ZetherSecondAuditorOf?) {
         self.nf = nf
         self.amount = amount
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -42945,13 +42085,15 @@ public struct FfiConverterTypeZetherAnonCredit: FfiConverterRustBuffer {
         return
             try ZetherAnonCredit(
                 nf: FfiConverterString.read(from: &buf), 
-                amount: FfiConverterTypeZetherAnonAmount.read(from: &buf)
+                amount: FfiConverterTypeZetherAnonAmount.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypeZetherSecondAuditorOf.read(from: &buf)
         )
     }
 
     public static func write(_ value: ZetherAnonCredit, into buf: inout [UInt8]) {
         FfiConverterString.write(value.nf, into: &buf)
         FfiConverterTypeZetherAnonAmount.write(value.amount, into: &buf)
+        FfiConverterOptionTypeZetherSecondAuditorOf.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -43557,6 +42699,11 @@ public struct ZetherAnonDepositHidden: Equatable, Hashable {
      */
     public var tableBits: UInt32?
     public var boundBits: UInt32?
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    public var secondAuditor: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -43576,7 +42723,11 @@ public struct ZetherAnonDepositHidden: Equatable, Hashable {
          */auditor: ZetherAuditorChoice?, 
         /**
          * the BSGS bits of the balance the proof needs, as `zether_transfer`'s
-         */tableBits: UInt32?, boundBits: UInt32?) {
+         */tableBits: UInt32?, boundBits: UInt32?, 
+        /**
+         * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+         * anything is read (SAU-0070)
+         */secondAuditor: String? = nil) {
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -43592,6 +42743,7 @@ public struct ZetherAnonDepositHidden: Equatable, Hashable {
         self.auditor = auditor
         self.tableBits = tableBits
         self.boundBits = boundBits
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -43624,7 +42776,8 @@ public struct FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer {
                 ownLink: FfiConverterOptionTypeConfirmPayerLink.read(from: &buf), 
                 auditor: FfiConverterOptionTypeZetherAuditorChoice.read(from: &buf), 
                 tableBits: FfiConverterOptionUInt32.read(from: &buf), 
-                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+                boundBits: FfiConverterOptionUInt32.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -43644,6 +42797,7 @@ public struct FfiConverterTypeZetherAnonDepositHidden: FfiConverterRustBuffer {
         FfiConverterOptionTypeZetherAuditorChoice.write(value.auditor, into: &buf)
         FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
         FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -43699,6 +42853,11 @@ public struct ZetherAnonDepositPublic: Equatable, Hashable {
      * of an `msig`'s deposit: the building member's attestation of it (role 1)
      */
     public var attestation: ZetherAnonCustodyAttestation?
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    public var secondAuditor: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -43723,7 +42882,11 @@ public struct ZetherAnonDepositPublic: Equatable, Hashable {
          */group: ZetherAnonGroupDeposit?, 
         /**
          * of an `msig`'s deposit: the building member's attestation of it (role 1)
-         */attestation: ZetherAnonCustodyAttestation?) {
+         */attestation: ZetherAnonCustodyAttestation?, 
+        /**
+         * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+         * anything is read (SAU-0070)
+         */secondAuditor: String? = nil) {
         self.seed = seed
         self.key = key
         self.chain = chain
@@ -43735,6 +42898,7 @@ public struct ZetherAnonDepositPublic: Equatable, Hashable {
         self.dummy = dummy
         self.group = group
         self.attestation = attestation
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -43763,7 +42927,8 @@ public struct FfiConverterTypeZetherAnonDepositPublic: FfiConverterRustBuffer {
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 dummy: FfiConverterBool.read(from: &buf), 
                 group: FfiConverterOptionTypeZetherAnonGroupDeposit.read(from: &buf), 
-                attestation: FfiConverterOptionTypeZetherAnonCustodyAttestation.read(from: &buf)
+                attestation: FfiConverterOptionTypeZetherAnonCustodyAttestation.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -43779,6 +42944,7 @@ public struct FfiConverterTypeZetherAnonDepositPublic: FfiConverterRustBuffer {
         FfiConverterBool.write(value.dummy, into: &buf)
         FfiConverterOptionTypeZetherAnonGroupDeposit.write(value.group, into: &buf)
         FfiConverterOptionTypeZetherAnonCustodyAttestation.write(value.attestation, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -45048,6 +44214,10 @@ public struct ZetherAnonTaxCredit: Equatable, Hashable {
      * out of the envelope sealed to this account; `None` without one it can open
      */
     public var reference: InvoiceReference?
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    public var secondAuditor: ZetherSecondAuditorOf?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -45063,7 +44233,10 @@ public struct ZetherAnonTaxCredit: Equatable, Hashable {
          */taxClass: UInt8, payId: String, 
         /**
          * out of the envelope sealed to this account; `None` without one it can open
-         */reference: InvoiceReference?) {
+         */reference: InvoiceReference?, 
+        /**
+         * the second auditor the payment names; `None`: none
+         */secondAuditor: ZetherSecondAuditorOf?) {
         self.nf = nf
         self.receiver = receiver
         self.amount = amount
@@ -45072,6 +44245,7 @@ public struct ZetherAnonTaxCredit: Equatable, Hashable {
         self.taxClass = taxClass
         self.payId = payId
         self.reference = reference
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -45097,7 +44271,8 @@ public struct FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer {
                 taxAccount: FfiConverterString.read(from: &buf), 
                 taxClass: FfiConverterUInt8.read(from: &buf), 
                 payId: FfiConverterString.read(from: &buf), 
-                reference: FfiConverterOptionTypeInvoiceReference.read(from: &buf)
+                reference: FfiConverterOptionTypeInvoiceReference.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypeZetherSecondAuditorOf.read(from: &buf)
         )
     }
 
@@ -45110,6 +44285,7 @@ public struct FfiConverterTypeZetherAnonTaxCredit: FfiConverterRustBuffer {
         FfiConverterUInt8.write(value.taxClass, into: &buf)
         FfiConverterString.write(value.payId, into: &buf)
         FfiConverterOptionTypeInvoiceReference.write(value.reference, into: &buf)
+        FfiConverterOptionTypeZetherSecondAuditorOf.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -45150,6 +44326,10 @@ public struct ZetherAnonTaxDetail: Equatable, Hashable {
      */
     public var payeeReference: ZetherAnonTaxReference
     public var taxReference: ZetherAnonTaxReference
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    public var secondAuditor: ZetherSecondAuditorOf?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -45159,7 +44339,10 @@ public struct ZetherAnonTaxDetail: Equatable, Hashable {
          */net: ZetherAnonAmount, tax: ZetherAnonAmount, hiddenFee: ZetherAnonAmount, 
         /**
          * what the envelopes to the payee and to the tax account hold
-         */payeeReference: ZetherAnonTaxReference, taxReference: ZetherAnonTaxReference) {
+         */payeeReference: ZetherAnonTaxReference, taxReference: ZetherAnonTaxReference, 
+        /**
+         * the second auditor the payment names; `None`: none
+         */secondAuditor: ZetherSecondAuditorOf?) {
         self.nf = nf
         self.payee = payee
         self.taxAccount = taxAccount
@@ -45171,6 +44354,7 @@ public struct ZetherAnonTaxDetail: Equatable, Hashable {
         self.hiddenFee = hiddenFee
         self.payeeReference = payeeReference
         self.taxReference = taxReference
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -45199,7 +44383,8 @@ public struct FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer {
                 tax: FfiConverterTypeZetherAnonAmount.read(from: &buf), 
                 hiddenFee: FfiConverterTypeZetherAnonAmount.read(from: &buf), 
                 payeeReference: FfiConverterTypeZetherAnonTaxReference.read(from: &buf), 
-                taxReference: FfiConverterTypeZetherAnonTaxReference.read(from: &buf)
+                taxReference: FfiConverterTypeZetherAnonTaxReference.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypeZetherSecondAuditorOf.read(from: &buf)
         )
     }
 
@@ -45215,6 +44400,7 @@ public struct FfiConverterTypeZetherAnonTaxDetail: FfiConverterRustBuffer {
         FfiConverterTypeZetherAnonAmount.write(value.hiddenFee, into: &buf)
         FfiConverterTypeZetherAnonTaxReference.write(value.payeeReference, into: &buf)
         FfiConverterTypeZetherAnonTaxReference.write(value.taxReference, into: &buf)
+        FfiConverterOptionTypeZetherSecondAuditorOf.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -45289,6 +44475,11 @@ public struct ZetherAnonTaxPay: Equatable, Hashable {
      * the review says to wait where fewer deposits than this are certain to be able to have funded the payment
      */
     public var leastDeposits: UInt64?
+    /**
+     * the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never proposes
+     * one). The review says who it is, what it learns and what naming it costs a payer from a note
+     */
+    public var secondAuditor: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -45328,7 +44519,11 @@ public struct ZetherAnonTaxPay: Equatable, Hashable {
          */readWith: [String], 
         /**
          * the review says to wait where fewer deposits than this are certain to be able to have funded the payment
-         */leastDeposits: UInt64?) {
+         */leastDeposits: UInt64?, 
+        /**
+         * the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never proposes
+         * one). The review says who it is, what it learns and what naming it costs a payer from a note
+         */secondAuditor: String? = nil) {
         self.scan = scan
         self.note = note
         self.payment = payment
@@ -45344,6 +44539,7 @@ public struct ZetherAnonTaxPay: Equatable, Hashable {
         self.validBlocks = validBlocks
         self.readWith = readWith
         self.leastDeposits = leastDeposits
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -45376,7 +44572,8 @@ public struct FfiConverterTypeZetherAnonTaxPay: FfiConverterRustBuffer {
                 confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
                 validBlocks: FfiConverterUInt64.read(from: &buf), 
                 readWith: FfiConverterSequenceString.read(from: &buf), 
-                leastDeposits: FfiConverterOptionUInt64.read(from: &buf)
+                leastDeposits: FfiConverterOptionUInt64.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -45396,6 +44593,7 @@ public struct FfiConverterTypeZetherAnonTaxPay: FfiConverterRustBuffer {
         FfiConverterUInt64.write(value.validBlocks, into: &buf)
         FfiConverterSequenceString.write(value.readWith, into: &buf)
         FfiConverterOptionUInt64.write(value.leastDeposits, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -45962,6 +45160,11 @@ public struct ZetherAnonWithdraw: Equatable, Hashable {
      * one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
      */
     public var validBlocks: UInt64
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    public var secondAuditor: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -45995,7 +45198,11 @@ public struct ZetherAnonWithdraw: Equatable, Hashable {
          */change: String?, 
         /**
          * one of the chain's offsets of `validUntilBlock` from the head's block (ZAP-0052)
-         */validBlocks: UInt64) {
+         */validBlocks: UInt64, 
+        /**
+         * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+         * anything is read (SAU-0070)
+         */secondAuditor: String? = nil) {
         self.scan = scan
         self.note = note
         self.position = position
@@ -46009,6 +45216,7 @@ public struct ZetherAnonWithdraw: Equatable, Hashable {
         self.confirmed = confirmed
         self.change = change
         self.validBlocks = validBlocks
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -46039,7 +45247,8 @@ public struct FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer {
                 payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
                 confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
                 change: FfiConverterOptionString.read(from: &buf), 
-                validBlocks: FfiConverterUInt64.read(from: &buf)
+                validBlocks: FfiConverterUInt64.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -46057,6 +45266,7 @@ public struct FfiConverterTypeZetherAnonWithdraw: FfiConverterRustBuffer {
         FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
         FfiConverterOptionString.write(value.change, into: &buf)
         FfiConverterUInt64.write(value.validBlocks, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -46113,6 +45323,11 @@ public struct ZetherAnonWithdrawHidden: Equatable, Hashable {
     public var confirmed: AnonPayeeTerms?
     public var change: String?
     public var validBlocks: UInt64
+    /**
+     * a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one), reviewed first
+     * by [`super::Confidential::zether_anon_withdraw_hidden_second_auditor_review`]
+     */
+    public var secondAuditor: ZetherSecondAuditor?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -46135,7 +45350,11 @@ public struct ZetherAnonWithdrawHidden: Equatable, Hashable {
          */ownLink: ConfirmPayerLink?, 
         /**
          * the auditor's copy; absent, the token's mode decides
-         */auditor: ZetherAuditorChoice?, payee: AnonPayee?, confirmed: AnonPayeeTerms?, change: String?, validBlocks: UInt64) {
+         */auditor: ZetherAuditorChoice?, payee: AnonPayee?, confirmed: AnonPayeeTerms?, change: String?, validBlocks: UInt64, 
+        /**
+         * a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one), reviewed first
+         * by [`super::Confidential::zether_anon_withdraw_hidden_second_auditor_review`]
+         */secondAuditor: ZetherSecondAuditor? = nil) {
         self.scan = scan
         self.note = note
         self.position = position
@@ -46150,6 +45369,7 @@ public struct ZetherAnonWithdrawHidden: Equatable, Hashable {
         self.confirmed = confirmed
         self.change = change
         self.validBlocks = validBlocks
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -46181,7 +45401,8 @@ public struct FfiConverterTypeZetherAnonWithdrawHidden: FfiConverterRustBuffer {
                 payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
                 confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
                 change: FfiConverterOptionString.read(from: &buf), 
-                validBlocks: FfiConverterUInt64.read(from: &buf)
+                validBlocks: FfiConverterUInt64.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypeZetherSecondAuditor.read(from: &buf)
         )
     }
 
@@ -46200,6 +45421,7 @@ public struct FfiConverterTypeZetherAnonWithdrawHidden: FfiConverterRustBuffer {
         FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
         FfiConverterOptionString.write(value.change, into: &buf)
         FfiConverterUInt64.write(value.validBlocks, into: &buf)
+        FfiConverterOptionTypeZetherSecondAuditor.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -47401,16 +46623,24 @@ public struct ZetherReceived: Equatable, Hashable {
      */
     public var amount: String?
     public var from: ZetherReceivedFrom
+    /**
+     * the second auditor the payment names; `None`: none, or a credit that was not read
+     */
+    public var secondAuditor: ZetherSecondAuditorOf?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(pendingSeq: UInt64, 
         /**
          * decimal, in shielded units, of the account's own leg; `None`: not read, never 0
-         */amount: String?, from: ZetherReceivedFrom) {
+         */amount: String?, from: ZetherReceivedFrom, 
+        /**
+         * the second auditor the payment names; `None`: none, or a credit that was not read
+         */secondAuditor: ZetherSecondAuditorOf?) {
         self.pendingSeq = pendingSeq
         self.amount = amount
         self.from = from
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -47431,7 +46661,8 @@ public struct FfiConverterTypeZetherReceived: FfiConverterRustBuffer {
             try ZetherReceived(
                 pendingSeq: FfiConverterUInt64.read(from: &buf), 
                 amount: FfiConverterOptionString.read(from: &buf), 
-                from: FfiConverterTypeZetherReceivedFrom.read(from: &buf)
+                from: FfiConverterTypeZetherReceivedFrom.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypeZetherSecondAuditorOf.read(from: &buf)
         )
     }
 
@@ -47439,6 +46670,7 @@ public struct FfiConverterTypeZetherReceived: FfiConverterRustBuffer {
         FfiConverterUInt64.write(value.pendingSeq, into: &buf)
         FfiConverterOptionString.write(value.amount, into: &buf)
         FfiConverterTypeZetherReceivedFrom.write(value.from, into: &buf)
+        FfiConverterOptionTypeZetherSecondAuditorOf.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -47702,6 +46934,1129 @@ public func FfiConverterTypeZetherRollOverBatch_lower(_ value: ZetherRollOverBat
 
 
 /**
+ * A second auditor the payer names on one payment (SAU-0070): it reads the amount of that payment beside the token's own auditor,
+ * and its UA is public on the payment for good.
+ */
+public struct ZetherSecondAuditor: Equatable, Hashable {
+    public var ua: String
+    /**
+     * the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference
+     */
+    public var payId: String?
+    /**
+     * the word of the review ([`ZetherSecondReview`]) the person confirmed. A review takes none; a payment without it is
+     * `ConfirmationMissing`
+     */
+    public var confirm: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ua: String, 
+        /**
+         * the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference
+         */payId: String? = nil, 
+        /**
+         * the word of the review ([`ZetherSecondReview`]) the person confirmed. A review takes none; a payment without it is
+         * `ConfirmationMissing`
+         */confirm: String? = nil) {
+        self.ua = ua
+        self.payId = payId
+        self.confirm = confirm
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditor: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditor: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditor {
+        return
+            try ZetherSecondAuditor(
+                ua: FfiConverterString.read(from: &buf), 
+                payId: FfiConverterOptionString.read(from: &buf), 
+                confirm: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditor, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ua, into: &buf)
+        FfiConverterOptionString.write(value.payId, into: &buf)
+        FfiConverterOptionString.write(value.confirm, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditor_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditor {
+    return try FfiConverterTypeZetherSecondAuditor.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditor_lower(_ value: ZetherSecondAuditor) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditor.lower(value)
+}
+
+
+/**
+ * One entry for a member of an `msig` second auditor to check.
+ */
+public struct ZetherSecondAuditorCheckRequest: Equatable, Hashable {
+    /**
+     * the group's Zether public key, 128 bytes
+     */
+    public var y: String
+    public var chain: String
+    public var token: String
+    public var entryRef: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the group's Zether public key, 128 bytes
+         */y: String, chain: String, token: String, entryRef: String) {
+        self.y = y
+        self.chain = chain
+        self.token = token
+        self.entryRef = entryRef
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorCheckRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorCheckRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorCheckRequest {
+        return
+            try ZetherSecondAuditorCheckRequest(
+                y: FfiConverterString.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                entryRef: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorCheckRequest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.y, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.entryRef, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorCheckRequest_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorCheckRequest {
+    return try FfiConverterTypeZetherSecondAuditorCheckRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorCheckRequest_lower(_ value: ZetherSecondAuditorCheckRequest) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorCheckRequest.lower(value)
+}
+
+
+/**
+ * An entry that passed every check of the reader, with no amount: nothing was decrypted.
+ */
+public struct ZetherSecondAuditorChecked: Equatable, Hashable {
+    public var place: ZetherSecondAuditorPlace
+    public var payer: ZetherSecondAuditorPayer?
+    public var payId: String
+    /**
+     * the payees whose leg the second auditor has a copy of
+     */
+    public var payees: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(place: ZetherSecondAuditorPlace, payer: ZetherSecondAuditorPayer?, payId: String, 
+        /**
+         * the payees whose leg the second auditor has a copy of
+         */payees: [String]) {
+        self.place = place
+        self.payer = payer
+        self.payId = payId
+        self.payees = payees
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorChecked: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorChecked: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorChecked {
+        return
+            try ZetherSecondAuditorChecked(
+                place: FfiConverterTypeZetherSecondAuditorPlace.read(from: &buf), 
+                payer: FfiConverterOptionTypeZetherSecondAuditorPayer.read(from: &buf), 
+                payId: FfiConverterString.read(from: &buf), 
+                payees: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorChecked, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherSecondAuditorPlace.write(value.place, into: &buf)
+        FfiConverterOptionTypeZetherSecondAuditorPayer.write(value.payer, into: &buf)
+        FfiConverterString.write(value.payId, into: &buf)
+        FfiConverterSequenceString.write(value.payees, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorChecked_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorChecked {
+    return try FfiConverterTypeZetherSecondAuditorChecked.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorChecked_lower(_ value: ZetherSecondAuditorChecked) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorChecked.lower(value)
+}
+
+
+/**
+ * The second auditor's opening of one copy (SAU-0050): a proof of the amount, which binds the chain and the token. Of a payment from a
+ * balance the token's disclosure contract checks it; of a payout of the pool, whoever receives it, against the credit's record.
+ */
+public struct ZetherSecondAuditorDisclosure: Equatable, Hashable {
+    public var place: ZetherSecondAuditorPlace
+    public var index: UInt64
+    /**
+     * decimal, in shielded units
+     */
+    public var amount: String
+    /**
+     * the opening's kind at the disclosure contract
+     */
+    public var kind: UInt8
+    public var opening: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(place: ZetherSecondAuditorPlace, index: UInt64, 
+        /**
+         * decimal, in shielded units
+         */amount: String, 
+        /**
+         * the opening's kind at the disclosure contract
+         */kind: UInt8, opening: String) {
+        self.place = place
+        self.index = index
+        self.amount = amount
+        self.kind = kind
+        self.opening = opening
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorDisclosure: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorDisclosure: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorDisclosure {
+        return
+            try ZetherSecondAuditorDisclosure(
+                place: FfiConverterTypeZetherSecondAuditorPlace.read(from: &buf), 
+                index: FfiConverterUInt64.read(from: &buf), 
+                amount: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterUInt8.read(from: &buf), 
+                opening: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorDisclosure, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherSecondAuditorPlace.write(value.place, into: &buf)
+        FfiConverterUInt64.write(value.index, into: &buf)
+        FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterUInt8.write(value.kind, into: &buf)
+        FfiConverterString.write(value.opening, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorDisclosure_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorDisclosure {
+    return try FfiConverterTypeZetherSecondAuditorDisclosure.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorDisclosure_lower(_ value: ZetherSecondAuditorDisclosure) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorDisclosure.lower(value)
+}
+
+
+/**
+ * One copy for its second auditor to open to someone else.
+ */
+public struct ZetherSecondAuditorDisclosureRequest: Equatable, Hashable {
+    public var entry: ZetherSecondAuditorReadRequest
+    /**
+     * the leg
+     */
+    public var index: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(entry: ZetherSecondAuditorReadRequest, 
+        /**
+         * the leg
+         */index: UInt64) {
+        self.entry = entry
+        self.index = index
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorDisclosureRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorDisclosureRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorDisclosureRequest {
+        return
+            try ZetherSecondAuditorDisclosureRequest(
+                entry: FfiConverterTypeZetherSecondAuditorReadRequest.read(from: &buf), 
+                index: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorDisclosureRequest, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherSecondAuditorReadRequest.write(value.entry, into: &buf)
+        FfiConverterUInt64.write(value.index, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorDisclosureRequest_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorDisclosureRequest {
+    return try FfiConverterTypeZetherSecondAuditorDisclosureRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorDisclosureRequest_lower(_ value: ZetherSecondAuditorDisclosureRequest) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorDisclosureRequest.lower(value)
+}
+
+
+/**
+ * One entry of the list, by its public words.
+ */
+public struct ZetherSecondAuditorEntry: Equatable, Hashable {
+    /**
+     * its position in the list
+     */
+    public var index: UInt64
+    public var entryRef: String
+    public var form: ZetherSecondAuditorForm
+    /**
+     * the payment's legs, of which the auditor may have a copy of the first alone
+     */
+    public var legs: UInt32
+    /**
+     * the token's own auditor has its copy too
+     */
+    public var stateCopy: Bool
+    /**
+     * the block the payment landed in
+     */
+    public var landedBlock: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * its position in the list
+         */index: UInt64, entryRef: String, form: ZetherSecondAuditorForm, 
+        /**
+         * the payment's legs, of which the auditor may have a copy of the first alone
+         */legs: UInt32, 
+        /**
+         * the token's own auditor has its copy too
+         */stateCopy: Bool, 
+        /**
+         * the block the payment landed in
+         */landedBlock: UInt64) {
+        self.index = index
+        self.entryRef = entryRef
+        self.form = form
+        self.legs = legs
+        self.stateCopy = stateCopy
+        self.landedBlock = landedBlock
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorEntry: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorEntry: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorEntry {
+        return
+            try ZetherSecondAuditorEntry(
+                index: FfiConverterUInt64.read(from: &buf), 
+                entryRef: FfiConverterString.read(from: &buf), 
+                form: FfiConverterTypeZetherSecondAuditorForm.read(from: &buf), 
+                legs: FfiConverterUInt32.read(from: &buf), 
+                stateCopy: FfiConverterBool.read(from: &buf), 
+                landedBlock: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorEntry, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.index, into: &buf)
+        FfiConverterString.write(value.entryRef, into: &buf)
+        FfiConverterTypeZetherSecondAuditorForm.write(value.form, into: &buf)
+        FfiConverterUInt32.write(value.legs, into: &buf)
+        FfiConverterBool.write(value.stateCopy, into: &buf)
+        FfiConverterUInt64.write(value.landedBlock, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorEntry_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorEntry {
+    return try FfiConverterTypeZetherSecondAuditorEntry.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorEntry_lower(_ value: ZetherSecondAuditorEntry) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorEntry.lower(value)
+}
+
+
+/**
+ * The entries from `from` to `next`, each payment once: two entries are two payments, whatever reference they carry.
+ */
+public struct ZetherSecondAuditorList: Equatable, Hashable {
+    public var chainUid: String
+    public var token: String
+    public var entries: [ZetherSecondAuditorEntry]
+    /**
+     * positions whose reference names no entry of this list at this position: told, never counted
+     */
+    public var refused: [UInt64]
+    /**
+     * what the next call takes as `from`
+     */
+    public var next: UInt64
+    public var complete: Bool
+    /**
+     * the final block all of it was read at, and the nodes that served it
+     */
+    public var block: UInt64
+    public var blockHash: String
+    public var sources: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chainUid: String, token: String, entries: [ZetherSecondAuditorEntry], 
+        /**
+         * positions whose reference names no entry of this list at this position: told, never counted
+         */refused: [UInt64], 
+        /**
+         * what the next call takes as `from`
+         */next: UInt64, complete: Bool, 
+        /**
+         * the final block all of it was read at, and the nodes that served it
+         */block: UInt64, blockHash: String, sources: [String]) {
+        self.chainUid = chainUid
+        self.token = token
+        self.entries = entries
+        self.refused = refused
+        self.next = next
+        self.complete = complete
+        self.block = block
+        self.blockHash = blockHash
+        self.sources = sources
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorList: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorList: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorList {
+        return
+            try ZetherSecondAuditorList(
+                chainUid: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                entries: FfiConverterSequenceTypeZetherSecondAuditorEntry.read(from: &buf), 
+                refused: FfiConverterSequenceUInt64.read(from: &buf), 
+                next: FfiConverterUInt64.read(from: &buf), 
+                complete: FfiConverterBool.read(from: &buf), 
+                block: FfiConverterUInt64.read(from: &buf), 
+                blockHash: FfiConverterString.read(from: &buf), 
+                sources: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorList, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.chainUid, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterSequenceTypeZetherSecondAuditorEntry.write(value.entries, into: &buf)
+        FfiConverterSequenceUInt64.write(value.refused, into: &buf)
+        FfiConverterUInt64.write(value.next, into: &buf)
+        FfiConverterBool.write(value.complete, into: &buf)
+        FfiConverterUInt64.write(value.block, into: &buf)
+        FfiConverterString.write(value.blockHash, into: &buf)
+        FfiConverterSequenceString.write(value.sources, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorList_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorList {
+    return try FfiConverterTypeZetherSecondAuditorList.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorList_lower(_ value: ZetherSecondAuditorList) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorList.lower(value)
+}
+
+
+/**
+ * A part of a second auditor's list on one token.
+ */
+public struct ZetherSecondAuditorListRequest: Equatable, Hashable {
+    public var chain: String
+    public var token: String
+    /**
+     * the second auditor's UA; the list is public
+     */
+    public var ua: String
+    /**
+     * the first position to read: 0, then the last answer's `next`
+     */
+    public var from: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chain: String, token: String, 
+        /**
+         * the second auditor's UA; the list is public
+         */ua: String, 
+        /**
+         * the first position to read: 0, then the last answer's `next`
+         */from: UInt64) {
+        self.chain = chain
+        self.token = token
+        self.ua = ua
+        self.from = from
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorListRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorListRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorListRequest {
+        return
+            try ZetherSecondAuditorListRequest(
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                ua: FfiConverterString.read(from: &buf), 
+                from: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorListRequest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.ua, into: &buf)
+        FfiConverterUInt64.write(value.from, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorListRequest_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorListRequest {
+    return try FfiConverterTypeZetherSecondAuditorListRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorListRequest_lower(_ value: ZetherSecondAuditorListRequest) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorListRequest.lower(value)
+}
+
+
+/**
+ * The second auditor a payment names, as its receiver reads it out of the record. A receiver compares it with the one it agreed on, before
+ * it delivers: another one, or none, is told apart here alone.
+ */
+public struct ZetherSecondAuditorOf: Equatable, Hashable {
+    public var ua: String
+    /**
+     * the token's own auditor has its copy too
+     */
+    public var stateCopy: Bool
+    /**
+     * the payment's reference, 32 bytes; 0: the payer gave none
+     */
+    public var payId: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ua: String, 
+        /**
+         * the token's own auditor has its copy too
+         */stateCopy: Bool, 
+        /**
+         * the payment's reference, 32 bytes; 0: the payer gave none
+         */payId: String) {
+        self.ua = ua
+        self.stateCopy = stateCopy
+        self.payId = payId
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorOf: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorOf: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorOf {
+        return
+            try ZetherSecondAuditorOf(
+                ua: FfiConverterString.read(from: &buf), 
+                stateCopy: FfiConverterBool.read(from: &buf), 
+                payId: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorOf, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ua, into: &buf)
+        FfiConverterBool.write(value.stateCopy, into: &buf)
+        FfiConverterString.write(value.payId, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorOf_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorOf {
+    return try FfiConverterTypeZetherSecondAuditorOf.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorOf_lower(_ value: ZetherSecondAuditorOf) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorOf.lower(value)
+}
+
+
+/**
+ * The payer of a payment from a balance, and its send counter then.
+ */
+public struct ZetherSecondAuditorPayer: Equatable, Hashable {
+    public var ua: String
+    public var sendCounter: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ua: String, sendCounter: UInt64) {
+        self.ua = ua
+        self.sendCounter = sendCounter
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorPayer: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorPayer: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorPayer {
+        return
+            try ZetherSecondAuditorPayer(
+                ua: FfiConverterString.read(from: &buf), 
+                sendCounter: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorPayer, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ua, into: &buf)
+        FfiConverterUInt64.write(value.sendCounter, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorPayer_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorPayer {
+    return try FfiConverterTypeZetherSecondAuditorPayer.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorPayer_lower(_ value: ZetherSecondAuditorPayer) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorPayer.lower(value)
+}
+
+
+/**
+ * Where an entry was read (SAU-0077).
+ */
+public struct ZetherSecondAuditorPlace: Equatable, Hashable {
+    public var chain: String
+    public var chainUid: String
+    public var token: String
+    /**
+     * `true`, a payout of the pool: the chain and the token are where this SDK read it, and nothing in the entry names them.
+     * `false`: the entry's reference holds them. No statement to anyone else either way: that is the disclosure
+     */
+    public var ofTheRead: Bool
+    public var entryRef: String
+    /**
+     * the block the payment landed in
+     */
+    public var landedBlock: UInt64
+    /**
+     * the final block all of it was read at, and the nodes that served it
+     */
+    public var block: UInt64
+    public var blockHash: String
+    public var sources: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chain: String, chainUid: String, token: String, 
+        /**
+         * `true`, a payout of the pool: the chain and the token are where this SDK read it, and nothing in the entry names them.
+         * `false`: the entry's reference holds them. No statement to anyone else either way: that is the disclosure
+         */ofTheRead: Bool, entryRef: String, 
+        /**
+         * the block the payment landed in
+         */landedBlock: UInt64, 
+        /**
+         * the final block all of it was read at, and the nodes that served it
+         */block: UInt64, blockHash: String, sources: [String]) {
+        self.chain = chain
+        self.chainUid = chainUid
+        self.token = token
+        self.ofTheRead = ofTheRead
+        self.entryRef = entryRef
+        self.landedBlock = landedBlock
+        self.block = block
+        self.blockHash = blockHash
+        self.sources = sources
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorPlace: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorPlace: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorPlace {
+        return
+            try ZetherSecondAuditorPlace(
+                chain: FfiConverterString.read(from: &buf), 
+                chainUid: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                ofTheRead: FfiConverterBool.read(from: &buf), 
+                entryRef: FfiConverterString.read(from: &buf), 
+                landedBlock: FfiConverterUInt64.read(from: &buf), 
+                block: FfiConverterUInt64.read(from: &buf), 
+                blockHash: FfiConverterString.read(from: &buf), 
+                sources: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorPlace, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.chainUid, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterBool.write(value.ofTheRead, into: &buf)
+        FfiConverterString.write(value.entryRef, into: &buf)
+        FfiConverterUInt64.write(value.landedBlock, into: &buf)
+        FfiConverterUInt64.write(value.block, into: &buf)
+        FfiConverterString.write(value.blockHash, into: &buf)
+        FfiConverterSequenceString.write(value.sources, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorPlace_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorPlace {
+    return try FfiConverterTypeZetherSecondAuditorPlace.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorPlace_lower(_ value: ZetherSecondAuditorPlace) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorPlace.lower(value)
+}
+
+
+/**
+ * One payment as its second auditor reads it (SAU-0042).
+ */
+public struct ZetherSecondAuditorRead: Equatable, Hashable {
+    public var place: ZetherSecondAuditorPlace
+    /**
+     * `None`: a payout of the pool, which names no payer
+     */
+    public var payer: ZetherSecondAuditorPayer?
+    /**
+     * the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+     */
+    public var payId: String
+    /**
+     * the legs the second auditor has a copy of, each with its amount
+     */
+    public var legs: [ZetherAuditLeg]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(place: ZetherSecondAuditorPlace, 
+        /**
+         * `None`: a payout of the pool, which names no payer
+         */payer: ZetherSecondAuditorPayer?, 
+        /**
+         * the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+         */payId: String, 
+        /**
+         * the legs the second auditor has a copy of, each with its amount
+         */legs: [ZetherAuditLeg]) {
+        self.place = place
+        self.payer = payer
+        self.payId = payId
+        self.legs = legs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorRead: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorRead: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorRead {
+        return
+            try ZetherSecondAuditorRead(
+                place: FfiConverterTypeZetherSecondAuditorPlace.read(from: &buf), 
+                payer: FfiConverterOptionTypeZetherSecondAuditorPayer.read(from: &buf), 
+                payId: FfiConverterString.read(from: &buf), 
+                legs: FfiConverterSequenceTypeZetherAuditLeg.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorRead, into buf: inout [UInt8]) {
+        FfiConverterTypeZetherSecondAuditorPlace.write(value.place, into: &buf)
+        FfiConverterOptionTypeZetherSecondAuditorPayer.write(value.payer, into: &buf)
+        FfiConverterString.write(value.payId, into: &buf)
+        FfiConverterSequenceTypeZetherAuditLeg.write(value.legs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorRead_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorRead {
+    return try FfiConverterTypeZetherSecondAuditorRead.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorRead_lower(_ value: ZetherSecondAuditorRead) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorRead.lower(value)
+}
+
+
+/**
+ * One entry for its second auditor to read.
+ */
+public struct ZetherSecondAuditorReadRequest: Equatable, Hashable {
+    /**
+     * the seed and its Zether account whose key is the second auditor's
+     */
+    public var seed: String
+    public var account: UInt32
+    public var chain: String
+    public var token: String
+    /**
+     * the payment's reference, as the list gives it
+     */
+    public var entryRef: String
+    /**
+     * the BSGS table and bound bits (`None`: the facade's defaults for this target)
+     */
+    public var tableBits: UInt32?
+    public var boundBits: UInt32?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the seed and its Zether account whose key is the second auditor's
+         */seed: String, account: UInt32, chain: String, token: String, 
+        /**
+         * the payment's reference, as the list gives it
+         */entryRef: String, 
+        /**
+         * the BSGS table and bound bits (`None`: the facade's defaults for this target)
+         */tableBits: UInt32?, boundBits: UInt32?) {
+        self.seed = seed
+        self.account = account
+        self.chain = chain
+        self.token = token
+        self.entryRef = entryRef
+        self.tableBits = tableBits
+        self.boundBits = boundBits
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorReadRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorReadRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorReadRequest {
+        return
+            try ZetherSecondAuditorReadRequest(
+                seed: FfiConverterString.read(from: &buf), 
+                account: FfiConverterUInt32.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                entryRef: FfiConverterString.read(from: &buf), 
+                tableBits: FfiConverterOptionUInt32.read(from: &buf), 
+                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondAuditorReadRequest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterUInt32.write(value.account, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.entryRef, into: &buf)
+        FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
+        FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorReadRequest_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorReadRequest {
+    return try FfiConverterTypeZetherSecondAuditorReadRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorReadRequest_lower(_ value: ZetherSecondAuditorReadRequest) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorReadRequest.lower(value)
+}
+
+
+/**
+ * What a payment with a second auditor will do, for the person to see before anything is proven.
+ */
+public struct ZetherSecondReview: Equatable, Hashable {
+    /**
+     * the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+     */
+    public var fields: [ReviewField]
+    /**
+     * what [`ZetherSecondAuditor::confirm`] takes once the person has seen all of it
+     */
+    public var confirm: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+         */fields: [ReviewField], 
+        /**
+         * what [`ZetherSecondAuditor::confirm`] takes once the person has seen all of it
+         */confirm: String) {
+        self.fields = fields
+        self.confirm = confirm
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ZetherSecondReview: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondReview: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondReview {
+        return
+            try ZetherSecondReview(
+                fields: FfiConverterSequenceTypeReviewField.read(from: &buf), 
+                confirm: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ZetherSecondReview, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeReviewField.write(value.fields, into: &buf)
+        FfiConverterString.write(value.confirm, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondReview_lift(_ buf: RustBuffer) throws -> ZetherSecondReview {
+    return try FfiConverterTypeZetherSecondReview.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondReview_lower(_ value: ZetherSecondReview) -> RustBuffer {
+    return FfiConverterTypeZetherSecondReview.lower(value)
+}
+
+
+/**
  * `zether_shield` (`UAShield` on a Zether token): `amount` of the signer's public balance into `to_ua`'s pending balance.
  */
 public struct ZetherShield: Equatable, Hashable {
@@ -47783,7 +48138,7 @@ public func FfiConverterTypeZetherShield_lower(_ value: ZetherShield) -> RustBuf
  */
 public struct ZetherTaxChange: Equatable, Hashable {
     /**
-     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
+     * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, `second_auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
      */
     public var item: String
     /**
@@ -47796,7 +48151,7 @@ public struct ZetherTaxChange: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
+         * `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, `second_auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
          */item: String, 
         /**
          * `-`: not held before
@@ -48355,6 +48710,11 @@ public struct ZetherTaxPayment: Equatable, Hashable {
      */
     public var tableBits: UInt32?
     public var boundBits: UInt32?
+    /**
+     * the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never
+     * proposes one). The review says who it is and what it learns, and its word covers that
+     */
+    public var secondAuditor: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -48380,7 +48740,11 @@ public struct ZetherTaxPayment: Equatable, Hashable {
          */readWith: [String], 
         /**
          * the BSGS table and bound bits (`None`: the facade's defaults for this target)
-         */tableBits: UInt32?, boundBits: UInt32?) {
+         */tableBits: UInt32?, boundBits: UInt32?, 
+        /**
+         * the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never
+         * proposes one). The review says who it is and what it learns, and its word covers that
+         */secondAuditor: String? = nil) {
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -48399,6 +48763,7 @@ public struct ZetherTaxPayment: Equatable, Hashable {
         self.readWith = readWith
         self.tableBits = tableBits
         self.boundBits = boundBits
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -48434,7 +48799,8 @@ public struct FfiConverterTypeZetherTaxPayment: FfiConverterRustBuffer {
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
                 readWith: FfiConverterSequenceString.read(from: &buf), 
                 tableBits: FfiConverterOptionUInt32.read(from: &buf), 
-                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+                boundBits: FfiConverterOptionUInt32.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -48457,6 +48823,7 @@ public struct FfiConverterTypeZetherTaxPayment: FfiConverterRustBuffer {
         FfiConverterSequenceString.write(value.readWith, into: &buf)
         FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
         FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -48510,6 +48877,10 @@ public struct ZetherTaxReceived: Equatable, Hashable {
      * out of the envelope sealed to this account; `None` without one it can open
      */
     public var reference: InvoiceReference?
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    public var secondAuditor: ZetherSecondAuditorOf?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -48531,7 +48902,10 @@ public struct ZetherTaxReceived: Equatable, Hashable {
          */landing: TaxLanding, payId: String, payee: String, taxAccount: String, 
         /**
          * out of the envelope sealed to this account; `None` without one it can open
-         */reference: InvoiceReference?) {
+         */reference: InvoiceReference?, 
+        /**
+         * the second auditor the payment names; `None`: none
+         */secondAuditor: ZetherSecondAuditorOf?) {
         self.pendingSeq = pendingSeq
         self.receiver = receiver
         self.amount = amount
@@ -48544,6 +48918,7 @@ public struct ZetherTaxReceived: Equatable, Hashable {
         self.payee = payee
         self.taxAccount = taxAccount
         self.reference = reference
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -48573,7 +48948,8 @@ public struct FfiConverterTypeZetherTaxReceived: FfiConverterRustBuffer {
                 payId: FfiConverterString.read(from: &buf), 
                 payee: FfiConverterString.read(from: &buf), 
                 taxAccount: FfiConverterString.read(from: &buf), 
-                reference: FfiConverterOptionTypeInvoiceReference.read(from: &buf)
+                reference: FfiConverterOptionTypeInvoiceReference.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypeZetherSecondAuditorOf.read(from: &buf)
         )
     }
 
@@ -48590,6 +48966,7 @@ public struct FfiConverterTypeZetherTaxReceived: FfiConverterRustBuffer {
         FfiConverterString.write(value.payee, into: &buf)
         FfiConverterString.write(value.taxAccount, into: &buf)
         FfiConverterOptionTypeInvoiceReference.write(value.reference, into: &buf)
+        FfiConverterOptionTypeZetherSecondAuditorOf.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -48770,8 +49147,7 @@ public func FfiConverterTypeZetherTaxReview_lower(_ value: ZetherTaxReview) -> R
 public struct ZetherTaxSent: Equatable, Hashable {
     public var payments: [ZetherTaxSentPayment]
     /**
-     * counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
-     * this list does not read yet: named, never a value
+     * counters whose words do not hold together, or whose amounts are above the bound: named, never a value
      */
     public var refused: [UInt64]
     /**
@@ -48792,8 +49168,7 @@ public struct ZetherTaxSent: Equatable, Hashable {
     // declare one manually.
     public init(payments: [ZetherTaxSentPayment], 
         /**
-         * counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
-         * this list does not read yet: named, never a value
+         * counters whose words do not hold together, or whose amounts are above the bound: named, never a value
          */refused: [UInt64], 
         /**
          * what the next call takes as `from`
@@ -48885,6 +49260,10 @@ public struct ZetherTaxSentPayment: Equatable, Hashable {
      */
     public var payeeReference: TaxSentReference
     public var taxReference: TaxSentReference
+    /**
+     * the UA of the payment's second auditor, which reads the net; `None`: none
+     */
+    public var secondAuditor: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -48894,7 +49273,10 @@ public struct ZetherTaxSentPayment: Equatable, Hashable {
          */feePayee: String?, payId: String, net: String, tax: String, hiddenFee: String, 
         /**
          * what the envelopes to the payee and to the tax account hold
-         */payeeReference: TaxSentReference, taxReference: TaxSentReference) {
+         */payeeReference: TaxSentReference, taxReference: TaxSentReference, 
+        /**
+         * the UA of the payment's second auditor, which reads the net; `None`: none
+         */secondAuditor: String?) {
         self.sendCounter = sendCounter
         self.entryRef = entryRef
         self.taxClass = taxClass
@@ -48907,6 +49289,7 @@ public struct ZetherTaxSentPayment: Equatable, Hashable {
         self.hiddenFee = hiddenFee
         self.payeeReference = payeeReference
         self.taxReference = taxReference
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -48936,7 +49319,8 @@ public struct FfiConverterTypeZetherTaxSentPayment: FfiConverterRustBuffer {
                 tax: FfiConverterString.read(from: &buf), 
                 hiddenFee: FfiConverterString.read(from: &buf), 
                 payeeReference: FfiConverterTypeTaxSentReference.read(from: &buf), 
-                taxReference: FfiConverterTypeTaxSentReference.read(from: &buf)
+                taxReference: FfiConverterTypeTaxSentReference.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -48953,6 +49337,7 @@ public struct FfiConverterTypeZetherTaxSentPayment: FfiConverterRustBuffer {
         FfiConverterString.write(value.hiddenFee, into: &buf)
         FfiConverterTypeTaxSentReference.write(value.payeeReference, into: &buf)
         FfiConverterTypeTaxSentReference.write(value.taxReference, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -49241,6 +49626,11 @@ public struct ZetherTransferMulti: Equatable, Hashable {
      * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     public var rebuilds: String?
+    /**
+     * a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one): the payment is
+     * then `UAZetherTransferSecondAuditor`, reviewed first by [`super::Confidential::zether_transfer_second_auditor_review`]
+     */
+    public var secondAuditor: ZetherSecondAuditor?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -49257,7 +49647,11 @@ public struct ZetherTransferMulti: Equatable, Hashable {
         /**
          * the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
          * one of its attempts landed, `PaymentNonceSpent` where another operation took it
-         */rebuilds: String? = nil) {
+         */rebuilds: String? = nil, 
+        /**
+         * a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one): the payment is
+         * then `UAZetherTransferSecondAuditor`, reviewed first by [`super::Confidential::zether_transfer_second_auditor_review`]
+         */secondAuditor: ZetherSecondAuditor? = nil) {
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -49275,6 +49669,7 @@ public struct ZetherTransferMulti: Equatable, Hashable {
         self.auditorOf = auditorOf
         self.auditorCheck = auditorCheck
         self.rebuilds = rebuilds
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -49309,7 +49704,8 @@ public struct FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer {
                 auditor: FfiConverterOptionTypeZetherAuditorChoice.read(from: &buf), 
                 auditorOf: FfiConverterOptionTypeZetherAuditorOf.read(from: &buf), 
                 auditorCheck: FfiConverterUInt8.read(from: &buf), 
-                rebuilds: FfiConverterOptionString.read(from: &buf)
+                rebuilds: FfiConverterOptionString.read(from: &buf), 
+                secondAuditor: FfiConverterOptionTypeZetherSecondAuditor.read(from: &buf)
         )
     }
 
@@ -49331,6 +49727,7 @@ public struct FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer {
         FfiConverterOptionTypeZetherAuditorOf.write(value.auditorOf, into: &buf)
         FfiConverterUInt8.write(value.auditorCheck, into: &buf)
         FfiConverterOptionString.write(value.rebuilds, into: &buf)
+        FfiConverterOptionTypeZetherSecondAuditor.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -49365,10 +49762,19 @@ public struct ZetherUnshield: Equatable, Hashable {
     public var envelope: Envelope
     public var tableBits: UInt32?
     public var boundBits: UInt32?
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    public var secondAuditor: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(seed: String, account: UInt32, chain: String, token: String, batch: String, recipient: String, amount: String, validUntilBlock: UInt64, envelope: Envelope, tableBits: UInt32?, boundBits: UInt32?) {
+    public init(seed: String, account: UInt32, chain: String, token: String, batch: String, recipient: String, amount: String, validUntilBlock: UInt64, envelope: Envelope, tableBits: UInt32?, boundBits: UInt32?, 
+        /**
+         * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+         * anything is read (SAU-0070)
+         */secondAuditor: String? = nil) {
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -49380,6 +49786,7 @@ public struct ZetherUnshield: Equatable, Hashable {
         self.envelope = envelope
         self.tableBits = tableBits
         self.boundBits = boundBits
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -49408,7 +49815,8 @@ public struct FfiConverterTypeZetherUnshield: FfiConverterRustBuffer {
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
                 tableBits: FfiConverterOptionUInt32.read(from: &buf), 
-                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+                boundBits: FfiConverterOptionUInt32.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -49424,6 +49832,7 @@ public struct FfiConverterTypeZetherUnshield: FfiConverterRustBuffer {
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
         FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
         FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -49463,10 +49872,19 @@ public struct ZetherUnshieldUnwrap: Equatable, Hashable {
     public var envelope: Envelope
     public var tableBits: UInt32?
     public var boundBits: UInt32?
+    /**
+     * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+     * anything is read (SAU-0070)
+     */
+    public var secondAuditor: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(seed: String, account: UInt32, chain: String, token: String, batch: String, underlying: String, recipient: String, amount: String, minOut: String, validUntilBlock: UInt64, envelope: Envelope, tableBits: UInt32?, boundBits: UInt32?) {
+    public init(seed: String, account: UInt32, chain: String, token: String, batch: String, underlying: String, recipient: String, amount: String, minOut: String, validUntilBlock: UInt64, envelope: Envelope, tableBits: UInt32?, boundBits: UInt32?, 
+        /**
+         * always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+         * anything is read (SAU-0070)
+         */secondAuditor: String? = nil) {
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -49480,6 +49898,7 @@ public struct ZetherUnshieldUnwrap: Equatable, Hashable {
         self.envelope = envelope
         self.tableBits = tableBits
         self.boundBits = boundBits
+        self.secondAuditor = secondAuditor
     }
 
     
@@ -49510,7 +49929,8 @@ public struct FfiConverterTypeZetherUnshieldUnwrap: FfiConverterRustBuffer {
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
                 tableBits: FfiConverterOptionUInt32.read(from: &buf), 
-                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+                boundBits: FfiConverterOptionUInt32.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -49528,6 +49948,7 @@ public struct FfiConverterTypeZetherUnshieldUnwrap: FfiConverterRustBuffer {
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
         FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
         FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
     }
 }
 
@@ -56491,112 +56912,6 @@ public func FfiConverterTypeRescueOp_lower(_ value: RescueOp) -> RustBuffer {
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-/**
- * Where a scoped key's registration is.
- */
-
-public enum ScopedKeyStage: Equatable, Hashable {
-    
-    /**
-     * its record is not on the chain at a final block: the first write is to be posted
-     */
-    case record
-    /**
-     * its record is: the second write is to be posted
-     */
-    case proof
-    /**
-     * both are
-     */
-    case landed
-    /**
-     * the first write's last block is final without its record
-     */
-    case expired
-    /**
-     * another record holds this version
-     */
-    case superseded
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension ScopedKeyStage: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeScopedKeyStage: FfiConverterRustBuffer {
-    typealias SwiftType = ScopedKeyStage
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ScopedKeyStage {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .record
-        
-        case 2: return .proof
-        
-        case 3: return .landed
-        
-        case 4: return .expired
-        
-        case 5: return .superseded
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: ScopedKeyStage, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .record:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .proof:
-            writeInt(&buf, Int32(2))
-        
-        
-        case .landed:
-            writeInt(&buf, Int32(3))
-        
-        
-        case .expired:
-            writeInt(&buf, Int32(4))
-        
-        
-        case .superseded:
-            writeInt(&buf, Int32(5))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeScopedKeyStage_lift(_ buf: RustBuffer) throws -> ScopedKeyStage {
-    return try FfiConverterTypeScopedKeyStage.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeScopedKeyStage_lower(_ value: ScopedKeyStage) -> RustBuffer {
-    return FfiConverterTypeScopedKeyStage.lower(value)
-}
-
-
 
 /**
  * An SDK error. `Display` is the code; no variant carries an input, a URL, a body, a key or a ciphertext.
@@ -57240,22 +57555,19 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case TokenKeyExposureNotAccepted(message: String)
     
     /**
-     * PQP-0143 point 4: the operation waits for its payout recipient's signature of the verifier request
-     * (`pqz_anon_payout_handoff`): none was attached yet, or the one attached expired with no verdict. Nothing was asked
-     */
-    case RequestAuthDue(message: String)
-    
-    /**
-     * PQP-0143 point 4: the recipient's signature handed for the verifier request is not one this device sends: its times passed or are
-     * beyond the signers' caps, the operation's last block is not ahead, or it is not the recipient's over this statement and proof.
-     * Nothing was asked and nothing sent: the recipient signs again, no proof is made again
-     */
-    case RequestAuthRefused(message: String)
-    
-    /**
      * a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
      */
     case QrDigestMismatch(message: String)
+    
+    /**
+     * SAU-0004: a payment asked for with a second auditor that names the zero UA.
+     */
+    case SecondAuditorRequired(message: String)
+    
+    /**
+     * SAU-0070: a call that has no form with a second auditor (a pool deposit, a burn, an unshield, a public withdraw).
+     */
+    case SecondAuditorFormUnsupported(message: String)
     
     /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -57263,8 +57575,9 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case Tax(message: String)
     
     /**
-     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-     * figures, the limits and what fits instead (PTX-0041).
+     * `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+     * compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+     * CLI-SDK-0042).
      */
     case TxExceedsChainLimit(message: String)
     
@@ -57279,6 +57592,22 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
      * and index among them. The way out is another account index (spec §7; CTR-UA-0016).
      */
     case RegistrationPqzKeyInUse(message: String)
+    
+    /**
+     * The token's own name (SAU-0004): no registered, listed or shared Zether key of the second auditor, this UA (`0x` hex).
+     */
+    case SecondAuditorKeyMissing(message: String)
+    
+    /**
+     * The token's own name (SAU-0004): the second auditor, this UA (`0x` hex), is a party of the payment.
+     */
+    case SecondAuditorAsParty(message: String)
+    
+    /**
+     * A payment with a hidden fee above a limit of the connected chain that the same payment with a public fee is under: refused,
+     * never replaced, before anything is drawn or signed (SAU-0070).
+     */
+    case HiddenFeeUnfit(message: String)
     
     /**
      * A `scaas-ua` wallet error, by its own code.
@@ -57981,15 +58310,15 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 164: return .RequestAuthDue(
+        case 164: return .QrDigestMismatch(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 165: return .RequestAuthRefused(
+        case 165: return .SecondAuditorRequired(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 166: return .QrDigestMismatch(
+        case 166: return .SecondAuditorFormUnsupported(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -58009,19 +58338,31 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 171: return .Ua(
+        case 171: return .SecondAuditorKeyMissing(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 172: return .Rpc(
+        case 172: return .SecondAuditorAsParty(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 173: return .Qr(
+        case 173: return .HiddenFeeUnfit(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 174: return .PayEnvelopeNoKey(
+        case 174: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 175: return .Rpc(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 176: return .Qr(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 177: return .PayEnvelopeNoKey(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -58362,11 +58703,11 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(162))
         case .TokenKeyExposureNotAccepted(_ /* message is ignored*/):
             writeInt(&buf, Int32(163))
-        case .RequestAuthDue(_ /* message is ignored*/):
-            writeInt(&buf, Int32(164))
-        case .RequestAuthRefused(_ /* message is ignored*/):
-            writeInt(&buf, Int32(165))
         case .QrDigestMismatch(_ /* message is ignored*/):
+            writeInt(&buf, Int32(164))
+        case .SecondAuditorRequired(_ /* message is ignored*/):
+            writeInt(&buf, Int32(165))
+        case .SecondAuditorFormUnsupported(_ /* message is ignored*/):
             writeInt(&buf, Int32(166))
         case .Tax(_ /* message is ignored*/):
             writeInt(&buf, Int32(167))
@@ -58376,14 +58717,20 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(169))
         case .RegistrationPqzKeyInUse(_ /* message is ignored*/):
             writeInt(&buf, Int32(170))
-        case .Ua(_ /* message is ignored*/):
+        case .SecondAuditorKeyMissing(_ /* message is ignored*/):
             writeInt(&buf, Int32(171))
-        case .Rpc(_ /* message is ignored*/):
+        case .SecondAuditorAsParty(_ /* message is ignored*/):
             writeInt(&buf, Int32(172))
-        case .Qr(_ /* message is ignored*/):
+        case .HiddenFeeUnfit(_ /* message is ignored*/):
             writeInt(&buf, Int32(173))
-        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+        case .Ua(_ /* message is ignored*/):
             writeInt(&buf, Int32(174))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(175))
+        case .Qr(_ /* message is ignored*/):
+            writeInt(&buf, Int32(176))
+        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+            writeInt(&buf, Int32(177))
 
         
         }
@@ -59289,7 +59636,7 @@ public func FfiConverterTypeTaxDifference_lower(_ value: TaxDifference) -> RustB
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * Something that fits this chain where the payment asked for does not.
+ * Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
  */
 
 public enum TaxFitOffer: Equatable, Hashable {
@@ -59306,6 +59653,10 @@ public enum TaxFitOffer: Equatable, Hashable {
      * the same payment without its sealed reference
      */
     case withoutReference
+    /**
+     * a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+     */
+    case compact
 
 
 
@@ -59333,6 +59684,8 @@ public struct FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer {
         
         case 3: return .withoutReference
         
+        case 4: return .compact
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -59351,6 +59704,10 @@ public struct FfiConverterTypeTaxFitOffer: FfiConverterRustBuffer {
         
         case .withoutReference:
             writeInt(&buf, Int32(3))
+        
+        
+        case .compact:
+            writeInt(&buf, Int32(4))
         
         }
     }
@@ -61532,7 +61889,7 @@ public enum ZetherReceivedFrom: Equatable, Hashable {
     )
     /**
      * a payout of the pool, by its spend's nullifier: `kind` 1 of a public amount, 3 of a hidden one, 4 a taxed payment, whose
-     * class is `tax_class`
+     * class is `tax_class`; 5 and 6 those two with a second auditor
      */
     case pool(nullifier: String, kind: UInt8, taxClass: UInt8
     )
@@ -61651,6 +62008,102 @@ public func FfiConverterTypeZetherReceivedFrom_lift(_ buf: RustBuffer) throws ->
 #endif
 public func FfiConverterTypeZetherReceivedFrom_lower(_ value: ZetherReceivedFrom) -> RustBuffer {
     return FfiConverterTypeZetherReceivedFrom.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * What a payment with a second auditor is.
+ */
+
+public enum ZetherSecondAuditorForm: Equatable, Hashable {
+    
+    /**
+     * from a balance, to one recipient or several
+     */
+    case transfer
+    /**
+     * from a balance, with tax
+     */
+    case taxed
+    /**
+     * a hidden payout of the token's pool
+     */
+    case poolWithdraw
+    /**
+     * a taxed payment from the token's pool
+     */
+    case poolTaxed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherSecondAuditorForm: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherSecondAuditorForm: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherSecondAuditorForm
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherSecondAuditorForm {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .transfer
+        
+        case 2: return .taxed
+        
+        case 3: return .poolWithdraw
+        
+        case 4: return .poolTaxed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherSecondAuditorForm, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .transfer:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .taxed:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .poolWithdraw:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .poolTaxed:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorForm_lift(_ buf: RustBuffer) throws -> ZetherSecondAuditorForm {
+    return try FfiConverterTypeZetherSecondAuditorForm.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherSecondAuditorForm_lower(_ value: ZetherSecondAuditorForm) -> RustBuffer {
+    return FfiConverterTypeZetherSecondAuditorForm.lower(value)
 }
 
 
@@ -62243,30 +62696,6 @@ fileprivate struct FfiConverterOptionTypeZetherAnonViewKey: FfiConverterRustBuff
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeZetherAnonViewKey.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeAcceptPqzTokenKeyExposure: FfiConverterRustBuffer {
-    typealias SwiftType = AcceptPqzTokenKeyExposure?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeAcceptPqzTokenKeyExposure.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeAcceptPqzTokenKeyExposure.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -62971,30 +63400,6 @@ fileprivate struct FfiConverterOptionTypeRegistrationGas: FfiConverterRustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterOptionTypeRegistryJob: FfiConverterRustBuffer {
-    typealias SwiftType = RegistryJob?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeRegistryJob.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeRegistryJob.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterOptionTypeStoredItem: FfiConverterRustBuffer {
     typealias SwiftType = StoredItem?
 
@@ -63299,6 +63704,78 @@ fileprivate struct FfiConverterOptionTypeZetherPoolRelease: FfiConverterRustBuff
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeZetherPoolRelease.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherSecondAuditor: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherSecondAuditor?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherSecondAuditor.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherSecondAuditor.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherSecondAuditorOf: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherSecondAuditorOf?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherSecondAuditorOf.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherSecondAuditorOf.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherSecondAuditorPayer: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherSecondAuditorPayer?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherSecondAuditorPayer.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherSecondAuditorPayer.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -63683,30 +64160,6 @@ fileprivate struct FfiConverterOptionTypeProfileUnlock: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeProfileUnlock.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeSubmitPath: FfiConverterRustBuffer {
-    typealias SwiftType = SubmitPath?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeSubmitPath.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeSubmitPath.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -64957,31 +65410,6 @@ fileprivate struct FfiConverterSequenceTypePqzSignerConfig: FfiConverterRustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypePqzStoreConfig: FfiConverterRustBuffer {
-    typealias SwiftType = [PqzStoreConfig]
-
-    public static func write(_ value: [PqzStoreConfig], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypePqzStoreConfig.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PqzStoreConfig] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [PqzStoreConfig]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypePqzStoreConfig.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterSequenceTypePqzTaxChange: FfiConverterRustBuffer {
     typealias SwiftType = [PqzTaxChange]
 
@@ -65624,6 +66052,31 @@ fileprivate struct FfiConverterSequenceTypeZetherReceived: FfiConverterRustBuffe
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeZetherReceived.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeZetherSecondAuditorEntry: FfiConverterRustBuffer {
+    typealias SwiftType = [ZetherSecondAuditorEntry]
+
+    public static func write(_ value: [ZetherSecondAuditorEntry], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeZetherSecondAuditorEntry.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ZetherSecondAuditorEntry] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ZetherSecondAuditorEntry]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeZetherSecondAuditorEntry.read(from: &buf))
         }
         return seq
     }
@@ -67087,9 +67540,6 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates() != 49782) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_scaas_sdk_checksum_method_account_pqz_scoped_key_registration() != 24543) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership() != 50844) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -67156,13 +67606,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_account_restore() != 54884) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_scaas_sdk_checksum_method_account_review_pqz_scoped_key() != 50998) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_scaas_sdk_checksum_method_account_review_register() != 32138) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_scaas_sdk_checksum_method_account_sign_pqz_scoped_key() != 13104) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_account_signs() != 33018) {
@@ -67495,18 +67939,6 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms() != 13029) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_attach() != 13401) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_auth() != 5736) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_handoff() != 57018) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_review() != 27455) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem() != 27472) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -67546,10 +67978,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request() != 4879) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth() != 31598) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_review() != 33647) {
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth() != 5741) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening() != 24853) {
@@ -67658,9 +68087,6 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent() != 60923) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over() != 45706) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc() != 32978) {
@@ -67885,6 +68311,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden() != 26667) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_hidden_second_auditor_review() != 40267) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_anon_withdraw_next() != 1674) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -67912,6 +68341,18 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_received() != 1507) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_check() != 58020) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_disclose() != 56148) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_list() != 56276) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_second_auditor_read() != 43993) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_tax_credits() != 47207) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -67928,6 +68369,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_zether_tax_sent() != 54375) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_zether_transfer_second_auditor_review() != 9802) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_dex_cancel_all() != 54752) {

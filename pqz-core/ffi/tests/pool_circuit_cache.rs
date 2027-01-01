@@ -218,6 +218,7 @@ fn cached_answers_are_the_rebuild_answers() {
     if pqz_stmt::pool::HAS_POOL {
         assert!(pos > 0, "positives");
         assert_eq!(mutated, proved, "each positive mutated");
-        assert_eq!((cheats, forced), (if design { 101 + 22 } else { 0 }, 4));
+        assert_eq!(cheats, if design { 101 + 22 } else { 0 }, "the cheat rows");
+        assert_eq!(forced, 4, "the forced rows");
     }
 }

@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {WrappedToken} from "../../src/metatx/WrappedToken.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
+import {IERC20MetaTx} from "../../src/metatx/IERC20MetaTx.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
@@ -12,6 +13,11 @@ import {typedDigest, burnJson, hexJson, T_G1, T_BURN, T_UNWRAP} from "../zether/
 import {n, a, h} from "../metatx/NamedEntry.t.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {nid} from "../helpers/Ids.sol";
+import {EnvKit} from "../helpers/EnvKit.sol";
+import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
+import {IGovernance} from "../../src/governance/IGovernance.sol";
+import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
+import {ZetherKeys} from "../zether/helpers/ZetherKeys.sol";
 import {SdkGasZetherBase} from "./SdkGasConfidential.t.sol";
 import {IZetherSigned} from "../as/confidential/ZetherRegFixture.sol";
 
@@ -83,7 +89,7 @@ interface ISdkGasZether {
 /// account's one pending ciphertext (Zether's `n` changes nothing). I1 part 2 (owner 2026-11-19, P3: at the bounds): the
 /// counted rows (`test_sdkGas_zetherConfCounted…`), `mtxConfidentialTransfer` and `…Compact` at 1, 2, 4, 8 and 16 legs (the
 /// contract's bound; `alice` pays 10 to the first, the others decoys of 0, every recipient holding nothing) and
-/// `mtxRollOverBatch` at 1, 2, 4 and 8 accounts (each with one pending entry and an empty `acc`).
+/// `mtxRollOverBatch` at 1, 2, 4 and 8 accounts. Every roll-over is an account's first, after a received payment (`_zPay`).
 contract SdkGasConfZetherTest is SdkGasZetherBase {
     uint256 internal constant Z_BAL = 500;
     uint256 internal constant Z_LEGS = 16;
@@ -93,6 +99,9 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
     User[] internal zRoll;
     /// the counted rows are measured (`_zRows`), on the Normal (1) or the Wrapped (2) token only
     uint256 internal zCounted;
+    /// the tokens have an auditor list and the payments name an auditor of it (`_zAuditedRows`)
+    bool internal zAudited;
+    uint256 internal constant Z_LISTED = 0x63a37d32de25c85eafe97a566343e5cae9bf7b957229c247f3ab2c8dc20b1c5a; // m/12381/60/1/7
 
     function setUp() public override {
         super.setUp();
@@ -107,12 +116,25 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
 
     // ------------------------------------------------------------------ fixture
 
-    /// `units` public units of `t` to `to`: a mint, or a 1:1 wrap of `usd` on a Wrapped.
+    /// The ledger token the Wrapped of the unwrap's row wraps (`_zLegToken`), 0 for `usd`: a leg with a UA ledger pays a derived UA, the
+    /// dearer payee, where an ERC-20 pays a native address alone.
+    address internal zLeg;
+
+    /// A Wrapped of a plain Normal of the kind, funded as `_zPrep` funds one; `tok` is it.
+    function _zLegToken(bool reg) internal returns (address t) {
+        zLeg = _sgCreate(false, false, address(0), keccak256(abi.encode("sgz-leg", reg)));
+        t = _sgCreate(true, reg, zLeg, keccak256(abi.encode("sgz-leg-w", reg)));
+        _zPrep(t, true);
+    }
+
+    /// `units` public units of `t` to `to`: a mint, or a 1:1 wrap of `usd` (`zLeg` where set) on a Wrapped.
     function _zPub(address t, bool wrapped, address to, uint256 units) internal {
         if (!wrapped) return _public(NormalZetherToken(t), to, units);
-        usd.mint(address(this), units);
-        usd.approve(t, units);
-        WrappedToken(payable(t)).wrap(address(usd), units);
+        address leg = zLeg == address(0) ? address(usd) : zLeg;
+        if (zLeg == address(0)) usd.mint(address(this), units);
+        else _public(NormalZetherToken(zLeg), address(this), units);
+        IERC20MetaTx(leg).approve(t, units);
+        WrappedToken(payable(t)).wrap(leg, units);
         if (to != address(this)) WrappedToken(payable(t)).transfer(to, units);
     }
 
@@ -137,7 +159,7 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
         }
     }
 
-    function _zRows(bool reg) internal {
+    function _zAttest(bool reg) internal {
         if (reg) {
             address[6] memory ps = [payer, SG_PAYEE, SG_TAX_TO, SG_RELAYER, SG_FEE_TO, address(this)];
             for (uint256 i; i < ps.length; ++i) {
@@ -147,6 +169,7 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
             _sgAttest(bId);
             _sgAttest(dId);
             _sgAttest(UAKinds.uaOf(sgUaKind, sgUaKey)); // G2: the derived reference signer
+            _sgAttest(_sgPayeeUa());
             for (uint256 i; i < Z_LEGS; ++i) {
                 _sgAttest(ZetherTypes.UA.unwrap(zTo[i].ua));
             }
@@ -154,6 +177,10 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
                 _sgAttest(ZetherTypes.UA.unwrap(zRoll[i].ua));
             }
         }
+    }
+
+    function _zRows(bool reg) internal {
+        _zAttest(reg);
         for (uint256 w; w < 2; ++w) {
             if (zCounted != 0 && zCounted != w + 1) continue;
             bool wrapped = w == 1;
@@ -174,20 +201,94 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
                 sgLineLoose = false;
                 uint256[] memory accts = new uint256[](4);
                 (accts[0], accts[1], accts[2], accts[3]) = (1, 2, 4, Z_ACCTS);
+                _zPay(zRoll);
                 _bothN("zether", "mtxRollOverBatch", v, t, from, _zRollBatch, accts);
                 continue;
             }
             _both("zether", "mtxShield", v, t, from, _zShield);
             _both("zether", "mtxConfidentialTransferSingle", v, t, from, _zTransferSingle);
             _both("zether", "mtxUnshield", v, t, from, _zUnshield);
-            _both("zether", "mtxRollOver", v, t, from, _zRoll);
-            _both("zether", "mtxRollOverSigned", v, t, from, _zRollSigned);
             _both("zether", "mtxSetRollOverMode", v, t, from, _zSetMode);
             if (wrapped) {
                 _both("zether", "mtxWrapShield", v, t, from, _zWrapShield);
-                _both("zether", "mtxUnshieldUnwrap", v, t, from, _zUnwrap);
+                address tl = _zLegToken(reg);
+                _both("zether", "mtxUnshieldUnwrap", v, tl, from, _zUnwrap);
+                (tok, zLeg) = (NormalZetherToken(t), address(0));
             }
+            User[] memory to = new User[](1);
+            to[0] = dave;
+            _zPay(to);
+            _both("zether", "mtxRollOver", v, t, from, _zRoll);
+            _both("zether", "mtxRollOverSigned", v, t, from, _zRollSigned);
         }
+    }
+
+    /// The audited variant: the direct transfers of a token with a shared auditor and an auditor list, naming a listed auditor
+    /// under the recipients' check (ABS-0008, ABS-0015: its UA and the flag recorded, two slots; every recipient resolved through its
+    /// group). The auditor's copy is five points a leg inline, zero words without one: eight slots a leg.
+    function _zAuditedRows(bool reg, bool wrapped) internal {
+        zAudited = true;
+        _zAttest(reg);
+        string memory v = wrapped ? (reg ? "wrapped_reg" : "wrapped") : (reg ? "normal_reg" : "normal");
+        address t = _sgCreate(wrapped, reg, wrapped ? address(usd) : address(0), keccak256(abi.encode("sgz-aud", v)));
+        _zPrep(t, wrapped);
+        _zList(EnvKit.codeUidOf(t));
+        bytes32 from = _sgFrom();
+        _both("zether", "mtxConfidentialTransferSingle_audited", v, t, from, _zTransferSingle);
+        uint256[] memory legs = new uint256[](5);
+        (legs[0], legs[1], legs[2], legs[3], legs[4]) = (1, 2, 4, 8, Z_LEGS);
+        sgLineLoose = true;
+        _bothN("zether", "mtxConfidentialTransfer_audited", v, t, from, _zMultiFull, legs);
+        _bothN("zether", "mtxConfidentialTransferCompact_audited", v, t, from, _zMultiCompact, legs);
+        sgLineLoose = false;
+    }
+
+    /// A second auditor on `tok`'s list, the auditor of group 7, and every recipient of the rows in that group.
+    function _zList(bytes32 u) internal {
+        IGovernance(address(tok)).grantRole(GovernanceBits.AUDITOR, nid(address(this)), u);
+        tok.enrolAuditorKey(ZetherKeys.pub(Z_LISTED, bls), _listPop(tok, Z_LISTED), u);
+        bytes32 a = _uaOfKey(Z_LISTED);
+        tok.setGroupAuditor(7, a, u);
+        tok.setUaAuditorGroup(bId, 7, u);
+        for (uint256 i; i < Z_LEGS; ++i) {
+            tok.setUaAuditorGroup(ZetherTypes.UA.unwrap(zTo[i].ua), 7, u);
+        }
+        _nameAuditor(Z_LISTED, 2);
+        (uint8 level, bytes32 theirs) = tok.auditorOf(bId);
+        assertTrue(
+            level == 1 && theirs == a && a != _uaOfKey(X_AUD), "the recipients' auditor is the listed one, by group"
+        );
+    }
+
+    function _sgCfg(bool reg) internal view override returns (IFactoryToken.TokenConfig memory c) {
+        if (!zAudited) return super._sgCfg(reg);
+        c = reg ? _regCfg(true, uint256(1) << 40) : _cfg(true, uint256(1) << 40);
+        c.features |= uint256(1) << GovernanceBits.AUDITOR;
+        (c.admin, c.lockedFeatures, c.grantDelay) = (nid(address(this)), 0, 0);
+    }
+
+    /// `alice` pays 20 to each of `to`, landed: what waits there then has both points set, so their first roll-over writes both
+    /// of `acc` (a shield alone leaves the second point zero, and the roll-over writes zero words over zero words).
+    function _zPay(User[] memory to) internal {
+        (IZetherToken.ZetherMulti memory x, bytes memory pr) = this.zPayment(to);
+        tok.mtxConfidentialTransfer(x, _namedAud(x), 0, pr);
+        for (uint256 i; i < to.length; ++i) {
+            IZetherToken.AccountState memory st = tok.accountState(to[i].ua);
+            assertTrue(
+                st.accSeq == 0 && keccak256(st.pendingD) != keccak256(new bytes(st.pendingD.length)),
+                "paid, never rolled"
+            );
+        }
+    }
+
+    /// `_zPay`'s proof in a call frame of its own (`zMultiCd`).
+    function zPayment(User[] memory to) external view returns (IZetherToken.ZetherMulti memory x, bytes memory proof) {
+        uint256[] memory vs = new uint256[](to.length);
+        for (uint256 i; i < vs.length; ++i) {
+            vs[i] = 20;
+        }
+        Tx memory y = _proveMulti(tok, alice, to, vs, Z_BAL, _none(), _defaultForm(tok));
+        return (_zMulti(y.payload, _none()), y.proof);
     }
 
     /// G2: the fixture's envelope signature (the transfer's builder) by the derived reference signer in its run.
@@ -223,6 +324,91 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
         _zRows(true);
     }
 
+    function test_sdkGas_zetherAudited() public {
+        _zAuditedRows(false, false);
+    }
+
+    function test_sdkGas_zetherAuditedWrapped() public {
+        _zAuditedRows(false, true);
+    }
+
+    function test_sdkGas_zetherAuditedRegulated() public {
+        _zAuditedRows(true, false);
+    }
+
+    function test_sdkGas_zetherAuditedRegulatedWrapped() public {
+        _zAuditedRows(true, true);
+    }
+
+    function _sgPaidPrep(uint256, uint256 fee) internal override {
+        decoyFee = fee;
+    }
+
+    /// The two multi transfers' second count, plain (`audited` false) or with the auditor's copy, on the token `_zPrep` left.
+    function _zPaidRows(bool wrapped, bool audited) internal {
+        zAudited = audited;
+        string memory v = wrapped ? "wrapped" : "normal";
+        address t = _sgCreate(wrapped, false, wrapped ? address(usd) : address(0), keccak256(abi.encode("sgz-paid", v)));
+        _zPrep(t, wrapped);
+        if (audited) _zList(EnvKit.codeUidOf(t));
+        for (uint256 i; i < 2; ++i) {
+            PaidRow memory r = PaidRow({
+                kind: "zether",
+                entry: string.concat(
+                    i == 0 ? "mtxConfidentialTransfer" : "mtxConfidentialTransferCompact", audited ? "_audited" : ""
+                ),
+                variant: v,
+                c: t,
+                from: _sgFrom(),
+                top: Z_LEGS,
+                low: 1
+            });
+            _sgPaidLegs(r, i == 0 ? _zMultiFull : _zMultiCompact);
+        }
+    }
+
+    function test_sdkGas_zetherPaidLegs() public {
+        _zPaidRows(false, false);
+    }
+
+    function test_sdkGas_zetherPaidLegsWrapped() public {
+        _zPaidRows(true, false);
+    }
+
+    function test_sdkGas_zetherPaidLegsAudited() public {
+        _zPaidRows(false, true);
+    }
+
+    function test_sdkGas_zetherPaidLegsAuditedWrapped() public {
+        _zPaidRows(true, true);
+    }
+
+    /// The inline entry on a token whose every transfer is compact, `zether_mtxConfidentialTransfer[_audited]_state_hash_n<legs>`: it stores
+    /// what the compact entry stores, so the SDK quotes it by that entry's row.
+    function _zHash(bool audited) internal {
+        zAudited = audited;
+        dMode = 1;
+        address t = _sgCreate(false, false, address(0), "sgz-hash");
+        _zPrep(t, false);
+        if (audited) _zList(EnvKit.codeUidOf(t));
+        for (uint256 i; i < 2; ++i) {
+            uint256 s = vm.snapshotState();
+            (sgCount, sgCountTag) = (i == 0 ? 1 : Z_LEGS, "-");
+            string memory k =
+                string.concat("zether_mtxConfidentialTransfer", audited ? "_audited" : "", "_state_hash_n");
+            _measure(string.concat(k, vm.toString(sgCount)), t, _zMultiFull(t, 0));
+            vm.revertToState(s);
+        }
+    }
+
+    function test_sdkGas_zetherHash() public {
+        _zHash(false);
+    }
+
+    function test_sdkGas_zetherHashAudited() public {
+        _zHash(true);
+    }
+
     function test_sdkGas_zetherConfCountedRegulatedWrapped() public {
         zCounted = 2;
         _zRows(true);
@@ -253,7 +439,7 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
 
     function _zUnshield(address c, uint256 nonce) internal view returns (bytes memory) {
         MetaTxLib.UAEnvelope memory e = _sgE(nonce);
-        (uint256 amt, bytes32 rcpt) = (_amt(10), MetaTxLib.pad(SG_PAYEE));
+        (uint256 amt, bytes32 rcpt) = (_amt(10), _sgPayeeUa()); // the dearer payee: its entry and the ledger's pool
         (bytes memory pl, bytes memory pr) =
             _proveUnshieldTo(tok, alice, amt, Z_BAL, rcpt, _none(), _uaBindingOf(tok, e));
         IZetherToken.ZetherBurn memory b = _zBurn(pl, _none());
@@ -287,8 +473,7 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
     /// `minOut` 0: the regulated variant's tax lowers the payout; the leg pays `amount · SCALE` less it.
     function _zUnwrap(address c, uint256 nonce) internal view returns (bytes memory) {
         MetaTxLib.UAEnvelope memory e = _sgE(nonce);
-        IConfidentialWrappedToken.Unwrap memory x =
-            IConfidentialWrappedToken.Unwrap(address(usd), MetaTxLib.pad(SG_PAYEE), _amt(10), 0);
+        IConfidentialWrappedToken.Unwrap memory x = IConfidentialWrappedToken.Unwrap(zLeg, _sgPayeeUa(), _amt(10), 0);
         IZetherToken.ZetherBurn memory b = _zBurn(_unshieldPayload(tok, alice), _none());
         bytes memory pr = _proveU(
             alice,
@@ -359,8 +544,8 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
         IZetherToken.ZetherMulti memory x = _zMulti(y.payload, _none());
         IUARegistry.UASig memory s = _auth(e, _multiDigest(compact, e, x, y.proof), false);
         return compact
-            ? abi.encodeCall(IZetherSigned.mtxConfidentialTransferCompact, (e, x, _namedAud(x), 0, y.proof, s))
-            : abi.encodeCall(IZetherSigned.mtxConfidentialTransfer, (e, x, _namedAud(x), 0, y.proof, s));
+            ? abi.encodeCall(IZetherSigned.mtxConfidentialTransferCompact, (e, x, _namedAud(x), audCheck, y.proof, s))
+            : abi.encodeCall(IZetherSigned.mtxConfidentialTransfer, (e, x, _namedAud(x), audCheck, y.proof, s));
     }
 
     function _zMultiFull(address, uint256 nonce) internal view returns (bytes memory) {

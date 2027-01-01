@@ -829,6 +829,15 @@ const DEBITS: [&str; 6] = [
     "mtxUnshieldUnwrap",
 ];
 
+/// The rows of what a debit's account adds, under the taxed payment's entry.
+const PARTS: [&str; 5] = [
+    "pqz.credit",
+    "pqz.materialised",
+    "pqz.epoch",
+    "pqz.log",
+    "pqz.version",
+];
+
 /// A fake holding B (index 1: 257 units at key version 0) and A (index 0, its current key version 1), a gateway, the PQZ
 /// token's domain, the debits' gas rows. `offchain`: the token verifies off chain (`pqzVerifyMode` 1, the token's scope), each holder's
 /// scoped record holding its key, the verifier of index 7 named and answering from what it is sent.
@@ -875,9 +884,24 @@ async fn debit_chain(offchain: bool, l1: Option<scaas_sdk::L1Fee>) -> (Fake, Cha
         pr.verifiers = vec![endpoint(&url)];
     }
     pr.gas = with_tx(scaas_sdk::GasRows {
-        base: DEBITS
+        // what a debit's account adds to its row ([`credits_cost`]); 0 here: the other tests count the debit's own row
+        base: PARTS
             .iter()
-            .flat_map(|e| {
+            .map(|kind| scaas_sdk::GasBase {
+                variant: None,
+                per_item_also: None,
+                entry: "mtxConfidentialPayWithTax".into(),
+                kind: (*kind).into(),
+                fresh: true,
+                gas: 0,
+                per_byte: None,
+                save: None,
+                fee_extra: None,
+                ua_extra: None,
+                per_item: None,
+                regular: None,
+            })
+            .chain(DEBITS.iter().flat_map(|e| {
                 [true, false].map(|fresh| scaas_sdk::GasBase {
                     // CLI-SDK-0009: the row of the token's own path answers, no other
                     variant: offchain.then(|| "path=offchain".into()),
@@ -893,7 +917,7 @@ async fn debit_chain(offchain: bool, l1: Option<scaas_sdk::L1Fee>) -> (Fake, Cha
                     per_item: None,
                     regular: None,
                 })
-            })
+            }))
             .collect(),
         // the holders' kind and the verifier's
         verify: [KIND, 0x0108]
@@ -4526,6 +4550,142 @@ async fn pqz_multi_above_a_cap_refused_before_the_proof() {
     let at = |pr: &mut ChainProfile| pr.tx_gas_cap = Some(REG);
     let (s, seed, _, a, _) = capped_setup(at).await;
     assert_eq!(code(debit(&s, &seed, &a, 7, "100").await), "Ok");
+}
+
+/// Every PQZ debit's quote counts the entries its window folds (the holder has two): each is one more of the credit's row, and the block's limit
+/// holds them before the proof. A chain whose table has the debit's row and none of the credit's builds it and gives no figure.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_debit_quote_counts_its_waiting_entries() {
+    const EACH: u64 = 1_000_000;
+    let part = |gas: u64| {
+        move |pr: &mut ChainProfile| {
+            for b in pr.gas.base.iter_mut().filter(|b| b.kind == "pqz.credit") {
+                (b.gas, b.regular) = (gas, Some(1));
+            }
+        }
+    };
+    let (s0, seed0, _, a0, _) = capped_setup(part(1)).await;
+    let (s, seed, c, a, _) = capped_setup(part(EACH)).await;
+    let gas = |s: Arc<Sdk>, seed: String, a: W, op: u8| async move {
+        let p = debit(&s, &seed, &a, op, "100").await.unwrap();
+        let payer = payer_of(&seed);
+        let path = scaas_sdk::op::SubmitPath::SelfRelay { payer };
+        s.op().quote(p, path).await.unwrap().gas.unwrap()
+    };
+    for op in [1, 11, 7, 17, 2, 3] {
+        let none = gas(s0.clone(), seed0.clone(), a0, op).await;
+        let two = gas(s.clone(), seed.clone(), a, op).await;
+        // the limit asked is the figure and its half; two proofs differ by some words of calldata, one entry by 1.5 `EACH`
+        let over = two.abs_diff(none + 3 * EACH);
+        assert!(over < EACH / 2, "op {op}: {none} {two}");
+    }
+    // the two entries alone are what puts it over
+    c.lock().unwrap().block_gas_limit = GAS + 2 * EACH - 1;
+    assert_eq!(code(debit(&s, &seed, &a, 7, "100").await), "GasAboveTxCap");
+    c.lock().unwrap().block_gas_limit = GAS + 2 * EACH;
+    assert_eq!(code(debit(&s, &seed, &a, 7, "100").await), "Ok");
+    let none = |pr: &mut ChainProfile| pr.gas.base.retain(|b| b.kind != "pqz.credit");
+    let (s, seed, _, a, _) = capped_setup(none).await;
+    let p = debit(&s, &seed, &a, 7, "100").await.expect("built");
+    let payer = payer_of(&seed);
+    let path = scaas_sdk::op::SubmitPath::SelfRelay { payer };
+    assert_eq!(code(s.op().quote(p, path).await), "GasUnquoted");
+}
+
+/// A debit's quote reads the token's settings: the proof a token logs (`proofStore` 1) on every debit; on a token whose every transfer is
+/// compact (`disclosureMode` 1) the compact entry's row for the inline one; and a `decoyFee` above 0 for each leg paid and the ledger's
+/// pool, no figure where the row has none of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_quote_reads_the_tokens_settings() {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
+    const LOG: u64 = 1_000_000;
+    const COMPACT: u64 = 9_000_000;
+    let edit = |paid: Option<u64>| {
+        move |pr: &mut ChainProfile| {
+            for b in pr.gas.base.iter_mut() {
+                match (b.entry.as_str(), b.kind.as_str()) {
+                    (_, "pqz.log") => (b.gas, b.regular) = (LOG, Some(LOG)),
+                    (e, "pqz") if e.ends_with("Compact") => b.gas = COMPACT,
+                    ("mtxConfidentialTransfer", _) => {
+                        b.per_item_also = paid.map(|gas| scaas_sdk::GasPerItem {
+                            item: "paid_legs".into(),
+                            gas,
+                            regular: Some(1),
+                            measured_max: None,
+                        });
+                    }
+                    _ => {}
+                }
+            }
+        }
+    };
+    let (s, seed, c, a, _) = capped_setup(edit(Some(1_000_000))).await;
+    let own = |seed: &str| scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(seed),
+    };
+    let set = |byte: usize, on: u8| {
+        let mut slot0 = [0u8; 32];
+        slot0[31 - byte] = on;
+        put(&c, TOKEN, &root(), &slot0);
+    };
+    let (s, seed) = (&s, seed.as_str());
+    let gas = |op: u8| async move {
+        let p = debit(s, seed, &a, op, "100").await.unwrap();
+        s.op().quote(p, own(seed)).await.unwrap().gas.unwrap()
+    };
+    // the limit asked is the figure and its half; two proofs and a memo differ by some words of calldata
+    let near = |a: u64, b: u64| assert!(a.abs_diff(b) < 100_000, "{a} {b}");
+    for op in [1, 11, 7, 17, 2, 3] {
+        set(23, 0);
+        let none = gas(op).await;
+        set(23, 1);
+        near(gas(op).await, none + LOG * 3 / 2);
+    }
+    for (inline, compact) in [(1, 11), (7, 17)] {
+        set(20, 0);
+        assert!(gas(inline).await < COMPACT);
+        set(20, 1);
+        near(gas(inline).await, gas(compact).await);
+    }
+    set(20, 0);
+    let pay = |fee: &str| PqzTransferMulti {
+        signer: signer(seed, 1),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        key_version: 0,
+        legs: vec![PqzLeg {
+            to_ua: hx(&a),
+            amount: "100".into(),
+        }],
+        decoys: 0,
+        decoy_fee: fee.into(),
+        valid_until_block: 1000,
+        envelope: env(),
+        rebuilds: None,
+    };
+    let multi = |fee: &'static str| async move {
+        let p = s.confidential().prepare_pqz_transfer_multi(pay(fee)).await;
+        s.op().quote(p.unwrap(), own(seed)).await
+    };
+    // one leg and the pool
+    let (free, paid) = (multi("0").await.unwrap(), multi("1").await.unwrap());
+    near(paid.gas.unwrap(), free.gas.unwrap() + 2 * 1_500_000);
+    let (s, seed, _, a, _) = capped_setup(edit(None)).await;
+    let r = PqzTransferMulti {
+        signer: signer(&seed, 1),
+        legs: vec![PqzLeg {
+            to_ua: hx(&a),
+            amount: "100".into(),
+        }],
+        ..pay("1")
+    };
+    let p = s
+        .confidential()
+        .prepare_pqz_transfer_multi(r)
+        .await
+        .unwrap();
+    assert_eq!(code(s.op().quote(p, own(&seed)).await), "GasCountUnknown");
 }
 
 /// CLI-SDK-0042: without a row of the shape nothing is refused before the proof, whatever the limits; the quote decides as before.

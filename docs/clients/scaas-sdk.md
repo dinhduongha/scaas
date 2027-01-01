@@ -698,8 +698,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
 - **What an account paid** ([ZTX-0033](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0033)). `zether_tax_sent` lists
   its own taxed payments made from a balance by its `sendCounter`, at most 64 counters a call, all read at one final block before
   the key is used: for a holder restored from its seed, whose store holds no row of them. A counter whose words do not hold
-  together is in `refused`, and so is a payment with a second auditor, which this list does not read yet
-  ([SAU-0038](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0038)); a fault ends the call. Up to 32 counters are asked for at once, then the keys that their references
+  together is in `refused`; a payment with a second auditor is read from its own mappings and names it (`second_auditor`,
+  [SAU-0038](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0038)); a fault ends the call. Up to 32 counters are asked for at once, then the keys that their references
   name, each once. The call after `next` starts on the app's own clock, not when the last one returns. It writes nothing.
 - **An auditor's read** ([ABS-0016](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0016),
   [ZTX-0032](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0032); L6 Task 25). `zether_audit_read` opens one balance entry
@@ -709,6 +709,35 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   of an epoch, or a listed one); another auditor's, or one without a copy, is `Argument` before the key is used. A leg above the
   caller's bound has no `amount`. A hidden deposit's leg pays `ZetherAuditPaid::Pool`. The public fee is in the entry's event
   alone, which the call does not read. It makes no opening for a third party and writes nothing.
+- **A second auditor of one payment** ([SAU-0070](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0070), SAU-0004, SAU-0005, SAU-0040; BUILT, UNAUDITED).
+  The payer may name one more reader C, by its UA, on four payments: `prepare_zether_transfer_multi` and `_compact`
+  (`second_auditor`: the UA, an optional `pay_id`, the review's word), a taxed payment, `zether_anon_withdraw_hidden` and
+  `zether_anon_tax_pay`. The SDK never fills it. `zether_transfer_second_auditor_review` and
+  `zether_anon_withdraw_hidden_second_auditor_review` show who C is, where the token has its key, that its UA is public for good,
+  what it reads, the reference (none: C cannot tell two equal payments apart) and, from the pool, what naming it costs the payer
+  and the private way; a taxed payment's own review has the same lines. A payment without the word of what was shown is
+  `ConfirmationMissing` (`TaxReadUnconfirmed` of a taxed one). `second_auditor` has two shapes: a record (UA, reference, word) on
+  the transfer and the hidden withdraw, and the UA alone on the two taxed payments, whose own terms have the reference and whose
+  call takes the word. The review of a transfer built again (`rebuilds`) looks at the payees alone: where the build then answers
+  `PreparedStale` each time, the UA named now cannot be this payment's second auditor in the legs it was first made with, and the
+  refusal does not say which leg. Name another one. The token's refusals come before anything is signed or proved:
+  `SecondAuditorRequired`, `SecondAuditorKeyMissing`, `SecondAuditorAsParty`; every other payment asked for one is
+  `SecondAuditorFormUnsupported` with nothing read.
+  - **The fit.** A chain without a measured gas row of the form is `GasUnquoted` and no figure is guessed: no chain has one yet. A
+    payment from a balance above a limit is `TX_EXCEEDS_CHAIN_LIMIT`, a pool payout the pool's own refusal. A hidden fee that does
+    not fit where a public one does is `HiddenFeeUnfit` with both figures; the payment with the public fee, which the review says is
+    visible, is built only when the caller asks for that one.
+  - **Who sends it.** No gateway has a job of the four entries yet, so the user's own account sends them; the gateway path is
+    `SubmitPathNone`.
+  - **C's side** ([SAU-0042](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0042), [SAU-0050](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0050),
+    [SAU-0077](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0077)). `zether_second_auditor_list` pages through the payments that name a UA, each reference once;
+    `zether_second_auditor_read` opens one with C's own key; `zether_second_auditor_check` makes the same checks for a member of an
+    `msig` and tells no amount; `zether_second_auditor_disclose` opens one copy for a third party. The caller names a chain, a token
+    and a reference, never a word of the entry: all of it is one read of that token at one final block, and the answer says where it
+    was read (`of_the_read`: a pool payout, whose entry names no token itself). Every check comes before the key, and nothing is
+    asked of a node after it.
+  - **The payee** sees which second auditor a credit names (`second_auditor` of `zether_received`, `zether_tax_credits` and the pool's
+    credits) before it delivers.
 - **The configuration.** The six setters (a rate, its recipient, a confidential class and its retirement, the token's tax account,
   a seller's own) are `admin`'s, with the PQZ payment's (`admin_ua_set_tax_rate` to `admin_ua_set_tax_account_of`; BUILT, UNAUDITED,
   `tax_setters_are_shown_and_quoted`).
@@ -981,8 +1010,11 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   proves its total alone; the parties, `payId` and what each envelope holds), `taxed` each
   leg that credits the UA's Zether account, by its own key and with its own envelope's reference. The requests are the pages',
   every taxed payment's records and one `paymentKemAt` an envelope, whoever reads. A note found after its spend was read
-  shows its payment without `detail`; `zether_anon_replay`, a whole read from position 0, recovers it. The audit scan
-  answers every leg. A token of a release this SDK does not list is refused before any page, `PoolReleaseUnsupported`.
+  shows its payment without `detail`; `zether_anon_replay`, a whole read from position 0, recovers it. A payout with a
+  second auditor (spend kinds 5 and 6) is one spend more, read with the words of its own form
+  ([SAU-0039](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0039)); the credit it makes
+  names the second auditor. The audit scan answers every leg. A token of a release this SDK does not list is refused before any page,
+  `PoolReleaseUnsupported`.
 - **A taxed payment from a note** (kinds 10 and 11; [ZPX-0003 to ZPX-0015](../superpowers/specs/2026-12-22-zether-pool-taxed-payment.md);
   `src/confidential/pool_tax.rs`): `zether_anon_tax_review`, then `zether_anon_tax_pay` with its word, the two calls of
   the payment from the balance over the same rules (the read made once for a payment, the refresh rule, the fit). It is a withdraw:
@@ -1112,13 +1144,33 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
   opted in, the reference table; no figure in code), and holds it to the two caps as the quote does
   ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md)): regular gas above the regular cap (the lower of the chain
   profile's `tx_gas_cap` and `Limits::max_regular_gas`), or regular + state gas above the block gas limit, is
-  `GasAboveTxCap`, the one name this check gives: the block share is held at the quote of the operation whose rule names it.
+  `GasAboveTxCap`, the name this check gives (but for the compact entry's, below): the block share is held at the quote of the operation whose rule names it.
   Nothing is decrypted, proved, kept or sent.
 - **The shape** is what the operation shows in public and `prepare` knows before the proof: its entry (the bundle or
   the compact form), the signer's kind, a lane used for the first time, the counts its row names (a multi transfer's
-  legs as the operation carries them, decoys included), a fee above 0, a saved record, an attached signature. Nothing
+  legs as the operation carries them, decoys included), a fee above 0, a saved record, an attached signature, the state of the
+  debited account and the auditor's copy ("The state a debit meets", below). Nothing
   of it comes from a decryption, so the refusal tells nothing of a balance
   ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
+- **The state a debit meets** (BUILT, UNAUDITED; [CLI-SDK-0009](../decisions/CLI-SDK-0009.md)'s Change of 2026-12-31; the check
+  here, the quote and a `resend` alike). A PQZ debit's figure is its row and what the account's public words add, by the rows of the
+  taxed payment's parts: `pqz.credit` for each entry of the window it folds (a received payment's figure, a shield costs less)
+  and for the blob of the account's last debit, `pqz.materialised` for an `acc` in state words, `pqz.epoch` for the record of an auditor's
+  copy on a token with an auditor list, `pqz.log` on a token that logs each proof (`proofStore` 1), `pqz.version` for a UA's first debit at
+  another key version than 0; the hidden deposit into the PQZ pool takes all but the third, which its row has, and a taxed payment
+  `pqz.memo` besides, on a token whose every payment is compact. On such a token an inline transfer, PQZ or Zether, is priced by
+  its compact entry's row: it stores the same. A `decoyFee` above 0, which pays every leg's public balance, is counted (`paid_legs`: a
+  credit a leg and the ledger's pool's); a row without its figure answers no such transfer (`GasCountUnknown`). A table with
+  the debit's row and not a part's gives no figure (`GasUnquoted` at a self-relay's quote), and `prepare` builds the debit as without
+  a row. A Zether transfer whose message names an auditor takes its entry's row of the variant `audited`, never the plain one, and one
+  that names none the plain one. A payment with a second auditor is priced by the row of its own entry and form alone, a `decoyFee`
+  counted in it, and is refused by name before the proof where a table has none (SAU-0070; `second_transfer_quoted_by_its_own_form`):
+  no table has one yet. What the SDK cannot know when it quotes is in the row at its dearest: a roll-over's (its call names no
+  state of the account) and a public payee's kind. A roll-over by anyone between the quote and the landing leaves the proof valid and
+  moves `acc` into state words, about 0.9 M gas more than its blob: the half on the gas limit holds it, the figure at a cap does not
+  (`pqz_debit_quote_counts_its_waiting_entries`, `a_step_one_counts_its_waiting_entries`, `a_quote_reads_the_tokens_settings`,
+  `a_pqz_debit_is_quoted_by_the_state_of_its_account`, `an_audited_zether_transfer_has_a_row_of_its_own`,
+  `a_fee_paid_to_every_leg_is_counted`).
 - **The limits** are read with `prepare`'s other reads, before anything is decrypted (the read of
   [CLI-SDK-0010](#CLI-SDK-0010)'s Change of 2026-12-05, which the quote uses). The check makes no request of its own.
 - **Only from a row the table has.** Without a row of the shape nothing is refused here and the operation goes on to its
@@ -1129,8 +1181,12 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
 - **The figure is the quote's, and neither carries a margin** ([CLI-SDK-0009](../decisions/CLI-SDK-0009.md)'s Change of
   2026-12-27, which took the margin off every figure that a cap decides; it stays on the gas limit asked). `prepare` and
   the quote hold one figure, so nothing passes here to be refused by its own quote for what was known here. With the
-  reference rows, a regular cap of 2^24 and a block gas limit of 60,000,000, a Zether multi transfer is built up to the
-  rows' largest measured count, 16 legs, as a bundle and in the compact form.
+  reference rows and a block gas limit of 60,000,000, a Zether multi transfer is built up to the rows' largest measured
+  count, 16 legs, in the compact form and, without an auditor's copy, as a bundle; as a bundle with the copy up to 13 legs.
+- **The compact entry where the inline one does not fit** (BUILT, UNAUDITED; controller call 2026-12-31): a Zether multi transfer
+  above a cap (`prepare_zether_transfer_multi`) whose compact entry is under both is `TX_EXCEEDS_CHAIN_LIMIT`, with the
+  figures, the limits and `Compact` in `fits`; one neither form fits stays `GasAboveTxCap`. The SDK never changes the form the
+  caller chose (`zether_audited_payees_above_the_block_are_offered_the_compact_entry`).
 - **Every path**, a gateway's too, so that one operation is built or refused whichever path it takes. A relayer's
   transaction is under the same limits of the chain. The gateway quote reports the gas and refuses nothing for it
   ([CLI-SDK-0009](#CLI-SDK-0009)), so there this check is the SDK's only one, and the node holds the job to the limits by

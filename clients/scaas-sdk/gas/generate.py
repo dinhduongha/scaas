@@ -46,7 +46,7 @@ import sys
 import time
 
 # The counts a row's `item` may name: the SDK's `GAS_ITEMS` (src/config.rs), which reads each from the operation.
-ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders", "wraps", "slots")
+ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders", "wraps", "paid_legs", "slots")
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 
@@ -162,7 +162,7 @@ def per_item_also(inputs, m, src, kind, entry, lane, row):
     """Wave-2 review B-2: a row's second count (`per_item_also` of the input list, `<kind>:<entry>` -> the item), measured as
     its own line at the first count's largest: its whole-gas slope the harness's `<kind>_<entry>_per_also_<variant>` (the
     row's intercept fitted by the harness over both lines), its regular slope the steepest between two neighbouring points
-    `<kind>_<entry>_also<W>_<lane>_<variant>_regular`, its `measured_max` the largest W. The row's regular line is then
+    `<kind>_<entry>_also<W>_<lane>_<variant>_regular` (or `..._m<M>w<W>_...` of one M), its `measured_max` the largest W. The row's regular line is then
     checked at or above every such point (the first count at its measured largest) and every point inside the grid,
     `<kind>_<entry>_m<M>w<W>_<lane>_<variant>_regular` (review R2-B-5). Sets `item_also` and `per_item_also`."""
     item = inputs.get("per_item_also", {}).get(f"{kind}:{entry}")
@@ -178,7 +178,14 @@ def per_item_also(inputs, m, src, kind, entry, lane, row):
             pts.setdefault(hit[2], {})[int(hit[1])] = k
     if not keys or not pts:
         raise SystemExit(f"no second-count measurement for {kind} {entry}")
-    slope = max(-(-(m[p[b]] - m[p[a]]) // (b - a)) for p in pts.values() for a, b in zip(sorted(p), sorted(p)[1:]))
+    # the points inside the grid at one first count and two second ones have a slope of their own (a first credit is the dearer one)
+    inner = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_m(\d+)w(\d+)_{lane}_(.+)_regular$")
+    at = {}
+    for k in m:
+        if hit := inner.match(k):
+            at.setdefault((hit[1], hit[3]), {})[int(hit[2])] = k
+    lines = [*pts.values(), *at.values()]
+    slope = max(-(-(m[p[b]] - m[p[a]]) // (b - a)) for p in lines for a, b in zip(sorted(p), sorted(p)[1:]))
     top = row["per_item"]["measured_max"]
     if "regular" in row:
         for p in pts.values():
@@ -187,7 +194,6 @@ def per_item_also(inputs, m, src, kind, entry, lane, row):
                 if line < m[k]:
                     raise SystemExit(f"{kind} {entry}: the regular line {line} is below {k} {m[k]}")
         # review R2-B-5: the points inside the grid, `<kind>_<entry>_m<M>w<W>_<lane>_<variant>_regular`, under it too
-        inner = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_m(\d+)w(\d+)_{lane}_.+_regular$")
         for k in m:
             if hit := inner.match(k):
                 line = row["regular"]["measured"] + row["per_item"]["regular"] * int(hit[1]) + slope * int(hit[2])
@@ -262,6 +268,18 @@ def bands(inputs, m, base):
             raise SystemExit(f"{row['kind']} {row['entry']}: first measured at {first}, not at twice {tops[key]}")
         tops[key] = row["per_item"]["measured_max"]
         row["entry"] = name
+
+
+def by_variant(inputs, base):
+    """The rows measured in a state the SDK tells apart by variant (`inputs`' `by_variant`, the measured name -> the entry and its
+    variant): a row of the entry's own beside the plain one."""
+    left = set(inputs.get("by_variant", {}))
+    for row in base:
+        if (name := row["entry"]) in inputs.get("by_variant", {}):
+            row["entry"], row["variant"] = inputs["by_variant"][name]
+            left.discard(name)
+    if left:
+        raise SystemExit(f"by_variant: no row of {sorted(left)}")
 
 
 def overshoots(m, base):
@@ -487,12 +505,14 @@ def table(inputs, m):
             verify.append({**row, "sig_bytes": m[f"{k}_sig_bytes"], "path": path})
     verify += line_rows(inputs, m, src)
     bands(inputs, m, base)
+    assumptions = inputs["assumptions"] + overshoots(m, base)
+    by_variant(inputs, base)
     return {
         "format": "scaas.gas-table",
         "v": 2,
         "name": inputs["name"],
         "family": inputs["family"],
-        "assumptions": inputs["assumptions"] + overshoots(m, base),
+        "assumptions": assumptions,
         "base": base,
         "verify": verify,
     }

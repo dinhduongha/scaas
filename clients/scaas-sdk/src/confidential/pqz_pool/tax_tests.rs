@@ -69,6 +69,8 @@ const FULL: TaxForm = TaxForm {
     public_fee: false,
     credits: 0,
     materialised: false,
+    memo: false,
+    version: false,
 };
 const OTHERS: Others = Others {
     step_a: (9_000_000, 20_000_000),

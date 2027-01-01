@@ -494,7 +494,7 @@ fn own_record(
     s: &crate::confidential::pool_read::Since,
     i: usize,
 ) -> Result<bool, SdkError> {
-    use crate::confidential::pool_read::KIND_TAX;
+    use crate::confidential::pool_read::{is_taxed, KIND_CREDIT, KIND_CREDIT_SECOND};
     let super::row::Ends::Withdraw {
         leaf,
         fee,
@@ -519,8 +519,12 @@ fn own_record(
         && match (amount, credit) {
             (Some(a), None) => r[31] == 1 && units(&r[19..27]) == *a,
             (None, Some((memo, hash))) => {
-                let kind = if taxed.is_some() { KIND_TAX } else { 3 };
-                r[31] == kind && c.w_memo == w(memo)? && c.credit == Some(w(hash)?)
+                // with a second auditor or without: the hash is over its copy too, so it tells the two forms apart
+                let kind = match taxed {
+                    Some(_) => is_taxed(r),
+                    None => matches!(r[31], KIND_CREDIT | KIND_CREDIT_SECOND),
+                };
+                kind && c.w_memo == w(memo)? && c.credit == Some(w(hash)?)
             }
             _ => return Err(SdkError::Internal),
         };

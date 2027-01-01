@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The SDK's typed entry points (spec §21; plan T18): every `(struct, domain kind)` pair of
-//! `smartcontracts/vectors/typed/typed_ops.json` with the one function that prepares (or signs) it, its module and its feature.
+//! `smartcontracts/vectors/typed/typed_ops.json` and of `typed_ops_second_auditor.json` beside it with the one function that prepares (or signs) it, its module and its feature.
 //! `tests/completeness.rs` holds this table equal to the vectors both ways and each function to its module's source. The
 //! named exclusions: [`EXCLUDED`] (no entry of its own) and [`PLANNED`] (no entry yet, its reason in the decisions).
 
@@ -252,7 +252,11 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         function: "prepare_zether_transfer_multi",
         module: "confidential",
         feature: "zether",
-        pairs: &[("UAZetherTransfer", "zether")],
+        // with a second auditor `prepare_zether_transfer_compact` builds the same struct: how the record is kept is a word of it
+        pairs: &[
+            ("UAZetherTransfer", "zether"),
+            ("UAZetherTransferSecondAuditor", "zether"),
+        ],
     },
     EntryPoint {
         function: "prepare_zether_transfer_compact",
@@ -264,7 +268,10 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         function: "prepare_zether_tax_payment",
         module: "confidential",
         feature: "zether",
-        pairs: &[("UAZetherPayWithTax", "zether")],
+        pairs: &[
+            ("UAZetherPayWithTax", "zether"),
+            ("UAZetherPayWithTaxSecondAuditor", "zether"),
+        ],
     },
     EntryPoint {
         function: "prepare_zether_unshield",

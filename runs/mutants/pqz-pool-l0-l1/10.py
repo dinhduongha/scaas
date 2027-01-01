@@ -24,7 +24,7 @@ MUTANTS = [
             (
                 RF,
                 "        nf_lineage(b, m, &pi, &bits, &rhov, &nk_nf)\n",
-                "        let fb: [V; DEPTH] = std::array::from_fn(|i| b.free(Fq(u64::from(((w.idx + u32::from(cheat!(NfIdx))) >> i) & 1))));\n"
+                "        let fb: [V<X>; DEPTH] = std::array::from_fn(|i| b.free(Fq(u64::from(((w.idx + u32::from(cheat!(NfIdx))) >> i) & 1))));\n"
                 "        nf_lineage(b, m, &pi, &fb, &rhov, &nk_nf)\n",
             )
         ],

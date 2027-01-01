@@ -4,7 +4,7 @@
 //
 //   npm run shim -- --port 32001
 //   GET  /api/v3/masterchainInfo | blocks | transactionsByMasterchainBlock | transactionsByMessage | transactions
-//        | walletInformation
+//        | walletInformation | accountStates
 //   POST /api/v3/message | runGetMethod
 //   GET  /shim/state            deployed masters (A, B), global id, wallet code hash/depth
 //   POST /shim/fund {address, nanoton} | /shim/mint {master, to, amount}
@@ -66,6 +66,7 @@ async function main() {
         hash: b64(t.hash()),
         lt: t.lt.toString(),
         now: t.now,
+        total_fees: t.totalFees.coins.toString(),
         mc_block_seqno: seqno,
         description: {
           aborted: d.aborted,
@@ -80,6 +81,8 @@ async function main() {
           hash: b64(msgHash(m)),
           destination: m.info.type === "external-out" ? null : m.info.dest.toRawString(),
           bounce: m.info.type === "internal" ? m.info.bounce : false,
+          value: m.info.type === "internal" ? m.info.value.coins.toString() : null,
+          fwd_fee: m.info.type === "internal" ? m.info.forwardFee.toString() : null,
           message_content: { body: b64(m.body.toBoc()) },
         })),
         account_state_after: { code_hash: null as string | null },
@@ -187,6 +190,10 @@ async function main() {
           return [200, { status: st?.type ?? "uninit", seqno: 0, balance: c.balance.toString() }];
         const r = await bc.runGetMethod(c.address, "seqno", []);
         return [200, { status: "active", seqno: Number((r.stack[0] as any).value), balance: c.balance.toString() }];
+      }
+      case "/api/v3/accountStates": {
+        const c = await bc.getContract(Address.parse(q.get("address")!));
+        return [200, { accounts: [{ balance: c.balance.toString() }] }];
       }
       case "/shim/state":
         return [

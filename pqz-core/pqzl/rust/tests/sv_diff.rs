@@ -24,7 +24,8 @@ fn cheating_rejected() {
 #[test]
 fn vectors_verify_fast() {
     let mut ctx = Ctx::new();
-    for r in common::pqzl_rows() {
+    let rows = common::pqzl_rows();
+    for r in &rows {
         assert!(ctx.verify_fast(r.op, &r.stmt, &r.proof), "{}", r.name);
     }
     let mut n = 0;
@@ -34,7 +35,10 @@ fn vectors_verify_fast() {
             n += 1;
         }
     }
-    eprintln!("vectors_verify_fast: 23 honest rows accepted, {n} negative rows rejected");
+    eprintln!(
+        "vectors_verify_fast: {} honest rows accepted, {n} negative rows rejected",
+        rows.len()
+    );
 }
 
 #[cfg(feature = "test-hooks")]

@@ -260,7 +260,7 @@ MUTANTS = [
     # Codex B-4: calibrate.sh reads only the pass's log (a retry overwrites a -pq.json)
     (
         "cs-log-only",
-        [(CAL, 'for f in "runs/$D.txt" "runs/$D-pq.json" "runs/$D-engine-pqz.json"; do', 'for f in "runs/$D.txt"; do')],
+        [(CAL, 'for f in "$R/$D.txt" "$R/$D-pq.json" "$R/$D-engine-pqz.json"; do', 'for f in "$R/$D.txt"; do')],
         T,
         "FAIL: test_pass_never_overwritten",
     ),

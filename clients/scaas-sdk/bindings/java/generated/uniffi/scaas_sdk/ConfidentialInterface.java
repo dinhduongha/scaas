@@ -168,6 +168,7 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<ZetherAnonNotes> zetherAnonViewScan(ZetherAnonViewKey view) ;
     public java.util.concurrent.CompletableFuture<Prepared> zetherAnonWithdraw(ZetherAnonWithdraw req) ;
     public java.util.concurrent.CompletableFuture<Prepared> zetherAnonWithdrawHidden(ZetherAnonWithdrawHidden req) ;
+    public java.util.concurrent.CompletableFuture<ZetherSecondReview> zetherAnonWithdrawHiddenSecondAuditorReview(ZetherAnonWithdrawHidden req) ;
     public java.util.concurrent.CompletableFuture<Prepared> zetherAnonWithdrawNext(java.lang.String op, java.lang.String ownAccount, ConfirmPayerLink ownLink) ;
     public java.util.concurrent.CompletableFuture<java.util.List<ZetherAnonRelayer>> zetherAnonWithdrawRelayers(java.lang.String chain, java.lang.String token, boolean hidden) ;
     public java.util.concurrent.CompletableFuture<ZetherAnonWithdrawState> zetherAnonWithdrawState(java.lang.String op) ;
@@ -177,12 +178,17 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<ZetherKeyInfo> zetherKey(java.lang.String seed, int account) ;
     public java.util.concurrent.CompletableFuture<java.util.List<ZetherPaymentAuditor>> zetherPaymentAuditors(ZetherPaymentAuditors r) ;
     public java.util.concurrent.CompletableFuture<ZetherReceivedPage> zetherReceived(ZetherTaxCreditsRequest r) ;
+    public java.util.concurrent.CompletableFuture<ZetherSecondAuditorChecked> zetherSecondAuditorCheck(ZetherSecondAuditorCheckRequest r) ;
+    public java.util.concurrent.CompletableFuture<ZetherSecondAuditorDisclosure> zetherSecondAuditorDisclose(ZetherSecondAuditorDisclosureRequest r) ;
+    public java.util.concurrent.CompletableFuture<ZetherSecondAuditorList> zetherSecondAuditorList(ZetherSecondAuditorListRequest r) ;
+    public java.util.concurrent.CompletableFuture<ZetherSecondAuditorRead> zetherSecondAuditorRead(ZetherSecondAuditorReadRequest r) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxCredits> zetherTaxCredits(ZetherTaxCreditsRequest r) ;
     public java.util.concurrent.CompletableFuture<IssuedInvoice> zetherTaxInvoice(ZetherTaxInvoiceRequest r) ;
     public java.util.concurrent.CompletableFuture<CheckedInvoice> zetherTaxInvoiceCheck(java.lang.String chain, java.lang.String buyer, IssuedInvoice i) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxMatch> zetherTaxMatch(ZetherTaxReceived credit, ZetherTaxMeant meant) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxReview> zetherTaxReview(ZetherTaxPayment r, java.lang.String reported) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxSent> zetherTaxSent(ZetherTaxSentRequest r) ;
+    public java.util.concurrent.CompletableFuture<ZetherSecondReview> zetherTransferSecondAuditorReview(ZetherTransferMulti r, boolean compact) ;
     
 }
 

@@ -858,6 +858,12 @@ pub(crate) fn figure(
         precompiled,
         slots,
     };
+    // a direct transfer's own row: with the auditor's copy, or without one; a form its prepare named says which itself
+    let own = [super::gas::AUDITED.to_owned()];
+    let variants = match variants.is_empty() && super::gas::audited((key.0, key.1), message) {
+        true => &own,
+        false => variants,
+    };
     super::gas::quoted_over(
         &chain_profile.gas,
         &chain_profile.gas_opt_in,

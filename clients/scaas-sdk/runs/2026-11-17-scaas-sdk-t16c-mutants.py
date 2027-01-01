@@ -29,7 +29,7 @@ MUTANTS = [
      [(D, '("vTo", json!(part(stmt, off + pkl, v)?)),', '("vTo", json!(part(stmt, off + pkl + v, v)?)),')],
      T + "pqz_auth_attached_by_the_facade"),
     ("a Compact entry in the token's default form",
-     [(D, 'let hash = d.name.ends_with("Compact") || sfield', 'let hash = sfield')],
+     [(D, 'let hash = d.name.ends_with("Compact") || compact;', 'let hash = compact;')],
      T + "pqz_transfer_single_pairs"),
     ("the proof on the async worker",
      [(Q, "    let out = sdk\n        .heavy(move || {\n            let (_seed, k) = key;\n            Ok(zeroize::Zeroizing::new(k.call(cmd, &body)?))\n        })\n        .await?;",

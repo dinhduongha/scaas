@@ -453,6 +453,9 @@ impl Taxed<'_> {
             signer: NATIVE_EVM,
             credits: 0,
             materialised: false,
+            // a payout keeps no memo and makes no debit's record
+            memo: false,
+            version: false,
             // its fee is step A's, paid from the pool
             public_fee: false,
         }

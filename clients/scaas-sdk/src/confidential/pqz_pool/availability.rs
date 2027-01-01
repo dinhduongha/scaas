@@ -355,11 +355,13 @@ impl Fit {
     /// A step 1 of `bytes` of unsigned calldata, signed by `by`, beside the step 2 it owes: `AnonDepositUnavailable`,
     /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, `GasAboveTxCap`; `GasUnquoted`: no row of its own or of its signer's check on
     /// this chain's path. Of an `msig` both signatures at their longest; one that names no slot yet: its checks are its quote's alone.
+    /// `parts`: what the depositor's account adds ([`crate::op::gas::debit_parts`]).
     pub(super) fn step_one(
         &self,
         (sdk, c): (&Sdk, &ChainProfile),
         (bytes, by): (u64, &By),
         (for_other, audited): (bool, bool),
+        parts: &[(&str, u64)],
         later: &Availability,
     ) -> Result<(), SdkError> {
         let e = Entry::DepositHidden {
@@ -382,6 +384,11 @@ impl Fit {
         };
         let mut tx = self.tx((sdk, c), e, &modes, bytes.saturating_add(sig), 0)?;
         tx.regular = tx.regular.saturating_add(checks);
+        let rows = (&c.gas, &c.gas_opt_in[..], &sdk.gas_tables[..]);
+        if let Some(((regular, total), _)) = crate::op::gas::debit_parts(rows, parts)? {
+            tx.regular = tx.regular.saturating_add(regular);
+            tx.state = tx.state.saturating_add(total.saturating_sub(regular));
+        }
         super::price::deposit(&tx, for_other, later, &self.chain(sdk, c)?)
     }
 

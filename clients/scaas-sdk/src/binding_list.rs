@@ -197,6 +197,11 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether")] async prepare_zether_owner_set_mode / prepare_zether_owner_set_mode_blocking (r: ZetherOwnerSetMode) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async prepare_zether_set_roll_over_mode / prepare_zether_set_roll_over_mode_blocking (r: ZetherOwnerSetMode, relay: OwnerRelay) -> Arc<Prepared>;
                 #[cfg(feature = "zether")] async zether_audit_read / zether_audit_read_blocking (r: ZetherAuditReadRequest) -> ZetherAuditRead;
+                #[cfg(feature = "zether")] async zether_second_auditor_check / zether_second_auditor_check_blocking (r: ZetherSecondAuditorCheckRequest) -> ZetherSecondAuditorChecked;
+                #[cfg(feature = "zether")] async zether_second_auditor_disclose / zether_second_auditor_disclose_blocking (r: ZetherSecondAuditorDisclosureRequest) -> ZetherSecondAuditorDisclosure;
+                #[cfg(feature = "zether")] async zether_second_auditor_list / zether_second_auditor_list_blocking (r: ZetherSecondAuditorListRequest) -> ZetherSecondAuditorList;
+                #[cfg(feature = "zether")] async zether_second_auditor_read / zether_second_auditor_read_blocking (r: ZetherSecondAuditorReadRequest) -> ZetherSecondAuditorRead;
+                #[cfg(feature = "zether")] async zether_transfer_second_auditor_review / zether_transfer_second_auditor_review_blocking (r: ZetherTransferMulti, compact: bool) -> ZetherSecondReview;
                 #[cfg(feature = "zether")] async zether_payment_auditors / zether_payment_auditors_blocking (r: ZetherPaymentAuditors) -> Vec<ZetherPaymentAuditor>;
                 // the Zether pool (ZAP-0077, ZAP-0086; L6 T13); a view key's bytes are `PoolKeyBytes`, each binding's own
                 // secret handle (CLI-SDK-0002)
@@ -240,6 +245,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether-anon")] async zether_anon_view_scan / zether_anon_view_scan_blocking (view: Arc<ZetherAnonViewKey>) -> ZetherAnonNotes;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw / zether_anon_withdraw_blocking (req: ZetherAnonWithdraw) -> Arc<Prepared>;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw_hidden / zether_anon_withdraw_hidden_blocking (req: ZetherAnonWithdrawHidden) -> Arc<Prepared>;
+                #[cfg(feature = "zether-anon")] async zether_anon_withdraw_hidden_second_auditor_review / zether_anon_withdraw_hidden_second_auditor_review_blocking (req: ZetherAnonWithdrawHidden) -> ZetherSecondReview;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw_next / zether_anon_withdraw_next_blocking (op: String, own_account: Option<String>, own_link: Option<ConfirmPayerLink>) -> Arc<Prepared>;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw_relayers / zether_anon_withdraw_relayers_blocking (chain: String, token: String, hidden: bool) -> Vec<ZetherAnonRelayer>;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw_state / zether_anon_withdraw_state_blocking (op: String) -> ZetherAnonWithdrawState;

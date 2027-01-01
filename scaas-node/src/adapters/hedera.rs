@@ -66,6 +66,17 @@ impl HederaAdapter {
 
     /// Lane phải là tài khoản Hedera đã có HBAR (review S22), before any send of the lane.
     async fn funded(&self, lane: usize) -> std::result::Result<(), SimError> {
+        let (addr, bal) = self.balance(lane).await?;
+        if bal == U256::ZERO {
+            return Err(SimError::Transport(format!(
+                "lane {addr:#x} is not a funded Hedera account"
+            )));
+        }
+        Ok(())
+    }
+
+    /// The lane's address and its balance in weibar.
+    async fn balance(&self, lane: usize) -> std::result::Result<(Address, U256), SimError> {
         let addr = *self
             .lane_addrs
             .get(lane)
@@ -82,12 +93,7 @@ impl HederaAdapter {
                     .map_err(|e| SimError::Transport(e.to_string()))
             })
             .await?;
-        if bal == U256::ZERO {
-            return Err(SimError::Transport(format!(
-                "lane {addr:#x} is not a funded Hedera account"
-            )));
-        }
-        Ok(())
+        Ok((addr, bal))
     }
 }
 
@@ -385,6 +391,27 @@ impl ChainAdapter for HederaAdapter {
 
     async fn sequence(&self, lane: usize) -> Result<u64> {
         self.inner.sequence(lane).await
+    }
+
+    /// Weibar, as every amount of the relay (NET-HED-0012).
+    async fn lane_balance(&self, lane: usize) -> Result<Option<u128>> {
+        let read = self.balance(lane).await;
+        let (_, bal) = read.map_err(|e| anyhow!("lane balance: {e}"))?;
+        Ok(Some(bal.saturating_to()))
+    }
+
+    /// A receipt of status `0x0` was billed too, whatever its reason. No receipt is an error: each status this is asked after came
+    /// from one, so the endpoint is behind.
+    async fn tx_fee(&self, tx_id: &str) -> Result<Option<u128>> {
+        let pool = self.inner.lane(0)?.pool();
+        let rc = pool.first_relay_receipt(tx_id.parse()?).await?;
+        let hex = |k: &str| {
+            let v = rc[k].as_str().map(|s| s.trim_start_matches("0x"));
+            v.and_then(|s| u128::from_str_radix(s, 16).ok())
+                .ok_or_else(|| anyhow!("receipt of {tx_id}: no {k}"))
+        };
+        let (gas, price) = (hex("gasUsed")?, hex("effectiveGasPrice")?);
+        Ok(Some(gas.saturating_mul(price)))
     }
 
     async fn final_head(&self) -> Result<Option<Head>> {
@@ -903,6 +930,157 @@ pub(crate) mod tests {
             .as_str()
             .unwrap_or_default()
             .to_string()
+    }
+
+    /// [`receipt`] with what it was billed: 16 gas at 10 weibar.
+    fn billed(reason: &str) -> Value {
+        let mut rc = receipt("0x0", reason);
+        (rc["gasUsed"], rc["effectiveGasPrice"]) = (json!("0x10"), json!("0xa"));
+        rc
+    }
+
+    fn budget(of: u128) -> Mutex<crate::breaker::Breaker> {
+        Mutex::new(crate::breaker::Breaker::new(crate::config::BreakerCfg {
+            gas_budget_per_hour: Some(of),
+            ..Default::default()
+        }))
+    }
+
+    /// NODE-LANE-0013: a job whose transaction lands, is billed and goes back to the queue is claimed again and again: each of its
+    /// transactions reaches the budget, which stops the loop. The job's own outcome is as before. The same transaction is spent once,
+    /// and one with no bill in its receipt is counted as unread.
+    #[tokio::test]
+    async fn hedera_the_requeue_loop_of_a_billed_failure_trips_the_budget() {
+        let k = budget(480);
+        let (a, o, s) = adapter(Net {
+            balance: "0x1",
+            receipt: billed("INSUFFICIENT_GAS"),
+            ..Default::default()
+        })
+        .await;
+        async fn step(
+            (a, o, s): (&HederaAdapter, &crate::external_pull::ExternalPull, &Shared),
+            k: &Mutex<crate::breaker::Breaker>,
+            (slot, until): (u64, u64),
+        ) {
+            {
+                let mut n = s.lock().unwrap();
+                (n.count, n.jobs) = (Some(slot), vec![job(until)]);
+            }
+            let run = crate::adapter::lane_step_metered(a, o, 0, "t#0", Some(k));
+            run.await.unwrap();
+        }
+        let on = (&a, &o, &s);
+        // one deadline for all: the clock may tick between two steps, and the deadline is in the transaction's bytes
+        let until = now() + 600;
+        let mut steps = 0;
+        while k.lock().unwrap().open(now()).is_none() {
+            assert!(
+                steps < 5,
+                "the loop goes on: {} spent",
+                k.lock().unwrap().spent()
+            );
+            step(on, &k, (7 + steps, until)).await;
+            steps += 1;
+        }
+        assert_eq!(
+            (steps, k.lock().unwrap().open(now())),
+            (3, Some("gas_budget"))
+        );
+        let states: Vec<String> = s
+            .lock()
+            .unwrap()
+            .reports
+            .iter()
+            .map(|r| r["chain_state"].to_string())
+            .collect();
+        assert_eq!(
+            states,
+            ["\"signed\"", "\"broadcast\"", "\"queued\""].repeat(3)
+        );
+        // a budget that stays open. The same slot again: the same bytes, so the same transaction
+        let k = budget(10_000);
+        for _ in 0..2 {
+            step(on, &k, (9, until)).await;
+            assert_eq!(k.lock().unwrap().spent(), 160, "spent once");
+        }
+        step(on, &k, (9, until + 1)).await;
+        assert_eq!(k.lock().unwrap().spent(), 320, "another transaction");
+        // an earlier send of the claimed job, seen failed only now: billed beside the new one
+        let k = budget(10_000);
+        let earlier: Job = serde_json::from_value(job(until)).unwrap();
+        o.sent_before(&earlier, &format!("{:#x}", B256::repeat_byte(0x22)), 3);
+        step(on, &k, (9, until)).await;
+        assert_eq!(k.lock().unwrap().spent(), 320, "both");
+        let k = budget(10_000);
+        s.lock().unwrap().receipt = receipt("0x0", "INSUFFICIENT_GAS");
+        step(on, &k, (10, until)).await;
+        let k = k.lock().unwrap();
+        assert_eq!(
+            (k.spent(), k.fees_unread()),
+            (0, 1),
+            "no bill in the receipt"
+        );
+    }
+
+    /// The same over a restart: the lane's budget starts empty and takes the transaction that landed meanwhile, once.
+    #[tokio::test]
+    async fn hedera_a_billed_failure_across_a_restart_is_spent_once() {
+        let k = budget(1_000);
+        let (a, o, s) = adapter(Net {
+            receipt: billed("INSUFFICIENT_GAS"),
+            inflight: json!([{"job_id": 7, "nonce": 7, "state": "broadcast",
+                "tx_hash": format!("{:#x}", B256::repeat_byte(0x11)), "payload": job(now() + 600)}]),
+            ..Default::default()
+        })
+        .await;
+        for _ in 0..2 {
+            let run = crate::adapter::recover_lane_metered(&a, &o, 0, "t#0", Some(&k));
+            run.await.unwrap();
+            assert_eq!(k.lock().unwrap().spent(), 160);
+        }
+        assert_eq!(s.lock().unwrap().reports[0]["chain_state"], "queued");
+    }
+
+    /// NET-HED-0012: the fee is `gasUsed` × `effectiveGasPrice`, of a failed receipt too; no receipt or no figure is unread, never 0.
+    #[tokio::test]
+    async fn hedera_tx_fee_is_the_receipts_or_unread() {
+        let id = format!("{:#x}", B256::repeat_byte(0x11));
+        let mut unpriced = billed("INSUFFICIENT_GAS");
+        unpriced
+            .as_object_mut()
+            .unwrap()
+            .remove("effectiveGasPrice");
+        for (rc, fee) in [
+            (relay()["receipt"].clone(), Some(0x96e1 * 0xc393e6d000)),
+            (billed("INSUFFICIENT_GAS"), Some(160)),
+            (unpriced, None),
+            (Value::Null, None),
+        ] {
+            let (a, _, _) = adapter(Net {
+                receipt: rc,
+                ..Default::default()
+            })
+            .await;
+            assert_eq!(a.tx_fee(&id).await.ok(), fee.map(Some));
+        }
+    }
+
+    /// ARCH-POS-0015: the lane's balance fails over; with no endpoint left it is an error, so the last balance stands.
+    #[tokio::test]
+    async fn hedera_lane_balance_is_read_through_the_list() {
+        let net = Net {
+            balance: "0x64",
+            ..Default::default()
+        };
+        let (a, _, _) = adapter_after(net, &[DOWN]).await;
+        assert_eq!(a.lane_balance(0).await.unwrap(), Some(100));
+        assert!(a.lane_balance(1).await.is_err(), "no such lane");
+        let net = Net {
+            balance: "none",
+            ..Default::default()
+        };
+        assert!(adapter(net).await.0.lane_balance(0).await.is_err());
     }
 
     /// Review M2: WRONG_NONCE (và mọi mã Hedera mà meta-tx không chạy) ⇒ `queued`, không `reverted` vĩnh viễn.

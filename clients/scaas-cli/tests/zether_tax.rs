@@ -1157,7 +1157,8 @@ fn one_payment_read_by_each_receiver() {
             "entry_ref": hex(&entry), "nullifier": null, "tax_class": 1, "pay_id": pay_id(salt, no), "payee": hex(&ua(SELLER)),
             "tax_account": hex(&ua(TAX)), "reference": if opens { reference.clone() } else { Value::Null },
             "landing": {"terms": {"id": 1, "retired": false, "mode": 1, "rate_min_ppm": 100_000, "floor": 0,
-                "rate_max_ppm": 100_000, "cap": 0}, "min_amt": 0, "fee_rate_min_ppm": 10_000, "fee_floor": 0, "fee": "0"}});
+                "rate_max_ppm": 100_000, "cap": 0}, "min_amt": 0, "fee_rate_min_ppm": 10_000, "fee_floor": 0, "fee": "0"},
+            "second_auditor": null});
         assert_eq!(
             v["credits"],
             json!([want]),

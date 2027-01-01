@@ -383,7 +383,7 @@ fn wasm_exports_every_binding_call() {
 /// The calls and objects L6 Task 13 asserts by name beside the pool's own rows (ZAP-0077): the account review and its unsigned
 /// registration, the taxed balance calls, the auditor list and an auditor's read of a balance entry, the two linked sends and the
 /// re-made withdraw.
-const NAMED: [(&str, &str); 19] = [
+const NAMED: [(&str, &str); 24] = [
     ("Account", "review_register"),
     ("Admin", "sign_zether_auditor_list_consent"),
     ("Confidential", "pqz_audit_read"),
@@ -393,12 +393,17 @@ const NAMED: [(&str, &str); 19] = [
     ("Confidential", "tax_invoice_sign"),
     ("Confidential", "zether_audit_read"),
     ("Confidential", "zether_payment_auditors"),
+    ("Confidential", "zether_second_auditor_check"),
+    ("Confidential", "zether_second_auditor_disclose"),
+    ("Confidential", "zether_second_auditor_list"),
+    ("Confidential", "zether_second_auditor_read"),
     ("Confidential", "zether_tax_credits"),
     ("Confidential", "zether_tax_invoice"),
     ("Confidential", "zether_tax_invoice_check"),
     ("Confidential", "zether_tax_match"),
     ("Confidential", "zether_tax_review"),
     ("Confidential", "zether_tax_sent"),
+    ("Confidential", "zether_transfer_second_auditor_review"),
     ("Op", "resend_linked"),
     ("Op", "revise"),
     ("Op", "submit_bls_multi_linked"),
@@ -417,7 +422,7 @@ fn the_named_calls_are_rows() {
         );
     }
     let pool = |of: &str| list.iter().filter(|r| r.1.starts_with(of)).count();
-    assert_eq!(pool("zether_anon_"), 45, "the Zether pool's rows");
+    assert_eq!(pool("zether_anon_"), 46, "the Zether pool's rows");
     // 54, a payout's handoff, review, signature and its attaching, and the review of a step 2's (PQP-0143 point 4, PQP-0172)
     assert_eq!(pool("pqz_anon_"), 59, "the PQZ pool's rows");
 }
