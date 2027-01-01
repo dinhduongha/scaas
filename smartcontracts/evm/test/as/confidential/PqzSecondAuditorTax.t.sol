@@ -12,6 +12,7 @@ import {typedDigest, hexJson} from "../../zether/ZetherTyped.t.sol";
 import {openingJson} from "../../pqz/PqzTyped.t.sol";
 import {noVerdict} from "../../pqz/helpers/PqzVerdicts.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
+import {IConfidentialToken} from "../../../src/confidential/IConfidentialToken.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IGovernance} from "../../../src/governance/IGovernance.sol";
 import {IMetaTx} from "../../../src/metatx/IMetaTx.sol";
@@ -21,7 +22,7 @@ import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
-import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
+import {IConfidentialTax, IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
@@ -360,10 +361,10 @@ abstract contract PqzSecondAuditorTaxBase is PqzSecondAuditorTaxKit {
         Pay2 memory k = _pay2(true, false, true, 1);
         bytes memory st = _x().taxSecondAuditorStatement(k.t, k.a, 0);
         IPqzToken.PqzSignedVerdict memory v = _signTax(st, _tax().proofSystemIdTax());
-        vm.expectRevert();
+        vm.expectRevert(abi.encodeWithSelector(IPqzToken.PqzVerdictMismatch.selector, uint8(2))); // the id
         _x().mtxConfidentialPayWithTaxSecondAuditor(k.t, k.a, PROOF, _pqAuth(), "", v);
         v = _signTax(_tax().taxStatement(k.t, aud, 0, 0, 0), _sa().secondAuditorPsid());
-        vm.expectRevert();
+        vm.expectRevert(abi.encodeWithSelector(IPqzToken.PqzVerdictMismatch.selector, uint8(3))); // the statement
         _x().mtxConfidentialPayWithTaxSecondAuditor(k.t, k.a, PROOF, _pqAuth(), "", v);
         _send(k);
     }
@@ -428,8 +429,7 @@ abstract contract PqzSecondAuditorTaxBase is PqzSecondAuditorTaxKit {
         k.a.vNetSecondAuditor = hex"00";
         _no(k, _err(IPqzSecondAuditor.SecondAuditorAsParty.selector, cAud));
         k.t.payee = bob;
-        vm.expectRevert();
-        _x().mtxConfidentialPayWithTaxSecondAuditor(k.t, k.a, PROOF, _pqAuth(), "", noVerdict());
+        _no(k, _err(IConfidentialToken.AuditorNotListed.selector, more[7]));
         k.a.auditorUA = aud;
         _no(k, _bad(1));
         k.a.vNetSecondAuditor = _blob(180, PqzCt.V);
@@ -649,12 +649,10 @@ abstract contract PqzSecondAuditorTaxBase is PqzSecondAuditorTaxKit {
         k.t.validUntilBlock = block.number - 1;
         _no(k, abi.encodeWithSelector(IPqzToken.Expired.selector, block.number - 1));
         (k.t.validUntilBlock, k.t.taxClass) = (until, 9);
-        vm.expectRevert();
-        _x().mtxConfidentialPayWithTaxSecondAuditor(k.t, k.a, PROOF, _pqAuth(), "", noVerdict());
+        _no(k, abi.encodeWithSelector(IConfidentialTax.ConfTaxClassUnknown.selector, uint8(9)));
         (k.t.taxClass, k.t.minAmt) = (1, 11);
-        vm.expectRevert();
-        _x().mtxConfidentialPayWithTaxSecondAuditor(k.t, k.a, PROOF, _pqAuth(), "", noVerdict());
-        vm.expectRevert(); // the view reads the terms as the entry does
+        _no(k, _err(IConfidentialTax.TaxTermsMismatch.selector));
+        vm.expectRevert(IConfidentialTax.TaxTermsMismatch.selector); // the view reads the terms as the entry does
         _x().taxSecondAuditorStatement(k.t, k.a, 0);
         k.t.minAmt = 10;
         k.t.beneficiaryUA = 0;
