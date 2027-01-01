@@ -1103,3 +1103,76 @@ fn a_form_that_comes_back_holds_no_secret() {
         }
     }
 }
+
+/// S9A-1, the path of a busy lane: the form it gives back holds no secret either (a vault write's may have one).
+#[test]
+fn a_busy_lanes_form_holds_no_secret() {
+    let mut app = App::new(vec![], LOOK, Keymap::Basic);
+    app.seeds.read(Ok(vec![info("s1", "one", false, "done")]));
+    let mut f = Form::hidden("s1");
+    for x in &mut f.fields {
+        assert!(x.paste("typed"));
+    }
+    f.focus = 2;
+    app.dialog = Some(Dialog::Blocked {
+        seed: "s1".into(),
+        ops: vec![],
+        form: Box::new(f),
+    });
+    app.input(&[key(KeyCode::Esc)], Instant::now());
+    let Some(Dialog::Form(f)) = &app.dialog else {
+        panic!("{:?}", app.dialog)
+    };
+    assert!(f.fields.iter().all(Field::is_empty) && f.focus == 0);
+    assert!(f.note.is_some());
+}
+
+/// CLI-TUI-0016: a lock leaves no typed secret in a form, one of no seed yet included, with no seed unlocked: the idle lock
+/// and a suspend close every form; one seed's lock closes an import and wipes the other forms' secrets. The control: a form
+/// with no secret stays as it is at one seed's lock.
+#[test]
+fn a_lock_wipes_every_open_form() {
+    let forms: [fn() -> Form; 6] = [
+        Form::import,
+        Form::generate,
+        Form::profile_create_hidden,
+        Form::profile_import,
+        || Form::unlock("s1"),
+        || Form::remove("s1"),
+    ];
+    for make in forms {
+        for how in ["idle", "suspend", "one seed"] {
+            let mut app = App::new(vec![], LOOK, Keymap::Basic);
+            app.seeds.read(Ok(vec![info("s1", "one", false, "done")]));
+            let mut f = make();
+            let kind = f.kind;
+            for x in &mut f.fields {
+                assert!(x.paste("typed"));
+            }
+            app.dialog = Some(Dialog::Form(f));
+            app.input(&[key(KeyCode::Char('x'))], Instant::now());
+            match how {
+                "idle" => {
+                    let at = Duration::from_secs(1_000);
+                    app.tick(at);
+                    app.tick(at + Duration::from_secs(app.idle.secs + 1));
+                }
+                "suspend" => app.suspend(),
+                _ => {
+                    app.event(&scaas_sdk::Event::SeedLocked { seed: "s2".into() });
+                }
+            }
+            match &app.dialog {
+                None => assert!(how != "one seed" || kind == Kind::Import, "{kind:?}"),
+                Some(Dialog::Form(f)) => {
+                    assert_eq!(how, "one seed", "{kind:?}: still open");
+                    assert_ne!(kind, Kind::Import, "the words of an import");
+                    for x in &f.fields {
+                        assert_eq!(x.is_empty(), x.secret, "{kind:?}: {}", x.name);
+                    }
+                }
+                d => panic!("{d:?}"),
+            }
+        }
+    }
+}

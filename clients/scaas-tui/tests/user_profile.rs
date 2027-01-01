@@ -626,6 +626,10 @@ fn a_create_and_an_export_are_reviewed() {
         "the names differ"
     );
     seen.push_str(&text(&mut app));
+    assert!(
+        !seen.contains(NAME),
+        "a hidden name or a passphrase drawn: {seen}"
+    );
     fill(&mut app, &[NAME, NAME, PROFILE_PASS, PROFILE_PASS]);
     seen.push_str(&text(&mut app));
     assert!(seen.contains("not deniable"), "{seen}");

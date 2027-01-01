@@ -46,18 +46,23 @@ MUTANTS = [
         T + "a_create_and_an_export_are_reviewed",
         "a hidden name or a passphrase drawn",
     ),
-    # S9A-1, a row per path back to a form (a busy lane's has no secret field; a chat form's secret is moved out at submit)
+    # S9A-1, a row per path back to a form (none for a chat form: its secret is moved out when it is sent)
+    (
+        "secrets kept in a busy lane's form",
+        [(S + "app.rs", "                    f.again(Some(BUSY_LANE));\n", "                    f.busy = false;\n                    f.note = Some(BUSY_LANE);\n")],
+        SEEDS + "a_busy_lanes_form_holds_no_secret",
+    ),
     (
         "secrets kept after Esc from a review",
         [(S + "app.rs", "            f.again(note);\n", "            f.busy = false;\n            f.note = note;\n")],
         T + "a_form_that_comes_back_holds_no_secret",
-        "esc: a secret field still holds",
+        "refused: a secret field still holds",
     ),
     (
         "secrets kept after a refusal on the form",
-        [(S + "app.rs", "            f.again(f.note);\n", "")],
+        [(S + "app.rs", "            f.again(f.note);\n        }\n        out\n", "        }\n        out\n")],
         SEEDS + "a_form_that_comes_back_holds_no_secret",
-        "Generate true: field",
+        "Generate false: field 1",
     ),
     (
         "secrets kept after the answer's refusal",
@@ -69,13 +74,13 @@ MUTANTS = [
             )
         ],
         SEEDS + "a_form_that_comes_back_holds_no_secret",
-        "assertion `left == right` failed: Import false",
+        "ProfileHidden false",
     ),
     (
         "an import's words wiped",
         [(S + "vm/seeds.rs", "x.secret && !(words && x.number.is_some())", "x.secret && !(words && x.number.is_none())")],
         SEEDS + "a_form_that_comes_back_holds_no_secret",
-        "Import true: field 1",
+        "Import false: field 1",
     ),
     (
         "a full secret field drawn empty",
@@ -86,7 +91,6 @@ MUTANTS = [
         "a stored secret copied into its field",
         [(S + "vm/vault.rs", "b.with(|v| x.stand(v))", "b.with(|v| x.fill(v))")],
         VAULT + "an_edit_replaces_keeps_or_erases_a_secret",
-        '"(unchanged)"',
     ),
     (
         "an untouched secret among the changes",
@@ -103,6 +107,12 @@ MUTANTS = [
         "an erase not named in the review",
         [(S + "vault.rs", "            f if erased(k, f) =>", "            f if erased(k, f) && false =>")],
         VAULT + "an_edit_replaces_keeps_or_erases_a_secret",
+    ),
+    (
+        "a seed's lock leaves an import's words",
+        [(S + "app.rs", "Some(Dialog::Form(f)) if f.kind == Kind::Import =>", "Some(Dialog::Form(f)) if f.kind == Kind::Gate =>")],
+        SEEDS + "a_lock_wipes_every_open_form",
+        "the words of an import",
     ),
     # S9A-2 to S9A-7
     (

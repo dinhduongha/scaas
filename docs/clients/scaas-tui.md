@@ -146,7 +146,9 @@ state in one word and nothing of what it holds (no characters, no mask, no lengt
 edited `unchanged`, `replaced` or `will be erased`. It reads into a fixed-capacity zeroed buffer,
 then the SDK's `SecretBytes` ([CLI-SDK-0002](scaas-sdk.md#CLI-SDK-0002)); never argv, the environment or the config. A form that
 comes back to take keys (from its review, after a refusal, or refused on itself) has every passphrase, hidden name and other secret
-field wiped, with the focus on the first one; its plain fields stay, and so do the words of a seed import, which are wiped when the form closes.
+field wiped, with the focus on the first one; its plain fields stay, and so do the words of a seed import, which stay drawn as `filled` and are wiped when the form closes. A lock of any seed closes an open
+seed import form and wipes its words. The idle lock, `Ctrl-Z` and `SIGTSTP` close every open form, one of no seed yet included and with no seed unlocked;
+one seed's own lock closes that seed's forms and wipes the secret fields of any other open form (`a_lock_wipes_every_open_form`).
 What is typed is never added to a secret that is not seen: a stored secret is not copied into its field (controller calls 2027-01-02, the
 review of plan slice S9a; owner: no, the owner may override; BUILT, UNAUDITED: `a_form_that_comes_back_holds_no_secret`,
 `an_edit_replaces_keeps_or_erases_a_secret`, `a_title_edit_keeps_the_password`). In a text or secret
@@ -389,7 +391,7 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   `tui.toml`), the rows (`Row`: vault id, chain, creator, admins, members with their key ids, pending, verified, passphrase, admin),
   the selection by vault id, the unlocked vault's items (`Open`: items, selection by item id, the item shown, its selected field),
   a note, the scroll. `Item`: item id, version, type (none: unsupported, never acted on), title, fields of `pqvault-core`'s kinds (no table of
-  the TUI's: a `Secret` one the crate's `Arc<SecretBytes>`, drawn as the placeholder until its reveal; a `Plain` one as inert
+  the TUI's: a `Secret` one the crate's `Arc<SecretBytes>`, drawn as `(secret)` until its reveal; a `Plain` one as inert
   text; each custom field as it declares itself; an `Opaque` one marked, never decoded; `Debug` silent), unreadable, the reveal
   and its 30 s. Actions: `pqvault instance`,
   `pqvault list`, unlock (the passphrase in a secret field), accept and decline (pending: nothing else), a new login or note, edit

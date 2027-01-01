@@ -3421,6 +3421,15 @@ impl App {
         if self.dialog.as_ref().and_then(Dialog::seed) == Some(seed) {
             out.extend(self.close());
         }
+        // a form of another seed or of none: an import closed, its words wiped; any other's typed secrets wiped
+        match &self.dialog {
+            Some(Dialog::Form(f)) if f.kind == Kind::Import => out.extend(self.close()),
+            _ => {
+                if let Some(f) = self.form().filter(|f| f.has_secret()) {
+                    f.again(f.note);
+                }
+            }
+        }
         out
     }
 
