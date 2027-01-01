@@ -648,6 +648,26 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "the auditor is not the one the payment's check asks for",
     ),
     (
+        "SecondAuditorRequired",
+        "a second auditor was asked for and none is named",
+    ),
+    (
+        "SecondAuditorFormUnsupported",
+        "this call has no form with a second auditor",
+    ),
+    (
+        "SecondAuditorKeyMissing",
+        "the second auditor has no Zether key registered",
+    ),
+    (
+        "SecondAuditorAsParty",
+        "the second auditor is a party of this payment",
+    ),
+    (
+        "HiddenFeeUnfit",
+        "over the chain's limit with a hidden fee; a public fee would fit",
+    ),
+    (
         "PaymentLanded",
         "an attempt of this payment landed: it is not built again",
     ),
