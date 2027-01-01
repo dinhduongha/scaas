@@ -2446,7 +2446,7 @@ fn complete(op: Op) {
             serde_json::Value::Bool(b) if k == "pqz_pool" => *b == cfg!(feature = "pqz"),
             serde_json::Value::Bool(b) => *b,
             // an unshield has no form with a second auditor (SAU-0070); of any other call the field is no default
-            serde_json::Value::Null if k == "second_auditor" => op == Op::ZetherUnshield,
+            serde_json::Value::Null if k == "second_auditor" => format!("{op:?}") == "ZetherUnshield",
             // the BSGS table and bound, the auditor's choice, a payment that builds none again: the facade's defaults
             serde_json::Value::Null => matches!(
                 k.as_str(),
