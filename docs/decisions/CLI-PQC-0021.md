@@ -22,3 +22,4 @@ of a platform's libm is not correctly rounded, so two clients could order a near
 **Cost if wrong.** A front-end that cannot follow the API; two clients that order one feed differently; a reader that reads
 an unbounded number of versions a node claims.
 **Source.** Controller calls 2026-11-28 under the owner rulings of 2026-11-27 (CLI-SDK-0036, CLI-PQC-0018).
+Change (2027-01-01; owner: no, a controller call under the owner's ruling of that day on CTR-CHAT-0011, the owner may override; status: SPECIFIED, not built, UNAUDITED): a send in a flat session is refused `NotMember` before anything is sealed or signed when the sender's `leftIn` or `removedIn` flag is set at home on the epoch in use; a reader drops nothing. The text: [clients/pqchat-core.md#gone-member-post](../clients/pqchat-core.md#gone-member-post).
