@@ -294,11 +294,70 @@ and never guessed.** An `mtxSettle` settlement that fails in simulation is attri
 `eth_call settleOne(s, relayer)` with `from = DEX`: an `orderHash` in it (token and DEX errors carry one,
 [NODE-DEX-0015](#NODE-DEX-0015)) names the order; without one, each maker's on-chain state is read (open amount, nonce,
 balance or allowance to the puller, signature) and a maker that can no longer settle is the one at fault; failing
-both, each SCaaS leg's own `mtxTrade` called as the DEX calls it (outside legs name themselves); no evidence ⇒ `503`.
+both, each SCaaS leg's own `mtxTrade` called as the DEX calls it (outside legs name themselves); no evidence ⇒ `503`
+(SPECIFIED: a failure for gas with no evidence settles a prefix of the makers instead, [NODE-DEX-0084](#NODE-DEX-0084)).
 Built (P5). A `SigCheckGasStarved` revert of one settlement is its own failure, never retried with more gas (CTR-DEX-0008); of several, they are [added one by one](#rematch). Only a reason that points at the new order
 answers `400`; one that points at the maker ⇒ the maker is dropped (`invalid`) and matching retries (≤ 3 rounds). Not
 built: removing a maker that fails in 2 pairs with 2 different takers; the settlement round (`sync_once`) leaves out every leg of a re-matched
 settlement that does not simulate (planned: only the side at fault).
+
+<a id="taker-prefix"></a><a id="NODE-DEX-0084"></a>**NODE-DEX-0084** — **A match that does not fit one job for gas
+settles its longest clean prefix of makers, and a maker rests only if an ordinary taker still fits beside it**
+(controller call 2027-01-01; owner: no, the owner may override; SPECIFIED, not built). Today an intake match is one
+settlement with every maker the taker crosses (`dex.rs` `matching`, no bound on their number or on their checks' gas),
+simulated at the job's gas (`guard::settle_cap`). When the whole does not fit, the taker gets `400` (`UAVerifyGas`) or
+`503`, and nobody is at fault: two heavy makers at the top of a book refuse every taker that reaches both, and so
+does a large taker over many small makers.
+
+1. **When.** Only when the whole settlement fails and [NODE-DEX-0002](#NODE-DEX-0002)'s evidence names no order: the
+   call reverts `UAVerifyGas`, runs out of gas, or fails with nobody at fault. Then no order is blamed, no maker is
+   dropped and none is marked `invalid`. Evidence against an order is handled as before, first.
+2. **What settles.** The venue settles a prefix of the makers in the book's order, each with the fill the whole match
+   gave it, never a later maker before an earlier one. The prefix taken is always one that was itself simulated
+   clean: success is not monotonic in gas, so no length is inferred from another.
+3. **The search, bounded.** The simulations run under the book's lock, so there are at most 5 beyond the first. The
+   lengths tried, in this order, each once: the longest prefix whose checks' caps
+   (CTR-DEX-0026's table, `guard::verify_cap`; for a maker without a row the gas measured at its intake, point 6) and
+   the settlement's own work sum to the regular cap; then half of it, a quarter, an eighth; then one maker. The first
+   that simulates clean is taken. It is the longest of those tried, not always the longest there is.
+4. **The taker's remainder** is handed back as the existing case of a remainder that would rest crossed: it does
+   not rest, and the reply tells the fill, the remainder and the reason `MATCH_SPLIT_FOR_GAS`, so that a client sends
+   the same order again; an order handed in again while a fill of it is unmined is handled already. (Simpler for a
+   client, not written here: the node keeps the remainder and settles it in its next jobs by itself.)
+5. **The same rules for a prefix as for a whole match:** the taker's and each maker's minimum fill, the closing rule
+   and the fees. A prefix below the taker's minimum that does not close it settles nothing, and the order is refused by
+   name, `MIN_FILL_NOT_REACHED_FOR_GAS`; the makers stay as they were.
+6. **One maker and the taker do not fit.** The rule is at the maker's own intake, not a penalty after the fact: an
+   order rests only if its own check, simulated alone and its gas measured, leaves room under the regular cap
+   (`settle_cap`, at most 2^24) for an ordinary taker and a one-maker settlement's own work. An ordinary taker is the
+   largest single-key row of CTR-DEX-0026's table, 5,950,000 today (`mldsa65`, cached key). A heavier maker is refused
+   at intake, `MAKER_CHECK_TOO_HEAVY`, with its figure and the room; it may still take, as an immediate-or-cancel
+   order. No kind is disabled: every single-key kind of the table rests (two of the heaviest are 11,900,000 of
+   16,777,216), and only an `msig` whose own check is above the room does not. A taker heavier than ordinary that
+   does not fit beside the first maker is refused by name, `TAKER_CHECK_TOO_HEAVY`, `400`: the weight is its own. A
+   taker of ordinary weight that still does not fit with one maker (a token's own work) gets today's `503` with no
+   order blamed.
+7. **Cancels.** The DEX's `mtxCancelOrders` takes up to 50 cancels of different makers, and one ERC-1271 check
+   starved of gas reverts them all. A cancel whose maker has code that is not the `SmartKeyAccount` clone goes in a
+   job of its own; the others stay batched.
+8. **Operators.** A lane left at the default `max_gas_per_tx` of 3,000,000 on a DEX chain matches only what one job
+   of 3,000,000 gas holds: classical and P-256 keys, no `mldsa44` or `mldsa65` order at all, and by point 6 no maker
+   whose check leaves no room there. The node says so in one line at start-up for each DEX chain, with the cap and
+   the kinds that cannot trade under it.
+
+*Tests (required), each with its control:* a taker over makers that fit one job settles whole, with one simulation
+(the control of all below); over makers that do not fit it settles a prefix in the book's order, no maker is dropped or
+`invalid`, and the reply has the fill, the remainder and the reason; the prefix taken is one the recorder saw
+simulated clean, with a chain whose success is not monotonic in the number of makers; never more than 6 simulations of
+one intake; a failure with evidence against a maker still drops that maker and searches no prefix; a prefix under the
+taker's minimum settles nothing and is refused by name, and one that closes the taker settles; the same order sent
+again after a split fills from the next maker and counts its unmined fill; a maker above the room is refused at intake
+with its figure and the same order as immediate-or-cancel is taken; every single-key kind of the table rests at a cap
+of 2^24; 50 cancels with one maker of foreign code make two jobs and a starved check there fails its own job alone;
+the start-up line is printed at the default cap and not at a cap of 2^24. *Mutants:* a later maker before an earlier
+one; a length taken without its own simulation; the bound on simulations dropped; a maker dropped on a failure for gas;
+the remainder left resting crossed; the reason left out; the minimum fill not applied to a prefix; the intake's room
+check dropped; the cancels of foreign code left in the batch.
 
 <a id="oog-pairs"></a><a id="NODE-DEX-0006"></a>**NODE-DEX-0006** — **ERC-1271 orders whose check ran out of gas are never
 restored (PLANNED, Q2 open).** The contract caps an ERC-1271 check ([CTR-DEX-0008](../contracts/dex.md#CTR-DEX-0008)); built:
