@@ -18,7 +18,8 @@ service keeps the proofs it checked by default.
 and `HASH` 1); no new entry; on a `HASH` token an empty `proof` takes the hash from the verdict's own field and a carried one must hash to
 it; `proofStore` `LOG` with `HASH` refused by name at creation and at `setProofStore`; the verifier's descriptor stating what it keeps and for how
 long; the SDK's review sentence.
-**Status.** SPECIFIED, nothing built, UNAUDITED.
+**Status.** BUILT in the contracts and in the node ([a `HASH` token's job](../node/job-api.md#pqz-proof-carry)), UNAUDITED; the SDK's default and
+the verifier's points SPECIFIED.
 **Why.** A pool payout is 198,000 to 346,000 B of transaction, over the 131,072 B a public node takes by default; the
 proof is 75,000 to 300,000 B of that.
 **Cost if wrong.** A verifier that signs over a hash with no valid proof behind it leaves no public evidence; the

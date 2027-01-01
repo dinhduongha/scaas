@@ -12,10 +12,13 @@ const PQZ_PLAN: &str =
 const PQZ_BURN_PLAN: &str = "E args (amount,recipient) proof pqzAuth:UASig accHint @ verdict";
 const PQZ_UNWRAP_PLAN: &str = "E args unwrap proof pqzAuth:UASig accHint @ verdict";
 
-/// SAU-0030, SAU-0031: the two payments with a second auditor C, apart from [`ROWS`] until the node has their rows (SAU-0072).
+/// SAU-0030, SAU-0031: the two payments with a second auditor C, and the payer's authorization of each, which has
+/// no entry of its own.
 pub(super) const SECOND_AUDITOR: &[Def] = &[
     ("UAPqzTransferSecondAuditor", "mtxConfidentialTransferSecondAuditor", P, "bytes32 from,PqzMultiArgs args,PqzSecondAuditorArgs second,bytes proof,bytes accHint,E", PQZ_SECOND_PLAN),
     ("UAPqzPayWithTaxSecondAuditor", "mtxConfidentialPayWithTaxSecondAuditor", P, "bytes32 from,PqzPayWithTaxArgs args,PqzTaxSecondAuditorArgs second,bytes proof,bytes accHint,E", PQZ_SECOND_PLAN),
+    ("PqzSecondAuditorAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId,uint8 recordMode", ""),
+    ("PqzTaxSecondAuditorAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion", ""),
 ];
 const PQZ_SECOND_PLAN: &str = "E args second proof pqzAuth:UASig accHint @ verdict";
 

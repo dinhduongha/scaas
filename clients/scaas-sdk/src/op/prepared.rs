@@ -6,7 +6,7 @@ use super::gas::Check;
 use super::{dec, evm, hex, lane_nonce, KeyRef, Op};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, U256};
-use scaas_ua::wallet::entries::{entry_rows, second_auditor_rows};
+use scaas_ua::wallet::entries::entry_rows;
 use scaas_ua::wallet::{scaas_typed_data, Expect, TypedData};
 use serde_json::{Map, Value};
 use std::sync::{Arc, PoisonError};
@@ -568,16 +568,13 @@ pub(crate) fn deposit_classification(lists: &[&[(&str, &[&str])]]) -> Result<(),
 
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 fn unsigned_row(name: &str) -> Option<scaas_ua::wallet::entries::UnsignedRow> {
-    use scaas_ua::wallet::entries::{unsigned_rows, unsigned_second_auditor_rows};
-    let mut rows = unsigned_rows()
-        .into_iter()
-        .chain(unsigned_second_auditor_rows());
+    let mut rows = scaas_ua::wallet::entries::unsigned_rows().into_iter();
     rows.find(|r| r.name == name)
 }
 
-/// Every signed entry, the payments with a second auditor among them, which the node has no row of yet (SAU-0072).
+/// Every signed entry, the payments with a second auditor among them.
 pub(crate) fn signed_rows() -> impl Iterator<Item = scaas_ua::wallet::entries::EntryRow> {
-    entry_rows().into_iter().chain(second_auditor_rows())
+    entry_rows().into_iter()
 }
 
 /// The entry of a struct that is an argument of its call, never an envelope: one no key signs (the Zether pool's withdraws,

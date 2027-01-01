@@ -1360,6 +1360,25 @@ async fn cancel_nonce_ends_it() {
     ));
 }
 
+/// NODE-GW-0005: the answer of scaas-node's own router (its test `the_gateway_announces_what_it_serves` holds it to this file, with no
+/// `chain_uid` configured) passes the check before every relay. Its refusals: `gateway_chain_uid_mismatch_is_refused`.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_nodes_own_announce_passes_the_gateway_check() {
+    let t = setup(1, |_, _| {}).await;
+    t.chain.lock().unwrap().gw_info = serde_json::from_str(include_str!(
+        "../../../../scaas-node/tests/vectors/gateway_announce.json"
+    ))
+    .unwrap();
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    assert_eq!(
+        crate::wallet::families::check_gateways(&t.sdk, &p.chain())
+            .await
+            .unwrap(),
+        [0]
+    );
+    assert_eq!(code(t.sdk.op().quote(p, SubmitPath::Gateway).await), "Ok");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn gateway_chain_uid_mismatch_is_refused() {
     let t = setup(1, |_, _| {}).await;

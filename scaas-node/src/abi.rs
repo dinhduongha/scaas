@@ -561,6 +561,8 @@ sol! {
         function proofSystemId() external view returns (bytes32);
         /// PTX-0021: the id of a taxed payment's statement (kinds 12 and 13), by the token's opening flag
         function proofSystemIdTax() external view returns (bytes32);
+        /// CTR-PQZ-0082: what a debit carries, its proof (0 `PROOF`) or, on an `OFFCHAIN` token made so, the proof's hash (1 [`PQZ_CARRY_HASH`])
+        function pqzProofCarry() external view returns (uint8);
         /// The relayed op's binding (`TAG_UA_ENVELOPE`, every envelope field but `data`): the `binding` of the statement views.
         function envelopeBinding(UAMetaTransaction m) external view returns (bytes32);
         event PqzVerified(bytes32 statementHash, bytes32 proofHash, bytes32 verifier, uint32 pqzVerifierEpoch);
@@ -1014,6 +1016,8 @@ pub enum PqzRefusal {
 pub const PQZ_OFFCHAIN: u8 = 1;
 /// Group 3h (pqz-proof-path spec §4): `proofStore()` `LOG`, each debit's proof as a `PqzDebitProof` event (0 `NONE`: calldata only).
 pub const PROOF_STORE_LOG: u8 = 1;
+/// CTR-PQZ-0082: `pqzProofCarry()` `HASH`: a debit names its proof by the hash, the proof itself optional.
+pub const PQZ_CARRY_HASH: u8 = 1;
 
 /// Group 3f (spec §11.1): a PQZ verifier mode refusal by name, and whether the op may still land (`true`: another verdict, the
 /// verifier's next epoch, an `eta` reached, a registration: back in the queue, never `dead`) or never (`false`: the op's own
@@ -1094,6 +1098,25 @@ sol! {
         function pathKeys(bytes32 epochId) external view returns (bytes[] memory);
         function pathCtAt(bytes32 epochId, uint256 i) external view returns (PathCt memory);
         function wrapAt(bytes32 epochId, uint256 i) external view returns (Wrap memory);
+    }
+
+    /// The payments with a second auditor C (`IZetherSecondAuditor.sol`, `IPqzSecondAuditor.sol`; SAU-0004, SAU-0022, SAU-0034): the
+    /// refusals of both families, the views the node reads, the event of an entry that named C. The record is one struct per
+    /// family: the words here are the first eight of each.
+    #[derive(Debug, PartialEq, Eq)]
+    interface ISecondAuditor {
+        struct SecondAuditorWords { bytes32 secondAuditorUA; uint64 index; bool stateCopy; bool pool; uint8 legs; uint8 form;
+            uint64 landedBlock; bytes32 payId; }
+        error SecondAuditorRequired();
+        error SecondAuditorKeyMissing(bytes32 secondAuditorUA);
+        error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);
+        error SecondAuditorAsParty(bytes32 secondAuditorUA);
+        error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);
+        error RecordModeUnsupported(uint8 recordMode);
+        function secondAuditorOf(bytes32 ref) external view returns (SecondAuditorWords memory);
+        function secondAuditorBothMaxPayees() external view returns (uint256);
+        function secondAuditorPsid() external view returns (bytes32);
+        event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);
     }
 
     /// `IPqzPool`'s errors and `PqzPoolTypes.sol`'s two free ones (copied from `smartcontracts/evm/src/pqz/pool/`), so a pool
@@ -1190,6 +1213,9 @@ pub fn decode_revert(data: &[u8]) -> String {
     if let Ok(e) = IOpenFactoryPublicWraps::IOpenFactoryPublicWrapsErrors::abi_decode(data) {
         return format!("{e:?}");
     }
+    if let Ok(e) = ISecondAuditor::ISecondAuditorErrors::abi_decode(data) {
+        return format!("{e:?}");
+    }
     if let Ok(e) = IPqzPool::IPqzPoolErrors::abi_decode(data) {
         return format!("{e:?}");
     }
@@ -1215,6 +1241,8 @@ mod tests {
             "zether/IZetherToken",
             "regulated/IRegulatedToken",
             "governance/IGovernance",
+            "zether/IZetherSecondAuditor",
+            "pqz/IPqzSecondAuditor",
         ] {
             let p = format!(
                 "{}/../smartcontracts/evm/src/{f}.sol",
@@ -1255,10 +1283,12 @@ mod tests {
         use IAuditorSetter::IAuditorSetterErrors as A;
         use IConfidentialTax::IConfidentialTaxErrors as T;
         use IGovernance::IGovernanceErrors as G;
+        use ISecondAuditor::ISecondAuditorErrors as S;
         let bad = [
             undeclared::<A>("IAuditorSetter", A::name_by_selector, &declared),
             undeclared::<T>("IConfidentialTax", T::name_by_selector, &declared),
             undeclared::<G>("IGovernance", G::name_by_selector, &declared),
+            undeclared::<S>("ISecondAuditor", S::name_by_selector, &declared),
         ]
         .concat();
         assert!(bad.is_empty(), "{bad:?}");

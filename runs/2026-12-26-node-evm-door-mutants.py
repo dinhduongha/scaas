@@ -268,8 +268,8 @@ MUTANTS = [
     m(
         "view-read-without-a-gas-limit",
         "chain.rs",
-        "                VIEW_GAS,\n                BlockNumberOrTag::Latest,",
-        "                VIEW_GAS * 100,\n                BlockNumberOrTag::Latest,",
+        ".bounded(to, call.abi_encode().into(), VIEW_GAS, at)",
+        ".bounded(to, call.abi_encode().into(), VIEW_GAS * 100, at)",
         "chain::tests::a_view_that_halts_is_the_contracts_answer",
     ),
     m(
