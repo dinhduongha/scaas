@@ -30,6 +30,8 @@
 mod chain;
 #[path = "support/group.rs"]
 mod group;
+#[path = "support/node.rs"]
+mod node;
 #[path = "support/pty.rs"]
 mod pty;
 #[path = "../../pqchat-core/tests/e2e/matrix.rs"]
@@ -647,6 +649,67 @@ fn create_token(
     token
 }
 
+/// An app call's review and confirm (a second one when its fresh quote is above the reviewed), then landed.
+fn called(i: &mut Instance, entry: &str) {
+    let long = std::time::Duration::from_secs(180);
+    i.confirm_at(
+        "Ctrl-Y: sign, then send or review again",
+        &["max cost", "unquoted: no gas row"],
+    );
+    let next = i.p.wait_until(long, |b| {
+        let s = pty::screen(b).contents();
+        s.contains("second review") || s.contains("[Activity]")
+    });
+    assert!(next, "[{}] {entry} was not sent\n{}", i.user, i.text());
+    if i.text().contains("second review") {
+        i.confirm();
+    }
+    i.wait("[Activity]");
+    i.key(b"\x1b[F");
+    // the activity names it by the call's signature, or `transfer` after a second review
+    let landed = |b: &[u8]| pty::screen(b).contents().contains("> landed  ");
+    assert!(
+        i.p.wait_until(long, landed),
+        "[{}] {entry} never landed\n{}",
+        i.user,
+        i.text()
+    );
+    println!("[{}] {entry}: landed", i.user);
+}
+
+/// The open review paged on until it shows `what` (a refusal stands at its end).
+fn read_to(a: &mut Instance, what: &str) {
+    for _ in 0..120 {
+        if a.text().contains(what) {
+            return;
+        }
+        a.key(b"\x1b[6~");
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    panic!("never {what:?}\n{}", a.text());
+}
+
+/// The line of the screen that holds `what`.
+fn said(a: &Instance, what: &str) -> String {
+    let t = a.text();
+    t.lines()
+        .find(|l| l.contains(what))
+        .unwrap()
+        .trim_matches(['|', ' '])
+        .to_owned()
+}
+
+/// A pay of the row `holder` filled in, its review open: `what` the token, the receiver, the amount and the payment number,
+/// until `until`, by `path`; `payer` picked.
+fn pay(a: &mut Instance, payer: &str, what: [&str; 4], until: u64, path: &str) {
+    a.row("holder");
+    a.p.write(b"p");
+    a.wait("Pay (with its PayMeta)");
+    let until = until.to_string();
+    let rest = ["no", "b3", &until, "0", "0", "", "", path];
+    a.fill(&[&what[..], &rest].concat(), payer);
+}
+
 /// Plan S9's `b3_activity` (owner 2026-11-28, 3): the ends of an operation on the activity list, on the real binary; three pays of
 /// one Normal token by the seed's native key 1, its gas paid by key 0, each reviewed and confirmed. The first lands (the
 /// control). The second is held in the pool (automine off) while a plain transfer of the holder's own moves most of its
@@ -676,25 +739,7 @@ async fn b3_activity() {
         chain::cast(&at).parse::<u64>().unwrap() + 1800
     };
     let pay = |a: &mut Instance, value: &str, no: &str, until: u64| {
-        a.row("holder");
-        a.p.write(b"p");
-        a.wait("Pay (with its PayMeta)");
-        let until = until.to_string();
-        let v = [
-            &token,
-            &to,
-            value,
-            no,
-            "no",
-            "b3",
-            &until,
-            "0",
-            "0",
-            "",
-            "",
-            "self-relay",
-        ];
-        a.fill(&v, &payer);
+        pay(a, &payer, [&token, &to, value, no], until, "self-relay")
     };
     let no = |i: u8| format!("01890a5d-ac96-774b-bcce-b302099a805{i}");
     // the control: it lands
@@ -1501,37 +1546,11 @@ async fn vault_of_two(leaves: bool) {
         i.key(b"\r");
         i.wait_long(long, shown);
     };
-    // a vault write's review and confirm (a second one when its fresh quote is above the reviewed), then landed
-    let sent = |i: &mut Instance, entry: &str| {
-        i.confirm_at(
-            "Ctrl-Y: sign, then send or review again",
-            &["max cost", "unquoted: no gas row"],
-        );
-        let next = i.p.wait_until(long, |b| {
-            let s = pty::screen(b).contents();
-            s.contains("second review") || s.contains("[Activity]")
-        });
-        assert!(next, "[{}] {entry} was not sent\n{}", i.user, i.text());
-        if i.text().contains("second review") {
-            i.confirm();
-        }
-        i.wait("[Activity]");
-        i.key(b"\x1b[F");
-        // the activity names it by the call's signature, or `transfer` after a second review
-        let landed = |b: &[u8]| pty::screen(b).contents().contains("> landed  ");
-        assert!(
-            i.p.wait_until(long, landed),
-            "[{}] {entry} never landed\n{}",
-            i.user,
-            i.text()
-        );
-        println!("[vault] {} {entry}: landed", i.user);
-    };
     let login = |i: &mut Instance, title: &str, word: &str| {
         i.op("A new login");
         i.wait("username");
         i.submit(&[title, "ann", word, "", ""]);
-        sent(i, "createItem");
+        called(i, "createItem");
     };
     let them = b.ua.clone();
 
@@ -1542,7 +1561,7 @@ async fn vault_of_two(leaves: bool) {
     a.op("Share: add a member");
     a.wait("member");
     a.submit(&[&them, ""]);
-    sent(&mut a, "rekeyVault");
+    called(&mut a, "rekeyVault");
 
     b.unlock();
     list(&mut b);
@@ -1550,7 +1569,7 @@ async fn vault_of_two(leaves: bool) {
     b.op("Accept the vault");
     b.wait("payer");
     b.submit(&[""]);
-    sent(&mut b, "createItem");
+    called(&mut b, "createItem");
     open(&mut b, &old, FIRST);
     b.key(b"\r");
     b.wait("(secret)");
@@ -1565,20 +1584,20 @@ async fn vault_of_two(leaves: bool) {
         b.op("Leave the vault");
         b.wait("payer");
         b.submit(&[""]);
-        sent(&mut b, "leaveVault");
+        called(&mut b, "leaveVault");
     } else {
         open(&mut a, &old, FIRST);
         a.op("Remove a member");
         a.wait("member");
         a.submit(&[&them, ""]);
-        sent(&mut a, "removeVaultMembers");
+        called(&mut a, "removeVaultMembers");
         a.screen("Accounts");
     }
     // from the view as it stands, unlocked before the exit
     a.op("Change the vault passphrase");
     a.wait("again");
     a.submit(&[&new, &new, ""]);
-    sent(&mut a, "rekeyVault");
+    called(&mut a, "rekeyVault");
     open(&mut a, &new, FIRST);
     login(&mut a, SECOND, &second);
     open(&mut a, &new, SECOND);
@@ -1611,4 +1630,142 @@ async fn vault_of_two(leaves: bool) {
         assert!(!contains(&s, later.as_bytes()), "B read the later item");
     }
     println!("[vault] B reads the first item only");
+}
+
+/// Plan S9's `b3_relay` (owner 2026-11-28, 5) over the real `scaas-node` beside the TUI. Relayed, a pay's transaction is the
+/// node's lane's; this half waits for the node's `GET /v1/gateway` and says so. Not relayed (a node without that route, then a
+/// stopped one): a pay by the gateway gets no quote and a public topic's record is signed and not sent, each refusal named,
+/// nothing on the chain; `p` reaches the payer's path, and the same pay and topic land by the payer. The stream scanned.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib and the scaas-node binary (gate tui-b3-relay)"]
+async fn b3_relay() {
+    let w = World::chain(1).await;
+    group::clock_to_now(&w);
+    let rpc = w.chain.rpc.clone();
+    let (payer, holder) = (payer_address(), native_address(1));
+    let n = native_id(&holder);
+    let to = w.mes[0].ua.clone();
+    let token = create_normal(&w, "TUIR", 7, &n, ("1000", &holder));
+    let bal = |who: &str| group::view(&w.chain, &token, "balanceOfUA(bytes32)(uint256)", &[who]);
+    let mut node = node::Node::start(&w.chain, &[&token]).await;
+    let mut row = w.chain_profile(chain::CHAIN, &[&rpc], "failover");
+    row["gateways"] = json!([{"url": node.url}]);
+    let chain_profiles = json!({ "chain_profiles": [row] }).to_string();
+    let mut a = w
+        .instance_extra(0, &chain_profiles, &[(1, 0, "holder")])
+        .await;
+    a.unlock();
+    let head = || {
+        chain::cast(&["block-number", "--rpc-url", &rpc])
+            .parse::<u64>()
+            .unwrap()
+    };
+    // the senders of the transactions to `to` after the block `from`
+    let senders = |to: &str, from: u64| -> Vec<String> {
+        let mut v = vec![];
+        for b in from + 1..=head() {
+            let b = format!("{b:#x}");
+            let get = "eth_getBlockByNumber";
+            let b = chain::cast(&["rpc", "--rpc-url", &rpc, get, &b, "true"]);
+            let b: serde_json::Value = serde_json::from_str(&b).unwrap();
+            let all = b["transactions"].as_array().unwrap();
+            let ours = all
+                .iter()
+                .filter(|t| t["to"].as_str().is_some_and(|x| x.eq_ignore_ascii_case(to)));
+            v.extend(ours.map(|t| t["from"].as_str().unwrap().to_ascii_lowercase()));
+        }
+        v
+    };
+    let (lane, payer_low) = (node.lane.to_ascii_lowercase(), payer.to_ascii_lowercase());
+    let deadline = || -> u64 {
+        let at = ["block", "latest", "--field", "timestamp", "--rpc-url", &rpc];
+        chain::cast(&at).parse::<u64>().unwrap() + 1800
+    };
+    // the relayed half: runs once the node serves the route the SDK asks a gateway first (NODE-GW-0005, SPECIFIED)
+    let served = node.get("/v1/gateway").await;
+    if served == 200 {
+        let from = head();
+        let no = "01890a5d-ac96-774b-bcce-b302099a8060";
+        pay(
+            &mut a,
+            &payer,
+            [&token, &to, "100", no],
+            deadline(),
+            "gateway",
+        );
+        a.sent("mtxPay", "landed");
+        assert_eq!(
+            senders(&token, from),
+            std::slice::from_ref(&lane),
+            "relayed\n{}",
+            node.log()
+        );
+        println!("[relay] a pay by the gateway: landed, sent by the lane");
+    } else {
+        assert_eq!(served, 404, "{}", node.log());
+        println!("\nNOT RUN the relayed writes: this scaas-node serves no GET /v1/gateway (NODE-GW-0005, SPECIFIED), which the SDK asks first");
+    }
+    for (i, stopped) in [false, true].into_iter().enumerate() {
+        if stopped {
+            node.stop();
+        } else if served == 200 {
+            continue;
+        }
+        let state = if stopped {
+            "stopped"
+        } else {
+            "without the route"
+        };
+        // a pay by `auto`, the gateway first: no quote, named; the payer's own path is two `p` on, and lands it
+        let (from, before) = (head(), bal(&to).parse::<u64>().unwrap());
+        let no = format!("01890a5d-ac96-774b-bcce-b302099a807{i}");
+        let what = [token.as_str(), &to, "100", &no];
+        pay(&mut a, &payer, what, deadline(), "auto");
+        read_to(&mut a, "no quote: ");
+        println!("[relay] the node {state}: {}", said(&a, "no quote: "));
+        assert_eq!(senders(&token, from), [] as [String; 0], "nothing sent");
+        a.key(b"p");
+        a.key(b"p");
+        for _ in 0..20 {
+            a.key(b"\x1b[5~");
+        }
+        a.sent("mtxPay", "landed");
+        assert_eq!(senders(&token, from), std::slice::from_ref(&payer_low));
+        assert_eq!(bal(&to), (before + 100).to_string());
+        // a public topic's record: signed, not sent, named; then the payer's own transaction
+        let from = head();
+        a.row("ua0");
+        a.op("Public topics (pqchat-core, UNAUDITED)");
+        a.wait("Public topics (pqchat-core): public");
+        a.op("A new topic (replies open to any registered UA)");
+        a.wait("about");
+        a.submit(&[&format!("relay{i}"), "b3", ""]);
+        a.confirm_at(
+            "Ctrl-Y: sign this record and relay it",
+            &["relayed: the chain's"],
+        );
+        // at the document's end already; a key would clear the line
+        a.wait(scaas_tui::ui::review::NOTHING_SENT);
+        println!(
+            "[relay] the node {state}: {}",
+            said(&a, scaas_tui::ui::review::NOTHING_SENT)
+        );
+        assert_eq!(
+            senders(&w.chain.home, from),
+            [] as [String; 0],
+            "nothing sent"
+        );
+        a.p.write(b"p");
+        called(&mut a, "createTopic");
+        assert_eq!(
+            senders(&w.chain.home, from),
+            std::slice::from_ref(&payer_low)
+        );
+        println!("[relay] the node {state}: a pay and a topic landed by the payer");
+        // the topics view closed: the next pay starts at the accounts
+        a.screen("Accounts");
+        a.key(b"\x1b");
+    }
+    assert!(a.quit().success());
+    scanned(&a);
 }
