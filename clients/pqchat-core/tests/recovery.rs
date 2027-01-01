@@ -894,12 +894,11 @@ async fn a_walk_that_does_not_read_is_not_a_missing_member() {
     assert_eq!(code(r), "SessionEnded", "read again (head {})", head.epoch);
 }
 
-/// The reader's half of a gone member's message: one stored by a member that left or was removed under the head, read by a member
-/// that stayed. `storeMessage` checks no sender. The owner ruled the contract's half on 2027-01-01 (CTR-CHAT-0011: `postMessage`
-/// refuses it at once); that text and the reader's rule beside it (a reader drops nothing for its sender's exit) come with branch
-/// `flat-session-gone`. Where the two meet, what is printed here becomes an assertion. The control is a sender that did not exit.
+/// The reader's half of a gone member's message (`pqchat-core.md#gone-member-post`: a reader drops nothing for its sender's exit):
+/// one stored by a member that left or was removed under the head (`storeMessage` checks no sender), read by a member that stayed,
+/// is shown as one of a sender that did not exit (the control).
 #[tokio::test(flavor = "multi_thread")]
-async fn open_a_stored_message_of_a_member_that_exited() {
+async fn a_stored_message_of_a_member_that_exited_is_shown() {
     let _one = ONE.lock().await;
     for exit in [None, Some("IPqChat.removedIn"), Some("IPqChat.leftIn")] {
         let w = ready().await;
@@ -913,8 +912,7 @@ async fn open_a_stored_message_of_a_member_that_exited() {
         }
         let (bob, sr) = bob_accepted(&w, &s).await;
         let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
-        println!("the sender's exit {exit:?}: {} shown", o.shown);
-        assert!(exit.is_some() || o.shown == 1, "the control");
+        assert_eq!(o.shown, 1, "the sender's exit {exit:?}");
     }
 }
 

@@ -573,16 +573,14 @@ contract PqChatEpochsTest is PqChatBase {
         chat.leave(l, sig);
     }
 
-    /// Ruled, not built here (owner 2027-01-01, CTR-CHAT-0011): a member that left or was removed under the head, with no rekey after
-    /// it, posts nothing there, as in a tree session; the contract refuses it at once. The check comes with branch
-    /// `flat-session-gone`; where the two meet, the two logged answers become assertions (`refused`). Until then they are logged
-    /// alone. The control is a member that did not exit.
-    function test_open_postOfAMemberThatExitedUnderTheHead() public {
+    /// CTR-CHAT-0011 (owner 2027-01-01): a member that left or was removed under the head, with no rekey after it, posts nothing
+    /// there, as in a tree session. The control is a member that did not exit.
+    function test_postOfAMemberThatExitedUnderTheHead() public {
         _leave(chat, sid, ids[1], 1);
         _remove(chat, _rm(sid, 1, _list(ids[2]), ids[0], 7));
         assertTrue(chat.leftIn(sid, ids[1]) && chat.removedIn(sid, ids[2]), "both are out");
-        emit log_named_string("a post after a leave", _postTaken(ids[1]));
-        emit log_named_string("a post after a removal", _postTaken(ids[2]));
+        assertEq(_postTaken(ids[1]), "refused", "a post after a leave");
+        assertEq(_postTaken(ids[2]), "refused", "a post after a removal");
         assertEq(_postTaken(ids[0]), "taken", "the control");
     }
 
