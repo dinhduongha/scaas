@@ -42,8 +42,8 @@ TASKS["30"] = [
     _m30(
         "step-b-ends-on-the-links-event",
         _OW,
-        "                Tx::Link => 4,\n                _ => 5,\n",
-        "                _ => 4,\n",
+        "                Tx::Link => 4,\n                _ if modes.second => 8,\n                _ => 5,\n",
+        "                _ if modes.second => 8,\n                _ => 4,\n",
         "owed::tests::a_step_b_is_proved_from_the_scan_and_again_after_a_rotation",
     ),
 ]

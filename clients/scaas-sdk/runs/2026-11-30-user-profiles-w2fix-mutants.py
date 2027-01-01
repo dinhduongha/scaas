@@ -460,7 +460,7 @@ MUTANTS += [
     ),
     (
         "TC-a: a measured figure's regular bound the whole figure",
-        [(G, "            whole: gas,\n            regular,\n            from: GasSources::both(GasFrom::App),\n", "            whole: gas,\n            regular: t,\n            from: GasSources::both(GasFrom::App),\n")],
+        [(G, "            whole: gas,\n            regular,\n            bytes: 0,\n            from: GasSources::both(GasFrom::App),\n", "            whole: gas,\n            regular: t,\n            bytes: 0,\n            from: GasSources::both(GasFrom::App),\n")],
         APP,
     ),
     (
