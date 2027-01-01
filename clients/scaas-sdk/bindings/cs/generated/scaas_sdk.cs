@@ -36438,11 +36438,28 @@ class FfiConverterTypeGasLine: FfiConverterRustBuffer<GasLine> {
 /// <summary>
 /// A base row's per-byte part (owner 2026-11-19, ruling B): `gas` (whole gas, rounded up) for each byte of the operation's
 /// variable-length `input`: `meta.body` (a pay entry's `PayMeta` body, as encoded), `data` (`mtxExecute`'s call data) or
-/// `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata).
+/// `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata) or
+/// `args.env` (an app call's bytes argument `env`, which the entry keeps in state: `GAS_KEPT_INPUTS`).
 /// </summary>
+/// <param name="Regular">
+/// the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+/// entry keeps; `None`: `gas` counted whole on the regular side
+/// </param>
+/// <param name="MeasuredMax">
+/// the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+/// </param>
 internal record GasPerByte (
     string Input, 
-    ulong Gas
+    ulong Gas, 
+    /// <summary>
+    /// the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+    /// entry keeps; `None`: `gas` counted whole on the regular side
+    /// </summary>
+    ulong? Regular, 
+    /// <summary>
+    /// the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+    /// </summary>
+    ulong? MeasuredMax
 ) {
 }
 
@@ -36452,19 +36469,25 @@ class FfiConverterTypeGasPerByte: FfiConverterRustBuffer<GasPerByte> {
     public override GasPerByte Read(BigEndianStream stream) {
         return new GasPerByte(
             Input: FfiConverterString.INSTANCE.Read(stream),
-            Gas: FfiConverterUInt64.INSTANCE.Read(stream)
+            Gas: FfiConverterUInt64.INSTANCE.Read(stream),
+            Regular: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            MeasuredMax: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
         );
     }
 
     public override int AllocationSize(GasPerByte value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Input)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Gas);
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Gas)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.Regular)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.MeasuredMax);
     }
 
     public override void Write(GasPerByte value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Input, stream);
             FfiConverterUInt64.INSTANCE.Write(value.Gas, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.Regular, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.MeasuredMax, stream);
     }
 }
 
@@ -36597,7 +36620,7 @@ class FfiConverterTypeGasSources: FfiConverterRustBuffer<GasSources> {
 
 /// <summary>
 /// A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
-/// verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
+/// verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source, regular?, measured_max?},
 /// save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
 /// per_item?: {gas, base_count, source, regular?}, stand_in?, regular?: {gas, measured, source}}`, each verify row
 /// `{signer, gas, measured, source, sig_bytes, margin?, item?, per_item?, stand_in?, registry?, path?, depth?, write?}` (the

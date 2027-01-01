@@ -52,6 +52,9 @@ MUTANTS = [
     ("an open session never asks for its gas",
      [("clients/scaas-tui/src/app/chat.rs", "r.as_ref().is_ok_and(|t| t.asks_spend)", "r.as_ref().is_ok_and(|_| false)")],
      T + "an_open_session_asks_for_its_gas"),
+    ("a yes with no figure shown kept as one with a figure",
+     [("clients/scaas-tui/src/topics.rs", "        ChainSpend::YesWithoutFigure\n", "        ChainSpend::YesWithFigure\n")],
+     T + "an_open_session_asks_for_its_gas"),
 ]
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ TASKS["36ZC"] = [
         "S1-01-the-signature-is-in-the-quotes-question",
         f"{_P}/public.rs",
         '"poolAuth": none}),',
-        '"poolAuth": signature.clone()}),',
+        '"poolAuth": s.signature.clone()}),',
         "no_deposit_signature_leaves_before_the_submit",
     ),
     _lib(
@@ -54,7 +54,7 @@ TASKS["36ZC"] = [
         f"{_P}/availability.rs",
         "let kinds = [&kinds, own].concat();",
         "let kinds = [&kinds[..], &own[..0]].concat();",
-        "a_hidden_exit_is_priced_by_its_depositors_own_precompile",
+        "a_hidden_exit_is_priced_by_its_depositors_own_path",
     ),
     _lib(
         "C1-01-a-fixed-fee-is-paid-to-nobody",
@@ -141,8 +141,8 @@ TASKS["36ZC"] = [
     _own(
         "S1-05-a-key-the-quote-refuses-is-a-path",
         f"{_P}/hidden.rs",
-        "    payer_address(sdk, key)?;\n",
-        "    _ = payer_address(sdk, key);\n",
+        "(Some(k), Some(steps)) => Some((payer_address(sdk, k)?, steps)),",
+        "(Some(k), Some(steps)) => Some((payer_address(sdk, k).unwrap_or_default(), steps)),",
         "confidential_pqz_pool",
         "step_two_has_a_price_and_a_path_before_step_one",
     ),

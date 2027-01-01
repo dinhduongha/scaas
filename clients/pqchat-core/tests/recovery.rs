@@ -24,9 +24,10 @@ use pqchat_core::matrix::{self, MatrixIn, RoomEvent, RoomUse, LOCKED_MAX};
 use pqchat_core::model::{hex, Epoch};
 use pqchat_core::net::{Net, SdkNet};
 use pqchat_core::session::StoreEntry;
-use pqchat_core::stores::Delivery;
-use pqchat_core::{Event, MemoryStore, PqChat};
+use pqchat_core::stores::{ChainSpend, Delivery};
+use pqchat_core::{Ended, Event, ExitReason, Items, MemoryStore, PqChat, PqChatError};
 use serde_json::{json, Value};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 const ALICE: &str = "@alice:fake.local";
@@ -458,7 +459,7 @@ async fn accepted_reads_the_stores_and_the_room() {
     bob.attach_matrix(c.clone());
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, ChainSpend::YesWithFigure).await.unwrap();
     let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
     assert_eq!((o.room, o.shown), (RoomUse::Bound, 3));
     assert_eq!(bob.timeline(&sr.session_id).len(), 3);
@@ -494,7 +495,7 @@ async fn open_skips_an_unservable_chain_store() {
     bob.attach_matrix(Client::new(&server, BOB));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, ChainSpend::YesWithFigure).await.unwrap();
     let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
     assert_eq!((o.room, o.shown), (RoomUse::Bound, 2));
     assert_eq!(o.skipped, [(1, "InstanceUnlisted".to_string())]);
@@ -522,7 +523,7 @@ async fn open_does_not_confirm_a_rekeyed_store() {
     let bob = device(&w, Arc::new(MemoryStore::new()));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s0.e);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, ChainSpend::YesWithFigure).await.unwrap();
     assert!(bob
         .open_session(&sr, &me(&w.bob))
         .await
@@ -556,6 +557,67 @@ async fn open_does_not_confirm_a_rekeyed_store() {
         .filter(|r| r.0 == REPLICA && r.1.starts_with("IPqChat.stored"))
         .count();
     assert_eq!(at_replica, 0, "nothing read at the unconfirmed store");
+}
+
+/// Message-cost, point 4: a chain-store spend consent given with no gas figure stands while the release has none, and is asked
+/// again from the first open that finds a figure for the session's stores: cleared (a send refused by `ChainCostUnconfirmed`,
+/// nothing written), and every open says so until the user answers; no open asks after that. One given with a figure is
+/// never asked again (the control), and one kept before the field existed reads as given with none.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_consent_without_a_figure_is_asked_again_once() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s = found_one(&w, vec![chain_entry(HOME)]).await;
+    nothing_at(&w, HOME, &s.k);
+    let (sr, b) = (sref(&s.e), me(&w.bob));
+    // (what the consent said was shown, a stored consent of before the field, whether a figure asks again)
+    for (shown, old, again) in [
+        (false, false, true),
+        (true, true, true),
+        (true, false, false),
+    ] {
+        let case = format!("shown {shown}, old {old}");
+        w.net.figure.store(false, Ordering::SeqCst);
+        let store = Arc::new(MemoryStore::new());
+        let bob = device(&w, store.clone());
+        bob.sessions(&b).await.unwrap();
+        let answer = match shown {
+            true => ChainSpend::YesWithFigure,
+            false => ChainSpend::YesWithoutFigure,
+        };
+        bob.accept(&sr, answer).await.unwrap();
+        if old {
+            let key = format!("prefs/{}", sr.session_id);
+            let cut = |v: Option<Value>| {
+                let mut v = v.unwrap();
+                assert!(v.as_object_mut().unwrap().remove("figure_shown").is_some());
+                Ok(v)
+            };
+            Items(&*store).update(&key, cut).await.unwrap();
+        }
+        let open = || async { bob.open_session(&sr, &b).await.unwrap().ask_spend };
+        let write = || async {
+            let r = bob.send_content(&sr, &b, &txt("m"), None, &opts(&w)).await;
+            code(r)
+        };
+        assert!(!open().await, "{case}: no figure yet");
+        assert_eq!(write().await, "Ok", "{case}: the consent stands");
+        w.net.figure.store(true, Ordering::SeqCst);
+        assert_eq!(open().await, again, "{case}: a figure exists");
+        if again {
+            let before = w.net.writes();
+            assert_eq!(write().await, "ChainCostUnconfirmed", "{case}");
+            assert_eq!(w.net.writes(), before, "{case}: nothing written");
+            assert!(open().await, "{case}: said until it is answered");
+            assert_eq!(write().await, "ChainCostUnconfirmed", "{case}");
+            let sid = &sr.session_id;
+            bob.consent_chain_spend(sid, ChainSpend::YesWithoutFigure)
+                .await
+                .unwrap();
+        }
+        assert!(!open().await, "{case}: not again");
+        assert_eq!(write().await, "Ok", "{case}");
+    }
 }
 
 /// `k`'s hint holds nothing at `contract`.
@@ -595,7 +657,7 @@ async fn accept_confirms_the_previewed_list() {
     at_home(&w, &s0.e, 2, &s1.e.id);
     nothing_at(&w, HOME, &s1.k);
     nothing_at(&w, REPLICA, &s1.k);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, ChainSpend::YesWithFigure).await.unwrap();
     let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
     assert_eq!(o.epoch.epoch.id, s1.e.id);
     assert_eq!(o.skipped, [(1, "StoreUnconfirmed".to_string())]);
@@ -622,7 +684,7 @@ async fn first_open_keeps_the_spend_consent() {
     let bob = device(&w, Arc::new(MemoryStore::new()));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, ChainSpend::YesWithFigure).await.unwrap();
     assert!(bob
         .open_session(&sr, &me(&w.bob))
         .await
@@ -662,8 +724,270 @@ async fn bob_accepted(w: &World, s: &Signed) -> (Arc<PqChat>, pqchat_core::reads
     let bob = device(w, Arc::new(MemoryStore::new()));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).await.unwrap();
+    bob.accept(&sr, ChainSpend::YesWithFigure).await.unwrap();
     (bob, sr)
+}
+
+/// The deciding test of `pqchat-core.md#flat-session-ended` (b): a member taken out by a record under the head (its removal, its
+/// own leave), with no rekey after it, opens the session as ended, reads it, and sends nothing. Control: a member that did not
+/// exit opens it as current and sends.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_member_that_exited_under_the_head_sends_nothing() {
+    let _one = ONE.lock().await;
+    let mut got = vec![];
+    for exit in [None, Some("IPqChat.removedIn"), Some("IPqChat.leftIn")] {
+        let w = ready().await;
+        let s = found_one(&w, vec![chain_entry(HOME)]).await;
+        let m = sealed(
+            &w,
+            &w.alice,
+            &s.e,
+            &s.k,
+            0,
+            r#"{"body":"before","type":"text"}"#,
+        )
+        .await;
+        page_at(&w, HOME, &s.k, 0, vec![hex(&m.payload)]);
+        let (bob, sr) = bob_accepted(&w, &s).await;
+        if let Some(item) = exit {
+            let at = json!({"epochId": s.e.id, "member": w.bob.ua});
+            w.net.answer(HOME, item, at, json!({"0": true}));
+        }
+        let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+        assert_eq!(o.shown, 1, "{exit:?}: read as before");
+        let open = o.ended.map(|e| (e.epoch, e.reason));
+        let sent = bob
+            .send_content(&sr, &me(&w.bob), &txt("after"), None, &opts(&w))
+            .await;
+        got.push((
+            open,
+            code(sent),
+            w.net.writes_of("IPqChat.storeMessage").len(),
+        ));
+    }
+    assert_eq!(
+        got,
+        [
+            (None, "Ok", 1),
+            (Some((0, ExitReason::Removed)), "SessionEnded", 0),
+            (Some((0, ExitReason::Left)), "SessionEnded", 0),
+        ]
+    );
+}
+
+/// `pqchat-core.md#flat-session-ended` (a): once a rekey took the UA out, the open names the epoch of its exit and why
+/// (`SessionEnded`), also epochs later, and so does a send of a device that had the last epoch in use; its rekey, removal and leave
+/// are refused so with nothing signed; the epochs it was in still open. A UA that a rekey dropped with no exit kept was removed; one
+/// that never was in the session is `NotMember` (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_member_a_rekey_took_out_is_told_its_exit() {
+    let _one = ONE.lock().await;
+    for (exit, reason) in [
+        (Some("IPqChat.leftIn"), ExitReason::Left),
+        (Some("IPqChat.removedIn"), ExitReason::Removed),
+        (None, ExitReason::Removed),
+    ] {
+        let w = ready().await;
+        let s0 = found_one(&w, vec![chain_entry(HOME)]).await;
+        nothing_at(&w, HOME, &s0.k);
+        let (bob, sr) = bob_accepted(&w, &s0).await;
+        bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+        if let Some(item) = exit {
+            let at = json!({"epochId": s0.e.id, "member": w.bob.ua});
+            w.net.answer(HOME, item, at, json!({"0": true}));
+        }
+        let mut last = s0.e.clone();
+        for nonce in 2..4 {
+            let next = signed(
+                &w,
+                &w.alice,
+                Some(&last),
+                nonce,
+                &[&w.alice],
+                &[&w.alice],
+                info(vec![chain_entry(HOME)], &[]),
+            )
+            .await;
+            child(&w.net, HOME, &last.id, &next.e.id);
+            at_home(&w, &s0.e, nonce, &next.e.id);
+            last = next.e;
+            let is = |r: Option<PqChatError>, what: &str| match r {
+                Some(PqChatError::SessionEnded(e)) => {
+                    assert_eq!(e, Ended { epoch: 0, reason }, "{what}")
+                }
+                r => panic!("{exit:?} {what}: {r:?}"),
+            };
+            let (m, p) = (me(&w.bob), payer(&w));
+            is(bob.open_session(&sr, &m).await.err(), "open");
+            is(
+                bob.send_content(&sr, &m, &txt("x"), None, &opts(&w))
+                    .await
+                    .err(),
+                "send",
+            );
+            let ep = bob.open_epoch(&sr, &s0.e.id, &m.key, &m.ua, None).await;
+            let ep = ep.expect("an epoch in its range opens");
+            let r = pqchat_core::session::Rekey {
+                me: m.clone(),
+                nonce: 9,
+                members: vec![w.alice.ua.clone(), w.bob.ua.clone()],
+                admins: vec![w.alice.ua.clone()],
+                info: serde_json::from_value(info(vec![chain_entry(HOME)], &[])).unwrap(),
+                payer: p.clone(),
+            };
+            is(bob.rekey(&sr, &ep, r).await.err(), "rekey");
+            is(bob.leave(&sr, &s0.e, &m, 9, &p).await.err(), "leave");
+            let who = std::slice::from_ref(&w.alice.ua);
+            is(bob.remove(&sr, &s0.e, &m, 9, who, &p).await.err(), "remove");
+        }
+        assert_eq!(
+            (w.net.signs.load(Ordering::SeqCst), w.net.writes()),
+            (0, 0),
+            "nothing signed, nothing sent"
+        );
+        let carol = device(&w, Arc::new(MemoryStore::new()));
+        carol.accept(&sr, ChainSpend::YesWithFigure).await.unwrap();
+        assert_eq!(
+            code(carol.open_session(&sr, &me(&w.carol)).await),
+            "NotMember"
+        );
+    }
+}
+
+/// `last` followed by `n` epochs of alice alone, the newest at home; the newest. The records are stand-ins (the instance keeps no
+/// signatures): nothing opens them.
+fn rekeyed_without_bob(w: &World, last: &Epoch, n: u64) -> Epoch {
+    let mut e = last.clone();
+    for _ in 0..n {
+        let mut next = e.clone();
+        next.epoch += 1;
+        next.id = format!("0x{:064x}", 0xe0_0000 + next.epoch);
+        next.parent = e.id.clone();
+        next.author = w.alice.ua.clone();
+        next.members.retain(|m| m.ua == w.alice.ua);
+        next.admins = vec![w.alice.ua.clone()];
+        next.wrap_hashes.truncate(1);
+        put_record(&w.net, HOME, &next);
+        child(&w.net, HOME, &e.id, &next.id);
+        complete(&w.net, &next.id, true);
+        e = next;
+    }
+    at_home(w, last, e.epoch + 1, &e.id);
+    e
+}
+
+/// `pqchat-core.md#flat-session-ended` (a), its cost: the walk down from the head reads a bounded number of records a call and says
+/// so by name (`ExitUnread`) until it is through; what it found is kept, so the next open and send read the new epochs alone. A
+/// kept end never outlives a re-join: a UA added again is in the session, and out again only from its new exit.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_walk_to_an_exit_is_bounded_and_kept() {
+    let _one = ONE.lock().await;
+    const STEPS: u64 = 256;
+    let w = ready().await;
+    let s0 = found_one(&w, vec![chain_entry(HOME)]).await;
+    nothing_at(&w, HOME, &s0.k);
+    let (bob, sr) = bob_accepted(&w, &s0).await;
+    let b = me(&w.bob);
+    bob.open_session(&sr, &b).await.unwrap();
+    // the answer of an open, and the epoch records it read
+    let open = |pq: Arc<PqChat>, b: pqchat_core::session::Me| {
+        let (w, sr) = (&w, &sr);
+        async move {
+            let of = || w.net.reads_of("IPqChat.epochOf") + w.net.reads_of("IPqChat.sessionOf");
+            let before = of();
+            let r = pq.open_session(sr, &b).await;
+            let n = (of() - before) as u64;
+            match r {
+                Err(PqChatError::SessionEnded(e)) => (format!("ended at {}", e.epoch), n),
+                r => (code(r).to_string(), n),
+            }
+        }
+    };
+    let head = rekeyed_without_bob(&w, &s0.e, STEPS + 10);
+    let (got, n) = open(bob.clone(), b.clone()).await;
+    assert_eq!(got, "ExitUnread", "{n} records read");
+    assert!((STEPS..STEPS + 8).contains(&n), "{n} records read");
+    let (got, n) = open(bob.clone(), b.clone()).await;
+    assert_eq!(got, "ended at 0");
+    assert!(n < 20, "the rest alone: {n} records");
+    let (got, n) = open(bob.clone(), b.clone()).await;
+    assert_eq!(got, "ended at 0");
+    assert!(n < 5, "kept: {n} records");
+    let head = rekeyed_without_bob(&w, &head, 3);
+    let (got, n) = open(bob.clone(), b.clone()).await;
+    assert_eq!(got, "ended at 0");
+    assert!(n < 8, "down to the kept head alone: {n} records");
+    let sent = bob.send_content(&sr, &b, &txt("x"), None, &opts(&w)).await;
+    assert_eq!(code(sent), "SessionEnded");
+
+    // one that never was in the session: kept too, and never "ended"
+    let carol = device(&w, Arc::new(MemoryStore::new()));
+    carol.accept(&sr, ChainSpend::YesWithFigure).await.unwrap();
+    let (got, _) = open(carol.clone(), me(&w.carol)).await;
+    assert_eq!(got, "ExitUnread");
+    let (got, _) = open(carol.clone(), me(&w.carol)).await;
+    assert_eq!(got, "NotMember");
+    let (got, n) = open(carol.clone(), me(&w.carol)).await;
+    assert_eq!(got, "NotMember");
+    assert!(n < 5, "kept: {n} records");
+
+    // added again: in the session; taken out again: ended from the new exit on
+    let both = [&w.alice, &w.bob];
+    let i = info(vec![chain_entry(HOME)], &[]);
+    let back = signed(&w, &w.alice, Some(&head), 2, &both, &[&w.alice], i).await;
+    child(&w.net, HOME, &head.id, &back.e.id);
+    at_home(&w, &s0.e, back.e.epoch + 1, &back.e.id);
+    nothing_at(&w, HOME, &back.k);
+    let o = bob.open_session(&sr, &b).await.unwrap();
+    assert_eq!(o.ended, None, "added again");
+    let sent = bob.send_content(&sr, &b, &txt("x"), None, &opts(&w)).await;
+    assert_eq!(code(sent), "Ok", "added again");
+    rekeyed_without_bob(&w, &back.e, 2);
+    let (got, _) = open(bob.clone(), b.clone()).await;
+    assert_eq!(got, format!("ended at {}", back.e.epoch));
+}
+
+/// The same walk over a record that does not read: `ExitUnread`, not "not a member" (session-ended 3), and it goes on once the
+/// record reads.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_walk_that_does_not_read_is_not_a_missing_member() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s0 = found_one(&w, vec![chain_entry(HOME)]).await;
+    let (bob, sr) = bob_accepted(&w, &s0).await;
+    let head = rekeyed_without_bob(&w, &s0.e, 3);
+    // below the head and its parent, which the open itself reads
+    let gone = json!({"epochId": format!("0x{:064x}", 0xe0_0000 + 1)});
+    let kept = w.net.answer_of(HOME, "IPqChat.epochOf", gone.clone());
+    w.net
+        .answer(HOME, "IPqChat.epochOf", gone.clone(), json!({}));
+    let r = bob.open_session(&sr, &me(&w.bob)).await;
+    assert_eq!(code(r), "ExitUnread", "a record of the walk not read");
+    w.net.answer(HOME, "IPqChat.epochOf", gone, kept);
+    let r = bob.open_session(&sr, &me(&w.bob)).await;
+    assert_eq!(code(r), "SessionEnded", "read again (head {})", head.epoch);
+}
+
+/// The reader's half of a gone member's message (`pqchat-core.md#gone-member-post`: a reader drops nothing for its sender's exit):
+/// one stored by a member that left or was removed under the head (`storeMessage` checks no sender), read by a member that stayed,
+/// is shown as one of a sender that did not exit (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stored_message_of_a_member_that_exited_is_shown() {
+    let _one = ONE.lock().await;
+    for exit in [None, Some("IPqChat.removedIn"), Some("IPqChat.leftIn")] {
+        let w = ready().await;
+        let s = found_one(&w, vec![chain_entry(HOME)]).await;
+        let text = r#"{"body":"after the exit","type":"text"}"#;
+        let m = sealed(&w, &w.alice, &s.e, &s.k, 0, text).await;
+        page_at(&w, HOME, &s.k, 0, vec![hex(&m.payload)]);
+        if let Some(item) = exit {
+            let at = json!({"epochId": s.e.id, "member": w.alice.ua});
+            w.net.answer(HOME, item, at, json!({"0": true}));
+        }
+        let (bob, sr) = bob_accepted(&w, &s).await;
+        let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+        assert_eq!(o.shown, 1, "the sender's exit {exit:?}");
+    }
 }
 
 /// Review R-3: a read stopped by the page cap says so: 65 pages stored, the first open reads 64 and reports the store 16
@@ -830,13 +1154,77 @@ async fn left_session_declined() {
     );
 }
 
+/// CLI-PQC-0008 with `pqchat-core.md#flat-session-ended`: the start of the app (`sessions()`) after an exit keeps a session
+/// accepted on this device accepted, whichever way the UA went out and with or without a rekey after it: the open says ended, or
+/// `SessionEnded` with the epoch of the exit, and the epochs it was in read from their stores. Control: on a device that never
+/// accepted it, the same start declines it (K11); without a rekey a removal is not read there, so the session stays pending.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_after_an_exit_keeps_an_accepted_session() {
+    let _one = ONE.lock().await;
+    const LEFT: Option<&str> = Some("IPqChat.leftIn");
+    const REMOVED: Option<&str> = Some("IPqChat.removedIn");
+    for (exit, rekeyed, fresh) in [
+        (LEFT, false, Consent::Declined),
+        (REMOVED, false, Consent::Pending),
+        (LEFT, true, Consent::Declined),
+        (REMOVED, true, Consent::Declined),
+        (None, true, Consent::Declined),
+    ] {
+        let case = format!("{exit:?}, rekeyed {rekeyed}");
+        let w = ready().await;
+        let s0 = found_one(&w, vec![chain_entry(HOME)]).await;
+        let old = r#"{"body":"before","type":"text"}"#;
+        let m = sealed(&w, &w.alice, &s0.e, &s0.k, 0, old).await;
+        nothing_at(&w, HOME, &s0.k);
+        let (bob, sr) = bob_accepted(&w, &s0).await;
+        bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+        // a message of before the exit that this device did not read yet
+        page_at(&w, HOME, &s0.k, 0, vec![hex(&m.payload)]);
+        if let Some(item) = exit {
+            let at = json!({"epochId": s0.e.id, "member": w.bob.ua});
+            w.net.answer(HOME, item, at, json!({"0": true}));
+        }
+        if rekeyed {
+            let i = info(vec![chain_entry(HOME)], &[]);
+            let s1 = signed(&w, &w.alice, Some(&s0.e), 2, &[&w.alice], &[&w.alice], i).await;
+            child(&w.net, HOME, &s0.e.id, &s1.e.id);
+            at_home(&w, &s0.e, 2, &s1.e.id);
+        }
+        let other = device(&w, Arc::new(MemoryStore::new()));
+        let seen = other.sessions(&me(&w.bob)).await.unwrap();
+        assert_eq!(seen[0].consent, fresh, "{case}: never accepted there");
+        let seen = bob.sessions(&me(&w.bob)).await.unwrap();
+        assert_eq!(seen[0].consent, Consent::Accepted, "{case}: accepted here");
+        let reason = match exit {
+            LEFT => ExitReason::Left,
+            _ => ExitReason::Removed,
+        };
+        let want = Some(Ended { epoch: 0, reason });
+        let got = match bob.open_session(&sr, &me(&w.bob)).await {
+            Ok(o) => o.ended,
+            Err(PqChatError::SessionEnded(e)) => Some(e),
+            Err(e) => panic!("{case}: {e:?}"),
+        };
+        assert_eq!(got, want, "{case}");
+        let b = me(&w.bob);
+        let ep = bob.open_epoch(&sr, &s0.e.id, &b.key, &b.ua, None).await;
+        let ep = ep.expect("an epoch in its range opens");
+        let store = serde_json::from_value(chain_entry(HOME)).unwrap();
+        let read = bob.read_chain_store(&ep, &store).await;
+        assert_eq!(code(read), "Ok", "{case}: the store of its epoch");
+        assert_eq!(bob.timeline(&sr.session_id).len(), 1, "{case}: read");
+    }
+}
+
 /// O6 (a): a fresh device asks again, even for a session the UA created; the device that accepted keeps its consent.
 #[tokio::test(flavor = "multi_thread")]
 async fn fresh_device_asks_again() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let s = found_one(&w, vec![chain_entry(HOME)]).await;
-    w.pq.accept(&sref(&s.e), true).await.unwrap();
+    w.pq.accept(&sref(&s.e), ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let kept = w.pq.sessions(&me(&w.alice)).await.unwrap();
     assert_eq!(
         (kept[0].consent, kept[0].info.as_deref().map(name_of)),
@@ -880,7 +1268,9 @@ async fn device_bound_to_its_anchor() {
     let s = found_one(&w, vec![chain_entry(HOME)]).await;
     let mut ids = vec![];
     for pq in [&w.pq, &copied] {
-        pq.accept(&sref(&s.e), true).await.unwrap();
+        pq.accept(&sref(&s.e), ChainSpend::YesWithFigure)
+            .await
+            .unwrap();
         pq.use_epoch(&sref(&s.e), s.open()).await.unwrap();
         let out = pq
             .seal(&sref(&s.e), &me(&w.alice), &txt("x"), None)
@@ -914,7 +1304,7 @@ async fn locked_events_kept_and_read_at_unlock() {
     let c = Client::new(&server, BOB);
     bob.attach_matrix(c.clone());
     bob.sessions(&me(&w.bob)).await.unwrap();
-    bob.accept(&sref(&s.e), false).await.unwrap();
+    bob.accept(&sref(&s.e), ChainSpend::No).await.unwrap();
     assert_eq!(
         bob.open_session(&sref(&s.e), &me(&w.bob))
             .await
@@ -1091,7 +1481,9 @@ async fn a_rolled_back_session_list_is_rebuilt_from_the_chain() {
     let store = Arc::new(Rolling::default());
     let bob = PqChat::with_net(w.app.clone(), w.net.clone(), store.clone(), conf());
     bob.sessions(&me(&w.bob)).await.unwrap();
-    bob.accept(&sref(&s.e), true).await.unwrap();
+    bob.accept(&sref(&s.e), ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     assert_eq!(bob.consent(&s.e.id).await.unwrap(), Some(Consent::Accepted));
     let reset = |b: &PqChat| {
         b.events()
