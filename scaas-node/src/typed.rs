@@ -3797,8 +3797,15 @@ pub mod testkit {
         factory_kind_op("pqvault", entry, instance)
     }
 
-    /// A job of a factory kind (`pqchat`, `pqvault`), every argument named, each value from its type and a running counter.
+    /// A job of a factory kind (`pqchat`, `pqvault`), every argument named, each value from its type and a running counter, but each
+    /// `validUntil`, at any depth: what the chain takes the job until is as far off as the job's own.
     pub fn factory_kind_op(kind: &str, entry: &str, instance: Address) -> Value {
+        const UNTIL: &str = "4000000000";
+        fn named((ty, k): &(String, String), n: &mut u8) -> (String, Value) {
+            let v = sample(ty, n);
+            let until = k == "validUntil";
+            (k.clone(), if until { json!(UNTIL) } else { v })
+        }
         fn sample(ty: &str, n: &mut u8) -> Value {
             *n += 1;
             if let Some(el) = ty.strip_suffix("[]") {
@@ -3809,7 +3816,7 @@ pub mod testkit {
                 return (0..len).map(|_| sample(el, n)).collect();
             }
             if let Some(f) = nested(ty) {
-                return Value::Object(f.iter().map(|(t, k)| (k.clone(), sample(t, n))).collect());
+                return Value::Object(f.iter().map(|f| named(f, n)).collect());
             }
             let b = |len: usize| json!(format!("0x{}", alloy::hex::encode(vec![*n; len])));
             match ty {
@@ -3828,8 +3835,8 @@ pub mod testkit {
             .find(|r| r.entry == entry && r.contracts == [kind])
             .unwrap_or_else(|| panic!("no {kind} {entry}"));
         let mut n = 0;
-        json!({"entry": entry, "contract": kind, "token": format!("{instance:#x}"), "validUntil": "4000000000",
-            "args": Value::Object(row.fields.iter().map(|(t, k)| (k.clone(), sample(t, &mut n))).collect())})
+        json!({"entry": entry, "contract": kind, "token": format!("{instance:#x}"), "validUntil": UNTIL,
+            "args": Value::Object(row.fields.iter().map(|f| named(f, &mut n)).collect())})
     }
 }
 
