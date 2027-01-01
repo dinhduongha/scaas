@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! An auditor's read of one op 1 entry on an opening token (ABS-0017), and of a hidden payout of the pool, whose blob has the same
 //! layout (PQP-0027, PQP-0035). UNAUDITED.
-use super::tax::{keys_of, LegKeys};
+use super::tax::keys_of;
 use super::*;
 
 impl PqzKeyHandle {
@@ -10,7 +10,8 @@ impl PqzKeyHandle {
     /// version the blob names, public words; none for the pool's sink, which a hidden deposit credits
     /// ([`Self::read_sink_credit`]). `O_a` alone is opened, the ciphertexts compared and never decrypted, the PQZ key unused
     /// (ARCH-POS-0013). No verdict: `NotThisHandle` for another token or key version, `Input` for bytes that are no such blob, one
-    /// without an auditor copy or keys that are none, and [`NOT_CHECKED`].
+    /// without an auditor copy or keys that are none, and [`NOT_CHECKED`], for keys of another version than the
+    /// blob names too: with them a good credit would be said to be unreadable.
     ///
     /// **The caller holds the auditor's epoch**, as for [`Self::read_sink_credit`]: two auditors can hold equal versions, and no word
     /// given here tells them apart.
@@ -18,7 +19,7 @@ impl PqzKeyHandle {
         &self,
         token: &[u8; 20],
         code: &[u8],
-        to: Option<&LegKeys>,
+        to: Option<&VersionedKeys>,
     ) -> Result<Option<u64>, Refused> {
         self.live()?;
         let Some((&0, data)) = code.split_first() else {
@@ -36,6 +37,10 @@ impl PqzKeyHandle {
             return Err(Refused::NotThisHandle);
         }
         let to = to.ok_or(Refused::Input("a recipient without its keys"))?;
+        if to.version != blob.kv[0] {
+            return Err(Refused::Input(NOT_CHECKED));
+        }
+        let to = to.keys;
         let pk = keys_of(to.pk, to.kem_pk)?;
         let u = lanes::<PK_BYTES>(blob.pu, "P(u)")?;
         let v_t = lanes::<128>(blob.pvt, "P(v_t)")?;

@@ -9,7 +9,9 @@ use scaas_ua::facade::pqz::{
     RebuildRefusal, Rebuilt, TaxCall, TaxRebuild,
 };
 use scaas_ua::facade::pqz_pack::{PKP, VP};
-use scaas_ua::pqz3k::{AuditorKeys, Checked, LandingAuditor, LegKeys, Own, TaxCredit, WindowEntry};
+use scaas_ua::pqz3k::{
+    AuditorKeys, Checked, LandingAuditor, LegKeys, Own, TaxCredit, VersionedKeys, WindowEntry,
+};
 
 /// A wide debit record's words.
 fn record(prev: bool, p: u64, dp: u16, mode: u8, shield: u64, version: u64) -> [Word; 2] {
@@ -238,9 +240,12 @@ fn tax_statement_rebuild_chain() {
             slot: good,
             code: &credits[0].main,
             record: &credits[0].rec,
-            other: Some(LegKeys {
-                pk: &tax.0,
-                kem_pk: &tax.1,
+            other: Some(VersionedKeys {
+                version: 1,
+                keys: LegKeys {
+                    pk: &tax.0,
+                    kem_pk: &tax.1,
+                },
             }),
             auditor: Some(LandingAuditor {
                 version: 1,

@@ -474,11 +474,18 @@ fn auditor_of_the_entry() {
         ..credit(x.token, 4, &code)
     };
     let named = Credit {
-        auditor: Some(keys),
+        auditor: Some(LandingAuditor { version: 0, keys }),
         ..c
     };
     let h = handle(0x0120);
     accepted(handle(0x0130).check(&named), amount);
+    // the same keys said to be of another version than the blob names: no outcome, so nothing a mark could be signed of
+    let later = Credit {
+        auditor: Some(LandingAuditor { version: 1, keys }),
+        ..c
+    };
+    let got = handle(0x0130).check(&later).err();
+    assert_eq!(got, Some(Refused::Input(NOT_CHECKED)));
     assert!(
         matches!(h.check(&named), Err(Refused::Input(_))),
         "the caller's auditor"

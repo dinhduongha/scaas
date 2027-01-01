@@ -14672,6 +14672,7 @@ PqzAnonAuditSpend FfiConverterTypePqzAnonAuditSpend::read(RustStream &stream) {
         FfiConverterPqzAnonAuditAmount::read(stream),
         FfiConverterPqzAnonAuditLink::read(stream),
         FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalBool::read(stream),
         FfiConverterOptionalString::read(stream)
     };
 }
@@ -14684,6 +14685,7 @@ void FfiConverterTypePqzAnonAuditSpend::write(RustStream &stream, const PqzAnonA
     FfiConverterPqzAnonAuditAmount::write(stream, val.amount);
     FfiConverterPqzAnonAuditLink::write(stream, val.link);
     FfiConverterOptionalString::write(stream, val.second_auditor);
+    FfiConverterOptionalBool::write(stream, val.second_reads);
     FfiConverterOptionalString::write(stream, val.pay_id);
 }
 
@@ -14697,6 +14699,7 @@ uint64_t FfiConverterTypePqzAnonAuditSpend::allocation_size(const PqzAnonAuditSp
         FfiConverterPqzAnonAuditAmount::allocation_size(val.amount) +
         FfiConverterPqzAnonAuditLink::allocation_size(val.link) +
         FfiConverterOptionalString::allocation_size(val.second_auditor) +
+        FfiConverterOptionalBool::allocation_size(val.second_reads) +
         FfiConverterOptionalString::allocation_size(val.pay_id);
     
 }
@@ -16745,20 +16748,23 @@ RustBuffer FfiConverterTypePqzAuditLeg::lower(const PqzAuditLeg &val) {
 PqzAuditLeg FfiConverterTypePqzAuditLeg::read(RustStream &stream) {
     return {
         FfiConverterPqzAuditPaid::read(stream),
-        FfiConverterOptionalString::read(stream)
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalBool::read(stream)
     };
 }
 
 void FfiConverterTypePqzAuditLeg::write(RustStream &stream, const PqzAuditLeg &val) {
     FfiConverterPqzAuditPaid::write(stream, val.to);
     FfiConverterOptionalString::write(stream, val.amount);
+    FfiConverterOptionalBool::write(stream, val.recipient_reads);
 }
 
 uint64_t FfiConverterTypePqzAuditLeg::allocation_size(const PqzAuditLeg &val) {
     
     return 
         FfiConverterPqzAuditPaid::allocation_size(val.to) +
-        FfiConverterOptionalString::allocation_size(val.amount);
+        FfiConverterOptionalString::allocation_size(val.amount) +
+        FfiConverterOptionalBool::allocation_size(val.recipient_reads);
     
 }
 

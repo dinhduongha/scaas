@@ -337,6 +337,7 @@ async fn the_auditor_reads_a_merged_payout_with_c_by_its_opening() {
     assert!(s.amount == want);
     assert_eq!((s.kind, &s.recipient), (5, &Some(hex(&OTHER))));
     assert_eq!(s.second_auditor, Some(hex(&C)));
+    assert_eq!(s.second_reads, Some(true));
     assert_eq!(s.pay_id, Some(hex(&parts.pay_id)));
 }
 
@@ -353,6 +354,7 @@ async fn the_auditor_reads_every_leg_of_a_taxed_payout_with_c() {
     let leg = |ua: &[u8; 32], n: u64| PqzAuditLeg {
         to: PqzAuditPaid::Account { ua: hex(ua) },
         amount: Some(n.to_string()),
+        recipient_reads: Some(true),
     };
     let want = PqzAnonAuditAmount::Taxed {
         legs: vec![leg(&OTHER, 300), leg(&TAX, 30), leg(&FEE, 4)],
@@ -368,6 +370,7 @@ async fn the_auditor_reads_every_leg_of_a_taxed_payout_with_c() {
     assert!(s.amount == want);
     assert_eq!((s.kind, &s.recipient), (4, &Some(hex(&OTHER))));
     assert_eq!(s.second_auditor, Some(hex(&C)));
+    assert_eq!(s.second_reads, Some(true));
     assert_eq!(s.pay_id, Some(hex(&l.pay_id)));
 }
 

@@ -1099,7 +1099,7 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
                 index: 4,
                 slot: q.slot,
                 code: &main,
-                auditor: auditor.map(|a| a.keys),
+                auditor,
                 reads,
             });
             assert!(matches!(built, Err(Refused::Input(_))), "{what}: {built:?}");

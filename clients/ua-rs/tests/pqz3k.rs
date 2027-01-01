@@ -412,8 +412,8 @@ mod handle {
     use pqz_ffi::stmt::{K_MAX, PK_BYTES};
     use scaas_ua::keccak256;
     use scaas_ua::pqz3k::{
-        self, AuditorKeys, Checked, Credit, Debit, Own, PqzKeyHandle, Reads, Refused, Scope,
-        WindowEntry, LAYOUT,
+        self, AuditorKeys, Checked, Credit, Debit, LandingAuditor, Own, PqzKeyHandle, Reads,
+        Refused, Scope, WindowEntry, LAYOUT,
     };
     use scaas_ua::wallet::{Error, Unlock, Wallet};
     use serde_json::Value;
@@ -2007,7 +2007,7 @@ mod handle {
                 index: 4,
                 slot: SLOT,
                 code: &code,
-                auditor: a,
+                auditor: a.map(|keys| LandingAuditor { version: 0, keys }),
                 reads: READ1,
             })
         };
