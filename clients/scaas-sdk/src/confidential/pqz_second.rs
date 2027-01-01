@@ -79,7 +79,7 @@ pub(super) fn reviewed(n: &Named, fields: &[ReviewField]) -> Result<PqzSecondRev
 
 /// `PoolReleaseUnsupported`: a payment with C on a token whose verdicts are its verifier's (`offchain`). The one place that refuses
 /// it: the request of a verdict of an entry with C has no form in `scaas-ua`'s request map yet. Whoever adds it takes this call away
-/// with the payments' own request, and nothing else.
+/// with the payments' own request, and with it counts an opening token's own words in [`TransferForm::calldata_at`], which has none of them.
 pub(crate) fn verdict_form(offchain: bool) -> Result<(), SdkError> {
     match offchain {
         true => Err(SdkError::PoolReleaseUnsupported),
@@ -216,16 +216,26 @@ struct TransferForm {
     audited: bool,
     /// the record keeps the ciphertexts' hash
     commit: bool,
+    /// the token has the sealed opening
+    opening: bool,
+    /// on an `OFFCHAIN` token, whether the transaction carries the proof; `None`: the chain checks it itself
+    offchain: Option<bool>,
 }
 
 impl TransferForm {
     /// The row's key among the entry's.
     fn variant(&self) -> String {
         format!(
-            "legs-{}.{}.{}",
+            "legs-{}{}.{}.{}{}",
             self.legs,
+            if self.opening { ".opening" } else { "" },
             if self.audited { "audited" } else { "no-copy" },
-            if self.commit { "commit" } else { "inline" }
+            if self.commit { "commit" } else { "inline" },
+            match self.offchain {
+                None => "",
+                Some(true) => ".offchain",
+                Some(false) => ".offchain-hash",
+            }
         )
     }
 
@@ -419,6 +429,8 @@ pub(super) async fn transfer(
         legs: m,
         audited,
         commit,
+        opening: opens.opening(),
+        offchain: opens.offchain().then_some(true),
     };
     let args = json!({"legs": vec![(); m], "decoyFee": decoy_fee.to_string()});
     let shape = json!({"mode": e.mode, "fee": e.fee, "args": args});

@@ -229,7 +229,7 @@ pub enum L1Fee {
     /// `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
     InEstimate,
     /// the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
-    /// transaction, never below the chain's own
+    /// transaction, never below the chain's own, and a decrypting operation's quote is priced from the newest block's header
     Linea,
 }
 
@@ -575,13 +575,21 @@ pub struct GasPerItem {
 
 /// A base row's per-byte part (owner 2026-11-19, ruling B): `gas` (whole gas, rounded up) for each byte of the operation's
 /// variable-length `input`: `meta.body` (a pay entry's `PayMeta` body, as encoded), `data` (`mtxExecute`'s call data) or
-/// `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata).
+/// `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata) or
+/// `args.env` (an app call's bytes argument `env`, which the entry keeps in state: `GAS_KEPT_INPUTS`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct GasPerByte {
     pub input: String,
     pub gas: u64,
+    /// the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+    /// entry keeps; `None`: `gas` counted whole on the regular side
+    #[serde(default)]
+    pub regular: Option<u64>,
+    /// the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+    #[serde(default)]
+    pub measured_max: Option<u64>,
 }
 
 /// A verify row (gas table v2): what a signer of UA kind `signer` (`0`: a native EVM key, the reference) adds over the
@@ -658,7 +666,7 @@ pub struct GasRows {
 }
 
 /// A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
-/// verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
+/// verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source, regular?, measured_max?},
 /// save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
 /// per_item?: {gas, base_count, source, regular?}, stand_in?, regular?: {gas, measured, source}}`, each verify row
 /// `{signer, gas, measured, source, sig_bytes, margin?, item?, per_item?, stand_in?, registry?, path?, depth?, write?}` (the
@@ -680,8 +688,10 @@ pub struct GasTable {
 const GAS_TABLE_MAX_BYTES: usize = 1024 * 1024;
 const GAS_TABLE_MAX_ROWS: usize = 1_024;
 const GAS_NAME_MAX: usize = 64;
-/// A per-byte part's inputs and bound.
-const GAS_PER_BYTE_INPUTS: [&str; 3] = ["meta.body", "data", "calldata"];
+/// A per-byte part's inputs and bound (of its regular part, where it has one: calldata, memory and hashing).
+const GAS_PER_BYTE_INPUTS: [&str; 4] = ["meta.body", "data", "calldata", "args.env"];
+/// The inputs whose bytes the entry keeps in state: such a part and its row name their regular figures together.
+const GAS_KEPT_INPUTS: [&str; 1] = ["args.env"];
 const GAS_PER_BYTE_MAX: u64 = 1_000;
 /// A verify row's largest `sig_bytes` (SLH-DSA-128s, the longest, is 7,872).
 const GAS_SIG_BYTES_MAX: u64 = 65_536;
@@ -761,7 +771,10 @@ const GAS_VERIFY_KEYS: &[&str] = &[
 ];
 /// A row's parts, each with its keys (`second_party` is a part of `ua_extra`).
 const GAS_PART_KEYS: &[(&str, &[&str])] = &[
-    ("per_byte", &["input", "gas", "source"]),
+    (
+        "per_byte",
+        &["input", "gas", "source", "regular", "measured_max"],
+    ),
     (
         "per_item",
         &["gas", "base_count", "source", "regular", "measured_max"],
@@ -811,7 +824,8 @@ impl GasTable {
     /// `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
     /// with `measured <= gas < measured + 1000` (owner 2026-11-19: rounded up to the next 1,000), a base row's positive (a
     /// verify row's may be 0: the reference signer's own row); `source` present; a base row's optional `per_byte` names an
-    /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`; a base row's optional `save`, `fee_extra` and
+    /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`, or, beside its `regular` part of 0–1,000 and its
+    /// `measured_max`, a whole `gas` of 1–2^24 at or above that part; a base row's optional `save`, `fee_extra` and
     /// `ua_extra` are `{gas, measured, source}` held like a row's figure, positive; a verify row's `sig_bytes` at most 65,536,
     /// its optional `margin` 1–100,000, its optional line columns ([`GasLine`]: `registry` an address, `path` one of `cache`, `precompile`, `fallback`, `depth` 0–15, `write` a bool); a base or verify row's optional `item` and `per_item` come together (owner 2026-11-19,
     /// I1), `item` one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`, `env_items`, `orders`, `wraps`), and a base
@@ -820,7 +834,8 @@ impl GasTable {
     /// optional `regular` (EIP-8037, the part EIP-7825's cap holds) held like a row's figure, positive, and on a counted row
     /// together with its `per_item`'s `regular` (0–2^24), never on a verify row; no key twice.
     /// By name when the file is otherwise sound (the first such fault): `GasSigBytesMissing` when a verify row has no
-    /// `sig_bytes` (owner 2026-11-19, A4), `GasItemUnpaired` when a row has `per_item` without `item` or the reverse,
+    /// `sig_bytes` (owner 2026-11-19, A4), `GasItemUnpaired` when a row has `per_item` without `item` or the reverse, or a
+    /// per-byte part has a `regular` figure and its row none, or, of an input kept in state, the reverse,
     /// `GasItemUnknown` when an `item` is not one of `GAS_ITEMS`, `GasFieldUnknown` when a key is outside the format (at the top,
     /// on a base or verify row, or inside a row's `per_byte`, `per_item`, `save`, `fee_extra`, `ua_extra` or its
     /// `second_party`; PR A review, finding 1); `Argument` on any other failure.
@@ -896,17 +911,7 @@ impl GasTable {
                 },
                 per_byte: match r.get("per_byte") {
                     None => None,
-                    Some(p) => {
-                        p.get("source")?.as_str().filter(|s| !s.is_empty())?;
-                        Some(GasPerByte {
-                            input: name(p, "input")
-                                .filter(|i| GAS_PER_BYTE_INPUTS.contains(&i.as_str()))?,
-                            gas: p
-                                .get("gas")?
-                                .as_u64()
-                                .filter(|g| (1..=GAS_PER_BYTE_MAX).contains(g))?,
-                        })
-                    }
+                    Some(p) => Some(per_byte(p)?),
                 },
                 per_item: per_item(r, &mut named)?,
                 per_item_also: per_item_at(r, "item_also", "per_item_also", &mut named)?,
@@ -915,6 +920,13 @@ impl GasTable {
                     Some(x) => Some(figure(x).filter(|g| *g > 0)?),
                 },
             };
+            // a per-byte part's regular figure only beside its row's, and of an input kept in state always
+            if row.per_byte.as_ref().is_some_and(|p| {
+                let (split, own) = (p.regular.is_some(), row.regular.is_some());
+                split && !own || GAS_KEPT_INPUTS.contains(&p.input.as_str()) && split != own
+            }) {
+                named.get_or_insert(crate::SdkError::GasItemUnpaired);
+            }
             // a counted row's regular figure and its slopes come together (EIP-8037); a second count only beside a first
             if [&row.per_item, &row.per_item_also].iter().any(|p| {
                 p.as_ref()
@@ -1023,6 +1035,38 @@ fn variant(v: &serde_json::Value) -> Option<String> {
     let s = v.as_str()?;
     let known = |b: u8| b.is_ascii_alphanumeric() || b"_:.-=,".contains(&b);
     ((1..=128).contains(&s.len()) && s.bytes().all(known)).then(|| s.to_owned())
+}
+
+/// A base row's per-byte part. The bound of [`GAS_PER_BYTE_MAX`] is the regular gas's: the whole figure's too where the part
+/// names no split; beside a split it is a counted item's, since what a state byte costs is the chain's own figure.
+fn per_byte(p: &serde_json::Value) -> Option<GasPerByte> {
+    p.get("source")?.as_str().filter(|s| !s.is_empty())?;
+    let num = |k: &str| match p.get(k) {
+        None => Some(None),
+        Some(x) => x.as_u64().map(Some),
+    };
+    let (gas, regular, measured_max) = (
+        p.get("gas")?.as_u64()?,
+        num("regular")?,
+        num("measured_max")?,
+    );
+    let ok = match regular {
+        None => (1..=GAS_PER_BYTE_MAX).contains(&gas),
+        // the range it was measured in comes with it
+        Some(r) => {
+            r <= GAS_PER_BYTE_MAX
+                && r <= gas
+                && (1..=GAS_PER_ITEM_MAX).contains(&gas)
+                && measured_max.is_some()
+        }
+    };
+    let input = p.get("input")?.as_str()?;
+    (ok && measured_max != Some(0) && GAS_PER_BYTE_INPUTS.contains(&input)).then(|| GasPerByte {
+        input: input.to_string(),
+        gas,
+        regular,
+        measured_max,
+    })
 }
 
 /// A row's `item` and `per_item` (owner 2026-11-19, I1), together: `Some(None)` when the row has neither, or on a fault refused

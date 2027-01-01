@@ -984,6 +984,7 @@ async fn review(sdk: &Arc<Sdk>, req: Register) -> Result<Arc<UnsignedRegistratio
             gas,
             whole: gas,
             regular: regular.ok_or(SdkError::Internal)?,
+            bytes: 0,
             from: w.from.clone(),
         };
         let q = registry_relay(sdk, &req.chain, &req.payer, w.to, data.into(), fig, true).await?;

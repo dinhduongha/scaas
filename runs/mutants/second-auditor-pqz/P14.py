@@ -137,6 +137,18 @@ TASKS["P14"] = [
         _sdk14("--test confidential_second", "a_missing_key_is_named_with_its_registration"),
         "proven false: None",
     ),
+    (
+        "an-offchain-transfer-by-the-chains-row",
+        [(_OF, 'Some(true) => ".offchain",', 'Some(true) => "",')],
+        _sdk14("--lib", "confidential::pqz_second::tests::a_transfers_row_is_named_by_its_token"),
+        _EQ,
+    ),
+    (
+        "a-debit-without-its-proof-by-the-others-row",
+        [(f"{_SDK14}/src/op/gas.rs", "        false => OFFCHAIN_HASH,", "        false => OFFCHAIN,")],
+        _sdk14("--lib", "op::gas::tests::a_debit_without_its_proof_has_its_own_row"),
+        _EQ,
+    ),
     # the pool
     (
         "the-payee-as-second-auditor-of-a-payout",

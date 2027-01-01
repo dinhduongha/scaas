@@ -136,8 +136,13 @@ pub async fn sdk_on(rpc: Vec<EndpointConfig>, genesis: String) -> (Arc<Sdk>, Str
     testnet.chain_id = Some(TESTNET_ID);
     // its own word: the same block 0 under chain id 43113 (NET-ALL-0022; one word names one chain)
     testnet.chain_uid = uid_on(&genesis, TESTNET_ID);
+    sdk_of(vec![chain_profile(rpc, genesis), testnet]).await
+}
+
+/// [`sdk_on`] of the chain profiles `chain_profiles`.
+pub async fn sdk_of(chain_profiles: Vec<ChainProfile>) -> (Arc<Sdk>, String) {
     let s = Sdk::open(SdkConfig {
-        chain_profiles: vec![chain_profile(rpc, genesis), testnet],
+        chain_profiles,
         store: Vaults::new(),
         authenticator: None,
         rp_id: None,

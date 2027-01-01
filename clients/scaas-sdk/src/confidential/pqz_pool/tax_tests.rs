@@ -34,6 +34,8 @@ fn chain() -> GasRows {
     tx.per_byte = Some(crate::GasPerByte {
         input: "calldata".into(),
         gas: 64,
+        regular: None,
+        measured_max: None,
     });
     GasRows {
         base: vec![

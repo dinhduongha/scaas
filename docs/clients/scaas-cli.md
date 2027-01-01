@@ -81,7 +81,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   lists them, §5); `delete-locked --unreadable true` is the word that the locked profile's data cannot be opened and is lost
   (without it `ConfirmationMissing`); `delete --unbacked true` also deletes seeds without a backup (`delete-preview` counts
   them).
-- **Confirm classes.** `op` (175 commands): the call returns an operation object (a prepared operation, registry writes, a
+- **Confirm classes.** `op` (176 commands): the call returns an operation object (a prepared operation, registry writes, a
   DEX order, a native send quote); the command quotes it, prints the review and the quote, asks, submits and waits up to 30 s
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
@@ -89,7 +89,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (89 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
-  (305 commands): no signature, no submit; the few of them that ask in one case say when under `asks` of `scaas commands`. The answer is `y` or `yes`; anything
+  (315 commands): no signature, no submit; the few of them that ask in one case say when under `asks` of `scaas commands`. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
   `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`, `pqz-tax-invoice`, `pqz-tax-invoice-check`, the four
@@ -202,7 +202,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   quotes and submits; the CLI has no other offline format (owner 2026-11-27) than that blob in its JSON form or in the QR forms
   of [CLI-QR-0006](../decisions/CLI-QR-0006.md) (`qr export`, `qr show`, `qr import`; owner 2026-11-28, SPECIFIED).
 - **The send.** A submitted operation is followed to its state by the SDK's event, at most 30 s; an operation ends only on a
-  chain fact ([CLI-SDK-0018](scaas-sdk.md#CLI-SDK-0018)); `op state` follows it later, `op refusal` says why a self-relay's simulation refused it or why a verdict is missing, `op deadline` until when it may land, and `op resume` sends a row not yet sent.
+  chain fact ([CLI-SDK-0018](scaas-sdk.md#CLI-SDK-0018)); `op state` follows it later, `op refusal` says why a self-relay's simulation refused it or why a verdict is missing, `op raised-quote` the new quote of one that costs more than was confirmed (for `op resend`), `op deadline` until when it may land, and `op resume` sends a row not yet sent.
   A submit that retries an operation imported with the user profile answers with that operation, sends nothing, and its output
   names `op follow-imported` (review H-16).
 - **Shell completion** (PLANNED; owner 2026-11-27). `scaas completions <shell>` for bash, zsh and fish, generated from the same

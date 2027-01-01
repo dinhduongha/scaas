@@ -730,6 +730,22 @@ async fn pairs_on(
     ZetherKeyInfo,
     ChainProfile,
 ) {
+    pairs_edited(verify, store, |_| {}).await
+}
+
+/// [`pairs_on`] with its chain profile edited.
+async fn pairs_edited(
+    verify: &[u16],
+    store: Arc<MemoryStore>,
+    edit: impl FnOnce(&mut ChainProfile),
+) -> (
+    Arc<Sdk>,
+    String,
+    Fake,
+    ZetherKeyInfo,
+    ZetherKeyInfo,
+    ChainProfile,
+) {
     let c = fake();
     let url = serve(c.clone()).await;
     let gw = serve(c.clone()).await;
@@ -779,6 +795,7 @@ async fn pairs_on(
             })
             .collect(),
     });
+    edit(&mut p);
     let (s, seed) = sdk_on(p.clone(), store).await;
     let k = s.confidential().zether_key(seed.clone(), 0).await.unwrap();
     let k2 = s.confidential().zether_key(seed.clone(), 1).await.unwrap();
@@ -1192,6 +1209,62 @@ async fn zether_review_quote_requests_equal_for_every_outcome() {
             seen[0].1.len(),
             seen[1].1.len()
         );
+    }
+}
+
+/// docs/clients/scaas-sdk.md#linea-local-quote: a Zether debit's quote on a `Linea` chain has the chain's priority fee for its length, from
+/// the header its prepare read, with no request, the same for another amount: the length counts, not the content. The control: with no
+/// `l1_fee`, the chain's own fee.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_zether_debit_is_priced_from_the_header() {
+    use scaas_sdk::confidential::ZetherUnshield;
+    for l1 in [Some(scaas_sdk::L1Fee::Linea), None] {
+        let edit = |p: &mut ChainProfile| p.l1_fee = l1;
+        let on = pairs_edited(&[0, 0x0141], MemoryStore::new(), edit).await;
+        let (s, seed, c, ..) = on;
+        c.lock().unwrap().extra_data = fake_chain::linea_header();
+        let mut seen = vec![];
+        for amount in ["2", "3"] {
+            let p = s
+                .confidential()
+                .prepare_zether_unshield(ZetherUnshield {
+                    seed: seed.clone(),
+                    account: 0,
+                    chain: "local".into(),
+                    token: TOKEN.into(),
+                    batch: "0".into(),
+                    recipient: format!("0x{}{}", "00".repeat(12), "11".repeat(20)),
+                    amount: amount.into(),
+                    valid_until_block: 1000,
+                    envelope: env(),
+                    table_bits: Some(18),
+                    bound_bits: Some(18),
+                    second_auditor: None,
+                })
+                .await
+                .unwrap();
+            c.lock().unwrap().requests.clear();
+            let payer = scaas_sdk::op::KeyRef::Native {
+                seed: seed.clone(),
+                network: "evm".into(),
+                index: 0,
+            };
+            let path = scaas_sdk::op::SubmitPath::SelfRelay { payer };
+            let q = s.op().quote(p, path).await.unwrap();
+            assert!(c.lock().unwrap().requests.is_empty(), "no request");
+            let n = (q.regular_gas - 121_000) / 64;
+            assert!(n > 1_000 && q.regular_gas == 121_000 + 64 * n, "{n}");
+            let asked = fake_chain::linea_priority(n, q.regular_gas);
+            let prio: u128 = q.max_priority_fee_per_gas.parse().unwrap();
+            match l1 {
+                Some(_) => assert_eq!(prio, asked),
+                None => assert!(prio < asked, "{prio}"),
+            }
+            let max: u128 = q.max_fee_per_gas.parse().unwrap();
+            assert_eq!(q.max_cost, (u128::from(q.gas_limit) * max).to_string());
+            seen.push((n, prio));
+        }
+        assert_eq!(seen[0], seen[1], "another content of one length");
     }
 }
 
@@ -2070,6 +2143,8 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
         per_byte: Some(scaas_sdk::GasPerByte {
             input: "calldata".into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         save: None,
         fee_extra: None,

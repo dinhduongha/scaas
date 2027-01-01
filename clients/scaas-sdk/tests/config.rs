@@ -305,6 +305,7 @@ fn codes_with_a_value_are_published() {
         "SecondAuditorAsParty",
         "HiddenFeeUnfit",
         "SecondAuditorPayeesOverCap",
+        "QuoteRaised",
     ] {
         let n = OWN_CODES.iter().filter(|c| **c == name).count();
         assert_eq!(n, 1, "{name}");

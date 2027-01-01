@@ -385,7 +385,7 @@ fn flag(w: &World, o: &Opened, item: &str, a: &Acc) {
     );
 }
 
-/// After `remove(bob)` the admin's next epoch leaves bob out though listed; bob authors no rekey (`NotMember`); a non-admin
+/// After `remove(bob)` the admin's next epoch leaves bob out though listed; bob authors no rekey (`SessionEnded`); a non-admin
 /// removes no one (`NotAdmin`).
 #[tokio::test(flavor = "multi_thread")]
 async fn removed_member_dropped_and_authors_nothing() {
@@ -440,7 +440,7 @@ async fn removed_member_dropped_and_authors_nothing() {
         .await,
     )
     .await;
-    assert_eq!(code(e), "NotMember");
+    assert_eq!(code(e), "SessionEnded");
     assert_eq!(w.net.writes(), n);
     let all = [&w.alice, &w.bob, &w.carol];
     let b = confirmed(
@@ -498,8 +498,8 @@ async fn a_non_admin_drops_a_removed_member() {
 }
 
 /// D2-4: a leave or removal is checked where the contract checks it, at the home's head: an epoch named 17 below the head is
-/// `ExitLag` before anything is signed (16: built); a UA removed at the head is `NotMember` though the epoch named has no
-/// flag. Only the flags of the UAs concerned are read.
+/// `ExitLag` before anything is signed (16: built); a UA removed at the head is `NotMember` (its own leave `SessionEnded`)
+/// though the epoch named has no flag. Only the flags of the UAs concerned are read.
 #[tokio::test(flavor = "multi_thread")]
 async fn exits_are_checked_at_the_head() {
     let _one = ONE.lock().await;
@@ -565,8 +565,16 @@ async fn exits_are_checked_at_the_head() {
         json!({"epochId": h.id, "member": w.bob.ua}),
         json!({"0": true}),
     );
-    assert_eq!(code(leave!()), "NotMember");
+    assert_eq!(code(leave!()), "SessionEnded");
     assert_eq!(code(remove!()), "NotMember");
+    // an admin that left there removes no one
+    w.net.answer(
+        HOME,
+        "IPqChat.leftIn",
+        json!({"epochId": h.id, "member": w.alice.ua}),
+        json!({"0": true}),
+    );
+    assert_eq!(code(remove!()), "SessionEnded");
 }
 
 /// C-5 (E-2, the contract's `_namedLists`): an exit naming an epoch below the head is checked in the named epoch's lists too:
@@ -635,7 +643,7 @@ async fn exits_below_the_head_are_checked_in_the_named_lists() {
     assert_eq!(code(remove!(&w.alice, &w.bob.ua)), "Ok");
 }
 
-/// A member who left authors no plain rekey (`NotMember`); the others' plain rekey drops them.
+/// A member who left authors no plain rekey (`SessionEnded`); the others' plain rekey drops them.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_member_who_left_authors_nothing() {
     let _one = ONE.lock().await;
@@ -667,7 +675,7 @@ async fn a_member_who_left_authors_nothing() {
         .await,
     )
     .await;
-    assert_eq!(code(e), "NotMember");
+    assert_eq!(code(e), "SessionEnded");
     let b = confirmed(
         &w.pq,
         w.pq.rekey(

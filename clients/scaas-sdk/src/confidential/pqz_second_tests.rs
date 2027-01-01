@@ -111,6 +111,32 @@ fn a_verdict_with_a_second_auditor_is_refused_by_name() {
     assert!(verdict_form(false).is_ok());
 }
 
+/// The names of a transfer's gas rows: a token's path and its opening are in them, so that no row stands in for another.
+#[test]
+fn a_transfers_row_is_named_by_its_token() {
+    let of = |opening, offchain| {
+        let (legs, audited, commit) = (1, true, false);
+        TransferForm {
+            legs,
+            audited,
+            commit,
+            opening,
+            offchain,
+        }
+        .variant()
+    };
+    assert_eq!(of(false, None), "legs-1.audited.inline");
+    assert_eq!(of(false, Some(true)), "legs-1.audited.inline.offchain");
+    assert_eq!(
+        of(false, Some(false)),
+        "legs-1.audited.inline.offchain-hash"
+    );
+    assert_eq!(
+        of(true, Some(true)),
+        "legs-1.opening.audited.inline.offchain"
+    );
+}
+
 /// The length the fit prices is the builder's, for each number of payees, with and without the token's auditor, in both modes.
 #[test]
 fn the_calldata_is_the_builders() {
@@ -120,6 +146,8 @@ fn the_calldata_is_the_builders() {
                 legs,
                 audited,
                 commit,
+                opening: false,
+                offchain: None,
             };
             for proof in [0, 1, MAX_PROOF_PQZL] {
                 assert_eq!(f.calldata_at(proof), encoded(&f, proof), "{f:?} {proof}");

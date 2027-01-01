@@ -53,8 +53,14 @@ fn gas(variant: &str, regular: u64, state: u64) -> scaas_sdk::GasBase {
 
 /// Every form of the transfer with a row of one test figure, no part of an account's state with one, on a token whose view says `cap`.
 async fn world_of(cap: u64, regular: u64) -> World {
+    world_on(cap, regular, None).await
+}
+
+/// [`world_of`] on a chain of the fee model `l1`.
+async fn world_on(cap: u64, regular: u64, l1: Option<scaas_sdk::L1Fee>) -> World {
     let named = scaas_rpc::Class::Named;
     let w = world_with(1, named, scaas_rpc::Policy::Failover, |p| {
+        p.l1_fee = l1;
         for m in [1, 2, 4, 8] {
             for a in ["audited", "no-copy"] {
                 for form in ["inline", "commit"] {
@@ -71,6 +77,10 @@ async fn world_of(cap: u64, regular: u64) -> World {
             p.gas.base.push(g);
         }
         p.gas.verify = vec![verify_row(KIND)];
+        // a signed call is then no longer than its quote took it
+        if l1.is_some() {
+            p.gas.verify[0].sig_bytes = 6_000;
+        }
     })
     .await;
     w.all(|c| {
@@ -148,6 +158,11 @@ async fn own(w: &World, p: Arc<Prepared>) -> String {
     };
     let q = o.quote(p.clone(), SubmitPath::SelfRelay { payer });
     o.submit(p, q.await.unwrap()).await.unwrap();
+    first_sent(w).await
+}
+
+/// The first transaction the node received.
+async fn first_sent(w: &World) -> String {
     for _ in 0..1_200 {
         if let Some(t) = w.nodes[0].lock().unwrap().sent.first() {
             return t.clone();
@@ -155,6 +170,48 @@ async fn own(w: &World, p: Arc<Prepared>) -> String {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
     panic!("nothing was sent");
+}
+
+/// docs/clients/scaas-sdk.md#linea-local-quote: on a chain whose fees follow the signed call a payment with a second auditor is priced at
+/// its own length, and is not sent one wei above what was confirmed: the new quote waits, and sends it once it is confirmed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cost_above_the_confirmed_one_is_asked_again() {
+    for at_it in [true, false] {
+        let w = world_on(4, 3_000_000, Some(scaas_sdk::L1Fee::Linea)).await;
+        w.all(|c| c.lock().unwrap().extra_data = fake_chain::linea_header());
+        let r = confirmed(&w, &transfer(&w, &[60], &ua(C))).await;
+        let p = build(&w, &r).await.unwrap();
+        let payer = KeyRef::Native {
+            seed: w.seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        };
+        let o = w.s.op();
+        let q = o.quote(p.clone(), SubmitPath::SelfRelay { payer });
+        let mut q = q.await.unwrap();
+        let shown: u128 = q.max_priority_fee_per_gas.parse().unwrap();
+        let fee = 90_000_000u128;
+        w.all(|c| c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee)));
+        let cost = u128::from(q.gas_limit) * fee;
+        q.max_cost = (cost - u128::from(!at_it)).to_string();
+        // the row's state gas beside the regular one
+        let whole = q.regular_gas + 1_000_000;
+        let id = o.submit(p, q).await.unwrap();
+        let refusal = o.refusal(id.clone()).await.unwrap();
+        assert_eq!(refusal.as_deref(), (!at_it).then_some("QuoteRaised"));
+        if !at_it {
+            assert!(w.nodes[0].lock().unwrap().sent.is_empty());
+            let new = o.raised_quote(id.clone()).await.unwrap().unwrap();
+            assert_eq!(new.max_cost, cost.to_string());
+            o.resend(id, new).await.unwrap();
+        }
+        let tx = first_sent(&w).await;
+        assert!(holds(&tx, &ua(C)));
+        // the quote's own fee is no less than the chain's for a call of the sent length
+        let sent = (tx.len() / 2) as u64 - 200;
+        let least = fake_chain::linea_priority(sent, whole);
+        assert!(shown >= least, "{shown} under {least}, {sent} bytes");
+    }
 }
 
 /// Whether the call `tx` holds the word `w`.

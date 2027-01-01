@@ -680,6 +680,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "the second auditor is a party of this payment",
     ),
     (
+        "QuoteRaised",
+        "it costs more than you confirmed: not sent, a new quote waits for you",
+    ),
+    (
         "HiddenFeeUnfit",
         "over the chain's limit with a hidden fee; a public fee would fit",
     ),

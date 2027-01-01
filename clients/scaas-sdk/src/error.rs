@@ -45,9 +45,10 @@ macro_rules! own_codes {
 
         /// An own code is its bare name, whatever it carries: a value is read from the variant, never from a text.
         impl std::fmt::Debug for SdkError {
+            #[allow(unused_doc_comments)]
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 let (name, of): (_, &dyn std::fmt::Debug) = match self {
-                    $(SdkError::$v { .. } => return f.write_str(own_code!($v $($c)?)),)*
+                    $($(#[$m])* SdkError::$v { .. } => return f.write_str(own_code!($v $($c)?)),)*
                     SdkError::Tax(e) => ("Tax", e),
                     SdkError::Ua(e) => ("Ua", e),
                     SdkError::Rpc(e) => ("Rpc", e),
@@ -60,14 +61,17 @@ macro_rules! own_codes {
         }
 
         /// The SDK's own codes, in declaration order.
-        pub const OWN_CODES: &[&str] = &[$(own_code!($v $($c)?),)*];
+        // a row's `cfg` is its code's too; its text is the variant's alone
+        #[allow(unused_doc_comments)]
+        pub const OWN_CODES: &[&str] = &[$($(#[$m])* own_code!($v $($c)?),)*];
 
         #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
         impl SdkError {
             /// The stable code: the variant's name, or the lower layer's code.
+            #[allow(unused_doc_comments)]
             pub fn code(&self) -> &'static str {
                 match self {
-                    $(SdkError::$v { .. } => own_code!($v $($c)?),)*
+                    $($(#[$m])* SdkError::$v { .. } => own_code!($v $($c)?),)*
                     SdkError::Tax(e) => e.name(),
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
@@ -79,8 +83,9 @@ macro_rules! own_codes {
                 }
             }
             /// Every own variant, for the tests of the names.
+            #[allow(unused_doc_comments)]
             pub fn own_variants() -> Vec<SdkError> {
-                vec![$(SdkError::$v $((<$t>::default()))?,)*]
+                Vec::from([$($(#[$m])* SdkError::$v $((<$t>::default()))?,)*])
             }
         }
     };
@@ -421,6 +426,11 @@ own_codes! {
     /// The token's own name: a form of a payment with a second auditor that this token does not take (SAU-0030, SAU-0070): several payees
     /// on a token with the sealed opening, a number of payees no proof is made for, a token of the other proof system.
     OpUnsupported,
+    /// What the operation costs is above the cost the person confirmed, on a chain whose fees follow the signed call
+    /// (`L1Fee::Linea`): nothing was sent. The new quote, to confirm in its turn; an operation's is also
+    /// [`crate::op::Op::raised_quote`]'s.
+    #[cfg(feature = "evm")]
+    QuoteRaised(Box<crate::op::SubmitQuote>),
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

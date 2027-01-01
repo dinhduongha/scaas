@@ -3,13 +3,17 @@
 //! it. Before that the crate reads it from contract state only, opens its own wrap and `sealedInfo` only when the user looks
 //! at it ([`PqChat::preview`]), hands its room to the transport to hold the invite, and makes no store read, no Matrix join,
 //! no subscription, no receipt and no write; declining writes nothing. Acceptance is local and the store is a cache: on a
-//! fresh device the user is asked again (spec §13 O6 (a), open with the owner), and a session the UA left is declined (K11).
+//! fresh device the user is asked again (spec §13 O6 (a), open with the owner), and a session the UA left before it was
+//! accepted here is declined (K11).
+use crate::ended::Ended;
 use crate::matrix::room_of;
 use crate::message::OpenEpoch;
 use crate::model::{at, h};
 use crate::reads::SessionRef;
 use crate::session::Me;
+use crate::stores::ChainSpend;
 use crate::{DropReason, Items, PqChat, PqChatError};
+use scaas_sdk::op::KeyRef;
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -57,11 +61,18 @@ pub struct Opened {
     /// the chain stores read only in part (the page cap per read, or the failure in `skipped`), each by its index with the
     /// payloads left: read on with [`PqChat::read_chain_store`] or the next open, never a complete history (review R-3)
     pub behind: Vec<(u32, u64)>,
+    /// the chain-store spend consent, given while the release had no gas figure, was cleared since it has one now: the app asks
+    /// again with [`PqChat::message_cost`]'s, and every open says so until [`PqChat::consent_chain_spend`] answers; a send to a
+    /// chain store waits for it (`ChainCostUnconfirmed`)
+    pub ask_spend: bool,
+    /// the session ended for this device under its head (its UA left or was removed there, no rekey yet): to be drawn so, read
+    /// alone; a send, a rekey, a removal and a leave are `SessionEnded` (docs/clients/pqchat-core.md, flat-session-ended)
+    pub ended: Option<Ended>,
 }
 
 const KNOWN: &str = "sessions";
 
-fn drop_err(d: DropReason) -> PqChatError {
+pub(crate) fn drop_err(d: DropReason) -> PqChatError {
     match d {
         DropReason::Member => PqChatError::NotMember,
         DropReason::Unlisted => PqChatError::InstanceUnlisted,
@@ -135,8 +146,8 @@ impl PqChat {
     /// The user's acceptance of `s` on this device, with the chain-store spend consent (local; the reads follow in
     /// [`PqChat::open_session`]): the store list of the epoch last shown by [`PqChat::preview`] is confirmed with it, so a
     /// later epoch's new store waits for the user's confirmation (CLI-PQC-0006). Accepted without a preview, the list of the
-    /// latest epoch at the first open is confirmed.
-    pub async fn accept(&self, s: &SessionRef, chain_spend: bool) -> Result<(), PqChatError> {
+    /// latest epoch at the first open is confirmed. `spend` as [`PqChat::consent_chain_spend`]'s.
+    pub async fn accept(&self, s: &SessionRef, spend: ChainSpend) -> Result<(), PqChatError> {
         self.set_consent(s, Consent::Accepted, true).await?;
         self.set_prefs(&s.session_id, |p| {
             for e in &p.seen.clone() {
@@ -146,7 +157,7 @@ impl PqChat {
             }
         })
         .await?;
-        self.consent_chain_spend(&s.session_id, chain_spend).await
+        self.consent_chain_spend(&s.session_id, spend).await
     }
 
     /// The user declines `s`: recorded on this device, nothing written, nothing sent.
@@ -218,17 +229,28 @@ impl PqChat {
     /// first open here the stores it lists confirmed (the acceptance: a later epoch's new store waits for
     /// [`PqChat::confirm_stores`], CLI-PQC-0006); its room joined (an attached client) and the latest messages read from its
     /// chain stores (`storedRange`) and the room's history. A chain store that cannot be read is skipped with its code
-    /// ([`Opened::skipped`]), the others and the room read.
+    /// ([`Opened::skipped`]), the others and the room read. A spend consent given with no gas figure is asked again once the
+    /// release has one ([`Opened::ask_spend`]). A UA that left or was removed under the head opens it as ended
+    /// ([`Opened::ended`]); one a rekey took out is `SessionEnded` with its last epoch, which [`PqChat::open_epoch`] still opens
+    /// (`ExitUnread`: the way down to that epoch is not read yet, ask again).
     pub async fn open_session(&self, s: &SessionRef, me: &Me) -> Result<Opened, PqChatError> {
         self.require_accepted(&s.session_id).await?;
+        let ua = me.ua.to_ascii_lowercase();
         let latest = self.latest_epoch(s).await?;
-        let ep = self
-            .open_epoch(s, &latest, &me.key, &me.ua.to_ascii_lowercase(), None)
-            .await
-            .map_err(drop_err)?;
+        let ep = match self.open_epoch(s, &latest, &me.key, &ua, None).await {
+            Ok(ep) => ep,
+            // a rekey took the UA out: the head holds no wrap of it
+            Err(DropReason::Member) => {
+                return Err(self.ended_or(s, &ua, PqChatError::NotMember).await)
+            }
+            Err(d) => return Err(drop_err(d)),
+        };
+        // the head's own exits: until the next rekey it still holds the wrap of a UA that left or was removed
+        let ended = self.flat_ended(s, &ep.epoch, &ua).await?;
         let ep = self.use_epoch(s, ep).await?;
         self.confirm_first_stores(&ep).await?;
         let info = self.info_of(&ep)?;
+        let ask_spend = ended.is_none() && self.ask_spend_again(s, me, &info).await?;
         let (mut shown, mut skipped, mut behind) = (0, vec![], vec![]);
         for (i, e) in (0u32..).zip(&info.stores) {
             if e.on_chain() {
@@ -259,6 +281,30 @@ impl PqChat {
             shown,
             skipped,
             behind,
+            ask_spend,
+            ended,
         })
+    }
+
+    /// Message-cost, point 4: a chain-store spend consent given with no figure, on a session whose every chain store has one now,
+    /// cleared so that the user is asked again with it, once; whether an answer to that is due (no request: the gas rows alone).
+    async fn ask_spend_again(
+        &self,
+        s: &SessionRef,
+        me: &Me,
+        info: &crate::session::Info,
+    ) -> Result<bool, PqChatError> {
+        let p = self.prefs(&s.session_id).await?;
+        let KeyRef::Ua { kind, .. } = me.key else {
+            return Ok(false);
+        };
+        let again = p.chain_spend && !p.figure_shown && self.has_figure(&info.stores, kind);
+        if again {
+            self.set_prefs(&s.session_id, |p| {
+                (p.chain_spend, p.figure_shown, p.asked) = (false, true, true);
+            })
+            .await?;
+        }
+        Ok(again || p.asked)
     }
 }

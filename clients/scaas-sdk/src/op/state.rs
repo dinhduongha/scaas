@@ -98,6 +98,11 @@ pub(crate) struct Row {
     /// [`REFUSAL_MAX`] characters. `None` on every other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refusal: Option<String>,
+    /// the quote of a self-relay that would cost more than the person confirmed (docs/clients/scaas-sdk.md#linea-local-quote): an
+    /// endpoint has seen the signed call, the SDK sent nothing and holds no transaction of it until this quote is confirmed
+    /// ([`super::Op::raised_quote`])
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub raised: Option<Value>,
     /// what a `consumed` or `expired` rests on (review T26 B-14): `majority` or `one-endpoint`; none in a row of an older build
     #[serde(default)]
     pub basis: Option<String>,
@@ -491,7 +496,7 @@ impl State {
     fn prune(&mut self, now: u64, keep: u64) {
         for r in self.ops.iter_mut().filter(|r| r.end().is_some()) {
             r.calldata = String::new();
-            (r.raw, r.op_json, r.verdict) = (None, Value::Null, None);
+            (r.raw, r.op_json, r.verdict, r.raised) = (None, Value::Null, None, None);
             words_only(&mut r.message);
             match r.pqz_pooled() {
                 true => r.extra = Value::Null,

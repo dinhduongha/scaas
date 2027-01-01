@@ -4559,6 +4559,89 @@ fn code(o: &Output) -> String {
 #[cfg(feature = "dev-chain-profiles")]
 const TOKEN: &str = "0x5ca00000000000000000000000000000000000c1";
 
+/// docs/clients/pqchat-core.md, message-cost, from the command line: `quote-app-class-calls` answers each call in its own place, a
+/// quote or the code it was refused with; `app-class-call-measured` says which of them has a figure and asks nothing;
+/// `pqchat-envelope-len` gives the length to ask for. Control: on a chain whose `l1_fee` is `Linea` the same call is `GasUnquoted`.
+#[test]
+#[cfg(feature = "dev-chain-profiles")]
+fn class_calls_are_quoted_each_in_its_place() {
+    use serde_json::json;
+    let entry = json!({"type": "function", "name": "storeMessage", "stateMutability": "nonpayable", "outputs": [],
+        "inputs": [{"name": "env", "type": "bytes"}]})
+    .to_string();
+    let env = |n: usize| json!({"env": format!("0x{}", "00".repeat(n))});
+    for (l1, want) in [(None, "Ok"), (Some("Linea"), "GasUnquoted")] {
+        let w = World::with("class-calls", |p| {
+            p["gas_opt_in"] = json!(["reference"]);
+            if let Some(l1) = l1 {
+                p["l1_fee"] = json!(l1);
+            }
+        });
+        // `storeMessage` is measured up to 24,416 bytes of `env`
+        let app =
+            json!({"app_id": null, "name": "PqChat", "class": 3, "labels": ["scaas/pqchat/v1/"]});
+        let app = w.file("app.json", &app.to_string(), 0o600);
+        let core = |args: &[&str]| {
+            let o = w.by(
+                &["--unlock", &w.seed, "--passphrase-fd", "4", "--app", &app],
+                &[&["app-core"], args].concat(),
+                "",
+            );
+            assert!(o.status.success(), "{args:?}: {}", err(&o));
+            lines(&o)[0].clone()
+        };
+        let measured = |n: usize| {
+            let args = env(n).to_string();
+            let a = ["--chain", "local", "--entry", &entry, "--args", &args];
+            core(&[&["app-class-call-measured"], &a[..]].concat())["measured"].clone()
+        };
+        let quiet = w.asked();
+        assert_eq!(measured(64), want == "Ok", "{l1:?}");
+        assert_eq!(measured(24_417), false, "{l1:?}: above the measured length");
+        assert_eq!(w.asked(), quiet, "{l1:?}: no request");
+
+        let payer = json!({"Native": {"seed": w.seed, "network": "evm", "index": 0}}).to_string();
+        let args = json!([env(64), env(24_417), env(65)]).to_string();
+        let got = core(&[
+            "quote-app-class-calls",
+            "--chain",
+            "local",
+            "--entry",
+            &entry,
+            "--args",
+            &args,
+            "--payer",
+            &payer,
+        ]);
+        let said = |x: &Value| x["error"].as_str().unwrap_or("Ok").to_string();
+        let codes: Vec<_> = got.as_array().unwrap().iter().map(said).collect();
+        assert_eq!(codes, [want, "GasCountUnknown", want], "{l1:?}: {got}");
+        if want == "Ok" {
+            let gas = |i: usize| got[i]["quote"]["gas"].as_u64().unwrap();
+            assert!(gas(2) > gas(0), "each its own figure: {got}");
+        }
+    }
+}
+
+/// The envelope's length grows by what it pads and by 32 bytes a parent; a kind whose single key signs no message has none.
+#[test]
+fn an_envelope_length_without_an_envelope() {
+    let len = |kind: &str, padded: &str, parents: &str| {
+        let d = data_dir("envelope-len");
+        let flags = ["--kind", kind, "--padded", padded, "--parents", parents];
+        let base = ["--json", "--data-dir", d.to_str().unwrap()];
+        let args = [&base[..], &["app-core", "pqchat-envelope-len"], &flags].concat();
+        let o = run(&args, "", &[]);
+        assert!(o.status.success(), "{}", err(&o));
+        lines(&o)[0]["len"].clone()
+    };
+    let ecdsa = len("257", "256", "0").as_u64().unwrap();
+    assert!(ecdsa > 256);
+    assert_eq!(len("257", "512", "0"), ecdsa + 256);
+    assert_eq!(len("257", "256", "2"), ecdsa + 64);
+    assert_eq!(len("65535", "256", "0"), Value::Null);
+}
+
 /// A receive request of the seed's UA (kind `0x0101`, account 0) for [`TOKEN`].
 #[cfg(feature = "dev-chain-profiles")]
 fn receive_request(seed: &str, version: u64) -> Value {

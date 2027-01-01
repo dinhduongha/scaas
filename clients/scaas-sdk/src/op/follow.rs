@@ -114,6 +114,24 @@ impl Op {
             .await
     }
 
+    /// The quote that waits for the person's confirmation, of an operation that would cost more than what was confirmed on a chain
+    /// whose fees follow the signed call (`L1Fee::Linea`; docs/clients/scaas-sdk.md#linea-local-quote): its refusal is
+    /// `QuoteRaised`, nothing was sent, and it goes out by [`Op::resend`] with this quote. An endpoint has seen the signed call, so
+    /// whoever holds it may still land it: the operation holds its lane's nonce until a chain fact ends it. `None`: no quote
+    /// waits. `Argument`: no such operation.
+    pub async fn raised_quote(
+        &self,
+        op: String,
+    ) -> Result<Option<crate::op::SubmitQuote>, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let row = state::row(&sdk, &op).await?;
+                super::submit::raised_of(&row).map(|q| q.filter(|_| !row.terminal()))
+            })
+            .await
+    }
+
     /// When the operation expires by the chain's time (OPL-0008; its envelope's `validUntil`, unix seconds): until then, or until
     /// its lane's nonce is spent, an operation in flight may still land, whatever a verifier, a gateway or an endpoint answered
     /// (but for one `InFlight { VerdictPending }`: nothing that can land it has left the SDK). A PQZ debit names a last

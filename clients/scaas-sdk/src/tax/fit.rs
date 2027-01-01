@@ -167,7 +167,7 @@ mod chain {
         };
         let derived = f.signer != gas::NATIVE_EVM;
         // an opening form is an `OFFCHAIN` token's alone, and its row is of one
-        let path = (f.offchain && !f.opening).then_some(gas::OFFCHAIN);
+        let path = (f.offchain && !f.opening).then_some(gas::offchain(true));
         let Some((mut sum, mut from)) = row(&f.kind(), path, f.public_fee, derived) else {
             return Ok(None);
         };

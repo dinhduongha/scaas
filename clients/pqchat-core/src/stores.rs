@@ -26,6 +26,13 @@ pub(crate) struct Prefs {
     /// the store list the user last previewed while the session was pending: what an acceptance confirms (CLI-PQC-0006)
     #[serde(default)]
     pub seen: Vec<StoreEntry>,
+    /// the spend consent was asked with a gas figure, or asked again since one exists (message-cost, point 4); a consent kept
+    /// before this field was asked with none
+    #[serde(default)]
+    pub figure_shown: bool,
+    /// a consent given with no figure was cleared because there is one now, and the user has not answered again yet
+    #[serde(default)]
+    pub asked: bool,
     /// a list was shown while the session was pending (an empty one too), or confirmed: no open confirms one any more
     #[serde(default)]
     pub listed: bool,
@@ -39,6 +46,18 @@ pub struct SendOpts {
     pub post: bool,
     /// the user confirmed the cost of a `postMessage` above the 1,024-B bucket
     pub post_cost_confirmed: bool,
+}
+
+/// The user's answer to the question whether messages may be stored on a chain for gas (asked at creation, at acceptance, and when
+/// [`Opened::ask_spend`](crate::consent::Opened::ask_spend) says so).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChainSpend {
+    /// nothing is written to a chain store
+    No,
+    /// yes, with [`PqChat::message_cost`]'s figure shown with the question for every chain store of the session
+    YesWithFigure,
+    /// yes, with no figure shown (there was none): asked again once there is one
+    YesWithoutFigure,
 }
 
 /// One store's outcome of a send.
@@ -115,9 +134,20 @@ impl PqChat {
         Ok(())
     }
 
-    /// The user's per-session consent to chain-store gas (asked with the figure per message at creation or acceptance).
-    pub async fn consent_chain_spend(&self, session: &str, yes: bool) -> Result<(), PqChatError> {
-        self.set_prefs(session, |p| p.chain_spend = yes).await
+    /// The user's per-session consent to chain-store gas (asked with the figure per message at creation or acceptance). A consent
+    /// given without a figure is asked again, once: the first [`PqChat::open_session`] that finds a figure clears it, and every
+    /// open says so ([`Opened::ask_spend`](crate::consent::Opened::ask_spend)) until this call answers.
+    pub async fn consent_chain_spend(
+        &self,
+        session: &str,
+        spend: ChainSpend,
+    ) -> Result<(), PqChatError> {
+        self.set_prefs(session, |p| {
+            (p.chain_spend, p.asked) = (spend != ChainSpend::No, false);
+            // once asked again (message-cost, point 4) it is not a third time
+            p.figure_shown |= spend == ChainSpend::YesWithFigure;
+        })
+        .await
     }
 
     /// Whether a send of `ep` needs the user's spend consent and has none (a chain store of its list is confirmed; nothing is
@@ -143,7 +173,9 @@ impl PqChat {
             p.listed = true;
             for s in &stores {
                 if !p.confirmed.contains(s) {
-                    p.chain_spend &= !(later && s.on_chain());
+                    if later && s.on_chain() {
+                        (p.chain_spend, p.figure_shown) = (false, false);
+                    }
                     p.confirmed.push(s.clone());
                 }
             }

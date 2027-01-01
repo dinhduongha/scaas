@@ -450,6 +450,7 @@ impl Op {
                 )?;
                 held_to_block_share(&chain_profile, gas, block.limit)?;
                 let cost = super::quote::check_caps(&sdk, gas, fee)?;
+                let confirmed = quote.max_cost.clone();
                 let mut quote = SubmitQuote {
                     gas_limit: gas,
                     regular_gas: regular,
@@ -458,7 +459,8 @@ impl Op {
                     ..quote.clone()
                 };
                 // plan T38: the chain's L1 data fee of the registration's transaction (none without the chain profile's field)
-                super::quote::with_l1(&sdk, &chain, &mut quote, to, U256::ZERO, &cd, gas).await?;
+                super::quote::with_l1_confirmed(&sdk, &chain, &mut quote, to, &cd, gas, &confirmed)
+                    .await?;
                 let (raw, id, taken) =
                     super::submit::sign_tx(&sdk, chain_id, &quote, to.into(), U256::ZERO, cd)?;
                 // it goes to the endpoints now, which may keep it whatever they answer

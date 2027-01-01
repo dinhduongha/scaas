@@ -10,7 +10,7 @@ use super::prepared::{envelope, Prepared};
 use super::{evm, key, sim, KeyRef, Op};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{address, Address, Bytes, U256};
-use scaas_rpc::evm::EvmPool;
+use scaas_rpc::evm::{EvmPool, LineaCosts};
 use scaas_rpc::pool::{BlockChoice, ReadError};
 use scaas_rpc::{EndpointFailure, FailureKind, Purpose};
 use std::sync::Arc;
@@ -23,7 +23,7 @@ const NODE_INTERFACE: Address = address!("00000000000000000000000000000000000000
 const GAS_ESTIMATE_L1: [u8; 4] = [0x77, 0xd4, 0x88, 0xa2];
 
 /// How an operation reaches the chain (spec §13.3).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum SubmitPath {
@@ -32,13 +32,14 @@ pub enum SubmitPath {
     /// (ZAP-0059 "The own account")
     Auto { payer: Option<KeyRef> },
     /// the chain profile's gateways, the same body to each
+    #[default]
     Gateway,
     /// an EIP-1559 transaction from the holder's own native EVM key, which pays the gas
     SelfRelay { payer: KeyRef },
 }
 
 /// A quote the user confirms (spec §13.3); `submit` takes exactly it. Amounts are decimal strings of wei.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct SubmitQuote {
@@ -62,6 +63,9 @@ pub struct SubmitQuote {
     pub gas_from: Option<GasSources>,
     pub max_fee_per_gas: String,
     pub max_priority_fee_per_gas: String,
+    /// the gas limit times the maximum fee, with an L1 data fee beside it. Empty: known only once the proof is made, on a chain
+    /// whose fee parameters could not be read (`L1Fee::Linea`): `submit` then answers the cost for a second confirmation
+    /// ([`Op::raised_quote`](crate::op::Op::raised_quote))
     pub max_cost: String,
     /// the operation's own fee to its relayer, as signed
     pub fee_to_relayer: String,
@@ -242,12 +246,28 @@ pub(crate) async fn with_l1(
     data: &[u8],
     whole: u64,
 ) -> Result<(), SdkError> {
-    with_l1_by(sdk, chain, q, to, value, data, whole, false).await
+    with_l1_by(sdk, chain, q, to, value, data, whole, false, None).await
+}
+
+/// [`with_l1`] of a call about to be sent, `q` the quote the person confirmed with its gas as the signed call needs it:
+/// `QuoteRaised` where the chain's fees follow the call and it costs more than `confirmed`.
+pub(crate) async fn with_l1_confirmed(
+    sdk: &Sdk,
+    chain: &str,
+    q: &mut SubmitQuote,
+    to: Address,
+    data: &[u8],
+    whole: u64,
+    confirmed: &str,
+) -> Result<(), SdkError> {
+    let (value, by) = (U256::ZERO, Some(confirmed));
+    with_l1_by(sdk, chain, q, to, value, data, whole, false, by).await
 }
 
 /// [`with_l1`]; `registration`: a write of a reviewed registration, its unsigned bytes in `data` (CLI-SDK-0030's Changes of
 /// 2026-12-13, the table of the fee sources): on `OpStack` the bound of any signed transaction of that length ([`l1_bound`]),
-/// no request on `Linea`, whose fee fields are a bid.
+/// no request on `Linea`, whose fee fields are a bid. `confirmed`: the maximum cost the person confirmed, where the call is about to
+/// be sent: on `Linea` a cost above it is `QuoteRaised` (docs/clients/scaas-sdk.md#linea-local-quote, point 4).
 #[allow(clippy::too_many_arguments)]
 async fn with_l1_by(
     sdk: &Sdk,
@@ -258,6 +278,7 @@ async fn with_l1_by(
     data: &[u8],
     whole: u64,
     registration: bool,
+    confirmed: Option<&str>,
 ) -> Result<(), SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
     let estimated = q
@@ -271,6 +292,7 @@ async fn with_l1_by(
             q.gas_limit = with_l1_gas(sdk, &chain_profile, q, whole, l1, block.limit)?;
         }
         Some(crate::L1Fee::Linea) if !registration => {
+            linea_size(data.len().saturating_add(LINEA_ENVELOPE))?;
             let from: Address = q
                 .payer
                 .as_deref()
@@ -279,12 +301,26 @@ async fn with_l1_by(
             let l = pool
                 .linea_fees(from, to, value, Bytes::from(data.to_vec()), Purpose::Plain)
                 .await?;
-            let up = |a: &str, b: u128| a.parse::<u128>().map(|a| a.max(b).to_string());
+            let up = |a: &str, b: u128| match confirmed {
+                // a call confirmed already: the fees as they are, its cost held to the confirmed one below
+                Some(_) => Ok(b.to_string()),
+                None => a.parse::<u128>().map(|a| a.max(b).to_string()),
+            };
             q.max_fee_per_gas =
                 up(&q.max_fee_per_gas, l.max_fee_per_gas).map_err(|_| SdkError::Argument)?;
             q.max_priority_fee_per_gas =
                 up(&q.max_priority_fee_per_gas, l.max_priority_fee_per_gas)
                     .map_err(|_| SdkError::Argument)?;
+            if let Some(most) = confirmed {
+                let fee = U256::from(l.max_fee_per_gas);
+                let cost = U256::from(q.gas_limit).saturating_mul(fee);
+                // before the caps: whatever is asked of the person, an endpoint has the signed call now. An unreadable cost was
+                // confirmed by nobody
+                if U256::from_str_radix(most, 10).map_or(true, |m| cost > m) {
+                    q.max_cost = cost.to_string();
+                    return Err(SdkError::QuoteRaised(Box::new(q.clone())));
+                }
+            }
         }
         _ => {}
     }
@@ -427,6 +463,7 @@ async fn self_relay_by(
         gas,
         whole,
         regular,
+        bytes,
         from: gas_from,
     } = if let Some(g) = pinned {
         g
@@ -483,8 +520,21 @@ async fn self_relay_by(
     };
     // plan T38: the chain's L1 data fee over the unsigned transaction (none without the chain profile's field)
     match offline {
-        Some(o) => with_l1_local(sdk, chain, &mut q, to, value, &data, whole, o)?,
-        None => with_l1_by(sdk, chain, &mut q, to, value, &data, whole, registration).await?,
+        Some(o) => with_l1_local(sdk, chain, &mut q, to, value, &data, (whole, bytes), o)?,
+        None => {
+            with_l1_by(
+                sdk,
+                chain,
+                &mut q,
+                to,
+                value,
+                &data,
+                whole,
+                registration,
+                None,
+            )
+            .await?
+        }
     }
     Ok(q)
 }
@@ -516,9 +566,9 @@ pub(crate) async fn payer_nonce(sdk: &Sdk, chain: &str, from: Address) -> Result
 /// The public inputs of a decrypting operation's review quote (core-l0 G-1, cx G-1 / cx D-1; ARCH-POS-0013): read by `prepare`
 /// before the facade decrypts, so they are the same requests whatever the decryption gives; the quote of such an operation
 /// makes no request. They are the block's gas limit and fee model, the fees, the signer's ML-DSA cache line, and on an
-/// `OpStack` or `InEstimate` chain profile the L1 figure of two public probes ([`QuoteInputs::l1_of`]). `submit`, after the
-/// holder confirms, checks freshness, the gateways, the payer's code and nonce, and prices the signed calldata again (a
-/// `Linea` chain profile's fees raised for the calldata are that price's only).
+/// `OpStack` or `InEstimate` chain profile the L1 figure of two public probes ([`QuoteInputs::l1_of`]), on a `Linea` one the two
+/// costs of the block's own header ([`linea_priority`]). `submit`, after the
+/// holder confirms, checks freshness, the gateways, the payer's code and nonce, and prices the signed calldata again.
 #[derive(Clone, Debug)]
 pub(crate) struct QuoteInputs {
     /// the kind of the key they were read for
@@ -536,6 +586,8 @@ pub(crate) struct QuoteInputs {
     precompiled: Vec<u16>,
     /// `getL1Fee` (`OpStack`) or `gasEstimateL1Component` (`InEstimate`) of [`probe`]s of `PROBE` and `2 × PROBE` bytes
     l1: Option<(U256, U256)>,
+    /// the two costs of the newest block's `extraData`; `None`: not of a layout known here, or no `Linea` chain
+    linea: Option<LineaCosts>,
 }
 
 /// The size of [`QuoteInputs`]'s first L1 probe.
@@ -553,7 +605,7 @@ fn probe(n: usize) -> Vec<u8> {
     out
 }
 
-#[cfg(any(feature = "pqz", feature = "zether"))]
+#[cfg(any(feature = "pqz", feature = "zether", feature = "app-core"))]
 /// [`QuoteInputs`] of an operation signed by a key of kind `signer` (an `msig`'s by its `slots`) and sent to `to` on `chain`.
 pub(crate) async fn quote_inputs(
     sdk: &Sdk,
@@ -578,7 +630,8 @@ pub(crate) async fn quote_inputs(
             U256::from(l1_gas(&pool, to, &a).await?),
             U256::from(l1_gas(&pool, to, &b).await?),
         )),
-        _ => None,
+        // priced by its header's own costs: a public probe's answer would be another call's
+        Some(crate::L1Fee::Linea) | None => None,
     };
     Ok(QuoteInputs {
         signer,
@@ -590,6 +643,9 @@ pub(crate) async fn quote_inputs(
         fees: (fees.max_fee_per_gas, fees.max_priority_fee_per_gas),
         precompiled,
         l1,
+        linea: block
+            .linea
+            .filter(|_| chain_profile.l1_fee == Some(crate::L1Fee::Linea)),
     })
 }
 
@@ -618,6 +674,11 @@ impl QuoteInputs {
             block: total_cap(&sdk.limits, self.block_limit),
             precompiled: self.precompiled.clone(),
         }
+    }
+
+    /// Whether the fee is known only once the call is made: on a `Linea` chain profile whose block header was not readable.
+    pub(super) fn unpriced(&self, chain_profile: &crate::ChainProfile) -> bool {
+        chain_profile.l1_fee == Some(crate::L1Fee::Linea) && self.linea.is_none()
     }
 
     /// The L1 figure of `n` bytes, computed locally: the first probe's up to its size, then the probes' slope per byte
@@ -655,6 +716,34 @@ fn with_l1_gas(
     )
 }
 
+/// What Linea's sequencer compresses of a transaction beside its calldata, at most: the sender's 20 bytes, then of the unsigned
+/// envelope the type byte, the list's and the calldata's headers, the chain id, the nonce, the two fees and the gas limit, the
+/// target, no value and an empty access list. The signature is no part of it.
+const LINEA_ENVELOPE: usize = 20 + 1 + 4 + 4 + 5 * 9 + 21 + 1 + 1;
+
+/// The most Linea's compressor takes: above it the chain prices nothing.
+const LINEA_INPUT: usize = 262_144;
+
+/// The size Linea's sequencer prices a transaction of `n` bytes by, its sender and its unsigned envelope together, where they do
+/// not compress (docs/clients/scaas-sdk.md#linea-local-quote, point 3): with a header of three bytes, packed 254 bits to a
+/// field element of 32 bytes. No content of that length is above it. `GasAboveTxCap`: longer than the chain prices.
+fn linea_size(n: usize) -> Result<u128, SdkError> {
+    if n > LINEA_INPUT {
+        return Err(SdkError::GasAboveTxCap);
+    }
+    let bits = n.saturating_add(3).saturating_mul(8);
+    Ok((bits.div_ceil(254) as u128).saturating_mul(32))
+}
+
+/// Linea's priority fee per gas of a transaction priced as `size` bytes that uses `gas`: 1.2 × (`variable` × `size` ÷ `gas` +
+/// `fixed`), rounded up.
+fn linea_priority(costs: LineaCosts, size: u128, gas: u64) -> u128 {
+    let gas = u128::from(gas.max(1));
+    let data = costs.variable.saturating_mul(size);
+    let all = data.saturating_add(costs.fixed.saturating_mul(gas));
+    all.saturating_mul(12).div_ceil(gas.saturating_mul(10))
+}
+
 /// [`with_l1`] from a decrypting operation's [`QuoteInputs`], with no request (core-l0 G-1).
 #[allow(clippy::too_many_arguments)]
 fn with_l1_local(
@@ -664,7 +753,7 @@ fn with_l1_local(
     to: Address,
     value: U256,
     data: &[u8],
-    whole: u64,
+    (whole, bytes): (u64, u64),
     o: &QuoteInputs,
 ) -> Result<(), SdkError> {
     let (chain_profile, chain_id, _) = evm(sdk, chain)?;
@@ -684,7 +773,24 @@ fn with_l1_local(
                     .unsigned()?;
             o.l1_of(unsigned.len())
         }
-        _ => U256::ZERO,
+        Some(crate::L1Fee::Linea) => {
+            let n = usize::try_from(bytes).unwrap_or(usize::MAX);
+            let n = n.max(data.len()).saturating_add(LINEA_ENVELOPE);
+            let size = linea_size(n)?;
+            let Some(costs) = o.linea else {
+                // the review says so, and the cost is confirmed once the signed call has one
+                q.max_cost = String::new();
+                return Ok(());
+            };
+            let own = |f: &str| f.parse::<u128>().map_err(|_| SdkError::Argument);
+            let (max, priority) = (own(&q.max_fee_per_gas)?, own(&q.max_priority_fee_per_gas)?);
+            let more = linea_priority(costs, size, whole).saturating_sub(priority);
+            q.max_fee_per_gas = max.saturating_add(more).to_string();
+            q.max_priority_fee_per_gas = priority.saturating_add(more).to_string();
+            U256::ZERO
+        }
+        // the estimate holds it, or the chain has none
+        Some(crate::L1Fee::InEstimate) | None => U256::ZERO,
     };
     let fee = q
         .max_fee_per_gas
@@ -823,7 +929,7 @@ pub(crate) fn figure(
     check: Check,
 ) -> Result<Option<Figure>, SdkError> {
     // a debit's row is its path's; a pool entry's variant and a taxed payment's sum name theirs
-    let path = [super::gas::OFFCHAIN.to_owned()];
+    let path = [super::gas::offchain(true).to_owned()];
     let variants = match check {
         Check::None => variants,
         _ if sum.is_some() || !variants.is_empty() => variants,
@@ -881,7 +987,7 @@ pub(crate) fn figure(
 /// `resend`, from the row's stored signed calldata): its figures at the real signature's length ([`super::gas::signed_gas`]),
 /// never below `q`'s (`q` itself when nothing grew); a whole figure above `Limits::max_gas` `SignedGasAboveCap`, one above the
 /// regular or the total cap ([`above_caps`]) `GasAboveTxCap` (PR A review, finding 3: as `self_relay` checks it), a cost above the
-/// caps `FeeAboveCap`. `q`'s own whole figure is read back from its `gas`, never from its gas limit, which a cap may have cut.
+/// caps `FeeAboveCap`; on a `Linea` chain profile a cost above the one `q` names `QuoteRaised` with the new quote. `q`'s own whole figure is read back from its `gas`, never from its gas limit, which a cap may have cut.
 /// `statement` and `check`: the operation's ([`super::gas::statement`], [`Check`]). `own`: the operation's own figure at the signed calldata where the
 /// caller recomputed it (a gateway row's `resend`, PR A review finding 2): the larger of it and `q`'s, so a quote of another entry,
 /// kind or lane state never lowers it.
@@ -990,7 +1096,7 @@ pub(crate) async fn signed_quote(
         Some(crate::L1Fee::Linea) => calldata.to_vec(),
         _ => probe(signed),
     };
-    with_l1(sdk, chain, &mut out, to, U256::ZERO, &asked, whole).await?;
+    with_l1_confirmed(sdk, chain, &mut out, to, &asked, whole, &q.max_cost).await?;
     Ok(out)
 }
 
@@ -1179,6 +1285,7 @@ impl Op {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod quote_inputs_tests {
     use super::{QuoteInputs, PROBE, U256};
 
@@ -1195,6 +1302,7 @@ mod quote_inputs_tests {
             fees: (0, 0),
             precompiled: Vec::new(),
             l1,
+            linea: None,
         };
         assert_eq!(o(None).l1_of(5000), U256::ZERO);
         let q = o(Some((U256::from(100), U256::from(300))));
@@ -1206,6 +1314,87 @@ mod quote_inputs_tests {
         assert_eq!(q.l1_of(PROBE), U256::from(100));
         assert_eq!(q.l1_of(PROBE + 1), U256::from(101), "the slope rounded up");
         assert_eq!(q.l1_of(3 * PROBE), U256::from(500));
+    }
+
+    /// Point 3 of docs/clients/scaas-sdk.md#linea-local-quote: the size of bytes that do not compress, as the live chain's own answers
+    /// gave it (the sender and the unsigned envelope were 60 bytes beside the calldata), and the longest input it prices.
+    #[test]
+    fn linea_size_is_the_chains() {
+        use super::{linea_size, LINEA_INPUT};
+        let live = [
+            (1_000, 1_088),
+            (8_000, 8_128),
+            (30_000, 30_304),
+            (60_000, 60_544),
+            (100_000, 100_864),
+        ];
+        for (data, size) in live {
+            assert_eq!(linea_size(data + 60).unwrap(), size, "{data} bytes");
+        }
+        // the control: what is sent, its signature with it (67 bytes more, the sender 20 less), is no bound
+        assert!(live[2..]
+            .iter()
+            .all(|(n, size)| (*n + 60 + 67) < *size as usize));
+        assert!(linea_size(LINEA_INPUT).is_ok());
+        let over = linea_size(LINEA_INPUT + 1).map_err(|e| e.code());
+        assert_eq!(over, Err("GasAboveTxCap"));
+        assert_eq!(LINEA_INPUT, 262_144);
+    }
+
+    /// The envelope counted is that of the longest fields a call without value has, its sender with it, to the byte.
+    #[test]
+    fn linea_envelope_is_the_longest() {
+        let max = u64::MAX;
+        let mut q = crate::op::SubmitQuote {
+            path: crate::op::SubmitPath::Gateway,
+            payer: None,
+            gas_limit: max,
+            regular_gas: 0,
+            gas: None,
+            gas_from: None,
+            max_fee_per_gas: max.to_string(),
+            max_priority_fee_per_gas: max.to_string(),
+            max_cost: "0".into(),
+            fee_to_relayer: "0".into(),
+            gateways: vec![],
+            tx_nonce: max,
+            tx_type: 2,
+        };
+        let long = |q: &crate::op::SubmitQuote, chain| {
+            let data = vec![1; 70_000];
+            let tx = crate::op::submit::evm_tx(chain, q, [1; 20], U256::ZERO, data).unwrap();
+            tx.unsigned().unwrap().len() + 20 - 70_000
+        };
+        assert_eq!(long(&q, max), super::LINEA_ENVELOPE);
+        q.tx_nonce = 7;
+        assert!(long(&q, 59_144) < super::LINEA_ENVELOPE, "a usual one");
+    }
+
+    /// Never below what the chain asks of a call of that length, whatever its bytes compress to, at the gas counted: every size from
+    /// nothing to the length with the header, packed as the chain packs it, in its own integer division.
+    #[test]
+    fn linea_figure_covers_every_compressed_size() {
+        use super::{linea_priority, linea_size, LineaCosts};
+        let costs = LineaCosts {
+            fixed: 30_000_000,
+            variable: 1_000_000_000,
+        };
+        // at 5,048 bytes the three of the header begin another element
+        for (n, gas) in [(97, 21_000), (5_048, 700_000), (33_333, 9_999_999)] {
+            let own = linea_priority(costs, linea_size(n).unwrap(), gas);
+            for c in 0..=n + 3 {
+                let size = (c as u128 * 8).div_ceil(254) * 32;
+                let asked = costs.variable * size / u128::from(gas) + costs.fixed;
+                assert!(own >= (asked * 12).div_ceil(10), "{c} of {n} bytes");
+            }
+        }
+        // by hand: 1.2 × (10 × 32 ÷ 7 + 3) = 58.45…, rounded up; no gas divides by one
+        let small = LineaCosts {
+            fixed: 3,
+            variable: 10,
+        };
+        assert_eq!(linea_priority(small, 32, 7), 59);
+        assert_eq!(linea_priority(small, 32, 0), 388);
     }
 
     #[cfg(any(feature = "pqz", feature = "zether"))]

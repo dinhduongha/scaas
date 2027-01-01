@@ -24,7 +24,7 @@ use scaas_sdk::confidential::{
     PqzBalanceRequest, PqzReceived, PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest,
     PqzShieldPayer, PqzTaxRole, PqzUnread,
 };
-use scaas_sdk::op::KeyRef;
+use scaas_sdk::op::{InFlight, KeyRef, OpState};
 use scaas_sdk::vault::MemoryStore;
 use scaas_sdk::{ChainProfile, Limits, RuntimeChoice, Sdk, SdkConfig, SdkError};
 use scaas_ua::factory::{clone_runtime, ChainEnv};
@@ -1919,6 +1919,8 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
         per_byte: Some(scaas_sdk::GasPerByte {
             input: "calldata".into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         save: None,
         fee_extra: None,
@@ -2140,12 +2142,13 @@ async fn prepare_requests_equal_for_every_outcome() {
 #[tokio::test(flavor = "multi_thread")]
 async fn review_quote_requests_equal_for_every_outcome() {
     use scaas_sdk::op::SubmitPath;
-    use scaas_sdk::L1Fee::{InEstimate, OpStack};
+    use scaas_sdk::L1Fee::{InEstimate, Linea, OpStack};
     for (offchain, l1) in [
         (false, None),
         (true, None),
         (false, Some(OpStack)),
         (false, Some(InEstimate)),
+        (false, Some(Linea)),
     ] {
         let (s, seed, c, a, _, _) = debit_setup_l1(offchain, l1).await;
         // the pool's first contact (its chain pin) is a session's, not an operation's
@@ -2219,6 +2222,209 @@ async fn decrypting_self_relay_payer_checked_at_submit() {
     s.op().submit(p, q).await.unwrap();
     assert!(until(&c, |c| !c.sent.is_empty()).await, "sent");
     assert_eq!(tx_nonces(&c), vec![7], "the payer's nonce read at submit");
+}
+
+/// The SDK of [`debit_setup`] on a `Linea` chain profile whose blocks carry the header's two costs, the holders' signature bytes
+/// counted as the reference rows count them: a signed call is no longer than its quote took it.
+async fn linea_setup(offchain: bool) -> (Arc<Sdk>, String, Fake, W) {
+    let (c, mut pr) = debit_chain(offchain, Some(scaas_sdk::L1Fee::Linea)).await;
+    for v in &mut pr.gas.verify {
+        v.sig_bytes = 6_000;
+    }
+    c.lock().unwrap().extra_data = fake_chain::linea_header();
+    let (s, seed, c, a, _, _) = debit_on(c, pr, offchain).await;
+    (s, seed, c, a)
+}
+
+fn own_path(seed: &str) -> scaas_sdk::op::SubmitPath {
+    scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(seed),
+    }
+}
+
+/// The fees of the last transaction the fake received: `(priority, maximum)`, and its gas limit.
+fn last_fees(c: &Fake) -> ((u64, u64), u64) {
+    let c = c.lock().unwrap();
+    let raw = unhex(c.sent.last().expect("a transaction"));
+    let at = |n| fake_chain::rlp_uint_at(&raw[1..], n);
+    ((at(2), at(3)), at(4))
+}
+
+/// docs/clients/scaas-sdk.md#linea-local-quote, points 2 and 3: a debit's quote on a `Linea` chain has the chain's priority fee for its
+/// own length, from the header its prepare read, with no request. Two proofs of one form differ by some bytes; the content of equal
+/// lengths is the Zether test's. The control: the same debit with no `l1_fee` shows the chain's own fees.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_debit_is_priced_from_the_header() {
+    let (s, seed, c, a) = linea_setup(false).await;
+    let (plain, seed_p, c_p, a_p, ..) = debit_setup(false).await;
+    let wei = |s: &str| s.parse::<u128>().unwrap();
+    let mut seen = vec![];
+    for (op, amount) in [(1, "100"), (7, "100")] {
+        let p = debit(&s, &seed, &a, op, amount).await.unwrap();
+        assert!(!p.review().iter().any(|f| f.name == "warning.networkFee"));
+        c.lock().unwrap().requests.clear();
+        let q = s.op().quote(p, own_path(&seed)).await.unwrap();
+        assert!(c.lock().unwrap().requests.is_empty(), "no request");
+        // the fixture's rows: 21,000, the debit's 100,000 and 64 a byte
+        let n = (q.regular_gas - 121_000) / 64;
+        assert!(n > 10_000 && q.regular_gas == 121_000 + 64 * n, "{n}");
+        let asked = fake_chain::linea_priority(n, q.regular_gas);
+        assert_eq!(wei(&q.max_priority_fee_per_gas), asked, "{op}, {amount}");
+
+        let p = debit(&plain, &seed_p, &a_p, op, amount).await.unwrap();
+        let own = plain.op().quote(p, own_path(&seed_p)).await.unwrap();
+        let tip = wei(&own.max_priority_fee_per_gas);
+        assert!(tip < asked, "the control: {tip}");
+        let max = wei(&own.max_fee_per_gas) + asked - tip;
+        assert_eq!(wei(&q.max_fee_per_gas), max, "raised by as much");
+        assert_eq!(wei(&q.max_cost), u128::from(q.gas_limit) * max);
+        seen.push((n, asked * u128::from(q.regular_gas)));
+    }
+    seen.sort_unstable();
+    assert!(
+        seen[0].0 < seen[1].0 && seen[0].1 < seen[1].1,
+        "the longer one costs more"
+    );
+    assert!(c_p.lock().unwrap().sent.is_empty());
+
+    // the chain's own fee where it is the higher one
+    c.lock().unwrap().prio = 1_000_000_000;
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s.op().quote(p, own_path(&seed)).await.unwrap();
+    assert_eq!(q.max_priority_fee_per_gas, "1000000000");
+}
+
+/// Points 4 and 5: a debit whose signed call costs what was confirmed is sent with the fees the chain asked. Above it, by one wei,
+/// nothing is sent: it answers the new quote, stays an operation that may land and holds its lane's nonce, and goes out once the new
+/// quote is confirmed. On a `PRECOMPILE` and an `OFFCHAIN` token, whose call is made after its verdict.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_debit_above_its_quote_waits_for_a_new_one() {
+    for offchain in [false, true] {
+        let (s, seed, c, a) = linea_setup(offchain).await;
+        let op = s.op();
+        let quoted = async || {
+            let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+            let q = s.op().quote(p.clone(), own_path(&seed)).await.unwrap();
+            (p, q)
+        };
+        let fee = 90_000_000u128;
+        c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee));
+        c.lock().unwrap().tx_count = 7;
+        let (p, mut q) = quoted().await;
+        let cost = u128::from(q.gas_limit) * fee;
+        q.max_cost = (cost - 1).to_string();
+        c.lock().unwrap().requests.clear();
+        let id = op.submit(p, q).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        let asked = c.lock().unwrap().requests.concat();
+        assert!(asked.contains("linea_estimateGas"), "{offchain}");
+        assert!(!asked.contains("eth_sendRawTransaction"), "{offchain}");
+        assert_eq!(
+            op.refusal(id.clone()).await.unwrap().as_deref(),
+            Some("QuoteRaised"),
+            "{offchain}"
+        );
+        let refused = OpState::InFlight {
+            detail: InFlight::SimRefused,
+        };
+        assert_eq!(op.state(id.clone()).await.unwrap(), refused);
+        let new = op.raised_quote(id.clone()).await.unwrap().unwrap();
+        assert_eq!(new.max_cost, cost.to_string(), "{offchain}");
+        assert_eq!(new.max_fee_per_gas, fee.to_string());
+
+        // the endpoint has the call: nothing stands beside it, nobody drops it, and nothing but the person's word sends it
+        let beside = debit(&s, &seed, &a, 1, "100").await;
+        assert_eq!(code(beside), "LaneCommitted", "{offchain}");
+        assert_eq!(code(op.drop_unsent(id.clone()).await), "Argument");
+        assert_eq!(op.resume().await.unwrap(), 0);
+        // it went up again meanwhile: another quote, not sent either
+        c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee + 1));
+        match op.resend(id.clone(), new.clone()).await {
+            Err(SdkError::QuoteRaised(q)) => {
+                assert_eq!(q.max_fee_per_gas, (fee + 1).to_string());
+                let kept = op.raised_quote(id.clone()).await.unwrap();
+                assert_eq!(kept, Some(*q), "{offchain}");
+            }
+            r => panic!("{offchain}: {r:?}"),
+        }
+        assert!(c.lock().unwrap().sent.is_empty(), "{offchain}");
+        c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee));
+        op.resend(id.clone(), new).await.unwrap();
+        assert!(until(&c, |c| !c.sent.is_empty()).await, "{offchain}");
+        assert_eq!(last_fees(&c).0, (fee as u64, fee as u64));
+        assert_eq!(tx_nonces(&c), vec![7], "read when it is signed");
+        assert_eq!(op.raised_quote(id.clone()).await.unwrap(), None);
+        assert_eq!(op.refusal(id).await.unwrap(), None);
+
+        // the control: at the confirmed cost it is sent, with the fees the chain asked
+        let (s, seed, c, a) = linea_setup(offchain).await;
+        c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee));
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        let mut q = s.op().quote(p.clone(), own_path(&seed)).await.unwrap();
+        q.max_cost = (u128::from(q.gas_limit) * fee).to_string();
+        s.op().submit(p, q.clone()).await.unwrap();
+        assert!(until(&c, |c| !c.sent.is_empty()).await, "{offchain}");
+        assert_eq!(last_fees(&c), ((fee as u64, fee as u64), q.gas_limit));
+    }
+}
+
+/// Point 5: what nobody confirmed ends as any operation that may land: by its lane's nonce, or by its deadline; the next debit is then
+/// built.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_unconfirmed_debit_ends_by_a_chain_fact() {
+    for spent in [true, false] {
+        let (s, seed, c, a) = linea_setup(false).await;
+        c.lock().unwrap().linea = Some(fake_chain::linea_asks(1 << 40));
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        let q = s.op().quote(p.clone(), own_path(&seed)).await.unwrap();
+        let id = s.op().submit(p, q).await.unwrap();
+        assert_eq!(
+            code(debit(&s, &seed, &a, 1, "100").await),
+            "LaneCommitted",
+            "the control"
+        );
+        match spent {
+            true => drop(c.lock().unwrap().nonces.insert(TOKEN.into(), 1)),
+            false => c.lock().unwrap().timestamp += 100_000,
+        }
+        let end = s.op().state(id.clone()).await.unwrap();
+        match spent {
+            true => assert!(matches!(end, OpState::Consumed { .. }), "{end:?}"),
+            false => assert!(matches!(end, OpState::Expired { .. }), "{end:?}"),
+        }
+        assert_eq!(s.op().raised_quote(id).await.unwrap(), None);
+    }
+}
+
+/// Point 6: a header of another version, or with a tail that is not zero, gives no number: the review says so in words, and the cost
+/// is asked once the call has one, however small.
+#[tokio::test(flavor = "multi_thread")]
+async fn linea_debit_of_an_unread_header_is_asked_twice() {
+    let (s, seed, c, a) = linea_setup(false).await;
+    let (head, op) = (fake_chain::linea_header(), s.op());
+    c.lock().unwrap().linea = Some(fake_chain::linea_asks(1));
+    for other in [
+        format!("0x02{}", &head[4..]),
+        format!("{}01", &head[..head.len() - 2]),
+    ] {
+        c.lock().unwrap().extra_data = other;
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        let said = p.review();
+        let line = said.iter().find(|f| f.name == "warning.networkFee");
+        let line = line.expect("the review's word").value.clone();
+        assert!(line.contains("only once the proof is made"), "{line}");
+        assert!(!line.contains(|c: char| c.is_ascii_digit()), "{line}");
+        let q = op.quote(p, own_path(&seed)).await.unwrap();
+        assert_eq!(q.max_cost, "", "no number");
+    }
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = op.quote(p.clone(), own_path(&seed)).await.unwrap();
+    let id = op.submit(p, q).await.unwrap();
+    let new = op.raised_quote(id.clone()).await.unwrap().expect("asked");
+    assert_eq!(new.max_cost, new.gas_limit.to_string());
+    assert!(c.lock().unwrap().sent.is_empty());
+    op.resend(id, new).await.unwrap();
+    assert!(until(&c, |c| !c.sent.is_empty()).await);
 }
 
 /// The rows of `store`'s operation state (none when no state was written).
