@@ -972,6 +972,14 @@ names are controller calls.
   version moved. A change of C's key therefore delays a payout and cannot strand a spent note; a case that could
   (C and the payee holding equal key bytes for good) is the built case of the payee and the auditor, with one key
   more in the comparison.
+  **C can hold the payout back** (controller call 2027-01-01, the review's P-2; owner: no, the owner may override;
+  as BUILT, UNAUDITED). After a step A with C the only exits are the two steps B with C, and C is a third party the
+  payer chose, not the token's auditor. C delays a step B by moving its key before it lands
+  (`SecondAuditorKeyMoved`; the spender proves again, each time), and on an own-key `OFFCHAIN` token whose registry
+  has no verifier for the key's proof, where one-owner-per-key is not checked, by registering the payee's public
+  key bytes as its own scoped key (`KeyReused` until the payee moves its key; C can repeat it). C gains no value
+  and learns nothing by either; it costs C a registry write each time and the spender a proof. No rule closes it;
+  the payer is told before step A ([SAU-0040](#SAU-0040)).
 - **The shared nullifier record, and what the built consumers do** (PQZ). The built step B and taxed step B do
   not look for a step-A record: they test the nullifier record's `kind` (1 withdraw, 2 ragequit, 3 step A) and
   refuse anything but 3. So a payout with C writes kinds of its own in that record, unused today: **4** for a step
@@ -1573,7 +1581,9 @@ about the result is returned or signalled to the source of the bytes. There is n
 - **The payer is told, before it proves** (SDK and wallet): who C is and under which key version; that C's UA is
   public on the payment; on Zether, where C's UA is an `msig`, that a group has no decryption of its own here and
   its copy is read only if one holder has its whole key, so the payer does not name it believing that it reads; on several payees that C reads every leg; on an opening token that C reads the tax leg; on a
-  pool payout, taxed or not, the cost of SAU-0005; on the excepted class the line above.
+  pool payout, taxed or not, the cost of SAU-0005; on a pool payout in two steps, before step A, one sentence: "After
+  this step only a payout that names this auditor can follow, and the auditor can delay it by changing its key.";
+  on the excepted class the line above.
 
 <a id="SAU-0077"></a>**SAU-0077 — The location of an entry is the reader's own read, never a word handed to it**
 (ruled 2026-12-30, found by Z10; SPECIFIED, UNAUDITED). A payment from a balance carries its location: `ref` is
@@ -2189,7 +2199,11 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
 1. **Nothing built moves.** Every existing typehash, selector, statement, proof, vector file, id digest, storage row
    and gas pin is byte-identical before and after; the generators' `--check` on the existing files; a built entry on a
    token of the new release behaves as on the old; new rows go to files of their own (SAU-0074). Pins of built entries
-   allowed to move, by name: none (the stored forms of this spec live in mappings of their own, and the one built
+   allowed to move, by name: **the face's dispatch** (controller call 2027-01-01, the review's D-3; owner: no, the
+   owner may override; BUILT, UNAUDITED): a built entry's regular gas moves by what the face's selector dispatch
+   costs after entries were added to it or views moved off a module (SAU-0037), old → new in the test, state gas
+   unmoved: the eight rows of `S = 0` in `PqzTaxGas.t.sol`, −141 to −136 for the moved views and +42 and +88 for
+   the new entries; and the offset comparison of SAU-0078. No other (the stored forms of this spec live in mappings of their own, and the one built
    record a Zether entry with C writes, the origin record and the credit index's words, is written by the new entries
    only, SAU-0038); a later exception is added here with its figures. **One vector file moves, by name**
    (ruled 2026-12-30, found by Z10): `smartcontracts/vectors/zether/state.json` pins the inputs of the built readers,
@@ -2509,6 +2523,7 @@ at a time; PQZ and Zether each have their own; mutants through `scripts/mutant_g
 | C reads more than its payment | one C per payment and only its copies; never the list, the balance or another entry. On several payees it reads the decoys, on an opening token's taxed payment the tax: stated (SAU-0002) |
 | A reader takes an entry with C for a built entry, or C's copy for the state's | the second-auditor words a required input of every reader, reached from a blob by its origin; layouts per form; stored forms in mappings of their own and ones the clients' built length tests refuse (SAU-0038); two readers by role (SAU-0006) |
 | The record mode is flipped on a pending payment | bound by the proof on both schemes (SAU-0010, SAU-0030) |
+| After step A with C, C holds the payout back: it moves its key before each step B, or on an own-key `OFFCHAIN` token without the registry's verifier registers the payee's key bytes as its own | no gain and no knowledge for C, a delay only, at a registry write a time; nothing consumed, the spender proves again; stated to the payer before step A (SAU-0033, SAU-0040) |
 | A step-A record made with C is paid out without C's copy | a record made with C is in a mapping of its own; no built consumer finds it (SAU-0033) |
 | A taxed step B drops or adds C, or changes the reference, between the steps | C and `payId` are step A's, read from state by the nullifier and in no step-B calldata; a step A without C is kind 3 and no input of a step B with C (SAU-0039) |
 | A related key in a shared group opens another leg of a taxed pool payout | every key of the statement carries a verified `R_REG` proof, C's too; distinct key bytes over all of them (SAU-0028) |
