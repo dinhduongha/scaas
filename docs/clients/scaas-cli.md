@@ -183,8 +183,8 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
 - **A second auditor of one Zether payment** ([SAU-0070](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0070),
   [SAU-0042](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0042); BUILT, UNAUDITED). The payer: `confidential
   zether-transfer-second-auditor-review` and `zether-anon-withdraw-hidden-second-auditor-review` print what naming one means and
-  the word (`confirm`) the payment takes in its `second_auditor`; the review of a taxed payment prints the same. No measured gas
-  row of these payments is there yet, so each is `GasUnquoted`. The second auditor: `zether-second-auditor-list` pages through the
+  the word (`confirm`) the payment takes in its `second_auditor`; the review of a taxed payment prints the same. On a
+  chain without a measured gas row of its form such a payment is `GasUnquoted`. The second auditor: `zether-second-auditor-list` pages through the
   payments that name a UA, `zether-second-auditor-read` opens one, `zether-second-auditor-check` names each leg's payee with a
   public key alone and no amount, and `zether-second-auditor-disclose` asks first, for whoever holds its opening learns that
   amount for good. The prompt names the leg and not its payee, for nothing is read before the answer: run the check first.

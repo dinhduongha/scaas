@@ -286,12 +286,16 @@ def by_variant(inputs, base):
 
 def overshoots(m, base):
     """The counted rows whose line the harness let sit above the largest count (owner 2026-11-19, P1, P2; proposal P4):
-    one assumption each, its worst excess over the variants and signers."""
-    out = []
+    one assumption each, its worst excess over the variants and signers. The forms with a second auditor, a row a count of
+    payees (`<entry>_legs<n>_<form>`), share one of their entry."""
+    out, of = [], {}
     for kind, entry in sorted({(r["kind"], r["entry"]) for r in base if "per_item" in r}):
         keys = sorted(k for k in m if k.startswith(f"{kind}_{entry}_overshoot_"))
+        of.setdefault((kind, re.sub(r"_legs\d+_.*", "", entry)), []).append((entry, keys))
+    for (kind, entry), rows in of.items():
+        keys = [k for _, ks in rows for k in ks]
         if keys:
-            src = ", ".join(keys)
+            src = ", ".join(keys) if rows[0][0] == entry else f"{kind}_{entry}_legs*_overshoot_*"
             out.append(
                 f"{kind} {entry}: the per-item line (worst slope) is above the measured figure at every measured count, "
                 f"by up to {max(m[k] for k in keys):,} gas at the largest ({src}); the excess is refunded."
@@ -660,7 +664,8 @@ def pool_rows(inputs, m, src):
 def pqz_pool_rows(inputs, m, src):
     """PQP-0118 "The row's key": the PQZ pool's entries, one row a variant: PQP-0120's columns by their values (`inputs`'
     `pqz_pool.columns`, in the table's order), the worst of the runs measured for it; a pool entry has no lane, so each row is
-    `fresh`. `ragequit` names what a script's run does not: the payout of each ragequit."""
+    `fresh`. `ragequit` names what a script's run does not: the payout of each ragequit. A run's name ends with what it has
+    beside the columns: `_delivery` (a populated one), `_hash` (an `OFFCHAIN` token that keeps the proof's hash alone), `_opening`."""
     spec = inputs.get("pqz_pool")
     if not spec:
         return []
@@ -668,27 +673,36 @@ def pqz_pool_rows(inputs, m, src):
     for entry, columns in spec["columns"].items():
         pre = f"pqz_pool_{spec['measured_as'].get(entry, entry)}_"
         run = re.compile(
-            rf"^{pre}(k\d+)_(precompile|offchain)_(mds|p2)_(all|chain|named)_A(\d)C(\d)L(\d)U(\d)(?:_(public|hidden))?$"
+            rf"^{pre}(k\d+)_(precompile|offchain)_(mds|p2)_(all|chain|named)_A(\d)C(\d)L(\d)U(\d)"
+            r"(?:_(public|hidden))?(_delivery)?(_hash)?(_opening)?$"
         )
         rows = {}
         for k in m:
             hit = run.match(k)
             if not hit:
                 continue
-            _, path, matrix, assoc, a, c, link, u, payout = hit.groups()
+            _, path, matrix, assoc, a, c, link, u, payout, delivery, carry, opening = hit.groups()
+            payout = payout or (spec["ragequit"].get(k[len(pre) :]) if entry == "mtxPoolRagequit" else None)
             value = {
                 **dict(zip("ACLU", (a, c, link, u))),
-                "op1": "pqzl",
-                "delivery": "empty",
+                "op1": "pqzl-split" if opening else "pqzl",
+                "delivery": "populated" if delivery else "empty",
                 "hashMatrix": matrix,
-                "path": path,
+                "path": path + (",carry=hash" if carry else ""),
                 # `poolAssocStep()`: 1 (Cauchy) or 2 (Poseidon2) under `CHAIN_DERIVED`, else 0
                 "step": "0" if assoc != "chain" else "1" if matrix == "mds" else "2",
-                "payout": payout or (spec["ragequit"].get(k[len(pre) :]) if entry == "mtxPoolRagequit" else None),
+                "payout": payout,
             }
             if None in (value[x] for x in columns):
                 raise SystemExit(f"{k}: a column of {columns} is not named")
-            rows.setdefault(",".join(f"{x}={value[x]}" for x in columns), []).append(k)
+            if (delivery and "delivery" not in columns) or (carry and path != "offchain"):
+                raise SystemExit(f"{k}: a delivery or a kept hash the entry's row has no column for")
+            # an opening token's payment is a row of its own: the value proof's column, or the payout's own mark
+            pays = entry.startswith("mtxPoolWithdrawStepB") or payout == "hidden"
+            if opening and not pays and "op1" not in columns:
+                raise SystemExit(f"{k}: an opening the entry's row has no column for")
+            name = ",".join(f"{x}={value[x]}" for x in columns) + (",opening=1" if opening and pays else "")
+            rows.setdefault(name, []).append(k)
         if not rows:
             raise SystemExit(f"no measurement for the pool entry {entry}")
         for variant, keys in rows.items():
@@ -703,12 +717,17 @@ def pqz_pool_rows(inputs, m, src):
     return out
 
 
+# what a taxed form's measured name ends with on an `OFFCHAIN` token, and its row's variant
+OFF_TAGS = (("", None), ("offchain", "path=offchain"), ("offchainhash", "path=offchain,carry=hash"))
+
+
 def taxed_rows(inputs, m, src):
     """A PQZ taxed payment (`inputs`' `taxed`, an entry of the kind `pqz`): one row a form, its kind `pqz.<S><F><A>` (the
     opening, the hidden fee, the auditor's copy; `pqz_<entry>_fresh_S<S>F<F>A<A>_<variant>`), and one a part a payment may have
     besides, its kind `pqz.<part>` (`pqz_<entry>_part_<part>_<variant>`), each the worst of its variants. A form's
     `fee_extra` and `ua_extra` are measured where the entry has a lane's envelope (`envelope`), a public fee only on a form that
-    hides none. One nonce state: every row is `fresh`."""
+    hides none. One nonce state: every row is `fresh`. An `OFFCHAIN` token's rows are beside them under `OFF_TAGS`' variants: a
+    form without the opening in both carries, one with it (always `OFFCHAIN`) in the hash's alone, its plain row the proof's."""
     out = []
 
     def row(entry, kind, keys):
@@ -724,12 +743,14 @@ def taxed_rows(inputs, m, src):
     less = f"verify_0x{inputs['ua_signer']:04x}_delta"
     for entry, spec in inputs.get("taxed", {}).items():
         pre = f"pqz_{entry}_"
-        for s, f, a in itertools.product("01", repeat=3):
-            tag = f"S{s}F{f}A{a}_"
+        for (off, path), s, f, a in itertools.product(OFF_TAGS, *["01"] * 3):
+            if off == "offchain" and s == "1":
+                continue
+            tag = f"S{s}F{f}A{a}{off}_"
             keys = variants(m, f"{pre}fresh_{tag}")
             if not keys:
                 raise SystemExit(f"no measurement for {pre}fresh_{tag}")
-            x = row(entry, s + f + a, keys)
+            x = {**row(entry, s + f + a, keys), **({"variant": path} if path else {})}
             if spec["envelope"]:
                 mine = {k: v for k, v in m.items() if f"_{tag}" in k or k == less}
                 fee, ua = extra(mine, src, "pqz", entry, "fee"), extra(mine, src, "pqz", entry, "ua", less)

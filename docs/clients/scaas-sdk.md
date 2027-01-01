@@ -290,9 +290,9 @@ pool's entries, the plain debits and the taxed payment, `src/op/gas.rs` `Check`,
 `a_debit_is_its_paths_row_and_its_verifiers_check`, UNAUDITED) the figure is the entry's own row on the path `offchain` and the check of
 the verdict: the verify row of the verifier's kind, of an `msig` its row at the slots that sign with each slot's, the dearest
 verdict the verifier's signers may give; the `PRECOMPILE` row never answers. No row of the path, or none of the check, is
-`GasUnquoted`, and a roll-over adds no check, since it asks no verdict. **The reference table has the path's rows for the pool's measured
-entries alone:** until the plain debits' are measured (the landing plan's Task 15), a self-relay of one on an `OFFCHAIN`
-token is `GasUnquoted` there, and a gateway takes it with the gas reported as unquoted. By default the total cap is the block gas limit as the
+`GasUnquoted`, and a roll-over adds no check, since it asks no verdict. **The reference table has the path's rows** for the pool's measured
+entries, the plain debits and the taxed payment from the balance, a token that carries the proof's hash its own (the landing
+plan's Task 15), each with the one native verdict check in it. By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
 `max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap
@@ -723,7 +723,7 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   refusal does not say which leg. Name another one. The token's refusals come before anything is signed or proved:
   `SecondAuditorRequired`, `SecondAuditorKeyMissing`, `SecondAuditorAsParty`; every other payment asked for one is
   `SecondAuditorFormUnsupported` with nothing read.
-  - **The fit.** A chain without a measured gas row of the form is `GasUnquoted` and no figure is guessed: no chain has one yet. A
+  - **The fit.** A chain without a measured gas row of the form is `GasUnquoted` and no figure is guessed. A
     payment from a balance above a limit is `TX_EXCEEDS_CHAIN_LIMIT`, a pool payout the pool's own refusal. A hidden fee that does
     not fit where a public one does is `HiddenFeeUnfit` with both figures; the payment with the public fee, which the review says is
     visible, is built only when the caller asks for that one.

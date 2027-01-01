@@ -306,7 +306,9 @@ def main():
     hc = {"key": V, "entries": [f"pqz.{x[1]}{x[3]}{x[5]}:tax" for x in forms], "note": "less the check"}
     inputs = {"ua_signer": 0x0108, "taxed": {"tax": {"envelope": True, "stand_in": "si", "parts": ["log"]}}}
     m = {V: 1_000}
-    for i, x in enumerate(forms):
+    # an `OFFCHAIN` token's: both carries without the opening, the hash's alone with it; each has rows of its own
+    off = [f"{x}{t}" for t in ("offchain", "offchainhash") for x in forms if t == "offchainhash" or x[1] == "0"]
+    for i, x in enumerate(forms + off):
         for what, more in (("fresh", 0), ("ua", 1_700), *((("fee", 40),) if x[3] == "0" else ())):
             for v, g in (("a", 9_000 + i), ("b", 8_000)):
                 m[f"pqz_tax_{what}_{x}_{v}"] = g + more
@@ -318,35 +320,69 @@ def main():
     def taxed(m):
         rows = generate.taxed_rows(inputs, m, "m.json")
         generate.without_check({"holder_check": hc}, m, rows)
-        return {r["kind"]: r for r in rows}
+        return {(r["kind"], r.get("variant")): r for r in rows}
 
     rows = taxed(m)
-    assert list(rows) == [f"pqz.{x[1]}{x[3]}{x[5]}" for x in forms] + ["pqz.log"], list(rows)
-    for i, r in enumerate(list(rows.values())[:8]):
+    path = {"": None, "offchain": "path=offchain", "offchainhash": "path=offchain,carry=hash"}
+    want = [(f"pqz.{x[1]}{x[3]}{x[5]}", path[x[6:]]) for x in forms + off]
+    assert list(rows) == want + [("pqz.log", None)] and len(want) == 20, list(rows)
+    forms += off
+    for i, r in enumerate(list(rows.values())[:20]):
         assert (r["measured"], r["regular"]["measured"]) == (8_000 + i, 3_000 + i), r
         assert r["ua_extra"]["measured"] == 700 and ("fee_extra" in r) == (r["kind"][5] == "0"), r
         assert (
             r["stand_in"] == "si; less the check"
             and r["source"] == f"m.json#{','.join(f'pqz_tax_fresh_{forms[i]}_{v}-{V}' for v in 'ab')}"
         )
-    assert (rows["pqz.log"]["measured"], rows["pqz.log"]["gas"], "stand_in" in rows["pqz.log"]) == (700, 1_000, False)
+    log = rows["pqz.log", None]
+    assert (log["measured"], log["gas"], "stand_in" in log) == (700, 1_000, False)
     # a form, a fee, a derived signer, a part not measured: each by its own refusal, not a later step's
     for gone, name in (
-        ("fresh_S0F1A1", "no measurement for pqz_tax_fresh_S0F1A1_"),
+        ("fresh_S0F1A1_", "no measurement for pqz_tax_fresh_S0F1A1_"),
+        ("fresh_S0F1A1offchain_", "no measurement for pqz_tax_fresh_S0F1A1offchain_"),
+        ("fresh_S1F1A1offchainhash", "no measurement for pqz_tax_fresh_S1F1A1offchainhash_"),
         ("fee_S1F0A0", "pqz_tax_S1F0A0_: a public fee"),
         ("ua_S1F1A1", "pqz_tax_S1F1A1_: a public fee"),
         ("part_log", "no measurement for pqz_tax_part_log"),
     ):
         assert refused(lambda g=gone: taxed({k: v for k, v in m.items() if f"pqz_tax_{g}" not in k}), name), gone
     assert refused(lambda: taxed({**m, V: 9_500})), "a form that holds no check"
-    state = taxed({k: 0 if "part_log" in k and k.endswith("_regular") else v for k, v in m.items()})["pqz.log"]
+    state = taxed({k: 0 if "part_log" in k and k.endswith("_regular") else v for k, v in m.items()})["pqz.log", None]
     assert "regular" not in state and state["measured"] == 700, "a part of state gas alone has no split"
     # an entry without a lane's envelope: no fee and no derived signer asked for
     inputs["taxed"]["tax"]["envelope"] = False
     bare = taxed({k: v for k, v in m.items() if "_fee_" not in k and "_ua_" not in k})
-    assert not any("fee_extra" in r or "ua_extra" in r for r in bare.values()) and len(bare) == 9, bare
+    assert not any("fee_extra" in r or "ua_extra" in r for r in bare.values()) and len(bare) == 21, bare
     inputs["taxed"]["tax"]["envelope"] = True
     assert refused(lambda: taxed({**m, "pqz_tax_fee_S0F1A0_a": 9_042})), "a public fee on a form that hides one"
+    # the PQZ pool's run names: what follows the columns is the row's own variant, and a mark no column takes is refused
+    ins = {"pqz_pool": {"columns": {}, "measured_as": {}, "ragequit": {}, "stand_in": "si"}}
+
+    def pool(entry, columns, *names):
+        ins["pqz_pool"]["columns"] = {entry: columns}
+        k = {f"pqz_pool_{entry}_k4_{x}": 5_000 for x in names}
+        return [r["variant"] for r in generate.pqz_pool_rows(ins, k | {f"{x}_regular": 2_000 for x in k}, "m")]
+
+    a = ["A", "path", "delivery"]
+    off = "offchain_mds_all_A0C1L0U1"
+    assert pool("mtxPoolWithdrawStepA", a, off, f"{off}_delivery", f"{off}_hash", f"{off}_delivery_hash") == [
+        "A=0,path=offchain,delivery=empty",
+        "A=0,path=offchain,delivery=populated",
+        "A=0,path=offchain,carry=hash,delivery=empty",
+        "A=0,path=offchain,carry=hash,delivery=populated",
+    ]
+    b = pool("mtxPoolWithdrawStepBSecondAuditor", ["C", "path"], off, f"{off}_opening", f"{off}_hash_opening")
+    assert b == ["C=1,path=offchain", "C=1,path=offchain,opening=1", "C=1,path=offchain,carry=hash,opening=1"], b
+    assert pool("mtxPoolDepositHidden", ["op1"], off, f"{off}_opening") == ["op1=pqzl", "op1=pqzl-split"]
+    quit_ = pool("mtxPoolRagequit", ["payout", "path"], f"{off}_public", f"{off}_hidden_opening")
+    assert quit_ == ["payout=public,path=offchain", "payout=hidden,path=offchain,opening=1"], quit_
+    for e, c, x in (
+        ("mtxPoolLink", ["A"], "opening"),
+        ("mtxPoolLink", ["A"], "delivery"),
+        ("mtxPoolRagequit", ["payout"], "public_opening"),
+    ):
+        assert refused(lambda e=e, c=c, x=x: pool(e, c, f"{off}_{x}"), "no column for"), (e, x)
+    assert refused(lambda: pool("mtxPoolLink", ["A"], "precompile_mds_all_A0C1L0U1_hash"), "no column for")
     # a fresh-only group (the registry writes): its fresh rows alone, no used lane asked for; the control refuses it
     f = {"kem_register_fresh_full": 2_000, "kem_register_fresh_full_regular": 50}
     nat = {"kinds": [], "entries": ["register"]}

@@ -259,10 +259,13 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxUnshield", &["zether", "pqz"]),
     ("mtxUnshieldUnwrap", &["zether", "pqz"]),
     ("mtxRollOver", &["zether", "pqz"]),
-    ("mtxRollOverSigned", &["zether"]),
+    // P1 (owner 2026-11-19): PQZ's on a token that carries openings, the holder's own check a stand-in (`stand_in`)
+    ("mtxRollOverSigned", &["zether", "pqz"]),
     // I1 part 2 (owner 2026-11-19): measured at several counts, a per-item part
     ("mtxConfidentialTransfer", &["zether", "pqz"]),
     ("mtxConfidentialTransferCompact", &["zether", "pqz"]),
+    // SAU-0070: a row a form, its variant the count of payees, the auditor's copy and the record's mode
+    ("mtxConfidentialTransferSecondAuditor", &["zether", "pqz"]),
     ("mtxRollOverBatch", &["zether"]),
     ("mtxSetRollOverMode", &["zether"]),
     ("mtxPrepareAcc", &["pqz"]),
@@ -355,18 +358,8 @@ const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];
 /// What the SDK prepares without a reference row yet (PLANNED: their fixtures), each on the domain kinds listed.
 #[cfg(test)] // the coverage test's
 pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
-    // P1 (owner 2026-11-19): PQZ's signed rollover (entries = min(n, ROLL_MAX) + len(skip)): an opening token and the holder's
-    // ML-DSA authorization not built yet
-    ("mtxRollOverSigned", &["pqz"]),
     // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
-    // SAU-0070: measured with the entries' own task; until then a payment with a second auditor is `GasUnquoted`
-    ("mtxConfidentialPayWithTaxSecondAuditor", &["pqz", "zether"]),
-    ("mtxConfidentialTransferSecondAuditor", &["pqz", "zether"]),
-    ("mtxPoolPayWithTaxSecondAuditor", &["pqz", "zether"]),
-    ("mtxPoolWithdrawHiddenSecondAuditor", &["pqz", "zether"]),
-    ("mtxPoolWithdrawStepASecondAuditor", &["pqz"]),
-    ("mtxPoolWithdrawStepBSecondAuditor", &["pqz"]),
 ];
 
 /// The entries whose reference rows are keyed by variant (PQP-0118, ZAP-0078: "The row's key"), each a fresh lane's alone: a
@@ -375,18 +368,23 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
 #[cfg(test)] // the coverage test's
 pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[
     ("mtxConfidentialPayWithTax", &["zether"]),
+    ("mtxConfidentialPayWithTaxSecondAuditor", &["zether"]),
     ("mtxPoolDepositPublic", &["pqz", "zether"]),
     ("mtxPoolDepositComplete", &["pqz"]),
     ("mtxPoolDepositHidden", &["pqz", "zether"]),
     ("mtxPoolLink", &["pqz"]),
     ("mtxPoolPayWithTax", &["zether"]),
+    ("mtxPoolPayWithTaxSecondAuditor", &["zether"]),
     ("mtxPoolPostAspRoot", &["pqz"]),
     ("mtxPoolRagequit", &["pqz", "zether"]),
     ("mtxPoolSetAspRoot", &["zether"]),
     ("mtxPoolWithdraw", &["pqz", "zether"]),
     ("mtxPoolWithdrawHidden", &["pqz", "zether"]),
+    ("mtxPoolWithdrawHiddenSecondAuditor", &["pqz", "zether"]),
     ("mtxPoolWithdrawStepA", &["pqz"]),
+    ("mtxPoolWithdrawStepASecondAuditor", &["pqz"]),
     ("mtxPoolWithdrawStepB", &["pqz"]),
+    ("mtxPoolWithdrawStepBSecondAuditor", &["pqz"]),
 ];
 
 /// The PQZ taxed payments, from the balance and from the pool (PTX-0030, PPX-0040): a row a form and a row a part, whose sum
@@ -394,7 +392,9 @@ pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[
 #[cfg(test)] // the coverage test's
 pub(crate) const BY_FORM: &[(&str, &[&str])] = &[
     ("mtxConfidentialPayWithTax", &["pqz"]),
+    ("mtxConfidentialPayWithTaxSecondAuditor", &["pqz"]),
     ("mtxPoolPayWithTax", &["pqz"]),
+    ("mtxPoolPayWithTaxSecondAuditor", &["pqz"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused

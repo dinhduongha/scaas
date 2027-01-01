@@ -697,37 +697,46 @@ async fn a_debit_is_its_paths_row_and_its_verifiers_check() {
     let check = |c: &ChainProfile, v| offchain(v, 1 << 27).check((&w.sdk, c)).unwrap();
     let eoa = check(&c, one(0));
     assert_eq!(eoa, Check::Of { gas: 0, bytes: 96 });
+    let mut one_path = c.clone();
+    let off = |b: &crate::GasBase| b.variant.as_deref() == Some(OFFCHAIN);
+    one_path.gas.base.retain(|b| !off(b));
     for e in DEBITS {
         assert!(
-            figure(&c, e, Check::None).is_some(),
+            figure(&one_path, e, Check::None).is_some(),
             "{e}: its PRECOMPILE row"
         );
-        assert_eq!(figure(&c, e, eoa), None, "{e}: another path's row");
+        assert_eq!(figure(&one_path, e, eoa), None, "{e}: another path's row");
     }
-    // rows of this test's own, each a little under the measured one of the other path
-    let more: Vec<_> = c
-        .gas
-        .base
-        .iter()
-        .filter(|b| DEBITS.contains(&&*b.entry))
-        .cloned()
-        .collect();
-    c.gas.base.extend(more.into_iter().map(|b| crate::GasBase {
-        variant: Some(OFFCHAIN.into()),
-        gas: b.gas - 1_000_000,
-        regular: b.regular.map(|r| r - 1_000_000),
-        ..b
-    }));
     let of = |f: Option<Figure>| f.map(|f| (f.regular, f.whole)).unwrap();
     let byte = gas::tx_gas(&c.gas, &[], &[]).unwrap().standard_byte;
+    let holder = c.gas.verify.iter().find(|v| v.signer == MLDSA65).unwrap();
+    let (delta, sig) = (holder.gas + holder.margin, holder.sig_bytes);
+    assert_eq!(
+        check(&c, one(MLDSA65)),
+        Check::Of {
+            gas: delta,
+            bytes: sig
+        },
+        "the kind's own row, a difference to the native check"
+    );
     for e in DEBITS {
-        let (r, t) = of(figure(&c, e, Check::None));
+        // the measured row of an `OFFCHAIN` token: its verdict was checked once, by a native key
+        let mut rows = c.gas.base.iter();
+        let row = rows.find(|b| b.key() == (e, "pqz", false) && off(b));
+        let row = row.unwrap_or_else(|| panic!("{e}: no row"));
+        let legs = row
+            .per_item
+            .as_ref()
+            .map_or((0, 0), |p| (p.gas * 2, p.regular.unwrap() * 2));
+        let more = row.ua_extra.unwrap() + 2 * (delta + sig * byte) + 21_000 + (1_000 + 96) * byte;
         let base = of(figure(&c, e, eoa));
-        let less = 1_000_000 - 96 * byte;
         assert_eq!(
             base,
-            (r - less, t - less),
-            "{e}: an EOA's check is in the row"
+            (
+                row.regular.unwrap() + legs.1 + more,
+                row.gas + legs.0 + more
+            ),
+            "{e}: an EOA's check is in the row, and only there"
         );
         let msig = |n| Verifier::Msig {
             version: 0,

@@ -754,7 +754,9 @@ pub(crate) fn statement(entry: &str, kind: &str) -> Option<bool> {
         | "mtxConfidentialTransferSingleCompact"
         | "mtxUnshield"
         | "mtxUnshieldUnwrap"
-        | "mtxConfidentialPayWithTax" => Some(false),
+        | "mtxConfidentialPayWithTax"
+        | "mtxConfidentialTransferSecondAuditor"
+        | "mtxConfidentialPayWithTaxSecondAuditor" => Some(false),
         _ => None,
     }
 }
@@ -861,7 +863,8 @@ fn base_part(
         let mut regular = b.regular.unwrap_or(b.gas).saturating_add(bytes.1);
         // a fee paid to every leg, which a row without its figure says nothing of
         let named = |p: &Option<GasPerItem>| p.as_ref().is_some_and(|p| p.item == PAID_LEGS);
-        if (op.count)(PAID_LEGS).is_some_and(|n| n > 0) && !named(&b.per_item_also) {
+        let named = named(&b.per_item) || named(&b.per_item_also);
+        if (op.count)(PAID_LEGS).is_some_and(|n| n > 0) && !named {
             uncounted.set(true);
             return None;
         }
@@ -3134,6 +3137,47 @@ mod tests {
             }
         }
         assert_eq!(seen, 6 * 5 + 4 + 5 + 5 + 2);
+        // the forms with a second auditor add the same parts to a row of their own
+        let second = "mtxConfidentialTransferSecondAuditor";
+        for (form, tag) in [
+            ("legs-4.audited.inline", "legs4_audited_inline"),
+            ("legs-8.no-copy.inline", "legs8_nocopy_inline"),
+            ("legs-4.audited.commit", "legs4_audited_commit"),
+        ] {
+            let states: [(&str, &[(&str, u64)]); 9] = [
+                ("n0", &[(credit, 0)]),
+                ("n1", &[(credit, 1)]),
+                ("n16", &[(credit, 16)]),
+                ("blob", &[(credit, 1)]),
+                ("words", &[(words, 1)]),
+                ("log", &[("pqz.log", 1)]),
+                ("version", &[("pqz.version", 1)]),
+                ("shared", &[(epoch, 1)]),
+                ("listed", &[(epoch, 1)]),
+            ];
+            let n = match form {
+                "legs-4.audited.inline" => 9,
+                "legs-8.no-copy.inline" => 7,
+                _ => 5,
+            };
+            for (state, parts) in &states[..n] {
+                let key = (second, "pqz", NATIVE_EVM, true);
+                let sum = debit_sum(of, key, Some(form), (&shape, false), parts).unwrap();
+                let ((regular, whole), _) = sum.unwrap();
+                let pin = |p: &str| {
+                    let k = format!("pqz_{second}_{tag}_state_{state}{p}");
+                    m[&k].as_u64().unwrap_or_else(|| panic!("{k}"))
+                };
+                // the recipients' check reads the group of each payee, as above
+                let flag = if *state == "listed" { 20_000 } else { 0 };
+                let over = (whole + check).checked_sub(pin(""));
+                let part = (regular + check + flag).checked_sub(pin("_regular"));
+                assert!(
+                    over.is_some() && part.is_some(),
+                    "{form} {state}: {over:?} {part:?}"
+                );
+            }
+        }
         // a part the table has no row of is no figure, and no part at all is the row alone
         let mut none = tables[0].clone();
         none.rows.base.retain(|b| b.kind != credit);
@@ -3288,6 +3332,28 @@ mod tests {
             }
         }
         assert_eq!(seen, 2 * 4 * 2 * 2);
+        // the forms with a second auditor: a row a count of payees, so its one count is the credits'
+        let second = "mtxConfidentialTransferSecondAuditor";
+        let forms = (2..=16).flat_map(|n| [("zether", n, true), ("zether", n, false)]);
+        let pqz = [(2, true), (4, true), (2, false), (4, false), (8, false)];
+        let forms = forms.chain(pqz.map(|(n, both)| ("pqz", n, both)));
+        for ((kind, legs, both), how) in forms.flat_map(|f| [(f, "inline"), (f, "commit")]) {
+            let (copy, tag) = [("no-copy", "nocopy"), ("audited", "audited")][usize::from(both)];
+            let variant = format!("legs-{legs}.{copy}.{how}");
+            let held = if kind == "pqz" { check } else { 0 };
+            let of = |fee| at(&tables, (kind, second), Some(&variant), legs, fee).unwrap();
+            for (fee, credits) in [("0", 0), ("1", legs + 1)] {
+                let pre = format!("{kind}_{second}_legs{legs}_{tag}_{how}_n{credits}_fresh");
+                let of_kind = ["normal", "wrapped", "normal_reg", "wrapped_reg"];
+                let pin = |p| worst(&m, &pre, &of_kind, p).unwrap() - held;
+                assert!(
+                    of(fee).0 >= pin("") && of(fee).1 >= pin("_regular"),
+                    "{pre}: {:?}",
+                    of(fee)
+                );
+                assert_eq!(of("0").0 < pin(""), fee == "1", "{pre}: the control");
+            }
+        }
         for b in &mut tables[0].rows.base {
             b.per_item_also = None;
         }
