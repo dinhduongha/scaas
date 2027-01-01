@@ -41,11 +41,11 @@ TASKS["12"] = [
         [
             (
                 _P,
-                "            let open = |role| seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128]);\n",
-                "            let open = |role| {\n"
+                "                None => seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128]),\n",
+                "                None => {\n"
                 "                let p = if role == Role::Auditor { c.auditor.unwrap() } else { c.to };\n"
                 "                pqz_ffi::opening::seal(role, &c, &p, &leg).ok_or(Error::InternalFault)\n"
-                "            };\n",
+                "                }\n",
             )
         ],
         _t12("first_build_sealed_through_seal_leg"),
@@ -122,19 +122,19 @@ TASKS["12"] = [
     ),
     (
         "payout-half-auditor-dropped",
-        [(_P, "            _ => return Err(Error::Argument),\n        };\n        if auditor\n", "            _ => None,\n        };\n        if auditor\n")],
+        [(_P, "                _ => return Err(Error::Argument),\n            };\n            if r.open_kem", "                _ => return Ok(None),\n            };\n            if r.open_kem")],
         _READ,
         "no auditor",
     ),
     (
         "payout-openings-for-one-reader",
-        [(_P, "            .is_some_and(|a| a.open_kem.is_some() != to.open_kem.is_some())\n", "            .is_some_and(|_| false)\n")],
+        [(_P, "            if r.open_kem.is_some() != to.open_kem.is_some() {\n", "            if false {\n")],
         _READ,
         "openings without openKem",
     ),
     (
         "payout-stray-auditor-opening",
-        [(_P, "            (None, None, None) if open_kem.is_none() => None,\n", "            (None, None, None) => None,\n")],
+        [(_P, "(None, None, None) if open_kem.is_none() => return Ok(None),", "(None, None, None) => return Ok(None),")],
         _READ,
         "an auditor's opening key and no auditor",
     ),

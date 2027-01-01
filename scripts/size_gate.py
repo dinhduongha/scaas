@@ -23,7 +23,7 @@ ARCH-POS-0041 (owner 2026-12-06): the baseline is a directory, `size-baseline/<d
 `_forms`, `_comment.json` the history. A row in another directory's file, or in two files, is an error.
 
 Controller call 21 (owner ruling 2026-12-13): the gate runs on the release build (script/release.sh, FOUNDRY_OUT
-out/release: the faces of kinds 5, 11 and 13 on via-IR); the via-IR job's `<name>.via-ir` twins are dropped (`profile_dupes`).
+out/release: the faces of kinds 5, 11, 12 and 13 on via-IR); the via-IR job's `<name>.via-ir` twins are dropped (`profile_dupes`).
 
 usage: [FOUNDRY_OUT=out/release] size_gate.py <sizes.json> <size-baseline/>       exit 1 on a violation
        size_gate.py --union <old size-baseline.json> <size-baseline/>   the files' union equals the old file
@@ -116,7 +116,7 @@ def out_dir(root):
 
 
 def profile_dupes(sizes):
-    """Controller call 21 (owner 2026-12-13): the release profile compiles the faces of kinds 5, 11 and 13 with via-IR
+    """Controller call 21 (owner 2026-12-13): the release profile compiles the faces of kinds 5, 11, 12 and 13 with via-IR
     (foundry's compilation_restrictions), and that job writes `<name>.via-ir` twins of the legacy contracts it compiles
     beside them, never deployed (the faces link nothing). A twin is dropped when its legacy row is there; one without it
     is an error. A contract both jobs compile outside `src/` (OpenZeppelin's) is reported as `<name>.default` for its

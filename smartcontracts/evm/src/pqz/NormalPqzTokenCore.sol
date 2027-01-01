@@ -19,6 +19,7 @@ import {PqzLayer} from "./PqzLayer.sol";
 import {PqzPoolLayer} from "./pool/PqzPoolLayer.sol";
 import {PqzCore} from "./PqzCore.sol";
 import {PqzStateLib} from "./PqzStateLib.sol";
+import {IPqzSecondAuditor} from "./IPqzSecondAuditor.sol";
 import {IPqzToken} from "./IPqzToken.sol";
 import {IPqzPool} from "./pool/IPqzPool.sol";
 
@@ -105,9 +106,9 @@ abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer, PqzPoolLayer 
         override(MetaTxBaseCore, NormalTokenCore)
         returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
     {
-        s = new bytes4[](12);
-        c = new uint8[](12);
-        a = new uint8[](12);
+        s = new bytes4[](13);
+        c = new uint8[](13);
+        a = new uint8[](13);
         (s[0], c[0]) = (IMetaTx.cancelNonce.selector, FEE_CLASS_ABSOLUTE);
         (s[1], c[1]) = (BURN_SELECTOR, FEE_CLASS_AMOUNT);
         (s[2], c[2]) = (IConfidentialToken.mtxShield.selector, FEE_CLASS_ABSOLUTE);
@@ -120,6 +121,7 @@ abstract contract NormalPqzTokenCore is NormalTokenCore, PqzLayer, PqzPoolLayer 
         (s[9], c[9]) = (IPqzToken.mtxPrepareAcc.selector, FEE_CLASS_ABSOLUTE);
         (s[10], c[10]) = (IPqzToken.mtxRollOverSigned.selector, FEE_CLASS_ABSOLUTE); // CTR-PQZ-0041
         (s[11], c[11]) = (IPqzPool.mtxPoolDepositHidden.selector, FEE_CLASS_ABSOLUTE); // PQP-0020
+        (s[12], c[12]) = (IPqzSecondAuditor.mtxConfidentialTransferSecondAuditor.selector, FEE_CLASS_ABSOLUTE); // SAU-0030
     }
 
     function _mtxRule(bytes4 sel)

@@ -486,7 +486,7 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
     let leaf = super::withdraw::units(&x.op, "leafIndex")?;
     let made = |s: &super::pages::Spend| {
         let n = &s.nullifier;
-        let hidden = n.kind == 3 || (n.kind == 1 && !n.outBlob.is_zero());
+        let hidden = super::pages::step_a(s) || (n.kind != 2 && !n.outBlob.is_zero());
         hidden && u64::from(n.changeIndex) == leaf
     };
     if x.f.st.held.spends.iter().any(made) {

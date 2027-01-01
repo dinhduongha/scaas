@@ -639,7 +639,7 @@ def linked_libraries(hit, deployed):
 
 
 def compilation_profile(art):
-    """Controller call 21: the compilation profile that built artefact `art` (via-ir for a face of kinds 5, 11 and 13 in the
+    """Controller call 21: the compilation profile that built artefact `art` (via-ir for a face of kinds 5, 11, 12 and 13 in the
     release build, default for every other contract), named to forge verify-contract, which refuses a contract both
     profiles compiled when none is named."""
     with open(art) as f:

@@ -714,7 +714,7 @@ fn entries_zether() {
 fn entries_second_auditor() {
     let n = node();
     let (rows, unsigned) = (second_auditor_rows(), unsigned_second_auditor_rows());
-    assert_eq!((rows.len(), unsigned.len()), (2, 2));
+    assert_eq!((rows.len(), unsigned.len()), (4, 6));
     let src = std::fs::read_to_string(root("scaas-node/src/typed.rs")).unwrap();
     for e in unsigned
         .iter()
@@ -726,15 +726,19 @@ fn entries_second_auditor() {
             "{e}: the node has its row"
         );
     }
-    let v = load("smartcontracts/vectors/typed/typed_ops_second_auditor.json");
     for r in rows {
-        let (name, o) = (r.name, &v["ops"][r.name]);
-        assert!(!n.rows.contains_key(&(name.into(), "zether".into())));
-        let d = &o["domains"]["zether"];
+        let (name, kind) = (r.name, r.kinds[0]);
+        let suffix = if kind == "pqz" { "_pqz" } else { "" };
+        let v = load(&format!(
+            "smartcontracts/vectors/typed/typed_ops_second_auditor{suffix}.json"
+        ));
+        let o = &v["ops"][name];
+        assert!(!n.rows.contains_key(&(name.into(), kind.into())));
+        let d = &o["domains"][kind];
         let x = Value::Object(extra_of(name, r.plan, d));
-        let sig = sig_of(sig_form(name, "zether", r.plan), &d["signature"]);
+        let sig = sig_of(sig_form(name, kind, r.plan), &d["signature"]);
         let at = b20(&d["domain"]["verifyingContract"]);
-        let build = |m: &Value, x: &Value| entry(name, "zether", &at, m, x, &sig);
+        let build = |m: &Value, x: &Value| entry(name, kind, &at, m, x, &sig);
         let sent = &d["unbound"]["message"];
         for m in [&o["message"], sent] {
             let b = build(m, &x).unwrap();
@@ -743,12 +747,14 @@ fn entries_second_auditor() {
         }
         let zero = "0x0000000000000000000000000000000000000000";
         assert!(sent["relayer"] != zero && sent["feeRecipient"] != zero);
-        // C's copies are no part of the signature: a call without them, or with another field, is none
+        // C's copies are no part of a Zether payment's signature, the holder's `pqzAuth` none of a PQZ one's: a call without them, or
+        // with another field, is none
+        let part = if kind == "pqz" { "pqzAuth" } else { "cAud2" };
         let mut bare = x.clone();
-        bare.as_object_mut().unwrap().remove("cAud2").unwrap();
+        bare.as_object_mut().unwrap().remove(part).unwrap();
         assert_eq!(build(sent, &bare).err(), Some(Error::Argument), "{name}");
         let mut more = o["message"].clone();
-        more["cAud2"] = x["cAud2"].clone();
+        more[part] = x[part].clone();
         assert_eq!(build(&more, &x).err(), Some(Error::Argument), "{name}");
     }
 }

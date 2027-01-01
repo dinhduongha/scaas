@@ -363,7 +363,12 @@ abstract contract PqzPoolGasBase is PqzPoolLinkBase, PqzPoolPins {
     /// The set's largest pool proof of `rel` over both hash matrices (`max-proof-len.json`): the bytes an `OFFCHAIN`
     /// token's verifier signs, whatever its matrix.
     function _maxProof(string memory rel) internal view returns (uint256 n) {
-        string memory j = vm.readFile(string.concat(_dir(), "max-proof-len.json"));
+        return _maxProof("max-proof-len.json", rel);
+    }
+
+    /// The same from the vector file `file` of the set.
+    function _maxProof(string memory file, string memory rel) internal view returns (uint256 n) {
+        string memory j = vm.readFile(string.concat(_dir(), file));
         for (uint256 i;; ++i) {
             string memory k = string.concat(".rows[", vm.toString(i), "]");
             if (!vm.keyExistsJson(j, k)) break;

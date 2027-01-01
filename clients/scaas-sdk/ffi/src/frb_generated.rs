@@ -33521,6 +33521,9 @@ const _: fn() = || {
         let _: String = PqzAnonAuditSpend.fee;
         let _: scaas_sdk::confidential::PqzAnonAuditAmount = PqzAnonAuditSpend.amount;
         let _: scaas_sdk::confidential::PqzAnonAuditLink = PqzAnonAuditSpend.link;
+        let _: Option<String> = PqzAnonAuditSpend.second_auditor;
+        let _: Option<bool> = PqzAnonAuditSpend.second_reads;
+        let _: Option<String> = PqzAnonAuditSpend.pay_id;
     }
     {
         let PqzAnonAvailability = None::<scaas_sdk::confidential::PqzAnonAvailability>.unwrap();
@@ -34038,6 +34041,7 @@ const _: fn() = || {
         let PqzAuditLeg = None::<scaas_sdk::confidential::PqzAuditLeg>.unwrap();
         let _: scaas_sdk::confidential::PqzAuditPaid = PqzAuditLeg.to;
         let _: Option<String> = PqzAuditLeg.amount;
+        let _: Option<bool> = PqzAuditLeg.recipient_reads;
     }
     match None::<scaas_sdk::confidential::PqzAuditPaid>.unwrap() {
         scaas_sdk::confidential::PqzAuditPaid::Account { ua } => {
@@ -43858,6 +43862,9 @@ impl SseDecode for scaas_sdk::confidential::PqzAnonAuditSpend {
         let mut var_amount =
             <scaas_sdk::confidential::PqzAnonAuditAmount>::sse_decode(deserializer);
         let mut var_link = <scaas_sdk::confidential::PqzAnonAuditLink>::sse_decode(deserializer);
+        let mut var_secondAuditor = <Option<String>>::sse_decode(deserializer);
+        let mut var_secondReads = <Option<bool>>::sse_decode(deserializer);
+        let mut var_payId = <Option<String>>::sse_decode(deserializer);
         return scaas_sdk::confidential::PqzAnonAuditSpend {
             nullifier_key: var_nullifierKey,
             kind: var_kind,
@@ -43865,6 +43872,9 @@ impl SseDecode for scaas_sdk::confidential::PqzAnonAuditSpend {
             fee: var_fee,
             amount: var_amount,
             link: var_link,
+            second_auditor: var_secondAuditor,
+            second_reads: var_secondReads,
+            pay_id: var_payId,
         };
     }
 }
@@ -45164,9 +45174,11 @@ impl SseDecode for scaas_sdk::confidential::PqzAuditLeg {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_to = <scaas_sdk::confidential::PqzAuditPaid>::sse_decode(deserializer);
         let mut var_amount = <Option<String>>::sse_decode(deserializer);
+        let mut var_recipientReads = <Option<bool>>::sse_decode(deserializer);
         return scaas_sdk::confidential::PqzAuditLeg {
             to: var_to,
             amount: var_amount,
+            recipient_reads: var_recipientReads,
         };
     }
 }
@@ -57948,6 +57960,9 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::PqzAn
             self.0.fee.into_into_dart().into_dart(),
             self.0.amount.into_into_dart().into_dart(),
             self.0.link.into_into_dart().into_dart(),
+            self.0.second_auditor.into_into_dart().into_dart(),
+            self.0.second_reads.into_into_dart().into_dart(),
+            self.0.pay_id.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -59543,6 +59558,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::PqzAu
         [
             self.0.to.into_into_dart().into_dart(),
             self.0.amount.into_into_dart().into_dart(),
+            self.0.recipient_reads.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -73049,6 +73065,9 @@ impl SseEncode for scaas_sdk::confidential::PqzAnonAuditSpend {
         <String>::sse_encode(self.fee, serializer);
         <scaas_sdk::confidential::PqzAnonAuditAmount>::sse_encode(self.amount, serializer);
         <scaas_sdk::confidential::PqzAnonAuditLink>::sse_encode(self.link, serializer);
+        <Option<String>>::sse_encode(self.second_auditor, serializer);
+        <Option<bool>>::sse_encode(self.second_reads, serializer);
+        <Option<String>>::sse_encode(self.pay_id, serializer);
     }
 }
 
@@ -74004,6 +74023,7 @@ impl SseEncode for scaas_sdk::confidential::PqzAuditLeg {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <scaas_sdk::confidential::PqzAuditPaid>::sse_encode(self.to, serializer);
         <Option<String>>::sse_encode(self.amount, serializer);
+        <Option<bool>>::sse_encode(self.recipient_reads, serializer);
     }
 }
 

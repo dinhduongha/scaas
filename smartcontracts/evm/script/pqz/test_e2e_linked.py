@@ -411,6 +411,9 @@ def test_release_tail():
         for kind, n in ((4, 5), (5, 6), (12, 5), (13, 6)):
             args = e2e.impl_args(kind, [0x1000 + i for i in range(n)])
             assert (pin in args) == (kind >= 8)
+            assert args[64 if kind < 8 else 96 :][:32] == (4).to_bytes(32, "big"), (
+                "SAU-0022's payee cap, the last field"
+            )
             data = e2e.cd(
                 "deployTokenImplementation(uint8,uint64,uint16,bytes,bytes,bytes32)",
                 ["w", "w", "w", "b", "b", "w"],

@@ -6,7 +6,7 @@
 use super::*;
 use crate::pqz3k::{
     Accepted, AuditorKeys, Checked, Credit, Debit, EntryAuditor, LandingAuditor, LegKeys, Own,
-    PqzKeyHandle, RollEntry, TaxCredit,
+    PqzKeyHandle, RollEntry, TaxCredit, VersionedKeys,
 };
 use crate::pqz3k::{DebitProof, Reads, Refused, WindowEntry, NOT_CHECKED};
 
@@ -163,7 +163,7 @@ impl Refused {
 /// `block`, `psid`, `pqzVerifyMode`, `pqzOwnKey`, `pqzOpening`, `ua`, `keyVersion`, `keyVersions` (the scope's), `sendCounter`,
 /// `lastDebit`, `pLast` (the last debit's cut), `own` `{u, vFrom, ownTag, proof?: {op, stmt, proof}}` (exactly when `lastDebit` is
 /// not 0; `proof` a group's, MOK-0017), `window` `[{index, slot, code?, auditor?: {epoch, current, entry?: {blob, ua}, version, ua,
-/// pqzKey, openKem}, tax?: {record, other?: {pqzKey, openKem}}}]` (the entries from `pLast`; `code` a credit's blob; `tax` of a taxed
+/// pqzKey, openKem}, tax?: {record, other?: {version, pqzKey, openKem}}}]` (the entries from `pLast`; `code` a credit's blob; `tax` of a taxed
 /// payment's credit: its blob's record, [`TaxedBlob::words`], and in the payment group the other party's keys), `finalized`,
 /// `strictMajority`.
 pub(crate) struct OpeningAccount {
@@ -197,15 +197,15 @@ struct EntryWords {
 /// What a taxed payment's credit is checked with beside its blob.
 struct CreditTax {
     record: TaxedBlob,
-    other: Option<(Vec<u8>, Vec<u8>)>,
+    other: Option<(u64, Vec<u8>, Vec<u8>)>,
 }
 
 impl CreditTax {
     fn of(v: &Value) -> Result<Self> {
         let f = object(v, &["record", "other"])?;
         let other = |v| -> Result<_> {
-            let k = object(v, &["pqzKey", "openKem"])?;
-            Ok((k.bytes("pqzKey")?, k.bytes("openKem")?))
+            let k = object(v, &["version", "pqzKey", "openKem"])?;
+            Ok((k.u64("version")?, k.bytes("pqzKey")?, k.bytes("openKem")?))
         };
         Ok(Self {
             record: TaxedBlob::of_words(f.get("record")?)?,
@@ -445,6 +445,10 @@ impl OpeningAccount {
             return Ok(None);
         }
         let auditor = e.auditor.as_ref().map(AuditorWords::keys);
+        let landing = auditor.map(|a| LandingAuditor {
+            version: a.version,
+            keys: a.keys,
+        });
         if let Some(t) = &e.tax {
             let other = t.other.as_ref();
             let c = TaxCredit {
@@ -453,11 +457,11 @@ impl OpeningAccount {
                 slot: e.slot,
                 code: e.code.as_deref().ok_or(Refused::Window)?,
                 record: &t.record,
-                other: other.map(|(pk, kem_pk)| LegKeys { pk, kem_pk }),
-                auditor: auditor.map(|a| LandingAuditor {
-                    version: a.version,
-                    keys: a.keys,
+                other: other.map(|(version, pk, kem_pk)| VersionedKeys {
+                    version: *version,
+                    keys: LegKeys { pk, kem_pk },
                 }),
+                auditor: landing,
                 reads: self.reads,
             };
             return Ok(Some(k.check_tax(&c)?.outcome));
@@ -468,7 +472,7 @@ impl OpeningAccount {
             slot: e.slot,
             code: e.code.as_deref().ok_or(Refused::Window)?,
             // a group's comes from its own reads alone (MOK-0006)
-            auditor: auditor.map(|a| a.keys).filter(|_| !k.is_group()),
+            auditor: landing.filter(|_| !k.is_group()),
             reads: self.reads,
         };
         Ok(Some(if k.is_group() {

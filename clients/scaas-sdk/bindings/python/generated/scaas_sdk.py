@@ -22957,24 +22957,52 @@ class _UniffiFfiConverterTypePqzAuditPaid(_UniffiConverterRustBuffer):
 
 
 
+class _UniffiFfiConverterOptionalBoolean(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterBoolean.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterBoolean.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterBoolean.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
 @dataclass
 class PqzAuditLeg:
     """
     One leg of an entry.
 """
-    def __init__(self, *, to:PqzAuditPaid, amount:typing.Optional[str]):
+    def __init__(self, *, to:PqzAuditPaid, amount:typing.Optional[str], recipient_reads:typing.Optional[bool]):
         self.to = to
         self.amount = amount
+        self.recipient_reads = recipient_reads
         
         
 
     
     def __str__(self):
-        return "PqzAuditLeg(to={}, amount={})".format(self.to, self.amount)
+        return "PqzAuditLeg(to={}, amount={}, recipient_reads={})".format(self.to, self.amount, self.recipient_reads)
     def __eq__(self, other):
         if self.to != other.to:
             return False
         if self.amount != other.amount:
+            return False
+        if self.recipient_reads != other.recipient_reads:
             return False
         return True
 
@@ -22984,17 +23012,20 @@ class _UniffiFfiConverterTypePqzAuditLeg(_UniffiConverterRustBuffer):
         return PqzAuditLeg(
             to=_UniffiFfiConverterTypePqzAuditPaid.read(buf),
             amount=_UniffiFfiConverterOptionalString.read(buf),
+            recipient_reads=_UniffiFfiConverterOptionalBoolean.read(buf),
         )
 
     @staticmethod
     def check_lower(value):
         _UniffiFfiConverterTypePqzAuditPaid.check_lower(value.to)
         _UniffiFfiConverterOptionalString.check_lower(value.amount)
+        _UniffiFfiConverterOptionalBoolean.check_lower(value.recipient_reads)
 
     @staticmethod
     def write(value, buf):
         _UniffiFfiConverterTypePqzAuditPaid.write(value.to, buf)
         _UniffiFfiConverterOptionalString.write(value.amount, buf)
+        _UniffiFfiConverterOptionalBoolean.write(value.recipient_reads, buf)
 
 class _UniffiFfiConverterSequenceTypePqzAuditLeg(_UniffiConverterRustBuffer):
     @classmethod
@@ -23873,19 +23904,22 @@ class PqzAnonAuditSpend:
     """
     A spend, in the order of the pool's log.
 """
-    def __init__(self, *, nullifier_key:str, kind:int, recipient:typing.Optional[str], fee:str, amount:PqzAnonAuditAmount, link:PqzAnonAuditLink):
+    def __init__(self, *, nullifier_key:str, kind:int, recipient:typing.Optional[str], fee:str, amount:PqzAnonAuditAmount, link:PqzAnonAuditLink, second_auditor:typing.Optional[str], second_reads:typing.Optional[bool], pay_id:typing.Optional[str]):
         self.nullifier_key = nullifier_key
         self.kind = kind
         self.recipient = recipient
         self.fee = fee
         self.amount = amount
         self.link = link
+        self.second_auditor = second_auditor
+        self.second_reads = second_reads
+        self.pay_id = pay_id
         
         
 
     
     def __str__(self):
-        return "PqzAnonAuditSpend(nullifier_key={}, kind={}, recipient={}, fee={}, amount={}, link={})".format(self.nullifier_key, self.kind, self.recipient, self.fee, self.amount, self.link)
+        return "PqzAnonAuditSpend(nullifier_key={}, kind={}, recipient={}, fee={}, amount={}, link={}, second_auditor={}, second_reads={}, pay_id={})".format(self.nullifier_key, self.kind, self.recipient, self.fee, self.amount, self.link, self.second_auditor, self.second_reads, self.pay_id)
     def __eq__(self, other):
         if self.nullifier_key != other.nullifier_key:
             return False
@@ -23899,6 +23933,12 @@ class PqzAnonAuditSpend:
             return False
         if self.link != other.link:
             return False
+        if self.second_auditor != other.second_auditor:
+            return False
+        if self.second_reads != other.second_reads:
+            return False
+        if self.pay_id != other.pay_id:
+            return False
         return True
 
 class _UniffiFfiConverterTypePqzAnonAuditSpend(_UniffiConverterRustBuffer):
@@ -23911,6 +23951,9 @@ class _UniffiFfiConverterTypePqzAnonAuditSpend(_UniffiConverterRustBuffer):
             fee=_UniffiFfiConverterString.read(buf),
             amount=_UniffiFfiConverterTypePqzAnonAuditAmount.read(buf),
             link=_UniffiFfiConverterTypePqzAnonAuditLink.read(buf),
+            second_auditor=_UniffiFfiConverterOptionalString.read(buf),
+            second_reads=_UniffiFfiConverterOptionalBoolean.read(buf),
+            pay_id=_UniffiFfiConverterOptionalString.read(buf),
         )
 
     @staticmethod
@@ -23921,6 +23964,9 @@ class _UniffiFfiConverterTypePqzAnonAuditSpend(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.fee)
         _UniffiFfiConverterTypePqzAnonAuditAmount.check_lower(value.amount)
         _UniffiFfiConverterTypePqzAnonAuditLink.check_lower(value.link)
+        _UniffiFfiConverterOptionalString.check_lower(value.second_auditor)
+        _UniffiFfiConverterOptionalBoolean.check_lower(value.second_reads)
+        _UniffiFfiConverterOptionalString.check_lower(value.pay_id)
 
     @staticmethod
     def write(value, buf):
@@ -23930,6 +23976,9 @@ class _UniffiFfiConverterTypePqzAnonAuditSpend(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.fee, buf)
         _UniffiFfiConverterTypePqzAnonAuditAmount.write(value.amount, buf)
         _UniffiFfiConverterTypePqzAnonAuditLink.write(value.link, buf)
+        _UniffiFfiConverterOptionalString.write(value.second_auditor, buf)
+        _UniffiFfiConverterOptionalBoolean.write(value.second_reads, buf)
+        _UniffiFfiConverterOptionalString.write(value.pay_id, buf)
 
 class _UniffiFfiConverterSequenceTypePqzAnonAuditSpend(_UniffiConverterRustBuffer):
     @classmethod
@@ -68515,31 +68564,6 @@ class _UniffiFfiConverterTypeVault:
     @classmethod
     def write(cls, value: Vault, buf: _UniffiRustBuffer):
         buf.write_u64(cls.lower(value))
-
-class _UniffiFfiConverterOptionalBoolean(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        if value is not None:
-            _UniffiFfiConverterBoolean.check_lower(value)
-
-    @classmethod
-    def write(cls, value, buf):
-        if value is None:
-            buf.write_u8(0)
-            return
-
-        buf.write_u8(1)
-        _UniffiFfiConverterBoolean.write(value, buf)
-
-    @classmethod
-    def read(cls, buf):
-        flag = buf.read_u8()
-        if flag == 0:
-            return None
-        elif flag == 1:
-            return _UniffiFfiConverterBoolean.read(buf)
-        else:
-            raise InternalError("Unexpected flag byte for optional type")
 
 class _UniffiFfiConverterSequenceTypeTokenInfo(_UniffiConverterRustBuffer):
     @classmethod

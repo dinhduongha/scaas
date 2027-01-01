@@ -878,7 +878,7 @@ fn taxed_blob_query(
     reads: scaas_ua::pqz3k::Reads,
 ) {
     use scaas_ua::facade::pqz::{ReferenceKeys, SentAt, TaxedBlob};
-    use scaas_ua::pqz3k::{Checked, LegKeys, Refused, TaxCredit};
+    use scaas_ua::pqz3k::{Checked, LegKeys, Refused, TaxCredit, VersionedKeys};
     const OTHER: [u8; 32] = [0x72; 32];
     let rec = TaxedBlob {
         part: 1,
@@ -927,9 +927,12 @@ fn taxed_blob_query(
             slot,
             code: &code(true, payee, tax),
             record: &rec,
-            other: Some(LegKeys {
-                pk: &pk,
-                kem_pk: &kem_pk,
+            other: Some(VersionedKeys {
+                version: 0,
+                keys: LegKeys {
+                    pk: &pk,
+                    kem_pk: &kem_pk,
+                },
             }),
             auditor: None,
             reads,

@@ -1,0 +1,23 @@
+The retention of the pool's step A with the payer's second auditor (CTR-PQZ-0028 line 1, set.toml verifier_retention_gas), owner
+2027-01-01: on a local copy, gas only. UNAUDITED.
+
+Chain: a Nethermind copy of the SCaaS testnet image at n2304-kmax4096, scaas/nethermind-pqz:2.2.0-aud2cal-n2304-kmax4096, its own
+project and network, RPC on loopback; containers and network removed, chain data emptied after the runs. Code: 4b7eef11a with REST
+10,167,000 (measured part 9,790,000, retention 327,000, margin 50,000), the tree of the commit that adds this file before 328,000.
+Method: 2027-01-01-pqz-step-a-c-chain-gap/run.sh, that of 2026-12-20-pqz-pool-l2-chain-gap.txt with its gap.py: forge builds the
+state (kind 12, CHAIN_DERIVED, no link, index 2^31 - 1, a pass delivery, a reference), eth_simulateV1 replays the call with state
+overrides at block 6, offered 60,000,000 gas (2^24 regular, the rest state); the verifier's cost is a burner's balance; a bisection
+to the gas.
+
+entry, signature            | largest W that runs | the next         | REST it needs (2^24 - 5,000 - W - W/63) | forge standard | gap
+with the second auditor
+  1,024 B native            | 6,538,208           | 6,538,209, no    | 10,130,227                               | 9,803,218      | 327,009
+  16,000 B native           | 6,269,712           | 6,269,713, no    | 10,402,985                               | 10,079,980     | 323,005
+without (control)
+  1,024 B native            | 6,615,323           | 6,615,324, no    | 10,051,888                               | 9,727,078      | 324,810
+the gas the verdict call receives at W 1,000,000: 11,554,915, 11,294,614 and 11,591,301.
+-> verifier_retention_gas 327,000 -> 328,000 (327,009 rounded up), every set. REST at n2304-kmax4096 10,168,000 then admits at most
+   W 6,475,889 with a 1,024 B signature, under the 6,538,208 that runs, and 6,166,307 with 16,000 B, under 6,269,712.
+
+Not measured: n2048-kmax1024 and n2560-kmax16384: the follower of their copies had no block 3 after two minutes; not pursued.
+n2816-kmax65536 has no pool.

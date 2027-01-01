@@ -32,14 +32,14 @@ MUTANTS = [
         [
             (
                 CORE,
-                "        s = new bytes4[](12);\n        c = new uint8[](12);\n        a = new uint8[](12);\n",
                 "        s = new bytes4[](13);\n        c = new uint8[](13);\n        a = new uint8[](13);\n",
+                "        s = new bytes4[](14);\n        c = new uint8[](14);\n        a = new uint8[](14);\n",
             ),
             (
                 CORE,
                 "        (s[11], c[11]) = (IPqzPool.mtxPoolDepositHidden.selector, FEE_CLASS_ABSOLUTE); // PQP-0020\n",
                 "        (s[11], c[11]) = (IPqzPool.mtxPoolDepositHidden.selector, FEE_CLASS_ABSOLUTE); // PQP-0020\n"
-                "        (s[12], c[12]) = (IPqzPool.mtxPoolWithdraw.selector, FEE_CLASS_ABSOLUTE);\n",
+                "        (s[13], c[13]) = (IPqzPool.mtxPoolWithdraw.selector, FEE_CLASS_ABSOLUTE);\n",
             ),
         ],
         "test_onlyStep1DirectOverload_onMtxSelectors",

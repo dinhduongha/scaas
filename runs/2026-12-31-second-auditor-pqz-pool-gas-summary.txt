@@ -1,0 +1,85 @@
+# The PQZ pool's payouts with a second auditor, kinds 4 and 12: gas as full transactions, local runs of 2026-12-31. UNAUDITED.
+# Set n2304-kmax4096, the Cauchy matrix, PRECOMPILE unless "opening" (an OFFCHAIN token with the opening). `isolate`: a row's regular gas
+# is the whole transaction's, the intrinsic part and the calldata floor 15,000 + 64 a byte included. The precompile is a stand-in that
+# costs its recorded price; proofs have their op's greatest length, dense. Form 0: C alone; 1: both auditors; 2: both, the auditor
+# replaced once; 3: 2 with the CREATOR mode and a delivery. "twin": the form without C.
+# The registers (the token's faces, modules and catalogue) were local and not committed; the joined tree's run pins these rows.
+
+step | commit | rc | counts
+PqzPoolSecondAuditorGas.t.sol | 33d2e56df | 0 | 16 passed
+PqzPoolSecondAuditorStatement.t.sol | 33d2e56df | 0 | 4 passed; 216 statements against the joined builders
+PqzPoolSecondAuditor.t.sol | 33d2e56df | 0 | 56 passed
+PqzPoolSecondAuditorTax.t.sol | 33d2e56df | 0 | 52 passed
+LinkClosure.t.sol | 33d2e56df | 0 | 22 passed, with the local counts
+release build of src | 33d2e56df | 0 | PqzPoolSecondAuditorLib 30,778, PqzPoolSecondAuditorTaxLib 23,052
+size gate | 33d2e56df | 1 | 28 errors: 26 over a baseline not moved yet, 2 new libraries over 24,576; none over its line
+
+# "before": the same test before 33d2e56df, the statements joined step by step (the link rows did not run then).
+row | regular before | regular | room under 2^24 | state | calldata | floor | execution where the floor binds
+k12 merged 1 relayed | 17,591,380 | 16,472,098 | 305,118 | 23,431,950 | 246,692 | 15,803,288 | -
+k12 merged 1 direct | 17,548,721 | 16,429,439 | 347,777 | 23,334,030 | 246,692 | 15,803,288 | -
+k12 twin merged 1 relayed | 15,772,568 | 15,772,568 | 1,004,648 | 22,789,350 | 246,212 | 15,772,568 | 14,497,864
+k12 twin merged 1 direct | 15,772,568 | 15,772,568 | 1,004,648 | 22,691,430 | 246,212 | 15,772,568 | 14,455,026
+k12 merged 0 relayed | 15,797,144 | 15,797,144 | 980,072 | 23,278,950 | 246,596 | 15,797,144 | 14,414,961
+k12 merged 0 direct | 15,797,144 | 15,797,144 | 980,072 | 23,181,030 | 246,596 | 15,797,144 | 14,372,302
+k12 twin merged 0 relayed | 15,766,424 | 15,766,424 | 1,010,792 | 22,636,350 | 246,116 | 15,766,424 | 14,175,012
+k12 twin merged 0 direct | 15,766,424 | 15,766,424 | 1,010,792 | 22,538,430 | 246,116 | 15,766,424 | 14,132,174
+k12 merged 3 relayed | 16,287,449 | 15,922,072 | 855,144 | 26,785,710 | 248,548 | 15,922,072 | 15,170,518
+k12 merged 3 direct | 16,244,790 | 15,922,072 | 855,144 | 26,687,790 | 248,548 | 15,922,072 | 15,127,859
+k12 twin merged 3 relayed | 15,891,352 | 15,891,352 | 885,864 | 26,143,110 | 248,068 | 15,891,352 | 14,672,879
+k12 twin merged 3 direct | 15,891,352 | 15,891,352 | 885,864 | 26,045,190 | 248,068 | 15,891,352 | 14,630,041
+k12 merged 2 relayed | 17,601,849 | 16,482,743 | 294,473 | 23,529,870 | 246,692 | 15,803,288 | -
+k12 merged 2 direct | 17,559,190 | 16,440,084 | 337,132 | 23,431,950 | 246,692 | 15,803,288 | -
+k12 twin merged 2 relayed | 15,772,568 | 15,772,568 | 1,004,648 | 22,887,270 | 246,212 | 15,772,568 | 14,508,395
+k12 twin merged 2 direct | 15,772,568 | 15,772,568 | 1,004,648 | 22,789,350 | 246,212 | 15,772,568 | 14,465,557
+k4 merged 1 relayed | 17,585,346 | 16,466,064 | 311,152 | 23,431,950 | 246,692 | 15,803,288 | -
+k4 merged 1 direct | 17,545,715 | 16,426,433 | 350,783 | 23,334,030 | 246,692 | 15,803,288 | -
+k4 twin merged 1 relayed | 15,772,568 | 15,772,568 | 1,004,648 | 22,789,350 | 246,212 | 15,772,568 | 14,491,761
+k4 twin merged 1 direct | 15,772,568 | 15,772,568 | 1,004,648 | 22,691,430 | 246,212 | 15,772,568 | 14,451,951
+k4 merged 0 relayed | 15,797,144 | 15,797,144 | 980,072 | 23,278,950 | 246,596 | 15,797,144 | 14,408,939
+k4 merged 0 direct | 15,797,144 | 15,797,144 | 980,072 | 23,181,030 | 246,596 | 15,797,144 | 14,369,308
+k4 twin merged 0 relayed | 15,766,424 | 15,766,424 | 1,010,792 | 22,636,350 | 246,116 | 15,766,424 | 14,168,921
+k4 twin merged 0 direct | 15,766,424 | 15,766,424 | 1,010,792 | 22,538,430 | 246,116 | 15,766,424 | 14,129,111
+k4 merged 3 relayed | 16,281,415 | 15,922,072 | 855,144 | 26,785,710 | 248,548 | 15,922,072 | 15,164,484
+k4 merged 3 direct | 16,241,784 | 15,922,072 | 855,144 | 26,687,790 | 248,548 | 15,922,072 | 15,124,853
+k4 twin merged 3 relayed | 15,891,352 | 15,891,352 | 885,864 | 26,143,110 | 248,068 | 15,891,352 | 14,666,776
+k4 twin merged 3 direct | 15,891,352 | 15,891,352 | 885,864 | 26,045,190 | 248,068 | 15,891,352 | 14,626,966
+k4 merged 2 relayed | 17,595,815 | 16,476,709 | 300,507 | 23,529,870 | 246,692 | 15,803,288 | -
+k4 merged 2 direct | 17,556,184 | 16,437,078 | 340,138 | 23,431,950 | 246,692 | 15,803,288 | -
+k4 twin merged 2 relayed | 15,772,568 | 15,772,568 | 1,004,648 | 22,887,270 | 246,212 | 15,772,568 | 14,502,292
+k4 twin merged 2 direct | 15,772,568 | 15,772,568 | 1,004,648 | 22,789,350 | 246,212 | 15,772,568 | 14,462,482
+k12 step A, both | 13,509,528 | 13,509,528 | 3,267,688 | 1,566,720 | 210,852 | 13,509,528 | 12,653,524
+k12 step B, both | 14,195,608 | 14,195,608 | 2,581,608 | 22,256,910 | 221,572 | 14,195,608 | 10,809,719
+k12 step A, C alone | 13,509,528 | 13,509,528 | 3,267,688 | 1,566,720 | 210,852 | 13,509,528 | 12,639,109
+k12 step B, C alone | 14,189,464 | 14,189,464 | 2,587,752 | 22,103,910 | 221,476 | 14,189,464 | 10,496,558
+k12 step A, both, link | 13,509,528 | 13,509,528 | 3,267,688 | 1,958,400 | 210,852 | 13,509,528 | 12,284,846
+k12 step B, both, link | - | 14,195,608 | 2,581,608 | 22,256,910 | 221,572 | 14,195,608 | 10,811,910
+k12 step A, both, opening | 13,515,672 | 13,515,672 | 3,261,544 | 1,566,720 | 210,948 | 13,515,672 | -
+k12 step B, both, opening | 14,515,096 | 14,515,096 | 2,262,120 | 50,090,670 | 226,564 | 14,515,096 | -
+k12 taxed both | 14,746,268 | 14,402,456 | 2,374,760 | 22,868,910 | 224,804 | 14,402,456 | 13,513,329
+k12 taxed both, fee leg | 20,822,629 | 18,499,796 | -1,722,580 | 43,975,260 | 280,004 | 17,935,256 | -
+k12 taxed both, env | 14,835,205 | 14,619,544 | 2,157,672 | 28,034,190 | 228,196 | 14,619,544 | 13,671,048
+k12 taxed both, fee leg, env | 20,923,704 | 18,690,477 | -1,913,261 | 49,140,540 | 283,396 | 18,152,344 | -
+k12 taxed C alone | 14,390,168 | 14,390,168 | 2,387,048 | 22,575,150 | 224,612 | 14,390,168 | 11,189,387
+k12 taxed C alone, fee leg | 14,441,368 | 14,441,368 | 2,335,848 | 22,972,950 | 225,412 | 14,441,368 | 11,498,671
+k12 taxed C alone, env | 14,607,256 | 14,607,256 | 2,169,960 | 27,740,430 | 228,004 | 14,607,256 | 11,339,310
+k12 taxed C alone, fee leg, env | 14,658,456 | 14,658,456 | 2,118,760 | 28,138,230 | 228,804 | 14,658,456 | 11,658,576
+k12 taxed both, opening | 14,826,392 | 14,826,392 | 1,950,824 | 32,954,670 | 231,428 | 14,826,392 | -
+k12 taxed both, opening, fee leg | 18,568,088 | 18,568,088 | -1,790,872 | 59,103,900 | 289,892 | 18,568,088 | -
+k12 taxed both, opening, env | 14,832,536 | 14,832,536 | 1,944,680 | 33,077,070 | 231,524 | 14,832,536 | -
+k12 taxed both, opening, fee leg, env | 18,574,232 | 18,574,232 | -1,797,016 | 59,226,300 | 289,988 | 18,574,232 | -
+k12 taxed C alone, opening | 14,709,656 | 14,709,656 | 2,067,560 | 30,139,470 | 229,604 | 14,709,656 | -
+k12 taxed C alone, opening, fee leg | 18,340,760 | 18,340,760 | -1,563,544 | 53,614,260 | 286,340 | 18,340,760 | -
+k12 taxed C alone, opening, env | 14,715,800 | 14,715,800 | 2,061,416 | 30,261,870 | 229,700 | 14,715,800 | -
+k12 taxed C alone, opening, fee leg, env | 18,346,904 | 18,346,904 | -1,569,688 | 53,736,660 | 286,436 | 18,346,904 | -
+
+# Op 21's price at 74,552 B, Cauchy, both passes as recorded in 2026-12-31-pqz-aud2-calibration.txt: 10,664,000 / 8,643,000 (p99, from
+# pqz-core/nethermind/runs/2026-12-31-calib-aud2cal-n2304-kmax4096-pass{1,2}-mds.txt: 28.705 / 23.192 ms, median 25.949, the noise bound 29.062: both clean), so 10,664,000. The figure of PQP-0053 at this shape, by the measured work:
+# 9,980,834 (floor-bound, 246,692 B); the price is 683,166 above it: the entry leaves its calldata floor and stays under 2^24.
+# Step A's statement (680 B) comes from the built external library and is copied once more into the buffer: about 701 gas [computed];
+# the row is on its calldata floor, so its regular gas does not change.
+# PqzPoolSecondAuditorStatement.t.sol ran at n2304-kmax4096 alone: the split taxed shapes of other sets have not run; CI's set runs hold them.
+
+Moved on the tree that joins the taxed payment with a second auditor (P10), so the table above is before it: the four merged payouts of kind 12 with both auditors, +67 each,
+likely the longer dispatcher, not isolated: 16,472,098 -> 16,472,165, 16,429,439 -> 16,429,506, 16,482,743 -> 16,482,810, 16,440,084 -> 16,440,151. The other 52 rows are unmoved.
+Room under 2^24 at the dearest row: 294,473 -> 294,406. The test's floor is 290,000, the owner's accepted figure (2026-12-31).

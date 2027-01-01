@@ -14,6 +14,8 @@ import {PqzBurnLib} from "./PqzBurnLib.sol";
 import {PqzStateLib} from "./PqzStateLib.sol";
 import {PqzTransferLib} from "./PqzTransferLib.sol";
 import {PqzViewLib} from "./PqzViewLib.sol";
+import {IPqzSecondAuditor} from "./IPqzSecondAuditor.sol";
+import {PqzSecondAuditorLib} from "./PqzSecondAuditorLib.sol";
 import {PqzAuditorLib} from "./PqzAuditorLib.sol";
 import {ENV_PQZ_VERIFIER} from "../factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
@@ -24,14 +26,6 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 import {GovernanceUse} from "../governance/GovernanceBase.sol";
 import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {IPqzPool} from "./pool/IPqzPool.sol";
-
-/// @dev The token's `disclosureStatement` entry, for the self-call of `PqzLayer` (T66b: the entry is the face's).
-interface IPqzDisclosureStatement {
-    function disclosureStatement(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
-        external
-        view
-        returns (bytes memory);
-}
 
 /// @title The PQZ layer of the kinds `NORMAL_PQZ` and `WRAPPED_PQZ` (CTR-PQZ-0015, CTR-PQZ-0022; P6g plan D1): the entry
 ///        points and views of pq-zero-knowledge.md §9.4; the state and the logic are the four libraries (`scaas.pqz`; D14).
@@ -243,130 +237,6 @@ abstract contract PqzLayer is MetaTokenBase {
         bytes memory r = PqzCore.rOf(p);
         bytes memory m = s.memos[entryRef];
         return m.length == 0 ? r : abi.encodePacked(keccak256(r), m);
-    }
-
-    /// @notice The op 7 statement the token builds for `t`, after every cheap check; a `sealedMemo` reads as commit-reveal.
-    ///         `binding` 0 = a direct call, else the relayed call's envelope binding; the statement's word is either folded
-    ///         with the mode (W-A, D15).
-    function _transferStatementBody(
-        IPqzToken.PqzMultiArgs calldata t,
-        bytes32 auditorUA,
-        uint64 auditorKeyVersion,
-        uint8 auditorCheck,
-        bytes32 binding
-    ) internal view returns (bytes memory) {
-        return PqzViewLib.multiStatement(_envOf(binding), _named(auditorUA, auditorKeyVersion, auditorCheck), t);
-    }
-
-    /// @notice The op 1 statement of `t` (`mtxConfidentialTransferSingle*`; `binding` as above).
-    function _transferSingleStatementBody(
-        IPqzToken.PqzTransferArgs calldata t,
-        bytes32 auditorUA,
-        uint64 auditorKeyVersion,
-        uint8 auditorCheck,
-        bytes32 binding
-    ) internal view returns (bytes memory) {
-        return PqzViewLib.singleStatement(_envOf(binding), _named(auditorUA, auditorKeyVersion, auditorCheck), t);
-    }
-
-    /// @notice The burn (`amount > 0`) or refresh (`amount = 0`, `recipient = 0`) statement.
-    function _burnStatementBody(IPqzToken.PqzBurnArgs calldata b, uint256 amount, bytes32 recipient, bytes32 binding)
-        internal
-        view
-        returns (bytes memory)
-    {
-        PqzCore.Env memory e = _envOf(binding);
-        (e.amount, e.recipient) = (amount, recipient);
-        return PqzViewLib.burnStatement(e, b);
-    }
-
-    /// @notice The disclosure statement (§7.9) of leg `leg` of `entryRef` for `kind` (0 `SENDER_S`, 1 `RECEIVER_X`,
-    ///         2 `AUDITOR`); a single-recipient entry is leg 0. `R` is read from the entry's op blob (D11). Group 3g (KV-11):
-    ///         `keyVersion` selects the registered key the opening is checked against (the leg owner's, the auditor's for
-    ///         `AUDITOR`); a version not stored: `KeyVersionUnknown`. It does not attest which version the leg was for.
-    function _disclosureStatementBody(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
-        internal
-        view
-        returns (bytes memory)
-    {
-        return PqzViewLib.disclosureStatementOf(entryRef, leg, amount, kind, keyVersion, _envOf(0));
-    }
-
-    /// @notice CTR-PQZ-0014 / -0026: the precompile's verdict on `proof` for `amount` in leg `leg` of `entryRef` (`R` from
-    ///         the op blob, D11). A view; no attestation. An empty proof, an unknown entry, no leg `leg`, `kind > 2`
-    ///         and `amount ≥ 2^64` are false; a precompile call that fails (out of gas) reverts (C2-6).
-    function _verifyTransferAmountBody(
-        bytes32 entryRef,
-        uint256 leg,
-        uint256 amount,
-        uint8 kind,
-        uint64 keyVersion,
-        bytes calldata proof
-    ) internal view returns (bool) {
-        // group 3f (spec §5.4): an `OFFCHAIN` token cannot verify without a verdict; `false` would read "the wrong amount"
-        if (PqzCore.$().pqzVerifyMode != PqzCore.PRECOMPILE) revert IPqzToken.PqzVerdictRequired();
-        return _verifyAmount(entryRef, leg, amount, kind, keyVersion, proof);
-    }
-
-    /// @notice Group 3f (spec §5.4): the disclosure with the verifier's verdict. `PRECOMPILE`: the verdict ignored, the
-    ///         precompile's answer as above. `OFFCHAIN`: true iff the verdict passes spec §5.3 against `disclosureStatement`
-    ///         and `proof`; false on a mismatch, a refused signature, a revoked or changed verifier, and on the statement's
-    ///         shape errors as above; a starved signature check reverts `UAVerifyGas`. A view: nothing recorded
-    ///         (CTR-PQZ-0014). The stronger check runs off chain: `pqz-ffi`'s verifier on `disclosureStatement` and `proof`.
-    function _verifyTransferAmountBody(
-        bytes32 entryRef,
-        uint256 leg,
-        uint256 amount,
-        uint8 kind,
-        uint64 keyVersion,
-        bytes calldata proof,
-        IPqzToken.PqzSignedVerdict calldata pqzVerdict
-    ) internal view returns (bool) {
-        if (PqzCore.$().pqzVerifyMode == PqzCore.PRECOMPILE) {
-            return _verifyAmount(entryRef, leg, amount, kind, keyVersion, proof);
-        }
-        bytes memory st = proof.length == 0 ? bytes("") : _discStatement(entryRef, leg, amount, kind, keyVersion);
-        if (st.length == 0) return false;
-        return PqzViewLib.verdictOk(keccak256(st), keccak256(proof), pqzVerdict, _envOf(0));
-    }
-
-    /// @dev The precompile's answer (C2-6: only the statement's shape errors read false).
-    function _verifyAmount(
-        bytes32 entryRef,
-        uint256 leg,
-        uint256 amount,
-        uint8 kind,
-        uint64 keyVersion,
-        bytes calldata proof
-    ) private view returns (bool) {
-        // C2-6: only the statement's shape errors (custom errors) read false; an empty revert (out of gas in the
-        // sub-call) is propagated, and a failed precompile call reverts in `verdict`. KV-11: an unknown version reverts.
-        if (proof.length == 0 || _discStatement(entryRef, leg, amount, kind, keyVersion).length == 0) return false;
-        return PqzViewLib.verifyAmountOf(entryRef, leg, amount, kind, keyVersion, proof, _envOf(0));
-    }
-
-    /// @dev `disclosureStatement`, empty on its shape errors (custom errors); an empty revert and `KeyVersionUnknown`
-    ///      propagate, as the precompile form's.
-    function _discStatement(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
-        private
-        view
-        returns (bytes memory st)
-    {
-        try IPqzDisclosureStatement(address(this))
-            .disclosureStatement(entryRef, leg, amount, kind, keyVersion) returns (
-            bytes memory r
-        ) {
-            st = r;
-        } catch (bytes memory err) {
-            if (
-                err.length == 0 || bytes4(err) == IPqzToken.KeyVersionUnknown.selector
-                    || bytes4(err) == IPqzToken.OpUnsupported.selector
-            ) {
-                assembly ("memory-safe") {
-                    revert(add(err, 32), mload(err))
-                }
-            }
-        }
     }
 
     // ------------------------------------------------------------------ the verifier UA (group 3f, spec §4.2-§4.4)
@@ -712,19 +582,79 @@ abstract contract PqzLayer is MetaTokenBase {
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) private returns (bytes32 r) {
+        _multiOpen(t);
+        PqzCore.Paid memory f;
+        (r, f) = PqzTransferLib.transferMulti(e, named, t, accHint, proof, pqzAuth, pqzVerdict);
+        _multiPay(t, f);
+    }
+
+    /// @dev What the token checks and pulls before a payment to several, and what it pays after it: a transfer with a second
+    ///      auditor's too.
+    function _multiOpen(IPqzToken.PqzMultiArgs calldata t) private {
         _regSender(t.fromUA);
         if (t.shieldIn != 0) _regPayer();
         _regName(t.beneficiaryUA);
         _regName(PqzCore.verifierPayee());
         _pullShieldIn(t.shieldIn);
-        PqzCore.Paid memory f;
-        (r, f) = PqzTransferLib.transferMulti(e, named, t, accHint, proof, pqzAuth, pqzVerdict);
+    }
+
+    function _multiPay(IPqzToken.PqzMultiArgs calldata t, PqzCore.Paid memory f) private {
         _payFees(f, f.fee - f.verifierFee - f.legs * f.decoyFee);
         if (f.decoyFee != 0) {
             for (uint256 j; j < f.legs; ++j) {
                 _fromPool(t.legs[j].ua, f.decoyFee);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ the transfer with a second auditor (SAU-0030)
+
+    /// @notice The transfer with C: `_multi`'s hooks, the rest in `PqzSecondAuditorLib`. No hook is given C: it is no party of
+    ///         the money, and no rule of the token or of its regulator can forbid it (SAU-0036).
+    function _mtxConfidentialTransferSecondAuditorBody(
+        IPqzToken.PqzMultiArgs calldata t,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal returns (bytes32 r) {
+        _multiOpen(t);
+        PqzCore.Paid memory f;
+        (r, f) = PqzSecondAuditorLib.transferSecondAuditor(_env(), t, a, accHint, proof, pqzAuth, pqzVerdict);
+        _multiPay(t, f);
+    }
+
+    /// @notice Its signed form (`UAPqzTransferSecondAuditor`): the library hashes the call's own calldata and builds the self-call.
+    function _mtxConfidentialTransferSecondAuditorBody(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata
+    ) internal returns (bytes32) {
+        return _payAnswer(
+            _libAnswer(address(PqzSecondAuditorLib), PqzSecondAuditorLib.uaTransferCall.selector), e, auth
+        );
+    }
+
+    /// @dev `_payUA` of what a library answered: the typehash, the struct's words and the self-call.
+    function _payAnswer(bytes memory answer, MetaTxLib.UAEnvelope calldata e, IUARegistry.UASig calldata auth)
+        internal
+        returns (bytes32)
+    {
+        (bytes32 th, bytes memory words, bytes memory data) = (0, answer, answer);
+        // read where it stands, the self-call is most of a block's memory: the answer is the linked library's own encoding
+        assembly ("memory-safe") {
+            let p := add(answer, 0x20)
+            th := mload(p)
+            words := add(p, mload(add(p, 0x20)))
+            data := add(p, mload(add(p, 0x40)))
+        }
+        return _payUA(data, words, e, th, auth);
     }
 
     /// @dev A signed payment's self-call and the entry reference it returned. The order of the parameters keeps every caller,
@@ -1032,7 +962,8 @@ abstract contract PqzLayer is MetaTokenBase {
             || sel == IPqzToken.mtxConfidentialTransferSingle.selector
             || sel == IPqzToken.mtxConfidentialTransferSingleCompact.selector || sel == IPqzToken.mtxUnshield.selector
             || sel == IPqzToken.mtxRollOver.selector || sel == IPqzToken.mtxPrepareAcc.selector
-            || sel == IPqzToken.mtxRollOverSigned.selector || sel == IPqzPool.mtxPoolDepositHidden.selector;
+            || sel == IPqzToken.mtxRollOverSigned.selector || sel == IPqzPool.mtxPoolDepositHidden.selector
+            || sel == IPqzSecondAuditor.mtxConfidentialTransferSecondAuditor.selector;
     }
 
     function _batchable(bytes4 sel) internal view virtual override returns (bool) {
@@ -1047,7 +978,9 @@ abstract contract PqzLayer is MetaTokenBase {
             || sel == IPqzPool.mtxPoolWithdrawStepB.selector || sel == IPqzPool.mtxPoolLink.selector
             || sel == IPqzPool.mtxPoolRagequit.selector || sel == IPqzPool.mtxPoolDepositPublic.selector
             || sel == IPqzPool.mtxPoolPostAspRoot.selector || sel == IPqzPool.poolExclude.selector
-            || sel == POOL_STEP1_TWIN;
+            || sel == IPqzSecondAuditor.mtxPoolWithdrawHiddenSecondAuditor.selector
+            || sel == IPqzSecondAuditor.mtxPoolWithdrawStepASecondAuditor.selector
+            || sel == IPqzSecondAuditor.mtxPoolWithdrawStepBSecondAuditor.selector || sel == POOL_STEP1_TWIN;
     }
 
     /// @dev Static shapes: `mtxShield` 68 bytes, `mtxRollOver` / `mtxPrepareAcc` 100 (group 3g: `keyVersion`); the others

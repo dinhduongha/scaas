@@ -13,8 +13,8 @@
 use super::door::{set, Handle, Tier};
 use super::kept::{Kept, Received};
 use super::pages::{
-    blob_versions, el, paid_to, Deposit, Facts, Held, KeyAt, Spend, HIDDEN, LANDED, SUNK,
-    TAXED_STEP_B,
+    blob_versions, el, paid_to, seconded, Deposit, Facts, Held, KeyAt, SecondSpend, SecondWordsOf,
+    Spend, HIDDEN, KIND_SECOND_MERGED, LANDED, SECOND_TAXED_STEP_B, SUNK, TAXED_STEP_B,
 };
 use super::scan::PqzAnonTaxPaid;
 use super::tax::page_reads;
@@ -24,11 +24,11 @@ use crate::op::KeyRef;
 use crate::text::hex;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
-use scaas_ua::facade::pqz::{MainBlob, StoredEnvelope};
+use scaas_ua::facade::pqz::{MainBlob, SecondAt, StoredEnvelope, TaxedBlob};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_pool::{
-    pqz_key_hash, PqzPoolHandles, PqzPoolIdentity as Id, PqzPoolTaxAt, PqzPoolTaxKey, PqzPoolToken,
-    POOL_SCAN_MAX,
+    pqz_key_hash, PqzPoolHandles, PqzPoolIdentity as Id, PqzPoolTaxAt, PqzPoolTaxKey,
+    PqzPoolTaxSecondAt, PqzPoolToken, POOL_SCAN_MAX,
 };
 use scaas_ua::wallet::Error;
 use serde::Deserialize;
@@ -122,6 +122,35 @@ pub(crate) enum End {
     Ragequit,
     Outgoing,
     Dropped,
+}
+
+/// A landed payout with a second auditor and the bytes its scan kept.
+pub(crate) struct Second {
+    pub spend: SecondSpend,
+    words: SecondWordsOf,
+    code: Vec<u8>,
+    other: Option<Vec<u8>>,
+    record: Option<TaxedBlob>,
+}
+
+impl Second {
+    /// The class of a taxed one.
+    pub(crate) fn tax_class(&self) -> Option<u8> {
+        self.record.as_ref().map(|r| r.tax_class)
+    }
+    pub(crate) fn at(&self) -> SecondAt<'_> {
+        let other = self.other.as_deref();
+        self.words
+            .entry(&self.spend, &self.code, other, &self.record)
+    }
+}
+
+/// The nullifier `nf` as `ua-rs` takes an element.
+fn element(nf: &str) -> Result<[u64; 8], SdkError> {
+    let words = crate::text::unhex(nf)?;
+    let words = words.as_chunks::<8>().0.iter();
+    let words: Vec<u64> = words.map(|w| u64::from_be_bytes(*w)).collect();
+    words.try_into().map_err(|_| SdkError::Internal)
 }
 
 /// A line over a read.
@@ -578,7 +607,7 @@ impl<'a> Words<'a> {
         // a taxed payout's blob is not op 1's (PPX-0043): its `w` is its step A's, which its landing leaves in state
         let taxed = s.spendEvent == TAXED_STEP_B;
         let kind = if taxed { 3 } else { n.kind };
-        let hidden = kind == 1 && !n.outBlob.is_zero();
+        let hidden = kind == KIND_SECOND_MERGED || kind == 1 && !n.outBlob.is_zero();
         let mut spend = json!({"nullifierKey": hex(s.key.as_slice()), "kind": kind, "changeIndex": n.changeIndex,
             "w": n.w, "fee": n.fee, "feeB": s.stepA.feeB, "feeL": s.link.feeL, "salt": hex(n.salt.as_slice()),
             "vMemo": n.vMemo, "cw": hex(el(&s.stepA.cw).as_slice()), "wMemo": hex(s.stepA.wMemo.as_slice()),
@@ -663,8 +692,13 @@ impl<'a> Words<'a> {
     /// under this wallet's seed. None: another payout, a handle without the payer's branch, or blobs of another payer's making, which
     /// a node put there; the spend's `w` is its step A's whatever they say.
     async fn tax_paid(&self, nf: &str, s: &Spend) -> Result<Option<PqzAnonTaxPaid>, SdkError> {
-        if s.spendEvent != TAXED_STEP_B || !matches!(self.who.h, Handle::Spend(_) | Handle::Full(_))
-        {
+        if !matches!(self.who.h, Handle::Spend(_) | Handle::Full(_)) {
+            return Ok(None);
+        }
+        if s.spendEvent == SECOND_TAXED_STEP_B {
+            return self.tax_paid_second(nf, s).await;
+        }
+        if s.spendEvent != TAXED_STEP_B {
             return Ok(None);
         }
         let (h, main) = (self.h, s.nullifier.outBlob);
@@ -703,11 +737,8 @@ impl<'a> Words<'a> {
             let k = h.kems.get(&(ua, e?.kem_version))?;
             Some(&k[..])
         };
-        let words = crate::text::unhex(nf)?;
-        let words = words.as_chunks::<8>().0.iter();
-        let words: Vec<u64> = words.map(|w| u64::from_be_bytes(*w)).collect();
         let at = PqzPoolTaxAt {
-            nullifier: words.try_into().map_err(|_| SdkError::Internal)?,
+            nullifier: element(nf)?,
             main: (&code, &record),
             fee,
             keys: &keys,
@@ -727,8 +758,154 @@ impl<'a> Words<'a> {
         Ok(paid.map(|p| PqzAnonTaxPaid::of(p, carries)))
     }
 
+    /// [`Self::tax_paid`] of a taxed payout with a second auditor.
+    async fn tax_paid_second(
+        &self,
+        nf: &str,
+        s: &Spend,
+    ) -> Result<Option<PqzAnonTaxPaid>, SdkError> {
+        let l = self.second(s).await?;
+        let at = l.at();
+        // the scan took no blob that is not its words'
+        let stored = at.stored().map_err(|_| SdkError::Internal)?;
+        let second = l.spend.secondAuditorUA.0;
+        let (mut keys, mut open) = (vec![], None);
+        for (ua, version) in stored.keys().collect::<BTreeSet<_>>() {
+            // a key no source gave yet: the next scan asks for it again
+            let Some(k) = self.kept.key(self.h, &ua, version).await? else {
+                return Ok(None);
+            };
+            if ua == second {
+                open = k.open_kem.as_deref().map(crate::text::unhex).transpose()?;
+            }
+            keys.push((ua, version, crate::text::unhex(&k.key)?));
+        }
+        let keys: Vec<PqzPoolTaxKey> = keys
+            .iter()
+            .map(|(ua, version, pk)| PqzPoolTaxKey {
+                ua: *ua,
+                version: *version,
+                pk,
+            })
+            .collect();
+        let r = l.record.as_ref().ok_or(SdkError::Internal)?;
+        let mut kems = stored.kems.iter();
+        let mut kem = |there: bool| {
+            let k = kems.next().filter(|_| there)?;
+            self.h.kems.get(k).map(|k| &k[..])
+        };
+        let at = PqzPoolTaxSecondAt {
+            nullifier: element(nf)?,
+            at,
+            keys: &keys,
+            second_open_kem: open.as_deref(),
+            kem_keys: match (r.envelope0, r.envelope1) {
+                (false, two) => [None, kem(two)],
+                (true, two) => [kem(true), kem(two)],
+            },
+        };
+        let token = PqzPoolToken::read(&self.token)?;
+        let read = match self.who.h {
+            Handle::Spend(k) => k.read_tax_payment_second_auditor(&token, &at),
+            Handle::Full(k) => k.read_tax_payment_second_auditor(&token, &at),
+            Handle::Incoming(_) => return Ok(None),
+        };
+        let paid = match read {
+            Err(Error::Argument) => None,
+            r => r?,
+        };
+        let carries = r.envelope0 || r.envelope1 || r.sealed_ref;
+        Ok(paid.map(|(p, _)| PqzAnonTaxPaid::of(p, carries)))
+    }
+
+    /// The landed payout `s` with a second auditor as the scan kept it.
+    pub(crate) async fn second(&self, s: &Spend) -> Result<Second, SdkError> {
+        let (h, n) = (self.h, &s.nullifier);
+        let spend = h.second.get(&s.key).filter(|x| !x.entryRef.is_zero());
+        let spend = spend.ok_or(SdkError::Internal)?.clone();
+        let record = h.taxed(&n.outBlob);
+        let other = record.map(|r| Address::from(r.other));
+        let other = match other.filter(|a| !a.is_zero()) {
+            Some(a) => Some(self.kept.code(h, &a).await?),
+            None => None,
+        };
+        let token = PqzPoolToken::read(&self.token)?;
+        Ok(Second {
+            words: SecondWordsOf {
+                chain: (self.who.chain_id, token.chain_uid, token.token),
+                modes: (self.f.mode, self.f.system),
+                auditor: self.f.auditors.get(n.auditorEpoch as usize).copied(),
+            },
+            code: self.kept.code(h, &n.outBlob).await?,
+            spend,
+            other,
+            record,
+        })
+    }
+
+    /// [`Self::paid`] of a merged payout with a second auditor.
+    async fn paid_second(&self, s: &Spend) -> Result<Option<Value>, SdkError> {
+        let l = self.second(s).await?;
+        let at = l.at();
+        let stored = at.stored().map_err(|_| SdkError::Internal)?;
+        let names = [
+            ["recipient", "keyVersion", "pqzKey", "openKem"],
+            [
+                "auditor",
+                "auditorKeyVersion",
+                "auditorKey",
+                "auditorOpenKem",
+            ],
+            [
+                "secondAuditor",
+                "secondAuditorKeyVersion",
+                "secondAuditorKey",
+                "secondAuditorOpenKem",
+            ],
+        ];
+        let readers = [
+            stored.legs.first().copied(),
+            stored.auditor,
+            Some(stored.second),
+        ];
+        let mut keys = json!({});
+        for (of, r) in names.into_iter().zip(readers) {
+            let Some((ua, version)) = r else { continue };
+            if !self.name_key(&mut keys, of, &ua, version).await? {
+                return Ok(None);
+            }
+        }
+        Ok(Some(
+            json!({"keys": keys, "u": hex(stored.u), "vRecipient": hex(stored.v)}),
+        ))
+    }
+
+    /// Writes `ua` and its key at `version` into `keys` under the names `of`; `false`: none is held.
+    async fn name_key(
+        &self,
+        keys: &mut Value,
+        [who, at, key, open]: [&str; 4],
+        ua: &W,
+        version: u64,
+    ) -> Result<bool, SdkError> {
+        let k = self.kept.key(self.h, ua, version).await?;
+        let Some(k) = k.filter(|k| k.key != "0x") else {
+            return Ok(false);
+        };
+        set(keys, who, hex(ua).into())?;
+        set(keys, at, hex(&version.to_be_bytes()).into())?;
+        set(keys, key, k.key.into())?;
+        if let Some(o) = k.open_kem.filter(|o| o != "0x") {
+            set(keys, open, o.into())?;
+        }
+        Ok(true)
+    }
+
     /// A merged hidden payout's words with the keys at its recorded versions; none where one is not held.
     async fn paid(&self, s: &Spend) -> Result<Option<Value>, SdkError> {
+        if seconded(s) {
+            return self.paid_second(s).await;
+        }
         let n = &s.nullifier;
         let code = self.kept.code(self.h, &n.outBlob).await?;
         let versions = blob_versions(&code).unwrap_or_default();
@@ -749,17 +926,10 @@ impl<'a> Words<'a> {
             ],
         ];
         let mut keys = json!({});
-        for ((version, ua), [who, at, key, open]) in versions.iter().zip(uas).zip(names) {
+        for ((version, ua), of) in versions.iter().zip(uas).zip(names) {
             let Some(ua) = ua else { return Ok(None) };
-            let k = self.kept.key(self.h, ua, *version).await?;
-            let Some(k) = k.filter(|k| k.key != "0x") else {
+            if !self.name_key(&mut keys, of, ua, *version).await? {
                 return Ok(None);
-            };
-            set(&mut keys, who, hex(ua).into())?;
-            set(&mut keys, at, hex(&version.to_be_bytes()).into())?;
-            set(&mut keys, key, k.key.into())?;
-            if let Some(o) = k.open_kem.filter(|o| o != "0x") {
-                set(&mut keys, open, o.into())?;
             }
         }
         // `STOP ‖ salt ‖ P(u) ‖ P(v_t)`

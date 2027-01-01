@@ -11,7 +11,7 @@ use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_path;
 use scaas_ua::pqz3k::{
     AuditorKeys, Checked, LandingAuditor, LegKeys, Origin, Reads, RollEntry, RollOver, RollShown,
-    TaxChecked, TaxCredit, WindowEntry, NOT_CHECKED,
+    TaxChecked, TaxCredit, VersionedKeys, WindowEntry, NOT_CHECKED,
 };
 
 const OPENING: TokenKeyClass = TokenKeyClass::OffchainToken { opening: true };
@@ -193,9 +193,12 @@ impl Readers {
             slot: slot_of(leg, copies),
             code: if fee { &l.fee } else { &l.main },
             record: if fee { &l.fee_rec } else { &l.rec },
-            other: (!fee).then(|| LegKeys {
-                pk: &keys[1 - leg].0,
-                kem_pk: &keys[1 - leg].1,
+            other: (!fee).then(|| VersionedKeys {
+                version: 1,
+                keys: LegKeys {
+                    pk: &keys[1 - leg].0,
+                    kem_pk: &keys[1 - leg].1,
+                },
             }),
             auditor: l.rec.auditor_on.then(|| LandingAuditor {
                 version: 1,
@@ -261,9 +264,12 @@ fn tax_credit_checked_on_its_own_leg() {
             assert_eq!(format!("{c:?}"), "TaxChecked");
         }
         let keys: Vec<_> = r.h.iter().map(|h| (h.pk(), h.open_kem_pk())).collect();
-        let of = |i: usize| LegKeys {
-            pk: &keys[i].0,
-            kem_pk: &keys[i].1,
+        let of = |i: usize| VersionedKeys {
+            version: 1,
+            keys: LegKeys {
+                pk: &keys[i].0,
+                kem_pk: &keys[i].1,
+            },
         };
         let audit = |i: usize, code: &[u8]| r.h[i].audit_tax(&TOKEN, code, &l.rec, &[of(0), of(1)]);
         let a = audit(3, &l.main).unwrap().unwrap();
@@ -276,7 +282,7 @@ fn tax_credit_checked_on_its_own_leg() {
         bad[at] ^= 1;
         assert_eq!(audit(3, &bad), Ok(None));
         // PTX-0034: and the hidden fee, in its own blob
-        let fee = |i: usize, code: &[u8], keys: &[LegKeys]| {
+        let fee = |i: usize, code: &[u8], keys: &[VersionedKeys]| {
             r.h[i].audit_tax(&TOKEN, code, &l.fee_rec, keys)
         };
         let a = fee(3, &l.fee, &[of(2)]).unwrap().unwrap();
@@ -332,13 +338,13 @@ fn tax_credit_refused_or_skipped() {
             c.auditor.as_mut().unwrap().keys.ua[0] ^= 1
         }),
         ("the other party's short key", 0, |c| {
-            c.other.as_mut().unwrap().pk = &[0; 8]
+            c.other.as_mut().unwrap().keys.pk = &[0; 8]
         }),
         ("the other party's key out of range", 0, |c| {
-            c.other.as_mut().unwrap().pk = &[0xff; st::PK_BYTES]
+            c.other.as_mut().unwrap().keys.pk = &[0xff; st::PK_BYTES]
         }),
         ("the other party's KEM key", 0, |c| {
-            c.other.as_mut().unwrap().kem_pk = &[2; 1601]
+            c.other.as_mut().unwrap().keys.kem_pk = &[2; 1601]
         }),
         ("the auditor's KEM key", 2, |c| {
             c.auditor.as_mut().unwrap().keys.kem_pk = &[1; 1600]
@@ -370,9 +376,12 @@ fn tax_credit_refused_or_skipped() {
         slot: slot_of(0, 2),
         code: &l.main,
         record: &l.rec,
-        other: Some(LegKeys {
-            pk: &r.h[1].pk(),
-            kem_pk: &r.h[1].open_kem_pk(),
+        other: Some(VersionedKeys {
+            version: 1,
+            keys: LegKeys {
+                pk: &r.h[1].pk(),
+                kem_pk: &r.h[1].open_kem_pk(),
+            },
         }),
         auditor: None,
         reads: FINAL,
@@ -432,6 +441,25 @@ fn tax_credit_not_checked_is_no_skip() {
         let x = r.check_with(&l, leg, FINAL, |c| c.auditor.as_mut().unwrap().version = 2);
         assert_eq!(x.err(), not, "{leg}: the auditor's rotated key");
     }
+    for leg in 0..2 {
+        let x = r.check_with(&l, leg, FINAL, |c| c.other.as_mut().unwrap().version = 2);
+        assert_eq!(x.err(), not, "{leg}: the other party's rotated key");
+    }
+    // nor does an auditor say of a good leg that its recipient cannot read it
+    let keys: Vec<_> = r.h.iter().map(|h| (h.pk(), h.open_kem_pk())).collect();
+    let of = |i: usize, version| VersionedKeys {
+        version,
+        keys: LegKeys {
+            pk: &keys[i].0,
+            kem_pk: &keys[i].1,
+        },
+    };
+    let audit =
+        |code: &[u8], rec, keys: &[VersionedKeys]| r.h[3].audit_tax(&TOKEN, code, rec, keys);
+    for keys in [[of(0, 2), of(1, 1)], [of(0, 1), of(1, 2)]] {
+        assert_eq!(audit(&l.main, &l.rec, &keys).err(), not);
+    }
+    assert_eq!(audit(&l.fee, &l.fee_rec, &[of(2, 2)]).err(), not);
     // a group's handle over the payee's own keys
     let s = Scope {
         kind: 0x0120,
