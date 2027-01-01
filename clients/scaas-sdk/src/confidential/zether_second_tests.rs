@@ -425,6 +425,15 @@ async fn second_transfer_shown_built_and_read() {
     assert_eq!(p.t.message["secondAuditorUA"], hex(&ua(LISTED)));
     assert_eq!(p.t.message["payId"], id);
     assert_eq!(priced(&p, 1), "legs-1.audited.inline");
+    // control: without C the built form, and nothing says a second auditor
+    let mut plain = r.clone();
+    plain.second_auditor = None;
+    let plain = sent(&t, &plain).await.unwrap();
+    assert_eq!(plain.entry(), "mtxConfidentialTransfer");
+    assert!(!plain
+        .review()
+        .iter()
+        .any(|f| f.name.contains("econdAuditor")));
     // the relayed job names C and carries the copies nobody signs: the node builds its calldata from these fields alone
     let q =
         t.s.op()
@@ -437,15 +446,6 @@ async fn second_transfer_shown_built_and_read() {
     assert_eq!(job["args"]["secondAuditorUA"], hex(&ua(LISTED)));
     assert_eq!(job["args"]["cAud2"], p.t.extra["cAud2"]);
     assert_eq!(job["args"]["cAud2"].as_array().unwrap().len(), 1);
-    // control: without C the built form, and nothing says a second auditor
-    let mut plain = r.clone();
-    plain.second_auditor = None;
-    let plain = sent(&t, &plain).await.unwrap();
-    assert_eq!(plain.entry(), "mtxConfidentialTransfer");
-    assert!(!plain
-        .review()
-        .iter()
-        .any(|f| f.name.contains("econdAuditor")));
 
     let c = &t.nodes[0];
     let of = land_second(c, &p, &[SELLER]);
