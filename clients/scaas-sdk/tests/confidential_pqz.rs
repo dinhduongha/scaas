@@ -13,6 +13,8 @@
 
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
+#[path = "common/pqz_made.rs"]
+mod pqz_made;
 #[path = "common/pqz_world.rs"]
 mod pqz_world;
 
@@ -2587,7 +2589,7 @@ async fn every_debits_request_is_the_services() {
             };
             let all = all.iter().filter_map(|b| serde_json::from_str(b).ok());
             let mut all = all.filter(|b: &Value| b["op"]["entry"] == DEBITS[n]);
-            fake_chain::made(route, &all.next().unwrap());
+            pqz_made::made(route, &all.next().unwrap());
         }
     }
 }

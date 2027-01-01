@@ -14,6 +14,8 @@
 #[allow(clippy::duplicate_mod)]
 #[path = "../../../tests/common/fake_chain.rs"]
 pub(super) mod fake_chain;
+#[path = "../../../tests/common/pqz_made.rs"]
+pub(super) mod pqz_made;
 
 use super::door::{Handle, Tier};
 use super::pages::abi::*;

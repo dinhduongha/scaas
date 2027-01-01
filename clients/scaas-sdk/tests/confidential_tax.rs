@@ -11,6 +11,8 @@
 
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
+#[path = "common/pqz_made.rs"]
+mod pqz_made;
 #[path = "common/pqz_world.rs"]
 mod pqz_world;
 #[path = "common/tax_world.rs"]
@@ -1888,7 +1890,7 @@ async fn a_tax_payment_without_a_signers_path_is_asked_at_its_send() {
     let q = w.s.op().quote(p.clone(), SubmitPath::Gateway).await;
     w.s.op().submit(p, q.unwrap()).await.unwrap();
     let asked = c.lock().unwrap().verdict_bodies.clone();
-    fake_chain::made("kept", &serde_json::from_str(&asked[0]).unwrap());
+    pqz_made::made("kept", &serde_json::from_str(&asked[0]).unwrap());
 }
 
 /// PQP-0143 point 7, OPL-0005 (b): on a token of its own key without the opening the buyer pays under that key and its word on the key's
@@ -1930,7 +1932,7 @@ async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     assert_eq!(row["detail"], "VerdictCommitted");
     let sent = asked();
     assert_eq!(sent.len(), 1, "refused: {}", row["refusal"]);
-    fake_chain::made("lean", &sent[0]);
+    pqz_made::made("lean", &sent[0]);
     let (o, m) = (&sent[0]["op"], &row["message"]);
     assert_eq!(o["entry"], "mtxConfidentialPayWithTax");
     for k in ["args", "auditorUA", "auditorKeyVersion", "auditorCheck"] {
@@ -1958,7 +1960,7 @@ async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     }
     let body = c.lock().unwrap().bodies[0].clone();
     let body: Value = serde_json::from_str(&body).unwrap();
-    fake_chain::posted(&body["op"], None);
+    pqz_made::posted(&body["op"], None);
 }
 
 /// On an `OFFCHAIN` token too, a payment whose form has no row is refused nothing before its proof: the gateways take it, the holder's

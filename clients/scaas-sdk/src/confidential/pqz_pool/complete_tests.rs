@@ -453,7 +453,7 @@ async fn an_offchain_step_two_is_asked_by_its_depositor() {
     let request = &put[0].0["request"];
     assert_eq!(request["subject"], json!(ua));
     assert_eq!(request["statement"], json!(hex(&real_of(true).done.stmt)));
-    super::super::world::fake_chain::made("lean", request);
+    super::super::world::pqz_made::made("lean", request);
     let bare = |r: &Value| {
         let mut r = r.clone();
         r.as_object_mut().unwrap().remove("requestSig");
@@ -476,7 +476,7 @@ async fn an_offchain_step_two_is_asked_by_its_depositor() {
     assert_eq!(shelf.put.lock().unwrap().len(), 1, "not asked again");
     let body = t.posts(1).await.remove(0);
     let row = crate::op::state::row(&t.w.sdk, &op).await.unwrap();
-    super::super::world::fake_chain::posted(&body["op"], Some(&row.calldata));
+    super::super::world::pqz_made::posted(&body["op"], Some(&row.calldata));
     let args = &body["op"]["args"];
     assert_eq!(args["proof"], request["proof"]);
     let until = &args["pqzVerdict"]["pqzVerdict"]["validUntil"];

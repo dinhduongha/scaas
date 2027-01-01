@@ -506,7 +506,7 @@ async fn an_owed_step_is_asked_by_whom_the_verifier_admits() {
         let why = op.refusal(id.clone()).await.unwrap();
         assert_eq!(put.len(), 1, "{what}: asked at the submit: {why:?}");
         let r = &put[0].0["request"];
-        fake_chain::made("lean", r);
+        pqz_made::made("lean", r);
         let subject = format!("0x{:0>64}", payer[2..].to_ascii_lowercase());
         assert_eq!(
             (&r["subject"], &r["op"]["entry"]),
@@ -523,7 +523,7 @@ async fn an_owed_step_is_asked_by_whom_the_verifier_admits() {
         }
         assert_eq!(sent(), 1, "{what}");
         let row = state::row(&w.sdk, &id).await.unwrap();
-        fake_chain::posted(&row.op_json, Some(&row.calldata));
+        pqz_made::posted(&row.op_json, Some(&row.calldata));
         let args = &row.op_json["args"];
         assert_eq!(args["proof"], r["proof"], "{what}");
         let of = &args["pqzVerdict"]["pqzVerdict"]["proofHash"];

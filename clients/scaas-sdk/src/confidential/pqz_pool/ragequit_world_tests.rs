@@ -702,7 +702,7 @@ async fn lands(sdk: &Arc<Sdk>, node: &World, p: Arc<Prepared>, shelf: &Arc<Shelf
     let put = shelf.put.lock().unwrap().clone();
     assert_eq!(put.len(), 1, "{what}: asked at the submit");
     let r = &put[0].0["request"];
-    fake_chain::made("lean", r);
+    pqz_made::made("lean", r);
     assert_eq!(
         (&r["subject"], &r["op"]["entry"]),
         (&ua, &json!("mtxPoolRagequit")),
@@ -727,7 +727,7 @@ async fn lands(sdk: &Arc<Sdk>, node: &World, p: Arc<Prepared>, shelf: &Arc<Shelf
     }
     assert_eq!(sent(), 1, "{what}: {:?}", op.refusal(id.clone()).await);
     let row = crate::op::state::row(sdk, &id).await.unwrap();
-    fake_chain::posted(&row.op_json, Some(&row.calldata));
+    pqz_made::posted(&row.op_json, Some(&row.calldata));
     let args = &row.op_json["args"];
     assert_eq!(
         (&args["poolAuth"], &args["proof"]),

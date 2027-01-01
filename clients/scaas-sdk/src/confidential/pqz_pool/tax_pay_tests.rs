@@ -1561,7 +1561,7 @@ async fn an_offchain_taxed_payment_is_asked_by_its_party() {
             let why = op.refusal(id.clone()).await.unwrap();
             assert_eq!(put.len(), 2, "{why:?}");
             let r = &put[1].0["request"];
-            fake_chain::made("lean", r);
+            pqz_made::made("lean", r);
             let asked = (&r["subject"], &r["op"]["entry"]);
             assert_eq!(asked, (&json!(subject), &json!(ENTRY)));
             // its verdict is of the taxed payout's own proof system
@@ -1573,7 +1573,7 @@ async fn an_offchain_taxed_payment_is_asked_by_its_party() {
             assert_eq!(p.w.sdk.op().resume().await.unwrap(), 1);
             state::when(&p.w.sdk, &id, |r| r.state == "sent").await;
             let row = state::row(&p.w.sdk, &id).await.unwrap();
-            fake_chain::posted(&row.op_json, Some(&row.calldata));
+            pqz_made::posted(&row.op_json, Some(&row.calldata));
             continue;
         }
         // the seller is elsewhere: anyone may send it, so the row waits for its signature

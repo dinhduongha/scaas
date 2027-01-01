@@ -6806,7 +6806,7 @@ pub(crate) mod tests {
     }
 
     /// The jobs the SDK posts at `POST /v1/op` for an `OFFCHAIN` token's pool and its taxed payment, each written by the SDK's own test
-    /// from an operation it made, its verdict with it (`clients/scaas-sdk/tests/common/fake_chain.rs`, `posted`): read as the gateway
+    /// from an operation it made, its verdict with it (`clients/scaas-sdk/tests/common/pqz_made.rs`, `posted`): read as the gateway
     /// reads them, each builds the SDK's own calldata. An enveloped entry's verdict is not in its bytes yet: it is read by its fields.
     #[test]
     fn the_sdks_ops_are_read() {

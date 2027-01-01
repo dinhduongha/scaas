@@ -982,7 +982,7 @@ fn lean_request_rows_decode_to_their_values() {
     assert_eq!(abis, 19);
 }
 
-/// The requests the SDK makes, written by its own tests from real operations (`clients/scaas-sdk/tests/common/fake_chain.rs`, `made`), one
+/// The requests the SDK makes, written by its own tests from real operations (`clients/scaas-sdk/tests/common/pqz_made.rs`, `made`), one
 /// an entry and route, read here by the routes' own decoders with the values that stand in them. A form that moves on either side is red.
 #[test]
 fn the_sdks_requests_decode() {
