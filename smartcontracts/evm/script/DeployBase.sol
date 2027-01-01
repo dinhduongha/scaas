@@ -2515,7 +2515,17 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
                 "implementation_wrapped_pqz_regulated"
             ];
             if (f.latestVersion(k) != 0) {
-                keys[i] = string.concat(keys[i], "_v", vm.toString(f.latestVersion(k) + 1));
+                string memory next = vm.toString(f.latestVersion(k) + 1);
+                keys[i] = string.concat(keys[i], "_v", next);
+                console.log(
+                    string.concat(
+                        names[i],
+                        ": version ",
+                        next,
+                        ", no live release has the payee cap ",
+                        vm.toString(uint256(_bothMaxPayees()))
+                    )
+                );
             }
             _pqzRelease(f, k, names[i], vm.getCode(string.concat(names[i], ".sol:", names[i])), keys[i], e);
             // the kind's first release switches it on; a later one leaves the admin's switch as it is

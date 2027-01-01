@@ -455,7 +455,7 @@ contract PqzPoolReleaseTest is PqzPoolFixture {
     /// SAU-0022: the deploy's payee cap. Only 1, 2, 4 and 8. A run with another value on a factory that holds the kind publishes
     /// its next version on the same env and modules; the first version, its code and the admin's switch stay as they were; the
     /// same run again publishes nothing; a value the catalogue holds already publishes nothing. `ReleaseCaps` asks a token of
-    /// the newest release: the value of the run passes, another is refused by name.
+    /// the newest live release with the value of the run, an older one too; with none it is refused by name.
     function test_anotherPayeeCap_isTheNextVersion() public {
         for (uint256 i; i <= 16; ++i) {
             if (i == 1 || i == 2 || i == 4 || i == 8) {
@@ -497,7 +497,12 @@ contract PqzPoolReleaseTest is PqzPoolFixture {
         assertEq(g.latestVersion(k), 2, "nothing published twice");
         assertEq(g.latestVersion(IOpenFactory.TokenKind.WRAPPED_PQZ), 2, "kind 5 too");
         c.check(g, 8);
-        vm.expectRevert(bytes("RELEASE_CAP: a token of kind 4 version 2 answers 8, not 4"));
+        c.check(g, 4); // 4, 8, then 4 again: version 1 still has it
+        vm.expectRevert(bytes("RELEASE_CAP: no live release of kind 4 answers 2; version 2 answers 8"));
+        c.check(g, 2);
+        vm.prank(address(h));
+        g.deprecateToken(k, 1, uid, "");
+        vm.expectRevert(bytes("RELEASE_CAP: no live release of kind 4 answers 4; version 2 answers 8"));
         c.check(g, 4);
     }
 
