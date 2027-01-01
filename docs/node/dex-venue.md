@@ -330,26 +330,30 @@ and so does a large taker over many small makers.
 6. **One maker and the taker do not fit.** The rule is at the maker's own intake, not a penalty after the fact: an
    order rests only if its own check, simulated alone and its gas measured, leaves room under the regular cap
    (`settle_cap`, at most 2^24) for an ordinary taker and a one-maker settlement's own work. An ordinary taker is the
-   largest single-key row of CTR-DEX-0026's table, 5,950,000 today (`mldsa65`, cached key). A heavier maker is refused
-   at intake, `MAKER_CHECK_TOO_HEAVY`, with its figure and the room; it may still take, as an immediate-or-cancel
-   order. No kind is disabled: every single-key kind of the table rests (two of the heaviest are 11,900,000 of
-   16,777,216), and only an `msig` whose own check is above the room does not. A taker heavier than ordinary that
-   does not fit beside the first maker is refused by name, `TAKER_CHECK_TOO_HEAVY`, `400`: the weight is its own. A
-   taker of ordinary weight that still does not fit with one maker (a token's own work) gets today's `503` with no
-   order blamed.
+   largest single-key row of CTR-DEX-0026's table of which two, with the settlement's own work
+   (`guard::SETTLEMENT_BASE_GAS`, 1,000,000), fit the cap: 5,950,000 (`mldsa65`, cached key) at 2^24, where a maker's
+   room is 9,827,216; 400,000 (P-256) at 3,000,000, where the room is 1,600,000. Where no row fits twice, below a cap
+   of 1,100,000, the ordinary taker is the classical row, 50,000, and the room is what the cap leaves above it and the
+   work, down to none: then no order rests. A heavier maker is refused at intake, `MAKER_CHECK_TOO_HEAVY`, with its
+   figure and the room; it may still take, as an immediate-or-cancel order. No kind is disabled: at a cap of 2^24 every
+   single-key kind of the table rests (two of the heaviest and the work are 12,900,000 of 16,777,216), and only an
+   `msig` whose own check is above the room does not. A taker heavier than ordinary that does not fit beside the first
+   maker is refused by name, `TAKER_CHECK_TOO_HEAVY`, `400`: the weight is its own. A taker of ordinary weight that
+   still does not fit with one maker (a token's own work) gets today's `503` with no order blamed.
 7. **Cancels.** The DEX's `mtxCancelOrders` takes up to 50 cancels of different makers, and one ERC-1271 check
    starved of gas reverts them all. A cancel whose maker has code that is not the `SmartKeyAccount` clone goes in a
    job of its own; the others stay batched.
-8. **Operators.** A lane left at the default `max_gas_per_tx` of 3,000,000 on a DEX chain matches only what one job
-   of 3,000,000 gas holds: classical and P-256 keys, no `mldsa44` or `mldsa65` order at all, and by point 6 no maker
-   whose check leaves no room there. The node says so in one line at start-up for each DEX chain, with the cap and
-   the kinds that cannot trade under it.
+8. **Operators.** A lane left at the default `max_gas_per_tx` of 3,000,000 on a DEX chain matches only what one job of
+   3,000,000 gas holds: the kinds whose check is at most 1,600,000 (classical, `ed25519`, P-256, `slhdsa128s`), no
+   `fndsa512`, `mldsa44` or `mldsa65` order at all, and by point 6 no `msig` whose check is above that room. The node
+   says so in one line at start-up for each DEX chain, with the cap and the kinds that cannot trade under it.
 
 *As built:* in point 3 a maker of a kind without a row counts as an ordinary taker (its measured gas is not kept); the
-first length is only where the search starts, and is at most one maker fewer than the whole. In point 4 the remainder is the
-reply's `handed_back`. In point 6 the ordinary taker under a cap below 2^24 is the largest row of which two and the settlement's own work
-(`guard::SETTLEMENT_BASE_GAS`, 1,000,000) fit the cap: 400,000 (P-256) at 3,000,000, where 5,950,000 would leave no maker
-any room. A kind with a row is taken at its cap; only a kind without one is measured.
+first length is only where the search starts, and is at most one maker fewer than the whole. In point 4 the remainder
+is the reply's `handed_back`. Point 6's ordinary taker and room are `guard::ordinary_taker(cap)`. Below a cap of
+1,100,000 the venue still starts and its line names every kind; at intake every order that would rest is refused,
+`MAKER_CHECK_TOO_HEAVY`, and an immediate-or-cancel one is settled or refused by its own simulation. A kind with a row
+is taken at its cap; only a kind without one is measured.
 
 *Tests (required), each with its control:* a taker over makers that fit one job settles whole, with one simulation
 (the control of all below); over makers that do not fit it settles a prefix in the book's order, no maker is dropped or

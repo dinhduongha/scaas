@@ -5370,6 +5370,32 @@ mod tests {
         }
     }
 
+    /// ... and under a cap that holds not even two of the cheapest checks, every order that would rest is refused by that name at intake;
+    /// the venue itself runs. The control: one gas more.
+    #[tokio::test]
+    async fn a_cap_no_kind_fits_lets_nothing_rest() {
+        let least = crate::guard::SETTLEMENT_BASE_GAS + 100_000;
+        for (cap, want) in [
+            (least, None),
+            (least - 1, Some("is 49999;")),
+            (0, Some("is 0;")),
+        ] {
+            let (mut v, _) = venue(World::default(), vec![]).await;
+            Arc::get_mut(&mut v.chain).unwrap().max_gas_per_tx = cap;
+            let r = cross(&v, &PrivateKeySigner::random(), 10, |_| ()).await;
+            match want {
+                None => assert_eq!(r.unwrap().status, "resting"),
+                Some(room) => {
+                    let e = r.unwrap_err().to_string();
+                    assert!(
+                        e.contains("MAKER_CHECK_TOO_HEAVY") && e.contains(room),
+                        "{e}"
+                    );
+                }
+            }
+        }
+    }
+
     /// PFS-0024 (D-1): a token of a regulated kind that does not answer this build's `IRegulatedToken` is no plain leg: its markets
     /// halt and intake refuses it by name, its records unread; a plain token beside it is none of that.
     #[tokio::test]

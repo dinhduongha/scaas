@@ -15,6 +15,7 @@ TESTS = " ".join(
         "dex::venue::tests::a_prefix_",
         "dex::venue::tests::a_maker_rests",
         "dex::venue::tests::a_foreign_code",
+        "dex::venue::tests::a_cap_no_kind",
         "guard::tests::a_dex_lanes",
     ]
 )
@@ -127,6 +128,19 @@ MUTANTS = [
     ),
     ("the-line-at-every-cap", [(G, "(!rest.is_empty()).then(||", "true.then(||")], CMD, LINE),
     ("the-dearest-taker-at-every-cap", [(G, "caps.find(|c| 2 * c <= free)", "caps.next()")], CMD, LINE),
+    ("two-of-a-kind-off-by-one", [(G, "2 * c <= free", "2 * c < free")], CMD, LINE),
+    (
+        "no-kind-fits-and-all-rest",
+        [(G, "taker.or(verify_cap(0)).unwrap_or_default()", "taker.unwrap_or_default()")],
+        CMD,
+        LINE,
+    ),
+    (
+        "the-room-under-no-kind",
+        [(G, "(taker, free.saturating_sub(taker))", "(taker, free.saturating_sub(taker).max(50_000))")],
+        CMD,
+        "a_cap_no_kind",
+    ),
 ]
 
 if __name__ == "__main__":

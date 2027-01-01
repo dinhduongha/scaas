@@ -6680,7 +6680,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     }
 
     /// NODE-DEX-0084 points 6 and 8: at 2^24 every single-key kind rests beside the dearest and nothing is said; at the default cap the
-    /// classical and P-256 keys trade and the line names what does not.
+    /// kinds of at most 1,600,000 trade and the line names exactly the others.
     #[test]
     fn a_dex_lanes_cap_says_what_it_leaves_out() {
         assert_eq!(ordinary_taker(MAX_TX_GAS), (5_950_000, 9_827_216));
@@ -6695,7 +6695,22 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             line.ends_with("no order at all of mldsa65, mldsa44, fndsa512"),
             "{line}"
         );
-        assert_eq!(ordinary_taker(0), (50_000, 0));
+        // one gas below what two of a kind need, the next kind is the ordinary one
+        let caps = SINGLE_KEY_KINDS.map(|(_, k)| verify_cap(k).unwrap());
+        for w in caps.windows(2) {
+            let cap = SETTLEMENT_BASE_GAS + 2 * w[0];
+            assert_eq!(ordinary_taker(cap), (w[0], w[0]));
+            assert_eq!(ordinary_taker(cap - 1).0, w[1]);
+        }
+        // below two of the cheapest no kind fits: the room is under every kind's check, and the line names them all
+        let least = SETTLEMENT_BASE_GAS + 100_000;
+        assert_eq!(ordinary_taker(least), (50_000, 50_000));
+        assert!(!kinds_left_out(least).unwrap().contains("secp256k1"));
+        for (cap, room) in [(least - 1, 49_999), (SETTLEMENT_BASE_GAS, 0), (0, 0)] {
+            assert_eq!(ordinary_taker(cap), (50_000, room));
+            let line = kinds_left_out(cap).unwrap();
+            assert_eq!(line.matches("ed25519, secp256k1").count(), 2, "{line}");
+        }
     }
 
     /// Spec 2026-11-10-dex-liquidity.md §11: the liquidity mark, the verify budget (three mldsa65-signed SCaaS inputs do not fit
