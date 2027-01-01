@@ -299,6 +299,13 @@ abstract contract PqzSecondAuditorStateKit is Test {
         b = bytes.concat(b, c.a ? _kv(50) : bytes(""), _kv(99), _origin(c), bytes1(uint8(0x80 | k)));
     }
 
+    /// SAU-0078: whether a token writes form 1 in two blobs: its one-blob form, by its length alone, is over a contract's code.
+    function _twoBlobs(Case memory c) internal pure returns (bool) {
+        uint256 keys = c.m + (c.a ? 2 : 1);
+        uint256 len = 16 + U * (_groupOf(c, c.m - 1) + 1) + c.m * (V * (c.a ? 3 : 2) + 32) + V + 32 + 8 * keys + 42;
+        return len > PqzCore.PQZ_BLOB_MAX;
+    }
+
     /// SAU-0078: the legs of the first `⌈G/2⌉` groups, and the two blobs' bytes of `R2`.
     function _half(Case memory c) internal pure returns (uint256) {
         return (_groupOf(c, c.m - 1) + 2) / 2 * (c.a ? PqzSet.S_AUD2 : PqzSet.S_AUD);
@@ -500,12 +507,11 @@ contract PqzSecondAuditorStateTest is PqzSecondAuditorStateKit {
     function test_transfer() public {
         for (uint256 m = 1; m <= 8; ++m) {
             for (uint256 a; a < 2; ++a) {
-                uint256 g = a == 1 ? (m + PqzSet.S_AUD2 - 1) / PqzSet.S_AUD2 : (m + PqzSet.S_AUD - 1) / PqzSet.S_AUD;
-                uint256 len = 16 + U * g + m * (V * (2 + a) + 32) + V + 32 + 8 * (m + a + 1) + 42;
                 Case memory c;
-                (c.form, c.m, c.a, c.split) = (1, m, a == 1, len > PqzCore.PQZ_BLOB_MAX);
+                (c.form, c.m, c.a) = (1, m, a == 1);
+                c.split = _twoBlobs(c);
                 _check(c);
-                if (g == 1 || c.split) continue;
+                if (_groupOf(c, m - 1) == 0 || c.split) continue;
                 c.split = true; // the readers go by the meta word alone: every shape of two groups or more in two blobs
                 _check(c);
             }
