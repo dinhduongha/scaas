@@ -472,6 +472,7 @@ interface IWrappedPqzTokenAbi {
     error RecordModeUnsupported(uint8 recordMode);
     error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);
     error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);
+    error NoSecondAuditorCopy(uint8 leg);
     error PayToZero();
     error UAKindNotAccepted(bytes32 ua, uint16 kind);
     error UALedgerOff();

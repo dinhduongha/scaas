@@ -407,11 +407,13 @@ ZETHER_AUD2_ERRORS = [
 ZETHER_AUD2_EVENTS = [
     "    event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);",
 ]
-# the same event on a PQZ payment (`PqzSecondAuditorStore`), and its refusals (`PqzSecondAuditorLib`)
+# the same event on a PQZ payment (`PqzSecondAuditorStore`), and its refusals (`PqzSecondAuditorLib`, the view of an unknown copy's
+# `PqzSecondAuditorViewLib`)
 PQZ_AUD2_EVENTS = ZETHER_AUD2_EVENTS
 PQZ_AUD2_ERRORS = ZETHER_AUD2_ERRORS + [
     "    error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);",
     "    error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);",
+    "    error NoSecondAuditorCopy(uint8 leg);",
 ]
 
 # The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
@@ -515,14 +517,15 @@ interface I{k}Abi {{
 
 
 # Never reached: every `_forward*` ends in RETURN or REVERT. It tells the compiler so, and the encoder of the stub's declared
-# return values, dead code, leaves the face. Not on the two via-IR faces (`script/release.sh`), which gain nothing by it.
+# return values, dead code, leaves the face. Not on the two wrapped PQZ faces, which gain nothing by it. The release profile
+# (`foundry.toml`) compiles four faces via IR; this constant names these two of them alone, for the shape of their stubs.
 VIA_IR = ("WrappedPqzToken", "WrappedPqzRegulatedToken")
 
 
 def in_lib(k, e):
     """A row with `lib` runs in that linked library, not in a body module: the same stub, the library's address (its external
     functions carry the entries' own selectors; `add_holder_level.py`, `add_auditor_list.py`, `add_auditor_list_pqz.py`; the second auditor's room). The
-    governance libraries' rows stay in module A on the two via-IR faces, whose lines have no room for their stubs."""
+    governance libraries' rows stay in module A on the two faces of `VIA_IR`, whose lines have no room for their stubs."""
     return bool(e.get("lib")) and (k not in VIA_IR or e["lib"] not in ("GovernanceLib", "RoleHolderLevelLib"))
 
 

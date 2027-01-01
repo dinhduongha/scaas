@@ -492,6 +492,7 @@ interface INormalPqzRegulatedTokenAbi {
     error RecordModeUnsupported(uint8 recordMode);
     error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);
     error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);
+    error NoSecondAuditorCopy(uint8 leg);
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();
