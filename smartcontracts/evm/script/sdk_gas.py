@@ -3,8 +3,9 @@
 """The SDK gas pins, one file per measured contract (owner 2026-12-06): test/vectors/sdk_gas/<Contract>.json, a key's
 contract by test/vectors/sdk_gas_map.json (the longest prefix; the rule test/gas/SdkGasOps.sol's `sgContractOf` reads).
 
-  sdk_gas.py check [--seen LOG]   every key in its contract's file only, every file in forge's form; with --seen (a run
-                                  under SDK_GAS_SEEN=true): every key some test pinned, every pinned key in its file
+  sdk_gas.py check [--seen LOG]   every key in its contract's file only, every file in forge's form, every row the sum of its
+                                  parts (`sums`); with --seen (a run under SDK_GAS_SEEN=true): every key some test
+                                  pinned, every pinned key in its file
   sdk_gas.py split <old.json>     write the files from one table (the move from test/vectors/sdk_gas.json)
   sdk_gas.py union <old.json>     the files' union equals the table, key for key and value for value
   sdk_gas.py self-test
@@ -57,6 +58,25 @@ def load(d=DIR):
     return out
 
 
+LANES = ("fresh", "used", "fee", "held", "ua", "ua2")
+
+
+def sums(t):
+    """The rows of `t` that are not their `_regular` + `_state`. A writer pins the three from one measurement, so such a row is stale:
+    another writer of the same file undid one of them (two test contracts of one file run side by side). One reason exempts a row: a
+    counted row (its `<kind>_<entry>_per_item_<variant>` is in `t`), whose key and parts are three lines fitted apart
+    (`SdkGasOps._sgPartLines`); the points they are fitted on are rows of their own, held here."""
+    out = []
+    for k, v in sorted(t.items()):
+        r, st = t.get(k + "_regular"), t.get(k + "_state")
+        if r is None or st is None or v == r + st:
+            continue
+        if any(f"_{w}_" in k and k.replace(f"_{w}_", "_per_item_", 1) in t for w in LANES):
+            continue
+        out.append(f"{k}: {v} is not its regular {r} + its state {st}: a stale row, measure it again")
+    return out
+
+
 def check(d=DIR, seen=None, rs=None):
     rs = rs or rules()
     bad, have = [], {}
@@ -67,6 +87,7 @@ def check(d=DIR, seen=None, rs=None):
         t = json.loads(text)
         if text != form(t):
             bad.append(f"{f}: not in forge's form (sorted keys, indent 2, no final newline)")
+        bad += sums(t)
         for k in t:
             if k in have:
                 bad.append(f"{k}: in {have[k]} and {f}")
@@ -147,6 +168,11 @@ def self_test():
         with open(os.path.join(d, "A.json"), "w") as fh:
             fh.write(form({"a_x": 1}))
         assert union(old, d)[0] == ["c_y: 3 -> 4"]
+    row = {"a_e_fresh_v": 5, "a_e_fresh_v_regular": 3, "a_e_fresh_v_state": 2}
+    assert sums(row) == [] and sums({**row, "a_e_fresh_v": 6})[0].startswith("a_e_fresh_v: 6 is not")
+    assert sums({**row, "a_e_fresh_v_state": 1}) and sums({**row, "a_e_fresh_v_regular": 4})
+    assert sums({**row, "a_e_fresh_v": 6, "a_e_per_item_v": 1}) == []  # a counted row
+    assert sums({**row, "a_e_fresh_v": 6, "a_e_per_item_w": 1, "a_f_per_item_v": 1})  # another row's count
     # review X-5: the committed table maps PqChat's app class (3) and its storeMessage pins, not every app class: a new
     # class (4, PqVault) is refused until it names its contract
     real = rules()

@@ -12,6 +12,19 @@ struct RegulatedImplArgs {
     address[] modules;
 }
 
+/// @notice The same of a PQZ kind (4, 5; 12, 13), and the most payees of a transfer with both auditors on this release: 1, 2, 4 or
+///         8 (SAU-0022).
+struct PqzImplArgs {
+    address[] modules;
+    uint256 secondAuditorBothMaxPayees;
+}
+
+struct RegulatedPqzImplArgs {
+    bytes32 complianceRegistryCodehash;
+    address[] modules;
+    uint256 secondAuditorBothMaxPayees;
+}
+
 /// @notice The identity views of a body module that its implementation's constructor checks (§4.5; Fable P2-1, P2-A): none
 ///         reads value-bearing state, so each answers a direct call.
 interface ITokenModule {

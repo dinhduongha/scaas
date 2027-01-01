@@ -771,20 +771,31 @@ contract FactoryDirectoryTest is Test {
         );
     }
 
-    /// `MAX_LIBS` (spec §5.4, the node's decode bound): 32 libraries pass, 33 are `EnvInvalid`.
+    /// `MAX_LIBS` (spec §5.4, the node's decode bound): 48 libraries pass, 49 are `EnvInvalid`. The env is stored, two slots a
+    /// library: a full one is within 2^24 regular gas, and regular and state (EIP-8037) within a block of 60 M. 32 beside it,
+    /// the bound until 2026-12-30.
     function test_publishEnv_maxLibs() public {
         OpenFactory f = _factory(address(router));
-        for (uint256 n = 32; n <= 33; ++n) {
+        uint256[3] memory ns = [uint256(32), 48, 49];
+        for (uint16 v = 1; v <= 3; ++v) {
+            uint256 n = ns[v - 1];
             IFactoryToken.Env memory e;
             (e.libs, e.libCodeHashes) = (new address[](n), new bytes32[](n));
             for (uint256 i; i < n; ++i) {
-                (e.libs[i], e.libCodeHashes[i]) = (address(uint160(0x1000 + i)), keccak256(abi.encode(i)));
+                e.libCodeHashes[i] = keccak256(abi.encode(i));
+                e.libs[i] = address(uint160(uint256(e.libCodeHashes[i])));
             }
-            if (n == 32) {
-                _call(deployer, address(f), _pub(0, 1, e));
-            } else {
-                _refused(deployer, address(f), _pub(0, 2, e), abi.encodeWithSelector(IOpenFactory.EnvInvalid.selector));
+            if (n == 49) {
+                _refused(deployer, address(f), _pub(0, v, e), abi.encodeWithSelector(IOpenFactory.EnvInvalid.selector));
+                continue;
             }
+            _call(deployer, address(f), _pub(0, v, e));
+            Vm.Gas memory g = vm.lastCallGas();
+            (uint256 regular, uint256 state) = (g.gasTotalUsed, uint256(int256(g.gasStateUsed)));
+            console2.log("DIRGAS publishTokenEnv, libraries / regular / state", n, regular, state);
+            assertGe(state, 2 * n * 97_920, "two new slots a library");
+            assertLe(regular, 1 << 24, "regular (EIP-7825)");
+            assertLe(regular + state, 60_000_000, "the block (EIP-8037)");
         }
     }
 

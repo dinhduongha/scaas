@@ -628,7 +628,7 @@ mod sink {
     /// as public words.
     #[test]
     fn audited_credit_of_an_account_read() {
-        use scaas_ua::pqz3k::LegKeys;
+        use scaas_ua::pqz3k::{LegKeys, VersionedKeys};
         let (w, k) = key();
         let (to, pk_t) = (
             [0x51; 32],
@@ -637,9 +637,12 @@ mod sink {
         let kem_t = op::open_kem_pk(&[0x48; 96]);
         let mut c = Sink::of(&k, to, pk_t.clone());
         c.o_t = c.sealed(Role::Recipient, &kem_t, &to);
-        let keys = LegKeys {
-            pk: &pk_t[..],
-            kem_pk: &kem_t,
+        let keys = VersionedKeys {
+            version: 0,
+            keys: LegKeys {
+                pk: &pk_t[..],
+                kem_pk: &kem_t,
+            },
         };
         let (token, code) = (&pqz_chain::TOKEN, c.code());
         let uses = scaas_ua::facade::pqz::vectors_key_uses();
@@ -674,7 +677,12 @@ mod sink {
             uses,
             "the PQZ key unused"
         );
-        // no verdict: another reader's, no recipient's keys
+        // no verdict: the recipient's keys of another version, another reader's, no recipient's keys
+        let later = VersionedKeys { version: 1, ..keys };
+        assert_eq!(
+            k.read_audited_credit(token, &code, Some(&later)),
+            Err(Refused::Input(NOT_CHECKED))
+        );
         let other = auditor(&w, AUD, VERSION + 1);
         assert_eq!(
             other.read_audited_credit(token, &code, Some(&keys)),

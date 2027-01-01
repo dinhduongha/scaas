@@ -8,6 +8,7 @@ import {PqzFixture} from "./helpers/PqzFixture.sol";
 import {PqzLayer} from "../../src/pqz/PqzLayer.sol";
 import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {IPqzPool} from "../../src/pqz/pool/IPqzPool.sol";
+import {IPqzSecondAuditor} from "../../src/pqz/IPqzSecondAuditor.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
@@ -125,7 +126,7 @@ contract PqzSharedTest is PqzFixture {
             abi.encodeCall(IConfidentialWrappedToken.mtxWrapShield, (address(usd), SCALE, alice))
         );
         (bytes4[] memory s, uint8[] memory cl,) = w.mtxSelectors();
-        bytes4[20] memory want = [
+        bytes4[21] memory want = [
             IMetaTx.cancelNonce.selector,
             bytes4(keccak256("wrap(uint256)")),
             bytes4(keccak256("unwrap(uint256,address,uint256)")),
@@ -145,10 +146,11 @@ contract PqzSharedTest is PqzFixture {
             IPqzToken.mtxRollOver.selector,
             IPqzToken.mtxPrepareAcc.selector,
             IPqzToken.mtxRollOverSigned.selector,
-            IPqzPool.mtxPoolDepositHidden.selector
+            IPqzPool.mtxPoolDepositHidden.selector,
+            IPqzSecondAuditor.mtxConfidentialTransferSecondAuditor.selector
         ];
-        assertEq(s.length, 20);
-        for (uint256 i; i < 20; ++i) {
+        assertEq(s.length, 21);
+        for (uint256 i; i < 21; ++i) {
             assertEq(s[i], want[i]);
             if (i >= 8) assertEq(cl[i], 1, "the PQZ ops ABSOLUTE");
         }
@@ -167,11 +169,11 @@ contract PqzSharedTest is PqzFixture {
     }
 
     /// `NORMAL_PQZ`: exactly `cancelNonce`, `burn`, the six shared PQZ ops, the rollover / `mtxPrepareAcc` (owner
-    /// 2026-10-20: every mtx* write is relayable), the holder's `mtxRollOverSigned` (CTR-PQZ-0041) and the pool's hidden
-    /// deposit, step 1 (`mtxPoolDepositHidden`, PQP-0020), `ABSOLUTE`.
+    /// 2026-10-20: every mtx* write is relayable), the holder's `mtxRollOverSigned` (CTR-PQZ-0041), the pool's hidden
+    /// deposit, step 1 (`mtxPoolDepositHidden`, PQP-0020), and the transfer with a second auditor (SAU-0030), `ABSOLUTE`.
     function test_allowlists_normalKind() public {
         (bytes4[] memory s, uint8[] memory c,) = NormalPqzToken(address(tok)).mtxSelectors();
-        bytes4[12] memory want = [
+        bytes4[13] memory want = [
             IMetaTx.cancelNonce.selector,
             NormalToken.burn.selector,
             IConfidentialToken.mtxShield.selector,
@@ -183,10 +185,11 @@ contract PqzSharedTest is PqzFixture {
             IPqzToken.mtxRollOver.selector,
             IPqzToken.mtxPrepareAcc.selector,
             IPqzToken.mtxRollOverSigned.selector,
-            IPqzPool.mtxPoolDepositHidden.selector
+            IPqzPool.mtxPoolDepositHidden.selector,
+            IPqzSecondAuditor.mtxConfidentialTransferSecondAuditor.selector
         ];
-        assertEq(s.length, 12);
-        for (uint256 i; i < 12; ++i) {
+        assertEq(s.length, 13);
+        for (uint256 i; i < 13; ++i) {
             assertEq(s[i], want[i]);
             assertEq(c[i], i == 1 ? 2 : 1);
         }

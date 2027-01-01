@@ -13,7 +13,7 @@
 #                  SDK_GAS_SEEN=true forge test --match-path '{test/zether/pool/*.t.sol,test/zether/ZetherTaxGas.t.sol}' --match-test 'test_sdkGas_';
 #                  SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test 'test_gas_';
 #                  SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_poolCreation_fitsTheBlock;
-#                  python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log (each key in its measured contract's file, pinned);
+#                  python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log (each key in its measured contract's file, pinned; each row the sum of its parts);
 #                  the gas tests behind a flag (TREE_GAS_CAP, TREE_REPLICA, MEMBER_KEYS_FIT, ZETHER_GAS_PROBE, test/research/PqzStateGas.t.sol at
 #                  --gas-limit 120000000000: the workflow step) and python3 -I ../../runs/2026-12-22-zether-tax-local-chain.py (anvil);
 #                  (clients/ua-rs) cargo build --locked --release --example zether_pool_history --features zether,vectors,signers, then
@@ -746,7 +746,8 @@ jobs:
           # e2e.set_ctx, genesis-hash.py's own formula against its pinned words, chain_uid.json against its generator
           python3 -I script/pqz/test_set_ctx.py
           # CTR-PQZ-0028 R5: the verifiers a move of REST turns away, as the generator writes them
-          python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check runs/2026-12-30-pqz-verifier-admission.txt
+          python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check runs/2027-01-01-pqz-verifier-admission.txt
+          python3 -I script/pqz/verifier_admission.py --moved n2048-kmax1024=9876000,14108000 n2304-kmax4096=10091000,14897000 n2560-kmax16384=10752000,16275000 n2816-kmax65536=5055000,8195000 --check runs/2027-01-01-pqz-verifier-admission-second-auditor.txt
           python3 -I script/pqz/verifier_admission.py --self-test  # R3-2: a holder member outside the verifier kinds
           python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check
           python3 -I ../vectors/chainuid/gen_chain_uid.py --check
@@ -758,12 +759,12 @@ jobs:
           python3 -I script/deploy_pqchatstore.py local --out "$T"/out
 
   # Controller call 21 (owner ruling 2026-12-13): the release build every deploy sends (script/release.sh, foundry.toml's
-  # [profile.release]: the faces of kinds 5, 11 and 13 on via-IR, every other contract legacy as in the default build). The
+  # [profile.release]: the faces of kinds 5, 11, 12 and 13 on via-IR, every other contract legacy as in the default build). The
   # forge suites (contract-evm) run the default build of the same source; this job checks the release bytecode: its
   # build of src and the size gate on it, then the deploy on anvil from it (deploy.sh evm, every kind it deploys there)
   # and wraplimits' setup run, which deploys the releases of kinds 1, 5 and 13 (OFFCHAIN: anvil has no PQZ precompile)
   # and creates their tokens. No forge suite compiles under via-IR here (memory: one src build, about 1.5 GB): the REST
-  # check compiles the two faces alone that way and reads their artifacts from a test of the default build.
+  # check compiles the three PQZ faces alone that way and reads their artifacts from a test of the default build.
   contract-evm-release:
     needs: changes
     if: needs.changes.outputs.contract_evm == 'true'
@@ -794,7 +795,7 @@ jobs:
           python3 script/modules/gen_faces.py --check
           python3 -I script/modules/face_errors.py --self-test
           FOUNDRY_OUT=out/release python3 -I script/modules/face_errors.py
-      # CTR-PQZ-0028: REST holds the via-IR faces of kinds 5 and 13, which the forge suites' build does not have
+      # CTR-PQZ-0028: REST holds the via-IR faces of kinds 5, 12 and 13, which the forge suites' build does not have
       - name: REST over the release build's via-IR faces, per set with a pool
         env:
           CAPPED_SCOPE: 1

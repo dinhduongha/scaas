@@ -30816,7 +30816,7 @@ data class PqzAnonAuditSpend (
     var `nullifierKey`: kotlin.String
     , 
     /**
-     * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+     * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
      */
     var `kind`: kotlin.UByte
     , 
@@ -30833,6 +30833,22 @@ data class PqzAnonAuditSpend (
     var `amount`: PqzAnonAuditAmount
     , 
     var `link`: PqzAnonAuditLink
+    , 
+    /**
+     * the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+     */
+    var `secondAuditor`: kotlin.String?
+    , 
+    /**
+     * whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+     * to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+     */
+    var `secondReads`: kotlin.Boolean?
+    , 
+    /**
+     * the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+     */
+    var `payId`: kotlin.String?
     
 ){
     
@@ -30855,6 +30871,9 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterString.read(buf),
             FfiConverterTypePqzAnonAuditAmount.read(buf),
             FfiConverterTypePqzAnonAuditLink.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -30864,7 +30883,10 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterOptionalString.allocationSize(value.`recipient`) +
             FfiConverterString.allocationSize(value.`fee`) +
             FfiConverterTypePqzAnonAuditAmount.allocationSize(value.`amount`) +
-            FfiConverterTypePqzAnonAuditLink.allocationSize(value.`link`)
+            FfiConverterTypePqzAnonAuditLink.allocationSize(value.`link`) +
+            FfiConverterOptionalString.allocationSize(value.`secondAuditor`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`secondReads`) +
+            FfiConverterOptionalString.allocationSize(value.`payId`)
     )
 
     override fun write(value: PqzAnonAuditSpend, buf: ByteBuffer) {
@@ -30874,6 +30896,9 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterString.write(value.`fee`, buf)
             FfiConverterTypePqzAnonAuditAmount.write(value.`amount`, buf)
             FfiConverterTypePqzAnonAuditLink.write(value.`link`, buf)
+            FfiConverterOptionalString.write(value.`secondAuditor`, buf)
+            FfiConverterOptionalBoolean.write(value.`secondReads`, buf)
+            FfiConverterOptionalString.write(value.`payId`, buf)
     }
 }
 
@@ -33763,6 +33788,12 @@ data class PqzAuditLeg (
      * decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
      */
     var `amount`: kotlin.String?
+    , 
+    /**
+     * of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+     * auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+     */
+    var `recipientReads`: kotlin.Boolean?
     
 ){
     
@@ -33781,17 +33812,20 @@ public object FfiConverterTypePqzAuditLeg: FfiConverterRustBuffer<PqzAuditLeg> {
         return PqzAuditLeg(
             FfiConverterTypePqzAuditPaid.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
         )
     }
 
     override fun allocationSize(value: PqzAuditLeg) = (
             FfiConverterTypePqzAuditPaid.allocationSize(value.`to`) +
-            FfiConverterOptionalString.allocationSize(value.`amount`)
+            FfiConverterOptionalString.allocationSize(value.`amount`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`recipientReads`)
     )
 
     override fun write(value: PqzAuditLeg, buf: ByteBuffer) {
             FfiConverterTypePqzAuditPaid.write(value.`to`, buf)
             FfiConverterOptionalString.write(value.`amount`, buf)
+            FfiConverterOptionalBoolean.write(value.`recipientReads`, buf)
     }
 }
 

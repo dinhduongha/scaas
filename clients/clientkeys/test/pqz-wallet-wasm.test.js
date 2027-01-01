@@ -535,7 +535,7 @@ for (const set of SETS) {
       slot: SLOT,
       code,
       reads: { block: 1, finalized: true, strictMajority: true },
-      auditor: { ua: c.auditor.ua, pk: c.auditor.pk, kemPk: c.auditor.kemPk },
+      auditor: { ua: c.auditor.ua, version: 0, pk: c.auditor.pk, kemPk: c.auditor.kemPk },
       ...more,
     });
     const want = x.native;
@@ -595,7 +595,7 @@ for (const set of SETS) {
     assert.ok(h.check(credit(blob(), { pk: nc.to.pk }), w).accepted, "a pk in the credit is not read");
     // inputs missing locally are an error before the check, never a skip
     assert.throws(
-      () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, kemPk: c.auditor.kemPk } }), w),
+      () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, version: 0, kemPk: c.auditor.kemPk } }), w),
       /PQZ keys of the leg/,
     );
     // CPZ-2: the auditor's kemPk missing, empty, short or of scheme 2 on an audited leg: Input, never a (markable) skip
@@ -607,7 +607,7 @@ for (const set of SETS) {
       [concatBytes(Uint8Array.of(2), ak.subarray(1)), "scheme 2"],
     ]) {
       assert.throws(
-        () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, pk: c.auditor.pk, kemPk } }), w),
+        () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, version: 0, pk: c.auditor.pk, kemPk } }), w),
         /Input: the auditor's kemPk/,
         why,
       );
@@ -622,7 +622,7 @@ for (const set of SETS) {
       [concatBytes(ap, Uint8Array.of(0)), "one byte long"],
     ]) {
       assert.throws(
-        () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, pk, kemPk: c.auditor.kemPk } }), w),
+        () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, version: 0, pk, kemPk: c.auditor.kemPk } }), w),
         /Refusing: Input: the PQZ keys of the leg \(auditor\.pk\)/,
         why,
       );
@@ -634,7 +634,7 @@ for (const set of SETS) {
       assert.equal(r.handle, "Input", r.case);
       const f = { "auditor.kemPk": "kemPk", "auditor.pk": "pk" }[r.field];
       assert.ok(f, `${r.case}: ${r.field}`);
-      const auditor = { ua: c.auditor.ua, pk: c.auditor.pk, kemPk: c.auditor.kemPk, [f]: h0(r.value) };
+      const auditor = { ua: c.auditor.ua, version: 0, pk: c.auditor.pk, kemPk: c.auditor.kemPk, [f]: h0(r.value) };
       assert.throws(() => h.check(credit(blob(), { auditor }), w), /Refusing: Input/, r.case);
     }
     // a module of another set: refused

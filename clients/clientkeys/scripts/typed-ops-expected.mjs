@@ -167,6 +167,8 @@ const VERDICT = new Set([
   "PqzUnshieldUnwrap",
   "PqzPoolDepositHidden",
   "PqzPayWithTax",
+  "PqzTransferSecondAuditor",
+  "PqzPayWithTaxSecondAuditor",
 ]);
 const verdictTuple = ({ pqzVerdict: v, sig }) => [
   [v.token, v.chainId, v.proofSystemId, v.statementHash, v.proofHash, v.pqzVerifierEpoch, v.validUntil],
@@ -182,7 +184,45 @@ const pqzPay = (args, m, x) => [
   uaTuple(x.pqzAuth),
   m.accHint,
 ];
+const opening = (o) => [o.mlkemCt, o.x25519Eph, o.sealedSeed];
 const CONF = {
+  PqzPayWithTaxSecondAuditor: (m, x) => [
+    pqzArgsTax(m.args),
+    [
+      m.second.auditorUA,
+      m.second.auditorKeyVersion,
+      m.second.auditorCheck,
+      m.second.secondAuditorUA,
+      m.second.secondAuditorKeyVersion,
+      m.second.vNetSecondAuditor,
+      m.second.uTax,
+      opening(m.second.openingSecondAuditor),
+    ],
+    m.proof,
+    uaTuple(x.pqzAuth),
+    m.accHint,
+  ],
+  // SAU-0030: the second auditor's own struct after the built arguments
+  PqzTransferSecondAuditor: (m, x) => [
+    pqzArgsMulti(m.args),
+    [
+      m.second.auditorUA,
+      m.second.auditorKeyVersion,
+      m.second.auditorCheck,
+      m.second.secondAuditorUA,
+      m.second.secondAuditorKeyVersion,
+      m.second.vSecondAuditor,
+      m.second.uFrom,
+      opening(m.second.openingTo),
+      opening(m.second.openingAuditor),
+      opening(m.second.openingSecondAuditor),
+      m.second.payId,
+      m.second.recordMode,
+    ],
+    m.proof,
+    uaTuple(x.pqzAuth),
+    m.accHint,
+  ],
   // set-auditor (CTR-GOV-0031): the new auditor's consent rides unsigned between the epoch and the chain word
   SetAuditorKey: (m, x) => [m.target, m.newKey, m.epoch, x.pop, m.chainUid],
   EnrolAuditorKey: (m, x) => [m.target, m.key, x.pop, m.chainUid],

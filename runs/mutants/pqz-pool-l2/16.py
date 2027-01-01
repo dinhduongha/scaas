@@ -34,11 +34,7 @@ UNCHECKED = (
     "        PqzCt.expandAt(p, k);\n"
     "    }\n\n"
 )
-VIEW = (
-    "_poolLinkStatementBody(PqzPoolLinkOpen calldata, PqzPoolLink calldata)\n"
-    "        internal\n        view\n        returns (bytes memory)\n    {\n        _poolOn();\n"
-    "        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.link.selector);\n"
-)
+VIEW = "        _on();\n        return link(o, k);\n"
 DEST = "l.config.auditorLink ? 1 : w.amount"
 FIELDS = "        if (l.config.auditorLink ? zero : (!zero || feeL != 0)) revert IPqzPool.PoolFieldForMode();\n"
 CORE_IMPORT = 'import {PqzCore} from "../PqzCore.sol";\n'
@@ -121,14 +117,9 @@ MUTANTS = [
     m(
         "view-link-skips-decoder",
         (
-            LAYER,
+            ST,
             VIEW,
-            VIEW.replace("Open calldata,", "Open calldata o,")
-            .replace("Link calldata)", "Link calldata link)")
-            .replace(
-                "_lib(address(PqzPoolStmtLib), PqzPoolStmtLib.link.selector);",
-                "return bytes.concat(abi.encode(o.nullifier), link.u, link.v);",
-            ),
+            VIEW.replace("return link(o, k);", "return bytes.concat(abi.encode(o.nullifier), k.u, k.v);"),
         ),
         "test_packed_cases",
     ),

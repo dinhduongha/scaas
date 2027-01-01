@@ -189,8 +189,12 @@ pub fn entry_rows() -> Vec<EntryRow> {
         .collect()
 }
 
+fn second_auditor_defs() -> impl Iterator<Item = &'static Def> {
+    zether::SECOND_AUDITOR.iter().chain(pqz::SECOND_AUDITOR)
+}
+
 /// The rows of the signed payments with a second auditor (SAU-0031). The node has none of them yet (SAU-0072), so they are not in
-/// [`entry_rows`] and [`entry`] gives no job `op` for them; `cAud2` is their unsigned extra.
+/// [`entry_rows`] and [`entry`] gives no job `op` for them; on a Zether token `cAud2` is their unsigned extra.
 pub fn second_auditor_rows() -> Vec<EntryRow> {
     let of = |(name, entry, kinds, f, plan): &Def| EntryRow {
         name,
@@ -200,7 +204,7 @@ pub fn second_auditor_rows() -> Vec<EntryRow> {
         plan,
         node: false,
     };
-    zether::SECOND_AUDITOR.iter().map(of).collect()
+    second_auditor_defs().map(of).collect()
 }
 
 /// The structs a row nests, `(name, fields)` (the copy of the node's `NESTED`).
@@ -228,12 +232,18 @@ fn fields_of(f: &str) -> Result<Vec<(String, String)>> {
 const SECOND_AUDITOR: &[(&str, &str)] = &[
     ("ZetherSecondAuditorArgs", "G1[] cAud2,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA,bytes32 payId,uint8 recordMode"),
     ("ZetherTaxSecondAuditorArgs", "G1 cAud2,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA"),
+    ("PqzSecondAuditorArgs", "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes[] vSecondAuditor,bytes uFrom,PqzOpening openingTo,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,bytes32 payId,uint8 recordMode"),
+    ("PqzTaxSecondAuditorArgs", "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes vNetSecondAuditor,bytes uTax,PqzOpening openingSecondAuditor"),
     ("ZetherPoolWithdrawHiddenSecondAuditor", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 secondAuditorUA,bytes32 payId"),
     ("ZetherPoolCreditSecondAuditor", "G1 cW,G1 dW,G1 cWa,G1 dWa,G1 cCpW,G1 cWa2"),
     ("ZetherPoolWithdrawHiddenSecondAuditorArgs", "bytes32 secondAuditorUA,bytes32 payId,G1 cWa2,G1 a6"),
     ("ZetherPoolPayWithTaxSecondAuditor", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass,bytes32 secondAuditorUA"),
     ("ZetherPoolTaxCreditLegSecondAuditor", "G1 c,G1 cA,G1 dA,G1 cA2,G1 v"),
     ("ZetherPoolTaxCreditSecondAuditor", "G1 dW,G1 cCpW,ZetherPoolTaxCreditLegSecondAuditor net,ZetherPoolTaxCreditLeg tax,ZetherPoolTaxCreditLeg relayFee"),
+    ("PqzPoolWithdrawHiddenSecondAuditorArgs", "bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId,bytes vSecondAuditor,PqzOpening openingSecondAuditor"),
+    ("PqzPoolWithdrawStepASecondAuditorArgs", "bytes32 secondAuditorUA,bytes32 payId"),
+    ("PqzPoolWithdrawStepBSecondAuditorArgs", "uint64 secondAuditorKeyVersion,bytes vSecondAuditor,PqzOpening openingSecondAuditor"),
+    ("PqzPoolTaxSecondAuditorOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vNetSecondAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,bytes uTax,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
     ("ZetherPoolPayWithTaxSecondAuditorArgs", "bytes32 secondAuditorUA,G1 cA2,G1 a7,bytes envelopePayee,bytes envelopeTax,bytes splitMemo"),
 ];
 
@@ -376,7 +386,7 @@ fn extra_ty<'a>(plan: &'a [Tok], n: &str) -> Option<&'a str> {
 
 fn row(name: &str, kind: &str) -> Result<Row> {
     let (d, node) = defs()
-        .chain(zether::SECOND_AUDITOR.iter().map(|d| (d, false)))
+        .chain(second_auditor_defs().map(|d| (d, false)))
         .find(|((n, _, k, _, _), _)| *n == name && k.contains(&kind))
         .ok_or(Error::Argument)?;
     row_of(d, node)

@@ -1,0 +1,7 @@
+# P11s mutants at commit 4b7eef11a (name | outcome | test)
+verdict-of-the-new-id-at-step-a | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_verdict_idOfTheForm\('
+step-as-proof-not-checked | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_stepA_wrongProof_refused\('
+step-as-proof-over-the-twins-ctx | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_stepA_wrongProof_refused\('
+step-as-hash-not-the-checked-proofs | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_stepA_wrongProof_refused\('
+step-as-proof-under-step-bs-op | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_steps_precompile\('
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

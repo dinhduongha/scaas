@@ -29,8 +29,8 @@ TASKS["30"] = [
         "kept.len() as u64",
         "tip::tests::the_path_of_a_note_leads_to_the_heads_newest_root",
     ),
-    _m30("paid-step-a-still-owed", _OW, "s.nullifier.kind == 3 && !a.consumed", "s.nullifier.kind == 3", _RECORD),
-    _m30("public-spend-owes-a-step-b", _OW, "s.nullifier.kind == 3 && !a.consumed", "!a.consumed", _RECORD),
+    _m30("paid-step-a-still-owed", _OW, "step_a(s) && !a.consumed", "step_a(s)", _RECORD),
+    _m30("public-spend-owes-a-step-b", _OW, "step_a(s) && !a.consumed", "!a.consumed", _RECORD),
     _m30("landed-link-still-owed", _OW, "commit != El::ZERO && !l.linked", "commit != El::ZERO", _RECORD),
     _m30(
         "step-b-before-the-link",

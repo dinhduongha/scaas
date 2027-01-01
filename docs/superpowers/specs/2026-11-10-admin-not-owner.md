@@ -352,7 +352,8 @@ their selectors equal `IGovernance`'s. In `GovernanceRouter`, next to the creati
   (§7). The gateway's limit is irrelevant. Every other admin op is a router op and a node row.
 - **Node decode bounds** (Fable P3): `Env.deps` ≤ 4 and `Env.params` ≤ 2 (the factory's `ChainEnvCode.MAX_DEPS`, `MAX_PARAMS`);
   `libs` and `libCodeHashes` of one length ≤ 32, with a new factory bound `MAX_LIBS` (`EnvInvalid`) so the node and the contract
-  refuse the same (today's largest env measured in T7); `UASetCompliance`'s three arrays of one length ≤ 256 (§5.3.1); every array
+  refuse the same (today's largest env measured in T7; since 2026-12-30 the bound is **48** in both: kind 13's release filled the 32 with
+  24 libraries and 8 body modules, and the second auditor's libraries come on top); `UASetCompliance`'s three arrays of one length ≤ 256 (§5.3.1); every array
   flat, depth 1.
 
 ### 5.5 Threat notes

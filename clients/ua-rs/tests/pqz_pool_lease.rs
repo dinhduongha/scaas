@@ -233,12 +233,12 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "withdraw.rs",
         "spend",
-        "Ok(Spending{built:PqzPoolWithdrawBuilt{op,stmt,proof,out,},value:s.note.v,change:s.change_v,deposit_no:s.note.deposit_no,creator_knows:rules.creator&&!own&&(s.note.by_deposit||s.note.beta),})",
+        "Ok(Spending{built:PqzPoolWithdrawBuilt{op,stmt,proof,out,second,},value:s.note.v,change:s.change_v,deposit_no:s.note.deposit_no,creator_knows:rules.creator&&!own&&(s.note.by_deposit||s.note.beta),})",
     ),
     (
         "withdraw.rs",
-        "prove_withdraw_step_b",
-        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out:Some(out),})",
+        "step_b",
+        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out:Some(out),second,})",
     ),
     // the owner's own total, to split it again
     ("tax.rs", "prepare_tax_step_b", "Ok(a.amount())"),
@@ -249,9 +249,14 @@ const GIVEN: &[(&str, &str, &str)] = &[
     ),
     ("tax_read.rs", "read_tax_payment", "l.tax_paid(t,at)"),
     (
+        "tax_read.rs",
+        "read_tax_payment_second_auditor",
+        "l.tax_paid_second(t,at)",
+    ),
+    (
         "exit.rs",
         "prove_ragequit",
-        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out:paid.map(|(_,_,out,_)|out),})",
+        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out:paid.map(|(_,_,out,_)|out),second:None,})",
     ),
     (
         "exit.rs",

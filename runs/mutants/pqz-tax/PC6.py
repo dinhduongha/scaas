@@ -5,6 +5,8 @@ keys' distinctness, the tax account's fee-leg seat, the terms in force, where di
 _LIB = f"{EVM}/src/pqz/pool/PqzPoolTaxLib.sol"
 _LAYER = f"{EVM}/src/pqz/PqzTaxLayer.sol"
 _T = "test/pqz/pool/PqzPoolTax.t.sol"
+# the end of the twin's own check: the entry with a second auditor reads the same two seats
+_ANSWER = "encoder wrote it\n        }\n"
 
 TASKS["PC6"] = [
     (
@@ -21,7 +23,7 @@ TASKS["PC6"] = [
     ),
     (
         "no-seat-for-the-tax-account",
-        [(_LAYER, "        _regName(b.taxAccount);\n", "")],
+        [(_LAYER, _ANSWER + "        _regName(b.taxAccount);\n", _ANSWER)],
         forge(_T, "test_seats"),
         "test_seats",
     ),

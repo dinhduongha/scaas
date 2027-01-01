@@ -48,8 +48,9 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     bytes32 private constant _TAG_TOKEN = keccak256("scaas.factory.release.token");
     bytes32 private constant _TAG_DEX = keccak256("scaas.factory.release.dex");
     bytes32 private constant _TAG_CLASS = keccak256("scaas.factory.release.class");
-    /// @dev The most `libs` an env takes (spec §5.4, the node's decode bound; the largest env at T15, kind 13's, has 17).
-    uint256 internal constant MAX_LIBS = 32;
+    /// @dev The most `libs` an env takes (spec §5.4, the node's decode bound; 32 until 2026-12-30:
+    ///      kind 13's release filled it, 24 libraries and 8 body modules). The env is stored: two slots a library.
+    uint256 internal constant MAX_LIBS = 48;
     /// @dev The selectors the directory's checks read (raw: no other contract's source in this one's, spec §13.2).
     bytes4 private constant _REGISTRY = bytes4(keccak256("registry()"));
     bytes4 private constant _CLONE_HASH = bytes4(keccak256("smartKeyCloneHash()"));

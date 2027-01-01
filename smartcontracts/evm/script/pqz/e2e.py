@@ -487,9 +487,9 @@ OWN_TAG = bytes(32)
 # prover built at that set (PQZ_PROVE=<path>), PQZ_SET for pqz_kat
 OUT_DIR = os.environ.get("EVM_OUT", "out")
 # controller call 21 (owner 2026-12-13): a run deploys the release build (script/release.sh: `EVM_OUT=out/release`, or
-# matrix.sh's out/t66b-e2e), whose faces of kinds 5 and 13 are via-IR; the default build's are refused before anything
+# matrix.sh's out/t66b-e2e), whose faces of kinds 5, 12 and 13 are via-IR; the default build's are refused before anything
 # is sent (the self-test reads either)
-RELEASE_FACES = ("WrappedPqzToken", "WrappedPqzRegulatedToken")
+RELEASE_FACES = ("WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
 
 
 def release_faces(out):
@@ -1102,10 +1102,12 @@ def kind_modules(kind):
 
 def impl_args(kind, modules):
     """A release's `implArgs` (T66b §4.5, one named struct): `abi.encode(ImplArgs(modules))` on 0-5,
-    `abi.encode(RegulatedImplArgs(COMPLIANCE_REGISTRY_CODEHASH, modules))` on 8-13."""
-    if kind >= 8:
-        return encs([("t", ["w", ("a", "w")])], [[compliance_registry_codehash(), modules]])
-    return encs([("t", [("a", "w")])], [[modules]])
+    `abi.encode(RegulatedImplArgs(COMPLIANCE_REGISTRY_CODEHASH, modules))` on 8-13; on the PQZ kinds each one's last field is
+    the most payees with both auditors (SAU-0022, `SECOND_AUDITOR_BOTH_MAX_PAYEES`, default 4)."""
+    t, v = ([("a", "w")], [modules]) if kind < 8 else (["w", ("a", "w")], [compliance_registry_codehash(), modules])
+    if kind in (4, 5, 12, 13):
+        t, v = t + ["w"], v + [int(os.environ.get("SECOND_AUDITOR_BOTH_MAX_PAYEES", "4"))]
+    return encs([("t", t)], [v])
 
 
 def link_names(name, src=None, seen=None):
@@ -1728,7 +1730,8 @@ def verdict_rows():
 
 def release_rows():
     """ua-mtx-merge T33 (regulated-kinds spec §6.1): the releases `run` publishes, the regulated PQZ kinds 12 and 13 among
-    them: `RegulatedLib`, `ConfTaxLib` (PTX-0006), `PqzTaxLib` (PTX-0030) and `PqzPoolTaxLib` (PPX-0040) linked in each regulated one's init code (so in its env's link closure)
+    them: `RegulatedLib`, `ConfTaxLib` (PTX-0006), `PqzTaxLib` (PTX-0030), `PqzPoolTaxLib` (PPX-0040), `PqzSecondAuditorTaxLib` (SAU-0030) and
+    `PqzPoolSecondAuditorTaxLib` (SAU-0039) linked in each regulated one's init code (so in its env's link closure)
     and in no base kind's, and
     each regulated release's `implArgs` the `ComplianceRegistry` runtime's code hash, the pin of test/as/Registry.t.sol."""
     check([k for k, _ in RELEASES] == [0, 4, 5, 12, 13], f"releases: kinds {[k for k, _ in RELEASES]}")
@@ -1742,20 +1745,25 @@ def release_rows():
     for kind, name in RELEASES:
         mods = kind_modules(kind)
         closure = release_closure(kind, name)
-        reg, tax = "RegulatedLib" in closure, {"ConfTaxLib", "PqzTaxLib", "PqzPoolTaxLib"} <= set(closure)
+        reg = "RegulatedLib" in closure
+        named = {"ConfTaxLib", "PqzTaxLib", "PqzPoolTaxLib", "PqzSecondAuditorTaxLib", "PqzPoolSecondAuditorTaxLib"}
+        tax = named <= set(closure) if reg else bool(named & set(closure))
         check(
             len(mods) >= 3 and reg == tax == (kind >= 8),
             f"{name} (kind {kind}): {len(mods)} modules, closure {len(closure)} contracts, RegulatedLib "
-            f"{'in it' if reg else 'not in it'}, ConfTaxLib, PqzTaxLib and PqzPoolTaxLib {'in it' if tax else 'not in it'}",
+            f"{'in it' if reg else 'not in it'}, the five libraries of the taxed payments {'in it' if tax else 'not in it'}",
         )
         ms = ["0x" + f"{i + 1:040x}" for i in range(len(mods))]
         a = impl_args(kind, ms)
-        head = 2 if kind >= 8 else 1  # struct offset, [registry hash,] array offset, length, the modules
+        # struct offset, [registry hash,] array offset, [the most payees with both auditors, SAU-0022,] length, the modules
+        cap = kind in (4, 5, 12, 13)
+        head = (2 if kind >= 8 else 1) + cap
         w = [a[i : i + 32] for i in range(0, len(a), 32)]
         check(
             len(core_args(kind)) == (32 if kind >= 8 else 0)
             and len(w) == 3 + head + len(ms) - 1
             and int.from_bytes(w[head + 1], "big") == len(ms)
+            and (not cap or int.from_bytes(w[head], "big") in (1, 2, 4, 8))
             and [x.hex()[24:] for x in w[head + 2 :]] == [m[2:] for m in ms]
             and (kind < 8 or w[1] == compliance_registry_codehash()),
             f"{name} (kind {kind}): implArgs {len(a)} B, the module list",

@@ -281,6 +281,7 @@ impl PqzPoolSpend {
                 stmt,
                 proof,
                 out: paid.map(|(_, _, out, _)| out),
+                second: None,
             })
         })
     }

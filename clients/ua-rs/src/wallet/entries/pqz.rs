@@ -12,6 +12,13 @@ const PQZ_PLAN: &str =
 const PQZ_BURN_PLAN: &str = "E args (amount,recipient) proof pqzAuth:UASig accHint @ verdict";
 const PQZ_UNWRAP_PLAN: &str = "E args unwrap proof pqzAuth:UASig accHint @ verdict";
 
+/// SAU-0030, SAU-0031: the two payments with a second auditor C, apart from [`ROWS`] until the node has their rows (SAU-0072).
+pub(super) const SECOND_AUDITOR: &[Def] = &[
+    ("UAPqzTransferSecondAuditor", "mtxConfidentialTransferSecondAuditor", P, "bytes32 from,PqzMultiArgs args,PqzSecondAuditorArgs second,bytes proof,bytes accHint,E", PQZ_SECOND_PLAN),
+    ("UAPqzPayWithTaxSecondAuditor", "mtxConfidentialPayWithTaxSecondAuditor", P, "bytes32 from,PqzPayWithTaxArgs args,PqzTaxSecondAuditorArgs second,bytes proof,bytes accHint,E", PQZ_SECOND_PLAN),
+];
+const PQZ_SECOND_PLAN: &str = "E args second proof pqzAuth:UASig accHint @ verdict";
+
 pub(super) const ROWS: &[Def] = &[
     ("UAPqzRollOver", "mtxRollOver", P, "bytes32 from,bytes32 ua,uint64 keyVersion,uint256 n,E", ""),
     ("UAPrepareAcc", "mtxPrepareAcc", P, "bytes32 from,bytes32 ua,uint64 keyVersion,uint256 half,E", ""),

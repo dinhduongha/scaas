@@ -1931,7 +1931,7 @@ class PqzAnonAuditSpend {
   /// its nullifier's hash, `0x` + 64 hex
   final String nullifierKey;
 
-  /// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+  /// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
   final int kind;
 
   /// who is paid, `0x` + 64 hex; none: a ragequit, which pays its depositor
@@ -1942,6 +1942,16 @@ class PqzAnonAuditSpend {
   final PqzAnonAuditAmount amount;
   final PqzAnonAuditLink link;
 
+  /// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+  final String? secondAuditor;
+
+  /// whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+  /// to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+  final bool? secondReads;
+
+  /// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+  final String? payId;
+
   const PqzAnonAuditSpend({
     required this.nullifierKey,
     required this.kind,
@@ -1949,6 +1959,9 @@ class PqzAnonAuditSpend {
     required this.fee,
     required this.amount,
     required this.link,
+    this.secondAuditor,
+    this.secondReads,
+    this.payId,
   });
 
   @override
@@ -1958,7 +1971,10 @@ class PqzAnonAuditSpend {
       recipient.hashCode ^
       fee.hashCode ^
       amount.hashCode ^
-      link.hashCode;
+      link.hashCode ^
+      secondAuditor.hashCode ^
+      secondReads.hashCode ^
+      payId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1970,7 +1986,10 @@ class PqzAnonAuditSpend {
           recipient == other.recipient &&
           fee == other.fee &&
           amount == other.amount &&
-          link == other.link;
+          link == other.link &&
+          secondAuditor == other.secondAuditor &&
+          secondReads == other.secondReads &&
+          payId == other.payId;
 }
 
 /// What [`Confidential::pqz_anon_availability`] says of a token's hidden deposits, for the pool's view and the deposit's screen.
@@ -4078,10 +4097,14 @@ class PqzAuditLeg {
   /// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
   final String? amount;
 
-  const PqzAuditLeg({required this.to, this.amount});
+  /// of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+  /// auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+  final bool? recipientReads;
+
+  const PqzAuditLeg({required this.to, this.amount, this.recipientReads});
 
   @override
-  int get hashCode => to.hashCode ^ amount.hashCode;
+  int get hashCode => to.hashCode ^ amount.hashCode ^ recipientReads.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4089,7 +4112,8 @@ class PqzAuditLeg {
       other is PqzAuditLeg &&
           runtimeType == other.runtimeType &&
           to == other.to &&
-          amount == other.amount;
+          amount == other.amount &&
+          recipientReads == other.recipientReads;
 }
 
 @freezed

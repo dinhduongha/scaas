@@ -150,6 +150,16 @@ library PqzPoolTaxLib {
         return bytes.concat(head, _keys(b, f, r.recipient), ct);
     }
 
+    /// @notice The view of it: the pool on, then `statement` (the face's declared forwarder calls it).
+    function poolPayWithTaxStatement(PqzPoolPayWithTax calldata b, PqzPoolTaxOutput calldata out)
+        external
+        view
+        returns (bytes memory)
+    {
+        PqzPoolStmtLib._on();
+        return statement(b, out);
+    }
+
     function _header(PqzPoolPayWithTax calldata b, Form memory f) private view returns (bytes memory) {
         bytes32 tag = !f.feeLeg
             ? (f.aud ? TAX_U1 : TAX_U0)

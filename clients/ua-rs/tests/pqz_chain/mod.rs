@@ -278,7 +278,7 @@ impl Chain {
     /// increment) and `lastDebit = k + 1`, then `acc` the reference and `rolled = floor = cleared = p` (no slot deleted, 3h PP-1),
     /// `sendCounter[from]++`.
     #[allow(clippy::too_many_arguments)] // the contract's own arguments, one each
-    fn debit(
+    pub fn debit(
         &mut self,
         from: &Word,
         v: u64,

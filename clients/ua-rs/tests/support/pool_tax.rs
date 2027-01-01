@@ -205,6 +205,7 @@ pub fn pay<'a>(
     PqzPoolTaxPay {
         read: r,
         pay: p,
+        second_auditor: None,
         sender: SENDER_B,
         bundle: None,
         quote: None,
@@ -234,6 +235,7 @@ pub fn landed(op: &Value, rules: &PqzPoolRules) -> PqzPoolTaxLanded {
             v => v.as_u64().unwrap(),
         },
         auditor_epoch: if rules.auditor { EPOCH } else { 0 },
+        second_auditor: None,
     }
 }
 
@@ -243,6 +245,8 @@ pub struct World {
     pub w: Wallet,
     pub h: PqzPoolSpend,
     pub rho: Elem,
+    /// The deposit's commitment.
+    pub pre: Elem,
     path: TreePath,
     roots: Vec<Elem>,
 }
@@ -296,6 +300,7 @@ pub fn world(matrix: PoolMatrix) -> World {
         w,
         h,
         rho,
+        pre,
         path: run.path.unwrap(),
         roots: vec![[9; 8], run.root],
     }

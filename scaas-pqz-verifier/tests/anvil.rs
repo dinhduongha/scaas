@@ -82,7 +82,7 @@ mod t {
             uint64 grantDelay; address rescueTo; uint256 maxSupply; uint256 maxWrapSupply; RegulatedParams reg; }
         struct FactoryEnv { address registry; address smartKeyAccountImpl; bool hedera; address[] deps; bytes32[] params;
             address[] libs; bytes32[] libCodeHashes; }
-        struct ImplArgs { address[] modules; }
+        struct PqzImplArgs { address[] modules; uint256 secondAuditorBothMaxPayees; } // SAU-0022
         function tokenEnvOf(uint8 kind, uint16 envVersion) external view returns (FactoryEnv);
         function publishTokenEnv(uint8 kind, uint16 envVersion, bytes32 chainUid, FactoryEnv env) external;
         function deployTokenImplementation(uint8 kind, uint64 version, uint16 envVersion, bytes initcode, bytes implArgs,
@@ -1027,7 +1027,12 @@ async fn verdict_lands(pq: bool) {
             version: ver,
             envVersion: ev,
             initcode: code.into(),
-            implArgs: t::ImplArgs { modules }.abi_encode().into(),
+            implArgs: t::PqzImplArgs {
+                modules,
+                secondAuditorBothMaxPayees: U256::from(4),
+            }
+            .abi_encode()
+            .into(),
             chainUid: uid0,
         }
         .abi_encode(),

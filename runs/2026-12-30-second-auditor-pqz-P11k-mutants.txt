@@ -1,0 +1,7 @@
+# P11k mutants at commit 50988cd8a (name | outcome | test)
+batch-open-on-kind-4 | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_batch_refused\(' --match-contract '^PqzPoolSecondAuditorKind4Test$'
+batch-open-on-kind-5 | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_batch_refused\(' --match-contract '^PqzPoolSecondAuditorKind5Test$'
+plain-payee-refused | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_steps_precompile\(' --match-contract '^PqzPoolSecondAuditorKind4Test$'
+plain-fee-recipient-refused | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_stepB_relayerAndFee\(' --match-contract '^PqzPoolSecondAuditorKind5Test$'
+plain-token-paused | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_merged_everyShapeLands\(' --match-contract '^PqzPoolSecondAuditorKind5Test$'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -15,7 +15,9 @@
 //!   wallet's over the same read, and no digest of them is needed.
 //!
 //! PQZ ≠ Zether. UNAUDITED.
-use super::pages::{Block, Delivery, Deposit, El, Facts, Held, KeyAt, Pos, Sink, Spend, State};
+use super::pages::{
+    Block, Delivery, Deposit, El, Facts, Held, KeyAt, Pos, SecondSpend, Sink, Spend, State,
+};
 use super::records::{open_at, seal_at, Kind, List, Name, Pqz, PqzShelf};
 use crate::confidential::pool_shelf::{
     commit, digits, kept_list, pages_item, stored, stored_for_scan, Commit, Stored, SEGMENT,
@@ -186,6 +188,10 @@ fn list_words(h: &Held, l: List) -> Vec<W> {
             };
             h.kems.iter().flat_map(row).collect()
         }
+        List::Second => {
+            let of = h.second.values();
+            of.flat_map(|s| words(&s.abi_encode())).collect()
+        }
     }
 }
 
@@ -226,6 +232,10 @@ fn take_list(h: &mut Held, l: List, w: Vec<W>) -> Option<()> {
                 Some(((*ua, number(version)?), k))
             };
             h.kems = w.chunks(n).map(row).collect::<Option<_>>()?;
+        }
+        List::Second => {
+            let l = unrows::<SecondSpend>(&w, n)?;
+            h.second = l.into_iter().map(|s| (s.key, s)).collect();
         }
     }
     Some(())

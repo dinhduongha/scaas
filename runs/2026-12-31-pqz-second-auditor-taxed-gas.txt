@@ -1,0 +1,26 @@
+The taxed PQZ payment with a second auditor C (SAU-0030, op 19) as a whole transaction at n2304-kmax4096, kind 12. UNAUDITED.
+
+test/as/confidential/PqzSecondAuditorTaxGas.t.sol holds every figure. Relayed by mtxExecute (an ECDSA envelope, outer fee 0, the buyer's
+ML-DSA-65 authorization), no payment envelopes. Op 19 at its calibrated price (CTR-PQZ-0011 #aud2-calibration, 2026-12-31): 4,264,000, 4,334,000,
+5,570,000 and 5,522,000 for the forms of S = 0; the proofs at the lengths of proof_pqzl_aud2.json; the buyer never debited, one shield pending,
+C's first entry. S: the opening token; F: a hidden fee leg; A: the token's auditor. The twin's figures are PqzTaxGas.t.sol's rows.
+
+form    | regular   | under 2^24 by | state      | regular + state | block of 60 M    | the twin (op 16): regular, state
+S0F0A0  | 6,765,971 | 10,011,245    | 22,905,630 | 29,671,601      | fits             | 7,312,561, 22,360,950
+S0F0A1  | 6,904,071 | 9,873,145     | 23,199,390 | 30,103,461      | fits             | 7,715,153, 22,654,710
+S0F1A0  | 9,093,356 | 7,683,860     | 43,822,260 | 52,915,616      | fits             | 10,210,976, 43,375,500
+S0F1A1  | 9,137,703 | 7,639,513     | 44,269,020 | 53,406,723      | fits             | 10,254,077, 43,822,260
+S1F0A0  | 7,406,488 | 9,370,728     | 50,739,390 | 58,145,878      | fits             | 7,240,600, 47,673,270
+S1F0A1  | 7,570,328 | 9,206,888     | 53,554,590 | 61,124,918      | over 1,124,918   | 7,408,536, 50,488,470
+S1F1A0  | 9,642,904 | 7,134,312     | 74,177,460 | 83,820,364      | over 23,820,364  | 9,481,112, 71,209,260
+S1F1A1  | 9,946,008 | 6,831,208     | 79,667,100 | 89,613,108      | over 29,613,108  | 9,782,168, 76,698,900
+
+1. No form is over 2^24 (EIP-7825). Without the opening every form fits 60 M (EIP-8037: regular + state).
+2. S1F0A1 fits with C no more: its twin is 57,897,006, C's copy and opening add 3,227,912. The two forms with a fee leg are over 60 M with the twin too.
+   Every form is built (SAU-0061); a block of 100 M carries all eight.
+3. The regular figure of S = 0 is under the twin's: op 19's calibrated price is under op 16's of 2026-12-26, and the library holds one buffer
+   (PqzSecondAuditorTaxOneBuffer.t.sol). On an opening token the calldata floor binds (EIP-7976), not the execution.
+Not measured: payment envelopes, kind 13, the other three sets.
+
+Moved on the tree that joins the pool's entries with a second auditor (P11, P11t), so the table above is before it: the four forms of S = 0 -44 each (6,765,971 ->
+6,765,927 to 9,137,703 -> 9,137,659), the opening forms unmoved on their calldata floor; the twin's eight rows of S = 0 -22 each. State unmoved.

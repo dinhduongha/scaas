@@ -20,6 +20,7 @@ import {UAAdmin} from "../../src/governance/UAAdmin.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IZetherVerifier} from "../../src/zether/IZetherVerifier.sol";
 import {PqzPoolStore} from "../../src/pqz/pool/PqzPoolStore.sol";
+import {PqzPoolDigest} from "../../src/pqz/pool/PqzPoolTypes.sol";
 import {UAStore} from "../../src/ua/UAStore.sol";
 
 library NamespaceProbeIds {
@@ -179,6 +180,21 @@ contract NamespaceProbe is UAMetaTxBase {
         q.shieldPayers[U][7][9][2] = PqzCore.ShieldRecord(B, 0xa1b9);
         q.shieldPayerUAs[U][7][9][2] = bytes32(uint256(0xa1ba));
         q.verifierUAs[7] = bytes32(uint256(0xa1bb));
+        // the second auditor (SAU-0034, SAU-0038): eight maps, appended
+        (q.entrySecondAuditor[V], q.entrySecondAuditorMeta[V]) = (U, 0xa1c0);
+        q.entrySecondAuditorPayId[V] = bytes32(uint256(0xa1c1));
+        q.secondAuditorEntries[U] = [bytes32(uint256(0xa1c2)), bytes32(uint256(0xa1c3))];
+        q.secondAuditorPtrs[V] = PqzCore.EntryPtr({
+            blob: A,
+            verifierFeeVersion: 0xa1c8,
+            publicFee: true,
+            termsVersion: 0xa1c5,
+            minAmtVersion: 0xa1c6,
+            feeFloorsVersion: 0xa1c7
+        });
+        q.secondAuditorMemos[V] = NamespaceProbeIds.blob(57);
+        q.secondAuditorTaxedBlobs[V] = PqzCore.TaxedBlob(B, 0xa1ca, 0xcb, 0xcc, true, true, true, true, true, true);
+        q.secondAuditorOther[V] = B; // SAU-0078
         q.entryPtr[V] = PqzCore.EntryPtr({
             blob: A,
             verifierFeeVersion: 0xa1b8,
@@ -410,6 +426,10 @@ contract PqzPoolProbe {
         l.psid = bytes32(uint256(0xe2));
         PqzPoolStore.SinkCredit storage sc = l.sinkCredit[7];
         (sc.blob, sc.uOff, sc.vOff, sc.consumed) = (address(0xe3), 0xe4, 0xe5, true);
+        PqzPoolStore.StepASecondAuditor storage c = l.stepASecondAuditor[U];
+        (c.secondAuditorUA, c.entryRef) = (bytes32(uint256(0xf8)), bytes32(uint256(0xf9)));
+        (c.a.cw, c.a.recipient, c.a.wMemo) = (PqzPoolDigest(0xf1, 0xf2), bytes32(uint256(0xf3)), bytes8(uint64(0xf4)));
+        (c.a.feeB, c.a.auditorEpoch, c.a.consumed, c.a.proofHash) = (0xf5, 0xf6, true, bytes32(uint256(0xf7)));
     }
 }
 
@@ -723,6 +743,29 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("verifierUAs[E]", 7, 0, 0xa1bb, 32));
         f = _more(f, F("pqzProofCarry", 0, 0, 1, 1));
         f = _more(f, F("debitRec[U][7].proofHash", u, 0, 0xa1be, 32));
+        // the second auditor (SAU-0034, SAU-0038): eight maps, appended
+        f = _more(f, F("entrySecondAuditor[V]", v, 0, u, 32));
+        f = _more(f, F("entrySecondAuditorMeta[V]", v, 0, 0xa1c0, 32));
+        f = _more(f, F("entrySecondAuditorPayId[V]", v, 0, 0xa1c1, 32));
+        f = _more(f, F("secondAuditorEntries[U].length", u, 0, 2, 32));
+        f = _more(f, F("secondAuditorPtrs[V]", v, 0, a, 20));
+        f = _more(f, F("secondAuditorPtrs[V].termsVersion", v, 0, 0xa1c5, 2));
+        f = _more(f, F("secondAuditorPtrs[V].minAmtVersion", v, 0, 0xa1c6, 2));
+        f = _more(f, F("secondAuditorPtrs[V].feeFloorsVersion", v, 0, 0xa1c7, 2));
+        f = _more(f, F("secondAuditorPtrs[V].verifierFeeVersion", v, 0, 0xa1c8, 2));
+        f = _more(f, F("secondAuditorPtrs[V].publicFee", v, 0, 1, 1));
+        f = _more(f, F("secondAuditorMemos[V]", v, 0, 57, 32));
+        f = _more(f, F("secondAuditorTaxedBlobs[V].other", v, 0, b, 20));
+        f = _more(f, F("secondAuditorTaxedBlobs[V].auditorEpoch", v, 0, 0xa1ca, 4));
+        f = _more(f, F("secondAuditorTaxedBlobs[V].taxClass", v, 0, 0xcb, 1));
+        f = _more(f, F("secondAuditorTaxedBlobs[V].part", v, 0, 0xcc, 1));
+        f = _more(f, F("secondAuditorTaxedBlobs[V].opening", v, 0, 1, 1));
+        f = _more(f, F("secondAuditorTaxedBlobs[V].auditorOn", v, 0, 1, 1));
+        f = _more(f, F("secondAuditorTaxedBlobs[V].feeLeg", v, 0, 1, 1));
+        f = _more(f, F("secondAuditorTaxedBlobs[V].envelope0", v, 0, 1, 1));
+        f = _more(f, F("secondAuditorTaxedBlobs[V].envelope1", v, 0, 1, 1));
+        f = _more(f, F("secondAuditorTaxedBlobs[V].sealedRef", v, 0, 1, 1));
+        f = _more(f, F("secondAuditorOther[V]", v, 0, b, 20));
         _ns(address(p), "pqz", "scaas.pqz", f);
         f = new F[](25);
         f[0] = F("verifier", 0, 0, a, 20);
@@ -1265,6 +1308,17 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("deposits[7].proofHash", 7, 0, 0x45, 32));
         f = _more(f, F("spends[U].proofHash", u, 0, 0x46, 32));
         f = _more(f, F("stepA[U].proofHash", u, 0, 0x47, 32));
+        // SAU-0033: the step-A records made with a second auditor, appended
+        f = _more(f, F("stepASecondAuditor[U].cw.w0", u, 0, 0xf1, 32));
+        f = _more(f, F("stepASecondAuditor[U].cw.w1", u, 0, 0xf2, 32));
+        f = _more(f, F("stepASecondAuditor[U].recipient", u, 0, 0xf3, 32));
+        f = _more(f, F("stepASecondAuditor[U].wMemo", u, 0, 0xf4, 8));
+        f = _more(f, F("stepASecondAuditor[U].feeB", u, 0, 0xf5, 8));
+        f = _more(f, F("stepASecondAuditor[U].auditorEpoch", u, 0, 0xf6, 4));
+        f = _more(f, F("stepASecondAuditor[U].consumed", u, 0, 0x1, 1));
+        f = _more(f, F("stepASecondAuditor[U].proofHash", u, 0, 0xf7, 32));
+        f = _more(f, F("stepASecondAuditor[U].secondAuditorUA", u, 0, 0xf8, 32));
+        f = _more(f, F("stepASecondAuditor[U].entryRef", u, 0, 0xf9, 32));
         _ns(address(p), "pqzPool", "scaas.pqz.pool", f);
     }
 

@@ -23,7 +23,10 @@ RECORD = (
     "w.salt, out, w.nullifier, c.auditorEpoch);\n"
     "        (s.outBlob, s.auditorEpoch) = (c.entryPtr[ref].blob, c.entryAuditorMeta[ref].epoch);"
 )
-FROM_POOL = "        _fromPool(w.feeRecipient, w.fee);\n    }\n\n    /// @notice PQP-0061: the merged hidden"
+FROM_POOL = (
+    "        _fromPool(w.feeRecipient, w.fee);\n    }\n\n"
+    "    // ------------------------------------------------------------------ two-step hidden"
+)
 DELIVERY = "        PqzPoolDepositLib.requireDelivery(w.delivery);\n"
 VERIFY = (
     "        _keepSpendProof(\n            w.nullifier,\n"
@@ -48,11 +51,8 @@ UNCHECKED = (
 )
 BLOB = "bytes memory b = bytes.concat(salt, out.u, out.vRecipient, out.vAuditor, to);"
 TREE_IMPORT = 'import {PqzPoolTree} from "./PqzPoolTree.sol";\n'
-VIEW = (
-    "_poolWithdrawHiddenStatementBody(PqzPoolWithdrawHidden calldata, PqzPoolOutput calldata)\n"
-    "        internal\n        view\n        returns (bytes memory)\n    {\n        _poolOn();\n"
-    "        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.withdrawHidden.selector);\n"
-)
+# the view, moved from the layer into the linked library with the second auditor's room step
+VIEW = "        _on();\n        return withdrawHidden(w, out);\n"
 
 
 def m(name, edits, test, path=T):
@@ -140,12 +140,10 @@ MUTANTS = [
     m(
         "view-hidden-skips-decoder",
         (
-            LAYER,
+            ST,
             VIEW,
-            VIEW.replace("Hidden calldata,", "Hidden calldata w,")
-            .replace("Output calldata)", "Output calldata out)")
-            .replace(
-                "_lib(address(PqzPoolStmtLib), PqzPoolStmtLib.withdrawHidden.selector);",
+            VIEW.replace(
+                "return withdrawHidden(w, out);",
                 "return bytes.concat(abi.encode(w.root), out.u, out.vRecipient, out.vAuditor);",
             ),
         ),

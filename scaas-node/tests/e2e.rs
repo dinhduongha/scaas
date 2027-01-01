@@ -3765,7 +3765,9 @@ alloy::sol! {
     function epoch(address token) external view returns (uint64);
     // T66b §4.5 (CTR-TOK-0030): a token release names its body modules in `implArgs`, one named struct; `modules()` lists them
     struct ImplArgs { address[] modules; }
-    struct RegulatedImplArgs { bytes32 complianceRegistryCodehash; address[] modules; }
+    // SAU-0022: the PQZ kinds' releases name the most payees of a transfer with both auditors
+    struct PqzImplArgs { address[] modules; uint256 secondAuditorBothMaxPayees; }
+    struct RegulatedPqzImplArgs { bytes32 complianceRegistryCodehash; address[] modules; uint256 secondAuditorBothMaxPayees; }
     function implementationOf(uint8 kind, uint64 version) external view returns (address);
     function modules() external view returns (address[]);
 }
@@ -6136,14 +6138,20 @@ async fn offchain_stack_of(chain_id: u64, vf: u64, kind: u8, list: bool) -> Offc
             envVersion: ev,
             initcode: code.into(),
             implArgs: if kind == 12 {
-                RegulatedImplArgs {
+                RegulatedPqzImplArgs {
                     complianceRegistryCodehash: codehash,
                     modules: ms,
+                    secondAuditorBothMaxPayees: U256::from(4),
                 }
                 .abi_encode()
                 .into()
             } else {
-                ImplArgs { modules: ms }.abi_encode().into()
+                PqzImplArgs {
+                    modules: ms,
+                    secondAuditorBothMaxPayees: U256::from(4),
+                }
+                .abi_encode()
+                .into()
             },
             chainUid: chain_uid,
         }
