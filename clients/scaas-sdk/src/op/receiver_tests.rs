@@ -129,7 +129,7 @@ const NO_UA: &[&str] = &[
 ];
 
 /// A field of these names is an auditor's id: nothing is credited to it.
-const AUDITOR: &[&str] = &["auditor", "auditorUA", "newAuditor"];
+const AUDITOR: &[&str] = &["auditor", "auditorUA", "newAuditor", "secondAuditorUA"];
 
 /// The other fields that hold a UA, each with why the shared check does not take it.
 const NOT_HERE: &[(&str, &str, &str)] = &[
@@ -175,6 +175,8 @@ const NOT_HERE: &[(&str, &str, &str)] = &[
     // the inner fee's beneficiary, which this SDK writes as 0 or as the gateway's own relayer, never a caller's
     ("PqzAuth", "/beneficiary", "written"),
     ("PqzTaxAuth", "/beneficiary", "written"),
+    ("PqzSecondAuditorAuth", "/beneficiary", "written"),
+    ("PqzTaxSecondAuditorAuth", "/beneficiary", "written"),
     ("UAPqzPayWithTax", "/args/beneficiaryUA", "written"),
     ("UAPqzPoolDepositHidden", "/args/beneficiaryUA", "written"),
     ("UAPqzTransfer", "/args/beneficiaryUA", "written"),
@@ -203,6 +205,8 @@ const NOT_HERE: &[(&str, &str, &str)] = &[
     // `pqz_unshield_to_a_derived_recipient`, `zether_unshield_to_a_derived_recipient`
     ("PqzAuth", "/recipient", "proved"),
     ("PqzTaxAuth", "/recipient", "proved"),
+    ("PqzSecondAuditorAuth", "/recipient", "proved"),
+    ("PqzTaxSecondAuditorAuth", "/recipient", "proved"),
     ("UAPqzUnshield", "/recipient", "proved"),
     ("UAPqzUnshieldUnwrap", "/unwrap/recipient", "proved"),
     ("UAZetherUnshield", "/recipient", "proved"),
@@ -210,6 +214,8 @@ const NOT_HERE: &[(&str, &str, &str)] = &[
     // a confidential transfer reads each recipient's key: none, `ReceiverUnregistered`
     ("PqzAuth", "/to", "proved"),
     ("PqzTaxAuth", "/to", "proved"),
+    ("PqzSecondAuditorAuth", "/to", "proved"),
+    ("PqzTaxSecondAuditorAuth", "/to", "proved"),
     ("UAPqzPoolDepositHidden", "/args/toUA", "proved"),
     ("UAPqzTransfer", "/args/legs/ua", "proved"),
     ("UAPqzTransferCompact", "/args/legs/ua", "proved"),
@@ -219,6 +225,9 @@ const NOT_HERE: &[(&str, &str, &str)] = &[
     ("PqzTaxAuth", "/feePayee", "proved"),
     ("PqzTaxAuth", "/payee", "proved"),
     ("PqzTaxAuth", "/taxAccount", "proved"),
+    ("PqzTaxSecondAuditorAuth", "/feePayee", "proved"),
+    ("PqzTaxSecondAuditorAuth", "/payee", "proved"),
+    ("PqzTaxSecondAuditorAuth", "/taxAccount", "proved"),
     ("UAPqzPayWithTax", "/args/feePayee", "proved"),
     ("UAPqzPayWithTax", "/args/payee", "proved"),
     ("UAPqzPayWithTax", "/args/taxAccount", "proved"),

@@ -134,6 +134,15 @@ const NESTED: &[(&str, &str)] = &[
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
     ("Env", "address registry,address smartKeyAccountImpl,bool hedera,address[] deps,bytes32[] params,address[] libs,bytes32[] libCodeHashes"),
     ("ChainEntries", "address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash"),
+    // SAU-0030: a second auditor's words
+    ("PqzSecondAuditorArgs", "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes[] vSecondAuditor,bytes uFrom,PqzOpening openingTo,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,bytes32 payId,uint8 recordMode"),
+    ("PqzTaxSecondAuditorArgs", "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes vNetSecondAuditor,bytes uTax,PqzOpening openingSecondAuditor"),
+    ("ZetherPoolWithdrawHiddenSecondAuditorArgs", "bytes32 secondAuditorUA,bytes32 payId,G1 cWa2,G1 a6"),
+    ("PqzPoolWithdrawHiddenSecondAuditorArgs", "bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId,bytes vSecondAuditor,PqzOpening openingSecondAuditor"),
+    ("PqzPoolWithdrawStepASecondAuditorArgs", "bytes32 secondAuditorUA,bytes32 payId"),
+    ("PqzPoolWithdrawStepBSecondAuditorArgs", "uint64 secondAuditorKeyVersion,bytes vSecondAuditor,PqzOpening openingSecondAuditor"),
+    ("PqzPoolTaxSecondAuditorOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vNetSecondAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,bytes uTax,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
+    ("ZetherPoolPayWithTaxSecondAuditorArgs", "bytes32 secondAuditorUA,G1 cA2,G1 a7,bytes envelopePayee,bytes envelopeTax,bytes splitMemo"),
 ];
 
 /// The rows, every kind's file in turn.
@@ -141,7 +150,9 @@ fn defs() -> impl Iterator<Item = (&'static Def, bool)> {
     let node = [
         token::ROWS,
         zether::ROWS,
+        zether::SECOND_AUDITOR,
         pqz::ROWS,
+        pqz::SECOND_AUDITOR,
         wallet::ROWS,
         account::ROWS,
         dex::ROWS,
@@ -171,9 +182,7 @@ pub struct EntryRow {
 }
 
 pub use registry::{registry_call, registry_rows, RegistryRow};
-pub use unsigned::{
-    unsigned_entry, unsigned_id, unsigned_rows, unsigned_second_auditor_rows, UnsignedRow,
-};
+pub use unsigned::{unsigned_entry, unsigned_id, unsigned_rows, UnsignedRow};
 
 /// Every row (the copy of the node's `TYPED`, then the rows the node does not take).
 pub fn entry_rows() -> Vec<EntryRow> {
@@ -187,24 +196,6 @@ pub fn entry_rows() -> Vec<EntryRow> {
             node,
         })
         .collect()
-}
-
-fn second_auditor_defs() -> impl Iterator<Item = &'static Def> {
-    zether::SECOND_AUDITOR.iter().chain(pqz::SECOND_AUDITOR)
-}
-
-/// The rows of the signed payments with a second auditor (SAU-0031). The node has none of them yet (SAU-0072), so they are not in
-/// [`entry_rows`] and [`entry`] gives no job `op` for them; on a Zether token `cAud2` is their unsigned extra.
-pub fn second_auditor_rows() -> Vec<EntryRow> {
-    let of = |(name, entry, kinds, f, plan): &Def| EntryRow {
-        name,
-        entry,
-        kinds,
-        fields: expand(f),
-        plan,
-        node: false,
-    };
-    second_auditor_defs().map(of).collect()
 }
 
 /// The structs a row nests, `(name, fields)` (the copy of the node's `NESTED`).
@@ -228,23 +219,16 @@ fn fields_of(f: &str) -> Result<Vec<(String, String)>> {
         .collect()
 }
 
-/// The structs of the entries with a second auditor (SAU-0030), apart from [`NESTED`] until the node has their rows (SAU-0072).
+/// The structs of the entries with a second auditor (SAU-0030) that no node row nests: the grouped arguments of a Zether payment and the
+/// contexts a Zether pool proof is bound to.
 const SECOND_AUDITOR: &[(&str, &str)] = &[
     ("ZetherSecondAuditorArgs", "G1[] cAud2,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA,bytes32 payId,uint8 recordMode"),
     ("ZetherTaxSecondAuditorArgs", "G1 cAud2,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA"),
-    ("PqzSecondAuditorArgs", "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes[] vSecondAuditor,bytes uFrom,PqzOpening openingTo,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,bytes32 payId,uint8 recordMode"),
-    ("PqzTaxSecondAuditorArgs", "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes vNetSecondAuditor,bytes uTax,PqzOpening openingSecondAuditor"),
     ("ZetherPoolWithdrawHiddenSecondAuditor", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 secondAuditorUA,bytes32 payId"),
     ("ZetherPoolCreditSecondAuditor", "G1 cW,G1 dW,G1 cWa,G1 dWa,G1 cCpW,G1 cWa2"),
-    ("ZetherPoolWithdrawHiddenSecondAuditorArgs", "bytes32 secondAuditorUA,bytes32 payId,G1 cWa2,G1 a6"),
     ("ZetherPoolPayWithTaxSecondAuditor", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass,bytes32 secondAuditorUA"),
     ("ZetherPoolTaxCreditLegSecondAuditor", "G1 c,G1 cA,G1 dA,G1 cA2,G1 v"),
     ("ZetherPoolTaxCreditSecondAuditor", "G1 dW,G1 cCpW,ZetherPoolTaxCreditLegSecondAuditor net,ZetherPoolTaxCreditLeg tax,ZetherPoolTaxCreditLeg relayFee"),
-    ("PqzPoolWithdrawHiddenSecondAuditorArgs", "bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId,bytes vSecondAuditor,PqzOpening openingSecondAuditor"),
-    ("PqzPoolWithdrawStepASecondAuditorArgs", "bytes32 secondAuditorUA,bytes32 payId"),
-    ("PqzPoolWithdrawStepBSecondAuditorArgs", "uint64 secondAuditorKeyVersion,bytes vSecondAuditor,PqzOpening openingSecondAuditor"),
-    ("PqzPoolTaxSecondAuditorOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vNetSecondAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,bytes uTax,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
-    ("ZetherPoolPayWithTaxSecondAuditorArgs", "bytes32 secondAuditorUA,G1 cA2,G1 a7,bytes envelopePayee,bytes envelopeTax,bytes splitMemo"),
 ];
 
 /// The structs of [`abi_encode`] alone that no node row nests: PQP-0027's packed ciphertexts (the PQZ pool's hashed structs are
@@ -386,7 +370,6 @@ fn extra_ty<'a>(plan: &'a [Tok], n: &str) -> Option<&'a str> {
 
 fn row(name: &str, kind: &str) -> Result<Row> {
     let (d, node) = defs()
-        .chain(second_auditor_defs().map(|d| (d, false)))
         .find(|((n, _, k, _, _), _)| *n == name && k.contains(&kind))
         .ok_or(Error::Argument)?;
     row_of(d, node)
@@ -1190,6 +1173,13 @@ fn op_json(
                         &parse("bytes", x.get("init_call").ok_or(Error::Argument)?)?,
                     )?,
                 );
+            }
+            // a second auditor's copies, an unsigned member of the grouped arguments (SAU-0031)
+            Tok::Group(g) => {
+                for (n, ty) in g.iter().filter_map(|(n, ty)| Some((n, ty.as_ref()?))) {
+                    let v = parse(ty, x.get(n).ok_or(Error::Argument)?)?;
+                    args.insert(n.clone(), to_json(ty, &v)?);
+                }
             }
             _ => {}
         }

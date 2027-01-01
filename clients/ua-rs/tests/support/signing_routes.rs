@@ -73,7 +73,6 @@ pub const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("wallet/entries/unsigned.rs", "unsigned_entry", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/entries/unsigned.rs", "unsigned_id", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/entries/unsigned.rs", "unsigned_rows", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
-    ("wallet/entries/unsigned.rs", "unsigned_second_auditor_rows", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/eip712.rs", "erc7739_signature", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/kem.rs", "sign_payment_kem_record", "a", "checked call (Task 9, KemVersionShown)"),
     ("wallet/kem.rs", "registration_sign", "a", "checked call (Task 9)"),
