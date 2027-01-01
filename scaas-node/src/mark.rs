@@ -17,6 +17,7 @@ alloy::sol! {
         function poolConfig() external view;
         function poolNullifier(PoolDigest nf) external view;
         function poolStepA(PoolDigest nf) external view;
+        function poolStepASecondAuditor(PoolDigest nullifier) external view;
         function poolLink(PoolDigest nf) external view;
         function poolDeposit(uint64 n) external view;
         function pqzAccount(bytes32 ua, uint64 keyVersion) external view;
@@ -230,10 +231,14 @@ pub(crate) fn of_row(row: &Row, vals: &HashMap<String, Val>, at: Address) -> Opt
             num("seq")?,
         ),
         ("mtxPoolRagequit", _) if zether => nullifier(at, id("statement.nullifier")?),
-        ("mtxPoolWithdraw" | "mtxPoolWithdrawHidden", _) if zether => {
+        ("mtxPoolWithdraw" | "mtxPoolWithdrawHidden" | "mtxPoolWithdrawHiddenSecondAuditor", _)
+            if zether =>
+        {
             nullifier(at, id("w.nullifier")?)
         }
-        ("mtxPoolPayWithTax", _) if zether => nullifier(at, id("p.nullifier")?),
+        ("mtxPoolPayWithTax" | "mtxPoolPayWithTaxSecondAuditor", _) if zether => {
+            nullifier(at, id("p.nullifier")?)
+        }
 
         ("mtxPoolDepositPublic", _) => call(
             "mtxNonce",
@@ -260,15 +265,30 @@ pub(crate) fn of_row(row: &Row, vals: &HashMap<String, Val>, at: Address) -> Opt
             10,
             U256::from(1),
         ),
-        ("mtxPoolWithdraw" | "mtxPoolWithdrawHidden" | "mtxPoolWithdrawStepA", _) => {
-            spent(at, digest("w.nullifier")?)
-        }
+        (
+            "mtxPoolWithdraw"
+            | "mtxPoolWithdrawHidden"
+            | "mtxPoolWithdrawStepA"
+            | "mtxPoolWithdrawHiddenSecondAuditor"
+            | "mtxPoolWithdrawStepASecondAuditor",
+            _,
+        ) => spent(at, digest("w.nullifier")?),
         ("mtxPoolRagequit", _) => spent(at, digest("r.nullifier")?),
         // step A has spent the nullifier: the second step's own flag, and the link's
         ("mtxPoolWithdrawStepB" | "mtxPoolPayWithTax", _) => set(
             "poolStepA",
             P::poolStepACall {
                 nf: digest("b.nullifier")?,
+            }
+            .abi_encode(),
+            6,
+        ),
+        // SAU-0033: a step A made with a second auditor has a record of its own, which `poolStepA` answers as empty; the built
+        // record's fields come first in it
+        ("mtxPoolWithdrawStepBSecondAuditor" | "mtxPoolPayWithTaxSecondAuditor", _) => set(
+            "poolStepASecondAuditor",
+            P::poolStepASecondAuditorCall {
+                nullifier: digest("b.nullifier")?,
             }
             .abi_encode(),
             6,
@@ -564,5 +584,48 @@ mod tests {
             "an entry of the list has no row"
         );
         println!("{marked} rows with a mark of their own");
+    }
+
+    /// SAU-0033, SAU-0072: a payout with a second auditor has its twin's mark, but the second steps with C: their step A is recorded
+    /// apart, so `poolStepA` would call every one of them unused for ever, and a job that landed `dead`.
+    #[test]
+    fn a_payout_with_a_second_auditor_has_a_mark_of_its_own_record() {
+        let at = Address::repeat_byte(0x70);
+        let of = |entry: &str, kind: &str| {
+            let row = rows()
+                .iter()
+                .find(|r| r.entry == entry && r.contracts == [kind])
+                .unwrap();
+            let vals: HashMap<_, _> = row
+                .fields
+                .iter()
+                .map(|(t, n)| (n.clone(), sample(t)))
+                .collect();
+            let m = of_row(row, &vals, at).unwrap();
+            let Ask::Call(data) = m.ask else {
+                panic!("{entry}: a view")
+            };
+            (m.view, data[..4].to_vec(), m.word)
+        };
+        for (entry, kind) in [
+            ("mtxPoolWithdrawHidden", "zether"),
+            ("mtxPoolPayWithTax", "zether"),
+            ("mtxPoolWithdrawHidden", "pqz"),
+            ("mtxPoolWithdrawStepA", "pqz"),
+        ] {
+            let with = of(&format!("{entry}SecondAuditor"), kind);
+            assert_eq!(with, of(entry, kind), "{kind} {entry}");
+        }
+        for entry in ["mtxPoolWithdrawStepB", "mtxPoolPayWithTax"] {
+            let (view, asked, word) = of(&format!("{entry}SecondAuditor"), "pqz");
+            // `IPqzSecondAuditor.poolStepASecondAuditor((uint256,uint256))`, its record's first member the built record
+            let sel = &keccak256("poolStepASecondAuditor((uint256,uint256))")[..4];
+            assert_eq!(
+                (view, &asked[..], word),
+                ("poolStepASecondAuditor", sel, 6),
+                "{entry}"
+            );
+            assert_eq!(of(entry, "pqz").0, "poolStepA", "{entry}: the control");
+        }
     }
 }

@@ -165,7 +165,11 @@ fn fill_reply(e: crate::guard::Refusal) -> Reply {
         // NODE-JOB-0022: no verdict source, the lane's job waits; the door holds nothing and refuses it, 400 as before the wait
         crate::guard::Refusal::Transport(r) if r.ends_with(crate::pqz::NO_SOURCE) => bad(r),
         // NODE-JOB-0034 (the re-review's F1-1): a pool entry without a usable verdict of its own: no source serves it, 400
-        crate::guard::Refusal::Transport(r) if r.starts_with(crate::pqz::POOL_OWN_VERDICT) => {
+        // CTR-PQZ-0082: a `HASH` debit with neither proof nor usable verdict the same
+        crate::guard::Refusal::Transport(r)
+            if r.starts_with(crate::pqz::POOL_OWN_VERDICT)
+                || r.starts_with(crate::pqz::HASH_OWN_VERDICT) =>
+        {
             bad(r)
         }
         crate::guard::Refusal::Transport(r) if r.starts_with("PQZ_FEE_MISMATCH") => (
@@ -985,6 +989,12 @@ mod tests {
         );
         assert_eq!(
             fill_reply(Refusal::Transport(pool)).0,
+            StatusCode::BAD_REQUEST
+        );
+        // CTR-PQZ-0082: a `HASH` debit without its proof, the same
+        let hash = format!("{} (the job's: none)", crate::pqz::HASH_OWN_VERDICT);
+        assert_eq!(
+            fill_reply(Refusal::Transport(hash)).0,
             StatusCode::BAD_REQUEST
         );
     }

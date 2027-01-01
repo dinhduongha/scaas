@@ -6,7 +6,8 @@ keeps the auditor list and the assignments from their events and each entry's au
 state, with the blocks it has read without a gap. Three routes on the gateway listener answer "the listed auditors",
 "members of a group" and "entries of an auditor" in named fields, pages of at most 500, each with the blocks it covers.
 Any caller the listener admits may read them.
-**Status.** The index BUILT on EVM (node store v4, `671d6403e`), UNAUDITED; the routes SPECIFIED.
+**Status.** The index BUILT on EVM (node store v4, `671d6403e`), UNAUDITED; the routes SPECIFIED. Entries of a second auditor and the
+two words read first (SAU-0072, SAU-0038) SPECIFIED (code on branch `second-auditor-node`, not run) in the store and the indexer (node store v6), UNAUDITED, no route.
 **Why.** The list has no enumeration in state ([ABS-0012](../superpowers/specs/2026-12-24-auditor-by-sender.md#ABS-0012)), so
 a wallet that lets its user pick an auditor, and an auditor that looks for its entries, need an index; the store's
 queries existed with no route. The readers are wallets and auditors' tools, which have no job API key

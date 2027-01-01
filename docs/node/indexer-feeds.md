@@ -456,6 +456,14 @@ delivers, written in one store transaction:
   storage (no view gives it; test `auditor_list_is_the_pinned_byte`). On a token created without bit 32 two empty words give
   a row with `recorded = false` under the shared auditor of epoch 0; such an entry may carry no auditor copy. A token without
   these views gives no rows.
+- **The second-auditor words first** (SAU-0038, SPECIFIED (code on branch `second-auditor-node`, not run); test `auditor_index_reads_the_second_auditor_first`): before an entry's other
+  words the node reads `secondAuditorOf(entryRef)`. Both words empty: the entry is read as above. A second auditor named: the entry has a row
+  of the token's auditor only when its record says the copy is there (`stateCopy`). Words the token does not give: no row; such an
+  entry is not taken for one without a second auditor.
+- **Entries of a second auditor** ([SAU-0072](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0072), SPECIFIED (code on branch `second-auditor-node`, not run) in the store, no route): for each
+  `SecondAuditorNamed(secondAuditorUA, ref, index, pool)` one row from the record in state, a pool payout's under its nullifier; none when
+  the record names another. It is an aid: a second auditor needs no index, the token's own list is complete (SAU-0035). Blocks that a
+  node read before store version 6 have no such row; to fill them set the cursor back.
 - **One source, one block** ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md); test
   `auditor_index_reads_one_source_at_one_block`): a range's logs and records come from the first endpoint alone, never failed
   over; every record is read at the hash of the chain's newest final block (a record never changes once written, and a node
@@ -464,7 +472,7 @@ delivers, written in one store transaction:
 - **An aid beside the feed** (test `auditor_index_failure_does_not_stop_the_feed`): a read of the index that fails is logged and
   stops no payment: the range is delivered and the client's cursor moves. The index has its own place, each token's line: the
   next round reads on from there, at most `MAX_SPAN` blocks, so no block is skipped and `to_block` tells a reader how far it is.
-- **Not read:** a pool payout's record (ABS-0009: pools keep the shared auditor; its index comes with the pool jobs).
+- **Not read:** a pool payout's record of the token's auditor (ABS-0009: pools keep the shared auditor; its index comes with the pool jobs).
 - **The blocks covered.** Per token the index keeps one line `(from_block, to_block)`: the blocks it has read without a gap.
   A range that starts past `to_block + 1` would start the line again at its own first block and take the token's rows below
   it out, in the same transaction: what lies before a gap is not known to be complete, so no question is answered from it.

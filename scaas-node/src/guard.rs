@@ -136,11 +136,11 @@ pub fn row(sel: [u8; 4], contract: &str) -> Option<&'static typed::Row> {
         .find(|r| r.sent == sel && !r.entry.is_empty() && r.contracts.contains(&contract))
 }
 
-/// `w` is a payment that names its auditor (ABS-0001: the rows with `auditorCheck`), never a setter of the list.
+/// `w` is a payment that names its auditor (ABS-0001: the rows with `auditorCheck`, of their own or in `second`), never a setter of
+/// the list.
 fn names_auditor(w: &Work) -> Option<&'static typed::Row> {
     let t = w.typed.as_ref()?;
-    row(w.data.get(..4)?.try_into().ok()?, t.contract)
-        .filter(|r| r.fields.iter().any(|f| f.1 == "auditorCheck"))
+    row(w.data.get(..4)?.try_into().ok()?, t.contract).filter(|r| typed::auditor_path(r).is_some())
 }
 
 /// The auditor of a PQZ debit (ABS-0012): the one the payment names; a pool job names none and has the token's `auditorUA()`.
@@ -149,8 +149,74 @@ async fn auditor_of(chain: &Chain, w: &Work) -> Result<B256, SimError> {
         None => chain.call_view(w.to, IPqzToken::auditorUACall {}).await,
         Some(r) => typed::call_values(r, &w.data)
             .ok()
-            .and_then(|v| typed::word_of(&typed::arg_of(r, &v, "auditorUA")?.1))
+            .and_then(|v| {
+                let name = format!("{}auditorUA", typed::auditor_path(r)?);
+                typed::word_of(&typed::arg_of(r, &v, &name)?.1)
+            })
             .ok_or_else(|| SimError::Revert("BAD_PAYLOAD: no auditorUA".into())),
+    }
+}
+
+/// `w` is a payment with a second auditor C (SAU-0030), sent directly or as a relay fee's call.
+fn with_second_auditor(w: &Work) -> Option<&'static typed::Row> {
+    let inner = relayed(&w.data);
+    let sel = inner
+        .as_ref()
+        .unwrap_or(&w.data)
+        .get(..4)?
+        .try_into()
+        .ok()?;
+    ["zether", "pqz"]
+        .into_iter()
+        .find_map(|k| row(sel, k))
+        .filter(|r| typed::second_auditor(r))
+}
+
+/// SAU-0004: what a refusal about C means for a job. Final only what the same bytes can never pass: a signed version of C's key below
+/// the current one, and every refusal not named here (the default, `dead` by name). C may register a key, and a key that two parties
+/// share may be rotated: those wait while the payment is valid.
+fn second_auditor_refusal(reason: &str) -> Option<Verdict> {
+    let word = |k| crate::abi::gov_word::<u64>(reason, "SecondAuditorKeyMoved", k);
+    if let (Some(signed), Some(current)) = (word("signedVersion"), word("currentVersion")) {
+        let named = format!("SECOND_AUDITOR_KEY_MOVED: {reason}");
+        return Some(if signed < current {
+            Verdict::Dead(named)
+        } else {
+            Verdict::Requeue(named)
+        });
+    }
+    ["SecondAuditorKeyMissing(", "KeyReused("]
+        .iter()
+        .any(|n| reason.starts_with(n))
+        .then(|| Verdict::Requeue(format!("SECOND_AUDITOR_REFUSED: {reason}")))
+}
+
+/// SAU-0022, SAU-0072: a PQZ transfer with both auditors to more payees than its token takes, refused by the entry's own name before
+/// anything is simulated. The cap is the token's view, never this node's configuration; a token that does not answer it leaves
+/// the decision to the simulation.
+async fn both_auditors_cap(chain: &Chain, w: &Work) -> Result<(), Refusal> {
+    let both = w
+        .typed
+        .as_ref()
+        .filter(|t| t.contract == "pqz" && t.pqz_auditor && with_second_auditor(w).is_some());
+    // the taxed payment has one payee and no `legs`
+    let payees = both.and_then(|_| {
+        let r = with_second_auditor(w)?;
+        let v = typed::call_values(r, &w.data).ok()?;
+        Some(typed::arg_of(r, &v, "args.legs")?.1.as_array()?.len())
+    });
+    let Some(payees) = payees else { return Ok(()) };
+    let cap = crate::abi::ISecondAuditor::secondAuditorBothMaxPayeesCall {};
+    match chain.call_view(w.to, cap).await {
+        Ok(cap) if U256::from(payees) > cap => Err(Refusal::Policy(format!(
+            "SecondAuditorPayeesOverCap: {payees} payees with both auditors, {:#x} takes {cap} in one transaction; \
+            a larger payment is several payments",
+            w.to
+        ))),
+        Ok(_) | Err(SimError::Revert(_)) => Ok(()),
+        Err(SimError::Transport(e)) => Err(Refusal::Transport(format!(
+            "secondAuditorBothMaxPayees(): {e}"
+        ))),
     }
 }
 
@@ -687,6 +753,11 @@ pub(crate) async fn revert_verdict(
             return Verdict::Requeue(format!("AUDITOR_REFUSED: {reason}"));
         }
     }
+    if with_second_auditor(w).is_some() {
+        if let Some(v) = second_auditor_refusal(&reason) {
+            return v;
+        }
+    }
     // round 3zb (CTR-GOV-0029, spec §4; NODE-LANE-0009's class): a burner's or a minter's grant window spent (`GrantExhausted(3)`):
     // the next window lifts it. Every other grant refusal (the job's own subject lacks the power) stays `dead` by name.
     if crate::abi::gov_word(&reason, "GrantExhausted", "field") == Some(GRANT_WINDOW)
@@ -1207,7 +1278,12 @@ fn relay_call(data: &[u8]) -> Option<RelayCall> {
 
 /// The call that the relay-fee router's `data` relays.
 pub(crate) fn relayed(data: &[u8]) -> Option<Bytes> {
-    relay_call(data).map(|c| c.call)
+    relayed_to(data).map(|c| c.1)
+}
+
+/// The target and the call that the relay-fee router's `data` relays.
+pub(crate) fn relayed_to(data: &[u8]) -> Option<(Address, Bytes)> {
+    relay_call(data).map(|c| (c.target, c.call))
 }
 
 /// The router rule on a relay fee's inner call (spec 2026-11-02-governance §12.7), both directions: a call on one of
@@ -1337,7 +1413,7 @@ async fn tax_priced(rf: &RelayFee, chain: &Chain, w: &Work) -> Result<Option<Pri
         .typed
         .as_ref()
         .and_then(|t| row(w.data.get(..4)?.try_into().ok()?, t.contract))
-        .filter(|r| r.entry == "mtxConfidentialPayWithTax")
+        .filter(|r| typed::taxed(r) && r.enveloped)
     else {
         return Ok(None);
     };
@@ -2257,6 +2333,7 @@ impl Guard {
             }
             no_pending_party(chain, w).await?;
             three_keys(chain, w).await?;
+            both_auditors_cap(chain, w).await?;
             // group 3f (spec §11.1): `refuse_shield_when_unserved`, for every consumer
             return self.pqz.check_shield(chain, w).await;
         }
@@ -2760,6 +2837,7 @@ async fn pull_digest(chain: &Chain, token: Address, struct_hash: B256) -> Result
         pqz_auditor: false,
         pqz_verdict: None,
         pqz_fee: None,
+        proof_hash: None,
     };
     Ok(t.digest_in(name, chain.number, uid).expect("a struct hash"))
 }
@@ -3502,7 +3580,8 @@ pub(crate) mod tests {
             // pqz-tax C10 (PTX-0030): -> (153, 3, 153), `UAPqzPayWithTax` (`mtxConfidentialPayWithTax`'s twin)
             // CTR-GOV-0038: -> (154, 3, 154), the router's `UASetRoleHolderLevel`
             // ABS-0003 to ABS-0006: -> (161, 3, 161), the router's seven ops of the auditor list
-            (161, 3, 161),
+            // SAU-0072: -> (165, 3, 165), the four payments with a second auditor
+            (165, 3, 165),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3539,8 +3618,9 @@ pub(crate) mod tests {
             // pqz-tax PC3 (PPX-0040): 194 -> 195, the PQZ kinds' plain `mtxPoolPayWithTax`
             // CTR-GOV-0038: 195 -> 196, `UASetRoleHolderLevel`
             // ABS-0003 to ABS-0006: 196 -> 203, the router's seven ops of the auditor list
-            203,
-            "table rows: 135 typed with an entry, 68 plain"
+            // SAU-0072: 203 -> 213, the four payments with a second auditor and the pools' six payouts
+            213,
+            "table rows: 139 typed with an entry, 74 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -3582,7 +3662,7 @@ pub(crate) mod tests {
             "mint(address,uint256,bytes32)", "setListedOnly(bool,bytes32)", "setMaxSupply(uint256,bytes32)",
             "setMaxWrapSupply(uint256,bytes32)"] {
             for kind in ["token", "zether", "pqz", "wallet", "account", "dex", "registry", "factory", "gov_router", "pqchat", "pqvault", "pqchatstore"] {
-                let t = typed::Typed { pay_meta_len: 0, pqz_parties: vec![], pqz_auditor: false, pqz_verdict: None, pqz_fee: None, contract: kind, domain_of: target, struct_hash: None, lane_hash: None, signer: None, payee: None, digest: None,
+                let t = typed::Typed { pay_meta_len: 0, pqz_parties: vec![], pqz_auditor: false, pqz_verdict: None, pqz_fee: None, proof_hash: None, contract: kind, domain_of: target, struct_hash: None, lane_hash: None, signer: None, payee: None, digest: None,
                     derived_signer: false, derived_side: false };
                 let w = Work { job_id: Some(1), to: target, data: cast(s).into(), valid_until: 0, envelope_until: 0, enforced_until: Some(typed::Bound::Time(0)), meta: None, marks: vec![], entry: true, typed: Some(t) };
                 let e = g.check(&chain, &w).await.unwrap_err();
@@ -3620,6 +3700,7 @@ pub(crate) mod tests {
                 pqz_auditor: false,
                 pqz_verdict: None,
                 pqz_fee: None,
+                proof_hash: None,
                 contract: "gov_router",
                 domain_of: target,
                 struct_hash: None,
@@ -4498,11 +4579,7 @@ pub(crate) mod tests {
         ("deployTokenImplementation", "(uint8,", RELEASE_NOT_A_JOB),
         ("deployDexImplementation", "(uint64,", RELEASE_NOT_A_JOB),
         ("deployImplementation", "((uint16,", RELEASE_NOT_A_JOB),
-        ("mtxConfidentialTransferSecondAuditor", "(", SECOND_AUDITOR_NO_ROW),
-        ("mtxConfidentialPayWithTaxSecondAuditor", "(", SECOND_AUDITOR_NO_ROW),
     ];
-    /// The second auditor's entries of the Zether and of the PQZ kinds before their node rows (SAU-0072): no job names them, the node refuses them.
-    const SECOND_AUDITOR_NO_ROW: &str = "the second auditor's payments: no node row yet (SAU-0072)";
     /// `addKey` -> `mtxAddKey`: the envelope entry that self-calls an operation.
     fn mtx_of(name: &str) -> String {
         let mut c = name.chars();
@@ -4872,7 +4949,7 @@ uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,byte
             format!("mtxConfidentialPayWithTax({pay},bytes32,uint8,bytes)"),
             format!("mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),{pay},bytes32,uint8,bytes,{UASIG_ABI})"),
         ];
-        let conf_pay: &[String] = if taxed { &conf_pay } else { &[] };
+        let conf_pay: &[String] = if taxed { &conf_pay } else { &[] }; // with a second auditor: below
         want.extend(conf_pay.iter().cloned());
         // ZPX-0010, ZPX-0013: the taxed payment from a pool note
         let sigma_leg = format!("({g1},{g1},{g1},{g1},uint256,uint256,uint256)");
@@ -4885,7 +4962,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         )];
         let pool_pay: &[String] = if taxed { &pool_pay } else { &[] };
         // pqz-tax C10 (PTX-0030): + the two forms of `mtxConfidentialPayWithTax` on the kinds 12 and 13; SAU-0030: + the two of
-        // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 10 to 13 (`NOT_ROWS` until SAU-0072's rows)
+        // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 10 to 13
         let (forms, count) = match (node_kind, taxed) {
             ("pqz", _) => ("mtxConfidentialPayWithTax", 4), // without and with a second auditor
             (_, true) => ("mtxConfidentialPayWithTaxSecondAuditor(", 2),
@@ -4968,7 +5045,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 .collect(),
             "{kind}"
         );
-        // SAU-0030: the pool's taxed payment with a second auditor, open as its twin; no node row before SAU-0072's
+        // SAU-0030, SAU-0072: the pool's taxed payment with a second auditor, open and a plain `call` row as its twin
         let pool_second: Vec<&String> = k
             .keys()
             .filter(|s| s.starts_with("mtxPoolPayWithTaxSecondAuditor("))
@@ -4980,7 +5057,9 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         );
         for s in pool_second {
             assert!(k[s].starts_with("PERMISSIONLESS("), "{kind}: {s}");
-            assert!(row(sel(s), node_kind).is_none(), "{kind}: {s}");
+            let r = row(sel(s), node_kind).unwrap_or_else(|| panic!("{kind}: no row {s}"));
+            assert_eq!(r.signature(), *s, "{kind}");
+            assert!(!r.typed && !r.enveloped, "{kind}: {s}");
         }
         // unsigned and open, a plain `call` row of the Zether kinds
         for s in pool_pay {
@@ -5025,9 +5104,11 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         rb.insert("UAPayWithTax");
         if taxed {
             rb.insert("UAZetherPayWithTax");
+            rb.insert("UAZetherPayWithTaxSecondAuditor");
         }
         if node_kind == "pqz" {
             rb.insert("UAPqzPayWithTax");
+            rb.insert("UAPqzPayWithTaxSecondAuditor");
         }
         assert_eq!(
             rk, rb,
@@ -5104,7 +5185,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     /// Group 3f (spec §5.3): the `PqzSignedVerdict` ABI, last on every proof-carrying PQZ entry.
     const VERDICT_ABI: &str = "((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
     const UASIG_ABI: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
-    const PQZ_PROOF_OPS: [&str; 8] = [
+    const PQZ_PROOF_OPS: [&str; 10] = [
         "mtxConfidentialTransfer",
         "mtxConfidentialTransferCompact",
         "mtxConfidentialTransferSingle",
@@ -5113,10 +5194,13 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         "mtxUnshieldUnwrap",
         "mtxPoolDepositHidden", // pqz-pool L2 Task 10 (PQP-0020): the hidden deposit's step 1, op 1's verdict last
         "mtxConfidentialPayWithTax", // pqz-tax C10 (PTX-0030): the taxed payment, on the kinds 12 and 13 only
+        // SAU-0030: the payments with a second auditor, the taxed one on the kinds 12 and 13 only
+        "mtxConfidentialTransferSecondAuditor",
+        "mtxConfidentialPayWithTaxSecondAuditor",
     ];
 
     /// Group 3f (spec §5.3, §11.1, §11.3), one PQZ kind against `selector_audit/`, both directions: its proof-carrying entries
-    /// are the `SIGNED` ones that end with the verdict (`n`: twelve on 4 and 12, fourteen on 5 and 13; pqz-pool L2 Task 10: + the hidden deposit's two forms), half the signed `UAEnvelope`
+    /// are the `SIGNED` ones that end with the verdict (`n`, each move by its test), half the signed `UAEnvelope`
     /// forms and half the direct forms they self-call, and no entry of a proof op is left without it (the pre-3f selectors gone);
     /// the node's PQZ rows of those ops are exactly the signed forms (each taking the node-built verdict last, the guard allowing
     /// it on a registered PQZ token), every direct form is the inner op of a row of its name and no row of any kind; the three
@@ -5230,19 +5314,19 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
 
     #[test]
     fn pqz_verdict_rows_equal_contract_4() {
-        pqz_verdict_rows_equal_contract("NormalPqzToken", 12); // pqz-pool L2 Task 10: 10 -> 12, `mtxPoolDepositHidden`
+        pqz_verdict_rows_equal_contract("NormalPqzToken", 14); // SAU-0072: 12 -> 14, `mtxConfidentialTransferSecondAuditor`; pqz-pool L2 Task 10: 10 -> 12, `mtxPoolDepositHidden`
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_5() {
-        pqz_verdict_rows_equal_contract("WrappedPqzToken", 14); // pqz-pool L2 Task 10: 12 -> 14, `mtxPoolDepositHidden`
+        pqz_verdict_rows_equal_contract("WrappedPqzToken", 16); // SAU-0072: 14 -> 16, `mtxConfidentialTransferSecondAuditor`; pqz-pool L2 Task 10: 12 -> 14, `mtxPoolDepositHidden`
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_12() {
-        pqz_verdict_rows_equal_contract("NormalPqzRegulatedToken", 14); // pqz-pool L2 Task 10: 10 -> 12, `mtxPoolDepositHidden`; pqz-tax C10: 12 -> 14, `mtxConfidentialPayWithTax`
+        pqz_verdict_rows_equal_contract("NormalPqzRegulatedToken", 18); // SAU-0072: 14 -> 18, the transfer and the taxed payment with a second auditor; pqz-pool L2 Task 10: 10 -> 12, `mtxPoolDepositHidden`; pqz-tax C10: 12 -> 14, `mtxConfidentialPayWithTax`
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_13() {
-        pqz_verdict_rows_equal_contract("WrappedPqzRegulatedToken", 16); // pqz-pool L2 Task 10: 12 -> 14, `mtxPoolDepositHidden`; pqz-tax C10: 14 -> 16, `mtxConfidentialPayWithTax`
+        pqz_verdict_rows_equal_contract("WrappedPqzRegulatedToken", 20); // SAU-0072: 16 -> 20, the transfer and the taxed payment with a second auditor; pqz-pool L2 Task 10: 12 -> 14, `mtxPoolDepositHidden`; pqz-tax C10: 14 -> 16, `mtxConfidentialPayWithTax`
     }
 
     /// CTR-GOV-0028: the three verifier ops and the fee op sign the token's `chainUid` last (selectors old -> new: 0x065bf7fd ->
@@ -5374,7 +5458,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     /// `selector_audit/` files is a table row in its class (both of step 1's overloads `SIGNED`; `poolExclude` on kinds 12 and
     /// 13 only), every table row is there as often as the face declares it; and each row's node path: step 1 the `ua_metatx`
     /// row `UAPqzPoolDepositHidden`, the other writes a plain `call` row of `pqz`, `poolExclude` no token row (the router's
-    /// `mtxPqzPoolExclude`, CTR-GOV-0034), the payouts with a second auditor none (SAU-0033, SAU-0039; SAU-0072's rows).
+    /// `mtxPqzPoolExclude`, CTR-GOV-0034).
     #[test]
     fn pool_entries_equal_pqp124_table() {
         const OPEN: &str = "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)";
@@ -5395,10 +5479,10 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             ("mtxPoolDepositPublic", "SIGNED", "call"),
             ("mtxPoolPostAspRoot", "SIGNED", "call"),
             ("poolExclude", "BIT(5)", "gov_router"),
-            ("mtxPoolWithdrawHiddenSecondAuditor", OPEN, "none"),
-            ("mtxPoolWithdrawStepASecondAuditor", OPEN, "none"),
-            ("mtxPoolWithdrawStepBSecondAuditor", OPEN, "none"),
-            ("mtxPoolPayWithTaxSecondAuditor", OBLIGATION, "none"), // on 12 and 13
+            ("mtxPoolWithdrawHiddenSecondAuditor", OPEN, "call"),
+            ("mtxPoolWithdrawStepASecondAuditor", OPEN, "call"),
+            ("mtxPoolWithdrawStepBSecondAuditor", OPEN, "call"),
+            ("mtxPoolPayWithTaxSecondAuditor", OBLIGATION, "call"), // on 12 and 13
         ];
         let audit = crate::guard::selector_audit();
         for c in [
@@ -5451,7 +5535,6 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                         && ours[0].name == *name,
                     "{name}: a plain row"
                 ),
-                "none" => assert!(ours.is_empty(), "{name}: no node row before SAU-0072"),
                 _ => {
                     assert!(ours.is_empty(), "{name}: no token row");
                     assert!(
@@ -5814,13 +5897,17 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     // pqz-tax PC3 (PPX-0040): ROWED 392 -> 394, `mtxPoolPayWithTax` on the kinds 12 and 13 (PERMISSIONLESS, rowed)
     // CTR-GOV-0038: ROWED 394 -> 395, the router's `mtxSetRoleHolderLevel`
     // ABS-0003 to ABS-0006: ROWED 395 -> 402, the router's seven ops of the auditor list (SIGNED)
-    const ROWED: usize = 402;
+    // SAU-0072: ROWED 402 -> 434: the enveloped payments with a second auditor, the transfer on the eight confidential kinds and the
+    // taxed one on 10 to 13 (12, SIGNED), and the pools' payouts (20, PERMISSIONLESS): Zether's hidden withdraw on four kinds and its
+    // taxed payment on two, PQZ's hidden withdraw, step A and step B on four kinds and its taxed step B on two
+    const ROWED: usize = 434;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     // second auditor (SAU-0030): EXEMPT 214 -> 226, `mtxConfidentialTransferSecondAuditor` on the four Zether kinds and
     // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 10 and 11, signed and direct (NOT_ROWS until SAU-0072's rows); 226 -> 234,
     // `mtxConfidentialTransferSecondAuditor` on the four PQZ kinds, signed and direct (NOT_ROWS until SAU-0072's rows); 234 -> 238,
     // `mtxConfidentialPayWithTaxSecondAuditor` on the kinds 12 and 13, signed and direct (the same)
-    const EXEMPT: usize = 238;
+    // SAU-0072: EXEMPT 238 -> 226, the twelve enveloped forms have their rows; the direct ones are their inner self-calls, as op 1's
+    const EXEMPT: usize = 226;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C4: GOVERNED 325 -> 329, `setConfMinAmt`, `setConfFeeFloors` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C6: GOVERNED 329 -> 333, `setConfTaxAccount`, `setTaxAccountOf` on the kinds 12 and 13 (no node row: their router ops)
@@ -6297,6 +6384,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 pqz_auditor: false,
                 pqz_verdict: None,
                 pqz_fee: None,
+                proof_hash: None,
                 contract: "token",
                 domain_of: token,
                 struct_hash: None,
@@ -7052,6 +7140,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 pqz_auditor: false,
                 pqz_verdict: None,
                 pqz_fee: None,
+                proof_hash: None,
                 contract: "token",
                 domain_of: token,
                 struct_hash: None,
@@ -7209,6 +7298,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                     pqz_auditor: false,
                     pqz_verdict: None,
                     pqz_fee: None,
+                    proof_hash: None,
                     contract: "token",
                     domain_of: token,
                     struct_hash: None,
@@ -7677,6 +7767,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                     pqz_auditor: false,
                     pqz_verdict: None,
                     pqz_fee: None,
+                    proof_hash: None,
                     contract: kind,
                     domain_of: to,
                     struct_hash: None,
@@ -7826,6 +7917,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 pqz_auditor: false,
                 pqz_verdict: None,
                 pqz_fee: None,
+                proof_hash: None,
                 contract: "token",
                 domain_of: token,
                 struct_hash: None,
@@ -8012,6 +8104,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 pqz_auditor: false,
                 pqz_verdict: None,
                 pqz_fee: None,
+                proof_hash: None,
                 contract: "registry",
                 domain_of: to,
                 struct_hash: None,
@@ -8728,6 +8821,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
                 pqz_auditor: false,
                 pqz_verdict: None,
                 pqz_fee: None,
+                proof_hash: None,
                 contract: "token",
                 domain_of: token,
                 struct_hash: None,

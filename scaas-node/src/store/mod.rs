@@ -571,11 +571,27 @@ pub struct AuditorEntry {
     pub recorded: bool,
 }
 
+/// An entry that named a second auditor, as the token recorded it (SAU-0034), at its `SecondAuditorNamed`'s position. `state_copy`: the
+/// entry carries the copy of the token's auditor too; `pool`: `entry_ref` is a pool payout's nullifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
+pub struct SecondAuditorEntry {
+    pub second_auditor: Vec<u8>,
+    pub block: i64,
+    pub log_index: i64,
+    pub entry_ref: Vec<u8>,
+    pub idx: i64,
+    pub state_copy: bool,
+    pub pool: bool,
+    pub legs: i64,
+    pub form: i64,
+}
+
 /// One contract's rows of a range: each change at `(block, log_index)`, and the entries.
 #[derive(Debug, Clone, Default)]
 pub struct AuditorRows {
     pub changes: Vec<(i64, i64, AuditorChange)>,
     pub entries: Vec<AuditorEntry>,
+    pub second: Vec<SecondAuditorEntry>,
 }
 
 /// A page of the auditor index holds at most this many rows.
@@ -951,6 +967,16 @@ pub trait Backend: Send + Sync {
         after: (i64, i64),
         limit: i64,
     ) -> Result<Vec<AuditorEntry>>;
+
+    /// "Entries of a second auditor" (SAU-0072), as [`Backend::auditor_entries`].
+    async fn second_auditor_entries(
+        &self,
+        chain_key: &str,
+        contract: &[u8],
+        second_auditor: &[u8],
+        after: (i64, i64),
+        limit: i64,
+    ) -> Result<Vec<SecondAuditorEntry>>;
 
     /// Janitor: job kết thúc với `updated_at < now − job_retention` VÀ `valid_until < now − 86 400`;
     /// `job_event`/`feed_item` cũ hơn `feed_retention`. Trả số dòng job đã xoá.

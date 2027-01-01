@@ -15,7 +15,7 @@ _RATE = '            + num("args.feeRateLo")? * num("args.minAmt")? / U256::from
 TASKS["Z23"] = [
     (
         "z23-zether-not-priced",
-        [(f"{NODE}/guard.rs", 'filter(|r| r.entry == "mtxConfidentialPayWithTax")', 'filter(|r| r.name == "UAPqzPayWithTax")')],
+        [(f"{NODE}/guard.rs", 'filter(|r| typed::taxed(r) && r.enveloped)', 'filter(|r| r.name == "UAPqzPayWithTax")')],
         node("ztax_fee_floor_below_quote_refused"),
         "ztax_fee_floor_below_quote_refused",
     ),
@@ -95,7 +95,7 @@ TASKS["Z23"] = [
     ),
     (
         "z23-hex-records-not-named",
-        [(f"{NODE}/typed.rs", "if verdict_slot(row).is_some() || taxed(row) {", "if verdict_slot(row).is_some() {")],
+        [(f"{NODE}/typed.rs", "if verdict_slot(row).is_some() || taxed(row) || second_auditor(row) {", "if verdict_slot(row).is_some() || second_auditor(row) {")],
         node("ztax_hex_args_refused"),
         "ztax_hex_args_refused",
     ),

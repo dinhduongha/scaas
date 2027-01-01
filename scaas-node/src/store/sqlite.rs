@@ -875,7 +875,7 @@ impl Backend for SqliteStore {
                          ELSE min(from_block, excluded.from_block) END")
                 .bind(chain_key).bind(contract).bind(from).bind(to).execute(&mut *tx).await?;
             // the range's blocks are read again; what lies below the line (before a gap) is no longer answered
-            for table in ["auditor_event", "auditor_entry"] {
+            for table in ["auditor_event", "auditor_entry", "second_auditor_entry"] {
                 sqlx::query(AssertSqlSafe(format!(
                     "DELETE FROM {table} WHERE chain_key = ?1 AND contract = ?2 AND (block >= ?3 OR block < \
                      (SELECT from_block FROM auditor_line WHERE chain_key = ?1 AND contract = ?2))"
@@ -898,6 +898,13 @@ impl Backend for SqliteStore {
                              auditor_check, epoch, recorded) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                     .bind(chain_key).bind(contract).bind(&e.auditor).bind(e.block).bind(e.log_index).bind(&e.entry_ref)
                     .bind(e.shared).bind(e.auditor_check).bind(e.epoch).bind(e.recorded)
+                    .execute(&mut *tx).await?;
+            }
+            for e in &r.second {
+                sqlx::query("INSERT INTO second_auditor_entry (chain_key, contract, second_auditor, block, log_index, \
+                             entry_ref, idx, state_copy, pool, legs, form) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                    .bind(chain_key).bind(contract).bind(&e.second_auditor).bind(e.block).bind(e.log_index)
+                    .bind(&e.entry_ref).bind(e.idx).bind(e.state_copy).bind(e.pool).bind(e.legs).bind(e.form)
                     .execute(&mut *tx).await?;
             }
         }
@@ -961,6 +968,29 @@ impl Backend for SqliteStore {
         .bind(chain_key)
         .bind(contract)
         .bind(auditor)
+        .bind(after.0)
+        .bind(after.1)
+        .bind(limit.clamp(1, AUDITOR_PAGE))
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    async fn second_auditor_entries(
+        &self,
+        chain_key: &str,
+        contract: &[u8],
+        second_auditor: &[u8],
+        after: (i64, i64),
+        limit: i64,
+    ) -> Result<Vec<SecondAuditorEntry>> {
+        Ok(sqlx::query_as(
+            "SELECT second_auditor, block, log_index, entry_ref, idx, state_copy, pool, legs, form FROM second_auditor_entry \
+             WHERE chain_key = ? AND contract = ? AND second_auditor = ? AND (block, log_index) > (?, ?) \
+             ORDER BY block, log_index LIMIT ?",
+        )
+        .bind(chain_key)
+        .bind(contract)
+        .bind(second_auditor)
         .bind(after.0)
         .bind(after.1)
         .bind(limit.clamp(1, AUDITOR_PAGE))

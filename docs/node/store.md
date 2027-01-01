@@ -133,7 +133,7 @@ manual wallet send also trips it — the right default ([submit-lanes.md#lane-ke
 ## <a id="schema"></a>4. Schema
 
 <a id="schema"></a>Logical schema in SQLite dialect; the per-backend rules above apply. Migrations: `sqlx::migrate!`,
-one directory per backend, `meta.schema_version = '4'` (`meta.schema_version = '2'` until `auditor_hold`, SQLite `0002_auditor_hold.sql`; `'3'` until the auditor index, SQLite `0003_auditor_index.sql`; both BUILT); every implementing change ships one numbered migration per
+one directory per backend, `meta.schema_version = '6'` (`meta.schema_version = '2'` until `auditor_hold`, SQLite `0002_auditor_hold.sql`; `'3'` until the auditor index, SQLite `0003_auditor_index.sql`; `'4'` until [the durable doors' rows](#door-store); `'5'` until the second auditors' rows, SQLite `0005_second_auditor_index.sql`; the last SPECIFIED (code on branch `second-auditor-node`, not run), the others BUILT); every implementing change ships one numbered migration per
 backend directory (`schema_version` + 1). Every key/hash/address column compares **byte-exact** on every backend.
 Nonces are `BIGINT` (i64); adapters refuse values > `i64::MAX` (every family fits: EVM nonce, Cosmos/Aptos sequence,
 Stellar `ledger << 32`, GRAM u32).
@@ -304,6 +304,14 @@ CREATE TABLE auditor_entry (chain_key TEXT NOT NULL, contract BLOB NOT NULL, aud
   epoch INTEGER NOT NULL, recorded INTEGER NOT NULL,
   PRIMARY KEY (chain_key, contract, auditor, block, log_index));
 CREATE INDEX auditor_entry_block ON auditor_entry (chain_key, contract, block);
+-- second_auditor_entry: an entry that named a second auditor as the token recorded it (SAU-0034, SAU-0072; SPECIFIED (code on branch `second-auditor-node`, not run) on SQLite,
+-- 0005_second_auditor_index.sql, schema_version 6), over the blocks of auditor_line. entry_ref: with pool 1 the payout's nullifier;
+-- idx: its place in the token's own list of that second auditor; state_copy 1: the token's auditor's copy is there too
+CREATE TABLE second_auditor_entry (chain_key TEXT NOT NULL, contract BLOB NOT NULL, second_auditor BLOB NOT NULL,
+  block INTEGER NOT NULL, log_index INTEGER NOT NULL, entry_ref BLOB NOT NULL, idx INTEGER NOT NULL,
+  state_copy INTEGER NOT NULL, pool INTEGER NOT NULL, legs INTEGER NOT NULL, form INTEGER NOT NULL,
+  PRIMARY KEY (chain_key, contract, second_auditor, block, log_index));
+CREATE INDEX second_auditor_entry_block ON second_auditor_entry (chain_key, contract, block);
 CREATE TABLE subject_grief (chain_key TEXT NOT NULL, subject TEXT NOT NULL, day TEXT NOT NULL,  -- NODE-LANE-0015, 'YYYY-MM-DD'
   billed_failures INTEGER NOT NULL DEFAULT 0, cost TEXT NOT NULL DEFAULT '0', last_at BIGINT NOT NULL,
   PRIMARY KEY (chain_key, subject, day));                                         -- rows kept 30 d

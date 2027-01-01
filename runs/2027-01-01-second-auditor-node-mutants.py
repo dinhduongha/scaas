@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""The node's rows with a second auditor and the jobs of a `HASH` token (plan 2026-12-27-second-auditor N1; SAU-0072, CTR-PQZ-0082):
+`python3 -I runs/2027-01-01-second-auditor-node-mutants.py check | run [name...]`. Rules in mutants_lib.py. One baseline builds and runs
+every named test once."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mutants_lib as L  # noqa: E402
+
+TESTS = " ".join(
+    [
+        "submit::tests::second_auditor",
+        "submit::tests::the_payee_cap",
+        "submit::tests::a_hash_",
+        "submit::tests::a_proof_field",
+        "submit::tests::a_pool_entrys",
+        "submit::tests::auditor_payment_verdicts",
+        "submit::tests::tax_fee_floor_below",
+        "submit::tests::ztax_fee_floor_below",
+        "submit::tests::ztax_kind2_token_refused",
+        "submit::tests::every_debit_row_is_filled",
+        "typed::tests::a_job_with_a_second",
+        "typed::tests::a_proof_may_be",
+        "typed::tests::auditor_job_shape",
+        "typed::tests::a_shared_pool_entry",
+        "mark::tests",
+        "indexer::tests::auditor_index",
+        "gateway::tests::pqz_fee_mismatch",
+    ]
+)
+CMD = f"cd scaas-node && ../scripts/capped cargo test --lib -- {TESTS}"
+G, T, P, M, I = (f"scaas-node/src/{f}.rs" for f in ("guard", "typed", "pqz", "mark", "indexer"))
+S, W = "scaas-node/src/store/sqlite.rs", "scaas-node/src/gateway.rs"
+
+MUTANTS = [
+    ("version-below-waits", [(G, "return Some(if signed < current {", "return Some(if signed > current {")], CMD, "second_auditor_verdicts"),
+    ("key-missing-dead", [(G, '["SecondAuditorKeyMissing(", "KeyReused("]', '["KeyReused("]')], CMD, "second_auditor_verdicts"),
+    ("key-reused-dead", [(G, '["SecondAuditorKeyMissing(", "KeyReused("]', '["SecondAuditorKeyMissing("]')], CMD, "second_auditor_verdicts"),
+    (
+        "refusals-of-every-payment",
+        [(G, "    if with_second_auditor(w).is_some() {\n        if let Some(v) = second", "    if true {\n        if let Some(v) = second")],
+        CMD,
+        "second_auditor_verdicts",
+    ),
+    (
+        "relayed-payout-not-seen",
+        [(G, "    let inner = relayed(&w.data);\n    let sel = inner", "    let inner: Option<Bytes> = None;\n    let sel = inner")],
+        CMD,
+        "second_auditor_verdicts",
+    ),
+    ("cap-one-early", [(G, "if U256::from(payees) > cap =>", "if U256::from(payees) >= cap =>")], CMD, "the_payee_cap"),
+    ("cap-of-c-alone", [(G, 't.contract == "pqz" && t.pqz_auditor && with_second', 't.contract == "pqz" && with_second')], CMD, "the_payee_cap"),
+    ("cap-not-asked", [(G, "            both_auditors_cap(chain, w).await?;\n", "")], CMD, "the_payee_cap"),
+    ("cap-down-dead", [(G, "Ok(_) | Err(SimError::Revert(_)) => Ok(()),\n        Err(SimError::Transport(e)) => Err(Refusal::Transport(format!(\n            \"secondAuditorBoth", "Ok(_) | Err(SimError::Revert(_)) => Ok(()),\n        Err(SimError::Transport(e)) => Err(Refusal::Policy(format!(\n            \"secondAuditorBoth")], CMD, "the_payee_cap"),
+    (
+        "taxed-with-c-not-priced",
+        [(G, ".filter(|r| typed::taxed(r) && r.enveloped)", '.filter(|r| r.entry == "mtxConfidentialPayWithTax")')],
+        CMD,
+        "tax_fee_floor_below",
+    ),
+    (
+        "taxed-with-c-any-kind",
+        [(T, "let twin = row.entry.strip_suffix(SECOND_AUDITOR).unwrap_or(row.entry);", "let twin = row.entry;")],
+        CMD,
+        "ztax_kind2_token_refused",
+    ),
+    ("flag-in-second-not-read", [(T, 'has(nested(&second)?).then_some("second.")', 'false.then_some("second.")')], CMD, "auditor_job_shape"),
+    ("hex-args-read", [(T, "if verdict_slot(row).is_some() || taxed(row) || second_auditor(row) {", "if verdict_slot(row).is_some() || taxed(row) {")], CMD, "a_job_with_a_second"),
+    ("hash-of-another-proof", [(T, "if let Some(got) = got.filter(|x| *x != h) {", "if let Some(got) = got.filter(|x| *x != h && what != \"args.proof\") {")], CMD, "PROOF_HASH_MISMATCH"),
+    ("hash-of-another-verdict", [(T, "if let Some(got) = got.filter(|x| *x != h) {", "if let Some(got) = got.filter(|x| *x != h && what == \"args.proof\") {")], CMD, "a_proof_may_be"),
+    ("step-b-of-c-by-step-a", [(M, '            "poolStepASecondAuditor",\n            P::poolStepASecondAuditorCall {\n                nullifier:', '            "poolStepA",\n            P::poolStepACall {\n                nf:')], CMD, "a_payout_with_a_second"),
+    ("psid-of-the-token", [(P, "let psid = if typed::second_auditor(row) {", "let psid = if false {")], CMD, "every_debit_row_is_filled"),
+    ("hash-asked-of-nobody-off", [(P, "(proof_hash.is_some() && proof.is_empty()).then(", "false.then(")], CMD, "a_hash_job_without_its_proof"),
+    ("hash-with-proof-not-renewed", [(P, "(proof_hash.is_some() && proof.is_empty()).then(", "proof_hash.is_some().then(")], CMD, "a_hash_job_without_its_proof"),
+    ("old-shape-on-hash", [(P, '(true, None) => "takes', '(true, None) if false => "takes')], CMD, "a_proof_field"),
+    ("hash-on-precompile", [(P, "            carry_ok(w.to, false, proof_hash)?; //", "            //")], CMD, "a_proof_field"),
+    ("pool-entry-carry-skipped", [(P, "return carry_ok(token, carries_hash(chain, token).await?, proof_hash);", "return carry_ok(token, proof_hash.is_some(), proof_hash);")], CMD, "a_pool_entrys"),
+    ("relayed-pool-entry-skipped", [(P, "Some((to, call)) => own(&call).map(|_| to),", "Some(_) => None,")], CMD, "a_pool_entrys"),
+    ("carry-down-is-proof", [(P, 'Err(SimError::Transport(e)) => Err(Refusal::Transport(format!("pqzProofCarry(): {e}"))),', "Err(SimError::Transport(_)) => Ok(false),")], CMD, "a_proof_field"),
+    ("words-not-supplied-read", [(I, "        _ => return Ok(None),\n    }\n    let ua = auditor_view(", "        None => {}\n        _ => return Ok(None),\n    }\n    let ua = auditor_view(")], CMD, "auditor_index_reads_the_second"),
+    ("copy-flag-not-read", [(I, "Some(w) if w.secondAuditorUA.is_zero() || w.stateCopy => {}", "Some(_) => {}")], CMD, "auditor_index_reads_the_second"),
+    ("another-c-indexed", [(I, "words.filter(|r| r.secondAuditorUA == ua && !ua.is_zero())", "words.filter(|_| !ua.is_zero())")], CMD, "auditor_index_reads_the_second"),
+    ("rows-of-c-kept-after-a-reorg", [(S, '["auditor_event", "auditor_entry", "second_auditor_entry"]', '["auditor_event", "auditor_entry"]')], CMD, "auditor_index_reads_the_second"),
+    ("hash-no-verdict-503", [(W, "\n                || r.starts_with(crate::pqz::HASH_OWN_VERDICT) =>", " =>")], CMD, "pqz_fee_mismatch_is_422"),
+]
+
+# one task by this name: the CI sweep cuts it into shards
+TASKS = {"one": MUTANTS}
+
+if __name__ == "__main__":
+    L.main("node", MUTANTS, prefix="2027-01-01-second-auditor")

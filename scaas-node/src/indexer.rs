@@ -18,7 +18,7 @@ use crate::abi::{
 use crate::chain::{Chain, SimError};
 use crate::external_pull::ExternalPull;
 use crate::finality::{next_range, quorum_ok, safe_head, Mode};
-use crate::store::{AuditorChange, AuditorEntry, AuditorRows, Backend};
+use crate::store::{AuditorChange, AuditorEntry, AuditorRows, Backend, SecondAuditorEntry};
 
 const MAX_SPAN: u64 = 1000;
 
@@ -1124,7 +1124,8 @@ pub async fn step_with(
 }
 
 /// The auditor list's and the entries' events the index reads (ABS-0012); every entry event names its `entryRef` first. A pool
-/// payout's record is not read: its events belong to the pool jobs.
+/// payout's record of the token's auditor is not read: its events belong to the pool jobs. `SecondAuditorNamed` (SAU-0034) names a second
+/// auditor first and its `ref` second, a pool payout's too.
 fn auditor_topics() -> Vec<B256> {
     use crate::abi::{IAuditorList as L, IPqzEvents as C, IPqzTaxEvents, IZetherTaxEvents};
     vec![
@@ -1138,6 +1139,7 @@ fn auditor_topics() -> Vec<B256> {
         C::ConfidentialTransferMulti::SIGNATURE_HASH,
         IPqzTaxEvents::ConfidentialPaymentTaxed::SIGNATURE_HASH,
         IZetherTaxEvents::ConfidentialPaymentTaxed::SIGNATURE_HASH,
+        crate::abi::ISecondAuditor::SecondAuditorNamed::SIGNATURE_HASH,
     ]
 }
 
@@ -1209,8 +1211,50 @@ fn at_hash(h: B256) -> BlockId {
     })
 }
 
+/// SAU-0038, the first guard: the two second-auditor words of an entry, read before anything else of it. `None`: the token did not give
+/// them, and nobody reads the entry as one without a second auditor.
+async fn second_auditor_words(
+    p: &DynProvider,
+    state: B256,
+    token: Address,
+    entry_ref: B256,
+) -> anyhow::Result<Option<crate::abi::ISecondAuditor::SecondAuditorWords>> {
+    let of = crate::abi::ISecondAuditor::secondAuditorOfCall { r#ref: entry_ref };
+    let words = auditor_view(p, state, token, of).await?;
+    if words.is_none() {
+        tracing::warn!("{token:#x} entry {entry_ref:#x}: no second-auditor words: not indexed");
+    }
+    Ok(words)
+}
+
+/// The row of `SecondAuditorNamed`'s `entry_ref`, from the record in state (SAU-0034); `None`: no such record, or another second auditor's.
+async fn second_entry(
+    p: &DynProvider,
+    state: B256,
+    token: Address,
+    (ua, entry_ref): (B256, B256),
+    at: (i64, i64),
+) -> anyhow::Result<Option<SecondAuditorEntry>> {
+    let words = second_auditor_words(p, state, token, entry_ref).await?;
+    let Some(r) = words.filter(|r| r.secondAuditorUA == ua && !ua.is_zero()) else {
+        return Ok(None);
+    };
+    Ok(Some(SecondAuditorEntry {
+        second_auditor: ua.to_vec(),
+        block: at.0,
+        log_index: at.1,
+        entry_ref: entry_ref.to_vec(),
+        idx: r.index.try_into()?,
+        state_copy: r.stateCopy,
+        pool: r.pool,
+        legs: r.legs.into(),
+        form: r.form.into(),
+    }))
+}
+
 /// Entry `entry_ref`'s auditor and flag from the token's views at block `state` (ABS-0008): the record in state, never the current
-/// auditor. `None`: no auditor recorded, or a contract without the views. The record never changes once written.
+/// auditor. `None`: no auditor recorded, a contract without the views, or a payment with a second auditor that carries no copy of
+/// the token's auditor (SAU-0038). The record never changes once written.
 async fn entry_auditor(
     p: &DynProvider,
     state: B256,
@@ -1220,6 +1264,10 @@ async fn entry_auditor(
 ) -> anyhow::Result<Option<AuditorEntry>> {
     use crate::abi::IAuditorList as L;
     let entry = entry_ref;
+    match second_auditor_words(p, state, token, entry).await? {
+        Some(w) if w.secondAuditorUA.is_zero() || w.stateCopy => {}
+        _ => return Ok(None),
+    }
     let ua = auditor_view(p, state, token, L::entryAuditorUACall { entryRef: entry }).await?;
     let meta = auditor_view(p, state, token, L::entryAuditorMetaCall { entryRef: entry }).await?;
     let (Some(ua), Some(meta)) = (ua, meta) else {
@@ -1266,7 +1314,7 @@ async fn entry_auditor(
 /// (ARCH-POS-0015): the logs, and each entry's record at block `state` (by its hash, at or after `to`: a node drops an old block's
 /// state, and a record never changes). `hash` is the one the quorum agreed on for block `agreed`, `to` or a later one; when it has
 /// another at the end, or a read fails, nothing is written and the range is read again.
-// ponytail: 2 to 4 reads an entry, one after the other; a multicall when a range holds thousands of entries
+// ponytail: 3 to 5 reads an entry, one after the other; a multicall when a range holds thousands of entries
 async fn index_auditors(
     chain: &Chain,
     (store, chain_key): (&dyn Backend, &str),
@@ -1295,6 +1343,13 @@ async fn index_auditors(
         };
         if let Some(c) = auditor_change(&l) {
             rows[i].1.changes.push((block, log, c));
+        } else if l.topic0()
+            == Some(&crate::abi::ISecondAuditor::SecondAuditorNamed::SIGNATURE_HASH)
+        {
+            if let [_, ua, r] = *l.topics() {
+                let e = second_entry(p, state, l.address(), (ua, r), (block, log)).await?;
+                rows[i].1.second.extend(e);
+            }
         } else if let Some(r) = l.topics().get(1) {
             let e = entry_auditor(p, state, l.address(), *r, (block, log)).await?;
             rows[i].1.entries.extend(e);
@@ -2670,6 +2725,8 @@ mod tests {
                 2 => (true, U256::from(1), U256::from(4)).abi_encode(),
                 _ => (false, U256::ZERO, U256::ZERO).abi_encode(),
             },
+            // SAU-0038: no second auditor on any of them
+            crate::abi::ISecondAuditor::secondAuditorOfCall::SELECTOR => vec![0; 8 * 32],
             L::auditorUAOfCall::SELECTOR if to != ZETHER => SHARED.abi_encode(),
             L::auditorKeyOfCall::SELECTOR if to == ZETHER => {
                 alloy::primitives::Bytes::from(vec![7u8; 48]).abi_encode()
@@ -2762,6 +2819,123 @@ mod tests {
         );
         assert!(of(PQZ, A).await.is_empty());
         assert_eq!(of(PQZ, SHARED).await, [(12, 0, true, 1, 4, true)]);
+    }
+
+    /// SAU-0038, SAU-0072 (row 15, the index as a reader): the two second-auditor words are read first. An entry with C has a row of the
+    /// token's auditor only with that auditor's copy; an entry whose words the token does not give has none, its other views
+    /// answering or not. `SecondAuditorNamed` gives C's own row from the record in state, of either family and a pool payout's too,
+    /// none when the record names another; a range read again takes its rows back.
+    #[tokio::test]
+    async fn auditor_index_reads_the_second_auditor_first() {
+        use crate::abi::{IAuditorList as L, ISecondAuditor as S};
+        use alloy::sol_types::SolCall;
+        const C: B256 = B256::repeat_byte(0xc0);
+        fn chain_with_c(r: &Value) -> Value {
+            let mut built = auditor_chain(r);
+            if r["method"] == "eth_getLogs" {
+                let logs = built["result"].as_array_mut().unwrap();
+                if r["params"][0]["fromBlock"] == "0xc" {
+                    return built;
+                }
+                for (token, entry, i, pool) in [
+                    (PQZ, 1, 0, false),
+                    (PQZ, 2, 1, false),
+                    (ZETHER, 5, 2, true),
+                    (PQZ, 6, 3, false),
+                ] {
+                    let d = S::SecondAuditorNamed {
+                        secondAuditorUA: C,
+                        r#ref: B256::repeat_byte(entry),
+                        index: i,
+                        pool,
+                    }
+                    .encode_log_data();
+                    let mut l = logs[0].clone();
+                    (l["address"], l["topics"], l["data"]) =
+                        (json!(token), json!(d.topics()), json!(d.data));
+                    (l["blockNumber"], l["logIndex"]) = (json!("0x10"), json!(format!("{i:#x}")));
+                    logs.push(l);
+                }
+                return built;
+            }
+            let p = &r["params"][0];
+            let input = p["input"].as_str().or(p["data"].as_str()).unwrap_or("0x");
+            let input = alloy::hex::decode(input).unwrap_or_default();
+            let list = [
+                L::entryAuditorUACall::SELECTOR,
+                L::entryAuditorMetaCall::SELECTOR,
+            ];
+            if r["method"] == "eth_call" && list.iter().any(|x| input[..4] == *x) {
+                assert!(
+                    ![2, 3, 5, 6].contains(&input[4]),
+                    "read before its two words"
+                );
+            }
+            if r["method"] != "eth_call" || input[..4] != S::secondAuditorOfCall::SELECTOR {
+                return built;
+            }
+            // entry 1: with the copy of the token's auditor; 2 and 5: without; 6: another C's; 3: not answered
+            let (ua, copy, form) = match input[4] {
+                1 => (C, 1, 1),
+                2 | 5 => (C, 0, 2),
+                6 => (B256::repeat_byte(0xc1), 0, 1),
+                _ => {
+                    return json!({"error": {"code": 3, "message": "execution reverted", "data": "0x"}})
+                }
+            };
+            // the record's words: eight on a Zether token, twelve on a PQZ token
+            let n = if p["to"] == json!(ZETHER) { 8 } else { 12 };
+            let mut w = vec![B256::ZERO; n];
+            w[0] = ua;
+            for (i, v) in [(1, 7), (2, copy), (3, u8::from(n == 8)), (4, 3), (5, form)] {
+                w[i] = B256::with_last_byte(v);
+            }
+            json!({"result": format!("0x{}", alloy::hex::encode(w.concat()))})
+        }
+        let (url, _) = crate::chain::tests::fake_rpc(chain_with_c).await;
+        let chain = auditor_chain_of(vec![url]);
+        let (_t, st) = crate::store::tests::scratch().await;
+        let tokens = [PQZ, ZETHER, PLAIN];
+        let read = |from: u64| {
+            let (chain, st) = (&chain, &st);
+            async move {
+                index_auditors(chain, (st, "evm:296"), &tokens, (from, 19), (19, TO), STATE)
+                    .await
+                    .unwrap()
+            }
+        };
+        let second = |token: Address| {
+            let st = &st;
+            async move {
+                let r = st.second_auditor_entries("evm:296", &token[..], &C[..], (-1, -1), 9);
+                let r = r.await.unwrap();
+                r.iter()
+                    .map(|e| {
+                        assert_eq!((e.idx, e.legs, &e.second_auditor[..]), (7, 3, &C[..]));
+                        let at = (e.block, e.log_index, e.entry_ref[0]);
+                        (at, e.state_copy, e.pool, e.form)
+                    })
+                    .collect::<Vec<_>>()
+            }
+        };
+        read(10).await;
+        let of = |token: Address, ua: B256| {
+            let st = &st;
+            async move {
+                let r = st.auditor_entries("evm:296", &token[..], &ua[..], (-1, -1), 9);
+                r.await.unwrap().len()
+            }
+        };
+        assert_eq!(of(PQZ, A).await, 2, "entry 1 carries the copy");
+        assert_eq!(of(PQZ, SHARED).await, 0, "entry 2 does not");
+        assert_eq!(of(PLAIN, SHARED).await, 0, "the words are not supplied");
+        assert_eq!(
+            second(PQZ).await,
+            [((16, 0, 1), true, false, 1), ((16, 1, 2), false, false, 2)]
+        );
+        assert_eq!(second(ZETHER).await, [((16, 2, 5), false, true, 2)]);
+        read(12).await;
+        assert!(second(PQZ).await.is_empty() && second(ZETHER).await.is_empty());
     }
 
     /// Review M-8: a read of the auditor index that fails stops no payment: the range is ingested and the client's cursor moves. The
