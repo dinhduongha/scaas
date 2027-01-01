@@ -1,0 +1,32 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────┐
+│The new seed's words, shown once. Write them down where only you              │
+│can read them.                                                                │
+│                                                                              │
+│   1 bench        2 hurt         3 jump         4 file                        │
+│   5 august       6 wise         7 shallow      8 faculty                     │
+│   9 impulse     10 spring      11 exact       12 slush                       │
+│  13 thunder     14 author      15 capable     16 act                         │
+│  17 festival    18 slice       19 deposit     20 sauce                       │
+│  21 coconut     22 afford      23 frown       24 better                      │
+│                                                                              │
+│Press Enter when they are written down: the screen is cleared and             │
+│three of them are asked.                                                      │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  Enter open  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 2   1..65  Reset Reset BOLD
+ 3   1..15  Reset Reset BOLD
+23   8..13  Cyan Reset NONE
+23  20..21  Cyan Reset NONE
+23  32..33  Cyan Reset NONE

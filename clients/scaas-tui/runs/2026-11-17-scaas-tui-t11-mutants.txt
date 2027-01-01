@@ -1,0 +1,4 @@
+# t11 mutants (name | outcome | commit | test | first failure line)
+the review draws one field less (its first) | killed | eb99b8d8a | ../../scripts/capped cargo test --locked --offline -j2 --features dev-profiles,test-hooks --test e2e -- --ignored --nocapture tui_pay_on_anvil | panicked at tests/e2e.rs:378:9:
+confirm on open (the gate open before every line was seen) | killed | eb99b8d8a | ../../scripts/capped cargo test --locked --offline -j2 --features dev-profiles,test-hooks --test e2e -- --ignored --nocapture tui_pay_on_anvil | panicked at tests/e2e.rs:320:5:
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure

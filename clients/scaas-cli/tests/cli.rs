@@ -2844,6 +2844,7 @@ fn key_lock_commands() {
                 "7",
             ]),
             j(&["vault", "lock-key", "--seed", &seed, "--key", &key(0)]),
+            j(&["vault", "imported-keys", "--seed", &seed]),
             j(&[
                 "vault",
                 "unlock-key",
@@ -2854,11 +2855,20 @@ fn key_lock_commands() {
                 "--key-passphrase-fd",
                 "8",
             ]),
+            j(&["vault", "imported-keys", "--seed", &seed]),
         ],
         &[PPASS, PASS, &k1, PASS, KPASS, KPASS],
     );
     assert!(o.status.success(), "{}", err(&o));
     assert_eq!(lines(&o)[0]["index"].as_u64(), Some(0), "{}", out(&o));
+    // the seed's imported keys: network, number, locked or not, the address of an open one; never the key
+    let rows: Vec<_> = lines(&o).into_iter().filter(|l| l.is_array()).collect();
+    let row = |locked: bool, address: serde_json::Value| serde_json::json!([{"network": "evm", "index": 0, "locked": locked, "address": address}]);
+    assert_eq!(rows[0], row(true, serde_json::Value::Null));
+    let address = rows[1][0]["address"].clone();
+    assert!(address.as_str().is_some_and(|a| a.starts_with("0x")));
+    assert_eq!(rows[1], row(false, address));
+    assert!(!out(&o).contains(k1.trim_start_matches("0x")), "the key");
     let o = session(
         &args,
         &[

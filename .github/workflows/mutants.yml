@@ -119,6 +119,9 @@ jobs:
       # the cell's mutants, a JSON list; null: the task's whole list
       CELL_NAMES: ${{ toJSON(matrix.cell.names) }}
       MUTANT_TIMEOUT: ${{ inputs.timeout }}
+      # as ci.yml's scaas-tui job: with debug info one test binary is 1.9 GB, and a task links it again for each mutant (a b2 cell
+      # lost its machine so, or by memory: run 52963613117); a panic's file and line do not need it
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@v7
         with:

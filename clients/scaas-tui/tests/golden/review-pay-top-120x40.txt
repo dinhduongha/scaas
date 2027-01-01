@@ -1,0 +1,52 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Review ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│Every line below is what you sign; read each one.                                                                     │
+│                                                                                                                      │
+│signed   batch                                                                                                        │
+│    86412                                                                                                             │
+│signed   entryRef                                                                                                     │
+│    0x9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08                                                │
+│signed   fee                                                                                                          │
+│    0                                                                                                                 │
+│signed   feeRecipient                                                                                                 │
+│    0x0000000000000000000000000000000000000000                                                                        │
+│signed   from                                                                                                         │
+│    0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234                                                │
+│signed   mode                                                                                                         │
+│    1                                                                                                                 │
+│signed   nonce                                                                                                        │
+│    0                                                                                                                 │
+│signed   relayer                                                                                                      │
+│    0x3333333333333333333333333333333333333333                                                                        │
+│signed   to                                                                                                           │
+│    0x00000000000000000000000000112233445566778899aabbccddeeff00112233                                                │
+│signed   validUntil                                                                                                   │
+│    4102444800                                                                                                        │
+│    UTC 2100-01-01T00:00:00Z                                                                                          │
+│signed   value                                                                                                        │
+│    2500000000000000000                                                                                               │
+│signed   payNo                                                                                                        │
+│    01890a5d-ac96-774b-bcce-b302099a8057                                                                              │
+│    as signed: 0x01890a5dac96774bbcceb302099a805700000000000000000000000000000000                                     │
+│signed   save                                                                                                         │
+│    true                                                                                                              │
+│signed   schema                                                                                                       │
+│    1                                                                                                                 │
+│signed   body.note                                                                                                    │
+│    invoice 42                                                                                                        │
+│derived  fee.due                                                                                                      │
+│    0                                                                                                                 │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[confirm]  ↑/k up  ↓/j down  PgUp page up  PgDn/Space page down  p path  ^Y confirm  Esc back  ? help
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 2   1..50  Reset Reset BOLD
+39  11..14  Cyan Reset NONE
+39  19..22  Cyan Reset NONE
+39  29..33  Cyan Reset NONE
+39  43..53  Cyan Reset NONE
+39  65..66  Cyan Reset NONE
+39  73..75  Cyan Reset NONE
+39  85..88  Cyan Reset NONE
+39  95..96  Cyan Reset NONE

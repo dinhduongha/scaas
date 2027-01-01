@@ -1,0 +1,56 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
++ Seeds -----------------------------------------------------------------------+
+|  unlocked                                daily                               |
+|> locked    backup pending                savings 2026                        |
+|  locked                    short_seed    imported twelve                     |
+|  locked                                  a label long enough to wrap at eight|
+|                                          y columns: sixty-four bytes         |
+|  unlocked  backup pending                \u{00DC}n\u{00EF}c\u{00F6}d\u{00E9} |
+|                                          pay\u{202E}fdp                      |
+|  locked                    imported_key  an old key                          |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
++------------------------------------------------------------------------------+
+[keys]  Up up  Down down  PgUp page up  PgDn page down  Home first  End last
+Enter open  n new seed  i import  H hidden set  d remove  / search  ^P palette
+Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 2   3..11  Green Reset NONE
+ 3   3..9   Blue Reset NONE
+ 3  13..27  Yellow Reset NONE
+ 3  43..55  Reset Reset BOLD
+ 4   3..9   Blue Reset NONE
+ 4  29..39  Yellow Reset NONE
+ 5   3..9   Blue Reset NONE
+ 7   3..11  Green Reset NONE
+ 7  13..27  Yellow Reset NONE
+ 9   3..9   Blue Reset NONE
+ 9  29..41  Yellow Reset NONE
+21   8..10  Cyan Reset NONE
+21  15..19  Cyan Reset NONE
+21  26..30  Cyan Reset NONE
+21  40..44  Cyan Reset NONE
+21  56..60  Cyan Reset NONE
+21  68..71  Cyan Reset NONE
+22   0..5   Cyan Reset NONE
+22  12..13  Cyan Reset NONE
+22  24..25  Cyan Reset NONE
+22  34..35  Cyan Reset NONE
+22  48..49  Cyan Reset NONE
+22  58..59  Cyan Reset NONE
+22  68..70  Cyan Reset NONE
+23   0..9   Cyan Reset NONE
+23  23..33  Cyan Reset NONE
+23  51..52  Cyan Reset NONE
+23  59..60  Cyan Reset NONE
+23  71..72  Cyan Reset NONE

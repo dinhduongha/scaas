@@ -1,0 +1,5 @@
+# t10 mutants (name | outcome | commit | test | first failure line)
+drop one entry's form (UARenounceRole) | killed | 82300ac8b | ../../scripts/capped cargo test --locked --offline -j2 --features admin --test admin every_admin_entry_has_a_form | panicked at tests/admin.rs:120:9:
+show the admin entry in the default build | killed | 82300ac8b | ../../scripts/capped cargo test --locked --offline -j2 --test review admin_absent_by_default | panicked at tests/review.rs:1889:9:
+a creation's gate open without its CREATE3 preview | killed | 82300ac8b | ../../scripts/capped cargo test --locked --offline -j2 --features admin --test admin create3_preview_drawn_whole | panicked at tests/admin.rs:527:5:
+3 mutants, 3 killed, 0 survived, 0 not loaded, 0 other failure

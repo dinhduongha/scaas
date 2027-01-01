@@ -1,0 +1,33 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────┐
+│search: \u{005C}u{202E}                                                       │
+│                                                                              │
+│> unlocked  backup pending                Ünïcödé pay\u{202E}fdp              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[field]  Esc back  Enter open  Bksp delete
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 4   3..11  Green Reset NONE
+ 4  13..27  Yellow Reset NONE
+ 4  43..65  Reset Reset BOLD
+23   9..12  Cyan Reset NONE
+23  19..24  Cyan Reset NONE
+23  31..35  Cyan Reset NONE

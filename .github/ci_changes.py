@@ -286,6 +286,24 @@ JOBS = {
     + PROFILE
     + QR
     + UARS,
+    # the terminal front-end (scaas-tui plan T1) over the SDK: what the SDK builds, pqvault-core (feature `pqvault`),
+    # pqchat-core (feature `pqchat`, plan T14 part C; its tests/common is the session tests' world, part B2), the Matrix
+    # client and its transport trait (feature `pqchat`, part B1), its own crate
+    "scaas-tui": [
+        "clients/scaas-tui/",
+        "clients/pqvault-core/",
+        "clients/pqchat-core/",
+        "clients/scaas-matrix/",
+        "clients/pqchat-transport/",
+        "clients/scaas-sdk/",
+        "clients/scaas-rpc/",
+        "clients/zether-prover/",
+        "clients/scaas-ct/",
+        "smartcontracts/vectors/",
+    ]
+    + PROFILE
+    + QR
+    + UARS,
     # PqVault's app core (plan V10) over the SDK: what the SDK builds, and its own crate
     "pqvault-core": [
         "clients/pqvault-core/",
@@ -343,6 +361,7 @@ GROUPS = {
         "test-features",
         "keystore-vectors",
         "scaas-cli",
+        "scaas-tui",
         "pqvault-core",
         "pqchat-core",
         "scaas-profile",
@@ -975,6 +994,7 @@ if __name__ == "__main__":
         "scaas-sdk-wasm",
         "keystore-vectors",
         "scaas-cli",
+        "scaas-tui",
         "pqvault-core",
         "pqchat-core",
         "scaas-profile",
@@ -988,6 +1008,7 @@ if __name__ == "__main__":
         "scaas-sdk-wasm",
         "keystore-vectors",
         "scaas-cli",
+        "scaas-tui",
         "pqvault-core",
         "pqchat-core",
     }, sdk
@@ -1017,6 +1038,17 @@ if __name__ == "__main__":
     # follow-up FC-2: and the two forge files whose `_row(...)` pins generate.py reads (inputs.json)
     for p in ("smartcontracts/evm/test/pqchat/PqChatGas.t.sol", "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol"):
         assert needed([p])["scaas-sdk"], p
+    # scaas-tui plan T1: its own crate starts its job (and the crate-wide checks), no other client's; pqvault-core and
+    # pqchat-core (its features `pqvault`, `pqchat`) start it too; its runs/ records start only `docs`
+    assert {j for j, r in needed(["clients/scaas-tui/src/lib.rs"]).items() if r} == {
+        "scaas-tui",
+        "test-features",
+        "ua-deps",
+        "docs",
+    }
+    assert needed(["clients/pqvault-core/src/lib.rs"])["scaas-tui"]
+    assert needed(["clients/pqchat-core/src/topics.rs"])["scaas-tui"]
+    assert not needed(["clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt"])["scaas-tui"]
     # owner 2026-11-27: the profile store starts its own job and every job over the SDK; the SDK alone does not start its job
     prof = {j for j, r in needed(["clients/scaas-profile/src/store.rs"]).items() if r}
     assert prof >= {"scaas-profile"} | sdk and not needed(["clients/scaas-sdk/src/lib.rs"])["scaas-profile"], prof
@@ -1139,6 +1171,7 @@ if __name__ == "__main__":
         "scaas-sdk-wasm",
         "keystore-vectors",
         "scaas-cli",
+        "scaas-tui",
         "pqvault-core",
         "pqchat-core",
         "scaas-profile",

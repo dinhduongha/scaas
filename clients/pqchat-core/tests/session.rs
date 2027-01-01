@@ -205,6 +205,57 @@ async fn chunks_sized_by_the_quote() {
         .assert_signer_table(&["IPqChat.createSession", "IPqChat.addWraps"]);
 }
 
+/// Where the next `addWraps` starts is what is in state: a call built and never sent moves nothing, a wrap in the latest block
+/// and not in the final one is waited for (`EpochNotFinal`), a gap counts from its first missing wrap.
+#[tokio::test(flavor = "multi_thread")]
+async fn wraps_landed_is_what_is_in_state() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    *w.net.wrap_cap.lock().unwrap() = Some(1);
+    let mut b = create(&w, &[&w.bob, &w.carol], &[], 1).await.unwrap();
+    let s = pqchat_core::reads::SessionRef {
+        chain: CHAIN.into(),
+        home: HOME.into(),
+        session_id: b.session_id.clone(),
+    };
+    let put = |b: &pqchat_core::session::Built, n: &[usize]| {
+        for i in 0..b.wraps.len() {
+            let ct = if n.contains(&i) { "0xaa" } else { "0x" };
+            w.net.answer(
+                HOME,
+                "IPqChat.wrapAt",
+                json!({"epochId": b.epoch_id, "i": i.to_string()}),
+                json!({"0": {"mlkemCt": ct}}),
+            );
+        }
+    };
+    put(&b, &[]);
+    assert_eq!(
+        w.pq.wraps_landed(&s, &b).await.unwrap(),
+        0,
+        "the record alone"
+    );
+    put(&b, &[0]);
+    w.pq.next_wraps(&s, &mut b, &payer(&w)).await.unwrap();
+    assert_eq!(b.sent, 2, "built");
+    assert_eq!(w.pq.wraps_landed(&s, &b).await.unwrap(), 1, "not landed");
+    put(&b, &[0, 2]);
+    assert_eq!(w.pq.wraps_landed(&s, &b).await.unwrap(), 1);
+    put(&b, &[0, 1, 2]);
+    assert_eq!(w.pq.wraps_landed(&s, &b).await.unwrap(), 3);
+    // the last one in the latest block only
+    w.net.latest.lock().unwrap().insert(
+        (
+            HOME.to_ascii_lowercase(),
+            "IPqChat.wrapAt".into(),
+            json!({"epochId": b.epoch_id, "i": "2"}).to_string(),
+        ),
+        json!({"0": {"mlkemCt": "0xaa"}}),
+    );
+    put(&b, &[0, 1]);
+    assert_eq!(code(w.pq.wraps_landed(&s, &b).await), "EpochNotFinal");
+}
+
 fn sref(o: &Opened) -> pqchat_core::reads::SessionRef {
     o.s.clone()
 }

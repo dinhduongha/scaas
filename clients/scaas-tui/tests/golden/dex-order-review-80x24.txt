@@ -1,0 +1,35 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Review ──────────────────────────────────────────────────────────────────────┐
+│Every line below is what you sign; read each one.                             │
+│                                                                              │
+│signed   amount                                                               │
+│    1000                                                                      │
+│signed   batch                                                                │
+│    7                                                                         │
+│signed   destination                                                          │
+│    0x0000000000000000000000000000000000000000000000000000000000000000        │
+│signed   dex                                                                  │
+│    0x5ca00000000000000000000000000000000000b4                                │
+│signed   fee                                                                  │
+│    3000                                                                      │
+│signed   flags                                                                │
+│    0                                                                         │
+│signed   from                                                                 │
+│    0x000000000000000000000000fc7e9498d8035077f1705eb85be95d66f31a89f9        │
+│signed   minFill                                                              │
+│    250                                                                       │
+│signed   nonce                                                                │
+└──────────────────────────────────────────────────────────────────────────────┘
+[confirm]  ↑/k up  ↓/j down  PgUp page up  PgDn/Space page down  ^Y confirm
+Esc back  ? help
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+ 2   1..50  Reset Reset BOLD
+22  11..14  Cyan Reset NONE
+22  19..22  Cyan Reset NONE
+22  29..33  Cyan Reset NONE
+22  43..53  Cyan Reset NONE
+22  65..67  Cyan Reset NONE
+23   0..3   Cyan Reset NONE
+23  10..11  Cyan Reset NONE
