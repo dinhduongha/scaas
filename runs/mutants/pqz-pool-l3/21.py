@@ -62,8 +62,8 @@ TASKS["21"] = [
         [
             (
                 _V21,
-                "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);\n                if to.ua",
-                "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient).map(|_| to.ua)?);\n                if to.ua",
+                "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);\n                if to.ua != recipient {",
+                "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient).map(|_| to.ua)?);\n                if to.ua != recipient {",
             )
         ],
         _t21("step_b_and_link_recipient_read_from_the_record"),

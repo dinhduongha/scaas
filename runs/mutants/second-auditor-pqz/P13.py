@@ -221,7 +221,13 @@ TASKS["P13"] = [
     ),
     (
         "cs-opening-under-the-built-identifier",
-        [(_OPEN13, "(Form::DiscloseAuditor2, PQZL_AUD2_ID, l.second", "(Form::DiscloseAuditor2, PQZL_ID, l.second")],
+        [
+            (
+                _OPEN13,
+                "PQZL_ID, l.auditor, l.window),\n            SECOND_AUDITOR_KIND => (Form::DiscloseAuditor2, PQZL_AUD2_ID,",
+                "PQZL_ID, l.auditor, l.window),\n            SECOND_AUDITOR_KIND => (Form::DiscloseAuditor2, PQZL_ID,",
+            )
+        ],
         _every,
         "kind 3",
     ),

@@ -13,6 +13,9 @@
 //!                                            the copies; its role fits its kind
 //! ```
 //!
+//! A payout with the payer's second auditor C (SAU-0073) has its own entry in the same class and the same subjects; its later step names
+//! C by the record of the step A made with one. Of its disclosure C itself is a subject too, in role 4.
+//!
 //! Before the signature: the proof's length (nothing hashed before), `requestId` and both hashes computed here, the verifier, its epoch
 //! and the two times against the caller's reads, the statement rebuilt from the entry's struct by the prover's own builders and
 //! byte-equal, the subject, the terms shown, the proof verified here; a single key's step 2 is rebuilt from its seed too, its leaf and
@@ -29,11 +32,13 @@ use super::typed::{digest_elem, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSi
 use super::verify::{self, disclosed};
 use super::withdraw::{
     lanes, number, opening_fields, openings_hash, payout_psid, readers, registered,
-    step_b_statement, withdraw_statement, Hash, PaidCt, PqzPoolReaderKey, PqzPoolRules,
+    step_b_statement, with_words, withdraw_statement, Hash, PaidCt, PqzPoolReaderKey, PqzPoolRules,
+    PqzPoolSecondAuditor,
 };
 use super::PqzPoolCompleteArgs;
 use crate::facade::pqz::{
-    pool_slot, PaidLeg, PqzHolderKey, SinkCredit, POOL_LINKS, POOL_SPENDS, POOL_STEP_A,
+    pool_slot, PaidLeg, PqzHolderKey, SecondAt, SinkCredit, TokenModes, POOL_LINKS, POOL_SPENDS,
+    POOL_STEP_A, POOL_STEP_A_SECOND,
 };
 use crate::facade::pqz_pack::unpack;
 use crate::ua_portable::{
@@ -121,7 +126,7 @@ const fn out(op: u8) -> Auth {
     Auth::Request(PqzPoolVerifyClass::NoteOut, op)
 }
 #[rustfmt::skip]
-static MAP: [Entry; 17] = [
+static MAP: [Entry; 24] = [
     e("mtxConfidentialTransferSingle", Auth::Pqz, "PqzVerifySingle", PAYMENT),
     e("mtxConfidentialTransferSingleCompact", Auth::Pqz, "PqzVerifySingle", PAYMENT),
     e("mtxConfidentialTransfer", Auth::Pqz, "PqzVerifyMulti", PAYMENT),
@@ -139,7 +144,17 @@ static MAP: [Entry; 17] = [
     e("mtxPoolLink", out(14), "PqzVerifyLink", &[]),
     e("mtxPoolPayWithTax", out(17), "PqzVerifyPayWithTax", &[]),
     e("verifyTransferAmount", Auth::Request(PqzPoolVerifyClass::Disclose, 0), "PqzVerifyDisclose", &[]),
+    // SAU-0073: with a second auditor
+    e("mtxConfidentialTransferSecondAuditor", Auth::Pqz, "PqzVerifyTransferSecondAuditor", BINDING),
+    e("mtxConfidentialPayWithTaxSecondAuditor", Auth::Pqz, "PqzVerifyTaxSecondAuditor", BINDING),
+    e("mtxPoolWithdrawStepASecondAuditor", out(9), "PqzVerifyStepASecondAuditor", &[]),
+    e("mtxPoolWithdrawStepBSecondAuditor", out(20), "PqzVerifyStepBSecondAuditor", &[]),
+    e("mtxPoolWithdrawHiddenSecondAuditor", out(21), "PqzVerifyHiddenSecondAuditor", &[]),
+    e("mtxPoolPayWithTaxSecondAuditor", out(22), "PqzVerifyPayWithTaxSecondAuditor", &[]),
+    e(DISCLOSE_SECOND, Auth::Request(PqzPoolVerifyClass::Disclose, 0), "PqzVerifyDisclose", &[]),
 ];
+/// The disclosure of an entry with a second auditor.
+const DISCLOSE_SECOND: &str = "verifyTransferAmountSecondAuditor";
 /// The entries whose operation can carry a verdict request, VS-0003's map's own.
 pub fn pqz_request_entries() -> impl Iterator<Item = &'static str> {
     MAP.iter().map(|e| e.name)
@@ -201,16 +216,22 @@ fn entry_of(op: &Map<String, Value>) -> Result<&'static Entry> {
 /// the service refuses.
 fn view_args<'a>(of: &Entry, op: &'a Map<String, Value>) -> Result<Cow<'a, Value>> {
     let args = op.get("args").ok_or(Error::Argument)?;
+    let checked = |v: &Value| {
+        let flag = encode_atom("uint8", v.get(AUDITOR[2]))?;
+        (flag <= u64_word(2)).then_some(()).ok_or(Error::Argument)
+    };
     if of.named != PAYMENT {
+        if matches!(of.auth, Auth::Pqz) && of.name.ends_with("SecondAuditor") {
+            // it names the auditor in the struct of its second one
+            checked(args.get("a").ok_or(Error::Argument)?)?;
+        }
         return Ok(Cow::Borrowed(args));
     }
     let mut v = json!({"t": args});
     for k in AUDITOR {
         v[k] = op.get(k).ok_or(Error::Argument)?.clone();
     }
-    if encode_atom("uint8", v.get(AUDITOR[2]))? > u64_word(2) {
-        return Err(Error::Argument);
-    }
+    checked(&v)?;
     Ok(Cow::Owned(v))
 }
 
@@ -493,10 +514,20 @@ pub fn pqz_statement_calldata(op: &Value) -> Result<Vec<u8>> {
         ("PqzVerifyStepB", _) => "poolStepBStatement",
         ("PqzVerifyLink", _) => "poolLinkStatement",
         ("PqzVerifyPayWithTax", _) => "poolPayWithTaxStatement",
+        ("PqzVerifyTransferSecondAuditor", _) => "transferSecondAuditorStatement",
+        ("PqzVerifyTaxSecondAuditor", _) => "taxSecondAuditorStatement",
+        ("PqzVerifyHiddenSecondAuditor", _) => "poolWithdrawHiddenSecondAuditorStatement",
+        ("PqzVerifyStepASecondAuditor", _) => "poolStepASecondAuditorStatement",
+        ("PqzVerifyStepBSecondAuditor", _) => "poolStepBSecondAuditorStatement",
+        ("PqzVerifyPayWithTaxSecondAuditor", _) => "poolPayWithTaxSecondAuditorStatement",
         _ => return Err(Error::Argument),
     };
-    let args = view_args(of, op)?;
+    let (args, empty) = (view_args(of, op)?, Value::from("0x"));
     let mut all = params(of, op, &args)?;
+    if view == "transferSecondAuditorStatement" {
+        // the one view that takes an `accHint`, empty as in the direct call
+        all.push(("bytes".to_owned(), &empty));
+    }
     all.extend(op.get("binding").map(|b| ("bytes32".to_owned(), b)));
     let (tys, vals): (Vec<&str>, Vec<&Value>) = all.iter().map(|(t, v)| (t.as_str(), *v)).unzip();
     abi_call(view, &tys, &vals)
@@ -508,7 +539,7 @@ pub fn pqz_statement_calldata(op: &Value) -> Result<Vec<u8>> {
 /// form, whose proof is over its envelope (`binding` not 0), and a disclosure, which is no entry.
 pub fn pqz_direct_calldata(request: &Value, verdict: &Value) -> Result<Vec<u8>> {
     let (p, _) = whole(request)?;
-    if p.signed()? || p.of.name == "verifyTransferAmount" {
+    if p.signed()? || p.of.args == "PqzVerifyDisclose" {
         return Err(Error::Argument);
     }
     let args = view_args(p.of, p.op)?;
@@ -651,6 +682,14 @@ pub struct PqzPoolPayoutWords<'a> {
     pub key: PqzPoolReaderKey<'a>,
 }
 
+/// A pool payout with a second auditor as the pages give it, for a disclosure of one of its legs (SAU-0073). Public words.
+pub struct PqzPoolSecondPayoutWords<'a> {
+    pub at: SecondAt<'a>,
+    pub registry: [u8; 20],
+    /// The PQZ key the kind opens under: the leg's receiver's, for kind 2 the auditor's, for kind 3 C's.
+    pub key: PqzPoolReaderKey<'a>,
+}
+
 /// The entry's operation as the chain and its readers' records state it: what the statement is rebuilt from beside the request.
 // one borrowed view a call, never kept or listed
 #[allow(clippy::large_enum_variant)]
@@ -666,11 +705,12 @@ pub enum PqzPoolVerifyOf<'a> {
     },
     /// A public withdraw or a step A.
     Withdraw { rules: PqzPoolRules },
-    /// The merged hidden withdraw.
+    /// The merged hidden withdraw. `second`: whom the struct names as the payer's second auditor, on the entry with one alone.
     Hidden {
         rules: PqzPoolRules,
         to: PqzPoolReaderKey<'a>,
         auditor: Option<PqzPoolReaderKey<'a>>,
+        second: Option<PqzPoolReaderKey<'a>>,
     },
     /// Step B: the step-A record's four words.
     StepB {
@@ -679,11 +719,26 @@ pub enum PqzPoolVerifyOf<'a> {
         auditor: Option<PqzPoolReaderKey<'a>>,
         step_a: PqzPoolRecordWords<4>,
     },
+    /// Step B of a step A made with a second auditor (op 20): that record's first six words, the last whom `second` is the key of.
+    StepBSecondAuditor {
+        rules: PqzPoolRules,
+        to: PqzPoolReaderKey<'a>,
+        auditor: Option<PqzPoolReaderKey<'a>>,
+        second: PqzPoolReaderKey<'a>,
+        step_a: PqzPoolRecordWords<6>,
+    },
     /// The taxed step B (op 17, PPX-0063): the step-A record's four words.
     PayWithTax {
         rules: PqzPoolRules,
         to: PqzPoolTaxReaders<'a>,
         step_a: PqzPoolRecordWords<4>,
+    },
+    /// The taxed step B of a step A made with a second auditor (op 22): that record's first six words, and the reference kept beside it.
+    PayWithTaxSecondAuditor {
+        rules: PqzPoolRules,
+        to: PqzPoolTaxReaders<'a>,
+        second: PqzPoolSecondAuditor<'a>,
+        step_a: PqzPoolRecordWords<6>,
     },
     /// The auditor link: the nullifier record's five words and the link record's first four; its fifth, the proof's hash (PFS-0031), is
     /// written by the call this request is for. `step_a`: the step-A record's four words where the nullifier's record names no recipient,
@@ -697,6 +752,8 @@ pub enum PqzPoolVerifyOf<'a> {
     },
     /// A disclosure of a pool payout's leg.
     Disclose(PqzPoolPayoutWords<'a>),
+    /// A disclosure of a leg of a pool payout with a second auditor.
+    DiscloseSecondAuditor(PqzPoolSecondPayoutWords<'a>),
 }
 
 /// The entry rebuilt: its op byte, its statement, and who VS-0003 lets ask.
@@ -709,26 +766,37 @@ struct Rebuilt {
 }
 
 /// A hidden payout's keys and ciphertext as its statement holds them: the readers' keys on their records, the ciphertext unpacked
-/// from the entry's `out`, `openingsHash` recomputed.
+/// from the entry's `out`, and a second auditor's from its `a`, `openingsHash` recomputed.
 fn paid<T>(
     rules: &PqzPoolRules,
-    to: &PqzPoolReaderKey<'_>,
-    auditor: Option<&PqzPoolReaderKey<'_>>,
+    (to, auditor): (&PqzPoolReaderKey<'_>, Option<&PqzPoolReaderKey<'_>>),
+    second: Option<(&PqzPoolReaderKey<'_>, &Value)>,
     op: &Value,
     out: &Value,
     then: impl FnOnce(&PaidCt<'_>) -> Result<T>,
 ) -> Result<T> {
-    let keys = readers(rules, registered(rules, to)?, auditor)?;
+    let mut keys = readers(rules, registered(rules, to)?, auditor)?;
+    if let Some((c, _)) = second {
+        keys = keys.with_second(registered(rules, c)?)?;
+    }
     let (version, pk_r, pk_a) = keys.stated();
     let part = |n: &str| unpack(&bytes(out, n)?).ok_or(Error::Argument);
     let (u, v_r, v_a) = (part("u")?, part("vRecipient")?, part("vAuditor")?);
     let open = |n: &str| out.get(n).ok_or(Error::Argument);
-    let (o_t, o_a) = (open("openingTo")?, open("openingAuditor")?);
+    let mut openings = vec![open("openingTo")?, open("openingAuditor")?];
+    let mut v_c = vec![];
+    if let Some((c, a)) = second {
+        openings.push(a.get("openingSecondAuditor").ok_or(Error::Argument)?);
+        v_c = unpack(&bytes(a, "vSecondAuditor")?).ok_or(Error::Argument)?;
+        if c.record.version != number(a, "secondAuditorKeyVersion")? {
+            return Err(Error::Argument);
+        }
+    }
     let hash = if rules.opening {
-        openings_hash(&[o_t, o_a])?
+        openings_hash(&openings)?
     } else {
         let none = opening_fields(None)?;
-        if *o_t != none || *o_a != none {
+        if openings.iter().any(|o| **o != none) {
             return Err(Error::Argument);
         }
         [0; 32]
@@ -745,8 +813,17 @@ fn paid<T>(
         u: &u,
         v_r: &v_r,
         v_a: pk_a.map(|_| &v_a[..]),
-        second: None,
+        // no length but a ciphertext part's own is one (`lanes`)
+        second: second.map(|(c, _)| (c.key, &v_c[..])),
     })
+}
+
+/// The struct a payout with a second auditor is proved over: the entry's own `op` with the words `names` of its `a`.
+fn bound<const N: usize>(op: &Value, a: &Value, names: [&str; N]) -> Result<Value> {
+    if names.iter().any(|k| a.get(k).is_none()) {
+        return Err(Error::Argument);
+    }
+    Ok(with_words(op, names.map(|k| (k, a[k].clone()))))
 }
 
 /// The recipient a record names; none on a record that is not there.
@@ -786,27 +863,57 @@ impl PqzPoolVerifyOf<'_> {
                 (stmt, None, *depositor)
             }
             (
-                entry @ ("mtxPoolWithdraw" | "mtxPoolWithdrawStepA"),
+                entry @ ("mtxPoolWithdraw"
+                | "mtxPoolWithdrawStepA"
+                | "mtxPoolWithdrawStepASecondAuditor"),
                 PqzPoolVerifyOf::Withdraw { rules },
             ) => {
                 let (name, form) = match entry {
                     "mtxPoolWithdraw" => ("PqzPoolWithdraw", None),
-                    _ => ("PqzPoolWithdrawStepA", Some(2)),
+                    "mtxPoolWithdrawStepA" => ("PqzPoolWithdrawStepA", Some(2)),
+                    _ => ("PqzPoolWithdrawStepASecondAuditor", Some(2)),
                 };
                 rules.check(form)?;
                 let w = arg("w")?;
-                let stmt = withdraw_statement(t, chain, &h, rules, name, w, None)?;
+                let bound = match entry {
+                    "mtxPoolWithdrawStepASecondAuditor" => {
+                        Cow::Owned(bound(w, arg("a")?, ["secondAuditorUA", "payId"])?)
+                    }
+                    _ => Cow::Borrowed(w),
+                };
+                let stmt = withdraw_statement(t, chain, &h, rules, name, &bound, None)?;
                 (stmt, relayer(w)?, word(w, "recipient")?)
             }
-            ("mtxPoolWithdrawHidden", PqzPoolVerifyOf::Hidden { rules, to, auditor }) => {
+            (
+                entry @ ("mtxPoolWithdrawHidden" | "mtxPoolWithdrawHiddenSecondAuditor"),
+                PqzPoolVerifyOf::Hidden {
+                    rules,
+                    to,
+                    auditor,
+                    second,
+                },
+            ) => {
                 rules.check(Some(1))?;
                 let w = arg("w")?;
                 let recipient = word(w, "recipient")?;
-                if to.ua != recipient {
+                if to.ua != recipient || second.is_some() != entry.ends_with("SecondAuditor") {
                     return Err(Error::Argument);
                 }
-                let stmt = paid(rules, to, auditor.as_ref(), w, arg("out")?, |c| {
-                    withdraw_statement(t, chain, &h, rules, "PqzPoolWithdrawHidden", w, Some(c))
+                let c = second.as_ref().map(|c| Ok::<_, Error>((c, arg("a")?)));
+                let c = c.transpose()?;
+                let (name, op) = match c {
+                    None => ("PqzPoolWithdrawHidden", Cow::Borrowed(w)),
+                    Some((c, a)) => {
+                        if word(a, "secondAuditorUA")? != c.ua {
+                            return Err(Error::Argument);
+                        }
+                        let words = ["secondAuditorUA", "secondAuditorKeyVersion", "payId"];
+                        let name = "PqzPoolWithdrawHiddenSecondAuditor";
+                        (name, Cow::Owned(bound(w, a, words)?))
+                    }
+                };
+                let stmt = paid(rules, (to, auditor.as_ref()), c, w, arg("out")?, |c| {
+                    withdraw_statement(t, chain, &h, rules, name, &op, Some(c))
                 })?;
                 (stmt, relayer(w)?, recipient)
             }
@@ -826,8 +933,33 @@ impl PqzPoolVerifyOf<'_> {
                 if to.ua != recipient {
                     return Err(Error::Argument);
                 }
-                let stmt = paid(rules, to, auditor.as_ref(), b, arg("out")?, |c| {
+                let to = (to, auditor.as_ref());
+                let stmt = paid(rules, to, None, b, arg("out")?, |c| {
                     step_b_statement(t, chain, &h, b, &cw, c)
+                })?;
+                (stmt, relayer(b)?, recipient)
+            }
+            (
+                "mtxPoolWithdrawStepBSecondAuditor",
+                PqzPoolVerifyOf::StepBSecondAuditor {
+                    rules,
+                    to,
+                    auditor,
+                    second,
+                    step_a,
+                },
+            ) => {
+                rules.check(Some(2))?;
+                let (b, a) = (arg("b")?, arg("a")?);
+                let [c0, c1, recipient, _, _, named] = step_a.of(&nf(b)?, POOL_STEP_A_SECOND)?;
+                let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);
+                if to.ua != recipient || second.ua != *named {
+                    return Err(Error::Argument);
+                }
+                let op = bound(b, a, ["secondAuditorKeyVersion"])?;
+                let to = (to, auditor.as_ref());
+                let stmt = paid(rules, to, Some((second, a)), b, arg("out")?, |c| {
+                    step_b_statement(t, chain, &h, &op, &cw, c)
                 })?;
                 (stmt, relayer(b)?, recipient)
             }
@@ -836,7 +968,26 @@ impl PqzPoolVerifyOf<'_> {
                 let [c0, c1, recipient, _] = step_a.of(&nf(b)?, POOL_STEP_A)?;
                 let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);
                 let of = (b, arg("out")?);
-                let stmt = super::tax::rebuilt((t, chain), rules, of, (&cw, &recipient), to)?;
+                let stmt = super::tax::rebuilt((t, chain), rules, of, (&cw, &recipient), to, None)?;
+                (stmt, relayer(b)?, recipient)
+            }
+            (
+                "mtxPoolPayWithTaxSecondAuditor",
+                PqzPoolVerifyOf::PayWithTaxSecondAuditor {
+                    rules,
+                    to,
+                    second,
+                    step_a,
+                },
+            ) => {
+                let b = arg("b")?;
+                let [c0, c1, recipient, _, _, named] = step_a.of(&nf(b)?, POOL_STEP_A_SECOND)?;
+                let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);
+                if second.key.ua != *named {
+                    return Err(Error::Argument);
+                }
+                let (of, at, c) = ((b, arg("out")?), (&cw, &recipient), Some(second));
+                let stmt = super::tax::rebuilt((t, chain), rules, of, at, to, c)?;
                 (stmt, relayer(b)?, recipient)
             }
             (
@@ -882,6 +1033,9 @@ impl PqzPoolVerifyOf<'_> {
                 )
             }
             ("verifyTransferAmount", PqzPoolVerifyOf::Disclose(w)) => return w.rebuild(p.args, d),
+            (DISCLOSE_SECOND, PqzPoolVerifyOf::DiscloseSecondAuditor(w)) => {
+                return w.rebuild(p.args, d)
+            }
             _ => return Err(Error::Argument),
         };
         Ok(Rebuilt {
@@ -947,6 +1101,61 @@ impl PqzPoolPayoutWords<'_> {
             stmt,
             relayer: None,
             party,
+        })
+    }
+}
+
+impl PqzPoolSecondPayoutWords<'_> {
+    fn rebuild(&self, args: &Value, d: &PqzPoolDomain) -> Result<Rebuilt> {
+        let at = &self.at;
+        if (at.chain_id, at.chain_uid, at.token) != (d.chain_id, d.chain_uid, d.contract) {
+            return Err(Error::Argument);
+        }
+        // the two words name the form before a byte of the blob is read (SAU-0038)
+        let (e, m) = (at.entry()?, TokenModes::of(&at.slot0)?);
+        let (kind, role) = (
+            encode_atom("uint8", args.get("kind"))?[31],
+            encode_atom("uint8", args.get("subjectRole"))?[31],
+        );
+        // SAU-0073: a pool payout has no sender (role 1) and no `senderCounter`; role 4 is C's
+        let fits = match (m.opening, kind) {
+            (true, 0) => (2..=4).contains(&role),
+            (false, 1..=3) => role == kind + 1,
+            _ => false,
+        };
+        if !fits
+            || !e.words.pool()
+            || number(args, "senderCounter")? != 0
+            || word(args, "entryRef")? != at.entry_ref
+        {
+            return Err(Error::Argument);
+        }
+        let leg = usize::try_from(number(args, "leg")?).map_err(|_| Error::Argument)?;
+        let receiver = e.legs.get(leg).ok_or(Error::Argument)?.ua;
+        let of = |who: u8| match who {
+            3 => at.state_auditor(&e)?.ok_or(Error::Argument),
+            4 => Ok(e.words.ua),
+            _ => Ok(receiver),
+        };
+        let k = &self.key;
+        let scope = match (m.offchain, m.own_key) {
+            (false, _) => 1,
+            (true, false) => 2,
+            (true, true) => 3,
+        };
+        key_on_record(scope, k.key, k.open_kem, k.record)?;
+        // whose key the kind opens under: the receiver's for the kinds 0 and 1
+        if k.ua != of(kind + 1)? || k.record.version != number(args, "keyVersion")? {
+            return Err(Error::Argument);
+        }
+        let what = (leg, number(args, "amount")?, kind);
+        let key = (k.record.version, k.key);
+        let (op, stmt) = at.opening_statement(&e, &self.registry, what, key)?;
+        Ok(Rebuilt {
+            op,
+            stmt,
+            relayer: None,
+            party: landed(&of(role)?)?,
         })
     }
 }
