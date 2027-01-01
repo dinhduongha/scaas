@@ -1,0 +1,35 @@
+# node-gateway-announce mutants at commit bc6f134c2 (name | outcome | test)
+unread-chain-announced | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::tests::an_unbound_chain_is_not_announced
+private-pair-announced | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::tests::an_unbound_chain_is_not_announced
+venue-route-always | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::tests::the_gateway_announces_what_it_serves
+venue-route-never | killed | ../scripts/capped cargo test --locked -j 2 --lib -- dex::venue::tests::a_venue_is_announced
+breaker-not-read | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::tests::the_gateway_announces_what_it_serves
+fee-recipient-left-out | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::tests::the_gateway_announces_what_it_serves
+validity-not-named | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::ops_tests::a_family_chain_is_announced_by_its_door
+family-without-a-door-announced | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::ops_tests::a_family_chain_is_announced_by_its_door
+unread-family-announced | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::ops_tests::a_family_chain_is_announced_by_its_door
+auth-skipped | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::tests::the_announce_keeps_the_gateways_auth
+soroban-word-of-the-configuration | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-word-read-each-time | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# node-gateway-announce mutants at commit 59de580ea (name | outcome | test)
+unread-chain-announced | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::tests::an_unbound_chain_is_not_announced
+family-without-a-door-announced | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::ops_tests::a_family_chain_is_announced_by_its_door
+unread-family-announced | killed | ../scripts/capped cargo test --locked -j 2 --lib -- gateway::ops_tests::a_family_chain_is_announced_by_its_door
+soroban-word-of-the-configuration | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-word-read-each-time | survived | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-first-endpoint-only | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-one-after-another | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-another-network-counts | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+announce-waits-for-the-book | killed | ../scripts/capped cargo test --locked -j 2 --lib -- dex::venue::tests::a_venue_is_announced
+opened-market-not-announced | killed | ../scripts/capped cargo test --locked -j 2 --lib -- dex::venue::tests::a_venue_is_announced
+maker-rate-left-out | killed | ../scripts/capped cargo test --locked -j 2 --lib -- dex::venue::tests::a_venue_is_announced
+taker-rate-is-the-makers | killed | ../scripts/capped cargo test --locked -j 2 --lib -- dex::venue::tests::a_venue_is_announced
+12 mutants, 11 killed, 1 survived (0 killed elsewhere), 0 not loaded
+# soroban-word-read-each-time survived because the check it took back was redundant (the pool keeps an endpoint's identity): the check is removed, the row with it
+# node-gateway-announce mutants at commit a15a9dbe2 (name | outcome | test)
+soroban-word-of-the-configuration | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-first-endpoint-only | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-one-after-another | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+soroban-another-network-counts | killed | ../scripts/capped cargo test --locked -j 2 --lib -- adapters::soroban::tests::soroban_ops_chain_uid_is_the_checked_networks_word
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

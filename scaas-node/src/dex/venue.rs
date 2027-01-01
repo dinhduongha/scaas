@@ -232,6 +232,9 @@ pub struct Venue {
     /// ERC-1271 signer given 400 k gas (CTR-DEX-0008). `None` = no implementation on this chain.
     clone_codehash: Option<B256>,
     book: Mutex<Book>,
+    /// The book's markets, by id: written where the book gets one (the start, [`Venue::open_markets`]), read without the book's lock, which an
+    /// admission or a round holds over its RPC calls.
+    served: std::sync::RwLock<Vec<MarketCfg>>,
     trades: std::sync::Mutex<VecDeque<TradeView>>,
     cancels: std::sync::Mutex<CancelQueue>,
     /// The regulated legs (kinds 8-13: ERC-165 at start) and the `pausedUntil` last seen of each (regulated-kinds spec §7,
@@ -345,6 +348,7 @@ impl Venue {
             waiting: std::sync::Mutex::new(waiting),
             unread: std::sync::Mutex::new(unread),
             clone_codehash: clone_codehash(ska),
+            served: std::sync::RwLock::new(markets_of(&book)),
             book: Mutex::new(book),
             trades: Default::default(),
             cancels: Default::default(),
@@ -538,6 +542,9 @@ impl Venue {
             );
         }
         book.add_markets(opened);
+        if let Ok(mut s) = self.served.write() {
+            *s = markets_of(book);
+        }
     }
 
     // ------------------------------------------------------------------------------ regulated legs (NODE-DEX-0011)
@@ -2516,8 +2523,9 @@ impl Venue {
 
     // ------------------------------------------------------------------------------ reads
 
-    pub async fn markets(&self) -> Vec<MarketCfg> {
-        self.book.lock().await.markets().cloned().collect()
+    /// The markets served now; never waits for the book.
+    pub fn markets(&self) -> Vec<MarketCfg> {
+        self.served.read().map(|s| s.clone()).unwrap_or_default()
     }
 
     pub async fn depth(&self, market_id: i64, levels: usize) -> Option<Value> {
@@ -2573,6 +2581,12 @@ impl Venue {
     pub async fn rows(&self) -> Vec<Row> {
         self.book.lock().await.rows()
     }
+}
+
+fn markets_of(book: &Book) -> Vec<MarketCfg> {
+    let mut all: Vec<_> = book.markets().cloned().collect();
+    all.sort_by_key(|m| m.id);
+    all
 }
 
 /// What a failed fill may hand back: at most `fill`, and never more than the chain still has open for the order
@@ -4053,6 +4067,7 @@ mod tests {
             waiting: Default::default(),
             unread: Default::default(),
             clone_codehash: None,
+            served: std::sync::RwLock::new(markets_of(&book)),
             book: Mutex::new(book),
             trades: Default::default(),
             cancels: Default::default(),
@@ -6232,7 +6247,13 @@ mod tests {
     async fn round(v: &Venue, world: &W, logs: Vec<Value>, base: Address, quote: Address) -> bool {
         world.lock().unwrap().logs = logs;
         assert!(v.watch_once().await.unwrap());
-        v.book.lock().await.market_of(base, quote).is_some()
+        let book = v.book.lock().await;
+        assert_eq!(
+            v.markets(),
+            markets_of(&book),
+            "what is announced is the book's"
+        );
+        book.market_of(base, quote).is_some()
     }
 
     /// NODE-DEX-0020 (CTR-DEX-0032; Fable N-1, N-2): a closed DEX's unlisted market waits; the DEX's own `FeatureDisabled(29)` log,
@@ -6559,5 +6580,61 @@ mod tests {
         );
         v.load_regulated(vec![BASE]).await.unwrap();
         assert_eq!(v.halted(BASE, now()), Some(u64::MAX), "its list halt");
+    }
+
+    /// NODE-GW-0005: a chain with a venue announces the `dex` route, the DEX, its markets, the relayer an order binds and the limits
+    /// the intake applies, its two fee rates included, as the sample's second chain; while an admission or a round holds the book too, and
+    /// with a market opened after the start.
+    #[tokio::test]
+    async fn a_venue_is_announced() {
+        use tower::ServiceExt;
+        let sample: Value =
+            serde_json::from_str(include_str!("../../tests/vectors/gateway_announce.json"))
+                .unwrap();
+        let (v, _) = venue(World::default(), vec![]).await;
+        let (chain, relayer) = (v.chain.clone(), v.relayer());
+        let cfg = crate::config::ChainCfg {
+            evm_chain_number: 31338,
+            rpc_urls: vec!["http://127.0.0.1:9".into()],
+            ..Default::default()
+        };
+        let rows = crate::external_pull::tests::Rows::new("evm:31338").await;
+        let v = Arc::new(v);
+        let gw = crate::gateway::GwChain {
+            chain,
+            queue: rows.queue.clone(),
+            tokens: Default::default(),
+            dex: Some(v.clone()),
+            breaker: None,
+            fee_recipient: None,
+            guard: Arc::new(crate::guard::Guard::new(&cfg, Default::default()).unwrap()),
+        };
+        let app = crate::gateway::router(crate::gateway::AppState {
+            chains: Arc::new([(31338, gw)].into_iter().collect()),
+            ..Default::default()
+        });
+        let ask = || async {
+            let req = axum::http::Request::builder().uri("/v1/gateway");
+            let req = req.body(axum::body::Body::empty()).unwrap();
+            let r = app.clone().oneshot(req).await.unwrap();
+            let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+            serde_json::from_slice::<Value>(&b).unwrap()["chains"].clone()
+        };
+        let mut want = sample["chains"][1].clone();
+        assert_eq!(want["dex"]["relayer"], json!(relayer));
+        let mut book = v.book.lock().await;
+        let fees = MarketCfg {
+            id: 2,
+            quote: Address::repeat_byte(0x77),
+            maker_fee_ppm: 1_000,
+            taker_fee_ppm: 2_000,
+            ..market()
+        };
+        let all = want["dex"]["markets"].take();
+        want["dex"]["markets"] = json!([all[0]]);
+        assert_eq!(ask().await, json!([want]), "the book is held");
+        v.open_markets(&mut book, Book::new(vec![fees]));
+        want["dex"]["markets"] = all;
+        assert_eq!(ask().await, json!([want]), "a market opened later");
     }
 }
