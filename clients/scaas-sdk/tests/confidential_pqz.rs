@@ -4592,6 +4592,49 @@ async fn pqz_debit_quote_counts_its_waiting_entries() {
     assert_eq!(code(s.op().quote(p, path).await), "GasUnquoted");
 }
 
+/// A debit of an `OFFCHAIN` token is its path's row, what its account's state adds and its verifier's check, each of them; where the chain
+/// has no row of that path it is built and has no figure, whatever a `PRECOMPILE` token's row says (CLI-SDK-0009).
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offchain_debit_is_its_paths_row_and_its_accounts_state() {
+    const EACH: u64 = 1_000_000;
+    const PLAIN: u64 = 50_000_000;
+    // the gas of a waiting entry, of the verifier's check, and whether the path has its rows; the plain ones are there always
+    let quote = |op: u8, each: u64, check: u64, own: bool| async move {
+        let (c, mut pr) = debit_chain(true, None).await;
+        pr.tx_gas_cap = None;
+        for b in &mut pr.gas.base {
+            if b.kind == "pqz.credit" {
+                (b.gas, b.regular) = (each, Some(each));
+            }
+        }
+        let rows = pr.gas.base.clone();
+        let of_path = |b: &scaas_sdk::GasBase| b.variant.is_some();
+        for mut b in rows.into_iter().filter(of_path) {
+            (b.variant, b.gas) = (None, PLAIN);
+            pr.gas.base.push(b);
+        }
+        pr.gas.base.retain(|b| own || !of_path(b));
+        for v in pr.gas.verify.iter_mut().filter(|v| v.signer == 0x0108) {
+            v.gas = check;
+        }
+        let (s, seed, c, a, _, _) = debit_on(c, pr, true).await;
+        c.lock().unwrap().block_gas_limit = 200_000_000;
+        let p = debit(&s, &seed, &a, op, "100").await.expect("built");
+        let payer = payer_of(&seed);
+        let path = scaas_sdk::op::SubmitPath::SelfRelay { payer };
+        s.op().quote(p, path).await.map(|q| q.gas.unwrap())
+    };
+    for op in [1, 11, 2] {
+        let none = quote(op, 0, 0, true).await.unwrap();
+        assert!(none < PLAIN, "op {op}: {none}");
+        let all = quote(op, EACH, EACH, true).await.unwrap();
+        // the limit asked is the figure and its half: the holder's two entries and the check
+        let over = all.abs_diff(none + 3 * EACH * 3 / 2);
+        assert!(over < EACH / 2, "op {op}: {none} {all}");
+        assert_eq!(code(quote(op, EACH, EACH, false).await), "GasUnquoted");
+    }
+}
+
 /// A debit's quote reads the token's settings: the proof a token logs (`proofStore` 1) on every debit; on a token whose every transfer is
 /// compact (`disclosureMode` 1) the compact entry's row for the inline one; and a `decoyFee` above 0 for each leg paid and the ledger's
 /// pool, no figure where the row has none of it.
@@ -4649,6 +4692,7 @@ async fn a_quote_reads_the_tokens_settings() {
     }
     set(20, 0);
     let pay = |fee: &str| PqzTransferMulti {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),

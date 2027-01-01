@@ -5207,8 +5207,9 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    // 51, and the `handoff` of `pqz-anon-request-auth` and of `pqz-anon-payout-auth` (PQP-0143 point 4, PQP-0172)
-    assert_eq!(noted, 53);
+    // 51, the two amounts of the review of a hidden withdraw with a second auditor, and the `handoff` of
+    // `pqz-anon-request-auth` and of `pqz-anon-payout-auth` (PQP-0143 point 4, PQP-0172)
+    assert_eq!(noted, 55);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
