@@ -172,7 +172,7 @@ impl World {
         let seed = sdk
             .vault()
             .import_words(ImportWords {
-                label: format!("seed {i}"),
+                label: format!("seed{i}"),
                 words: sec(REPO),
                 vault_passphrase: sec(pass),
             })

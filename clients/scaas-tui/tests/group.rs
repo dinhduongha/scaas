@@ -44,7 +44,7 @@ mod vault;
 use group::{Instance, World};
 use pqchat_core::tree::TreeCommit;
 use pqchat_core::{MemoryStore, PqChat};
-use pty::{contains, foreign_sequences};
+use pty::{contains, drawn, foreign_sequences};
 use scaas_tui::topics::{commit_rows, Change, Exit, Next, Topics, Write};
 use serde_json::json;
 use std::sync::Arc;
@@ -58,17 +58,17 @@ fn scanned(i: &Instance) {
         i.user
     );
     assert!(
-        !contains(&b, i.pass.as_bytes()),
+        !drawn(&b, &i.pass),
         "[{}] the passphrase reached the terminal",
         i.user
     );
     assert!(
-        !contains(&b, synapse::PASSWORD.as_bytes()),
+        !drawn(&b, synapse::PASSWORD),
         "[{}] the Matrix password reached the terminal",
         i.user
     );
     assert!(
-        !contains(&b, user_profile::PROFILE_PASS.as_bytes()),
+        !drawn(&b, user_profile::PROFILE_PASS),
         "[{}] the user profile's passphrase reached the terminal",
         i.user
     );
@@ -765,7 +765,7 @@ async fn b3_activity() {
 }
 
 /// A hidden user profile's name: a canary, in no stream.
-const HIDDEN_NAME: &str = "umbra-violet-73 hidden canary";
+const HIDDEN_NAME: &str = "Uv8Umbra73Violet2Canary";
 
 /// The connections established from this machine to `base` (`http://127.0.0.1:<port>`): the TUI's sync holds one. Read from the
 /// kernel's table: the TUI is not dumpable, so its own open files cannot be read.
@@ -924,15 +924,12 @@ async fn b3_profiles() {
     for (at, part) in parts.iter().enumerate() {
         let own = at % 3;
         for (i, me) in w.mes.iter().enumerate().take(3) {
-            for row in [format!("ua{i}"), me.ua[..18].to_owned()] {
+            for row in [format!("seed{i}"), format!("ua{i}"), me.ua[..18].to_owned()] {
                 assert_eq!(contains(part, row.as_bytes()), i == own, "part {at}: {row}");
             }
         }
     }
-    assert!(
-        !contains(&b, HIDDEN_NAME.as_bytes()),
-        "the hidden name drawn"
-    );
+    assert!(!drawn(&b, HIDDEN_NAME), "the hidden name drawn");
     // a new process over the same directory
     let d = std::mem::replace(&mut a.p.dirs, pty::dirs());
     a.p = pty::Pty::spawn(&args, &[], d);
@@ -950,7 +947,7 @@ async fn b3_profiles() {
     );
     assert!(a.quit().success());
     scanned(&a);
-    assert!(!contains(&a.p.bytes(), HIDDEN_NAME.as_bytes()));
+    assert!(!drawn(&a.p.bytes(), HIDDEN_NAME));
     println!("b3_profiles: three opened in turn, one session accepted across a restart, both streams scanned");
 }
 
