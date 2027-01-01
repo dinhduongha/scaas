@@ -1355,12 +1355,22 @@ fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
             .unwrap();
         assert_eq!(shown.amount, amounts[0]);
 
+        // the payer's own read of it, on its word too
+        let sent = SecondSentAt {
+            at: entry.at(),
+            sealed_memo: None,
+            reference: ReferenceKeys::None,
+        };
+        assert!(k.read_sent_second_auditor(&sent, Some(&ACCEPT)).is_ok());
+
         let used = vectors_key_uses();
         let not = Some(Error::TokenKeyExposureNotAccepted);
         for a in unaccepted() {
             let got = kc.read_second_auditor(&good, &c, a.as_ref());
             assert_eq!(got.err(), not, "op {op}: {a:?}");
             let got = kc.disclose_second_auditor(&good, &c, 0, a.as_ref());
+            assert_eq!(got.err(), not, "op {op}: {a:?}");
+            let got = k.read_sent_second_auditor(&sent, a.as_ref());
             assert_eq!(got.err(), not, "op {op}: {a:?}");
         }
         let unavailable = |what: &str, p: SecondProven| {
