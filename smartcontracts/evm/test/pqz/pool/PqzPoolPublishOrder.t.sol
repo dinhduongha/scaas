@@ -40,8 +40,10 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
     /// -> 0x2cc347a7…, runtime 0xb7a8d017… -> 0xe97c9034…
     /// the Zether taxed payment Z11 (ZTX-0025: `ChainEnvCode.MAX_DEPS` 5 -> 7): init 0x2cc347a7… -> 0xe1a11def…, runtime
     /// 0xe97c9034… -> 0x9056781a…
-    bytes32 internal constant FACTORY_INIT = 0xe1a11defc0ced2c8d2ef8b90aadf0aa34bc9b15e75186e8acec7f2a82c4e6a0b;
-    bytes32 internal constant FACTORY_RUNTIME = 0x9056781a9b31540797c5d309db191f0f0e5b31984c10ffc50366a3a43df50b04;
+    /// the second auditor's libraries (2d394a227, owner 2026-12-30: `OpenFactory.MAX_LIBS` 32 -> 48): init 0xe1a11def… ->
+    /// 0xa5cf2d0d…, runtime 0x9056781a… -> 0xdfd86d73…
+    bytes32 internal constant FACTORY_INIT = 0xa5cf2d0dfa6415a957b6983b9495b9df71c93f3a560664ac8945654173c989c8;
+    bytes32 internal constant FACTORY_RUNTIME = 0xdfd86d734d8e89656c7272b063c209386d120aad963f4315094a00f6d6301cc5;
 
     PqzPoolPrecompile internal pq;
     OpenFactory internal f;
@@ -278,31 +280,37 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
 
     /// No gas limit publishes under the pre-pool schedule: over every limit from half the deploy's full cost to the full
     /// cost, in steps of the stand-in's price / 64, the deploy reverts. The control: with the complete schedule the full
-    /// cost publishes.
-    function test_publishOnChain_gasSweep_neverPublishes() public {
+    /// cost publishes. A test a kind: the two sweeps together pass the gas limit of one test.
+    function test_publishOnChain_gasSweep_neverPublishes_kind4() public {
+        _sweep(IOpenFactory.TokenKind.NORMAL_PQZ);
+    }
+
+    function test_publishOnChain_gasSweep_neverPublishes_kind5() public {
+        _sweep(IOpenFactory.TokenKind.WRAPPED_PQZ);
+    }
+
+    function _sweep(IOpenFactory.TokenKind k) internal {
         vm.skip(!PqzSet.HAS_POOL);
-        for (uint256 i; i < 2; ++i) {
-            Rel memory r = _rel(_kinds()[i]);
-            bytes memory call = abi.encodeCall(this.deployExt, (r, admin));
-            uint256 snap = vm.snapshotState();
-            pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
-            uint256 g0 = gasleft();
-            this.deployExt(r, admin);
-            uint256 full = g0 - gasleft();
-            vm.revertToState(snap);
-            uint256 n;
-            for (uint256 g = full / 2; g <= full; g += PRICE / 64) {
-                (bool ok,) = address(this).call{gas: g}(call);
-                assertFalse(ok, "a gas limit published before the schedule");
-                ++n;
-            }
-            assertGt(n, 1, "the sweep ran");
-            assertEq(f.latestVersion(r.kind), r.version - 1, "nothing published");
-            pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
-            (bool okFull,) = address(this).call{gas: full + full / 32}(call);
-            assertTrue(okFull, "the control publishes at the full cost");
-            vm.revertToState(snap);
+        Rel memory r = _rel(k);
+        bytes memory call = abi.encodeCall(this.deployExt, (r, admin));
+        uint256 snap = vm.snapshotState();
+        pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
+        uint256 g0 = gasleft();
+        this.deployExt(r, admin);
+        uint256 full = g0 - gasleft();
+        vm.revertToState(snap);
+        uint256 n;
+        for (uint256 g = full / 2; g <= full; g += PRICE / 64) {
+            (bool ok,) = address(this).call{gas: g}(call);
+            assertFalse(ok, "a gas limit published before the schedule");
+            ++n;
         }
+        assertGt(n, 1, "the sweep ran");
+        console.log("full cost, limits tried", full, n);
+        assertEq(f.latestVersion(r.kind), r.version - 1, "nothing published");
+        pq.setPoolSelftest(PqzSet.POOL_SELFTEST, PRICE);
+        (bool okFull,) = address(this).call{gas: full + full / 32}(call);
+        assertTrue(okFull, "the control publishes at the full cost");
     }
 
     /// The zero-dependency env, on a chain whose precompile address fails every call: published, no call there.

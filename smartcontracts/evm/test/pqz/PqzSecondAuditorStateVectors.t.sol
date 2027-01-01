@@ -107,9 +107,7 @@ contract PqzSecondAuditorStateVectorsTest is PqzSecondAuditorStateKit {
         Case memory c;
         for (uint256 i; i < 8; ++i) {
             (c.form, c.m, c.a) = (1, 1 << (i / 2), i % 2 == 1);
-            uint256 g = _groupOf(c, c.m - 1) + 1;
-            uint256 len = 16 + U * g + c.m * (V * (c.a ? 3 : 2) + 32) + V + 32 + 8 * (c.m + (c.a ? 2 : 1)) + 42;
-            c.split = len > PqzCore.PQZ_BLOB_MAX;
+            c.split = _twoBlobs(c);
             _row(c);
         }
         for (uint256 i; i < 6; ++i) {
