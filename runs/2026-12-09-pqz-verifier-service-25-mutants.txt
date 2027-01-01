@@ -27,3 +27,8 @@ disclosure-of-c-kept | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --
 role-4-accepted-on-a-built-entry | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
 c-not-signed-for | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
 2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 25 mutants at commit 848c38e03 (name | outcome | test)
+payment-leaves-c-s-key-unread | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+payment-takes-c-s-first-key | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+missing-key-of-c-has-no-name | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

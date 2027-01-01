@@ -29,7 +29,7 @@ def svc(target, test):
 
 
 TASKS = {}
-ORDER = "13b 1 2 3 4 5 6 7 8 9 10 11 12 13 14 16 review 21 22 23 24 25 26".split()
+ORDER = "13b 1 2 3 4 5 6 7 8 9 10 11 12 13 14 16 review 21 22 23 24 25 26 27".split()
 DEFS = Path(__file__).parent / "mutants" / "pqz-verifier-service"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

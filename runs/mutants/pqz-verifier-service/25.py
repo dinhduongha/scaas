@@ -92,8 +92,8 @@ TASKS["25"] = [
     _m(
         "payment-leaves-c-s-key-unread",
         "lib.rs",
-        "        if let Some((ua, version)) = second {\n",
-        "        if let Some((ua, version)) = second.filter(|_| false) {\n",
+        "        if let Some((ua, version)) = plan.second_auditor() {\n",
+        "        if let Some((ua, version)) = plan.second_auditor().filter(|_| false) {\n",
         "every_key_of_a_payment_with_c_is_checked",
     ),
     _m(
@@ -106,8 +106,8 @@ TASKS["25"] = [
     _m(
         "missing-key-of-c-has-no-name",
         "lib.rs",
-        "E::SecondAuditorKeyMissing(_) | E::KeyReused(_) =>",
-        "E::KeyReused(_) =>",
+        "        SecondRefusal::SecondAuditorKeyMissing(_) => \"SECOND_AUDITOR_REFUSED\",\n",
+        "",
         "refusals_of_the_view_by_the_contracts_names",
     ),
     _m(
