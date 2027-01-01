@@ -1716,16 +1716,23 @@ async fn b3_relay() {
         } else {
             "without the route"
         };
-        // a pay by `auto`, the gateway first: no quote, named; the payer's own path is two `p` on, and lands it
+        // a pay by the gateway, or by `auto` (the gateway first): no quote, named; the payer picked on the form is one `p`
+        // on, or two, and lands it
         let (from, before) = (head(), bal(&to).parse::<u64>().unwrap());
         let no = format!("01890a5d-ac96-774b-bcce-b302099a807{i}");
         let what = [token.as_str(), &to, "100", &no];
-        pay(&mut a, &payer, what, deadline(), "auto");
+        let path = if stopped { "gateway" } else { "auto" };
+        pay(&mut a, &payer, what, deadline(), path);
         read_to(&mut a, "no quote: ");
+        if !stopped {
+            a.wait("the node refused: it gave no code (HTTP 404)");
+        }
         println!("[relay] the node {state}: {}", said(&a, "no quote: "));
         assert_eq!(senders(&token, from), [] as [String; 0], "nothing sent");
         a.key(b"p");
-        a.key(b"p");
+        if !stopped {
+            a.key(b"p");
+        }
         for _ in 0..20 {
             a.key(b"\x1b[5~");
         }
