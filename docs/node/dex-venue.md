@@ -294,8 +294,8 @@ and never guessed.** An `mtxSettle` settlement that fails in simulation is attri
 `eth_call settleOne(s, relayer)` with `from = DEX`: an `orderHash` in it (token and DEX errors carry one,
 [NODE-DEX-0015](#NODE-DEX-0015)) names the order; without one, each maker's on-chain state is read (open amount, nonce,
 balance or allowance to the puller, signature) and a maker that can no longer settle is the one at fault; failing
-both, each SCaaS leg's own `mtxTrade` called as the DEX calls it (outside legs name themselves); no evidence ⇒ `503`
-(SPECIFIED: a failure for gas with no evidence settles a prefix of the makers instead, [NODE-DEX-0084](#NODE-DEX-0084)).
+both, each SCaaS leg's own `mtxTrade` called as the DEX calls it (outside legs name themselves); no evidence ⇒ a
+prefix of the makers, else `503` ([NODE-DEX-0084](#NODE-DEX-0084)).
 Built (P5). A `SigCheckGasStarved` revert of one settlement is its own failure, never retried with more gas (CTR-DEX-0008); of several, they are [added one by one](#rematch). Only a reason that points at the new order
 answers `400`; one that points at the maker ⇒ the maker is dropped (`invalid`) and matching retries (≤ 3 rounds). Not
 built: removing a maker that fails in 2 pairs with 2 different takers; the settlement round (`sync_once`) leaves out every leg of a re-matched
@@ -303,11 +303,11 @@ settlement that does not simulate (planned: only the side at fault).
 
 <a id="taker-prefix"></a><a id="NODE-DEX-0084"></a>**NODE-DEX-0084** — **A match that does not fit one job for gas
 settles its longest clean prefix of makers, and a maker rests only if an ordinary taker still fits beside it**
-(controller call 2027-01-01; owner: no, the owner may override; SPECIFIED, not built). Today an intake match is one
+(controller call 2027-01-01; owner: no, the owner may override; BUILT 2027-01-01). An intake match is one
 settlement with every maker the taker crosses (`dex.rs` `matching`, no bound on their number or on their checks' gas),
-simulated at the job's gas (`guard::settle_cap`). When the whole does not fit, the taker gets `400` (`UAVerifyGas`) or
-`503`, and nobody is at fault: two heavy makers at the top of a book refuse every taker that reaches both, and so
-does a large taker over many small makers.
+simulated at the job's gas (`guard::settle_cap`). Without this rule a whole that does not fit gives the taker `400`
+(`UAVerifyGas`) or `503` with nobody at fault: two heavy makers at the top of a book refuse every taker that reaches both,
+and so does a large taker over many small makers.
 
 1. **When.** Only when the whole settlement fails and [NODE-DEX-0002](#NODE-DEX-0002)'s evidence names no order: the
    call reverts `UAVerifyGas`, runs out of gas, or fails with nobody at fault. Then no order is blamed, no maker is
@@ -345,6 +345,12 @@ does a large taker over many small makers.
    whose check leaves no room there. The node says so in one line at start-up for each DEX chain, with the cap and
    the kinds that cannot trade under it.
 
+*As built:* in point 3 a maker of a kind without a row counts as an ordinary taker (its measured gas is not kept); the
+first length is only where the search starts, and is at most one maker fewer than the whole. In point 4 the remainder is the
+reply's `handed_back`. In point 6 the ordinary taker under a cap below 2^24 is the largest row of which two and the settlement's own work
+(`guard::SETTLEMENT_BASE_GAS`, 1,000,000) fit the cap: 400,000 (P-256) at 3,000,000, where 5,950,000 would leave no maker
+any room. A kind with a row is taken at its cap; only a kind without one is measured.
+
 *Tests (required), each with its control:* a taker over makers that fit one job settles whole, with one simulation
 (the control of all below); over makers that do not fit it settles a prefix in the book's order, no maker is dropped or
 `invalid`, and the reply has the fill, the remainder and the reason; the prefix taken is one the recorder saw
@@ -371,7 +377,7 @@ own `Router` merged into the gateway router, so the auth layer wraps it without 
 
 | Route | Does |
 |---|---|
-| `POST /v1/dex/orders` `{chain, sellToken, order, signature}` | place ⇒ `{order_hash, status: resting/partial/filled/cancelled, fills[]}`; `order` is a `TradeOrder`, signed in the sell token's domain (SCaaS) or as a `DexOrder` in the DEX's (outside token), per the DEX's listing |
+| `POST /v1/dex/orders` `{chain, sellToken, order, signature}` | place ⇒ `{order_hash, status: resting/partial/filled/cancelled, fills[], remaining}`, a split match also `reason: "MATCH_SPLIT_FOR_GAS"` and `handed_back`, the part neither filled nor resting ([NODE-DEX-0084](#NODE-DEX-0084)); `order` is a `TradeOrder`, signed in the sell token's domain (SCaaS) or as a `DexOrder` in the DEX's (outside token), per the DEX's listing |
 | `POST /v1/dex/cancel` `{chain, orderHash, signature}` | `CancelOrder` (where the order lives) ⇒ removed from the book **at once**; on chain at the next poll: `mtxCancelOrder` on the sell token, or the DEX's `mtxCancelOrders` |
 | `POST /v1/dex/cancel-all` `{chain, sellToken, from, batch, minNonce, signature}` | `InvalidateNonces` in the sell token's domain (its SCaaS orders) or the DEX's (outside tokens) ⇒ the lane's orders with `nonce < minNonce` removed + `mtxInvalidateNonces` job; already in force on chain ⇒ no job |
 | `GET /v1/dex/markets?chain` | markets + fees |

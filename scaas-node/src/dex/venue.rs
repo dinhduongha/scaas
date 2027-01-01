@@ -99,6 +99,11 @@ pub struct PlaceReply {
     pub status: &'static str,
     pub fills: Vec<Value>,
     pub remaining: String,
+    /// `MATCH_SPLIT_FOR_GAS` (NODE-DEX-0084): the match did not fit one job; `handed_back` neither filled nor rests, send the order again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handed_back: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -181,8 +186,8 @@ fn state_of(r: &Resting) -> &'static str {
 }
 
 /// An on-chain cancel waiting for the next sync: `(market, the order as it rested with the CANCEL's signature in `auth`, the
-/// sell token's contract kind)`; the shape says where it goes.
-type PendingCancel = (i64, Resting, &'static str);
+/// sell token's contract kind, the signer runs code of its own)`; the shape says where it goes.
+type PendingCancel = (i64, Resting, &'static str, bool);
 
 #[derive(Default)]
 struct CancelQueue {
@@ -361,6 +366,11 @@ impl Venue {
             .await
             .context("regulated legs")?;
         first_only(&me.chain, mark)?;
+        if let Ok(cap) = me.settle_cap().await {
+            if let Some(line) = crate::guard::kinds_left_out(cap.min(crate::guard::MAX_TX_GAS)) {
+                warn!(chain = n, "DEX: {line} (NODE-DEX-0084)");
+            }
+        }
         Ok(me)
     }
 
@@ -1101,18 +1111,196 @@ impl Venue {
         Ok(ok)
     }
 
+    /// The gas an `mtxSettle` job may have now.
+    async fn settle_cap(&self) -> std::result::Result<u64, SimError> {
+        let block = self.chain.block_gas().await;
+        let block = block.map_err(|e| SimError::Transport(format!("block gas limit: {e:#}")))?;
+        Ok(crate::guard::settle_cap(self.chain.max_gas_per_tx, block))
+    }
+
+    /// The cap of `from`'s check as a leg selling `sell` (CTR-DEX-0026's table, CTR-DEX-0008); `None`: a kind without a row.
+    async fn check_cap(
+        &self,
+        sell: Address,
+        from: B256,
+    ) -> std::result::Result<Option<u64>, SimError> {
+        let Some(who) = native(&from) else {
+            let registry = IUALedger::registryCall {};
+            let registry = self.chain.call_view(sell, registry).await?;
+            let kind = crate::abi::IUAKindOf::kindOfCall { ua: from };
+            return match self.chain.call_view(registry, kind).await {
+                Ok(k) => Ok(crate::guard::verify_cap(k)),
+                Err(SimError::Revert(_)) => Ok(None),
+                Err(e) => Err(e),
+            };
+        };
+        let code = self.code(who).await?;
+        Ok(if is_contract(&code) {
+            Some(sig_cap(&code, self.clone_codehash))
+        } else {
+            crate::guard::verify_cap(0)
+        })
+    }
+
+    async fn code(&self, who: Address) -> std::result::Result<Bytes, SimError> {
+        let code = self
+            .chain
+            .read_at(|p| async move { p.get_code_at(who).await.map_err(|e| classify(&e)) })
+            .await?;
+        Ok(code.0)
+    }
+
+    /// What the check of order `h` takes: its cap, or for a kind without a row the registry's check of it, simulated alone and measured.
+    async fn check_gas(
+        &self,
+        sell: Address,
+        o: &UATradeOrder,
+        h: B256,
+        auth: &Auth,
+    ) -> std::result::Result<u64, SimError> {
+        if let Some(cap) = self.check_cap(sell, o.from).await? {
+            return Ok(cap);
+        }
+        let Auth::Ua(auth) = auth else {
+            return Ok(ERC1271_GAS); // an outside leg's signer is an address, with a cap above
+        };
+        let registry = IUALedger::registryCall {};
+        let registry = self.chain.call_view(sell, registry).await?;
+        let call = IUARegistry::requireAuthorizedCall {
+            ua: o.from,
+            purposeTag: PURPOSE_TRADE,
+            digest: h,
+            auth: auth.clone(),
+        };
+        // at the latest block, as all that refuses an order
+        let tx = TransactionRequest::default()
+            .from(sell)
+            .to(registry)
+            .input(call.abi_encode().into());
+        let gas = self.chain.read_at(|p| {
+            let tx = tx.clone();
+            async move {
+                let gas = p.estimate_gas(tx).block(BlockNumberOrTag::Latest.into());
+                gas.await.map_err(|e| classify(&e))
+            }
+        });
+        Ok(gas.await?.0)
+    }
+
+    /// NODE-DEX-0084 point 6: an order rests only if its own check leaves an ordinary taker room in one job.
+    async fn maker_fits(
+        &self,
+        sell: Address,
+        o: &UATradeOrder,
+        h: B256,
+        auth: &Auth,
+    ) -> std::result::Result<(), VenueError> {
+        let cap = self.settle_cap().await.map_err(down)?;
+        let (taker, room) = crate::guard::ordinary_taker(cap.min(crate::guard::MAX_TX_GAS));
+        let heavy = |gas: String| {
+            bad(format!(
+                "MAKER_CHECK_TOO_HEAVY: this order's own check takes {gas} gas, the room beside a taker of {taker} is {room}; \
+                 immediate-or-cancel only"
+            ))
+        };
+        match self.check_gas(sell, o, h, auth).await {
+            Ok(gas) if gas <= room => Ok(()),
+            Ok(gas) => Err(heavy(gas.to_string())),
+            // more than any transaction holds
+            Err(SimError::Revert(e)) => {
+                Err(heavy(format!("more than one transaction holds ({e})")))
+            }
+            Err(SimError::Transport(e)) => Err(down(format!("rpc: {e}"))),
+        }
+    }
+
+    /// One settlement's simulation at intake. A call that reverts for its gas or burns it is `false`: nobody's fault by itself.
+    async fn settles(&self, s: &PlannedSettlement) -> std::result::Result<bool, VenueError> {
+        match self.simulate(std::slice::from_ref(s)).await {
+            Ok(ok) => Ok(ok.first() == Some(&true)),
+            Err(SimError::Revert(r)) if r.starts_with("UAVerifyGas") => Ok(false),
+            Err(SimError::Transport(r)) if crate::chain::halted(&r) => Ok(false),
+            Err(SimError::Revert(r)) => Err(bad(format!("settlement simulation: {r}"))),
+            Err(SimError::Transport(r)) => Err(down(format!("rpc: {r}"))),
+        }
+    }
+
+    /// [NODE-DEX-0084]: `whole` does not settle and nobody is at fault: the first prefix of its makers that simulates clean, of at most 5
+    /// lengths. The first length is a guess from the checks' caps; only its own simulation decides.
+    async fn settle_prefix(
+        &self,
+        book: &Book,
+        whole: &PlannedSettlement,
+    ) -> std::result::Result<(Book, Placement), VenueError> {
+        let t = &whole.taker;
+        let rpc = |e: SimError| down(format!("rpc: {e}"));
+        let cap = self.settle_cap().await.map_err(rpc)?;
+        let (ordinary, _) = crate::guard::ordinary_taker(cap.min(crate::guard::MAX_TX_GAS));
+        let own = match self.check_gas(t.sell, &t.order, t.hash, &t.auth).await {
+            Err(SimError::Revert(e)) => return Err(bad(format!(
+                "TAKER_CHECK_TOO_HEAVY: this order's own check takes more than one transaction holds ({e})"
+            ))),
+            own => own.map_err(rpc)?,
+        };
+        let mut guess = 0;
+        let mut sum = own + crate::guard::SETTLEMENT_BASE_GAS;
+        // ponytail: two reads a maker, until the sum is over the cap; keep the kinds with the book if they ever show
+        for (m, _, _) in &whole.makers {
+            let check = self.check_cap(m.sell, m.order.from).await.map_err(rpc)?;
+            sum += check.unwrap_or(ordinary);
+            if sum > cap.min(crate::guard::MAX_TX_GAS) {
+                break;
+            }
+            guess += 1;
+        }
+        let shorter = whole.makers.len() - 1;
+        let first = guess.clamp(1, shorter.max(1));
+        let mut tried = vec![];
+        for n in [first, first / 2, first / 4, first / 8, 1] {
+            if n == 0 || n > shorter || tried.contains(&n) {
+                continue;
+            }
+            tried.push(n);
+            let mut trial = book.clone();
+            let placed = trial.place_up_to(
+                n,
+                t.hash,
+                t.sell,
+                t.order.clone(),
+                t.auth.clone(),
+                t.remaining,
+            );
+            let Some(s) = &placed.settlement else {
+                return Err(bad(format!(
+                    "MIN_FILL_NOT_REACHED_FOR_GAS: {n} of {} makers fit one job at most, below this order's minimum fill",
+                    whole.makers.len()
+                )));
+            };
+            if self.settles(s).await? {
+                return Ok((trial, placed));
+            }
+        }
+        if own > ordinary {
+            return Err(bad(format!(
+                "TAKER_CHECK_TOO_HEAVY: this order's own check takes {own} gas and does not fit one job with the first maker; an \
+                 ordinary one takes {ordinary} at most"
+            )));
+        }
+        Err(down(
+            "settlement simulation failed with no evidence against an order; retry",
+        ))
+    }
+
     /// Simulate `mtxSettle` from the lane with the gas its job may have: `Ok(ok per settlement)`; all failed ⇒ `NothingSettled` ⇒
     /// all `false`. A `SigCheckGasStarved` of one settlement (CTR-DEX-0008) is its own failure, never retried with more gas: a party's
     /// hook-token destination can forge that selector (P2b-2 H5). Of several, it is an error, as `UAVerifyGas` is: no verdict on any.
     async fn simulate(&self, ps: &[PlannedSettlement]) -> std::result::Result<Vec<bool>, SimError> {
         let s = ps.iter().map(PlannedSettlement::to_settlement).collect();
-        let block = self.chain.block_gas().await;
-        let block = block.map_err(|e| SimError::Transport(format!("block gas limit: {e:#}")))?;
         let tx = TransactionRequest::default()
             .from(self.relayer())
             .to(self.dex)
             .input(ISCaaSDex::mtxSettleCall { s }.abi_encode().into())
-            .gas_limit(crate::guard::settle_cap(self.chain.max_gas_per_tx, block));
+            .gas_limit(self.settle_cap().await?);
         match self.chain.call_tx(tx, BlockNumberOrTag::Pending).await {
             Ok(out) => ISCaaSDex::mtxSettleCall::abi_decode_returns(&out)
                 .map_err(|e| SimError::Revert(format!("decode: {e}"))),
@@ -1486,6 +1674,9 @@ impl Venue {
             return Err(bad("bad order signature"));
         }
         self.precheck(sell, &o).await?;
+        if o.flags & FLAG_IOC == 0 {
+            self.maker_fits(sell, &o, h, &sig).await?;
+        }
         let c = self.on_chain(sell, h, &o).await.map_err(down)?;
         let mut book = self.book.lock().await;
         book.purge(now());
@@ -1505,6 +1696,7 @@ impl Venue {
 
         let mut commit = Commit::default();
         let mut dropped: Vec<B256> = vec![];
+        let mut split = false;
         let matched: std::result::Result<(Book, Placement), VenueError> = async {
             let mut round = 0;
             loop {
@@ -1516,14 +1708,7 @@ impl Venue {
                 let Some(s) = placed.settlement.clone() else {
                     break Ok((trial, placed));
                 };
-                let ok = self
-                    .simulate(std::slice::from_ref(&s))
-                    .await
-                    .map_err(|e| match e {
-                        SimError::Revert(r) => bad(format!("settlement simulation: {r}")),
-                        SimError::Transport(r) => down(format!("rpc: {r}")),
-                    })?;
-                if ok.first() == Some(&true) {
+                if self.settles(&s).await? {
                     break Ok((trial, placed));
                 }
                 // NODE-DEX-0002, N8: blame by evidence only. Every order hash the revert names, and every maker of the
@@ -1544,10 +1729,13 @@ impl Venue {
                     }
                 }
                 if at_fault.is_empty() {
-                    // no evidence against anyone: never the taker's 400 (NODE-DEX-0002)
-                    return Err(down(
-                        "settlement simulation failed with no evidence against an order; retry",
-                    ));
+                    // no evidence against anyone: never the taker's 400 (NODE-DEX-0002), fewer makers instead
+                    let mut base = book.clone();
+                    for d in &dropped {
+                        base.remove(*d);
+                    }
+                    split = true;
+                    break self.settle_prefix(&base, &s).await;
                 }
                 for f in at_fault {
                     if let Some((m, _, _)) = s.makers.iter().find(|(m, _, _)| m.hash == f) {
@@ -1645,6 +1833,8 @@ impl Venue {
                 .map(|r| r.remaining)
                 .unwrap_or_default()
                 .to_string(),
+            reason: split.then_some("MATCH_SPLIT_FOR_GAS"),
+            handed_back: split.then(|| placed.dropped.to_string()),
         })
     }
 
@@ -1804,6 +1994,14 @@ impl Venue {
         } else {
             "dex"
         };
+        // its ERC-1271 check may starve: never in one job with others' cancels (NODE-DEX-0084 point 7)
+        let own_code = match native(&r.order.from) {
+            Some(who) if kind == KIND_OUTSIDE => {
+                let code = self.code(who).await.map_err(down)?;
+                is_contract(&code) && sig_cap(&code, self.clone_codehash) == ERC1271_GAS
+            }
+            _ => false,
+        };
         let market_id = book
             .market_of(r.sell, r.order.receiveToken)
             .map(|m| m.id)
@@ -1816,7 +2014,7 @@ impl Venue {
         if let Ok(mut q) = self.cancels.lock() {
             if q.allow(r.order.from, now()) {
                 q.pending
-                    .push((market_id, Resting { auth: sig, ..r }, contract));
+                    .push((market_id, Resting { auth: sig, ..r }, contract, own_code));
             }
         }
         Ok(())
@@ -2801,24 +2999,25 @@ fn settle_jobs(dex: Address, ss: &[PlannedSettlement]) -> Vec<Value> {
 
 /// SCaaS-token orders (shape 1): one `mtxCancelOrder` entry job each on the sell token, `CancelUAOrder` with its `auth`, a
 /// `ua_metatx` job (R43). Outside-token orders (shape 0): one `mtxCancelOrders` call on the DEX per market, at most
-/// `CANCEL_BATCH` orders.
+/// `CANCEL_BATCH` orders; that of a signer with code of its own is alone in its call, whose starved check reverts the whole.
 fn cancel_jobs(dex: Address, pending: &[PendingCancel]) -> Vec<Value> {
     let valid_until = (now() + CANCEL_JOB_SECS).to_string();
     let mut jobs: Vec<Value> = vec![];
-    let mut outside: Vec<(i64, Address, UATradeOrder, Bytes)> = vec![];
-    for (m, r, contract) in pending {
+    let mut outside: Vec<(i64, Address, UATradeOrder, Bytes, bool)> = vec![];
+    for (m, r, contract, own_code) in pending {
         match &r.auth {
             Auth::Ua(a) => jobs.push(json!({"kind": "ua_metatx", "market_id": m, "op": {"entry": "mtxCancelOrder",
                 "struct": "CancelUAOrder", "contract": contract, "token": format!("{:#x}", r.sell),
                 "args": {"order": WireOrder::from_ua(&r.order)}, "auth": ua_sig_json(a), "validUntil": valid_until}})),
-            Auth::Sig(s) => outside.push((*m, r.sell, r.order.clone(), s.clone())),
+            Auth::Sig(s) => outside.push((*m, r.sell, r.order.clone(), s.clone(), *own_code)),
         }
     }
     for m in by_market(&outside, |p| p.0) {
-        for chunk in m.chunks(CANCEL_BATCH) {
+        let (alone, batch): (Vec<_>, Vec<_>) = m.into_iter().partition(|p| p.4);
+        for chunk in batch.chunks(CANCEL_BATCH).chain(alone.chunks(1)) {
             let orders = chunk
                 .iter()
-                .map(|(_, s, o, _)| DexOrder {
+                .map(|(_, s, o, ..)| DexOrder {
                     sellToken: *s,
                     order: trade_of(o),
                 })
@@ -3444,6 +3643,7 @@ mod tests {
                     ..rest(from, BASE, QUOTE)
                 },
                 "token",
+                false,
             )
         };
         let jobs = cancel_jobs(
@@ -3587,6 +3787,14 @@ mod tests {
         too_heavy: HashSet<B256>,
         /// `mtxSettle` simulations asked.
         settles: usize,
+        /// The numbers of makers whose settlement fits one job (`None`: every one); another's is `UAVerifyGas`, or burns the call's gas.
+        fits: Option<Vec<usize>>,
+        fits_burns: bool,
+        /// The makers of each settlement simulated, and whether it settled.
+        sims: Vec<(Vec<B256>, bool)>,
+        /// `kindOf` of each id, and the gas `eth_estimateGas` gives the registry's check.
+        kind_of: HashMap<B256, u16>,
+        check_gas: u64,
     }
     const FACTORY: Address = Address::repeat_byte(0xfa);
     const REG_REGISTRY: Address = Address::repeat_byte(0xc0);
@@ -3626,6 +3834,10 @@ mod tests {
                 }
                 "eth_blockNumber" => Ok(json!("0xa")),
                 "eth_chainId" => Ok(json!("0x7a69")),
+                "eth_estimateGas" => {
+                    assert_eq!(p[1], "latest");
+                    Ok(json!(format!("{:#x}", w.check_gas)))
+                }
                 "eth_getBlockByNumber" => {
                     let mut b = serde_json::from_str::<Value>(include_str!(
                         "../../tests/vectors/hedera_testnet.json"
@@ -3738,6 +3950,17 @@ mod tests {
                         || sel == IToken::allowanceCall::SELECTOR
                     {
                         Ok(word(U256::from(10u64).pow(U256::from(30))))
+                    } else if sel == ISCaaSDex::cancelDexOrderDigestCall::SELECTOR {
+                        let c = ISCaaSDex::cancelDexOrderDigestCall::abi_decode(&input).unwrap();
+                        Ok(hexs(keccak256(c.o.abi_encode()).as_slice()))
+                    } else if sel == crate::abi::IUAKindOf::kindOfCall::SELECTOR {
+                        let ua = crate::abi::IUAKindOf::kindOfCall::abi_decode(&input)
+                            .unwrap()
+                            .ua;
+                        match w.kind_of.get(&ua) {
+                            Some(k) => Ok(word(U256::from(*k))),
+                            None => revert(vec![]),
+                        }
                     } else if sel == IUALedger::registryCall::SELECTOR {
                         Ok(hexs(&w.registry.abi_encode()))
                     } else if sel == IUARegistry::requireAuthorizedCall::SELECTOR {
@@ -3818,7 +4041,16 @@ mod tests {
                         let whole = heavy > 1 && !w.starves_alone
                             || c.s.iter().any(|s| has(s, &w.too_heavy));
                         w.settles += 1;
-                        if whole {
+                        let n = c.s[0].makers.len();
+                        let fits = w.fits.as_ref().is_none_or(|f| f.contains(&n));
+                        let makers = legs(&c.s[0]).iter().skip(1).map(|(_, o)| oh(o)).collect();
+                        w.sims.push((makers, fits && !whole && ok[0]));
+                        if !fits && w.fits_burns {
+                            return Json(
+                                json!({"jsonrpc": "2.0", "id": r["id"], "error": {"code": -32000, "message": "out of gas"}}),
+                            );
+                        }
+                        if whole || !fits {
                             revert(ISCaaSDex::UAVerifyGas {}.abi_encode())
                         } else if ok.iter().any(|x| *x) {
                             Ok(hexs(&ok.abi_encode()))
@@ -4869,6 +5101,273 @@ mod tests {
         );
         assert!(got[0].0.is_empty() && got[1].0.is_empty());
         assert_eq!((got[2].0.join(" "), got[2].1), ("a".into(), 1));
+    }
+
+    /// `n` makers of 100 base each, the first the best (price 2.01, 2.02, ...), and their orders.
+    async fn ladder(w: World, n: u64) -> (Venue, W, Vec<UATradeOrder>) {
+        let makers: Vec<_> = (1..=n)
+            .map(|i| {
+                let k = PrivateKeySigner::random();
+                let o = order(k.address(), QUOTE, 100, 200 + i, 1);
+                let sig = sig_of(&k, oh(&o));
+                (o, sig)
+            })
+            .collect();
+        let asks = makers.iter().map(|(o, _)| o.clone()).collect();
+        let (v, world) = venue(w, makers).await;
+        (v, world, asks)
+    }
+
+    /// A taker of `base` at 3 quote each, signed after `edit`; placed.
+    async fn cross(
+        v: &Venue,
+        k: &PrivateKeySigner,
+        base: u64,
+        edit: impl Fn(&mut UATradeOrder),
+    ) -> std::result::Result<PlaceReply, VenueError> {
+        let mut o = order(k.address(), BASE, base * 3, base, 1);
+        edit(&mut o);
+        let auth = ua_sig_json(&ua(sig_of(k, oh(&o))));
+        v.place(QUOTE, &WireOrder::from_ua(&o), None, Some(&auth))
+            .await
+    }
+
+    fn fits(n: &[usize]) -> World {
+        World {
+            fits: Some(n.to_vec()),
+            ..Default::default()
+        }
+    }
+
+    /// NODE-DEX-0084 points 1 to 4: a match that does not fit one job settles the first prefix of its makers that was simulated clean
+    /// itself, in the book's order; nobody is blamed or dropped; the remainder comes back by name and the same order goes on with the
+    /// next maker. The control: a match that fits takes one simulation and no reason.
+    #[tokio::test]
+    async fn a_match_over_one_jobs_gas_settles_a_clean_prefix() {
+        let t = PrivateKeySigner::random();
+        // one signed order, sent again below
+        let until = U256::from(now() + 300);
+        let same = |o: &mut UATradeOrder| o.validUntil = until;
+        let (v, world, _) = ladder(World::default(), 10).await;
+        let r = cross(&v, &t, 1000, same).await.unwrap();
+        assert_eq!((r.fills.len(), r.reason, r.handed_back), (10, None, None));
+        assert_eq!(world.lock().unwrap().sims.len(), 1);
+
+        for burns in [false, true] {
+            // not monotonic: 2 makers fit, 1 and 4 do not
+            let w = World {
+                fits_burns: burns,
+                ..fits(&[2])
+            };
+            let (v, world, asks) = ladder(w, 10).await;
+            let r = cross(&v, &t, 1000, same).await.unwrap();
+            let sims = std::mem::take(&mut world.lock().unwrap().sims);
+            let tried: Vec<_> = sims.iter().map(|(m, ok)| (m.len(), *ok)).collect();
+            assert_eq!(tried, [(10, false), (9, false), (4, false), (2, true)]);
+            let first: Vec<_> = asks.iter().map(oh).collect();
+            assert_eq!(sims[3].0, first[..2], "the book's order");
+            let (all, sold) = (3000u64, 201u64 + 202);
+            assert_eq!((r.status, r.fills.len()), ("cancelled", 2));
+            assert_eq!(r.reason, Some("MATCH_SPLIT_FOR_GAS"));
+            assert_eq!(r.handed_back, Some((all - sold).to_string()));
+            let rows = v.rows().await;
+            assert_eq!(rows.len(), 8, "no maker dropped, no taker resting");
+            assert!(asks[2..].iter().all(|a| in_book(&rows, a)));
+
+            // the same order again: its unmined fill counts, the next maker is the first
+            world.lock().unwrap().fits = None;
+            let r = cross(&v, &t, 1000, same).await.unwrap();
+            let next = format!("{:#x}", first[2]);
+            assert_eq!(r.fills[0]["maker_hash"], next);
+            assert_eq!((r.fills.len(), r.reason), (8, None));
+            let taken: u64 = (201..=210).sum();
+            assert_eq!(r.remaining, (all - taken).to_string());
+        }
+    }
+
+    /// ... at most 5 simulations beyond the first, then the refusal of today with nobody blamed; evidence against a maker comes first and
+    /// searches no prefix.
+    #[tokio::test]
+    async fn a_prefix_search_is_bounded_and_evidence_goes_first() {
+        let t = PrivateKeySigner::random();
+        let (v, world, asks) = ladder(fits(&[]), 20).await;
+        let e = cross(&v, &t, 2000, |_| ()).await.unwrap_err();
+        assert!(matches!(e, VenueError::Unavailable(_)), "{e}");
+        let tried: Vec<_> = world
+            .lock()
+            .unwrap()
+            .sims
+            .iter()
+            .map(|s| s.0.len())
+            .collect();
+        assert_eq!(tried, [20, 19, 9, 4, 2, 1]);
+        assert_eq!(v.rows().await.len(), asks.len());
+
+        let (v, world, asks) = ladder(World::default(), 3).await;
+        world.lock().unwrap().named.insert(oh(&asks[0]));
+        let r = cross(&v, &t, 300, |_| ()).await.unwrap();
+        assert_eq!((r.fills.len(), r.reason), (2, None));
+        assert!(!in_book(&v.rows().await, &asks[0]));
+        let tried: Vec<_> = world
+            .lock()
+            .unwrap()
+            .sims
+            .iter()
+            .map(|s| s.0.len())
+            .collect();
+        assert_eq!(tried, [3, 2]);
+    }
+
+    /// ... and the minimum fill holds for a prefix: below it nothing settles and the order is refused by name, the makers as they were; a
+    /// prefix at it settles.
+    #[tokio::test]
+    async fn a_prefix_keeps_the_takers_minimum() {
+        let t = PrivateKeySigner::random();
+        let (v, world, asks) = ladder(fits(&[1]), 3).await;
+        let e = cross(&v, &t, 300, |o| o.minFill = U256::from(500))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&e, VenueError::Bad(m) if m.starts_with("MIN_FILL_NOT_REACHED_FOR_GAS")),
+            "{e}"
+        );
+        let rows = v.rows().await;
+        assert!(rows.len() == 3 && asks.iter().all(|a| in_book(&rows, a)));
+        world.lock().unwrap().sims.clear();
+        let r = cross(&v, &t, 300, |o| o.minFill = U256::from(201))
+            .await
+            .unwrap();
+        assert_eq!((r.fills.len(), r.reason.is_some()), (1, true));
+
+        // what is left may be under the minimum: one maker closes it, so the same order again settles whole
+        let t = PrivateKeySigner::random();
+        let (v, world, _) = ladder(fits(&[1]), 2).await;
+        let until = U256::from(now() + 300);
+        let small = |o: &mut UATradeOrder| {
+            (o.amount, o.receiveAmount, o.validUntil) = (U256::from(250), U256::from(100), until);
+            o.minFill = U256::from(201);
+        };
+        let r = cross(&v, &t, 100, small).await.unwrap();
+        assert_eq!(r.handed_back.as_deref(), Some("49"));
+        // (once its fill is mined: the closing rule counts mined fills only)
+        let hash: B256 = r.order_hash.parse().unwrap();
+        v.book.lock().await.settled(hash, U256::from(201));
+        let mined = json!({"result": format!("{:#066x}", U256::from(201))});
+        world.lock().unwrap().odd_pulled.insert(QUOTE, mined);
+        world.lock().unwrap().sims.clear();
+        let r = cross(&v, &t, 100, small).await.unwrap();
+        assert_eq!((r.fills.len(), r.reason), (1, None));
+        assert_eq!(world.lock().unwrap().sims.len(), 1);
+    }
+
+    /// NODE-DEX-0084 point 7: 50 cancels of one market, one by a maker with code of its own: that one is alone in its job, the 49 stay
+    /// batched. The controls: an account without code, a 7702 designator and the `SmartKeyAccount` clone are batched.
+    #[tokio::test]
+    async fn a_foreign_code_cancel_goes_in_a_job_of_its_own() {
+        let wallet = Address::repeat_byte(0x71);
+        let code = Bytes::from_static(&[0x60, 0x01]);
+        let designator = [vec![0xef, 0x01, 0x00], vec![0x55; 20]].concat();
+        for (what, code, clone, want) in [
+            ("foreign", code.clone(), None, vec![49, 1]),
+            ("clone", code.clone(), Some(keccak256(&code)), vec![50]),
+            ("7702", designator.into(), None, vec![50]),
+            ("no code", Bytes::new(), None, vec![50]),
+        ] {
+            let signer = PrivateKeySigner::random();
+            let own = matches!(what, "foreign" | "clone");
+            let who = if own { wallet } else { signer.address() };
+            let mut w = World::default();
+            w.codes.insert(who, code);
+            let magic = [MAGIC_1271.to_vec(), vec![0; 28]].concat();
+            w.answers.insert(who, magic.into());
+            let (v, _) = venue(w, vec![]).await;
+            let kinds = [(BASE, KIND_OUTSIDE), (QUOTE, KIND_SCAAS)];
+            let v = Venue {
+                kinds: std::sync::RwLock::new(kinds.into_iter().collect()),
+                clone_codehash: clone,
+                ..v
+            };
+            let ask = order(who, QUOTE, 10, 20, 1);
+            let rest = |o: &UATradeOrder| Resting {
+                hash: oh(o),
+                sell: BASE,
+                order: o.clone(),
+                auth: Auth::Sig(Bytes::from_static(&[0xab; 65])),
+                remaining: o.amount,
+                seq: 1,
+            };
+            v.book.lock().await.insert(rest(&ask));
+            let digest = keccak256(trade_of(&ask).abi_encode());
+            let sig = hex_of(&sig_of(&signer, digest));
+            v.cancel(oh(&ask), Some(&sig), None).await.unwrap();
+            let mut pending = v.cancels.lock().unwrap().pending.clone();
+            assert_eq!(pending.len(), 1, "{what}");
+            for i in 1..50 {
+                let other = order(Address::repeat_byte(i), QUOTE, 10, 20, 1);
+                pending.push((pending[0].0, rest(&other), "dex", false));
+            }
+            let sizes: Vec<_> = cancel_jobs(DEX, &pending)
+                .iter()
+                .map(|j| j["op"]["args"]["orders"].as_array().unwrap().len())
+                .collect();
+            assert_eq!(sizes, want, "{what}");
+        }
+    }
+
+    /// NODE-DEX-0084 point 6: an order whose own check leaves an ordinary taker no room in one job does not rest, by name and with the
+    /// figures; the same order takes as immediate-or-cancel, and is refused by its own weight when it does not fit one maker. The
+    /// controls: one gas less, and every kind of the table.
+    #[tokio::test]
+    async fn a_maker_rests_only_with_room_for_an_ordinary_taker() {
+        let from = B256::repeat_byte(0xa7);
+        let auth = ua_sig_json(&UASig {
+            keyData: Bytes::from_static(&[1, 2]),
+            signature: Bytes::from_static(&[3; 64]),
+            members: vec![],
+        });
+        let (_, room) = crate::guard::ordinary_taker(crate::guard::MAX_TX_GAS);
+        let bid = |flags: u8| UATradeOrder {
+            from,
+            flags,
+            ..order(Address::ZERO, BASE, 300, 100, 1)
+        };
+        let run = |kind: Option<u16>, gas: u64, flags: u8, w: World| {
+            let (auth, bid) = (&auth, bid(flags));
+            async move {
+                let w = World {
+                    registry: Address::repeat_byte(0x5c),
+                    authorized: [oh(&bid)].into(),
+                    kind_of: kind.into_iter().map(|k| (from, k)).collect(),
+                    check_gas: gas,
+                    ..w
+                };
+                let (v, ..) = ladder(w, 1).await;
+                v.place(QUOTE, &WireOrder::from_ua(&bid), None, Some(auth))
+                    .await
+                    .map(|r| r.fills.len())
+                    .map_err(|e| e.to_string())
+            }
+        };
+        let none = World::default;
+        assert_eq!(run(None, room, 0, none()).await, Ok(1));
+        let e = run(None, room + 1, 0, none()).await.unwrap_err();
+        assert!(e.contains("MAKER_CHECK_TOO_HEAVY"), "{e}");
+        assert!(
+            e.contains(&(room + 1).to_string()) && e.contains(&room.to_string()),
+            "{e}"
+        );
+        assert_eq!(run(None, room + 1, FLAG_IOC, none()).await, Ok(1));
+        let e = run(None, room + 1, FLAG_IOC, fits(&[])).await.unwrap_err();
+        assert!(e.contains("TAKER_CHECK_TOO_HEAVY"), "{e}");
+        for (name, kind) in crate::guard::SINGLE_KEY_KINDS {
+            assert_eq!(
+                run(Some(kind), u64::MAX, 0, none()).await,
+                Ok(1),
+                "{name} rests"
+            );
+            let e = run(Some(kind), 0, 0, fits(&[])).await.unwrap_err();
+            assert!(e.contains("no evidence"), "{name}: {e}");
+        }
     }
 
     /// PFS-0024 (D-1): a token of a regulated kind that does not answer this build's `IRegulatedToken` is no plain leg: its markets

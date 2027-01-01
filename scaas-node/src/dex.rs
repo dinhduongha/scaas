@@ -809,7 +809,7 @@ impl Book {
         }
         let current = self.remove(r.hash).map(|x| x.remaining).unwrap_or_default();
         let remaining = (current + fill).min(r.order.amount);
-        self.matching(Resting { remaining, ..r })
+        self.matching(Resting { remaining, ..r }, usize::MAX)
     }
 
     /// Drop expired orders; returns their hashes.
@@ -976,19 +976,34 @@ impl Book {
         auth: Auth,
         remaining: U256,
     ) -> Placement {
+        self.place_up_to(usize::MAX, hash, sell, order, auth, remaining)
+    }
+
+    /// [`Book::place`] with the first `most` makers of its match only, each with the fill the whole match gives it (NODE-DEX-0084): what is
+    /// left still crosses the next maker, so it does not rest.
+    pub fn place_up_to(
+        &mut self,
+        most: usize,
+        hash: B256,
+        sell: Address,
+        order: UATradeOrder,
+        auth: Auth,
+        remaining: U256,
+    ) -> Placement {
         let seq = self.next_seq;
         self.next_seq += 1;
-        self.matching(Resting {
+        let t = Resting {
             hash,
             sell,
             order,
             auth,
             remaining,
             seq,
-        })
+        };
+        self.matching(t, most)
     }
 
-    fn matching(&mut self, mut t: Resting) -> Placement {
+    fn matching(&mut self, mut t: Resting, most: usize) -> Placement {
         let mut out = Placement {
             seq: t.seq,
             ..Default::default()
@@ -1015,6 +1030,9 @@ impl Book {
             for r in opposite.iter() {
                 if !crosses(&r.order, &t.order) {
                     break; // sorted by price: only worse from here
+                }
+                if makers.len() == most {
+                    break;
                 }
                 // self-trade (the DEX refuses it) or a signed fee under the maker rate: never this maker
                 if r.order.from == t.order.from || r.order.fee < U256::from(maker_ppm) {
