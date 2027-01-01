@@ -341,7 +341,8 @@ fn two() -> [&'static Aud2Form; 2] {
 #[tokio::test]
 async fn the_signature_covers_every_word_of_both_auditors() {
     for f in two() {
-        let (q, _) = payment_2(f);
+        let (q, w) = payment_2(f);
+        assert_eq!(refused(w, &q).await, None, "{}: control", f.name);
         let mut words = vec![
             ("auditorUA", json!(LISTED)),
             ("auditorKeyVersion", json!("6")),
@@ -667,6 +668,17 @@ async fn a_disclosure_takes_the_entries_of_its_own_name() {
         w.seconds = HashMap::new();
         let got = refused(w, &q).await;
         assert_eq!(got.as_deref(), Some("SUBJECT_MISMATCH"), "kind {kind}");
+    }
+    // the built name has no role 4: not for the state's auditor either, whom the entry's own read names
+    for (kind, role) in [(2, 3), (3, 4)] {
+        let (mut q, mut w) = disclosed(2, 3, AUD, AUD);
+        (w.seconds, w.second_legs) = (HashMap::new(), HashMap::new());
+        w.blob = blob(false, true, &[B, D]);
+        q["op"]["entry"] = json!("verifyTransferAmount");
+        (q["op"]["args"]["kind"], q["op"]["args"]["subjectRole"]) = (json!(kind), json!(role));
+        let got = refused(w, &by(q, AUD)).await;
+        let want = (role == 4).then_some("SUBJECT_MISMATCH");
+        assert_eq!(got.as_deref(), want, "role {role}");
     }
 }
 

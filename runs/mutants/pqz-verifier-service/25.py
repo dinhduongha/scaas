@@ -22,6 +22,13 @@ TASKS["25"] = [
         "a_disclosure_takes_the_entries_of_its_own_name",
     ),
     _m(
+        "kind-3-accepted-for-role-3",
+        "checks.rs",
+        "role.checked_sub(1) == Some(d.kind)\n",
+        "role.checked_sub(1) == Some(d.kind) || (role, d.kind) == (3, SECOND_KIND)\n",
+        "each_kind_of_an_entry_with_c_has_its_role",
+    ),
+    _m(
         "entry-read-without-the-second-auditors-words",
         "checks.rs",
         "if second.secondAuditorUA.is_zero() == twin {",
