@@ -11,7 +11,7 @@
 //! passphrase in any of them). UNAUDITED.
 
 use crate::input::secret::Sec;
-use crate::vm::vault::{At, Item, Row, VaultChain, BYTES_STAY, REMOVE_NEXT};
+use crate::vm::vault::{At, Item, Row, VaultChain, BYTES_STAY, HAD_LEFT, REMOVE_NEXT};
 use pqvault_core::records::{
     hex, Addr, EditRecord, ItemRecord, Num, Record, VaultEpoch, VaultLeave, VaultRemove,
 };
@@ -551,12 +551,15 @@ impl Vaults {
                 built(u, quote_of(&p), extra, Pending::Edit(p, Box::new(redo)))
             }
             VaultReq::Share { member, .. } => {
-                let (m, admins) = pv.kept(u, Some(member)).await.map_err(c)?;
+                let k = pv.kept(u, Some(member)).await.map_err(c)?;
                 let (p, x) = pv
-                    .rekey(u, &m, &admins, None, Link::Prev, payer)
+                    .rekey(u, &k.members, &k.admins, None, Link::Prev, payer)
                     .await
                     .map_err(c)?;
-                let extra = exposure(x.weaker, x.items, x.versions);
+                let mut extra = exposure(x.weaker, x.items, x.versions);
+                if k.left.contains(&member) {
+                    extra.push(row("member", HAD_LEFT, Source::Derived));
+                }
                 built(u, quote_of(&p), extra, Pending::Epoch(p))
             }
             VaultReq::Remove { member, .. } => {
@@ -582,9 +585,9 @@ impl Vaults {
             }
             VaultReq::Passphrase { pass, .. } => {
                 let pass = Passphrase::On(pass.0);
-                let (members, admins) = pv.kept(u, None).await.map_err(c)?;
+                let k = pv.kept(u, None).await.map_err(c)?;
                 let (p, x) = pv
-                    .rekey(u, &members, &admins, Some(&pass), Link::Prev, payer)
+                    .rekey(u, &k.members, &k.admins, Some(&pass), Link::Prev, payer)
                     .await
                     .map_err(c)?;
                 drop(pass);

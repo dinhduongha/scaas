@@ -329,6 +329,15 @@ pub struct Exposure {
     pub versions: u64,
 }
 
+/// What a rekey keeps of the newest epoch ([`PqVault::kept`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Kept {
+    pub members: Vec<MemberKey>,
+    pub admins: Vec<B32>,
+    /// the UAs that left the epoch: in neither list, unless named to be added again (a review says so)
+    pub left: BTreeSet<B32>,
+}
+
 /// An item whose latest version a removed member could read (V5): its secrets are to be changed at their services.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AffectedItem {
@@ -1252,10 +1261,10 @@ impl PqVault {
     }
 
     /// The lists the next epoch of `v` keeps: the newest one's members and admins less every UA that left it or was removed
-    /// from it, by its removal records and by the contract's flags read now (`v` may be older than the exit; a leave has no
-    /// record), and `add` beside them at its newest KEM key. `add` removed from this epoch: `MemberRemoved`; one that left
+    /// from it, by its removal records and by the contract's flags read now at the home (trusted reads: `v` may be older than
+    /// the exit, and a leave has no record; a read that fails fails the call, never "nobody left"), and `add` beside them at its newest KEM key. `add` removed from this epoch: `MemberRemoved`; one that left
     /// may be added again (CTR-PQV-0013: the contract refuses a removed UA only).
-    pub async fn kept(&self, v: &Unlocked, add: Option<B32>) -> Result<(Vec<MemberKey>, Vec<B32>)> {
+    pub async fn kept(&self, v: &Unlocked, add: Option<B32>) -> Result<Kept> {
         let e = v.state.newest().ok_or(Error::ChainUnverified)?;
         let (mut removed, mut left) = (e.removed(), BTreeSet::new());
         let all = e.members.iter().map(|m| m.ua).chain(e.admins.clone());
@@ -1283,7 +1292,11 @@ impl PqVault {
             }
             members.push(self.member_key(&v.state.at, ua).await?);
         }
-        Ok((members, admins))
+        Ok(Kept {
+            members,
+            admins,
+            left,
+        })
     }
 
     /// A new epoch of `v` by its admin (spec §6.7, VC16): `members` and `admins` (sorted here), a fresh `K_e` wrapped to each

@@ -36,6 +36,8 @@ pub const BYTES_STAY: &str =
 /// The remove's review row (spec §5.10): what to do next.
 pub const REMOVE_NEXT: &str =
     "the removed member keeps what it could read; change the passphrase next (o, change passphrase)";
+/// The share's review row when the UA named left the vault in its newest epoch.
+pub const HAD_LEFT: &str = "this UA had left the vault; this share adds it again";
 /// A form's note: the two passphrase fields differ.
 pub const AGAIN_DIFFERS: &str = "the two passphrases differ";
 /// The note of a vault form whose value does not parse.

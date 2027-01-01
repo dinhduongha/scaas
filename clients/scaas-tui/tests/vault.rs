@@ -43,7 +43,7 @@ use scaas_tui::vm::ops::Op;
 use scaas_tui::vm::seeds::Dialog;
 use scaas_tui::vm::vault::{
     offers, At, Item, Offer, Row, VaultChain, VaultOp, BYTES_STAY, FROM_CATALOGUE, FROM_CONFIG,
-    NEW_PASSPHRASE, REMOVE_NEXT, REVEAL, UNAUDITED,
+    HAD_LEFT, NEW_PASSPHRASE, REMOVE_NEXT, REVEAL, UNAUDITED,
 };
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -1913,6 +1913,9 @@ async fn a_rekey_keeps_nobody_who_went_() {
             let kept = value_of(&f, "args.e").unwrap().contains(&who);
             let want = op == VaultOp::Share || flag.is_none();
             assert_eq!(kept, want, "{op:?} {flag:?}: the member kept");
+            let said = (op, flag) == (VaultOp::Share, Some("leftIn"));
+            let row = value_of(&f, "member") == Some(HAD_LEFT);
+            assert_eq!(row, said, "{op:?} {flag:?}: the review says it had left");
         }
     }
     assert_eq!(d.signs(), signs, "nothing signed");

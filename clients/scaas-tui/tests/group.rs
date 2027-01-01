@@ -1224,6 +1224,20 @@ async fn vault_member(
 #[test]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-vault)"]
 fn b3_vault() {
+    on_big_stacks(vault_of_two(false));
+}
+
+/// [`b3_vault`] with B leaving by itself in place of its removal: the contract only flags a leaver, so the re-key is what keeps
+/// it out.
+#[cfg(feature = "pqvault")]
+#[test]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-vault)"]
+fn b3_vault_left() {
+    on_big_stacks(vault_of_two(true));
+}
+
+#[cfg(feature = "pqvault")]
+fn on_big_stacks(f: impl std::future::Future<Output = ()>) {
     // `forge` takes it from this process: the deploy lists a PqVault instance beside the others
     std::env::set_var("DEPLOY_PQVAULT", "true");
     // pqvault-core's work overflows the default 2 MiB at opt-level 0 (tests/e2e_vault.rs)
@@ -1233,11 +1247,11 @@ fn b3_vault() {
         .enable_all()
         .build()
         .unwrap()
-        .block_on(vault_of_two());
+        .block_on(f);
 }
 
 #[cfg(feature = "pqvault")]
-async fn vault_of_two() {
+async fn vault_of_two(leaves: bool) {
     const DOWN: &[u8] = b"\x1b[B";
     const FIRST: &str = "first-item";
     const SECOND: &str = "second-item";
@@ -1326,13 +1340,22 @@ async fn vault_of_two() {
     b.wait(&first);
     println!("[vault] the control: B reads A's item");
 
-    open(&mut a, &old, FIRST);
-    a.op("Remove a member");
-    a.wait("member");
-    a.submit(&[&them, ""]);
-    sent(&mut a, "removeVaultMembers");
-    // from the view as it stands, as the removal's review says
-    a.screen("Accounts");
+    if leaves {
+        open(&mut a, &old, FIRST);
+        open(&mut b, &old, FIRST);
+        b.op("Leave the vault");
+        b.wait("payer");
+        b.submit(&[""]);
+        sent(&mut b, "leaveVault");
+    } else {
+        open(&mut a, &old, FIRST);
+        a.op("Remove a member");
+        a.wait("member");
+        a.submit(&[&them, ""]);
+        sent(&mut a, "removeVaultMembers");
+        a.screen("Accounts");
+    }
+    // from the view as it stands, unlocked before the exit
     a.op("Change the vault passphrase");
     a.wait("again");
     a.submit(&[&new, &new, ""]);
@@ -1340,8 +1363,16 @@ async fn vault_of_two() {
     open(&mut a, &new, FIRST);
     login(&mut a, SECOND, &second);
     open(&mut a, &new, SECOND);
-    println!("[vault] B removed, the passphrase changed, a later item written and read by A");
+    println!("[vault] B gone, the passphrase changed, a later item written and read by A");
 
+    // B with the new passphrase too: what keeps it out is the key never wrapped to it
+    list(&mut b);
+    b.key(b"\r");
+    b.wait("Unlock the vault");
+    b.key(new.as_bytes());
+    b.key(b"\r");
+    b.wait_long(long, "the vault passphrase is wrong");
+    b.key(b"\x1b");
     open(&mut b, &old, FIRST);
     b.wait("unreadable");
     for i in [&mut a, &mut b] {

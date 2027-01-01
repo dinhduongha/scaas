@@ -24,8 +24,10 @@ MUTANTS = [
         [
             (
                 V,
-                "pv.kept(u, None).await.map_err(c)?",
-                'u.state.newest().map(|e| (e.members.clone(), e.admins.clone())).ok_or("ChainUnverified")?',
+                "let k = pv.kept(u, None).await.map_err(c)?;",
+                'let e = u.state.newest().ok_or("ChainUnverified")?;\n'
+                "                let (members, admins) = (e.members.clone(), e.admins.clone());\n"
+                "                let k = pqvault_core::Kept { members, admins, left: Default::default() };",
             )
         ],
         T,
@@ -36,13 +38,26 @@ MUTANTS = [
         [
             (
                 V,
-                "let (m, admins) = pv.kept(u, Some(member)).await.map_err(c)?;",
-                "let (mut m, admins) = pv.kept(u, None).await.map_err(c)?;\n"
-                "                m.push(pv.member_key(&u.state.at, member).await.map_err(c)?);",
+                "let k = pv.kept(u, Some(member)).await.map_err(c)?;",
+                "let mut k = pv.kept(u, None).await.map_err(c)?;\n"
+                "                k.members.push(pv.member_key(&u.state.at, member).await.map_err(c)?);",
             )
         ],
         T,
         'Some("MemberRemoved")',
+    ),
+    (
+        "a share with one that left not said",
+        [(V, "                if k.left.contains(&member) {\n", "                if k.left.len() > 99 {\n")],
+        T,
+        'Share Some("leftIn"): the review says it had left',
+    ),
+    (
+        "one that left wrapped the new key, on a chain",
+        [("clients/pqvault-core/src/vault.rs", "!removed.contains(ua) && !left.contains(ua)", "!removed.contains(ua)")],
+        "cd clients/scaas-tui && PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 "
+        "--features pqchat,pqvault,dev-chain-profiles,test-hooks --test group b3_vault_left -- --ignored",
+        'never shown: "the vault passphrase is wrong"',
     ),
 ]
 

@@ -54,6 +54,8 @@ struct Seam {
     signed: Mutex<Vec<(String, String)>>,
     /// the UAs flagged in the newest epoch, by the view that says so (`leftIn`, `removedIn`)
     flags: Mutex<Vec<(&'static str, B32)>>,
+    /// the view of the flags that does not answer
+    fail_flag: Mutex<&'static str>,
     /// the next prepared call fails (a node that did not answer)
     fail_call: Mutex<bool>,
 }
@@ -62,6 +64,9 @@ impl Net for Seam {
     async fn read(&self, _: &str, _: Addr, sig: &str, args: Value) -> Result<Value, SdkError> {
         for view in ["leftIn", "removedIn"] {
             if sig.starts_with(&format!("function {view}(")) {
+                if *self.fail_flag.lock().unwrap() == view {
+                    return Err(SdkError::Argument);
+                }
                 let ua: B32 = serde_json::from_value(args["member"].clone()).unwrap();
                 let f = self.flags.lock().unwrap();
                 return Ok(json!({"flagged": f.contains(&(view, ua))}));
@@ -270,6 +275,7 @@ async fn world() -> World {
         quoted: Mutex::new(vec![]),
         signed: Mutex::new(vec![]),
         flags: Mutex::new(vec![]),
+        fail_flag: Mutex::new(""),
         fail_call: Mutex::new(false),
     });
     let pv = PqVault::with_net(sdk, core.clone(), seam.clone());
@@ -609,17 +615,28 @@ async fn kept_lists_hold_nobody_who_went() {
         let u = of_two(&w, gone).await;
         *w.seam.flags.lock().unwrap() = flag.map(|v| (v, w.b)).into_iter().collect();
         let what = format!("record {gone}, flag {flag:?}");
-        let (m, a) = w.pv.kept(&u, None).await.unwrap();
+        let k = w.pv.kept(&u, None).await.unwrap();
+        let (m, a) = (k.members, k.admins);
+        assert_eq!(
+            k.left.contains(&w.b),
+            flag == Some("leftIn"),
+            "{what}: said"
+        );
         let stays = !gone && flag.is_none();
         assert_eq!(m.iter().any(|m| m.ua == w.b), stays, "{what}: a member");
         assert_eq!(a.contains(&w.b), stays, "{what}: an admin");
         assert!(m.iter().any(|m| m.ua == w.a) && a.contains(&w.a), "{what}");
-        let (m, _) = w.pv.kept(&u, Some(w.c)).await.unwrap();
+        let m = w.pv.kept(&u, Some(w.c)).await.unwrap().members;
         assert!(m.iter().any(|m| m.ua == w.c), "{what}: the added one");
         let back = w.pv.kept(&u, Some(w.b)).await;
         let removed = gone || flag == Some("removedIn");
         assert_eq!(matches!(back, Err(Error::MemberRemoved)), removed, "{what}");
         assert_eq!(back.is_ok(), !removed, "{what}: added again");
+        for view in ["leftIn", "removedIn"] {
+            *w.seam.fail_flag.lock().unwrap() = view;
+            assert!(w.pv.kept(&u, None).await.is_err(), "{what}: {view} unread");
+        }
+        *w.seam.fail_flag.lock().unwrap() = "";
     }
 }
 

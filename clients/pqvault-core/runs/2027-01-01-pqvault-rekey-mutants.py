@@ -56,6 +56,23 @@ MUTANTS = [
         'record false, flag Some("removedIn"): a member',
     ),
     (
+        "a flag not answered taken as nobody gone",
+        [
+            (
+                V,
+                """                    .read(&v.state.at, &sig, json!({"epochId": e.id, "member": ua}))
+                    .await?;
+                if get(&r, "flagged")? {""",
+                """                    .read(&v.state.at, &sig, json!({"epochId": e.id, "member": ua}))
+                    .await
+                    .unwrap_or_default();
+                if get(&r, "flagged").unwrap_or(false) {""",
+            )
+        ],
+        KEPT,
+        "leftIn unread",
+    ),
+    (
         "a removed one added again",
         [(V, "            if removed.contains(&ua) {\n                return Err(Error::MemberRemoved);\n            }\n", "")],
         KEPT,
