@@ -27,7 +27,7 @@ NO_SELFTEST = (
     'R=$PWD; T=$(mktemp -d); trap \'rm -rf "$T"\' EXIT; mkdir -p "$T/pqz-core/fuzz/runs" "$T/pqz-core/params/sets"'
     ' "$T/smartcontracts/vectors/pqz-pool/n2304-kmax4096"; for f in "$R"/pqz-core/fuzz/*; do [ "${f##*/}" = runs ]'
     ' || ln -s "$f" "$T/pqz-core/fuzz/"; done; ln -s "$R"/pqz-core/params/sets/* "$T/pqz-core/params/sets/";'
-    ' for d in pqz fndsa ua; do ln -s "$R/smartcontracts/vectors/$d" "$T/smartcontracts/vectors/"; done;'
+    ' for d in pqz fndsa fndsa-multi ua; do ln -s "$R/smartcontracts/vectors/$d" "$T/smartcontracts/vectors/"; done;'
     ' for f in "$R"/smartcontracts/vectors/pqz-pool/n2304-kmax4096/*; do [ "${f##*/}" = selftest.json ]'
     ' || ln -s "$f" "$T/smartcontracts/vectors/pqz-pool/n2304-kmax4096/"; done;'
     ' PQZ_SET=n2304-kmax4096 PQZ_BUILD_TAG=x6 sh "$T/pqz-core/fuzz/run.sh" pool_op15 1 x6 >"$T/out" 2>&1;'

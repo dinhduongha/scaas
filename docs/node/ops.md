@@ -213,7 +213,7 @@ Existing (BUILT, `admin.rs` `render()`, `submit.rs`; first-release forms `scaas_
 | `scaas_breaker_open` | gauge | `chain`, `lane`, `breaker` | + `revert_streak`, reported on every lane of the chain |
 | `scaas_rpc_failover_answers_total` | counter | `chain` | chain reads answered by an `rpc_urls` endpoint other than the first (the first did not answer); no job is `dead` or order `invalid` on them (`FAILOVER_ANSWER`, [submit-lanes.md](submit-lanes.md#rpc-failover)); 0 on families with no EVM `Chain`. BUILT (Fable recheck 5 R5-5) |
 | `scaas_lane_reserved_coin` | gauge | `chain`, `lane`, `coin` | 1 for each gas coin of a Sui lane that a sent transaction may still spend; no new transaction takes it until its version moved ([NET-SUI-0010](../networks/sui.md#NET-SUI-0010)) |
-| `scaas_fee_unread_total` | counter | `chain`, `lane` | landed transactions (mined or reverted) whose fee `tx_fee` could not read, so the gas budget missed that fee; each is also a warning in the log naming the job. BUILT (ua-portable-soroban B9a) |
+| `scaas_fee_unread_total` | counter | `chain`, `lane` | landed transactions (mined, reverted, or `Rejected` after they were billed) whose fee `tx_fee` could not read, so the gas budget missed that fee; each is also a warning in the log naming the transaction. BUILT (ua-portable-soroban B9a) |
 | `scaas_submit_bump_skipped_consumed_total` | counter | none today; `chain`, `lane` added with the metrics core | consumption check |
 | `scaas_config_toml_drift` | gauge | — | [NODE-STO-0003](store.md#NODE-STO-0003) |
 

@@ -17,7 +17,8 @@ public enum FfiConverterTypeZetherAnonDepositPublic implements FfiConverterRustB
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterBoolean.INSTANCE.read(buf),
       FfiConverterOptionalTypeZetherAnonGroupDeposit.INSTANCE.read(buf),
-      FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.read(buf)
+      FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
 
@@ -34,7 +35,8 @@ public enum FfiConverterTypeZetherAnonDepositPublic implements FfiConverterRustB
             FfiConverterLong.INSTANCE.allocationSize(value.validUntilBlock()) +
             FfiConverterBoolean.INSTANCE.allocationSize(value.dummy()) +
             FfiConverterOptionalTypeZetherAnonGroupDeposit.INSTANCE.allocationSize(value.group()) +
-            FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.allocationSize(value.attestation())
+            FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.allocationSize(value.attestation()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -51,6 +53,7 @@ public enum FfiConverterTypeZetherAnonDepositPublic implements FfiConverterRustB
       FfiConverterBoolean.INSTANCE.write(value.dummy(), buf);
       FfiConverterOptionalTypeZetherAnonGroupDeposit.INSTANCE.write(value.group(), buf);
       FfiConverterOptionalTypeZetherAnonCustodyAttestation.INSTANCE.write(value.attestation(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

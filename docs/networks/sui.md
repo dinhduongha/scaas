@@ -392,7 +392,7 @@ endpoint did (with no `params.chain_identifier` configured, none is taken before
 every endpoint, the first included, must answer it before its first read: scaas-rpc T24.11, owner 2026-11-18) and a latest
 checkpoint at or above the one the first endpoint last showed; an error answer from it decides nothing and a refusal read
 while it answered requeues the job. From the first endpoint only an invalid-params error (-32602) is its answer; any other
-error (a rate limit, a server error) fails over (scaas-rpc T24.3). The transaction status, the send, the lane journal's checks and re-send (inside `build`
+error (a rate limit, a server error) fails over (scaas-rpc T24.3). The lane's balance for the breaker's floor (`suix_getBalance`) fails over the same way. The transaction status and what it cost, the send, the lane journal's checks and re-send (inside `build`
 too), and `op_consumed` are the first endpoint's only; the lane sequence is 0.
 
 ## 10. Finality and events

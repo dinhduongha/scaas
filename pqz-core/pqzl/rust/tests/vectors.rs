@@ -27,7 +27,8 @@ fn have_vectors(test: &str) -> bool {
     h
 }
 
-/// the vectors give 28 PQZL rows (proof_pqzl.json, with the op 7 disclosures: four since the R0 fix, five since core-l0 F-PQP-7, + fee0.json); a set without vectors (core_only) gives one C-proved
+/// the vectors give 60 PQZL rows: 28 (proof_pqzl.json, with the op 7 disclosures: four since the R0 fix, five since core-l0 F-PQP-7,
+/// + fee0.json), 2 split, 8 taxed, 18 with the second auditor and its 4 disclosures; a set without vectors (core_only) gives one C-proved
 /// bench row per relation (`common::pqzl_rows`), so the C = Rust checks still run there
 fn check_row_count(rows: &[common::Row]) {
     #[cfg(feature = "bench")]
@@ -35,7 +36,7 @@ fn check_row_count(rows: &[common::Row]) {
     #[cfg(not(feature = "bench"))]
     let bench = 0; // unreachable: without vectors and feature bench, pqzl_rows panics first
     let want = if common::vectors_dir().is_some() {
-        28
+        28 + 2 + 8 + 18 + 4
     } else {
         bench
     };
@@ -295,7 +296,7 @@ fn enc_dec_input_errors() {
     assert_eq!(dec(&k.s, &ct).err(), Some(Error::Input));
 }
 
-/// every PQZL proof of proof_pqzl.json (19 rows) and fee0.json (4 rows) decodes as its relation and re-encodes to the
+/// every PQZL proof of the vectors (`common::pqzl_rows`) decodes as its relation and re-encodes to the
 /// same bytes (`test_mutate` with a kind past 14: decode, the verifier's reductions, encode)
 #[cfg(feature = "test-hooks")]
 #[test]
@@ -311,15 +312,15 @@ fn codec_roundtrip() {
     }
 }
 
-/// every PQZL proof of proof_pqzl.json and fee0.json, re-proved from the row's witness and rnd32, is the same bytes
+/// every PQZL proof of the vectors (`common::pqzl_rows`), re-proved from the row's witness and rnd32, is the same bytes
 /// (`PQZL_REPROVE`: only the rows whose name contains it)
 #[test]
 fn reprove_byte_equal() {
     let rows = common::pqzl_rows();
     check_row_count(&rows);
     let only = std::env::var("PQZL_REPROVE").unwrap_or_default();
-    let mut ctx = pqzl::Ctx::new();
     for r in rows.iter().filter(|r| r.name.contains(&only)) {
+        let mut ctx = pqzl::Ctx::new(); // one relation's keys at a time (`common::renew`)
         let p = ctx
             .prove(r.op, &r.stmt, &r.wit, &r.rnd32)
             .unwrap_or_else(|e| panic!("{}: {e:?}", r.name));
@@ -341,7 +342,8 @@ fn reprove_byte_equal() {
 fn prove_refuses_noncanonical_statement() {
     let rows = common::pqzl_rows();
     let mut ctx = pqzl::Ctx::new();
-    // (row, a coefficient of the first key, a header word): prefix 64, header 640, disclosure amount 224 / key 288
+    // (row, a coefficient of the first key, a header word): prefix 64, header 640 (op 18: payId, 32, after it; ops 16 and 19: the
+    // block, 384), disclosure amount 224 / key 288
     let cases = [
         ("REGISTER", 96, None),
         ("TRANSFER", 640, Some(256)),
@@ -349,6 +351,9 @@ fn prove_refuses_noncanonical_statement() {
         ("DISCLOSE-SENDER", 288, Some(224)),
         ("DISCLOSE-RECEIVER", 288, Some(224)),
         ("M2-on", 640, Some(320)),
+        ("S1F1A1", 640 + 384, Some(448)),
+        ("aud2m21", 640 + 32, Some(320)),
+        ("aud2t111", 640 + 384, Some(448)),
     ];
     for (name, coef, word) in cases {
         let r = rows.iter().find(|r| r.name == name).unwrap();
@@ -371,13 +376,13 @@ fn prove_refuses_noncanonical_statement() {
     }
 }
 
-/// every PQZL proof of proof_pqzl.json (six forms, REFRESH, AUDITOR, the eleven op 7 rows) and fee0.json verifies
+/// every PQZL proof of the vectors (`common::pqzl_rows`) verifies
 #[test]
 fn all_pqzl_proofs_verify() {
     let rows = common::pqzl_rows();
     check_row_count(&rows);
-    let mut ctx = pqzl::Ctx::new();
     for r in &rows {
+        let mut ctx = pqzl::Ctx::new();
         assert!(ctx.verify(r.op, &r.stmt, &r.proof), "{}", r.name);
     }
 }
@@ -416,6 +421,7 @@ fn negative_rows_reject() {
     // 483 -> 517 (+ 32, padding + 3 - 1: M8-off, REGISTER, TRANSFER0 in; M1-on out)
     // core-l0 F-PQP-7 (the fifth op 7 disclosure, M4-on leg 1 auditor): + 2 PQZL rows at each set (kind window shifted,
     // window S_AUD): 500 -> 502, 504 -> 506, 500 -> 502, 517 -> 519
+    // The rows of ops 16, 18 and 19 (2026-12-30): + 300 tax_rows, + 704 of negative_aud2.json at each set
     let want = match pqzl::SET {
         "n2048-kmax1024" => 427 + 44 + 31,
         "n2304-kmax4096" => 428 + 44 + 34,
@@ -426,10 +432,11 @@ fn negative_rows_reject() {
         "n2816-kmax65536" => 441 + 42 + 36,
         s => panic!("no negative.json row count recorded for set {s}"),
     };
-    assert_eq!(rows.len(), want);
+    assert_eq!(rows.len(), want + 300 + 704);
     let mut n = 0;
     for (name, b) in &rows {
         if let Some((op, stmt, proof)) = common::split(b) {
+            common::renew(&mut ctx, n);
             assert!(!ctx.verify(op, stmt, proof), "{name}");
             n += 1;
         }
@@ -479,8 +486,8 @@ fn wasm_replay_inputs() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("target/wasm-replay{tag}"));
     std::fs::create_dir_all(&dir).unwrap();
     let (mut inp, mut out) = (String::new(), String::new());
-    let mut c = Ctx::new();
     for r in common::pqzl_rows() {
+        let mut c = Ctx::new();
         let legs: usize = if r.op == 7 {
             r.name[1..].split('-').next().unwrap().parse().unwrap()
         } else {
@@ -512,7 +519,9 @@ fn wasm_replay_inputs() {
             f as u8
         );
     }
+    let mut c = Ctx::new();
     for (i, (_, b)) in common::negative_inputs().iter().enumerate() {
+        common::renew(&mut c, i);
         let Some((op, st, pf)) = common::split(b) else {
             continue;
         };

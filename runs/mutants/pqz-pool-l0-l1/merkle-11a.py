@@ -48,8 +48,8 @@ MUTANTS = [
         [
             (
                 CS,
-                'tail -1 "runs/$D.txt"\n',
-                'tail -1 "runs/$D.txt"\n[ $# -gt 0 ] || cp "runs/$D-engine-pqz.json" chain/engine-pqz.json\n',
+                'tail -1 "$R/$D.txt"\n',
+                'tail -1 "$R/$D.txt"\n[ $# -gt 0 ] || cp "$R/$D-engine-pqz.json" chain/engine-pqz.json\n',
             )
         ],
         T,

@@ -61,7 +61,7 @@ async function dexSetup(opts: { maker?: number; taker?: number; enabled?: boolea
       minOut,
       counterparty: o.counterparty ?? null,
       maxFeePpm: o.maxFeePpm ?? 3000,
-      forwardTon: toNano("0.2"),
+      forwardTon: o.forwardTon ?? toNano("0.2"),
     });
     return signedPay(
       who,
@@ -103,6 +103,23 @@ describe("ScaasDex escrow (R35 on TON, R10-7)", () => {
     expect(await dex.getGetFees(A.address)).toBe(2000n);
     expect(await dex.getGetOrder(h(a))).toBeNull();
     expect(await dex.getGetOrder(h(b))).toBeNull();
+  });
+
+  // NET-TON-0014: PAYOUT_TON * 2 + MATCH_GAS, the node's default cap (scaas-node ton.rs MATCH_TON)
+  it("a hinted leg is matched as it lands with 0.13 TON of forward, and rests with one nanoton less", async () => {
+    for (const [forwardTon, matched] of [
+      [130_000_000n, true],
+      [129_999_999n, false],
+    ] as const) {
+      const { A, B, alice, bob, dex, wA, wB, leg, send, h, balanceOf } = await dexSetup();
+      const a = leg(alice, wA.address, A.address, B.address, 1_000_000n, 990_000n, { forwardTon });
+      await send(wA, a.body);
+      const b = leg(bob, wB.address, B.address, A.address, 1_000_000n, 990_000n, { matchWith: h(a), forwardTon });
+      await send(wB, b.body);
+      expect(await balanceOf(B, alice.address)).toBe(matched ? 999_000n : 0n);
+      expect((await dex.getGetOrder(h(a))) === null).toBe(matched);
+      expect((await dex.getGetOrder(h(b))) === null).toBe(matched);
+    }
   });
 
   it("price limit, fee cap and counterparty are enforced; Match is permissionless once valid", async () => {

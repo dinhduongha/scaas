@@ -19,7 +19,8 @@ public enum FfiConverterTypeZetherUnshieldUnwrap implements FfiConverterRustBuff
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterTypeEnvelope.INSTANCE.read(buf),
       FfiConverterOptionalInteger.INSTANCE.read(buf),
-      FfiConverterOptionalInteger.INSTANCE.read(buf)
+      FfiConverterOptionalInteger.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
 
@@ -38,7 +39,8 @@ public enum FfiConverterTypeZetherUnshieldUnwrap implements FfiConverterRustBuff
             FfiConverterLong.INSTANCE.allocationSize(value.validUntilBlock()) +
             FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope()) +
             FfiConverterOptionalInteger.INSTANCE.allocationSize(value.tableBits()) +
-            FfiConverterOptionalInteger.INSTANCE.allocationSize(value.boundBits())
+            FfiConverterOptionalInteger.INSTANCE.allocationSize(value.boundBits()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -57,6 +59,7 @@ public enum FfiConverterTypeZetherUnshieldUnwrap implements FfiConverterRustBuff
       FfiConverterTypeEnvelope.INSTANCE.write(value.envelope(), buf);
       FfiConverterOptionalInteger.INSTANCE.write(value.tableBits(), buf);
       FfiConverterOptionalInteger.INSTANCE.write(value.boundBits(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

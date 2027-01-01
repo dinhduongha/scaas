@@ -115,7 +115,7 @@ pub(crate) enum Ends {
 crate::text::name_only!(Ends);
 
 /// The token's refusals that name a value the payment was built from as no longer the token's (ZTX-0005, ABS-0007).
-pub(crate) const CHANGED: [&str; 11] = [
+pub(crate) const CHANGED: [&str; 13] = [
     "TaxAccountMismatch(bytes32,bytes32)",
     "TaxTermsMismatch()",
     "FeeFloorMismatch()",
@@ -128,6 +128,9 @@ pub(crate) const CHANGED: [&str; 11] = [
     "AuditorKeyAsParty()",
     "AuditorNotListed(bytes32)",
     "AuditorNotAssigned(bytes32,bytes32)",
+    // SAU-0004: the second auditor's key left the registry's line or the list, or the state's auditor is now that one
+    "SecondAuditorKeyMissing(bytes32)",
+    "SecondAuditorAsParty(bytes32)",
 ];
 /// Those of the sender's own counters and bound, whose nonce is read before anything is proven again (ZTX-0022).
 const MOVED: [&str; 3] = [

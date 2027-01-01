@@ -30,6 +30,7 @@ use super::words::{
     add, be, bytes_at, class_kind, code_within, held_at, map_slot, pointed, rec_slot, word, Words,
     CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
+use super::zether_second::{RawSecond, Second};
 use super::zether_tax_sent::{second_at, set_second, SecondWords};
 use crate::line::{each, malformed, AHEAD};
 use crate::op::{addr20, evm, final_block, unhex};
@@ -44,6 +45,7 @@ use scaas_ua::facade::zether_pool::tree::{
 };
 use scaas_ua::wallet::POOL_KNOWN_VERSIONS_MAX;
 use std::collections::BTreeSet;
+use zether_prover::aud2_state::POOL_SECOND_LAYOUT;
 use zether_prover::state::{
     LAYOUT as ZETHER_LAYOUT, POOL_LAYOUT, POOL_ROOT, POOL_TAX_LAYOUT, ROOT as ZETHER_ROOT,
 };
@@ -111,9 +113,24 @@ const CREATOR_MEMO_LEN: usize = 49;
 /// A deposit record's `source` of a hidden deposit (ZAP-0010).
 pub(crate) const HIDDEN: u8 = 1;
 /// A spend record's kind of a hidden-amount withdraw, its credit in `poolCredits[nf]` (ZAP-0013).
-const KIND_CREDIT: u8 = 3;
+pub(crate) const KIND_CREDIT: u8 = 3;
 /// A taxed payment's, its credits in `poolTaxCredits[nf]` and its terms in `poolTaxRecords[nf]` (ZPX-0012).
 pub(crate) const KIND_TAX: u8 = 4;
+/// The same two with a second auditor (SAU-0033, SAU-0039), in `poolCreditsSecondAuditor[nf]` and in `poolTaxCreditsSecondAuditor[nf]` with
+/// `poolTaxRecordsSecondAuditor[nf]`. No entry of the releases below writes a kind after them.
+pub(crate) const KIND_CREDIT_SECOND: u8 = 5;
+const KIND_TAX_SECOND: u8 = 6;
+
+/// Whether the spend record `rec` is a hidden-amount withdraw's; whether a taxed payment's; whether either has a second auditor.
+pub(crate) fn is_credit(rec: &W) -> bool {
+    matches!(rec[31], KIND_CREDIT | KIND_CREDIT_SECOND)
+}
+pub(crate) fn is_taxed(rec: &W) -> bool {
+    matches!(rec[31], KIND_TAX | KIND_TAX_SECOND)
+}
+pub(super) fn is_second(rec: &W) -> bool {
+    matches!(rec[31], KIND_CREDIT_SECOND | KIND_TAX_SECOND)
+}
 /// The token releases whose spend kinds this SDK follows (ZPX-0012), by the `version` of the factory's record: the factory's
 /// first release of each pool kind, and 0, a token made without one. A later release may write a kind this SDK would leave out
 /// of a balance.
@@ -128,6 +145,7 @@ fn lay(label: &str) -> Result<(u64, u64, usize, usize), SdkError> {
     POOL_LAYOUT
         .iter()
         .chain(POOL_TAX_LAYOUT)
+        .chain(POOL_SECOND_LAYOUT)
         .find(|r| r.0 == label)
         .map(|r| (r.1, r.2, r.3, r.4))
         .ok_or(SdkError::Internal)
@@ -198,16 +216,18 @@ pub(crate) struct TransferWords {
     pub blob: Option<(Vec<u8>, Words)>,
 }
 
-/// A kind-3 spend's credit (ZAP-0053 (3)): `poolCredits[nf]`'s first word, its `record`, and on a pointer its code.
+/// A kind-3 spend's credit (ZAP-0053 (3)): `poolCredits[nf]`'s first word, its `record`, and on a pointer its code; a kind-5
+/// one's `poolCreditsSecondAuditor[nf]`'s, with the word of its reference (SAU-0034).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CreditWords {
     pub head: (W, W),
     pub record: Words,
     pub blob: Option<Vec<u8>>,
+    pub pay_id: Option<(W, W)>,
 }
 
 /// A kind-4 spend's records (ZPX-0012): `poolTaxCredits[nf]` and its pointer's code (one `R_w` a leg), the six words of
-/// `poolTaxRecords[nf]` and, on a pointer, the envelopes' code.
+/// `poolTaxRecords[nf]` and, on a pointer, the envelopes' code. A kind-6 one's are in the two mappings with a second auditor.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct TaxedWords {
     pub credit: (W, W),
@@ -221,6 +241,7 @@ pub(crate) struct TaxedWords {
 
 /// `poolTaxRecords[nf]`'s flags.
 const FEE_LEG: u8 = 1;
+const COPIES: u8 = 2;
 const ENVELOPES: [u8; 2] = [4, 8];
 
 impl TaxedWords {
@@ -240,8 +261,14 @@ impl TaxedWords {
         [one(ENVELOPES[0], payee), one(ENVELOPES[1], tax)]
     }
 
-    /// Whether they hold together: a leg a party, the envelopes the flags name.
-    fn whole(&self) -> bool {
+    /// Whether the state's auditor has its copies.
+    pub(super) fn copied(&self) -> bool {
+        self.flags() & COPIES != 0
+    }
+
+    /// Whether they hold together: a leg a party, the first one's a point longer with a `second` auditor, the envelopes the flags
+    /// name.
+    fn whole(&self, second: bool) -> bool {
         let (class, flags) = (self.tax[0].1[31], self.flags());
         let legs = 2 + usize::from(flags & FEE_LEG != 0);
         let sealed = ENVELOPES.iter().filter(|f| flags & **f != 0).count();
@@ -249,7 +276,8 @@ impl TaxedWords {
             Some(c) => sealed > 0 && c.len() == 1 + sealed * SEALED_LEN,
             None => sealed == 0,
         };
-        (1..=16).contains(&class) && flags < 16 && envelopes && self.record.len() == 1 + legs * LEG
+        let record = 1 + legs * LEG + if second { Y_LEN } else { 0 };
+        (1..=16).contains(&class) && flags < 16 && envelopes && self.record.len() == record
     }
 
     /// Of every value that names the payment (ZPX-0012's landed predicate): the credit record's bytes, the tax record's
@@ -283,11 +311,19 @@ pub(super) async fn taxed_at(
     at: &ReadAt<B256>,
     token: Address,
     nf: &W,
+    second: bool,
 ) -> Result<TaxedWords, ReadError> {
     let slot = |l: &str| slot_of(l, nf).map_err(|_| malformed(at, "layout"));
-    let s = slot("poolTaxCredits[V].pointer")?;
+    let (credit, terms) = match second {
+        false => ("poolTaxCredits[V].pointer", "poolTaxRecords[V].taxClass"),
+        true => (
+            "poolTaxCreditsSecondAuditor[V].pointer",
+            "poolTaxRecordsSecondAuditor[V].taxClass",
+        ),
+    };
+    let s = slot(credit)?;
     let w = word(pool, at, token, &s).await?;
-    let base = slot("poolTaxRecords[V].taxClass")?;
+    let base = slot(terms)?;
     let mut tax = [([0; 32], [0; 32]); 6];
     for (i, x) in (0..).zip(&mut tax) {
         let s = add(&base, i);
@@ -304,13 +340,15 @@ pub(super) async fn taxed_at(
         }
     };
     let t = TaxedWords {
-        record: data(&w[12..], 3 * LEG).await?.unwrap_or_default(),
+        record: data(&w[12..], 3 * LEG + if second { Y_LEN } else { 0 })
+            .await?
+            .unwrap_or_default(),
         envelopes: data(&tax[0].1[10..30], 2 * SEALED_LEN).await?,
         credit: (s, w),
         tax,
         kems: [None, None],
     };
-    match t.whole() {
+    match t.whole(second) {
         true => Ok(t),
         false => Err(malformed(at, "a pool page short of its count")),
     }
@@ -468,14 +506,30 @@ pub(super) async fn credit_at(
     at: &ReadAt<B256>,
     token: Address,
     nf: &W,
+    second: bool,
 ) -> Result<CreditWords, ReadError> {
     let slot = |l: &str| slot_of(l, nf).map_err(|_| malformed(at, "layout"));
-    let s = slot("poolCredits[V].pointer")?;
+    let (credit, record) = match second {
+        false => ("poolCredits[V].pointer", "poolCredits[V].record"),
+        true => (
+            "poolCreditsSecondAuditor[V].pointer",
+            "poolCreditsSecondAuditor[V].record",
+        ),
+    };
+    let s = slot(credit)?;
     let w = word(pool, at, token, &s).await?;
     Ok(CreditWords {
         head: (s, w),
-        record: bytes_at(pool, at, token, slot("poolCredits[V].record")?).await?,
+        record: bytes_at(pool, at, token, slot(record)?).await?,
         blob: pointed(pool, at, &w).await?,
+        pay_id: match second {
+            false => None,
+            true => {
+                let s = super::read::ns("entrySecondAuditorPayId[V]");
+                let s = map_slot(nf, &s.map_err(|_| malformed(at, "layout"))?);
+                Some((s, word(pool, at, token, &s).await?))
+            }
+        },
     })
 }
 
@@ -946,7 +1000,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
         for (nf, rec) in heads.await? {
             // its record written with it, its change's leaf in this read's tree (kind 2, a ragequit, has none)
             if nf == [0; 32]
-                || !(1..=KIND_TAX).contains(&rec[31])
+                || !(1..=KIND_TAX_SECOND).contains(&rec[31])
                 || (rec[31] != 2
                     && (change_index(&rec) >= next
                         || above.is_some_and(|a| change_index(&rec) <= a)))
@@ -967,14 +1021,15 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
             let memo = w(slot_of("withdrawMemos[V]", &nf).map_err(internal)?).await?;
             // every hidden-amount withdraw's credit, whoever it pays (ZAP-0056 "Privacy")
             let audit = p.kind == Kind::Audit;
-            let credit = if audit || rec[31] == KIND_CREDIT {
-                Some(credit_at(pool, at, p.token, &nf).await?)
+            let credit = if audit || is_credit(&rec) {
+                let second = rec[31] == KIND_CREDIT_SECOND;
+                Some(credit_at(pool, at, p.token, &nf, second).await?)
             } else {
                 None
             };
             // and every taxed payment's records
-            let taxed = match rec[31] == KIND_TAX {
-                true => Some(taxed_at(pool, at, p.token, &nf).await?),
+            let taxed = match is_taxed(&rec) {
+                true => Some(taxed_at(pool, at, p.token, &nf, is_second(&rec)).await?),
                 false => None,
             };
             let link = match audit {
@@ -1133,28 +1188,56 @@ pub(crate) struct Audited {
     pub key: Option<(Vec<u8>, u64)>,
 }
 
-/// [`Audited`] of `token` at the head.
-pub(crate) async fn audited(sdk: &Sdk, chain: &str, token: [u8; 20]) -> Result<Audited, SdkError> {
+/// [`Audited`] of `token` at the head, and at the same block the key of the payout's second auditor `second` where it has one
+/// (SAU-0004): [`RawSecond::resolve`]'s refusals.
+pub(crate) async fn audited(
+    sdk: &Sdk,
+    chain: &str,
+    token: [u8; 20],
+    second: Option<W>,
+) -> Result<(Audited, Option<Second>), SdkError> {
     let (_, _, pool) = evm(sdk, chain)?;
     let t = Address::from(token);
     let slots = [ns("auditorLink")?, zslot("auditorMode", None)?];
-    let (pool, slots) = (&pool, &slots);
+    let lists = (
+        super::read::ListSlots::new()?,
+        super::read::ns("auditorKey")?,
+    );
+    let (pool, slots, lists) = (&pool, &slots, &lists);
     let a = pool
         .read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
             let modes = word(pool, &at, t, &slots[1]).await?;
             let key = auditor_key(pool, &at, t, &modes, &modes[6..10]).await?;
-            Ok::<_, ReadError>((word(pool, &at, t, &slots[0]).await?, modes, key))
+            let config = word(pool, &at, t, &slots[0]).await?;
+            let Some(ua) = second else {
+                return Ok::<_, ReadError>((config, modes, key, None));
+            };
+            let code = code_within(pool, &at, t, CODE_MAX).await?;
+            let reg = scaas_ua::factory::clone_env(&code).map(|(_, e)| Address::from(e.registry));
+            let shared = super::read::point_words(pool, &at, t, &lists.1).await?;
+            let raw = RawSecond::fetch(pool, &at, (t, reg), &lists.0, ua).await?;
+            Ok((config, modes, key, Some((shared, raw))))
         })
         .await?;
-    let (config, modes, key) = a.value;
+    let (config, modes, key, second) = a.value;
+    let second = match second {
+        None => None,
+        Some((shared, raw)) => {
+            let shared = super::read::auditor_key(&shared)?;
+            let none = super::read::RawList::default();
+            let all = super::read::Auditors::new(shared.as_deref(), none)?;
+            Some(raw.resolve(all.shared())?)
+        }
+    };
     let mode = zfield(&modes, "auditorMode")?;
     let key: Vec<u8> = key.iter().skip(1).flat_map(|(_, w)| *w).collect();
     let epoch = zfield(&modes, "auditorEpoch")?;
-    Ok(Audited {
+    let audited = Audited {
         link: field(&config, "auditorLink")? != 0,
         full: mode == 1,
         key: (mode != 0 && !key.is_empty()).then_some((key, epoch)),
-    })
+    };
+    Ok((audited, second))
 }
 
 /// The byte field `label` of the `scaas.zether` word `w`.
@@ -1325,9 +1408,10 @@ pub(crate) async fn since(
     out.spends = each(spends, spend).await?;
     if let Some(deliveries) = deliveries {
         let change = |(nf, record): (W, W)| async move {
-            let credit = match record[31] {
-                KIND_CREDIT => Some(credit_at(pool, at, t, &nf).await?.hash()),
-                KIND_TAX => Some(taxed_at(pool, at, t, &nf).await?.hash()),
+            let second = is_second(&record);
+            let credit = match (is_credit(&record), is_taxed(&record)) {
+                (true, _) => Some(credit_at(pool, at, t, &nf, second).await?.hash()),
+                (_, true) => Some(taxed_at(pool, at, t, &nf, second).await?.hash()),
                 _ => None,
             };
             Ok(Change {
@@ -1514,9 +1598,22 @@ pub(crate) struct SpendRow {
 }
 
 impl SpendRow {
+    /// The three words of its spend record.
+    pub(crate) fn words(&self) -> [W; 3] {
+        [self.nf, self.record, self.w_memo]
+    }
+
     /// The two words in its words request `v`.
     pub(super) fn set_second(&self, v: &mut serde_json::Value) -> Result<(), SdkError> {
         set_second(v, self.second.as_ref().ok_or(SdkError::Internal)?)
+    }
+
+    /// Whether the two words say that the state's auditor has its copy; words that say neither do not deny it.
+    pub(super) fn state_copy(&self) -> Result<bool, SdkError> {
+        let mut v = serde_json::json!({});
+        self.set_second(&mut v)?;
+        let s = zether_prover::aud2_state::second(&v);
+        Ok(!matches!(s, Ok(Some(s)) if !s.state_copy))
     }
 }
 

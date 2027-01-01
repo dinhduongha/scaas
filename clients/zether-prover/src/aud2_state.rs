@@ -14,8 +14,9 @@
 //! - `secondAuditorDisclose`, the same words and `index`: C's opening of its copy on that leg, made after every check of the read, and
 //!   one refusal whatever the cause.
 //!
-//! Every refusal of [`second_read`] is on public data, before the key is used; a member of a threshold key runs it with the group's
-//! key `Y_c` before it gives its share. Whether the words are the chain's at a final block is the reading layer's duty.
+//! Every refusal of [`second_read`] is on public data, before the key is used; a member of an `msig` C runs it with the group's
+//! key `Y_c` and learns no amount (SAU-0040; a decryption by shares is PLANNED). Whether the words are the chain's at a final block is
+//! the reading layer's duty.
 //!
 //! UNAUDITED.
 use rand_core::{CryptoRng, RngCore};
@@ -237,7 +238,7 @@ pub struct SecondRead {
     /// The payer and its counter, from the origin `reference` was recomputed from; none of a pool payout.
     pub payer: Option<(W, u64)>,
     pub pay_id: W,
-    /// The payees whose leg has a copy, and `(C_aud2, D_aud)`: what a member of a threshold key gives its share for.
+    /// The payees whose leg has a copy, and `(C_aud2, D_aud)`.
     pub copies: Vec<(W, Ciphertext<B>)>,
 }
 

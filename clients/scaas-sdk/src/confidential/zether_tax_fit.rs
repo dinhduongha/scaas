@@ -7,10 +7,11 @@
 //! without its row saves nothing.
 //!
 //! The answer is the payer's early one and guards nothing: the node reads the chain itself at send time. UNAUDITED.
+use super::zether_second::{over, HiddenFeeFit};
 use super::zether_tax_read::Occupied;
 use crate::op::gas::{self, OpGas};
 use crate::op::Limits;
-use crate::tax::fit::{decide, TaxFitOffer};
+use crate::tax::fit::{decide, within, TaxFit, TaxFitOffer};
 use crate::{ChainProfile, Sdk, SdkError};
 use scaas_ua::tax::TaxClass;
 use zether_prover::tax::Block;
@@ -68,6 +69,40 @@ pub(crate) fn bounds(class: &TaxClass, min_amt: u64) -> Result<[u8; 2], SdkError
     Ok([of(64)?, of(128)?])
 }
 
+/// The `(regular, regular + state)` gas of a call of `entry` whose row is keyed by `variant`, signed by a key of kind `signer` that no
+/// slot of the account is warm for, `saved` off its row; `None`: no row of the form; `GasUnquoted`: none of another part.
+pub(super) fn figures(
+    (sdk, chain, precompiled): (&Sdk, &ChainProfile, &[u16]),
+    (entry, signer): (&str, Option<u16>),
+    paid: bool,
+    variant: &str,
+    calldata: usize,
+    saved: (u64, u64),
+) -> Result<Option<(u64, u64)>, SdkError> {
+    let op = OpGas {
+        len: &|_| None,
+        count: &|_| None,
+        saves: false,
+        fee: paid,
+        attached: None,
+        attached_slots: &[],
+        statement: None,
+        holder: false,
+        registry: chain.registry.as_deref(),
+        precompiled,
+        variant: Some(variant),
+        sum: None,
+        slots: &[],
+    };
+    let key = (entry, "zether", signer.unwrap_or(gas::NATIVE_EVM), true);
+    let (rows, opt_in, tables) = (&chain.gas, &chain.gas_opt_in, &sdk.gas_tables);
+    let of = gas::measured(rows, opt_in, tables, key, calldata, &op, saved)?;
+    Ok(of.map(|f| (f.regular, f.whole)))
+}
+
+/// What a second auditor adds to a taxed payment's calldata: its copy, its UA, and one point more in the proof.
+const SECOND: usize = 128 + 32 + 128;
+
 impl TaxForm {
     /// The form's column values, joined as a pool entry's variant is.
     pub(crate) fn variant(&self) -> String {
@@ -101,7 +136,13 @@ impl TaxForm {
             }
             None => 2_208 * (legs + n64) + 2_464 * n128,
         };
-        self.calldata + proof + usize::from(self.envelopes) * padded(1_680)
+        let second = if self.second() { SECOND } else { 0 };
+        self.calldata + proof + second + usize::from(self.envelopes) * padded(1_680)
+    }
+
+    /// Whether the entry is the one with a second auditor.
+    fn second(&self) -> bool {
+        self.entry.ends_with("SecondAuditor")
     }
 
     /// The payment's `(regular, regular + state)` gas on `chain`; `None`: no row of its form; `GasUnquoted`: none of another part.
@@ -112,32 +153,6 @@ impl TaxForm {
         precompiled: &[u16],
     ) -> Result<Option<(u64, u64)>, SdkError> {
         let (rows, opt_in, tables) = (&chain.gas, &chain.gas_opt_in, &sdk.gas_tables);
-        let op = OpGas {
-            len: &|_| None,
-            count: &|_| None,
-            saves: false,
-            fee: self.paid_relayer,
-            attached: None,
-            attached_slots: &[],
-            statement: None,
-            holder: false,
-            registry: chain.registry.as_deref(),
-            precompiled,
-            variant: None,
-            sum: None,
-            slots: &[],
-        };
-        let key = (
-            self.entry,
-            "zether",
-            self.signer.unwrap_or(gas::NATIVE_EVM),
-            true,
-        );
-        let form = self.variant();
-        let op = OpGas {
-            variant: Some(&form),
-            ..op
-        };
         let held = |kind| {
             Ok::<_, SdkError>(
                 gas::base_gas(rows, opt_in, tables, self.entry, kind, 0)?
@@ -156,8 +171,14 @@ impl TaxForm {
                 saved.1 = saved.1.saturating_add(state.saturating_mul(n));
             }
         }
-        let of = gas::measured(rows, opt_in, tables, key, self.calldata(), &op, saved)?;
-        Ok(of.map(|f| (f.regular, f.whole)))
+        figures(
+            (sdk, chain, precompiled),
+            (self.entry, self.signer),
+            self.paid_relayer,
+            &self.variant(),
+            self.calldata(),
+            saved,
+        )
     }
 
     /// `TxExceedsChainLimit` where the payment's regular gas is above the chain's cap or its regular and state gas together
@@ -172,6 +193,9 @@ impl TaxForm {
             envelopes: 0,
             ..self.clone()
         };
+        if self.second() {
+            return self.fits_second(sdk, chain, l, &without_fee);
+        }
         let without = [
             (self.fee_leg, TaxFitOffer::WithoutHiddenFee, without_fee),
             (
@@ -182,5 +206,38 @@ impl TaxForm {
         ];
         let cost = |f: &TaxForm| f.cost(sdk, chain, &l.precompiled);
         decide(cost, self, without, l.regular, l.block)
+    }
+
+    /// The same of a payment with a second auditor (SAU-0070): a chain without its row says `GasUnquoted`, never a guess; a hidden fee
+    /// that does not fit where a public one does (`public`, its relayer then paid by the envelope) is `HiddenFeeUnfit` with both
+    /// figures, and no form is replaced here.
+    fn fits_second(
+        &self,
+        sdk: &Sdk,
+        chain: &ChainProfile,
+        l: &Limits,
+        public: &TaxForm,
+    ) -> Result<(), SdkError> {
+        let cost = |f: &TaxForm| f.cost(sdk, chain, &l.precompiled);
+        let Some(over) = over(cost(self)?.ok_or(SdkError::GasUnquoted)?, l) else {
+            return Ok(());
+        };
+        if self.fee_leg {
+            let public = TaxForm {
+                paid_relayer: true,
+                ..public.clone()
+            };
+            if let Some(c) = cost(&public)?.filter(|c| within(*c, l.regular, l.block)) {
+                return Err(SdkError::HiddenFeeUnfit(Box::new(HiddenFeeFit {
+                    hidden: TaxFit {
+                        fits: vec![TaxFitOffer::WithoutHiddenFee],
+                        ..over
+                    },
+                    public_regular_gas: c.0,
+                    public_total_gas: c.1,
+                })));
+            }
+        }
+        Err(SdkError::TxExceedsChainLimit(Box::new(over)))
     }
 }

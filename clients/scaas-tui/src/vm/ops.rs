@@ -957,6 +957,8 @@ fn confidential(op: Op, f: &Form, ctx: &Ctx) -> Option<Result<(Req, SubmitPath),
                     envelope: envelope(f)?,
                     table_bits: None,
                     bound_bits: None,
+                    // no form of this call has one (SAU-0070)
+                    second_auditor: None,
                 })
             }
             #[cfg(feature = "zether")]

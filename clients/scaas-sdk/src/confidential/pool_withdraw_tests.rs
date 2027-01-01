@@ -15,12 +15,13 @@ use crate::confidential::pool_notes::{
 use crate::confidential::pool_read::tests::fake_chain::{self, Gw};
 use crate::confidential::pool_read::tests::{
     chain_derived, forget, gateway_asked, get, keyed, log, note_root, pin_row, pin_slot,
-    put as put_word, token_slots, REGISTRY,
+    put as put_word, token_slots, FACTORY, REGISTRY,
 };
 use crate::confidential::pool_read::RUN;
 use crate::confidential::pool_receive::tests::code;
 use crate::confidential::pool_srs::load_for_tests;
-use crate::confidential::words::be;
+use crate::confidential::words::{add, be, map_slot};
+use crate::confidential::zether_tax::tests::second as second_tests;
 use crate::op::{ConfirmPayerLink, SubmitPath, SubmitQuote};
 
 const OFFSET: u64 = 1024;
@@ -135,6 +136,7 @@ impl Pass {
             confirmed,
             change: a.q.map(|q| q.to_string()),
             valid_blocks: OFFSET,
+            second_auditor: None,
         };
         f(&mut r);
         if !a.hidden {
@@ -156,6 +158,7 @@ impl Pass {
             confirmed: r.confirmed,
             change: r.change,
             valid_blocks: r.valid_blocks,
+            second_auditor: None,
         })
         .await
     }
@@ -1164,6 +1167,7 @@ async fn hidden_withdraw_credits_its_recipient() {
         confirmed: None,
         change: None,
         valid_blocks: OFFSET,
+        second_auditor: None,
     };
     let api = s.d.r.api();
     forget(&s.d.r.c);
@@ -1241,6 +1245,7 @@ async fn hidden_withdraw_shows_the_auditor_copy() {
             confirmed: None,
             change: None,
             valid_blocks: OFFSET,
+            second_auditor: None,
         };
         let r = s.d.r.api().zether_anon_withdraw_hidden(r).await;
         let Some(want) = want else {
@@ -2060,4 +2065,329 @@ async fn own_account_gas() {
         assert_eq!(code(r), want);
         assert_eq!(seen() == before, want != "Ok", "tried or proved");
     }
+}
+
+/// The gas rows of the hidden payout under the name of the one with a second auditor: figures of this file, for no chain has any yet.
+fn second_rows(p: &mut crate::ChainProfile) {
+    let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
+    let rows = t.rows.base.into_iter();
+    let rows = rows.filter(|r| r.entry == "mtxPoolWithdrawHidden" && r.kind == "zether");
+    p.gas.base.extend(rows.map(|r| crate::GasBase {
+        entry: "mtxPoolWithdrawHiddenSecondAuditor".into(),
+        ..r
+    }));
+}
+
+/// The wallet's Zether account 5 with a registry record: a second auditor, of no part in the token. Its UA.
+fn second_auditor(s: &Pass) -> W {
+    let set = open_set(s.sdk(), &s.d.r.seed).unwrap();
+    let use_ = scaas_ua::facade::zether::USE_CONF;
+    let k = set.wallet.zether_key(super::super::COIN_EVM, 5, use_);
+    let (ua, y) = k.map(|k| (k.ua(), k.y())).unwrap();
+    let ptr = [0x95; 20];
+    let mut r = [0u8; 32];
+    r[5..25].copy_from_slice(&ptr);
+    (r[30], r[31]) = (0x01, 0x41);
+    put_word(&s.d.r.c, REGISTRY, &map_slot(&ua, &be(0)), &r);
+    let code = hex(&[&[0u8][..], &y].concat());
+    let mut c = s.d.r.c.lock().unwrap();
+    c.code.insert(hex(&ptr), code);
+    ua
+}
+
+impl Pass {
+    /// 30 of the note to the wallet's Zether account from its own account 0, `ua` the second auditor.
+    fn to_second(&self, ua: &W) -> ZetherAnonWithdrawHidden {
+        let (recipient, y_rcpt) = self.account();
+        let payer = self.d.own(0).1;
+        ZetherAnonWithdrawHidden {
+            own_account: Some(payer.clone()),
+            own_link: Some(ConfirmPayerLink { payer }),
+            scan: self.d.scan_of(&self.d.r.ua),
+            note: ZetherAnonNoteRef::Root { root: self.at },
+            position: self.at,
+            recipient,
+            y_rcpt,
+            amount: "30".into(),
+            relayers: vec![],
+            auditor: None,
+            payee: None,
+            confirmed: None,
+            change: None,
+            valid_blocks: OFFSET,
+            second_auditor: Some(ZetherSecondAuditor {
+                ua: hex(ua),
+                pay_id: Some(hex(&[0x5a; 32])),
+                confirm: None,
+            }),
+        }
+    }
+
+    async fn second_review(
+        &self,
+        r: &ZetherAnonWithdrawHidden,
+    ) -> Result<ZetherSecondReview, SdkError> {
+        let api = self.d.r.api();
+        api.zether_anon_withdraw_hidden_second_auditor_review(r.clone())
+            .await
+    }
+
+    /// `p`'s payout, with a second auditor, written as the contract writes it: another kind, another record, three words and the list.
+    fn land_second(&self, p: &Arc<Prepared>, ua: &W) -> W {
+        self.land(p);
+        let (c, t) = (&self.d.r.c, self.d.r.token.to_ascii_lowercase());
+        let nf = word(p.t.message["w"]["nullifier"].as_str().unwrap()).unwrap();
+        let kind = keyed("nullifiers[V]", &nf);
+        let mut r = get(c, &t, &kind);
+        assert_eq!(r[31], 3);
+        r[31] = 5;
+        put_word(c, &t, &kind, &r);
+        let (from, to) = (
+            keyed("poolCredits[V].pointer", &nf),
+            keyed("poolCreditsSecondAuditor[V].pointer", &nf),
+        );
+        let ptr = get(c, &t, &from);
+        put_word(c, &t, &from, &[0; 32]);
+        put_word(c, &t, &to, &ptr);
+        let copy = ["x0", "x1", "y0", "y1"].map(|x| {
+            let half = p.t.extra["a"]["cWa2"][x].as_str().unwrap();
+            half[2..].to_owned()
+        });
+        let at = hex(&ptr[12..]);
+        let mut chain = c.lock().unwrap();
+        chain.code.get_mut(&at).unwrap().push_str(&copy.concat());
+        drop(chain);
+        let root = |n| add(&zether_prover::state::ROOT, n);
+        let meta = second_tests::meta_word(0, true, true, 1, 4, 9);
+        let pay_id = word(p.t.message["w"]["payId"].as_str().unwrap()).unwrap();
+        for (n, w) in [(26, ua), (27, &meta), (28, &pay_id)] {
+            put_word(c, &t, &map_slot(&nf, &root(n)), w);
+        }
+        let list = map_slot(ua, &root(29));
+        put_word(c, &t, &list, &be(1));
+        put_word(c, &t, &scaas_ua::keccak256(&list), &nf);
+        nf
+    }
+}
+
+/// Rows 24 and 25 on the pool: the payer is told each statement of the second auditor before anything is proved, what naming it costs a
+/// payer from a note among them; each refusal before a proof beside the payment that is made; the next attempt names the same one.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_hidden_withdraw_shown_built_and_read() {
+    use crate::confidential::{
+        ZetherSecondAuditorDisclosureRequest, ZetherSecondAuditorPlace,
+        ZetherSecondAuditorReadRequest,
+    };
+    let s = Pass::alone("lineage_bundle", second_rows).await;
+    zether_account(&s.d, 1000, 1);
+    let ua = second_auditor(&s);
+    let before = s.now().await;
+    let r = s.to_second(&ua);
+    let v = s.second_review(&r).await.unwrap();
+    let of = |k: &str| {
+        let f = v.fields.iter().find(|f| f.name == k);
+        f.unwrap_or_else(|| panic!("no {k}")).value.clone()
+    };
+    for (k, want) in [
+        ("secondAuditor.ua", hex(&ua)),
+        ("secondAuditor.payId", hex(&[0x5a; 32])),
+        ("payment.recipient", r.recipient.clone()),
+        ("payment.amount", "30".into()),
+        ("payment.auditor", "include".into()),
+    ] {
+        assert_eq!(of(k), want, "{k}");
+    }
+    for (k, says) in [
+        ("secondAuditor.key", "from the registry"),
+        ("secondAuditor.public", "in public"),
+        ("secondAuditor.reads", "the amount"),
+        ("secondAuditor.reads", "not who paid"),
+        ("secondAuditor.group", "no decryption of its own"),
+        ("secondAuditor.cost", "counts you"),
+        ("secondAuditor.private", "without a second auditor"),
+    ] {
+        assert!(of(k).contains(says), "{k}: {says}");
+    }
+    let api = s.d.r.api();
+    let pay = |r: ZetherAnonWithdrawHidden| api.zether_anon_withdraw_hidden(r);
+    s.nothing(pay(r.clone()).await, "ConfirmationMissing", &before, "word")
+        .await;
+    let mut ok = r.clone();
+    ok.second_auditor.as_mut().unwrap().confirm = Some(v.confirm.clone());
+    let mut other = ok.clone();
+    other.amount = "31".into();
+    s.nothing(pay(other).await, "ConfirmationMissing", &before, "another")
+        .await;
+    let (recipient, auditor) = {
+        let set = open_set(s.sdk(), &s.d.r.seed).unwrap();
+        let use_ = scaas_ua::facade::zether::USE_CONF;
+        let k = |a| set.wallet.zether_key(super::super::COIN_EVM, a, use_);
+        (k(0).unwrap().ua(), k(1).unwrap().ua())
+    };
+    for (what, who, want) in [
+        ("nobody", [0; 32], "SecondAuditorRequired"),
+        ("no key", [7; 32], "SecondAuditorKeyMissing"),
+        ("the payee", recipient, "SecondAuditorAsParty"),
+        ("the token's", auditor, "SecondAuditorAsParty"),
+    ] {
+        let mut r = ok.clone();
+        r.second_auditor.as_mut().unwrap().ua = hex(&who);
+        s.nothing(pay(r.clone()).await, want, &before, what).await;
+        s.nothing(s.second_review(&r).await, want, &before, what)
+            .await;
+    }
+    // no gateway has a job of this entry
+    let mut relayed = ok.clone();
+    (relayed.own_account, relayed.own_link) = (None, None);
+    relayed.relayers = vec![ZetherAnonRelayer {
+        gateway: 0,
+        relayer: hex(&[1; 32]),
+        fee: "2".into(),
+    }];
+    assert!(pay(relayed).await.is_err());
+    // a block one gas of any figure cannot hold
+    let was = s.d.r.c.lock().unwrap().block_gas_limit;
+    s.d.r.c.lock().unwrap().block_gas_limit = 1;
+    s.nothing(pay(ok.clone()).await, "GasAboveTxCap", &before, "the block")
+        .await;
+    s.d.r.c.lock().unwrap().block_gas_limit = was;
+
+    let p = pay(ok).await.unwrap();
+    assert_eq!(p.entry(), "mtxPoolWithdrawHiddenSecondAuditor");
+    assert_eq!(p.t.message["w"]["secondAuditorUA"], json!(hex(&ua)));
+    assert_eq!(p.t.message["w"]["payId"], json!(hex(&[0x5a; 32])));
+    assert_eq!(line(&p, "secondAuditor.ua"), Some(hex(&ua)));
+    let op = s.d.own_send(&p, 0, None).await.unwrap();
+    let two = s.next_own(&op, Some(0)).await.unwrap();
+    for k in ["secondAuditorUA", "payId"] {
+        assert_eq!(
+            two.t.message["w"][k], p.t.message["w"][k],
+            "the next attempt: {k}"
+        );
+    }
+    let nf = s.land_second(&p, &ua);
+    let st = s.state(&op).await;
+    assert!(matches!(st.state, OpState::Landed { .. }), "{:?}", st.state);
+    assert!(st.payout_proven, "its record is the one proved");
+
+    // the payee's scan, which names the second auditor beside the credit
+    let got = scan(s.sdk(), &s.d.zether_scan()).await.unwrap().credits;
+    let thirty = ZetherAnonAmount::Value {
+        amount: "30".into(),
+    };
+    let one = got.iter().find(|c| c.amount == thirty).unwrap();
+    assert_eq!(one.second_auditor.as_ref().unwrap().ua, hex(&ua));
+
+    // SAU-0077: read by reference alone; the answer says the location is the read's
+    let q = ZetherSecondAuditorReadRequest {
+        seed: s.d.r.seed.clone(),
+        account: 5,
+        chain: "local".into(),
+        token: s.d.r.token.clone(),
+        entry_ref: hex(&nf),
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    forget(&s.d.r.c);
+    let got = api.zether_second_auditor_read(q.clone()).await.unwrap();
+    let from = second_tests::one_read(&log(&s.d.r.c));
+    let mut want = vec![FACTORY.to_owned(), s.d.r.token.to_ascii_lowercase()];
+    want.sort();
+    assert_eq!(from, want, "no word of the entry from a third address");
+    assert_eq!(
+        (got.legs[0].amount.as_deref(), got.payer),
+        (Some("30"), None)
+    );
+    assert!(got.place.of_the_read);
+    let token = s.d.r.token.to_ascii_lowercase();
+    assert_eq!(
+        (&got.place.token, &got.place.chain_uid),
+        (&token, &s.d.r.uid)
+    );
+    let open = |entry| {
+        let d = ZetherSecondAuditorDisclosureRequest { entry, index: 0 };
+        api.zether_second_auditor_disclose(d)
+    };
+    let one = open(q.clone()).await.unwrap();
+    assert_eq!((&*one.amount, one.place.of_the_read), ("30", true));
+    // a node that serves this payout's words under another token's name: read, and the answer names the token that was asked, by its own
+    // read. What it opens to someone else is of that name, and no proof of the token the payout was made on (`ua-rs`, `zpool_second`)
+    let records = (FACTORY, second_tests::records(&token));
+    fake_chain::twin(&s.d.r.c, &token, second_tests::OTHER, records);
+    let there = ZetherSecondAuditorReadRequest {
+        token: second_tests::OTHER.into(),
+        ..q
+    };
+    let got = api.zether_second_auditor_read(there.clone()).await.unwrap();
+    let place = |p: &ZetherSecondAuditorPlace| (p.token.clone(), p.of_the_read);
+    assert_eq!(place(&got.place), (second_tests::OTHER.into(), true));
+    let two = open(there).await.unwrap();
+    assert_eq!(place(&two.place), (second_tests::OTHER.into(), true));
+    // each proves the amount on the token it names, and on no other
+    let (w, a) = (&p.t.extra["credit"]["dWa"], &p.t.extra["a"]["cWa2"]);
+    let copy = [a, w].map(second_tests::point);
+    let holds = |d, on: &str, n| second_tests::opens(d, on, &ua, &copy, n);
+    assert_eq!([30, 31].map(|n| holds(&one, &token, n)), [true, false]);
+    let other = second_tests::OTHER;
+    assert_eq!([&*token, other].map(|t| holds(&two, t, 30)), [false, true]);
+
+    // the control on a chain without a row of this form: nothing is guessed. The key gone: named, nothing proved
+    let bare = Pass::alone("lineage_bundle", |_| ()).await;
+    let ua = second_auditor(&bare);
+    let before = bare.now().await;
+    let r = bare.second_review(&bare.to_second(&ua)).await;
+    bare.nothing(r, "GasUnquoted", &before, "no row").await;
+    put_word(&bare.d.r.c, REGISTRY, &map_slot(&ua, &be(0)), &[0; 32]);
+    let r = bare.second_review(&bare.to_second(&ua)).await;
+    bare.nothing(r, "SecondAuditorKeyMissing", &before, "no record")
+        .await;
+}
+
+/// SAU-0070: a call that has no form with a second auditor says so and reads nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_auditor_of_a_public_withdraw_is_unsupported() {
+    let s = Pass::new("lineage_bundle", &[2]).await;
+    let before = s.now().await;
+    forget(&s.d.r.c);
+    let r = s.prepare_of(ask(false, 30), |r| r.second_auditor = Some(hex(&[5; 32])));
+    s.nothing(r.await, "SecondAuditorFormUnsupported", &before, "public")
+        .await;
+    let api = s.d.r.api();
+    let who = Some(hex(&[5; 32]));
+    let mut public = s.d.public(100);
+    public.second_auditor = who.clone();
+    let r = api.zether_anon_deposit_public(public.clone()).await;
+    s.nothing(r, "SecondAuditorFormUnsupported", &before, "a deposit")
+        .await;
+    let r = api.zether_anon_deposit_propose(public, None, true, None);
+    s.nothing(
+        r.await,
+        "SecondAuditorFormUnsupported",
+        &before,
+        "a group's",
+    )
+    .await;
+    assert_eq!(log(&s.d.r.c).len(), 0, "nothing read");
+    let hidden = crate::confidential::pool_deposit::ZetherAnonDepositHidden {
+        own_account: None,
+        own_link: None,
+        seed: s.d.r.seed.clone(),
+        account: 0,
+        chain: "local".into(),
+        token: s.d.r.token.clone(),
+        amount: "100".into(),
+        payee: None,
+        confirmed: None,
+        valid_until_block: 1_000,
+        dummy: false,
+        relayer: None,
+        auditor: None,
+        table_bits: Some(18),
+        bound_bits: Some(20),
+        second_auditor: who,
+    };
+    let r = api.zether_anon_deposit_hidden(hidden).await;
+    s.nothing(r, "SecondAuditorFormUnsupported", &before, "a hidden one")
+        .await;
+    s.prepare(ask(false, 30)).await.unwrap();
 }

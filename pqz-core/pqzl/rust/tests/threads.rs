@@ -39,8 +39,9 @@ fn negative(c: &mut Ctx, (op, st, pf): &(u8, Vec<u8>, Vec<u8>)) {
     );
 }
 
-/// 8 threads, a `Ctx` each: thread t proves and verifies (both verifiers) every PQZL row, starting at row t so that
-/// different relations run at the same moment, and verifies its eighth of negative.json; then 8 threads share one
+/// 8 threads, a `Ctx` each: thread t proves and verifies (both verifiers) every PQZL row but those of ops 16, 18 and 19, starting
+/// at row t so that different relations run at the same moment, then its eighth of those (26 relations' keys in eight `Ctx` are
+/// over the machine: a new `Ctx` a row) and of the negative rows; then 8 threads share one
 /// `Ctx` handed out by a `Mutex` (the `&mut` hand-off): thread t proves and verifies its eighth of the rows and
 /// verifies its eighth of the negative rows, each operation taking the `Ctx` in turn, so the caches built by one
 /// thread serve the others
@@ -58,17 +59,25 @@ fn concurrent_eq_sequential() {
             let (rows, negs) = (&rows, &negs);
             sc.spawn(move || {
                 let mut c = Ctx::new();
+                let new = |r: &Row| [16, 18, 19].contains(&r.op);
                 for k in 0..n {
-                    honest(&mut c, &rows[(t + k) % n], true);
+                    let r = &rows[(t + k) % n];
+                    if !new(r) {
+                        honest(&mut c, r, true);
+                    }
                 }
-                negs.iter()
-                    .skip(t)
-                    .step_by(THREADS)
-                    .for_each(|x| negative(&mut c, x));
+                for r in rows.iter().filter(|r| new(r)).skip(t).step_by(THREADS) {
+                    c = Ctx::new();
+                    honest(&mut c, r, true);
+                }
+                for (i, x) in negs.iter().skip(t).step_by(THREADS).enumerate() {
+                    common::renew(&mut c, i);
+                    negative(&mut c, x);
+                }
             });
         }
     });
-    println!("separate Ctx: {THREADS} threads x {n} rows (prove, verify, verify_fast) + {} negative rows: equal", negs.len());
+    println!("separate Ctx: {THREADS} threads, {n} rows (prove, verify, verify_fast) + {} negative rows: equal", negs.len());
 
     let shared = Mutex::new(Ctx::new());
     let with = |f: &dyn Fn(&mut Ctx)| f(&mut shared.lock().unwrap());

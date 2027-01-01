@@ -8783,6 +8783,202 @@ async fn pqvault_flow(mode: u8, chain_id: u64) {
     );
 }
 
+/// `PqChat`'s records as EIP-712 structs, and the calls of the gone member's test.
+mod pqchat_types {
+    alloy::sol! {
+        struct MemberKey { bytes32 ua; uint64 keyId; bytes32 via; }
+        struct Wrap { bytes32 member; uint64 keyId; bytes mlkemCt; bytes32 x25519Eph; bytes sealedKey; }
+        struct PqChatSession {
+            bytes32 creator; uint64 nonce; bytes32 homeChain; address homeChatContract; bytes32[] admins; MemberKey[] members;
+            bytes32[] wrapHashes; bytes sealedInfo; uint8 groupMode; uint32 pathRefreshBound; bytes32 confirmTag; uint16 treeLeaves;
+        }
+        struct PqChatLeave { bytes32 sessionId; bytes32 epochId; bytes32 member; uint64 nonce; }
+        struct PqChatMessage {
+            bytes32 sessionId; bytes32 epochId; bytes32 sender; bytes16 device; uint64 counter; bytes32[] parents; bytes ciphertext;
+        }
+        struct InnerSig { uint16 index; bytes sig; }
+        struct MemberSig { uint16 index; InnerSig[] members; bytes sig; }
+        struct UASig { bytes keyData; bytes signature; MemberSig[] members; }
+        struct ReleaseId { uint16 contractClass; uint16 kind; uint64 version; }
+        function createInstance(ReleaseId id, bytes32 salt, bytes initCall) external returns (address instance);
+        function initialize(bytes32 ownerUA, uint8 sigStore) external;
+        function createSession(PqChatSession s, Wrap[] wraps, UASig sig) external returns (bytes32 sid);
+        function leave(PqChatLeave l, UASig sig) external;
+        function postMessage(PqChatMessage m, UASig sig) external returns (uint256 index);
+        function messageCount(bytes32 sessionId) external view returns (uint256);
+        function leftIn(bytes32 epochId, bytes32 member) external view returns (bool);
+    }
+}
+
+/// CTR-CHAT-0011 (docs/contracts/pqchat.md#gone-member-post, owner 2027-01-01) at the lane, on the real contract: a member that
+/// left a flat session's epoch asks a `postMessage` job under it: `dead` at the simulation by the contract's decoded
+/// `PqChatNotMember(<sender>)`, zero transactions sent (the lane's nonce does not move), nothing stored. The controls: the same
+/// member's job before its exit, and another member's after it, are `mined`.
+#[tokio::test]
+#[ignore]
+async fn pqchat_gone_member_refused_at_the_simulation() {
+    use alloy::sol_types::SolStruct;
+    use pqchat_types::*;
+    let chain_id = 31923;
+    let (_anvil, rpc) = start_anvil(chain_id, chain_id as u16).await;
+    let deployer = key(DEPLOYER);
+    let dep = deploy_env(
+        &rpc,
+        chain_id,
+        deployer.address(),
+        false,
+        &[("DEPLOY_PQCHAT", "true")],
+    );
+    let registry: Address = dep["ua_registry"].as_str().unwrap().parse().unwrap();
+    let factory: Address = dep["token_factory"].as_str().unwrap().parse().unwrap();
+    let uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
+    let salt = B256::repeat_byte(0x7a);
+    let init = initializeCall {
+        ownerUA: B256::ZERO,
+        sigStore: 2,
+    };
+    let create = createInstanceCall {
+        id: ReleaseId {
+            contractClass: 3,
+            kind: 0,
+            version: 1,
+        },
+        salt,
+        initCall: init.abi_encode().into(),
+    };
+    send(&rpc, &deployer, factory, create.abi_encode()).await;
+    let at = predictAddressCall {
+        creatorId: deployer.address().into_word(),
+        contractClass: 3,
+        kind: 0,
+        salt,
+    };
+    let chat = view(&rpc, factory, at).await;
+    let mut who = [
+        VaultMember::register(&rpc, registry, &deployer, 0x0a).await,
+        VaultMember::register(&rpc, registry, &deployer, 0x0b).await,
+    ];
+    who.sort_by_key(|m| m.ua);
+    let domain = alloy::sol_types::eip712_domain! { name: "SCaaS PqChat", version: "1", };
+    let sign = |i: usize, digest: B256| {
+        let (m, rpc) = (&who[i], rpc.clone());
+        async move {
+            let purpose = keccak256(b"scaas.ua.purpose.pqchat.v1");
+            UASig {
+                keyData: Default::default(),
+                signature: m.sign(&rpc, registry, purpose, digest).await.into(),
+                members: vec![],
+            }
+        }
+    };
+
+    // the session: both members, `who[0]` creator and admin, homed at the instance
+    let members: Vec<MemberKey> = who
+        .iter()
+        .map(|m| MemberKey {
+            ua: m.ua,
+            keyId: 0,
+            via: B256::ZERO,
+        })
+        .collect();
+    let wraps: Vec<Wrap> = who
+        .iter()
+        .map(|m| Wrap {
+            member: m.ua,
+            keyId: 0,
+            mlkemCt: vec![0x11; 1568].into(),
+            x25519Eph: keccak256(m.ua),
+            sealedKey: vec![0x22; 48].into(),
+        })
+        .collect();
+    let s = PqChatSession {
+        creator: who[0].ua,
+        nonce: 1,
+        homeChain: uid,
+        homeChatContract: chat,
+        admins: vec![who[0].ua],
+        members,
+        wrapHashes: wraps.iter().map(|w| w.eip712_hash_struct()).collect(),
+        sealedInfo: vec![0x5e; 400].into(),
+        groupMode: 0,
+        pathRefreshBound: 0,
+        confirmTag: B256::ZERO,
+        treeLeaves: 0,
+    };
+    let sid = keccak256((keccak256(b"scaas/pqchat/v1/session"), who[0].ua, 1u64).abi_encode());
+    let sig = sign(0, s.eip712_signing_hash(&domain)).await;
+    let create = createSessionCall { s, wraps, sig };
+    send(&rpc, &deployer, chat, create.abi_encode()).await;
+
+    let state = Arc::new(Mutex::new(FakeExternalPull::default()));
+    let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let mut cfg = chain_cfg(chain_id, &rpc, None);
+    cfg.token_factory = Some(factory);
+    cfg.max_gas_per_tx = 30_000_000;
+    let mut lane = Submitter::start(
+        Chain::with_signer(&cfg, key(RELAYER)).unwrap(),
+        external_pull,
+        cfg.clone(),
+        "e2e-pqchat-gone".into(),
+        Default::default(),
+    )
+    .await
+    .unwrap();
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
+    // the lane's transactions so far, the session's messages
+    let counts = || async {
+        let sent = p.get_transaction_count(key(RELAYER).address()).await;
+        let stored = view(&rpc, chat, messageCountCall { sessionId: sid }).await;
+        (sent.unwrap(), stored.to::<u64>())
+    };
+    // (job, sender, counter, its end); `who[1]` leaves before job 2
+    for (id, i, counter, want) in [(1, 1, 0, "mined"), (2, 1, 1, "dead"), (3, 0, 0, "mined")] {
+        if id == 2 {
+            let l = PqChatLeave {
+                sessionId: sid,
+                epochId: sid,
+                member: who[1].ua,
+                nonce: 9,
+            };
+            let sig = sign(1, l.eip712_signing_hash(&domain)).await;
+            send(&rpc, &deployer, chat, leaveCall { l, sig }.abi_encode()).await;
+            let left = leftInCall {
+                epochId: sid,
+                member: who[1].ua,
+            };
+            assert!(view(&rpc, chat, left).await, "the leave landed");
+        }
+        let m = PqChatMessage {
+            sessionId: sid,
+            epochId: sid,
+            sender: who[i].ua,
+            device: [7; 16].into(),
+            counter,
+            parents: vec![],
+            ciphertext: vec![0x33; 1040].into(),
+        };
+        let sig = sign(i, m.eip712_signing_hash(&domain)).await;
+        let data = postMessageCall { m, sig }.abi_encode();
+        let until = (now() + 300).to_string();
+        let op = scaas_node::typed::call_op("pqchat", chat, &data, &until).unwrap();
+        let (sent, stored) = counts().await;
+        let job = json!({"id": id, "kind": "call", "op": op});
+        state.lock().unwrap().jobs.push(job);
+        run_outbox(&mut lane).await;
+        let r = state.lock().unwrap().reports.last().cloned().unwrap();
+        assert!(r["job_id"] == id && r["chain_state"] == want, "{r}");
+        let one = u64::from(want == "mined");
+        assert_eq!(counts().await, (sent + one, stored + one), "job {id}: {r}");
+        if want == "dead" {
+            let e = r["error"].as_str().unwrap_or_default();
+            assert!(
+                e.starts_with("PqChatNotMember(") && e.contains(&format!("{:#x}", who[1].ua)),
+                "the contract's error as the reason: {e}"
+            );
+        }
+    }
+}
+
 /// CTR-UA-0065 (plan 2026-11-19-registry-verify-only-kinds Task 16): a registry line of two generations on anvil, generation 2 deployed
 /// over the book by `script/DeployUAGen.s.sol` (spec §9). The node's start check orders `[gen2, gen1]` by the links and refuses
 /// generation 2 alone (`UA_LINE_ROOT`); a `register` of `fndsa512` sent to generation 2 is `dead` `UA_VERIFY_ONLY` naming

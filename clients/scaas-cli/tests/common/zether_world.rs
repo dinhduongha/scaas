@@ -371,7 +371,7 @@ pub fn payment(seed: &str, id: &str, valid_until: u64) -> Value {
         "relayers": [], "auditor": null, "auditor_of": null, "auditor_check": 0,
         "reference": {"pay_no": hex(&[9; 32]), "seal": "PayeeAndTaxAccount", "without": false}, "valid_until_block": 1_000,
         "envelope": {"valid_until": valid_until, "mode": 0, "relayer": null, "fee": "0", "fee_recipient": null},
-        "read_with": [], "table_bits": 18, "bound_bits": 18})
+        "read_with": [], "table_bits": 18, "bound_bits": 18, "second_auditor": null})
 }
 
 /// What the token stores of the payment whose arguments are `a` (the job's `op.args.args`), at the buyer's send counter: its

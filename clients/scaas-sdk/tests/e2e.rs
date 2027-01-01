@@ -410,20 +410,47 @@ fn zether_on(rpc: &str) -> (ChainProfile, String) {
 /// 0 and 1 registered first through the SDK (plan T13; owner-approved T16-d), a `NORMAL_ZETHER` token created through the factory; the seed's EVM key shields 1234 to account
 /// 0's Zether UA and rolls it over, the Zether UA transfers 100 to account 1's (the proof over the reading layer's words,
 /// self-relayed by the EVM key), and the balances read back through the reading layer: 1134 spendable, 100 pending.
+/// Then 34 more with account 2 as the payment's second auditor, which lists and reads the entry the token wrote (SAU-0038, SAU-0042).
 #[cfg(all(feature = "zether", feature = "account"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
 async fn e2e_zether_shield_transfer_balance_on_anvil() {
     use scaas_sdk::confidential::{
-        ZetherBalanceRequest, ZetherRollOver, ZetherShield, ZetherTransfer,
+        ZetherAuditLeg, ZetherAuditPaid, ZetherBalanceRequest, ZetherLeg, ZetherRollOver,
+        ZetherSecondAuditor, ZetherSecondAuditorListRequest, ZetherSecondAuditorReadRequest,
+        ZetherShield, ZetherTransfer, ZetherTransferMulti,
     };
     let (_anvil, rpc) = anvil().await;
     let rpc = rpc.as_str();
-    let (chain_profile, token) = zether_on(rpc);
+    let (mut chain_profile, token) = zether_on(rpc);
+    // no chain has a measured row of a payment with a second auditor (SAU-0070): the test's own figures, no measurement
+    chain_profile.gas.base.push(GasBase {
+        variant: Some("legs-1.no-copy.inline".into()),
+        per_item_also: None,
+        entry: "mtxConfidentialTransferSecondAuditor".into(),
+        kind: "zether".into(),
+        fresh: true,
+        gas: 14_000_000,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+        regular: None,
+    });
+    chain_profile.gas.verify.push(GasVerify {
+        line: Default::default(),
+        signer: 0x0141,
+        gas: 0,
+        sig_bytes: 0,
+        margin: 0,
+        per_item: None,
+    });
     let (sdk, seed) = sdk_on(chain_profile).await;
     let zether = 0x0141; // zether-bls12381
     let ua0 = register_with_sdk(&sdk, &seed, zether, 0, false).await;
     let ua1 = register_with_sdk(&sdk, &seed, zether, 1, false).await;
+    let ua2 = register_with_sdk(&sdk, &seed, zether, 2, false).await;
     let conf = sdk.confidential();
     assert_eq!(conf.zether_key(seed.clone(), 0).await.unwrap().ua, ua0);
     let payer = KeyRef::Native {
@@ -536,6 +563,69 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         "100",
         "the recipient's pending after the transfer"
     );
+
+    // the same payer names account 2 as the payment's second auditor: shown, confirmed, landed, then read by it from the token's state
+    let head: u64 = cast(&["block-number", "--rpc-url", rpc]).parse().unwrap();
+    let mut r = ZetherTransferMulti {
+        seed: seed.clone(),
+        account: 0,
+        chain: "anvil".into(),
+        token: token.clone(),
+        batch: "1".into(),
+        recipients: vec![ZetherLeg {
+            to_ua: ua1.clone(),
+            amount: "34".into(),
+        }],
+        decoys: 0,
+        decoy_fee: "0".into(),
+        ua_signer_gas: 0,
+        valid_until_block: head + 1000,
+        envelope: env(),
+        table_bits: None,
+        bound_bits: None,
+        auditor: None,
+        auditor_of: None,
+        auditor_check: 0,
+        rebuilds: None,
+        second_auditor: Some(ZetherSecondAuditor {
+            ua: ua2.clone(),
+            pay_id: Some(format!("0x{}", "5a".repeat(32))),
+            confirm: None,
+        }),
+    };
+    let v = conf.zether_transfer_second_auditor_review(r.clone(), false);
+    let v = v.await.unwrap();
+    r.second_auditor.as_mut().unwrap().confirm = Some(v.confirm);
+    let p = conf.prepare_zether_transfer_multi(r).await.unwrap();
+    assert_eq!(p.entry(), "mtxConfidentialTransferSecondAuditor");
+    let s = run(p, 14_000_000).await;
+    assert!(matches!(s, OpState::Landed { .. }), "with C: {s:?}");
+    assert_eq!(balance(0, false).await, "1100");
+    let all = ZetherSecondAuditorListRequest {
+        chain: "anvil".into(),
+        token: token.clone(),
+        ua: ua2,
+        from: 0,
+    };
+    let all = conf.zether_second_auditor_list(all).await.unwrap();
+    assert_eq!((all.entries.len(), all.refused.len()), (1, 0));
+    let one = ZetherSecondAuditorReadRequest {
+        seed: seed.clone(),
+        account: 2,
+        chain: "anvil".into(),
+        token: token.clone(),
+        entry_ref: all.entries[0].entry_ref.clone(),
+        table_bits: None,
+        bound_bits: None,
+    };
+    let one = conf.zether_second_auditor_read(one).await.unwrap();
+    let leg = ZetherAuditLeg {
+        to: ZetherAuditPaid::Account { ua: ua1 },
+        amount: Some("34".into()),
+    };
+    assert_eq!(one.legs, [leg]);
+    assert_eq!(one.payer.unwrap().ua, ua0);
+    assert_eq!(one.pay_id, format!("0x{}", "5a".repeat(32)));
 }
 
 /// OPL-0005 on `anvil`: with the mempool held (`evm_setAutomine`), `the_second_proof_would_be_stale` and
@@ -3472,6 +3562,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         dummy: false,
         group: None,
         attestation: None,
+        second_auditor: None,
     };
     let value = |v: &str| ZetherAnonAmount::Value { amount: v.into() };
 
@@ -3535,6 +3626,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         auditor: None,
         table_bits: Some(18),
         bound_bits: Some(20),
+        second_auditor: None,
     });
     gate.lands(&sdk, "mtxPoolDepositHidden", p.await.unwrap())
         .await;
@@ -3588,6 +3680,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         confirmed: None,
         change: None,
         valid_blocks: 256,
+        second_auditor: None,
     };
     let w = spend(
         &me,
@@ -3634,6 +3727,7 @@ async fn zether_anon_deposits_withdraws_and_recovery_on_anvil() {
         confirmed: None,
         change: None,
         valid_blocks: 256,
+        second_auditor: None,
     });
     gate.lands(&sdk, "mtxPoolWithdrawHidden", p.await.unwrap())
         .await;
@@ -3791,6 +3885,7 @@ async fn zether_anon_exclusion_then_ragequit_on_anvil() {
         dummy: false,
         group: None,
         attestation: None,
+        second_auditor: None,
     });
     gate.lands(&sdk, "mtxPoolDepositPublic", p.await.unwrap())
         .await;
@@ -3988,6 +4083,7 @@ async fn e2e_zether_tax_payment_on_anvil() {
         read_with: vec![],
         table_bits: Some(18),
         bound_bits: Some(18),
+        second_auditor: None,
     };
     let v = conf.zether_tax_review(r.clone(), None).await.unwrap();
     let p = conf.prepare_zether_tax_payment(r, v.confirm).await.unwrap();

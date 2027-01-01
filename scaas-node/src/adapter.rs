@@ -125,8 +125,9 @@ pub trait ChainAdapter: Send + Sync {
     async fn lane_balance(&self, _lane: usize) -> Result<Option<u128>> {
         Ok(None)
     }
-    /// What a tx that landed paid (smallest unit), mined or reverted, for the hourly gas budget (R55, NODE-LANE-0013). `Ok(None)`:
-    /// the family reports none, or it paid nothing. `Err`: unread, logged and counted by `follow`.
+    /// What a tx that landed took from the lane (smallest unit), mined, reverted or [`Rejected`] after it was billed, for the hourly
+    /// gas budget (R55, NODE-LANE-0013): its fee, and the value it sent on where the family's lane attaches one (GRAM). `Ok(None)`:
+    /// the family reports none, or it paid nothing. `Err`: unread, logged and counted by [`meter`]; [`NotLanded`]: never billed.
     async fn tx_fee(&self, _tx_id: &str) -> Result<Option<u128>> {
         Ok(None)
     }
@@ -602,7 +603,8 @@ pub async fn lane_runner(
     info!(chain = %key, lane, address = %adapter.lanes()[lane].address, "lane ready");
     backoff = BACKOFF_MIN;
     let unread = loop {
-        match recover_lane(adapter.as_ref(), &external_pull, lane, &worker).await {
+        let k = Some(breaker.as_ref());
+        match recover_lane_metered(adapter.as_ref(), &external_pull, lane, &worker, k).await {
             Ok(jobs) => break jobs,
             Err(e) => warn!(chain = %key, lane, "restart recovery: {e:#}"),
         }
@@ -612,8 +614,8 @@ pub async fn lane_runner(
     // dropped, so stopped, with this lane
     let mut beside = tokio::task::JoinSet::new();
     for j in unread {
-        let (a, o) = (adapter.clone(), external_pull.clone());
-        beside.spawn(async move { rejoin(a.as_ref(), &o, lane, &j).await });
+        let (a, o, k) = (adapter.clone(), external_pull.clone(), breaker.clone());
+        beside.spawn(async move { rejoin(a.as_ref(), &o, lane, &j, Some(&k)).await });
     }
     backoff = BACKOFF_MIN;
     let (mut tripped, mut sampled, mut calls_held) = (None, None::<std::time::Instant>, false);
@@ -691,6 +693,17 @@ pub async fn recover_lane(
     lane: usize,
     worker: &str,
 ) -> Result<Vec<InflightJob>> {
+    recover_lane_metered(adapter, external_pull, lane, worker, None).await
+}
+
+/// [`recover_lane`], the fee of each transaction that landed across the restart in the lane's budget, which starts empty.
+pub(crate) async fn recover_lane_metered(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    lane: usize,
+    worker: &str,
+    breaker: Option<&Mutex<Breaker>>,
+) -> Result<Vec<InflightJob>> {
     adapter.resend_journaled(lane).await?;
     let address = adapter.lanes()[lane].address.clone();
     let nc = external_pull
@@ -719,7 +732,7 @@ pub async fn recover_lane(
             beside.push(j);
             continue;
         }
-        rejoin(adapter, external_pull, lane, &j).await;
+        rejoin(adapter, external_pull, lane, &j, breaker).await;
     }
     Ok(beside)
 }
@@ -730,6 +743,7 @@ pub(crate) async fn rejoin(
     external_pull: &ExternalPull,
     lane: usize,
     j: &InflightJob,
+    breaker: Option<&Mutex<Breaker>>,
 ) {
     let Some(tx_id) = &j.tx_hash else { return };
     info!(chain = %adapter.chain_key(), lane, job = j.job_id, tx = %tx_id, "re-checking in-flight job after restart");
@@ -746,20 +760,46 @@ pub(crate) async fn rejoin(
         signed: None,
         nonce: j.nonce,
     };
-    follow(adapter, external_pull, f, Ok(()), None).await;
+    follow(adapter, external_pull, f, Ok(()), breaker).await;
 }
 
-/// NODE-LANE-0013: a tx that landed was billed, mined or reverted, so its fee goes to the lane's budget. A failed read never holds
-/// the job's report: the budget misses that fee, which is logged and counted (`scaas_fee_unread_total`).
-async fn meter(adapter: &dyn ChainAdapter, breaker: Option<&Mutex<Breaker>>, tx_id: &str) {
+/// [`ChainAdapter::tx_fee`]'s error of a transaction the network does not have, where the family's [`Rejected`] status means that it
+/// never ran: nothing was billed, so nothing is missing from the budget. A family whose `Rejected` is read from a landed transaction
+/// never answers it: there a transaction not found is an endpoint behind, a fee unread.
+#[derive(Debug)]
+pub struct NotLanded;
+
+impl std::fmt::Display for NotLanded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the network has no such transaction")
+    }
+}
+
+impl std::error::Error for NotLanded {}
+
+/// NODE-LANE-0013: a tx that landed was billed, mined or reverted, so its fee goes to the lane's budget, once. So was one whose status
+/// is [`Rejected`] (`rejected`) for a failure that its family bills, unless the network never had it ([`NotLanded`]). A failed read
+/// never holds the job's report: the budget misses that fee, which is logged and counted (`scaas_fee_unread_total`).
+async fn meter(
+    adapter: &dyn ChainAdapter,
+    breaker: Option<&Mutex<Breaker>>,
+    tx_id: &str,
+    rejected: bool,
+) {
     let Some(k) = breaker else { return };
+    if k.lock().is_ok_and(|k| k.has_met(tx_id)) {
+        return; // an adapter may hand a figure once
+    }
     let fee = adapter.tx_fee(tx_id).await;
     if let Err(e) = &fee {
+        if rejected && e.is::<NotLanded>() {
+            return;
+        }
         warn!(chain = %adapter.chain_key(), tx = tx_id, "tx_fee unread, not in the gas budget: {e:#}");
     }
     if let Ok(mut k) = k.lock() {
         match fee {
-            Ok(Some(fee)) => k.spend(now(), fee),
+            Ok(Some(fee)) => k.spend_tx(now(), tx_id, fee),
             Ok(None) => {}
             Err(_) => k.fee_unread(),
         }
@@ -997,6 +1037,24 @@ async fn settle_sent(
     lane: usize,
     breaker: Option<&Mutex<Breaker>>,
 ) -> Option<Option<String>> {
+    let mut billed = vec![];
+    let ended = settle_known(adapter, external_pull, job, lane, breaker, &mut billed).await;
+    // after the job's own end: no outcome waits for the read of a fee
+    for (tx, rejected) in billed {
+        meter(adapter, breaker, &tx, rejected).await;
+    }
+    ended
+}
+
+/// [`settle_sent`]; `billed`: the failed ones that `follow` does not see, and whether their status is [`Rejected`].
+async fn settle_known(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    job: &Job,
+    lane: usize,
+    breaker: Option<&Mutex<Breaker>>,
+    billed: &mut Vec<(String, bool)>,
+) -> Option<Option<String>> {
     let Sent::Yes(known) = external_pull.sent(job) else {
         return None;
     };
@@ -1007,12 +1065,15 @@ async fn settle_sent(
         let v = match adapter.tx_status(tx).await {
             Ok(TxStatus::Unknown) => continue,
             Ok(TxStatus::Mined { .. }) => {
-                landed = Some(one);
+                if let Some((failed, _)) = landed.replace(one) {
+                    billed.push((failed.clone(), false));
+                }
                 break;
             }
             Ok(TxStatus::Reverted { .. }) => {
                 if let Some((failed, _)) = landed.replace(one) {
                     external_pull.never_ran(job.id, failed);
+                    billed.push((failed.clone(), false));
                 }
                 continue;
             }
@@ -1022,6 +1083,7 @@ async fn settle_sent(
             }
             Err(e) if e.is::<Rejected>() => {
                 external_pull.never_ran(job.id, tx);
+                billed.push((tx.clone(), true));
                 continue;
             }
             Err(e) => {
@@ -1125,12 +1187,12 @@ async fn fill(
     built: Built,
     sent: &mut Vec<String>,
     unseen: &mut u32,
-    breaker: Option<&Mutex<Breaker>>,
+    billed: &mut Vec<(String, bool)>,
 ) -> Result<bool> {
     for tx in sent.clone() {
         match adapter.tx_status(&tx).await {
             Ok(TxStatus::Mined { .. } | TxStatus::Reverted { .. }) => {
-                meter(adapter, breaker, &tx).await;
+                billed.push((tx, false));
                 return Ok(true);
             }
             Ok(TxStatus::Pending) => return Ok(false),
@@ -1138,6 +1200,7 @@ async fn fill(
             // the network refused it without running it: it never lands
             Err(e) if e.downcast_ref::<Rejected>().is_some() => {
                 sent.retain(|t| *t != tx);
+                billed.push((tx, true));
                 return Err(e);
             }
             Err(e) => {
@@ -1183,11 +1246,28 @@ async fn follow(
     adapter: &dyn ChainAdapter,
     external_pull: &ExternalPull,
     f: InFlight<'_>,
-    mut sent: Result<()>,
+    sent: Result<()>,
     breaker: Option<&Mutex<Breaker>>,
 ) -> Option<String> {
+    let mut billed = vec![];
+    let back = follow_to_end(adapter, external_pull, f, sent, &mut billed).await;
+    // after the report, which waits for no read of a fee
+    for (tx, rejected) in billed {
+        meter(adapter, breaker, &tx, rejected).await;
+    }
+    back
+}
+
+/// [`follow`]; `billed`: its transaction and its slot's transfers that landed, and whether their status is [`Rejected`].
+async fn follow_to_end(
+    adapter: &dyn ChainAdapter,
+    external_pull: &ExternalPull,
+    f: InFlight<'_>,
+    mut sent: Result<()>,
+    billed: &mut Vec<(String, bool)>,
+) -> Option<String> {
     let job = f.job.id;
-    let (mut consumed, mut metered) = (false, false);
+    let mut consumed = false;
     // rounds in a row that saw the slot used; the transfers sent for it, the rounds since the last one, a refusal reported
     let (mut used, mut fills, mut unseen, mut waits) = (0, vec![], 0, false);
     let mut pause = STATUS_POLL;
@@ -1210,7 +1290,7 @@ async fn follow(
     loop {
         match adapter.tx_status(f.tx_id).await {
             Ok(TxStatus::Mined { tx_hash, .. }) => {
-                meter(adapter, breaker, f.tx_id).await;
+                billed.push((f.tx_id.into(), false));
                 report(
                     external_pull,
                     Report {
@@ -1223,8 +1303,8 @@ async fn follow(
             }
             Ok(TxStatus::Reverted { reason }) => {
                 // once: this arm runs again while `op_consumed` is unreadable
-                if !std::mem::replace(&mut metered, true) {
-                    meter(adapter, breaker, f.tx_id).await;
+                if !billed.iter().any(|b| b.0 == f.tx_id) {
+                    billed.push((f.tx_id.into(), false));
                 }
                 if consumed {
                     return None;
@@ -1271,6 +1351,7 @@ async fn follow(
             }
             Ok(TxStatus::Pending) => since = None,
             Err(e) if e.downcast_ref::<Rejected>().is_some() => {
+                billed.push((f.tx_id.into(), true));
                 if consumed {
                     return None;
                 }
@@ -1445,7 +1526,7 @@ async fn follow(
                     // transfer's receipt puts it back in the queue, where its next look ends it
                     let filled = match built {
                         None => Ok(false),
-                        Some(Ok(b)) => fill(adapter, &f, b, &mut fills, &mut unseen, breaker).await,
+                        Some(Ok(b)) => fill(adapter, &f, b, &mut fills, &mut unseen, billed).await,
                         Some(Err(e)) => Err(e),
                     };
                     match filled {
@@ -2755,9 +2836,10 @@ pub(crate) mod tests {
         /// `tx_status` lần lượt; phần tử cuối lặp lại.
         statuses: std::sync::Mutex<std::collections::VecDeque<TxStatus>>,
         submits: std::sync::atomic::AtomicU32,
-        /// `tx_fee`'s answer; `fee_unreadable` = an RPC failure.
+        /// `tx_fee`'s answer; `fee_unreadable` = an RPC failure; `fee_hangs`: it never answers.
         fee: Option<u128>,
         fee_unreadable: bool,
+        fee_hangs: bool,
         /// `op_consumed` fails this many times first.
         consumed_unreadable: std::sync::atomic::AtomicU32,
         /// `subject`'s key, a relay-fee job's.
@@ -2810,6 +2892,7 @@ pub(crate) mod tests {
             submits: Default::default(),
             fee: None,
             fee_unreadable: false,
+            fee_hangs: false,
             consumed_unreadable: Default::default(),
             subject: None,
             refused: false,
@@ -2983,6 +3066,9 @@ pub(crate) mod tests {
             }
         }
         async fn tx_fee(&self, _: &str) -> Result<Option<u128>> {
+            if self.fee_hangs {
+                std::future::pending::<()>().await;
+            }
             if self.fee_unreadable {
                 anyhow::bail!("rpc down");
             }
@@ -4372,7 +4458,7 @@ pub(crate) mod tests {
                 let beside = tokio::time::timeout(Duration::from_secs(3), beside).await;
                 let beside = beside.expect("the lane waits for it").unwrap();
                 assert_eq!(beside.len(), 1, "{name}");
-                let run = rejoin(&a, &pull, 0, &beside[0]);
+                let run = rejoin(&a, &pull, 0, &beside[0], None);
                 let ended = tokio::time::timeout(Duration::from_secs(5), run).await;
                 let (states, why) = reported(&o, 5);
                 assert_eq!(ended.is_ok(), end.is_some(), "{name}: {why}");
@@ -4500,7 +4586,7 @@ pub(crate) mod tests {
                     }
                 }
             };
-            let both = async { tokio::join!(rejoin(&a, &pull, 0, &beside[0]), steps) };
+            let both = async { tokio::join!(rejoin(&a, &pull, 0, &beside[0], None), steps) };
             let both = tokio::time::timeout(Duration::from_secs(15), both).await;
             assert!(both.is_ok(), "{taken}: {:?}", reported(&o, 6));
             let (states, why) = reported(&o, 6);
@@ -5165,6 +5251,38 @@ pub(crate) mod tests {
         let (states, _) = race_metered(&a, &InflightSet::default(), Some(&k)).await;
         let mut k = k.lock().unwrap();
         (states, k.open(now()), k.fees_unread())
+    }
+
+    /// NODE-LANE-0013: no report of a landed transaction waits for the read of its fee.
+    #[tokio::test]
+    async fn the_report_does_not_wait_for_the_fee() {
+        let mined = TxStatus::Mined {
+            height: 1,
+            tx_hash: None,
+        };
+        let reverted = TxStatus::Reverted {
+            reason: "boom".into(),
+        };
+        for (status, end) in [(mined, "mined"), (reverted, "reverted")] {
+            let a = Racy {
+                fee_hangs: true,
+                ..racy(false, None, &[true], &[status])
+            };
+            let (pull, o) = fake_external_pull(Fake {
+                jobs: vec![
+                    serde_json::json!({"id": 5, "kind": "signed_op", "op": {"op_kind": "pay", "digest": DIGEST}}),
+                ],
+                tokens: serde_json::json!([]),
+                ..Default::default()
+            })
+            .await;
+            let k = Mutex::new(Breaker::new(Default::default()));
+            let step = lane_step_metered(&a, &pull, 0, "n#0", Some(&k));
+            let step = tokio::time::timeout(Duration::from_secs(3), step).await;
+            assert!(step.is_err(), "{end}: the lane reads the fee");
+            let last = o.lock().unwrap().reports.last().cloned().unwrap();
+            assert_eq!(last["chain_state"], end);
+        }
     }
 
     /// NODE-LANE-0013: a tx that landed and failed was billed, so it counts as a mined one does. The budget of exactly its fee opens,

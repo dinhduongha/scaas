@@ -24,13 +24,13 @@ MUTANTS = [
     ),
     (
         "v-proofs-ctx-zero",
-        [(VBIN, "            x.stmt.header.ctx = ctx_of(&typed, n.name(), &fl, mname)?;", "            x.stmt.header.ctx = [0; 32];")],
+        [(VBIN, "        x.stmt.header.ctx = ctx_of(&typed, n.name(), &fl, mname)?;", "        x.stmt.header.ctx = [0; 32];")],
         kat_pool("proofs"),
         "ctx = typed.json's",
     ),
     (
         "v-notes-label-depositno",
-        [(VBIN, '                    r.push(("depositNo", N_IN.to_string()));', '                    r.push(("depositNo", (N_IN + 1).to_string()));')],
+        [(VBIN, '                r.push(("depositNo", N_IN.to_string()));', '                r.push(("depositNo", (N_IN + 1).to_string()));')],
         kat_pool("notes"),
         "label = H_6(depositNo; pi)",
     ),

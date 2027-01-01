@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `pool::fixture` (test-hooks; pqz-pool L0 Task 16): every one of PQP-0041's 31 variants under both matrices has an
-//! honest case the honest prover proves and the verifier accepts, its statement of the variant's length. UNAUDITED.
+//! `pool::fixture` (test-hooks; pqz-pool L0 Task 16): every variant of the set (PQP-0041's 31, the taxed ones and
+//! those with the second auditor) under both matrices has an honest case the honest prover proves and the verifier
+//! accepts, its statement of the variant's length. UNAUDITED.
 #![cfg(feature = "test-hooks")]
 
-use pqz_stmt::pool::{stmt_len, OP_TAGS};
+use pqz_stmt::pool::{stmt_len, variants};
 use pqzh_ligero::pool::fixture::honest;
 use pqzh_ligero::pool::{rel, PoolMatrix};
 use pqzh_ligero::Params;
@@ -11,7 +12,7 @@ use pqzh_ligero::Params;
 #[test]
 fn every_variant_proves() {
     let p = Params::proven();
-    for (n, f) in OP_TAGS {
+    for (n, f) in variants() {
         for m in [PoolMatrix::Mds, PoolMatrix::P2] {
             let x = honest(n, f, m);
             let stmt = x.bytes();
@@ -159,7 +160,7 @@ fn honest_at_takes_the_tokens_values() {
     let mut at = At::of([2; 32], [0x33; 20], [5; 32]);
     (at.idx, at.n_dep, at.n_in) = (3, 3, 4);
     at.asp.0 = 3;
-    for (n, f) in OP_TAGS {
+    for (n, f) in variants() {
         let m = PoolMatrix::Mds;
         let l0 = honest(n, f, m);
         assert_eq!(

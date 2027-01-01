@@ -13,14 +13,14 @@ MUTANTS = [
     # a flag ignored in the key: an L1 statement takes its L0 variant's cached circuits
     (
         "circuit-cache-key-ignores-l",
-        [(CACHE, "        .position(|&x| x == (n, f))\n        .ok_or(CircuitCacheError::Build)?;", "        .position(|&x| x == (n, Flags { l: false, ..f }))\n        .ok_or(CircuitCacheError::Build)?;")],
+        [(CACHE, "        .position(|x| x == (n, f))\n        .ok_or(CircuitCacheError::Build)?;", "        .position(|x| x == (n, Flags { l: false, ..f }))\n        .ok_or(CircuitCacheError::Build)?;")],
         T,
         "is not its variant's cached circuit",
     ),
-    # the statement's salt words dropped from the combination (a C1 statement combined as its zero salt)
+    # the statement's words that scale a form (a C1 statement's salt, op 17's rates) dropped from the combination
     (
         "circuit-cache-no-salt",
-        [(CS, "                        acc[s].add(&w, salt[i] * c);", "                        acc[s].add(&w, Fq::ZERO * salt[i] * c);")],
+        [(CS, "                        acc[s].add(&w, x[i] * c);", "                        acc[s].add(&w, Fq::ZERO * x[i] * c);")],
         T,
         "the combinations differ",
     ),
