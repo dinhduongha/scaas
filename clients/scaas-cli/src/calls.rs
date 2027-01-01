@@ -536,7 +536,9 @@ pub fn own_input(cmd: &str) -> Option<&'static str> {
         "confidential pqz-anon-withdraw"
         | "confidential pqz-anon-withdraw-next"
         | "confidential pqz-anon-withdraw-owed" => Some("`--by` with the `Own` of its address"),
-        "confidential pqz-anon-tax-review" | "confidential pqz-anon-tax-continue" => {
+        "confidential pqz-anon-tax-review"
+        | "confidential pqz-anon-tax-continue"
+        | "confidential pqz-pool-withdraw-second-auditor-review" => {
             Some("`by` in `--req` with the `Own` of its address")
         }
         "confidential pqz-anon-deposit-hidden" => Some("`--payer <its key>` and `--own-steps`"),
@@ -570,6 +572,11 @@ const GIVEN: &str = "asks when --accept-token-key-exposure names a token";
 const ASKS: &[(&str, Option<&str>, &str)] = &[
     (
         "confidential pqz-anon-tax-review",
+        None,
+        "asks when `by` in the request is an account of the user's own",
+    ),
+    (
+        "confidential pqz-pool-withdraw-second-auditor-review",
         None,
         "asks when `by` in the request is an account of the user's own",
     ),

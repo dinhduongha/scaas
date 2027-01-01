@@ -92,6 +92,7 @@ pub(super) fn visible_fee(fee: &str, payee: Option<&str>) -> ReviewField {
 }
 
 /// Whether a fee in base units is above 0.
+#[cfg(feature = "pqz")]
 pub(super) fn paid(fee: &str) -> bool {
     fee.bytes().any(|b| b != b'0')
 }

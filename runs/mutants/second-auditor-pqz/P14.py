@@ -20,6 +20,24 @@ _taxed = _sdk14("--test confidential_tax", "a_tax_payment_on_a_tokens_own_key_is
 _pool = _sdk14("--test confidential_pqz_pool", "an_offchain_step_one_is_accepted_shown_and_asked")
 _NAMED = "assertion `left == right` failed: mtx"
 
+
+def _world14(name):
+    """One test of the pool's scripted world, which the cell builds with the vectors' keys."""
+    run = f"cargo test --locked -j 1 --features {_CELL14},vectors --lib -- --exact confidential::pqz_pool::{name}"
+    return f"cd {_SDK14} && {CAPPED}{run}"
+
+
+_EQ = "assertion `left == right` failed"
+_OF = f"{_CONF14}/pqz_second.rs"
+_POOL14 = f"{_CONF14}/pqz_pool"
+_PAID = f"{_POOL14}/paid_second.rs"
+_GOT = f"{_CONF14}/pqz_received.rs"
+_names = _sdk14("--test confidential_second", "a_transfer_is_refused_by_the_tokens_names")
+_shown = _sdk14("--test confidential_second", "a_transfer_is_shown_built_and_sent")
+_cap = _sdk14("--test confidential_second", "the_payee_cap_is_the_tokens_view")
+_got = _sdk14("--test confidential_pqz", "pqz_received_names_the_second_auditor")
+_payout = _world14("paid_second::tests::a_payout_is_refused_by_name_before_its_proof")
+
 TASKS["P14"] = [
     (
         "a-hash-tokens-job-without-the-hash",
@@ -74,5 +92,123 @@ TASKS["P14"] = [
         ],
         _pool,
         _NAMED,
+    ),
+    # SAU-0070, a payment from a balance
+    (
+        "no-payee-cap",
+        [(_OF, "if audited && payees > cap {", "if false {")],
+        _cap,
+        "4 true 8: None",
+    ),
+    (
+        "the-cap-without-the-states-auditor",
+        [(_OF, "if audited && payees > cap {", "if payees > cap {")],
+        _cap,
+        "4 false 8: Some(",
+    ),
+    (
+        "several-payees-on-an-opening-token",
+        [(_OF, "if (m > 1 && opens.opening()) || !", "if !")],
+        _sdk14("--test confidential_second", "several_payees_on_an_opening_token_are_refused_first"),
+        _EQ,
+    ),
+    ("a-party-as-second-auditor", [(_OF, "match parties.contains(&self.ua) {", "match false {")], _names, _EQ),
+    (
+        "another-payments-word",
+        [(f"{_CONF14}/second_shared.rs", "is_some_and(|c| *c != w)", "is_some_and(|_| false)")],
+        _shown,
+        _EQ,
+    ),
+    (
+        "an-offchain-token-let-through",
+        [(_OF, "    match offchain {\n        true => Err", "    match false {\n        true => Err")],
+        _sdk14("--test confidential_second", "an_offchain_token_is_refused_by_name"),
+        _EQ,
+    ),
+    (
+        "a-key-nobody-proved",
+        [
+            (
+                f"{_CONF14}/tax_read.rs",
+                "TokenKeyClass::Registry => held && p.proven,",
+                "TokenKeyClass::Registry => held,",
+            )
+        ],
+        _sdk14("--test confidential_second", "a_missing_key_is_named_with_its_registration"),
+        "proven false: None",
+    ),
+    # the pool
+    (
+        "the-payee-as-second-auditor-of-a-payout",
+        [(_PAID, "match ua == recipient || Some(ua) == auditor {", "match Some(ua) == auditor {")],
+        _payout,
+        f"{_EQ}: the payee",
+    ),
+    (
+        "the-signed-struct-without-the-second-auditor",
+        [(_PAID, '["secondAuditorUA", "secondAuditorKeyVersion", "payId"]', '["secondAuditorUA", "payId"]')],
+        _world14("paid_second::tests::a_payout_is_shown_then_built_with_its_word"),
+        "panicked at",
+    ),
+    (
+        "a-hidden-fee-that-does-not-fit-without-the-public-one",
+        [(f"{_POOL14}/tax.rs", "true => t.cost(&public),", "true => Ok(None),")],
+        _world14("tax::tests::pool_tax_fit_second"),
+        "panicked at",
+    ),
+    (
+        "a-step-a-by-its-twins-event",
+        [(f"{_POOL14}/withdraw.rs", "(Form::TwoStep, true) => 7,", "(Form::TwoStep, true) => 3,")],
+        _world14("withdraw::tests::a_first_spend_ends_by_the_struct_it_proved"),
+        "assertion failed: form == Form::Public",
+    ),
+    (
+        "a-step-b-by-its-twins-event",
+        [(f"{_POOL14}/owed.rs", "_ if modes.second => 8,", "_ if false => 8,")],
+        _world14("paid_second::tests::a_step_b_names_its_step_as_second_auditor"),
+        "panicked at",
+    ),
+    (
+        "a-taxed-step-b-by-its-twins-event",
+        [(f"{_POOL14}/tax_pay.rs", "event: if b.modes.second { 10 } else { 6 },", "event: 6,")],
+        _world14("tax_pay::tests::pool_tax_with_a_second_auditor"),
+        "assertion failed: matches!(ends",
+    ),
+    (
+        "a-step-a-silent-on-the-way-that-does-not-fit",
+        [(f"{_POOL14}/spend.rs", "of_second.push(second::only_untaxed());", "")],
+        _world14("tax_pay::tests::an_untaxed_step_a_with_a_second_auditor_names_the_ways_out"),
+        _EQ,
+    ),
+    # the reads
+    (
+        "a-list-that-is-not-compared",
+        [
+            (
+                f"{_CONF14}/pqz_second_read.rs",
+                "[t.slot0, t.psid], Some(self.listed))",
+                "[t.slot0, t.psid], Some(self.stored.entry_ref))",
+            )
+        ],
+        _world14("second_read_tests::a_second_auditor_s_read_is_refused_by_name"),
+        f"{_EQ}: not in the list",
+    ),
+    (
+        "a-received-blob-of-another-entry",
+        [(_GOT, "at.named().ok().filter(|_| b.names(ptr))?", "at.named().ok()?")],
+        _got,
+        "panicked at",
+    ),
+    (
+        "a-received-payment-silent-on-its-second-auditor",
+        [(_GOT, "_ => w.second(s),", "_ => None,")],
+        _got,
+        "panicked at",
+    ),
+    (
+        "a-received-leg-by-the-first-place",
+        [(_GOT, "let leg = legs.iter().position(|l| l.0 == p.ua)?;", "let leg = 0;")],
+        _got,
+        _EQ,
     ),
 ]

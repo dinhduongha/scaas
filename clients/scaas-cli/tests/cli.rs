@@ -3483,6 +3483,7 @@ const PQZ_POOL_READS: &[&str] = &[
     "Confidential::pqz_anon_view_scan",
     "Confidential::pqz_anon_withdraw_relayers",
     "Confidential::pqz_anon_withdraw_state",
+    "Confidential::pqz_pool_withdraw_second_auditor_review",
     "PqzAnonLinkReview::fields",
     "PqzAnonTaxReview::fields",
     "PqzAnonTaxReview::one_deposit",
@@ -3592,7 +3593,7 @@ fn a_command_that_asks_in_one_case_says_when() {
         }
     }
     assert!(said.contains(&"confidential pqz-anon-tax-review"));
-    assert_eq!(said.len(), 8, "{said:?}");
+    assert_eq!(said.len(), 9, "{said:?}");
 }
 
 /// A value of `T` with every field at its zero (false, 0, "", empty, absent, an enum's first variant): a signing command
