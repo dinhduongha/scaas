@@ -25,6 +25,21 @@ fn own(linked: bool) -> PqzAnonCarrier {
     }
 }
 
+/// What the proving call gives for `r`, every read and check of it made: the struct, its statement and its proof.
+pub(in super::super) async fn proven(w: &World, r: PqzAnonWithdraw) -> Value {
+    let mut d = draft(&w.sdk, r, Turn::First, None).await.unwrap();
+    let h = spend_handle(&w.sdk, &d.r.scan).unwrap();
+    let body = std::mem::take(&mut d.body);
+    prove(&w.sdk, h, d.call, body).await.unwrap()
+}
+pub(in super::super) fn withdraw(
+    w: &World,
+    note: (PqzAnonNoteId, u32),
+    amount: u64,
+) -> PqzAnonWithdraw {
+    w.withdraw(note, amount)
+}
+
 impl World {
     fn withdraw(&self, (note, position): (PqzAnonNoteId, u32), amount: u64) -> PqzAnonWithdraw {
         PqzAnonWithdraw {

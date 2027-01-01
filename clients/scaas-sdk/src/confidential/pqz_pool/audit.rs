@@ -398,7 +398,7 @@ enum Own {
     /// of a scope with the opening
     Scoped(Arc<OpenSeed>, Box<PqzKeyHandle>),
     /// of a token with its own key and no opening, its exposure accepted
-    TokenKey(Arc<OpenSeed>, Box<PqzTokenKey>),
+    TokenKey(Arc<OpenSeed>, Box<PqzTokenKey>, AcceptTokenKeyExposure),
 }
 
 /// The kind of an `msig`'s UA.
@@ -599,10 +599,13 @@ impl Pool<'_> {
                         &self.chain_uid,
                         &self.token,
                         version,
-                        AcceptTokenKeyExposure,
                     )?;
+                    let accepted = AcceptTokenKeyExposure {
+                        chain_uid: self.chain_uid,
+                        token: self.token,
+                    };
                     let ours = hex(&k.pk()) == at.key;
-                    return Ok(ours.then(|| (Own::TokenKey(open, Box::new(k)), at)));
+                    return Ok(ours.then(|| (Own::TokenKey(open, Box::new(k), accepted), at)));
                 }
                 let scope = KeyScope {
                     account,
@@ -646,12 +649,12 @@ impl Pool<'_> {
     async fn amount(&self, own: Own, body: Value) -> Result<PqzAnonAuditAmount, SdkError> {
         let key = match own {
             Own::Registry(k) => *k,
-            Own::TokenKey(open, k) => {
+            Own::TokenKey(open, k, accepted) => {
                 let (slot0, slot2) = (self.f.mode, self.f.system);
                 let body = super::door::bytes(&body)?;
                 let read = self.w.who.sdk.heavy(move || {
                     let _open = open;
-                    match k.audit_leg(&slot0, &slot2, &body) {
+                    match k.audit_leg(&slot0, &slot2, &body, Some(&accepted)) {
                         Err(Error::Argument) => Ok(None),
                         r => Ok(r?),
                     }
@@ -887,7 +890,7 @@ impl Pool<'_> {
             };
             let read = read.open(match &own {
                 Own::Registry(k) => TaxKey::Registry(&k.1),
-                Own::TokenKey(_, k) => TaxKey::Token(k),
+                Own::TokenKey(_, k, accepted) => TaxKey::Token(k, accepted),
                 Own::Scoped(_, k) => TaxKey::Opening(k),
             });
             match read {
@@ -953,7 +956,9 @@ impl Pool<'_> {
             };
             let read = match &own {
                 Own::Registry(k) => k.1.audit_second_auditor_entry(&at, &own_key),
-                Own::TokenKey(_, k) => k.audit_second_auditor_entry(&at, &own_key),
+                Own::TokenKey(_, k, accepted) => {
+                    k.audit_second_auditor_entry(&at, &own_key, Some(accepted))
+                }
                 Own::Scoped(_, k) => return opened_second(k, &at, &to, ua),
             };
             match read {
@@ -1057,7 +1062,7 @@ impl Pool<'_> {
                 Own::Registry(k) => {
                     let body = json!({"ua": hex(&ua), "words": words, "record": record});
                     let keys = PqzPoolHandles {
-                        pqz: Some(&k.1),
+                        pqz: Some((&k.1).into()),
                         ..Default::default()
                     };
                     let no = match free("poolLinkRead", &body, &keys) {
@@ -1091,7 +1096,9 @@ impl Pool<'_> {
                         bytes(&b)
                     };
                     let open = |e: &Evidence| match &own {
-                        Own::TokenKey(_, k) => Ok(pqz_pool_token_link_read(&with_record(e)?, k)?),
+                        Own::TokenKey(_, k, accepted) => {
+                            Ok(pqz_pool_token_link_read(&with_record(e)?, k, Some(accepted))?)
+                        }
                         Own::Scoped(_, k) => {
                             let keys = PqzPoolHandles {
                                 auditor: Some(k),
@@ -1102,7 +1109,7 @@ impl Pool<'_> {
                         Own::Registry(_) => Err(SdkError::Internal),
                     };
                     let statement = |e: &Evidence| match &own {
-                        Own::TokenKey(_, k) => {
+                        Own::TokenKey(_, k, _) => {
                             Ok(pqz_pool_token_link_statement(&with_record(e)?, k)?)
                         }
                         Own::Scoped(_, k) => Ok(pqz_pool_link_statement(&bytes(&body(e))?, k)?),

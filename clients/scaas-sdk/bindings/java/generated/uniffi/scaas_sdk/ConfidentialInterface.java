@@ -20,6 +20,10 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<PqzAnonLinkAgain> pqzAnonLinkProof(PqzAnonScanRequest req, java.lang.String nullifier) ;
     public java.util.concurrent.CompletableFuture<PqzAnonNotes> pqzAnonNotes(PqzAnonScanRequest req) ;
     public java.util.concurrent.CompletableFuture<AnonPayeeTerms> pqzAnonPayeeTerms(java.lang.String chain, java.lang.String token, AnonPayee payee) ;
+    public java.util.concurrent.CompletableFuture<java.lang.Void> pqzAnonPayoutAttach(java.lang.String op, PqzAnonRequestAuth auth) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonRequestAuth> pqzAnonPayoutAuth(PqzAnonScanRequest req, PqzAnonPayoutHandoff handoff, PqzAnonRequestReview review) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonPayoutHandoff> pqzAnonPayoutHandoff(java.lang.String op) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonRequestReview> pqzAnonPayoutReview(PqzAnonScanRequest req, PqzAnonPayoutHandoff handoff) ;
     public java.util.concurrent.CompletableFuture<AnonReceive> pqzAnonPublishKem(AnonReceiveRequest req) ;
     public java.util.concurrent.CompletableFuture<AnonReceive> pqzAnonPublishRequest(AnonReceiveRequest req) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> pqzAnonPublishedRequest(java.lang.String chain, java.lang.String payee, java.lang.String token) ;
@@ -33,7 +37,8 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<AnonReceived> pqzAnonReceiveSubmit(AnonReceive plan, SubmitQuote quote, java.util.List<AnonReceiveTerm> terms) ;
     public java.util.concurrent.CompletableFuture<PqzAnonNotes> pqzAnonReplay(PqzAnonScanRequest req) ;
     public java.util.concurrent.CompletableFuture<AnonReceive> pqzAnonRequest(AnonReceiveRequest req) ;
-    public java.util.concurrent.CompletableFuture<PqzAnonRequestAuth> pqzAnonRequestAuth(PqzAnonScanRequest req, PqzAnonHandoff handoff) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonRequestAuth> pqzAnonRequestAuth(PqzAnonScanRequest req, PqzAnonHandoff handoff, PqzAnonRequestReview review) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonRequestReview> pqzAnonRequestReview(PqzAnonScanRequest req, PqzAnonHandoff handoff) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> pqzAnonResendOpening(PqzAnonScanRequest req, PqzAnonNoteId at) ;
     public java.util.concurrent.CompletableFuture<PqzAnonNotes> pqzAnonScan(PqzAnonScanRequest req) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> pqzAnonTaxConfirm(PqzAnonScanRequest scan, java.lang.String payment, java.lang.String payee, java.lang.String confirm) ;
@@ -73,6 +78,7 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<PqzTaxReread> pqzTaxReread(KeyRef signer, java.lang.String payment, java.lang.String payee, java.lang.String feePayee) ;
     public java.util.concurrent.CompletableFuture<TaxSellerMatch> pqzTaxSellerMatch(TaxReceived received, TaxInvoice invoice, TaxOpened opened) ;
     public java.util.concurrent.CompletableFuture<PqzTaxSent> pqzTaxSent(PqzTaxSentRequest r) ;
+    public java.util.concurrent.CompletableFuture<Prepared> preparePqzOwnerRollOver(PqzOwnerRollOver r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzPrepareAcc(PqzAccountOp r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzRollOver(PqzAccountOp r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzShield(PqzShield r) ;

@@ -11,7 +11,13 @@ def _t21(name):
 TASKS["21"] = [
     (
         "request-version-tag-unbounded",
-        [(_V21, "    ok.then_some(()).ok_or(Error::Argument)\n", "    (ok || !sig.is_null()).then_some(()).ok_or(Error::Argument)\n")],
+        [
+            (
+                _V21,
+                "    ok.then_some(()).ok_or(Error::Argument)\n",
+                "    (ok || !sig.is_null()).then_some(()).ok_or(Error::Argument)\n",
+            )
+        ],
         _t21("a_version_tag_over_8_bytes_is_in_no_request"),
         "a request's, member false",
     ),
@@ -56,8 +62,8 @@ TASKS["21"] = [
         [
             (
                 _V21,
-                "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);",
-                "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient).map(|_| to.ua)?);",
+                "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);\n                if to.ua",
+                "let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient).map(|_| to.ua)?);\n                if to.ua",
             )
         ],
         _t21("step_b_and_link_recipient_read_from_the_record"),

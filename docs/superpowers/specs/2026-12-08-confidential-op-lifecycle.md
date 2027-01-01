@@ -668,8 +668,8 @@ make an operation land that should not.
 
 **Change (owner 2026-12-09):** the margin's default is 180 s.
 
-**Change (controller call 2026-12-29, the owner may override; SPECIFIED; as built `live` reads `/args/validUntilBlock`
-alone, and a row whose proof's last block passed stays in flight until its envelope's `validUntil`).** (1) **The last
+**Change (controller call 2026-12-29, the owner may override; BUILT, UNAUDITED: `op/state.rs` `last_block` and
+`Row::past`, `op/submit.rs` `live`).** (1) **The last
 block is read from the operation's own message, for every class**: in the arguments of a debit, of a hidden
 deposit's step 1 and of the first write of a scoped key's registration (`setPqzScopedKey`); at the top of the struct of a public deposit, a step 2, a withdraw, a step A, a step B, a link
 and a taxed pool payout; in the signed operation of a ragequit. A row of a class whose place is not known to the

@@ -9,7 +9,7 @@
 //! origin gives its reference over the chain and the token named, a pool payout's too, so no word of another place is read under this
 //! name. That the words are the chain's at a final block, and that enough nodes agree on them, is the reading layer's duty. UNAUDITED.
 use super::tax_blob::{BlobRefusal, BlobResult, Cut, LandedTerms, StoredEnvelope, TaxedBlob};
-use super::token_key::PqzTokenKey;
+use super::token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 use super::*;
 use pqz_ffi::stmt::aud2::S_AUD2;
 use pqz_ffi::stmt::S_AUD;
@@ -688,11 +688,13 @@ impl PqzKey {
 
 impl PqzTokenKey {
     /// [`PqzKey::audit_second_auditor_entry`] on this handle's token, one with its own key and without the opening. The state's auditor reads
-    /// there without a proof, as it does an entry without C (ABS-0017).
+    /// there without a proof, as it does an entry without C (ABS-0017). `TokenKeyExposureNotAccepted`, after every other refusal, without
+    /// `accept`.
     pub fn audit_second_auditor_entry(
         &self,
         at: &SecondAt,
         a: &SecondKey,
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<Vec<Option<u64>>> {
         let key = self.own(&at.chain_uid, &at.token)?;
         system(&at.slot2)?;
@@ -700,6 +702,7 @@ impl PqzTokenKey {
         if !m.offchain || !m.own_key || m.opening || a.registered != key.pk {
             return Err(Error::Argument);
         }
-        key.second_amounts(&at.audited(a)?)
+        let copies = at.audited(a)?;
+        self.accepted(accept)?.second_amounts(&copies)
     }
 }

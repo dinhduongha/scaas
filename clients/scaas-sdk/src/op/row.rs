@@ -29,6 +29,25 @@ pub enum GasFrom {
 /// An execution `(regular, regular + state)` and the coarsest source among its rows.
 pub(crate) type Sum = ((u64, u64), GasFrom);
 
+/// What the check of a verdict adds to an entry of an `OFFCHAIN` token, beside a row that has none of its own (CLI-SDK-0009's Change of
+/// 2026-12-29): the registry's rows of the verifier's kind, for an `msig` its own and those of the slots that sign.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum Check {
+    /// no verdict: a `PRECOMPILE` token, an entry that proves nothing
+    #[default]
+    None,
+    /// no row of the chain's path prices the verifier's kind: no figure at all
+    Unquoted,
+    /// the dearest list's gas and its calldata
+    Of { gas: u64, bytes: u64 },
+}
+
+impl Check {
+    pub(crate) fn is_none(&self) -> bool {
+        *self == Check::None
+    }
+}
+
 /// What a taxed payment's fees count at a gateway that announces its relayer and its hidden-fee account, in token base units,
 /// decimal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

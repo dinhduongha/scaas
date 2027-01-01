@@ -8,3 +8,6 @@ service-takes-an-unknown-op-field | killed | ../scripts/capped cargo test --lock
 # 1 mutants at commit 02d53f7d9 (name | outcome | test)
 sdk-sends-p-as-string | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib sdk_request_equals_a_request_row
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 1 mutants at commit dee049320 (name | outcome | test)
+sdk-sends-p-as-string | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib sdk_request_equals_a_request_row
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

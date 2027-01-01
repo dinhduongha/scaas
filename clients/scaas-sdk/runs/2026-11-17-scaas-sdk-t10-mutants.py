@@ -35,7 +35,7 @@ MUTANTS = [
        "let sig: &[u8] = if kind != \"token\" {\n        b\"MetaTransactionExecuted")], SDK + "executed_event_per_contract"),
     ("any log of the event lands it", [(O + "follow.rs", "None => l.data.get(32..64) == Some(digest.as_slice()),", "None => !l.data.is_empty(),")],
      SDK + "executed_event_per_contract"),
-    ("Expired without the timestamp check", [(O + "follow.rs", "(spent || row.valid_until < ts)", "(spent || row.valid_until > ts)")], SDK + "all_gateways_dead_is_in_flight"),
+    ("Expired without the timestamp check", [(O + "state.rs", "Ok(self.valid_until < time ||", "Ok(self.valid_until > time ||")], SDK + "all_gateways_dead_is_in_flight"),
     ("a designator not seen", [(O + "quote.rs", "code.len() == 23 && code.starts_with", "code.len() == 22 && code.starts_with")], SDK + "payer_delegated"),
     ("the chain's per-transaction cap not applied", [(O + "quote.rs", "regular_cap(limits, chain_profile).is_some_and(|c| regular > c)", "regular_cap(limits, chain_profile).is_some_and(|_| false)")],
      SDK + "gas_above_tx_cap"),

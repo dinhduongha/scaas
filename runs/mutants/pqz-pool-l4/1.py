@@ -1,13 +1,21 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Task 1 and the fixture's generator (VWF-0004, VWF-0006 to VWF-0008; the S5 spec's §8).
 _V = "clients/scaas-sdk/src/confidential/verdict.rs"
+_D = "clients/scaas-sdk/src/confidential/pqz_debit.rs"
 _F = "clients/scaas-sdk/tests/common/fake_verifier.rs"
 _W = "smartcontracts/vectors/pqz/verdict_wire.json"
 _L = "scaas-pqz-verifier/src/lib.rs"
 TASKS["1"] = [
     (
         "sdk-sends-p-as-string",
-        [(_V, 'number(&mut args, "p")?;', "")],
+        [
+            (
+                _D,
+                "        op: pqz_verdict_op(&op)?,\n",
+                "        op: {\n            let mut o = pqz_verdict_op(&op)?;\n"
+                '            o["args"]["p"] = json!(o["args"]["p"].to_string());\n            o\n        },\n',
+            )
+        ],
         sdk_test("--lib sdk_request_equals_a_request_row"),
         "sdk_request_equals_a_request_row",
     ),

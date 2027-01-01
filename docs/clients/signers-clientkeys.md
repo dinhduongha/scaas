@@ -1191,8 +1191,10 @@ key per scoped record, each domain-separated and derived from the wallet seed** 
 [`2026-11-13-pqz-three-keys.md`](../superpowers/specs/2026-11-13-pqz-three-keys.md) K3-0002, K3-0006b; key classes
 [CTR-PQZ-0037](../contracts/pq-zero-knowledge.md#CTR-PQZ-0037), records [CTR-UA-0043](../contracts/accounts.md#CTR-UA-0043)). Status:
 **SPECIFIED** for `clientkeys`, `ua-rs` and every `ua-*`; the debits under an `offchain-token` key without the opening **BUILT** in
-`ua-rs` (`Wallet::pqz_token_key_without_opening`, UNAUDITED: it takes the holder's explicit acceptance of CTR-PQZ-0037's exposure
-and runs only when the token's raw words say `OFFCHAIN`, own key and no opening). Extends [CLI-SGN-0049](#CLI-SGN-0049); the `registry` key is byte for byte
+`ua-rs` (`Wallet::pqz_token_key_without_opening`, UNAUDITED: every call that decrypts under
+the key takes the holder's explicit acceptance of CTR-PQZ-0037's exposure for that chain and token
+([PQP-0142](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0142)), and runs only when the token's raw words say `OFFCHAIN`,
+own key and no opening). Extends [CLI-SGN-0049](#CLI-SGN-0049); the `registry` key is byte for byte
 its rule.
 - `seed32 = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info)`, `pk = KeyGen(seed32)` at the scope's set:
   `registry` `"scaas.ua.pqz-mlwe.v1" ‖ u32(account) ‖ u32(index) [‖ be64(v) for v ≥ 1]` (unchanged); `offchain-shared`
@@ -1285,10 +1287,11 @@ the bindings not built; UNAUDITED. Mandatory in `clientkeys`, `ua-rs` (the only 
   single key (`src/pqz3k/handle/{debit,sign,roll}.rs`, `src/facade/pqz/opening.rs`; tests `tests/pqz3k.rs`; run on a local chain
   copy, a single key only: `smartcontracts/evm/runs/2026-12-24-pqz-opening-debits-copy.txt`) and for an `msig` (`src/pqz3k/handle/propose*.rs`, `shield.rs`,
   `kept.rs`; tests `tests/handle/`). The SDK's reads, `prepare` and `submit` on these tokens
-  are PLANNED ([scaas-sdk.md](scaas-sdk.md), P-T16-7).
+  are BUILT for a holder with a single key ([scaas-sdk.md](scaas-sdk.md), P-T16-7) and PLANNED for an `msig`.
   - **Send, migrate, burn, unwrap, refresh** (`prove_transfer`, `prove_burn`, `prove_refresh`): one call takes the debit `open_debit`
-    takes, the public terms by name and, for a send, each reader's keys from a scoped key record verified for that UA
-    (`ReaderKeys`). The gates, `T`, the balance, the encryption, the openings and the proof run in one lease of the store. The
+    takes, the public terms by name and, for a send, each reader's keys (`ReaderKeys`): from a scoped key record verified for that
+    UA, or, on the JSON call's path, as the caller read them, which rests on the caller's reads alone
+    ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)). The gates, `T`, the balance, the encryption, the openings and the proof run in one lease of the store. The
     window has no gap and starts at the last debit's cut; a balance below the amount and its fee is refused before a salt is
     drawn. A send to the holder's own UA goes to a newer key version only: the migration.
   - **The signature** (`sign_debit`) takes what those calls built and the terms the wallet showed, compares them and signs

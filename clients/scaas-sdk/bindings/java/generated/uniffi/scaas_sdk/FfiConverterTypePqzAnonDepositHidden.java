@@ -18,6 +18,7 @@ public enum FfiConverterTypePqzAnonDepositHidden implements FfiConverterRustBuff
       FfiConverterOptionalString.INSTANCE.read(buf),
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterTypeEnvelope.INSTANCE.read(buf),
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.read(buf),
       FfiConverterOptionalTypeKeyRef.INSTANCE.read(buf),
       FfiConverterOptionalTypePqzAnonOwnSteps.INSTANCE.read(buf),
       FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.read(buf),
@@ -41,6 +42,7 @@ public enum FfiConverterTypePqzAnonDepositHidden implements FfiConverterRustBuff
             FfiConverterOptionalString.INSTANCE.allocationSize(value.batch()) +
             FfiConverterLong.INSTANCE.allocationSize(value.validUntilBlock()) +
             FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope()) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.allocationSize(value.acceptTokenKeyExposure()) +
             FfiConverterOptionalTypeKeyRef.INSTANCE.allocationSize(value.payer()) +
             FfiConverterOptionalTypePqzAnonOwnSteps.INSTANCE.allocationSize(value.ownSteps()) +
             FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.allocationSize(value.ownLink()) +
@@ -63,6 +65,7 @@ public enum FfiConverterTypePqzAnonDepositHidden implements FfiConverterRustBuff
       FfiConverterOptionalString.INSTANCE.write(value.batch(), buf);
       FfiConverterLong.INSTANCE.write(value.validUntilBlock(), buf);
       FfiConverterTypeEnvelope.INSTANCE.write(value.envelope(), buf);
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.write(value.acceptTokenKeyExposure(), buf);
       FfiConverterOptionalTypeKeyRef.INSTANCE.write(value.payer(), buf);
       FfiConverterOptionalTypePqzAnonOwnSteps.INSTANCE.write(value.ownSteps(), buf);
       FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.write(value.ownLink(), buf);

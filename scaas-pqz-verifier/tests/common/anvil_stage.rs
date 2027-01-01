@@ -2,12 +2,16 @@
 //! `anvil.rs`'s chain for the lean routes: the PQZ releases by the repo's deploy script (`DEPLOY_PQZ`; no PQZ precompile), the lean
 //! service, an operation asked of it and sent with its verdict. Calls are encoded from the built ABI, so the request's field names are
 //! the contract's. The proof bytes are filler and pqz-ffi answers `…01` for what its decoder accepts, as in the rest of `anvil.rs`: the
-//! token takes the verdict, never the proof. UNAUDITED.
+//! token takes the verdict, never the proof. The service is a deployment's: normal mode, its `mldsa65` key from the seed file its
+//! configuration names, checked by the registry on the cached key; the members of an `msig` alone are native. UNAUDITED.
 
 use alloy::signers::SignerSync;
 use alloy::sol_types::SolStruct;
 use scaas_pqz_verifier::lean::{read, Encoding, SIG_MAX_LEAST};
-use scaas_pqz_verifier::{registry_domain, verdict_auth_digest, verdict_digest};
+use scaas_pqz_verifier::{registry_domain, verdict_digest, VerdictSigner, MLDSA65};
+use scaas_rpc::verify::{put, results, PqzOutcome};
+
+use scaas_ua::wallet::MlDsaSigner;
 
 use super::*;
 
@@ -194,6 +198,31 @@ pub fn no_opening() -> Value {
     json!({"mlkemCt": "0x", "x25519Eph": B256::ZERO, "sealedSeed": "0x"})
 }
 
+/// Leaves the row of the request `q` in `store`, as a client does.
+pub async fn leave(store: &dyn scaas_rpc::verify::Mailbox, q: &Value) {
+    let row = json!({"v": 1, "verifier": q["verifier"], "expiresAt": q["expiresAt"], "request": q});
+    let (entry, row) = (q["op"]["entry"].as_str().unwrap(), row.to_string());
+    put(store, entry, row.as_bytes(), Encoding::Json)
+        .await
+        .unwrap();
+}
+
+/// A verdict of the service as the token's argument.
+pub fn argument(outcome: PqzOutcome) -> Value {
+    let PqzOutcome::Verdict {
+        verdict: v,
+        key_data,
+        signature,
+    } = outcome
+    else {
+        panic!("{outcome:?}")
+    };
+    json!({"pqzVerdict": {"token": hx(v.token), "chainId": v.chain_id, "proofSystemId": hx(v.proof_system_id),
+            "statementHash": hx(v.statement_hash), "proofHash": hx(v.proof_hash), "pqzVerifierEpoch": v.epoch,
+            "validUntil": v.valid_until.to_string()},
+        "sig": {"keyData": hx(key_data), "signature": hx(signature), "members": []}})
+}
+
 pub fn no_delivery() -> Value {
     json!({"kemScheme": 0, "kemCt": "0x", "sealedNote": "0x", "creatorMemo": "0x"})
 }
@@ -213,11 +242,10 @@ pub struct Stage {
     pub factory: Address,
     pub uid: B256,
     pub generation: u8,
-    pub key: PrivateKeySigner,
     pub svc: Arc<Service>,
     /// the file of the service's records and of what it keeps
     pub store: std::path::PathBuf,
-    /// the configuration of the service without its tables
+    /// the configuration of the service without its key and its tables
     config: String,
     releases: String,
     pub dir: std::path::PathBuf,
@@ -229,11 +257,16 @@ impl Drop for Stage {
     }
 }
 
+/// The key of the service, by the names of a deployment's configuration.
+const NAMED_KEY: &str = "key_kind = \"mldsa65\"\nmnemonic_env = \"VPS_STAGE_SEED\"\n";
+/// The variable [`NAMED_KEY`] names the seed's file by.
+const SEED_FILE: &str = "VPS_STAGE_SEED_FILE";
+
 /// The service of `cfg` under `key`, its records and what it keeps in the file `store`; a registration's proof is answered
 /// `registered`, any other valid.
 async fn started(
     cfg: &mut Config,
-    key: &PrivateKeySigner,
+    key: Box<dyn VerdictSigner>,
     store: std::path::PathBuf,
     registered: pqz_ffi::Word,
 ) -> Arc<Service> {
@@ -245,7 +278,10 @@ async fn started(
     cfg.record_store = store;
     let nodes = Rpc::connect(&cfg.rpc_urls, CHAIN_ID).await.unwrap();
     check_pins(&nodes, cfg).await.unwrap();
-    let svc = Service::new(Arc::new(nodes), pqz, verdict_key(key), cfg).unwrap();
+    scaas_pqz_verifier::check_verifier_ua(&nodes, &*key, cfg.registry, cfg.rpc_policy)
+        .await
+        .expect("the verifier's UA is usable");
+    let svc = Service::new(Arc::new(nodes), pqz, key, cfg).unwrap();
     Arc::new(svc.with_stores(cfg.stores().unwrap()))
 }
 
@@ -270,7 +306,6 @@ impl Stage {
         let (factory, registry) = (at("token_factory"), at("ua_registry"));
         let uid = view(&rpc, registry, IUARegistry::chainUidCall {}).await;
         let generation = view(&rpc, registry, t::generationCall {}).await;
-        let key = PrivateKeySigner::random();
         let (n4, n12) = (
             at("implementation_normal_pqz"),
             at("implementation_normal_pqz_regulated"),
@@ -283,10 +318,6 @@ chain_id = {CHAIN_ID}
 chain_uid = "{uid}"
 registry = "{registry}"
 registry_generation = {generation}
-keystore = "unused-in-this-test.json"
-key_kind = "secp256k1"
-allow_non_post_quantum_key = true
-keystore_password_env = "UNUSED_IN_THIS_TEST"
 valid_minutes = 5
 concurrency = 2
 queue = 8
@@ -304,9 +335,25 @@ list_max = 100
         let dir =
             std::env::temp_dir().join(format!("scaas-ver-anvil-stage-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let mut cfg =
-            Config::parse(&format!("rpc_urls = [\"{rpc}\"]\n{config}{releases}")).unwrap();
-        let svc = started(&mut cfg, &key, a_store(&dir), VALID).await;
+        // the operator's steps: the seed in its file, the expanded key cached, the UA registered
+        let seed = dir.join("seed");
+        std::fs::write(&seed, VERIFIER_SEED).unwrap();
+        std::fs::set_permissions(&seed, std::os::unix::fs::PermissionsExt::from_mode(0o400))
+            .unwrap();
+        std::env::set_var(SEED_FILE, &seed);
+        let pop = keccak256(b"scaas.ua.purpose.pop.v2").0;
+        let pop = MlDsaSigner::from_mnemonic(VERIFIER_SEED, "", MLDSA65, 0, 0, &[pop]);
+        register_pq(&rpc, registry, &pop.unwrap()).await;
+        let mail = format!(
+            "[mailbox.local]\nadapter = \"dir\"\npath = {:?}\n",
+            dir.join("mail")
+        );
+        let mut cfg = Config::parse(&format!(
+            "rpc_urls = [\"{rpc}\"]\n{NAMED_KEY}{config}{releases}{mail}"
+        ))
+        .unwrap();
+        let key = cfg.verdict_key().unwrap();
+        let svc = started(&mut cfg, key, a_store(&dir), VALID).await;
         Self {
             _anvil: anvil,
             rpc,
@@ -314,7 +361,6 @@ list_max = 100
             factory,
             uid,
             generation,
-            key,
             svc,
             store: cfg.record_store,
             config,
@@ -323,19 +369,27 @@ list_max = 100
         }
     }
 
-    /// Another endpoint of this configuration under `key`, over `nodes`, with `keys` and `tables` added to it.
+    /// Another endpoint of this configuration, of the service's own signer or of the native `member`, over `nodes`, with `keys` and
+    /// `tables` added to it.
     pub async fn endpoint(
         &self,
-        key: &PrivateKeySigner,
+        member: Option<&PrivateKeySigner>,
         nodes: &[&str],
         keys: &str,
         tables: &str,
     ) -> (Config, Arc<Service>) {
+        let native = "keystore = \"unused-in-this-test.json\"\nkey_kind = \"secp256k1\"\n\
+            allow_non_post_quantum_key = true\nkeystore_password_env = \"UNUSED_IN_THIS_TEST\"\n";
+        let kind = member.map_or(NAMED_KEY, |_| native);
         let text = format!(
-            "rpc_urls = {nodes:?}\n{}{keys}\n{}{tables}",
+            "rpc_urls = {nodes:?}\n{kind}{}{keys}\n{}{tables}",
             self.config, self.releases
         );
         let mut cfg = Config::parse(&text).unwrap();
+        let key = match member {
+            Some(k) => Box::new(verdict_key(k)),
+            None => cfg.verdict_key().unwrap(),
+        };
         let svc = started(&mut cfg, key, a_store(&self.dir), VALID).await;
         (cfg, svc)
     }
@@ -343,12 +397,26 @@ list_max = 100
     /// The service's signer started over the file `store`; a registration's proof is answered `registered`.
     pub async fn over(&self, store: &str, registered: pqz_ffi::Word) -> (Config, Arc<Service>) {
         let text = format!(
-            "rpc_urls = [\"{}\"]\n{}{}",
+            "rpc_urls = [\"{}\"]\n{NAMED_KEY}{}{}",
             self.rpc, self.config, self.releases
         );
         let mut cfg = Config::parse(&text).unwrap();
-        let svc = started(&mut cfg, &self.key, self.dir.join(store), registered).await;
+        let key = cfg.verdict_key().unwrap();
+        let svc = started(&mut cfg, key, self.dir.join(store), registered).await;
         (cfg, svc)
+    }
+
+    /// The file of a program that listens at `bind`: this configuration and signer, records and a store of its own.
+    pub fn program(&self, bind: &SocketAddr) -> String {
+        let records = self.dir.join("program.sqlite");
+        let config = self.config.replace("127.0.0.1:0", &bind.to_string());
+        let config = config.replace("unused-in-tests.sqlite", records.to_str().unwrap());
+        format!(
+            "rpc_urls = [\"{}\"]\n{NAMED_KEY}{config}{}[mailbox.local]\nadapter = \"dir\"\npath = {:?}\n",
+            self.rpc,
+            self.releases,
+            self.dir.join("program-mail")
+        )
     }
 
     /// A token of `kind` naming the service, its key per token, the pool on.
@@ -488,8 +556,10 @@ list_max = 100
     pub fn under(&self, v: &Value, id: B256) -> Value {
         let mut v = v.clone();
         v["pqzVerdict"]["proofSystemId"] = json!(id);
-        let d = verdict_auth_digest(&self.domain(), self.svc.ua(), self.digest(&v["pqzVerdict"]));
-        v["sig"]["signature"] = hx(self.key.sign_hash_sync(&d).unwrap().as_bytes());
+        let purpose = scaas_pqz_verifier::purpose_pqz_verdict().0;
+        let key = MlDsaSigner::from_mnemonic(VERIFIER_SEED, "", MLDSA65, 0, 0, &[purpose]).unwrap();
+        let sig = key.sign_ua(&purpose, &self.digest(&v["pqzVerdict"]).0);
+        v["sig"]["signature"] = hx(sig.unwrap());
         v
     }
 
@@ -542,6 +612,19 @@ list_max = 100
     /// The service's verdict for `q` as the token's argument.
     pub async fn verdict(&self, q: &Value) -> Value {
         Self::verdict_of(&self.svc, q).await
+    }
+
+    /// The same by the service's `dir` store: a client leaves the request's row, a pass of the service answers it there.
+    pub async fn verdict_by_row(&self, q: &Value) -> Value {
+        let (store, entry) = (&self.svc.stores()[0], q["op"]["entry"].as_str().unwrap());
+        leave(&*store.at, q).await;
+        self.svc.pass(store).await.unwrap();
+        self.svc.publish().await.unwrap();
+        let found = results(&*store.at, &self.svc.ua().0, &decoded(q).id.0, 9).await;
+        let [r] = &found.unwrap()[..] else {
+            panic!("{entry}: no one result row")
+        };
+        argument(r.outcome.clone())
     }
 
     pub async fn verdict_of(svc: &Service, q: &Value) -> Value {

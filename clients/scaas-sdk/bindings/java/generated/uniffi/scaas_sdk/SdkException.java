@@ -1298,6 +1298,27 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * PQP-0143 point 4: the operation waits for its payout recipient's signature of the verifier request
+     * (`pqz_anon_payout_handoff`): none was attached yet, or the one attached expired with no verdict. Nothing was asked
+     */
+    public static class RequestAuthDue extends SdkException {
+      public RequestAuthDue(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * PQP-0143 point 4: the recipient's signature handed for the verifier request is not one this device sends: its times passed or are
+     * beyond the signers' caps, the operation's last block is not ahead, or it is not the recipient's over this statement and proof.
+     * Nothing was asked and nothing sent: the recipient signs again, no proof is made again
+     */
+    public static class RequestAuthRefused extends SdkException {
+      public RequestAuthRefused(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
      */
     public static class QrDigestMismatch extends SdkException {

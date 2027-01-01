@@ -6,7 +6,7 @@
 //! once (spec §12).
 use crate::{Fail, Globals};
 use scaas_rpc::{Class, Policy};
-use scaas_sdk::config::PqzSignerConfig;
+use scaas_sdk::config::{PqzSignerConfig, PqzStoreConfig};
 use scaas_sdk::user_profile::{ProfilesConfig, UserProfiles};
 use scaas_sdk::{
     ChainProfile, EndpointConfig, Family, FamilyParams, Finality, ListedDex, ListedToken,
@@ -202,10 +202,22 @@ struct PoolRow {
 #[serde(deny_unknown_fields)]
 struct PqzSigner {
     ua: String,
+    #[serde(default)]
     endpoints: Vec<Ep>,
+    #[serde(default)]
+    stores: Vec<PqzStore>,
     sig_max: Option<u32>,
     request_max_secs: Option<u64>,
     valid_max_secs: Option<u64>,
+}
+
+/// [`PqzStoreConfig`].
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PqzStore {
+    name: String,
+    adapter: String,
+    place: String,
 }
 
 fn yes() -> bool {
@@ -371,6 +383,13 @@ pub fn parse_chain_profiles(text: &str) -> Result<Vec<ChainProfile>, Fail> {
                 .map(|s| PqzSignerConfig {
                     ua: s.ua,
                     endpoints: eps(s.endpoints),
+                    stores: (s.stores.into_iter())
+                        .map(|x| PqzStoreConfig {
+                            name: x.name,
+                            adapter: x.adapter,
+                            place: x.place,
+                        })
+                        .collect(),
                     sig_max: s.sig_max,
                     request_max_secs: s.request_max_secs,
                     valid_max_secs: s.valid_max_secs,
@@ -574,6 +593,21 @@ mod tests {
         );
         let bad = with(r#","valid_max":240"#);
         assert_eq!(code(parse_chain_profiles(&bad)), "ChainProfilesRefused");
+        // PQP-0143 point 2: a store by its adapter and its place; there is no field a credential's value could stand in
+        let store = |more: &str| {
+            let s = format!(
+                r#","stores":[{{"name":"mail","adapter":"dir","place":"/var/lib/mail"{more}}}]"#
+            );
+            parse_chain_profiles(&with(&s))
+        };
+        let p = store("").unwrap();
+        let s = &p[0].pqz_signers[0].stores[0];
+        assert_eq!(
+            (s.name.as_str(), s.adapter.as_str(), s.place.as_str()),
+            ("mail", "dir", "/var/lib/mail")
+        );
+        let bad = store(r#","credential":"s3cret""#);
+        assert_eq!(code(bad), "ChainProfilesRefused");
     }
 
     #[test]

@@ -334,13 +334,30 @@ fn an_opening_token_seals_every_reader_its_part() {
     assert_eq!(counters(), before);
 }
 
+/// The holder's word on the exposure of its key of this token, and what is none: absent, of another token, of another chain.
+const ACCEPT: AcceptTokenKeyExposure = AcceptTokenKeyExposure {
+    chain_uid: UID,
+    token: TOKEN,
+};
+fn unaccepted() -> [Option<AcceptTokenKeyExposure>; 3] {
+    let (mut chain_uid, mut token) = (UID, TOKEN);
+    (chain_uid[0], token[0]) = (!chain_uid[0], !token[0]);
+    [
+        None,
+        Some(AcceptTokenKeyExposure { token, ..ACCEPT }),
+        Some(AcceptTokenKeyExposure {
+            chain_uid,
+            ..ACCEPT
+        }),
+    ]
+}
+
 /// The key of one token without the opening: C reads such a payment only with its proof (SAU-0040), and the payer is told.
 #[test]
 fn a_token_key_tells_the_payer_that_c_needs_the_proof() {
     let mut b = payer(1);
-    let exposed = AcceptTokenKeyExposure;
     let k =
-        b.w.pqz_token_key_without_opening(0, 0, &UID, &TOKEN, 0, exposed)
+        b.w.pqz_token_key_without_opening(0, 0, &UID, &TOKEN, 0)
             .unwrap();
     b.c = Chain::new();
     b.c.register(b.ua, &k.pk());
@@ -351,7 +368,7 @@ fn a_token_key_tells_the_payer_that_c_needs_the_proof() {
     let mut slot0 = [0; 32];
     (slot0[9], slot0[7]) = (1, 1);
     let l = legs(2);
-    let build = |slot0: &Word, r: &BuildRead| {
+    let said = |slot0: &Word, r: &BuildRead, accept: Option<&AcceptTokenKeyExposure>| {
         let c = &mut KeyCache::default();
         k.prove_transfer_second_auditor(
             slot0,
@@ -361,8 +378,10 @@ fn a_token_key_tells_the_payer_that_c_needs_the_proof() {
             &pay(&l),
             Mode::Hash,
             c,
+            accept,
         )
     };
+    let build = |slot0: &Word, r: &BuildRead| said(slot0, r, Some(&ACCEPT));
     let p = build(&slot0, &r).unwrap();
     assert!(valid(&p) && p.openings().is_empty());
     assert!(p.shown().proof_needed_by_second_auditor);
@@ -371,6 +390,24 @@ fn a_token_key_tells_the_payer_that_c_needs_the_proof() {
     assert_eq!(build(&[0; 32], &r), argument);
     for class in [TokenKeyClass::Registry, TokenKeyClass::OffchainShared, OPEN] {
         assert_eq!(build(&slot0, &read(class)), argument, "{class:?}");
+    }
+    let not = || TaxError::Sender(Refused::Wallet(Error::TokenKeyExposureNotAccepted));
+    let taxed = tax_read(PLAIN);
+    for a in unaccepted() {
+        assert_eq!(said(&slot0, &r, a.as_ref()).err(), Some(not()), "{a:?}");
+        let (d, c) = (debit.as_bytes(), &mut KeyCache::default());
+        let e = k.prove_tax_payment_second_auditor(
+            &slot0,
+            &PQZL_ID,
+            d,
+            &taxed,
+            &tax_pay(true),
+            &C,
+            Mode::Hash,
+            c,
+            a.as_ref(),
+        );
+        assert_eq!(e.err(), Some(not()), "{a:?}");
     }
     assert_eq!(counters(), before);
 }
@@ -1152,10 +1189,9 @@ fn the_payer_opens_its_past_payments_again() {
 #[test]
 fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
     let mut b = payer(1);
-    let exposed = AcceptTokenKeyExposure;
     let w = &b.w;
     let token_key = |i| {
-        w.pqz_token_key_without_opening(0, i, &UID, &TOKEN, 0, exposed)
+        w.pqz_token_key_without_opening(0, i, &UID, &TOKEN, 0)
             .unwrap()
     };
     let (k, kc) = (token_key(0), token_key(1));
@@ -1214,6 +1250,7 @@ fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
                 &pay(&l),
                 Mode::Hash,
                 cache,
+                Some(&ACCEPT),
             );
             let p = p.unwrap();
             let legs = vec![payee(0), payee(1)];
@@ -1234,6 +1271,7 @@ fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
                 &C,
                 Mode::Hash,
                 cache,
+                Some(&ACCEPT),
             );
             let p = p.unwrap();
             let legs = vec![payee(0), TAX, FEE];
@@ -1301,7 +1339,8 @@ fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
             landed: (op == OP_TRANSFER_TAX_AUD2).then_some(landed),
             source: Some(source),
         };
-        let SecondOutcome::Read(got) = kc.read_second_auditor(&good, &c).unwrap() else {
+        let SecondOutcome::Read(got) = kc.read_second_auditor(&good, &c, Some(&ACCEPT)).unwrap()
+        else {
             panic!("op {op}: the proof is refused");
         };
         let want: Vec<_> = of_legs
@@ -1310,14 +1349,28 @@ fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
             .zip(amounts.iter().map(|a| Some(*a)))
             .collect();
         assert_eq!(got.legs, want, "op {op}");
-        let shown = kc.disclose_second_auditor(&good, &c, 0).unwrap().unwrap();
+        let shown = kc
+            .disclose_second_auditor(&good, &c, 0, Some(&ACCEPT))
+            .unwrap()
+            .unwrap();
         assert_eq!(shown.amount, amounts[0]);
 
         let used = vectors_key_uses();
+        let not = Some(Error::TokenKeyExposureNotAccepted);
+        for a in unaccepted() {
+            let got = kc.read_second_auditor(&good, &c, a.as_ref());
+            assert_eq!(got.err(), not, "op {op}: {a:?}");
+            let got = kc.disclose_second_auditor(&good, &c, 0, a.as_ref());
+            assert_eq!(got.err(), not, "op {op}: {a:?}");
+        }
         let unavailable = |what: &str, p: SecondProven| {
-            let got = kc.read_second_auditor(&p, &c);
+            let got = kc.read_second_auditor(&p, &c, Some(&ACCEPT));
             assert_eq!(got, Ok(SecondOutcome::ProofUnavailable), "op {op}: {what}");
-            assert_eq!(kc.disclose_second_auditor(&p, &c, 0), Ok(None), "{what}");
+            assert_eq!(
+                kc.disclose_second_auditor(&p, &c, 0, Some(&ACCEPT)),
+                Ok(None),
+                "{what}"
+            );
         };
         let with = |source| SecondProven {
             source: Some(source),
@@ -1382,7 +1435,7 @@ fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
             // the landing's fee is the state's: what the source says of it is not read
             let more = with(SecondProof { fee: 8, ..source });
             assert!(matches!(
-                kc.read_second_auditor(&more, &c),
+                kc.read_second_auditor(&more, &c, Some(&ACCEPT)),
                 Ok(SecondOutcome::Read(_))
             ));
         }
@@ -1399,7 +1452,7 @@ fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
         let mut record = good.record;
         record[0][27] ^= 2;
         let argument = |what: &str, p: SecondProven| {
-            let got = kc.read_second_auditor(&p, &c);
+            let got = kc.read_second_auditor(&p, &c, Some(&ACCEPT));
             assert_eq!(got.err(), Some(Error::Argument), "op {op}: {what}");
         };
         argument("another rolled count", SecondProven { record, ..good });
@@ -1457,6 +1510,7 @@ fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
                 ..good
             },
             &c,
+            Some(&ACCEPT),
         );
         assert_eq!(
             got,
@@ -1468,7 +1522,7 @@ fn c_reads_a_token_whose_verifier_signs_only_by_the_proof() {
             ..c
         };
         assert_eq!(
-            kc.read_second_auditor(&good, &wrong).err(),
+            kc.read_second_auditor(&good, &wrong, Some(&ACCEPT)).err(),
             Some(Error::Argument)
         );
         assert_eq!(

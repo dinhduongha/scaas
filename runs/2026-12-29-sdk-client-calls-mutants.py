@@ -386,7 +386,7 @@ TASKS["LEARNS"] = [
     ),
     (
         "a-relayers-line-for-the-recipient",
-        [(_LEARNS, "        && subject != id(message.get(\"recipient\"))", "")],
+        [(_LEARNS, '        && subject != id(message.get("recipient").or(request.get("recipient")))', "")],
         _WORDS + "a_relayers_request_is_not_the_recipients",
         "panicked",
     ),
@@ -398,7 +398,7 @@ TASKS["LEARNS"] = [
     ),
     (
         "an-entry-of-the-map-forgotten",
-        [(_LEARNS, '        | "mtxPoolLink" => match', "        => match")],
+        [(_LEARNS, '        "mtxPoolLink" => spend(&["auditor-ciphertext-content"]),\n', "")],
         _WORDS + "every_entry_with_a_request_has_a_sentence",
         "no sentence",
     ),

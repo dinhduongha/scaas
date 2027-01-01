@@ -869,6 +869,8 @@ external fun uniffi_scaas_sdk_checksum_method_account_next_account(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_account_pqz_scoped_key_registration(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_complete_recovery(
@@ -913,7 +915,11 @@ external fun uniffi_scaas_sdk_checksum_method_account_registration_of(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_account_restore(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_account_review_pqz_scoped_key(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_review_register(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_account_sign_pqz_scoped_key(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_account_signs(
 ): Int
@@ -1135,6 +1141,14 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_attach(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_auth(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_handoff(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_review(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request(
@@ -1162,6 +1176,8 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay(
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_review(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening(
 ): Int
@@ -1234,6 +1250,8 @@ external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_reread(
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_seller_match(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc(
 ): Int
@@ -1872,6 +1890,8 @@ external fun uniffi_scaas_sdk_fn_method_account_next_account(`ptr`: Long,`seed`:
 ): Long
 external fun uniffi_scaas_sdk_fn_method_account_pqz_decoy_candidates(`ptr`: Long,`chain`: RustBuffer.ByValue,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_account_pqz_scoped_key_registration(`ptr`: Long,`id`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_account_prepare_accept_membership(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_account_prepare_complete_recovery(`ptr`: Long,`key`: RustBuffer.ByValue,`chain`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`newKey`: RustBuffer.ByValue,
@@ -1916,7 +1936,11 @@ external fun uniffi_scaas_sdk_fn_method_account_registration_of(`ptr`: Long,`cha
 ): Long
 external fun uniffi_scaas_sdk_fn_method_account_restore(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_account_review_pqz_scoped_key(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_account_review_register(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_account_sign_pqz_scoped_key(`ptr`: Long,`req`: RustBuffer.ByValue,`review`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_account_signs(`ptr`: Long,`seed`: RustBuffer.ByValue,`id`: RustBuffer.ByValue,
 ): Long
@@ -2146,6 +2170,14 @@ external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes(`ptr`: Long,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms(`ptr`: Long,`chain`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,`payee`: RustBuffer.ByValue,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_attach(`ptr`: Long,`op`: RustBuffer.ByValue,`auth`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_auth(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,`review`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_handoff(`ptr`: Long,`op`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_review(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request(`ptr`: Long,`req`: RustBuffer.ByValue,
@@ -2172,7 +2204,9 @@ external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay(`ptr`: Long
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
-external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,`review`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_review(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening(`ptr`: Long,`req`: RustBuffer.ByValue,`at`: RustBuffer.ByValue,
 ): Long
@@ -2245,6 +2279,8 @@ external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_reread(`ptr`: Long,
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_seller_match(`ptr`: Long,`received`: RustBuffer.ByValue,`invoice`: RustBuffer.ByValue,`opened`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(`ptr`: Long,`r`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_prepare_acc(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
@@ -3221,6 +3257,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates() != 49782) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_account_pqz_scoped_key_registration() != 24543) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership() != 50844) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3287,7 +3326,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_account_restore() != 54884) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_account_review_pqz_scoped_key() != 50998) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_account_review_register() != 32138) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_account_sign_pqz_scoped_key() != 13104) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_account_signs() != 33018) {
@@ -3620,6 +3665,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms() != 13029) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_attach() != 13401) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_auth() != 5736) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_handoff() != 57018) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payout_review() != 27455) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem() != 27472) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3659,7 +3716,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request() != 4879) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth() != 5741) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth() != 31598) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_review() != 33647) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening() != 24853) {
@@ -3768,6 +3828,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent() != 60923) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_owner_roll_over() != 45706) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc() != 32978) {
@@ -5293,6 +5356,8 @@ public interface AccountInterface {
     
     suspend fun `pqzDecoyCandidates`(`chain`: kotlin.String): List<kotlin.String>
     
+    suspend fun `pqzScopedKeyRegistration`(`id`: kotlin.String): PqzScopedKeyRegistration
+    
     suspend fun `prepareAcceptMembership`(`req`: AcceptMembership): RegistryWrite?
     
     suspend fun `prepareCompleteRecovery`(`key`: KeyRef, `chain`: kotlin.String, `account`: kotlin.String, `newKey`: SubjectKeyArgs): NativeQuote
@@ -5337,7 +5402,11 @@ public interface AccountInterface {
     
     suspend fun `restore`(`req`: Restore): List<AccountInfo>
     
+    suspend fun `reviewPqzScopedKey`(`req`: RegisterPqzScopedKey): PqzScopedKeyReview
+    
     suspend fun `reviewRegister`(`req`: Register): UnsignedRegistration
+    
+    suspend fun `signPqzScopedKey`(`req`: RegisterPqzScopedKey, `review`: PqzScopedKeyReview): PqzScopedKeyRegistration
     
     suspend fun `signs`(`seed`: kotlin.String, `id`: kotlin.String): kotlin.Boolean
     
@@ -5652,6 +5721,27 @@ open class Account: Disposable, AutoCloseable, AccountInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterSequenceString.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzScopedKeyRegistration`(`id`: kotlin.String) : PqzScopedKeyRegistration {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_account_pqz_scoped_key_registration(
+                uniffiHandle,
+                FfiConverterString.lower(`id`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzScopedKeyRegistration.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -6122,6 +6212,27 @@ open class Account: Disposable, AutoCloseable, AccountInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `reviewPqzScopedKey`(`req`: RegisterPqzScopedKey) : PqzScopedKeyReview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_account_review_pqz_scoped_key(
+                uniffiHandle,
+                FfiConverterTypeRegisterPqzScopedKey.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzScopedKeyReview.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `reviewRegister`(`req`: Register) : UnsignedRegistration {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -6135,6 +6246,27 @@ open class Account: Disposable, AutoCloseable, AccountInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
         // lift function
         { FfiConverterTypeUnsignedRegistration.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `signPqzScopedKey`(`req`: RegisterPqzScopedKey, `review`: PqzScopedKeyReview) : PqzScopedKeyRegistration {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_account_sign_pqz_scoped_key(
+                uniffiHandle,
+                FfiConverterTypeRegisterPqzScopedKey.lower(`req`),FfiConverterTypePqzScopedKeyReview.lower(`review`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzScopedKeyRegistration.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -9041,6 +9173,14 @@ public interface ConfidentialInterface {
     
     suspend fun `pqzAnonPayeeTerms`(`chain`: kotlin.String, `token`: kotlin.String, `payee`: AnonPayee): AnonPayeeTerms
     
+    suspend fun `pqzAnonPayoutAttach`(`op`: kotlin.String, `auth`: PqzAnonRequestAuth)
+    
+    suspend fun `pqzAnonPayoutAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonPayoutHandoff, `review`: PqzAnonRequestReview): PqzAnonRequestAuth
+    
+    suspend fun `pqzAnonPayoutHandoff`(`op`: kotlin.String): PqzAnonPayoutHandoff
+    
+    suspend fun `pqzAnonPayoutReview`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonPayoutHandoff): PqzAnonRequestReview
+    
     suspend fun `pqzAnonPublishKem`(`req`: AnonReceiveRequest): AnonReceive
     
     suspend fun `pqzAnonPublishRequest`(`req`: AnonReceiveRequest): AnonReceive
@@ -9067,7 +9207,9 @@ public interface ConfidentialInterface {
     
     suspend fun `pqzAnonRequest`(`req`: AnonReceiveRequest): AnonReceive
     
-    suspend fun `pqzAnonRequestAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff): PqzAnonRequestAuth
+    suspend fun `pqzAnonRequestAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff, `review`: PqzAnonRequestReview): PqzAnonRequestAuth
+    
+    suspend fun `pqzAnonRequestReview`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff): PqzAnonRequestReview
     
     suspend fun `pqzAnonResendOpening`(`req`: PqzAnonScanRequest, `at`: PqzAnonNoteId): kotlin.String
     
@@ -9143,6 +9285,8 @@ public interface ConfidentialInterface {
     suspend fun `pqzTaxSellerMatch`(`received`: TaxReceived, `invoice`: TaxInvoice, `opened`: TaxOpened?): TaxSellerMatch
     
     suspend fun `pqzTaxSent`(`r`: PqzTaxSentRequest): PqzTaxSent
+    
+    suspend fun `preparePqzOwnerRollOver`(`r`: PqzOwnerRollOver): Prepared
     
     suspend fun `preparePqzPrepareAcc`(`r`: PqzAccountOp): Prepared
     
@@ -9790,6 +9934,91 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonPayoutAttach`(`op`: kotlin.String, `auth`: PqzAnonRequestAuth) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_attach(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),FfiConverterTypePqzAnonRequestAuth.lower(`auth`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonPayoutAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonPayoutHandoff, `review`: PqzAnonRequestReview) : PqzAnonRequestAuth {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_auth(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterTypePqzAnonPayoutHandoff.lower(`handoff`),FfiConverterTypePqzAnonRequestReview.lower(`review`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonRequestAuth.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonPayoutHandoff`(`op`: kotlin.String) : PqzAnonPayoutHandoff {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_handoff(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonPayoutHandoff.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonPayoutReview`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonPayoutHandoff) : PqzAnonRequestReview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payout_review(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterTypePqzAnonPayoutHandoff.lower(`handoff`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonRequestReview.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `pqzAnonPublishKem`(`req`: AnonReceiveRequest) : AnonReceive {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -10063,10 +10292,31 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `pqzAnonRequestAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff) : PqzAnonRequestAuth {
+    override suspend fun `pqzAnonRequestAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff, `review`: PqzAnonRequestReview) : PqzAnonRequestAuth {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterTypePqzAnonHandoff.lower(`handoff`),FfiConverterTypePqzAnonRequestReview.lower(`review`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonRequestAuth.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonRequestReview`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff) : PqzAnonRequestReview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_review(
                 uniffiHandle,
                 FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterTypePqzAnonHandoff.lower(`handoff`),
             )
@@ -10075,7 +10325,7 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
-        { FfiConverterTypePqzAnonRequestAuth.lift(it) },
+        { FfiConverterTypePqzAnonRequestReview.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -10832,6 +11082,27 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypePqzTaxSent.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `preparePqzOwnerRollOver`(`r`: PqzOwnerRollOver) : Prepared {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_prepare_pqz_owner_roll_over(
+                uniffiHandle,
+                FfiConverterTypePqzOwnerRollOver.lower(`r`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePrepared.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )
@@ -23008,6 +23279,56 @@ public object FfiConverterTypeAcceptMembership: FfiConverterRustBuffer<AcceptMem
 
 
 /**
+ * The holder's acceptance of the exposure of its key of one token, `token` on the chain `chain_uid`, given with each request that
+ * decrypts under that key: a token of its own key without the opening. That token's verifier can recover the key, and whoever holds it
+ * reads every amount of the holder in that token. The caller's statement that the holder was shown this and agreed; the SDK keeps none,
+ * takes none of another token or chain, and makes none for the holder.
+ */
+data class AcceptPqzTokenKeyExposure (
+    /**
+     * `0x` + 64 hex
+     */
+    var `chainUid`: kotlin.String
+    , 
+    /**
+     * `0x` + 40 hex
+     */
+    var `token`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAcceptPqzTokenKeyExposure: FfiConverterRustBuffer<AcceptPqzTokenKeyExposure> {
+    override fun read(buf: ByteBuffer): AcceptPqzTokenKeyExposure {
+        return AcceptPqzTokenKeyExposure(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AcceptPqzTokenKeyExposure) = (
+            FfiConverterString.allocationSize(value.`chainUid`) +
+            FfiConverterString.allocationSize(value.`token`)
+    )
+
+    override fun write(value: AcceptPqzTokenKeyExposure, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chainUid`, buf)
+            FfiConverterString.write(value.`token`, buf)
+    }
+}
+
+
+
+/**
  * One account row as the app shows it.
  */
 data class AccountInfo (
@@ -31011,6 +31332,12 @@ data class PqzAnonDepositHidden (
     var `envelope`: Envelope
     , 
     /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: step 1 decrypts
+     * its balance under that key. Shown to the holder before; none: not given
+     */
+    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure?
+    , 
+    /**
      * the user's own native account, a path only of the steps `own_steps` names
      */
     var `payer`: KeyRef?
@@ -31068,6 +31395,7 @@ public object FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAn
             FfiConverterOptionalString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterTypeEnvelope.read(buf),
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
             FfiConverterOptionalTypeKeyRef.read(buf),
             FfiConverterOptionalTypePqzAnonOwnSteps.read(buf),
             FfiConverterOptionalTypeConfirmPayerLink.read(buf),
@@ -31089,6 +31417,7 @@ public object FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAn
             FfiConverterOptionalString.allocationSize(value.`batch`) +
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`) +
             FfiConverterOptionalTypeKeyRef.allocationSize(value.`payer`) +
             FfiConverterOptionalTypePqzAnonOwnSteps.allocationSize(value.`ownSteps`) +
             FfiConverterOptionalTypeConfirmPayerLink.allocationSize(value.`ownLink`) +
@@ -31109,6 +31438,7 @@ public object FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAn
             FfiConverterOptionalString.write(value.`batch`, buf)
             FfiConverterULong.write(value.`validUntilBlock`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
             FfiConverterOptionalTypeKeyRef.write(value.`payer`, buf)
             FfiConverterOptionalTypePqzAnonOwnSteps.write(value.`ownSteps`, buf)
             FfiConverterOptionalTypeConfirmPayerLink.write(value.`ownLink`, buf)
@@ -31704,6 +32034,116 @@ public object FfiConverterTypePqzAnonNotes: FfiConverterRustBuffer<PqzAnonNotes>
 
 
 /**
+ * A verifier request of a payout that its recipient is asked to sign (PQP-0143 point 4): what the spender holds of its operation, public
+ * data, none of it trusted.
+ */
+data class PqzAnonPayoutHandoff (
+    /**
+     * the token's entry, and its arguments as JSON by their names
+     */
+    var `entry`: kotlin.String
+    , 
+    var `args`: kotlin.String
+    , 
+    /**
+     * `0x` + hex, and the hash of each
+     */
+    var `statement`: kotlin.String
+    , 
+    var `proof`: kotlin.String
+    , 
+    var `statementHash`: kotlin.String
+    , 
+    var `proofHash`: kotlin.String
+    , 
+    /**
+     * the operation's last block
+     */
+    var `validUntilBlock`: kotlin.ULong
+    , 
+    /**
+     * the token's verifier (`0x` + 64 hex) and its epoch as the sender read them
+     */
+    var `verifier`: kotlin.String
+    , 
+    var `pqzVerifierEpoch`: kotlin.UInt
+    , 
+    var `signers`: List<PqzAnonAskedSigner>
+    , 
+    /**
+     * the last one posted for this operation: the parts held for it count on
+     */
+    var `verdictValidUntil`: kotlin.ULong?
+    , 
+    /**
+     * the sender's own name of the operation, given back as it is
+     */
+    var `origin`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonPayoutHandoff: FfiConverterRustBuffer<PqzAnonPayoutHandoff> {
+    override fun read(buf: ByteBuffer): PqzAnonPayoutHandoff {
+        return PqzAnonPayoutHandoff(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceTypePqzAnonAskedSigner.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonPayoutHandoff) = (
+            FfiConverterString.allocationSize(value.`entry`) +
+            FfiConverterString.allocationSize(value.`args`) +
+            FfiConverterString.allocationSize(value.`statement`) +
+            FfiConverterString.allocationSize(value.`proof`) +
+            FfiConverterString.allocationSize(value.`statementHash`) +
+            FfiConverterString.allocationSize(value.`proofHash`) +
+            FfiConverterULong.allocationSize(value.`validUntilBlock`) +
+            FfiConverterString.allocationSize(value.`verifier`) +
+            FfiConverterUInt.allocationSize(value.`pqzVerifierEpoch`) +
+            FfiConverterSequenceTypePqzAnonAskedSigner.allocationSize(value.`signers`) +
+            FfiConverterOptionalULong.allocationSize(value.`verdictValidUntil`) +
+            FfiConverterString.allocationSize(value.`origin`)
+    )
+
+    override fun write(value: PqzAnonPayoutHandoff, buf: ByteBuffer) {
+            FfiConverterString.write(value.`entry`, buf)
+            FfiConverterString.write(value.`args`, buf)
+            FfiConverterString.write(value.`statement`, buf)
+            FfiConverterString.write(value.`proof`, buf)
+            FfiConverterString.write(value.`statementHash`, buf)
+            FfiConverterString.write(value.`proofHash`, buf)
+            FfiConverterULong.write(value.`validUntilBlock`, buf)
+            FfiConverterString.write(value.`verifier`, buf)
+            FfiConverterUInt.write(value.`pqzVerifierEpoch`, buf)
+            FfiConverterSequenceTypePqzAnonAskedSigner.write(value.`signers`, buf)
+            FfiConverterOptionalULong.write(value.`verdictValidUntil`, buf)
+            FfiConverterString.write(value.`origin`, buf)
+    }
+}
+
+
+
+/**
  * `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
  */
 data class PqzAnonPostAspRoot (
@@ -32261,6 +32701,77 @@ public object FfiConverterTypePqzAnonRequestAuth: FfiConverterRustBuffer<PqzAnon
             FfiConverterULong.write(value.`expiresAt`, buf)
             FfiConverterString.write(value.`requestSig`, buf)
             FfiConverterString.write(value.`origin`, buf)
+    }
+}
+
+
+
+/**
+ * What the signer of a handed request is shown before it signs (PQP-0172): all of it is this SDK's own reading of the checked handoff and
+ * of the chain, none of it a word of whoever handed it. The signing call takes it back as it was shown.
+ */
+data class PqzAnonRequestReview (
+    /**
+     * every field of the request that would be signed, as JSON by its name: the class, the entry with its arguments and its last block, the
+     * chain and the token, the UA that signs (`subject`), the verifier and its epoch, the times, the request's id and the hashes of its
+     * statement and proof, a payout's relayer and recipient, and whether it links the recipient to the payout
+     */
+    var `terms`: kotlin.String
+    , 
+    /**
+     * what the verifier asked learns from the request, and who sends it there
+     */
+    var `learns`: kotlin.String
+    , 
+    /**
+     * the times this wallet set at its own head
+     */
+    var `expiresAt`: kotlin.ULong
+    , 
+    var `verdictValidUntil`: kotlin.ULong
+    , 
+    /**
+     * the handoff it was read from, whole
+     */
+    var `handoffHash`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonRequestReview: FfiConverterRustBuffer<PqzAnonRequestReview> {
+    override fun read(buf: ByteBuffer): PqzAnonRequestReview {
+        return PqzAnonRequestReview(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonRequestReview) = (
+            FfiConverterString.allocationSize(value.`terms`) +
+            FfiConverterString.allocationSize(value.`learns`) +
+            FfiConverterULong.allocationSize(value.`expiresAt`) +
+            FfiConverterULong.allocationSize(value.`verdictValidUntil`) +
+            FfiConverterString.allocationSize(value.`handoffHash`)
+    )
+
+    override fun write(value: PqzAnonRequestReview, buf: ByteBuffer) {
+            FfiConverterString.write(value.`terms`, buf)
+            FfiConverterString.write(value.`learns`, buf)
+            FfiConverterULong.write(value.`expiresAt`, buf)
+            FfiConverterULong.write(value.`verdictValidUntil`, buf)
+            FfiConverterString.write(value.`handoffHash`, buf)
     }
 }
 
@@ -33622,8 +34133,8 @@ public object FfiConverterTypePqzBalanceAll: FfiConverterRustBuffer<PqzBalanceAl
 
 /**
  * A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
- * version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
- * index (spec §7).
+ * version `key_version`, whose PQZ key is the wallet's of the same account, index and version (spec §7), of the class the token
+ * reads (CTR-PQZ-0037).
  */
 data class PqzBalanceRequest (
     var `signer`: KeyRef
@@ -33636,6 +34147,12 @@ data class PqzBalanceRequest (
     var `token`: kotlin.String
     , 
     var `keyVersion`: kotlin.ULong
+    , 
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -33656,6 +34173,7 @@ public object FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer<PqzBalan
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -33663,7 +34181,8 @@ public object FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer<PqzBalan
             FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
             FfiConverterString.allocationSize(value.`chain`) +
             FfiConverterString.allocationSize(value.`token`) +
-            FfiConverterULong.allocationSize(value.`keyVersion`)
+            FfiConverterULong.allocationSize(value.`keyVersion`) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
     )
 
     override fun write(value: PqzBalanceRequest, buf: ByteBuffer) {
@@ -33671,6 +34190,7 @@ public object FfiConverterTypePqzBalanceRequest: FfiConverterRustBuffer<PqzBalan
             FfiConverterString.write(value.`chain`, buf)
             FfiConverterString.write(value.`token`, buf)
             FfiConverterULong.write(value.`keyVersion`, buf)
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -33754,6 +34274,71 @@ public object FfiConverterTypePqzLeg: FfiConverterRustBuffer<PqzLeg> {
     override fun write(value: PqzLeg, buf: ByteBuffer) {
             FfiConverterString.write(value.`toUa`, buf)
             FfiConverterString.write(value.`amount`, buf)
+    }
+}
+
+
+
+/**
+ * The holder's own roll-over on a token with the opening (`mtxRollOverSigned`, CTR-PQZ-0041): the first `n` credits past the
+ * account's `rolled` (0: none), at key version `key_version`.
+ */
+data class PqzOwnerRollOver (
+    /**
+     * the UA's key (`KeyRef::Ua`), the one that signs
+     */
+    var `signer`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `keyVersion`: kotlin.ULong
+    , 
+    var `n`: kotlin.ULong
+    , 
+    var `validUntilBlock`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzOwnerRollOver: FfiConverterRustBuffer<PqzOwnerRollOver> {
+    override fun read(buf: ByteBuffer): PqzOwnerRollOver {
+        return PqzOwnerRollOver(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzOwnerRollOver) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterULong.allocationSize(value.`keyVersion`) +
+            FfiConverterULong.allocationSize(value.`n`) +
+            FfiConverterULong.allocationSize(value.`validUntilBlock`)
+    )
+
+    override fun write(value: PqzOwnerRollOver, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`signer`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterULong.write(value.`keyVersion`, buf)
+            FfiConverterULong.write(value.`n`, buf)
+            FfiConverterULong.write(value.`validUntilBlock`, buf)
     }
 }
 
@@ -33926,6 +34511,12 @@ data class PqzReceivedRequest (
      * how many payers of a shield slot to read, at most 256
      */
     var `payers`: kotlin.UInt
+    , 
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -33948,6 +34539,7 @@ public object FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer<PqzRece
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -33957,7 +34549,8 @@ public object FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer<PqzRece
             FfiConverterString.allocationSize(value.`token`) +
             FfiConverterULong.allocationSize(value.`keyVersion`) +
             FfiConverterULong.allocationSize(value.`handled`) +
-            FfiConverterUInt.allocationSize(value.`payers`)
+            FfiConverterUInt.allocationSize(value.`payers`) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
     )
 
     override fun write(value: PqzReceivedRequest, buf: ByteBuffer) {
@@ -33967,6 +34560,7 @@ public object FfiConverterTypePqzReceivedRequest: FfiConverterRustBuffer<PqzRece
             FfiConverterULong.write(value.`keyVersion`, buf)
             FfiConverterULong.write(value.`handled`, buf)
             FfiConverterUInt.write(value.`payers`, buf)
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -34013,6 +34607,95 @@ public object FfiConverterTypePqzReceivedTax: FfiConverterRustBuffer<PqzReceived
             FfiConverterTypePqzTaxRole.write(value.`role`, buf)
             FfiConverterUByte.write(value.`taxClass`, buf)
             FfiConverterString.write(value.`payId`, buf)
+    }
+}
+
+
+
+/**
+ * A scoped key's registration as the chain has it.
+ */
+data class PqzScopedKeyRegistration (
+    /**
+     * what [`Account::pqz_scoped_key_registration`] takes, after a restart too
+     */
+    var `id`: kotlin.String
+    , 
+    var `stage`: ScopedKeyStage
+    , 
+    /**
+     * the write to post now
+     */
+    var `job`: RegistryJob?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzScopedKeyRegistration: FfiConverterRustBuffer<PqzScopedKeyRegistration> {
+    override fun read(buf: ByteBuffer): PqzScopedKeyRegistration {
+        return PqzScopedKeyRegistration(
+            FfiConverterString.read(buf),
+            FfiConverterTypeScopedKeyStage.read(buf),
+            FfiConverterOptionalTypeRegistryJob.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzScopedKeyRegistration) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterTypeScopedKeyStage.allocationSize(value.`stage`) +
+            FfiConverterOptionalTypeRegistryJob.allocationSize(value.`job`)
+    )
+
+    override fun write(value: PqzScopedKeyRegistration, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeScopedKeyStage.write(value.`stage`, buf)
+            FfiConverterOptionalTypeRegistryJob.write(value.`job`, buf)
+    }
+}
+
+
+
+/**
+ * A scoped key's registration as the holder is shown it: what the signature is over, who has to post the writes, and what the key's
+ * exposure means where it has one. The signing takes it back as it was shown.
+ */
+data class PqzScopedKeyReview (
+    var `fields`: List<ReviewField>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzScopedKeyReview: FfiConverterRustBuffer<PqzScopedKeyReview> {
+    override fun read(buf: ByteBuffer): PqzScopedKeyReview {
+        return PqzScopedKeyReview(
+            FfiConverterSequenceTypeReviewField.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzScopedKeyReview) = (
+            FfiConverterSequenceTypeReviewField.allocationSize(value.`fields`)
+    )
+
+    override fun write(value: PqzScopedKeyReview, buf: ByteBuffer) {
+            FfiConverterSequenceTypeReviewField.write(value.`fields`, buf)
     }
 }
 
@@ -34138,9 +34821,14 @@ data class PqzSignerConfig (
     var `ua`: kotlin.String
     , 
     /**
-     * asked in order with failover; none: the signer has no path
+     * asked first, in order with failover, each known to a row by its label (else a hash of its URL)
      */
     var `endpoints`: List<EndpointConfig>
+    , 
+    /**
+     * where the request is put when no endpoint took it; with none of either the signer has no path. A store sees the whole request
+     */
+    var `stores`: List<PqzStoreConfig> = listOf() 
     , 
     /**
      * the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
@@ -34174,6 +34862,7 @@ public object FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer<PqzSignerC
         return PqzSignerConfig(
             FfiConverterString.read(buf),
             FfiConverterSequenceTypeEndpointConfig.read(buf),
+            FfiConverterSequenceTypePqzStoreConfig.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalULong.read(buf),
             FfiConverterOptionalULong.read(buf),
@@ -34183,6 +34872,7 @@ public object FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer<PqzSignerC
     override fun allocationSize(value: PqzSignerConfig) = (
             FfiConverterString.allocationSize(value.`ua`) +
             FfiConverterSequenceTypeEndpointConfig.allocationSize(value.`endpoints`) +
+            FfiConverterSequenceTypePqzStoreConfig.allocationSize(value.`stores`) +
             FfiConverterOptionalUInt.allocationSize(value.`sigMax`) +
             FfiConverterOptionalULong.allocationSize(value.`requestMaxSecs`) +
             FfiConverterOptionalULong.allocationSize(value.`validMaxSecs`)
@@ -34191,9 +34881,66 @@ public object FfiConverterTypePqzSignerConfig: FfiConverterRustBuffer<PqzSignerC
     override fun write(value: PqzSignerConfig, buf: ByteBuffer) {
             FfiConverterString.write(value.`ua`, buf)
             FfiConverterSequenceTypeEndpointConfig.write(value.`endpoints`, buf)
+            FfiConverterSequenceTypePqzStoreConfig.write(value.`stores`, buf)
             FfiConverterOptionalUInt.write(value.`sigMax`, buf)
             FfiConverterOptionalULong.write(value.`requestMaxSecs`, buf)
             FfiConverterOptionalULong.write(value.`validMaxSecs`, buf)
+    }
+}
+
+
+
+/**
+ * A store of a signer's requests and results (VS-0036, PQP-0143 point 2). It has no field for a credential: the one built adapter takes
+ * none, and a place that carries one is `Argument` at `Sdk::open`.
+ */
+data class PqzStoreConfig (
+    /**
+     * its name among the signer's stores: a row keeps it, so it stays
+     */
+    var `name`: kotlin.String
+    , 
+    /**
+     * `dir`: rows as files in a directory that processes of this machine share
+     */
+    var `adapter`: kotlin.String
+    , 
+    /**
+     * `dir`: the directory's absolute path
+     */
+    var `place`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzStoreConfig: FfiConverterRustBuffer<PqzStoreConfig> {
+    override fun read(buf: ByteBuffer): PqzStoreConfig {
+        return PqzStoreConfig(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzStoreConfig) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`adapter`) +
+            FfiConverterString.allocationSize(value.`place`)
+    )
+
+    override fun write(value: PqzStoreConfig, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`adapter`, buf)
+            FfiConverterString.write(value.`place`, buf)
     }
 }
 
@@ -34401,6 +35148,12 @@ data class PqzTaxPayment (
      * goes on
      */
     var `paidConfirmed`: List<kotlin.String>
+    , 
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -34432,6 +35185,7 @@ public object FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPaymen
             FfiConverterSequenceString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -34450,7 +35204,8 @@ public object FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPaymen
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterSequenceString.allocationSize(value.`readWith`) +
             FfiConverterBoolean.allocationSize(value.`readAgreed`) +
-            FfiConverterSequenceString.allocationSize(value.`paidConfirmed`)
+            FfiConverterSequenceString.allocationSize(value.`paidConfirmed`) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
     )
 
     override fun write(value: PqzTaxPayment, buf: ByteBuffer) {
@@ -34469,6 +35224,7 @@ public object FfiConverterTypePqzTaxPayment: FfiConverterRustBuffer<PqzTaxPaymen
             FfiConverterSequenceString.write(value.`readWith`, buf)
             FfiConverterBoolean.write(value.`readAgreed`, buf)
             FfiConverterSequenceString.write(value.`paidConfirmed`, buf)
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -35004,6 +35760,12 @@ data class PqzTransfer (
      * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     var `rebuilds`: kotlin.String? = null 
+    , 
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -35030,6 +35792,7 @@ public object FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
             FfiConverterULong.read(buf),
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -35043,7 +35806,8 @@ public object FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
             FfiConverterString.allocationSize(value.`amount`) +
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
-            FfiConverterOptionalString.allocationSize(value.`rebuilds`)
+            FfiConverterOptionalString.allocationSize(value.`rebuilds`) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
     )
 
     override fun write(value: PqzTransfer, buf: ByteBuffer) {
@@ -35057,6 +35821,7 @@ public object FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
             FfiConverterULong.write(value.`validUntilBlock`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterOptionalString.write(value.`rebuilds`, buf)
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -35093,6 +35858,12 @@ data class PqzTransferMulti (
      * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     var `rebuilds`: kotlin.String? = null 
+    , 
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -35120,6 +35891,7 @@ public object FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransf
             FfiConverterULong.read(buf),
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -35134,7 +35906,8 @@ public object FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransf
             FfiConverterString.allocationSize(value.`decoyFee`) +
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
-            FfiConverterOptionalString.allocationSize(value.`rebuilds`)
+            FfiConverterOptionalString.allocationSize(value.`rebuilds`) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
     )
 
     override fun write(value: PqzTransferMulti, buf: ByteBuffer) {
@@ -35149,6 +35922,7 @@ public object FfiConverterTypePqzTransferMulti: FfiConverterRustBuffer<PqzTransf
             FfiConverterULong.write(value.`validUntilBlock`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterOptionalString.write(value.`rebuilds`, buf)
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -35175,6 +35949,12 @@ data class PqzUnshield (
     var `validUntilBlock`: kotlin.ULong
     , 
     var `envelope`: Envelope
+    , 
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -35200,6 +35980,7 @@ public object FfiConverterTypePqzUnshield: FfiConverterRustBuffer<PqzUnshield> {
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterTypeEnvelope.read(buf),
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -35212,7 +35993,8 @@ public object FfiConverterTypePqzUnshield: FfiConverterRustBuffer<PqzUnshield> {
             FfiConverterString.allocationSize(value.`recipient`) +
             FfiConverterString.allocationSize(value.`amount`) +
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
-            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
     )
 
     override fun write(value: PqzUnshield, buf: ByteBuffer) {
@@ -35225,6 +36007,7 @@ public object FfiConverterTypePqzUnshield: FfiConverterRustBuffer<PqzUnshield> {
             FfiConverterString.write(value.`amount`, buf)
             FfiConverterULong.write(value.`validUntilBlock`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -35255,6 +36038,12 @@ data class PqzUnshieldUnwrap (
     var `validUntilBlock`: kotlin.ULong
     , 
     var `envelope`: Envelope
+    , 
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
     
 ){
     
@@ -35282,6 +36071,7 @@ public object FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer<PqzUnshi
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterTypeEnvelope.read(buf),
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
         )
     }
 
@@ -35296,7 +36086,8 @@ public object FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer<PqzUnshi
             FfiConverterString.allocationSize(value.`amount`) +
             FfiConverterString.allocationSize(value.`minOut`) +
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
-            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
     )
 
     override fun write(value: PqzUnshieldUnwrap, buf: ByteBuffer) {
@@ -35311,6 +36102,7 @@ public object FfiConverterTypePqzUnshieldUnwrap: FfiConverterRustBuffer<PqzUnshi
             FfiConverterString.write(value.`minOut`, buf)
             FfiConverterULong.write(value.`validUntilBlock`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -36137,6 +36929,79 @@ public object FfiConverterTypeRegisterAttrs: FfiConverterRustBuffer<RegisterAttr
 
 
 /**
+ * `review_pqz_scoped_key`: the key of `signer` that `token` reads, registered on `chain`.
+ */
+data class RegisterPqzScopedKey (
+    var `signer`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    /**
+     * an `OFFCHAIN` token (`0x` + 40 hex): the scope it reads; `None`: the chain's shared scope
+     */
+    var `token`: kotlin.String?
+    , 
+    /**
+     * the last block the registry takes the first write in
+     */
+    var `validUntilBlock`: kotlin.ULong
+    , 
+    /**
+     * `None`: the writes are given to the caller. A self-relay is `GasUnquoted`, a gateway `SubmitPathNone`
+     */
+    var `path`: SubmitPath?
+    , 
+    /**
+     * the holder's word for a token of its own key without the sealed opening ([`AcceptPqzTokenKeyExposure`])
+     */
+    var `acceptTokenKeyExposure`: AcceptPqzTokenKeyExposure? = null 
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRegisterPqzScopedKey: FfiConverterRustBuffer<RegisterPqzScopedKey> {
+    override fun read(buf: ByteBuffer): RegisterPqzScopedKey {
+        return RegisterPqzScopedKey(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalTypeSubmitPath.read(buf),
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RegisterPqzScopedKey) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterOptionalString.allocationSize(value.`token`) +
+            FfiConverterULong.allocationSize(value.`validUntilBlock`) +
+            FfiConverterOptionalTypeSubmitPath.allocationSize(value.`path`) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.allocationSize(value.`acceptTokenKeyExposure`)
+    )
+
+    override fun write(value: RegisterPqzScopedKey, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`signer`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterOptionalString.write(value.`token`, buf)
+            FfiConverterULong.write(value.`validUntilBlock`, buf)
+            FfiConverterOptionalTypeSubmitPath.write(value.`path`, buf)
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.write(value.`acceptTokenKeyExposure`, buf)
+    }
+}
+
+
+
+/**
  * The sponsored registration's blob (spec §7.1; owner 2026-11-19, R2): public data only, every field named. Its text form is
  * clientkeys' `registrationBlob` (`smartcontracts/vectors/ua/registration_blobs.json`).
  */
@@ -36314,6 +37179,71 @@ public object FfiConverterTypeRegistrationState: FfiConverterRustBuffer<Registra
             FfiConverterBoolean.write(value.`kemStored`, buf)
             FfiConverterBoolean.write(value.`pqzPopStored`, buf)
             FfiConverterBoolean.write(value.`pqzProven`, buf)
+    }
+}
+
+
+
+/**
+ * A write for the application's own server to post as a job (`POST /v1/jobs`, kind `call`; NODE-JOB-0028), which names its own
+ * deadline and credential there: this SDK holds neither. Every field is public data. Whoever posts it can land it or delay it, and can
+ * change nothing: the registry checks the signature over every argument, and the proof against the record.
+ */
+data class RegistryJob (
+    /**
+     * `setPqzScopedKey` or `storePqzScopedPop`
+     */
+    var `entry`: kotlin.String
+    , 
+    /**
+     * the registry the write goes to
+     */
+    var `contract`: kotlin.String
+    , 
+    /**
+     * every argument by its name, as JSON
+     */
+    var `args`: kotlin.String
+    , 
+    /**
+     * the last block the registry takes it in; `None`: it has none
+     */
+    var `validUntilBlock`: kotlin.ULong?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRegistryJob: FfiConverterRustBuffer<RegistryJob> {
+    override fun read(buf: ByteBuffer): RegistryJob {
+        return RegistryJob(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RegistryJob) = (
+            FfiConverterString.allocationSize(value.`entry`) +
+            FfiConverterString.allocationSize(value.`contract`) +
+            FfiConverterString.allocationSize(value.`args`) +
+            FfiConverterOptionalULong.allocationSize(value.`validUntilBlock`)
+    )
+
+    override fun write(value: RegistryJob, buf: ByteBuffer) {
+            FfiConverterString.write(value.`entry`, buf)
+            FfiConverterString.write(value.`contract`, buf)
+            FfiConverterString.write(value.`args`, buf)
+            FfiConverterOptionalULong.write(value.`validUntilBlock`, buf)
     }
 }
 
@@ -59476,6 +60406,61 @@ public object FfiConverterTypeRescueOp : FfiConverterRustBuffer<RescueOp>{
 
 
 
+/**
+ * Where a scoped key's registration is.
+ */
+
+enum class ScopedKeyStage {
+    
+    /**
+     * its record is not on the chain at a final block: the first write is to be posted
+     */
+    RECORD,
+    /**
+     * its record is: the second write is to be posted
+     */
+    PROOF,
+    /**
+     * both are
+     */
+    LANDED,
+    /**
+     * the first write's last block is final without its record
+     */
+    EXPIRED,
+    /**
+     * another record holds this version
+     */
+    SUPERSEDED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeScopedKeyStage: FfiConverterRustBuffer<ScopedKeyStage> {
+    override fun read(buf: ByteBuffer) = try {
+        ScopedKeyStage.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ScopedKeyStage) = 4UL
+
+    override fun write(value: ScopedKeyStage, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 
 
 /**
@@ -60118,6 +61103,19 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class TokenKeyExposureNotAccepted(message: String) : SdkException(message)
         
     /**
+     * PQP-0143 point 4: the operation waits for its payout recipient's signature of the verifier request
+     * (`pqz_anon_payout_handoff`): none was attached yet, or the one attached expired with no verdict. Nothing was asked
+     */
+        class RequestAuthDue(message: String) : SdkException(message)
+        
+    /**
+     * PQP-0143 point 4: the recipient's signature handed for the verifier request is not one this device sends: its times passed or are
+     * beyond the signers' caps, the operation's last block is not ahead, or it is not the recipient's over this statement and proof.
+     * Nothing was asked and nothing sent: the recipient signs again, no proof is made again
+     */
+        class RequestAuthRefused(message: String) : SdkException(message)
+        
+    /**
      * a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
      */
         class QrDigestMismatch(message: String) : SdkException(message)
@@ -60368,20 +61366,22 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             161 -> SdkException.MsigDexFormRefused(FfiConverterString.read(buf))
             162 -> SdkException.ReceiverKindNotAccepted(FfiConverterString.read(buf))
             163 -> SdkException.TokenKeyExposureNotAccepted(FfiConverterString.read(buf))
-            164 -> SdkException.QrDigestMismatch(FfiConverterString.read(buf))
-            165 -> SdkException.SecondAuditorRequired(FfiConverterString.read(buf))
-            166 -> SdkException.SecondAuditorFormUnsupported(FfiConverterString.read(buf))
-            167 -> SdkException.Tax(FfiConverterString.read(buf))
-            168 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
-            169 -> SdkException.PayIdPaid(FfiConverterString.read(buf))
-            170 -> SdkException.RegistrationPqzKeyInUse(FfiConverterString.read(buf))
-            171 -> SdkException.SecondAuditorKeyMissing(FfiConverterString.read(buf))
-            172 -> SdkException.SecondAuditorAsParty(FfiConverterString.read(buf))
-            173 -> SdkException.HiddenFeeUnfit(FfiConverterString.read(buf))
-            174 -> SdkException.Ua(FfiConverterString.read(buf))
-            175 -> SdkException.Rpc(FfiConverterString.read(buf))
-            176 -> SdkException.Qr(FfiConverterString.read(buf))
-            177 -> SdkException.PayEnvelopeNoKey(FfiConverterString.read(buf))
+            164 -> SdkException.RequestAuthDue(FfiConverterString.read(buf))
+            165 -> SdkException.RequestAuthRefused(FfiConverterString.read(buf))
+            166 -> SdkException.QrDigestMismatch(FfiConverterString.read(buf))
+            167 -> SdkException.SecondAuditorRequired(FfiConverterString.read(buf))
+            168 -> SdkException.SecondAuditorFormUnsupported(FfiConverterString.read(buf))
+            169 -> SdkException.Tax(FfiConverterString.read(buf))
+            170 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
+            171 -> SdkException.PayIdPaid(FfiConverterString.read(buf))
+            172 -> SdkException.RegistrationPqzKeyInUse(FfiConverterString.read(buf))
+            173 -> SdkException.SecondAuditorKeyMissing(FfiConverterString.read(buf))
+            174 -> SdkException.SecondAuditorAsParty(FfiConverterString.read(buf))
+            175 -> SdkException.HiddenFeeUnfit(FfiConverterString.read(buf))
+            176 -> SdkException.Ua(FfiConverterString.read(buf))
+            177 -> SdkException.Rpc(FfiConverterString.read(buf))
+            178 -> SdkException.Qr(FfiConverterString.read(buf))
+            179 -> SdkException.PayEnvelopeNoKey(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -61045,60 +62045,68 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(163)
                 Unit
             }
-            is SdkException.QrDigestMismatch -> {
+            is SdkException.RequestAuthDue -> {
                 buf.putInt(164)
                 Unit
             }
-            is SdkException.SecondAuditorRequired -> {
+            is SdkException.RequestAuthRefused -> {
                 buf.putInt(165)
                 Unit
             }
-            is SdkException.SecondAuditorFormUnsupported -> {
+            is SdkException.QrDigestMismatch -> {
                 buf.putInt(166)
                 Unit
             }
-            is SdkException.Tax -> {
+            is SdkException.SecondAuditorRequired -> {
                 buf.putInt(167)
                 Unit
             }
-            is SdkException.TxExceedsChainLimit -> {
+            is SdkException.SecondAuditorFormUnsupported -> {
                 buf.putInt(168)
                 Unit
             }
-            is SdkException.PayIdPaid -> {
+            is SdkException.Tax -> {
                 buf.putInt(169)
                 Unit
             }
-            is SdkException.RegistrationPqzKeyInUse -> {
+            is SdkException.TxExceedsChainLimit -> {
                 buf.putInt(170)
                 Unit
             }
-            is SdkException.SecondAuditorKeyMissing -> {
+            is SdkException.PayIdPaid -> {
                 buf.putInt(171)
                 Unit
             }
-            is SdkException.SecondAuditorAsParty -> {
+            is SdkException.RegistrationPqzKeyInUse -> {
                 buf.putInt(172)
                 Unit
             }
-            is SdkException.HiddenFeeUnfit -> {
+            is SdkException.SecondAuditorKeyMissing -> {
                 buf.putInt(173)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.SecondAuditorAsParty -> {
                 buf.putInt(174)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.HiddenFeeUnfit -> {
                 buf.putInt(175)
                 Unit
             }
-            is SdkException.Qr -> {
+            is SdkException.Ua -> {
                 buf.putInt(176)
                 Unit
             }
-            is SdkException.PayEnvelopeNoKey -> {
+            is SdkException.Rpc -> {
                 buf.putInt(177)
+                Unit
+            }
+            is SdkException.Qr -> {
+                buf.putInt(178)
+                Unit
+            }
+            is SdkException.PayEnvelopeNoKey -> {
+                buf.putInt(179)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -65264,6 +66272,38 @@ public object FfiConverterOptionalTypeZetherAnonViewKey: FfiConverterRustBuffer<
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeAcceptPqzTokenKeyExposure: FfiConverterRustBuffer<AcceptPqzTokenKeyExposure?> {
+    override fun read(buf: ByteBuffer): AcceptPqzTokenKeyExposure? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeAcceptPqzTokenKeyExposure.read(buf)
+    }
+
+    override fun allocationSize(value: AcceptPqzTokenKeyExposure?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeAcceptPqzTokenKeyExposure.allocationSize(value)
+        }
+    }
+
+    override fun write(value: AcceptPqzTokenKeyExposure?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeAcceptPqzTokenKeyExposure.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeAnonPayeeTerms: FfiConverterRustBuffer<AnonPayeeTerms?> {
     override fun read(buf: ByteBuffer): AnonPayeeTerms? {
         if (buf.get().toInt() == 0) {
@@ -66182,6 +67222,38 @@ public object FfiConverterOptionalTypeRegistrationGas: FfiConverterRustBuffer<Re
         } else {
             buf.put(1)
             FfiConverterTypeRegistrationGas.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeRegistryJob: FfiConverterRustBuffer<RegistryJob?> {
+    override fun read(buf: ByteBuffer): RegistryJob? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeRegistryJob.read(buf)
+    }
+
+    override fun allocationSize(value: RegistryJob?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeRegistryJob.allocationSize(value)
+        }
+    }
+
+    override fun write(value: RegistryJob?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeRegistryJob.write(value, buf)
         }
     }
 }
@@ -67206,6 +68278,38 @@ public object FfiConverterOptionalTypeProfileUnlock: FfiConverterRustBuffer<Prof
         } else {
             buf.put(1)
             FfiConverterTypeProfileUnlock.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeSubmitPath: FfiConverterRustBuffer<SubmitPath?> {
+    override fun read(buf: ByteBuffer): SubmitPath? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeSubmitPath.read(buf)
+    }
+
+    override fun allocationSize(value: SubmitPath?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeSubmitPath.allocationSize(value)
+        }
+    }
+
+    override fun write(value: SubmitPath?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeSubmitPath.write(value, buf)
         }
     }
 }
@@ -68638,6 +69742,34 @@ public object FfiConverterSequenceTypePqzSignerConfig: FfiConverterRustBuffer<Li
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypePqzSignerConfig.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePqzStoreConfig: FfiConverterRustBuffer<List<PqzStoreConfig>> {
+    override fun read(buf: ByteBuffer): List<PqzStoreConfig> {
+        val len = buf.getInt()
+        return List<PqzStoreConfig>(len) {
+            FfiConverterTypePqzStoreConfig.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PqzStoreConfig>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePqzStoreConfig.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PqzStoreConfig>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePqzStoreConfig.write(it, buf)
         }
     }
 }

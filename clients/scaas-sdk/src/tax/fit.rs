@@ -90,6 +90,8 @@ mod chain {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
     pub(crate) struct TaxForm {
         pub opening: bool,
+        /// the token's verdicts are its verifier's
+        pub offchain: bool,
         pub hidden_fee: bool,
         pub audited: bool,
         /// 0, 1 (the payee's) or 2 (and the tax account's)
@@ -132,10 +134,13 @@ mod chain {
         entry: &str,
         f: &TaxForm,
     ) -> Result<Option<gas::Sum>, SdkError> {
-        let row =
-            |kind: &str, fee, ua| gas::plain_gas(rows, opt_in, tables, (entry, kind), fee, ua);
+        let row = |kind: &str, variant, fee, ua| {
+            gas::plain_gas(rows, opt_in, tables, (entry, kind, variant), fee, ua)
+        };
         let derived = f.signer != gas::NATIVE_EVM;
-        let Some((mut sum, mut from)) = row(&f.kind(), f.public_fee, derived) else {
+        // an opening form is an `OFFCHAIN` token's alone, and its row is of one
+        let path = (f.offchain && !f.opening).then_some(gas::OFFCHAIN);
+        let Some((mut sum, mut from)) = row(&f.kind(), path, f.public_fee, derived) else {
             return Ok(None);
         };
         let parts = [
@@ -149,7 +154,8 @@ mod chain {
             ("pqz.version", u64::from(f.version)),
         ];
         for (kind, n) in parts.into_iter().filter(|p| p.1 > 0) {
-            let ((regular, total), of) = row(kind, false, false).ok_or(SdkError::GasUnquoted)?;
+            let ((regular, total), of) =
+                row(kind, None, false, false).ok_or(SdkError::GasUnquoted)?;
             sum.0 = sum.0.saturating_add(regular.saturating_mul(n));
             sum.1 = sum.1.saturating_add(total.saturating_mul(n));
             from = gas::coarser(from, &of);

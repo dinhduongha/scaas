@@ -33,7 +33,7 @@ TASKS["24r"] = [
     ),
     (
         "moved-statement-asked-again",
-        [(_A, "ask.kept.reread.is_some() || ask.kept.moved.is_some()", "ask.kept.reread.is_some()")],
+        [(_A, "self.kept.reread.is_some() || self.kept.moved.is_some()", "self.kept.reread.is_some()")],
         _MOVED,
         "a new request kept",
     ),

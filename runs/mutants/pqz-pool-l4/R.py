@@ -15,8 +15,8 @@ def _m(name, old, new, test):
 TASKS["R"] = [
     _m(
         'rebuild-of-another-payment',
-        'Ok(key.1.is_payment_tag(t, w)?)',
-        'Ok(key.1.is_payment_tag(t, w)? || !t.is_empty())',
+        'let same = |t: &[u8]| key.is_payment_tag(t, w);',
+        'let same = |t: &[u8]| Ok::<_, SdkError>(key.is_payment_tag(t, w)? || !t.is_empty());',
         'pqz_rebuild_is_the_refused_payment_only',
     ),
     # held twice: by `refused`, whose names of this family have no refused proof, and by `holds`; either alone holds it

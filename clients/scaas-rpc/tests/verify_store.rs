@@ -636,5 +636,5 @@ async fn built_verify_store_implementations_compile_unchanged() {
             found += 1;
         }
     }
-    assert_eq!(found, 4);
+    assert_eq!(found, 5);
 }

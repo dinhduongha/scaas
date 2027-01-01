@@ -19,8 +19,8 @@ TASKS["25"] = [
         _S,
         'c.and_then(Value::as_str) == Some("at-request")',
         'c.and_then(Value::as_str) == Some("")',
-        "op::tests::committed",
-        "one request, to the one store",
+        "at_request_row_written_committed_before_the_request_leaves",
+        "written before it leaves",
     ),
     _t25(
         "committed-row-droppable",
@@ -32,14 +32,14 @@ TASKS["25"] = [
     _t25(
         "request-leaves-before-its-row",
         _U,
-        "    keep_asked(sdk, a.kept()?, [&mut *r, &mut *row], read).await?;\n    let v = a.round(sdk).await;",
-        "    let v = a.round(sdk).await;",
+        "    keep_asked(sdk, a.kept()?, [&mut *r, &mut *row], read).await?;\n    let mut v = a.round(sdk).await;",
+        "    let mut v = a.round(sdk).await;",
         "at_request_row_written_committed_before_the_request_leaves",
     ),
     _t25(
         "kept-requests-not-read-back",
         _A,
-        "Some(k) => serde_json::from_value(k.clone()).map_err(|_| SdkError::Internal)?,",
+        "Some(k) => serde_json::from_value(k.clone()).unwrap_or_default(),",
         "Some(_) => Kept::default(),",
         "committed_resume_asks_the_same_request",
         "the same request, its row with it",

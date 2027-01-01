@@ -18,12 +18,13 @@ use super::pages::{
 };
 use super::scan::PqzAnonTaxPaid;
 use super::tax::page_reads;
+use crate::confidential::pqz_key::HolderKey;
 use crate::confidential::words::{pad, W};
 use crate::op::KeyRef;
 use crate::text::hex;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
-use scaas_ua::facade::pqz::{MainBlob, SecondAt, StoredEnvelope, TaxedBlob, PQZL_SPLIT_ID};
+use scaas_ua::facade::pqz::{MainBlob, SecondAt, StoredEnvelope, TaxedBlob};
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_pool::{
     pqz_key_hash, PqzPoolHandles, PqzPoolIdentity as Id, PqzPoolTaxAt, PqzPoolTaxKey,
@@ -59,6 +60,13 @@ pub(crate) struct Words<'a> {
     spends: BTreeMap<B256, &'a Spend>,
     /// each deposit's delivery record
     delivered: BTreeMap<u64, usize>,
+}
+
+/// A word of the token's own JSON.
+fn place<const N: usize>(v: Option<&Value>) -> Result<[u8; N], SdkError> {
+    let b = v.and_then(Value::as_str).map(crate::text::unhex);
+    let b = b.ok_or(SdkError::Internal)??;
+    b.try_into().map_err(|_| SdkError::Internal)
 }
 
 /// A note `ua-rs` accepted from a delivery or a kept entry.
@@ -399,18 +407,9 @@ impl<'a> Words<'a> {
     }
 
     /// An own hidden deposit's step 1 as the depositor's PQZ key reads it, and that key; none: the amount stays unknown.
-    async fn credit(
-        &self,
-        d: &Deposit,
-        no: u64,
-    ) -> Result<Option<(Value, scaas_ua::facade::pqz::PqzKey)>, SdkError> {
+    async fn credit(&self, d: &Deposit, no: u64) -> Result<Option<(Value, HolderKey)>, SdkError> {
         let f = self.f;
-        // an opening token's step 1 has no such read yet (`PqzOpeningUnsupported`)
-        if d.source != HIDDEN
-            || self.who.tier != Tier::Spend
-            || f.opening
-            || f.system == PQZL_SPLIT_ID
-        {
+        if d.source != HIDDEN || self.who.tier != Tier::Spend {
             return Ok(None);
         }
         let Some(signer) = self.who.signer else {
@@ -432,22 +431,22 @@ impl<'a> Words<'a> {
         let v = json!({"chainUid": chain, "token": token, "block": 0, "psid": hex(&f.system),
             "blobs": [{"address": hex(k.ptr.as_slice()), "code": hex(&key)},
                 {"address": hex(s.blob().as_slice()), "code": hex(&blob)}],
-            "keyRecord": hex(&record), "pqzVerifyMode": u8::from(f.space.scope.is_some()), "chainId": self.who.chain_id,
+            "keyRecord": hex(&record), "pqzVerifyMode": u8::from(f.space.scope.is_some()),
+            "pqzOwnKey": u8::from(f.space.number() == 3), "pqzOpening": u8::from(f.space.opening), "chainId": self.who.chain_id,
             "entryRef": hex(d.entryRef.as_slice()), "fromUA": hex(&self.who.ua), "sendCounter": d.sendCounter,
             "entryPtr": hex(&pad(&s.blob().into_array()))});
-        let (_, (_, key)) = crate::confidential::pqz::holder(self.who.sdk, signer, d.keyVersion)?;
+        let (uid, of) = (place::<32>(chain)?, place::<20>(token)?);
+        let (_, key) =
+            HolderKey::open(self.who.sdk, (signer, d.keyVersion), &f.space, (&uid, &of))?;
         Ok(Some((v, key)))
     }
 
-    /// The own hidden deposit `no` as `scaas-ua` rebuilds its step 2 from it, with the depositor's PQZ key. `PqzOpeningUnsupported`:
-    /// its step 1 has no read here.
-    pub(crate) async fn step_one(
-        &self,
-        no: u64,
-    ) -> Result<(Value, scaas_ua::facade::pqz::PqzKey), SdkError> {
+    /// The own hidden deposit `no` as `scaas-ua` rebuilds its step 2 from it, with the depositor's PQZ key. `Internal`: a
+    /// deposit of another kind or of another holder, or one whose words the chain does not have.
+    pub(crate) async fn step_one(&self, no: u64) -> Result<(Value, HolderKey), SdkError> {
         let d = self.deposit(no).ok_or(SdkError::Internal)?;
         let of = self.credit(&d, no).await?;
-        let (credit, key) = of.ok_or(SdkError::PqzOpeningUnsupported)?;
+        let (credit, key) = of.ok_or(SdkError::Internal)?;
         let mut v = json!({"creator": self.f.creator, "depositor": hex(&self.who.ua),
             "commitment": hex(el(&d.commitment).as_slice()), "credit": credit});
         if let Some(memo) = self.memo(no) {
@@ -498,7 +497,7 @@ impl<'a> Words<'a> {
             let mut with = own.clone();
             set(&mut with, "credit", credit)?;
             let keys = PqzPoolHandles {
-                pqz: Some(&key),
+                pqz: Some(key.key()),
                 ..Default::default()
             };
             row = match self.call(&ask(&with)?, &keys) {
@@ -513,7 +512,7 @@ impl<'a> Words<'a> {
                 }
                 Ok(r) => Some(r),
                 // the registered key of that version is another seed's or scope's: its amount is not this wallet's to read
-                Err(SdkError::Ua(Error::Argument | Error::PqzScopedKeyUnsupported)) => None,
+                Err(SdkError::Ua(Error::Argument | Error::PqzKeyMismatch)) => None,
                 Err(e) => return Err(e),
             };
         }

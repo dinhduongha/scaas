@@ -11,6 +11,8 @@
 
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
+#[path = "common/pqz_made.rs"]
+mod pqz_made;
 #[path = "common/pqz_world.rs"]
 mod pqz_world;
 #[path = "common/tax_world.rs"]
@@ -458,6 +460,7 @@ async fn tax_rebuild_after_a_gateways_refusal() {
     let n = w.reread("a", None).await;
     assert!(n.unwrap().changes.is_empty());
     let r = PqzTaxPayment {
+        accept_token_key_exposure: None,
         paid_confirmed: vec![op],
         ..again(&w)
     };
@@ -1329,6 +1332,7 @@ async fn taxpay_pqz_live_binds() {
             ] {
                 let what = format!("{what}, record lost {lost}, {at}");
                 let sure = PqzTaxPayment {
+                    accept_token_key_exposure: None,
                     paid_confirmed: vec![op.clone(), name.clone()],
                     ..r.clone()
                 };
@@ -1565,6 +1569,7 @@ async fn taxpay_consumed_two_meanings() {
         let all = ["op", "payment"].map(|k| row[k].as_str().unwrap().to_owned());
         for paid_confirmed in [vec![], all.to_vec()] {
             let r = PqzTaxPayment {
+                accept_token_key_exposure: None,
                 paid_confirmed,
                 ..again(&w)
             };
@@ -1689,6 +1694,7 @@ async fn another_token_or_chain(chain: &str) {
         _ => TOKEN.to_owned(),
     };
     let other = || PqzTaxPayment {
+        accept_token_key_exposure: None,
         chain: chain.into(),
         token: two.clone(),
         ..w.pay("a")
@@ -1845,20 +1851,261 @@ async fn taxpay_decided_row_is_small() {
     );
 }
 
-/// A token of the off-chain verifier: refused by name, nothing proven.
+/// The token of `c` as an `OFFCHAIN` one of its own key, its holders' keys and its verifier, whose key is returned.
+fn verified(c: &fake_chain::Fake) -> (Wallet, scaas_ua::wallet::UaKey) {
+    own_key_token(c);
+    own_key(c, 1, "B:", 250);
+    for i in [0, 2] {
+        set_scoped(c, &ua(i), i);
+    }
+    let k = verifier_key(7);
+    name_verifier(c, 7);
+    verifier_read(c, &k.1);
+    // the tax id its verdict names (PQP-0101)
+    let id = fake_chain::keccak_hex(b"proofSystemIdTax()")[..10].to_owned();
+    let view = (TOKEN.to_owned(), id, hx(&[0x7a; 32]));
+    c.lock().unwrap().answers.push(view);
+    k
+}
+
+/// OPL-0005: on a chain profile that names no path of the verifier's signer the same payment asks at its send, by `POST /v1/pqz-verdict`.
 #[tokio::test(flavor = "multi_thread")]
-async fn tax_offchain_token_refused() {
-    let w = one_node().await;
-    w.all(|c| {
-        let mut s = slot0(c);
-        s[32 - 22 - 1] = 1;
-        s[32 - 24 - 1] = 1;
-        put(c, TOKEN, &root(), &s);
+async fn a_tax_payment_without_a_signers_path_is_asked_at_its_send() {
+    let named = scaas_rpc::Class::Named;
+    let w = world_with(1, named, scaas_rpc::Policy::Failover, |p| {
+        p.verifiers = p.gateways.clone();
+    })
+    .await;
+    let c = &w.nodes[0];
+    verified(c);
+    let p = pay(
+        &w,
+        PqzTaxPayment {
+            accept_token_key_exposure: accepted(TOKEN),
+            ..w.pay("a")
+        },
+    );
+    let p = p.await.unwrap();
+    assert_eq!(of(&p, "commitment"), "at-send");
+    let q = w.s.op().quote(p.clone(), SubmitPath::Gateway).await;
+    w.s.op().submit(p, q.unwrap()).await.unwrap();
+    let asked = c.lock().unwrap().verdict_bodies.clone();
+    pqz_made::made("kept", &serde_json::from_str(&asked[0]).unwrap());
+}
+
+/// PQP-0143 point 7, OPL-0005 (b): on a token of its own key without the opening the buyer pays under that key and its word on the key's
+/// exposure, refused by name without it; the payment's `pqzAuth` authenticates its verdict's request, which leaves once it is submitted
+/// and is the operation's own fields.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
+    let w = measured().await;
+    let c = &w.nodes[0];
+    let (_w, k) = verified(c);
+    let url = fake_chain::serve(c.clone()).await;
+    w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+    let with = |id: &str, token: &str| PqzTaxPayment {
+        accept_token_key_exposure: accepted(token),
+        ..w.pay(id)
+    };
+    let not = "TokenKeyExposureNotAccepted";
+    assert_eq!(code(pay(&w, w.pay("a")).await), not);
+    assert_eq!(code(pay(&w, with("a", REGISTRY)).await), not);
+    let p = pay(&w, with("a", TOKEN)).await.unwrap();
+    assert!(of(&p, "exposure.tokenKey").contains(TOKEN));
+    assert_eq!(of(&p, "commitment"), "at-request");
+    let asked = || -> Vec<Value> {
+        let r = c.lock().unwrap().requests.clone();
+        let r = r.iter().filter_map(|b| serde_json::from_str(b).ok());
+        r.filter(|b: &Value| b.get("pqzAuth").is_some() && b["op"].is_object())
+            .collect()
+    };
+    assert!(asked().is_empty(), "asked before the submit");
+    let q =
+        w.s.op()
+            .quote(p.clone(), SubmitPath::Gateway)
+            .await
+            .unwrap();
+    let op = w.s.op().submit(p, q).await.unwrap();
+    let v = stored(&w).await;
+    let row = v["ops"].as_array().unwrap().iter();
+    let row = row.clone().find(|r| r["op"] == json!(op)).unwrap().clone();
+    assert_eq!(row["detail"], "VerdictCommitted");
+    let sent = asked();
+    assert_eq!(sent.len(), 1, "refused: {}", row["refusal"]);
+    pqz_made::made("lean", &sent[0]);
+    let (o, m) = (&sent[0]["op"], &row["message"]);
+    assert_eq!(o["entry"], "mtxConfidentialPayWithTax");
+    for k in ["args", "auditorUA", "auditorKeyVersion", "auditorCheck"] {
+        assert!(!m[k].is_null(), "{k}");
+        assert_eq!(o[k], m[k], "{k}");
+    }
+    assert_eq!(sent[0]["proof"], m["proof"]);
+    assert_eq!(sent[0]["pqzAuth"], row["verdict"]["extra"]["pqzAuth"]);
+    // with its verdict it goes to the gateway
+    {
+        let mut c = c.lock().unwrap();
+        c.verify_fn = Some(|body| verify_answers_by(body, &hx(&[0x7a; 32])));
+        let auth = "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
+        let auth = fake_chain::keccak_hex(auth.as_bytes())[..10].to_owned();
+        c.answers.push((REGISTRY.into(), auth, "0x".into()));
+    }
+    let landed = w.s.op().resume().await.unwrap();
+    let why = w.s.op().refusal(op).await.unwrap();
+    assert_eq!(landed, 1, "{why:?}");
+    for _ in 0..200 {
+        if !c.lock().unwrap().bodies.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let body = c.lock().unwrap().bodies[0].clone();
+    let body: Value = serde_json::from_str(&body).unwrap();
+    pqz_made::posted(&body["op"], None);
+}
+
+/// On an `OFFCHAIN` token too, a payment whose form has no row is refused nothing before its proof: the gateways take it, the holder's
+/// own transaction has no figure. With the form's row the check of the verdict must have its own, or nothing is built.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tax_payment_without_its_forms_row_goes_by_the_gateways() {
+    let on = |forms: bool, check: bool| async move {
+        let named = scaas_rpc::Class::Named;
+        let w = world_with(1, named, scaas_rpc::Policy::Failover, |p| {
+            // a byte costs nothing here; what a new slot costs is what a verdict's check is held to the limits with
+            let mut tx = tx_row();
+            tx.per_byte.as_mut().unwrap().gas = 0;
+            let standard = scaas_sdk::GasBase {
+                entry: "transaction.standard".into(),
+                per_item: Some(scaas_sdk::GasPerItem {
+                    item: "slots".into(),
+                    gas: 0,
+                    regular: None,
+                    measured_max: None,
+                }),
+                ..tx.clone()
+            };
+            p.gas.base = vec![tx, standard];
+            if forms {
+                let rows = form_rows(1_000_000, 1_000_000);
+                let path = |r: &scaas_sdk::GasBase| scaas_sdk::GasBase {
+                    variant: Some("path=offchain".into()),
+                    ..r.clone()
+                };
+                p.gas.base.extend(rows.iter().map(path));
+                p.gas.base.extend(rows);
+            }
+            p.gas.verify = vec![verify_row(0), verify_row(KIND)];
+            p.gas.verify.extend(check.then(|| verify_row(0x0108)));
+        })
+        .await;
+        let c = &w.nodes[0];
+        own_key_token(c);
+        own_key(c, 1, "B:", 250);
         for i in [0, 2] {
             set_scoped(c, &ua(i), i);
         }
-    });
-    assert_eq!(code(pay(&w, again(&w)).await), "PqzOpeningUnsupported");
+        let (_w, k) = verifier_key(7);
+        name_verifier(c, 7);
+        verifier_read(c, &k);
+        let url = fake_chain::serve(c.clone()).await;
+        w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+        w
+    };
+    let ask = |w: &World| PqzTaxPayment {
+        accept_token_key_exposure: accepted(TOKEN),
+        ..w.pay("a")
+    };
+    for (forms, check, own) in [
+        (false, false, "GasUnquoted"),
+        (false, true, "GasUnquoted"),
+        (true, true, "Ok"),
+    ] {
+        let w = on(forms, check).await;
+        let p = pay(&w, ask(&w)).await.unwrap();
+        let payer = KeyRef::Native {
+            seed: w.seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        };
+        let path = SubmitPath::SelfRelay { payer };
+        let got = w.s.op().quote(p.clone(), path).await;
+        assert_eq!(code(got), own, "{forms} {check}");
+        let q = w.s.op().quote(p, SubmitPath::Gateway).await;
+        assert!(q.is_ok(), "{forms} {check}: {q:?}");
+    }
+    let w = on(true, false).await;
+    assert_eq!(code(pay(&w, ask(&w)).await), "GasUnquoted", "no check");
+}
+
+/// PTX-0015, PQP-0142: the taxed payment of a token with the sealed opening, of its own key and of the shared one: built from the scoped records
+/// under the holder's key there, an opening for the payee and one for the tax account in the job, asked at its request like any other. The
+/// same token that names the plain relation is refused by name.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tax_payment_on_an_opening_token_seals_to_its_readers() {
+    use alloy::primitives::{Address, B256};
+    use alloy::sol_types::SolValue;
+    alloy::sol! {
+        struct Kem { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
+        function pqzOpenKemAt(bytes32 ua, address scope, uint64 version) external view returns (Kem);
+    }
+    for own in [false, true] {
+        let w = one_node().await;
+        let c = &w.nodes[0];
+        opening_token(c, own);
+        let scope: Address = match own {
+            true => TOKEN.parse().unwrap(),
+            false => Address::ZERO,
+        };
+        for i in 0..3u8 {
+            let (k, of) = (opening_key(&wallet(), i.into(), own), ua(i.into()));
+            let (at, kem) = (0xb0 + 2 * i, k.open_kem_pk());
+            opening_record(c, own, &of, (&k.pk(), &kem), at);
+            let of = B256::from(of);
+            let r = (0u64, Address::from([at; 20]), B256::ZERO, true).abi_encode();
+            answer(c, REGISTRY, pqzScopedKeyOfCall { ua: of, scope }, r);
+            let key = Kem {
+                scheme: kem[0],
+                mlkemEk: kem[1..1569].to_vec().into(),
+                x25519: B256::from_slice(&kem[1569..]),
+            };
+            let call = pqzOpenKemAtCall {
+                ua: of,
+                scope,
+                version: 0,
+            };
+            answer(c, REGISTRY, call, key.abi_encode());
+        }
+        one_shield(c, &ua(1), 250);
+        let (_w, k) = verifier_key(7);
+        name_verifier(c, 7);
+        verifier_read(c, &k);
+        let url = fake_chain::serve(c.clone()).await;
+        w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+        // the plain relation on such a token: none of the factory's, nothing proven
+        let psid = add(&root(), 2);
+        let split = scaas_ua::facade::pqz::PQZL_SPLIT_ID;
+        let plain = pqz_world::row("A v1")["request"]["psid"].clone();
+        put(c, TOKEN, &psid, &pqz_world::w(&plain));
+        assert_eq!(code(pay(&w, w.pay("z")).await), "PqzSetMismatch");
+        put(c, TOKEN, &psid, &split);
+        let p = pay(&w, w.pay("a")).await.unwrap();
+        assert_eq!(shown(&p, "exposure.tokenKey"), None, "own {own}");
+        assert_eq!(of(&p, "commitment"), "at-request");
+        let path = SubmitPath::Gateway;
+        let q = w.s.op().quote(p.clone(), path).await.unwrap();
+        w.s.op().submit(p, q).await.unwrap();
+        let v = stored(&w).await;
+        let a = &v["ops"][0]["message"]["args"];
+        for (k, some) in [
+            ("openingPayee", true),
+            ("openingTax", true),
+            ("openingAuditor", false),
+        ] {
+            let ct = a[k]["mlkemCt"]
+                .as_str()
+                .unwrap_or_else(|| panic!("{k}: {a}"));
+            assert_eq!(ct.len() > 2000, some, "own {own}: {k}");
+        }
+    }
 }
 
 /// The comparison alone: classes 1 = 8 %, 2 = 10 %, 3 = 5 % to 9 %, 4 = 5 % (a raise to 8 % pending at the landing).
@@ -2092,6 +2339,7 @@ async fn tax_received_reads_the_landing_from_state() {
     // the class moves twice after the landing, and is retired
     set_classes(c, &[(1, terms(70_000, 0, 70_000, 0), true)]);
     let ask = |handled| PqzReceivedRequest {
+        accept_token_key_exposure: None,
         signer: signer(&w.seed, 0),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -2224,6 +2472,7 @@ async fn tax_received_not_from_a_discovered_node_alone() {
     for (class, served) in [(Class::Named, true), (Class::Discovered, false)] {
         let w = world(1, class, Policy::Failover).await;
         let r = PqzReceivedRequest {
+            accept_token_key_exposure: None,
             signer: signer(&w.seed, 0),
             chain: "local".into(),
             token: TOKEN.into(),

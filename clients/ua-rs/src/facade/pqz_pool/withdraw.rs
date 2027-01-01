@@ -52,7 +52,7 @@ use super::tree::{pool_dom, root_known, sink_key, TreePath, Trees};
 use super::typed::{digest_elem, payee_terms, PqzPoolDomain};
 use super::wire::PqzPoolRequest;
 use super::PqzPoolSpend;
-use crate::facade::pqz::{PqzKey, SinkCredit};
+use crate::facade::pqz::{PqzHolderKey, SinkCredit};
 use crate::facade::pqz_pack::pack;
 use crate::wallet::entries::abi_encode;
 use crate::wallet::{
@@ -110,7 +110,7 @@ pub enum PqzPoolOpening<'a> {
     /// PQZ key (`credit` as [`super::PqzPoolCompleteArgs`]'s).
     HiddenDeposit {
         deposit_no: u32,
-        key: &'a PqzKey,
+        key: PqzHolderKey<'a>,
         credit: &'a Value,
     },
     /// A received note: its delivery record.
@@ -685,7 +685,7 @@ pub(super) fn openings_hash(openings: &[&Value]) -> Result<Word> {
 }
 
 /// `{mlkemCt, x25519Eph, sealedSeed}` of an opening's bytes; the empty form without one.
-pub(super) fn opening_fields(o: Option<&[u8]>) -> Result<Value> {
+pub(crate) fn opening_fields(o: Option<&[u8]>) -> Result<Value> {
     let (ct, eph, sealed) = match o {
         None => (&[][..], &[0; 32][..], &[][..]),
         Some(o) => {
@@ -738,7 +738,7 @@ pub(super) fn header(
     let td = pqz_pool_typed_data(name, &t.token, 0, &t.chain_uid, op)?;
     Ok(Header {
         op_tag: op_tag(tag.0, tag.1),
-        psid: payout_psid(t, tag.0),
+        psid: payout_psid(t, tag.0.op()),
         chain_id,
         token: t.token,
         chain_uid: t.chain_uid,
@@ -746,10 +746,10 @@ pub(super) fn header(
     })
 }
 
-/// The proof system of `name` on this token: the pool's, but for the taxed payout and those with a second auditor, which have their own
+/// The proof system of the pool's op `op` on this token: the pool's, but for the taxed payout and those with a second auditor, which have their own
 /// (PPX-0011, SAU-0025), of the token's matrix.
-pub(super) fn payout_psid(t: &PqzPoolToken, name: PoolName) -> Word {
-    let [mds, p2] = match name.op() {
+pub(super) fn payout_psid(t: &PqzPoolToken, op: u8) -> Word {
+    let [mds, p2] = match op {
         OP_POOL_NOTE_OUT_TAX => [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2],
         OP_POOL_NOTE_OUT_AUD2 | OP_POOL_WITHDRAW_HIDDEN_AUD2 => {
             [PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2]

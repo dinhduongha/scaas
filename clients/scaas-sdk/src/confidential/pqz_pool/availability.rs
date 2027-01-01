@@ -11,11 +11,11 @@ use super::price::{
     Continuation, Later, Tx, Unfit, Worst,
 };
 use super::public::By;
-use super::verifier::{reach, side_at, Side};
+use super::verifier::{reach, side_at, Paths, Side};
 use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
 use crate::line::read_line;
-use crate::op::gas::MSIG;
+use crate::op::gas::{Check, MSIG};
 use crate::op::quote::regular_cap;
 use crate::op::{addr20, evm, final_block, hex, unhex};
 use crate::{ChainProfile, Sdk, SdkError};
@@ -151,6 +151,8 @@ pub(crate) struct Fit {
     known: Known,
     /// the block's gas limit
     limit: u64,
+    /// a plain debit's: where this configuration reaches no signer, any of them may answer through the chain profile's own verifier
+    anyone: bool,
     /// the kinds a precompile checks, of the verifier's signers and of the entry's own: a fact of the registry's release, asked beside the read
     precompiled: Vec<u16>,
 }
@@ -164,6 +166,40 @@ pub(crate) async fn asked(sdk: &Sdk, chain: &str, token: [u8; 20]) -> Result<Fit
 
 /// A leaf signature of a request whose signer is not known yet, or is the relayer: an EOA's or a stored key's longest.
 const UNSIGNED: [usize; 1] = [super::price::SIG_MAX_FLOOR];
+
+/// What the check of a verdict adds to a plain debit of the `OFFCHAIN` token `token` (CLI-SDK-0009's Change of 2026-12-29): by the
+/// signers this configuration asks, else by every one of the verifier's, since a debit's verdict may come by the chain profile's own
+/// verifier. `Unquoted` too where no node answers: the debit goes relayed, its own transaction has no figure.
+pub(crate) async fn check(
+    sdk: &Sdk,
+    chain: &str,
+    token: &[u8; 20],
+    limit: u64,
+) -> Result<Check, SdkError> {
+    let (chain_profile, _, rpc) = evm(sdk, chain)?;
+    let Ok((side, ..)) = super::verifier::read(sdk, chain, &hex(token)).await else {
+        return Ok(Check::Unquoted);
+    };
+    let kinds: Vec<u16> = side.verifier.signers().iter().map(|s| s.kind).collect();
+    let registry = chain_profile.registry.as_deref();
+    let precompiled = crate::line::precompiled(&rpc, registry, &kinds).await;
+    let f = Fit {
+        side: Some(side),
+        modes: Modes {
+            offchain: true,
+            ..Modes::default()
+        },
+        known: Known::default(),
+        limit,
+        anyone: true,
+        precompiled,
+    };
+    match f.check((sdk, &chain_profile)) {
+        // reached in part: no list of these gives it
+        Err(SdkError::NoFittingPath) => Ok(Check::Unquoted),
+        c => c,
+    }
+}
 
 impl Fit {
     /// Read at the chain profile's final block. A read that cannot be made ends by its own error, a refused token by its own name.
@@ -208,10 +244,12 @@ impl Fit {
                         poseidon2: f.config.hashMatrix == 1,
                         offchain: f.offchain,
                         assoc_step: f.step,
+                        opening: f.opening,
                         ..Modes::default()
                     },
                     known: f.known,
                     limit: pool.gas_limit_at(&at).await?,
+                    anyone: false,
                     precompiled: vec![],
                 }))
             },
@@ -355,7 +393,7 @@ impl Fit {
     }
 
     /// How the step 2 of a deposit made now stands; `auth`: the leaf signatures its requests would carry. `GasUnquoted`: no figure
-    /// of the chain's prices it. One that would fit and that this build does not make is not there either.
+    /// of the chain's prices it.
     pub(crate) fn step_two(
         &self,
         sdk: &Sdk,
@@ -369,16 +407,7 @@ impl Fit {
             tx: self.budget(sdk, c)?,
             verdict: self.modes.offchain,
         }];
-        let a = self.admitted((sdk, c), lean, auth, now, &all)?;
-        Ok(match a {
-            Availability::Available(_) if self.modes.offchain && !super::complete::OFFCHAIN => {
-                Availability::Unavailable {
-                    entry: Entry::DepositComplete.name(),
-                    why: None,
-                }
-            }
-            a => a,
-        })
+        self.admitted((sdk, c), lean, auth, now, &all)
     }
 
     /// How the continuations a withdraw commits to stand, each at its longest proof (PQP-0116 `AnonContinuationUnfit`); `modes`: the
@@ -467,6 +496,16 @@ impl Fit {
                 Some(Unfit::Unquoted) => Err(SdkError::GasUnquoted),
                 _ => Err(SdkError::NoFittingPath),
             },
+        }
+    }
+
+    /// What the check of its verdict adds to an entry of this token, for its quote. `NoFittingPath`: a pool entry's alone.
+    pub(crate) fn check(&self, c: (&Sdk, &ChainProfile)) -> Result<Check, SdkError> {
+        match self.verdict(c) {
+            _ if self.side.is_none() => Ok(Check::None),
+            Ok((gas, bytes)) => Ok(Check::Of { gas, bytes }),
+            Err(SdkError::GasUnquoted) => Ok(Check::Unquoted),
+            Err(e) => Err(e),
         }
     }
 
@@ -609,10 +648,15 @@ impl Fit {
             let of = lean.and_then(|l| l.caps.get(ua));
             of.copied().unwrap_or(super::ask::CAPS)
         };
-        let reached = match (&self.side, lean) {
-            (Some(s), Some(l)) => reach(s, &l.paths, caps),
-            _ => vec![],
-        };
+        let none = Paths::default();
+        let paths = lean.map_or(&none, |l| &l.paths);
+        let mut reached = self
+            .side
+            .as_ref()
+            .map_or_else(Vec::new, |s| reach(s, paths, caps));
+        if self.anyone && !reached.iter().any(|r| r.path) {
+            reached.iter_mut().for_each(|r| r.path = true);
+        }
         let asked = Asked {
             chain_id: c.chain_id.ok_or(SdkError::Argument)?,
             epoch: self.side.as_ref().map_or(0, |s| s.epoch.into()),
@@ -654,8 +698,9 @@ impl From<Availability> for PqzAnonAvailability {
 }
 
 impl Confidential {
-    /// Whether `token`'s pool on `chain` takes a hidden deposit now, to be shown before any funding is approved: what does not fit, or
-    /// what this build does not make, where it does not. `AnonDepositUnavailable`: no node answers the read it rests on; `GasUnquoted`; `Argument`: a token without a pool.
+    /// Whether `token`'s pool on `chain` takes a hidden deposit now, to be shown before any funding is approved: what does not fit,
+    /// where it does not. `AnonDepositUnavailable`: no node answers
+    /// the read it rests on; `GasUnquoted`; `Argument`: a token without a pool.
     pub async fn pqz_anon_availability(
         &self,
         chain: String,

@@ -8,6 +8,7 @@ use super::super::super::*;
 use super::super::w32;
 use super::sent::asked;
 use super::*;
+use scaas_rpc::Class;
 use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::facade::zether_second::check_second_auditor;
 use std::sync::atomic::Ordering::SeqCst;

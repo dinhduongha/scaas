@@ -31,6 +31,11 @@ public class PqzAnonDepositHidden {
     private long validUntilBlock;
     private Envelope envelope;
     /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: step 1 decrypts
+     * its balance under that key. Shown to the holder before; none: not given
+     */
+    private AcceptPqzTokenKeyExposure acceptTokenKeyExposure;
+    /**
      * the user's own native account, a path only of the steps `own_steps` names
      */
     private KeyRef payer;
@@ -69,6 +74,7 @@ public class PqzAnonDepositHidden {
         java.lang.String batch, 
         long validUntilBlock, 
         Envelope envelope, 
+        AcceptPqzTokenKeyExposure acceptTokenKeyExposure, 
         KeyRef payer, 
         PqzAnonOwnSteps ownSteps, 
         ConfirmPayerLink ownLink, 
@@ -98,6 +104,8 @@ public class PqzAnonDepositHidden {
         this.validUntilBlock = validUntilBlock;
         
         this.envelope = envelope;
+        
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
         
         this.payer = payer;
         
@@ -156,6 +164,10 @@ public class PqzAnonDepositHidden {
         return this.envelope;
     }
     
+    public AcceptPqzTokenKeyExposure acceptTokenKeyExposure() {
+        return this.acceptTokenKeyExposure;
+    }
+    
     public KeyRef payer() {
         return this.payer;
     }
@@ -212,6 +224,9 @@ public class PqzAnonDepositHidden {
     public void setEnvelope(Envelope envelope) {
         this.envelope = envelope;
     }
+    public void setAcceptTokenKeyExposure(AcceptPqzTokenKeyExposure acceptTokenKeyExposure) {
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
+    }
     public void setPayer(KeyRef payer) {
         this.payer = payer;
     }
@@ -261,6 +276,8 @@ public class PqzAnonDepositHidden {
               
               java.util.Objects.equals(envelope, t.envelope) && 
               
+              java.util.Objects.equals(acceptTokenKeyExposure, t.acceptTokenKeyExposure) && 
+              
               java.util.Objects.equals(payer, t.payer) && 
               
               java.util.Objects.equals(ownSteps, t.ownSteps) && 
@@ -291,6 +308,7 @@ public class PqzAnonDepositHidden {
         result = 31 * result + java.util.Objects.hashCode(batch);
         result = 31 * result + java.lang.Long.hashCode(validUntilBlock);
         result = 31 * result + java.util.Objects.hashCode(envelope);
+        result = 31 * result + java.util.Objects.hashCode(acceptTokenKeyExposure);
         result = 31 * result + java.util.Objects.hashCode(payer);
         result = 31 * result + java.util.Objects.hashCode(ownSteps);
         result = 31 * result + java.util.Objects.hashCode(ownLink);

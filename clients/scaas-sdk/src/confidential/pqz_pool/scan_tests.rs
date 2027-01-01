@@ -1118,6 +1118,31 @@ fn altered(w: &World) -> Vec<Altered> {
     out
 }
 
+/// Where `a` and `b` differ, by scan and node: how many requests each has, and the first ones of either alone, or that their order is
+/// another.
+fn differs(a: &Asked, b: &Asked) -> String {
+    let mut out = String::new();
+    for (scan, (a, b)) in a.iter().zip(b).enumerate() {
+        for (node, (a, b)) in a.iter().zip(b).enumerate().filter(|(_, (a, b))| a != b) {
+            let alone = |a: &[serde_json::Value], b: &[serde_json::Value]| -> Vec<String> {
+                let mut left = b.to_vec();
+                let mut only = vec![];
+                for x in a {
+                    match left.iter().position(|y| y == x) {
+                        Some(i) => drop(left.remove(i)),
+                        None => only.push(x.to_string().chars().take(400).collect()),
+                    }
+                }
+                only
+            };
+            let (one, two) = (alone(a, b), alone(b, a));
+            let at = a.iter().zip(b).position(|(a, b)| a != b);
+            out += &format!("scan {scan} node {node}: {} and {} requests, apart from {at:?}; alone {one:?} | {two:?}. ", a.len(), b.len());
+        }
+    }
+    out
+}
+
 /// One a world, beside each other: [`reads_show_nothing`].
 mod no_request_tells_whether_a_record_reads {
     macro_rules! of {
@@ -1259,10 +1284,12 @@ async fn reads_show_nothing(world: &str) {
                 let none = runs(w, (other, *tier), bad, None).await;
                 unread += usize::from(own.0 != good.0);
                 if own.1 != none.1 {
-                    told.push(format!("{name} {tier:?} {what}: another handle"));
+                    let d = differs(&own.1, &none.1);
+                    told.push(format!("{name} {tier:?} {what}: another handle: {d}"));
                 }
                 if own.1 != good.1 && !NAMES.contains(&what.as_str()) {
-                    told.push(format!("{name} {tier:?} {what}: before {:?}", own.0));
+                    let d = differs(&own.1, &good.1);
+                    told.push(format!("{name} {tier:?} {what}: before: {d}"));
                 }
             }
             assert!(unread > 2, "{name} {tier:?}: {unread}");
