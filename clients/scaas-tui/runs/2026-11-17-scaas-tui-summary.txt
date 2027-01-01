@@ -16,5 +16,5 @@ tui-b3-chain | 69e8388d2 | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
 tui-b3-tokens | 69e8388d2 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-b3-activity | 69e8388d2 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 tui-b3-user-profiles | 69e8388d2 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: create: no action of the TUI does it before plan S9a; not run: export: no action of the TUI does it before plan S9a; not run: import: no action of the TUI does it before plan S9a
-tui-b3-vault | 69e8388d2 | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
-tui-e2e-vault | 69e8388d2 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-b3-vault | 3152a2d05 | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
+tui-e2e-vault | 3152a2d05 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
