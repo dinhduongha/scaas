@@ -169,7 +169,7 @@ TASKS["P13"] = [
             )
         ],
         _opening,
-        "wrong keys 1",
+        "the payee's of another version",
     ),
     (
         "cs-keys-of-another-version",
@@ -356,28 +356,23 @@ TASKS["P13p"] = [
         _merged_open,
         "s.amount == want",
     ),
+    # a taxed group's amounts are the auditor's own copies': another leg's keys change only whether its account reads it, which the SDK
+    # does not show. What it does show is a key of the auditor's in another's place, and a leg in another's
     (
-        "the-payees-keys-for-the-tax-accounts",
-        [
-            (
-                _AUDIT13,
-                "        payee: legs.first().copied(),\n        tax_account: legs.get(1).copied(),\n",
-                "        payee: legs.get(1).copied(),\n        tax_account: legs.first().copied(),\n",
-            )
-        ],
+        "the-auditors-keys-for-cs",
+        [(_AUDIT13, "let both = [(ua, version), second];", "let both = [second, (ua, version)];")],
         _legs_open,
-        "s.amount == want",
+        "an `Err` value: Internal",
     ),
     (
-        "the-fee-payees-keys-for-cs",
-        [
-            (_AUDIT13, "        fee_payee: legs.get(2).copied(),\n", "        fee_payee: Some(*second),\n"),
-            (
-                _AUDIT13,
-                "        second_auditor: Some(*second),\n",
-                "        second_auditor: legs.get(2).copied().or(Some(*second)),\n",
-            ),
-        ],
+        "the-auditors-keys-for-the-payees",
+        [(_AUDIT13, "        payee: legs.first().copied(),\n", "        payee: Some(*auditor),\n")],
+        _legs_open,
+        "an `Err` value: Internal",
+    ),
+    (
+        "the-tax-accounts-leg-for-the-fee-payees",
+        [(_AUDIT13, "                fee_payee: of(2),\n", "                fee_payee: of(1),\n")],
         _legs_open,
         "s.amount == want",
     ),

@@ -228,9 +228,8 @@ struct Auditor {
     pk: Vec<u8>,
     open_kem: Vec<u8>,
 }
-/// A token with the opening whose auditor is the signer's UA. Each reader has a PQZ key of its own, so an opening checked against another
-/// reader's reads nothing; the fake registry serves one opening KEM key for all of them but the fee payee, which a payer refuses to pay with
-/// another reader's.
+/// A token with the opening whose auditor is the signer's UA. Each reader has a PQZ key of its own, as the token holds them; the fake registry
+/// serves one opening KEM key for all but the fee payee, which a payer refuses to pay under another reader's.
 async fn opening() -> (World, PqzAnonAuditRequest, Auditor) {
     let (w, signer) = World::signing(false, 0x0131).await;
     let (ua, own) = (w.depositors.0, wallet(OWNER));
@@ -278,7 +277,7 @@ const OPENING: PqzPoolRules = PqzPoolRules {
 };
 
 /// A merged payout with C (kind 5) on a token with the opening: the auditor reads the amount by its opening, which is checked against the
-/// payee's key and C's, each in its place, and sees whom the payer named and the reference beside it.
+/// payee's own key, and sees whom the payer named and the reference beside it.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_auditor_reads_a_merged_payout_with_c_by_its_opening() {
     let (mut w, r, a) = opening().await;
