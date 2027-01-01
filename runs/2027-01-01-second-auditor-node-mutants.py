@@ -28,11 +28,14 @@ TESTS = " ".join(
         "mark::tests",
         "indexer::tests::auditor_index",
         "gateway::tests::pqz_fee_mismatch",
+        "outlive_a_bad",
+        "outlives_a_bad",
     ]
 )
 CMD = f"cd scaas-node && ../scripts/capped cargo test --lib -- {TESTS}"
 G, T, P, M, I = (f"scaas-node/src/{f}.rs" for f in ("guard", "typed", "pqz", "mark", "indexer"))
 S, W = "scaas-node/src/store/sqlite.rs", "scaas-node/src/gateway.rs"
+D, N = "scaas-node/src/drift.rs", "scaas-node/src/adapters/ton.rs"
 
 MUTANTS = [
     ("version-below-waits", [(G, "return Some(if signed < current {", "return Some(if signed > current {")], CMD, "second_auditor_verdicts"),
@@ -84,6 +87,15 @@ MUTANTS = [
     ("another-c-indexed", [(I, "words.filter(|r| r.secondAuditorUA == ua && !ua.is_zero())", "words.filter(|_| !ua.is_zero())")], CMD, "auditor_index_reads_the_second"),
     ("rows-of-c-kept-after-a-reorg", [(S, '["auditor_event", "auditor_entry", "second_auditor_entry"]', '["auditor_event", "auditor_entry"]')], CMD, "auditor_index_reads_the_second"),
     ("hash-no-verdict-503", [(W, "\n                || r.starts_with(crate::pqz::HASH_OWN_VERDICT) =>", " =>")], CMD, "pqz_fee_mismatch_is_422"),
+    # review C-1: a token's own answer
+    ("odd-place-stops-the-range", [(I, "let Ok(idx) = r.index.try_into() else {", "let Ok(idx) = Ok::<i64, ()>(r.index.try_into()?) else {")], CMD, "auditor_index_outlives"),
+    ("halted-view-stops-the-range", [(I, "            SimError::Transport(e) if halted(&e) => Ok(None),\n", "")], CMD, "auditor_index_outlives"),
+    ("view-without-a-gas-bound", [(I, "        .with_gas_limit(VIEW_GAS);", "        ;")], CMD, "auditor_index_outlives"),
+    ("endpoint-failure-is-no-row", [(I, "SimError::Transport(e) if halted(&e) => Ok(None),", "SimError::Transport(_) if true => Ok(None),")], CMD, "auditor_index_outlives"),
+    ("odd-balance-stops-the-report", [(D, "Err(SimError::Revert(e)) => {", "Err(SimError::Revert(e)) if rows.len() > pairs.len() => {")], CMD, "balances_outlive"),
+    ("a-part-of-a-token-reported", [(D, "    rows.retain(|(token, ..)| !odd.contains(token));\n", "")], CMD, "balances_outlive"),
+    ("bad-master-stops-the-feed", [(N, "stack.get(4).and_then(|c| stack_cell(c).ok());", "stack.get(4).map(stack_cell).transpose()?;")], CMD, "ton_events_outlive"),
+    ("no-stack-is-no-master", [(N, 'stack.ok_or_else(|| anyhow!("get_jetton_data: no stack"))?;', "stack.unwrap_or(const { &Vec::new() });")], CMD, "ton_events_outlive"),
 ]
 
 # one task by this name: the CI sweep cuts it into shards

@@ -572,7 +572,8 @@ pub struct AuditorEntry {
 }
 
 /// An entry that named a second auditor, as the token recorded it (SAU-0034), at its `SecondAuditorNamed`'s position. `state_copy`: the
-/// entry carries the copy of the token's auditor too; `pool`: `entry_ref` is a pool payout's nullifier.
+/// entry carries the copy of the token's auditor too; `pool`: a pool payout's, its `entry_ref` the nullifier on
+/// Zether and the payout's entry reference (a hash over the nullifier) on PQZ.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
 pub struct SecondAuditorEntry {
     pub second_auditor: Vec<u8>,
