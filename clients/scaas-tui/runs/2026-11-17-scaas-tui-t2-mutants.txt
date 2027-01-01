@@ -1,0 +1,6 @@
+# t2 mutants (name | outcome | commit | test | first failure line)
+footer drops a key | killed | 4a6b06021 | ../../scripts/capped cargo test --locked --offline -j1 --test render footer_lists_the_keys | panicked at tests/render.rs:284:32:
+a state coloured without its word | killed | 4a6b06021 | ../../scripts/capped cargo test --locked --offline -j1 --test render no_colour_only_meaning | panicked at tests/render.rs:317:21:
+a mismatching golden passes | killed | 4a6b06021 | ../../scripts/capped cargo test --locked --offline -j1 --test render bless_is_explicit | panicked at tests/render.rs:392:9:
+Ctrl-S bound | killed | 4a6b06021 | ../../scripts/capped cargo test --locked --offline -j1 --test keymap never_bound | panicked at tests/keymap.rs:147:13:
+4 mutants, 4 killed, 0 survived, 0 not loaded, 0 other failure

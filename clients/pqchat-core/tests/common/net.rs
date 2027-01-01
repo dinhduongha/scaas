@@ -22,6 +22,8 @@ use std::sync::Mutex;
 pub struct FakeNet {
     /// (contract, item, arguments as JSON text) → answer; a `None` argument key answers any arguments
     answers: Mutex<HashMap<(String, String, String), Value>>,
+    /// what the latest block answers otherwise than the final one
+    pub latest: Mutex<HashMap<(String, String, String), Value>>,
     pub reads: Mutex<Vec<(String, String, Value)>>,
     pub writes: Mutex<Vec<(String, String, Value)>>,
     /// a prepare answers a quote (the SDK's operation, never sent) instead of refusing
@@ -153,6 +155,10 @@ impl FakeNet {
             .unwrap()
             .insert(contract.to_ascii_lowercase(), hash.into());
     }
+    /// Every answer of `item` gone: its reads fail.
+    pub fn forget(&self, item: &str) {
+        self.answers.lock().unwrap().retain(|k, _| k.1 != item);
+    }
     pub fn reads_of(&self, item: &str) -> usize {
         self.reads
             .lock()
@@ -202,6 +208,24 @@ impl Net for FakeNet {
             .get(&k)
             .cloned()
             .ok_or(PqChatError::Internal)
+    }
+    async fn read_latest(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+    ) -> Result<Value, PqChatError> {
+        let k = (
+            contract.to_ascii_lowercase(),
+            item.to_string(),
+            args.to_string(),
+        );
+        let newer = self.latest.lock().unwrap().get(&k).cloned();
+        match newer {
+            Some(v) => Ok(v),
+            None => self.read(chain, contract, item, args).await,
+        }
     }
     async fn code_hash(&self, _chain: &str, contract: &str) -> Result<String, PqChatError> {
         let c = contract.to_ascii_lowercase();

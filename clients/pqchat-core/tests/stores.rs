@@ -881,6 +881,101 @@ async fn rekey_by_a_member_adds_an_unconfirmed_store() {
     );
 }
 
+/// #gas-answer-standing: a first open with no preview confirms the list; the gas question then stands until a yes.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_confirmed_chain_store_asks_for_its_gas() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    // the first use on this device confirms the list: the question stands
+    let b = signed_epoch(
+        &w,
+        &w.alice,
+        None,
+        1,
+        &[&w.alice, &w.bob],
+        vec![chain(HOME)],
+    )
+    .await;
+    let s = sref(&b.e);
+    let first = OpenEpoch {
+        chain: CHAIN.into(),
+        epoch: b.e.clone(),
+        k: b.k.clone(),
+    };
+    let ep = w.pq.use_epoch(&s, first).await.unwrap();
+    assert!(
+        !w.pq.chain_spend_asked(&ep).await.unwrap(),
+        "none confirmed"
+    );
+    w.pq.confirm_first_stores(&ep).await.unwrap();
+    assert!(w.pq.chain_spend_asked(&ep).await.unwrap(), "no answer yet");
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithoutFigure)
+        .await
+        .unwrap();
+    assert!(!w.pq.chain_spend_asked(&ep).await.unwrap(), "after a yes");
+}
+
+/// #store-confirmed: a session whose preview showed an empty list, accepted, then opened under an epoch that lists a store: the
+/// open confirms nothing (control: the same first open with no preview, the test above).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_first_open_after_a_preview_confirms_nothing() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let b = signed_epoch(
+        &w,
+        &w.alice,
+        None,
+        1,
+        &[&w.alice, &w.bob],
+        vec![chain(HOME)],
+    )
+    .await;
+    let s = sref(&b.e);
+    w.pq.stores_shown(&s.session_id, &[]).await.unwrap();
+    w.pq.accept(&s, ChainSpend::YesWithoutFigure).await.unwrap();
+    let first = OpenEpoch {
+        chain: CHAIN.into(),
+        epoch: b.e.clone(),
+        k: b.k.clone(),
+    };
+    let ep = w.pq.use_epoch(&s, first).await.unwrap();
+    w.pq.confirm_first_stores(&ep).await.unwrap();
+    let r = w.pq.read_chain_store(&ep, &entry(&chain(HOME))).await;
+    assert_eq!(code(r), "StoreUnconfirmed");
+    assert_eq!(w.net.reads_of("IPqChat.storedCount"), 0, "nothing asked");
+}
+
+/// #gas-answer-standing, #store-confirmed: a chain store a later epoch adds to a session of a room is confirmed neither by the
+/// next open nor by the yes, and the gas question is asked only once the user confirms it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_gas_answer_never_confirms_a_store() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (b, s) = alice_sends(&w, vec![room()]).await;
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::No)
+        .await
+        .unwrap();
+    let stores = vec![room(), chain(HOME)];
+    let e1 = signed_epoch(&w, &w.bob, Some(&b.e), 2, &[&w.alice, &w.bob], stores).await;
+    child(&w.net, HOME, &b.e.id, &e1.e.id);
+    let ep1 =
+        w.pq.open_epoch(&s, &e1.e.id, &w.alice.key, &w.alice.ua, None)
+            .await
+            .unwrap();
+    let ep1 = w.pq.use_epoch(&s, ep1).await.unwrap();
+    w.pq.confirm_first_stores(&ep1).await.unwrap();
+    let unread = || async { code(w.pq.read_chain_store(&ep1, &entry(&chain(HOME))).await) };
+    assert_eq!(unread().await, "StoreUnconfirmed", "the next open");
+    assert!(!w.pq.chain_spend_asked(&ep1).await.unwrap(), "not used yet");
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithoutFigure)
+        .await
+        .unwrap();
+    assert_eq!(unread().await, "StoreUnconfirmed", "the yes");
+    // confirmed by the user: the question is asked again
+    w.pq.confirm_stores(&ep1).await.unwrap();
+    assert!(w.pq.chain_spend_asked(&ep1).await.unwrap());
+}
+
 /// A Matrix room listed without an attached client: `MatrixDetached`, nothing signed.
 #[tokio::test(flavor = "multi_thread")]
 async fn matrix_detached() {

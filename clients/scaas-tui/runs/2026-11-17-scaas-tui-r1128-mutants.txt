@@ -1,0 +1,6 @@
+# r1128 mutants (name | outcome | commit | test | first failure line)
+a vault write sent although within_review() is false | killed | 3bb369907 dirty | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault sent_only_within_review | panicked at tests/vault.rs:1774:9:
+a Secret field drawn as plain text | killed | 3bb369907 dirty | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault field_kinds_drawn | panicked at tests/vault.rs:317:5:
+an Opaque field decoded and drawn as text | killed | 3bb369907 dirty | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault field_kinds_drawn | panicked at tests/vault.rs:318:5:
+an edited entry without its edited mark | killed | 3bb369907 dirty | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics times_and_edited_marks | panicked at tests/topics.rs:1093:5:
+4 mutants, 4 killed, 0 survived, 0 not loaded, 0 other failure

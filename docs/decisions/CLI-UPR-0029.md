@@ -13,9 +13,11 @@ scaas-app's contract §11.4, which put the store key in the OS secret storage, i
 **Status.** BUILT: the store key as a sealed item, `matrix_store()` (plan UP6; commits aa921c1f7, 7fea4c179); the profile
 layer's close at lock and switch, `UserProfile::on_lock` (plan W2); the per-profile Matrix e2e over Synapse (two profiles, two
 logins, two device ids, two stores under two keys, the switch closing the first client: `scaas-matrix`
-`matrix_per_profile_against_synapse`, plan W8, local); SPECIFIED: each client registering its one `scaas-matrix`
-client's `close` there (the TUI's T15, the apps). UNAUDITED.
+`matrix_per_profile_against_synapse`, plan W8, local); each client registering its one `scaas-matrix`
+client's `close` there: the TUI's BUILT (T15, `the_chat_lives_in_the_user_profile`), the apps' SPECIFIED. UNAUDITED.
 **Why.** A profile holds its own chat state (CLI-UPR-0003), and every secret of it opens only with the profile; a store key in
 the OS secret storage would open one profile's Matrix store without that profile's passphrase.
 **Cost if wrong.** One profile's chat history readable while that profile is locked, or from another profile.
 **Source.** Owner ruling 2026-11-27: the recommendations of the owner questions of 2026-11-27 accepted as recommended, G7: a sealed profile item, scaas-app's contract §11.4 fixed; [chat UI note](../research/2026-11-27-matrix-chat-ui.md) §10.
+
+Change (controller call 2026-12-30; owner: no, the owner may override; status: BUILT (`63efb8450`; `095e94ffe` for the tree preview), one part unproven (a message drawn while the seed is locked), UNAUDITED): **the TUI's side of this rule**, stated in one place, [scaas-tui.md](../clients/scaas-tui.md#tui-user-profile): the chat core's store is the sealed part `pqchat` and the Matrix store the user profile's `matrix_store()`, its close registered by `on_lock`; an unprotected user profile has no chat; past the idle deadline, which locks the seeds and not the user profile (owner 2026-11-27), the Matrix client and the part `pqchat` stay open. The Matrix data the TUI kept before T15 (`tui-matrix/<UA>/` under the data directory, under a key that opens with the seed) is never read or moved; the TUI names it, with the UA its directory name shows and the older device still signed in, and removes it only on the user's yes. Why: a directory named by a UA outside the sealed parts tells which UA chatted here, also after the user profile is hidden.

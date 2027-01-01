@@ -62,8 +62,10 @@ reqwest = { version = "0.13", default-features = false, features = ["json"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 
 # `frb_expand`: set only by the bindings generator's expansion (plan T12, src/lib.rs `frb_hint!`)
+# `pqz` and `zether-anon` are no features here: the shared test helpers name them for a crate that includes them with the SDK's
+# families on (clients/scaas-tui)
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)', 'cfg(feature, values("pqz", "zether-anon"))'] }
 
 [[test]]
 name = "vectors"

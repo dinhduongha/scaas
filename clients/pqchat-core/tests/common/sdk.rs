@@ -103,6 +103,10 @@ pub fn chain_profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile 
         l1_fee: None,
         pinned_reads: true,
         disabled_kinds: vec![],
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         family_params: None,
     }
 }

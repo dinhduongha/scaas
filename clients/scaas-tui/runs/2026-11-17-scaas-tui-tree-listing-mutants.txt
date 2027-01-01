@@ -1,0 +1,4 @@
+# tree-listing mutants (name | outcome | commit | test | first failure line)
+the tree branch never taken | killed | c7c909d77 | ../../scripts/capped cargo test --locked --offline -j2 --test recovery a_tree_session_is_listed_as_one | panicked at tests/recovery.rs:261:5:
+a tree record naming another home listed | killed | c7c909d77 | ../../scripts/capped cargo test --locked --offline -j2 --test recovery a_tree_session_is_listed_as_one | panicked at tests/recovery.rs:261:5:
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure
