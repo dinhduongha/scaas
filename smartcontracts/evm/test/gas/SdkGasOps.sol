@@ -64,10 +64,21 @@ function sgFileOf(string memory key) view returns (string memory) {
     return string.concat(dir, "/", sgContractOf(key), ".json");
 }
 
+/// The free memory pointer, and back to it: a pin's read holds its whole file in memory, whose cost is quadratic in the sum, so a test
+/// with many pins had no gas left once its file had grown. Nothing read above it may be in use.
+function sgMemory() pure returns (uint256 free) {
+    assembly ("memory-safe") { free := mload(0x40) }
+}
+
+function sgRelease(uint256 free) pure {
+    assembly ("memory-safe") { mstore(0x40, free) }
+}
+
 /// `key`'s pin: `v` merged into its contract's file (`SDK_GAS_WRITE=true`, read-modify-write of that file only), else
 /// `v` held equal to the file's value. Under `SDK_GAS_SEEN=true`, `|<contract>\t<key>|` is appended to the log (one
 /// write per token: parallel tests may interleave the line ends, never the tokens).
 function sgPinKey(string memory key, uint256 v) {
+    uint256 free = sgMemory();
     string memory f = sgFileOf(key);
     if (SG_VM.envOr("SDK_GAS_WRITE", false)) {
         if (!SG_VM.exists(f)) SG_VM.createDir(SG_VM.envOr("SDK_GAS_OUT", SDK_GAS_DIR), true);
@@ -80,6 +91,7 @@ function sgPinKey(string memory key, uint256 v) {
         SG_VM.createDir("cache/test-fixtures", true);
         SG_VM.writeLine(SDK_GAS_SEEN_LOG, string.concat("|", sgContractOf(key), "\t", key, "|"));
     }
+    sgRelease(free);
 }
 
 /// `key` of the pin file `f` set to `v`. forge overlaps the tests of one suite, with `--threads 1` too: a test that read the whole file and wrote
@@ -97,11 +109,13 @@ function pinWrite(string memory f, string memory key, uint256 v) {
 }
 
 /// `key` as measured: its file's value, `false` when absent.
-function sgReadKey(string memory key) view returns (bool, uint256) {
+function sgReadKey(string memory key) view returns (bool has, uint256 v) {
+    uint256 free = sgMemory();
     string memory j = SG_VM.readFile(sgFileOf(key));
     string memory k = string.concat(".", key);
-    if (!SG_VM.keyExistsJson(j, k)) return (false, 0);
-    return (true, SG_VM.parseJsonUint(j, k));
+    has = SG_VM.keyExistsJson(j, k);
+    if (has) v = SG_VM.parseJsonUint(j, k);
+    sgRelease(free);
 }
 
 /// @notice The SDK gas table's measurement (scaas-sdk spec §13.3, owner 2026-11-19, part 3b): each base row's execution gas
@@ -179,7 +193,7 @@ abstract contract SdkGasRows is SdkGasDeploy {
     }
 
     /// The call by the relayer, its execution gas pinned under `key`.
-    function _measure(string memory key, address c, bytes memory cd) internal returns (uint256 g) {
+    function _measure(string memory key, address c, bytes memory cd) internal virtual returns (uint256 g) {
         bool survey = vm.envOr("SDK_GAS_SURVEY", false);
         if (survey) vm.startStateDiffRecording();
         vm.prank(SG_RELAYER);

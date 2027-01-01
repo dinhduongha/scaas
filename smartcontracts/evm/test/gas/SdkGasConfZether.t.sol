@@ -90,7 +90,7 @@ interface ISdkGasZether {
 /// counted rows (`test_sdkGas_zetherConfCounted…`), `mtxConfidentialTransfer` and `…Compact` at 1, 2, 4, 8 and 16 legs (the
 /// contract's bound; `alice` pays 10 to the first, the others decoys of 0, every recipient holding nothing) and
 /// `mtxRollOverBatch` at 1, 2, 4 and 8 accounts. Every roll-over is an account's first, after a received payment (`_zPay`).
-contract SdkGasConfZetherTest is SdkGasZetherBase {
+abstract contract SdkGasConfZetherBase is SdkGasZetherBase {
     uint256 internal constant Z_BAL = 500;
     uint256 internal constant Z_LEGS = 16;
     uint256 internal constant Z_ACCTS = 8;
@@ -103,7 +103,7 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
     bool internal zAudited;
     uint256 internal constant Z_LISTED = 0x63a37d32de25c85eafe97a566343e5cae9bf7b957229c247f3ab2c8dc20b1c5a; // m/12381/60/1/7
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         sgPk = PAYER_PK; // the fixture's transfer builders sign by `payer`
         for (uint256 i; i < Z_LEGS; ++i) {
@@ -301,45 +301,6 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
         return sgKind != 0 && !bad ? _sgUaSig(d) : super._auth(e, d, bad);
     }
 
-    function test_sdkGas_zetherConf() public {
-        _zRows(false);
-    }
-
-    function test_sdkGas_zetherConfRegulated() public {
-        _zRows(true);
-    }
-
-    function test_sdkGas_zetherConfCounted() public {
-        zCounted = 1;
-        _zRows(false);
-    }
-
-    function test_sdkGas_zetherConfCountedWrapped() public {
-        zCounted = 2;
-        _zRows(false);
-    }
-
-    function test_sdkGas_zetherConfCountedRegulated() public {
-        zCounted = 1;
-        _zRows(true);
-    }
-
-    function test_sdkGas_zetherAudited() public {
-        _zAuditedRows(false, false);
-    }
-
-    function test_sdkGas_zetherAuditedWrapped() public {
-        _zAuditedRows(false, true);
-    }
-
-    function test_sdkGas_zetherAuditedRegulated() public {
-        _zAuditedRows(true, false);
-    }
-
-    function test_sdkGas_zetherAuditedRegulatedWrapped() public {
-        _zAuditedRows(true, true);
-    }
-
     function _sgPaidPrep(uint256, uint256 fee) internal override {
         decoyFee = fee;
     }
@@ -367,22 +328,6 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
         }
     }
 
-    function test_sdkGas_zetherPaidLegs() public {
-        _zPaidRows(false, false);
-    }
-
-    function test_sdkGas_zetherPaidLegsWrapped() public {
-        _zPaidRows(true, false);
-    }
-
-    function test_sdkGas_zetherPaidLegsAudited() public {
-        _zPaidRows(false, true);
-    }
-
-    function test_sdkGas_zetherPaidLegsAuditedWrapped() public {
-        _zPaidRows(true, true);
-    }
-
     /// The inline entry on a token whose every transfer is compact, `zether_mtxConfidentialTransfer[_audited]_state_hash_n<legs>`: it stores
     /// what the compact entry stores, so the SDK quotes it by that entry's row.
     function _zHash(bool audited) internal {
@@ -399,19 +344,6 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
             _measure(string.concat(k, vm.toString(sgCount)), t, _zMultiFull(t, 0));
             vm.revertToState(s);
         }
-    }
-
-    function test_sdkGas_zetherHash() public {
-        _zHash(false);
-    }
-
-    function test_sdkGas_zetherHashAudited() public {
-        _zHash(true);
-    }
-
-    function test_sdkGas_zetherConfCountedRegulatedWrapped() public {
-        zCounted = 2;
-        _zRows(true);
     }
 
     // ------------------------------------------------------------------ the entries' calldata
@@ -605,5 +537,75 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
             ISdkGasZether.mtxSetRollOverMode,
             (_sgE(nonce), dave.ua, ZetherTypes.RollOverMode.OWNER_ONLY, until, o, _sgUaSig(d))
         );
+    }
+}
+
+contract SdkGasConfZetherTest is SdkGasConfZetherBase {
+    function test_sdkGas_zetherConf() public {
+        _zRows(false);
+    }
+
+    function test_sdkGas_zetherConfRegulated() public {
+        _zRows(true);
+    }
+
+    function test_sdkGas_zetherConfCounted() public {
+        zCounted = 1;
+        _zRows(false);
+    }
+
+    function test_sdkGas_zetherConfCountedWrapped() public {
+        zCounted = 2;
+        _zRows(false);
+    }
+
+    function test_sdkGas_zetherConfCountedRegulated() public {
+        zCounted = 1;
+        _zRows(true);
+    }
+
+    function test_sdkGas_zetherAudited() public {
+        _zAuditedRows(false, false);
+    }
+
+    function test_sdkGas_zetherAuditedWrapped() public {
+        _zAuditedRows(false, true);
+    }
+
+    function test_sdkGas_zetherAuditedRegulated() public {
+        _zAuditedRows(true, false);
+    }
+
+    function test_sdkGas_zetherAuditedRegulatedWrapped() public {
+        _zAuditedRows(true, true);
+    }
+
+    function test_sdkGas_zetherPaidLegs() public {
+        _zPaidRows(false, false);
+    }
+
+    function test_sdkGas_zetherPaidLegsWrapped() public {
+        _zPaidRows(true, false);
+    }
+
+    function test_sdkGas_zetherPaidLegsAudited() public {
+        _zPaidRows(false, true);
+    }
+
+    function test_sdkGas_zetherPaidLegsAuditedWrapped() public {
+        _zPaidRows(true, true);
+    }
+
+    function test_sdkGas_zetherHash() public {
+        _zHash(false);
+    }
+
+    function test_sdkGas_zetherHashAudited() public {
+        _zHash(true);
+    }
+
+    function test_sdkGas_zetherConfCountedRegulatedWrapped() public {
+        zCounted = 2;
+        _zRows(true);
     }
 }

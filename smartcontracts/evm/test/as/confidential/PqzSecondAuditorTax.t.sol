@@ -57,7 +57,7 @@ abstract contract PqzSecondAuditorTaxKit is PqzTaxFixture {
         IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs a;
     }
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         _mockOp(19, 1);
         _mockOp(16, 0); // no built op stands in for it

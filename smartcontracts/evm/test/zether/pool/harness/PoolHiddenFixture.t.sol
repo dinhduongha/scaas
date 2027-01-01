@@ -35,6 +35,7 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
     address rtok;
     /// Kinds 3 and 11 (`_wrappedTokens`), of the rows with a second auditor alone (8 and 9).
     address[2] ktok;
+    address[2] gtok;
 
     struct HCase {
         string name;
@@ -77,7 +78,20 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
     }
 
     function _tokenOf(HCase memory c) internal view returns (address) {
+        if (c.tokenIx > 6) return gtok[c.tokenIx - 7];
         return c.tokenIx > 4 ? ktok[c.tokenIx - 5] : c.tokenIx == 4 ? rtok : htok[c.tokenIx];
+    }
+
+    /// After every other token, for the gas rows alone: `OPTIONAL`, `BUNDLE` with the auditor link and `COMPACT` without it.
+    function _gasTokens() internal {
+        for (uint8 i; i < 2; ++i) {
+            gtok[i] = _htoken(2, i, i == 0);
+            _deposit(gtok[i], _rho(7 + i, 0));
+        }
+    }
+
+    function _linked(HCase memory c) internal pure returns (bool) {
+        return c.tokenIx == 3 || c.tokenIx == 7;
     }
 
     /// After every other token, so that no address moves: kinds 3 and 11, `FULL` / `BUNDLE`, one deposit each.
@@ -126,6 +140,8 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
         if (i == 7) c = HCase("optional_without_rotated", 4, 0, false, "");
         if (i == 8) c = HCase("wrapped", 5, 0, true, "");
         if (i == 9) c = HCase("wrapped_regulated", 6, 0, true, "");
+        if (i == 10) c = HCase("bundle_linked", 7, 0, true, "");
+        if (i == 11) c = HCase("compact_with", 8, 0, true, "");
     }
 
     function _aliceKey() internal view returns (bytes memory) {
@@ -149,7 +165,7 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
             ", ",
             _kv("seed", vm.toString(160 + i)),
             ", ",
-            _kv("circuitId", c.tokenIx == 3 ? "9" : "8"),
+            _kv("circuitId", _linked(c) ? "9" : "8"),
             ", ",
             _kv("token", _q(vm.toString(t))),
             ", ",
@@ -253,7 +269,7 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
         HCase memory c = _hcase(i);
         assertEq(vm.parseJsonString(hrows, _k(i, "name")), c.name, "row order");
         ZetherPoolTypes.ZetherPoolDelivery memory none;
-        r = _hrowAt(i, _tokenOf(c), c.tokenIx == 3, none);
+        r = _hrowAt(i, _tokenOf(c), _linked(c), none);
     }
 
     /// Row `i` of `hrows` on token `t`, the auditor link as `on` says, with the delivery `d`; its `ctx` the library's.

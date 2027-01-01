@@ -11,6 +11,7 @@ import {PqzPoolTaxFixture} from "../pqz/pool/PqzPoolTaxFixture.sol";
 import {SdkGasPqzTaxRows} from "./SdkGasConfPqzTax.t.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
+import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {IPqzPoolTax} from "../../src/pqz/pool/IPqzPoolTax.sol";
@@ -28,7 +29,8 @@ import {PqzPoolDigest, PqzPoolLink, PqzPoolLinkOpen, PqzPoolWithdrawStepA} from 
 /// A form's row is the larger of the pool's two hash matrices and, audited, of a token with the auditor link and one without; the
 /// step A's `feeB`, where no fee is hidden, is paid out in it. An opening token (`OFFCHAIN`) makes no precompile call and checks its
 /// verifier's verdict instead: its rows hold the check of one native signature, the reference; what a verifier of another kind adds is
-/// that kind's own verify row, added by the reader. An `OFFCHAIN` token without openings costs less than the form's row (held here).
+/// that kind's own verify row, added by the reader. An `OFFCHAIN` token without openings has rows of its own, as has one whose record
+/// keeps the proof's hash alone and the call no proof; none costs more than the form's row (held here).
 /// Every slot the landing can create is created in the row: each party's first credit (the token is new), the spend log's next word
 /// (32 events to a word, so a landing in 32 opens one) and, where the obligation left it 0, the word that marks it consumed (held by
 /// `test_sdkGas_pqzPoolTaxLandsOnNewSlots`). The auditor's word of an entry is the part `epoch`: an epoch moves by bit 32 alone.
@@ -43,6 +45,7 @@ abstract contract SdkGasPoolPqzTaxBase is PqzPoolTaxFixture, SdkGasPqzTaxRows {
     /// A token and what a measured call has besides its form.
     struct Case {
         bool off; // an `OFFCHAIN` token
+        uint8 carry; // its `pqzProofCarry`
         uint8 matrix;
         bool link;
         bool list;
@@ -51,36 +54,37 @@ abstract contract SdkGasPoolPqzTaxBase is PqzPoolTaxFixture, SdkGasPqzTaxRows {
         bool withRef;
     }
 
-    function setUp() public override(PqzPoolTaxFixture, SdkGasPqzTaxRows) {
+    function setUp() public virtual override(PqzPoolTaxFixture, SdkGasPqzTaxRows) {
         super.setUp();
     }
 
-    function _stack() internal override(PqzFixture, PqzPoolTaxFixture) {
+    function _stack() internal virtual override(PqzFixture, PqzPoolTaxFixture) {
         super._stack();
     }
 
-    function _fixtureSka() internal view override(PqzFixture, SdkGasPqzTaxRows) returns (address) {
+    function _fixtureSka() internal view virtual override(PqzFixture, SdkGasPqzTaxRows) returns (address) {
         return super._fixtureSka();
     }
 
-    function _denylist() internal pure override(PqzRegFixture, SdkGasPqzTaxRows) returns (bool) {
+    function _denylist() internal pure virtual override(PqzRegFixture, SdkGasPqzTaxRows) returns (bool) {
         return super._denylist();
     }
 
     function _taxCfg()
         internal
         view
+        virtual
         override(PqzTaxFixture, PqzPoolTaxFixture)
         returns (IFactoryToken.TokenConfig memory)
     {
         return super._taxCfg();
     }
 
-    function _entry() internal pure override returns (string memory) {
+    function _entry() internal pure virtual override returns (string memory) {
         return "pqz_mtxPoolPayWithTax_";
     }
 
-    function _mocks() internal override {
+    function _mocks() internal virtual override {
         super._mocks();
         _mockPoolSelftest(PqzSet.POOL_SELFTEST);
         _mockOp(9, 1);
@@ -90,44 +94,62 @@ abstract contract SdkGasPoolPqzTaxBase is PqzPoolTaxFixture, SdkGasPqzTaxRows {
         vm.mockCall(PQZ, abi.encodePacked(uint8(13)), abi.encode(d, d));
     }
 
-    function _proofLen(Form memory x) internal pure returns (uint256) {
+    function _proofLen(Form memory x) internal pure virtual returns (uint256) {
         return x.f ? (x.s ? 249_448 : 208_408) : 207_688;
     }
 
     /// The case's token and its obligation `2`, the link landed where the token has one; the call's bytes, and the stand-ins in
-    /// place of the mocks. `extra`: added to op 17's price.
+    /// place of the mocks. `extra`: added to the proof's price.
     function _ready(Form memory x, Case memory k, uint256 extra) internal returns (bytes memory cd) {
         _mocks();
-        (pMatrix, pLink, audBit, pStore) = (k.matrix, k.link, k.list, k.store);
+        (pMatrix, pLink, audBit, pStore, pCarry) = (k.matrix, k.link, k.list, k.store, k.carry);
         if (!x.a) aMode = 0;
         if (k.off) _useOffchain(x.s, "gas-pool");
         else _fresh("gas-pool");
         _obligation(x.f);
         if (k.link) _links(k.off);
         _fullLog();
+        bytes memory proof = k.carry == PqzCore.CARRY_HASH ? bytes("") : new bytes(_proofLen(x));
+        uint256 price;
+        (cd, price) = _call(x, k, proof);
+        vm.clearMockedCalls();
+        if (k.envelopes != 0) _kem(bob, 3, keccak256("kem0")); // the registry's records only
+        if (k.envelopes == 2) _kem(carol, 4, keccak256("kem1"));
+        // an `OFFCHAIN` token never calls it
+        vm.etch(PQZ, k.off ? bytes(hex"fe") : address(new RowBurner(price + extra)).code);
+        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
+    }
+
+    /// The case's call and, where the token asks the precompile, the price of its proof's check.
+    function _call(Form memory x, Case memory k, bytes memory proof)
+        internal
+        virtual
+        returns (bytes memory cd, uint256 price)
+    {
         Pay memory p = _pp(x.s, x.f, x.a, 2);
         if (k.withRef) p.o.sealedRef = _blob(77, 80);
         if (k.envelopes != 0) _envs(p, true, k.envelopes == 2);
-        bytes memory proof = new bytes(_proofLen(x));
         bytes memory st = _ptax().poolPayWithTaxStatement(p.b, p.o);
         bytes32 psid = _ptax().poolTaxPsid();
-        IPqzToken.PqzSignedVerdict memory v = noVerdict();
-        if (k.off) {
-            IPqzToken.PqzVerdict memory y = _verdict(tok, st, proof);
-            y.proofSystemId = psid;
-            v = _sign(tok, VKEY, y);
-        }
-        cd = abi.encodeCall(IPqzPoolTax.mtxPoolPayWithTax, (p.b, p.o, proof, v));
-        uint256 price = k.off ? 0 : _schedulePrice(17, psid, st.length);
-        vm.clearMockedCalls();
-        if (k.envelopes != 0) _envs(p, true, k.envelopes == 2); // the registry's records only
-        if (!k.off) vm.etch(PQZ, address(new RowBurner(price + extra)).code);
-        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
+        cd = abi.encodeCall(IPqzPoolTax.mtxPoolPayWithTax, (p.b, p.o, proof, _verdictP(k, st, proof, psid)));
+        price = k.off ? 0 : _schedulePrice(17, psid, st.length);
+    }
+
+    function _verdictP(Case memory k, bytes memory st, bytes memory proof, bytes32 psid)
+        internal
+        view
+        returns (IPqzToken.PqzSignedVerdict memory)
+    {
+        if (!k.off) return noVerdict();
+        IPqzToken.PqzVerdict memory y =
+            _verdict(tok, st, proof.length == 0 ? bytes("the proof the verifier had") : proof);
+        y.proofSystemId = psid;
+        return _sign(tok, VKEY, y);
     }
 
     /// Obligation 2. A hidden fee leg and `feeB` exclude each other; without `feeB` its memo is 0 too, so the word they share with the
     /// mark `consumed` is still 0.
-    function _obligation(bool hiddenFee) internal {
+    function _obligation(bool hiddenFee) internal virtual {
         PqzPoolWithdrawStepA memory a = _sa(2, hiddenFee ? 0 : FEEB);
         if (hiddenFee) a.wMemo = 0;
         _pool().mtxPoolWithdrawStepA(a, PROOF, _verdictAt(_pool().poolStepAStatement(a), _pool().poolPsid()));
@@ -181,13 +203,17 @@ abstract contract SdkGasPoolPqzTaxBase is PqzPoolTaxFixture, SdkGasPqzTaxRows {
             Form memory x = Form(s, i & 2 != 0, i & 1 != 0);
             Gas memory g = _worst(x, k);
             _pinGas(string.concat(_entry(), "fresh_", _name(x), _variant()), g.regular, g.state);
-            if (s) continue;
-            // the same form of a token whose verifier is off the chain
+            // the same form of a token whose verifier is off the chain, its record with the proof in the call and with its hash alone
             Case memory o;
             o.off = true;
-            Gas memory off = _worst(x, o);
-            assertLe(off.regular, g.regular, "a verdict costs no more than the proof's check");
-            assertLe(off.state, g.state, "a verdict writes nothing more");
+            for (uint8 c = s ? 1 : 0; c < 2; ++c) {
+                o.carry = c;
+                Gas memory off = _worst(x, o);
+                assertLe(off.regular, g.regular, "a verdict costs no more than the proof's check");
+                assertLe(off.state, g.state, "a verdict writes nothing more");
+                string memory tag = c == 0 ? "offchain" : "offchainhash";
+                _pinGas(string.concat(_entry(), "fresh_", _name(x), tag, _variant()), off.regular, off.state);
+            }
         }
     }
 

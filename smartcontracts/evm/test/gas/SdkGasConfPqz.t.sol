@@ -25,7 +25,9 @@ import {noVerdict} from "../pqz/helpers/PqzVerdicts.sol";
 import {GasBurner, _qm1BlobCode} from "../pqz/PqzStateGas.t.sol";
 import {PqzSlots} from "../pqz/PqzState.t.sol";
 import {PqzFixture} from "../pqz/helpers/PqzFixture.sol";
+import {PqzOffchainBase} from "../pqz/helpers/PqzOffchainBase.sol";
 import {SdkGasPqzFix} from "./SdkGasFixtures.sol";
+import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {PqzNamed, T_NAMED} from "../pqz/helpers/PqzNamed.sol";
 
@@ -84,7 +86,7 @@ interface ISdkGasPqz {
 /// the same stand-ins, the `PQZ` precompile at the count's own calibrated row (`M<legs>-on`) and the proof of that row's
 /// length. The price steps with the auditor's randomness groups, and one line over the four counts would refuse a transfer that
 /// fits, so each entry has a line a band of the legs, keyed `<entry>_le2` (1 and 2) and `<entry>_le8` (4 and 8).
-contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
+abstract contract SdkGasConfPqzBase is SdkGasPqzBase, PqzSlots, PqzOffchainBase {
     /// The SDK's gas table (`test/vectors/sdk_gas/`, `clients/scaas-sdk/gas/reference/`) is measured at the committed
     /// set, the one every generated `PqzSet.sol` names ("The committed one is <set>;", `gen_set.py`). At another set
     /// (`script/pqz/at-set.sh`) every row runs and nothing is pinned: the proof, the window (`ROLL_MAX`) and the precompile's
@@ -94,24 +96,17 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         return vm.split(vm.split(f, "The committed one is ")[1], ";")[0];
     }
 
-    function _sgPinned() internal view override returns (bool) {
+    function _sgPinned() internal view virtual override returns (bool) {
         return keccak256(bytes(PqzSet.NAME)) == keccak256(bytes(_sgCommittedSet()));
     }
 
-    /// The pins hold at the committed set and only there.
-    function test_sdkGas_pqzPinnedAtTheCommittedSet() public view {
-        bool committed = keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096");
-        assertEq(keccak256(bytes(_sgCommittedSet())), keccak256("n2304-kmax4096"), "gen_set.py's committed set");
-        assertEq(_sgPinned(), committed, "pinned at the committed set only");
-    }
-
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         sgPk = PK; // the fixture's debit builders sign by `signer`
         _proofs(1);
     }
 
-    function _fixtureSka() internal view override(PqzFixture, SdkGasPqzFix) returns (address) {
+    function _fixtureSka() internal view virtual override(PqzFixture, SdkGasPqzFix) returns (address) {
         return super._fixtureSka();
     }
 
@@ -125,6 +120,7 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     function _pLegToken(bool reg) internal returns (address t) {
         pLeg = _sgCreate(false, false, address(0), keccak256(abi.encode("sgp-leg", reg)));
         t = _sgCreate(true, reg, pLeg, keccak256(abi.encode("sgp-leg-w", reg)));
+        _pKeys(t);
         _pPrep(t, true);
     }
 
@@ -166,9 +162,23 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         }
     }
 
+    /// What the entries' names end with on a token of another class than `PRECOMPILE`.
+    string internal pTag;
+
+    /// The records an `OFFCHAIN` token `t` reads, of its own scope (none on a `PRECOMPILE` one).
+    function _pKeys(address t) internal virtual {
+        if (vMode == 0) return;
+        bytes32[10] memory us = [alice, bob, carol, aud, more[2], more[3], more[4], more[5], more[6], more[7]];
+        for (uint256 i; i < us.length; ++i) {
+            _scoped(us[i], t, _spk(++keySeed), vOpening);
+        }
+        if (pRec.length == 8) _scoped(pRec[7], t, _spk(++keySeed), vOpening); // the only one of them above it has not
+    }
+
     function _pToken(bool wrapped, bool reg) internal returns (address t, string memory v) {
         v = wrapped ? (reg ? "wrapped_reg" : "wrapped") : (reg ? "normal_reg" : "normal");
         t = _sgCreate(wrapped, reg, wrapped ? address(usd) : address(0), keccak256(abi.encode("sgp", wrapped, reg)));
+        _pKeys(t);
         _pPrep(t, wrapped);
     }
 
@@ -232,24 +242,8 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         _bothN("pqz", "mtxRollOver", v, t, _sgFrom(), _pRoll, counts);
     }
 
-    function test_sdkGas_pqzConfRoll() public {
-        _pRollRows(false, false);
-    }
-
-    function test_sdkGas_pqzConfRollWrapped() public {
-        _pRollRows(false, true);
-    }
-
-    function test_sdkGas_pqzConfRollRegulated() public {
-        _pRollRows(true, false);
-    }
-
-    function test_sdkGas_pqzConfRollRegulatedWrapped() public {
-        _pRollRows(true, true);
-    }
-
     /// I2: the stand-ins in place of the fixture's mocks (`vm.clearMockedCalls`: every mock, the setup's PoPs done).
-    function _pStandIns(string memory op) internal {
+    function _pStandIns(string memory op) internal virtual {
         string memory f = vm.readFile("test/vectors/pqz-gas/n2304-kmax4096.json");
         uint256 g = _pRow(f, op);
         if (keccak256(bytes(op)) == keccak256("TRANSFER")) {
@@ -278,29 +272,13 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         (tok, w) = (NormalPqzToken(t), WrappedPqzToken(payable(t)));
         bytes32 from = _sgFrom();
         _pStandIns("TRANSFER");
-        _both("pqz", "mtxConfidentialTransferSingle", v, t, from, _pSingle);
-        _both("pqz", "mtxConfidentialTransferSingleCompact", v, t, from, _pSingleCompact);
+        _both("pqz", string.concat("mtxConfidentialTransferSingle", pTag), v, t, from, _pSingle);
+        _both("pqz", string.concat("mtxConfidentialTransferSingleCompact", pTag), v, t, from, _pSingleCompact);
         _pStandIns("BURN");
-        _both("pqz", "mtxUnshield", v, t, from, _pUnshield);
+        _both("pqz", string.concat("mtxUnshield", pTag), v, t, from, _pUnshield);
         if (!wrapped) return;
         (tok, w) = (NormalPqzToken(tl), WrappedPqzToken(payable(tl)));
-        _both("pqz", "mtxUnshieldUnwrap", v, tl, from, _pUnwrap);
-    }
-
-    function test_sdkGas_pqzConfDebit() public {
-        _pDebitRows(false, false);
-    }
-
-    function test_sdkGas_pqzConfDebitWrapped() public {
-        _pDebitRows(false, true);
-    }
-
-    function test_sdkGas_pqzConfDebitRegulated() public {
-        _pDebitRows(true, false);
-    }
-
-    function test_sdkGas_pqzConfDebitRegulatedWrapped() public {
-        _pDebitRows(true, true);
+        _both("pqz", string.concat("mtxUnshieldUnwrap", pTag), v, tl, from, _pUnwrap);
     }
 
     /// The multi transfers' receivers, each holding nothing (`more[3]` holds an entry, so it is none of them).
@@ -317,7 +295,8 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
             }
         }
         (address t, string memory v) = _pToken(wrapped, reg);
-        string memory entry = compact ? "mtxConfidentialTransferCompact_le" : "mtxConfidentialTransfer_le";
+        string memory entry =
+            string.concat(compact ? "mtxConfidentialTransferCompact" : "mtxConfidentialTransfer", pTag, "_le");
         _pMultiBand(compact, string.concat(entry, "2"), v, t, 1);
         _pMultiBand(compact, string.concat(entry, "8"), v, t, 4);
     }
@@ -338,38 +317,6 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         }
         (sgCount, sgPoint, sgCountTag) = (0, 0, "");
         if (_sgPinned()) _sgLine("pqz", entry, v, counts, tags); // no line at another build than the table's
-    }
-
-    function test_sdkGas_pqzConfMulti() public {
-        _pMultiRows(false, false, false);
-    }
-
-    function test_sdkGas_pqzConfMultiWrapped() public {
-        _pMultiRows(false, false, true);
-    }
-
-    function test_sdkGas_pqzConfMultiRegulated() public {
-        _pMultiRows(false, true, false);
-    }
-
-    function test_sdkGas_pqzConfMultiRegulatedWrapped() public {
-        _pMultiRows(false, true, true);
-    }
-
-    function test_sdkGas_pqzConfMultiCompact() public {
-        _pMultiRows(true, false, false);
-    }
-
-    function test_sdkGas_pqzConfMultiCompactWrapped() public {
-        _pMultiRows(true, false, true);
-    }
-
-    function test_sdkGas_pqzConfMultiCompactRegulated() public {
-        _pMultiRows(true, true, false);
-    }
-
-    function test_sdkGas_pqzConfMultiCompactRegulatedWrapped() public {
-        _pMultiRows(true, true, true);
     }
 
     // ------------------------------------------------------------------ a debit in each state of its account
@@ -436,7 +383,359 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         function(address, uint256) internal view returns (bytes memory) build
     ) internal {
         _pStandIns(op);
-        _measure(string.concat("pqz_", entry, "_state_", state), address(tok), build(address(tok), 0));
+        _measure(string.concat("pqz_", entry, pTag, "_state_", state), address(tok), build(address(tok), 0));
+    }
+
+    /// The largest count of legs of the table, 8.
+    function _pEight() internal {
+        pRec = [bob, carol, more[2], more[4], more[5], more[6], more[7], _pqzUA(_pk(90), 90)];
+        (sgCount, sgCountTag) = (8, "n8_");
+    }
+
+    /// Each debit on a token of another setting, the state its rows never had: `log` a token that logs each proof (`proofStore` 1),
+    /// `hash` the inline entries on a token whose every transfer is compact (`disclosureMode` 1), `version` a first debit at key version 1
+    /// (the second word of its record).
+    function _pSettings(string memory state) internal {
+        _pEight();
+        _pToken(false, false);
+        if (pKv != 0) {
+            _proofs(1);
+            bytes memory pop = hex"aa";
+            reg.setPqzKey(alice, pKv, _pk(91), keccak256(pop), _pqAuth());
+            reg.storePqzPop(alice, pKv, pop);
+            _pPub(address(tok), false, address(this), SCALE);
+            tok.mtxShield(alice, 1);
+            vm.roll(block.number + 1);
+            assertEq(tok.pqzAccount(alice, pKv).pendingCount, 1, "the entry is of the new version");
+        }
+        uint256 s = vm.snapshotState();
+        _pState("mtxConfidentialTransferSingle", state, "TRANSFER", _pSingle);
+        vm.revertToState(s);
+        _pState("mtxConfidentialTransfer", state, "M8-on", _pMultiFull);
+        vm.revertToState(s);
+        if (dMode == 1) return;
+        _pState("mtxConfidentialTransferSingleCompact", state, "TRANSFER", _pSingleCompact);
+        vm.revertToState(s);
+        _pState("mtxConfidentialTransferCompact", state, "M8-on", _pMultiCompact);
+        vm.revertToState(s);
+        _pState("mtxUnshield", state, "BURN", _pUnshield);
+    }
+
+    /// `_sgPaidLegs`: the count's own price of the precompile, and the fee.
+    function _sgPaidPrep(uint256 legs, uint256 fee) internal virtual override {
+        _pStandIns(string.concat("M", vm.toString(legs), "-on"));
+        decoy = fee;
+    }
+
+    function _pPaidLegs(bool compact, bool wrapped) internal {
+        pRec = [bob, carol, more[2], more[4], more[5], more[6], more[7], _pqzUA(_pk(90), 90)];
+        (address t, string memory v) = _pToken(wrapped, false);
+        string memory entry =
+            string.concat(compact ? "mtxConfidentialTransferCompact" : "mtxConfidentialTransfer", pTag, "_le");
+        for (uint256 i; i < 2; ++i) {
+            PaidRow memory r = PaidRow({
+                kind: "pqz",
+                entry: string.concat(entry, i == 0 ? "2" : "8"),
+                variant: v,
+                c: t,
+                from: _sgFrom(),
+                top: i == 0 ? 2 : 8,
+                low: i == 0 ? 1 : 4
+            });
+            _sgPaidLegs(r, compact ? _pMultiCompact : _pMultiFull);
+        }
+    }
+
+    // ------------------------------------------------------------------ the entries' calldata
+
+    function _pShield(address c, uint256 nonce) internal view returns (bytes memory) {
+        uint256 amt = _amt(10);
+        bytes32 d = _sgNamed(c, "UAShield(bytes32 from,bytes32 toUA,uint256 amount,", abi.encode(bob, amt), nonce);
+        return abi.encodeCall(ISdkGasPqz.mtxShield, (_sgE(nonce), bob, amt, _sgUaSig(d)));
+    }
+
+    function _pWrapShield(address c, uint256 nonce) internal view returns (bytes memory) {
+        uint256 amt = 10 * SCALE;
+        bytes32 d = _sgNamed(
+            c,
+            "WrapShield(address from,address underlying,uint256 amountIn,bytes32 toUA,",
+            abi.encode(address(usd), amt, bob),
+            nonce
+        );
+        return abi.encodeCall(ISdkGasPqz.mtxWrapShield, (_sgAddrE(nonce), address(usd), amt, bob, _sgSign(sgPk, d)));
+    }
+
+    function _pRoll(address c, uint256 nonce) internal view returns (bytes memory) {
+        uint256 n = _sgN(1);
+        bytes32 d = _sgNamed(
+            c, "UARollOver(bytes32 from,bytes32 ua,uint64 keyVersion,uint256 n,", abi.encode(more[3], 0, n), nonce
+        );
+        return abi.encodeCall(ISdkGasPqz.mtxRollOver, (_sgE(nonce), more[3], 0, n, _sgUaSig(d)));
+    }
+
+    function _pOpening(uint256 seed) internal pure returns (IPqzToken.PqzOpening memory o) {
+        (o.mlkemCt, o.x25519Eph, o.sealedSeed) =
+        (_blob(seed, PqzCore.MLKEM_CT), keccak256(abi.encode("eph", seed)), _blob(seed + 1, PqzCore.SEALED_SEED));
+    }
+
+    /// The verdict a debit of statement `st` carries on an `OFFCHAIN` token: its verifier's, one native signature, over the proof sent
+    /// or, where none is, over another's hash.
+    function _pV(bytes memory st) internal view returns (IPqzToken.PqzSignedVerdict memory) {
+        return _sign(tok, VKEY, _verdict(tok, st, pProof.length == 0 ? bytes("the proof the verifier had") : pProof));
+    }
+
+    function _pSingleV(MetaTxLib.UAEnvelope memory u, IPqzToken.PqzTransferArgs memory x, bytes32 named)
+        internal
+        view
+        returns (IPqzToken.PqzSignedVerdict memory)
+    {
+        if (vMode == 0) return noVerdict();
+        return _pV(tok.transferSingleStatement(x, named, 0, pCheck, _uaBindingOf(tok, u)));
+    }
+
+    function _pMultiV(MetaTxLib.UAEnvelope memory u, IPqzToken.PqzMultiArgs memory x, bytes32 named)
+        internal
+        view
+        returns (IPqzToken.PqzSignedVerdict memory)
+    {
+        if (vMode == 0) return noVerdict();
+        return _pV(tok.transferStatement(x, named, 0, pCheck, _uaBindingOf(tok, u)));
+    }
+
+    function _pBurnV(MetaTxLib.UAEnvelope memory u, IPqzToken.PqzBurnArgs memory b, IPqzToken.Payout memory p)
+        internal
+        view
+        returns (IPqzToken.PqzSignedVerdict memory)
+    {
+        if (vMode == 0) return noVerdict();
+        return _pV(tok.burnStatement(b, p.amount, p.recipient, _uaBindingOf(tok, u)));
+    }
+
+    function _pUnwrapV(
+        MetaTxLib.UAEnvelope memory u,
+        IPqzToken.PqzBurnArgs memory b,
+        IConfidentialWrappedToken.Unwrap memory x
+    ) internal view returns (IPqzToken.PqzSignedVerdict memory) {
+        if (vMode == 0) return noVerdict();
+        return _pV(w.unshieldUnwrapStatement(b, x, _uaBindingOf(tok, u)));
+    }
+
+    /// `alice`'s single transfer of the fixture to `bob`, bound to the envelope, signed by the reference signer.
+    function _pSingleOf(bool compact, uint256 nonce) internal view returns (bytes memory) {
+        MetaTxLib.UAEnvelope memory u = _sgE(nonce);
+        IPqzToken.PqzTransferArgs memory x = _single(compact || dMode == 1, bob, 0, 0, compact ? 83 : 82);
+        if (vOpening) {
+            (x.uFrom, x.openingTo, x.openingAuditor) = (_blob(68, PqzCt.PK), _pOpening(61), _pOpening(64));
+        }
+        (x.p, x.keyVersion) = (_pEnd(), pKv);
+        bytes32 named = _pNamed(PqzNamed.aud(address(tok), x));
+        IUARegistry.UASig memory s = _sgUaSig(
+            typedDigest(
+                address(tok),
+                compact ? "UAPqzTransferSingleCompact" : "UAPqzTransferSingle",
+                _argFields(true, "PqzTransferArgs", T_NAMED),
+                string.concat(",", T_TRANSFER),
+                _msgOf(u, _argMsg(transferJson(x), _pNamedJson(named), pProof, ""))
+            )
+        );
+        return compact
+            ? abi.encodeCall(
+                IPqzSigned.mtxConfidentialTransferSingleCompact,
+                (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, _pSingleV(u, x, named))
+            )
+            : abi.encodeCall(
+                IPqzSigned.mtxConfidentialTransferSingle,
+                (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, _pSingleV(u, x, named))
+            );
+    }
+
+    function _pSingle(address, uint256 nonce) internal view returns (bytes memory) {
+        return _pSingleOf(false, nonce);
+    }
+
+    function _pSingleCompact(address, uint256 nonce) internal view returns (bytes memory) {
+        return _pSingleOf(true, nonce);
+    }
+
+    /// `alice`'s transfer to `_sgN(1)` receivers, each holding nothing.
+    function _pMultiOf(bool compact, uint256 nonce) internal view returns (bytes memory) {
+        MetaTxLib.UAEnvelope memory u = _sgE(nonce);
+        bytes32[] memory rec = new bytes32[](_sgN(1));
+        for (uint256 i; i < rec.length; ++i) {
+            rec[i] = pRec[i];
+        }
+        IPqzToken.PqzMultiArgs memory x = _multi(compact || dMode == 1, rec, 0, 0, compact ? 87 : 86);
+        (x.p, x.keyVersion) = (_pEnd(), pKv);
+        bytes32 named = _pNamed(PqzNamed.aud(address(tok), x));
+        IUARegistry.UASig memory s = _sgUaSig(
+            typedDigest(
+                address(tok),
+                compact ? "UAPqzTransferCompact" : "UAPqzTransfer",
+                _argFields(true, "PqzMultiArgs", T_NAMED),
+                string.concat(",", T_LEG, ",", T_MULTI),
+                _msgOf(u, _argMsg(multiJson(x), _pNamedJson(named), pProof, ""))
+            )
+        );
+        return compact
+            ? abi.encodeCall(
+                IPqzSigned.mtxConfidentialTransferCompact,
+                (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, _pMultiV(u, x, named))
+            )
+            : abi.encodeCall(
+                IPqzSigned.mtxConfidentialTransfer,
+                (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, _pMultiV(u, x, named))
+            );
+    }
+
+    function _pMultiFull(address, uint256 nonce) internal view returns (bytes memory) {
+        return _pMultiOf(false, nonce);
+    }
+
+    function _pMultiCompact(address, uint256 nonce) internal view returns (bytes memory) {
+        return _pMultiOf(true, nonce);
+    }
+
+    /// `alice`'s unshield of 5 to a derived UA, the dearer payee: its ledger entry and the ledger's pool, two first credits where a
+    /// native address is one.
+    function _pUnshield(address, uint256 nonce) internal view returns (bytes memory) {
+        MetaTxLib.UAEnvelope memory u = _sgE(nonce);
+        IPqzToken.PqzBurnArgs memory b = _burnArgs(0, 0, 84);
+        (b.p, b.keyVersion) = (_pEnd(), pKv);
+        IPqzToken.Payout memory p = IPqzToken.Payout(_amt(5), _sgPayeeUa());
+        string memory pj = string.concat('"amount":', n(p.amount), ',"recipient":', h(p.recipient), ",");
+        IUARegistry.UASig memory s = _sgUaSig(
+            typedDigest(
+                address(tok),
+                "UAPqzUnshield",
+                _argFields(
+                    true, "PqzBurnArgs", '{"name":"amount","type":"uint256"},{"name":"recipient","type":"bytes32"},'
+                ),
+                string.concat(",", T_BURN),
+                _msgOf(u, _argMsg(burnJson(b), pj, pProof, ""))
+            )
+        );
+        return abi.encodeCall(IPqzSigned.mtxUnshield, (u, b, p, pProof, _pqAuth(), "", s, _pBurnV(u, b, p)));
+    }
+
+    /// `alice`'s unshield-unwrap of 5 to a derived UA through the ledger leg `pLeg` (`minOut` 0: a regulated variant's tax lowers the payout).
+    function _pUnwrap(address, uint256 nonce) internal view returns (bytes memory) {
+        MetaTxLib.UAEnvelope memory u = _sgE(nonce);
+        IPqzToken.PqzBurnArgs memory b = _burnArgs(0, 0, 85);
+        (b.p, b.keyVersion) = (_pEnd(), pKv);
+        IConfidentialWrappedToken.Unwrap memory x = IConfidentialWrappedToken.Unwrap(pLeg, _sgPayeeUa(), _amt(5), 0);
+        string memory xj = string.concat(
+            '"unwrap":{"underlying":',
+            a(x.underlying),
+            ',"recipient":',
+            h(x.recipient),
+            ',"amount":',
+            n(x.amount),
+            ',"minOut":',
+            n(x.minOut),
+            "},"
+        );
+        IUARegistry.UASig memory s = _sgUaSig(
+            typedDigest(
+                address(tok),
+                "UAPqzUnshieldUnwrap",
+                _argFields(true, "PqzBurnArgs", '{"name":"unwrap","type":"Unwrap"},'),
+                string.concat(",", T_BURN, ",", T_UNWRAP),
+                _msgOf(u, _argMsg(burnJson(b), xj, pProof, ""))
+            )
+        );
+        return abi.encodeCall(IPqzSigned.mtxUnshieldUnwrap, (u, b, x, pProof, _pqAuth(), "", s, _pUnwrapV(u, b, x)));
+    }
+
+    function _pPrepare(address c, uint256 nonce, uint256 half) internal view returns (bytes memory) {
+        bytes32 d = _sgNamed(
+            c,
+            "UAPrepareAcc(bytes32 from,bytes32 ua,uint64 keyVersion,uint256 half,",
+            abi.encode(more[4], 0, half),
+            nonce
+        );
+        return abi.encodeCall(ISdkGasPqz.mtxPrepareAcc, (_sgE(nonce), more[4], 0, half, _sgUaSig(d)));
+    }
+
+    function _pPrepare0(address c, uint256 nonce) internal view returns (bytes memory) {
+        return _pPrepare(c, nonce, 0);
+    }
+
+    function _pPrepare1(address c, uint256 nonce) internal view returns (bytes memory) {
+        return _pPrepare(c, nonce, 1);
+    }
+}
+
+/// The runs of `SdkGasConfPqzBase` (`inputs.json` `runs`).
+contract SdkGasConfPqzTest is SdkGasConfPqzBase {
+    /// The pins hold at the committed set and only there.
+    function test_sdkGas_pqzPinnedAtTheCommittedSet() public view {
+        bool committed = keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096");
+        assertEq(keccak256(bytes(_sgCommittedSet())), keccak256("n2304-kmax4096"), "gen_set.py's committed set");
+        assertEq(_sgPinned(), committed, "pinned at the committed set only");
+    }
+
+    function test_sdkGas_pqzConfRoll() public {
+        _pRollRows(false, false);
+    }
+
+    function test_sdkGas_pqzConfRollWrapped() public {
+        _pRollRows(false, true);
+    }
+
+    function test_sdkGas_pqzConfRollRegulated() public {
+        _pRollRows(true, false);
+    }
+
+    function test_sdkGas_pqzConfRollRegulatedWrapped() public {
+        _pRollRows(true, true);
+    }
+
+    function test_sdkGas_pqzConfDebit() public {
+        _pDebitRows(false, false);
+    }
+
+    function test_sdkGas_pqzConfDebitWrapped() public {
+        _pDebitRows(false, true);
+    }
+
+    function test_sdkGas_pqzConfDebitRegulated() public {
+        _pDebitRows(true, false);
+    }
+
+    function test_sdkGas_pqzConfDebitRegulatedWrapped() public {
+        _pDebitRows(true, true);
+    }
+
+    function test_sdkGas_pqzConfMulti() public {
+        _pMultiRows(false, false, false);
+    }
+
+    function test_sdkGas_pqzConfMultiWrapped() public {
+        _pMultiRows(false, false, true);
+    }
+
+    function test_sdkGas_pqzConfMultiRegulated() public {
+        _pMultiRows(false, true, false);
+    }
+
+    function test_sdkGas_pqzConfMultiRegulatedWrapped() public {
+        _pMultiRows(false, true, true);
+    }
+
+    function test_sdkGas_pqzConfMultiCompact() public {
+        _pMultiRows(true, false, false);
+    }
+
+    function test_sdkGas_pqzConfMultiCompactWrapped() public {
+        _pMultiRows(true, false, true);
+    }
+
+    function test_sdkGas_pqzConfMultiCompactRegulated() public {
+        _pMultiRows(true, true, false);
+    }
+
+    function test_sdkGas_pqzConfMultiCompactRegulatedWrapped() public {
+        _pMultiRows(true, true, true);
     }
 
     function test_sdkGas_pqzDebitStates() public {
@@ -449,12 +748,6 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     function test_sdkGas_pqzDebitStatesUnwrap() public {
         _pLegToken(false);
         _pStates("mtxUnshieldUnwrap", "BURN", _pUnwrap);
-    }
-
-    /// The largest count of legs of the table, 8.
-    function _pEight() internal {
-        pRec = [bob, carol, more[2], more[4], more[5], more[6], more[7], _pqzUA(_pk(90), 90)];
-        (sgCount, sgCountTag) = (8, "n8_");
     }
 
     function test_sdkGas_pqzDebitStatesMulti() public {
@@ -494,35 +787,6 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
         _pState("mtxConfidentialTransferCompact", "listed", "M8-on", _pMultiCompact);
     }
 
-    /// Each debit on a token of another setting, the state its rows never had: `log` a token that logs each proof (`proofStore` 1),
-    /// `hash` the inline entries on a token whose every transfer is compact (`disclosureMode` 1), `version` a first debit at key version 1
-    /// (the second word of its record).
-    function _pSettings(string memory state) internal {
-        _pEight();
-        _pToken(false, false);
-        if (pKv != 0) {
-            _proofs(1);
-            bytes memory pop = hex"aa";
-            reg.setPqzKey(alice, pKv, _pk(91), keccak256(pop), _pqAuth());
-            reg.storePqzPop(alice, pKv, pop);
-            _pPub(address(tok), false, address(this), SCALE);
-            tok.mtxShield(alice, 1);
-            vm.roll(block.number + 1);
-            assertEq(tok.pqzAccount(alice, pKv).pendingCount, 1, "the entry is of the new version");
-        }
-        uint256 s = vm.snapshotState();
-        _pState("mtxConfidentialTransferSingle", state, "TRANSFER", _pSingle);
-        vm.revertToState(s);
-        _pState("mtxConfidentialTransfer", state, "M8-on", _pMultiFull);
-        vm.revertToState(s);
-        if (dMode == 1) return;
-        _pState("mtxConfidentialTransferSingleCompact", state, "TRANSFER", _pSingleCompact);
-        vm.revertToState(s);
-        _pState("mtxConfidentialTransferCompact", state, "M8-on", _pMultiCompact);
-        vm.revertToState(s);
-        _pState("mtxUnshield", state, "BURN", _pUnshield);
-    }
-
     function test_sdkGas_pqzDebitStatesLog() public {
         pStore = 1;
         _pSettings("log");
@@ -536,30 +800,6 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
     function test_sdkGas_pqzDebitStatesVersion() public {
         pKv = 1;
         _pSettings("version");
-    }
-
-    /// `_sgPaidLegs`: the count's own price of the precompile, and the fee.
-    function _sgPaidPrep(uint256 legs, uint256 fee) internal override {
-        _pStandIns(string.concat("M", vm.toString(legs), "-on"));
-        decoy = fee;
-    }
-
-    function _pPaidLegs(bool compact, bool wrapped) internal {
-        pRec = [bob, carol, more[2], more[4], more[5], more[6], more[7], _pqzUA(_pk(90), 90)];
-        (address t, string memory v) = _pToken(wrapped, false);
-        string memory entry = compact ? "mtxConfidentialTransferCompact_le" : "mtxConfidentialTransfer_le";
-        for (uint256 i; i < 2; ++i) {
-            PaidRow memory r = PaidRow({
-                kind: "pqz",
-                entry: string.concat(entry, i == 0 ? "2" : "8"),
-                variant: v,
-                c: t,
-                from: _sgFrom(),
-                top: i == 0 ? 2 : 8,
-                low: i == 0 ? 1 : 4
-            });
-            _sgPaidLegs(r, compact ? _pMultiCompact : _pMultiFull);
-        }
     }
 
     function test_sdkGas_pqzPaidLegs() public {
@@ -584,172 +824,5 @@ contract SdkGasConfPqzTest is SdkGasPqzBase, PqzSlots {
 
     function test_sdkGas_pqzConfRegulated() public {
         _pRows(true);
-    }
-
-    // ------------------------------------------------------------------ the entries' calldata
-
-    function _pShield(address c, uint256 nonce) internal view returns (bytes memory) {
-        uint256 amt = _amt(10);
-        bytes32 d = _sgNamed(c, "UAShield(bytes32 from,bytes32 toUA,uint256 amount,", abi.encode(bob, amt), nonce);
-        return abi.encodeCall(ISdkGasPqz.mtxShield, (_sgE(nonce), bob, amt, _sgUaSig(d)));
-    }
-
-    function _pWrapShield(address c, uint256 nonce) internal view returns (bytes memory) {
-        uint256 amt = 10 * SCALE;
-        bytes32 d = _sgNamed(
-            c,
-            "WrapShield(address from,address underlying,uint256 amountIn,bytes32 toUA,",
-            abi.encode(address(usd), amt, bob),
-            nonce
-        );
-        return abi.encodeCall(ISdkGasPqz.mtxWrapShield, (_sgAddrE(nonce), address(usd), amt, bob, _sgSign(sgPk, d)));
-    }
-
-    function _pRoll(address c, uint256 nonce) internal view returns (bytes memory) {
-        uint256 n = _sgN(1);
-        bytes32 d = _sgNamed(
-            c, "UARollOver(bytes32 from,bytes32 ua,uint64 keyVersion,uint256 n,", abi.encode(more[3], 0, n), nonce
-        );
-        return abi.encodeCall(ISdkGasPqz.mtxRollOver, (_sgE(nonce), more[3], 0, n, _sgUaSig(d)));
-    }
-
-    /// `alice`'s single transfer of the fixture to `bob`, bound to the envelope, signed by the reference signer.
-    function _pSingleOf(bool compact, uint256 nonce) internal view returns (bytes memory) {
-        MetaTxLib.UAEnvelope memory u = _sgE(nonce);
-        IPqzToken.PqzTransferArgs memory x = _single(compact || dMode == 1, bob, 0, 0, compact ? 83 : 82);
-        (x.p, x.keyVersion) = (_pEnd(), pKv);
-        bytes32 named = _pNamed(PqzNamed.aud(address(tok), x));
-        IUARegistry.UASig memory s = _sgUaSig(
-            typedDigest(
-                address(tok),
-                compact ? "UAPqzTransferSingleCompact" : "UAPqzTransferSingle",
-                _argFields(true, "PqzTransferArgs", T_NAMED),
-                string.concat(",", T_TRANSFER),
-                _msgOf(u, _argMsg(transferJson(x), _pNamedJson(named), pProof, ""))
-            )
-        );
-        return compact
-            ? abi.encodeCall(
-                IPqzSigned.mtxConfidentialTransferSingleCompact,
-                (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, noVerdict())
-            )
-            : abi.encodeCall(
-                IPqzSigned.mtxConfidentialTransferSingle,
-                (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, noVerdict())
-            );
-    }
-
-    function _pSingle(address, uint256 nonce) internal view returns (bytes memory) {
-        return _pSingleOf(false, nonce);
-    }
-
-    function _pSingleCompact(address, uint256 nonce) internal view returns (bytes memory) {
-        return _pSingleOf(true, nonce);
-    }
-
-    /// `alice`'s transfer to `_sgN(1)` receivers, each holding nothing.
-    function _pMultiOf(bool compact, uint256 nonce) internal view returns (bytes memory) {
-        MetaTxLib.UAEnvelope memory u = _sgE(nonce);
-        bytes32[] memory rec = new bytes32[](_sgN(1));
-        for (uint256 i; i < rec.length; ++i) {
-            rec[i] = pRec[i];
-        }
-        IPqzToken.PqzMultiArgs memory x = _multi(compact || dMode == 1, rec, 0, 0, compact ? 87 : 86);
-        (x.p, x.keyVersion) = (_pEnd(), pKv);
-        bytes32 named = _pNamed(PqzNamed.aud(address(tok), x));
-        IUARegistry.UASig memory s = _sgUaSig(
-            typedDigest(
-                address(tok),
-                compact ? "UAPqzTransferCompact" : "UAPqzTransfer",
-                _argFields(true, "PqzMultiArgs", T_NAMED),
-                string.concat(",", T_LEG, ",", T_MULTI),
-                _msgOf(u, _argMsg(multiJson(x), _pNamedJson(named), pProof, ""))
-            )
-        );
-        return compact
-            ? abi.encodeCall(
-                IPqzSigned.mtxConfidentialTransferCompact,
-                (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, noVerdict())
-            )
-            : abi.encodeCall(
-                IPqzSigned.mtxConfidentialTransfer, (u, x, named, 0, pCheck, pProof, _pqAuth(), "", s, noVerdict())
-            );
-    }
-
-    function _pMultiFull(address, uint256 nonce) internal view returns (bytes memory) {
-        return _pMultiOf(false, nonce);
-    }
-
-    function _pMultiCompact(address, uint256 nonce) internal view returns (bytes memory) {
-        return _pMultiOf(true, nonce);
-    }
-
-    /// `alice`'s unshield of 5 to a derived UA, the dearer payee: its ledger entry and the ledger's pool, two first credits where a
-    /// native address is one.
-    function _pUnshield(address, uint256 nonce) internal view returns (bytes memory) {
-        MetaTxLib.UAEnvelope memory u = _sgE(nonce);
-        IPqzToken.PqzBurnArgs memory b = _burnArgs(0, 0, 84);
-        (b.p, b.keyVersion) = (_pEnd(), pKv);
-        IPqzToken.Payout memory p = IPqzToken.Payout(_amt(5), _sgPayeeUa());
-        string memory pj = string.concat('"amount":', n(p.amount), ',"recipient":', h(p.recipient), ",");
-        IUARegistry.UASig memory s = _sgUaSig(
-            typedDigest(
-                address(tok),
-                "UAPqzUnshield",
-                _argFields(
-                    true, "PqzBurnArgs", '{"name":"amount","type":"uint256"},{"name":"recipient","type":"bytes32"},'
-                ),
-                string.concat(",", T_BURN),
-                _msgOf(u, _argMsg(burnJson(b), pj, pProof, ""))
-            )
-        );
-        return abi.encodeCall(IPqzSigned.mtxUnshield, (u, b, p, pProof, _pqAuth(), "", s, noVerdict()));
-    }
-
-    /// `alice`'s unshield-unwrap of 5 to a derived UA through the ledger leg `pLeg` (`minOut` 0: a regulated variant's tax lowers the payout).
-    function _pUnwrap(address, uint256 nonce) internal view returns (bytes memory) {
-        MetaTxLib.UAEnvelope memory u = _sgE(nonce);
-        IPqzToken.PqzBurnArgs memory b = _burnArgs(0, 0, 85);
-        (b.p, b.keyVersion) = (_pEnd(), pKv);
-        IConfidentialWrappedToken.Unwrap memory x = IConfidentialWrappedToken.Unwrap(pLeg, _sgPayeeUa(), _amt(5), 0);
-        string memory xj = string.concat(
-            '"unwrap":{"underlying":',
-            a(x.underlying),
-            ',"recipient":',
-            h(x.recipient),
-            ',"amount":',
-            n(x.amount),
-            ',"minOut":',
-            n(x.minOut),
-            "},"
-        );
-        IUARegistry.UASig memory s = _sgUaSig(
-            typedDigest(
-                address(tok),
-                "UAPqzUnshieldUnwrap",
-                _argFields(true, "PqzBurnArgs", '{"name":"unwrap","type":"Unwrap"},'),
-                string.concat(",", T_BURN, ",", T_UNWRAP),
-                _msgOf(u, _argMsg(burnJson(b), xj, pProof, ""))
-            )
-        );
-        return abi.encodeCall(IPqzSigned.mtxUnshieldUnwrap, (u, b, x, pProof, _pqAuth(), "", s, noVerdict()));
-    }
-
-    function _pPrepare(address c, uint256 nonce, uint256 half) internal view returns (bytes memory) {
-        bytes32 d = _sgNamed(
-            c,
-            "UAPrepareAcc(bytes32 from,bytes32 ua,uint64 keyVersion,uint256 half,",
-            abi.encode(more[4], 0, half),
-            nonce
-        );
-        return abi.encodeCall(ISdkGasPqz.mtxPrepareAcc, (_sgE(nonce), more[4], 0, half, _sgUaSig(d)));
-    }
-
-    function _pPrepare0(address c, uint256 nonce) internal view returns (bytes memory) {
-        return _pPrepare(c, nonce, 0);
-    }
-
-    function _pPrepare1(address c, uint256 nonce) internal view returns (bytes memory) {
-        return _pPrepare(c, nonce, 1);
     }
 }

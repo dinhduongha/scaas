@@ -21,19 +21,16 @@ import {ITaxSecondSigned, T_TAX_PAY, ZetherTaxFixture, taxPayJson} from "./helpe
 import {ZetherTaxProver} from "./helpers/ZetherTaxProver.sol";
 import {T_G1, T_LEG, typedDigest} from "./ZetherTyped.t.sol";
 
-/// SAU-0012, SAU-0030 to SAU-0038 on the taxed payment (SAU-0080 rows 2, 5 to 9, 15, 23): `chloe` is C, with a copy of the
-/// payee's leg. And the regulated hooks of the transfer with C, which kinds 2 and 3 do not have. UNAUDITED.
-abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
-    bytes internal constant REJECTED = abi.encodePacked(IZetherToken.ProofRejected.selector);
+/// A taxed payment with a second auditor: `chloe`, registered, is C, with a copy of the payee's leg. UNAUDITED.
+abstract contract ZetherSecondAuditorTaxKit is ZetherTaxFixture {
     uint256 internal constant X_C = 0xC410E;
-    uint256 internal constant X_L = 0x115ED;
     bytes32 internal constant INVOICE = keccak256("invoice");
 
     ZetherSecondAuditorProver internal prover2;
     User internal chloe;
     bytes32 internal cId2;
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         prover2 = new ZetherSecondAuditorProver();
         chloe = _user(X_C, address(0xC4));
@@ -79,6 +76,13 @@ abstract contract ZetherSecondAuditorTaxedBase is ZetherTaxFixture {
             ZetherTaxProver.Rule(t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap, t.minAmt, t.feeRateLo, t.feeFloor)
         );
     }
+}
+
+/// SAU-0012, SAU-0030 to SAU-0038 on the taxed payment (SAU-0080 rows 2, 5 to 9, 15, 23): `chloe` is C, with a copy of the
+/// payee's leg. And the regulated hooks of the transfer with C, which kinds 2 and 3 do not have. UNAUDITED.
+abstract contract ZetherSecondAuditorTaxedBase is ZetherSecondAuditorTaxKit {
+    bytes internal constant REJECTED = abi.encodePacked(IZetherToken.ProofRejected.selector);
+    uint256 internal constant X_L = 0x115ED;
 
     function _send(
         IZetherTaxToken.ZetherTaxPay memory t,
