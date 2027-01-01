@@ -1,0 +1,24 @@
+# t5 mutants (name | outcome | commit | test | first failure line)
+skip one review row | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review review_shows_every_field | panicked at tests/review.rs:330:21:
+keep a maximum instead of a line set | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review confirm_needs_every_line | panicked at tests/review.rs:527:5:
+enable confirm on open | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review confirm_needs_every_line | panicked at tests/review.rs:516:5:
+add jump-to-end | killed | bfbf65a0d | ../../scripts/capped cargo test --locked --offline -j2 --test review confirm_needs_every_line | panicked at tests/review.rs:523:9:
+skip the input drain | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review typeahead_drained | panicked at tests/review.rs:591:5:
+drop the settle interval | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review settle_interval | panicked at tests/review.rs:605:5:
+let a paste act as keys | killed | 6c3b42c27 | ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test pty paste_never_confirms | panicked at tests/pty.rs:661:5:
+confirm on a repeat | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test pty repeat_never_confirms | panicked at tests/pty.rs:689:5:
+keep seen lines across a new quote | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review new_quote_voids_seen | panicked at tests/review.rs:694:5:
+move focus on an event | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review events_never_move_focus | panicked at tests/review.rs:735:9:
+drop the token rows | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review token_standing_on_review | panicked at tests/review.rs:763:32:
+strip a hidden character from a value | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review hidden_characters_escaped | panicked at tests/review.rs:780:28:
+draw a send failure as an error dialog (its code on the seed list's note, the list shown) | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j2 --test review send_failure_is_a_row | panicked at tests/review.rs:1149:5:
+fill a fee of 0 with a default | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review fee_zero_kept | panicked at tests/review.rs:976:5:
+truncate the payer address | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review quote_shown_whole | panicked at tests/review.rs:867:5:
+hide the caps on the quote | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review quote_shown_whole | panicked at tests/review.rs:862:32:
+select by index | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j2 --test activity selection_by_id | panicked at tests/activity.rs:890:5:
+allow a second operation on a busy lane | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j2 --test activity busy_lane_blocked | panicked at tests/activity.rs:401:5:
+quit without waiting for sent | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test pty quit_waits_for_sent | panicked at tests/support/pty.rs:206:9:
+draw TxFinalFailed as failed | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j2 --test activity in_flight_never_an_end | panicked at tests/activity.rs:585:9:
+resend on a timer | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j2 --test activity nothing_without_a_key | panicked at tests/activity.rs:711:5:
+cancel without review (submitted on its quote) | killed | 7ee83aa1f | ../../scripts/capped cargo test --locked --offline -j2 --test activity cancel_is_reviewed | panicked at tests/activity.rs:310:9:
+22 mutants, 22 killed, 0 survived, 0 not loaded, 0 other failure

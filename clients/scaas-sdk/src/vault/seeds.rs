@@ -350,6 +350,16 @@ pub struct ImportedKey {
     pub index: u32,
 }
 
+/// One of a seed's imported keys as [`Vault::imported_keys`] lists it (owner 2026-11-30, CLI-TUI-0013's payer list): its network
+/// and number, whether it is key-locked and not open in this session, and its address while open. No secret.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ImportedRow {
+    pub network: String,
+    pub index: u32,
+    pub locked: bool,
+    pub address: Option<String>,
+}
+
 /// `key` as `scaas-ua`'s import entry (`Argument` for a network it does not name).
 pub(crate) fn import_entry(key: &ImportedKey) -> Result<scaas_ua::wallet::ImportEntry, SdkError> {
     Ok(scaas_ua::wallet::ImportEntry {
@@ -521,6 +531,29 @@ impl Vault {
             Some(k) => self.import_key_locked(req, k).await,
             None => self.import(req, None).await,
         }
+    }
+
+    /// The seed's imported keys (owner 2026-11-30, CLI-TUI-0013: the payer list's "derived and imported"), in the manifest's
+    /// order: each import's network and number, `locked` when it is key-locked and not open in this session, and its address
+    /// while its key is open (`None` otherwise, and on a network that prints none). No secret; nothing opened or written. The
+    /// seed must be unlocked (`WalletLocked`). Rust-only until the bindings' wave-2 regeneration (plan W7).
+    #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+    pub async fn imported_keys(&self, seed: String) -> Result<Vec<ImportedRow>, SdkError> {
+        let open = self.sdk.open_seed(&seed)?;
+        let m = open.wallet.manifest();
+        Ok(m.imports
+            .iter()
+            .map(|ie| {
+                let key = open.wallet.imported_key(ie.network, ie.n).ok();
+                let locked = m.key_locked.contains(ie);
+                ImportedRow {
+                    network: ie.network.name().into(),
+                    index: ie.n,
+                    locked: locked && key.is_none(),
+                    address: key.and_then(|k| k.address()),
+                }
+            })
+            .collect())
     }
 
     /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-0024): the key sealed under `key_passphrase` (vault

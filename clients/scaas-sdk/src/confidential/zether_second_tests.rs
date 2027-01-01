@@ -449,6 +449,12 @@ async fn second_transfer_shown_built_and_read() {
         amount: Some(n.into()),
     };
     assert_eq!(got.legs, [paid(SELLER, "120")]);
+    // the amount as a whole word: an entry's reference is random hex, which may hold its digits
+    let tells = |t: String| {
+        t.split(|c: char| !c.is_ascii_alphanumeric())
+            .any(|w| w == "120")
+    };
+    assert!(tells(serde_json::to_string(&got).unwrap()), "the control");
     assert_eq!(got.pay_id, id);
     assert_eq!(got.payer.unwrap().ua, hex(&ua(BUYER)));
     assert_eq!((&*got.place.token, got.place.of_the_read), (TOKEN, false));
@@ -463,7 +469,7 @@ async fn second_transfer_shown_built_and_read() {
     };
     let checked = cf.zether_second_auditor_check(q).await.unwrap();
     assert_eq!(checked.payees, [hex(&ua(SELLER))]);
-    assert!(!serde_json::to_string(&checked).unwrap().contains("120"));
+    assert!(!tells(serde_json::to_string(&checked).unwrap()));
 
     let d = |index| ZetherSecondAuditorDisclosureRequest {
         entry: read_q(&t, LISTED, &of),

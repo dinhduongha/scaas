@@ -55,6 +55,8 @@ INVENTORY = {
     "clients/scaas-sdk/src/surface.rs": SIGNER,
     "clients/scaas-sdk/src/binding_list.rs": SIGNER,
     "clients/scaas-cli/src/calls.rs": SIGNER,
+    # the admin form over the SDK's prepared operation: reviewed, then signed by the user's own key, as the CLI's command
+    "clients/scaas-tui/src/vm/admin.rs": SIGNER,
     # the typed struct, its digest, the calldata, vectors and gas rows: none sends to a node
     "scaas-node/src/guard.rs": NONE,
     "scaas-node/src/typed.rs": NONE,

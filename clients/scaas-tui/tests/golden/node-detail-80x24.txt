@@ -1,0 +1,30 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────┐
+│No seed in this data directory.                                               │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│    ┌ node detail ───────────────────────────────────────────────────────┐    │
+│    │Raw text from the node, not written or checked by the TUI:          │    │
+│    │                                                                    │    │
+│    │\u{001B}]52;c;aGk=\u{0007} evil \u{001B}[2J https:⁄⁄x.example       │    │
+│    └────────────────────────────────────────────────────────────────────┘    │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+the node refused: Rejected_1  (e: its detail)
+[keys]  Esc back  e node detail
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+22   0..28  Yellow Reset NONE
+23   8..11  Cyan Reset NONE
+23  18..19  Cyan Reset NONE

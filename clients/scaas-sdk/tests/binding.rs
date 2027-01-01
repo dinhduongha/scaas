@@ -110,6 +110,9 @@ fn exported_async() -> BTreeSet<(String, String)> {
         ("UserProfiles", "new"),
         // chain-uid-derived T6: feature `test-fixtures`, the debug-build tests' checkpoint opener, never a binding call
         ("Sdk", "open_with_checkpoints"),
+        // owner 2026-11-30 (CLI-TUI-0013): a seed's imports as rows for the payer list, FRB-ignored too, bound at the bindings'
+        // next regeneration
+        ("Vault", "imported_keys"),
     ];
     exported(true, &MODULES)
         .into_iter()

@@ -1,0 +1,85 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│> unlocked                                daily                                                                       │
+│  locked    backup pending                savings 2026                                                                │
+│  locked                    short_seed    imported twelve                                                             │
+│  locked                                  a label long enough to wrap at eighty columns: sixty-four bytes             │
+│  unlocked  backup pending                Ünïcödé pay\u{202E}fdp                                                      │
+│  locked                    imported_key  an old key                                                                  │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                     ┌ help ────────────────────────────────────────────────────────────────────┐                     │
+│                     │↑             up                     H             hidden set             │                     │
+│                     │↓             down                   d             remove                 │                     │
+│                     │PgUp          page up                /             search                 │                     │
+│                     │PgDn          page down              ^P            palette                │                     │
+│                     │Home          first                  Tab/→         next screen            │                     │
+│                     │End           last                   S-Tab/←       previous screen        │                     │
+│                     │x             lock                   ?             help                   │                     │
+│                     │n             new seed               L             lock all               │                     │
+│                     │i             import                 q             quit                   │                     │
+│                     │                                                                          │                     │
+│                     │Ctrl-Y confirms, on the confirm screen only.                              │                     │
+│                     │In a field every printable key is input;                                  │                     │
+│                     │Esc, Tab and Enter leave it.                                              │                     │
+│                     └──────────────────────────────────────────────────────────────────────────┘                     │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[keys]  Esc back  ? help  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 2   3..11  Green Reset NONE
+ 2  43..48  Reset Reset BOLD
+ 3   3..9   Blue Reset NONE
+ 3  13..27  Yellow Reset NONE
+ 4   3..9   Blue Reset NONE
+ 4  29..39  Yellow Reset NONE
+ 5   3..9   Blue Reset NONE
+ 6   3..11  Green Reset NONE
+ 6  13..27  Yellow Reset NONE
+ 7   3..9   Blue Reset NONE
+ 7  29..41  Yellow Reset NONE
+12  22..98  Cyan Reset NONE
+13  22..23  Cyan Reset NONE
+13  97..98  Cyan Reset NONE
+14  22..23  Cyan Reset NONE
+14  97..98  Cyan Reset NONE
+15  22..23  Cyan Reset NONE
+15  97..98  Cyan Reset NONE
+16  22..23  Cyan Reset NONE
+16  97..98  Cyan Reset NONE
+17  22..23  Cyan Reset NONE
+17  97..98  Cyan Reset NONE
+18  22..23  Cyan Reset NONE
+18  97..98  Cyan Reset NONE
+19  22..23  Cyan Reset NONE
+19  97..98  Cyan Reset NONE
+20  22..23  Cyan Reset NONE
+20  97..98  Cyan Reset NONE
+21  22..23  Cyan Reset NONE
+21  97..98  Cyan Reset NONE
+22  22..23  Cyan Reset NONE
+22  97..98  Cyan Reset NONE
+23  22..23  Cyan Reset NONE
+23  97..98  Cyan Reset NONE
+24  22..23  Cyan Reset NONE
+24  97..98  Cyan Reset NONE
+25  22..23  Cyan Reset NONE
+25  97..98  Cyan Reset NONE
+26  22..98  Cyan Reset NONE
+39   8..11  Cyan Reset NONE
+39  18..19  Cyan Reset NONE
+39  26..27  Cyan Reset NONE

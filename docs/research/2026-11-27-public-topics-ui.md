@@ -65,7 +65,7 @@ D18–D22), [CTR-CHAT-0015](../contracts/pqchat.md#CTR-CHAT-0015) to [CTR-CHAT-0
   `fee_to_relayer`, `path`); reads `topic`, `entry`, `version_at`, `score`, `vote_of`, `page(list, start, count)` (count
   clipped to `PAGE_MAX` 64), `resolve_ref` (`Verified` or `Unverified(ChainNotServed | Unlisted | Unreadable | OtherHome |
   HashUnchecked)`). An `msig` author is `MsigAuthorPlanned`.
-- **Built in scaas-tui** (branch `scaas-tui`, `f75335d3a`; decisions CLI-TUI-31 there, controller calls (a)–(m) of
+- **Built in scaas-tui** (branch `scaas-tui`, `f75335d3a`; decisions CLI-TUI-0031 there, controller calls (a)–(m) of
   `f2220bab5`): a view of a UA row; pages of 16 ids; `]` / `[` page keys; `t` opens a selection's replies; at most 32 levels
   and 1,024 rows drawn, each id once; `+`, `-`, `0` vote; every write reviewed (contract, entry, every signed field, the
   signature, the payer's transaction, the fee to a relayer drawn as 0); nonces of 8 bytes from the OS generator; an `msig`
@@ -204,7 +204,7 @@ over a window (§6), not for Hot, Active, Scaled or a time window.
    UA for public use). The first public write of a UA that is also a session member asks once more.
 4. **Rights are the contract's.** The UI reads `writerOf(topic, me)`, `openReplies` and the admin to show or grey an
    action with its reason ("only the admin and writers post here"), and still lets the quote (a simulation) be the judge
-   (CLI-TUI-31 (i) as built offers every write). It never hides an entry for rights reasons: there are none (D18).
+   (CLI-TUI-0031 (i) as built offers every write). It never hides an entry for rights reasons: there are none (D18).
 5. **Every write is a signed, paid transaction** or a signed record carried by a relayer, fee 0 too. The UI shows who pays,
    what it costs and that it cannot be undone, then signs (§5.6).
 6. **Nothing fetched from outside the chains the app serves** without a tap: no remote image, no link preview, no
@@ -383,7 +383,7 @@ W is 256 by default (*a proposal*); a list longer than W says so ("scored among 
 window sort "Top of all time" unless W covered the whole list. Position in a list is not time: a "hot by position" (score
 over the distance from the list's end) keeps old posts hot in a quiet topic and is not proposed.
 
-**Threads.** The UI walks `replies(parentId, …)` breadth-first under a row cap, each id once (CLI-TUI-31 (g): an untrusted
+**Threads.** The UI walks `replies(parentId, …)` breadth-first under a row cap, each id once (CLI-TUI-0031 (g): an untrusted
 answer may repeat a row or name it under itself), with `relDepth` counted from the screen's root. Past the visible depth
 the row shows "continue thread (N replies)" and opens S3 rooted there; the absolute `depth` is shown in S3's header.
 Collapsing a row hides its loaded subtree and shows its direct `replyCount`. The contract keeps no total of a whole
@@ -458,7 +458,7 @@ majority (ARCH-POS-0015). No read here feeds a decryption, so the discovered-nod
 
 ### 7.5 scaas-tui: inert text
 
-The TUI keeps CLI-TUI-31 (k) as built: lossy UTF-8, line by line, inert, no Markdown rendering. Additions proposed: C0 and
+The TUI keeps CLI-TUI-0031 (k) as built: lossy UTF-8, line by line, inert, no Markdown rendering. Additions proposed: C0 and
 C1 controls and `ESC` shown as visible escapes (a body must never move the cursor, set a title or emit an OSC 8
 hyperlink); bidirectional controls shown as marks; links as plain text that the user can copy; no clipboard write without a
 key. A later "light structure" mode (headings bold, code blocks boxed) would come from the same parser with HTML events
@@ -470,7 +470,7 @@ dropped.
 |---|---|---|---|---|
 | G1 | No time on an entry or a version: no Hot, no Active, no "2 h ago", no edit time | contract | `postedAt` (`uint64` `block.timestamp`) packed into the `Entry` slot (192 of 256 bits used today); `editedAt` beside each `versions` pointer (an `address[]` today, one slot per element with 96 bits free); returned by `entryOf` and `versionAt` | **no new slot**: ≈ 0 state gas, a few hundred regular gas *(estimate)*; a new `PqChat` release, the layout pin and the gas pins move; record typehashes and vectors unchanged |
 | G2 | A feed page costs ≈ 65 calls (§6) and a Top window of 256 ≈ 308 | contract (view only) | `entryRows(bytes32[] ids, bytes32 viewer)` returning per id: `EntryView` without `body`, `bodyLength`, `up`, `down`, the viewer's vote, the direct reply count; `body` stays in `entryOf` | view only, no state; bytecode in `PqChatTopics` (16,396 B today) |
-| G3 | Topic writes go only by the payer's own transaction (`topic_write` prepares a `NativeQuote`; CLI-TUI-31 (d)); a UA with no gas cannot post | `pqchat-core`, SDK | a gateway path for the six topic records over the node's PqChat rows (PT6, [job-api](../node/job-api.md)), fee 0 or a `RelayFeeRouter` fee ([CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027)) | crate and SDK work, no contract change |
+| G3 | Topic writes go only by the payer's own transaction (`topic_write` prepares a `NativeQuote`; CLI-TUI-0031 (d)); a UA with no gas cannot post | `pqchat-core`, SDK | a gateway path for the six topic records over the node's PqChat rows (PT6, [job-api](../node/job-api.md)), fee 0 or a `RelayFeeRouter` fee ([CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027)) | crate and SDK work, no contract change |
 | G4 | No total reply count or last activity of a thread | contract | optional: `rootId` per reply (a new slot) and a `(descendants, lastActivityAt)` slot on the post, updated per reply | ≈ 0.098 M state gas per reply (+5 % of a 256-B reply) and one slot update *(estimate)*; **not proposed now**: direct counts suffice for the UI |
 | G5 | A pinned `contentHash` of a `ref` cannot be checked (`HashUnchecked`): no version's nonce in any view | contract (view only) | return `nonce` in `entryOf` (latest version) and `versionAt` | view only |
 | G6 | The record is signed before the user confirms (T13 finding) | `pqchat-core`, SDK | a quote from the record's sizes and the SDK's gas rows before signing; sign after the confirm; simulate after | crate and SDK work |
@@ -521,7 +521,7 @@ Each further KiB of body ≈ 1.57 M state gas. S5's byte counter turns that into
 Repository (read 2026-11-27): the topics spec and `contracts/pqchat.md` as linked; `smartcontracts/evm/src/pqchat/IPqChat.sol`,
 `PqChatCore.sol`, `PqChatTopics.sol`; `clients/pqchat-core/src/topics.rs`; `clients/scaas-sdk/src/app_core.rs` (`AppCall`),
 `src/op/quote.rs` (`SubmitQuote`); [clients/app.md](../clients/app.md) CLI-APP-0009; branch `scaas-tui` at `de993fd74`
-(`docs/decisions.md` CLI-TUI-31 and its Change; the round's local architecture notes, section "State after T14c"); the TUI
+(`docs/decisions.md` CLI-TUI-0031 and its Change; the round's local architecture notes, section "State after T14c"); the TUI
 round's local T13 findings; scaas-app `app-common/viewmodel/README.md`.
 
 External: as cited inline in §2 and §7.1, each read on 2026-11-27.

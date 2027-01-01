@@ -1,0 +1,29 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────┐
+│Zether: transfer (UAZetherTransferSingle): daily                              │
+│proving: the SDK makes the proof; it cannot be cancelled, wait for it         │
+│Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y.   │
+│account  0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234   │
+│chain    local-evm                                                            │
+│  token          0x1111111111111111111111111111111111111111                   │
+│  to                                                                          │
+│0x9999999999999999999999999999999999999999999999999999999999990042            │
+│  amount         7340000000000000123                                          │
+│  lane           5                                                            │
+│  until block    900                                                          │
+│  valid until    4102444800                                                   │
+│  fee mode       0                                                            │
+│  fee            0                                                            │
+│  relayer                                                                     │
+│  fee recipient                                                               │
+│  path                                                                        │
+│> payer                                                                       │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[field]
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+ 2   1..42  Reset Reset BOLD
+19   3..18  Cyan Reset BOLD

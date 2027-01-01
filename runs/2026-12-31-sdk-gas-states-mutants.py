@@ -14,9 +14,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from mutants_lib import main
 
-FEATURES = (
+# SGS_FEATURES: fewer of them, for rows of one module where every one is more than the build's 3 GB
+FEATURES = os.environ.get(
+    "SGS_FEATURES",
     "vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,"
-    "pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton"
+    "pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton",
 )
 SRC = "clients/scaas-sdk/src/"
 FIT = SRC + "confidential/zether_tax_fit.rs"
