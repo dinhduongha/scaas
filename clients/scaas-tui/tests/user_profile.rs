@@ -612,13 +612,16 @@ fn a_create_and_an_export_are_reviewed() {
     );
     // a hidden one
     press(&mut app, KeyCode::Char('A'));
-    fill(&mut app, &[NAME, OTHER, PROFILE_PASS, PROFILE_PASS]);
+    // drawn while the name stands in its field: two that differ are cleared
+    typed(&mut app, NAME);
+    let mut seen = text(&mut app);
+    fill(&mut app, &["", OTHER, PROFILE_PASS, PROFILE_PASS]);
     assert_eq!(
         kind(&app),
         Some(Kind::ProfileCreateHidden),
         "the names differ"
     );
-    let mut seen = text(&mut app);
+    seen.push_str(&text(&mut app));
     fill(&mut app, &[NAME, NAME, "", ""]);
     seen.push_str(&text(&mut app));
     assert!(seen.contains("not deniable"), "{seen}");
@@ -641,7 +644,11 @@ fn a_create_and_an_export_are_reviewed() {
         let mut app = picker(Want::One);
         app.msg(Msg::ProfileOpened(Ok(Box::new(o))));
         press(&mut app, KeyCode::Char('E'));
-        fill(&mut app, &[NAME, PROFILE_PASS, OTHER, OTHER, "out.scaas"]);
+        typed(&mut app, NAME);
+        // the control: a name that is no secret is drawn as it is typed
+        let t = text(&mut app);
+        assert_eq!(t.contains(NAME), drawn, "{t}");
+        fill(&mut app, &["", PROFILE_PASS, OTHER, OTHER, "out.scaas"]);
         let t = text(&mut app);
         assert!(t.contains("new file  out.scaas"), "{t}");
         // the control: a visible one is named
