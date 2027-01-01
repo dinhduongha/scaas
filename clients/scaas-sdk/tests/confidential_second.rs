@@ -357,15 +357,16 @@ async fn an_unregistered_receiver_is_refused_before_the_proof() {
         assert_eq!(code(build(&w, &r).await), "ReceiverUnregistered", "{who}");
     }
     for who in [None, Some(0), Some(2), Some(3)] {
-        let w = taxed_world(|_| Some(3_000_000)).await;
-        let mut r = PqzTaxPayment {
+        let pay = |w: &World| PqzTaxPayment {
             hidden_fee: Some(PqzHiddenFee {
                 payee: hx(&ua(3)),
                 amount: "3".into(),
             }),
-            ..taxed(&w, "a")
+            ..taxed(w, "a")
         };
-        // the word of the same payment, from a world where all have their keys: the first read of a payment is kept
+        // the word of the same payment where all have their keys: the first read of a payment is kept
+        let w = taxed_world(|_| Some(3_000_000)).await;
+        let mut r = pay(&w);
         let s = taxed_review(&w, &r).await.unwrap().second.unwrap();
         r.second_auditor.as_mut().unwrap().confirm = Some(s.confirm);
         let Some(who) = who else {
@@ -373,18 +374,14 @@ async fn an_unregistered_receiver_is_refused_before_the_proof() {
             continue;
         };
         let w = taxed_world(|_| Some(3_000_000)).await;
-        r.signer = taxed(&w, "a").signer;
         unregistered(&w, &ua(who));
-        assert_eq!(
+        r.signer = pay(&w).signer;
+        for got in [
             code(taxed_review(&w, &r).await),
-            "ReceiverUnregistered",
-            "{who}"
-        );
-        assert_eq!(
             code(taxed_build(&w, &r).await),
-            "ReceiverUnregistered",
-            "{who}"
-        );
+        ] {
+            assert_eq!(got, "ReceiverUnregistered", "{who}");
+        }
     }
 }
 

@@ -758,7 +758,8 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
     sealed opening, and for a number of payees no proof is made for; `SecondAuditorRequired`; `SecondAuditorKeyMissing`, which says
     whose key and which registration is missing; `SecondAuditorAsParty`; `SecondAuditorPayeesOverCap` where the token's own
     `secondAuditorBothMaxPayees()` is below the payees of a payment that carries the copy of the token's auditor too (a larger payment is
-    several payments; the SDK splits none); `SecondAuditorFormUnsupported` for a public payout of the pool.
+    several payments; the SDK splits none); `SecondAuditorFormUnsupported` for a public payout of the pool. A payment from a balance to a
+    payee, a tax account or a hidden fee's payee without a key the token reads is `ReceiverUnregistered`, in the review already.
   - **A token of an off-chain verifier** refuses each of them, and C's two calls with a key, as `PoolReleaseUnsupported`: one function,
     `verdict_form`, until the verifier's service takes these forms.
   - **The fit.** As for the Zether payments above: no chain has a measured row of these forms, so each is `GasUnquoted`, and no row of

@@ -355,6 +355,8 @@ pub(super) async fn transfer(
     if legs_ua.contains(&named.ua) || state_auditor.is_some_and(|a| legs_ua.contains(&a)) {
         return Err(SdkError::PreparedStale);
     }
+    // one answer for all of them too
+    b.registered(&legs_ua)?;
     let mut fields = vec![
         own("payment.chain", r.chain.clone()),
         own("payment.token", hex(&t)),
@@ -518,7 +520,7 @@ impl super::Confidential {
     /// auditor. The token's own names: `SecondAuditorRequired`, `SecondAuditorKeyMissing`, `SecondAuditorAsParty`, `OpUnsupported`
     /// (several payees on a token with the opening, or another number than 1, 2, 4 and 8), `SecondAuditorPayeesOverCap` (more payees
     /// with both auditors than the token's view gives: a larger payment is several payments, each of its own; none is split here).
-    /// `GasUnquoted` on a chain without a measured row of this form; `TX_EXCEEDS_CHAIN_LIMIT`. `PoolReleaseUnsupported`: a token of an
+    /// `ReceiverUnregistered`: a payee without a key the token reads. `GasUnquoted` on a chain without a measured row of this form; `TX_EXCEEDS_CHAIN_LIMIT`. `PoolReleaseUnsupported`: a token of an
     /// off-chain verifier, whose request of a payment with a second auditor is not built yet.
     pub async fn pqz_transfer_second_auditor_review(
         &self,

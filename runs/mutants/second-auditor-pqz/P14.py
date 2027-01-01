@@ -31,11 +31,13 @@ _EQ = "assertion `left == right` failed"
 _OF = f"{_CONF14}/pqz_second.rs"
 _POOL14 = f"{_CONF14}/pqz_pool"
 _PAID = f"{_POOL14}/paid_second.rs"
+_TAX14 = f"{_CONF14}/pqz_tax.rs"
 _GOT = f"{_CONF14}/pqz_received.rs"
 _names = _sdk14("--test confidential_second", "a_transfer_is_refused_by_the_tokens_names")
 _shown = _sdk14("--test confidential_second", "a_transfer_is_shown_built_and_sent")
 _cap = _sdk14("--test confidential_second", "the_payee_cap_is_the_tokens_view")
 _got = _sdk14("--test confidential_pqz", "pqz_received_names_the_second_auditor")
+_receiver = _sdk14("--test confidential_second", "an_unregistered_receiver_is_refused_before_the_proof")
 _opening = _sdk14("--test confidential_pqz", "opening_holder::an_opening_debit_is_priced_by_its_own_row")
 _payout = _world14("paid_second::tests::a_payout_is_refused_by_name_before_its_proof")
 
@@ -161,6 +163,24 @@ TASKS["P14"] = [
         [(f"{_SDK14}/src/op/prepared.rs", "if row != entry || self.sealed =>", "if row != entry =>")],
         _opening,
         f"{_EQ}: mtx",
+    ),
+    (
+        "a-payee-without-a-key-shown",
+        [(_OF, "    b.registered(&legs_ua)?;\n", "")],
+        _receiver,
+        f"{_EQ}: 0",
+    ),
+    (
+        "a-seller-without-a-key-shown",
+        [(_TAX14, "    k.registered(&[k.payee, k.tax_account])?;\n", "")],
+        _receiver,
+        f"{_EQ}: 0",
+    ),
+    (
+        "a-fee-payee-without-a-key-shown",
+        [(_TAX14, "    k.registered(fee.map(|f| f.payee).as_slice())?;\n", "")],
+        _receiver,
+        f"{_EQ}: 3",
     ),
     # the pool
     (

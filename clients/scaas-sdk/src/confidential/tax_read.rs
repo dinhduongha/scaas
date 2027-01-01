@@ -593,14 +593,27 @@ impl Kept {
     pub(crate) fn second_version(&self, ua: &W) -> Result<u64, SdkError> {
         let p = self.parties.iter().find(|p| p.ua == *ua);
         let p = p.ok_or(SdkError::Internal)?;
-        let (class, held) = (self.class(), p.ptr != [0; 20]);
-        let usable = match class {
+        match self.usable(p) {
+            true => Ok(p.version),
+            false => Err(no_second_key(ua, self.class())),
+        }
+    }
+
+    /// Whether the token reads the key of `p`: one of its class, which the registry checked where the token checks the proofs itself.
+    fn usable(&self, p: &PartyKept) -> bool {
+        let held = p.ptr != [0; 20];
+        match self.class() {
             TokenKeyClass::Registry => held && p.proven,
             c => held && (!c.opening() || p.open_kem.len() > 2),
-        };
-        match usable {
-            true => Ok(p.version),
-            false => Err(no_second_key(ua, class)),
+        }
+    }
+
+    /// `ReceiverUnregistered`: one of `to` has no key the token reads, so nothing can be credited to it; the zero account is none of them.
+    pub(crate) fn registered(&self, to: &[W]) -> Result<(), SdkError> {
+        let has = |ua: &W| self.parties.iter().any(|p| p.ua == *ua && self.usable(p));
+        match to.iter().all(|ua| *ua == [0; 32] || has(ua)) {
+            true => Ok(()),
+            false => Err(SdkError::ReceiverUnregistered),
         }
     }
 

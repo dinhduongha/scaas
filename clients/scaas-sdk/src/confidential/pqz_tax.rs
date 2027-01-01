@@ -798,6 +798,8 @@ fn second_shown(
     let parties = parties.chain(fee.map(|f| f.payee));
     let parties = parties.chain(audited.then_some(k.auditor));
     second.apart(&parties.collect::<Vec<_>>())?;
+    k.registered(&[k.payee, k.tax_account])?;
+    k.registered(fee.map(|f| f.payee).as_slice())?;
     let mut out = vec![
         own("payment.chain", r.chain.clone()),
         own("payment.token", hex(&k.token)),
