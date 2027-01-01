@@ -182,7 +182,7 @@ impl Default for Chain {
             bodies: vec![],
             on_body: None,
             gw_info: json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337", "chain_uid": uid(),
-                "family": "evm", "routes": ["ops"]}]}),
+                "family": "evm", "routes": ["op"]}]}),
             tokens: HashMap::new(),
             balances: HashMap::new(),
             native_balance: 0,

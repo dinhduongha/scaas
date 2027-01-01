@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 
-use alloy::primitives::{Address, Bytes, U256};
+use alloy::primitives::{Address, Bytes, B256, U256};
 use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
@@ -203,6 +203,7 @@ pub const OP_BODY_MAX: usize = 1_310_720;
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(|| async { "ok" }))
+        .route("/v1/gateway", get(get_gateway))
         .route("/v1/metatx", post(post_metatx))
         .route("/v1/ua-metatx", post(post_ua_metatx))
         .route(
@@ -215,6 +216,99 @@ pub fn router(state: AppState) -> Router {
         .layer(DefaultBodyLimit::max(BODY_MAX))
         .layer(GlobalConcurrencyLimitLayer::new(32))
         .with_state(state)
+}
+
+/// How long `GET /v1/gateway` waits for the identity of a chain that was not read yet.
+const IDENTITY_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// NODE-GW-0005 `GET /v1/gateway`: the chains whose identity this process read from their own endpoints (once read it is kept, an
+/// endpoint down later included), each with the routes that take work for it. A chain not read, or not the configured one, is left
+/// out. Nothing of an endpoint, a key or a lane is in it, but for the relayer a DEX order is bound to.
+// ponytail: every token in one answer; scaas-rpc reads at most 1 MiB of it, about 22,000 tokens, then pages
+async fn get_gateway(State(s): State<AppState>) -> Json<Value> {
+    let mut all = tokio::task::JoinSet::new();
+    for (id, c) in s.chains.iter() {
+        let (id, c) = (*id, c.clone());
+        all.spawn(async move { evm_announce(id, &c).await });
+    }
+    for (key, c) in s.families.iter() {
+        let (key, c) = (key.clone(), c.clone());
+        all.spawn(async move { family_announce(&key, &c).await });
+    }
+    let mut chains: Vec<Value> = all.join_all().await.into_iter().flatten().collect();
+    chains.sort_by(|a, b| a["chain_key"].as_str().cmp(&b["chain_key"].as_str()));
+    Json(json!({"api": 1, "chains": chains}))
+}
+
+/// A chain's identity, waited for no longer than [`IDENTITY_WAIT`]: the one read of an announce that may ask an RPC.
+async fn identity_of<T>(read: impl std::future::Future<Output = anyhow::Result<T>>) -> Option<T> {
+    tokio::time::timeout(IDENTITY_WAIT, read).await.ok()?.ok()
+}
+
+/// What both kinds of chain announce; `None`: the tokens or the breaker are unreadable.
+fn announce<T: serde::Serialize>(
+    key: &str,
+    uid: B256,
+    routes: &[&str],
+    tokens: &RwLock<Vec<T>>,
+    breaker: &Option<Arc<Mutex<Breaker>>>,
+) -> Option<Value> {
+    let open = match breaker {
+        Some(k) => k.lock().ok()?.open(now()).is_some(),
+        None => false,
+    };
+    Some(json!({
+        "chain_key": key,
+        "chain_uid": uid,
+        "family": key.split(':').next(),
+        "routes": routes,
+        "tokens": *tokens.read().ok()?,
+        "breaker_open": open,
+    }))
+}
+
+async fn evm_announce(id: u64, c: &GwChain) -> Option<Value> {
+    let key = &c.queue.chain_key;
+    // what a lane requires of the chain before it starts (NODE-GW-0007)
+    let uid = identity_of(c.chain.uid()).await?;
+    crate::config::check_resolved_pair(key, id, uid).ok()?;
+    let mut routes = vec!["op", "ua-metatx"];
+    if c.dex.is_some() {
+        routes.push("dex");
+    }
+    let mut out = announce(key, uid, &routes, &c.tokens, &c.breaker)?;
+    out["chain"] = json!(id);
+    if let Some(to) = c.fee_recipient {
+        out["fee_recipient"] = json!(to);
+    }
+    if let Some(v) = &c.dex {
+        let markets: Vec<Value> = v
+            .markets()
+            .iter()
+            .map(|m| {
+                json!({"id": m.id, "min_base_amount": m.min_base_amount, "maker_fee_ppm": m.maker_fee_ppm,
+                    "taker_fee_ppm": m.taker_fee_ppm})
+            })
+            .collect();
+        out["dex"] = json!({
+            "address": v.dex,
+            "relayer": v.relayer(),
+            "markets": markets,
+            "max_open_per_maker": crate::dex::MAX_OPEN_PER_MAKER,
+            "min_ttl_secs": crate::dex::MIN_TTL_SECS,
+            "max_ttl_secs": crate::dex::MAX_TTL_SECS,
+        });
+    }
+    Some(out)
+}
+
+async fn family_announce(key: &str, c: &GwFamily) -> Option<Value> {
+    let uid = identity_of(c.adapter.ops_chain_uid()).await??;
+    let mut out = announce(key, uid, &["ops"], &c.tokens, &c.breaker)?;
+    // the one door that holds an op to it
+    out["max_valid_for_secs"] =
+        json!(crate::mesh::accept::MeshParams::default().max_valid_for_secs);
+    Some(out)
 }
 
 fn chain_of(s: &AppState, id: u64, token: Address) -> Result<&GwChain, Reply> {
@@ -867,7 +961,7 @@ async fn dex_markets(State(s): State<AppState>, Query(q): Query<MarketQuery>) ->
     match venue(&s, q.chain) {
         Ok(v) => (
             StatusCode::OK,
-            Json(json!({"dex": format!("{:#x}", v.dex), "markets": v.markets().await})),
+            Json(json!({"dex": format!("{:#x}", v.dex), "markets": v.markets()})),
         ),
         Err(e) => e,
     }
@@ -1015,6 +1109,160 @@ mod tests {
                 .clone();
         b["hash"] = json!(format!("{hash:#x}"));
         b
+    }
+
+    /// A chain `id` by its own RPC (`eth_chainId`, block 0 of `genesis`), which answers while the flag is up; `pin`: the configured
+    /// `chain_uid`. The gateway's objects of it.
+    async fn identity(
+        id: u64,
+        genesis: B256,
+        pin: Option<B256>,
+    ) -> (GwChain, Arc<std::sync::atomic::AtomicBool>) {
+        let up = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let on = up.clone();
+        let app = axum::Router::new().route(
+            "/",
+            post(move |Json(r): Json<Value>| {
+                let up = on.load(std::sync::atomic::Ordering::SeqCst);
+                async move {
+                    let result = match r["method"].as_str() {
+                        Some("eth_chainId") if up => json!(format!("{id:#x}")),
+                        Some("eth_getBlockByNumber") if up => block0(genesis),
+                        _ => return Err(StatusCode::SERVICE_UNAVAILABLE),
+                    };
+                    Ok(Json(
+                        json!({"jsonrpc": "2.0", "id": r["id"], "result": result}),
+                    ))
+                }
+            }),
+        );
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/SECRET-KEY", l.local_addr().unwrap());
+        let app = axum::Router::new().nest("/SECRET-KEY", app);
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        let cfg = crate::config::ChainCfg {
+            evm_chain_number: id,
+            rpc_urls: vec![url],
+            chain_uid: pin,
+            ..Default::default()
+        };
+        let tokens: Arc<RwLock<Vec<Address>>> = Default::default();
+        let key = alloy::signers::local::PrivateKeySigner::from_bytes(&B256::repeat_byte(0x42));
+        let gw = GwChain {
+            chain: Arc::new(Chain::with_signer(&cfg, key.unwrap()).unwrap()),
+            queue: Rows::new(&format!("evm:{id}")).await.queue.clone(),
+            tokens: tokens.clone(),
+            dex: None,
+            breaker: None,
+            fee_recipient: None,
+            guard: Arc::new(crate::guard::Guard::new(&cfg, tokens).unwrap()),
+        };
+        (gw, up)
+    }
+
+    fn gateway_of(chains: Vec<GwChain>) -> Router {
+        router(AppState {
+            chains: Arc::new(chains.into_iter().map(|c| (c.chain.number, c)).collect()),
+            ..Default::default()
+        })
+    }
+
+    async fn announced(app: &Router) -> Value {
+        let req = Request::builder()
+            .uri("/v1/gateway")
+            .body(Body::empty())
+            .unwrap();
+        let r = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(r.status(), StatusCode::OK);
+        let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+        serde_json::from_slice(&b).unwrap()
+    }
+
+    /// NODE-GW-0005: the whole answer of a configured node, `chain_uid` derived here and not configured, is the sample the SDK's own check
+    /// reads (scaas-sdk `the_nodes_own_announce_passes_the_gateway_check`). No fee recipient, no venue: neither field. It names no
+    /// endpoint, key or lane.
+    #[tokio::test]
+    async fn the_gateway_announces_what_it_serves() {
+        let mut sample: Value =
+            serde_json::from_str(include_str!("../tests/vectors/gateway_announce.json")).unwrap();
+        sample["chains"].as_array_mut().unwrap().truncate(1); // the second has a venue: `a_venue_is_announced`
+        let (mut gw, _) = identity(31337, B256::repeat_byte(0x60), None).await;
+        gw.fee_recipient = Some(Address::repeat_byte(0xfe));
+        *gw.tokens.write().unwrap() = vec!["0x5ca00000000000000000000000000000000000a1"
+            .parse()
+            .unwrap()];
+        let mut k = Breaker::new(crate::config::BreakerCfg {
+            min_relayer_balance: Some(10),
+            ..Default::default()
+        });
+        k.balance(100);
+        let k = Arc::new(Mutex::new(k));
+        gw.breaker = Some(k.clone());
+        let lane = format!("{:#x}", gw.chain.address());
+        let app = gateway_of(vec![gw]);
+        let got = announced(&app).await;
+        assert_eq!(got, sample);
+        let text = got.to_string();
+        assert!(!text.contains("SECRET") && !text.contains("http") && !text.contains(&lane[2..]));
+        k.lock().unwrap().balance(1);
+        assert_eq!(announced(&app).await["chains"][0]["breaker_open"], true);
+        let (bare, _) = identity(31338, B256::repeat_byte(0x62), None).await;
+        let got = announced(&gateway_of(vec![bare])).await;
+        let c = &got["chains"][0];
+        assert_eq!(c["chain"], 31338);
+        assert!(c.get("fee_recipient").is_none() && c.get("dex").is_none());
+    }
+
+    /// NODE-GW-0007 in the announce: a chain is there once its own RPC showed it is the configured one. Another word than the pin, a
+    /// private chain's genesis under another chain id, an RPC that never answered: left out, the good chain beside them stays. Read
+    /// once, a chain stays while its RPC is down.
+    #[tokio::test]
+    async fn an_unbound_chain_is_not_announced() {
+        let ids = |v: Value| -> Vec<u64> {
+            let all = v["chains"].as_array().unwrap().iter();
+            all.map(|c| c["chain"].as_u64().unwrap()).collect()
+        };
+        let genesis = B256::repeat_byte(0x63);
+        let word = |id| B256::from(scaas_ua::chain_uid(&genesis.0, id));
+        let (good, good_up) = identity(41001, genesis, Some(word(41001))).await;
+        let (wrong, _) = identity(41002, genesis, Some(word(41003))).await;
+        let testnet = "0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d";
+        let (private, _) = identity(41004, testnet.parse().unwrap(), None).await;
+        let (down, down_up) = identity(41005, genesis, None).await;
+        down_up.store(false, std::sync::atomic::Ordering::SeqCst);
+        let app = gateway_of(vec![good, wrong, private, down]);
+        assert_eq!(ids(announced(&app).await), [41001]);
+        good_up.store(false, std::sync::atomic::Ordering::SeqCst);
+        down_up.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(
+            ids(announced(&app).await),
+            [41001, 41005],
+            "one read before, one that answers now"
+        );
+    }
+
+    /// NODE-GW-0002 on the announce: with auth on, no answer without the secret (control: with it).
+    #[tokio::test]
+    async fn the_announce_keeps_the_gateways_auth() {
+        let secret = b"0123456789abcdef-secret".to_vec();
+        let auth = crate::gwauth::Auth::from_mode("bearer", Some(secret)).unwrap();
+        let app = crate::gwauth::wrap(router(AppState::default()), auth);
+        for (header, want) in [
+            (None, StatusCode::UNAUTHORIZED),
+            (
+                Some("Bearer 0123456789abcdef-secreT"),
+                StatusCode::UNAUTHORIZED,
+            ),
+            (Some("Bearer 0123456789abcdef-secret"), StatusCode::OK),
+        ] {
+            let mut req = Request::builder().uri("/v1/gateway");
+            if let Some(h) = header {
+                req = req.header("authorization", h);
+            }
+            let req = req.body(Body::empty()).unwrap();
+            let r = app.clone().oneshot(req).await.unwrap();
+            assert_eq!(r.status(), want, "{header:?}");
+        }
     }
 
     /// NODE-GW-0008: `/v1/op` takes a body of `OP_BODY_MAX` bytes (read and decoded: here an unknown chain, 400) and refuses one
@@ -2361,6 +2609,12 @@ mod ops_tests {
         async fn ops_digest(&self, _: &Job) -> std::result::Result<Option<B256>, SimError> {
             Ok(self.digest)
         }
+        async fn ops_chain_uid(&self) -> anyhow::Result<Option<B256>> {
+            match &self.build {
+                Some(SimError::Transport(e)) => Err(anyhow::anyhow!("{e}")),
+                _ => Ok(self.digest),
+            }
+        }
         async fn build(&self, job: &Job, _: usize) -> std::result::Result<Built, SimError> {
             match &self.build {
                 None => Ok(Built {
@@ -2472,6 +2726,30 @@ mod ops_tests {
 
     fn code(r: &(StatusCode, Value)) -> &str {
         r.1["code"].as_str().unwrap_or("-")
+    }
+
+    /// NODE-GW-0005 on a family chain: its key, its checked word, the one door with the validity it enforces; a family whose ops
+    /// `/v1/ops` refuses, and a chain whose network no endpoint named, are left out.
+    #[tokio::test]
+    async fn a_family_chain_is_announced_by_its_door() {
+        let none = Fam {
+            digest: None,
+            ..fam(Family::Sui)
+        };
+        let unread = Fam {
+            build: Some(SimError::Transport("down".into())),
+            ..fam(Family::Soroban)
+        };
+        let (app, _) = app_with(vec![
+            ("soroban:t", fam(Family::Soroban)),
+            ("sui:t", none),
+            ("soroban:u", unread),
+        ])
+        .await;
+        let (st, got) = send(&app, "GET", "/v1/gateway", vec![]).await;
+        let want = json!({"api": 1, "chains": [{"chain_key": "soroban:t", "chain_uid": digest(), "family": "soroban",
+            "routes": ["ops"], "tokens": [TOKEN], "breaker_open": false, "max_valid_for_secs": 3600}]});
+        assert_eq!((st, got), (StatusCode::OK, want));
     }
 
     /// gateway.md's accept checks in order, each refusal by its code (the passing op is the control of each), then `202
