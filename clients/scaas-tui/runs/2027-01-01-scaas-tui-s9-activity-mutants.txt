@@ -1,0 +1,4 @@
+# s9-activity mutants (name | outcome | commit | test | first failure line)
+a reverted operation drawn as landed | killed | 6dffbf9cf | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_activity -- --ignored | [u0] never "> in flight: its transaction reverted, it may still land  mtxPay  "
+an expired operation drawn as in flight | killed | 6dffbf9cf | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_activity -- --ignored | [u0] never "> expired  mtxPay  "
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure

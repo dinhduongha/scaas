@@ -260,7 +260,7 @@ impl PqChat {
         r
     }
 
-    async fn open_epoch_inner(
+    pub(crate) async fn open_epoch_inner(
         &self,
         s: &SessionRef,
         epoch_id: &str,
