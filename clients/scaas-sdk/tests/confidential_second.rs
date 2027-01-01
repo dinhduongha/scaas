@@ -145,12 +145,31 @@ fn line(s: &PqzSecondReview, k: &str) -> Option<String> {
     f.map(|f| f.value.clone())
 }
 
-/// `p`'s transaction in hex, sent by the payer itself: no gateway takes it until the node has the entry's job (SAU-0072).
+/// The job a gateway is given for `p` (SAU-0072): it names C and carries the copies beside the proof, as the node builds its call from
+/// these fields alone.
+async fn relayed(w: &World, p: Arc<Prepared>) -> serde_json::Value {
+    let (o, entry) = (w.s.op(), p.entry());
+    let q = o.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+    o.submit(p, q).await.unwrap();
+    for _ in 0..1_200 {
+        if let Some(b) = w.nodes[0].lock().unwrap().bodies.first() {
+            let b: serde_json::Value = serde_json::from_str(b).unwrap();
+            let op = &b["op"];
+            assert_eq!(op["entry"], entry);
+            assert!(op["args"]["proof"].as_str().unwrap().len() > 100);
+            let second = op["args"]["second"].clone();
+            assert_eq!(second["secondAuditorUA"], hx(&ua(C)));
+            assert_eq!(second["secondAuditorKeyVersion"], "1");
+            return second;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("no job");
+}
+
+/// `p`'s transaction in hex, sent by the payer itself.
 async fn own(w: &World, p: Arc<Prepared>) -> String {
     let o = w.s.op();
-    let q = o.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
-    let r = o.submit(p.clone(), q).await;
-    assert_eq!(code(r), "SubmitPathNone", "the node has no such job");
     let payer = KeyRef::Native {
         seed: w.seed.clone(),
         network: "evm".into(),
@@ -224,7 +243,12 @@ fn holds(tx: &str, w: &W) -> bool {
 /// token's auditor.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_transfer_is_shown_built_and_sent() {
-    for (amounts, both) in [(&[60u64][..], true), (&[60, 40][..], false)] {
+    for (amounts, both, by_gateway) in [
+        (&[60u64][..], true, false),
+        (&[60, 40][..], false, false),
+        (&[60][..], true, true),
+        (&[60, 40][..], false, true),
+    ] {
         let w = world_of(4, 3_000_000).await;
         if both {
             w.all(|c| set_auditor(c, &ua(4), 1));
@@ -257,6 +281,16 @@ async fn a_transfer_is_shown_built_and_sent() {
         let p = build(&w, &r).await.unwrap();
         assert_eq!(p.entry(), ENTRY);
         assert_eq!(shown(&p, "secondAuditor.ua"), Some(hx(&ua(C))));
+        if by_gateway {
+            let second = relayed(&w, p).await;
+            assert_eq!(second["payId"], hx(&[7; 32]));
+            let copies = second["vSecondAuditor"].as_array().unwrap();
+            assert_eq!(copies.len(), amounts.len());
+            assert!(copies.iter().all(|c| c.as_str().unwrap().len() > 100));
+            let auditor = if both { ua(4) } else { [0; 32] };
+            assert_eq!(second["auditorUA"], hx(&auditor));
+            continue;
+        }
         let tx = own(&w, p).await;
         assert!(holds(&tx, &ua(C)) && holds(&tx, &[7; 32]));
         assert_eq!(holds(&tx, &ua(4)), both, "the token's auditor");
@@ -573,7 +607,7 @@ async fn taxed_build(w: &World, r: &PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
 /// payment's own, and C's is refused.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_taxed_payment_is_shown_built_and_sent() {
-    for both in [false, true] {
+    for (both, by_gateway) in [(false, false), (true, false), (false, true)] {
         let w = taxed_world(|_| Some(3_000_000)).await;
         if both {
             w.all(|c| set_auditor(c, &ua(4), 1));
@@ -602,6 +636,11 @@ async fn a_taxed_payment_is_shown_built_and_sent() {
         let p = taxed_build(&w, &r).await.unwrap();
         assert_eq!(p.entry(), TAXED);
         assert_eq!(shown(&p, "secondAuditor.ua"), Some(hx(&ua(C))));
+        if by_gateway {
+            let second = relayed(&w, p).await;
+            assert!(second["vNetSecondAuditor"].as_str().unwrap().len() > 100);
+            continue;
+        }
         let tx = own(&w, p).await;
         assert!(holds(&tx, &ua(C)));
         assert_eq!(holds(&tx, &ua(4)), both, "the token's auditor");

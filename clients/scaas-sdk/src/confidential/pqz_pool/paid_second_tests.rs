@@ -121,6 +121,22 @@ fn line(f: &[ReviewField], k: &str) -> Option<String> {
     f.iter().find(|f| f.name == k).map(|f| f.value.clone())
 }
 
+/// The job a gateway is given for `p` has in `k` all that the entry has there of C (SAU-0072), an integer as its decimal string.
+pub(in super::super) fn job_has(p: &Prepared, k: &str) {
+    fn decimal(v: &Value) -> Value {
+        match v {
+            Value::Object(m) => m.iter().map(|(k, v)| (k.clone(), decimal(v))).collect(),
+            Value::Number(n) => n.to_string().into(),
+            v => v.clone(),
+        }
+    }
+    let b = crate::op::submit::build(p, &Value::Null, &p.t.extra).unwrap();
+    let op = b.op.expect("the node has the row");
+    assert_eq!(op["entry"], p.entry());
+    assert!(p.t.extra[k].is_object(), "{k}");
+    assert_eq!(op["args"][k], decimal(&p.t.extra[k]), "{k}");
+}
+
 fn text(v: &Value) -> String {
     v.as_str().map_or_else(|| v.to_string(), str::to_owned)
 }
@@ -178,6 +194,7 @@ async fn a_payout_is_shown_then_built_with_its_word() {
         assert_eq!(text(&a["secondAuditorUA"]), hex(&SECOND));
         assert_eq!(text(&a["payId"]), hex(&REF));
         assert_eq!(a.get("vSecondAuditor").is_some(), merged);
+        job_has(&p, "a");
         let row = p.t.pqz_pool.get().unwrap();
         let Ends::FirstSpend { event: e, .. } = &row.ends else {
             panic!("{:?}", row.ends)
@@ -340,6 +357,7 @@ async fn a_step_b_names_its_step_as_second_auditor() {
     let a = &p.t.extra["a"];
     assert_eq!(text(&a["secondAuditorKeyVersion"]), "1");
     assert_ne!(a["vSecondAuditor"], json!("0x"));
+    job_has(&p, "a");
     let f = p.review();
     assert_eq!(line(&f, "secondAuditor.ua"), Some(hex(&SECOND)));
     assert_eq!(line(&f, "secondAuditor.payId"), Some(hex(&REF)));

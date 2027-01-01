@@ -735,8 +735,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
     payment from a balance above a limit is `TX_EXCEEDS_CHAIN_LIMIT`, a pool payout the pool's own refusal. A hidden fee that does
     not fit where a public one does is `HiddenFeeUnfit` with both figures; the payment with the public fee, which the review says is
     visible, is built only when the caller asks for that one.
-  - **Who sends it.** No gateway has a job of the four entries yet, so the user's own account sends them; the gateway path is
-    `SubmitPathNone`.
+  - **Who sends it.** The user's own account, or for the two payments from a balance a gateway, whose job carries `cAud2` and the other
+    fields of C by name ([the node's jobs](../node/job-api.md#second-auditor-jobs)). No gateway announces a minimum fee of the two pool
+    payouts with C yet: their gateway path is `SubmitPathNone`.
   - **C's side** ([SAU-0042](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0042), [SAU-0050](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0050),
     [SAU-0077](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0077)). `zether_second_auditor_list` pages through the payments that name a UA, each reference once;
     `zether_second_auditor_read` opens one with C's own key; `zether_second_auditor_check` makes the same checks for a member of an
@@ -767,7 +768,9 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
     (`AnonContinuationUnfit`), and where one fits the confirmation says that only that one finishes the payment. The reference is fixed and public from
     step A on, and a step A without one says that none can be added.
   - **Step B** takes C and the reference from the record on chain, never from the caller, and C's key at the head.
-  - **Who sends it.** The user's own account, until the node has a job of these entries: a gateway is `SubmitPathNone`.
+  - **Who sends it.** The user's own account, or a gateway for a payment from a balance, whose job carries C's fields in `args.second`
+    ([the node's jobs](../node/job-api.md#second-auditor-jobs)). The job of a pool payout carries them in its entry's own structs, and the
+    node's open gateway takes no pool entry yet ([NODE-GW-0003](../node/gateway.md#NODE-GW-0003)).
   - **C's side** (SAU-0042, SAU-0050): `pqz_second_auditor_list` on every token by public words; `pqz_second_auditor_read` and
     `pqz_second_auditor_disclose` with C's registry key. The caller names a chain, a token and a reference; the entry's words, its place in the
     list and the key's version are checked before the key is used, and nothing is asked of a node after it.

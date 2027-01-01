@@ -1673,6 +1673,9 @@ async fn pool_tax_with_a_second_auditor() {
     let nf = p.land(&a).await;
     let b = ready(p.next(p.on(&nf)).await.unwrap());
     assert_eq!(b.entry(), ENTRY_SECOND);
+    for (p, k) in [(&a, "a"), (&b, "out")] {
+        super::super::paid_second::tests::job_has(p, k);
+    }
     let ends = &b.t.pqz_pool.get().unwrap().ends;
     assert!(matches!(ends, Ends::Continuation { event: 10, .. }));
     let f = b.review();
