@@ -15,6 +15,7 @@ use super::zether_tax_read::key_of;
 use super::ZETHER_KIND;
 use crate::line::At;
 use crate::op::{hex, Limits, ReviewField};
+use crate::error::SecondAuditorNoKey;
 use crate::tax::fit::{within, TaxFit};
 use crate::vault::OpenSeed;
 use crate::wallet::Envelope;
@@ -194,7 +195,10 @@ impl RawSecond {
         }
         match shared.filter(|a| a.ua == ua) {
             Some(a) => of(a.y.clone(), Line::Shared),
-            None => Err(SdkError::SecondAuditorKeyMissing(hex(&ua))),
+            None => Err(SdkError::SecondAuditorKeyMissing(SecondAuditorNoKey {
+                ua: hex(&ua),
+                registration: "its Zether key in the registry, or an entry of the token's auditor list".into(),
+            })),
         }
     }
 }
@@ -308,19 +312,6 @@ pub(super) fn over(cost: (u64, u64), l: &Limits) -> Option<TaxFit> {
         block_gas_limit: l.block,
         fits: vec![],
     })
-}
-
-/// A hidden fee that does not fit the connected chain where a public one does (SAU-0070): refused, never replaced. The payment with
-/// the public fee is built only when the caller asks for that one.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-#[serde(deny_unknown_fields)]
-pub struct HiddenFeeFit {
-    /// the payment as asked, with the chain's limits; what fits is `WithoutHiddenFee`
-    pub hidden: TaxFit,
-    /// the same payment with a public fee in its place
-    pub public_regular_gas: u64,
-    pub public_total_gas: u64,
 }
 
 /// What moves the gas of a relayed transfer with a second auditor and is known before its proof.

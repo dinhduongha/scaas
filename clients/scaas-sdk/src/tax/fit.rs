@@ -27,7 +27,7 @@ pub enum TaxFitOffer {
 
 /// Why a payment does not fit: its two figures, the chain's two limits (`regular_cap` `None`: the chain names none) and what
 /// would fit.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct TaxFit {
@@ -37,6 +37,28 @@ pub struct TaxFit {
     pub regular_cap: Option<u64>,
     pub block_gas_limit: u64,
     pub fits: Vec<TaxFitOffer>,
+}
+
+/// A hidden fee that does not fit the connected chain where a public one does (SAU-0070): refused, never replaced. The payment with
+/// the public fee is built only when the caller asks for that one.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct HiddenFeeFit {
+    /// the payment as asked, with the chain's limits; what fits is `WithoutHiddenFee`
+    pub hidden: TaxFit,
+    /// the same payment with a public fee in its place
+    pub public_regular_gas: u64,
+    pub public_total_gas: u64,
+}
+
+/// The payees of a payment with both auditors and how many the token takes in one (`secondAuditorBothMaxPayees()`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PayeesOverCap {
+    pub payees: u64,
+    pub cap: u64,
 }
 
 /// Whether a transaction of `(regular, regular + state)` gas is within the chain's two limits (EIP-8037).

@@ -294,6 +294,23 @@ fn profile_codes_appended() {
     );
 }
 
+/// A code whose variant carries a value is published like every other: an app that lists `OWN_CODES` knows each refusal of the SDK's own.
+#[test]
+fn codes_with_a_value_are_published() {
+    for name in [
+        "TX_EXCEEDS_CHAIN_LIMIT",
+        "PayIdPaid",
+        "RegistrationPqzKeyInUse",
+        "SecondAuditorKeyMissing",
+        "SecondAuditorAsParty",
+        "HiddenFeeUnfit",
+        "SecondAuditorPayeesOverCap",
+    ] {
+        let n = OWN_CODES.iter().filter(|c| **c == name).count();
+        assert_eq!(n, 1, "{name}");
+    }
+}
+
 #[test]
 fn broadcast_rejected_is_not_an_error() {
     assert!(!OWN_CODES.contains(&"BroadcastRejected"));

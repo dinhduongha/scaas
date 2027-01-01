@@ -673,7 +673,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "SecondAuditorKeyMissing",
-        "the second auditor has no Zether key registered",
+        "the second auditor has no key that this token reads",
     ),
     (
         "SecondAuditorAsParty",
@@ -682,6 +682,26 @@ pub const MESSAGES: &[(&str, &str)] = &[
     (
         "HiddenFeeUnfit",
         "over the chain's limit with a hidden fee; a public fee would fit",
+    ),
+    (
+        "TX_EXCEEDS_CHAIN_LIMIT",
+        "this payment is over a limit of the connected chain",
+    ),
+    (
+        "PayIdPaid",
+        "this payment or its reference is already paid, or is on its way",
+    ),
+    (
+        "RegistrationPqzKeyInUse",
+        "this PQZ key belongs to another account: use another account index",
+    ),
+    (
+        "SecondAuditorPayeesOverCap",
+        "too many payees with both auditors: pay them in several payments",
+    ),
+    (
+        "OpUnsupported",
+        "this token has no such form of a payment with a second auditor",
     ),
     (
         "PaymentLanded",

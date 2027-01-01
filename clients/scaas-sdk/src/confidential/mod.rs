@@ -222,6 +222,8 @@ pub(crate) use verdict::holds as verdict_holds;
 pub(crate) use verdict::request as verdict_of;
 #[cfg(feature = "pqz")]
 pub use verdict::PqzVerdictRequest;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub use crate::tax::fit::{HiddenFeeFit, PayeesOverCap};
 #[cfg(feature = "zether")]
 pub use zether::*;
 #[cfg(feature = "zether")]
@@ -229,7 +231,7 @@ pub use zether_audit::*;
 #[cfg(feature = "zether")]
 pub use zether_received::{ZetherReceived, ZetherReceivedFrom, ZetherReceivedPage};
 #[cfg(feature = "zether")]
-pub use zether_second::{HiddenFeeFit, ZetherSecondAuditor, ZetherSecondReview};
+pub use zether_second::{ZetherSecondAuditor, ZetherSecondReview};
 #[cfg(feature = "zether")]
 pub use zether_second_read::*;
 #[cfg(feature = "zether")]
