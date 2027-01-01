@@ -4667,18 +4667,20 @@ mod tests {
             assert_eq!(v.halted(ODD, now()), None);
         }
         // review E-2: a failover endpoint's odd answer halts nothing: the read fails as an endpoint's
-        let odd = World {
-            odd_pulled: [(ODD, odd_answers()[0].clone())].into(),
-            ..Default::default()
-        };
-        let (v, _, _, asks) = two_markets(World::default()).await;
-        let mut book = v.book.lock().await.clone();
-        let mut r = book.remove(oh(&asks[1])).unwrap();
-        r.remaining = U256::from(4);
-        book.insert(r);
-        let (v, _) = on_failover(v, odd).await;
-        assert!(v.load_pending(&mut book).await.is_err());
-        assert_eq!(v.halted(ODD, now()), None);
+        for odd in odd_answers() {
+            let odd = World {
+                odd_pulled: [(ODD, odd)].into(),
+                ..Default::default()
+            };
+            let (v, _, _, asks) = two_markets(World::default()).await;
+            let mut book = v.book.lock().await.clone();
+            let mut r = book.remove(oh(&asks[1])).unwrap();
+            r.remaining = U256::from(4);
+            book.insert(r);
+            let (v, _) = on_failover(v, odd).await;
+            assert!(v.load_pending(&mut book).await.is_err());
+            assert_eq!(v.halted(ODD, now()), None);
+        }
         // the control: the endpoint fails, the start fails
         let down = World {
             lists_down: true,
