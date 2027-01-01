@@ -14,6 +14,7 @@ public enum FfiConverterTypePqzAnonAuditSpend implements FfiConverterRustBuffer<
       FfiConverterTypePqzAnonAuditAmount.INSTANCE.read(buf),
       FfiConverterTypePqzAnonAuditLink.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf),
+      FfiConverterOptionalBoolean.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
@@ -28,6 +29,7 @@ public enum FfiConverterTypePqzAnonAuditSpend implements FfiConverterRustBuffer<
             FfiConverterTypePqzAnonAuditAmount.INSTANCE.allocationSize(value.amount()) +
             FfiConverterTypePqzAnonAuditLink.INSTANCE.allocationSize(value.link()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.secondAuditor()) +
+            FfiConverterOptionalBoolean.INSTANCE.allocationSize(value.secondReads()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.payId())
       );
   }
@@ -41,6 +43,7 @@ public enum FfiConverterTypePqzAnonAuditSpend implements FfiConverterRustBuffer<
       FfiConverterTypePqzAnonAuditAmount.INSTANCE.write(value.amount(), buf);
       FfiConverterTypePqzAnonAuditLink.INSTANCE.write(value.link(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.secondAuditor(), buf);
+      FfiConverterOptionalBoolean.INSTANCE.write(value.secondReads(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.payId(), buf);
   }
 }

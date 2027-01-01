@@ -30822,6 +30822,12 @@ data class PqzAnonAuditSpend (
     var `secondAuditor`: kotlin.String?
     , 
     /**
+     * whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+     * to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+     */
+    var `secondReads`: kotlin.Boolean?
+    , 
+    /**
      * the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
      */
     var `payId`: kotlin.String?
@@ -30848,6 +30854,7 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterTypePqzAnonAuditAmount.read(buf),
             FfiConverterTypePqzAnonAuditLink.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
             FfiConverterOptionalString.read(buf),
         )
     }
@@ -30860,6 +30867,7 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterTypePqzAnonAuditAmount.allocationSize(value.`amount`) +
             FfiConverterTypePqzAnonAuditLink.allocationSize(value.`link`) +
             FfiConverterOptionalString.allocationSize(value.`secondAuditor`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`secondReads`) +
             FfiConverterOptionalString.allocationSize(value.`payId`)
     )
 
@@ -30871,6 +30879,7 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterTypePqzAnonAuditAmount.write(value.`amount`, buf)
             FfiConverterTypePqzAnonAuditLink.write(value.`link`, buf)
             FfiConverterOptionalString.write(value.`secondAuditor`, buf)
+            FfiConverterOptionalBoolean.write(value.`secondReads`, buf)
             FfiConverterOptionalString.write(value.`payId`, buf)
     }
 }
@@ -33761,6 +33770,12 @@ data class PqzAuditLeg (
      * decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
      */
     var `amount`: kotlin.String?
+    , 
+    /**
+     * of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+     * auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+     */
+    var `recipientReads`: kotlin.Boolean?
     
 ){
     
@@ -33779,17 +33794,20 @@ public object FfiConverterTypePqzAuditLeg: FfiConverterRustBuffer<PqzAuditLeg> {
         return PqzAuditLeg(
             FfiConverterTypePqzAuditPaid.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
         )
     }
 
     override fun allocationSize(value: PqzAuditLeg) = (
             FfiConverterTypePqzAuditPaid.allocationSize(value.`to`) +
-            FfiConverterOptionalString.allocationSize(value.`amount`)
+            FfiConverterOptionalString.allocationSize(value.`amount`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`recipientReads`)
     )
 
     override fun write(value: PqzAuditLeg, buf: ByteBuffer) {
             FfiConverterTypePqzAuditPaid.write(value.`to`, buf)
             FfiConverterOptionalString.write(value.`amount`, buf)
+            FfiConverterOptionalBoolean.write(value.`recipientReads`, buf)
     }
 }
 

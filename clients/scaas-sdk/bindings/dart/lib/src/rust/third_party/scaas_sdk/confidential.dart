@@ -1945,6 +1945,10 @@ class PqzAnonAuditSpend {
   /// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
   final String? secondAuditor;
 
+  /// whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+  /// to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+  final bool? secondReads;
+
   /// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
   final String? payId;
 
@@ -1956,6 +1960,7 @@ class PqzAnonAuditSpend {
     required this.amount,
     required this.link,
     this.secondAuditor,
+    this.secondReads,
     this.payId,
   });
 
@@ -1968,6 +1973,7 @@ class PqzAnonAuditSpend {
       amount.hashCode ^
       link.hashCode ^
       secondAuditor.hashCode ^
+      secondReads.hashCode ^
       payId.hashCode;
 
   @override
@@ -1982,6 +1988,7 @@ class PqzAnonAuditSpend {
           amount == other.amount &&
           link == other.link &&
           secondAuditor == other.secondAuditor &&
+          secondReads == other.secondReads &&
           payId == other.payId;
 }
 
@@ -4090,10 +4097,14 @@ class PqzAuditLeg {
   /// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
   final String? amount;
 
-  const PqzAuditLeg({required this.to, this.amount});
+  /// of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+  /// auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+  final bool? recipientReads;
+
+  const PqzAuditLeg({required this.to, this.amount, this.recipientReads});
 
   @override
-  int get hashCode => to.hashCode ^ amount.hashCode;
+  int get hashCode => to.hashCode ^ amount.hashCode ^ recipientReads.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4101,7 +4112,8 @@ class PqzAuditLeg {
       other is PqzAuditLeg &&
           runtimeType == other.runtimeType &&
           to == other.to &&
-          amount == other.amount;
+          amount == other.amount &&
+          recipientReads == other.recipientReads;
 }
 
 @freezed
