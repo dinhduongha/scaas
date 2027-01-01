@@ -198,7 +198,8 @@ pub struct Credit<'a> {
     pub index: u64,
     pub slot: [u8; 32],
     pub code: &'a [u8],
-    pub auditor: Option<AuditorKeys<'a>>,
+    /// The auditor of the landing, at the version the blob's tail names; of another one the check is [`NOT_CHECKED`], no skip.
+    pub auditor: Option<LandingAuditor<'a>>,
     pub reads: Reads,
 }
 
@@ -659,7 +660,10 @@ impl PqzKeyHandle {
                 if ua != Some(a.keys.ua) || b.kv.get(1) != Some(&a.version) {
                     return Err(Refused::Input(NOT_CHECKED));
                 }
-                Some(a.keys)
+                Some(LandingAuditor {
+                    version: a.version,
+                    keys: a.keys,
+                })
             }
         };
         self.check_with(&Credit { auditor, ..*c })
@@ -686,7 +690,11 @@ impl PqzKeyHandle {
         let u = lanes::<PK_BYTES>(blob.pu, "P(u)")?;
         let v_t = lanes::<128>(blob.pvt, "P(v_t)")?;
         let auditor = match (blob.pva, blob.o_a, c.auditor) {
-            (Some(pva), Some(o_a), Some(a)) => {
+            (Some(pva), Some(o_a), Some(LandingAuditor { version, keys: a })) => {
+                // with the keys of another version a good credit would be a skip, which a group's mark makes permanent (MOK-0006)
+                if blob.kv.get(1) != Some(&version) {
+                    return Err(Refused::Input(NOT_CHECKED));
+                }
                 // core-l0 CPZ-2: the auditor's opening KEM key is checked for its shape before the check (1,601 bytes,
                 // scheme byte 1), else `Input`: a skip on a malformed local input could become a mark
                 if a.kem_pk.len() != crate::ua_portable::KEM_PK_LENGTH

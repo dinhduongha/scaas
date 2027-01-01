@@ -227,6 +227,45 @@ TASKS["P13"] = [
     ),
 ]
 
+# The readers without C, whose keys have a version too (P13v): with another one's a good credit is a skip or unreadable.
+_TAX13 = f"{_UA13}/src/pqz3k/handle/tax.rs"
+_taxread = _ua13("tax_build", "reading::tax_credit_not_checked_is_no_skip")
+_credit = _ua13("pqz3k", "handle::roll::auditor_of_the_entry")
+_audited = _ua13("pqz_pool_link", "sink::audited_credit_of_an_account_read")
+
+TASKS["P13v"] = [
+    (
+        "the-other-partys-keys-of-any-version",
+        [(_TAX13, "if main.is_some() && other.map(|l| l.version) != c.other.map(|o| o.version) {", "if main.is_some() && other.is_none() {")],
+        _taxread,
+        "the other party's rotated key",
+    ),
+    (
+        "a-taxed-legs-keys-of-any-version",
+        [(_TAX13, ".any(|(l, k)| l.version != k.version)", ".any(|(l, k)| l.version != k.version && l.pk.is_empty())")],
+        _taxread,
+        "right: Some(Input",
+    ),
+    (
+        "an-entrys-recipient-of-any-version",
+        [(f"{_UA13}/src/pqz3k/handle/audit.rs", "if to.version != blob.kv[0] {", "if to.version != blob.kv[0] && code.is_empty() {")],
+        _audited,
+        "right: Err(Input",
+    ),
+    (
+        "an-entrys-auditor-of-any-version",
+        [(f"{_UA13}/src/pqz3k/handle.rs", "if blob.kv.get(1) != Some(&version) {", "if blob.kv.get(1) != Some(&version) && a.pk.is_empty() {")],
+        _credit,
+        "right: Some(Input",
+    ),
+    (
+        "the-js-references-auditor-of-any-version",
+        [("clients/clientkeys/src/pqzopen.js", 'if (intOf(credit.auditor.version, "auditor.version") !== b.kv[1])', 'if (intOf(credit.auditor.version, "auditor.version") < 0)')],
+        "cd clients/clientkeys && node --test test/pqz-three-keys.test.js",
+        "ua-rs NOT_CHECKED",
+    ),
+]
+
 # The pool's payouts with C (P13p): their readers, the recovery's lines and the SDK's scan.
 _POOL13 = f"{_UA13}/src/facade/pqz_pool"
 _PAGES13 = "clients/scaas-sdk/src/confidential/pqz_pool/pages.rs"
@@ -356,8 +395,7 @@ TASKS["P13p"] = [
         _merged_open,
         "s.amount == want",
     ),
-    # a taxed group's amounts are the auditor's own copies': another leg's keys change only whether its account reads it, which the SDK
-    # does not show. What it does show is a key of the auditor's in another's place, and a leg in another's
+    # a taxed group's amounts are the auditor's own copies': another leg's keys change whether its account reads it
     (
         "the-auditors-keys-for-cs",
         [(_AUDIT13, "let both = [(ua, version), second];", "let both = [second, (ua, version)];")],
@@ -369,6 +407,21 @@ TASKS["P13p"] = [
         [(_AUDIT13, "        payee: legs.first().copied(),\n", "        payee: Some(*auditor),\n")],
         _legs_open,
         "an `Err` value: Internal",
+    ),
+    (
+        "the-payees-and-the-tax-accounts-keys-swapped",
+        [
+            (_AUDIT13, "        payee: legs.first().copied(),\n", "        payee: legs.get(1).copied(),\n"),
+            (_AUDIT13, "        tax_account: legs.get(1).copied(),\n", "        tax_account: legs.first().copied(),\n"),
+        ],
+        _legs_open,
+        "s.amount == want",
+    ),
+    (
+        "cs-read-not-shown",
+        [(_AUDIT13, "                second_reads = second_reads.or(a.second_reads);\n", "")],
+        _legs_open,
+        "assertion `left == right` failed",
     ),
     (
         "the-tax-accounts-leg-for-the-fee-payees",
