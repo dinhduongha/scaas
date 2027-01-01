@@ -1570,6 +1570,14 @@ impl ChainAdapter for SorobanAdapter {
         }
     }
 
+    /// The configured passphrase is this chain's once the `getNetwork` of an endpoint, whichever, named it; kept once read.
+    async fn ops_chain_uid(&self) -> Result<Option<alloy::primitives::B256>> {
+        self.net.named_by_any().await?;
+        Ok(Some(
+            scaas_ua::chain_uid_family("soroban", &self.network_id)?.into(),
+        ))
+    }
+
     /// Reads `relayers()` early and only logs a failure: the list concerns relayer-mode jobs alone, and `build` reads it for them.
     async fn start_check(&self) -> Result<()> {
         if let Err(e) = self.load_relayers().await {
@@ -11891,6 +11899,82 @@ pub(crate) mod tests {
             matches!(a.tx_status("0xab").await.unwrap(), TxStatus::Mined { .. }),
             "control"
         );
+    }
+
+    /// NODE-GW-0005, NET-ALL-0022: the gateway's word of this chain is the vectors' for the network, once an endpoint named the network
+    /// itself, whichever: one that is down, hangs or is of another network keeps no other back; those alone give none; once read it holds
+    /// while the endpoint is down.
+    #[tokio::test]
+    async fn soroban_ops_chain_uid_is_the_checked_networks_word() {
+        let v: Value = serde_json::from_str(include_str!(
+            "../../../smartcontracts/vectors/chainuid/chain_uid.json"
+        ))
+        .unwrap();
+        let rows = v["family"]["rows"].as_array().unwrap();
+        let row = rows
+            .iter()
+            .find(|r| r["name"] == "soroban-standalone")
+            .unwrap();
+        const STANDALONE: &str = "Standalone Network ; February 2017";
+        static UP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        let set_up = |up| UP.store(up, std::sync::atomic::Ordering::SeqCst);
+        let rpc = crate::adapters::testkit::scripted(true, |m, _| {
+            let up = UP.load(std::sync::atomic::Ordering::SeqCst);
+            match m {
+                "getNetwork" if up => {
+                    Some(json!({"passphrase": STANDALONE, "protocolVersion": 30}))
+                }
+                "getLatestLedger" if up => Some(json!({"id": "AB", "sequence": 20})),
+                _ => None,
+            }
+        })
+        .await;
+        let adapter_on = |passphrase: &str, rpc_urls: Vec<String>| {
+            let mut c = ChainCfg {
+                family: "soroban".into(),
+                network: Some("local".into()),
+                rpc_urls,
+                ..Default::default()
+            };
+            c.params
+                .insert("network_passphrase".into(), passphrase.into());
+            c.params
+                .insert("max_resource_fee_per_job".into(), 1_000_000_000.into());
+            let s = LocalSigner::Ed(ed25519_dalek::SigningKey::from_bytes(&[1; 32]));
+            SorobanAdapter::new(&c, &[s]).unwrap()
+        };
+        let adapter = |passphrase: &str| adapter_on(passphrase, vec![rpc.clone()]);
+        let a = adapter(STANDALONE);
+        assert!(a.ops_chain_uid().await.is_err(), "never read");
+        set_up(true);
+        let word = a.ops_chain_uid().await.unwrap().unwrap();
+        assert_eq!(json!(format!("{word:#x}")), row["chainUid"]);
+        assert!(
+            adapter("another network").ops_chain_uid().await.is_err(),
+            "the endpoint is of another network than the configured one"
+        );
+        let other = crate::adapters::testkit::scripted(true, |m, _| {
+            (m == "getNetwork").then(|| json!({"passphrase": "another network"}))
+        })
+        .await;
+        let down = "http://127.0.0.1:9".to_string();
+        let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let hangs = format!("http://{}", silent.local_addr().unwrap());
+        for first in [&down, &hangs, &other] {
+            let a = adapter_on(STANDALONE, vec![first.clone(), rpc.clone()]);
+            let read =
+                tokio::time::timeout(std::time::Duration::from_secs(2), a.ops_chain_uid()).await;
+            assert_eq!(read.unwrap().unwrap(), Some(word), "{first}");
+        }
+        let neither = adapter_on(STANDALONE, vec![down, other]);
+        for _ in 0..2 {
+            assert!(
+                neither.ops_chain_uid().await.is_err(),
+                "none is this network"
+            );
+        }
+        set_up(false);
+        assert_eq!(a.ops_chain_uid().await.unwrap(), Some(word), "read once");
     }
 
     /// A `signed_op` of `function` on the token: its root's deadline, its co-signer's last ledger.
