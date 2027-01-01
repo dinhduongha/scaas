@@ -1433,7 +1433,7 @@ def w_entries(t, h=None, v=0, lo=0):
     """`h`'s entries `[lo, pendingCount)` at key version `v` as the tool takes them (dave's by default)."""
     sc = scope_of(t)
     erin, dave = S["erin"], h or S["dave"]
-    aud = {"ua": "0x" + erin.ua.hex(), "pk": "0x" + key_of(erin, sc).hex(), "kemPk": "0x" + kem_at(erin, sc).hex()}
+    aud = {"ua": hx(erin.ua), "version": 0, "pk": hx(key_of(erin, sc)), "kemPk": hx(kem_at(erin, sc))}
     out = []
     for i in range(lo, acct(t, dave.ua, v)["pendingCount"]):
         w = u(view(t, sigs().pending, dave.ua, v, i))
