@@ -2441,6 +2441,187 @@ async fn a_tree_epoch_carries_its_author_and_admins() {
     assert!(r.pq.info(&ep).is_err(), "the info dropped at the lock");
 }
 
+/// #store-confirmed point 2, a tree session: a store a later epoch lists waits, named with that epoch, its author and whether an
+/// admin of the epoch before; where the device holds no info below it (a gap, a flagged one) no author is named; the
+/// confirmation takes it as shown. The replay is `main`'s, the infos in force the test's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tree_session_names_who_added_a_store() {
+    use pqchat_core::session::{Info, StoreEntry};
+    use pqchat_core::stores::StoreAdded;
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let sc = scenario(&v, "main");
+    let home = Home::scenario(&v, &sc, None);
+    let s = sref(&home);
+    let r = crate_over(&w, HomeNet::new(home));
+    let mut st = replay(&r, &v, &s, "A").await.unwrap();
+    let room = StoreEntry::Matrix {
+        room: "!r:one.example".into(),
+    };
+    let chain = StoreEntry::Chain {
+        chain_id: "7".into(),
+        chain_uid: format!("0x{}", "11".repeat(32)),
+        contract: format!("0x{}", "22".repeat(20)),
+    };
+    let e = &mut Arc::get_mut(&mut st.replay).unwrap().epochs;
+    let n = e.len() - 2;
+    for (i, x) in e.iter_mut().enumerate() {
+        let mut info = Info::default();
+        info.stores.push(room.clone());
+        if i >= n {
+            info.stores.push(chain.clone());
+        }
+        (x.in_force, x.flagged) = (Some(serde_json::to_string(&info).unwrap()), false);
+    }
+    let (epoch, author) = (e[n].epoch, e[n].author.to_ascii_lowercase());
+    let by_admin = e[n - 1]
+        .admins
+        .iter()
+        .any(|a| a.eq_ignore_ascii_case(&author));
+    let head = e.last().unwrap().epoch_id.clone();
+    r.pq.stores_shown(&s.session_id, &[room]).await.unwrap();
+    r.pq.accept(&s, ChainSpend::YesWithoutFigure).await.unwrap();
+    let ep = r.pq.tree_open(&s, &st, &head).unwrap();
+    let ep = r.pq.use_epoch(&s, ep).await.unwrap();
+    r.pq.confirm_first_stores(&ep).await.unwrap();
+    let me = pqchat_core::session::Me {
+        key: KeyRef::Ua {
+            seed: w.seed.clone(),
+            kind: common::sdk::KIND,
+            account: 0,
+            index: 0,
+        },
+        ua: v["devices"]["A"]["ua"].as_str().unwrap().into(),
+    };
+    let shown = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
+    assert_eq!(shown.len(), 1);
+    let x = &shown[0];
+    assert_eq!(
+        (x.index, x.kind, x.place.as_str(), &x.chain),
+        (1, "chain", "7", &None)
+    );
+    let by = StoreAdded::By {
+        epoch,
+        author,
+        by_admin,
+    };
+    assert_eq!(x.added, by);
+    // a gap (no info held below it) or a flagged one: who added it is not known, said so, and the store is listed all the same
+    for gap in [true, false] {
+        let below = &mut Arc::get_mut(&mut st.replay).unwrap().epochs[n - 1];
+        let held = below.in_force.clone();
+        if gap {
+            below.in_force = None;
+        } else {
+            below.flagged = true;
+        }
+        let blind = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
+        assert_eq!(
+            (blind.len(), &blind[0].added),
+            (1, &StoreAdded::Unknown),
+            "gap {gap}"
+        );
+        Arc::get_mut(&mut st.replay).unwrap().epochs[n - 1].in_force = held;
+    }
+    r.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+    assert!(r.pq.chain_spend_asked(&ep).await.unwrap());
+    let left = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
+    assert_eq!(left, []);
+}
+
+/// #store-confirmed points 3 and 4, a tree session: a store a later epoch lists gets no message and no request while it waits
+/// (`Delivery::Unconfirmed`), and the next message once the user confirmed it. The port refuses each write it records.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tree_send_reaches_a_store_once_it_is_confirmed() {
+    use common::sdk::{uid, HOME, REPLICA};
+    use pqchat_core::session::{Info, StoreEntry};
+    use pqchat_core::stores::{Delivery, SendOpts};
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let home = Home::scenario(&v, &scenario(&v, "main"), None);
+    let s = sref(&home);
+    // the factory lists both instances
+    let listed: Tamper = Box::new(|i, a, v| {
+        if i == "IOpenFactory.infoOf" {
+            *v = json!({"0": {"addr": a["c"], "contractClass": "3", "version": "1"}});
+        }
+    });
+    let net = HomeNet::with(home, Some(listed), 3, true);
+    let r = crate_over(&w, net.clone());
+    let mut st = replay(&r, &v, &s, "A").await.unwrap();
+    let at = |contract: &str| StoreEntry::Chain {
+        chain_id: "31337".into(),
+        chain_uid: uid(),
+        contract: contract.into(),
+    };
+    let info = Info {
+        stores: vec![at(HOME), at(REPLICA)],
+        ..Info::default()
+    };
+    let head = Arc::get_mut(&mut st.replay).unwrap().epochs.last_mut();
+    let head = head.unwrap();
+    (head.in_force, head.flagged) = (Some(serde_json::to_string(&info).unwrap()), false);
+    let id = head.epoch_id.clone();
+    r.pq.stores_shown(&s.session_id, &[at(HOME)]).await.unwrap();
+    r.pq.accept(&s, ChainSpend::YesWithoutFigure).await.unwrap();
+    let mut ep = r.pq.tree_open(&s, &st, &id).unwrap();
+    // no key of the vectors' devices signs here: this seed's UA stands among the members
+    let mut member = ep.epoch.members[0].clone();
+    member.ua = w.alice.ua.clone();
+    ep.epoch.members.push(member);
+    r.pq.use_epoch(&s, ep).await.unwrap();
+    let me = pqchat_core::session::Me {
+        key: w.alice.key.clone(),
+        ua: w.alice.ua.clone(),
+    };
+    let o = SendOpts {
+        payer: KeyRef::Native {
+            seed: w.seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        },
+        post: false,
+        post_cost_confirmed: false,
+    };
+    let text = pqchat_core::content::Content::Text {
+        media_type: None,
+        body: "to the stores".into(),
+    };
+    for confirmed in [false, true] {
+        if confirmed {
+            let shown = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
+            assert_eq!(shown.len(), 1);
+            r.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+            r.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithoutFigure)
+                .await
+                .unwrap();
+        }
+        net.prepared.lock().unwrap().clear();
+        net.reads.lock().unwrap().clear();
+        let got = r.pq.send_content(&s, &me, &text, None, &o).await.unwrap();
+        let second = match confirmed {
+            true => Delivery::Failed("Internal"),
+            false => Delivery::Unconfirmed,
+        };
+        assert_eq!(got.stores, [(0, Delivery::Failed("Internal")), (1, second)]);
+        let n = 1 + usize::from(confirmed);
+        assert_eq!(
+            *net.prepared.lock().unwrap(),
+            vec!["IPqChat.storeMessage"; n],
+            "confirmed {confirmed}"
+        );
+        let named = net
+            .reads
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(_, a)| a.to_string().contains(&REPLICA[2..]));
+        assert_eq!(named, confirmed, "a request naming the store that waits");
+    }
+}
+
 /// R2-C-4 of the T4-T9 re-check: with the list's first endpoint down, a record not stored reverts on every other endpoint
 /// (the pool's failover keeps the revert): `tree_next` reads it as "not landed" and prepares the commit, never fails.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

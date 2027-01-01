@@ -12,7 +12,8 @@ use super::topics::utc;
 use super::Look;
 use crate::ui::text::inert_value;
 use crate::vm::chat::{
-    Chat, Client, Held, Pane, Preview, Room, Row, Sas, Tree, Warn, ASKS_SPEND, HEAD, NOT_SIGNED_IN,
+    Chat, Client, Held, Pane, Preview, Room, Row, Sas, StoreAdded, StoresReview, Tree, Waiting,
+    Warn, ASKS_SPEND, HEAD, NOT_SIGNED_IN,
 };
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
@@ -254,6 +255,146 @@ pub const STOLEN_KEY: &str =
     "A refresh keeps every leaf such a commit added. A stolen UA signing key is not ended by a \
 refresh: an admin removes the UA and the user returns as a new UA.";
 
+/// The waiting stores named on the pane at most (its review lists every one).
+const WAITS_MAX: usize = 3;
+
+/// The characters shown of a host or a chain id that a member wrote.
+const PLACE_MAX: usize = 64;
+
+/// A host or a chain id as a member wrote it into the list: in quotes (a quote in it drawn as `'`) and cut, so it cannot pass
+/// for this client's words nor push them off the screen.
+fn theirs(t: &str) -> String {
+    let cut: String = t.chars().take(PLACE_MAX).collect();
+    let more = if cut.len() < t.len() { " (cut)" } else { "" };
+    format!("\"{}\"{more}", cut.replace('"', "'"))
+}
+
+/// A store in words: its kind, its chain or host, and whether a chain profile here serves it.
+fn store_words(s: &Waiting) -> String {
+    let at = |what: &str| match &s.chain {
+        Some(c) => format!("{what} on chain {} ({c})", s.place),
+        None => format!(
+            "{what} on chain {}, which no chain profile here serves",
+            theirs(&s.place)
+        ),
+    };
+    match s.kind {
+        "matrix" if s.place.is_empty() => "a Matrix room that names no host".into(),
+        "matrix" => format!("a Matrix room at {}", theirs(&s.place)),
+        "chain" => at("a chain store"),
+        "chainstore" => at("a chain store (PqChatStore)"),
+        k => format!("a store of the kind {k}"),
+    }
+}
+
+/// An open session's stores that wait for the user (CLI-TUI-0031): one sentence each, an adder not an admin flagged first,
+/// before any word a member wrote, an adder this device cannot tell said so.
+fn waits(doc: &mut Doc, list: &[Waiting], look: Look, w: usize) {
+    for s in list.iter().take(WAITS_MAX) {
+        let what = store_words(s);
+        let text = match &s.added {
+            StoreAdded::By {
+                epoch, by_admin, ..
+            } => format!(
+                "{}epoch {epoch} added a store that is not used until you confirm it: {what}",
+                if *by_admin {
+                    ""
+                } else {
+                    "ADDED BY A MEMBER WHO WAS NO ADMIN: "
+                }
+            ),
+            StoreAdded::Unknown => {
+                format!(
+                    "a store was added that is not used until you confirm it; {WHO_ADDED}: {what}"
+                )
+            }
+        };
+        put(doc, "  ".into(), &text, look, w);
+    }
+    if let Some(n) = list.len().checked_sub(WAITS_MAX + 1) {
+        doc.push(Line::from(format!("  {} more stores wait", n + 1)));
+    }
+    if !list.is_empty() {
+        doc.push(Line::from("  o: review this session's stores"));
+    }
+}
+
+/// A store whose adding epoch this device cannot read (CLI-PQC-0006 #store-confirmed, point 2).
+pub const WHO_ADDED: &str = "this device cannot tell who added it";
+/// What each kind of store sees (the same rule, point 5).
+pub const MATRIX_SEES: &str =
+    "Its homeserver sees the room, the Matrix ids in it, each message's time and size, and the network address this device reaches it from.";
+pub const CHAIN_SEES: &str =
+    "Each message's sealed envelope is kept in that chain's public state for good, under the session's id. Each of your messages is a transaction of the payer's, public with its time and size, paid in gas. The nodes this device reads it from see which session it follows.";
+pub const UNUSED_KIND: &str =
+    "This build uses no store of this kind: confirmed, it stays unused here.";
+pub const NO_SEND: &str = "This build cannot send in this session while the store is on its list.";
+pub const NO_TEXT: &str = "No store reads a message's text.";
+pub const NOT_ADMIN: &str = "NOT an admin at that time";
+
+/// The review of the stores that wait: each with who added it and what it sees.
+pub fn stores(x: &StoresReview, look: Look, w: usize) -> Vec<Line<'static>> {
+    let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
+    let mut doc: Doc = vec![Line::styled(
+        "Stores of this session that wait for you",
+        bold,
+    )];
+    if x.changed {
+        say(
+            &mut doc,
+            "The list has changed: this is the new one, nothing is confirmed.",
+            w,
+        );
+    }
+    say(
+        &mut doc,
+        "Not used until you confirm them. Confirming is local: nothing is signed or sent.",
+        w,
+    );
+    put(&mut doc, "session ".into(), &x.session.session, look, w);
+    for s in &x.waits.list {
+        doc.push(Line::from(""));
+        put(
+            &mut doc,
+            format!("store {}: ", u64::from(s.index) + 1),
+            &store_words(s),
+            look,
+            w,
+        );
+        match &s.added {
+            StoreAdded::By {
+                epoch,
+                author,
+                by_admin,
+            } => {
+                put(
+                    &mut doc,
+                    format!("  added in epoch {epoch} by "),
+                    author,
+                    look,
+                    w,
+                );
+                if !by_admin {
+                    put(&mut doc, "    ".into(), NOT_ADMIN, look, w);
+                }
+            }
+            StoreAdded::Unknown => put(&mut doc, "  ".into(), WHO_ADDED, look, w),
+        }
+        let sees = match s.kind {
+            "matrix" => MATRIX_SEES,
+            "chain" | "chainstore" => CHAIN_SEES,
+            _ => UNUSED_KIND,
+        };
+        put(&mut doc, "  ".into(), sees, look, w);
+        if sees == UNUSED_KIND {
+            put(&mut doc, "  ".into(), NO_SEND, look, w);
+        }
+    }
+    doc.push(Line::from(""));
+    say(&mut doc, NO_TEXT, w);
+    doc
+}
+
 /// A PqChat session open (plan B2): a pending one's preview (creator, members, admins, name and topic as untrusted text, the
 /// chain stores a message writes), or an accepted one's timeline (time, sender, text; an edit marked; another kind named).
 fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
@@ -306,6 +447,7 @@ fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
                     say(doc, &format!("  {ASKS_SPEND}"), w);
                 }
             }
+            waits(doc, &p.waits.list, look, w);
             if ms.is_empty() {
                 doc.push(Line::from("  no messages yet"));
             }

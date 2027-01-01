@@ -325,8 +325,8 @@ an unconfirmed store; a yes confirming the list; the creation held back by the s
 yes; the reason left out.
 
 <a id="store-confirmed"></a>**Change (controller call 2026-12-31; owner: no, the owner may override; points 1 and 3 BUILT
-(`095e94ffe`: `confirm_first_stores`, `stores_shown`; `tests/stores.rs`, scaas-tui's `tree_session` on a local chain), points 2, 4 and 5 SPECIFIED,
-UNAUDITED): a store is confirmed by the user's own act, never by
+(`095e94ffe`: `confirm_first_stores`, `stores_shown`; `tests/stores.rs`, scaas-tui's `tree_session` on a local chain), points 2 and 4 BUILT
+(`507432232`: `stores_waiting`, `confirm_waiting`; mutants 15/15), point 5 BUILT in scaas-tui (`124c8cf44`); UNAUDITED): a store is confirmed by the user's own act, never by
 an open.** The rule above says it for a rekey's store; this states it for every open and both session kinds, since
 the tree session's open confirmed the whole list each time it ran, so a store a later epoch added was read and
 written to without the user.
@@ -339,6 +339,18 @@ written to without the user.
    confirmed: its index, its kind, its chain or host, the epoch that added it, that epoch's author, and whether the
    author was an admin then. It reads state the device already holds and the session's home; it asks nothing of the
    store that waits. `Opened.skipped` keeps naming it at each open.
+   **Who added it has three states, never two** (controller call 2026-12-31; owner: no, the owner may override; BUILT,
+   `507432232`, UNAUDITED): the adding epoch with its author and whether the
+   author was an admin then, or **not known to this device**. A store is listed in either case: one whose adding
+   epoch the device cannot read still waits and is still shown. Not known is the answer when the device cannot read
+   the epoch before the first one that lists the store (it joined later, or was out of the session meanwhile); when
+   the epochs between have a gap or a tree info flagged as not checked; when the store was added more than 32
+   epochs before the newest in use (the search's bound, for a flat session, whose epochs are read from its home one by
+   one; a tree session's are in the replay the device holds, so the search there has no bound); and when a read at the
+   session's home fails. It is never
+   given as an empty author and never as "not an admin": a client says in words that this device cannot tell who
+   added the store, and shows no flag for it. An answer found is kept in memory until the newest epoch in use changes or
+   the device locks, so a second open asks the home for no ancestor; "not known" from a read that failed is not kept.
 3. **Until confirmed the store is not used, in either direction.** No request goes to it or names it: not a read,
    not a join of its room, not a quote of its write (its figure comes from the gas table's row,
    [the message's cost](#message-cost)). A send goes to the confirmed stores and reports the other
@@ -354,17 +366,25 @@ written to without the user.
    its homeserver sees the room, the Matrix ids in it, and each message's time and size, and the network address
    this device reaches it from; a **chain store**: each message's sealed envelope is kept in that chain's public
    state for good, under the session's id, and each of this user's messages is a transaction of the payer's, public
-   with its time and size, paid in gas; the nodes this device reads it from see which session it follows. No store
-   reads a message's text. The kind and the chain or host are drawn inert: they come from a member's rekey.
+   with its time and size, paid in gas; the nodes this device reads it from see which session it follows; a **store
+   of a kind this build does not use** (HCS or Waku in this round): "This build uses no store of this kind:
+   confirmed, it stays unused here." (controller call 2026-12-31; BUILT in scaas-tui) and, before the confirm:
+   "This build cannot send in this session while the store is on its list." (controller call 2027-01-01; BUILT in
+   scaas-tui), which is all that can be said of it: the build has no code that would read or write it, and the
+   refusal of a send while the list names such a kind (`StoreUnsupported`, above) stands whether it is confirmed or
+   not. No store reads a message's text. The kind and the chain or host are drawn inert: they come from a member's rekey.
 
 *Tests, for a flat and for a tree session each:* a later epoch adds a store; every open after it leaves the store
 unconfirmed, and a recorder on the ports shows no request to it or naming it (control: the first open of a session
-accepted without a preview confirms its list); the read lists it with epoch and author, a non-admin's flagged; a
+accepted without a preview confirms its list); the read lists it with epoch and author, a non-admin's flagged; a store whose adding epoch cannot be told is
+listed as not known, one test for each cause (joined later; a gap; a flagged tree info; more than 32 epochs ago;
+a failed read at home), and its confirmation works as any other's; a
 send reaches the confirmed stores and reports `Delivery::Unconfirmed` for it; after the confirmation it is read and
 written to; left unconfirmed, it stays out across a restart; a rekey between the read and the confirmation refuses
 the confirmation; a chain store confirmed clears the spend consent. *Mutants:* confirmed at open; confirmed by the
 gas answer; a read of the waiting store before the confirmation; the confirmation taking the latest list instead of
-the one shown; the author left out.
+the one shown; the author left out; a store with an unknown adding epoch left out of the list; not known given
+as an empty author; not known given as "not an admin"; the search going on past a gap.
 
 <a id="CLI-PQC-0007"></a>**CLI-PQC-0007** — **Every record read is checked before it is shown or used; a record that fails is dropped
 silently, and nothing sent depends on whether anything opened or checked** (UA-7 P25, P49, P12; [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)

@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The mutant lists of `scaas-tui` for the CI sweep (.github/workflows/mutants.yml, ARCH-POS-0032): one task per list
-`clients/scaas-tui/runs/2026-11-17-scaas-tui-<task>-mutants.py`, read where it is (no row is copied), judged and recorded by
+`clients/scaas-tui/runs/<date>-scaas-tui-<task>-mutants.py`, read where it is (no row is copied), judged and recorded by
 runs/mutants_lib.py. A row without a text of its own expects the test its command names, as the TUI's own runner does
 (`intended`, clients/scaas-sdk/runs/mutants_lib.py). `TUI_TASK` selects a task; without it `check` reads every list.
   gh workflow run mutants.yml --ref <branch> -f runner=runs/2026-12-30-scaas-tui-mutants.py -f selector=TUI_TASK -f tasks=all
 The commands build offline in clients/scaas-tui, clients/pqchat-core and clients/scaas-sdk (named here so that the sweep
 fetches their lockfiles).
-What a cell needs beyond cargo: `b2c`, `b3`, `b3t`, `t11` and `gaps` hold rows whose test starts anvil and deploys the
-contracts (the cell's Foundry and vendor/ are enough). `b3a` starts Synapse in Docker: `LOCAL_ONLY` (ARCH-POS-0032), the
-sweep names its record and is red without one. `HELD` names a test that is red without a mutant: its rows stay out of the
+What a cell needs beyond cargo: `b2c`, `b3`, `b3t`, `s9-activity`, `s9-vault`, `t11` and `gaps` hold rows whose test starts anvil and
+deploys the contracts (the cell's Foundry and vendor/ are enough). `b3a` and `s9-user-profiles` start Synapse in Docker:
+`LOCAL_ONLY` (ARCH-POS-0032), the sweep names their record and is red without one. `HELD` names a test that is red without a mutant: its rows stay out of the
 verdict and each run prints them; empty since `b3_tokens` is green (79bc152cf)."""
 
 import importlib.util
@@ -40,10 +40,10 @@ def rows(path):
     return out
 
 
-NAME = re.compile(r"2026-11-17-scaas-tui-(.+)-mutants\.py$")
+NAME = re.compile(r"\d{4}-\d\d-\d\d-scaas-tui-(.+)-mutants\.py$")
 LISTS = {NAME.search(p.name)[1]: rows(p) for p in sorted((ROOT / "clients/scaas-tui/runs").glob("*-mutants.py"))}
 
-LOCAL_ONLY = {"b3a"}
+LOCAL_ONLY = {"b3a", "s9-user-profiles"}
 
 # A test red without a mutant judges nothing: its rows are left out, by name and reason, until it is green.
 HELD = {}

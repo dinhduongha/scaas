@@ -1,0 +1,6 @@
+# s9-vault mutants (name | outcome | commit | test | first failure line)
+a share that adds nobody | killed | 55c4dd190 | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault a_rekey_keeps_nobody_who_went | assertion `left == right` failed: Share Some("leftIn"): the member kept
+a share with one that left not said | killed | 147789c58 | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault a_rekey_keeps_nobody_who_went | assertion `left == right` failed: Share Some("leftIn"): the review says it had left
+an unlocked vault kept in its old state | killed | 147789c58 | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault a_vault_listed_anew_is_unlocked_anew | the write names the new epoch
+one that left wrapped the new key, on a chain | killed | 147789c58 | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,pqvault,dev-chain-profiles,test-hooks --test group b3_vault_left -- --ignored | [u1] never shown: "the vault passphrase is wrong"
+4 mutants, 4 killed, 0 survived, 0 not loaded, 0 other failure

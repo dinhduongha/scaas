@@ -23,6 +23,7 @@ use crate::user_profile;
 use pqchat_core::session::Me;
 use scaas_sdk::account::{AddNative, AddUa};
 use scaas_sdk::vault::ImportWords;
+use scaas_sdk::Sdk;
 use scaas_ua::wallet::SecretBytes;
 use serde_json::json;
 use std::sync::Arc;
@@ -128,7 +129,8 @@ impl World {
         self.instance_extra(i, chain_profiles, &[]).await
     }
 
-    /// [`World::instance_with`] with more UA rows of the seed (`(account, kind, name)`, index 0), never registered.
+    /// [`World::instance_with`] with more rows of the seed (`(account, kind, name)`): a UA of `account`, index 0, never
+    /// registered; of the kind 0 (the native space) the native EVM key of index `account`.
     pub async fn instance_extra(
         &self,
         i: u32,
@@ -147,53 +149,7 @@ impl World {
                     .unwrap(),
             )
             .await;
-            let seed = sdk
-                .vault()
-                .import_words(ImportWords {
-                    label: format!("seed {i}"),
-                    words: sec(REPO),
-                    vault_passphrase: sec(&pass),
-                })
-                .await
-                .unwrap()
-                .id;
-            let ua = sdk
-                .account()
-                .add_ua(AddUa {
-                    seed: seed.clone(),
-                    kind: KIND,
-                    account: i,
-                    index: 0,
-                    name: format!("ua{i}"),
-                })
-                .await
-                .unwrap();
-            assert_eq!(
-                ua.id_text.to_ascii_lowercase(),
-                self.mes[i as usize].ua,
-                "the instance's UA is the registered one"
-            );
-            for (account, kind, name) in extra {
-                sdk.account()
-                    .add_ua(AddUa {
-                        seed: seed.clone(),
-                        kind: *kind,
-                        account: *account,
-                        index: 0,
-                        name: (*name).into(),
-                    })
-                    .await
-                    .unwrap();
-            }
-            sdk.account()
-                .add_native(AddNative {
-                    seed,
-                    network: "evm".into(),
-                    index: 0,
-                    name: "payer".into(),
-                })
-                .await
-                .unwrap();
+            self.seed_into(&sdk, i, &pass, extra).await;
             let _ = sdk.vault().lock_all().await;
             drop(sdk);
             up.lock().await;
@@ -206,6 +162,70 @@ impl World {
             ua: self.mes[i as usize].ua.clone(),
             user: user(i),
         }
+    }
+}
+
+impl World {
+    /// The repository seed `seed {i}` in `sdk`'s user profile under the vault passphrase `pass`: the UA of account `i` (`ua{i}`),
+    /// the rows `extra` ([`World::instance_extra`]) and the payer.
+    pub async fn seed_into(&self, sdk: &Arc<Sdk>, i: u32, pass: &str, extra: &[(u32, u16, &str)]) {
+        let seed = sdk
+            .vault()
+            .import_words(ImportWords {
+                label: format!("seed{i}"),
+                words: sec(REPO),
+                vault_passphrase: sec(pass),
+            })
+            .await
+            .unwrap()
+            .id;
+        let ua = sdk
+            .account()
+            .add_ua(AddUa {
+                seed: seed.clone(),
+                kind: KIND,
+                account: i,
+                index: 0,
+                name: format!("ua{i}"),
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            ua.id_text.to_ascii_lowercase(),
+            self.mes[i as usize].ua,
+            "the instance's UA is the registered one"
+        );
+        for (account, kind, name) in extra {
+            if *kind == 0 {
+                let row = AddNative {
+                    seed: seed.clone(),
+                    network: "evm".into(),
+                    index: *account,
+                    name: (*name).into(),
+                };
+                sdk.account().add_native(row).await.unwrap();
+                continue;
+            }
+            sdk.account()
+                .add_ua(AddUa {
+                    seed: seed.clone(),
+                    kind: *kind,
+                    account: *account,
+                    index: 0,
+                    name: (*name).into(),
+                })
+                .await
+                .unwrap();
+        }
+        sdk.account()
+            .add_native(AddNative {
+                seed,
+                network: "evm".into(),
+                index: 0,
+                name: "payer".into(),
+            })
+            .await
+            .unwrap();
     }
 }
 
@@ -381,15 +401,16 @@ impl Instance {
 
     /// `o`, the operation titled `title` chosen, Enter.
     pub fn op(&mut self, title: &str) {
-        self.p.write(b"o");
+        // by `key`: the mark comes after the frame, and one not waited for is taken for the next key's (one row too far)
+        self.key(b"o");
         self.wait("Operations of this account");
         self.select(title, b"\x1b[B", 40);
-        self.p.write(b"\r");
+        self.key(b"\r");
     }
 
     /// The accounts screen, the UA's row, its chat view.
     pub fn chat(&mut self) {
-        self.p.write(b"\t");
+        self.key(b"\t");
         self.wait(&self.ua.clone()[..18]);
         let name = format!("ua{}", &self.user[1..]);
         self.select(&name, b"\x1b[A", 8);
@@ -482,6 +503,11 @@ impl Instance {
         self.wait("[Activity]");
         // rows are listed in the order sent: the last one selected, so the newest is drawn
         self.key(b"\x1b[F");
+        self.newest(entry, state);
+    }
+
+    /// The activity's selected row (the newest one after [`Instance::sent`]) of `entry` in the state `state` within 3 minutes.
+    pub fn newest(&self, entry: &str, state: &str) {
         // the selected row (the newest), never an earlier one of the same entry
         let want = format!("> {state}  {entry}  ");
         let want2 = want.clone();
@@ -498,20 +524,21 @@ impl Instance {
 
     /// The open review read to its end and its quote in, then `Ctrl-Y` past the settle interval (CLI-TUI-0008).
     pub fn confirm(&mut self) {
-        self.confirm_at("Ctrl-Y: sign and send", "max cost");
+        self.confirm_at("Ctrl-Y: sign and send", &["max cost"]);
     }
 
-    /// [`Self::confirm`] of a review whose prompt starts with `prompt` and whose last figures hold `figures`.
-    pub fn confirm_at(&mut self, prompt: &str, figures: &str) {
+    /// [`Self::confirm`] of a review whose prompt starts with `prompt` and whose last figures hold one of `figures`.
+    pub fn confirm_at(&mut self, prompt: &str, figures: &[&str]) {
         self.wait_long(
             Duration::from_secs(120),
             "Every line below is what you sign",
         );
-        // a Down that moves nothing (the end reached, the quote not in yet) is no line of the review: waited, not counted
+        // read by whole pages (a long record is hundreds of lines); a page key that moves nothing (the end reached, the
+        // quote not in yet) is not counted: waited
         let (mut downs, mut still) = (0, 0);
         let mut seen = self.text();
         while !seen.contains(prompt) {
-            self.key(b"\x1b[B");
+            self.key(b"\x1b[6~");
             let now = self.text();
             if now == seen {
                 still += 1;
@@ -526,15 +553,19 @@ impl Instance {
                 self.user
             );
         }
-        self.wait_long(Duration::from_secs(60), figures);
+        let quoted = self.p.wait_until(Duration::from_secs(60), |b| {
+            let s = screen(b).contents();
+            figures.iter().any(|f| s.contains(f))
+        });
+        assert!(quoted, "[{}] no quote\n{}", self.user, self.text());
         // the quote's lines came in after the first pass: read again from the top to the end (each read empties what was
         // seen, CLI-TUI-0008)
         for _ in 0..downs + 5 {
-            self.key(b"\x1b[A");
+            self.key(b"\x1b[5~");
         }
         let mut again = 0;
         while !self.text().contains(prompt) {
-            self.key(b"\x1b[B");
+            self.key(b"\x1b[6~");
             again += 1;
             assert!(
                 again < 440,
