@@ -1931,7 +1931,7 @@ class PqzAnonAuditSpend {
   /// its nullifier's hash, `0x` + 64 hex
   final String nullifierKey;
 
-  /// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+  /// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
   final int kind;
 
   /// who is paid, `0x` + 64 hex; none: a ragequit, which pays its depositor
@@ -1942,6 +1942,12 @@ class PqzAnonAuditSpend {
   final PqzAnonAuditAmount amount;
   final PqzAnonAuditLink link;
 
+  /// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+  final String? secondAuditor;
+
+  /// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+  final String? payId;
+
   const PqzAnonAuditSpend({
     required this.nullifierKey,
     required this.kind,
@@ -1949,6 +1955,8 @@ class PqzAnonAuditSpend {
     required this.fee,
     required this.amount,
     required this.link,
+    this.secondAuditor,
+    this.payId,
   });
 
   @override
@@ -1958,7 +1966,9 @@ class PqzAnonAuditSpend {
       recipient.hashCode ^
       fee.hashCode ^
       amount.hashCode ^
-      link.hashCode;
+      link.hashCode ^
+      secondAuditor.hashCode ^
+      payId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1970,7 +1980,9 @@ class PqzAnonAuditSpend {
           recipient == other.recipient &&
           fee == other.fee &&
           amount == other.amount &&
-          link == other.link;
+          link == other.link &&
+          secondAuditor == other.secondAuditor &&
+          payId == other.payId;
 }
 
 /// What [`Confidential::pqz_anon_availability`] says of a token's hidden deposits, for the pool's view and the deposit's screen.

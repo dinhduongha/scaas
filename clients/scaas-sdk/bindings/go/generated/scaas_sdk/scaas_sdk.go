@@ -30955,7 +30955,7 @@ func (_ FfiDestroyerPqzAnonAuditRequest) Destroy(value PqzAnonAuditRequest) {
 type PqzAnonAuditSpend struct {
 	// its nullifier's hash, `0x` + 64 hex
 	NullifierKey string
-	// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+	// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
 	Kind uint8
 	// who is paid, `0x` + 64 hex; none: a ragequit, which pays its depositor
 	Recipient *string
@@ -30963,6 +30963,10 @@ type PqzAnonAuditSpend struct {
 	Fee    string
 	Amount PqzAnonAuditAmount
 	Link   PqzAnonAuditLink
+	// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+	SecondAuditor *string
+	// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+	PayId *string
 }
 
 func (r *PqzAnonAuditSpend) Destroy() {
@@ -30972,6 +30976,8 @@ func (r *PqzAnonAuditSpend) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Fee)
 	FfiDestroyerPqzAnonAuditAmount{}.Destroy(r.Amount)
 	FfiDestroyerPqzAnonAuditLink{}.Destroy(r.Link)
+	FfiDestroyerOptionalString{}.Destroy(r.SecondAuditor)
+	FfiDestroyerOptionalString{}.Destroy(r.PayId)
 }
 
 type FfiConverterPqzAnonAuditSpend struct{}
@@ -30990,6 +30996,8 @@ func (c FfiConverterPqzAnonAuditSpend) Read(reader io.Reader) PqzAnonAuditSpend 
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterPqzAnonAuditAmountINSTANCE.Read(reader),
 		FfiConverterPqzAnonAuditLinkINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 	}
 }
 
@@ -31008,6 +31016,8 @@ func (c FfiConverterPqzAnonAuditSpend) Write(writer io.Writer, value PqzAnonAudi
 	FfiConverterStringINSTANCE.Write(writer, value.Fee)
 	FfiConverterPqzAnonAuditAmountINSTANCE.Write(writer, value.Amount)
 	FfiConverterPqzAnonAuditLinkINSTANCE.Write(writer, value.Link)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.SecondAuditor)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.PayId)
 }
 
 type FfiDestroyerPqzAnonAuditSpend struct{}

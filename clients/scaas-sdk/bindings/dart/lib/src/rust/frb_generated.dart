@@ -33751,8 +33751,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PqzAnonAuditSpend dco_decode_pqz_anon_audit_spend(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return PqzAnonAuditSpend(
       nullifierKey: dco_decode_String(arr[0]),
       kind: dco_decode_u_8(arr[1]),
@@ -33760,6 +33760,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       fee: dco_decode_String(arr[3]),
       amount: dco_decode_pqz_anon_audit_amount(arr[4]),
       link: dco_decode_pqz_anon_audit_link(arr[5]),
+      secondAuditor: dco_decode_opt_String(arr[6]),
+      payId: dco_decode_opt_String(arr[7]),
     );
   }
 
@@ -48625,6 +48627,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_fee = sse_decode_String(deserializer);
     var var_amount = sse_decode_pqz_anon_audit_amount(deserializer);
     var var_link = sse_decode_pqz_anon_audit_link(deserializer);
+    var var_secondAuditor = sse_decode_opt_String(deserializer);
+    var var_payId = sse_decode_opt_String(deserializer);
     return PqzAnonAuditSpend(
       nullifierKey: var_nullifierKey,
       kind: var_kind,
@@ -48632,6 +48636,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       fee: var_fee,
       amount: var_amount,
       link: var_link,
+      secondAuditor: var_secondAuditor,
+      payId: var_payId,
     );
   }
 
@@ -65008,6 +65014,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.fee, serializer);
     sse_encode_pqz_anon_audit_amount(self.amount, serializer);
     sse_encode_pqz_anon_audit_link(self.link, serializer);
+    sse_encode_opt_String(self.secondAuditor, serializer);
+    sse_encode_opt_String(self.payId, serializer);
   }
 
   @protected

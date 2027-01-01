@@ -23117,7 +23117,7 @@ public struct PqzAnonAuditSpend: Equatable, Hashable {
      */
     public var nullifierKey: String
     /**
-     * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+     * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
      */
     public var kind: UInt8
     /**
@@ -23130,6 +23130,14 @@ public struct PqzAnonAuditSpend: Equatable, Hashable {
     public var fee: String
     public var amount: PqzAnonAuditAmount
     public var link: PqzAnonAuditLink
+    /**
+     * the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+     */
+    public var secondAuditor: String?
+    /**
+     * the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+     */
+    public var payId: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -23138,20 +23146,28 @@ public struct PqzAnonAuditSpend: Equatable, Hashable {
          * its nullifier's hash, `0x` + 64 hex
          */nullifierKey: String, 
         /**
-         * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+         * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
          */kind: UInt8, 
         /**
          * who is paid, `0x` + 64 hex; none: a ragequit, which pays its depositor
          */recipient: String?, 
         /**
          * the token fee, decimal
-         */fee: String, amount: PqzAnonAuditAmount, link: PqzAnonAuditLink) {
+         */fee: String, amount: PqzAnonAuditAmount, link: PqzAnonAuditLink, 
+        /**
+         * the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+         */secondAuditor: String?, 
+        /**
+         * the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+         */payId: String?) {
         self.nullifierKey = nullifierKey
         self.kind = kind
         self.recipient = recipient
         self.fee = fee
         self.amount = amount
         self.link = link
+        self.secondAuditor = secondAuditor
+        self.payId = payId
     }
 
     
@@ -23175,7 +23191,9 @@ public struct FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer {
                 recipient: FfiConverterOptionString.read(from: &buf), 
                 fee: FfiConverterString.read(from: &buf), 
                 amount: FfiConverterTypePqzAnonAuditAmount.read(from: &buf), 
-                link: FfiConverterTypePqzAnonAuditLink.read(from: &buf)
+                link: FfiConverterTypePqzAnonAuditLink.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf), 
+                payId: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -23186,6 +23204,8 @@ public struct FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer {
         FfiConverterString.write(value.fee, into: &buf)
         FfiConverterTypePqzAnonAuditAmount.write(value.amount, into: &buf)
         FfiConverterTypePqzAnonAuditLink.write(value.link, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
+        FfiConverterOptionString.write(value.payId, into: &buf)
     }
 }
 

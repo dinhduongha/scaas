@@ -30798,7 +30798,7 @@ data class PqzAnonAuditSpend (
     var `nullifierKey`: kotlin.String
     , 
     /**
-     * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+     * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
      */
     var `kind`: kotlin.UByte
     , 
@@ -30815,6 +30815,16 @@ data class PqzAnonAuditSpend (
     var `amount`: PqzAnonAuditAmount
     , 
     var `link`: PqzAnonAuditLink
+    , 
+    /**
+     * the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+     */
+    var `secondAuditor`: kotlin.String?
+    , 
+    /**
+     * the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+     */
+    var `payId`: kotlin.String?
     
 ){
     
@@ -30837,6 +30847,8 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterString.read(buf),
             FfiConverterTypePqzAnonAuditAmount.read(buf),
             FfiConverterTypePqzAnonAuditLink.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -30846,7 +30858,9 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterOptionalString.allocationSize(value.`recipient`) +
             FfiConverterString.allocationSize(value.`fee`) +
             FfiConverterTypePqzAnonAuditAmount.allocationSize(value.`amount`) +
-            FfiConverterTypePqzAnonAuditLink.allocationSize(value.`link`)
+            FfiConverterTypePqzAnonAuditLink.allocationSize(value.`link`) +
+            FfiConverterOptionalString.allocationSize(value.`secondAuditor`) +
+            FfiConverterOptionalString.allocationSize(value.`payId`)
     )
 
     override fun write(value: PqzAnonAuditSpend, buf: ByteBuffer) {
@@ -30856,6 +30870,8 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterString.write(value.`fee`, buf)
             FfiConverterTypePqzAnonAuditAmount.write(value.`amount`, buf)
             FfiConverterTypePqzAnonAuditLink.write(value.`link`, buf)
+            FfiConverterOptionalString.write(value.`secondAuditor`, buf)
+            FfiConverterOptionalString.write(value.`payId`, buf)
     }
 }
 

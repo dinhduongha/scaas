@@ -23860,19 +23860,21 @@ class PqzAnonAuditSpend:
     """
     A spend, in the order of the pool's log.
 """
-    def __init__(self, *, nullifier_key:str, kind:int, recipient:typing.Optional[str], fee:str, amount:PqzAnonAuditAmount, link:PqzAnonAuditLink):
+    def __init__(self, *, nullifier_key:str, kind:int, recipient:typing.Optional[str], fee:str, amount:PqzAnonAuditAmount, link:PqzAnonAuditLink, second_auditor:typing.Optional[str], pay_id:typing.Optional[str]):
         self.nullifier_key = nullifier_key
         self.kind = kind
         self.recipient = recipient
         self.fee = fee
         self.amount = amount
         self.link = link
+        self.second_auditor = second_auditor
+        self.pay_id = pay_id
         
         
 
     
     def __str__(self):
-        return "PqzAnonAuditSpend(nullifier_key={}, kind={}, recipient={}, fee={}, amount={}, link={})".format(self.nullifier_key, self.kind, self.recipient, self.fee, self.amount, self.link)
+        return "PqzAnonAuditSpend(nullifier_key={}, kind={}, recipient={}, fee={}, amount={}, link={}, second_auditor={}, pay_id={})".format(self.nullifier_key, self.kind, self.recipient, self.fee, self.amount, self.link, self.second_auditor, self.pay_id)
     def __eq__(self, other):
         if self.nullifier_key != other.nullifier_key:
             return False
@@ -23886,6 +23888,10 @@ class PqzAnonAuditSpend:
             return False
         if self.link != other.link:
             return False
+        if self.second_auditor != other.second_auditor:
+            return False
+        if self.pay_id != other.pay_id:
+            return False
         return True
 
 class _UniffiFfiConverterTypePqzAnonAuditSpend(_UniffiConverterRustBuffer):
@@ -23898,6 +23904,8 @@ class _UniffiFfiConverterTypePqzAnonAuditSpend(_UniffiConverterRustBuffer):
             fee=_UniffiFfiConverterString.read(buf),
             amount=_UniffiFfiConverterTypePqzAnonAuditAmount.read(buf),
             link=_UniffiFfiConverterTypePqzAnonAuditLink.read(buf),
+            second_auditor=_UniffiFfiConverterOptionalString.read(buf),
+            pay_id=_UniffiFfiConverterOptionalString.read(buf),
         )
 
     @staticmethod
@@ -23908,6 +23916,8 @@ class _UniffiFfiConverterTypePqzAnonAuditSpend(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.fee)
         _UniffiFfiConverterTypePqzAnonAuditAmount.check_lower(value.amount)
         _UniffiFfiConverterTypePqzAnonAuditLink.check_lower(value.link)
+        _UniffiFfiConverterOptionalString.check_lower(value.second_auditor)
+        _UniffiFfiConverterOptionalString.check_lower(value.pay_id)
 
     @staticmethod
     def write(value, buf):
@@ -23917,6 +23927,8 @@ class _UniffiFfiConverterTypePqzAnonAuditSpend(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.fee, buf)
         _UniffiFfiConverterTypePqzAnonAuditAmount.write(value.amount, buf)
         _UniffiFfiConverterTypePqzAnonAuditLink.write(value.link, buf)
+        _UniffiFfiConverterOptionalString.write(value.second_auditor, buf)
+        _UniffiFfiConverterOptionalString.write(value.pay_id, buf)
 
 class _UniffiFfiConverterSequenceTypePqzAnonAuditSpend(_UniffiConverterRustBuffer):
     @classmethod
