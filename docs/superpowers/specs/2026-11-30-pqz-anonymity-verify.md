@@ -246,12 +246,12 @@ every eligible shape of its key. **Dispositions:**
   WITHDRAW-COMMIT 305,404, WITHDRAW-HIDDEN 170,200, NOTE-OUT 4,508,375, the link 5,572,025.
 - The merged form's headroom under 2^24 at the installed prices, 332,904 to 1,057,896 at `n2304-kmax4096`, is
   reported in the record for the overview's §18 Q7, which stays the owner's.
-- <a id="PQP-0053-merged-second-auditor"></a>**Change (owner 2026-12-31; owner: yes; SPECIFIED, the pins on a tree not
-  yet joined; UNAUDITED): the merged payout with both auditors keeps about 290,000 gas under 2^24 at `n2304-kmax4096`,
+- <a id="PQP-0053-merged-second-auditor"></a>**Change (owner 2026-12-31; owner: yes; BUILT, the room test and the rows'
+  pins; UNAUDITED): the merged payout with both auditors keeps about 290,000 gas under 2^24 at `n2304-kmax4096`,
   and that room is accepted.** Old: a merged form inside the 1,000,000 headroom is reported and its headroom is the
   owner's open question. New, for the merged payout of a payment with a second auditor
   ([SAU-0061](2026-12-27-second-auditor.md#SAU-0061-merged-room)): the form stays offered; its dearest row is
-  **measured** at 16,482,810 regular gas, 294,406 under 2^24 [computed]; the floor of the room test is 290,000, the
+  **measured** at 16,482,724 regular gas, 294,492 under 2^24 [computed]; the floor of the room test is 290,000, the
   owner's figure, and a row under it goes back to the owner with its numbers. Ops 18 to 22 have no row in
   `pool-ceilings.json`, so this floor, held by a forge test on the rows' pins, is what guards the form until they
   have one. The headroom of the merged form without a second auditor is not ruled by this: Q7 stays as it is.
