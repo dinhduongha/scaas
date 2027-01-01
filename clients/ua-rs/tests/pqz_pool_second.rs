@@ -32,7 +32,7 @@ use scaas_ua::facade::pqz_pool::{
 };
 use scaas_ua::pqz3k::{
     AuditorKeys, Checked, LandingAuditor, LegKeys, PqzKeyHandle, Reads, Scope, SecondCredit,
-    SecondGroup, SecondKeys,
+    SecondGroup, SecondKeys, VersionedKeys,
 };
 use scaas_ua::tax::TaxRefusal;
 use scaas_ua::ua_portable::{payment_kem_record_digest, purpose_payment_kem};
@@ -299,14 +299,21 @@ const FINAL: Reads = Reads {
     strict_majority: true,
 };
 
+/// The keys of the party `i` of the read and their version.
+fn keys_at<'a>(r: &'a BuildRead, i: usize) -> VersionedKeys<'a> {
+    let p = &r.parties[i];
+    VersionedKeys {
+        version: p.record.as_ref().unwrap().version,
+        keys: LegKeys {
+            pk: p.key.as_ref().unwrap(),
+            kem_pk: p.open_kem.as_ref().unwrap(),
+        },
+    }
+}
+
 /// Every reader of an opening token's payout, over its own part alone: C, the state's auditor of each group, every payee of its slot.
 fn opened(l: &Landed, r: &BuildRead, amounts: &[u64], aud: bool, what: &str) {
-    let key = |i: usize| {
-        Some(LegKeys {
-            pk: r.parties[i].key.as_ref().unwrap(),
-            kem_pk: r.parties[i].open_kem.as_ref().unwrap(),
-        })
-    };
+    let key = |i: usize| Some(keys_at(r, i));
     let taxed = amounts.len() > 1;
     let keys = SecondKeys {
         payee: key(0),
@@ -609,6 +616,7 @@ fn taxed_payouts_with_c_prove_and_are_read_back() {
         let (ua, version, pay_id) = shown.second_auditor.unwrap();
         assert_eq!((ua, version), (C, 5), "{what}");
         assert!(!shown.proof_needed_by_second_auditor, "{what}");
+        assert_eq!(shown.second_auditor_reads_tax, rules.opening, "{what}");
         assert!(shown.step_b.get("payId").is_none(), "{what}: step A's");
         assert_eq!(shown.pay_no_readers.contains(&C), rules.opening, "{what}");
         let (after, b) = prove(&w, rules, &made);
@@ -716,12 +724,7 @@ fn taxed_payouts_with_c_prove_and_are_read_back() {
 }
 
 fn opened_tax(l: &Landed, r: &BuildRead, aud: bool) -> (Option<u64>, Option<u64>, bool) {
-    let key = |i: usize| {
-        Some(LegKeys {
-            pk: r.parties[i].key.as_ref().unwrap(),
-            kem_pk: r.parties[i].open_kem.as_ref().unwrap(),
-        })
-    };
+    let key = |i: usize| Some(keys_at(r, i));
     let keys = SecondKeys {
         payee: key(0),
         tax_account: key(1),

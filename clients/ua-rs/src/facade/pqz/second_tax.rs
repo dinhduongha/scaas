@@ -20,6 +20,9 @@ pub struct SecondTaxShown {
     pub tax: TaxShown,
     pub second_auditor: Word,
     pub second_auditor_key_version: u64,
+    /// On a token with the opening C reads the tax beside the payee's amount, whether a `payNo` is sealed or not; else the payee's amount
+    /// alone (SAU-0040).
+    pub second_auditor_reads_tax: bool,
     /// As [`SecondShown::proof_needed_by_second_auditor`].
     pub proof_needed_by_second_auditor: bool,
 }
@@ -78,6 +81,7 @@ impl ProvenSecondTax {
         store: StoreId,
         proof_needed: bool,
     ) -> Checked<Self> {
+        let second_auditor_reads_tax = plan.opening();
         let c = plan.second.as_ref().ok_or(Error::InternalFault)?;
         let (second_auditor, second_auditor_key_version) = (c.ua, c.version);
         let built = plan.prove(s, d, h, mode, key_version, store)?;
@@ -85,6 +89,7 @@ impl ProvenSecondTax {
             tax: built.shown().clone(),
             second_auditor,
             second_auditor_key_version,
+            second_auditor_reads_tax,
             proof_needed_by_second_auditor: proof_needed,
         };
         Ok(Self { built, shown })

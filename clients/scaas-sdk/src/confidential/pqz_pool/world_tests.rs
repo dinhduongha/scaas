@@ -139,6 +139,8 @@ pub(super) struct Served {
     pub rotated: Vec<W>,
     /// the opening KEM key of every UA's scoped record: scheme, ML-KEM key, X25519 key
     pub open_kem: Vec<u8>,
+    /// the UAs whose opening KEM key is another
+    pub open_kem_apart: Vec<(W, Vec<u8>)>,
     /// the token's auditor and with it the auditor link; its key scope, on an `OFFCHAIN` token; both also in its storage words
     /// ([`World::audited`])
     pub auditor: Option<W>,
@@ -569,7 +571,13 @@ impl Served {
             _ if of("pqzKeyOf(bytes32)") || of("pqzScopedKeyOf(bytes32,address)") => {
                 self.key_word(&d[4..36]).to_vec()
             }
-            _ if of("pqzOpenKemAt(bytes32,address,uint64)") => match self.open_kem.split_first() {
+            _ if of("pqzOpenKemAt(bytes32,address,uint64)") => match self
+                .open_kem_apart
+                .iter()
+                .find(|(ua, _)| d[4..36] == ua[..])
+                .map_or(&self.open_kem, |(_, k)| k)
+                .split_first()
+            {
                 None => KemKey {
                     scheme: 0,
                     mlkemEk: Default::default(),

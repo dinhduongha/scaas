@@ -58,6 +58,7 @@ pub use propose_record::{
 pub use roll::{RollEntry, RollOver, RollShown};
 pub use second::{
     PqzSecondOpened, SecondAudited, SecondChecked, SecondCredit, SecondGroup, SecondKeys,
+    VersionedKeys,
 };
 pub use shield::{GroupShield, SHIELD_KEY_ON_WORD};
 pub(crate) use sign::single_key_of;

@@ -164,6 +164,8 @@ pub struct PqzPoolTaxShown {
     pub auditor: Option<(Word, u64, u64)>,
     /// The payer's second auditor, its key version and the reference step A names beside it: public from step A on.
     pub second_auditor: Option<(Word, u64, Word)>,
+    /// On a token with the opening that auditor reads the tax beside the payee's amount; else the payee's amount alone (SAU-0040).
+    pub second_auditor_reads_tax: bool,
     /// That auditor reads the payment only with its proof, which the payer hands over ([`PqzPoolRules::second_auditor_needs_proof`]).
     pub proof_needed_by_second_auditor: bool,
     /// Who will read a sealed `payNo`.
@@ -418,6 +420,7 @@ impl PqzPoolTaxPrepared {
                 .as_ref()
                 .map(|a| (a.ua, after.auditor_epoch, a.version)),
             second_auditor: (plan.second.as_ref()).map(|c| (c.ua, c.version, plan.pay_id)),
+            second_auditor_reads_tax: plan.second.is_some() && plan.opening(),
             proof_needed_by_second_auditor: plan.second.is_some()
                 && rules.second_auditor_needs_proof(),
             pay_no_readers: plan.pay_no_readers(),

@@ -50,7 +50,7 @@ use scaas_ua::facade::pqz_pool::{
 };
 use scaas_ua::pqz3k::{
     AuditorKeys, GroupRecord, LandingAuditor, LegKeys, PqzKeyHandle, Reads, Refused,
-    Scope as KeyScope, SecondGroup, SecondKeys, NOT_CHECKED, NO_SINK_KEY,
+    Scope as KeyScope, SecondGroup, SecondKeys, VersionedKeys, NOT_CHECKED, NO_SINK_KEY,
 };
 use scaas_ua::wallet::Error;
 use serde::{Deserialize, Serialize};
@@ -365,7 +365,7 @@ pub struct PqzAnonAuditDeposit {
 pub struct PqzAnonAuditSpend {
     /// its nullifier's hash, `0x` + 64 hex
     pub nullifier_key: String,
-    /// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+    /// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
     pub kind: u8,
     /// who is paid, `0x` + 64 hex; none: a ragequit, which pays its depositor
     pub recipient: Option<String>,
@@ -373,6 +373,10 @@ pub struct PqzAnonAuditSpend {
     pub fee: String,
     pub amount: PqzAnonAuditAmount,
     pub link: PqzAnonAuditLink,
+    /// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+    pub second_auditor: Option<String>,
+    /// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+    pub pay_id: Option<String>,
 }
 
 /// What [`pqz_anon_audit_scan`](crate::confidential::Confidential::pqz_anon_audit_scan) returns.
@@ -936,7 +940,7 @@ impl Pool<'_> {
                 return Ok(PqzAnonAuditAmount::NotThisKey);
             };
             let kem = crate::text::unhex(k.open_kem.as_deref().unwrap_or_default())?;
-            to.push((crate::text::unhex(&k.key)?, kem));
+            to.push((*version, crate::text::unhex(&k.key)?, kem));
         }
         let registered = crate::text::unhex(&at.key)?;
         let (n, tax_class) = (legs.len(), l.tax_class());
@@ -950,7 +954,7 @@ impl Pool<'_> {
             let read = match &own {
                 Own::Registry(k) => k.1.audit_second_auditor_entry(&at, &own_key),
                 Own::TokenKey(_, k) => k.audit_second_auditor_entry(&at, &own_key),
-                Own::Scoped(_, k) => return opened_second(k, &at, &to, (ua, version)),
+                Own::Scoped(_, k) => return opened_second(k, &at, &to, ua),
             };
             match read {
                 // words that are no ciphertext: this record's answer, as an untaxed payout's
@@ -1138,17 +1142,20 @@ impl Pool<'_> {
 }
 
 /// The legs' amounts of the payout `at` with a second auditor by the auditor's scoped key `k`, `to` the keys of its legs, of the auditor
-/// `(ua, version)` and of the second auditor; and the reference. A group whose opening does not pass its check is unreadable as a whole.
+/// `ua` and of the second auditor, each at its version; and the reference. A group whose opening does not pass its check is unreadable as a whole.
 type Opened = (Vec<Option<u64>>, Option<InvoiceReference>);
 fn opened_second(
     k: &PqzKeyHandle,
     at: &SecondAt,
-    to: &[(Vec<u8>, Vec<u8>)],
-    (ua, version): (W, u64),
+    to: &[(u64, Vec<u8>, Vec<u8>)],
+    ua: W,
 ) -> Result<Opened, SdkError> {
-    let keys: Vec<LegKeys> = to
+    let keys: Vec<VersionedKeys> = to
         .iter()
-        .map(|(pk, kem_pk)| LegKeys { pk, kem_pk })
+        .map(|(version, pk, kem_pk)| VersionedKeys {
+            version: *version,
+            keys: LegKeys { pk, kem_pk },
+        })
         .collect();
     let [legs @ .., auditor, second] = &keys[..] else {
         return Err(SdkError::Internal);
@@ -1158,11 +1165,11 @@ fn opened_second(
         tax_account: legs.get(1).copied(),
         fee_payee: legs.get(2).copied(),
         auditor: Some(LandingAuditor {
-            version,
+            version: auditor.version,
             keys: AuditorKeys {
                 ua,
-                pk: auditor.pk,
-                kem_pk: auditor.kem_pk,
+                pk: auditor.keys.pk,
+                kem_pk: auditor.keys.kem_pk,
             },
         }),
         second_auditor: Some(*second),
@@ -1447,6 +1454,7 @@ async fn audit(
             None if had.contains_key(&key) => stale.push(key),
             _ => {}
         }
+        let named = p.w.h.second.get(&s.key);
         out.spends.push(PqzAnonAuditSpend {
             nullifier_key: hex(&key),
             kind: s.nullifier.kind,
@@ -1454,6 +1462,10 @@ async fn audit(
             fee: s.nullifier.fee.to_string(),
             amount: p.paid(s).await?,
             link,
+            second_auditor: named.map(|n| hex(n.secondAuditorUA.as_slice())),
+            pay_id: named
+                .filter(|n| !n.payId.is_zero())
+                .map(|n| hex(n.payId.as_slice())),
         });
     }
 

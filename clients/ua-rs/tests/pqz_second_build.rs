@@ -28,8 +28,8 @@ use scaas_ua::facade::{vectors_seals, vectors_unlock, TestOnly};
 use scaas_ua::pay::PayMeta;
 use scaas_ua::pqz3k::{
     opening_memo_hash, AuditorKeys, Checked, Debit, DebitTerms, LandingAuditor, LegKeys, Own,
-    PqzKeyHandle, Reads, Refused, Scope, SecondCredit, SecondGroup, SecondKeys, WindowEntry,
-    NOT_CHECKED,
+    PqzKeyHandle, Reads, Refused, Scope, SecondCredit, SecondGroup, SecondKeys, VersionedKeys,
+    WindowEntry, NOT_CHECKED,
 };
 use scaas_ua::tax::{StatedTax, TaxClass, TaxRefusal, TaxWords};
 use scaas_ua::wallet::{sign_scaas, Error, Expect, UaKey, Wallet};
@@ -713,6 +713,7 @@ fn every_taxed_form_proves_and_names_its_parts() {
         let readers: Vec<Word> = readers.into_iter().flatten().collect();
         let want = if split { readers } else { vec![] };
         assert_eq!(p.shown().tax.pay_no_readers, want, "{what}");
+        assert_eq!(p.shown().second_auditor_reads_tax, split, "{what}");
         assert_eq!(p.sealed_ref().is_some(), split, "{what}");
         assert!(p.sign(p.shown(), &b.key).is_ok(), "{what}");
     }
@@ -794,13 +795,14 @@ fn a_taxed_payment_is_signed_under_the_tax_purpose() {
     };
     assert!(verified(&scaas_ua::pqz_tax_auth_purpose_tag()));
     assert!(!verified(&scaas_ua::purpose_tag("zether-auth").unwrap()));
-    for i in 0..5 {
+    for i in 0..6 {
         let mut s = p.shown().clone();
         match i {
             0 => s.second_auditor = [1; 32],
             1 => s.second_auditor_key_version += 1,
             2 => s.tax.net += 1,
             3 => s.tax.pay_no_readers.push(C),
+            4 => s.second_auditor_reads_tax ^= true,
             _ => s.proof_needed_by_second_auditor = true,
         }
         let not_shown = Some(TaxError::Sender(Refused::NotShown));
@@ -858,9 +860,12 @@ fn every_reader_takes_what_the_builder_left() {
     let uas = [payee(0), TAX, FEE, AUD, C];
     let held: Vec<_> = uas.iter().map(leg_keys).collect();
     let key = |i: usize| {
-        Some(LegKeys {
-            pk: &held[i].0,
-            kem_pk: &held[i].1,
+        Some(VersionedKeys {
+            version: version(&uas[i]),
+            keys: LegKeys {
+                pk: &held[i].0,
+                kem_pk: &held[i].1,
+            },
         })
     };
     let keys = SecondKeys {

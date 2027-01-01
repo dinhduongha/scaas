@@ -16,17 +16,26 @@ use crate::facade::pqz::{
 use pqz_ffi::tax::{self as grp, GroupSeed, RefContext, Reference};
 use std::sync::atomic::Ordering;
 
+/// A reader's keys and the version of its record they are of.
+#[derive(Clone, Copy, Debug)]
+pub struct VersionedKeys<'a> {
+    pub version: u64,
+    pub keys: LegKeys<'a>,
+}
+
 /// The keys of the entry's readers at the versions the entry names, public words of the same read. A reader needs those of its own group: of
 /// the payment every other one's, of a hidden fee the fee payee's and the state's auditor's. Its own are its handle's, whatever stands here.
+/// [`NOT_CHECKED`], and no outcome, for keys of another version than the entry names and for one PQZ key given for two readers of the group:
+/// a check with them would say of a good payment that a reader cannot read it (SAU-0040).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SecondKeys<'a> {
-    pub payee: Option<LegKeys<'a>>,
+    pub payee: Option<VersionedKeys<'a>>,
     /// Of a taxed payment.
-    pub tax_account: Option<LegKeys<'a>>,
-    pub fee_payee: Option<LegKeys<'a>>,
+    pub tax_account: Option<VersionedKeys<'a>>,
+    pub fee_payee: Option<VersionedKeys<'a>>,
     /// The state's auditor of the landing, where the entry has its copies.
     pub auditor: Option<LandingAuditor<'a>>,
-    pub second_auditor: Option<LegKeys<'a>>,
+    pub second_auditor: Option<VersionedKeys<'a>>,
 }
 
 /// What the seed opens to C. Its `Debug` shows nothing.
@@ -113,6 +122,15 @@ const MISSING: Refused = Refused::Input("the reader's part of the entry");
 /// A check that did not run is a refusal: no outcome, no skip.
 const NOT_RUN: fn(pqz_ffi::NodeFault) -> Refused = |_| Refused::Input(NOT_CHECKED);
 const NO_KEYS: Refused = Refused::Input("a reader of the entry without its keys");
+
+/// The keys `k`, of the version `named` by the entry or refused, as the auditor's are.
+fn of_version(k: Option<VersionedKeys>, named: u64) -> Result<LegKeys, Refused> {
+    let k = k.ok_or(NO_KEYS)?;
+    if k.version != named {
+        return Err(Refused::Input(NOT_CHECKED));
+    }
+    Ok(k.keys)
+}
 
 /// The part of the reader `ua` with its keys `k`.
 fn part<'a>(ua: [u8; 32], k: LegKeys<'a>, c: &SecondCopy<'a>) -> Result<Reader<'a>, Refused> {
@@ -389,10 +407,10 @@ impl PqzKeyHandle {
         let mut copies = Vec::new();
         for (i, l) in e.legs.iter().enumerate().skip(from).take(2) {
             let k = match role {
-                Role::Leg(own_leg) if own_leg == i => Some(own),
-                _ => of_legs[i],
+                Role::Leg(own_leg) if own_leg == i => own,
+                _ => of_version(of_legs[i], l.own.key_version)?,
             };
-            legs.push(part(l.ua, k.ok_or(NO_KEYS)?, &l.own)?);
+            legs.push(part(l.ua, k, &l.own)?);
             copies.extend(l.auditor);
         }
         let first = e.legs.get(from).ok_or(MISSING)?;
@@ -433,11 +451,24 @@ impl PqzKeyHandle {
             let c = first.second.ok_or(MISSING)?;
             let k = match role {
                 Role::Second => own,
-                _ => keys.second_auditor.ok_or(NO_KEYS)?,
+                _ => of_version(keys.second_auditor, c.key_version)?,
             };
             let v_c = vec![*lanes::<128>(c.pv, "P(v_c)")?];
             StoredSecond::Reads((part(e.words.ua, k, &c)?, v_c))
         };
+        // the token lands no payment with one PQZ key twice (`KeyReused`), so two equal ones are the caller's mix-up. An opening KEM key
+        // is compared by no contract: two readers with one are no reason to refuse
+        let mut pks: Vec<&[u8]> = legs.iter().map(|l| &l.pk[..]).collect();
+        pks.extend(auditor.iter().map(|(a, _)| &a.pk[..]));
+        if let StoredSecond::Reads((c, _)) = &second {
+            pks.push(&c.pk[..]);
+        }
+        let given = pks.len();
+        pks.sort_unstable();
+        pks.dedup();
+        if pks.len() != given {
+            return Err(Refused::Input(NOT_CHECKED));
+        }
         Ok(Stored {
             u: lanes::<PK_BYTES>(first.pu, "P(u)")?,
             legs,
