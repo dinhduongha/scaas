@@ -334,6 +334,60 @@ async fn a_missing_key_is_named_with_its_registration() {
     assert!(review(&w, &r).await.is_ok(), "control");
 }
 
+/// The registry has no PQZ key of `who`.
+fn unregistered(w: &World, who: &W) {
+    let at = pqzKeyOfCall {
+        ua: B256::from(*who),
+    };
+    let none = (0u64, alloy::primitives::Address::ZERO, B256::ZERO, false);
+    w.all(|c| answer(c, REGISTRY, at.clone(), none.abi_encode()));
+}
+
+/// The receivers of `PqzSecondAuditorAuth` and `PqzTaxSecondAuditorAuth` (`receiver_tests.rs`, "proved"): one without a key is refused by
+/// name with the review's own word given, so before the proof and the signature that word allows: each payee of a transfer to one and to two, the
+/// seller, the tax account and the hidden fee's payee. Control: the same payment is built while all of them are registered.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unregistered_receiver_is_refused_before_the_proof() {
+    for (amounts, who) in [(&[60u64][..], 0), (&[60, 40][..], 0), (&[60, 40][..], 6)] {
+        let w = world_of(4, 3_000_000).await;
+        let r = confirmed(&w, &transfer(&w, amounts, &ua(C))).await;
+        assert_eq!(code(build(&w, &r).await), "Ok", "control");
+        unregistered(&w, &ua(who));
+        assert_eq!(code(review(&w, &r).await), "ReceiverUnregistered", "{who}");
+        assert_eq!(code(build(&w, &r).await), "ReceiverUnregistered", "{who}");
+    }
+    for who in [None, Some(0), Some(2), Some(3)] {
+        let w = taxed_world(|_| Some(3_000_000)).await;
+        let mut r = PqzTaxPayment {
+            hidden_fee: Some(PqzHiddenFee {
+                payee: hx(&ua(3)),
+                amount: "3".into(),
+            }),
+            ..taxed(&w, "a")
+        };
+        // the word of the same payment, from a world where all have their keys: the first read of a payment is kept
+        let s = taxed_review(&w, &r).await.unwrap().second.unwrap();
+        r.second_auditor.as_mut().unwrap().confirm = Some(s.confirm);
+        let Some(who) = who else {
+            assert_eq!(code(taxed_build(&w, &r).await), "Ok", "control");
+            continue;
+        };
+        let w = taxed_world(|_| Some(3_000_000)).await;
+        r.signer = taxed(&w, "a").signer;
+        unregistered(&w, &ua(who));
+        assert_eq!(
+            code(taxed_review(&w, &r).await),
+            "ReceiverUnregistered",
+            "{who}"
+        );
+        assert_eq!(
+            code(taxed_build(&w, &r).await),
+            "ReceiverUnregistered",
+            "{who}"
+        );
+    }
+}
+
 /// SAU-0022: with both auditors the token's own view decides how many payees one payment takes; the second auditor alone has no cap.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_payee_cap_is_the_tokens_view() {
