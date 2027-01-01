@@ -3790,6 +3790,8 @@ mod tests {
         /// The numbers of makers whose settlement fits one job (`None`: every one); another's is `UAVerifyGas`, or burns the call's gas.
         fits: Option<Vec<usize>>,
         fits_burns: bool,
+        /// Instead: a settlement fits when its checks' caps by `kind_of` and the settlement's own work are within the gas it is given.
+        weighs: bool,
         /// The makers of each settlement simulated, and whether it settled.
         sims: Vec<(Vec<B256>, bool)>,
         /// `kindOf` of each id, and the gas `eth_estimateGas` gives the registry's check.
@@ -4016,7 +4018,9 @@ mod tests {
                         }
                     } else if sel == ISCaaSDex::mtxSettleCall::SELECTOR {
                         let c = ISCaaSDex::mtxSettleCall::abi_decode(&input).unwrap();
-                        assert_eq!(p[0]["gas"], "0x1000000", "the most its job may have");
+                        let gas = p[0]["gas"].as_str().unwrap();
+                        assert!(w.weighs || gas == "0x1000000", "the most its job may have");
+                        let gas = u64::from_str_radix(&gas[2..], 16).unwrap();
                         if c.s
                             .iter()
                             .any(|s| legs(s).iter().any(|(t, _)| w.burns.contains(t)))
@@ -4042,7 +4046,15 @@ mod tests {
                             || c.s.iter().any(|s| has(s, &w.too_heavy));
                         w.settles += 1;
                         let n = c.s[0].makers.len();
-                        let fits = w.fits.as_ref().is_none_or(|f| f.contains(&n));
+                        let all = legs(&c.s[0]);
+                        let checks = all
+                            .iter()
+                            .map(|(_, o)| crate::guard::verify_cap(w.kind_of[&o.from]).unwrap());
+                        let fits = if w.weighs {
+                            checks.sum::<u64>() + crate::guard::SETTLEMENT_BASE_GAS <= gas
+                        } else {
+                            w.fits.as_ref().is_none_or(|f| f.contains(&n))
+                        };
                         let makers = legs(&c.s[0]).iter().skip(1).map(|(_, o)| oh(o)).collect();
                         w.sims.push((makers, fits && !whole && ok[0]));
                         if !fits && w.fits_burns {
@@ -5367,6 +5379,53 @@ mod tests {
             );
             let e = run(Some(kind), 0, 0, fits(&[])).await.unwrap_err();
             assert!(e.contains("no evidence"), "{name}: {e}");
+        }
+    }
+
+    /// ... and at 3,000,000 an `slhdsa128s` order rests, but a taker of its own kind does not fit beside it and is refused by its weight; the
+    /// maker stays. The control: a P-256 taker of the same order fills.
+    #[tokio::test]
+    async fn two_slhdsa_orders_do_not_fit_the_default_cap() {
+        let auth = ua_sig_json(&UASig {
+            keyData: Bytes::from_static(&[1, 2]),
+            signature: Bytes::from_static(&[3; 64]),
+            members: vec![],
+        });
+        let id = B256::repeat_byte;
+        let ask = UATradeOrder {
+            from: id(0xa7),
+            ..order(Address::ZERO, QUOTE, 100, 200, 1)
+        };
+        for (kind, fills) in [(0x0133, false), (0x0101, true)] {
+            let bid = UATradeOrder {
+                from: id(0xa8),
+                ..order(Address::ZERO, BASE, 200, 100, 1)
+            };
+            let w = World {
+                registry: Address::repeat_byte(0x5c),
+                authorized: [oh(&ask), oh(&bid)].into(),
+                kind_of: [(id(0xa7), 0x0133), (id(0xa8), kind)].into(),
+                weighs: true,
+                ..Default::default()
+            };
+            let (mut v, _) = venue(w, vec![]).await;
+            Arc::get_mut(&mut v.chain).unwrap().max_gas_per_tx = 3_000_000;
+            let wire = WireOrder::from_ua(&ask);
+            let r = v.place(BASE, &wire, None, Some(&auth));
+            assert_eq!(r.await.unwrap().status, "resting");
+            let wire = WireOrder::from_ua(&bid);
+            let r = v.place(QUOTE, &wire, None, Some(&auth));
+            match r.await {
+                Ok(r) => assert!(fills && r.status == "filled" && r.reason.is_none()),
+                Err(e) => {
+                    let e = e.to_string();
+                    assert!(!fills && e.contains("TAKER_CHECK_TOO_HEAVY"), "{e}");
+                    assert!(
+                        e.contains("1400000") && in_book(&v.rows().await, &ask),
+                        "{e}"
+                    );
+                }
+            }
         }
     }
 

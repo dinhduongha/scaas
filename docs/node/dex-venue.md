@@ -350,10 +350,11 @@ and so does a large taker over many small makers.
 
 *As built:* in point 3 a maker of a kind without a row counts as an ordinary taker (its measured gas is not kept); the
 first length is only where the search starts, and is at most one maker fewer than the whole. In point 4 the remainder
-is the reply's `handed_back`. Point 6's ordinary taker and room are `guard::ordinary_taker(cap)`. Below a cap of
-1,100,000 the venue still starts and its line names every kind; at intake every order that would rest is refused,
-`MAKER_CHECK_TOO_HEAVY`, and an immediate-or-cancel one is settled or refused by its own simulation. A kind with a row
-is taken at its cap; only a kind without one is measured.
+is the reply's `handed_back`. Point 6's ordinary taker and room are `guard::ordinary_taker(cap)`. At 3,000,000 two
+`slhdsa128s` orders do not fit together (2,800,000 and the work, 1,000,000), so such an order rests but trades only
+with a taker of a cheaper kind. Below a cap of 1,100,000 the venue still starts and its line names every kind; at
+intake every order that would rest is refused, `MAKER_CHECK_TOO_HEAVY`, and an immediate-or-cancel one is settled or
+refused by its own simulation. A kind with a row is taken at its cap; only a kind without one is measured.
 
 *Tests (required), each with its control:* a taker over makers that fit one job settles whole, with one simulation
 (the control of all below); over makers that do not fit it settles a prefix in the book's order, no maker is dropped or
