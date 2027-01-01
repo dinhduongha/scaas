@@ -389,6 +389,7 @@ impl G {
             submitter: false,
             group: None,
             attestation: None,
+            accept_token_key_exposure: None,
         })
     }
 

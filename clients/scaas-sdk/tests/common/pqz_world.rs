@@ -9,8 +9,8 @@
     clippy::panic
 )]
 
-use crate::fake_chain::{uid, Fake, CHAIN_ID};
-use scaas_sdk::confidential::PqzBalanceRequest;
+use crate::fake_chain::{self, fake_verifier, uid, Fake, CHAIN_ID};
+use scaas_sdk::confidential::{AcceptPqzTokenKeyExposure, PqzBalanceRequest};
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::{
@@ -215,6 +215,7 @@ pub fn signer(seed: &str, index: u32) -> KeyRef {
 
 pub fn req(seed: &str, index: u32, version: u64) -> PqzBalanceRequest {
     PqzBalanceRequest {
+        accept_token_key_exposure: None,
         signer: signer(seed, index),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -286,6 +287,79 @@ pub fn pqz_state(c: &Fake, ua: &W, r: &Value) {
     }
 }
 
+/// The holder's word on the exposure of its key of `token` on the world's chain.
+pub fn accepted(token: &str) -> Option<AcceptPqzTokenKeyExposure> {
+    Some(AcceptPqzTokenKeyExposure {
+        chain_uid: uid(),
+        token: token.into(),
+    })
+}
+
+/// The registry's slot of `ua`'s key of version `v` at [`TOKEN`]'s own scope (CTR-PQZ-0037), and that of its versions there.
+pub fn scoped(ua: &W, v: u64) -> (W, W) {
+    let mut scope = [0u8; 32];
+    scope[12..].copy_from_slice(&a20(TOKEN));
+    let of = |at: u64| map(&scope, &map(ua, &be(at)));
+    (map(&be(v), &of(20)), of(24))
+}
+
+/// The token verifies off chain and reads each UA's key of the token's own scope, without the opening: slot 0 of such a token.
+pub fn own_key_token(c: &Fake) {
+    let mut slot0 = [0u8; 32];
+    slot0[32 - 22 - 1] = 1;
+    slot0[32 - 24 - 1] = 1;
+    put(c, TOKEN, &root(), &slot0);
+}
+
+/// Holder `index` of the shared row `name` on such a token: its record at the token's scope holds the key its wallet derives for that
+/// token (CTR-PQZ-0037), never its registry key, and the row's first credit is one of `credit` under that key. The key.
+pub fn own_key(c: &Fake, index: u32, name: &str, credit: u64) -> Vec<u8> {
+    use scaas_ua::facade::{pqz, pqz_pack::pack};
+    let words = scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let ua = words.ua_key(KIND, 0, index).unwrap().ua().unwrap();
+    let r = row(name);
+    pqz_state(c, &ua, &r);
+    let q = &r["request"];
+    let v = q["keyVersion"].as_u64().unwrap();
+    let own = words
+        .pqz_token_key_without_opening(0, index, &unhex(&uid()).try_into().unwrap(), &a20(TOKEN), v)
+        .unwrap()
+        .pk();
+    scoped_key(c, &ua, v, &own, [0xd6 + index as u8; 20]);
+    put(c, REGISTRY, &scoped(&ua, v).1, &w(&q["keyVersions"]));
+    // the credit's word: its blob, then where `u` and `v` start in it
+    let at = w(&q["pending"][0]["word"]);
+    let off = |i: usize| 1 + usize::from(u16::from_be_bytes([at[i], at[i + 1]]));
+    let mut c = c.lock().unwrap();
+    let blob = c.code.get_mut(&hx(&at[..20])).unwrap();
+    let mut code = unhex(blob);
+    let (u, vs) = pqz::enc(std::slice::from_ref(&own), &[credit]).unwrap();
+    for (from, part) in [(off(20), &u), (off(22), &vs[0])] {
+        let part = pack(part).unwrap();
+        code[from..from + part.len()].copy_from_slice(&part);
+    }
+    // the rows' receivers are stand-ins
+    let (theirs, mut i) = (w(&q["ua"]), 0);
+    while i + 32 <= code.len() {
+        if code[i..i + 32] == theirs {
+            code[i..i + 32].copy_from_slice(&ua);
+        }
+        i += 1;
+    }
+    *blob = hx(&code);
+    own
+}
+
+/// `ua`'s record of version `v` at the token's scope holds `pk`, its code at `at`.
+pub fn scoped_key(c: &Fake, ua: &W, v: u64, pk: &[u8], at: [u8; 20]) {
+    let mut record = [0u8; 32];
+    record[11] = 1;
+    record[12..].copy_from_slice(&at);
+    put(c, REGISTRY, &scoped(ua, v).0, &record);
+    let code = hx(&[&[0u8][..], pk].concat());
+    c.lock().unwrap().code.insert(hx(&at), code);
+}
+
 /// The holder's UA (the signing key's of the `pq_kat` seed, `account` 0, `index`).
 pub async fn ua_of(_: &Arc<Sdk>, _: &str, index: u32) -> W {
     scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "")
@@ -327,4 +401,187 @@ pub fn env() -> scaas_sdk::wallet::Envelope {
 
 pub fn count(c: &Fake, method: &str) -> usize {
     log(c).iter().filter(|r| r["method"] == method).count()
+}
+
+/// The verifier's UA key (secp256k1 UA, `pq_kat` account 0, `index`), beside its wallet (a dropped wallet revokes it).
+pub fn verifier_key(index: u32) -> (scaas_ua::wallet::Wallet, scaas_ua::wallet::UaKey) {
+    let w = scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let k = w.ua_key(0x0108, 0, index).unwrap();
+    (w, k)
+}
+
+pub const VKEYPTR: &str = "0x5ca00000000000000000000000000000000000b9";
+pub const EPOCH: u64 = 3;
+
+/// The token names the verifier of `index` at epoch 3; the registry holds its record (kind 0x0108) and key.
+pub fn name_verifier(c: &Fake, index: u32) {
+    let (_w, k) = verifier_key(index);
+    let ua = k.ua().unwrap();
+    let root = root();
+    put(c, TOKEN, &add(&root, 13), &ua);
+    put(c, TOKEN, &add(&root, 15), &be(EPOCH));
+    let mut r = [0u8; 32];
+    r[5..25].copy_from_slice(&a20(VKEYPTR));
+    r[30] = 0x01;
+    r[31] = 0x08;
+    put(c, REGISTRY, &map(&ua, &be(0)), &r);
+    let mut code = vec![0u8];
+    code.extend(k.key_data());
+    c.lock().unwrap().code.insert(VKEYPTR.into(), hx(&code));
+}
+
+/// The verifier's answer: `m` signed by the key of `index` under `pqz-verdict`.
+pub fn verdict_answer(m: &Value, index: u32) -> Value {
+    let (key_data, signature) = verdict_sig(m, index);
+    fake_verifier::answer(&with_chain(m), &key_data, &signature)
+}
+
+fn with_chain(m: &Value) -> Value {
+    let mut m = m.clone();
+    m["chainId"] = m["chainId"].as_u64().unwrap_or(CHAIN_ID).into();
+    m
+}
+
+/// `keyData` and `signature` of [`verdict_answer`].
+fn verdict_sig(m: &Value, index: u32) -> (String, String) {
+    let uid: W = unhex(&uid()).try_into().unwrap();
+    // the verdict's own token and chain (a verdict of another token or chain is signed as such: T3)
+    let token = a20(m["token"].as_str().unwrap_or(TOKEN));
+    let m = with_chain(m);
+    let chain = m["chainId"].as_u64().unwrap();
+    let d = scaas_ua::wallet::pqz_verdict_typed_data(&token, chain, &uid, &m)
+        .unwrap()
+        .digest()
+        .unwrap();
+    let (_w, k) = verifier_key(index);
+    let s = scaas_ua::wallet::ua_sig(&k, None, &scaas_ua::purpose_tag("pqz-verdict").unwrap(), &d)
+        .unwrap();
+    (hx(&s.key_data), hx(&s.signature))
+}
+
+/// The verifier of index 7 answering a request of the lean route: its row, signed over exactly what it was sent.
+pub fn verify_answers(body: &Value) -> (u16, Value) {
+    let st = unhex(body["statement"].as_str().unwrap());
+    verify_answers_by(body, &hx(&st[32..64]))
+}
+
+/// [`verify_answers`] whose verdict names the proof system `psid`.
+pub fn verify_answers_by(body: &Value, psid: &str) -> (u16, Value) {
+    let hash = |k: &str| hx(&keccak256(&unhex(body[k].as_str().unwrap())));
+    let until: u64 = body["verdictValidUntil"].as_str().unwrap().parse().unwrap();
+    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": psid,
+        "statementHash": hash("statement"), "proofHash": hash("proof"), "pqzVerifierEpoch": EPOCH, "validUntil": until});
+    let (key_data, signature) = verdict_sig(&m, 7);
+    let row = fake_verifier::lean()["answers"][0]["text"].clone();
+    let mut a: Value = serde_json::from_str(row.as_str().unwrap()).unwrap();
+    let id = scaas_ua::facade::pqz_pool::pqz_request_id(body).unwrap();
+    (a["requestId"], a["writer"]) = (hx(&id).into(), body["verifier"].clone());
+    a["pqzVerdict"] = m;
+    a["pqzVerdict"]["validUntil"] = until.to_string().into();
+    a["pqzVerdictSig"] =
+        serde_json::json!({"keyData": key_data, "signature": signature, "members": []});
+    (200, a)
+}
+
+/// The verifier of index 7 answering from the statement and proof it was sent (a verdict over exactly those).
+pub fn verifier_answers(body: &Value) -> (u16, Value) {
+    let (st, pr) = (
+        unhex(body["statement"].as_str().unwrap()),
+        unhex(body["proof"].as_str().unwrap()),
+    );
+    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
+        "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH,
+        "validUntil": now() + 600});
+    (200, verdict_answer(&m, 7))
+}
+
+/// The registry's record of the verifier `k` beside its key, and the pool's proof system id: what an authenticated request reads.
+pub fn verifier_read(c: &Fake, k: &scaas_ua::wallet::UaKey) {
+    use alloy::sol_types::SolValue;
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
+    let key = alloy::primitives::Bytes::from(k.key_data());
+    let ua = k.ua().unwrap();
+    let call = format!("{}{}", sel("registrationOf(bytes32)"), &hx(&ua)[2..]);
+    let mut c = c.lock().unwrap();
+    c.answers
+        .push((TOKEN.into(), sel("poolPsid()"), hx(&[0x1a; 32])));
+    let rec = (0x0108u16, key).abi_encode_params();
+    c.answers.push((REGISTRY.into(), call, hx(&rec)));
+}
+
+/// The wallet's key with the opening at version 0 of the holder of `index`: of the token's own scope (`own`), or of the shared one.
+pub fn opening_key(
+    words: &scaas_ua::wallet::Wallet,
+    index: u32,
+    own: bool,
+) -> scaas_ua::pqz3k::PqzKeyHandle {
+    let ua = words.ua_key(KIND, 0, index).unwrap().ua().unwrap();
+    words
+        .pqz_scoped_key(&scaas_ua::pqz3k::Scope {
+            account: 0,
+            index,
+            ua,
+            kind: KIND,
+            chain_uid: unhex(&uid()).try_into().unwrap(),
+            token: own.then(|| a20(TOKEN)),
+            version: 0,
+        })
+        .unwrap()
+}
+
+/// What the registry holds of `ua` at the scope: `pk` and its opening KEM key, version 0 the current one.
+pub fn opening_record(c: &Fake, own: bool, ua: &W, (pk, kem): (&[u8], &[u8]), at: u8) {
+    let mut scope = [0u8; 32];
+    if own {
+        scope[12..].copy_from_slice(&a20(TOKEN));
+    }
+    let of = |slot: u64| map(&scope, &map(ua, &be(slot)));
+    let ptr = |n: u8| {
+        let mut w = [0u8; 32];
+        w[12..].copy_from_slice(&[n; 20]);
+        w
+    };
+    let mut record = ptr(at);
+    record[11] = 1;
+    put(c, REGISTRY, &map(&be(0), &of(20)), &record);
+    put(c, REGISTRY, &of(24), &[0; 32]);
+    put(c, REGISTRY, &map(&be(0), &of(OPEN_KEM_SLOT)), &ptr(at + 1));
+    let mut c = c.lock().unwrap();
+    for (n, k) in [(at, pk), (at + 1, kem)] {
+        c.code.insert(hx(&[n; 20]), hx(&[&[0u8][..], k].concat()));
+    }
+}
+
+/// `UAStore.Layout.pqzScopedOpenKem`.
+const OPEN_KEM_SLOT: u64 = 23;
+
+/// The token `c` holds verifies off chain and keeps sealed openings, its holders' keys the token's own (`own`) or the shared ones.
+pub fn opening_token(c: &Fake, own: bool) {
+    let mut slot0 = [0u8; 32];
+    for byte in [Some(22), own.then_some(24), Some(25)]
+        .into_iter()
+        .flatten()
+    {
+        slot0[32 - byte - 1] = 1;
+    }
+    put(c, TOKEN, &root(), &slot0);
+    put(
+        c,
+        TOKEN,
+        &add(&root(), 2),
+        &scaas_ua::facade::pqz::PQZL_SPLIT_ID,
+    );
+}
+
+/// `ua` never debited there and has one public deposit of `amount` pending.
+pub fn one_shield(c: &Fake, ua: &W, amount: u8) {
+    let base = map(&be(0), &map(ua, &add(&root(), 8)));
+    for i in 0..7 {
+        put(c, TOKEN, &add(&base, i), &[0; 32]);
+    }
+    put(c, TOKEN, &map(ua, &add(&root(), 12)), &[0; 32]);
+    let mut shield = [0u8; 32];
+    (shield[19], shield[31]) = (amount, 1);
+    put(c, TOKEN, &map(&be(0), &add(&base, 4)), &shield);
+    put(c, TOKEN, &base, &be(1));
 }

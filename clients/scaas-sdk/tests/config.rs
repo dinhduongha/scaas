@@ -264,6 +264,11 @@ fn profile_codes_appended() {
         // CLI-SDK-0041, spec §7.1
         "MsigDexFormRefused",
         "ReceiverKindNotAccepted",
+        // ABS-0017
+        "TokenKeyExposureNotAccepted",
+        // PQP-0143
+        "RequestAuthDue",
+        "RequestAuthRefused",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
     assert_eq!(&OWN_CODES[at + 1..at + 1 + new.len()], &new[..]);
@@ -444,6 +449,7 @@ fn signer(ua: &str, endpoints: Vec<EndpointConfig>) -> scaas_sdk::config::PqzSig
     scaas_sdk::config::PqzSignerConfig {
         ua: ua.into(),
         endpoints,
+        stores: vec![],
         sig_max: None,
         request_max_secs: None,
         valid_max_secs: None,
@@ -491,6 +497,55 @@ async fn pqz_signers_refused_at_open() {
     ] {
         assert_eq!(of(l).await, e, "{what}");
     }
+}
+
+/// PQP-0143 point 2: a store by its adapter and its place, no credential in either; the places of one signer each under its own name.
+#[cfg(feature = "pqz")]
+#[tokio::test]
+async fn a_signers_stores_refused_at_open() {
+    let ua = format!("0x{}", "ab".repeat(32));
+    let root = std::env::temp_dir().join(format!("scaas-sdk-stores-{}", std::process::id()));
+    let place = root.to_str().unwrap().to_owned();
+    let store = |name: &str, adapter: &str, place: &str| scaas_sdk::config::PqzStoreConfig {
+        name: name.into(),
+        adapter: adapter.into(),
+        place: place.into(),
+    };
+    let of = |stores, endpoints| {
+        let mut p = chain_profile("a");
+        p.pqz_signers = vec![scaas_sdk::config::PqzSignerConfig {
+            stores,
+            ..signer(&ua, endpoints)
+        }];
+        async move { code(open(vec![p]).await) }
+    };
+    let dir = store("mail", "dir", &place);
+    assert_eq!(of(vec![dir.clone()], vec![]).await, "Ok", "stores alone");
+    let key = |tail: &str| store("mail", "dir", &format!("{place}{tail}"));
+    for (what, l) in [
+        ("user information", vec![key("/user:pw@host")]),
+        ("a token in the query", vec![key("?token=abc")]),
+        ("a fragment", vec![key("#abc")]),
+        (
+            "a URL",
+            vec![store("mail", "dir", "https://u:p@s.example/")],
+        ),
+        ("no absolute path", vec![store("mail", "dir", "mail")]),
+        ("no built adapter", vec![store("mail", "s3", &place)]),
+        ("no name", vec![store("", "dir", &place)]),
+        ("one name twice", vec![dir.clone(), dir.clone()]),
+    ] {
+        assert_eq!(of(l, vec![]).await, "Argument", "{what}");
+    }
+    let named = |label: Option<&str>, port: u16| EndpointConfig {
+        label: label.map(str::to_owned),
+        ..endpoint(&format!("http://127.0.0.1:{port}/"))
+    };
+    let two = |a, b| of(vec![], vec![named(a, 3), named(b, 4)]);
+    assert_eq!(two(Some("a"), Some("b")).await, "Ok");
+    assert_eq!(two(None, None).await, "Ok", "each by its own URL");
+    assert_eq!(two(Some("a"), Some("a")).await, "Argument");
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 /// PQP-0097: the file form of a chain profile. A build that knows `pqz_signers` reads one without it as the empty list.

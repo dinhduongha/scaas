@@ -277,3 +277,56 @@ fn the_other_pqz_reads_answer_by_name() {
     assert_eq!((listed.len(), &listed[0]["version"]), (1, &json!(1)), "{v}");
     assert!(!v["notice"].is_null(), "{v}");
 }
+
+/// PQP-0143 point 7: a holder's own read on a token of its own key without the opening. Left out, the holder's word on that key's
+/// exposure is the SDK's refusal by name and nothing is asked; given, it is asked in words, the token and the chain named, before a node is
+/// asked anything; a no reads nothing. No file of the command line gives it.
+#[test]
+fn a_holders_read_never_accepts_an_exposed_key_by_itself() {
+    let (w, _s, _) = holding("pqz-rd-exposed");
+    pqz::own_key(&w, TOKEN);
+    pqz::set_id(&w, TOKEN, &pqz_ffi::stmt::PQZL_ID);
+    let who = json!({"Ua": {"seed": w.seed, "kind": MLDSA65, "account": 0, "index": 0}});
+    let uid = fake_chain::uid();
+    let accept = json!({"chain_uid": uid, "token": TOKEN});
+    let req = |more: Value| {
+        let mut r = json!({"signer": who, "chain": "local", "token": TOKEN, "key_version": 0});
+        r.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        as_flags(&r)
+    };
+    // the environment is not the holder
+    std::env::set_var("SCAAS_ACCEPT_TOKEN_KEY_EXPOSURE", accept.to_string());
+    let received = json!({"handled": 0, "payers": 0});
+    // accepted: a balance checks the key next, and this token's registry holds none in its scope; the payments received are of the
+    // registry's own versions, and there is none
+    for (call, more, then) in [
+        ("pqz-balance", json!({}), "LegKeyMismatch"),
+        ("pqz-balance-all", json!({}), "LegKeyMismatch"),
+        ("pqz-received", received, "Ok"),
+    ] {
+        let run = |accept: Option<&Value>, answer: &str| {
+            let mut more = more.clone();
+            if let Some(a) = accept {
+                more["accept_token_key_exposure"] = a.clone();
+            }
+            let a = [&["confidential".into(), call.into()][..], &req(more)].concat();
+            w.run(&a.iter().map(String::as_str).collect::<Vec<_>>(), answer)
+        };
+        let o = run(None, "y\n");
+        let said = err(&o);
+        assert_eq!(code(&o), "TokenKeyExposureNotAccepted", "{call}: {said}");
+        assert!(!said.contains("confirm?"), "{call}: asked: {said}");
+        let before = w.asked();
+        let o = run(Some(&accept), "n\n");
+        assert_eq!(code(&o), "NotConfirmed", "{call}: {}", err(&o));
+        let said = lines(&o)[0].clone();
+        assert_eq!(said["accept_token_key_exposure"], accept, "{call}");
+        assert!(said["exposed"].as_str().unwrap().contains("verifier"));
+        assert_eq!(w.asked(), before, "{call}: read before the answer");
+        let o = run(Some(&accept), "y\n");
+        assert_eq!(code(&o), then, "{call}: {}", err(&o));
+        assert!(w.asked() > before, "{call}: no node was asked");
+    }
+}

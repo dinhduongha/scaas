@@ -9,9 +9,13 @@ public class PqzSignerConfig {
      */
     private java.lang.String ua;
     /**
-     * asked in order with failover; none: the signer has no path
+     * asked first, in order with failover, each known to a row by its label (else a hash of its URL)
      */
     private java.util.List<EndpointConfig> endpoints;
+    /**
+     * where the request is put when no endpoint took it; with none of either the signer has no path. A store sees the whole request
+     */
+    private java.util.List<PqzStoreConfig> stores;
     /**
      * the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
      */
@@ -28,6 +32,7 @@ public class PqzSignerConfig {
     public PqzSignerConfig(
         java.lang.String ua, 
         java.util.List<EndpointConfig> endpoints, 
+        java.util.List<PqzStoreConfig> stores, 
         java.lang.Integer sigMax, 
         java.lang.Long requestMaxSecs, 
         java.lang.Long validMaxSecs
@@ -36,6 +41,8 @@ public class PqzSignerConfig {
         this.ua = ua;
         
         this.endpoints = endpoints;
+        
+        this.stores = stores;
         
         this.sigMax = sigMax;
         
@@ -50,6 +57,10 @@ public class PqzSignerConfig {
     
     public java.util.List<EndpointConfig> endpoints() {
         return this.endpoints;
+    }
+    
+    public java.util.List<PqzStoreConfig> stores() {
+        return this.stores;
     }
     
     public java.lang.Integer sigMax() {
@@ -68,6 +79,9 @@ public class PqzSignerConfig {
     }
     public void setEndpoints(java.util.List<EndpointConfig> endpoints) {
         this.endpoints = endpoints;
+    }
+    public void setStores(java.util.List<PqzStoreConfig> stores) {
+        this.stores = stores;
     }
     public void setSigMax(java.lang.Integer sigMax) {
         this.sigMax = sigMax;
@@ -91,6 +105,8 @@ public class PqzSignerConfig {
               
               java.util.Objects.equals(endpoints, t.endpoints) && 
               
+              java.util.Objects.equals(stores, t.stores) && 
+              
               java.util.Objects.equals(sigMax, t.sigMax) && 
               
               java.util.Objects.equals(requestMaxSecs, t.requestMaxSecs) && 
@@ -106,6 +122,7 @@ public class PqzSignerConfig {
         int result = 17;
         result = 31 * result + java.util.Objects.hashCode(ua);
         result = 31 * result + java.util.Objects.hashCode(endpoints);
+        result = 31 * result + java.util.Objects.hashCode(stores);
         result = 31 * result + java.util.Objects.hashCode(sigMax);
         result = 31 * result + java.util.Objects.hashCode(requestMaxSecs);
         result = 31 * result + java.util.Objects.hashCode(validMaxSecs);

@@ -2,12 +2,17 @@
 //! PQZ anonymity L4 Task 28 over the real hidden self-deposit of the handoff's tests, its step 1 alone on the fake chain. Every refusal
 //! beside its control. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
-use super::super::handoff::tests::{real, world, UNTIL};
+use super::super::handoff::tests::{
+    real, real_of, signed_by_depositor, world, world_of, UNTIL, VERIFIER,
+};
 use super::super::ops::PoolRow;
+use super::super::verifier::tests::Board;
 use super::super::world::*;
 use super::*;
 use crate::op::state;
+use crate::op::tests::committed::{configure, Shelf};
 use alloy::primitives::U256;
+use serde_json::Value;
 use std::sync::atomic::Ordering::SeqCst;
 
 type W = [u8; 32];
@@ -369,4 +374,209 @@ async fn a_step_two_above_the_cap_is_refused_and_stays_owed() {
     w.capped(&[], LOW, &[]).await;
     let now = w.step_two(UNTIL).await.unwrap();
     assert!(matches!(now, PqzAnonStepTwo::Landed), "{now:?}");
+}
+
+/// A step 1 under the depositor's own key of an `OFFCHAIN` token, a gateway that takes step 2.
+struct Offchain {
+    w: World,
+    url: String,
+    g: super::super::world::fake_chain::Fake,
+}
+
+/// The token of [`Offchain`], its verifier `by`, whose records the registry answers `of`.
+async fn offchain_by(by: W, of: Vec<(String, String, String)>) -> Offchain {
+    use super::super::world::fake_chain::{fake, serve, CHAIN_ID};
+    let mut w = world_of(true).await;
+    w.verified(Some(by));
+    let g = fake();
+    let url = serve(g.clone()).await;
+    w.over(std::slice::from_ref(&url)).await;
+    let pool = json!({"token": low(TOKEN), "design": "pqz", "relayers": [], "fee_min": {}, "release_margin_blocks": 8,
+        "fee0_entries": [STEP_TWO]});
+    g.lock().unwrap().gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337",
+        "chain_uid": hex(&token().chain_uid), "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
+    w.node.c.lock().unwrap().answers.extend(of);
+    w.scan().await;
+    Offchain { w, url, g }
+}
+
+/// [`offchain_by`] one key, reached by a store alone.
+async fn offchain() -> (Offchain, Arc<Shelf>) {
+    let t = offchain_by(VERIFIER, vec![]).await;
+    let shelf = Shelf::over(t.w.store.clone(), Some(token().pool_psid));
+    configure(&t.w.sdk, &shelf);
+    (t, shelf)
+}
+
+impl Offchain {
+    fn sent(&self) -> Vec<Value> {
+        let g = self.g.lock().unwrap();
+        g.bodies
+            .iter()
+            .map(|b| serde_json::from_str(b).unwrap())
+            .collect()
+    }
+    /// The step 2 submitted, and its operation.
+    async fn submitted(&self) -> (Arc<Prepared>, String) {
+        let p = self.w.ready(UNTIL).await;
+        let op = self.w.sdk.op();
+        let q = op.quote(p.clone(), crate::op::SubmitPath::Gateway).await;
+        let op = op.submit(p.clone(), q.unwrap()).await.unwrap();
+        (p, op)
+    }
+    /// What waits for a detached send.
+    async fn posts(&self, n: usize) -> Vec<Value> {
+        for _ in 0..400 {
+            if self.sent().len() >= n {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let all = self.sent();
+        assert_eq!(all.len(), n);
+        all
+    }
+}
+
+/// PQP-0143 point 1, VS-0003: the step 2 of an `OFFCHAIN` token, made from the seed under the depositor's key of that token, asks its verdict
+/// once it is submitted, by a request the depositor signs; without a verdict nothing is sent, and with one the same proof lands.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offchain_step_two_is_asked_by_its_depositor() {
+    let (mut t, shelf) = offchain().await;
+    let ua = t.w.r.ua.clone();
+    let (p, op) = t.submitted().await;
+    let said = p.review().into_iter().find(|f| f.name == "commitment");
+    assert_eq!(said.unwrap().value, "at-request");
+    super::super::learns::said(&p, "depositor", "args.n.leaf", "note");
+    let put = shelf.put.lock().unwrap().clone();
+    assert_eq!(put.len(), 1, "asked at the submit");
+    let request = &put[0].0["request"];
+    assert_eq!(request["subject"], json!(ua));
+    assert_eq!(request["statement"], json!(hex(&real_of(true).done.stmt)));
+    super::super::world::pqz_made::made("lean", request);
+    let bare = |r: &Value| {
+        let mut r = r.clone();
+        r.as_object_mut().unwrap().remove("requestSig");
+        r
+    };
+    assert!(signed_by_depositor(&bare(request), &request["requestSig"]));
+    assert!(t.sent().is_empty(), "nothing without a verdict");
+    // it is out, and stays the one
+    match t.w.step_two(UNTIL).await.unwrap() {
+        PqzAnonStepTwo::Waits { op: Some(o) } => assert_eq!(o, op),
+        x => panic!("{x:?}"),
+    }
+    // a restart: another process over the same store and words goes on with what was asked, and proves nothing
+    let url = t.url.clone();
+    t.w.over(&[url]).await;
+    configure(&t.w.sdk, &shelf);
+    shelf.answers.store(true, SeqCst);
+    assert_eq!(t.w.sdk.op().resume().await.unwrap(), 1);
+    assert_eq!(t.w.sdk.proofs.load(SeqCst), 0);
+    assert_eq!(shelf.put.lock().unwrap().len(), 1, "not asked again");
+    let body = t.posts(1).await.remove(0);
+    let row = crate::op::state::row(&t.w.sdk, &op).await.unwrap();
+    super::super::world::pqz_made::posted(&body["op"], Some(&row.calldata));
+    let args = &body["op"]["args"];
+    assert_eq!(args["proof"], request["proof"]);
+    let until = &args["pqzVerdict"]["pqzVerdict"]["validUntil"];
+    assert_eq!(until, &request["verdictValidUntil"]);
+}
+
+/// PQP-0091, PQP-0130: a step 2 whose verdict expired in its gateway's queue is posted there again over the same proof with another verdict, at
+/// the app's call and only where the job says so.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_expired_verdict_is_renewed_at_the_door() {
+    let (t, shelf) = offchain().await;
+    shelf.answers.store(true, SeqCst);
+    let (_, op) = t.submitted().await;
+    let first = t.posts(1).await.remove(0);
+    // the gateway has the body before the row says so
+    crate::op::state::when(&t.w.sdk, &op, |r| r.state == "sent").await;
+    let job = |state: Value| t.g.lock().unwrap().intent = Some((200, state));
+    let again = async || match t.w.step_two(UNTIL).await.unwrap() {
+        PqzAnonStepTwo::Waits { op: Some(o) } => assert_eq!(o, op),
+        x => panic!("{x:?}"),
+    };
+    // a gateway that lost the job gets the same bytes: the verdict still holds, so its verifier, silent now, is asked nothing
+    let asked = shelf.put.lock().unwrap().len();
+    shelf.answers.store(false, SeqCst);
+    again().await;
+    let now = shelf.put.lock().unwrap().len();
+    assert_eq!((asked, now), (1, 1), "asked again over a verdict in force");
+    assert_eq!(t.posts(2).await[1], first, "the stored verdict");
+    let now = shelf.put.lock().unwrap().len();
+    assert_eq!(now, 1, "asked once the door had it");
+    shelf.answers.store(true, SeqCst);
+    let id = first["intent_id"].clone();
+    job(json!({"intent_id": id, "state": "queued"}));
+    again().await;
+    t.posts(2).await;
+    t.w.node.c.lock().unwrap().timestamp += 1_200;
+    again().await;
+    t.posts(2).await;
+    let made = t.w.sdk.proofs.load(SeqCst);
+    job(json!({"intent_id": id, "state": "queued", "reason": "POOL_REQUEST_AUTH"}));
+    again().await;
+    let mut second = t.posts(3).await.remove(2);
+    let until = |b: &Value| {
+        let v = &b["op"]["args"]["pqzVerdict"]["pqzVerdict"]["validUntil"];
+        v.as_str().unwrap().parse::<u64>().unwrap()
+    };
+    assert!(until(&second) > until(&first));
+    second["op"]["args"]["pqzVerdict"] = first["op"]["args"]["pqzVerdict"].clone();
+    assert_eq!(second, first, "its verdict alone changed");
+    assert_eq!(t.w.sdk.proofs.load(SeqCst), made);
+    // nobody answers: the job keeps waiting, nothing is posted, and the reason is kept
+    shelf.answers.store(false, SeqCst);
+    t.w.node.c.lock().unwrap().timestamp += 1_200;
+    again().await;
+    t.posts(3).await;
+    let why = t.w.sdk.op().refusal(op.clone()).await.unwrap();
+    assert_eq!(why.as_deref(), Some("VerdictRefused"));
+    // what was asked is on the row: the next call asks no other request, and lands by the one that is out
+    let asked = shelf.put.lock().unwrap().len();
+    shelf.answers.store(true, SeqCst);
+    again().await;
+    let third = t.posts(4).await.remove(3);
+    let put = shelf.put.lock().unwrap().clone();
+    assert_eq!(put.len(), asked, "asked once");
+    let last = &put[asked - 1].0["request"]["verdictValidUntil"];
+    assert_eq!(&json!(until(&third).to_string()), last);
+}
+
+/// PQP-0097, PQP-0099: the same under an `msig` verifier: one member's part sends nothing, the threshold's does.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offchain_step_two_lands_by_a_quorum() {
+    let on = scaas_ua::Domain {
+        generation: 1,
+        chain_id: super::super::world::fake_chain::CHAIN_ID,
+        registry: REG.into_array(),
+        chain_uid: token().chain_uid,
+    };
+    let b = Board::new(on, token().pool_psid);
+    let t = offchain_by(b.ua(), b.records()).await;
+    b.configure(&t.w.sdk);
+    b.answer.store(1, SeqCst);
+    let (_, op) = t.submitted().await;
+    assert!(b.asked.lock().unwrap().len() >= 2, "each member is asked");
+    let _ = t.w.sdk.op().resume().await;
+    assert!(t.sent().is_empty(), "one of two");
+    b.answer.store(2, SeqCst);
+    assert_eq!(t.w.sdk.op().resume().await.unwrap(), 1);
+    let body = t.posts(1).await.remove(0);
+    let sig = &body["op"]["args"]["pqzVerdict"]["sig"];
+    assert_eq!(sig["members"].as_array().unwrap().len(), 2, "{op}: {sig}");
+}
+
+/// PQP-0097: without a path to its verifier an own-key token's step 2 is named before the credit is opened.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offchain_step_two_needs_a_path_first() {
+    let (t, _) = offchain().await;
+    let w = &t.w;
+    let both = ("SignerPathUnconfigured", "NoFittingPath");
+    super::super::ask::tests::told((w, &w.sdk), "step 2", both, async || {
+        w.step_two(UNTIL).await
+    })
+    .await;
 }

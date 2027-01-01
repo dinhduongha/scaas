@@ -1664,7 +1664,7 @@ unsafe fn with_pqz_pool_handles<T>(
     f(&qpool::PqzPoolHandles {
         signers: &s,
         ua: unsafe { h.ua_key.as_ref() }.map(self::ua_key).transpose()?,
-        pqz: unsafe { h.pqz_key.as_ref() }.map(|k| &k.0),
+        pqz: unsafe { h.pqz_key.as_ref() }.map(|k| (&k.0).into()),
         auditor: unsafe { h.auditor_key.as_ref() }.map(|k| &k.0),
         payment_kem: unsafe { h.payment_kem_key.as_ref() }.map(|k| &k.0),
         verified: None,

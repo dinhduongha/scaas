@@ -475,7 +475,7 @@ mod pool {
         let one = |k: u8| PqzPoolHandles {
             signers: if k == SIGNERS { &signers } else { &[] },
             ua: (k == UA).then_some(&a.ua),
-            pqz: (k == PQZ).then_some(&a.pqz),
+            pqz: (k == PQZ).then_some((&a.pqz).into()),
             auditor: (k == AUDITOR).then_some(&a.auditor),
             payment_kem: (k == KEM).then_some(&a.kem),
             verified: None,
@@ -1007,11 +1007,11 @@ mod pool {
         for h in [
             none,
             PqzPoolHandles {
-                pqz: Some(&pqz),
+                pqz: Some((&pqz).into()),
                 ..none
             },
             PqzPoolHandles {
-                pqz: Some(&pqz),
+                pqz: Some((&pqz).into()),
                 ..own
             },
             ua,

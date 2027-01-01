@@ -133,10 +133,23 @@ struct PoolRow {
 #[cfg_attr(not(feature = "pqz"), allow(dead_code))]
 struct PqzSigner {
     ua: String,
+    #[serde(default)]
     endpoints: Vec<Ep>,
+    #[serde(default)]
+    stores: Vec<PqzStore>,
     sig_max: Option<u32>,
     request_max_secs: Option<u64>,
     valid_max_secs: Option<u64>,
+}
+
+/// `scaas_sdk::config::PqzStoreConfig`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(not(feature = "pqz"), allow(dead_code))]
+struct PqzStore {
+    name: String,
+    adapter: String,
+    place: String,
 }
 
 fn yes() -> bool {
@@ -302,6 +315,13 @@ pub fn parse(text: &str) -> Result<Vec<ChainProfile>, Refused> {
                 .map(|s| scaas_sdk::config::PqzSignerConfig {
                     ua: s.ua,
                     endpoints: eps(s.endpoints),
+                    stores: (s.stores.into_iter())
+                        .map(|x| scaas_sdk::config::PqzStoreConfig {
+                            name: x.name,
+                            adapter: x.adapter,
+                            place: x.place,
+                        })
+                        .collect(),
                     sig_max: s.sig_max,
                     request_max_secs: s.request_max_secs,
                     valid_max_secs: s.valid_max_secs,

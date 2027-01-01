@@ -95,7 +95,9 @@ JOBS = {
     "contract-cosmos": ["smartcontracts/cosmos/"] + SC + RT,
     "contract-ton": ["smartcontracts/ton/"] + SC,
     # its e2e builds the reference verifier and pqz-ffi's prover, and starts them; what those two build has its own jobs
+    # its test reads the jobs the SDK posts
     "node": ["scaas-node/", "clients/ua-rs/", "clients/scaas-rpc/", "smartcontracts/"]
+    + ["clients/scaas-sdk/tests/data/gateway_ops/"]
     + ["scaas-pqz-verifier/", "pqz-core/ffi/"]
     + VENDOR
     + RT,
@@ -111,10 +113,12 @@ JOBS = {
     + RT,
     # the reference PQZ verifier (off-chain, its own binary): its crate, scaas-rpc, pqz-ffi / pqz-offchain and what they build
     # (owner 2026-11-28: its dependency policy runs in CI)
-    # its tests hold its errors and its typed structs to the contracts' sources, and a slot to the pinned layout
+    # its tests hold its errors and its typed structs to the contracts' sources, and a slot to the pinned layout, and read the
+    # requests the SDK makes
     "scaas-pqz-verifier": [
         "scaas-pqz-verifier/",
         "clients/scaas-rpc/",
+        "clients/scaas-sdk/tests/data/verdict_requests/",
         "smartcontracts/vectors/pqz/",
         "smartcontracts/evm/src/confidential/IConfidentialToken.sol",
         "smartcontracts/evm/src/pqz/IPqzTaxedPayment.sol",

@@ -160,9 +160,9 @@ pub const SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED: ScaasUaStatus = 51;
 pub const SCAAS_UA_ERR_PQZ_SEED_REUSED: ScaasUaStatus = 52;
 /// "UAPqzSealerUnusable": the process's PQZ opening sealer is full or was left broken by a panic: restart the process (pqz-pool L3 Task 12: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE: ScaasUaStatus = 53;
-/// "UAPqzOpeningUnsupported": a PQZ pool deposit on a token that carries openings, whose step 1 this build does not make: nothing derived, nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
+/// "UAPqzOpeningUnsupported": a member's part of a taxed payment on a PQZ token with openings, which the member call does not check yet: nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED: ScaasUaStatus = 54;
-/// "UAPqzScopedKeyUnsupported": a PQZ pool deposit from an OFFCHAIN scope's key, whose step 1 this build does not make: nothing derived, nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
+/// "UAPqzScopedKeyUnsupported": no call of this build answers it (PQP-0142): the number is kept (pqz-pool L3 Task 22: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED: ScaasUaStatus = 55;
 /// "UAPqzSinkCreditNeeded": a proving call on a PQZ token with openings over a received note, without its line's deposit record or step-1 credit: nothing proved (pqz-pool L3, owner 2026-12-24: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED: ScaasUaStatus = 56;
@@ -178,6 +178,10 @@ pub const SCAAS_UA_ERR_PAYMENT_REQUEST_TOKEN: ScaasUaStatus = 60;
 pub const SCAAS_UA_ERR_PAYMENT_REQUEST_LENGTH: ScaasUaStatus = 61;
 /// "UAPqzFeeUnmatched": a debit of an OFFCHAIN token whose statement fits none of the verifier fees given, by the statement hash of its call's verdict: nothing checked further (PFS-0016: appended, ABI 9 kept).
 pub const SCAAS_UA_ERR_PQZ_FEE_UNMATCHED: ScaasUaStatus = 62;
+/// "UAPqzKeyMismatch": a PQZ key that is not the one the token reads: another class, another token's or chain's, or not the account's registered one: nothing used (PQP-0142: appended, ABI 9 kept).
+pub const SCAAS_UA_ERR_PQZ_KEY_MISMATCH: ScaasUaStatus = 63;
+/// "UATokenKeyExposureNotAccepted": a call that decrypts under a token's own PQZ key without the opening, not given the holder's acceptance for that chain and token: nothing used (PQP-0142: appended, ABI 9 kept).
+pub const SCAAS_UA_ERR_TOKEN_KEY_EXPOSURE_NOT_ACCEPTED: ScaasUaStatus = 64;
 
 /// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
 pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
@@ -298,6 +302,8 @@ impl From<uw::Error> for Fail {
             E::HandoffMismatch => SCAAS_UA_ERR_HANDOFF_MISMATCH,
             E::ProofNotValid => SCAAS_UA_ERR_PROOF_NOT_VALID,
             E::PqzFeeUnmatched => SCAAS_UA_ERR_PQZ_FEE_UNMATCHED,
+            E::PqzKeyMismatch => SCAAS_UA_ERR_PQZ_KEY_MISMATCH,
+            E::TokenKeyExposureNotAccepted => SCAAS_UA_ERR_TOKEN_KEY_EXPOSURE_NOT_ACCEPTED,
             E::InternalFault => SCAAS_UA_ERR_INTERNAL,
             _ => SCAAS_UA_ERR_INTERNAL, // `#[non_exhaustive]`: a variant added later maps here until it has its status
         };
@@ -530,6 +536,8 @@ fn status_cstr(status: ScaasUaStatus) -> &'static CStr {
         SCAAS_UA_ERR_PAYMENT_REQUEST_TOKEN => c"UAPaymentRequestToken",
         SCAAS_UA_ERR_PAYMENT_REQUEST_LENGTH => c"UAPaymentRequestLength",
         SCAAS_UA_ERR_PQZ_FEE_UNMATCHED => c"UAPqzFeeUnmatched",
+        SCAAS_UA_ERR_PQZ_KEY_MISMATCH => c"UAPqzKeyMismatch",
+        SCAAS_UA_ERR_TOKEN_KEY_EXPOSURE_NOT_ACCEPTED => c"UATokenKeyExposureNotAccepted",
         _ => c"UAStatusUnknown",
     }
 }
@@ -4138,7 +4146,7 @@ fn with_pqz_pool_handles<T>(
     f(&PqzPoolHandles {
         signers: &signers,
         ua: opt(h.ua_key)?.map(ua_key).transpose()?,
-        pqz: opt(h.pqz_key)?.map(|k| &k.0),
+        pqz: opt(h.pqz_key)?.map(|k| (&k.0).into()),
         auditor: opt(h.auditor_key)?.map(|k| &k.0),
         payment_kem: opt(h.payment_kem_key)?.map(|k| &k.0),
         verified: None,
@@ -5119,6 +5127,9 @@ mod tests {
         assert_eq!(of(E::HandoffMismatch), (57, "UAHandoffMismatch".into()));
         assert_eq!(of(E::ProofNotValid), (58, "UAProofNotValid".into()));
         assert_eq!(of(E::PqzFeeUnmatched), (62, "UAPqzFeeUnmatched".into()));
+        assert_eq!(of(E::PqzKeyMismatch), (63, "UAPqzKeyMismatch".into()));
+        let e = E::TokenKeyExposureNotAccepted;
+        assert_eq!(of(e), (64, "UATokenKeyExposureNotAccepted".into()));
     }
 
     /// ZAP-0054's three refusals of a payment record have their own status, never `INTERNAL`.

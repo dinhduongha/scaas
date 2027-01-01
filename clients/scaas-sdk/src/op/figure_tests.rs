@@ -187,7 +187,7 @@ async fn signed_as(
     super::super::quote::signed_quote(
         &t.sdk,
         "local",
-        (0x0101, None),
+        (0x0101, None, super::super::gas::Check::None),
         &[],
         unsigned,
         q,

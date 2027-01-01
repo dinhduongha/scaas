@@ -1528,6 +1528,67 @@ fn open_memo_binds_the_entry() {
     );
 }
 
+/// PQP-0142: the holder's own reads under the key of one token without the opening, the balance and the memo each: served with the
+/// holder's word for that token and chain, and without it, with another's or on a token whose words say another class refused by
+/// name before the key. A tag and a draw decrypt nothing and ask no word.
+#[test]
+fn a_token_key_reads_under_the_holders_word() {
+    use scaas_ua::facade::pqz::AcceptTokenKeyExposure;
+    let mut wd = World::new();
+    let k = wd
+        ._w
+        .pqz_token_key_without_opening(0, 0, &UID, &TOKEN, 0)
+        .unwrap();
+    wd.c.register(A, &k.pk());
+    wd.c.shield(&A, 1000);
+    let mut own = [0u8; 32];
+    (own[9], own[7]) = (1, 1);
+    let mut opening = own;
+    opening[6] = 1;
+    let accept = |chain_uid, token| Some(AcceptTokenKeyExposure { chain_uid, token });
+    let run = |cmd: &str, slot0: &Word, v: &Value, a: Option<AcceptTokenKeyExposure>| {
+        let v = merge(v.clone(), json!({"pqzVerifyMode": 1})).to_string();
+        k.call(cmd, slot0, &PQZL_ID, v.as_bytes(), a.as_ref())
+            .map(|s| serde_json::from_str::<Value>(&s).unwrap())
+    };
+    let ok = accept(UID, TOKEN);
+    let bal = wd.c.bal(&A);
+    let legs = json!([{"pk": wd.pk(&BOB), "ua": hx(&BOB), "amount": 250}]);
+    let pay = wd.debit(&A, json!({"legs": legs, "mode": "HASH"}));
+    note_legs(&[BOB]);
+    let p = run("proveTransferMulti", &own, &pay, ok).unwrap();
+    wd.c.own_tag = tag(&p);
+    let e7 = wd.c.settle7(&h(&p["stmt"]), Some(&h(&p["memo"])));
+    let memo = merge(wd.c.entry(&e7, &A), json!({"memo": p["memo"]}));
+    for (cmd, v) in [("balance", &bal), ("openMemo", &memo)] {
+        let before = key_uses();
+        let not = Some(Error::TokenKeyExposureNotAccepted);
+        for a in [None, accept(UID, [0x12; 20]), accept([0xC6; 32], TOKEN)] {
+            assert_eq!(run(cmd, &own, v, a).err(), not, "{cmd}: {a:?}");
+        }
+        for s in [&opening, &[0; 32]] {
+            let e = run(cmd, s, v, ok).err();
+            assert_eq!(e, Some(Error::Argument), "{cmd}: another class");
+        }
+        assert_eq!(key_uses(), before, "{cmd}: the key unused");
+        let out = run(cmd, &own, v, ok).unwrap();
+        #[cfg(feature = "vectors")]
+        assert_eq!(key_uses(), before + 1, "{cmd}: one use");
+        match cmd {
+            "balance" => assert_eq!(out["value"], 1000),
+            _ => assert_eq!(out["legs"][0], json!({"amount": 250, "ua": hx(&BOB)})),
+        }
+    }
+    let t = k.payment_tag(b"a payment").unwrap();
+    assert!(k.is_payment_tag(&t, b"a payment").unwrap());
+    assert!(!k.is_payment_tag(&t, b"another").unwrap());
+    let draw = json!({"candidates": [hx(&Z), hx(&X)], "exclude": [], "count": 1}).to_string();
+    let none = [0; 32];
+    let d = k.call("pickDecoys", &none, &none, draw.as_bytes(), None);
+    let d: Value = serde_json::from_str(&d.unwrap()).unwrap();
+    assert_eq!(d["decoys"].as_array().unwrap().len(), 1);
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // T15k (Fable P3-5; ua-mtx-merge T36a): op 1's memo per `mode`, op 2's `memoHash` 0, as the contract's statements.
 // ---------------------------------------------------------------------------------------------------------------------------

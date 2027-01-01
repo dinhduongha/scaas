@@ -8,6 +8,7 @@ import '../../frb_generated.dart';
 import '../../lib.dart';
 import 'account/msig.dart';
 import 'account/smart.dart';
+import 'confidential.dart';
 import 'error.dart';
 import 'line.dart';
 import 'op.dart';
@@ -70,6 +71,13 @@ abstract class Account implements RustOpaqueInterface {
   /// enabling generation on its walk, concatenated, distinct by key hash ([`crate::line`]). The draw itself is `scaas-ua`'s
   /// `pickDecoys` over these.
   Future<List<String>> pqzDecoyCandidates({required String chain});
+
+  /// Where the registration `id` is at a final block, after a restart too, and the write to post now: the first until its record is
+  /// there, then the second with the kept proof. It is `Expired` once the first write's last block is final without the record, never
+  /// before. `Argument`: none of this wallet's.
+  Future<PqzScopedKeyRegistration> pqzScopedKeyRegistration({
+    required String id,
+  });
 
   /// `acceptMembership(ua, memberSig)` of `req.slot` (CTR-UA-0037), signed over typed `UAMembership{ua, member}` by
   /// `scaas-ua` (`membership_sig_current`, the current structure: an appended slot accepts too); landed when the slot's
@@ -239,6 +247,15 @@ abstract class Account implements RustOpaqueInterface {
   /// `ChainUnknown`: no such chain profile; `Argument`: a chain profile with no registry or chain id, `gap` 0 or above 1024.
   Future<List<AccountInfo>> restore({required Restore req});
 
+  /// The registration of `signer`'s PQZ key for the scope `token` reads (PQP-0143 point 7), as the holder is to be shown it: nothing
+  /// is proved, signed or sent. Version 0 first, then the one after the registry's highest. `GasUnquoted`: a self-relay, which waits
+  /// for the gas table's rows; `SubmitPathNone`: a gateway, which carries no such write; `UAPqzHolder`: an `msig` on the shared scope;
+  /// `TokenKeyExposureNotAccepted`; `Argument`: a token that reads the registry's record, or an `msig`, whose record its members make
+  /// together. A record the registry would refuse is refused here in its words (`UAKeyInUse`, `UAKeyData`, `UAPqzRecordExpired`).
+  Future<PqzScopedKeyReview> reviewPqzScopedKey({
+    required RegisterPqzScopedKey req,
+  });
+
   /// The registration of `req.key` built and not signed (ZAP-0077, owner 2026-12-13): every write it takes with its review
   /// rows and its gas table quote, in the order they must land; for a UA registered already, only what it misses. The PQZ
   /// key's hedged proof is made here, once. Zero signatures, zero sends. `WalletLocked`; `Argument` (a key other than a
@@ -247,6 +264,14 @@ abstract class Account implements RustOpaqueInterface {
   /// `RegistryReleaseUnsupported`; `GasUnquoted` (a write with no gas table row); `GasAboveTxCap`, `GasAboveBlockShare` (a
   /// step that fits in no split); `RegistrationPopInvalid` (registered without its proof stored, and none kept).
   Future<ArcUnsignedRegistration> reviewRegister({required Register req});
+
+  /// Reads `req` again and, where it still shows `review`, what [`Self::review_pqz_scoped_key`] answered and the holder confirmed, makes
+  /// the proof, keeps its bytes, signs the record and gives the first write to post. A later signing of the same version takes the kept
+  /// proof. `PreparedStale`: it shows another thing now, or another request was reviewed; nothing is proved or signed.
+  Future<PqzScopedKeyRegistration> signPqzScopedKey({
+    required RegisterPqzScopedKey req,
+    required PqzScopedKeyReview review,
+  });
 
   /// Whether row `id` of seed `seed` holds a key the SDK signs with (a UA, native or key row); a watch row signs nothing.
   /// `Argument`: no such row.
@@ -568,6 +593,52 @@ class PaymentKemAttrs {
           pqzPool == other.pqzPool;
 }
 
+/// A scoped key's registration as the chain has it.
+class PqzScopedKeyRegistration {
+  /// what [`Account::pqz_scoped_key_registration`] takes, after a restart too
+  final String id;
+  final ScopedKeyStage stage;
+
+  /// the write to post now
+  final RegistryJob? job;
+
+  const PqzScopedKeyRegistration({
+    required this.id,
+    required this.stage,
+    this.job,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ stage.hashCode ^ job.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzScopedKeyRegistration &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          stage == other.stage &&
+          job == other.job;
+}
+
+/// A scoped key's registration as the holder is shown it: what the signature is over, who has to post the writes, and what the key's
+/// exposure means where it has one. The signing takes it back as it was shown.
+class PqzScopedKeyReview {
+  final List<ReviewField> fields;
+
+  const PqzScopedKeyReview({required this.fields});
+
+  @override
+  int get hashCode => fields.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzScopedKeyReview &&
+          runtimeType == other.runtimeType &&
+          fields == other.fields;
+}
+
 /// `review_register`: the UA key `key` (a seed's `KeyRef::Ua`, or a stored key row) registered on `chain`, its writes self-relayed by `payer` (a
 /// native `evm` key).
 class Register {
@@ -671,6 +742,54 @@ class RegisterAttrs {
           pqzKey == other.pqzKey &&
           kem == other.kem &&
           paymentKem == other.paymentKem;
+}
+
+/// `review_pqz_scoped_key`: the key of `signer` that `token` reads, registered on `chain`.
+class RegisterPqzScopedKey {
+  final KeyRef signer;
+  final String chain;
+
+  /// an `OFFCHAIN` token (`0x` + 40 hex): the scope it reads; `None`: the chain's shared scope
+  final String? token;
+
+  /// the last block the registry takes the first write in
+  final BigInt validUntilBlock;
+
+  /// `None`: the writes are given to the caller. A self-relay is `GasUnquoted`, a gateway `SubmitPathNone`
+  final SubmitPath? path;
+
+  /// the holder's word for a token of its own key without the sealed opening ([`AcceptPqzTokenKeyExposure`])
+  final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
+
+  const RegisterPqzScopedKey({
+    required this.signer,
+    required this.chain,
+    this.token,
+    required this.validUntilBlock,
+    this.path,
+    this.acceptTokenKeyExposure,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      validUntilBlock.hashCode ^
+      path.hashCode ^
+      acceptTokenKeyExposure.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RegisterPqzScopedKey &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          token == other.token &&
+          validUntilBlock == other.validUntilBlock &&
+          path == other.path &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
 }
 
 /// The sponsored registration's blob (spec §7.1; owner 2026-11-19, R2): public data only, every field named. Its text form is
@@ -796,6 +915,47 @@ class RegistrationState {
           pqzProven == other.pqzProven;
 }
 
+/// A write for the application's own server to post as a job (`POST /v1/jobs`, kind `call`; NODE-JOB-0028), which names its own
+/// deadline and credential there: this SDK holds neither. Every field is public data. Whoever posts it can land it or delay it, and can
+/// change nothing: the registry checks the signature over every argument, and the proof against the record.
+class RegistryJob {
+  /// `setPqzScopedKey` or `storePqzScopedPop`
+  final String entry;
+
+  /// the registry the write goes to
+  final String contract;
+
+  /// every argument by its name, as JSON
+  final String args;
+
+  /// the last block the registry takes it in; `None`: it has none
+  final BigInt? validUntilBlock;
+
+  const RegistryJob({
+    required this.entry,
+    required this.contract,
+    required this.args,
+    this.validUntilBlock,
+  });
+
+  @override
+  int get hashCode =>
+      entry.hashCode ^
+      contract.hashCode ^
+      args.hashCode ^
+      validUntilBlock.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RegistryJob &&
+          runtimeType == other.runtimeType &&
+          entry == other.entry &&
+          contract == other.contract &&
+          args == other.args &&
+          validUntilBlock == other.validUntilBlock;
+}
+
 /// `restore`: seed `seed` on chain `chain` (a chain profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
 /// usual 20) past the last registered index.
 class Restore {
@@ -831,6 +991,24 @@ class Restore {
           kinds == other.kinds &&
           account == other.account &&
           gap == other.gap;
+}
+
+/// Where a scoped key's registration is.
+enum ScopedKeyStage {
+  /// its record is not on the chain at a final block: the first write is to be posted
+  record,
+
+  /// its record is: the second write is to be posted
+  proof,
+
+  /// both are
+  landed,
+
+  /// the first write's last block is final without its record
+  expired,
+
+  /// another record holds this version
+  superseded,
 }
 
 /// One step of a registration carrying its PQZ key's proof as quoted at prepare (owner 2026-11-20).

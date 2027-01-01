@@ -76,19 +76,7 @@ async fn asked(app: &axum::Router, q: &Value, encoding: Encoding) -> Value {
         .await
         .unwrap();
     assert_eq!(status, 200, "{}", String::from_utf8_lossy(&b));
-    let r = read_result(&b).unwrap();
-    let PqzOutcome::Verdict {
-        verdict: v,
-        key_data,
-        signature,
-    } = r.outcome
-    else {
-        panic!("{:?}", r.outcome)
-    };
-    json!({"pqzVerdict": {"token": hx(v.token), "chainId": v.chain_id, "proofSystemId": hx(v.proof_system_id),
-            "statementHash": hx(v.statement_hash), "proofHash": hx(v.proof_hash), "pqzVerifierEpoch": v.epoch,
-            "validUntil": v.valid_until.to_string()},
-        "sig": {"keyData": hx(key_data), "signature": hx(signature), "members": []}})
+    argument(read_result(&b).unwrap().outcome)
 }
 
 fn rejected() -> Bytes {
@@ -133,7 +121,7 @@ impl Msig {
                 .send(&s.rpc, "acceptMembership", &[json!(ua), slot])
                 .await;
             let msig = format!("[msig]\nua = \"{ua}\"\nindex = {i}\n{tables}");
-            services.push(s.endpoint(k, &[&s.rpc], "", &msig).await.1);
+            services.push(s.endpoint(Some(k), &[&s.rpc], "", &msig).await.1);
         }
         Self {
             ua,
@@ -169,7 +157,7 @@ async fn lean_routes_on_a_local_chain() {
     let [alice, bob] = &pair;
     let t = s.token(4, |_| {}).await;
     scoped(&s, &t, &pair, 20_010).await;
-    let (cfg, svc) = s.endpoint(&s.key, &[&s.rpc], "", "").await;
+    let (cfg, svc) = s.endpoint(None, &[&s.rpc], "", "").await;
     let app = http::router(svc, &cfg);
 
     let mut entry = B256::ZERO;
@@ -237,7 +225,9 @@ async fn lean_routes_on_a_local_chain() {
     assert_eq!(refused["refusal"]["code"], "POP_INVALID", "{refused}");
     let again = s.over("kept.sqlite", INVALID).await.1;
     let verdict = Stage::verdict_of(&again, &q).await;
-    assert_eq!(verdict, s.verdict(&q).await);
+    // the words alone: an ML-DSA signature is another one each time, and the landing checks this one
+    let first = s.verdict(&q).await;
+    assert_eq!(verdict["pqzVerdict"], first["pqzVerdict"]);
     let gas = s.land(&t, &op, &q, &verdict).await;
     eprintln!("ok kept_keys_after_a_restart_same_verdict_lands: gas {gas}");
 
@@ -259,16 +249,20 @@ async fn lean_routes_on_a_local_chain() {
     };
     let ptr = view(&s.rpc, s.registry, scoped_key).await.ptr;
     let mut ts = u64::from_str_radix(head_ts(&s.rpc).await.trim_start_matches("0x"), 16).unwrap();
+    // blocks of each node's own: a loaded state serves none before them
+    ts += 1;
+    mine_on(&all, ts).await;
     for (altered, code, want) in [
         (&c, "0x00deadbeef", None),
         (&b, "0x00cafe", Some("RPC_NO_MAJORITY")),
     ] {
+        // started while two nodes agree: where none do, its own UA has no majority either and it does not start
+        let (_, strict) = s
+            .endpoint(None, &nodes, "rpc_policy = \"strict_majority\"", "")
+            .await;
         raw(altered, "anvil_setCode", json!([ptr, code])).await;
         ts += 1;
         mine_on(&all, ts).await;
-        let (_, strict) = s
-            .endpoint(&s.key, &nodes, "rpc_policy = \"strict_majority\"", "")
-            .await;
         let r = strict.run(&decoded(&q), Encoding::Json).await;
         assert_eq!(r.as_ref().err().map(|e| e.error), want);
         if let Ok(r) = r {
@@ -479,7 +473,7 @@ async fn tax_row_lands() {
     s.tax_terms(&t, carol.ua).await;
     let dir = s.dir.join("mailbox");
     let tables = format!("[mailbox.shared]\nadapter = \"dir\"\npath = {dir:?}\n");
-    let (_, svc) = s.endpoint(&s.key, &[&s.rpc], "", &tables).await;
+    let (_, svc) = s.endpoint(None, &[&s.rpc], "", &tables).await;
     let store = &*svc.stores()[0].at;
     let me = deployer().address();
     let stranger = Address::repeat_byte(0xb0);

@@ -64,8 +64,9 @@ abstract class Confidential implements RustOpaqueInterface {
   /// `ReadNotAgreed`: an `msig` on an `OFFCHAIN` token whose pages no strict majority of nodes gave; else [`Self::pqz_anon_scan`]'s errors.
   Future<PqzAnonAudit> pqzAnonAuditScan({required PqzAnonAuditRequest req});
 
-  /// Whether `token`'s pool on `chain` takes a hidden deposit now, to be shown before any funding is approved: what does not fit, or
-  /// what this build does not make, where it does not. `AnonDepositUnavailable`: no node answers the read it rests on; `GasUnquoted`; `Argument`: a token without a pool.
+  /// Whether `token`'s pool on `chain` takes a hidden deposit now, to be shown before any funding is approved: what does not fit,
+  /// where it does not. `AnonDepositUnavailable`: no node answers
+  /// the read it rests on; `GasUnquoted`; `Argument`: a token without a pool.
   Future<PqzAnonAvailability> pqzAnonAvailability({
     required String chain,
     required String token,
@@ -105,10 +106,15 @@ abstract class Confidential implements RustOpaqueInterface {
   /// `Argument`: no signer, a deposit that is not this UA's hidden one in the last scan, or one whose credit does not open and encrypt
   /// again as its own; `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an
   /// endpoint for; `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs, both told
-  /// before the credit is opened; `GasAboveTxCap`: its transaction is above a cap of the chain, told there too, the step still owed; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet. It goes to the gateways that list
+  /// before the credit is opened; `GasAboveTxCap`: its transaction is above a cap of the chain, told there too, the step still owed. It goes to the gateways that list
   /// the entry, or from the user's own `own_account` once `own_link` names it (PQP-0093 "The own account"; `ConfirmationMissing`:
   /// nothing read), a choice of this call alone; `SubmitPathNone`, nothing proved: no gateway lists it and no account is named. The
   /// deposit loses nothing by a refusal: a step 2 has no deadline.
+  ///
+  /// On an `OFFCHAIN` token its verdict is asked with the depositor's signature once it is submitted (PQP-0104), so `req.signer` stays
+  /// the operation's; one that waits for its verdict goes on by [`crate::op::Op::resume`]. While an operation of this install is out, each
+  /// call asks the gateways it was posted to for its job, and posts the same proof there again, with a new verdict, where the job waits
+  /// for one or is gone (PQP-0130).
   Future<PqzAnonStepTwo> pqzAnonDepositComplete({
     required PqzAnonScanRequest req,
     required BigInt depositNo,
@@ -121,8 +127,8 @@ abstract class Confidential implements RustOpaqueInterface {
   /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is sent on a refusal, and nothing is proved or signed
   /// but on `AnonPayeeDepositUnfit`, `AnonBlockTooSmall` and `GasAboveTxCap`, which look at the call as it is assembled:
   /// `SignerPathUnconfigured` (an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for),
-  /// `AnonDepositUnavailable` (its step 2 would not fit, could not be priced, or is an `OFFCHAIN` token's, which this build does not
-  /// make yet), `SubmitPathNone` (nothing takes its step 1 or its step 2: no gateway, and no own account
+  /// `AnonDepositUnavailable` (its step 2 would not fit, or could not be priced), `TokenKeyExposureNotAccepted` (a token whose verifier can recover the depositor's key of it, without the holder's word
+  /// on this token and chain: none of the holder's words read), `SubmitPathNone` (nothing takes its step 1 or its step 2: no gateway, and no own account
   /// chosen for it by `own_steps`), `ConfirmationMissing` (`own_link` does not name that account: nothing read),
   /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, those of [`Self::pqz_anon_payee_terms`], and a debit's own. An `msig`'s, each of its
   /// members preparing the same step 1 that one of them proved: `UAPqzHolder`: it may hold no PQZ key as it stands;
@@ -196,6 +202,42 @@ abstract class Confidential implements RustOpaqueInterface {
     required String chain,
     required String token,
     required AnonPayee payee,
+  });
+
+  /// The recipient's signature `auth` for the operation `op` that waits for it, checked at this device's own head (PQP-0143 point 4), then
+  /// its request asked as by `Op::resume`. `RequestAuthRefused`, nothing asked and nothing sent: times that are past, beyond the caps
+  /// held for the signers or no multiples of 60, another verifier or epoch, an operation whose last block is not ahead, or a signature
+  /// that is not the recipient's over this statement and proof; ask the recipient again. Else as [`Self::pqz_anon_payout_handoff`].
+  Future<void> pqzAnonPayoutAttach({
+    required String op,
+    required PqzAnonRequestAuth auth,
+  });
+
+  /// Authorizes the verifier request of a payout to `req.ua` that its spender built and does not relay itself (PQP-0104): the signature of
+  /// `req.signer`, the recipient, over `review`: what [`Self::pqz_anon_payout_review`] answered for this handoff, with the times it set,
+  /// and the recipient confirmed (`HandoffMismatch` for anything else, `VerdictRefused` once its times no longer stand: review again).
+  /// The verifier learns from it that this UA asks for the payout it is named by.
+  /// Nothing is sent. `HandoffMismatch`: a payout of another recipient, told before the proof is parsed, another statement, hash, verifier
+  /// or epoch; `ProofNotValid`: a proof longer than the relation's or that fails; `VerdictRefused`: the signers' limits leave no time;
+  /// `Argument`: no signer, one that is no single key, or an entry whose request this build does not sign.
+  Future<PqzAnonRequestAuth> pqzAnonPayoutAuth({
+    required PqzAnonScanRequest req,
+    required PqzAnonPayoutHandoff handoff,
+    required PqzAnonRequestReview review,
+  });
+
+  /// What the recipient of a payout signs, for the operation `op` of this install that waits for its signature (`RequestAuthDue`): to be
+  /// given to the recipient off the node, and again after each request that expired. No proof is made. `Argument`: another operation,
+  /// or one whose verdict still holds; `PreparedStale`: its last block is reached or its statement moved; `RecipientUnverified`: the first
+  /// spend it follows is not final yet (`Op::refusal` says where it stands).
+  Future<PqzAnonPayoutHandoff> pqzAnonPayoutHandoff({required String op});
+
+  /// What [`Self::pqz_anon_payout_auth`] would sign for `handoff` (PQP-0172): the request's terms and what the verifier learns from it, to be
+  /// shown before the recipient confirms. It makes every check of the signing and has its refusals; nothing is signed, asked, sent or kept,
+  /// and nothing the handoff carries is decrypted. A refusal is the caller's alone: a front end never hands its name to the spender.
+  Future<PqzAnonRequestReview> pqzAnonPayoutReview({
+    required PqzAnonScanRequest req,
+    required PqzAnonPayoutHandoff handoff,
   });
 
   /// Plans the publication of the payment KEM version `req.version` (PQP-0116), dedicated to `req.token` or shared: version 1 first
@@ -283,14 +325,27 @@ abstract class Confidential implements RustOpaqueInterface {
   Future<ArcAnonReceive> pqzAnonRequest({required AnonReceiveRequest req});
 
   /// Authorizes the verifier request of an own hidden deposit's step 2 that a submitter holds as a job without one (`handoff`, off
-  /// the node; PQP-0104), for `req.signer`, the depositor: the five fields the submitter attaches. No job is read or sent here and
+  /// the node; PQP-0104), for `req.signer`, the depositor: the five fields the submitter attaches. `review`: what
+  /// [`Self::pqz_anon_request_review`] answered for this handoff and the user confirmed. No job is read or sent here and
   /// no amount leaves the wallet. Scan first: the deposit is the last scan's.
+  ///
+  /// `HandoffMismatch` too where the handoff or anything read since is not what was shown; `VerdictRefused` where the times shown no
+  /// longer stand: read it again.
   ///
   /// `HandoffMismatch`: a deposit that is not this UA's hidden one still without its step 2, another leaf, statement, hash, verifier
   /// or epoch; `ProofNotValid`: a proof longer than the relation's or that fails; `VerdictRefused`: the signers' limits leave no
-  /// time; `RecipientUnverified`: a token without a verifier; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet;
+  /// time; `RecipientUnverified`: a token without a verifier;
   /// `Argument`: no signer, or one that is no single key. Nothing is signed then, and a refusal is this call's caller's alone.
   Future<PqzAnonRequestAuth> pqzAnonRequestAuth({
+    required PqzAnonScanRequest req,
+    required PqzAnonHandoff handoff,
+    required PqzAnonRequestReview review,
+  });
+
+  /// What [`Self::pqz_anon_request_auth`] would sign for `handoff` (PQP-0172): the request's terms and what the verifier learns from it, to be
+  /// shown before the user confirms. It makes every check of the signing and has its refusals; nothing is signed, asked, sent or kept, and
+  /// nothing the handoff carries is decrypted. A refusal is the caller's alone: a front end never hands its name to whoever handed this.
+  Future<PqzAnonRequestReview> pqzAnonRequestReview({
     required PqzAnonScanRequest req,
     required PqzAnonHandoff handoff,
   });
@@ -340,7 +395,7 @@ abstract class Confidential implements RustOpaqueInterface {
   /// Builds the transaction `review` is of, once the person confirmed every field of it: step A, or a taxed step B that was shown
   /// again. No read is made. `one_deposit`: the person confirmed on its own that the payment shows, or may show, which deposit paid
   /// ([`PqzAnonTaxReview::one_deposit`]); `ConfirmationMissing` without it, and the review still serves. Else it serves this one call:
-  /// `Argument` on a second. `VerdictRefused`: a token of the off-chain verifier, nothing proved.
+  /// `Argument` on a second.
   Future<ArcPrepared> pqzAnonTaxPay({
     required ArcPqzAnonTaxReview review,
     required bool oneDeposit,
@@ -507,7 +562,7 @@ abstract class Confidential implements RustOpaqueInterface {
   /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the chain profile's final block under R1 to R7, then
   /// decrypted by the facade; the amount goes to the caller only. A word set the facade refuses is `Argument` and nothing is
   /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
-  /// the pool's codes.
+  /// `TokenKeyExposureNotAccepted` (before a word of the holder is read), the pool's codes.
   Future<PqzBalance> pqzBalance({required PqzBalanceRequest r});
 
   /// The holder's PQZ balance over every key version up to `pqzVersions.latest` (P-T16-5). `key_version` of the request is
@@ -529,7 +584,8 @@ abstract class Confidential implements RustOpaqueInterface {
   /// block, where it came from (a transfer's sender, a shield's payers, a pool payout's nullifier) and the amount of the UA's own
   /// leg. From contract state alone: no event and no transaction is asked for. `TokenUncatalogued`: no PQZ token; `Argument`: a
   /// place past the UA's last credit at every node of one block, more than 64 key versions, `payers` above 256; the pool's codes, of
-  /// which `EndpointAllFailed` with a failure of the kind `BehindHead`: the node asked ends below the place, and may be behind.
+  /// which `EndpointAllFailed` with a failure of the kind `BehindHead`: the node asked ends below the place, and may be behind;
+  /// `TokenKeyExposureNotAccepted`: before a word of the holder is read.
   Future<PqzReceivedPage> pqzReceived({required PqzReceivedRequest r});
 
   /// The person saw the changes [`Self::pqz_tax_reread`] returned with `confirm`: the payment is built from the new read from
@@ -598,6 +654,14 @@ abstract class Confidential implements RustOpaqueInterface {
   /// that is no PQZ holder's UA key; the pool's codes.
   Future<PqzTaxSent> pqzTaxSent({required PqzTaxSentRequest r});
 
+  /// Prepares `PqzRollOver` (the direct `mtxRollOverSigned`): every credit among the first 64 past the account's `rolled` is put
+  /// through the holder's check, and each that fails is marked with the call. **A mark is for good:** such a credit counts for
+  /// nothing from then on, and the review names each before the signature. Without a mark a credit that fails ends every debit's
+  /// sum before it. `Argument`: a token without the opening (its roll-over is anyone's: [`Self::prepare_pqz_roll_over`]), more
+  /// than the pending credits, nothing to roll or mark; `PolicyRefused`: a credit to mark, and no strict majority of three nodes or
+  /// more to say what it is; the reads' codes of [`Self::pqz_balance`].
+  Future<ArcPrepared> preparePqzOwnerRollOver({required PqzOwnerRollOver r});
+
   /// Prepares `UAPrepareAcc` (`value`: the `half`).
   Future<ArcPrepared> preparePqzPrepareAcc({required PqzAccountOp r});
 
@@ -618,12 +682,13 @@ abstract class Confidential implements RustOpaqueInterface {
   /// payment is then made under a new id. An expiry frees nothing until a review writes it. `PaymentNonceSpent`: the
   /// nonce of one is spent and it was not seen to land, which no confirmation opens. The names of the tax rule, of the invoice
   /// and of the read (`TAX_…`, `PAY_…`, `Qr…`); [`Self::prepare_pqz_transfer`]'s codes of the holder's side;
-  /// `PqzOpeningUnsupported` on a token of the off-chain verifier.
+  /// On a token of the off-chain verifier with its own key,
+  /// `TokenKeyExposureNotAccepted` without the payer's acceptance; its verdict is asked once it is submitted, by its own statement.
   Future<ArcPrepared> preparePqzTaxPayment({required PqzTaxPayment r});
 
   /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
   /// the final block, the proof by the facade, `PqzAuth` signed by `submit` first. `WalletLocked`, `ChainUnknown`,
-  /// `ChainProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
+  /// `ChainProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
   /// `ReceiverUnregistered`, `Argument` (a word set the facade refuses, a balance below the amount and fee), the pool's codes.
   /// An `OFFCHAIN` token's verdict is `submit`'s (`VerdictRefused` there).
   Future<ArcPrepared> preparePqzTransfer({required PqzTransfer r});
@@ -631,7 +696,8 @@ abstract class Confidential implements RustOpaqueInterface {
   /// Prepares `UAPqzTransferSingleCompact`: as [`Self::prepare_pqz_transfer`], commit-reveal (`HASH`) on every token.
   Future<ArcPrepared> preparePqzTransferCompact({required PqzTransfer r});
 
-  /// Prepares `UAPqzTransfer` (op 7) in the token's default form.
+  /// Prepares `UAPqzTransfer` (op 7) in the token's default form. `PqzOpeningUnsupported`: a token with the opening, which takes no
+  /// payment to several (CTR-PQZ-0037), before the holder's words are read.
   Future<ArcPrepared> preparePqzTransferMulti({required PqzTransferMulti r});
 
   /// Prepares `UAPqzTransferCompact` (op 7), commit-reveal on every token.
@@ -639,7 +705,7 @@ abstract class Confidential implements RustOpaqueInterface {
     required PqzTransferMulti r,
   });
 
-  /// Prepares `UAPqzUnshield` (op 2). A derived recipient without a record is `ReceiverUnregistered`, one of a kind that does not
+  /// Prepares `UAPqzUnshield` (op 2); `amount` 0 to the recipient 0 is a refresh. A derived recipient without a record is `ReceiverUnregistered`, one of a kind that does not
   /// sign `ReceiverKindNotAccepted`, both before the balance is read or anything is proved.
   Future<ArcPrepared> preparePqzUnshield({required PqzUnshield r});
 
@@ -1316,6 +1382,34 @@ abstract class PqzVerdictRequest implements RustOpaqueInterface {
   set statement(String statement);
 
   set token(String token);
+}
+
+/// The holder's acceptance of the exposure of its key of one token, `token` on the chain `chain_uid`, given with each request that
+/// decrypts under that key: a token of its own key without the opening. That token's verifier can recover the key, and whoever holds it
+/// reads every amount of the holder in that token. The caller's statement that the holder was shown this and agreed; the SDK keeps none,
+/// takes none of another token or chain, and makes none for the holder.
+class AcceptPqzTokenKeyExposure {
+  /// `0x` + 64 hex
+  final String chainUid;
+
+  /// `0x` + 40 hex
+  final String token;
+
+  const AcceptPqzTokenKeyExposure({
+    required this.chainUid,
+    required this.token,
+  });
+
+  @override
+  int get hashCode => chainUid.hashCode ^ token.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AcceptPqzTokenKeyExposure &&
+          runtimeType == other.runtimeType &&
+          chainUid == other.chainUid &&
+          token == other.token;
 }
 
 /// An invoice as its carrier says it.
@@ -2233,6 +2327,10 @@ class PqzAnonDepositHidden {
   final BigInt validUntilBlock;
   final Envelope envelope;
 
+  /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: step 1 decrypts
+  /// its balance under that key. Shown to the holder before; none: not given
+  final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
+
   /// the user's own native account, a path only of the steps `own_steps` names
   final KeyRef? payer;
 
@@ -2265,6 +2363,7 @@ class PqzAnonDepositHidden {
     this.batch,
     required this.validUntilBlock,
     required this.envelope,
+    this.acceptTokenKeyExposure,
     this.payer,
     this.ownSteps,
     this.ownLink,
@@ -2286,6 +2385,7 @@ class PqzAnonDepositHidden {
       batch.hashCode ^
       validUntilBlock.hashCode ^
       envelope.hashCode ^
+      acceptTokenKeyExposure.hashCode ^
       payer.hashCode ^
       ownSteps.hashCode ^
       ownLink.hashCode ^
@@ -2309,6 +2409,7 @@ class PqzAnonDepositHidden {
           batch == other.batch &&
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure &&
           payer == other.payer &&
           ownSteps == other.ownSteps &&
           ownLink == other.ownLink &&
@@ -2807,6 +2908,82 @@ sealed class PqzAnonPayout with _$PqzAnonPayout {
       PqzAnonPayout_Hidden;
 }
 
+/// A verifier request of a payout that its recipient is asked to sign (PQP-0143 point 4): what the spender holds of its operation, public
+/// data, none of it trusted.
+class PqzAnonPayoutHandoff {
+  /// the token's entry, and its arguments as JSON by their names
+  final String entry;
+  final String args;
+
+  /// `0x` + hex, and the hash of each
+  final String statement;
+  final String proof;
+  final String statementHash;
+  final String proofHash;
+
+  /// the operation's last block
+  final BigInt validUntilBlock;
+
+  /// the token's verifier (`0x` + 64 hex) and its epoch as the sender read them
+  final String verifier;
+  final int pqzVerifierEpoch;
+  final List<PqzAnonAskedSigner> signers;
+
+  /// the last one posted for this operation: the parts held for it count on
+  final BigInt? verdictValidUntil;
+
+  /// the sender's own name of the operation, given back as it is
+  final String origin;
+
+  const PqzAnonPayoutHandoff({
+    required this.entry,
+    required this.args,
+    required this.statement,
+    required this.proof,
+    required this.statementHash,
+    required this.proofHash,
+    required this.validUntilBlock,
+    required this.verifier,
+    required this.pqzVerifierEpoch,
+    required this.signers,
+    this.verdictValidUntil,
+    required this.origin,
+  });
+
+  @override
+  int get hashCode =>
+      entry.hashCode ^
+      args.hashCode ^
+      statement.hashCode ^
+      proof.hashCode ^
+      statementHash.hashCode ^
+      proofHash.hashCode ^
+      validUntilBlock.hashCode ^
+      verifier.hashCode ^
+      pqzVerifierEpoch.hashCode ^
+      signers.hashCode ^
+      verdictValidUntil.hashCode ^
+      origin.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonPayoutHandoff &&
+          runtimeType == other.runtimeType &&
+          entry == other.entry &&
+          args == other.args &&
+          statement == other.statement &&
+          proof == other.proof &&
+          statementHash == other.statementHash &&
+          proofHash == other.proofHash &&
+          validUntilBlock == other.validUntilBlock &&
+          verifier == other.verifier &&
+          pqzVerifierEpoch == other.pqzVerifierEpoch &&
+          signers == other.signers &&
+          verdictValidUntil == other.verdictValidUntil &&
+          origin == other.origin;
+}
+
 /// `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
 class PqzAnonPostAspRoot {
   /// the pool's `aspUA`: a UA's key, or an `msig`
@@ -3164,6 +3341,52 @@ class PqzAnonRequestAuth {
           expiresAt == other.expiresAt &&
           requestSig == other.requestSig &&
           origin == other.origin;
+}
+
+/// What the signer of a handed request is shown before it signs (PQP-0172): all of it is this SDK's own reading of the checked handoff and
+/// of the chain, none of it a word of whoever handed it. The signing call takes it back as it was shown.
+class PqzAnonRequestReview {
+  /// every field of the request that would be signed, as JSON by its name: the class, the entry with its arguments and its last block, the
+  /// chain and the token, the UA that signs (`subject`), the verifier and its epoch, the times, the request's id and the hashes of its
+  /// statement and proof, a payout's relayer and recipient, and whether it links the recipient to the payout
+  final String terms;
+
+  /// what the verifier asked learns from the request, and who sends it there
+  final String learns;
+
+  /// the times this wallet set at its own head
+  final BigInt expiresAt;
+  final BigInt verdictValidUntil;
+
+  /// the handoff it was read from, whole
+  final String handoffHash;
+
+  const PqzAnonRequestReview({
+    required this.terms,
+    required this.learns,
+    required this.expiresAt,
+    required this.verdictValidUntil,
+    required this.handoffHash,
+  });
+
+  @override
+  int get hashCode =>
+      terms.hashCode ^
+      learns.hashCode ^
+      expiresAt.hashCode ^
+      verdictValidUntil.hashCode ^
+      handoffHash.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonRequestReview &&
+          runtimeType == other.runtimeType &&
+          terms == other.terms &&
+          learns == other.learns &&
+          expiresAt == other.expiresAt &&
+          verdictValidUntil == other.verdictValidUntil &&
+          handoffHash == other.handoffHash;
 }
 
 /// What a scan reads: the pool `token` of `chain`, for `ua` on the open seed `seed`.
@@ -4103,8 +4326,8 @@ class PqzBalanceAll {
 }
 
 /// A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
-/// version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
-/// index (spec §7).
+/// version `key_version`, whose PQZ key is the wallet's of the same account, index and version (spec §7), of the class the token
+/// reads (CTR-PQZ-0037).
 class PqzBalanceRequest {
   final KeyRef signer;
   final String chain;
@@ -4113,16 +4336,25 @@ class PqzBalanceRequest {
   final String token;
   final BigInt keyVersion;
 
+  /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+  /// is decrypted under that key. Shown to the holder before; none: not given
+  final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
+
   const PqzBalanceRequest({
     required this.signer,
     required this.chain,
     required this.token,
     required this.keyVersion,
+    this.acceptTokenKeyExposure,
   });
 
   @override
   int get hashCode =>
-      signer.hashCode ^ chain.hashCode ^ token.hashCode ^ keyVersion.hashCode;
+      signer.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      keyVersion.hashCode ^
+      acceptTokenKeyExposure.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4132,7 +4364,8 @@ class PqzBalanceRequest {
           signer == other.signer &&
           chain == other.chain &&
           token == other.token &&
-          keyVersion == other.keyVersion;
+          keyVersion == other.keyVersion &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
 }
 
 /// A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
@@ -4172,6 +4405,48 @@ class PqzLeg {
           runtimeType == other.runtimeType &&
           toUa == other.toUa &&
           amount == other.amount;
+}
+
+/// The holder's own roll-over on a token with the opening (`mtxRollOverSigned`, CTR-PQZ-0041): the first `n` credits past the
+/// account's `rolled` (0: none), at key version `key_version`.
+class PqzOwnerRollOver {
+  /// the UA's key (`KeyRef::Ua`), the one that signs
+  final KeyRef signer;
+  final String chain;
+  final String token;
+  final BigInt keyVersion;
+  final BigInt n;
+  final BigInt validUntilBlock;
+
+  const PqzOwnerRollOver({
+    required this.signer,
+    required this.chain,
+    required this.token,
+    required this.keyVersion,
+    required this.n,
+    required this.validUntilBlock,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      keyVersion.hashCode ^
+      n.hashCode ^
+      validUntilBlock.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzOwnerRollOver &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          token == other.token &&
+          keyVersion == other.keyVersion &&
+          n == other.n &&
+          validUntilBlock == other.validUntilBlock;
 }
 
 /// One credit of the UA.
@@ -4314,6 +4589,10 @@ class PqzReceivedRequest {
   /// how many payers of a shield slot to read, at most 256
   final int payers;
 
+  /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+  /// is decrypted under that key. Shown to the holder before; none: not given
+  final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
+
   const PqzReceivedRequest({
     required this.signer,
     required this.chain,
@@ -4321,6 +4600,7 @@ class PqzReceivedRequest {
     required this.keyVersion,
     required this.handled,
     required this.payers,
+    this.acceptTokenKeyExposure,
   });
 
   @override
@@ -4330,7 +4610,8 @@ class PqzReceivedRequest {
       token.hashCode ^
       keyVersion.hashCode ^
       handled.hashCode ^
-      payers.hashCode;
+      payers.hashCode ^
+      acceptTokenKeyExposure.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4342,7 +4623,8 @@ class PqzReceivedRequest {
           token == other.token &&
           keyVersion == other.keyVersion &&
           handled == other.handled &&
-          payers == other.payers;
+          payers == other.payers &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
 }
 
 /// What state says of the taxed payment a credit is of.
@@ -4580,6 +4862,10 @@ class PqzTaxPayment {
   /// goes on
   final List<String> paidConfirmed;
 
+  /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+  /// is decrypted under that key. Shown to the holder before; none: not given
+  final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
+
   const PqzTaxPayment({
     required this.signer,
     required this.chain,
@@ -4596,6 +4882,7 @@ class PqzTaxPayment {
     required this.readWith,
     required this.readAgreed,
     required this.paidConfirmed,
+    this.acceptTokenKeyExposure,
   });
 
   @override
@@ -4614,7 +4901,8 @@ class PqzTaxPayment {
       envelope.hashCode ^
       readWith.hashCode ^
       readAgreed.hashCode ^
-      paidConfirmed.hashCode;
+      paidConfirmed.hashCode ^
+      acceptTokenKeyExposure.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4635,7 +4923,8 @@ class PqzTaxPayment {
           envelope == other.envelope &&
           readWith == other.readWith &&
           readAgreed == other.readAgreed &&
-          paidConfirmed == other.paidConfirmed;
+          paidConfirmed == other.paidConfirmed &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
 }
 
 /// The taxed payments to a seller among the credits of one call ([`super::Confidential::pqz_received`]'s place and bound).
@@ -4985,6 +5274,10 @@ class PqzTransfer {
   /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
   final String? rebuilds;
 
+  /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+  /// is decrypted under that key. Shown to the holder before; none: not given
+  final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
+
   const PqzTransfer({
     required this.signer,
     required this.chain,
@@ -4996,6 +5289,7 @@ class PqzTransfer {
     required this.validUntilBlock,
     required this.envelope,
     this.rebuilds,
+    this.acceptTokenKeyExposure,
   });
 
   @override
@@ -5009,7 +5303,8 @@ class PqzTransfer {
       amount.hashCode ^
       validUntilBlock.hashCode ^
       envelope.hashCode ^
-      rebuilds.hashCode;
+      rebuilds.hashCode ^
+      acceptTokenKeyExposure.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -5025,7 +5320,8 @@ class PqzTransfer {
           amount == other.amount &&
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
-          rebuilds == other.rebuilds;
+          rebuilds == other.rebuilds &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
 }
 
 /// `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
@@ -5047,6 +5343,10 @@ class PqzTransferMulti {
   /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
   final String? rebuilds;
 
+  /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+  /// is decrypted under that key. Shown to the holder before; none: not given
+  final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
+
   const PqzTransferMulti({
     required this.signer,
     required this.chain,
@@ -5059,6 +5359,7 @@ class PqzTransferMulti {
     required this.validUntilBlock,
     required this.envelope,
     this.rebuilds,
+    this.acceptTokenKeyExposure,
   });
 
   @override
@@ -5073,7 +5374,8 @@ class PqzTransferMulti {
       decoyFee.hashCode ^
       validUntilBlock.hashCode ^
       envelope.hashCode ^
-      rebuilds.hashCode;
+      rebuilds.hashCode ^
+      acceptTokenKeyExposure.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -5090,7 +5392,8 @@ class PqzTransferMulti {
           decoyFee == other.decoyFee &&
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
-          rebuilds == other.rebuilds;
+          rebuilds == other.rebuilds &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
 }
 
 /// Why a credit has no amount.
@@ -5115,6 +5418,10 @@ class PqzUnshield {
   final BigInt validUntilBlock;
   final Envelope envelope;
 
+  /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+  /// is decrypted under that key. Shown to the holder before; none: not given
+  final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
+
   const PqzUnshield({
     required this.signer,
     required this.chain,
@@ -5125,6 +5432,7 @@ class PqzUnshield {
     required this.amount,
     required this.validUntilBlock,
     required this.envelope,
+    this.acceptTokenKeyExposure,
   });
 
   @override
@@ -5137,7 +5445,8 @@ class PqzUnshield {
       recipient.hashCode ^
       amount.hashCode ^
       validUntilBlock.hashCode ^
-      envelope.hashCode;
+      envelope.hashCode ^
+      acceptTokenKeyExposure.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -5152,7 +5461,8 @@ class PqzUnshield {
           recipient == other.recipient &&
           amount == other.amount &&
           validUntilBlock == other.validUntilBlock &&
-          envelope == other.envelope;
+          envelope == other.envelope &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
 }
 
 /// `UAPqzUnshieldUnwrap` (`WRAPPED_PQZ`): `amount` out, unwrapped by leg `underlying` to `recipient`, at least `min_out`.
@@ -5169,6 +5479,10 @@ class PqzUnshieldUnwrap {
   final BigInt validUntilBlock;
   final Envelope envelope;
 
+  /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+  /// is decrypted under that key. Shown to the holder before; none: not given
+  final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
+
   const PqzUnshieldUnwrap({
     required this.signer,
     required this.chain,
@@ -5181,6 +5495,7 @@ class PqzUnshieldUnwrap {
     required this.minOut,
     required this.validUntilBlock,
     required this.envelope,
+    this.acceptTokenKeyExposure,
   });
 
   @override
@@ -5195,7 +5510,8 @@ class PqzUnshieldUnwrap {
       amount.hashCode ^
       minOut.hashCode ^
       validUntilBlock.hashCode ^
-      envelope.hashCode;
+      envelope.hashCode ^
+      acceptTokenKeyExposure.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -5212,7 +5528,8 @@ class PqzUnshieldUnwrap {
           amount == other.amount &&
           minOut == other.minOut &&
           validUntilBlock == other.validUntilBlock &&
-          envelope == other.envelope;
+          envelope == other.envelope &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
 }
 
 /// `pqz_wrap_shield` (`WrapShield` on a PQZ token): wrap `amount_in` of `underlying` and shield it to `to_ua`.

@@ -13,6 +13,7 @@
 //! The payment's checks, its values and its count of feasible deposits are `scaas-ua`'s ([`PqzPoolTaxPay`]); the withdraw is
 //! [`super::spend`]'s whole, so that a step A does not show that its payout is taxed. The plain step B of the payment is built only on
 //! the person's own word. PQZ != Zether. UNAUDITED.
+use super::auth::party;
 use super::availability::Fit;
 use super::door::{Handle, Tier, W};
 use super::gas::{Entry, Modes};
@@ -26,8 +27,8 @@ use super::public::{finish, line, At, Built, Place};
 use super::relay::{child_bound, said, Fees, Offer};
 use super::scan::{held, spend_handle, spent, word32, On, PqzAnonNoteId, PqzAnonScanRequest};
 use super::spend::{
-    draft, entered, modes_of, own_confirmed, units, verdict, Drafted, PqzAnonCarrier,
-    PqzAnonPayout, PqzAnonWithdraw, Turn,
+    draft, entered, modes_of, own_confirmed, units, Drafted, PqzAnonCarrier, PqzAnonPayout,
+    PqzAnonWithdraw, Turn,
 };
 use super::tax::{self, calldata, Others, Verifier, ENTRY};
 use super::tip::Tip;
@@ -232,6 +233,7 @@ struct StepB {
     place: Place,
     until: u64,
     payee: W,
+    t: super::public::Terms,
 }
 
 /// What a payment from the pool keeps beside its read, of each step A made for it.
@@ -436,6 +438,7 @@ impl Taxed<'_> {
         let opening = self.read.class().opening();
         TaxForm {
             opening,
+            offchain: modes.offchain,
             hidden_fee: self.terms.fee.is_some(),
             audited: modes.audited,
             envelopes: match self.terms.seal {
@@ -500,11 +503,9 @@ impl Taxed<'_> {
         let t = tables(c, &l.precompiled, fit.verdict(c)?);
         let f = self.form(fit, modes);
         let sum = crate::tax::fit::execution(t.rows, t.opt_in, t.tables, t.entry, &f)?;
-        let ((regular, whole), from) = sum.ok_or(SdkError::GasUnquoted)?;
+        let sum = sum.ok_or(SdkError::GasUnquoted)?;
         crate::tax::fit::fits(&t, &f, l.regular, l.block)?;
-        let v = t.verdict.0;
-        let sum = (regular.saturating_add(v), whole.saturating_add(v));
-        reads.quoted_over(Some((sum, from)))
+        reads.quoted_over(Some(sum))
     }
 
     /// The deposits that may have funded a spend made now, from the pages at hand and never from a read made for it.
@@ -1053,7 +1054,6 @@ fn bind(p: &Prepared, mut b: Bound, step: Step) -> Result<(), SdkError> {
 
 /// Step A of the confirmed payment: the pool's own, nothing in it says "taxed".
 async fn step_a(sdk: &Arc<Sdk>, a: StepA, one_deposit: bool) -> Result<Arc<Prepared>, SdkError> {
-    verdict(&a.draft.t)?;
     let k = spender(spend_handle(sdk, &a.scan)?)?;
     let args = json!({"args": a.draft.body.get("args").ok_or(SdkError::Internal)?});
     let prepared = a.prepared;
@@ -1068,7 +1068,7 @@ async fn step_a(sdk: &Arc<Sdk>, a: StepA, one_deposit: bool) -> Result<Arc<Prepa
             let none = PqzPoolHandles::default();
             let b = k.with_spend_args(&args, &none, |a| k.prove_tax_step_a(a, &prepared, &c))?;
             let b = checked(b)?;
-            Ok(json!({"op": b.op, "proof": hex(&b.proof)}))
+            Ok(json!({"op": b.op, "stmt": hex(&b.stmt), "proof": hex(&b.proof)}))
         })
         .await?;
     let p = entered(sdk, a.draft, built).await?;
@@ -1098,6 +1098,18 @@ async fn step_b(sdk: &Arc<Sdk>, b: StepB, one_deposit: bool) -> Result<Arc<Prepa
     let key = nullifier_key(&word_of(&built.op, "nullifier")?);
     let args = json!({"b": built.op.clone(), "out": built.out, "proof": hex(&built.proof),
         "pqzVerdict": no_verdict()});
+    // the caller's own account, or the seller: never the payer as such (VS-0003)
+    let made = json!({"stmt": hex(&built.stmt), "proof": hex(&built.proof)});
+    let own = b.step.by.door.is_none();
+    let (subject, by) = party(own, &b.step.by.relayer, &b.payee, &b.scan)?;
+    let of_entry = (Entry::PayWithTax.name(), &args);
+    let verdict = super::auth::verdict(
+        (&at, &b.t),
+        of_entry,
+        &made,
+        (&subject, Some(by)),
+        Some(&b.payee),
+    )?;
     let p = finish(Built {
         at: &at,
         name: "PqzPoolPayWithTax",
@@ -1116,7 +1128,7 @@ async fn step_b(sdk: &Arc<Sdk>, b: StepB, one_deposit: bool) -> Result<Arc<Prepa
         entry: Entry::PayWithTax,
         modes: b.modes,
         place: b.place,
-        verdict: None,
+        verdict,
     })?;
     bind(&p, bound, b.step)?;
     Ok(p)
@@ -1278,7 +1290,6 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     // --- the withdraw's own reads, naming no party ---
     let from = at.terms(final_block(&chain_profile)).await?.from;
     let t = at.terms(BlockChoice::Latest).await?;
-    verdict(&t)?;
     let tip = reader.tip(st.held.leaves.len(), false).await?;
     let fit = Fit::read(sdk, &r.scan.chain, at.token, None).await?;
     let gateways = match r.by {
@@ -1291,7 +1302,8 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     let mut reads = Op::reads(sdk, &r.scan.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &r.scan.chain, &signer, at.token)
-        .await?;
+        .await?
+        .checked(fit.check((sdk, &chain_profile))?)?;
     let tries = tries_of(sdk, (&r.scan.chain, &at.token), key).await?;
     // --- no request from here ---
     // of a note of this wallet's own
@@ -1447,6 +1459,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
         place,
         until,
         payee,
+        t,
     };
     if same {
         // what was confirmed, the deposit's own confirmation with it
@@ -1484,7 +1497,7 @@ impl Confidential {
     /// Builds the transaction `review` is of, once the person confirmed every field of it: step A, or a taxed step B that was shown
     /// again. No read is made. `one_deposit`: the person confirmed on its own that the payment shows, or may show, which deposit paid
     /// ([`PqzAnonTaxReview::one_deposit`]); `ConfirmationMissing` without it, and the review still serves. Else it serves this one call:
-    /// `Argument` on a second. `VerdictRefused`: a token of the off-chain verifier, nothing proved.
+    /// `Argument` on a second.
     pub async fn pqz_anon_tax_pay(
         &self,
         review: Arc<PqzAnonTaxReview>,

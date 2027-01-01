@@ -1583,6 +1583,7 @@ impl Account {
                     members: None,
                     slots: vec![],
                     sum: None,
+                    check: Default::default(),
                     variants: vec![],
                     from_block,
                     state: "signed".into(),

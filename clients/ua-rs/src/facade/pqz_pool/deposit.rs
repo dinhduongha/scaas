@@ -10,7 +10,7 @@
 //! β         1 exactly for another owner's note under CREATOR
 //! p, c      C_7(owner, ρ; π), C_11(p, (β, 0^7); π)
 //! delivery  empty for "self"; else sealed here to the checked request, anchor c (hidden) or p (public), depositNo 2^64 − 1,
-//!           seedLeg 0^32 (no opening token's step 1 is built: `facade::pqz`'s step 1 module)
+//!           seedLeg the step-1 leg's seed on an opening token (hidden; PQP-0081), else 0^32
 //! step 1    op 1 to POOL_SINK under pk_pool, memoHash = fold(m₁, c, delivery); PqzAuth after the proof, under op 1's purpose
 //! step 2    R_NOTE_IN over the step-1 credit's own words, unsigned (PQP-0021: its authority is the proof)
 //! ```
@@ -35,9 +35,9 @@
 //! must know that it is the user of this handle's seed**, or that signer pays, as its own deposit, into a note only this
 //! handle's seed can spend, and cannot recover it. The cosigners' calls take no handle.
 //!
-//! **Not served, refused by name before a key use or a signature** (`facade::pqz`'s step 1 module): a hidden deposit on a token
-//! with openings, `PqzOpeningUnsupported`; from an `OFFCHAIN` account under a scoped key, `PqzScopedKeyUnsupported`. A public
-//! deposit debits no PQZ account and takes neither.
+//! **The key** is the one the token reads (`facade::pqz`'s [`PqzHolderKey`], PQP-0142): the registry's, the token's own or one with
+//! the opening; any other is `PqzKeyMismatch` before a key use or a signature. A public deposit debits no PQZ account and takes none.
+//! **An opening token's `msig` cosigner** checks the amount and not `O_a`: the statement has its hash alone, inside `memoHash`.
 //!
 //! **What to keep.** Each call says it. No answer holds a secret: neither `ρ`, `p` of a hidden deposit, an encryption's
 //! randomness nor a seed. PQZ ≠ Zether. UNAUDITED.
@@ -46,6 +46,7 @@ use super::custody::{PqzPoolCustodyVerified, PqzPoolVerifiedRecord};
 use super::delivery::{Note, POOL_CREATOR_MEMO, POOL_NO_DEPOSIT};
 use super::derive::{note_leaf, q_of, step1_commitment, Elem, MemoId};
 use super::prove::fresh_salt;
+use super::request::key_on_record;
 use super::request::{agreed, instance, pqz_key_hash, PqzPoolPayout, PqzPoolToken};
 use super::slot::Leased;
 use super::tree::{pool_dom, sink_key, Trees};
@@ -53,11 +54,13 @@ use super::typed::{
     digest_elem, payee_terms, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner,
 };
 use super::wire::{pool_set, PqzPoolRequest};
-use super::withdraw::{header, number};
+use super::withdraw::{header, number, PqzPoolReaderKey};
 use super::PqzPoolSpend;
 use crate::facade::pqz::{
-    bind_mode, pqz_auth_message, step1_system, Mode, NamedAuditor, PqzKey, SinkLeg, Verification,
+    bind_mode, pqz_auth_message, step1_system, AcceptTokenKeyExposure, Mode, NamedAuditor,
+    OpeningTerms, PqzHolderKey, SinkLeg, Step1, TokenKeyClass, Verification,
 };
+use crate::pqz3k::DebitTerms;
 use crate::wallet::{
     confirmed, from_hex, one_store, pool_digest, pqz_auth_typed_data, to_hex, Error, Expect,
     PqzPoolPayee, Result,
@@ -125,13 +128,17 @@ impl PqzPoolAmount {
 /// What a cosigner that holds the group's PQZ key `key` (of the version debited) shows of the step 1 `stmt`: the amount recovered
 /// from its credit to the sink. The key's `seed_enc` of the statement's location and salt gives the leg's randomness, the digits are
 /// read, and the leg encrypted again must be the statement's `u` and `v` byte for byte; nothing is decrypted. `Argument`, before
-/// the key's use, for a statement that is not this key's step 1. `PolicyRefused` alone says that the leg is not what the group's key
+/// the key's use, for a statement that is not this key's step 1 (`PqzKeyMismatch`: of a token that reads another key). `PolicyRefused` alone says that the leg is not what the group's key
 /// makes at the statement's own location and salt; any other error (`KeyRevoked`, a fault) says nothing of the amount.
 /// **Not checked here:** the statement's freshness (the limit of the leg check's `Refused`, review F1): an earlier step 1 of the
 /// group with its `v` moved by a multiple of `Δ` answers another amount, or `PolicyRefused`. The answer and its kind are for this
 /// cosigner's review alone and never go back to the proposal's source; a caller that knows the account's `sendCounter` compares
 /// it with the statement's first.
-pub fn hidden_deposit_amount(stmt: &[u8], key: &PqzKey) -> Result<PqzPoolAmount> {
+pub fn hidden_deposit_amount<'a>(
+    stmt: &[u8],
+    key: impl Into<PqzHolderKey<'a>>,
+) -> Result<PqzPoolAmount> {
+    let key = key.into();
     let at = 32 * H_CHAIN_UID;
     let uid = stmt.get(at..at + 32).and_then(|w| w.try_into().ok());
     let pk_pool = sink_key(pool_set()?, &uid.ok_or(Error::Argument)?)?;
@@ -337,17 +344,21 @@ impl core::fmt::Debug for PqzPoolStep1Shown {
 pub struct PqzPoolStep1Args<'a> {
     pub token: &'a PqzPoolToken,
     pub modes: PqzPoolModes,
-    /// The depositor's PQZ key, of the version debited (a registry-class key: `facade::pqz`'s step 1 module says what op 1
-    /// does not serve yet).
-    pub key: &'a PqzKey,
+    /// The depositor's PQZ key, of the version debited: the one the token reads.
+    pub key: PqzHolderKey<'a>,
+    /// The holder's acceptance, for a token's own key without the opening alone: step 1 decrypts the balance.
+    pub accept: Option<&'a AcceptTokenKeyExposure>,
     /// The depositor's account as op 1's `proveTransfer` takes it, location and raw words only (`chainUid`, `token`, `block`,
     /// `psid`, `blobs`, `keyRecord`, `pqzVerifyMode`, `ua`, `account`, `pending`, `accWords`, `sendCounterWord`,
-    /// `keyVersion`, `keyVersions`). Its reads feed a decryption (ARCH-POS-0015).
+    /// `keyVersion`, `keyVersions`) with the token's `pqzOwnKey` and `pqzOpening` (absent: 0); on an opening token by the words of
+    /// `facade::pqz`'s `OpeningAccount`. Its reads feed a decryption (ARCH-POS-0015).
     pub account: &'a Value,
     pub terms: PqzPoolStep1Terms,
     /// The auditor's PQZ key, given exactly when `terms.auditor`. A read that feeds a decryption: a wrong one discloses the amount
     /// to whoever holds that key and sees the statement (the token then refuses it; nothing is lost but the amount's secrecy).
     pub auditor_key: Option<&'a [u8]>,
+    /// On an opening token the auditor's keys on its registry record, given exactly when `terms.auditor`, in place of `auditor_key`.
+    pub auditor: Option<PqzPoolReaderKey<'a>>,
     /// The request paid, `None`: a self-deposit.
     pub payee: Option<&'a PqzPoolRequest>,
 }
@@ -367,6 +378,9 @@ pub struct PqzPoolHiddenDeposit {
     pub own_tag: [u8; 32],
     /// The sender memo `salt ‖ sealedMemo` on `HASH`, empty on `BUNDLE`.
     pub memo: Vec<u8>,
+    /// On an opening token with the auditor's copy, `openingAuditor`'s bytes, `mlkemCt ‖ x25519Eph ‖ sealedSeed`; `openingTo` is empty,
+    /// for the sink reads none.
+    pub opening_auditor: Option<Vec<u8>>,
     pub salt: [u8; 16],
     pub commitment: Elem,
     /// The entry's `PqzPoolDelivery`, the empty form for "self".
@@ -390,15 +404,16 @@ pub struct PqzPoolCompleteArgs<'a> {
     pub domain: &'a PqzPoolDomain,
     /// The token's `ragequitMode` is `CREATOR`.
     pub creator: bool,
-    /// The depositor's PQZ key of the version step 1 debited.
-    pub key: &'a PqzKey,
+    /// The depositor's PQZ key of the version step 1 debited. Nothing is decrypted: a token's own key needs no acceptance here.
+    pub key: PqzHolderKey<'a>,
     pub deposit_no: u32,
     /// The deposit record's `commitment`.
     pub commitment: &'a Elem,
     /// The delivery record's `creatorMemo` of a deposit for another owner, `None` for a self-deposit.
     pub creator_memo: Option<&'a [u8]>,
     /// Step 1's entry as `proveDiscloseSender` takes it, location and raw words only (`chainId`, `chainUid`, `token`,
-    /// `entryRef`, `fromUA`, `sendCounter`, `entryPtr`, `block`, `psid`, `blobs`, `keyRecord`, `pqzVerifyMode`).
+    /// `entryRef`, `fromUA`, `sendCounter`, `entryPtr`, `block`, `psid`, `blobs`, `keyRecord`, `pqzVerifyMode`), with the token's
+    /// `pqzOwnKey` and `pqzOpening` (absent: 0).
     pub credit: &'a Value,
     pub valid_until_block: u64,
 }
@@ -463,12 +478,55 @@ fn elem_of(b: &[u8]) -> Vec<u64> {
         .collect()
 }
 
-impl PqzPoolStep1Args<'_> {
+impl<'a> PqzPoolStep1Args<'a> {
+    /// Step 1's debit to the sink under `pk_pool`, every public word checked (`facade::pqz`'s step 1).
+    fn step1(&self, pk_pool: &[u8]) -> Result<Step1<'a>> {
+        let class = self.key.of_account(self.account)?;
+        let debit = self.debit(class.opening())?;
+        if !class.opening() {
+            return self.key.step1_plain(debit, pk_pool, self.accept);
+        }
+        let t = &self.terms;
+        let verifier_fee = match t.verification {
+            Verification::Offchain { verifier_fee } => verifier_fee,
+            Verification::Precompile => return Err(Error::Argument),
+        };
+        let auditor = self.auditor.as_ref().map(|a| -> Result<_> {
+            let kem = a.open_kem.ok_or(Error::Argument)?;
+            let scope = if class == TokenKeyClass::OffchainShared {
+                2
+            } else {
+                3
+            };
+            key_on_record(scope, a.key, a.open_kem, a.record)?;
+            Ok((a.ua, a.record.version, a.key, kem))
+        });
+        let terms = OpeningTerms {
+            debit: DebitTerms {
+                chain_id: t.pool.chain_id,
+                registry: t.registry,
+                send_counter: 0,
+                p_last: 0,
+                beneficiary_ua: t.beneficiary,
+                confidential_fee: t.fee.checked_sub(verifier_fee).ok_or(Error::Argument)?,
+                verifier_fee,
+                valid_until_block: t.valid_until_block,
+                envelope_binding: t.envelope,
+            },
+            amount: t.amount,
+            shield_in: t.shield_in,
+            mode: t.mode,
+            auditor: auditor.transpose()?,
+        };
+        self.key.step1_opening(self.account, terms, pk_pool)
+    }
+
     /// Op 1's debit but the receiver's fields: the account's words, whose location must be the terms', and the terms.
-    /// `Argument` for a term given among the words.
-    fn debit(&self) -> Result<Map<String, Value>> {
+    /// `Argument` for a term given among the words, and for the auditor's keys in another form than the token's class takes.
+    fn debit(&self, opening: bool) -> Result<Map<String, Value>> {
         let t = &self.terms;
         let mut o = self.account.as_object().ok_or(Error::Argument)?.clone();
+        let auditor = (self.auditor_key.is_some(), self.auditor.is_some());
         let is = |k: &str, want: &[u8]| {
             o.get(k)
                 .and_then(Value::as_str)
@@ -484,7 +542,7 @@ impl PqzPoolStep1Args<'_> {
             || !is("token", &t.pool.contract)
             || !is("ua", &t.depositor)
             || offchain != matches!(t.verification, Verification::Offchain { .. })
-            || t.auditor != self.auditor_key.is_some()
+            || auditor != (t.auditor && !opening, t.auditor && opening)
         {
             return Err(Error::Argument);
         }
@@ -517,7 +575,7 @@ impl PqzPoolStep1Args<'_> {
 
 impl Leased<'_> {
     /// The delivery of a deposit of `v` under `salt`, for the record's `anchor`: sealed to the request paid with this seed's
-    /// `ρ` and creator memo, the empty form for a self-deposit.
+    /// `ρ` and creator memo, the empty form for a self-deposit. `seed_leg`: a hidden deposit's on an opening token, else zero.
     #[allow(clippy::too_many_arguments)]
     fn deposit_delivery(
         &self,
@@ -528,6 +586,7 @@ impl Leased<'_> {
         beta: bool,
         salt: [u8; 16],
         anchor: &Elem,
+        seed_leg: Zeroizing<Word>,
     ) -> Result<Value> {
         let Some(r) = payee else {
             return Ok(
@@ -540,7 +599,7 @@ impl Leased<'_> {
             rho: self.deposit_rho(set, t, salt)?,
             deposit_no: POOL_NO_DEPOSIT,
             k: r.k,
-            seed_leg: Zeroizing::new([0; 32]),
+            seed_leg,
         };
         let d = self.seal(r, t, note, anchor, &MemoId::Deposit(salt))?;
         Ok(
@@ -575,7 +634,8 @@ impl PqzPoolSpend {
     /// checked to be of this handle's seed: of another, it pays for a note it cannot spend or recover (module doc).
     ///
     /// Nothing derived, sealed, proved or signed on: `PolicyRefused`, a shown term, payee or line that is not the build's;
-    /// `PqzSetMismatch`, a pool or a `psid` not of this build; `PqzOpeningUnsupported`, `PqzScopedKeyUnsupported` (module doc);
+    /// `PqzSetMismatch`, a pool or a `psid` not of this build; `PqzKeyMismatch`, a key that is not the one the token reads or not the
+    /// account's; `TokenKeyExposureNotAccepted`, a token's own key without `accept`;
     /// `AnonRequestForeign`, `KemHashMismatch`, `KemCheck`, the request's; `UAPqzHolder`, a signer of a kind that holds no PQZ key;
     /// `Argument`, any other input. Then `Argument` for a balance below the amount and the fee, `Rng`, `KeyRevoked`,
     /// `InternalFault`.
@@ -636,7 +696,8 @@ impl PqzPoolSpend {
             None,
         );
         shown_is(shown.lines == lines)?;
-        let cmd = a.key.step1_cmd(a.debit()?, &sink_key(set, uid)?)?;
+        let pk_pool = sink_key(set, uid)?;
+        let step1 = a.step1(&pk_pool)?;
 
         // the keys: the note, its delivery, the proof
         let salt = fresh_salt(given)?;
@@ -645,12 +706,16 @@ impl PqzPoolSpend {
         let (commitment, delivery) = self.0.leased(|l| {
             let pre = Zeroizing::new(l.precommitment(set, m, a.token, salt, a.payee)?);
             let c = step1_commitment(set, m, &dom, &pre, beta)?;
-            let d = l.deposit_delivery(set, a.token, a.payee, t.amount, beta, salt, &c)?;
+            let seed = match a.payee {
+                Some(_) => step1.seed_leg(&salt, &pk_pool, l)?,
+                None => Zeroizing::new([0; 32]),
+            };
+            let d = l.deposit_delivery(set, a.token, a.payee, t.amount, beta, salt, &c, seed)?;
             Ok((c, d))
         })?;
         let folded = delivery.clone();
         let fold = Box::new(move |m1: &Word| fold_memo_hash(m1, &commitment, &folded));
-        let r = a.key.step1(&cmd, salt, fold)?;
+        let r = step1.prove(salt, fold)?;
 
         // the signature: over the struct of that statement and that proof
         let auth = pqz_auth_message(1, &r.stmt, &r.proof, &NamedAuditor::default())?;
@@ -669,6 +734,7 @@ impl PqzPoolSpend {
             p: r.p,
             own_tag: r.own_tag,
             memo: r.memo,
+            opening_auditor: r.opening_auditor,
             salt,
             commitment,
             delivery,
@@ -820,7 +886,8 @@ impl PqzPoolSpend {
         let salt = fresh_salt(given)?;
         let (pre, delivery) = self.0.leased(|l| {
             let p = l.precommitment(set, m, t, salt, a.payee)?;
-            let d = l.deposit_delivery(set, t, a.payee, a.denomination, beta, salt, &p)?;
+            let none = Zeroizing::new([0; 32]);
+            let d = l.deposit_delivery(set, t, a.payee, a.denomination, beta, salt, &p, none)?;
             Ok((p, d))
         })?;
         deposit["salt"] = to_hex(&salt).into();
@@ -959,12 +1026,11 @@ pub(super) fn attested(
 /// `key`: the group's PQZ key of that version, of the wallet store of `by` (an external signer's is its caller's), when this
 /// cosigner holds it: the amount is recovered from the statement (nothing is decrypted) and must be the one shown. `None`: the
 /// amount is confirmed as the building member's word.
-/// Nothing signed on a refusal: `UAPqzHolder`; `PqzSetMismatch`, `PqzOpeningUnsupported` for a statement of another build's or
-/// an opening token's relation; `KeyRevoked` for a `key` of a locked wallet; `Argument` for an attestation of another role or `msig`, a single key, a
-/// statement or a proof that is none, a statement whose chain words are not the shown domain's, the sink as the beneficiary
-/// shown, a `key` of another store, another key or version;
-/// `PolicyRefused` for an amount that is
-/// not the statement's or a ciphertext not made from the key's seed, or for a deposit that is not the attested one and for any
+/// Nothing signed on a refusal: `UAPqzHolder`; `PqzSetMismatch` for a statement of another build's relation; `PqzKeyMismatch` for a
+/// `key` of another class or scope than the statement's token reads; `KeyRevoked` for a `key` of a locked wallet; `Argument` for an
+/// attestation of another role or `msig`, a single key, a statement or a proof that is none, a statement whose chain words are not the
+/// shown domain's, the sink as the beneficiary shown, a `key` of another store, another key or version; `PolicyRefused` for an amount
+/// that is not the statement's or a ciphertext not made from the key's seed, or for a deposit that is not the attested one and for any
 /// shown term, payee or line that differs. That one `PolicyRefused` covers a false amount and a changed shown term alike:
 /// [`hidden_deposit_amount`] tells the two apart, for this cosigner alone.
 ///
@@ -974,7 +1040,7 @@ pub fn cosign_hidden_deposit(
     stmt: &[u8],
     proof: &[u8],
     key_version: u64,
-    key: Option<&PqzKey>,
+    key: Option<PqzHolderKey<'_>>,
     modes: PqzPoolModes,
     shown: &PqzPoolStep1Shown,
     verified: &PqzPoolCustodyVerified,

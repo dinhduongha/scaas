@@ -134,6 +134,8 @@ pub struct Chain {
     pub verdict_bodies: Vec<String>,
     /// a verifier answering from the request (plan T16: a verdict over the statement it was sent); read before `verdict`
     pub verdict_fn: Option<VerdictFn>,
+    /// a verifier's answer to `POST /v1/pqz-verify`, from the request; `None`: it serves no such route
+    pub verify_fn: Option<VerdictFn>,
     /// a stalled endpoint (user-profiles review C-7, C-8): each JSON-RPC request recorded in `requests`, never answered
     pub stall: bool,
     /// a word that changes between two reads (core-l0 cx F-3): `((contract, slot), n, word)`, the first `n` reads of the word
@@ -209,6 +211,7 @@ impl Default for Chain {
             verdict: None,
             verdict_bodies: vec![],
             verdict_fn: None,
+            verify_fn: None,
             stall: false,
             storage_after: vec![],
             storage_reads: HashMap::new(),
@@ -838,6 +841,16 @@ pub async fn serve(c: Fake) -> String {
                                     .verdict
                                     .clone()
                                     .unwrap_or_else(|| fake_verifier::error("BUSY")),
+                            }
+                        } else if path.ends_with("/v1/pqz-verify") {
+                            let text = String::from_utf8_lossy(&body).to_string();
+                            let r = serde_json::from_str(&text).unwrap();
+                            c.requests.push(text);
+                            // VWF-0008: only a request row's form is answered
+                            match (fake_verifier::lean_refusal(&r), c.verify_fn) {
+                                (Some(no), _) => no,
+                                (None, Some(f)) => f(&r),
+                                (None, None) => fake_verifier::lean_error("BUSY"),
                             }
                         } else if path.contains("/v1/dex/") {
                             // the DEX venue's routes (plan T17): every body and path recorded; a place answers its state, a

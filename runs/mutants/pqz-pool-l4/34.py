@@ -12,7 +12,7 @@ def _m34(name, file, old, new, test, module="trace"):
 # one read of the head, asked only where the proof was made
 _ASK = "    crate::op::head(&evm(sdk, {chain})?.2).await?;\n"
 # `step_one` assembles public words alone; what opens and proves is the call before this line
-_BUILT = "    let (note_in, leaf) = (of(\"noteIn\")?, of(\"leaf\")?);\n"
+_BUILT = '    let (note_in, leaf) = (of("noteIn")?, of("leaf")?);\n'
 TASKS["34"] = [
     _m34(
         "one-request-after-a-successful-proof-withdraw",
@@ -31,9 +31,9 @@ TASKS["34"] = [
     _m34(
         "one-request-after-a-successful-proof-ragequit",
         "ragequit.rs",
-        "    exit(Exit {\n        f,\n        key: r.key,\n        kind,\n        reads,\n        op: of",
+        "    exit(Exit {\n        f,\n        key: r.key,\n        by: (ua, kind),\n        reads,\n        stmt: of",
         _ASK.format(chain="&r.scan.chain")
-        + "    exit(Exit {\n        f,\n        key: r.key,\n        kind,\n        reads,\n        op: of",
+        + "    exit(Exit {\n        f,\n        key: r.key,\n        by: (ua, kind),\n        reads,\n        stmt: of",
         "pool_ragequit_prepare_requests_equal_for_every_outcome",
     ),
     _m34(

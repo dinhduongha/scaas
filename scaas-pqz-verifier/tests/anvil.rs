@@ -193,6 +193,8 @@ async fn start_anvil_on(fork: &str) -> Result<(Anvil, String), String> {
             "200000000",
             "--code-size-limit",
             "65536",
+            // EIP-7825: a transaction's regular gas is at most 2^24
+            "--enable-tx-gas-limit",
             "--port",
             &CHAIN_ID.to_string(),
             "--silent",
@@ -591,10 +593,6 @@ impl Holder {
     }
 }
 
-/// verifier-pq-sign Task 4 (Q11): the verifier's start check on anvil (no ML-DSA precompile: the cached key). An
-/// `mldsa65` verdict key not registered is refused with its UA id and kind; once its expanded key is cached
-/// (`cacheExpandedKey`, both parts) and it is registered with its PoP, it starts; the same seed named `mldsa44` is
-/// another id with no record, the same refusal; a native `secp256k1` control reads no record and starts.
 /// Q11, Q9: a post-quantum verifier UA as its operator makes it, by `pop` (a `ua-rs` signer of the key, built for the PoP
 /// purpose): every part of its expanded key cached, then `register` with its PoP (no PQZ key, no KEM key). Its id.
 async fn register_pq(rpc: &str, registry: Address, pop: &scaas_ua::wallet::MlDsaSigner) -> B256 {
@@ -681,6 +679,108 @@ async fn register_pq(rpc: &str, registry: Address, pop: &scaas_ua::wallet::MlDsa
     ua
 }
 
+/// The check of `k` on the key itself does not fit a transaction of this chain, whose software figure is the reference table's: the
+/// kind's verifier runs out of gas on it, with more gas than 2^24 too (from Amsterdam what is above the cap is state gas alone),
+/// and the registry refuses to register the key with none of its expanded key cached (`UAKeyNotCached`). The signature it ran out
+/// on, which [`cached_is_accepted`] takes once the key is cached: the control.
+async fn uncached_is_refused(
+    rpc: &str,
+    registry: Address,
+    k: &scaas_pqz_verifier::PqVerdictKey,
+) -> Bytes {
+    use scaas_pqz_verifier::{VerdictSigner, MLDSA65};
+    mod u {
+        alloy::sol! {
+            function verify(bytes keyData, bytes32 message, bytes sig) external view returns (bool);
+            error UAKeyNotCached(bytes32 ua);
+        }
+    }
+    const CAP: u64 = 1 << 24;
+    let table = format!(
+        "{}/../../clients/scaas-sdk/gas/reference/UARegistry.json",
+        sc()
+    );
+    let rows = read_json(&table)["verify"].take();
+    let row = |path: &str| {
+        let rows = rows.as_array().unwrap().iter();
+        let mut of = rows.filter(|r| r["signer"] == MLDSA65 && r["path"] == path);
+        of.next().unwrap()["measured"].as_u64().unwrap()
+    };
+    assert!(row("cache") < CAP && CAP < row("uncached"));
+
+    let any = scaas_pqz_verifier::registry_domain(1, CHAIN_ID, registry, B256::ZERO);
+    let purpose = scaas_pqz_verifier::purpose_pqz_verdict();
+    let message = scaas_ua::ua_message(MLDSA65, &purpose.0, &CHECKED.0).unwrap();
+    let verifier = view(rpc, registry, IUARegistry::verifierOfCall { kind: MLDSA65 }).await;
+    let sig = k.sign_verdict(&any, CHECKED).unwrap().signature;
+    let check = u::verifyCall {
+        keyData: k.key_data().into(),
+        message: message.into(),
+        sig: sig.clone(),
+    };
+    let pr = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
+    for gas in [CAP, 2 * CAP] {
+        let tx = TransactionRequest::default()
+            .from(deployer().address())
+            .to(verifier)
+            .gas_limit(gas);
+        let e = pr.call(tx.input(check.abi_encode().into())).await;
+        let e = e.expect_err("the check on the key itself").to_string();
+        assert!(e.contains("OutOfGas"), "{gas}: {e}");
+    }
+
+    let attrs = t::UAAttrsT {
+        pqzKey: Bytes::new(),
+        pqzPopHash: B256::ZERO,
+        kem: t::KemKeyT {
+            scheme: 0,
+            mlkemEk: Bytes::new(),
+            x25519: B256::ZERO,
+        },
+        kemPkHash: B256::ZERO,
+        paymentKems: vec![],
+    };
+    let call = t::registerCall {
+        kind: MLDSA65,
+        keyData: k.key_data().into(),
+        attrs,
+        pop: vec![0; 3_309].into(),
+        pqzPop: Bytes::new(),
+    };
+    let refused = stage::dry(rpc, registry, call.abi_encode()).await;
+    let want: Bytes = u::UAKeyNotCached { ua: k.ua() }.abi_encode().into();
+    assert_eq!(refused, Err(want));
+    eprintln!(
+        "ok uncached_check_refused: {} gas against 2^24, {} cached",
+        row("uncached"),
+        row("cache")
+    );
+    sig
+}
+
+/// The digest whose signature [`uncached_is_refused`] checks.
+const CHECKED: B256 = B256::repeat_byte(0x42);
+
+/// The control of [`uncached_is_refused`]: the registry takes the same signature `sig` of `ua`, its key cached.
+async fn cached_is_accepted(rpc: &str, registry: Address, ua: B256, sig: Bytes) {
+    let call = IUARegistry::requireAuthorizedCall {
+        ua,
+        purposeTag: scaas_pqz_verifier::purpose_pqz_verdict(),
+        digest: CHECKED,
+        auth: abi::UASig {
+            keyData: Bytes::new(),
+            signature: sig,
+            members: vec![],
+        },
+    };
+    let got = stage::dry(rpc, registry, call.abi_encode()).await;
+    assert_eq!(got, Ok(vec![]), "the same signature, the key cached");
+}
+
+/// verifier-pq-sign Task 4 (Q11): the verifier's start check on anvil (no ML-DSA precompile: the cached key). An
+/// `mldsa65` verdict key not registered is refused with its UA id and kind; once its expanded key is cached
+/// (`cacheExpandedKey`, both parts) and it is registered with its PoP, it starts; the same seed named `mldsa44` is
+/// another id with no record, the same refusal; a native `secp256k1` control reads no record and starts.
 #[tokio::test]
 #[ignore]
 async fn verifier_ua_usable_before_it_serves() {
@@ -712,11 +812,13 @@ async fn verifier_ua_usable_before_it_serves() {
             .expect_err("not registered: refused"),
         &k,
     );
+    let sig = uncached_is_refused(&rpc, registry, &k).await;
     // register it: the cache (both parts), then `register` with its PoP (no PQZ key, no KEM key)
     let pop_tag = keccak256(b"scaas.ua.purpose.pop.v2");
     let pop = scaas_ua::wallet::MlDsaSigner::from_seed(MLDSA65, &xi, &[pop_tag.0]).unwrap();
     let ua = register_pq(&rpc, registry, &pop).await;
     assert_eq!(ua, k.ua(), "the service's UA is the registry's uaOf");
+    cached_is_accepted(&rpc, registry, ua, sig).await;
     check_verifier_ua(&nodes, &k, registry, RpcPolicy::Failover)
         .await
         .expect("registered and cached: starts");
@@ -1374,6 +1476,8 @@ async fn another_anvil(state: &std::path::Path) -> (Anvil, String) {
             "200000000",
             "--code-size-limit",
             "65536",
+            // EIP-7825: a transaction's regular gas is at most 2^24
+            "--enable-tx-gas-limit",
             "--port",
             &port.to_string(),
             "--silent",

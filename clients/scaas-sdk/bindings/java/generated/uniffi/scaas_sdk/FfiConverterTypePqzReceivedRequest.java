@@ -12,7 +12,8 @@ public enum FfiConverterTypePqzReceivedRequest implements FfiConverterRustBuffer
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterLong.INSTANCE.read(buf),
-      FfiConverterInteger.INSTANCE.read(buf)
+      FfiConverterInteger.INSTANCE.read(buf),
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.read(buf)
     );
   }
 
@@ -24,7 +25,8 @@ public enum FfiConverterTypePqzReceivedRequest implements FfiConverterRustBuffer
             FfiConverterString.INSTANCE.allocationSize(value.token()) +
             FfiConverterLong.INSTANCE.allocationSize(value.keyVersion()) +
             FfiConverterLong.INSTANCE.allocationSize(value.handled()) +
-            FfiConverterInteger.INSTANCE.allocationSize(value.payers())
+            FfiConverterInteger.INSTANCE.allocationSize(value.payers()) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.allocationSize(value.acceptTokenKeyExposure())
       );
   }
 
@@ -36,6 +38,7 @@ public enum FfiConverterTypePqzReceivedRequest implements FfiConverterRustBuffer
       FfiConverterLong.INSTANCE.write(value.keyVersion(), buf);
       FfiConverterLong.INSTANCE.write(value.handled(), buf);
       FfiConverterInteger.INSTANCE.write(value.payers(), buf);
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.write(value.acceptTokenKeyExposure(), buf);
   }
 }
 

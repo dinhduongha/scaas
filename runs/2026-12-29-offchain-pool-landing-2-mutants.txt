@@ -1,0 +1,4 @@
+# 2 mutants at commit 08b0cbec4 (name | outcome | test)
+uncached-verifier-registered | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test usable usable_before_it_serves
+store-credential-in-config | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_mailbox config_opens_the_stores_it_names
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

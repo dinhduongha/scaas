@@ -18,8 +18,9 @@ use super::public::{
 use super::relay::said;
 use super::viewkey::PqzAnonViewKey;
 use crate::confidential::pool_shelf::open_set;
-use crate::confidential::pqz::{field as slot, holder, read};
+use crate::confidential::pqz::{field as slot, read, OwnPk};
 use crate::confidential::pqz_debit::{binding_of, no_verdict, payer_key, salt_of, single_words};
+use crate::confidential::pqz_key::{self, AcceptPqzTokenKeyExposure, HolderKey};
 use crate::confidential::receive::{AnonPayee, AnonPayeeTerms};
 use crate::op::gas::{with_margin, Figure, GasFrom, GasSources};
 use crate::op::pool_door::{linked, reviewed, ConfirmPayerLink, Way};
@@ -27,12 +28,11 @@ use crate::op::quote::{payer_address, quote_inputs, self_relay};
 use crate::op::{
     dec, evm, field, final_block, hex, unhex, Key, KeyRef, Prepared, Reads, ReviewField, Source,
 };
-use crate::vault::OpenSeed;
 use crate::wallet::{put_envelope, Envelope};
 use crate::{ChainProfile, Sdk, SdkError};
 use alloy::primitives::{Address, U256};
 use scaas_rpc::pool::BlockChoice;
-use scaas_ua::facade::pqz::{pqz_auth_message, NamedAuditor, PqzKey};
+use scaas_ua::facade::pqz::{pqz_auth_message, AcceptTokenKeyExposure, NamedAuditor};
 use scaas_ua::facade::pqz_pool::{pqz_key_hash, PqzPoolHandles};
 use scaas_ua::wallet::{Expect, Signer};
 use serde_json::{json, Map, Value};
@@ -65,6 +65,10 @@ pub struct PqzAnonDepositHidden {
     pub batch: Option<String>,
     pub valid_until_block: u64,
     pub envelope: Envelope,
+    /// the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: step 1 decrypts
+    /// its balance under that key. Shown to the holder before; none: not given
+    #[serde(default)]
+    pub accept_token_key_exposure: Option<AcceptPqzTokenKeyExposure>,
     /// the user's own native account, a path only of the steps `own_steps` names
     #[serde(default)]
     pub payer: Option<KeyRef>,
@@ -196,26 +200,30 @@ struct Ready<'a> {
     payee: Option<Value>,
     /// the depositor's account as the prover takes it
     account: Value,
-    auditor: Option<Vec<u8>>,
+    /// the auditor's key as the token's class has the prover take it: its name in the body, and its value
+    auditor: Option<(&'static str, Value)>,
     verifier_fee: u64,
     offchain: bool,
     binding: W,
     /// the debit's terms, as built and as shown
     terms: Value,
     reads: Reads,
+    /// the holder's, of the exposure of the key that decrypts
+    accept: Option<AcceptTokenKeyExposure>,
     /// what the depositor's account adds to its row
     parts: [(&'static str, u64); 5],
     /// the own account of step 1 and of step 2, where the person chose it
     sends: [Option<Address>; 2],
 }
 
-/// The reads of the deposit `r` of `by`, whose PQZ key is `pk` in the version the request names.
-async fn ready<'a>(
+/// The reads of the deposit `r` of `by`, and its PQZ key of the version the request names and of the class the token reads: `own` gives
+/// its bytes and what holds it once the token's own words are known and what they ask of the holder was given, before a word of it.
+async fn ready<'a, K>(
     at: At<'a>,
     r: &PqzAnonDepositHidden,
     by: By,
-    pk: &[u8],
-) -> Result<Ready<'a>, SdkError> {
+    own: impl FnOnce(&Terms) -> Result<(OwnPk, K), SdkError>,
+) -> Result<(Ready<'a>, K), SdkError> {
     let sdk = at.sdk;
     let v = u64::try_from(dec(&json!(r.amount))?).map_err(|_| SdkError::Argument)?;
     let batch = batch_of(r.batch.as_ref())?;
@@ -253,6 +261,9 @@ async fn ready<'a>(
 
     let from = at.terms(final_block(&chain_profile)).await?.from;
     let t = at.terms(BlockChoice::Latest).await?;
+    let accept = r.accept_token_key_exposure.as_ref();
+    let accept = pqz_key::accepted(&t.space, (&at.chain_uid, &at.token), accept)?;
+    let (pk, own) = own(&t)?;
     let request = paid(&at, &t, r.payee.as_ref(), r.confirmed.as_ref()).await?;
     // OPL-0005: a debit of the account, held as one and before its words
     let place = (&at.token, "pqz");
@@ -263,7 +274,7 @@ async fn ready<'a>(
         &r.token,
         ua,
         r.key_version,
-        pk,
+        &pk,
         false,
         Some(&[]),
     )
@@ -272,7 +283,8 @@ async fn ready<'a>(
     let reads = reads
         .held_by(held.over(w.block))
         .with_quote(sdk, &r.chain, &r.key, at.token)
-        .await?;
+        .await?
+        .checked(f.check((sdk, &chain_profile))?)?;
     let mut reads = match one {
         Some(a) => reads.by(Way::Own(a)),
         None => reads,
@@ -309,7 +321,17 @@ async fn ready<'a>(
     };
     let mut account = w.words;
     account.as_object_mut().and_then(|o| o.remove("forOp7"));
-    Ok(Ready {
+    for k in ["pqzOwnKey", "pqzOpening"] {
+        set(&mut account, k, slot(&w.slot0, k).into())?;
+    }
+    let auditor = match (&w.readers, w.auditor) {
+        (Some((_, a)), _) => match a {
+            Some(a) => Some(("auditor", reader(a, t.space.number())?)),
+            None => None,
+        },
+        (None, a) => a.map(|a| ("auditorKey", json!(hex(&a.2)))),
+    };
+    let ready = Ready {
         at,
         by,
         amount: v,
@@ -322,15 +344,29 @@ async fn ready<'a>(
         request,
         payee,
         account,
-        auditor: w.auditor.map(|a| a.2),
+        auditor,
         verifier_fee: w.verifier_fee,
         offchain,
         binding,
         terms,
         reads,
+        accept,
         parts,
         sends: [one, two],
-    })
+    };
+    Ok((ready, own))
+}
+
+/// The reader `a` of a debit's words with its registry record at the token's scope, as a pool's proof names a reader.
+fn reader(a: &Value, scope: u8) -> Result<Value, SdkError> {
+    let of = |k: &str| a.get(k).cloned().ok_or(SdkError::Internal);
+    let bytes = |k: &str| unhex(of(k)?.as_str().ok_or(SdkError::Internal)?);
+    let version = of("version")?.as_u64().ok_or(SdkError::Internal)?;
+    Ok(
+        json!({"ua": of("ua")?, "pqzKey": of("pqzKey")?, "openKem": of("openKem")?,
+        "record": {"scope": scope, "version": version.to_string(), "pqzKeyHash": hex(&pqz_key_hash(&bytes("pqzKey")?)?),
+            "openKemHash": hex(&scaas_ua::keccak256(&bytes("openKem")?))}}),
+    )
 }
 
 impl Ready<'_> {
@@ -360,8 +396,20 @@ struct Out {
     memo: String,
     commitment: String,
     delivery: Value,
+    /// on a token with the opening, the auditor's (empty without one)
+    opening: Option<Value>,
     /// the debit's own signature
     auth: Value,
+}
+
+/// The key of a group's debit as this device can hold one: the registry's, which a `PRECOMPILE` token reads. `PqzOpeningUnsupported`,
+/// `PqzKeyMismatch`: a token that reads another.
+fn of_group(t: &Terms) -> Result<(), SdkError> {
+    match (t.space.scope, t.opening) {
+        (None, false) => Ok(()),
+        (_, true) => Err(SdkError::PqzOpeningUnsupported),
+        _ => Err(scaas_ua::wallet::Error::PqzKeyMismatch.into()),
+    }
 }
 
 /// The proof of `y` under the PQZ key `own`, sealed by the pool handle `h` and signed by `key`; without one, for an `msig`'s members
@@ -370,12 +418,12 @@ async fn prove(
     sdk: &Sdk,
     y: &Ready<'_>,
     r: &PqzAnonDepositHidden,
-    (h, own): (Handle, (Arc<OpenSeed>, PqzKey)),
+    (h, own): (Handle, HolderKey),
     key: Option<Key>,
 ) -> Result<(Out, String), SdkError> {
     let more = match key {
         Some(_) => vec![],
-        None => vec![entry(r.key_version, &own.1.pk())?],
+        None => vec![entry(r.key_version, &own.key().pk())?],
     };
     let mut body = json!({
         "token": y.t.token.json(), "account": y.account, "terms": y.terms, "modes": y.modes(),
@@ -383,12 +431,18 @@ async fn prove(
     });
     for (k, x) in [
         ("payee", y.request.clone()),
-        ("auditorKey", y.auditor.as_ref().map(|a| json!(hex(a)))),
         ("by", key.as_ref().map(|_| json!({"ua": 0}))),
+        (
+            "acceptTokenKeyExposure",
+            y.accept.as_ref().map(pqz_key::named),
+        ),
     ] {
         if let Some(x) = x {
             set(&mut body, k, x)?;
         }
+    }
+    if let Some((k, x)) = &y.auditor {
+        set(&mut body, k, x.clone())?;
     }
     // the proof off the runtime's own threads
     let out = sdk
@@ -396,7 +450,7 @@ async fn prove(
             let signers: Vec<&dyn Signer> = key.iter().map(Key::signer).collect();
             let keys = PqzPoolHandles {
                 signers: &signers,
-                pqz: Some(&own.1),
+                pqz: Some(own.key()),
                 ..PqzPoolHandles::default()
             };
             h.call("poolDepositHidden", &body, &keys)
@@ -415,6 +469,7 @@ async fn prove(
             memo: s("memo")?,
             commitment: s("commitment")?,
             delivery: out.get("delivery").cloned().ok_or(SdkError::Internal)?,
+            opening: out.get("openingAuditor").filter(|_| y.t.opening).cloned(),
             auth: out.pointer("/signature/ua").cloned().unwrap_or_default(),
         },
         s("digest")?,
@@ -465,7 +520,7 @@ fn assemble(
     ] {
         args.insert(k.into(), x);
     }
-    single_words(&mut args, &o.stmt, audited, &sealed)?;
+    single_words(&mut args, &o.stmt, audited, &sealed, o.opening)?;
     let commitment = super::public::pair(&o.commitment)?;
     let for_other = delivery_hash(&o.delivery)?.is_some();
 
@@ -491,7 +546,7 @@ fn assemble(
             let op = json!({"entry": STEP_ONE, "binding": hex(&y.binding),
                 "args": {"t": args, "commitment": commitment, "delivery": o.delivery}});
             let of = (r.chain.as_str(), r.token.as_str());
-            Some(super::ask::stored(of, op, (&o.stmt, &o.proof), &y.by.ua))
+            Some(super::ask::stored(of, op, (&o.stmt, &o.proof), &y.by.ua)?)
         }
     };
     let mut review = shown(
@@ -503,8 +558,8 @@ fn assemble(
         field("request.amount", &r.amount, &r.amount, Source::Request),
         line("step2", "a second transaction nobody signs makes the note"),
     ]);
-    if verdict.is_some() {
-        review.push(line("commitment", "at-request"));
+    if let Some(a) = &y.accept {
+        review.push(pqz_key::shown(a));
     }
     if let Some(a) = y.sends[0] {
         review.extend(Way::Own(a).lines(
@@ -538,6 +593,9 @@ fn assemble(
         place: Place::default(),
         verdict,
     })?;
+    if y.accept.is_some() {
+        let _ = p.t.exposed.set(());
+    }
     // the block and the cap over the calldata as it is, with its signer's checks; a verdict's bytes come with it at
     // `submit`, whose quote holds them
     let bytes = crate::op::submit::unsigned(&p)?.calldata.len() as u64;
@@ -559,9 +617,13 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
     if r.group.is_some() || r.attestation.is_some() {
         return Err(SdkError::Argument);
     }
-    let (ua, own) = holder(sdk, &r.key, r.key_version)?;
-    let h = Handle::Spend(open_set(sdk, &r.seed)?.wallet.pqz_pool_spend(ua)?);
-    let y = ready(at, &r, by, &own.1.pk()).await?;
+    let h = Handle::Spend(open_set(sdk, &r.seed)?.wallet.pqz_pool_spend(by.ua)?);
+    let own = |t: &Terms| {
+        let at = (&t.token.pool.0, &t.token.pool.1);
+        let (_, k) = HolderKey::open(sdk, (&r.key, r.key_version), &t.space, at)?;
+        Ok((k.own_pk(), k))
+    };
+    let (y, own) = ready(at, &r, by, own).await?;
     // --- no read from here (CLI-SDK-0010) ---
     #[cfg(test)]
     sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -583,7 +645,7 @@ async fn deposit(sdk: &Arc<Sdk>, r: PqzAnonDepositHidden) -> Result<Arc<Prepared
 
 /// The PQZ key of version `version` of the `msig` `ua` in the open set `seed`. `Argument`: that wallet was not given it (its members
 /// hold it by the group's sealed seed backup).
-fn held(sdk: &Sdk, seed: &str, ua: &W, version: u64) -> Result<(Arc<OpenSeed>, PqzKey), SdkError> {
+fn held(sdk: &Sdk, seed: &str, ua: &W, version: u64) -> Result<HolderKey, SdkError> {
     let s = open_set(sdk, seed)?;
     let all = s.wallet.manifest().pqz_held;
     // a key of an opening record is another key's, never the account's (MOK-0003)
@@ -592,7 +654,7 @@ fn held(sdk: &Sdk, seed: &str, ua: &W, version: u64) -> Result<(Arc<OpenSeed>, P
     };
     let hash = all.iter().find(of).ok_or(SdkError::Argument)?.pqz_key_hash;
     let k = s.wallet.pqz_held_key(&hash)?;
-    Ok((s, k))
+    Ok(HolderKey::registry(s, k))
 }
 
 async fn propose(
@@ -604,8 +666,12 @@ async fn propose(
     let at = At::of(sdk, &r.chain, &r.token)?;
     let by = ua_key(sdk, &r.chain, &r.key).await?;
     let own = held(sdk, &r.seed, &by.ua, r.key_version)?;
-    let h = Handle::Spend(own.0.wallet.pqz_pool_spend(by.ua)?);
-    let y = ready(at, &r, by, &own.1.pk()).await?;
+    let h = Handle::Spend(open_set(sdk, &r.seed)?.wallet.pqz_pool_spend(by.ua)?);
+    let (y, own) = ready(at, &r, by, |t| {
+        of_group(t)?;
+        Ok((own.own_pk(), own))
+    })
+    .await?;
     // --- no read from here (CLI-SDK-0010) ---
     let (o, _) = prove(sdk, &y, &r, (h, own), None).await?;
     // any member may land it from here on, with this device away
@@ -649,12 +715,12 @@ pub(super) fn recorded(g: &PqzAnonGroupDepositHidden) -> Result<Value, SdkError>
 
 /// The amount this wallet recovers from the group's step 1 `stmt`, where it holds the group's PQZ key; `None`: it does not, and the
 /// amount is the building member's word (CLI-SGN-0089). Nothing is decrypted, and nothing of the answer leaves this device.
-fn amount_of(own: Option<&(Arc<OpenSeed>, PqzKey)>, stmt: &[u8]) -> Result<Option<u64>, SdkError> {
-    let Some((_, k)) = own else {
+fn amount_of(own: Option<&HolderKey>, stmt: &[u8]) -> Result<Option<u64>, SdkError> {
+    let Some(k) = own else {
         return Ok(None);
     };
     let keys = PqzPoolHandles {
-        pqz: Some(k),
+        pqz: Some(k.key()),
         ..PqzPoolHandles::default()
     };
     let v = free(
@@ -684,7 +750,11 @@ async fn deposit_group(
     if delivery_hash(&delivery)?.is_some() != r.payee.is_some() {
         return Err(SdkError::Argument);
     }
-    let y = ready(at, r, by, &pk).await?;
+    let own = OwnPk {
+        pk: pk.clone(),
+        open_kem: vec![],
+    };
+    let (y, ()) = ready(at, r, by, |t| Ok((own, of_group(t)?))).await?;
     let (to, domain) = (
         payee_of(r.confirmed.as_ref())?,
         domain(&y.t.token, y.at.chain_id),
@@ -745,6 +815,7 @@ async fn deposit_group(
         memo: g.memo.clone(),
         commitment: g.commitment.clone(),
         delivery,
+        opening: None,
         auth: none,
     };
     let (p, e) = assemble(y, r, o, more)?;
@@ -792,8 +863,8 @@ impl super::super::Confidential {
     /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is sent on a refusal, and nothing is proved or signed
     /// but on `AnonPayeeDepositUnfit`, `AnonBlockTooSmall` and `GasAboveTxCap`, which look at the call as it is assembled:
     /// `SignerPathUnconfigured` (an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for),
-    /// `AnonDepositUnavailable` (its step 2 would not fit, could not be priced, or is an `OFFCHAIN` token's, which this build does not
-    /// make yet), `SubmitPathNone` (nothing takes its step 1 or its step 2: no gateway, and no own account
+    /// `AnonDepositUnavailable` (its step 2 would not fit, or could not be priced), `TokenKeyExposureNotAccepted` (a token whose verifier can recover the depositor's key of it, without the holder's word
+    /// on this token and chain: none of the holder's words read), `SubmitPathNone` (nothing takes its step 1 or its step 2: no gateway, and no own account
     /// chosen for it by `own_steps`), `ConfirmationMissing` (`own_link` does not name that account: nothing read),
     /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, those of [`Self::pqz_anon_payee_terms`], and a debit's own. An `msig`'s, each of its
     /// members preparing the same step 1 that one of them proved: `UAPqzHolder`: it may hold no PQZ key as it stands;

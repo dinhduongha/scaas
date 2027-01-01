@@ -37,6 +37,11 @@ public class PqzTaxPayment {
      * goes on
      */
     private java.util.List<java.lang.String> paidConfirmed;
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    private AcceptPqzTokenKeyExposure acceptTokenKeyExposure;
 
     public PqzTaxPayment(
         KeyRef signer, 
@@ -53,7 +58,8 @@ public class PqzTaxPayment {
         Envelope envelope, 
         java.util.List<java.lang.String> readWith, 
         boolean readAgreed, 
-        java.util.List<java.lang.String> paidConfirmed
+        java.util.List<java.lang.String> paidConfirmed, 
+        AcceptPqzTokenKeyExposure acceptTokenKeyExposure
     ) {
         
         this.signer = signer;
@@ -85,6 +91,8 @@ public class PqzTaxPayment {
         this.readAgreed = readAgreed;
         
         this.paidConfirmed = paidConfirmed;
+        
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
     
     public KeyRef signer() {
@@ -146,6 +154,10 @@ public class PqzTaxPayment {
     public java.util.List<java.lang.String> paidConfirmed() {
         return this.paidConfirmed;
     }
+    
+    public AcceptPqzTokenKeyExposure acceptTokenKeyExposure() {
+        return this.acceptTokenKeyExposure;
+    }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
     }
@@ -191,6 +203,9 @@ public class PqzTaxPayment {
     public void setPaidConfirmed(java.util.List<java.lang.String> paidConfirmed) {
         this.paidConfirmed = paidConfirmed;
     }
+    public void setAcceptTokenKeyExposure(AcceptPqzTokenKeyExposure acceptTokenKeyExposure) {
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
+    }
 
     
 
@@ -228,7 +243,9 @@ public class PqzTaxPayment {
               
               readAgreed == t.readAgreed && 
               
-              java.util.Objects.equals(paidConfirmed, t.paidConfirmed)
+              java.util.Objects.equals(paidConfirmed, t.paidConfirmed) && 
+              
+              java.util.Objects.equals(acceptTokenKeyExposure, t.acceptTokenKeyExposure)
               
             );
         };
@@ -252,6 +269,7 @@ public class PqzTaxPayment {
         result = 31 * result + java.util.Objects.hashCode(readWith);
         result = 31 * result + java.lang.Boolean.hashCode(readAgreed);
         result = 31 * result + java.util.Objects.hashCode(paidConfirmed);
+        result = 31 * result + java.util.Objects.hashCode(acceptTokenKeyExposure);
         return result;
     }
 

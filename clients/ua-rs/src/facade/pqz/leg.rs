@@ -45,6 +45,10 @@ impl core::fmt::Debug for CheckedAmount {
 }
 
 impl CheckedAmount {
+    /// `amount` as a split leg of this key gave it ([`split_leg_opened`]).
+    pub(super) fn read(amount: u64) -> Self {
+        Self(amount)
+    }
     pub fn get(self) -> u64 {
         self.0
     }
@@ -103,10 +107,37 @@ impl PqzKey {
         let mut words = [[0u8; 32]; DISC_WORDS];
         *words.get_mut(1).ok_or(Error::Argument)? = *l.id;
         let (enc, i) = self.sender_enc(seed, l.pk_t, l.aud, l.multi, &words, [0; 16])?;
-        let (amount, v_eq) = sender_amount(l.v, enc.0.vs.get(i).ok_or(Error::Argument)?);
-        let same = enc.0.u[..].ct_eq(l.u) & v_eq;
-        Ok(bool::from(same).then_some((amount, enc)))
+        compared(enc, i, l.u, l.v)
     }
+}
+
+/// The amount `(u, v)` carries over the encryption of zero `enc`, whose leg is `i`, and that encryption; `None` when `(u, v)` is not
+/// it with an amount added, byte for byte.
+fn compared(enc: Wiped, i: usize, u: &[u8], v: &[u8]) -> Result<Option<(u64, Wiped)>> {
+    let (amount, v_eq) = sender_amount(v, enc.0.vs.get(i).ok_or(Error::Argument)?);
+    let same = enc.0.u[..].ct_eq(u) & v_eq;
+    Ok(bool::from(same).then_some((amount, enc)))
+}
+
+/// [`PqzKey::leg_opened`] of an op 1 of the split relation, whose leg is encrypted apart from the sender's own under its leg seed
+/// (CTR-PQZ-0040), to the recipient and, with the copy, the auditor: `seed_leg` that seed.
+pub(super) fn split_leg_opened(
+    seed_leg: &[u8; 32],
+    pk_t: &[u8],
+    aud: bool,
+    u: &[u8],
+    v: &[u8],
+) -> Result<Option<(u64, Wiped)>> {
+    // the randomness depends on the recipients' count alone ([`stand_in`])
+    let auditor = aud.then(|| stand_in(1));
+    let pks: Vec<_> = core::iter::once(pk_ref(pk_t)?).chain(&auditor).collect();
+    let enc = answered(pqzl::try_enc_win(
+        &pks,
+        None,
+        &vec![[0; 16]; pks.len()],
+        seed_leg,
+    ))?;
+    compared(Wiped(enc), 0, u, v)
 }
 
 #[cfg(feature = "vectors")]
@@ -426,7 +457,8 @@ mod debug_holds_no_amount {
                 digest: [0; 32],
                 key_version: 1,
                 pqz_key_hash: [0; 32],
-                signature: None
+                signature: None,
+                opening_auditor: None
             },
             PqzPoolDepositComplete {
                 stmt: none(),

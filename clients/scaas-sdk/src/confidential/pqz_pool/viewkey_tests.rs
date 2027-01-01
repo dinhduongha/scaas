@@ -23,6 +23,8 @@ fn a_view_handle_makes_none_of_the_restricted_calls() {
         DepositHidden,
         DepositComplete,
         RequestAuth,
+        RequestReview,
+        PayoutReview,
         DepositPublic,
         Withdraw,
         Ragequit,

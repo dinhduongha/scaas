@@ -115,6 +115,8 @@ pub(crate) struct Terms {
     pub asp: W,
     pub asp_seq: u64,
     pub offchain: bool,
+    /// where it reads a UA's PQZ key
+    pub space: super::keys::KeySpace,
     pub step: u8,
     /// the auditor link
     pub link: bool,
@@ -218,7 +220,7 @@ impl<'a> At<'a> {
     }
 }
 
-fn reader<'a>(
+pub(super) fn reader<'a>(
     c: &ChainProfile,
     pool: &'a EvmPool,
     token: [u8; 20],
@@ -383,6 +385,7 @@ impl Terms {
             offchain: self.offchain,
             assoc_step: self.step,
             audited,
+            opening: self.opening,
             ..Priced::default()
         }
     }
@@ -394,7 +397,10 @@ pub(super) fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
 }
 
 /// [`finish`] of an entry signed at its prepare: its `signature` stays beside the arguments, which hold it from the submit on alone.
-fn signed(b: Built<'_>, signature: Value) -> Result<Arc<Prepared>, SdkError> {
+fn signed(mut b: Built<'_>, signature: Value) -> Result<Arc<Prepared>, SdkError> {
+    if b.verdict.is_some() {
+        b.review.push(line("commitment", "at-request"));
+    }
     let d = Draft {
         chain: b.at.chain.to_owned(),
         name: b.name,

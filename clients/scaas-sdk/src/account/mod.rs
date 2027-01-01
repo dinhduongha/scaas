@@ -13,6 +13,8 @@ mod register;
 mod restore;
 #[cfg(feature = "evm")]
 mod review;
+#[cfg(all(feature = "evm", feature = "pqz"))]
+mod scoped_key;
 #[cfg(feature = "evm")]
 pub mod smart;
 #[cfg(feature = "evm")]
@@ -37,6 +39,10 @@ pub use restore::Restore;
 pub(crate) use review::standalone;
 #[cfg(feature = "evm")]
 pub use review::{PaymentKemAttrs, UnsignedRegistration, UnsignedWrite};
+#[cfg(all(feature = "evm", feature = "pqz"))]
+pub use scoped_key::{
+    PqzScopedKeyRegistration, PqzScopedKeyReview, RegisterPqzScopedKey, RegistryJob, ScopedKeyStage,
+};
 #[cfg(feature = "evm")]
 pub use smart::{smart_account_address, SmartCall, SmartOp, SubjectKeyArgs};
 #[cfg(feature = "evm")]

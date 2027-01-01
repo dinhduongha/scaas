@@ -466,6 +466,34 @@ async fn public_deposit_for_another_owner() {
     assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
 }
 
+/// A public deposit has no proof, so on an `OFFCHAIN` token it asks no verdict: with no signer of the token's verifier configured it is
+/// prepared, posted and landed as on a `PRECOMPILE` one, with no request kept on its row.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_public_deposit_on_an_offchain_token_asks_no_verdict() {
+    use crate::confidential::pqz::{field, ns};
+    use crate::confidential::verdict::slot_of;
+    let p = Pub::new(&["mtxPoolDepositPublic"]).await;
+    let r = &p.d.r;
+    let mut slot0 = [0u8; 32];
+    for label in ["pqzVerifyMode", "pqzOwnKey"] {
+        slot0[31 - slot_of(label).1] = 1;
+        assert_eq!(field(&slot0, label), 1);
+    }
+    let token = r.token.clone();
+    crate::confidential::pool_read::tests::put(&r.c, &token, &ns("disclosureMode"), &slot0);
+    let at = At::of(&r.s, "local", &r.token).unwrap();
+    assert!(at.terms(BlockChoice::Latest).await.unwrap().offchain);
+    assert!(r.s.lean("local").is_none(), "no signer has a path");
+    let q = p.deposit(1_000);
+    let a = r.api().pqz_anon_deposit_public(q).await.unwrap();
+    let op = p.submits(&a, SubmitPath::Gateway).await.unwrap();
+    assert_eq!(p.d.posts(), 1);
+    assert!(state::row(&r.s, &op).await.unwrap().verdict.is_none());
+    p.lands(&a);
+    let (s, _) = p.ends(&op).await;
+    assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
+}
+
 /// A row past its block bound with nothing of it on the chain is expired; no pool entry is dropped or cancelled.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_direct_entry_expires_by_its_block() {
@@ -736,7 +764,7 @@ async fn exclusion_by_an_msig_holder() {
 #[tokio::test(flavor = "multi_thread")]
 async fn availability_names_what_does_not_fit() {
     use super::super::ask::Lean;
-    use super::super::verifier::Paths;
+    use super::super::verifier::{Direct, Paths};
     use crate::confidential::pool_read::tests::{get, put as put_word};
     use crate::confidential::verdict::slot_of;
     use crate::confidential::PqzAnonAvailability;
@@ -788,8 +816,12 @@ async fn availability_names_what_does_not_fit() {
     assert_eq!(is(&r.s).await.unwrap(), unreached);
     let e = Endpoint::new("http://127.0.0.1:9", Class::Named, None, None).unwrap();
     let l = NodeList::new(vec![e], Policy::Failover, 5_000, 5_000, 10_000).unwrap();
+    let direct = Direct {
+        names: vec!["v".into()],
+        client: scaas_rpc::verify::VerifyClient::new(l).unwrap(),
+    };
     let paths = Paths {
-        endpoints: BTreeMap::from([(eoa, scaas_rpc::verify::VerifyClient::new(l).unwrap())]),
+        endpoints: BTreeMap::from([(eoa, direct)]),
         ..Paths::default()
     };
     let lean = Arc::new(Lean {
@@ -797,8 +829,15 @@ async fn availability_names_what_does_not_fit() {
         ..Lean::default()
     });
     r.s.lean.lock().unwrap().insert("local".into(), lean);
-    // a verdict it could have, and a step 2 this build does not make (PQP-0091)
-    assert_eq!(is(&r.s).await.unwrap(), no);
+    // a verdict it could have, and of each class a depositor's key this build holds: the shared one and the token's own with the
+    // opening, the token's own without it
+    for (k, on) in [("pqzOpening", 1), ("pqzOwnKey", 1), ("pqzOpening", 0)] {
+        let (at, b, _) = slot_of(k);
+        let mut w = get(&r.c, &r.token, &at);
+        w[31 - b] = on;
+        put_word(&r.c, &r.token, &at, &w);
+        assert_eq!(is(&r.s).await.unwrap(), yes, "{k} {on}");
+    }
     // a token without a pool, and a node that does not answer
     answer(&r.c, &r.token, poolOnCall::SELECTOR, &be(0));
     assert_eq!(code(is(&r.s).await), "Argument");
@@ -937,7 +976,7 @@ async fn an_own_account_review_names_the_other_side_from_the_rows_alone() {
     assert!(r.c.lock().unwrap().requests.is_empty(), "no node asked");
 }
 
-/// PQP-0116: past its last block no entry of the pool is signed or posted, whatever its class.
+/// PQP-0116, OPL-0003 (a): once the head is at its last block no entry of the pool is signed or posted, whatever its class.
 #[tokio::test(flavor = "multi_thread")]
 async fn nothing_is_sent_past_its_last_block() {
     let p = Pub::new(&["mtxPoolDepositPublic", "mtxPoolPostAspRoot"]).await;
@@ -949,13 +988,15 @@ async fn nothing_is_sent_past_its_last_block() {
         (c.head, c.finalized) = (n, n);
     };
     let signs = r.s.signs.load(SeqCst);
-    head(FAR + 1);
-    for x in [&a, &b] {
-        let got = p.submits(x, SubmitPath::Gateway).await;
-        assert_eq!(code(got), "PreparedStale", "{}", x.entry());
+    for n in [FAR + 1, FAR] {
+        head(n);
+        for x in [&a, &b] {
+            let got = p.submits(x, SubmitPath::Gateway).await;
+            assert_eq!(code(got), "PreparedStale", "{} at {n}", x.entry());
+        }
     }
     assert_eq!((p.d.posts(), r.s.signs.load(SeqCst)), (0, signs));
-    head(FAR);
+    head(FAR - 1);
     assert_eq!(code(p.submits(&a, SubmitPath::Gateway).await), "Ok");
 }
 
