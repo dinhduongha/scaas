@@ -1563,7 +1563,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     .await
     .unwrap();
     assert_eq!(
-        venue.markets().await.len(),
+        venue.markets().len(),
         2,
         "both markets listed on the DEX, B SCaaS and USDC outside"
     );

@@ -173,7 +173,7 @@ CREATE TABLE chain (
   max_gas_per_tx INTEGER NOT NULL, max_fee_cap_gwei INTEGER NOT NULL, max_index_lag INTEGER NOT NULL,
   breaker TEXT NOT NULL,                                          -- BreakerCfg as JSON text (small metadata)
   dex TEXT, updated_at INTEGER NOT NULL,
-  max_valid_for_secs INTEGER NOT NULL DEFAULT 3600,               -- job accept step 5, /v1/gateway, mesh accept
+  max_valid_for_secs INTEGER NOT NULL DEFAULT 3600,               -- job accept step 5, mesh accept
   max_inflight INTEGER NOT NULL DEFAULT 16,                       -- per-lane in-flight depth (NODE-LANE-0024, PLANNED)
   pool_max_valid_for_secs INTEGER NOT NULL DEFAULT 2592000,       -- a pool job's deadline bound (NODE-JOB-0030; the column BUILT)
   pool_release_margin_blocks INTEGER,                             -- PQZ pool groups (NODE-JOB-0032); no default: required on a
@@ -181,8 +181,8 @@ CREATE TABLE chain (
   ua_registry TEXT, ua_registry_gen INTEGER,                      -- NULL = no UA routes
   chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; NET-ALL-0022's word. EVM/Hedera: derived from block 0 and the chain id and
                            -- checked against the RPC (BUILT 2026-12-02). Other families:
-                           -- NET-ALL-0022's non-EVM word when the profile sets one; the node neither derives nor checks it
-                           -- (its adapter compares `network`; the derivation is PLANNED with GET /v1/gateway).
+                           -- NET-ALL-0022's non-EVM word when the profile sets one; the node does not check this column
+                           -- (its adapter compares `network`; GET /v1/gateway derives Soroban's word itself).
                            -- Required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
                            -- chain: the salt of every SCaaS EIP-712 domain (NODE-GW-0007, NET-ALL-0024)
   max_attempts INTEGER NOT NULL DEFAULT 5,                        -- NODE-LANE-0014: attempt_count > it ⇒ dead ATTEMPTS_EXHAUSTED
