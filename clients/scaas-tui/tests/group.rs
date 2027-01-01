@@ -1120,6 +1120,15 @@ async fn b3_tokens() {
     );
 }
 
+/// The CPU seconds the process `pid` has used (`/proc/<pid>/stat`, in the kernel's 100 ticks a second).
+#[cfg(feature = "zether")]
+fn cpu_seconds(pid: i32) -> u64 {
+    let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+    // the fields after the name in parentheses: user and system time are the 12th and 13th of them
+    let f: Vec<&str> = s.rsplit(')').next().unwrap().split_whitespace().collect();
+    (f[11].parse::<u64>().unwrap() + f[12].parse::<u64>().unwrap()) / 100
+}
+
 /// `zether-bls12381`, the Zether key of a seed's account as a UA.
 #[cfg(feature = "zether")]
 const ZETHER: u16 = 0x0141;
@@ -1203,7 +1212,13 @@ async fn b3_zether() {
         i.key(b"\r");
         i.wait("pending");
         i.submit(&[&token, pending]);
-        let long = std::time::Duration::from_secs(120);
+        // a spendable read builds its own table of up to 2^26 entries (zether-prover `BsgsParams::desktop`), anew after each
+        // pending read, whose table is another one. The times printed are of a development build on a shared machine (the
+        // dependencies optimised, many codegen units): no figure of a release
+        let (long, since) = (
+            std::time::Duration::from_secs(600),
+            std::time::Instant::now(),
+        );
         let of = match pending {
             "yes" => "of     received, not rolled over",
             _ => "of     spendable",
@@ -1214,13 +1229,20 @@ async fn b3_zether() {
                 .windows(2)
                 .any(|l| l[0].contains(of) && l[1].contains(&amount))
         };
+        let (pid, used) = (i.p.pid, cpu_seconds(i.p.pid));
         assert!(
             i.p.wait_until(long, shown),
-            "[{}] not read: {of}, {amount}\n{}",
+            "[{}] not read: {of}, {amount}\nin {} s, {} s of them computing (none: stuck)\n{}",
             i.user,
+            since.elapsed().as_secs(),
+            cpu_seconds(pid) - used,
             i.text()
         );
-        println!("[zether] {} read: {of}, {amount}", i.user);
+        println!(
+            "[zether] {} read in {} s: {of}, {amount}",
+            i.user,
+            since.elapsed().as_secs()
+        );
     };
     let of = |who: &str| group::view(&w.chain, &token, "balanceOfUA(bytes32)(uint256)", &[who]);
     let (shield, over, out) = (IN.to_string(), OVER.to_string(), OUT.to_string());

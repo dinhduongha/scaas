@@ -799,3 +799,25 @@ fn every_balance_is_reached() {
         }
     }
 }
+
+/// A Zether balance read under way says that a table may be built first; a PQZ one (no table) says the SDK works.
+#[cfg(feature = "zether")]
+#[test]
+fn a_zether_read_names_its_table() {
+    use scaas_tui::vm::confidential::TABLE;
+    for family in Family::ALL.iter().copied() {
+        let mut t = T::new();
+        t.view(family, "a1");
+        t.press(KeyCode::Enter);
+        let zether = family == Family::Zether;
+        let part = if zether {
+            ("pending", "no")
+        } else {
+            ("key version", "1")
+        };
+        t.submit(&[("token", TOKEN), part]);
+        let text = t.text();
+        assert_eq!(text.contains(TABLE), zether, "{family:?}:\n{text}");
+        assert_eq!(text.contains("working: waiting for the SDK"), !zether);
+    }
+}

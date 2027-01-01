@@ -268,6 +268,10 @@ fn busy(kind: Kind) -> &'static str {
         if crate::vm::confidential::proved(op) {
             return crate::vm::confidential::PROVING;
         }
+        #[cfg(feature = "zether")]
+        if op == crate::vm::confidential::Family::Zether.balance() {
+            return crate::vm::confidential::TABLE;
+        }
     }
     let _ = kind;
     "working: waiting for the SDK"
