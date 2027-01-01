@@ -316,7 +316,7 @@ pub struct Instance {
     pub user: String,
 }
 
-fn rows_of(s: &vt100::Screen) -> Vec<String> {
+pub fn rows_of(s: &vt100::Screen) -> Vec<String> {
     s.rows(0, s.size().1.get()).collect()
 }
 

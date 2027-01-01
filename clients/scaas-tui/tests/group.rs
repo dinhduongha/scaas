@@ -570,9 +570,8 @@ async fn b3_register() {
     println!("b3_register: {steps} write(s) landed, the second ask refused");
 }
 
-/// A Normal token created by the deployer through the factory's `createToken` (kind 0, release 1; `cast`), its config
-/// `name`, `features`, `admin` the UA id and its minter, its supply `supply` (the amount, its holder), every other field zero: its
-/// address. The router's `UACreateToken` through the TUI waits for the gas rows (decisions CLI-TUI-0032, the controller's Change (j)).
+/// A Normal token ([`create_token`], kind 0) without a confidential part. The router's `UACreateToken` through the TUI waits for
+/// the gas rows (decisions CLI-TUI-0032, the controller's Change (j)).
 fn create_normal(
     w: &World,
     name: &str,
@@ -580,7 +579,24 @@ fn create_normal(
     admin: &str,
     supply: (&str, &str),
 ) -> String {
+    let conf = ["0x,0,0,0,0,0,0,0", "0"];
+    create_token(w, "0", name, features, admin, supply, conf)
+}
+
+/// A token of `kind` created by the deployer through the factory's `createToken` (release 1; `cast`), its config `name`,
+/// `features`, `admin` the UA id and its minter, its supply `supply` (the amount, its holder), `conf` its confidential part's
+/// first eight fields and its pool's mode, every other field zero: its address.
+fn create_token(
+    w: &World,
+    kind: &str,
+    name: &str,
+    features: u64,
+    admin: &str,
+    supply: (&str, &str),
+    conf: [&str; 2],
+) -> String {
     let (amount, holder) = supply;
+    let [conf, pool] = conf;
     let z32 = format!("0x{}", "0".repeat(64));
     let z20 = format!("0x{}", "0".repeat(40));
     let ty = "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,\
@@ -590,7 +606,7 @@ fn create_normal(
               bytes32)))";
     let v = format!(
         "({name},{name},6,{features},0,{admin},({admin},{z32},{z32},{z32},{z32},{z32}),{amount},{holder},[],(0,0),\
-         (0x,0,0,0,0,0,0,0,{z32},false,0,0,0,false,false,0,(0,0,0,0,0,{z32},false,[],0),(0,[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
+         ({conf},{z32},false,0,0,0,false,false,0,(0,0,0,0,0,{z32},false,[],0),({pool},[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
     );
     let init = chain::cast(&["abi-encode", ty, &v]);
     let salt = format!("0x{}", "5a".repeat(32));
@@ -605,7 +621,7 @@ fn create_normal(
         chain::DEPLOYER_ADDRESS,
         f,
         &format!("{sig}(address)"),
-        "0",
+        kind,
         "1",
         &init,
         &salt,
@@ -618,7 +634,7 @@ fn create_normal(
         chain::DEPLOYER,
         f,
         sig,
-        "0",
+        kind,
         "1",
         &init,
         &salt,
@@ -954,7 +970,7 @@ async fn b3_profiles() {
 /// The envelope's fields of a form after its own (lane, chain word where the entry has one, valid until, fee mode, fee,
 /// relayer, fee recipient, path): lane 1, the chain profile's word, half an hour after the chain's last block (the SDK checks
 /// it against its own clock, the signing policy against the chain's: [`group::clock_to_now`] first), fee 0, self-relay.
-#[cfg(feature = "admin")]
+#[cfg(any(feature = "admin", feature = "zether"))]
 fn envelope(rpc: &str, chain_word: bool) -> Vec<String> {
     let now: u64 = chain::cast(&["block", "latest", "--field", "timestamp", "--rpc-url", rpc])
         .parse()
@@ -1102,6 +1118,190 @@ async fn b3_tokens() {
     println!(
         "b3_tokens: a Normal token minted, a mint refused, a role granted and revoked, burnt, sent"
     );
+}
+
+/// `zether-bls12381`, the Zether key of a seed's account as a UA.
+#[cfg(feature = "zether")]
+const ZETHER: u16 = 0x0141;
+
+/// Plan S9's `b3_zether`: a Zether token on the real binary, two instances, each with the Zether UA of its account
+/// (`zether{i}`, registered by the fixture) and the payer. The payer sends A's Zether UA public tokens; A shields, rolls over
+/// and transfers to B (its proof made by the SDK); B rolls over and unshields to the payer. Each balance is read by its holder
+/// on its Zether view, the public ones on the chain. What each has left is a number the other never typed: it is in its
+/// holder's stream only. Zether is UNAUDITED.
+#[cfg(feature = "zether")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-zether)"]
+async fn b3_zether() {
+    const VIEW: &str = "Zether: balances and operations (confidential)";
+    const OPEN: &str = "Zether (confidential)";
+    // shielded, transferred, unshielded; what A and B have left
+    const IN: u64 = 765_432;
+    const OVER: u64 = 234_567;
+    const OUT: u64 = 11_111;
+    let (left_a, left_b) = ((IN - OVER).to_string(), (OVER - OUT).to_string());
+    // `forge` takes it from this process: the deploy adds the Zether stack
+    std::env::set_var("DEPLOY_ZETHER", "true");
+    let w = World::chain(2).await;
+    group::clock_to_now(&w);
+    let (payer, rpc) = (payer_address(), w.chain.rpc.as_str());
+    let n = native_id(&payer);
+    // `NORMAL_ZETHER`, its amounts up to 2^40, no pool (the SDK's e2e's configuration)
+    let none = format!("0x{}", "0".repeat(64));
+    let conf = ["0x,1,1099511627776,0,0,0,0,0", "2"];
+    let token = create_token(&w, "2", "TUIZ", 1, &none, ("1000000", &payer), conf);
+    let mut uas = vec![];
+    for i in 0..2 {
+        let me = chain::register_kind(&w.chain.sdk, &w.chain.seed, i, false, ZETHER).await;
+        uas.push(me.ua);
+    }
+    println!("[zether] token {token}, the Zether UAs {uas:?}");
+    let rows = [[(0, ZETHER, "zether0")], [(1, ZETHER, "zether1")]];
+    let mut a = w.instance_extra(0, &w.chain_profiles, &rows[0]).await;
+    let mut b = w.instance_extra(1, &w.chain_profiles, &rows[1]).await;
+    a.unlock();
+    b.unlock();
+    let env = || envelope(rpc, false);
+    // a proof's last block after the lane: 1,000 blocks on
+    let proved = || {
+        let mut v = envelope(rpc, false);
+        let head = chain::cast(&["block-number", "--rpc-url", rpc]);
+        v.insert(1, (head.parse::<u64>().unwrap() + 1000).to_string());
+        v
+    };
+    let write = |i: &mut Instance, op: &str, entry: &str, head: &[&str], env: Vec<String>| {
+        let v: Vec<&str> = head
+            .iter()
+            .copied()
+            .chain(env.iter().map(String::as_str))
+            .collect();
+        match op {
+            "" => i.p.write(b"s"),
+            _ => i.op(op),
+        }
+        i.wait("fee recipient");
+        i.fill(&v, &payer);
+        i.sent(entry, "landed");
+        // the SDK reads below the head by its finality; anvil mines only on a transaction
+        chain::cast(&["rpc", "--rpc-url", rpc, "evm_mine"]);
+        println!("[zether] {entry} landed");
+    };
+    // a write shows the activity; the accounts screen keeps the view it had
+    let zether = |i: &mut Instance| {
+        i.screen("Accounts");
+        if i.text().contains(OPEN) {
+            return;
+        }
+        let row = format!("zether{}", &i.user[1..]);
+        i.row(&row);
+        i.op(VIEW);
+        i.wait(OPEN);
+    };
+    // the amount stands under its own part: the same number is pending before the rollover and spendable after it
+    let read = |i: &mut Instance, pending: &str, amount: &str| {
+        zether(i);
+        i.key(b"\r");
+        i.wait("pending");
+        i.submit(&[&token, pending]);
+        let long = std::time::Duration::from_secs(120);
+        let of = match pending {
+            "yes" => "of     received, not rolled over",
+            _ => "of     spendable",
+        };
+        let amount = format!("amount {amount} smallest units");
+        let shown = |b: &[u8]| {
+            group::rows_of(&pty::screen(b))
+                .windows(2)
+                .any(|l| l[0].contains(of) && l[1].contains(&amount))
+        };
+        assert!(
+            i.p.wait_until(long, shown),
+            "[{}] not read: {of}, {amount}\n{}",
+            i.user,
+            i.text()
+        );
+        println!("[zether] {} read: {of}, {amount}", i.user);
+    };
+    let of = |who: &str| group::view(&w.chain, &token, "balanceOfUA(bytes32)(uint256)", &[who]);
+    let (shield, over, out) = (IN.to_string(), OVER.to_string(), OUT.to_string());
+
+    a.row("payer");
+    write(
+        &mut a,
+        "",
+        "mtxExecuteTransfer",
+        &[&token, &uas[0], "900000"],
+        env(),
+    );
+    assert_eq!(of(&uas[0]), "900000", "A's public balance");
+    zether(&mut a);
+    write(
+        &mut a,
+        "Zether: shield (UAShield)",
+        "mtxShield",
+        &[&token, &uas[0], &shield],
+        env(),
+    );
+    assert_eq!(of(&uas[0]), (900_000 - IN).to_string(), "shielded");
+    read(&mut a, "yes", &shield);
+    write(
+        &mut a,
+        "Zether: roll over (UARollOver)",
+        "mtxRollOver",
+        &[&token, &uas[0], "1"],
+        env(),
+    );
+    read(&mut a, "no", &shield);
+    let to = [&token, uas[1].as_str(), &over];
+    write(
+        &mut a,
+        "Zether: transfer (UAZetherTransferSingle)",
+        "mtxConfidentialTransferSingle",
+        &to,
+        proved(),
+    );
+    read(&mut a, "no", &left_a);
+
+    read(&mut b, "yes", &over);
+    write(
+        &mut b,
+        "Zether: roll over (UARollOver)",
+        "mtxRollOver",
+        &[&token, &uas[1], "1"],
+        env(),
+    );
+    read(&mut b, "no", &over);
+    let before: u64 = of(&n).parse().unwrap();
+    write(
+        &mut b,
+        "Zether: unshield (UAZetherUnshield)",
+        "mtxUnshield",
+        &[&token, &n, &out],
+        proved(),
+    );
+    assert_eq!(
+        of(&n),
+        (before + OUT).to_string(),
+        "unshielded to the payer"
+    );
+    read(&mut b, "no", &left_b);
+
+    assert!(a.quit().success() && b.quit().success());
+    for (i, mine, other) in [(&a, &left_a, &left_b), (&b, &left_b, &left_a)] {
+        let s = i.p.bytes();
+        assert!(
+            contains(&s, mine.as_bytes()),
+            "[{}] its own amount, the control",
+            i.user
+        );
+        assert!(
+            !drawn(&s, other),
+            "[{}] the other's amount on its terminal",
+            i.user
+        );
+        scanned(i);
+    }
+    println!("b3_zether: shielded, rolled over, transferred, rolled over, unshielded; each amount in its holder's stream only");
 }
 
 /// Member B's words: `pqvault-core`'s e2e's (records.json `pqvAccount`, public test words).

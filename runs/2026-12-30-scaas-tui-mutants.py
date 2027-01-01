@@ -6,7 +6,7 @@ runs/mutants_lib.py. A row without a text of its own expects the test its comman
   gh workflow run mutants.yml --ref <branch> -f runner=runs/2026-12-30-scaas-tui-mutants.py -f selector=TUI_TASK -f tasks=all
 The commands build offline in clients/scaas-tui, clients/pqchat-core and clients/scaas-sdk (named here so that the sweep
 fetches their lockfiles).
-What a cell needs beyond cargo: `b2c`, `b3`, `b3t`, `s9-activity`, `s9-vault`, `t11` and `gaps` hold rows whose test starts anvil and
+What a cell needs beyond cargo: `b2c`, `b3`, `b3t`, `s9-activity`, `s9-vault`, `s9-zether`, `t11` and `gaps` hold rows whose test starts anvil and
 deploys the contracts (the cell's Foundry and vendor/ are enough). `b3a` and `s9-user-profiles` start Synapse in Docker:
 `LOCAL_ONLY` (ARCH-POS-0032), the sweep names their record and is red without one. `HELD` names a test that is red without a mutant: its rows stay out of the
 verdict and each run prints them; empty since `b3_tokens` is green (79bc152cf)."""
