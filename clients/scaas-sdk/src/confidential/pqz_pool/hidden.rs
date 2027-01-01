@@ -582,6 +582,7 @@ fn assemble(
         signer: r.key.clone(),
         kind: y.by.kind,
         reads: y.reads.sealed(y.t.opening),
+        hash_carry: y.t.hash_carry,
         review,
         ends: Ends::Shared,
         until: r.valid_until_block,

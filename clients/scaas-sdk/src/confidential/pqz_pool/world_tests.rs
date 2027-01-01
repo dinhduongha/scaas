@@ -1426,6 +1426,14 @@ impl World {
         let mut c = self.node.c.lock().unwrap();
         c.answers.push((low(REG), auth, "0x".to_owned()));
     }
+    /// It takes a proof by its hash, or whole (CTR-PQZ-0082).
+    pub(super) fn hash_carry(&self, hash: bool) {
+        let at = crate::confidential::verdict::slot_of("pqzVerifyMode").0;
+        let mut c = self.node.c.lock().unwrap();
+        let slot0 = c.storage.get_mut(&(low(TOKEN), hex::encode_prefixed(at)));
+        let slot0 = slot0.unwrap();
+        slot0.replace_range(2..4, if hash { "01" } else { "00" });
+    }
     /// The `OFFCHAIN` token of [`World::verified`] reads each UA's key of its own scope.
     pub(super) fn own_key(&self) {
         let (slot, byte, _) = crate::confidential::verdict::slot_of("pqzOwnKey");

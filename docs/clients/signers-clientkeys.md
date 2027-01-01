@@ -1336,7 +1336,8 @@ the bindings not built; UNAUDITED. Mandatory in `clientkeys`, `ua-rs` (the only 
     whose exports or imports are not the wallet's. `pqzUnpack(P, packBits)` gives the lanes of a stored form. The module is
     caller-custody code: an application pins the bytes it loads ([CLI-SGN-0051](#CLI-SGN-0051), Change of 2026-12-03).
   - **Handle**: `pqzKeyHandle(...).check(credit, wallet)` with a wallet of `loadPqzWallet` runs steps 2–4, 8 and the auditor's
-    opening of step 9 as before, then hands its opening KEM seed and the credit read from the blob (`u`, `v` unpacked,
+    opening of step 9 as before (the auditor's keys with their version,
+    [the rule of every reader](../superpowers/specs/2026-11-16-pqz3k-handle-store.md#versioned-keys)), then hands its opening KEM seed and the credit read from the blob (`u`, `v` unpacked,
     the auditor's `pk`) to the module, which runs steps 3–9; the seed goes
     to no other `verify`. A module of another set than the handle's layout is an error before the check.
   - **Tests** (`pqz-core/ffi/wallet-wasm/run.sh`, `mutants.py`; summary `pqz-core/ffi/runs/2026-11-15-wallet-wasm.txt`): at the

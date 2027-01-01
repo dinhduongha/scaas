@@ -1237,6 +1237,13 @@ fn plain_rows_match_the_forge_abi() {
                 "pqchatstore" => "IPqChatStore",
                 // public wraps A7 (PWR-0014): `OpenFactory`'s unsigned `createPublicWraps`
                 "open_factory" => "IOpenFactory",
+                // SAU-0030, SAU-0039: the pools' payouts with a second auditor, each family's own interfaces
+                "zether" if r.entry == "mtxPoolPayWithTaxSecondAuditor" => {
+                    "IZetherSecondAuditorTax"
+                }
+                "zether" if r.entry.ends_with("SecondAuditor") => "IZetherSecondAuditor",
+                "pqz" if r.entry == "mtxPoolPayWithTaxSecondAuditor" => "IPqzSecondAuditorTax",
+                "pqz" if r.entry.ends_with("SecondAuditor") => "IPqzSecondAuditor",
                 // zether-pool-tax P9 (ZPX-0010): the taxed payment, on the interface of kinds 10 and 11
                 "zether" if r.entry == "mtxPoolPayWithTax" => "IZetherPoolTax",
                 // zether-pool T19 / T22 (ZAP-0084): the two PERMISSIONLESS withdraws, on the Zether kinds' pool interface
@@ -1248,8 +1255,12 @@ fn plain_rows_match_the_forge_abi() {
                 other => panic!("a plain row on {other}: {}", r.entry),
             };
             let p = format!(
-                "{}/../smartcontracts/evm/out/{art}.sol/{art}.json",
-                env!("CARGO_MANIFEST_DIR")
+                "{}/../smartcontracts/evm/out/{}.sol/{art}.json",
+                env!("CARGO_MANIFEST_DIR"),
+                // a family's taxed interface with a second auditor is in the file of the other one
+                art.strip_suffix("Tax")
+                    .filter(|f| f.ends_with("SecondAuditor"))
+                    .unwrap_or(art)
             );
             let v: Value = serde_json::from_str(
                 &std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e} (forge build)")),
@@ -1269,7 +1280,7 @@ fn plain_rows_match_the_forge_abi() {
             n += 1;
         }
     }
-    assert_eq!(n, 68, "68 rows, one contract each (67 -> 68: the PQZ kinds' mtxPoolPayWithTax, PPX-0040; 66 -> 67: the Zether kinds' mtxPoolPayWithTax, ZPX-0010; 65 -> 66: OpenFactory's createPublicWraps, PWR-0014, public wraps A7; 56 -> 65: the PQZ kinds' nine pool entries, mtxPoolDepositComplete, mtxPoolDepositPublic, mtxPoolWithdraw, mtxPoolWithdrawHidden, mtxPoolWithdrawStepA, mtxPoolWithdrawStepB, mtxPoolLink, mtxPoolRagequit, mtxPoolPostAspRoot, pqz-pool L2 T11-T19; 54 -> 56: the Zether kinds' mtxPoolWithdraw and mtxPoolWithdrawHidden, zether-pool T19, T22; 53 -> 54: the registry's setPaymentRequest, ZAP-54 Task 25b; 52 -> 53: the registry's setPaymentKemKey, ZAP-54 Task 25a; 46 -> 52: PqChat TreeKEM's six tree writes, commit / addPathList / addPathKeys / addPath / treeLeave / treeRemove, T4; 45 -> 46: PqChatStore's storeMessage, chains-arweave T9; 37 -> 45: PqVault's eight writes, PqVault plan V8; before (22 before MD-11 (a): the wallet's four flat rows retired; 18 -> 30, T93: PqChat's twelve; \
+    assert_eq!(n, 74, "74 rows, one contract each (68 -> 74: the six pool payouts with a second auditor, SAU-0072; 67 -> 68: the PQZ kinds' mtxPoolPayWithTax, PPX-0040; 66 -> 67: the Zether kinds' mtxPoolPayWithTax, ZPX-0010; 65 -> 66: OpenFactory's createPublicWraps, PWR-0014, public wraps A7; 56 -> 65: the PQZ kinds' nine pool entries, mtxPoolDepositComplete, mtxPoolDepositPublic, mtxPoolWithdraw, mtxPoolWithdrawHidden, mtxPoolWithdrawStepA, mtxPoolWithdrawStepB, mtxPoolLink, mtxPoolRagequit, mtxPoolPostAspRoot, pqz-pool L2 T11-T19; 54 -> 56: the Zether kinds' mtxPoolWithdraw and mtxPoolWithdrawHidden, zether-pool T19, T22; 53 -> 54: the registry's setPaymentRequest, ZAP-54 Task 25b; 52 -> 53: the registry's setPaymentKemKey, ZAP-54 Task 25a; 46 -> 52: PqChat TreeKEM's six tree writes, commit / addPathList / addPathKeys / addPath / treeLeave / treeRemove, T4; 45 -> 46: PqChatStore's storeMessage, chains-arweave T9; 37 -> 45: PqVault's eight writes, PqVault plan V8; before (22 before MD-11 (a): the wallet's four flat rows retired; 18 -> 30, T93: PqChat's twelve; \
         30 -> 32: the DEX's mtxLiquidity (CTR-DEX-30) and PqChat's remove (UA-7 P48); 32 -> 34: the registry's setPqzScopedKey, \
         storePqzScopedPop (K3-3); 34 -> 35: the registry's updateMsig (CTR-UA-44); 35 -> 36: the registry's cacheExpandedKey \
         (NODE-JOB-29, TODO 3zh MD-14); 36 -> 37: the registry's registerBlsMulti (bls-multi Task 10)))");
@@ -4915,6 +4926,157 @@ async fn relayed_zether_proof_under_the_ua_tag() {
     );
 }
 
+/// SAU-0072 on a real Zether token with a real proof: a transfer that names a second auditor C goes through the node and is mined; the
+/// entry's record names C, C's list holds it, and the index has C's row. The same job to a payee that is C itself is `dead` by the
+/// contract's name, nothing sent. UNAUDITED.
+#[tokio::test]
+#[ignore]
+async fn zether_transfer_with_a_second_auditor_on_anvil() {
+    use scaas_node::abi::ISecondAuditor;
+    let chain_id = 31971;
+    let (_anvil, rpc) = start_anvil(chain_id, 31971).await;
+    let deployer = key(DEPLOYER);
+    let dep = deploy_with(&rpc, chain_id, deployer.address(), true);
+    let at = |k: &str| -> Address { dep[k].as_str().unwrap().parse().unwrap() };
+    let uid: B256 = dep["chain_uid"].as_str().unwrap().parse().unwrap();
+    let registry = at("zether_registry");
+    let (x, ua, _) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.second.from").await;
+    let (_, _, y_to) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.second.to").await;
+    let (_, c_ua, y_c) = zether_ua(&rpc, registry, &deployer, b"scaas.e2e.second.c").await;
+    let c = TokenConfig {
+        name: "Zether Second E2E".into(),
+        symbol: "zS".into(),
+        decimals: 6,
+        features: U256::from(1u8),
+        initialSupply: U256::from(1_000_000u64),
+        initialHolder: deployer.address(),
+        conf: ConfidentialConfig {
+            shieldScale: U256::from(1u8),
+            maxShielded: U256::from(1u64 << 40),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let call = createTokenCall {
+        kind: 2,
+        version: 1,
+        initArgs: c.abi_encode().into(),
+        salt: B256::repeat_byte(0x2f),
+    };
+    let t = create(&rpc, &deployer, at("token_factory"), call.abi_encode()).await;
+    let shield = mtxShieldCall {
+        toUA: ua,
+        amount: U256::from(1_000u64),
+    };
+    let roll = mtxRollOverCall {
+        ua,
+        n: U256::from(1u8),
+    };
+    for data in [shield.abi_encode(), roll.abi_encode()] {
+        send(&rpc, &deployer, t, data).await;
+    }
+    let st = view(&rpc, t, accountStateCall { ua }).await;
+    let pr = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
+    let last_block = pr.get_block_number().await.unwrap() + 100_000;
+    let payer = small_key(0xEE2C);
+    let from = payer.address().into_word();
+    let until = U256::from(now() + 3_600);
+    let hx = |b: &[u8]| format!("0x{}", alloy::hex::encode(b));
+    let g1 = |v: &Value| {
+        let w = &v.as_str().unwrap()[2..];
+        assert_eq!(w.len(), 256, "a point is four words");
+        json!({"x0": format!("0x{}", &w[..64]), "x1": format!("0x{}", &w[64..128]), "y0": format!("0x{}", &w[128..192]),
+            "y1": format!("0x{}", &w[192..])})
+    };
+    let (z, a0) = (
+        format!("{:#x}", B256::ZERO),
+        format!("{:#x}", Address::ZERO),
+    );
+    let pay_id = B256::repeat_byte(0x3d);
+    // the payment of 300 under lane `batch`, `second` named as its second auditor
+    let op = |batch: u64, second: B256| {
+        let (rpc, payer, y_to, y_c, st) = (&rpc, &payer, &y_to, &y_c, &st);
+        let (g1, hx, z, a0) = (&g1, &hx, &z, &a0);
+        async move {
+            let m = ZetherEnvelope {
+                from,
+                data: Bytes::new(),
+                batch: U256::from(batch),
+                nonce: U256::ZERO,
+                validUntil: until,
+                mode: 0,
+                relayer: Address::ZERO,
+                fee: U256::ZERO,
+                feeRecipient: Address::ZERO,
+            };
+            let binding = view(rpc, t, envelopeBindingCall { m }).await;
+            let b = zether_cli(
+                "second-transfer",
+                &json!({"key": {"x": format!("{x:#x}")}, "chainId": chain_id, "chainUid": format!("{uid:#x}"),
+                "token": format!("{t:#x}"), "envelopeBinding": format!("{binding:#x}"), "sendCounter": st.sendCounter,
+                "accSeq": st.accSeq, "validUntilBlock": last_block, "accC": hx(&st.accC), "accD": hx(&st.accD), "balance": 1_000,
+                "yTo": y_to, "amount": 300, "yC": y_c, "payId": format!("{pay_id:#x}")}),
+            );
+            let args = json!({"accSeq": st.accSeq.to_string(), "sendCounter": st.sendCounter.to_string(),
+                "validUntilBlock": last_block.to_string(), "salt": b["salt"], "beneficiaryUA": z, "decoyFee": "0",
+                "yFrom": g1(&b["yFrom"]), "dOut": g1(&b["dOut"]), "cDeb": g1(&b["cDeb"]), "sealedMemo": b["sealedMemo"],
+                "legs": [{"yTo": g1(&b["yTo"]), "cOut": g1(&b["cOut"]), "cAud": g1(&b["cAud"]), "dAud": g1(&b["dAud"])}]});
+            let op = json!({"entry": "mtxConfidentialTransferSecondAuditor", "contract": "zether", "token": format!("{t:#x}"),
+                "envelope": {"from": format!("{from:#x}"), "batch": batch.to_string(), "nonce": "0", "validUntil": until.to_string(),
+                    "mode": 0, "relayer": a0, "fee": "0", "feeRecipient": a0},
+                "args": {"args": args, "cAud2": [g1(&b["cAud2"])], "auditorUA": z, "auditorCheck": 0,
+                    "secondAuditorUA": format!("{second:#x}"), "payId": format!("{pay_id:#x}"), "recordMode": 0, "proof": b["proof"]}});
+            signed_op(payer, op, chain_id, uid)
+        }
+    };
+    let state = Arc::new(Mutex::new(FakeExternalPull {
+        tokens: vec![format!("{t:#x}")],
+        ..Default::default()
+    }));
+    let mut cfg = chain_cfg(chain_id, &rpc, None);
+    cfg.max_gas_per_tx = 16_000_000; // the proof's check and the record: 7.4 M
+    let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let chain = Chain::with_signer(&cfg, key(RELAYER)).unwrap();
+    let mut s = Submitter::start(chain, external_pull, cfg, "e2e".into(), Default::default())
+        .await
+        .unwrap();
+    let refused = op(1, ua).await;
+    let good = op(0, c_ua).await;
+    state.lock().unwrap().jobs = vec![
+        json!({"id": 1, "kind": "ua_metatx", "op": refused}),
+        json!({"id": 2, "kind": "ua_metatx", "op": good}),
+    ];
+    run_outbox(&mut s).await;
+    let r = report(&state, 1);
+    assert!(
+        r["chain_state"] == "dead" && r["tx_hash"].is_null(),
+        "the payer as its own second auditor: {r}"
+    );
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap()
+            .contains("SecondAuditorAsParty"),
+        "{r}"
+    );
+    let r = report(&state, 2);
+    assert_eq!(r["chain_state"], "mined", "{r}");
+    second_auditor_indexed(&rpc, chain_id, t, c_ua, 1).await;
+    let rc = pr.get_transaction_receipt(tx_of(&state, 2).parse().unwrap());
+    let rc = rc.await.unwrap().unwrap();
+    let named = rc
+        .inner
+        .logs()
+        .iter()
+        .find(|l| l.topic0() == Some(&ISecondAuditor::SecondAuditorNamed::SIGNATURE_HASH));
+    let r#ref = named.expect("SecondAuditorNamed").topics()[2];
+    let rec = view(&rpc, t, ISecondAuditor::secondAuditorOfCall { r#ref }).await;
+    assert_eq!(
+        (rec.secondAuditorUA, rec.payId, rec.stateCopy, rec.pool),
+        (c_ua, pay_id, false, false)
+    );
+}
+
 // ------------------------------------------------------------------ regulated kinds 8-13 on anvil (plan T35)
 
 alloy::sol! {
@@ -6054,13 +6216,20 @@ async fn offchain_stack(chain_id: u64) -> OffchainStack {
 
 /// Round 3t (CTR-PQZ-0036): the stack with `verifierFee = verifierFeeMax = vf`.
 async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
-    offchain_stack_of(chain_id, vf, 4, false).await
+    offchain_stack_of(chain_id, vf, 4, false, 0).await
 }
 
 /// The stack of `kind` 4 (`NormalPqzToken`), or 12 (`NormalPqzRegulatedToken`, the taxed confidential payment's): the deployer
 /// is its issuer too, and a third holder is the tax account. `list`: the token has a shared auditor (mode OPTIONAL) and bit 32,
-/// which the deployer holds, and no holder has a PQZ key yet (the test registers real ones, [`RealPqz::scoped`]).
-async fn offchain_stack_of(chain_id: u64, vf: u64, kind: u8, list: bool) -> OffchainStack {
+/// which the deployer holds, and no holder has a PQZ key yet (the test registers real ones, [`RealPqz::scoped`]). `carry`: the
+/// token's `pqzProofCarry` (1: a debit names its proof by the hash, CTR-PQZ-0082).
+async fn offchain_stack_of(
+    chain_id: u64,
+    vf: u64,
+    kind: u8,
+    list: bool,
+    carry: u8,
+) -> OffchainStack {
     let deployer = key(DEPLOYER);
     let (anvil, rpc) = start_anvil(chain_id, chain_id as u16).await;
     let dep = deploy(&rpc, chain_id, deployer.address());
@@ -6220,6 +6389,7 @@ async fn offchain_stack_of(chain_id: u64, vf: u64, kind: u8, list: bool) -> Offc
             verifierFee: vf,
             verifierFeeMax: vf,
             pqzOwnKey: true,
+            pqzProofCarry: carry,
             ..Default::default()
         }, // class 3 (CTR-PQZ-0037), the opening off: the holders' records scoped to the token
         ..Default::default()
@@ -6601,14 +6771,112 @@ impl OffchainStack {
         (json!({"id": id, "kind": "ua_metatx", "op": op}), stmt)
     }
 
+    /// A transfer of `from` to `to` with the tax account's holder as its second auditor C, at nonce `nonce`, on a `HASH` token: the
+    /// job names its proof by the hash and brings its own verdict (SAU-0072, CTR-PQZ-0082).
+    async fn second_job(&self, id: i64, nonce: u64, pay_id: B256) -> Value {
+        use alloy::dyn_abi::DynSolValue as V;
+        use scaas_node::abi::{IPqzToken, ISecondAuditor, UAMetaTransaction};
+        let pr = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
+        let block = pr.get_block_number().await.unwrap();
+        let h = |b: &[u8]| format!("0x{}", alloy::hex::encode(b));
+        let part = |n: usize| h(&[0, 0, 0, 0, 0, 0, 0, 1].repeat(n / 8));
+        let (z, c) = (B256::ZERO, self.tax.as_ref().unwrap().ua);
+        let args = json!({"p": "0", "validUntilBlock": (block + 200).to_string(), "shieldIn": "0", "fromUA": self.from.ua,
+            "keyVersion": "0", "beneficiaryUA": z, "decoyFee": "0", "salt": h(&[0x5a; 16]), "ownTag": z, "u": [part(self.pk_len)],
+            "legs": [{"ua": self.to.ua, "v": part(self.v_len), "vAuditor": "0x"}], "vFrom": part(self.v_len), "sealedMemo": "0x"});
+        let second = json!({"auditorUA": z, "auditorKeyVersion": "0", "auditorCheck": 0, "secondAuditorUA": c,
+            "secondAuditorKeyVersion": "0", "vSecondAuditor": [part(self.v_len)], "uFrom": "0x", "openingTo": no_opening(),
+            "openingAuditor": no_opening(), "openingSecondAuditor": no_opening(), "payId": pay_id, "recordMode": 1});
+        let until = now() + 600;
+        let m = UAMetaTransaction {
+            from: self.from.ua,
+            data: Bytes::new(),
+            batch: U256::ZERO,
+            nonce: U256::from(nonce),
+            validUntil: U256::from(until),
+            mode: 0,
+            relayer: Address::ZERO,
+            fee: U256::ZERO,
+            feeRecipient: Address::ZERO,
+        };
+        let binding = view(&self.rpc, self.token, IPqzToken::envelopeBindingCall { m }).await;
+        let parsed = |t: &str, v: &Value| scaas_node::typed::parse(t, v, "args").unwrap();
+        let call = V::Tuple(vec![
+            parsed("PqzMultiArgs", &args),
+            parsed("PqzSecondAuditorArgs", &second),
+            V::Bytes(vec![]),
+            V::FixedBytes(binding, 32),
+        ]);
+        let sig = format!(
+            "transferSecondAuditorStatement({},{},bytes,bytes32)",
+            scaas_node::typed::abi_of("PqzMultiArgs"),
+            scaas_node::typed::abi_of("PqzSecondAuditorArgs")
+        );
+        let data = [
+            &keccak256(sig)[..4],
+            &call.abi_encode_sequence().unwrap()[..],
+        ]
+        .concat();
+        let call = TransactionRequest::default()
+            .to(self.token)
+            .input(Bytes::from(data).into())
+            .gas_limit(60_000_000);
+        let stmt = Bytes::abi_decode(&pr.call(call).await.unwrap()).unwrap();
+        let proof = vec![0x9f; 96];
+        // the payer's `PqzSecondAuditorAuth` (SAU-0031): op 18, the header, the two hashes, no state's auditor, then C's words
+        let rows = scaas_node::typed::rows().iter();
+        let row = { rows }.find(|r| r.name == "PqzSecondAuditorAuth").unwrap();
+        let fields: Vec<String> = row.fields.iter().map(|(t, n)| format!("{t} {n}")).collect();
+        let word = |x: u8| U256::from(x).to_be_bytes::<32>();
+        let auth = keccak256(
+            [
+                &keccak256(format!("PqzSecondAuditorAuth({})", fields.join(",")))[..],
+                &word(18)[..],
+                &stmt[..640],
+                &keccak256(&stmt[640..])[..],
+                &keccak256(&proof)[..],
+                &[0; 96],
+                &c[..],
+                &word(0)[..],
+                &pay_id[..],
+                &word(1)[..],
+            ]
+            .concat(),
+        );
+        let sign =
+            |purpose: &'static [u8], d: B256| self.from.auth(&self.rpc, self.registry, purpose, d);
+        let auth = in_domain_of(&stmt, auth);
+        let pqz_auth = sign(b"scaas.ua.purpose.zether-auth.v1", auth).await;
+        let psid = ISecondAuditor::secondAuditorPsidCall {};
+        let psid = view(&self.rpc, self.token, psid).await;
+        let a0 = Address::ZERO;
+        let mut op = json!({"entry": "mtxConfidentialTransferSecondAuditor", "contract": "pqz", "token": self.token,
+            "envelope": {"from": self.from.ua, "batch": "0", "nonce": nonce.to_string(), "validUntil": until.to_string(), "mode": 0,
+                "relayer": a0, "fee": "0", "feeRecipient": a0},
+            "args": {"args": args, "second": second, "proof_hash": keccak256(&proof), "pqzAuth": pqz_auth, "accHint": "0x",
+                "pqz_fee": U256::from_be_slice(&stmt[256..288]).to_string(),
+                "pqz_verdict": self.verdict_under(psid, &stmt, &proof).await},
+            "auth": {"keyData": "0x", "signature": "0x", "members": []}});
+        let (w, _) = scaas_node::submit::work_of_op(Some(id), &op, None).unwrap();
+        let digest = w.typed.unwrap().digest_on(self.chain_id, self.uid).unwrap();
+        op["auth"] = sign(b"scaas.ua.purpose.metatx.v1", digest).await;
+        json!({"id": id, "kind": "ua_metatx", "op": op})
+    }
+
     /// The verifier EOA's `pqz_verdict` over the token's own statement and the proof at the token's epoch: what a PQZ verifier
     /// (off-chain) signs (spec §11.2); the test makes it, the node never signs.
     async fn verdict(&self, stmt: &[u8], proof: &[u8]) -> Value {
         use scaas_node::abi::IPqzToken;
+        let psid = view(&self.rpc, self.token, IPqzToken::proofSystemIdCall {}).await;
+        self.verdict_under(psid, stmt, proof).await
+    }
+
+    async fn verdict_under(&self, psid: B256, stmt: &[u8], proof: &[u8]) -> Value {
+        use scaas_node::abi::IPqzToken;
         let epoch = view(&self.rpc, self.token, IPqzToken::pqzVerifyConfigCall {})
             .await
             .pqzVerifierEpoch;
-        let psid = view(&self.rpc, self.token, IPqzToken::proofSystemIdCall {}).await;
         let until = now() + 300;
         let pv = json!({"token": format!("{:#x}", self.token), "chainId": self.chain_id.to_string(), "proofSystemId": format!("{psid:#x}"),
             "statementHash": format!("{:#x}", keccak256(stmt)), "proofHash": format!("{:#x}", keccak256(proof)), "pqzVerifierEpoch": epoch,
@@ -6898,7 +7166,7 @@ async fn pqz_offchain_transfer_on_anvil() {
 #[ignore]
 async fn pqz_taxed_payment_on_anvil() {
     const VF: u64 = 3;
-    let st = offchain_stack_of(31953, VF, 12, false).await;
+    let st = offchain_stack_of(31953, VF, 12, false, 0).await;
     let deployer = key(DEPLOYER);
     let tax = st.tax.as_ref().unwrap().ua;
     let class = |rate: u32| {
@@ -7222,6 +7490,90 @@ async fn zether_taxed_payment_on_anvil() {
     );
 }
 
+/// The index over the whole chain, its store a new one: C's `n` entries on `token`, each a row of the token's own record.
+async fn second_auditor_indexed(rpc: &str, chain_id: u64, token: Address, c: B256, n: usize) {
+    use scaas_node::indexer::step_health;
+    let state = Arc::new(Mutex::new(FakeExternalPull {
+        tokens: vec![format!("{token:#x}")],
+        ..Default::default()
+    }));
+    let external_pull = external_pull_at(start_fake(state).await);
+    let cfg = chain_cfg(chain_id, rpc, None);
+    let queue = own_queue(&cfg, "e2e-index", key(RELAYER).address()).await;
+    let chain = Chain::with_signer(&cfg, key(RELAYER)).unwrap();
+    let (line, at) = (Default::default(), cfg.chain_key());
+    let store = Some((queue.store.as_ref(), at.as_str()));
+    let (health, owners) = (&mut Default::default(), &mut Default::default());
+    while step_health(&chain, &external_pull, None, &line, health, owners, store)
+        .await
+        .unwrap()
+    {}
+    let rows = queue
+        .store
+        .second_auditor_entries(&at, &token[..], &c[..], (-1, -1), 9);
+    let rows = rows.await.unwrap();
+    assert_eq!(rows.len(), n, "the index's rows of C");
+    for r in rows {
+        let of = scaas_node::abi::ISecondAuditor::secondAuditorOfCall {
+            r#ref: B256::from_slice(&r.entry_ref),
+        };
+        let rec = view(rpc, token, of).await;
+        assert_eq!(
+            (
+                rec.secondAuditorUA,
+                rec.index as i64,
+                rec.stateCopy,
+                rec.pool
+            ),
+            (c, r.idx, r.state_copy, r.pool)
+        );
+    }
+}
+
+/// SAU-0072 and CTR-PQZ-0082 on an `OFFCHAIN` kind-12 token that carries the proof's hash: a transfer that names a second auditor C, its
+/// proof named by the hash alone, goes through the node under `secondAuditorPsid()` and is mined, the hash and C's record in
+/// state; without `proof_hash` the same job is `PROOF_FIELD_MISMATCH`, nothing sent. The proof is a dummy: only the verdict is
+/// checked here. UNAUDITED.
+#[tokio::test]
+#[ignore]
+async fn pqz_transfer_with_a_second_auditor_on_anvil() {
+    let st = offchain_stack_of(31972, 0, 12, false, 1).await;
+    let (state, mut s) = st.lane(Default::default()).await;
+    let pay_id = B256::repeat_byte(0x3e);
+    let good = st.second_job(2, 0, pay_id).await;
+    let mut old = good.clone();
+    old["id"] = json!(1);
+    let args = old["op"]["args"].as_object_mut().unwrap();
+    args.remove("proof_hash");
+    args.insert("proof".into(), json!(hx(&[0x9f; 96])));
+    state.lock().unwrap().jobs = vec![old];
+    run_outbox(&mut s).await;
+    let r = report(&state, 1);
+    assert!(
+        r["chain_state"] == "dead" && r["tx_hash"].is_null(),
+        "the old shape: {r}"
+    );
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap()
+            .contains("PROOF_FIELD_MISMATCH"),
+        "{r}"
+    );
+    state.lock().unwrap().jobs = vec![good];
+    run_outbox(&mut s).await;
+    let r = report(&state, 2);
+    assert_eq!(r["chain_state"], "mined", "{r}");
+    let c = st.tax.as_ref().unwrap().ua;
+    second_auditor_indexed(&st.rpc, st.chain_id, st.token, c, 1).await;
+    let rec = pqz3f::pqzDebitRecordCall {
+        ua: st.from.ua,
+        counter: 0,
+    };
+    let rec = view(&st.rpc, st.token, rec).await;
+    assert_eq!(rec.proofHash, keccak256([0x9f; 96]), "the proof's hash");
+}
+
 /// Group 3h (pqz-proof-path spec §3.2, §10, T63), on anvil (the 3f `OFFCHAIN` stack: no PQZ precompile here): a PQZ debit job
 /// naming a non-zero `ownTag` goes through the node and is mined; the op blob's tail is `ownTag ‖ kv ‖ origin ‖ u8(n)` with that
 /// tag, the receiver's version 0 and the debit it is of (PFS-0003); the token is on `NONE` and the debit's record is a narrow
@@ -7507,7 +7859,7 @@ impl RealVerifier {
 #[ignore]
 async fn pqz_offchain_list_auditor_on_anvil() {
     use scaas_node::abi::IPqzToken;
-    let st = offchain_stack_of(31964, 0, 4, true).await;
+    let st = offchain_stack_of(31964, 0, 4, true, 0).await;
     let (deployer, pqz) = (
         key(DEPLOYER),
         RealPqz {

@@ -165,7 +165,11 @@ fn fill_reply(e: crate::guard::Refusal) -> Reply {
         // NODE-JOB-0022: no verdict source, the lane's job waits; the door holds nothing and refuses it, 400 as before the wait
         crate::guard::Refusal::Transport(r) if r.ends_with(crate::pqz::NO_SOURCE) => bad(r),
         // NODE-JOB-0034 (the re-review's F1-1): a pool entry without a usable verdict of its own: no source serves it, 400
-        crate::guard::Refusal::Transport(r) if r.starts_with(crate::pqz::POOL_OWN_VERDICT) => {
+        // CTR-PQZ-0082: a `HASH` debit with neither proof nor usable verdict the same
+        crate::guard::Refusal::Transport(r)
+            if r.starts_with(crate::pqz::POOL_OWN_VERDICT)
+                || r.starts_with(crate::pqz::HASH_OWN_VERDICT) =>
+        {
             bad(r)
         }
         crate::guard::Refusal::Transport(r) if r.starts_with("PQZ_FEE_MISMATCH") => (
@@ -987,6 +991,12 @@ mod tests {
             fill_reply(Refusal::Transport(pool)).0,
             StatusCode::BAD_REQUEST
         );
+        // CTR-PQZ-0082: a `HASH` debit without its proof, the same
+        let hash = format!("{} (the job's: none)", crate::pqz::HASH_OWN_VERDICT);
+        assert_eq!(
+            fill_reply(Refusal::Transport(hash)).0,
+            StatusCode::BAD_REQUEST
+        );
     }
     use crate::metatx::{Domain, UaMtx, MODE_RESTRICT_FEE_RECIPIENT, MODE_RESTRICT_RELAYER};
     use alloy::primitives::B256;
@@ -1502,7 +1512,7 @@ mod tests {
     }
 
     /// Review C-2 (NODE-GW-0003): the pool entries without an envelope are no door-A op until the node's pool intake is built:
-    /// all ten of the PQZ kinds and the three of the Zether kinds are refused by name, no RPC call made, nothing queued. Control:
+    /// all fourteen of the PQZ kinds and the five of the Zether kinds (SAU-0072: four and two with a second auditor) are refused by name, no RPC call made, nothing queued. Control:
     /// a transfer of the same PQZ token is not refused for that (its own guard answers).
     #[tokio::test]
     async fn op_door_refuses_a_pool_entry_without_an_envelope() {
@@ -1529,7 +1539,7 @@ mod tests {
                 assert!(log.lock().unwrap().is_empty(), "{kind} {}", r.entry);
             }
         }
-        assert_eq!(n, [10, 3], "the pool rows with no envelope, pqz and zether");
+        assert_eq!(n, [14, 5], "the pool rows with no envelope, pqz and zether");
         let v = crate::typed::testkit::vectors();
         let mut op =
             crate::typed::testkit::op_of("UAPqzTransferSingle", "pqz", &v).expect("a vector op");

@@ -113,8 +113,8 @@ MUTANTS = [
      forge("test/pqz/pool/PqzPoolRest.t.sol", "test_offchainRest_holdsTheChainGap", "pqz/pool"),
      "test_offchainRest_holdsTheChainGap"),
     # C-1: a pool row fetched like a debit; C-2: the pool's errors undecoded
-    ("c-1-pool-row-fetched", [("scaas-node/src/pqz.rs", '        if row.entry.starts_with("mtxPool") && !job',
-      '        if false && !job')], node("submit::tests::pool_entry_verdict_is_the_jobs_own"),
+    ("c-1-pool-row-fetched", [("scaas-node/src/pqz.rs", '        let own = if row.entry.starts_with("mtxPool") {',
+      '        let own = if false {')], node("submit::tests::pool_entry_verdict_is_the_jobs_own"),
      "pool_entry_verdict_is_the_jobs_own"),
     ("c-2-pool-errors-undecoded", [("scaas-node/src/abi.rs", "IPqzPool::IPqzPoolErrors::abi_decode(data)",
       "IPqzPool::IPqzPoolErrors::abi_decode(&data[..0])")], node("abi::tests::pool_refusals_decode_by_name"),
@@ -184,7 +184,7 @@ MUTANTS = [
        "test/pqz/pool/PqzPoolHashLib.t.sol", "test_hashInput_laneQ_reverts"),
     # F1-1: the pool entry's own-verdict refusal back in the transport class (503) at the door
     ("f1-1-pool-refusal-503", [("scaas-node/src/gateway.rs",
-      "if r.starts_with(crate::pqz::POOL_OWN_VERDICT) =>", "if r.starts_with(\"F1-1 mutant\") =>")],
+      "if r.starts_with(crate::pqz::POOL_OWN_VERDICT)\n", "if r.starts_with(\"F1-1 mutant\")\n")],
      node("gateway::tests::pqz_fee_mismatch_is_422"), "pqz_fee_mismatch_is_422"),
     # F1-5: a landing judged without its receipt's target
     p("f1-5-target-unchecked", RQ, '        if x["to"] != x["token"].lower():', "        if False:", RQT, "GAS_OTHER_TARGET"),

@@ -7,6 +7,8 @@
 //!   zether-cli tax-vectors <dir> [--check]  the taxed payment's rows of smartcontracts/vectors/zether/ (feature test-hooks);
 //!                                 --check writes nothing and fails on a file that is not the generator's
 //!   zether-cli aud2-vectors <dir> [--check]  the rows of the forms with a second auditor, in the same directory, the same way
+//!   zether-cli second-transfer    a transfer with a second auditor (SAU-0011), JSON on stdin and stdout. For tests (the
+//!                                 node's e2e): feature hazmat, which no release build has
 //!   zether-cli <command>          JSON request on stdin, JSON result on stdout
 //!
 //! Commands: keygen, encrypt, decrypt, proveTransfer, verifyTransfer, proveTransferMulti, verifyTransferMulti,
@@ -107,7 +109,12 @@ fn main() -> ExitCode {
         Some(cmd) => {
             let mut input = String::new();
             std::io::stdin().read_to_string(&mut input).expect("stdin");
-            match zether_prover::api::call(cmd, &input) {
+            let out = match cmd {
+                #[cfg(feature = "hazmat")]
+                "second-transfer" => second_transfer(&input),
+                _ => zether_prover::api::call(cmd, &input),
+            };
+            match out {
                 Ok(out) => {
                     println!("{out}");
                     ExitCode::SUCCESS
@@ -152,4 +159,67 @@ fn write_or_check(args: &[String], files: fn() -> Vec<(String, serde_json::Value
         }
     }
     rc
+}
+
+/// A relayed commit-reveal transfer on a token without an auditor, a second auditor `yC` named: the fields of `ZetherMulti` and of
+/// `ZetherSecondAuditorArgs` that the prover makes. Every field is required; points are `0x` hex as the token stores them.
+#[cfg(feature = "hazmat")]
+fn second_transfer(input: &str) -> Result<String, String> {
+    use rand_core::OsRng;
+    use serde_json::{json, Value};
+    use zether_prover::aud2::{prove_transfer_second, SecondPayment};
+    use zether_prover::bulletproofs::Gens;
+    use zether_prover::curve::{decode_point, encode_point, Bls12381, G};
+    use zether_prover::elgamal::Ciphertext;
+    use zether_prover::zether::{Binding, Header, TransferMode};
+    let v: Value = serde_json::from_str(input).map_err(|e| e.to_string())?;
+    let bytes = |k: &str| {
+        let s = v[k].as_str().ok_or(format!("`{k}` must be a hex string"))?;
+        hex::decode(s.trim_start_matches("0x")).map_err(|e| format!("`{k}`: {e}"))
+    };
+    let word = |k: &str| <[u8; 32]>::try_from(bytes(k)?).map_err(|_| format!("`{k}`: 32 bytes"));
+    let num = |k: &str| v[k].as_u64().ok_or(format!("`{k}` must be a number"));
+    let point = |k: &str| decode_point::<Bls12381>(&bytes(k)?).map_err(|e| format!("`{k}`: {e}"));
+    let payment = SecondPayment::<Bls12381> {
+        header: Header {
+            chain_id: num("chainId")?,
+            chain_uid: word("chainUid")?,
+            token: bytes("token")?
+                .try_into()
+                .map_err(|_| "`token`: 20 bytes")?,
+            binding: Binding::Relayed(word("envelopeBinding")?),
+            send_counter: num("sendCounter")?,
+            acc_seq: num("accSeq")?,
+            fee: 0,
+            beneficiary: [0; 32],
+            amount: 0,
+            recipient: [0; 32],
+            salt: [0; 16],
+            memo_hash: [0; 32],
+            valid_until_block: num("validUntilBlock")?,
+        },
+        decoy_fee: 0,
+        mode: TransferMode::Hash,
+        recipients: vec![(point("yTo")?, num("amount")?)],
+        y_a: Default::default(),
+        y_c: point("yC")?,
+        pay_id: word("payId")?,
+        acc: Ciphertext {
+            c: point("accC")?,
+            d: point("accD")?,
+        },
+        balance: num("balance")?,
+        signer_gas: 0,
+        tx_gas_cap: None,
+    };
+    let key = zether_prover::api::key::<Bls12381>(&v)?;
+    let (st, proof, w) = prove_transfer_second(&Gens::new(), &key, &payment, &mut OsRng)
+        .map_err(|e| e.to_string())?;
+    let hx = zether_prover::api::hx;
+    let g = |p: &G<Bls12381>| hx(&encode_point::<Bls12381>(p));
+    let (m, l) = (&st.multi, &st.multi.legs[0]);
+    Ok(json!({"salt": hx(&m.header.salt), "yFrom": g(&m.y_f), "dOut": g(&m.d_out), "cDeb": g(&m.c_deb), "yTo": g(&l.y_t),
+        "cOut": g(&l.c_out), "cAud": g(&l.c_aud), "dAud": g(&l.d_aud), "cAud2": g(&st.c_aud2[0]),
+        "sealedMemo": hx(&w.memo[16..]), "proof": hx(&proof.encode())})
+    .to_string())
 }

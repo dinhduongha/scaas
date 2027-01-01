@@ -948,6 +948,7 @@ impl Reader<'_> {
                 link: config.auditorLink,
                 auditor: field(&slot0, "auditorMode") != 0,
                 opening: space.opening,
+                hash_carry: crate::confidential::pqz::hash_carry(&slot0),
                 from: super::facts::start(pool, at, token).await?,
             }))
         });

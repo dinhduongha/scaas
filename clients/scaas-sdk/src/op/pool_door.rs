@@ -69,6 +69,10 @@ pub(crate) fn pool_entry(kind: &str, entry: &str) -> Option<PoolEntry> {
             | "mtxPoolWithdrawStepA"
             | "mtxPoolWithdrawStepB"
             | "mtxPoolPayWithTax"
+            | "mtxPoolWithdrawHiddenSecondAuditor"
+            | "mtxPoolWithdrawStepASecondAuditor"
+            | "mtxPoolWithdrawStepBSecondAuditor"
+            | "mtxPoolPayWithTaxSecondAuditor"
             | "mtxPoolLink",
         ) => Some(PoolEntry::Bound),
         _ => None,
