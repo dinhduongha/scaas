@@ -1,0 +1,11 @@
+# 3 mutants at commit fcfe9662e (name | outcome | test)
+auth-digest-drops-proof-hash | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --lib auth::tests::pqz_auth_digest_equals_the_statement_vectors
+auth-digest-drops-an-auditor-word-ua | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --lib auth::tests::pqz_auth_digest_moves_with_each_auditor_word
+auth-digest-drops-an-auditor-word-key-version | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --lib auth::tests::pqz_auth_digest_moves_with_each_auditor_word
+auth-digest-drops-an-auditor-word-check | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --lib auth::tests::pqz_auth_digest_moves_with_each_auditor_word
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 3 mutants at commit fcfe9662e (name | outcome | test)
+auth-digest-fixed-op-byte | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --lib auth::tests::single_transfer_auth_over_op_byte_7_is_another_digest
+tax-auth-digest-drops-tax-class | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --lib auth::tests::tax_auth_digest_moves_with_a_block_word_and_with_tax_class
+tax-auth-body-from-byte-640 | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --lib auth::tests::tax_auth_digest_equals_typed_ops_row
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

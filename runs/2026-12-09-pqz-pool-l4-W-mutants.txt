@@ -1,0 +1,4 @@
+# W mutants at commit fcfe9662e (name | outcome | test)
+auditor-check-unbounded | killed | ../../scripts/capped cargo test --locked --features zether,pqz,vectors,signers --test pqz_pool_verify_request payment_without_an_auditor_field_is_bad_request
+signed-form-sent-directly | killed | ../../scripts/capped cargo test --locked --features zether,pqz,vectors,signers --test pqz_pool_verify_request a_request_has_its_direct_call
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

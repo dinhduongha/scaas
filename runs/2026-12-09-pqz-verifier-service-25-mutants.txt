@@ -1,0 +1,29 @@
+# 25 mutants at commit fe6872bb1 (name | outcome | test)
+role-4-accepted-on-a-built-entry | survived | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+kind-3-accepted-for-role-3 | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+entry-read-without-the-second-auditors-words | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+state-auditor-without-a-copy-is-a-party | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+opening-only-tag-accepted-without-the-opening | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --no-default-features --features set-n2048-kmax1024 --test lean_pool_checks opening_only_relation
+5 mutants, 4 killed, 1 survived (0 killed elsewhere), 0 not loaded
+# 25 mutants at commit fe6872bb1 (name | outcome | test)
+form-of-the-other-opening-flag | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+step-a-leaves-c-s-key-unread | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast
+step-b-takes-c-s-current-key | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast
+taxed-step-b-leaves-c-s-key-unread | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast
+merged-payout-leaves-c-s-key-unread | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_pool_checks --no-fail-fast
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 25 mutants at commit fe6872bb1 (name | outcome | test)
+payment-leaves-c-s-key-unread | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+payment-takes-c-s-first-key | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+missing-key-of-c-has-no-name | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+kind-3-owner-is-the-state-auditor | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+c-not-signed-for | killed elsewhere | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+5 mutants, 4 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# 25 mutants at commit fe6872bb1 (name | outcome | test)
+disclosure-of-c-on-a-store | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_mailbox --no-fail-fast
+disclosure-of-c-kept | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_keep --no-fail-fast
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 25 mutants at commit fcfe9662e (name | outcome | test)
+role-4-accepted-on-a-built-entry | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+c-not-signed-for | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --locked --manifest-path scaas-pqz-verifier/Cargo.toml --test lean_second_auditor --no-fail-fast
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
