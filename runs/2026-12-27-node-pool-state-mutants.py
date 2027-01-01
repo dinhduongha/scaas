@@ -129,8 +129,8 @@ MUTANTS = [
     m(
         "settlement-simulated-at-the-latest-block",
         V,
-        "mtxSettleCall { s: s.clone() }.abi_encode(),\n                BlockNumberOrTag::Pending,",
-        "mtxSettleCall { s: s.clone() }.abi_encode(),\n                BlockNumberOrTag::Latest,",
+        "call_tx(tx, BlockNumberOrTag::Pending)",
+        "call_tx(tx, BlockNumberOrTag::Latest)",
         HOSTILE,
     ),
 ]
