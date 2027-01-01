@@ -728,6 +728,7 @@ async fn lands(sdk: &Arc<Sdk>, node: &World, p: Arc<Prepared>, shelf: &Arc<Shelf
     assert_eq!(sent(), 1, "{what}: {:?}", op.refusal(id.clone()).await);
     let row = crate::op::state::row(sdk, &id).await.unwrap();
     pqz_made::posted(&row.op_json, Some(&row.calldata));
+    pqz_made::carried(&row.op_json, what == "own");
     let args = &row.op_json["args"];
     assert_eq!(
         (&args["poolAuth"], &args["proof"]),
@@ -749,6 +750,7 @@ async fn an_offchain_exit_is_asked_by_its_own_signature() {
     w.sim.public(400);
     w.land();
     w.offchain(VERIFIER);
+    w.hash_carry(true);
     let (urls, mem) = ([&w.node.url[..]], MemoryStore::new());
     let sdk = sdk_priced(mem.clone(), &urls, &named, Policy::Failover, g()).await;
     let shelf = Shelf::over(mem, Some(token().pool_psid));

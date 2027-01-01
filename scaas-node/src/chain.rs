@@ -53,6 +53,8 @@ pub struct Chain {
     /// The lane's final block (`finality.mode`): `tag` the `finalized` block, `depth` the head less `finality.depth`,
     /// `instant` the head.
     final_choice: scaas_rpc::pool::BlockChoice,
+    /// The lane's `max_gas_per_tx`.
+    pub max_gas_per_tx: u64,
 }
 
 /// The gas of one read of a job's mark: the contract is the job's own choice. Of the views of ours, read in the contracts, the dearest
@@ -61,11 +63,11 @@ const NONCE_GAS: u64 = 1_000_000;
 
 /// The gas of any other view ([`Chain::call_view`]): the dearest of ours is a tree commit's `pathListOf`, 512 hashes and their targets,
 /// about 1,300,000.
-const VIEW_GAS: u64 = 10_000_000;
+pub(crate) const VIEW_GAS: u64 = 10_000_000;
 
 /// `answer` says that the EVM halted: the contract's fault within the gas it had, not the endpoint's. The names are geth's, Anvil's and
 /// Nethermind's.
-fn halted(answer: &str) -> bool {
+pub(crate) fn halted(answer: &str) -> bool {
     let answer = answer.to_lowercase();
     HALTS.iter().any(|t| answer.contains(t))
 }
@@ -207,6 +209,7 @@ impl Chain {
                 "depth" => scaas_rpc::pool::BlockChoice::Depth(cfg.finality.depth),
                 _ => scaas_rpc::pool::BlockChoice::Latest,
             },
+            max_gas_per_tx: cfg.max_gas_per_tx,
         })
     }
 
@@ -367,13 +370,18 @@ impl Chain {
         to: Address,
         call: C,
     ) -> std::result::Result<C::Return, SimError> {
+        self.call_view_at(to, call, BlockNumberOrTag::Latest).await
+    }
+
+    /// [`Chain::call_view`] at block `at`.
+    pub async fn call_view_at<C: SolCall>(
+        &self,
+        to: Address,
+        call: C,
+        at: BlockNumberOrTag,
+    ) -> std::result::Result<C::Return, SimError> {
         let out = self
-            .bounded(
-                to,
-                call.abi_encode().into(),
-                VIEW_GAS,
-                BlockNumberOrTag::Latest,
-            )
+            .bounded(to, call.abi_encode().into(), VIEW_GAS, at)
             .await?;
         C::abi_decode_returns(&out).map_err(|e| SimError::Revert(format!("decode: {e}")))
     }

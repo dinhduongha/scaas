@@ -644,6 +644,7 @@ pub(super) async fn owed(
         signer,
         kind: NATIVE_EVM,
         reads,
+        hash_carry: t.hash_carry,
         review,
         ends: Ends::Continuation {
             key,

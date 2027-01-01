@@ -1122,6 +1122,7 @@ async fn step_b(sdk: &Arc<Sdk>, b: StepB, one_deposit: bool) -> Result<Arc<Prepa
         },
         kind: NATIVE_EVM,
         reads: b.reads,
+        hash_carry: b.t.hash_carry,
         review: b.fields,
         ends: Ends::Continuation { key, event: 6 },
         until: b.until,

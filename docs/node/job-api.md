@@ -435,10 +435,10 @@ Values: `uint` as canonical decimal strings (`uint8`, `uint16`, `uint32` may be 
 | Wrapped | `mtxWrap`, `mtxWrapLeg`, `mtxAddReserve`, `mtxWrapToUA` (an `Envelope`, `signature`); `mtxUnwrap`, `mtxUnwrapLeg`, `mtxUnwrapToUA` (a `UAEnvelope`, `auth`) |
 | Orders | `mtxWrapOrder` (`token` = wrapper; `args` = the whole `UAWrapOrder` + `underlying`; the digest is in the **underlying's** domain), `mtxCancelOrder` (`args.order`; `CancelUAOrder` / `CancelUAWrapOrder`), `mtxInvalidateNonces` (`token`: `UAInvalidateNonces`, `from` an id; `dex`: `InvalidateNonces`, `from` an address; `args`: `from`, `batch`, `minNonce`), `mtxCancelOrders` on `dex` |
 | Pays ([above](#paymeta-relayfee-jobs)) | `mtxPay` (the envelope; `args`: `to`, `value`, `entryRef`, `meta`), `mtxPayWithPayeeFee` (`args`: `payment` (the `UAMetaTransfer`), `payerSig` (`UASig`), `fee`, `feeRecipient`, `validUntil`, `meta`; `auth` is the payee's), `mtxPayWithTax` (kinds 8–13; `args`: `payment`, `taxMode`, `tax`, `meta`; `auth` is the payer's) |
-| Zether (`zether`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxConfidentialTransferSingle`, `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxUnshield`, `mtxUnshieldUnwrap`, `mtxRollOverSigned` / `mtxSetRollOverMode` (`UARollOverSigned` / `UASetRollOverMode` with an envelope and `args.ownerSig`, or the owner statements `ZetherRollOver` / `ZetherSetRollOverMode`, no envelope, a `metatx` job), `mtxRollOverBatch`; the taxed payment `mtxConfidentialPayWithTax` (row `UAZetherPayWithTax`, on kinds 10 and 11 alone; BUILT, UNAUDITED: `args.args` names every field of the contract's `ZetherTaxPay` in Solidity's spelling, the legs `net`, `tax` and `relayFee` each `{yTo, cOut, cAud, dAud}`, a point `{x0, x1, y0, y1}`; a field the row does not name is `BAD_PAYLOAD`; [its price](#taxed-payment-price); test `submit::tests::ztax_job_reproduces_calldata`). The three transfers and the taxed payment also take `args.auditorUA` and `args.auditorCheck`, both 0 without the auditor copy ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md), ABS-0001) |
-| PQZ (`pqz`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxPrepareAcc`, `mtxConfidentialTransferSingle`, `…SingleCompact`, `mtxConfidentialTransfer`, `…Compact`, `mtxUnshield`, `mtxUnshieldUnwrap` (+ `args.pqzAuth`, a `UASig`); the taxed payment `mtxConfidentialPayWithTax` (row `UAPqzPayWithTax`; BUILT, UNAUDITED: `args.args` names every field of the contract's `PqzPayWithTaxArgs` in Solidity's spelling, `payee`, `taxAccount`, `feePayee`, `taxClass`, `taxRateLo`, `taxFloor`, `taxRateHi`, `taxCap`, `minAmt`, `feeRateLo`, `feeFloor`, `payId`, the envelopes, the ciphertexts and the five `PqzOpening` objects among them; a field the row does not name is `BAD_PAYLOAD`; its verdict is built under `proofSystemIdTax()`; [its price](#taxed-payment-price); tests `submit::tests::tax_job_fields`, `tax_verdict_tax_id`, `tax_relay`). The four transfers and the taxed payment also take `args.auditorUA`, `args.auditorKeyVersion` and `args.auditorCheck` (0, 1 or 2; above 2 `BAD_PAYLOAD`), all 0 without the auditor copy ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md), ABS-0001); every proof-carrying entry takes `args.pqz_verdict` ([NODE-JOB-0022](#NODE-JOB-0022)); every debit, rollover and prepare names `keyVersion` ([NODE-JOB-0023](#NODE-JOB-0023)); every debit names `ownTag` ([below](#pqz-owntag)) |
-| PQZ pool (`pqz`) | the pool entries, one wire row each in [NODE-JOB-0030](#NODE-JOB-0030) (SPECIFIED) |
-| Zether pool (`zether`) | the pool entries, one wire row each in [NODE-JOB-0030](#NODE-JOB-0030)'s Zether rows (SPECIFIED) |
+| Zether (`zether`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxConfidentialTransferSingle`, `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxUnshield`, `mtxUnshieldUnwrap`, `mtxRollOverSigned` / `mtxSetRollOverMode` (`UARollOverSigned` / `UASetRollOverMode` with an envelope and `args.ownerSig`, or the owner statements `ZetherRollOver` / `ZetherSetRollOverMode`, no envelope, a `metatx` job), `mtxRollOverBatch`; the taxed payment `mtxConfidentialPayWithTax` (row `UAZetherPayWithTax`, on kinds 10 and 11 alone; BUILT, UNAUDITED: `args.args` names every field of the contract's `ZetherTaxPay` in Solidity's spelling, the legs `net`, `tax` and `relayFee` each `{yTo, cOut, cAud, dAud}`, a point `{x0, x1, y0, y1}`; a field the row does not name is `BAD_PAYLOAD`; [its price](#taxed-payment-price); test `submit::tests::ztax_job_reproduces_calldata`). The three transfers and the taxed payment also take `args.auditorUA` and `args.auditorCheck`, both 0 without the auditor copy ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md), ABS-0001); the payments with a second auditor ([below](#second-auditor-jobs)) |
+| PQZ (`pqz`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxPrepareAcc`, `mtxConfidentialTransferSingle`, `…SingleCompact`, `mtxConfidentialTransfer`, `…Compact`, `mtxUnshield`, `mtxUnshieldUnwrap` (+ `args.pqzAuth`, a `UASig`); the taxed payment `mtxConfidentialPayWithTax` (row `UAPqzPayWithTax`; BUILT, UNAUDITED: `args.args` names every field of the contract's `PqzPayWithTaxArgs` in Solidity's spelling, `payee`, `taxAccount`, `feePayee`, `taxClass`, `taxRateLo`, `taxFloor`, `taxRateHi`, `taxCap`, `minAmt`, `feeRateLo`, `feeFloor`, `payId`, the envelopes, the ciphertexts and the five `PqzOpening` objects among them; a field the row does not name is `BAD_PAYLOAD`; its verdict is built under `proofSystemIdTax()`; [its price](#taxed-payment-price); tests `submit::tests::tax_job_fields`, `tax_verdict_tax_id`, `tax_relay`). The four transfers and the taxed payment also take `args.auditorUA`, `args.auditorKeyVersion` and `args.auditorCheck` (0, 1 or 2; above 2 `BAD_PAYLOAD`), all 0 without the auditor copy ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md), ABS-0001); every proof-carrying entry takes `args.pqz_verdict` ([NODE-JOB-0022](#NODE-JOB-0022)); every debit, rollover and prepare names `keyVersion` ([NODE-JOB-0023](#NODE-JOB-0023)); every debit names `ownTag` ([below](#pqz-owntag)); the payments with a second auditor ([below](#second-auditor-jobs)) |
+| PQZ pool (`pqz`) | the pool entries, one wire row each in [NODE-JOB-0030](#NODE-JOB-0030) (SPECIFIED); the payouts with a second auditor ([below](#second-auditor-jobs)) |
+| Zether pool (`zether`) | the pool entries, one wire row each in [NODE-JOB-0030](#NODE-JOB-0030)'s Zether rows (SPECIFIED); the payouts with a second auditor ([below](#second-auditor-jobs)) |
 | `MandateWallet` (`wallet`) | `mtxSetMandate`, `mtxSetPayee`, `mtxRevokeMandate`, `mtxPayUnderMandate` (+ `args.meta`, last and unsigned, bound by the signed `entryRef`), `mtxDelegateRevoke`, `mtxExecute` (`args.data` is `bytes`), `mtxCancelNonce`; owner and delegate are ids. The flat builders and `mtxExecuteAsOwner(Raw)` are in legacy (MD-11 (a), `legacy/ua-mtx-merge/typed.rs`) |
 | `SmartKeyAccount` (`account`) | the address entries `mtxAddKey`, `mtxRemoveKey`, `mtxRotateKey`, `mtxSetGuardian`, `mtxCancelRecovery`, `mtxExecute` (`auth` an `AccountSig`), `mtxCancelNonce` (`signature`); plain `mtxExecuteAsOwner` |
 | Relay fee | `mtxRelayFee` with `call` ([above](#paymeta-relayfee-jobs)). The node parses `call` without its `fee_recipient`: the payer hashed those bytes, so an unbound inner `relayer` / `feeRecipient` is 0 in what it signs |
@@ -469,7 +469,7 @@ Gateway: `POST /v1/op {chain, op}` takes the same object, for a token's entry on
 | `HEX_DATA_REFUSED` | `data` / `calldata` where no entry declares one, at the top of a job too, `call: {calldata}`, a hex string as `op` or `op.call`, `struct = call` |
 | `UNKNOWN_ENTRY` | no such entry on that kind (a `transfer`, `mtxTrade`) |
 | `ENTRY_RETIRED` | `mtxPayMeta`: a pay is `mtxPay` with its `meta` |
-| `ENTRY_AMBIGUOUS` | `contract` or `struct` needed; also for the seven entries both confidential families name: the six pool entries and the taxed payment `mtxConfidentialPayWithTax` ([operator note](ops.md#shared-pool-entries)) |
+| `ENTRY_AMBIGUOUS` | `contract` or `struct` needed; also for the seven entries both confidential families name: the six pool entries and the taxed payment `mtxConfidentialPayWithTax` ([operator note](ops.md#shared-pool-entries)); also for the four both name with a second auditor ([below](#second-auditor-jobs)) |
 | `OP_KIND_MISMATCH` | an entry that the per-kind call table ([NODE-JOB-0020](#NODE-JOB-0020)) does not list for the job's kind: a merged entry (a `UA*` struct) on a job that is not `ua_metatx`, an address entry on a `ua_metatx` job, or a `metatx` job's address `MetaTransfer` (no token has that entry) |
 | `BAD_PAYLOAD` | a field missing, unknown, or not its type (the path is named) |
 | `MANDATE_LANE` | above |
@@ -482,6 +482,9 @@ Gateway: `POST /v1/op {chain, op}` takes the same object, for a token's entry on
 | `CHATSTORE_ADDRESS` | a `pqchatstore` job (or a relay fee's `storeMessage`) whose target is not `PqChatStore`'s release address |
 | `CHATSTORE_NOT_FINAL` | transport class, retried: no code at the store's address at the lane's final block yet |
 | `HEX_ARGS_REFUSED` | a struct sent as hex where the entry names its fields: a `PqChat` or `PqVault` job's `args`, record, list or `sig` ([call table](#pqchat-calls), [PqVault calls](#pqvault-calls)), a pay's `meta.body`, a PQZ verdict, a PQZ debit's `args`, `pqzAuth` or `auth`, the `args` or `auth` of a taxed entry of `zether` or `pqz` (`mtxConfidentialPayWithTax`, `mtxPoolPayWithTax`), or a record or a list at any level of one of them (the verdict's `auth` and its `members` too), given as one hex string (BUILT, `submit::tests::tax_hex_args_refused`, `ztax_hex_args_refused`) |
+| `SecondAuditorPayeesOverCap` | lane, `dead`: a PQZ transfer with both auditors to more payees than its token's `secondAuditorBothMaxPayees()` ([second auditor](#second-auditor-jobs)) |
+| `SECOND_AUDITOR_KEY_MOVED`, `SECOND_AUDITOR_REFUSED` | lane: a payment's second auditor has another key version, no key, or a key another party has too ([second auditor](#second-auditor-jobs)) |
+| `PROOF_HASH_MISMATCH` / `PROOF_FIELD_MISMATCH` | `args.proof_hash` is not the hash of the `proof` beside it, or not the verdict's / `proof_hash` is missing on a `HASH` token or named on another one ([`HASH` tokens](#pqz-proof-carry)) |
 
 <a id="NODE-JOB-0022"></a><a id="pqz-verdict"></a>**NODE-JOB-0022** — **A PQZ debit's verdict is a named sub-object; the node rebuilds
 the `PqzVerdict` and never signs one** (group 3f, spec `2026-11-06-attested-verify.md` §11.1, owner-approved 2026-11-06 with its
@@ -502,7 +505,8 @@ node's, for every consumer. **UNAUDITED.**
   `pqzVerifierEpoch` a `uint32` (number), `validUntil` a `uint64` decimal string (unix seconds), `auth` the verifier UA's `UASig`
   object, decoded by the bounded `UASig` decoder ([member slots](#member-sig-shape)). The node builds `PqzVerdict{token, chainId,
   proofSystemId, statementHash, proofHash, pqzVerifierEpoch, validUntil}` itself from the target token, the chain id,
-  `proofSystemId()` (for `mtxConfidentialPayWithTax` the token's tax id, `proofSystemIdTax()`), the keccak of the statement the
+  `proofSystemId()` (for `mtxConfidentialPayWithTax` the token's tax id, `proofSystemIdTax()`; for both debits with a second auditor,
+  the taxed one too, `secondAuditorPsid()`), the keccak of the statement the
   token's own view builds for the job's named arguments and its envelope's
   binding, and the keccak of the job's proof, and appends `PqzSignedVerdict{pqzVerdict, sig: auth}` last. A hex or packed verdict
   is `HEX_ARGS_REFUSED`; the struct itself (`pqzVerdict`, or its fields inside `pqz_verdict`) is `BAD_PAYLOAD`. The verdict is
@@ -773,7 +777,7 @@ node's, for every consumer. **UNAUDITED.**
   that names a public store accepts that every request the node put there shows its subject, token and time.
 
 <a id="pqz-proof-carry"></a>**A `HASH` token's job names the proof by its hash** ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082),
-owner 2026-12-30). Status: **SPECIFIED**, nothing built, UNAUDITED. The node reads the target token's `pqzProofCarry()` with
+owner 2026-12-30). Status: **BUILT** in the node, except the index's read of the hash word, which is SPECIFIED; UNAUDITED. The node reads the target token's `pqzProofCarry()` with
 the verifier mode. On a `PROOF` token (and every `PRECOMPILE` token) a job is as above. On a `HASH` token the job's `args`
 carry the named field `proof_hash` (32 bytes, `0x` hex), required, and `proof`, optional: with it the node builds the call
 with those bytes, without it with an empty `proof`; the `PqzVerdict` takes that `proofHash` either way. Refused by name,
@@ -785,11 +789,55 @@ token's own checks decide, as for every verdict. **A `HASH` job without a proof 
 build a verifier's request from, so it asks no endpoint and no store and renews nothing; without a usable `pqz_verdict`
 (none, expired, another epoch) the job is `PQZ_VERDICT_MISSING` back in the queue, nothing asked, zero sends, as the
 pool entries have it ([NODE-JOB-0022](#NODE-JOB-0022)). A job on an old shape for such a token goes `dead` with the name above:
-operators are told with the release that carries it. Tests: a `HASH` job lands with `proof_hash` alone and with `proof` beside it;
+operators are told with the release that carries it ([note](ops.md#second-auditor-job-shape)). A pool entry has its verdict in its own arguments: `proof_hash` is then the
+verdict's `proofHash` too, else `PROOF_HASH_MISMATCH`, and the same two field rules hold. Tests (`submit::tests::a_hash_token_takes_the_proofs_hash`,
+`a_proof_field_of_the_other_carry_is_refused`, `a_hash_job_without_its_proof_carries_its_own_verdict`, `a_pool_entrys_proof_field_is_its_tokens`, `typed::tests::a_proof_may_be_named_by_its_hash`): a `HASH` job lands with `proof_hash` alone and with `proof` beside it;
 a carried proof of another hash and the two field mismatches refused with their names and nothing sent, beside the control; a `HASH` job with an expired verdict is `PQZ_VERDICT_MISSING` with no request to any verifier
 (control: the same job on a `PROOF` token is renewed); a `PROOF` token's job unchanged byte for byte. The node's index may read the hash word of a landing on every token
 ([CTR-PQZ-0083](../contracts/pq-zero-knowledge.md#CTR-PQZ-0083)); it indexes no proof. The creation job of
 a PQZ token moves with the config's new field ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082) point 6).
+
+<a id="second-auditor-jobs"></a>**Payments with a second auditor** ([SAU-0072](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0072),
+entries [SAU-0030](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0030)). Status: **BUILT** in the node, UNAUDITED. A PQZ debit on an
+`OFFCHAIN` token needs its own `pqz_verdict` until the verifier service serves these entries (SAU-0073, SPECIFIED): without one it waits
+`queued` as `PQZ_VERDICT_MISSING`, zero sends, until its envelope's deadline ([NODE-JOB-0022](#NODE-JOB-0022)). That verdict is signed
+under the token's `secondAuditorPsid()`, for the taxed payment too, never under `proofSystemId()` or `proofSystemIdTax()`.
+
+| Kind | Entry | Job kind | Row |
+|---|---|---|---|
+| `zether`, `pqz` | `mtxConfidentialTransferSecondAuditor` | `ua_metatx` | `UAZetherTransferSecondAuditor`, `UAPqzTransferSecondAuditor` |
+| `zether`, `pqz` | `mtxConfidentialPayWithTaxSecondAuditor` | `ua_metatx` | `UAZetherPayWithTaxSecondAuditor`, `UAPqzPayWithTaxSecondAuditor` |
+| `zether`, `pqz` | `mtxPoolWithdrawHiddenSecondAuditor`, `mtxPoolPayWithTaxSecondAuditor` | `call` | the pool's |
+| `pqz` | `mtxPoolWithdrawStepASecondAuditor`, `mtxPoolWithdrawStepBSecondAuditor` | `call` | the pool's |
+
+- **Named fields.** Every field of the contract's entry under Solidity's name; what the twin without a second auditor has keeps its
+  name and place. On the Zether token the fields are beside `args.args`: `cAud2`, `auditorUA`, `auditorCheck`, `secondAuditorUA` and, on the
+  transfer, `payId` and `recordMode`. On the PQZ token they are in the object `args.second`, the token's auditor's three
+  (`auditorUA`, `auditorKeyVersion`, `auditorCheck`) too: `secondAuditorUA`, `secondAuditorKeyVersion`, the copies and openings and, on the
+  transfer, `payId` and `recordMode`. A pool payout has them in the structs of its entry. A field the row does not name is
+  `BAD_PAYLOAD` with its path (`recordMode` or `payId` of a taxed payment beside `args.args.payId` among them), a struct given as hex
+  `HEX_ARGS_REFUSED`. `contract` is always named where both kinds have the entry. The rows are checked against the contracts'
+  structs and `smartcontracts/vectors/` (`typed::tests::a_job_with_a_second_auditor_names_its_fields`).
+- **The node never chooses C.** It fills no second auditor in, changes none and decrypts nothing ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
+- **What ends a job** ([SAU-0004](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0004); `submit::tests::second_auditor_verdicts`).
+  `dead` by the contract's error name: what the same signed bytes never pass, a signed key version below C's current
+  one (`SECOND_AUDITOR_KEY_MOVED`) among them. The node does not look for a shared key itself: the contract's refusal is the answer, by
+  name. Back in the queue while the payment is valid: C without a key or a key two parties share
+  (`SECOND_AUDITOR_REFUSED`), and a signed version above the current one (`SECOND_AUDITOR_KEY_MOVED`).
+- **The cap with both auditors** ([SAU-0022](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0022-cap)). A PQZ transfer with the copies of
+  both auditors and more payees than its token's `secondAuditorBothMaxPayees()` is `dead`, `SecondAuditorPayeesOverCap`, before any
+  simulation, naming the token's figure: the cap is fixed in the deployed release, so the same signed bytes can never land. The node has
+  no setting for it. C alone has no such cap.
+- **The chain's own limit** (SAU-0061). A payment that the connected chain's block or transaction limit cannot include is `dead`,
+  `TX_EXCEEDS_CHAIN_LIMIT`, with the figure and the limit ([NODE-JOB-0028](#NODE-JOB-0028)). The same job may fit another chain.
+- **Price and pool entries.** A taxed payment is priced as its twin ([its price](#taxed-payment-price)); a pool payout is its twin's in
+  every rule. Not built, for it and its twin alike: the admission of a pool fee and the `POOL_*` waits ([NODE-JOB-0030](#NODE-JOB-0030), SPECIFIED).
+- <a id="second-auditor-e2e"></a>**What the e2e shows, and what it does not** (`zether_transfer_with_a_second_auditor_on_anvil`,
+  `pqz_transfer_with_a_second_auditor_on_anvil`). On a chain only the transfer with C is run, one payee, without the token's auditor's
+  copy. The PQZ run uses 96 dummy bytes as its proof and ciphertexts of ones: it shows the call's shape, `pqzAuth`, the verdict under
+  `secondAuditorPsid()`, the proof's hash in state and the index row, not that a real proof fits the statement, that C can read its copy,
+  or a token's cap. No taxed payment and no pool payout with C is sent to a contract: for those the evidence is that fields, selectors and
+  typehashes equal the contracts'. Both are an open item of the plan (2026-12-27-second-auditor, N1).
 
 <a id="NODE-JOB-0023"></a>**NODE-JOB-0023** — **A PQZ job names the key version it debits; the node refuses a stale, reused or
 pending version by name** (group 3g, spec `2026-11-06-pqz-key-versions.md` §7; key records
@@ -2450,7 +2498,7 @@ cancels 2 rps (burst 10).
 | 409 | `IDEMPOTENCY_MISMATCH` (also a different attachment while one is usable, [NODE-JOB-0035](#NODE-JOB-0035), and a pool child naming another parent, [NODE-JOB-0032](#NODE-JOB-0032)), `PREVIOUS_GENERATION_LIVE`, `SUPERSEDED` (all with `uid`), `DUPLICATE_DIGEST`, `DUPLICATE_CALL` (with `uid`), `TOO_LATE` (with `state`, `published`), `CHAIN_HALTED`, `BLOCK_NOT_CANONICAL`, `READ_SOURCE_LOST` (the pool read route, [indexer-feeds.md](indexer-feeds.md#pqz-pool-rows)) | [intake](#intake), [cancel](#cancel) |
 | 410 | `CURSOR_EXPIRED` | [indexer-feeds.md#cursors](indexer-feeds.md#cursors) |
 | 413 | `TOO_LARGE` | body > 1 MiB; a `POST /v1/jobs` body > 1,310,720 B ([NODE-GW-0008](gateway.md#NODE-GW-0008)), or > 3,932,160 B carrying one dependent pool group ([NODE-JOB-0032](#NODE-JOB-0032)) |
-| 422 | `BAD_PAYLOAD`, `HEX_DATA_REFUSED`, `HEX_ARGS_REFUSED`, `PQZ_VERDICT_NOT_EXPECTED`, `PQZ_VERIFIER_UNREACHABLE`, `PQZ_FEE_MISMATCH` ([NODE-JOB-0022](#NODE-JOB-0022)), `POOL_NOT_ADMITTED`, `POOL_FEE_BELOW_QUOTE`, `POOL_FEE_NOT_TAKEN` ([NODE-JOB-0030](#NODE-JOB-0030)), `POOL_PARENT_MISSING` ([NODE-JOB-0032](#NODE-JOB-0032)), `REQUEST_AUTH_REFUSED` (with `reason`, [NODE-JOB-0035](#NODE-JOB-0035)), `ROLLOVER_SIGNED_ONLY`, `AUDITOR_KEY_MISSING`, `TX_EXCEEDS_CHAIN_LIMIT` ([NODE-JOB-0028](#NODE-JOB-0028)), `PQZ_KEY_ROTATION_PENDING` ([NODE-JOB-0023](#NODE-JOB-0023)), `SERVICE_PULL_SHAPE`, `SERVICE_TOKEN_MISMATCH` ([NODE-JOB-0025](#NODE-JOB-0025)), `UNKNOWN_ENTRY`, `ENTRY_AMBIGUOUS`, `OP_KIND_MISMATCH`, `MANDATE_LANE`, `UNKNOWN_CHAIN`, `UNKNOWN_TOKEN`, `EXPIRED`, `VALID_TOO_LONG`, `RELAYER_NOT_OURS`, `FEATURE_UNSUPPORTED`, `UA_NOT_REGISTERED`, `BAD_SIGNATURE`, `VALUE_OUT_TOO_HIGH`, `DEPOSIT_NOT_ALLOWED` | per item; `BAD_PAYLOAD` also when a job field differs from the signed payload |
+| 422 | `BAD_PAYLOAD`, `HEX_DATA_REFUSED`, `HEX_ARGS_REFUSED`, `PQZ_VERDICT_NOT_EXPECTED`, `PQZ_VERIFIER_UNREACHABLE`, `PQZ_FEE_MISMATCH` ([NODE-JOB-0022](#NODE-JOB-0022)), `PROOF_HASH_MISMATCH`, `PROOF_FIELD_MISMATCH` ([`HASH` tokens](#pqz-proof-carry)), `POOL_NOT_ADMITTED`, `POOL_FEE_BELOW_QUOTE`, `POOL_FEE_NOT_TAKEN` ([NODE-JOB-0030](#NODE-JOB-0030)), `POOL_PARENT_MISSING` ([NODE-JOB-0032](#NODE-JOB-0032)), `REQUEST_AUTH_REFUSED` (with `reason`, [NODE-JOB-0035](#NODE-JOB-0035)), `ROLLOVER_SIGNED_ONLY`, `AUDITOR_KEY_MISSING`, `TX_EXCEEDS_CHAIN_LIMIT` ([NODE-JOB-0028](#NODE-JOB-0028)), `PQZ_KEY_ROTATION_PENDING` ([NODE-JOB-0023](#NODE-JOB-0023)), `SERVICE_PULL_SHAPE`, `SERVICE_TOKEN_MISMATCH` ([NODE-JOB-0025](#NODE-JOB-0025)), `UNKNOWN_ENTRY`, `ENTRY_AMBIGUOUS`, `OP_KIND_MISMATCH`, `MANDATE_LANE`, `UNKNOWN_CHAIN`, `UNKNOWN_TOKEN`, `EXPIRED`, `VALID_TOO_LONG`, `RELAYER_NOT_OURS`, `FEATURE_UNSUPPORTED`, `UA_NOT_REGISTERED`, `BAD_SIGNATURE`, `VALUE_OUT_TOO_HIGH`, `DEPOSIT_NOT_ALLOWED` | per item; `BAD_PAYLOAD` also when a job field differs from the signed payload |
 | 429 | `RATE_LIMITED`, `QUOTA`, `SPONSOR_BUDGET`, `SPONSOR_RATE`, `SPONSOR_TOO_SHORT` (all three with `policy`), `SUBJECT_THROTTLED` (with `retry_after`) | per key: POST 20 rps (burst 40), GET 10 rps, tombstone-creating cancels 2 rps (burst 10); `Retry-After` |
 | 503 | `NOT_READY`, `STORE_FULL`, `NOT_OWNER` | store not open; `max_rows`; fencing lost |
 

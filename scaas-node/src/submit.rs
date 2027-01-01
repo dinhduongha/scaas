@@ -614,6 +614,7 @@ pub fn transfer_typed(
         pqz_auditor: false,
         pqz_verdict: None,
         pqz_fee: None,
+        proof_hash: None,
         contract,
         domain_of: token,
         struct_hash: Some(struct_hash),
@@ -4004,13 +4005,15 @@ pub(crate) mod tests {
     const PSID: B256 = B256::repeat_byte(0x9d);
     /// PTX-0021: its `proofSystemIdTax()`.
     const PSID_TAX: B256 = B256::repeat_byte(0x9e);
+    /// `secondAuditorPsid()`.
+    const PSID_SECOND: B256 = B256::repeat_byte(0x9f);
     const BINDING: B256 = B256::repeat_byte(0xb1);
     const STATEMENT: [u8; 40] = [0x5a; 40];
     /// The PQZ views of the fake token: `pqzVerifyConfig`, `proofSystemId`, `envelopeBinding`, the five statement views (the forge
     /// artifact's selectors, pinned in `pqz::tests::views_are_the_contracts`).
     // group 3h T59: the four statement views after `ownTag` (pqz.rs `views_are_the_contracts`)
     // pqz-tax C8: `taxStatement`, `proofSystemIdTax`
-    const PQZ_VIEWS: [[u8; 4]; 10] = [
+    const PQZ_VIEWS: [[u8; 4]; 13] = [
         [0xdc, 0x59, 0xc6, 0x6e],
         [0x1f, 0x3b, 0x28, 0xf2],
         [0x35, 0xad, 0x08, 0xaa],
@@ -4021,6 +4024,10 @@ pub(crate) mod tests {
         [0xfe, 0x15, 0x70, 0x8b],
         [0x08, 0xa5, 0x1b, 0x58],
         crate::abi::IPqzToken::proofSystemIdTaxCall::SELECTOR,
+        // SAU-0030, SAU-0039: the two statements with a second auditor and their id
+        [0x82, 0x71, 0xbd, 0xee],
+        [0xbb, 0x62, 0xbb, 0x38],
+        crate::abi::ISecondAuditor::secondAuditorPsidCall::SELECTOR,
     ];
     const PQZ_KEY0: Address = Address::repeat_byte(0xe0);
     const PQZ_KEY1: Address = Address::repeat_byte(0xe1);
@@ -4223,6 +4230,11 @@ pub(crate) mod tests {
                         Ok(word(U256::from(if e.domain == Some("SCaaS ZetherToken") { 10 } else { 12 })))
                     } else if let Some(v) = e.words.get(&sel[..]) {
                         Ok(word(*v))
+                    } else if [crate::abi::IPqzToken::pqzProofCarryCall::SELECTOR, crate::abi::ISecondAuditor::secondAuditorBothMaxPayeesCall::SELECTOR]
+                        .contains(&<[u8; 4]>::try_from(&sel[..]).unwrap())
+                    {
+                        // CTR-PQZ-0082, SAU-0022: a token without the view, unless `words` answers it
+                        Err(err(3, "execution reverted", Some("0x".into())))
                     } else if sel == IToken::mtxSelectorsCall::SELECTOR {
                         // the published allowlist: cancelNonce, ABSOLUTE
                         let out = IToken::mtxSelectorsCall::abi_encode_returns(&IToken::mtxSelectorsReturn {
@@ -4309,6 +4321,8 @@ pub(crate) mod tests {
                             Ok(json!(format!("{PSID:#x}")))
                         } else if s4 == crate::abi::IPqzToken::proofSystemIdTaxCall::SELECTOR {
                             Ok(json!(format!("{PSID_TAX:#x}")))
+                        } else if s4 == crate::abi::ISecondAuditor::secondAuditorPsidCall::SELECTOR {
+                            Ok(json!(format!("{PSID_SECOND:#x}")))
                         } else if s4 == crate::abi::IPqzToken::envelopeBindingCall::SELECTOR {
                             Ok(json!(format!("{BINDING:#x}")))
                         } else if e.stmt_revert {
@@ -5861,11 +5875,11 @@ pub(crate) mod tests {
             .filter(|r| {
                 !r.entry.is_empty()
                     && r.contracts.contains(&kind)
-                    && r.fields.iter().any(|f| f.1 == "auditorCheck")
+                    && crate::typed::auditor_path(r).is_some()
             })
             .map(|r| r.name)
             .collect();
-        assert!(named.len() >= 4, "{named:?}");
+        assert!(named.len() >= 6, "{named:?}");
         for name in &named {
             let w = work(name, kind);
             for (err, want) in [
@@ -7341,8 +7355,9 @@ pub(crate) mod tests {
         assert_eq!(
             // zether-tax Z13: -> 153, `UAZetherPayWithTax`; CTR-GOV-0038: -> 154, `UASetRoleHolderLevel`
             // ABS-0003 to ABS-0006: -> 161, the router's seven ops of the auditor list
+            // SAU-0072: -> 165, the four payments with a second auditor
             n,
-            161,
+            165,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }
@@ -12057,11 +12072,12 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             );
             let v = sent_verdict(name, &e.sent[0].2);
             assert_eq!(v.pqzVerdict.pqzVerifierEpoch, 2, "{name}");
-            // PTX-0021: a taxed payment's verdict under the tax id, every other debit's under the token's own
-            let id = if name == "UAPqzPayWithTax" {
-                PSID_TAX
-            } else {
-                PSID
+            // PTX-0021: a taxed payment's verdict under the tax id, both payments with a second auditor under theirs (SAU-0073),
+            // every other debit's under the token's own
+            let id = match name {
+                "UAPqzPayWithTax" => PSID_TAX,
+                n if n.ends_with("SecondAuditor") => PSID_SECOND,
+                _ => PSID,
             };
             assert_eq!(v.pqzVerdict.proofSystemId, id, "{name}");
             assert_eq!(v.sig, ua_sig(&verdict_auth(0x7e)), "{name}");
@@ -12319,6 +12335,19 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// A regulated token of the job's family (an `OFFCHAIN` one of PQZ) with `shieldScale()` and `confidentialFee()`.
+    /// [`tax_fee_job`] and [`ztax_fee_job`] with a second auditor (SAU-0030).
+    fn second_tax_fee_job(floor: u64) -> Value {
+        let j = pqz_job_of("UAPqzPayWithTaxSecondAuditor", 7);
+        let mut j = with_verdict(j, verdict_json(2, now() + 600, 0x7e));
+        j["op"]["args"]["args"]["feePayee"] = json!(format!("{HIDDEN:#x}"));
+        with_floor(j, floor)
+    }
+    fn second_ztax_fee_job(floor: u64) -> Value {
+        let mut j = conf_job_of("UAZetherPayWithTaxSecondAuditor", "zether", 7);
+        j["op"]["args"]["args"]["relayFee"]["yTo"] = hidden_key();
+        with_floor(j, floor)
+    }
+
     fn tax_evm(scale: U256, tx_fee: u64) -> Evm {
         use crate::abi::IPqzToken as P;
         Evm {
@@ -12401,12 +12430,14 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     #[tokio::test]
     async fn tax_fee_floor_below_quote_refused() {
         fee_floor_below_quote_refused(tax_fee_job).await;
+        fee_floor_below_quote_refused(second_tax_fee_job).await; // SAU-0072: priced as its twin
     }
 
     /// ZTX-0031: the same on a taxed Zether payment.
     #[tokio::test]
     async fn ztax_fee_floor_below_quote_refused() {
         fee_floor_below_quote_refused(ztax_fee_job).await;
+        fee_floor_below_quote_refused(second_ztax_fee_job).await; // SAU-0072: priced as its twin
     }
 
     /// PTX-0040 "The units", "One rounding, on the sum": the floor is scaled once by `shieldScale`, its rate part taken at
@@ -12609,12 +12640,14 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     #[tokio::test]
     async fn tax_fee_payee_not_operator_refused() {
         fee_payee_not_operator_refused(tax_fee_job).await;
+        fee_payee_not_operator_refused(second_tax_fee_job).await; // SAU-0072: priced as its twin
     }
 
     /// ZTX-0031: the same on a taxed Zether payment.
     #[tokio::test]
     async fn ztax_fee_payee_not_operator_refused() {
         fee_payee_not_operator_refused(ztax_fee_job).await;
+        fee_payee_not_operator_refused(second_ztax_fee_job).await; // SAU-0072: priced as its twin
     }
 
     /// PTX-0040: a taxed job without a fee leg takes no decision, as the built rows: a fee of 0 is relayed under a converting
@@ -12645,12 +12678,14 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     #[tokio::test]
     async fn tax_no_fee_leg_relayed_under_converting_rule() {
         no_fee_leg_relayed_under_converting_rule(tax_fee_job).await;
+        no_fee_leg_relayed_under_converting_rule(second_tax_fee_job).await; // SAU-0072: priced as its twin
     }
 
     /// ZTX-0031: the same on a taxed Zether payment.
     #[tokio::test]
     async fn ztax_no_fee_leg_relayed_under_converting_rule() {
         no_fee_leg_relayed_under_converting_rule(ztax_fee_job).await;
+        no_fee_leg_relayed_under_converting_rule(second_ztax_fee_job).await; // SAU-0072: priced as its twin
     }
 
     // ------------------------------------------------------------------ pqz-tax F3 (PTX-0040, PTX-0041, PTX-0009)
@@ -13062,6 +13097,14 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             (tax_fee_job(1), [12, 13]),
             (pool("zether"), [10, 11]),
             (pool("pqz"), [12, 13]),
+            // SAU-0072: with a second auditor the same
+            (second_ztax_fee_job(1), [10, 11]),
+            (second_tax_fee_job(1), [12, 13]),
+            (
+                pool_job("zether", "mtxPoolPayWithTaxSecondAuditor"),
+                [10, 11],
+            ),
+            (pool_job("pqz", "mtxPoolPayWithTaxSecondAuditor"), [12, 13]),
         ] {
             let why = format!("{} {}", j["op"]["contract"], j["op"]["entry"]);
             for kind in 0..14u64 {
@@ -13099,6 +13142,471 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 assert!(rpc.lock().unwrap().sent.is_empty());
             }
         }
+    }
+
+    // ------------------------------------------------------------------ the payments with a second auditor (SAU-0072)
+
+    /// A plain pool entry's job on `TOKEN`, its signed deadlines ahead.
+    fn pool_job(kind: &str, entry: &str) -> Value {
+        fn live(v: &mut Value) {
+            match v {
+                Value::Object(o) => o.iter_mut().for_each(|(k, v)| match k.as_str() {
+                    "validUntil" | "validUntilBlock" => *v = json!("4000000000"),
+                    _ => live(v),
+                }),
+                Value::Array(a) => a.iter_mut().for_each(live),
+                _ => {}
+            }
+        }
+        let mut op = crate::typed::testkit::factory_kind_op(kind, entry, TOKEN);
+        live(&mut op);
+        json!({"id": 7, "kind": "call", "op": op})
+    }
+
+    /// One job of every row with a second auditor: the four payments, the six pool payouts.
+    fn second_auditor_jobs() -> Vec<(String, Value)> {
+        let rows = crate::typed::rows().iter();
+        let rows = rows.filter(|r| crate::typed::second_auditor(r));
+        let jobs: Vec<_> = rows
+            .map(|r| {
+                let kind = r.contracts[0];
+                let j = match (r.enveloped, kind) {
+                    (true, "pqz") => {
+                        with_verdict(pqz_job_of(r.name, 7), verdict_json(2, now() + 600, 0x7e))
+                    }
+                    (true, _) => conf_job_of(r.name, kind, 7),
+                    _ => pool_job(kind, r.entry),
+                };
+                (format!("{kind} {}", r.entry), j)
+            })
+            .collect();
+        assert_eq!(jobs.len(), 10);
+        jobs
+    }
+
+    /// SAU-0004, SAU-0072 (row 12): of the refusals about C only what the same bytes never pass is final: each of its final list, by
+    /// its own name, and a signed key version below the current one; C without a key, a key of two parties and a version
+    /// above the current one wait while the payment is valid. The same on every row with C, sent by itself or, a pool's, as a
+    /// relay fee's call; on a payment without C a reused key stays what it was.
+    #[tokio::test]
+    async fn second_auditor_verdicts() {
+        use crate::abi::{decode_revert, IPqzToken as P, ISecondAuditor as S};
+        use crate::guard::Verdict;
+        use alloy::sol_types::SolError;
+        let c = B256::repeat_byte(0xc0);
+        let moved = |signed: u64, current: u64| {
+            S::SecondAuditorKeyMoved {
+                secondAuditorUA: c,
+                signedVersion: signed,
+                currentVersion: current,
+            }
+            .abi_encode()
+        };
+        let waits = [
+            (
+                S::SecondAuditorKeyMissing { secondAuditorUA: c }.abi_encode(),
+                "SECOND_AUDITOR_REFUSED: SecondAuditorKeyMissing(",
+            ),
+            (
+                P::KeyReused { ua: c }.abi_encode(),
+                "SECOND_AUDITOR_REFUSED: KeyReused(",
+            ),
+            (
+                moved(3, 2),
+                "SECOND_AUDITOR_KEY_MOVED: SecondAuditorKeyMoved(",
+            ),
+        ];
+        let ends = [
+            (
+                moved(2, 13),
+                "SECOND_AUDITOR_KEY_MOVED: SecondAuditorKeyMoved(",
+            ),
+            (
+                S::SecondAuditorRequired {}.abi_encode(),
+                "SecondAuditorRequired",
+            ),
+            (
+                S::SecondAuditorAsParty { secondAuditorUA: c }.abi_encode(),
+                "SecondAuditorAsParty(",
+            ),
+            (
+                S::RecordModeUnsupported { recordMode: 1 }.abi_encode(),
+                "RecordModeUnsupported(",
+            ),
+            (P::OpUnsupported {}.abi_encode(), "OpUnsupported"),
+            (
+                S::SecondAuditorPayeesOverCap {
+                    payees: U256::from(8),
+                    cap: U256::from(4),
+                }
+                .abi_encode(),
+                "SecondAuditorPayeesOverCap(",
+            ),
+        ];
+        let chain = |j: &Value| {
+            let record = record_of(j, 0);
+            async move {
+                let (url, _) = fake_evm(Evm {
+                    mtx_nonce: Some(0),
+                    record,
+                    ..Default::default()
+                })
+                .await;
+                crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random())
+                    .unwrap()
+            }
+        };
+        let work = |op: &Value| work_of_op(Some(1), op, None).unwrap().0;
+        for (name, j) in second_auditor_jobs() {
+            let chain = chain(&j).await;
+            let mut works = vec![work(&j["op"])];
+            if j["kind"] == "call" {
+                let mut fee = relay_job();
+                fee["op"]["call"] = j["op"].clone();
+                works.push(work(&fee["op"]));
+            }
+            for w in &works {
+                for (err, want) in &waits {
+                    let r = revert_verdict(&chain, w, decode_revert(err)).await;
+                    assert!(
+                        matches!(&r, Verdict::Requeue(e) if e.starts_with(want)),
+                        "{name}: {want}: {r:?}"
+                    );
+                }
+                for (err, want) in &ends {
+                    let r = revert_verdict(&chain, w, decode_revert(err)).await;
+                    assert!(
+                        matches!(&r, Verdict::Dead(e) if e.starts_with(want)),
+                        "{name}: {want}: {r:?}"
+                    );
+                }
+            }
+        }
+        let built = pqz_job(7);
+        let r = revert_verdict(
+            &chain(&built).await,
+            &work(&built["op"]),
+            decode_revert(&waits[1].0),
+        )
+        .await;
+        assert!(
+            matches!(&r, Verdict::Dead(e) if e.starts_with("PQZ_KEY_REUSED: ")),
+            "without C: {r:?}"
+        );
+    }
+
+    /// SAU-0022, SAU-0072: a PQZ transfer with both auditors to more payees than its token's `secondAuditorBothMaxPayees()` is refused
+    /// under the entry's own error, `dead`, nothing simulated or sent; the same job on a token whose view is higher is sent (the
+    /// views 4 and 8), and the cap is no cap of C alone. An unanswered view is asked again; a token without it is the
+    /// simulation's.
+    #[tokio::test]
+    async fn the_payee_cap_with_both_auditors_is_the_tokens() {
+        use crate::abi::ISecondAuditor::secondAuditorBothMaxPayeesCall as Cap;
+        let job = |payees: usize, both: bool| {
+            let j = pqz_job_of("UAPqzTransferSecondAuditor", 7);
+            let mut j = with_verdict(j, verdict_json(2, now() + 600, 0x7e));
+            let legs = j["op"]["args"]["args"]["legs"].as_array_mut().unwrap();
+            let mut leg = legs[0].clone();
+            leg["vAuditor"] = json!(if both { "0x01" } else { "0x" });
+            *legs = vec![leg; payees];
+            j
+        };
+        let run = |cap: Option<u64>, j: Value, view_err| async move {
+            let mut e = offchain();
+            e.view_err = view_err;
+            e.words.extend(cap.map(|c| (Cap::SELECTOR, U256::from(c))));
+            let (r, rpc) = outcomes(e, vec![j], |_| {}).await;
+            let e = rpc.lock().unwrap();
+            let simulated = e.calls.iter().any(|m| m == "eth_estimateGas");
+            (r, e.sent.len(), simulated)
+        };
+        for (cap, payees, both, ok) in [
+            (4, 4, true, true),
+            (4, 5, true, false),
+            (4, 8, true, false),
+            (8, 8, true, true),
+            (8, 9, true, false),
+            (4, 8, false, true),
+        ] {
+            let why = format!("{payees} payees, both {both}, view {cap}");
+            let (r, sent, simulated) = run(Some(cap), job(payees, both), None).await;
+            if ok {
+                assert_eq!(states_of(&r), ["signed", "broadcast"], "{why}: {r:?}");
+                continue;
+            }
+            let want = format!("SecondAuditorPayeesOverCap: {payees} payees");
+            assert!(
+                r.len() == 1 && r[0].0 == "dead" && r[0].1.starts_with(&want),
+                "{why}: {r:?}"
+            );
+            assert!(r[0].1.contains(&format!("takes {cap} ")), "{why}: {r:?}");
+            assert_eq!((sent, simulated), (0, false), "{why}");
+        }
+        let down = Some((Cap::SELECTOR, "transport"));
+        let (r, sent, _) = run(None, job(8, true), down).await;
+        assert!(
+            r[0].0 == "queued" && r[0].1.contains("secondAuditorBothMaxPayees()"),
+            "{r:?}"
+        );
+        assert_eq!(sent, 0);
+        let (r, sent, _) = run(None, job(8, true), None).await;
+        assert_eq!((states_of(&r).len(), sent), (2, 1), "no such view: {r:?}");
+    }
+
+    /// SAU-0061, SAU-0072 (row 13): every form with a second auditor is fitted against the connected chain's own block, as read: one
+    /// over it is `TX_EXCEEDS_CHAIN_LIMIT`, `dead`, naming the figure and the limit, zero sends; on a larger chain it is sent.
+    #[tokio::test]
+    async fn second_auditor_exceeds_the_chains_limit() {
+        for (name, j) in second_auditor_jobs() {
+            for (limit, fits) in [(60_000_000, false), (100_000_000, true)] {
+                let e = Evm {
+                    estimate: Some(62_000_000),
+                    block_gas: Some(limit),
+                    record: record_of(&j, 0),
+                    domain: None,
+                    ..offchain()
+                };
+                let (r, rpc) =
+                    outcomes(e, vec![j.clone()], |c| c.max_gas_per_tx = 100_000_000).await;
+                let sent = rpc.lock().unwrap().sent.len();
+                if fits {
+                    assert_eq!(states_of(&r), ["signed", "broadcast"], "{name}: {r:?}");
+                    continue;
+                }
+                assert!(
+                    r.len() == 1
+                        && r[0].0 == "dead"
+                        && r[0].1.starts_with("TX_EXCEEDS_CHAIN_LIMIT: gas ")
+                        && r[0].1.contains(&limit.to_string()),
+                    "{name}: {r:?}"
+                );
+                assert_eq!(sent, 0, "{name}");
+            }
+        }
+    }
+
+    /// SAU-0073's request of a payment with a second auditor: the entry, its arguments, C's part as `second`, the account hint where the
+    /// statement view takes one, and the binding; no other field.
+    #[tokio::test]
+    async fn second_auditor_verdict_request() {
+        for (name, fields) in [
+            (
+                "UAPqzTransferSecondAuditor",
+                &["accHint", "args", "binding", "entry", "second"][..],
+            ),
+            (
+                "UAPqzPayWithTaxSecondAuditor",
+                &["args", "binding", "entry", "second"],
+            ),
+        ] {
+            let (url, ver) = fake_verifier(answer_json(2, now() + 600, 0x7f)).await;
+            let job = pqz_job_of(name, 7);
+            let (r, _) = outcomes(offchain(), vec![job.clone()], endpoints(vec![url])).await;
+            assert_eq!(states_of(&r), ["signed", "broadcast"], "{name}: {r:?}");
+            let req = ver.lock().unwrap().reqs[0].clone();
+            let keys: Vec<_> = req["op"].as_object().unwrap().keys().collect();
+            assert_eq!(keys, fields, "{name}");
+            let c = &job["op"]["args"]["second"]["secondAuditorUA"];
+            let got = req["op"]["second"]["secondAuditorUA"].as_str().unwrap();
+            assert!(got.eq_ignore_ascii_case(c.as_str().unwrap()), "{name}");
+        }
+    }
+
+    // ------------------------------------------------------------------ a proof named by its hash (CTR-PQZ-0082)
+
+    /// An `OFFCHAIN` token that takes the proof's hash.
+    fn hash_token() -> Evm {
+        let carry = crate::abi::IPqzToken::pqzProofCarryCall::SELECTOR;
+        Evm {
+            words: HashMap::from([(carry, U256::from(1))]),
+            domain: None,
+            ..offchain()
+        }
+    }
+
+    /// `j` with `args.proof_hash`, its proof left out unless `proof`.
+    fn by_hash(mut j: Value, h: B256, proof: bool) -> Value {
+        let a = j["op"]["args"].as_object_mut().unwrap();
+        a.insert("proof_hash".into(), json!(format!("{h:#x}")));
+        if !proof {
+            a.remove("proof").unwrap();
+        }
+        if let Some(v) = a.get_mut("pqzVerdict") {
+            v["pqzVerdict"]["proofHash"] = json!(format!("{h:#x}"));
+        }
+        j
+    }
+
+    /// job-api.md#pqz-proof-carry: on a `HASH` token every debit lands with `proof_hash` alone, its call's proof empty, and with the
+    /// proof beside it; the verdict names that hash either way.
+    #[tokio::test]
+    async fn a_hash_token_takes_the_proofs_hash() {
+        let until = now() + 600;
+        for name in crate::typed::testkit::pqz_debits() {
+            let j = with_verdict(pqz_job_of(name, 7), verdict_json(2, until, 0x7e));
+            let h = alloy::primitives::keccak256(proof_of(&j));
+            for proof in [false, true] {
+                let j = by_hash(j.clone(), h, proof);
+                let (r, rpc) = outcomes(hash_token(), vec![j], |_| {}).await;
+                assert_eq!(states_of(&r), ["signed", "broadcast"], "{name}: {r:?}");
+                let data = rpc.lock().unwrap().sent[0].2.clone();
+                assert_eq!(sent_verdict(name, &data).pqzVerdict.proofHash, h, "{name}");
+                let row = crate::typed::testkit::row_of(name, "pqz");
+                let vals = crate::typed::call_values(row, &data).unwrap();
+                let sent = crate::typed::arg_of(row, &vals, "proof").unwrap().1;
+                assert_eq!(sent.as_bytes().unwrap().is_empty(), !proof, "{name}");
+            }
+        }
+    }
+
+    /// job-api.md#pqz-proof-carry: no `proof_hash` on a `HASH` token and one on any other token (`PROOF`, `PRECOMPILE`, one without the
+    /// view) are `PROOF_FIELD_MISMATCH`, a carried proof of another hash `PROOF_HASH_MISMATCH`: each `dead`, zero sends. A carry that
+    /// is not answered leaves the job queued. The control: each token's own shape, sent.
+    #[tokio::test]
+    async fn a_proof_field_of_the_other_carry_is_refused() {
+        let good = || with_verdict(pqz_job(7), verdict_json(2, now() + 600, 0x7e));
+        let h = alloy::primitives::keccak256(proof_of(&good()));
+        let proof_token = || {
+            let mut e = hash_token();
+            e.words.values_mut().for_each(|v| *v = U256::ZERO);
+            e
+        };
+        let precompile = || Evm {
+            pqz_cfg: Some((0, B256::ZERO, 0)),
+            ..offchain()
+        };
+        let mut plain = by_hash(pqz_job(7), h, true);
+        for (e, j, want) in [
+            (hash_token(), good(), "PROOF_FIELD_MISMATCH"),
+            (
+                proof_token(),
+                by_hash(good(), h, true),
+                "PROOF_FIELD_MISMATCH",
+            ),
+            (
+                proof_token(),
+                by_hash(good(), h, false),
+                "PROOF_FIELD_MISMATCH",
+            ),
+            (offchain(), by_hash(good(), h, true), "PROOF_FIELD_MISMATCH"),
+            (precompile(), plain.clone(), "PROOF_FIELD_MISMATCH"),
+            (
+                hash_token(),
+                by_hash(good(), B256::repeat_byte(0xee), true),
+                "PROOF_HASH_MISMATCH",
+            ),
+        ] {
+            let (r, rpc) = outcomes(e, vec![j], |_| {}).await;
+            assert!(
+                r.len() == 1 && r[0].0 == "dead" && r[0].1.contains(want),
+                "{want}: {r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty(), "{want}");
+        }
+        plain["op"]["args"]
+            .as_object_mut()
+            .unwrap()
+            .remove("proof_hash");
+        for (e, j) in [
+            (proof_token(), good()),
+            (precompile(), plain),
+            (hash_token(), by_hash(good(), h, true)),
+        ] {
+            let (r, _) = outcomes(e, vec![j], |_| {}).await;
+            assert_eq!(
+                states_of(&r),
+                ["signed", "broadcast"],
+                "its own shape: {r:?}"
+            );
+        }
+        let carry = crate::abi::IPqzToken::pqzProofCarryCall::SELECTOR;
+        let e = Evm {
+            view_err: Some((carry, "transport")),
+            ..hash_token()
+        };
+        let (r, rpc) = outcomes(e, vec![by_hash(good(), h, false)], |_| {}).await;
+        assert!(
+            r.len() == 1 && r[0].0 == "queued" && r[0].1.contains("pqzProofCarry()"),
+            "{r:?}"
+        );
+        assert!(rpc.lock().unwrap().sent.is_empty());
+    }
+
+    /// job-api.md#pqz-proof-carry: a `HASH` job without its proof whose verdict is missing, expired or of another epoch waits as
+    /// `PQZ_VERDICT_MISSING`, and no verifier is asked; with its proof beside the hash, and on a `PROOF` token, the same verdict is
+    /// asked for again.
+    #[tokio::test]
+    async fn a_hash_job_without_its_proof_carries_its_own_verdict() {
+        let until = now() + 600;
+        let h = alloy::primitives::keccak256(proof_of(&pqz_job(7)));
+        let old = || with_verdict(pqz_job(7), verdict_json(2, now() - 1, 0x7e));
+        let other = || with_verdict(pqz_job(7), verdict_json(1, until, 0x7e));
+        for j in [pqz_job(7), old(), other()] {
+            let (url, ver) = fake_verifier(answer_json(2, until, 0x7f)).await;
+            let job = by_hash(j, h, false);
+            let (r, rpc) = outcomes(hash_token(), vec![job], endpoints(vec![url])).await;
+            assert!(
+                r.len() == 1
+                    && r[0].0 == "queued"
+                    && r[0].1.starts_with(crate::pqz::HASH_OWN_VERDICT),
+                "{r:?}"
+            );
+            assert!(ver.lock().unwrap().reqs.is_empty(), "nobody asked");
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+        for (e, j) in [(offchain(), old()), (hash_token(), by_hash(old(), h, true))] {
+            let (url, ver) = fake_verifier(answer_json(2, until, 0x7f)).await;
+            let (r, _) = outcomes(e, vec![j], endpoints(vec![url])).await;
+            assert_eq!(states_of(&r), ["signed", "broadcast"], "renewed: {r:?}");
+            assert_eq!(ver.lock().unwrap().reqs.len(), 1);
+        }
+    }
+
+    /// CTR-PQZ-0082 on the pool's entries, whose verdict is in their arguments: each of them names `proof_hash` on a `HASH` token and
+    /// on no other, sent by itself or as a relay fee's call.
+    #[tokio::test]
+    async fn a_pool_entrys_proof_field_is_its_tokens() {
+        let rows = crate::typed::rows().iter();
+        let rows = rows.filter(|r| r.fields.iter().any(|f| f.1 == "pqzVerdict"));
+        let mut n = 0;
+        for row in rows {
+            n += 1;
+            let j = pool_job("pqz", row.entry);
+            let h = alloy::primitives::keccak256(proof_of(&j));
+            for (e, hash) in [(hash_token as fn() -> Evm, true), (offchain, false)] {
+                let (url, _) = fake_evm(e()).await;
+                let (external_pull, _) = fake_external_pull(Fake {
+                    tokens: toks(),
+                    ..Default::default()
+                })
+                .await;
+                let s = lane(&url, external_pull, 1, InflightSet::default()).await;
+                for named in [true, false] {
+                    let j = match named {
+                        true => by_hash(j.clone(), h, false),
+                        false => j.clone(),
+                    };
+                    let mut fee = relay_job();
+                    fee["op"]["call"] = j["op"].clone();
+                    for op in [&j["op"], &fee["op"]] {
+                        let mut w = work_of_op(Some(7), op, None).unwrap().0;
+                        let before = w.data.clone();
+                        let r = s.guard.pqz_fill(&s.chain, &mut w).await;
+                        assert_eq!(w.data, before, "{}: the job's own call", row.entry);
+                        if named == hash {
+                            assert!(r.is_ok(), "{}: {r:?}", row.entry);
+                            continue;
+                        }
+                        assert!(
+                            matches!(&r, Err(Refusal::Policy(m)) if m.starts_with("PROOF_FIELD_MISMATCH")),
+                            "{} named {named}, hash {hash}: {r:?}",
+                            row.entry
+                        );
+                    }
+                }
+            }
+        }
+        assert_eq!(n, 12, "the pool's entries with a verdict");
     }
 
     /// Review Z23-1: the token's kind has answered, so a revert or an empty answer of `shieldScale()` or `confidentialFee()` is the

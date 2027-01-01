@@ -146,7 +146,9 @@ holds nothing for later and decrypts nothing.
   and the parties, nobody else.
 - **Which refusals are final**, that is, can never land with the same signed bytes: `SecondAuditorRequired`;
   `SecondAuditorAsParty` (every party and C are signed); `BadPayload`, `OpUnsupported`, `RecordModeUnsupported` and
-  `DecoyFeeOutOfRange` at `M = 1`; `SecondAuditorKeyMoved` with the signed version below the current one. Not final,
+  `DecoyFeeOutOfRange` at `M = 1`; `SecondAuditorKeyMoved` with the signed version below the current one;
+  `SecondAuditorPayeesOverCap` ([SAU-0022](#SAU-0022-cap): the cap is fixed in the deployed release, so a job over it can
+  never land and ends `dead`). Not final,
   the same bytes may land later while valid: `SecondAuditorKeyMissing`, `KeyReused`, and `SecondAuditorKeyMoved`
   with the signed version above the current one.
 

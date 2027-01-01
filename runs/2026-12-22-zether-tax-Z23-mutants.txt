@@ -22,3 +22,7 @@ z23-a-key-of-zeros-is-a-leg | killed | ../scripts/capped cargo test --lib -- zta
 z23-an-unread-price-view-is-final | killed | ../scripts/capped cargo test --lib -- tax_price_view_unanswered_is_queued
 z23-an-empty-price-view-is-zero | killed | ../scripts/capped cargo test --lib -- tax_price_view_unanswered_is_queued
 3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# Z23 mutants at commit bf56e2199 (name | outcome | test)
+z23-zether-not-priced | killed | ../scripts/capped cargo test --lib -- ztax_fee_floor_below_quote_refused
+z23-hex-records-not-named | killed | ../scripts/capped cargo test --lib -- ztax_hex_args_refused
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

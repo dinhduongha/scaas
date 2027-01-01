@@ -1126,6 +1126,7 @@ impl Asked {
         w.sim.public(V);
         w.land();
         w.offchain(VERIFIER);
+        w.hash_carry(true);
         let g = fake();
         let urls = vec![serve(g.clone()).await];
         w.over_at(&urls, every_shape(&[])).await;
@@ -1234,6 +1235,7 @@ impl Asked {
         assert_eq!(self.sent(), 1, "{what}: {:?}", self.why(op).await);
         let row = state::row(&self.o.w.sdk, op).await.unwrap();
         super::super::world::pqz_made::posted(&row.op_json, Some(&row.calldata));
+        super::super::world::pqz_made::carried(&row.op_json, true);
         let args = &row.op_json["args"];
         assert_eq!(args["proof"], r["proof"], "{what}");
         let v = &args["pqzVerdict"]["pqzVerdict"];

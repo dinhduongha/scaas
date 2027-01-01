@@ -1448,6 +1448,7 @@ impl Paying {
     async fn offchain(form: Option<(u64, u64)>) -> (Paying, Arc<Shelf>) {
         let mut p = Paying::new(FITS).await;
         p.w.offchain(VERIFIER);
+        p.w.hash_carry(true);
         let id = B256::from(PQZH_POOL_TAX_ID_MDS);
         p.answer(TOKEN, poolTaxPsidCall {}, id.abi_encode());
         let mut g = rows(form);
@@ -1574,6 +1575,7 @@ async fn an_offchain_taxed_payment_is_asked_by_its_party() {
             state::when(&p.w.sdk, &id, |r| r.state == "sent").await;
             let row = state::row(&p.w.sdk, &id).await.unwrap();
             pqz_made::posted(&row.op_json, Some(&row.calldata));
+            pqz_made::carried(&row.op_json, true);
             continue;
         }
         // the seller is elsewhere: anyone may send it, so the row waits for its signature

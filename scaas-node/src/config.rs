@@ -2351,13 +2351,13 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
     #[test]
     fn tax_hidden_fee_ua_config() {
         let (a, b) = ("5f".repeat(32), "60".repeat(32));
-        // the taxed entries of both families, from the balance and from the pool
+        // the taxed entries of both families, from the balance and from the pool, each with and without a second auditor
         let taxed = || {
             crate::typed::rows()
                 .iter()
-                .filter(|r| r.entry.ends_with("PayWithTax") && r.name != "UAPayWithTax")
+                .filter(|r| crate::typed::taxed(r))
         };
-        assert_eq!(taxed().count(), 4);
+        assert_eq!(taxed().count(), 8);
         let inherits = crate::typed::testkit::row_of("UAPqzTransferSingle", "pqz").signature();
         for (t, own) in [FEE_TOKEN, "default"]
             .iter()

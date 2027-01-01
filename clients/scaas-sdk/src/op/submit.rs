@@ -109,12 +109,29 @@ fn built(
     Ok(entry(name, kind, to, message, extra, sig)?)
 }
 
+/// CTR-PQZ-0082 (job-api.md#pqz-proof-carry): the job `op` of a token that takes a proof by its hash names it, `args.proof_hash`, beside the
+/// proof it is of. A job that carries no proof has none to name.
+fn name_proof(op: &mut Option<Value>) -> Result<(), SdkError> {
+    let args = op.as_mut().and_then(|o| o.get_mut("args"));
+    let Some(args) = args.and_then(Value::as_object_mut) else {
+        return Ok(());
+    };
+    if let Some(proof) = args.get("proof").and_then(Value::as_str) {
+        let hash = hex(&scaas_ua::keccak256(&super::unhex(proof)?));
+        args.insert("proof_hash".into(), hash.into());
+    }
+    Ok(())
+}
+
 pub(crate) fn build(p: &Prepared, sig: &Value, extra: &Value) -> Result<Built, SdkError> {
     if p.t.ids {
         return Ok(transfer_on_ids(p.t.kind, &p.t.contract, &p.t.message, sig)?);
     }
     let of = (p.t.name, p.t.kind);
     let mut b = built(of, &p.t.entry_contract(), &p.t.message, extra, sig)?;
+    if p.t.hash_carry {
+        name_proof(&mut b.op)?;
+    }
     // a relay fee's job carries the call it pays for (job-api's relay-fee job; owner 2026-11-19, ruling F)
     if let Some((op, calldata)) = &p.t.relay_call {
         let call = Built {
@@ -1526,7 +1543,10 @@ fn attach(row: &mut Row, v: Value) -> Result<(), SdkError> {
         .insert("pqzVerdict".into(), v.clone());
     let to = super::addr20(&row.contract)?;
     let of = (row.name.as_str(), row.kind.as_str());
-    let b = built(of, &to, &row.message, &extra, part("sig")?)?;
+    let mut b = built(of, &to, &row.message, &extra, part("sig")?)?;
+    if row.op_json.pointer("/args/proof_hash").is_some() {
+        name_proof(&mut b.op)?;
+    }
     row.op_json = b.op.unwrap_or(Value::Null);
     row.calldata = hex(&b.calldata);
     row.verdict
