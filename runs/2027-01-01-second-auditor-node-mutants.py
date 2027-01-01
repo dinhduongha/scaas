@@ -30,12 +30,15 @@ TESTS = " ".join(
         "gateway::tests::pqz_fee_mismatch",
         "outlive_a_bad",
         "outlives_a_bad",
+        "dex::venue::tests::a_tokens_odd",
+        "dex::venue::tests::an_unknown_regulated",
     ]
 )
 CMD = f"cd scaas-node && ../scripts/capped cargo test --lib -- {TESTS}"
 G, T, P, M, I = (f"scaas-node/src/{f}.rs" for f in ("guard", "typed", "pqz", "mark", "indexer"))
 S, W = "scaas-node/src/store/sqlite.rs", "scaas-node/src/gateway.rs"
 D, N = "scaas-node/src/drift.rs", "scaas-node/src/adapters/ton.rs"
+V = "scaas-node/src/dex/venue.rs"
 
 MUTANTS = [
     ("version-below-waits", [(G, "return Some(if signed < current {", "return Some(if signed > current {")], CMD, "second_auditor_verdicts"),
@@ -96,6 +99,67 @@ MUTANTS = [
     ("a-part-of-a-token-reported", [(D, "    rows.retain(|(token, ..)| !odd.contains(token));\n", "")], CMD, "balances_outlive"),
     ("bad-master-stops-the-feed", [(N, "stack.get(4).and_then(|c| stack_cell(c).ok());", "stack.get(4).map(stack_cell).transpose()?;")], CMD, "ton_events_outlive"),
     ("no-stack-is-no-master", [(N, 'stack.ok_or_else(|| anyhow!("get_jetton_data: no stack"))?;', "stack.unwrap_or(const { &Vec::new() });")], CMD, "ton_events_outlive"),
+    # NODE-DEX-0011, 2027-01-01: a token's own odd answer in the DEX venue
+    (
+        "odd-list-stops-the-round",
+        [(V, "Err(e) if is_odd(&e) => plan.odd.push((t, format!(\"{e:#}\"))),", "")],
+        CMD,
+        "a_tokens_odd_list_answer",
+    ),
+    (
+        "odd-list-read-as-admitted",
+        [(V, "self.set_odd(*t, TOKEN_ANSWER_ODD, &anyhow!(\"{e}\"));", "_ = (t, e);")],
+        CMD,
+        "a_tokens_odd_list_answer",
+    ),
+    (
+        "endpoint-failure-halts-the-token",
+        [(V, "Some(SimError::Revert(_))) || e.is", "Some(SimError::Revert(_) | SimError::Transport(_))) || e.is")],
+        CMD,
+        "a_tokens_odd_list_answer",
+    ),
+    (
+        "reopened-without-the-lists",
+        [(V, "self.read_leg(t, c, &[], true).await?", "self.read_leg(t, c, &[], false).await?")],
+        CMD,
+        "a_tokens_odd_list_answer",
+    ),
+    (
+        "reopened-unread",
+        [(V, "                Err(e) if is_odd(&e) => {}\n", "                Err(e) if is_odd(&e) => _ = self.odd.lock().map(|mut o| o.remove(&t)),\n")],
+        CMD,
+        "a_tokens_odd_list_answer",
+    ),
+    (
+        "odd-start-fails",
+        [(V, "Err(e) if !is_odd(&e) => return Err(e),\n                read", "Err(e) => return Err(e),\n                read")],
+        CMD,
+        "a_tokens_odd_answer_at_start",
+    ),
+    (
+        "odd-fill-unread-at-start",
+        [(V, "left.push((self.remaining(t, r.hash, &r.order).await?, r));", "left.push((r.remaining, r));")],
+        CMD,
+        "a_tokens_odd_answer_at_start",
+    ),
+    (
+        "odd-trade-acked",
+        [(V, "                        continue 'trades;\n", "")],
+        CMD,
+        "a_tokens_odd_answer_holds",
+    ),
+    (
+        "rematch-of-all-markets-at-once",
+        [(V, "settlements.chunk_by(|a, b| a.market_id == b.market_id)", "settlements.chunk_by(|_, _| true)")],
+        CMD,
+        "a_tokens_odd_answer_holds",
+    ),
+    (
+        "frozen-maker-of-a-halted-token-kept",
+        [(V, "&& self.odd_answer(a).is_some())", "&& false)")],
+        CMD,
+        "a_tokens_odd_answer_at_start",
+    ),
 ]
 
 # one task by this name: the CI sweep cuts it into shards

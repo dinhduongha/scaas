@@ -565,13 +565,28 @@ eligibility at intake.** A licensed operator runs its own `SCaaSDex` instance wi
 ([CTR-AS-0031](../contracts/asset-suite.md#CTR-AS-0031); BUILT, UNAUDITED): the registry check runs under `KYC` (controls bit 6, both
 masks); under a list that is on, intake reads `listFlagsOf` of the seller, the DEX, its puller and the receiver (`NOT_ALLOWED`,
 `DENIED`). The watcher reads the lists live, once per leg and round (one `regulatedConfig`), **before** the client ingests the range
-and before the book lock; a transport error fails the round, so the same range is read again (fail closed, never skipped).
+and before the book lock; a transport error, or a failover endpoint's answer, fails the round, so the same range is read again (fail
+closed, never skipped). A token's own odd answer does not (below).
 `DeniedSet(on)` / `AllowedSet(off)` of an account, while its bit is on in the leg's live `controls`, drops that account's orders of
 the leg, both sides, only if its live `listFlagsOf` refuses it; `FeatureEnabled(8 | 9)` re-reads every maker and receiver the same
 way. The leg's list halt is computed, never toggled: `halt = !L(DEX) || !L(puller)` from the live `controls` and both live flags,
 at start (and so after a restart), on every list event naming the DEX or its puller and on `FeatureEnabled(8 | 9)`, from the first
 endpoint's answers only (`a_halt_on_a_failover_answer_is_not_kept`). The bits 8 and 9 are never cleared, so no other event changes it. A
 halt declared after the start is seen once its block is final, by a node that runs the indexer module; intake reads the lists live meanwhile.
+<a id="odd-token"></a>**A token's own odd answer halts its own markets only** ([the rule](indexer-feeds.md#token-answer-never-stops);
+controller call 2027-01-01; BUILT, UNAUDITED). A SCaaS token that reverts, halts within the view's 10,000,000 gas or answers what does not
+decode, at start, when a market opens, in the list reads of a round or in the read of an order's unmined fill: its markets halt,
+alerted `TOKEN_ANSWER_ODD` with its address, and intake refuses by that name. The answer is never read as "admitted" and drops no order;
+the round, the start and every other market go on. Only the endpoint's failure stops them. **What ends it:** the venue's loop reads
+each such token again at every poll, with or without a new block, an event or an indexer module: its interface and config, its halt,
+the list flag of every maker and receiver of its orders (the list events of meanwhile) and its unmined fills. The halt ends when all of it is
+read from the first endpoint and stored; the accounts refused then leave as above. A frozen account's orders leave by
+`AccountFrozen` meanwhile too. A token of a regulated kind that does not answer this node's interface id (below) is read again the
+same way. At the settlement round a failed trade whose token does not answer, or whose market's re-match simulation halts or
+reverts as a whole, waits unacked and holds no other; the re-match is simulated market by market. The registry's answers are not a
+token's: an unread one refuses the order with 503, or is named in the alert. *Known limit:* an endpoint that ends such a simulation by its own
+time limit answers as a failed transport, and the round is read again. Tests: `a_tokens_odd_list_answer_halts_its_own_markets_only`,
+`a_tokens_odd_answer_at_start_halts_its_own_markets_only`, `a_tokens_odd_answer_holds_its_own_failed_trades_only`.
 `FeatureEnabled(28)` reruns the venue's `VENUE_NOT_ELIGIBLE` alert (tests `list_effects_follow_the_live_bit`,
 `list_halt_is_computed_from_live_reads`, `an_unreadable_list_fails_the_round_before_the_cursor`; Fable review of ua-mtx-merge,
 venue P2-1, P2-2, P3-1, P3-2). *Known limits* (recheck R-3, R-4; PLANNED, open): the drops of a round (lists and

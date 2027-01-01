@@ -444,15 +444,15 @@ this index ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 
 <a id="token-answer-never-stops"></a>**A token's own odd answer never stops an index or a scan over other tokens; only a
 failed transport does** (controller call 2027-01-01; owner: no, the owner may override). Status: **BUILT** in the node's auditor index, balance
-report and TON feed, UNAUDITED (tests `auditor_index_outlives_a_bad_token`, `balances_outlive_a_bad_token`, `ton_events_outlive_a_bad_master`). A registered token that
+report, TON feed and DEX venue, UNAUDITED (tests `auditor_index_outlives_a_bad_token`, `balances_outlive_a_bad_token`, `ton_events_outlive_a_bad_master`). A registered token that
 answers a read in a way its class does not allow (a revert, a halt within the 10,000,000 gas the node gives each of these views on EVM, a word
 that does not decode or fit, a view it does not have) is that token's matter: it gets no row for that entry and a warning in the
 log, and the range is written for every other token. In the balance report ([§5](#5-drift-and-readiness)) such a token has no row at all: a
 part of its balances would be a false difference. On TON a registered contract that gives no wallet code is no jetton master. A
 request that fails as transport (no answer, a timeout, an endpoint error) is no answer of a token: nothing is written and the
 range is read again. Anybody can create a token, so a rule that let one token's answer hold the range would let one token stop the
-index of all. The clients' scans over several tokens follow the same rule (SPECIFIED). Not under it today: the DEX
-watcher, whose round an unreadable list fails ([NODE-DEX-0011](../decisions/NODE-DEX-0011.md)).
+index of all. The clients' scans over several tokens follow the same rule (SPECIFIED).
+In the DEX venue such a token's own markets halt by name until it answers, and no order is dropped for it ([dex-venue.md](dex-venue.md#odd-token)).
 
 **What the index reads** (BUILT), for every registered token of the chain, up to the last block of each range the indexer
 delivers, written in one store transaction:
