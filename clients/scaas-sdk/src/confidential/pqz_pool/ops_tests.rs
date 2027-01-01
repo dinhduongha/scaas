@@ -166,8 +166,13 @@ fn a_continuation_ends_on_its_own_entry() {
         *event = 3;
     }
     assert_eq!(a.at(&log(&[3, 5, 4])).unwrap(), End::Landed);
+    // another install spent the note with a second auditor
+    let other = End::Consumed(Why::AnotherSpend);
+    for e in [7, 9] {
+        assert_eq!(a.at(&log(&[e])).unwrap(), other);
+    }
     // an event of a later release stops the read
-    assert_eq!(code(a.at(&log(&[3, 7]))), "PoolSpendEventUnknown");
+    assert_eq!(code(a.at(&log(&[3, 11]))), "PoolSpendEventUnknown");
 }
 
 #[test]

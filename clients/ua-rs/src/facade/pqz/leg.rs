@@ -383,7 +383,8 @@ mod debug_holds_no_amount {
             PqzPoolTaxLanded {
                 record,
                 fee_b: 0,
-                auditor_epoch: 1
+                auditor_epoch: 1,
+                second_auditor: None
             },
             PqzPoolTaxDeposits {
                 step_a_fees: 0,
@@ -475,7 +476,8 @@ mod debug_holds_no_amount {
                 op: op.clone(),
                 stmt: none(),
                 proof: none(),
-                out: None
+                out: None,
+                second: None
             },
             PqzPoolLinkBuilt {
                 op: op.clone(),

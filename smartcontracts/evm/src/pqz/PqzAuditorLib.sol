@@ -330,7 +330,7 @@ library PqzAuditorLib {
     }
 
     /// @dev The token's EIP-712 separator under its word `uid`, which `_holder` compared with the clone's.
-    function _domain(bytes32 uid) private view returns (bytes32) {
+    function _domain(bytes32 uid) internal view returns (bytes32) {
         return keccak256(abi.encode(_DOMAIN_TYPEHASH, _NAME_HASH, _VERSION_HASH, block.chainid, address(this), uid));
     }
 }

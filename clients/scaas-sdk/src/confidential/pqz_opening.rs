@@ -37,8 +37,8 @@ impl Registered {
         self.code.get(1..).unwrap_or_default()
     }
 
-    fn words(&self) -> Value {
-        json!({"pqzKey": hex(self.pk()), "openKem": hex(&self.open_kem)})
+    fn words(&self, version: u64) -> Value {
+        json!({"version": version, "pqzKey": hex(self.pk()), "openKem": hex(&self.open_kem)})
     }
 }
 
@@ -59,8 +59,8 @@ pub(super) struct Entry {
     /// empty: a shield's
     code: Vec<u8>,
     auditor: Option<Auditor>,
-    /// of a taxed payment, with the other party's key in the payment group
-    tax: Option<(TaxedBlob, Option<Registered>)>,
+    /// of a taxed payment, with the other party's key in the payment group at the version the blob names
+    tax: Option<(TaxedBlob, Option<(u64, Registered)>)>,
 }
 
 /// The account's words of an opening token beside the fixed set.
@@ -167,7 +167,7 @@ impl Place<'_> {
                 let i = usize::from(b.payee == *ua);
                 let of = [b.payee, b.tax_account].get(i).copied().unwrap_or_default();
                 let kv = b.tail.kv.get(i).copied().unwrap_or_default();
-                (r.auditor_on, Some(self.registered(&of, kv).await?))
+                (r.auditor_on, Some((kv, self.registered(&of, kv).await?)))
             }
         };
         let auditor = match t.kv.last().filter(|_| audited) {
@@ -275,8 +275,8 @@ impl Entry {
                 "tax",
                 self.tax.as_ref().map(|(r, other)| {
                     let mut t = json!({"record": r.words()});
-                    if let (Some(o), Some(k)) = (t.as_object_mut(), other) {
-                        o.insert("other".into(), k.words());
+                    if let (Some(o), Some((version, k))) = (t.as_object_mut(), other) {
+                        o.insert("other".into(), k.words(*version));
                     }
                     t
                 }),

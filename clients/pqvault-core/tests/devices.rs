@@ -13,8 +13,8 @@
 
 use pqvault_core::records::*;
 use pqvault_core::{
-    keys, EpochState, Error, Field, Instance, Item, ItemVersion, Link, Mode, Net, Passphrase,
-    PqVault, Prepared, VaultInfo, VaultState,
+    keys, Add, EpochState, Error, Field, Instance, Item, ItemVersion, Kept, Link, Mode, Net,
+    Passphrase, PqVault, Prepared, VaultInfo, VaultState,
 };
 use scaas_sdk::app_core::{
     AppCall, AppCore, AppKey, AppPath, AppQuote, AppSigned, AppWrap, SecretBytes,
@@ -39,9 +39,10 @@ fn sec(b: &[u8]) -> Arc<SecretBytes> {
 
 /// The chain's side: `factoryInfo`'s `chainUid`, a wrap to the repository seed's KEM key of the vault UA at the version asked
 /// (`kemKeyAt` as the registry answers it), every signature accepted and a dummy signer; each wrap's `(ua, keyId)` recorded,
-/// each signing call and each quote counted, each prepared call's arguments kept (its answer an empty call).
+/// each read, each signing call and each quote counted, each prepared call's arguments kept (its answer an empty call).
 struct Seam {
     core: Arc<AppCore>,
+    reads: Mutex<u32>,
     kem: Vec<(B32, u64, Vec<u8>)>,
     calls: Mutex<Vec<(B32, u64)>>,
     signs: Mutex<u32>,
@@ -52,12 +53,36 @@ struct Seam {
     /// each quote's arguments, each signing call's typed data and path (review B-1)
     quoted: Mutex<Vec<Value>>,
     signed: Mutex<Vec<(String, String)>>,
+    /// the UAs flagged in the newest epoch, by the view that says so (`leftIn`, `removedIn`)
+    flags: Mutex<Vec<(&'static str, B32)>>,
+    /// the view of the flags that does not answer
+    fail_flag: Mutex<&'static str>,
     /// the next prepared call fails (a node that did not answer)
     fail_call: Mutex<bool>,
 }
 #[async_trait::async_trait]
 impl Net for Seam {
-    async fn read(&self, _: &str, _: Addr, sig: &str, _: Value) -> Result<Value, SdkError> {
+    async fn read(&self, _: &str, _: Addr, sig: &str, args: Value) -> Result<Value, SdkError> {
+        *self.reads.lock().unwrap() += 1;
+        for view in ["leftIn", "removedIn"] {
+            if sig.starts_with(&format!("function {view}(")) {
+                if *self.fail_flag.lock().unwrap() == view {
+                    return Err(SdkError::Argument);
+                }
+                let ua: B32 = serde_json::from_value(args["member"].clone()).unwrap();
+                let f = self.flags.lock().unwrap();
+                return Ok(json!({"flagged": f.contains(&(view, ua))}));
+            }
+        }
+        if sig.starts_with("function chainEnv()") {
+            return Ok(json!({"env": {"registry": Addr([0xbb; 20])}}));
+        }
+        if sig.starts_with("function kemKeyOf(") {
+            return Ok(json!({"version": "1", "kem": {"scheme": "1"}}));
+        }
+        if sig.starts_with("function itemOf(") {
+            return Err(SdkError::Argument); // no history here
+        }
         assert!(sig.starts_with("function factoryInfo()"), "{sig}");
         Ok(json!({"info": {"chainUid": UID}}))
     }
@@ -246,6 +271,7 @@ async fn world() -> World {
     }
     let seam = Arc::new(Seam {
         core: core.clone(),
+        reads: Mutex::new(0),
         kem,
         calls: Mutex::new(vec![]),
         signs: Mutex::new(0),
@@ -254,6 +280,8 @@ async fn world() -> World {
         named: Mutex::new(vec![]),
         quoted: Mutex::new(vec![]),
         signed: Mutex::new(vec![]),
+        flags: Mutex::new(vec![]),
+        fail_flag: Mutex::new(""),
         fail_call: Mutex::new(false),
     });
     let pv = PqVault::with_net(sdk, core.clone(), seam.clone());
@@ -450,11 +478,10 @@ async fn at_most_eight_keys_per_ua() {
     assert_eq!(s.record().members.len(), 9, "8 keys of a and b's one");
     let st = w.pv.verify(state(&w, &s)).await.unwrap();
     let u = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
-    let mut more: Vec<MemberKey> = (1..=9).map(|k| key(w.a, k)).collect();
-    more.push(key(w.b, 1));
+    let more = w.pv.kept(&u, &[Add::Key(key(w.a, 9))]).await.unwrap();
     w.seam.calls.lock().unwrap().clear();
     let r =
-        w.pv.rekey(&u, &more, &[w.a], None, Link::None, w.payer.clone())
+        w.pv.rekey(&u, &more, None, Link::None, w.payer.clone())
             .await;
     assert!(matches!(r, Err(Error::Shape)), "a rekey's ninth key");
     assert!(w.seam.calls.lock().unwrap().is_empty());
@@ -483,8 +510,7 @@ async fn rights_stay_per_ua() {
     let (e, x) =
         w.pv.rekey(
             &u,
-            &[key(w.a, 1), key(w.b, 1), key(w.b, 2)],
-            &[w.a],
+            &w.pv.kept(&u, &[Add::Key(key(w.b, 2))]).await.unwrap(),
             None,
             Link::None,
             w.payer.clone(),
@@ -501,8 +527,7 @@ async fn rights_stay_per_ua() {
     let (_, x) =
         w.pv.rekey(
             &u,
-            &[key(w.a, 1), key(w.b, 1), key(w.c, 1)],
-            &[w.a],
+            &w.pv.kept(&u, &[Add::Key(key(w.c, 1))]).await.unwrap(),
             None,
             Link::None,
             w.payer.clone(),
@@ -514,6 +539,399 @@ async fn rights_stay_per_ua() {
     let (r, _) = w.pv.remove(&u, &[w.b, w.b], w.payer.clone()).await.unwrap();
     assert_eq!(r.record().members, vec![w.b]);
     assert_eq!(r.record().admin, w.a);
+}
+
+/// The vault of `a` and `b`, both its admins, whose removal of `b` is kept under the head when `gone`, unlocked by `a`.
+async fn of_two(w: &World, gone: bool) -> pqvault_core::Unlocked {
+    let m = [key(w.a, 1), key(w.b, 1)];
+    let (vi, here, off) = (info(), at(), Passphrase::Off);
+    let mk =
+        w.pv.create_vault(&w.me, &vi, &m, &here, Mode::Portable, &off, w.payer.clone());
+    let mut st = w.pv.verify(state(w, &mk.await.unwrap())).await.unwrap();
+    st.epochs[0].admins = vec![w.a, w.b];
+    if gone {
+        b_removed(w, &mut st);
+    }
+    w.pv.unlock(&w.me, st, &off).await.unwrap()
+}
+
+/// The record of `b`'s removal under `st`'s epoch 0.
+fn b_removed(w: &World, st: &mut VaultState) {
+    st.epochs[0].removals.push(Signed {
+        record: VaultRemove {
+            vault_id: st.vault_id,
+            epoch_id: st.vault_id,
+            next_epoch: Num(1),
+            members: vec![w.b],
+            admin: w.a,
+            nonce: Num(7),
+        },
+        sig: UaSig::default(),
+    });
+}
+
+/// CTR-PQV-0013 (`PqVaultRemovedKept`): lists read before a removal and used after it: the UA removed, as a member or as an
+/// admin, is `MemberRemoved` with no wrap made, nothing quoted and nothing signed; each twin without it, or without the
+/// removal, is built.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_removed_ua_is_in_no_rekey() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    for (gone, member, admin) in [
+        (false, true, true),
+        (true, true, false),
+        (true, false, true),
+        (true, false, false),
+    ] {
+        let u = of_two(&w, false).await;
+        let mut k = w.pv.kept(&u, &[]).await.unwrap();
+        k.retain_members(|m| member || m.ua != w.b);
+        k.retain_admins(|a| admin || *a != w.b);
+        let mut st = u.state.clone();
+        if gone {
+            b_removed(&w, &mut st);
+        }
+        let u = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
+        let refused = gone && (member || admin);
+        w.seam.calls.lock().unwrap().clear();
+        let (n, q) = (signs(&w), *w.seam.quotes.lock().unwrap());
+        let r = w.pv.rekey(&u, &k, None, Link::Prev, w.payer.clone()).await;
+        let what = format!("removed {gone}, a member {member}, an admin {admin}");
+        assert_eq!(matches!(r, Err(Error::MemberRemoved)), refused, "{what}");
+        assert_eq!(r.is_ok(), !refused, "{what}");
+        let wraps = w.seam.calls.lock().unwrap().len();
+        assert_eq!(
+            wraps,
+            if refused { 0 } else { k.members().len() },
+            "{what}: wraps"
+        );
+        let quoted = *w.seam.quotes.lock().unwrap() - q;
+        assert_eq!((signs(&w), quoted), (n, u32::from(!refused)), "{what}");
+    }
+}
+
+/// A rekey by lists read for another vault, or for the same vault's epoch before the newest, is `OtherEpoch` with no wrap made,
+/// nothing quoted and nothing signed; the control, by the newest epoch's own lists, is built.
+#[tokio::test(flavor = "multi_thread")]
+async fn lists_of_another_epoch_are_refused() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let (other, u) = (of_two(&w, false).await, of_two(&w, false).await);
+    let of_other = w.pv.kept(&other, &[]).await.unwrap();
+    let before = w.pv.kept(&u, &[]).await.unwrap();
+    let p =
+        w.pv.rekey(&u, &before, None, Link::Prev, w.payer.clone())
+            .await;
+    let c = w.pv.confirm(p.unwrap().0).await.unwrap();
+    let (e, mut st) = (c.signed.record, u.state.clone());
+    st.epochs.push(EpochState {
+        id: epoch_id(st.vault_id, w.a, e.nonce.0),
+        number: 1,
+        parent: st.vault_id,
+        author: w.a,
+        admins: e.admins,
+        own_wraps: (0..)
+            .zip(c.wraps)
+            .filter(|(_, x)| x.member == w.a)
+            .collect(),
+        members: e.members,
+        wrap_hashes: e.wrap_hashes,
+        pass_kdf: 0,
+        pass_salt: B32::default(),
+        sealed_info: e.sealed_info.0,
+        nonce: e.nonce.0,
+        sig: c.signed.sig,
+        removals: vec![],
+    });
+    let u = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
+    let now = w.pv.kept(&u, &[]).await.unwrap();
+    for (k, refused, what) in [
+        (&of_other, true, "another vault's"),
+        (&before, true, "the epoch before"),
+        (&now, false, "the newest epoch's"),
+    ] {
+        w.seam.calls.lock().unwrap().clear();
+        let (n, q) = (signs(&w), *w.seam.quotes.lock().unwrap());
+        let r = w.pv.rekey(&u, k, None, Link::Prev, w.payer.clone()).await;
+        assert_eq!(matches!(r, Err(Error::OtherEpoch)), refused, "{what}");
+        assert_eq!(r.is_ok(), !refused, "{what}");
+        let wraps = w.seam.calls.lock().unwrap().len();
+        assert_eq!(wraps, if refused { 0 } else { 2 }, "{what}: wraps");
+        let quoted = *w.seam.quotes.lock().unwrap() - q;
+        assert_eq!((signs(&w), quoted), (n, u32::from(!refused)), "{what}");
+    }
+}
+
+/// [`PqVault::kept`]: who left or was removed is in neither list, a removal known by its record or by the contract's flag alone;
+/// adding the removed one is refused, adding the one that left is not (the contract refuses a removed UA only). The epoch built
+/// holds one that left only when it was added, and then `left` names it.
+#[tokio::test(flavor = "multi_thread")]
+async fn kept_lists_hold_nobody_who_went() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    for (gone, flag) in [
+        (false, None),
+        (true, None),
+        (false, Some("removedIn")),
+        (false, Some("leftIn")),
+    ] {
+        let u = of_two(&w, gone).await;
+        *w.seam.flags.lock().unwrap() = flag.map(|v| (v, w.b)).into_iter().collect();
+        let what = format!("record {gone}, flag {flag:?}");
+        let k = w.pv.kept(&u, &[]).await.unwrap();
+        let (m, a) = (k.members(), k.admins());
+        assert_eq!(
+            k.left().contains(&w.b),
+            flag == Some("leftIn"),
+            "{what}: said"
+        );
+        let stays = !gone && flag.is_none();
+        assert_eq!(m.iter().any(|m| m.ua == w.b), stays, "{what}: a member");
+        assert_eq!(a.contains(&w.b), stays, "{what}: an admin");
+        assert!(m.iter().any(|m| m.ua == w.a) && a.contains(&w.a), "{what}");
+        let in_epoch = |k: Kept| {
+            let (u, w) = (&u, &w);
+            async move {
+                let r = w.pv.rekey(u, &k, None, Link::Prev, w.payer.clone()).await;
+                r.unwrap().0.record().clone()
+            }
+        };
+        let e = in_epoch(k.clone()).await;
+        let b_in = |m: &[MemberKey]| m.iter().any(|m| m.ua == w.b);
+        assert_eq!(b_in(&e.members), stays, "{what}: in the epoch, not added");
+        let c = w.pv.kept(&u, &[Add::Member(w.c)]).await.unwrap();
+        let c_in = c.members().iter().any(|m| m.ua == w.c);
+        assert!(c_in, "{what}: the added one");
+        let (d, both) = (c.admins().len(), [Add::Key(key(w.c, 1)), Add::Admin(w.c)]);
+        let c = w.pv.kept(&u, &both).await.unwrap();
+        assert!(
+            c.admins().len() == d + 1 && c.admins().contains(&w.c),
+            "{what}: the added admin"
+        );
+        let back = w.pv.kept(&u, &[Add::Member(w.b)]).await;
+        let removed = gone || flag == Some("removedIn");
+        assert_eq!(matches!(back, Err(Error::MemberRemoved)), removed, "{what}");
+        assert_eq!(back.is_ok(), !removed, "{what}: added again");
+        for a in [Add::Key(key(w.b, 1)), Add::Admin(w.b)] {
+            let r = w.pv.kept(&u, &[a]).await;
+            assert_eq!(matches!(r, Err(Error::MemberRemoved)), removed, "{what}");
+            if let Ok(k) = r {
+                let said = k.left().contains(&w.b);
+                assert_eq!(said, flag == Some("leftIn"), "{what}: a key, an admin");
+            }
+        }
+        if let Ok(k) = back {
+            let said = k.left().contains(&w.b);
+            assert_eq!(said, flag == Some("leftIn"), "{what}: added, said");
+            assert!(b_in(&in_epoch(k).await.members), "{what}: added");
+        }
+        for view in ["leftIn", "removedIn"] {
+            *w.seam.fail_flag.lock().unwrap() = view;
+            assert!(w.pv.kept(&u, &[]).await.is_err(), "{what}: {view} unread");
+        }
+        *w.seam.fail_flag.lock().unwrap() = "";
+    }
+}
+
+/// CLI-PQV-0010 `#rekey-kept` point 2, VC17: a vault read at another instance than its home, where nobody copied `b`'s removal
+/// (the home flags it): every write is `NotHome` naming the home, with nothing read, wrapped, quoted or signed. Another
+/// contract, then the same address on another chain; the home is the control, which builds every one and keeps `b` out.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replica_writes_nothing() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let u = of_two(&w, false).await;
+    let home = u.state.create.home_vault_contract;
+    let k = w.pv.kept(&u, &[]).await.unwrap();
+    let (mut login, tomb) = (Item::new("login"), Item::deleted());
+    login.set("title", Field::Plain(json!("mail")));
+    let base = ItemVersion {
+        item_id: B32([5; 32]),
+        version: 1,
+        version_count: 1,
+        epoch_id: u.state.vault_id,
+        author: w.a,
+        value: Ok(login.clone()),
+    };
+    let limits = pqvault_core::ChainLimits {
+        max_gas: 30_000_000,
+        base_gas: 400_000,
+        item_gas: 150_000,
+        byte_gas: 700,
+    };
+    let pay = || w.payer.clone();
+    let file = || pqvault_core::file::FileToSave {
+        file: zeroize::Zeroizing::new(vec![7; 100]),
+        title: "t".into(),
+        media_type: "application/pdf".into(),
+        name: "a.pdf".into(),
+        max_object: (1u64 << 17) + 16,
+    };
+    let mut other_contract = u.state.clone();
+    other_contract.at.contract = Addr([0xab; 20]);
+    let mut other_chain = u.state.clone();
+    other_chain.chain_uid = B32([2; 32]);
+    for (st, at_home, what) in [
+        (u.state.clone(), true, "the home"),
+        (other_contract, false, "another contract"),
+        (other_chain, false, "another chain"),
+    ] {
+        let u = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
+        *w.seam.flags.lock().unwrap() = if at_home {
+            vec![("removedIn", w.b)]
+        } else {
+            vec![]
+        };
+        let all = || {
+            let count = |v: &Mutex<u32>| *v.lock().unwrap();
+            let reads = count(&w.seam.reads) as usize;
+            let wraps = w.seam.calls.lock().unwrap().len();
+            reads + wraps + count(&w.seam.quotes) as usize + signs(&w) as usize
+        };
+        let n = all();
+        let out = [
+            (
+                "kept",
+                w.pv.kept(&u, &[])
+                    .await
+                    .map(|k| assert!(!at_home || !k.admins().contains(&w.b))),
+            ),
+            (
+                "rekey",
+                w.pv.rekey(&u, &k, None, Link::Prev, pay()).await.map(drop),
+            ),
+            (
+                "rekey_by",
+                w.pv.rekey_by(&u, &w.me, w.a, &k, None, Link::None, pay())
+                    .await
+                    .map(drop),
+            ),
+            ("leave", w.pv.leave(&u, pay()).await.map(drop)),
+            ("remove", w.pv.remove(&u, &[w.b], pay()).await.map(drop)),
+            (
+                "create_item",
+                w.pv.create_item(&u, &login, pay()).await.map(drop),
+            ),
+            (
+                "edit_item",
+                w.pv.edit_item(&u, &base, &tomb, pay()).await.map(drop),
+            ),
+            (
+                "create_items",
+                w.pv.create_items(&u, std::slice::from_ref(&login), &limits, pay())
+                    .await
+                    .map(drop),
+            ),
+            (
+                "prepare_file",
+                w.pv.prepare_file(&u, file(), pay()).await.map(drop),
+            ),
+            (
+                "accept",
+                w.pv.accept(&u, &u.state, true, None, pay()).await.map(drop),
+            ),
+        ];
+        for (call, r) in out {
+            let named = matches!(&r, Err(Error::NotHome { home_chain, home: h }) if *home_chain == UID && *h == home);
+            assert_eq!(named, !at_home, "{what}: {call}: {r:?}");
+            assert_eq!(r.is_ok(), at_home, "{what}: {call}: {r:?}");
+        }
+        assert_eq!(
+            all() == n,
+            !at_home,
+            "{what}: read, wrapped, quoted or signed"
+        );
+        // this seam has no history: at the home `resolve` gets as far as its read, elsewhere not
+        if !at_home {
+            let r =
+                w.pv.resolve(&u, &login, &login, base.item_id, pay())
+                    .await
+                    .map(drop);
+            assert!(
+                matches!(r, Err(Error::NotHome { .. })),
+                "{what}: resolve: {r:?}"
+            );
+            assert_eq!(all(), n, "{what}: resolve read");
+        }
+    }
+    // a record signed at the home is still sent to a copy
+    let p = w.pv.create_item(&u, &login, pay()).await.unwrap();
+    let c = w.pv.confirm(p).await.unwrap();
+    let mut copy = at();
+    copy.contract = Addr([0xab; 20]);
+    let sent = w.pv.prepare_signed(&copy, &c.signed, &[], pay()).await;
+    assert!(sent.is_ok(), "the copy of a signed record");
+}
+
+/// Lists are of the instance they were read at (another chain profile here: `OtherEpoch`), and an epoch without an admin, which
+/// nobody could rekey again, is `Shape`; each with no wrap made. The control: the same lists, unchanged, are built.
+#[tokio::test(flavor = "multi_thread")]
+async fn lists_of_another_instance_or_without_an_admin_are_refused() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let u = of_two(&w, false).await;
+    let k = w.pv.kept(&u, &[]).await.unwrap();
+    let mut none = k.clone();
+    none.retain_admins(|_| false);
+    let mut st = u.state.clone();
+    st.at.chain = "another chain profile".into();
+    let moved = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
+    for (u, k, want) in [
+        (&u, &k, "ok"),
+        (&moved, &k, "instance"),
+        (&u, &none, "admin"),
+    ] {
+        w.seam.calls.lock().unwrap().clear();
+        let r = w.pv.rekey(u, k, None, Link::Prev, w.payer.clone()).await;
+        let got = match &r {
+            Ok(_) => "ok",
+            Err(Error::OtherEpoch) => "instance",
+            Err(Error::Shape) => "admin",
+            Err(_) => "another refusal",
+        };
+        assert_eq!(got, want);
+        let wraps = w.seam.calls.lock().unwrap().len();
+        assert_eq!(wraps, if want == "ok" { 2 } else { 0 }, "{want}: wraps");
+    }
+}
+
+/// An admin whom `kept` saw go authors no rekey: `NotAdmin` with no wrap made, whether it left or was removed since the unlock,
+/// and added again too (the contract asks for an admin still in the parent). The control: no flag, the same author.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_admin_who_went_authors_no_rekey() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let u = of_two(&w, false).await;
+    for (flag, add) in [
+        (None, false),
+        (Some("leftIn"), false),
+        (Some("leftIn"), true),
+        (Some("removedIn"), false),
+    ] {
+        *w.seam.flags.lock().unwrap() = flag.map(|v| (v, w.a)).into_iter().collect();
+        let back: &[Add] = if add {
+            &[Add::Admin(w.a), Add::Key(key(w.a, 1))]
+        } else {
+            &[]
+        };
+        let k = w.pv.kept(&u, back).await.unwrap();
+        w.seam.calls.lock().unwrap().clear();
+        let r = w.pv.rekey(&u, &k, None, Link::Prev, w.payer.clone()).await;
+        let what = format!("{flag:?}, added {add}");
+        assert_eq!(matches!(r, Err(Error::NotAdmin)), flag.is_some(), "{what}");
+        assert_eq!(r.is_ok(), flag.is_none(), "{what}");
+        let wraps = w.seam.calls.lock().unwrap().len();
+        assert_eq!(wraps, if flag.is_none() { 2 } else { 0 }, "{what}: wraps");
+    }
+    // an admin that hands over and stays out of the next epoch's admins is one still
+    *w.seam.flags.lock().unwrap() = vec![];
+    let mut k = w.pv.kept(&u, &[]).await.unwrap();
+    k.retain_admins(|a| *a != w.a);
+    assert!(w
+        .pv
+        .rekey(&u, &k, None, Link::Prev, w.payer.clone())
+        .await
+        .is_ok());
 }
 
 fn signs(w: &World) -> u32 {
@@ -628,23 +1046,21 @@ async fn nothing_is_signed_before_the_confirm() {
     assert_eq!((a.len(), b.len()), (1, 1));
     dropped_then_confirmed(&w, n, a.remove(0), b.remove(0), "a batch").await;
     let n = signs(&w);
-    let share = [key(w.a, 1), key(w.b, 1), key(w.c, 1)];
-    let admins = [w.a];
-    let rk = || w.pv.rekey(&u, &share, &admins, None, Link::Prev, pay());
+    let share = w.pv.kept(&u, &[Add::Key(key(w.c, 1))]).await.unwrap();
+    let rk = || w.pv.rekey(&u, &share, None, Link::Prev, pay());
     let ((a, x), (b, _)) = (rk().await.unwrap(), rk().await.unwrap());
     assert!(x.weaker, "a share adds a member");
     dropped_then_confirmed(&w, n, a, b, "a share").await;
     let n = signs(&w);
     let rb = || {
-        w.pv.rekey_by(&u, &w.me, w.a, &share, &admins, None, Link::Prev, pay())
+        w.pv.rekey_by(&u, &w.me, w.a, &share, None, Link::Prev, pay())
     };
     let ((a, _), (b, _)) = (rb().await.unwrap(), rb().await.unwrap());
     dropped_then_confirmed(&w, n, a, b, "a rekey by a named author").await;
     let n = signs(&w);
     let pass = Passphrase::On(sec("a new vault passphrase".as_bytes()));
-    let ch = || {
-        w.pv.rekey(&u, &members, &admins, Some(&pass), Link::Prev, pay())
-    };
+    let same = w.pv.kept(&u, &[]).await.unwrap();
+    let ch = || w.pv.rekey(&u, &same, Some(&pass), Link::Prev, pay());
     let ((a, _), (b, _)) = (ch().await.unwrap(), ch().await.unwrap());
     dropped_then_confirmed(&w, n, a, b, "a passphrase change").await;
     let n = signs(&w);

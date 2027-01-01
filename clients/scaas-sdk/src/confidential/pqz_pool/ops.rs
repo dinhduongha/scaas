@@ -176,7 +176,8 @@ impl PoolRow {
         let first = |key: &W| {
             // the nullifier's own entry: a landed link or step B appends another under the same key
             let mut all = f.spends.iter().filter(|s| s.key == *key);
-            all.find(|s| matches!(s.event, 1..=3))
+            // 7 and 9: a step A and a merged payout with a second auditor
+            all.find(|s| matches!(s.event, 1..=3 | 7 | 9))
         };
         let next = |ua: &W, batch: &W| {
             let batch = U256::from_be_bytes(*batch);

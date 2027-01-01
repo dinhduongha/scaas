@@ -11360,20 +11360,26 @@ RustBuffer FfiConverterTypeGasPerByte::lower(const GasPerByte &val) {
 GasPerByte FfiConverterTypeGasPerByte::read(RustStream &stream) {
     return {
         FfiConverterString::read(stream),
-        FfiConverterUInt64::read(stream)
+        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterOptionalUInt64::read(stream)
     };
 }
 
 void FfiConverterTypeGasPerByte::write(RustStream &stream, const GasPerByte &val) {
     FfiConverterString::write(stream, val.input);
     FfiConverterUInt64::write(stream, val.gas);
+    FfiConverterOptionalUInt64::write(stream, val.regular);
+    FfiConverterOptionalUInt64::write(stream, val.measured_max);
 }
 
 uint64_t FfiConverterTypeGasPerByte::allocation_size(const GasPerByte &val) {
     
     return 
         FfiConverterString::allocation_size(val.input) +
-        FfiConverterUInt64::allocation_size(val.gas);
+        FfiConverterUInt64::allocation_size(val.gas) +
+        FfiConverterOptionalUInt64::allocation_size(val.regular) +
+        FfiConverterOptionalUInt64::allocation_size(val.measured_max);
     
 }
 
@@ -14670,7 +14676,10 @@ PqzAnonAuditSpend FfiConverterTypePqzAnonAuditSpend::read(RustStream &stream) {
         FfiConverterOptionalString::read(stream),
         FfiConverterString::read(stream),
         FfiConverterPqzAnonAuditAmount::read(stream),
-        FfiConverterPqzAnonAuditLink::read(stream)
+        FfiConverterPqzAnonAuditLink::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalBool::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -14681,6 +14690,9 @@ void FfiConverterTypePqzAnonAuditSpend::write(RustStream &stream, const PqzAnonA
     FfiConverterString::write(stream, val.fee);
     FfiConverterPqzAnonAuditAmount::write(stream, val.amount);
     FfiConverterPqzAnonAuditLink::write(stream, val.link);
+    FfiConverterOptionalString::write(stream, val.second_auditor);
+    FfiConverterOptionalBool::write(stream, val.second_reads);
+    FfiConverterOptionalString::write(stream, val.pay_id);
 }
 
 uint64_t FfiConverterTypePqzAnonAuditSpend::allocation_size(const PqzAnonAuditSpend &val) {
@@ -14691,7 +14703,10 @@ uint64_t FfiConverterTypePqzAnonAuditSpend::allocation_size(const PqzAnonAuditSp
         FfiConverterOptionalString::allocation_size(val.recipient) +
         FfiConverterString::allocation_size(val.fee) +
         FfiConverterPqzAnonAuditAmount::allocation_size(val.amount) +
-        FfiConverterPqzAnonAuditLink::allocation_size(val.link);
+        FfiConverterPqzAnonAuditLink::allocation_size(val.link) +
+        FfiConverterOptionalString::allocation_size(val.second_auditor) +
+        FfiConverterOptionalBool::allocation_size(val.second_reads) +
+        FfiConverterOptionalString::allocation_size(val.pay_id);
     
 }
 
@@ -16739,20 +16754,23 @@ RustBuffer FfiConverterTypePqzAuditLeg::lower(const PqzAuditLeg &val) {
 PqzAuditLeg FfiConverterTypePqzAuditLeg::read(RustStream &stream) {
     return {
         FfiConverterPqzAuditPaid::read(stream),
-        FfiConverterOptionalString::read(stream)
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalBool::read(stream)
     };
 }
 
 void FfiConverterTypePqzAuditLeg::write(RustStream &stream, const PqzAuditLeg &val) {
     FfiConverterPqzAuditPaid::write(stream, val.to);
     FfiConverterOptionalString::write(stream, val.amount);
+    FfiConverterOptionalBool::write(stream, val.recipient_reads);
 }
 
 uint64_t FfiConverterTypePqzAuditLeg::allocation_size(const PqzAuditLeg &val) {
     
     return 
         FfiConverterPqzAuditPaid::allocation_size(val.to) +
-        FfiConverterOptionalString::allocation_size(val.amount);
+        FfiConverterOptionalString::allocation_size(val.amount) +
+        FfiConverterOptionalBool::allocation_size(val.recipient_reads);
     
 }
 

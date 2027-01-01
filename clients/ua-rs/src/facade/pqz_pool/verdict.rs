@@ -28,8 +28,8 @@ use super::tax::PqzPoolTaxReaders;
 use super::typed::{digest_elem, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 use super::verify::{self, disclosed};
 use super::withdraw::{
-    lanes, number, opening_fields, openings_hash, readers, registered, step_b_statement, tax_psid,
-    withdraw_statement, Hash, PaidCt, PqzPoolReaderKey, PqzPoolRules,
+    lanes, number, opening_fields, openings_hash, payout_psid, readers, registered,
+    step_b_statement, withdraw_statement, Hash, PaidCt, PqzPoolReaderKey, PqzPoolRules,
 };
 use super::PqzPoolCompleteArgs;
 use crate::facade::pqz::{
@@ -725,7 +725,7 @@ fn paid<T>(
     let open = |n: &str| out.get(n).ok_or(Error::Argument);
     let (o_t, o_a) = (open("openingTo")?, open("openingAuditor")?);
     let hash = if rules.opening {
-        openings_hash(o_t, o_a)?
+        openings_hash(&[o_t, o_a])?
     } else {
         let none = opening_fields(None)?;
         if *o_t != none || *o_a != none {
@@ -745,6 +745,7 @@ fn paid<T>(
         u: &u,
         v_r: &v_r,
         v_a: pk_a.map(|_| &v_a[..]),
+        second: None,
     })
 }
 
@@ -1014,10 +1015,7 @@ pub fn sign_verify_request(
         head(1).and_then(|id| max_proof(&id))
     } else {
         // the taxed payout has a proof system of its own, which its bound is asked by
-        let psid = match op {
-            17 => tax_psid(token),
-            _ => token.pool_psid,
-        };
+        let psid = payout_psid(token, op);
         head(0).and_then(|tag| pqz_ffi::pool::max_proof_len(op, &tag, &psid))
     };
     // a statement no relation here has bounds no proof

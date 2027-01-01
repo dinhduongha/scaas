@@ -2,6 +2,8 @@
 pragma solidity ^0.8.24;
 
 import {IFactoryToken} from "../factory/IFactoryToken.sol";
+import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
+import {SaltedEIP712Core} from "../common/SaltedEIP712.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {IUALedger} from "../metatx/IUALedger.sol";
@@ -152,6 +154,20 @@ library PqzCore {
         /// @dev PFS-0031: verifier epoch → the verifier UA of that epoch, written by the creation of an `OFFCHAIN` token and by each
         ///      transfer; 0 for a revoked epoch.
         mapping(uint32 => bytes32) verifierUAs;
+        // a payment with a second auditor C (SAU-0034, SAU-0038; `PqzSecondAuditorStore`): every map its own, no built one is written
+        // but the state's auditor's record of the entry
+        mapping(bytes32 => bytes32) entrySecondAuditor;
+        mapping(bytes32 => uint256) entrySecondAuditorMeta;
+        /// @dev The payment reference's commitment of a transfer or a pool payout, never written for 0.
+        mapping(bytes32 => bytes32) entrySecondAuditorPayId;
+        /// @dev C → the `ref` of every payment that named it, in landing order; never trimmed.
+        mapping(bytes32 => bytes32[]) secondAuditorEntries;
+        mapping(bytes32 => EntryPtr) secondAuditorPtrs;
+        mapping(bytes32 => bytes) secondAuditorMemos;
+        /// @dev A taxed payment's record, by `ref` (its twin's is by blob); `other` the fee blob or the second group's.
+        mapping(bytes32 => TaxedBlob) secondAuditorTaxedBlobs;
+        /// @dev SAU-0078: a split transfer's second blob, by `ref`; unwritten for every other entry.
+        mapping(bytes32 => address) secondAuditorOther;
     }
 
     /// @notice One word: the op blob, and for a taxed payment from a balance (op 16) the versions of the words it was proven
@@ -217,6 +233,7 @@ library PqzCore {
     uint8 internal constant PART_FEE_SHARED = 8;
     uint8 internal constant PART_SHARED = 16;
     uint8 internal constant PART_CHECK = 5; // a shift
+    uint8 internal constant PART_SPLIT = 128; // SAU-0038, set by a payment with C only: `other` is the second group
 
     /// @dev PFS-0015, one word: a verifier fee, and the block and the time from which it is in force.
     struct VerifierFeeRow {
@@ -245,6 +262,13 @@ library PqzCore {
         bytes32 recipient; // a padded address or a derived UA (UA-5c)
         ZetherTypes.TransferMode mode;
         bytes32 domainSeparator; // the token's EIP-712 domain: `PqzAuth` is typed under it (TS-D19)
+    }
+
+    /// @dev What a statement view of a linked library needs of `PqzLayer._envOf`: no domain, which no statement reads.
+    function viewEnv(bytes32 binding) internal view returns (Env memory e) {
+        ChainEnvCode.Head memory h = ChainEnvCode.head();
+        if (h.chainUid == 0) revert SaltedEIP712Core.ChainUidZero();
+        (e.registry, e.chainUid, e.binding) = (h.registry, h.chainUid, binding);
     }
 
     /// @dev One debit as checked: the header words and the key pointers.
@@ -384,6 +408,9 @@ library PqzCore {
     uint8 internal constant NONE = 0;
     uint8 internal constant LOG = 1;
     uint8 internal constant WIDE = 2; // a debit record's `flags`: `w1` written
+    /// @dev SAU-0078: the most data of one op blob of a payment with a second auditor, `SSTORE2`'s length field less the STOP
+    ///      byte and one more. A length of the code's own, no chain's limit.
+    uint256 internal constant PQZ_BLOB_MAX = 65_534;
     uint256 internal constant MAX_TOTAL_SHIELDED = 1 << 62;
     uint256 internal constant VALUE_BOUND = 1 << 64;
     uint256 internal constant HEADER = 640;
@@ -702,13 +729,20 @@ library PqzCore {
     }
 
     /// @dev `pending[ua][v] ← (blob, uOff, vOff, block)` (D2), `v` the receiver's current version read with its key
-    ///      (KV-7); never refused (D7).
+    ///      (KV-7); never refused (D7). SAU-0078: an offset past its 16 bits would name other bytes: `BadPayload`.
     function _credit(bytes32 ua, uint64 v, address ptr, uint256 uOff, uint256 vOff, bytes32 ref) internal {
+        _offsets(uOff, vOff);
         Account storage b = $().acct[ua][v];
         uint64 i = b.pendingCount;
         b.pending[i] = uint256(uint160(ptr)) << 96 | uOff << 80 | vOff << 64 | block.number;
         b.pendingCount = i + 1;
         emit IPqzToken.Credited(ua, i, v, ref);
+    }
+
+    /// @dev Both offsets of a stored `(u, v)` fit the 16 bits they are kept in.
+    function _offsets(uint256 uOff, uint256 vOff) internal pure {
+        if (uOff > type(uint16).max) revert IPqzToken.BadPayload(uOff);
+        if (vOff > type(uint16).max) revert IPqzToken.BadPayload(vOff);
     }
 
     /// @notice CTR-PQZ-0041: the one reader of a pending slot's `block` field: the creation block and the skip mark (bit 63).
@@ -1791,8 +1825,9 @@ library PqzCore {
     ///      (a debit with `p < rolled` un-rolls `[p, rolled)`: pending again, rolled again later); no slot is deleted
     ///      (group 3h PP-1); the debit record and `lastDebit` (PP-2, `_record`); `totalShielded += shieldIn − fee −
     ///      amount` (D19: the token moves the same public units into and out of `SHIELD_POOL`; checked, so a fee or burn
-    ///      above it reverts).
+    ///      above it reverts). SAU-0078: `_offsets`, as `_credit`.
     function _debit(Op memory o, address ptr, uint256 uOff, uint256 vOff) internal {
+        _offsets(uOff, vOff);
         PqzStorage storage s = $();
         Account storage a = s.acct[o.from][o.kv];
         uint64 p = o.p;

@@ -9,7 +9,7 @@ use super::layout::{scroll, wrapped};
 use super::messages::said;
 use super::Look;
 use crate::ui::text::inert_value;
-use crate::vm::vault::{offers, At, Item, Offer, Open, Row, Vault, UNAUDITED};
+use crate::vm::vault::{offers, At, Item, Offer, Open, Row, Vault, NOT_HOME, UNAUDITED};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -62,6 +62,24 @@ fn show(
     (shown, len)
 }
 
+/// The view's note, a refusal at a copy with the vault's home.
+fn note(v: &Vault, look: Look, w: usize) -> Vec<Line<'static>> {
+    let Some(n) = v.note else { return vec![] };
+    let lead = || vec![Span::raw("  ")];
+    let mut d = wrapped(lead(), 2, &said(n), w.saturating_sub(2));
+    let row = v.row_shown().filter(|_| n == NOT_HOME);
+    if let Some(h) = row.and_then(|r| r.home.as_ref()) {
+        d.extend(home_line(h, look, w));
+    }
+    d
+}
+
+/// A copy's home.
+fn home_line(h: &crate::ui::text::Inert, look: Look, w: usize) -> Vec<Line<'static>> {
+    let lead = vec![Span::raw("    home      ")];
+    wrapped(lead, 14, h.text(look.ascii), w.saturating_sub(14))
+}
+
 /// The view as it stands: reading, a refusal by its code, the list, the items, an item; scrolled from the view's top,
 /// following the selection unless a page key moved the view.
 pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> (Range<usize>, usize) {
@@ -69,14 +87,7 @@ pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> (Range<usize>, 
     let at = v.at.as_ref().and_then(|a| a.as_ref().ok());
     let lead = |title| {
         let mut d = head(look, title, at, w);
-        if let Some(n) = v.note {
-            d.extend(wrapped(
-                vec![Span::raw("  ")],
-                2,
-                &said(n),
-                w.saturating_sub(2),
-            ));
-        }
+        d.extend(note(v, look, w));
         d
     };
     let failed = match (&v.at, &v.rows) {
@@ -95,7 +106,7 @@ pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> (Range<usize>, 
         return show(f, area, d, 0, 0..0);
     }
     let follow = |k: Range<usize>| if v.follow { k } else { 0..0 };
-    let (doc, keep) = match (&v.open, v.item()) {
+    let (mut doc, mut keep) = match (&v.open, v.item()) {
         (Some(o), Some(it)) => item_doc(it, Some(o.field), at, look, w),
         (Some(o), None) => items_doc(o, v.open_row(), at, look, w),
         (None, _) if v.rows.is_none() => {
@@ -109,6 +120,13 @@ pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> (Range<usize>, 
             (d, keep)
         }
     };
+    // an open vault's note under the head, as on the list
+    if v.open.is_some() {
+        let n = note(v, look, w);
+        let top = head(look, "", at, w).len();
+        keep = keep.start + n.len()..keep.end + n.len();
+        doc.splice(top..top, n);
+    }
     show(f, area, doc, v.top, follow(keep))
 }
 
@@ -154,6 +172,10 @@ fn list_lines(
             doc.extend(wrapped(vec![Span::raw(l)], 14, t, w.saturating_sub(14)));
         };
         ind("    chain     ", r.chain.text(look.ascii), doc);
+        if let Some(h) = &r.home {
+            doc.push(Line::from("    a copy: changes are made at its home"));
+            doc.extend(home_line(h, look, w));
+        }
         ind("    creator   ", r.creator.text(look.ascii), doc);
         doc.push(kind_line(kinds, &r.creator));
         for a in &r.admins {

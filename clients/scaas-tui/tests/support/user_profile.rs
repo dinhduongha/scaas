@@ -11,7 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 /// The user profile's passphrase of a test run: a canary, never on a terminal nor in a log.
-pub const PROFILE_PASS: &str = "amber-kiosk-29 user profile canary";
+pub const PROFILE_PASS: &str = "Ak7Amber29Kiosk4Canary";
 
 pub fn sec(s: &str) -> Arc<SecretBytes> {
     let b = zeroize::Zeroizing::new(s.as_bytes().to_vec());

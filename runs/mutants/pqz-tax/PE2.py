@@ -143,7 +143,7 @@ TASKS["PE3"] = [
     ),
     (
         "change-of-a-public-withdraw-warned",
-        [(f"{_AT}/ragequit.rs", "(n.kind == 1 && !n.outBlob.is_zero())", "n.kind == 1")],
+        [(f"{_AT}/ragequit.rs", "(n.kind != 2 && !n.outBlob.is_zero())", "n.kind != 2")],
         _op("pool_tax_ragequit_change_warns"),
         "hidden payout: false",
     ),

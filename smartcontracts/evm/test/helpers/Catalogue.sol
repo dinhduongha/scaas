@@ -53,8 +53,13 @@ import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
 import {FaceLedgerLib} from "../../src/metatx/FaceLedgerLib.sol";
 import {PqzAuditorLib} from "../../src/pqz/PqzAuditorLib.sol";
+import {PqzSecondAuditorLib} from "../../src/pqz/PqzSecondAuditorLib.sol";
+import {PqzSecondAuditorViewLib} from "../../src/pqz/PqzSecondAuditorViewLib.sol";
+import {PqzSecondAuditorTaxLib} from "../../src/pqz/PqzSecondAuditorTaxLib.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
 import {PqzPoolTaxLib} from "../../src/pqz/pool/PqzPoolTaxLib.sol";
+import {PqzPoolSecondAuditorLib} from "../../src/pqz/pool/PqzPoolSecondAuditorLib.sol";
+import {PqzPoolSecondAuditorTaxLib} from "../../src/pqz/pool/PqzPoolSecondAuditorTaxLib.sol";
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {deployKindModules, deployDexModules, kindModuleNames, kindImplArgs} from "../../script/KindModules.sol";
 import {ImplArgs} from "../../src/metatx/ITokenModule.sol";
@@ -134,13 +139,14 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
         // a regulated kind 8-13: its base kind's closure and `RegulatedLib` (regulated-kinds spec §6.1); the kinds that offer
         // the taxed confidential payment (10 to 13) also `ConfTaxLib` (module R's link reference), then 10 and 11
         // `ZetherTaxLib` (the face's and module Z's) and `ZetherPoolTaxLib` (module O's; CTR-ZTH-0094) and the second auditor's (SAU-0030), 12 and 13 `PqzTaxLib`
-        // (module R's) and `PqzPoolTaxLib` (module O's)
+        // (module R's), `PqzPoolTaxLib` (module O's), `PqzSecondAuditorTaxLib` (the face's and module R's; SAU-0030) and
+        // `PqzPoolSecondAuditorTaxLib` (the face's and module O's; SAU-0039)
         address[] memory base = closureLibs(IOpenFactory.TokenKind(uint8(kind) - 8));
         bool ztax = kind == IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED
             || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED;
         bool ptax =
             kind == IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
-        l = new address[](base.length + (ztax ? 7 : ptax ? 4 : 1));
+        l = new address[](base.length + (ztax ? 7 : ptax ? 6 : 1));
         for (uint256 i; i < base.length; ++i) {
             l[i] = base[i];
         }
@@ -156,6 +162,10 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
             );
         }
         if (ptax) (l[base.length + 2], l[base.length + 3]) = (address(PqzTaxLib), address(PqzPoolTaxLib));
+        if (ptax) {
+            l[base.length + 4] = address(PqzSecondAuditorTaxLib);
+            l[base.length + 5] = address(PqzPoolSecondAuditorTaxLib);
+        }
         return l;
     }
     bool und = kind == IOpenFactory.TokenKind.WRAPPED || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER
@@ -165,7 +175,7 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     bool zwr = kind == IOpenFactory.TokenKind.WRAPPED_ZETHER;
     bool pwr = kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
     // T66b: the face and its body modules; `TradeLib` is no longer in it (module T compiles its code in, rule 4)
-    l = new address[](4 + (und ? 1 : 0) + (zth ? 10 : 0) + (zwr ? 1 : 0) + (pqz ? 13 : 0) + (pwr ? 2 : 0));
+    l = new address[](4 + (und ? 1 : 0) + (zth ? 10 : 0) + (zwr ? 1 : 0) + (pqz ? 16 : 0) + (pwr ? 2 : 0));
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
     l[3] = address(RoleHolderLevelLib); // module A's link reference (CTR-GOV-0038)
     uint256 n = 4;
@@ -194,7 +204,10 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
         l[n + 10] = address(PqzPoolExitLib); // module O's link reference (the ragequit, PQP-0030; Task 17)
         l[n + 11] = address(PqzPoolViewLib); // module O's link reference (the views, PQP-0042; Task 21)
         l[n + 12] = address(PqzAuditorLib); // the face's and the payment libraries' link reference (CTR-GOV-0037)
-        n += 13;
+        l[n + 13] = address(PqzSecondAuditorViewLib); // the face's (SAU-0035)
+        l[n + 14] = address(PqzSecondAuditorLib); // the face's and module Q's (SAU-0030)
+        l[n + 15] = address(PqzPoolSecondAuditorLib); // the face's and module O's (SAU-0033)
+        n += 16;
     }
     if (pwr) (l[n], l[n + 1]) = (address(PqzWrappedLib), address(FaceLedgerLib)); // the second the face's, at its size line
 }
@@ -228,7 +241,7 @@ function pinned(IFactoryToken.Env memory e, IOpenFactory.TokenKind kind) view re
 
 /// @notice A copy of `e`'s head and arrays' references (the release helpers then replace `libs` / `libCodeHashes` on the copy,
 ///         never on the caller's struct: pqz-pool L2 Task 7 found a setUp reusing one env for four kinds whose fourth release
-///         carried the three before's modules, 35 libraries > `MAX_LIBS`).
+///         carried the three before's modules, 35 libraries > `MAX_LIBS`, 32 then).
 function envCopy(IFactoryToken.Env memory e) pure returns (IFactoryToken.Env memory) {
     return IFactoryToken.Env(e.registry, e.smartKeyAccountImpl, e.hedera, e.deps, e.params, e.libs, e.libCodeHashes);
 }

@@ -26889,15 +26889,23 @@ func (_ FfiDestroyerGasLine) Destroy(value GasLine) {
 
 // A base row's per-byte part (owner 2026-11-19, ruling B): `gas` (whole gas, rounded up) for each byte of the operation's
 // variable-length `input`: `meta.body` (a pay entry's `PayMeta` body, as encoded), `data` (`mtxExecute`'s call data) or
-// `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata).
+// `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata) or
+// `args.env` (an app call's bytes argument `env`, which the entry keeps in state: `GAS_KEPT_INPUTS`).
 type GasPerByte struct {
 	Input string
 	Gas   uint64
+	// the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+	// entry keeps; `None`: `gas` counted whole on the regular side
+	Regular *uint64
+	// the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+	MeasuredMax *uint64
 }
 
 func (r *GasPerByte) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Input)
 	FfiDestroyerUint64{}.Destroy(r.Gas)
+	FfiDestroyerOptionalUint64{}.Destroy(r.Regular)
+	FfiDestroyerOptionalUint64{}.Destroy(r.MeasuredMax)
 }
 
 type FfiConverterGasPerByte struct{}
@@ -26912,6 +26920,8 @@ func (c FfiConverterGasPerByte) Read(reader io.Reader) GasPerByte {
 	return GasPerByte{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
 	}
 }
 
@@ -26926,6 +26936,8 @@ func (c FfiConverterGasPerByte) LowerExternal(value GasPerByte) ExternalCRustBuf
 func (c FfiConverterGasPerByte) Write(writer io.Writer, value GasPerByte) {
 	FfiConverterStringINSTANCE.Write(writer, value.Input)
 	FfiConverterUint64INSTANCE.Write(writer, value.Gas)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.Regular)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.MeasuredMax)
 }
 
 type FfiDestroyerGasPerByte struct{}
@@ -27085,7 +27097,7 @@ func (_ FfiDestroyerGasSources) Destroy(value GasSources) {
 }
 
 // A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
-// verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
+// verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source, regular?, measured_max?},
 // save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
 // per_item?: {gas, base_count, source, regular?}, stand_in?, regular?: {gas, measured, source}}`, each verify row
 // `{signer, gas, measured, source, sig_bytes, margin?, item?, per_item?, stand_in?, registry?, path?, depth?, write?}` (the
@@ -30955,7 +30967,7 @@ func (_ FfiDestroyerPqzAnonAuditRequest) Destroy(value PqzAnonAuditRequest) {
 type PqzAnonAuditSpend struct {
 	// its nullifier's hash, `0x` + 64 hex
 	NullifierKey string
-	// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+	// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
 	Kind uint8
 	// who is paid, `0x` + 64 hex; none: a ragequit, which pays its depositor
 	Recipient *string
@@ -30963,6 +30975,13 @@ type PqzAnonAuditSpend struct {
 	Fee    string
 	Amount PqzAnonAuditAmount
 	Link   PqzAnonAuditLink
+	// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+	SecondAuditor *string
+	// whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+	// to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+	SecondReads *bool
+	// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+	PayId *string
 }
 
 func (r *PqzAnonAuditSpend) Destroy() {
@@ -30972,6 +30991,9 @@ func (r *PqzAnonAuditSpend) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Fee)
 	FfiDestroyerPqzAnonAuditAmount{}.Destroy(r.Amount)
 	FfiDestroyerPqzAnonAuditLink{}.Destroy(r.Link)
+	FfiDestroyerOptionalString{}.Destroy(r.SecondAuditor)
+	FfiDestroyerOptionalBool{}.Destroy(r.SecondReads)
+	FfiDestroyerOptionalString{}.Destroy(r.PayId)
 }
 
 type FfiConverterPqzAnonAuditSpend struct{}
@@ -30990,6 +31012,9 @@ func (c FfiConverterPqzAnonAuditSpend) Read(reader io.Reader) PqzAnonAuditSpend 
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterPqzAnonAuditAmountINSTANCE.Read(reader),
 		FfiConverterPqzAnonAuditLinkINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalBoolINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 	}
 }
 
@@ -31008,6 +31033,9 @@ func (c FfiConverterPqzAnonAuditSpend) Write(writer io.Writer, value PqzAnonAudi
 	FfiConverterStringINSTANCE.Write(writer, value.Fee)
 	FfiConverterPqzAnonAuditAmountINSTANCE.Write(writer, value.Amount)
 	FfiConverterPqzAnonAuditLinkINSTANCE.Write(writer, value.Link)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.SecondAuditor)
+	FfiConverterOptionalBoolINSTANCE.Write(writer, value.SecondReads)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.PayId)
 }
 
 type FfiDestroyerPqzAnonAuditSpend struct{}
@@ -33603,11 +33631,15 @@ type PqzAuditLeg struct {
 	To PqzAuditPaid
 	// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
 	Amount *string
+	// of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+	// auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+	RecipientReads *bool
 }
 
 func (r *PqzAuditLeg) Destroy() {
 	FfiDestroyerPqzAuditPaid{}.Destroy(r.To)
 	FfiDestroyerOptionalString{}.Destroy(r.Amount)
+	FfiDestroyerOptionalBool{}.Destroy(r.RecipientReads)
 }
 
 type FfiConverterPqzAuditLeg struct{}
@@ -33622,6 +33654,7 @@ func (c FfiConverterPqzAuditLeg) Read(reader io.Reader) PqzAuditLeg {
 	return PqzAuditLeg{
 		FfiConverterPqzAuditPaidINSTANCE.Read(reader),
 		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalBoolINSTANCE.Read(reader),
 	}
 }
 
@@ -33636,6 +33669,7 @@ func (c FfiConverterPqzAuditLeg) LowerExternal(value PqzAuditLeg) ExternalCRustB
 func (c FfiConverterPqzAuditLeg) Write(writer io.Writer, value PqzAuditLeg) {
 	FfiConverterPqzAuditPaidINSTANCE.Write(writer, value.To)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterOptionalBoolINSTANCE.Write(writer, value.RecipientReads)
 }
 
 type FfiDestroyerPqzAuditLeg struct{}

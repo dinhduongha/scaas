@@ -676,6 +676,11 @@ required-features = ["pqz"]
 name = "pqz_pool_tax_build"
 required-features = ["pqz", "vectors"]
 
+# the pool's payouts with a second auditor (ops 20 to 22): built, stored as the token stores them, read by every reader
+[[test]]
+name = "pqz_pool_second"
+required-features = ["pqz", "vectors"]
+
 [[test]]
 name = "pqz_pool_tax_confirm"
 required-features = ["pqz", "vectors"]

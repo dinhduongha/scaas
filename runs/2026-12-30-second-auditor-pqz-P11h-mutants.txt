@@ -1,0 +1,5 @@
+# P11h mutants at commit 4b7eef11a (name | outcome | test)
+step-a-open-under-pause | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_hooks\('
+step-a-payee-not-checked | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_hooks\('
+step-a-fee-recipient-not-checked | killed | ../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolSecondAuditor.t.sol' --match-test '^test_hooks\('
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -160,15 +160,6 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
         return keccak256(abi.encode(PqzCore.TAG_UNWRAP, u, minOut));
     }
 
-    /// @notice The burn statement of `mtxUnshieldUnwrap` (`binding` 0 = direct, else the relayed call's envelope binding).
-    function _unshieldUnwrapStatementBody(
-        IPqzToken.PqzBurnArgs calldata b,
-        IConfidentialWrappedToken.Unwrap calldata x,
-        bytes32 binding
-    ) internal view returns (bytes memory) {
-        return PqzViewLib.burnStatement(_envUnwrap(x, binding), b);
-    }
-
     /// @dev The binding word: `unwrapBinding(u, minOut)` direct, `keccak256(abi.encode(envelope, unwrapBinding(u,
     ///      minOut)))` relayed (plan 5h D15).
     function _envUnwrap(IConfidentialWrappedToken.Unwrap calldata x, bytes32 b)

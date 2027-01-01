@@ -4,18 +4,21 @@
 //! (PTX-0016, PTX-0022): the holder check of the reader's own leg decides the credit; the reference is read after it, and
 //! nothing of it moves the outcome, a skip mark or a rollover (ARCH-POS-0013). UNAUDITED.
 use super::debit::DebitTerms;
+use super::second::VersionedKeys;
 use super::{
     amount, lanes, offsets, slot_trivial, AuditorKeys, Checked, Debit, KeyClass, PqzKeyHandle,
     Reads, Refused, LAYOUT, NOT_CHECKED, OPEN_KEM, SEED,
 };
 use crate::facade::pqz::tax_build::Plan;
 use crate::facade::pqz::{
-    BuildRead, Draw, FeeBlob, KeyCache, MainBlob, Mode, ProvenTax, Reference, SentAt, SentTax,
-    TaxError, TaxPayment, TaxedBlob, TokenKeyClass,
+    BuildRead, Draw, FeeBlob, Header, KeyCache, MainBlob, Mode, ProvenSecondTax, ProvenTax,
+    Reference, SentAt, SentTax, TaxError, TaxPayment, TaxedBlob, TokenKeyClass,
 };
 use crate::pqz3k::entry_hash;
 use pqz_ffi::stmt::PK_BYTES;
-use pqz_ffi::tax::{check_auditor, check_recipient, Group, GroupAuditor, GroupLeg, Party};
+use pqz_ffi::tax::{
+    check_auditor, check_recipient, Group, GroupAuditor, GroupLeg, GroupSecond, Party,
+};
 use std::sync::atomic::Ordering;
 
 /// The keys of another reader of the group at the version the blob names.
@@ -41,7 +44,7 @@ pub struct TaxCredit<'a> {
     pub code: &'a [u8],
     pub record: &'a TaxedBlob,
     /// In the payment group the other party's keys: the tax account's for the payee, the payee's for the tax account.
-    pub other: Option<LegKeys<'a>>,
+    pub other: Option<VersionedKeys<'a>>,
     /// The auditor of the landing, `record.auditor_ua`, at the version the blob's tail names.
     pub auditor: Option<LandingAuditor<'a>>,
     pub reads: Reads,
@@ -81,7 +84,7 @@ impl core::fmt::Debug for TaxAudited {
     }
 }
 
-type Pk = Box<[u8; PK_BYTES]>;
+pub(super) type Pk = Box<[u8; PK_BYTES]>;
 /// A reader's keys as the wallet gives them, their shape checked: a malformed local input is never a skip, which could become a
 /// mark (core-l0 CPZ-2).
 pub(super) fn keys_of(pk: &[u8], kem_pk: &[u8]) -> Result<Pk, Refused> {
@@ -96,21 +99,32 @@ pub(super) fn keys_of(pk: &[u8], kem_pk: &[u8]) -> Result<Pk, Refused> {
 }
 
 /// The auditor and its copies, in leg order.
-type Auditor<'a> = (Reader<'a>, Vec<[u8; 128]>);
+pub(super) type Auditor<'a> = (Reader<'a>, Vec<[u8; 128]>);
 
-/// A group as stored, unpacked: the legs' `(UA, version, PQZ key, KEM key, v, opening)`, the auditor's part.
-struct Stored<'a> {
-    u: Pk,
-    legs: Vec<Reader<'a>>,
-    auditor: Option<Auditor<'a>>,
+/// The second auditor in a group of its payment (SAU-0024).
+pub(super) enum StoredSecond<'a> {
+    /// The payment has none.
+    No,
+    /// The payment group: its part, one copy of the payee's leg.
+    Reads(Auditor<'a>),
+    /// The fee group: it reads nothing there.
+    Named,
 }
-struct Reader<'a> {
-    ua: [u8; 32],
-    version: u64,
-    pk: Pk,
-    kem_pk: &'a [u8],
-    v: Box<[u8; 128]>,
-    opening: &'a [u8],
+
+/// A group as stored, unpacked: the legs' `(UA, version, PQZ key, KEM key, v, opening)`, the auditor's part, and the second auditor's.
+pub(super) struct Stored<'a> {
+    pub(super) u: Pk,
+    pub(super) legs: Vec<Reader<'a>>,
+    pub(super) auditor: Option<Auditor<'a>>,
+    pub(super) second: StoredSecond<'a>,
+}
+pub(super) struct Reader<'a> {
+    pub(super) ua: [u8; 32],
+    pub(super) version: u64,
+    pub(super) pk: Pk,
+    pub(super) kem_pk: &'a [u8],
+    pub(super) v: Box<[u8; 128]>,
+    pub(super) opening: &'a [u8],
 }
 impl Reader<'_> {
     fn party(&self) -> Party<'_> {
@@ -122,8 +136,38 @@ impl Reader<'_> {
         }
     }
 }
+/// A reader of several legs, as pqz-ffi takes it.
+fn copies<'a>((a, vs): &'a Auditor<'_>) -> GroupAuditor<'a> {
+    GroupAuditor {
+        who: a.party(),
+        vs,
+        opening: a.opening,
+    }
+}
+/// The part `(pv, opening)` of the reader `ua` with its keys `k` at `version`.
+pub(super) fn reader<'a>(
+    ua: [u8; 32],
+    version: u64,
+    k: LegKeys<'a>,
+    pv: &[u8],
+    opening: &'a [u8],
+) -> Result<Reader<'a>, Refused> {
+    Ok(Reader {
+        ua,
+        version,
+        pk: keys_of(k.pk, k.kem_pk)?,
+        kem_pk: k.kem_pk,
+        v: lanes::<128>(pv, "P(v)")?,
+        opening,
+    })
+}
 impl Stored<'_> {
-    fn with<R>(&self, chain_uid: &[u8; 32], token: &[u8; 20], f: impl FnOnce(&Group) -> R) -> R {
+    pub(super) fn with<R>(
+        &self,
+        chain_uid: &[u8; 32],
+        token: &[u8; 20],
+        f: impl FnOnce(&Group) -> R,
+    ) -> R {
         let legs: Vec<GroupLeg> = self
             .legs
             .iter()
@@ -138,12 +182,12 @@ impl Stored<'_> {
             token,
             u: &self.u,
             legs: &legs,
-            auditor: self.auditor.as_ref().map(|(a, vs)| GroupAuditor {
-                who: a.party(),
-                vs,
-                opening: a.opening,
-            }),
-            second: None,
+            auditor: self.auditor.as_ref().map(copies),
+            second: match &self.second {
+                StoredSecond::No => None,
+                StoredSecond::Reads(c) => Some(GroupSecond::Reads(copies(c))),
+                StoredSecond::Named => Some(GroupSecond::Named),
+            },
         })
     }
 }
@@ -204,20 +248,15 @@ fn payment_group<'a>(
         .zip(keys)
         .enumerate()
         .map(|(i, (ua, k))| {
-            Ok(Reader {
-                ua,
-                version: *b.tail.kv.get(i).ok_or(missing)?,
-                pk: keys_of(k.pk, k.kem_pk)?,
-                kem_pk: k.kem_pk,
-                v: lanes::<128>(b.pv[i], "P(v)")?,
-                opening: b.openings.get(i).ok_or(missing)?,
-            })
+            let version = *b.tail.kv.get(i).ok_or(missing)?;
+            reader(ua, version, k, b.pv[i], b.openings.get(i).ok_or(missing)?)
         })
         .collect::<Result<Vec<_>, Refused>>()?;
     Ok(Stored {
         u: lanes::<PK_BYTES>(b.pu_pay, "P(u)")?,
         legs,
         auditor: auditor_part(r, auditor, &b.pv_a, b.tail.kv.get(2), b.openings.get(2))?,
+        second: StoredSecond::No,
     })
 }
 
@@ -229,18 +268,14 @@ fn fee_group<'a>(
     auditor: Option<LandingAuditor<'a>>,
 ) -> Result<Stored<'a>, Refused> {
     let missing = Refused::Input("the leg's part of the blob");
-    let leg = Reader {
-        ua: b.fee_payee,
-        version: *b.kv.first().ok_or(missing)?,
-        pk: keys_of(k.pk, k.kem_pk)?,
-        kem_pk: k.kem_pk,
-        v: lanes::<128>(b.pv, "P(v)")?,
-        opening: b.openings.first().ok_or(missing)?,
-    };
+    let version = *b.kv.first().ok_or(missing)?;
+    let opening = b.openings.first().ok_or(missing)?;
+    let leg = reader(b.fee_payee, version, k, b.pv, opening)?;
     Ok(Stored {
         u: lanes::<PK_BYTES>(b.pu_fee, "P(u)")?,
         legs: vec![leg],
         auditor: auditor_part(r, auditor, &[b.pv_a], b.kv.get(1), b.openings.get(1))?,
+        second: StoredSecond::No,
     })
 }
 
@@ -261,17 +296,46 @@ impl PqzKeyHandle {
         self.tax_payment(d, terms, r, pay, mode, cache, &draw)
     }
 
+    /// [`Self::prove_tax_payment`] with the second auditor `second_auditor` on the payee's leg, a reader of the payment group (SAU-0024).
     #[allow(clippy::too_many_arguments)]
-    fn tax_payment(
+    pub fn prove_tax_payment_second_auditor(
         &self,
         d: &Debit,
         terms: &DebitTerms,
         r: &BuildRead,
         pay: &TaxPayment,
+        second_auditor: &[u8; 32],
         mode: Mode,
         cache: &mut KeyCache,
-        draw: &Draw,
-    ) -> Result<ProvenTax, TaxError> {
+    ) -> Result<ProvenSecondTax, TaxError> {
+        let draw = Draw::os()?;
+        let h = self.payment_header(d, terms, r, mode)?;
+        let pk = Some(&self.pk[..]);
+        let plan = Plan::new(r, pay, cache, pk, h.fee())?;
+        let plan = plan.with_second(r, cache, *second_auditor, Some(&self.ua), pk)?;
+        self.sender(d, |s| {
+            let store = self.secret.store_id();
+            Ok(ProvenSecondTax::prove(
+                plan,
+                s,
+                &draw,
+                &h,
+                mode,
+                self.version,
+                store,
+                false,
+            ))
+        })?
+    }
+
+    /// The header of a payment of this handle's from the debit `d` to the parties of `r`, its envelope word the final one.
+    pub(super) fn payment_header(
+        &self,
+        d: &Debit,
+        terms: &DebitTerms,
+        r: &BuildRead,
+        mode: Mode,
+    ) -> Result<Header, TaxError> {
         self.live()?;
         let class = match self.class {
             KeyClass::OffchainShared => TokenKeyClass::OffchainShared,
@@ -283,7 +347,21 @@ impl PqzKeyHandle {
             return Err(Refused::NotThisHandle.into());
         }
         let (_, h) = self.header(d, terms)?;
-        let h = h.bound(mode, terms.verifier_fee);
+        Ok(h.bound(mode, terms.verifier_fee))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn tax_payment(
+        &self,
+        d: &Debit,
+        terms: &DebitTerms,
+        r: &BuildRead,
+        pay: &TaxPayment,
+        mode: Mode,
+        cache: &mut KeyCache,
+        draw: &Draw,
+    ) -> Result<ProvenTax, TaxError> {
+        let h = self.payment_header(d, terms, r, mode)?;
         let plan = Plan::new(r, pay, cache, Some(&self.pk[..]), h.fee())?;
         self.sender(d, |s| {
             Ok(plan.prove(s, draw, &h, mode, self.version, self.secret.store_id()))
@@ -293,8 +371,8 @@ impl PqzKeyHandle {
     /// The holder check of a taxed credit on this handle's own leg (PTX-0022, CLI-SGN-0051), as [`Self::check`] is an op 1
     /// credit's: refused as there for inputs that are missing, malformed or another handle's; every failure of the check itself
     /// is one skip. The PQZ secret is no input. Then, of an accepted credit alone, the other leg's amount and the reference.
-    /// [`NOT_CHECKED`], never a skip: the auditor's keys of another version than the blob names and, for a group's handle, an
-    /// audited credit whose reads are not of a finalized block by a strict majority (MOK-0006).
+    /// [`NOT_CHECKED`], never a skip: the auditor's or the other party's keys of another version than the blob names and, for a group's
+    /// handle, an audited credit whose reads are not of a finalized block by a strict majority (MOK-0006).
     pub fn check_tax(&self, c: &TaxCredit) -> Result<TaxChecked, Refused> {
         self.live()?;
         if slot_trivial(&c.slot) {
@@ -328,9 +406,9 @@ impl PqzKeyHandle {
             let other = c.other.ok_or(Refused::Input("the other party's keys"))?;
             let copies = 1 + usize::from(c.record.auditor_on);
             let (leg, keys, v_at) = if b.payee == self.ua {
-                (0, [own, other], 16 + pkp)
+                (0, [own, other.keys], 16 + pkp)
             } else if b.tax_account == self.ua {
-                (1, [other, own], 48 + pkp + copies * vp)
+                (1, [other.keys, own], 48 + pkp + copies * vp)
             } else {
                 return Err(Refused::NotThisHandle);
             };
@@ -342,6 +420,10 @@ impl PqzKeyHandle {
         let mine = stored.legs.get(usize::from(leg % 2));
         if mine.map(|l| l.version) != Some(self.version) {
             return Err(Refused::NotThisHandle);
+        }
+        let other = stored.legs.get(usize::from(leg ^ 1));
+        if main.is_some() && other.map(|l| l.version) != c.other.map(|o| o.version) {
+            return Err(Refused::Input(NOT_CHECKED));
         }
         if offsets(&c.slot) != at {
             return Err(Refused::Input("the slot's offsets are not this leg's"));
@@ -373,13 +455,14 @@ impl PqzKeyHandle {
     /// The group of a blob as its auditor of the landing reads it (PTX-0034), this handle the auditor's of the version the blob
     /// names: `Ok(None)`, unreadable, when its own opening does not pass the check, alike for every reason. `keys`: of the payment
     /// group in a main blob the payee's, then the tax account's; of the hidden fee in a fee blob (`record.part` 2) the fee
-    /// payee's, and there is no reference.
+    /// payee's, and there is no reference. [`NOT_CHECKED`] for keys of another version than the blob names: with them a good leg would be
+    /// said to be one its recipient cannot read.
     pub fn audit_tax(
         &self,
         token: &[u8; 20],
         code: &[u8],
         record: &TaxedBlob,
-        keys: &[LegKeys],
+        keys: &[VersionedKeys],
     ) -> Result<Option<TaxAudited>, Refused> {
         self.live()?;
         if !record.opening {
@@ -412,10 +495,18 @@ impl PqzKeyHandle {
             },
         });
         let stored = match (&main, &fee, keys) {
-            (Some(b), _, [payee, tax]) => payment_group(b, record, [*payee, *tax], own)?,
-            (_, Some(b), [payee]) => fee_group(b, record, *payee, own)?,
+            (Some(b), _, [payee, tax]) => payment_group(b, record, [payee.keys, tax.keys], own)?,
+            (_, Some(b), [payee]) => fee_group(b, record, payee.keys, own)?,
             _ => return Err(Refused::Input("one key for each leg of the group")),
         };
+        if stored
+            .legs
+            .iter()
+            .zip(keys)
+            .any(|(l, k)| l.version != k.version)
+        {
+            return Err(Refused::Input(NOT_CHECKED));
+        }
         let read = self.leased(OPEN_KEM, |ok| {
             let ok: &[u8; 96] = ok.try_into().map_err(|_| Refused::KeyRevoked)?;
             stored

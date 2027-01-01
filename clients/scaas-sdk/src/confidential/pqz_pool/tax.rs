@@ -142,6 +142,11 @@ pub(crate) enum SpendEvent {
     Link,
     StepB,
     TaxedStepB,
+    /// with a second auditor (SAU-0033)
+    SecondStepA,
+    SecondStepB,
+    SecondMerged,
+    SecondTaxedStepB,
 }
 
 /// The event `e` of a spend log entry. `PoolSpendEventUnknown`: the page stops there; it is never read as one this build knows.
@@ -153,6 +158,10 @@ pub(crate) fn spend_event(e: u8) -> Result<SpendEvent, SdkError> {
         4 => SpendEvent::Link,
         5 => SpendEvent::StepB,
         6 => SpendEvent::TaxedStepB,
+        7 => SpendEvent::SecondStepA,
+        8 => SpendEvent::SecondStepB,
+        9 => SpendEvent::SecondMerged,
+        10 => SpendEvent::SecondTaxedStepB,
         _ => return Err(SdkError::PoolSpendEventUnknown),
     })
 }

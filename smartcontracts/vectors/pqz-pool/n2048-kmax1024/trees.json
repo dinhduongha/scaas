@@ -2,7 +2,7 @@
   "generator": "clients/clientkeys/scripts/pqz-pool-vectors.mjs trees",
   "status": "UNAUDITED; π and the labels of derive.json's first chain word and token",
   "set": "n2048-kmax1024",
-  "inputs": {"hash-mds.json":"177b6c0d2c82624a2e2d15d4bc5bb66514d337b6ecf33ca04ce0f9acfd1b4909","hash-p2.json":"5d62e940b1b537326b6bcd8b7f516ed9405381c7a03ce5ab61e71bd2e7288eb8"},
+  "inputs": {"hash-mds.json":"c07445484832a7802cd094196f696be7b8539ade4ebad5ca483d2e91040348e1","hash-p2.json":"69076b67d0db83df6637d875e85067832f55ad3ac6022fbc9de3ad76566f09b6"},
   "q": "4398046510889",
   "chainUid": "0x7676767676767676767676767676767676767676767676767676767676767676",
   "token": "0x2222222222222222222222222222222222222222",

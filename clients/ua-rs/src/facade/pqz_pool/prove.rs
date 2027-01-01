@@ -14,6 +14,9 @@
 //! openings  = pqz_sealer::seal_leg(seed_out, role, credit, u_f = 0, v_f = 0)      an opening token's
 //! ```
 //!
+//! **With the payer's second auditor C** (SAU-0026) `seed_out` is `pqz_ffi::payout_seed`'s, of the merged withdraw and of step B alike,
+//! `v_c` is the last ciphertext and the openings are under C's own labels.
+//!
 //! **Reuse.** One `seed_out` encrypts one amount: two amounts under one `(r, e1, e2)` publish their difference. A fresh
 //! salt makes the seed new. A step B has no fresh salt: its keys and versions are in the seed, its amount is not, so it takes
 //! a [`CheckedStepA`], the salt and the amount one record's `cw` fixes, and nothing else makes one (Task 14).
@@ -40,9 +43,10 @@ use super::wire::{arr, field, lengths, pool_set, KEM_PK};
 use super::withdraw::CheckedStepA;
 use crate::facade::pqz::sender_amount;
 use crate::facade::pqz_pack::unpack;
-use crate::facade::pqz_sealer::seal_leg;
+use crate::facade::pqz_sealer::{seal_leg, seal_leg_second};
 use crate::wallet::{kem_pk_check, Error, Result};
 use pqz_ffi::opening::{leg_seed, Credit, Party, Role};
+use pqz_ffi::payout_seed;
 use pqz_ffi::pqzl::{try_enc_win, Enc, PK_BYTES};
 use pqz_ffi::selftest::digits;
 use pqz_ffi::ProveError;
@@ -91,12 +95,16 @@ pub(super) fn fresh_salt(given: Option<[u8; 16]>) -> Result<[u8; 16]> {
 
 const TO: [(&str, usize); 3] = [("recipient", 32), ("keyVersion", 8), ("pqzKey", PK_BYTES)];
 /// `salt` last: outside feature `vectors` it is left off the list.
-const MORE: [(&str, usize); 6] = [
+const MORE: [(&str, usize); 10] = [
     ("openKem", KEM_PK),
     ("auditor", 32),
     ("auditorKeyVersion", 8),
     ("auditorKey", PK_BYTES),
     ("auditorOpenKem", KEM_PK),
+    ("secondAuditor", 32),
+    ("secondAuditorKeyVersion", 8),
+    ("secondAuditorKey", PK_BYTES),
+    ("secondAuditorOpenKem", KEM_PK),
     ("salt", 16),
 ];
 
@@ -114,6 +122,16 @@ impl Reader {
         self.key[..].try_into().map_err(|_| Error::Argument)
     }
 
+    /// Its key in a payout's seed.
+    fn keyed(&self) -> Result<pqz_ffi::tax::Party<'_>> {
+        Ok(pqz_ffi::tax::Party {
+            ua: &self.ua,
+            key_version: self.version,
+            pk: self.pk()?,
+            kem_pk: self.open_kem.as_deref().unwrap_or_default(),
+        })
+    }
+
     fn party<'a>(&'a self, v: &'a [u8; 128]) -> Result<Party<'a>> {
         Ok(Party {
             ua: &self.ua,
@@ -127,11 +145,12 @@ impl Reader {
 }
 
 /// Whom a hidden payout is encrypted to, as a proving command's named fields give it: the recipient and, with the auditor
-/// copy, the auditor. Public data only.
+/// copy, the auditor, and the payer's second auditor where it named one. Public data only.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PqzPoolPayoutKeys {
     to: Reader,
     auditor: Option<Reader>,
+    second: Option<Reader>,
     /// `None` outside feature `vectors`
     salt: Option<[u8; 16]>,
 }
@@ -154,6 +173,7 @@ impl PqzPoolPayoutKeys {
         Ok(PqzPoolPayoutKeys {
             to,
             auditor: None,
+            second: None,
             salt: None,
         })
     }
@@ -167,6 +187,29 @@ impl PqzPoolPayoutKeys {
         Ok(self)
     }
 
+    /// These with the reader of `c` as the payer's second auditor (SAU-0004); `Argument` for no UA and for a party of the payout.
+    pub(super) fn with_second(mut self, c: Self) -> Result<Self> {
+        not_a_party(
+            &c.to.ua,
+            [Some(self.to.ua), self.auditor.as_ref().map(|a| a.ua)],
+        )?;
+        self.second = Some(c.to);
+        Ok(self)
+    }
+
+    /// In the order of the ciphertexts.
+    fn readers(&self) -> impl Iterator<Item = &Reader> {
+        std::iter::once(&self.to)
+            .chain(&self.auditor)
+            .chain(&self.second)
+    }
+
+    /// The second auditor's UA, key version and key.
+    pub(super) fn second(&self) -> Option<(&[u8; 32], u64, &[u8])> {
+        let c = self.second.as_ref()?;
+        Some((&c.ua, c.version, &c.key))
+    }
+
     pub(super) fn recipient(&self) -> [u8; 32] {
         self.to.ua
     }
@@ -177,9 +220,10 @@ impl PqzPoolPayoutKeys {
         (self.to.version, &self.to.key, a)
     }
 
-    /// `{recipient, keyVersion, pqzKey, openKem?, auditor?, auditorKeyVersion?, auditorKey?, auditorOpenKem?}`, each `0x`
-    /// hex of its fixed length (PQP-0115's form). `Argument` for any other field (`salt` among them outside feature
-    /// `vectors`), for an auditor with a field missing, and for openings given for one of the two readers only.
+    /// `{recipient, keyVersion, pqzKey, openKem?, auditor?, auditorKeyVersion?, auditorKey?, auditorOpenKem?, secondAuditor?,
+    /// secondAuditorKeyVersion?, secondAuditorKey?, secondAuditorOpenKem?}`, each `0x` hex of its fixed length (PQP-0115's form).
+    /// `Argument` for any other field (`salt` among them outside feature `vectors`), for an auditor with a field missing, for
+    /// openings given for some of the readers only, and for a second auditor who is a party.
     pub fn read(f: &Value) -> Result<Self> {
         pool_set()?;
         let o = lengths(
@@ -197,33 +241,54 @@ impl PqzPoolPayoutKeys {
             key: key?,
             open_kem: some("openKem")?,
         };
-        let open_kem = some("auditorOpenKem")?;
-        let auditor = match (
-            some("auditor")?,
-            some("auditorKeyVersion")?,
-            some("auditorKey")?,
-        ) {
-            (Some(ua), Some(v), Some(key)) => Some(Reader {
-                ua: arr(&ua),
-                version: version(v),
-                key,
-                open_kem,
-            }),
-            (None, None, None) if open_kem.is_none() => None,
-            _ => return Err(Error::Argument),
+        let other = |[ua, v, key, open_kem]: [&str; 4]| -> Result<Option<Reader>> {
+            let open_kem = some(open_kem)?;
+            let r = match (some(ua)?, some(v)?, some(key)?) {
+                (Some(ua), Some(v), Some(key)) => Reader {
+                    ua: arr(&ua),
+                    version: version(v),
+                    key,
+                    open_kem,
+                },
+                (None, None, None) if open_kem.is_none() => return Ok(None),
+                _ => return Err(Error::Argument),
+            };
+            if r.open_kem.is_some() != to.open_kem.is_some() {
+                return Err(Error::Argument);
+            }
+            Ok(Some(r))
         };
-        if auditor
-            .as_ref()
-            .is_some_and(|a| a.open_kem.is_some() != to.open_kem.is_some())
-        {
-            return Err(Error::Argument);
+        let auditor = other([
+            "auditor",
+            "auditorKeyVersion",
+            "auditorKey",
+            "auditorOpenKem",
+        ])?;
+        let second = other([
+            "secondAuditor",
+            "secondAuditorKeyVersion",
+            "secondAuditorKey",
+            "secondAuditorOpenKem",
+        ])?;
+        if let Some(c) = &second {
+            not_a_party(&c.ua, [Some(to.ua), auditor.as_ref().map(|a| a.ua)])?;
         }
         Ok(PqzPoolPayoutKeys {
             to,
             auditor,
+            second,
             salt: some("salt")?.map(|s| arr(&s)),
         })
     }
+}
+
+/// `Argument` for a second auditor `ua` that is no UA or one of the payout's `parties` (SAU-0004). The payer is not compared: a payout
+/// names none.
+pub(super) fn not_a_party(ua: &[u8; 32], parties: [Option<[u8; 32]>; 2]) -> Result<()> {
+    if *ua == [0; 32] || parties.contains(&Some(*ua)) {
+        return Err(Error::Argument);
+    }
+    Ok(())
 }
 
 /// The build a hidden payout belongs to: `seed_out`'s label, its salt and its amount together.
@@ -257,13 +322,17 @@ pub fn vectors_pqz_pool_payouts() -> usize {
     PAYOUTS.with(core::cell::Cell::get)
 }
 
-/// A hidden payout: `salt`, `enc.u` and `enc.vs` (the recipient's, then the auditor's) and the openings are public;
-/// `enc`'s `r`, `e1`, `e2` are the proof's witness, never an answer (cleared on drop).
+/// A hidden payout: `salt`, `enc.u` and `enc.vs` (the recipient's, then the auditor's, the second auditor's last) and the openings are
+/// public; `enc`'s `r`, `e1`, `e2` are the proof's witness, never an answer (cleared on drop).
 pub struct Payout {
     pub salt: [u8; 16],
     pub enc: Enc,
     pub opening_to: Option<Vec<u8>>,
     pub opening_auditor: Option<Vec<u8>>,
+    pub opening_second: Option<Vec<u8>>,
+    /// Where the auditor's copy and the second auditor's stand in `enc.vs` and `enc.e2`.
+    pub auditor_at: Option<usize>,
+    pub second_at: Option<usize>,
 }
 
 type Seed = Zeroizing<[u8; 32]>;
@@ -280,6 +349,21 @@ impl Leased<'_> {
         let (salt, _) = op.salt_amount();
         let (set, _) = instance(t)?;
         self.of_chain(&t.chain_uid)?;
+        let leg_of = |out: Seed| -> Result<(Seed, Seed)> {
+            let leg = Zeroizing::new(leg_seed(&out, &keys.to.ua, keys.to.pk()?));
+            Ok((out, leg))
+        };
+        if let Some(c) = &keys.second {
+            if matches!(op, PayoutOp::Ragequit { .. }) {
+                return Err(Error::Argument);
+            }
+            let (to, c) = (keys.to.keyed()?, c.keyed()?);
+            let a = keys.auditor.as_ref().map(Reader::keyed).transpose()?;
+            let opening = keys.to.open_kem.is_some();
+            return leg_of(self.second_seed(t, nf, salt, |fvk, spent| {
+                payout_seed::seed_out(fvk, spent, opening, &to, a.as_ref(), &c)
+            })?);
+        }
         let spent = Spent {
             chain_uid: t.chain_uid,
             token: t.token,
@@ -308,8 +392,29 @@ impl Leased<'_> {
         };
         let mut out = Zeroizing::new([0u8; 32]);
         out.copy_from_slice(b.get(..32).ok_or(Error::Argument)?);
-        let leg = Zeroizing::new(leg_seed(&out, &keys.to.ua, keys.to.pk()?));
-        Ok((out, leg))
+        leg_of(out)
+    }
+
+    /// The parent seed `of` of a payout with the second auditor, L0's own line over this seed's `fvkSeed` (SAU-0026, SAU-0028).
+    pub(super) fn second_seed(
+        &self,
+        t: &PqzPoolToken,
+        nf: &Elem,
+        salt: [u8; 16],
+        of: impl FnOnce(&[u8; 32], &payout_seed::Spent<'_>) -> [u8; 32],
+    ) -> Result<Seed> {
+        let Derived::Bytes(fvk) = self.derive(instance(t)?.0, &Line::FvkSeed)? else {
+            return Err(Error::InternalFault);
+        };
+        let nf: Vec<u8> = nf.iter().flat_map(|w| w.to_be_bytes()).collect();
+        let spent = payout_seed::Spent {
+            chain_uid: &t.chain_uid,
+            token: &t.token,
+            nf: nf[..].try_into().map_err(|_| Error::InternalFault)?,
+            salt: &salt,
+        };
+        let fvk = fvk[..].try_into().map_err(|_| Error::InternalFault)?;
+        Ok(Zeroizing::new(of(fvk, &spent)))
     }
 
     /// The payout of `amount` (module doc), for the spend handle's calls alone: a view handle reads one, it builds none. Its
@@ -327,7 +432,7 @@ impl Leased<'_> {
         keys: &PqzPoolPayoutKeys,
     ) -> Result<Payout> {
         let (salt, amount) = op.salt_amount();
-        let readers = || std::iter::once(&keys.to).chain(&keys.auditor);
+        let readers = || keys.readers();
         for k in readers().filter_map(|r| r.open_kem.as_deref()) {
             kem_pk_check(k)?;
         }
@@ -335,7 +440,9 @@ impl Leased<'_> {
         let pks = readers().map(Reader::pk).collect::<Result<Vec<_>>>()?;
         let enc = encrypt(&pks, amount, &leg)?;
         self.at(PqzPoolUse::Payout);
-        let (mut opening_to, mut opening_auditor) = (None, None);
+        let auditor_at = keys.auditor.is_some().then_some(1);
+        let second_at = keys.second.is_some().then(|| enc.vs.len() - 1);
+        let (mut opening_to, mut opening_auditor, mut opening_second) = (None, None, None);
         if keys.to.open_kem.is_some() {
             let parties = readers()
                 .zip(&enc.vs)
@@ -346,17 +453,25 @@ impl Leased<'_> {
                 token: &t.token,
                 u: &enc.u,
                 to: *parties.first().ok_or(Error::Argument)?,
-                auditor: parties.get(1).copied(),
+                auditor: auditor_at.and_then(|i| parties.get(i)).copied(),
             };
-            let open = |role| seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128]);
+            let second = second_at.and_then(|i| parties.get(i));
+            let open = |role| match second {
+                Some(s) => seal_leg_second(&seed_out, role, &c, s, &[0; PK_BYTES], &[0; 128]),
+                None => seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128]),
+            };
             opening_to = Some(open(Role::Recipient)?);
             opening_auditor = c.auditor.map(|_| open(Role::Auditor)).transpose()?;
+            opening_second = second.map(|_| open(Role::SecondAuditor)).transpose()?;
         }
         Ok(Payout {
             salt,
             enc,
             opening_to,
             opening_auditor,
+            opening_second,
+            auditor_at,
+            second_at,
         })
     }
 
@@ -374,9 +489,7 @@ impl Leased<'_> {
         };
         // the seed takes no amount
         let (_, leg) = self.payout_seeds(t, &PayoutOp::Withdraw { salt, amount: 0 }, nf, keys)?;
-        let pks = std::iter::once(&keys.to)
-            .chain(&keys.auditor)
-            .map(Reader::pk);
+        let pks = keys.readers().map(Reader::pk);
         let zero = encrypt(&pks.collect::<Result<Vec<_>>>()?, 0, &leg)?;
         let (amount, same) = sender_amount(&v_r, zero.vs.first().ok_or(Error::InternalFault)?);
         Ok(bool::from(zero.u[..].ct_eq(&u[..]) & same).then_some(amount))

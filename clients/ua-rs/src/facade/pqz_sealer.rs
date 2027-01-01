@@ -5,7 +5,7 @@
 //! left it locked, every seal is `PqzSealerUnusable` until the process restarts. Its mutex is taken inside the wallet
 //! store's lease and never around it: this module holds no handle and runs no caller's code. UNAUDITED.
 use crate::wallet::{Error, Result};
-use pqz_ffi::opening::{Credit, Role, SealError, Sealer};
+use pqz_ffi::opening::{Credit, Party, Role, SealError, Sealer};
 use pqz_ffi::stmt::PK_BYTES;
 use pqz_ffi::tax::{Built, Payment};
 use std::sync::{LazyLock, Mutex, MutexGuard};
@@ -28,6 +28,23 @@ pub(crate) fn seal_leg(
     vectors::SEALS.with(|n| n.set(n.get() + 1));
     usable(&SEALER)?
         .seal_leg(seed_enc, role, c, own_u, own_v)
+        .map_err(seal_error)
+}
+
+/// [`seal_leg`] of a credit with the second auditor `second` (`Sealer::seal_leg_aud2`), `role` C's own too; in the one table, so another C
+/// under a used seed is `PqzSeedReused`.
+pub(crate) fn seal_leg_second(
+    seed_enc: &[u8; 32],
+    role: Role,
+    c: &Credit,
+    second: &Party,
+    own_u: &[u8; PK_BYTES],
+    own_v: &[u8; 128],
+) -> Result<Vec<u8>> {
+    #[cfg(feature = "vectors")]
+    vectors::SEALS.with(|n| n.set(n.get() + 1));
+    usable(&SEALER)?
+        .seal_leg_aud2(seed_enc, role, c, second, own_u, own_v)
         .map_err(seal_error)
 }
 

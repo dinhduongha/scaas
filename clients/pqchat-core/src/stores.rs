@@ -11,7 +11,8 @@ use crate::file::{FileToSend, FileUpload};
 use crate::message::{OpenEpoch, POST_BUCKET};
 use crate::reads::SessionRef;
 use crate::session::{check_stores, Info, Me, StoreEntry};
-use crate::{Event, Items, PqChat, PqChatError};
+use crate::tree::TreeState;
+use crate::{DropReason, Event, Items, PqChat, PqChatError};
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::SecretBytes;
 use std::sync::Arc;
@@ -26,6 +27,13 @@ pub(crate) struct Prefs {
     /// the store list the user last previewed while the session was pending: what an acceptance confirms (CLI-PQC-0006)
     #[serde(default)]
     pub seen: Vec<StoreEntry>,
+    /// the spend consent was asked with a gas figure, or asked again since one exists (message-cost, point 4); a consent kept
+    /// before this field was asked with none
+    #[serde(default)]
+    pub figure_shown: bool,
+    /// a consent given with no figure was cleared because there is one now, and the user has not answered again yet
+    #[serde(default)]
+    pub asked: bool,
     /// a list was shown while the session was pending (an empty one too), or confirmed: no open confirms one any more
     #[serde(default)]
     pub listed: bool,
@@ -39,6 +47,18 @@ pub struct SendOpts {
     pub post: bool,
     /// the user confirmed the cost of a `postMessage` above the 1,024-B bucket
     pub post_cost_confirmed: bool,
+}
+
+/// The user's answer to the question whether messages may be stored on a chain for gas (asked at creation, at acceptance, and when
+/// [`Opened::ask_spend`](crate::consent::Opened::ask_spend) says so).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChainSpend {
+    /// nothing is written to a chain store
+    No,
+    /// yes, with [`PqChat::message_cost`]'s figure shown with the question for every chain store of the session
+    YesWithFigure,
+    /// yes, with no figure shown (there was none): asked again once there is one
+    YesWithoutFigure,
 }
 
 /// One store's outcome of a send.
@@ -60,6 +80,76 @@ pub struct SendReport {
     /// [`PqChat::info`])
     pub stores: Vec<(u32, Delivery)>,
     pub post: Option<Delivery>,
+}
+
+/// A store of a session's list that waits for the user's confirmation (CLI-PQC-0006 #store-confirmed): what a client shows of
+/// it. `place` is a member's text, drawn inert.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitingStore {
+    /// its index in the epoch's list
+    pub index: u32,
+    /// `matrix`, `chain`, `chainstore` or a kind this build does not implement, as `sealedInfo` names it
+    pub kind: &'static str,
+    /// the chain id, or the host the room's id names (empty when it names none)
+    pub place: String,
+    /// the chain profile that serves it, when one does
+    pub chain: Option<String>,
+    pub added: StoreAdded,
+    entry: StoreEntry,
+}
+
+/// Who added a store that waits (controller call 2026-12-31).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StoreAdded {
+    /// the epoch that added it, its author, and whether the author was an admin then
+    By {
+        epoch: u64,
+        author: String,
+        by_admin: bool,
+    },
+    /// this device cannot tell: it cannot read the epoch before (it joined later, or was out of the session for a while), or the
+    /// store was added more than [`ADDED_MAX`] epochs ago. A client says so, never "not an admin"
+    Unknown,
+}
+
+/// How many epochs, the newest included, [`PqChat::stores_waiting`] looks through for the one that added a store (each is a few
+/// reads at home).
+// ponytail: a store left waiting for longer is listed without its epoch; keep the finding in the choices if that is met
+pub const ADDED_MAX: usize = 32;
+
+/// Who added a flat session's waiting stores, found once and kept in memory only, for one epoch in use and one UA: an epoch's
+/// ancestors never change, and which of them a UA was a member of neither. A later epoch's finding replaces it.
+#[derive(Default)]
+pub(crate) struct Added {
+    epoch: String,
+    ua: String,
+    stores: Vec<(StoreEntry, StoreAdded)>,
+}
+
+/// An epoch as the search for a store's author sees it, the newest first.
+struct Step {
+    epoch: u64,
+    author: String,
+    admins: Vec<String>,
+    stores: Vec<StoreEntry>,
+}
+
+/// The epoch of `steps` (newest first, each the child of the next) since which `e` is listed.
+fn added_in(steps: &[Step], e: &StoreEntry) -> StoreAdded {
+    let n = steps.iter().take_while(|x| x.stores.contains(e)).count();
+    let Some(at) = n.checked_sub(1).and_then(|i| steps.get(i)) else {
+        return StoreAdded::Unknown;
+    };
+    let by_admin = match steps.get(n) {
+        Some(parent) if parent.epoch + 1 == at.epoch => parent.admins.contains(&at.author),
+        None if at.epoch == 0 => true,
+        _ => return StoreAdded::Unknown,
+    };
+    StoreAdded::By {
+        epoch: at.epoch,
+        author: at.author.clone(),
+        by_admin,
+    }
 }
 
 /// What a send carries: a content, or a file the SDK seals first (`file`).
@@ -115,9 +205,20 @@ impl PqChat {
         Ok(())
     }
 
-    /// The user's per-session consent to chain-store gas (asked with the figure per message at creation or acceptance).
-    pub async fn consent_chain_spend(&self, session: &str, yes: bool) -> Result<(), PqChatError> {
-        self.set_prefs(session, |p| p.chain_spend = yes).await
+    /// The user's per-session consent to chain-store gas (asked with the figure per message at creation or acceptance). A consent
+    /// given without a figure is asked again, once: the first [`PqChat::open_session`] that finds a figure clears it, and every
+    /// open says so ([`Opened::ask_spend`](crate::consent::Opened::ask_spend)) until this call answers.
+    pub async fn consent_chain_spend(
+        &self,
+        session: &str,
+        spend: ChainSpend,
+    ) -> Result<(), PqChatError> {
+        self.set_prefs(session, |p| {
+            (p.chain_spend, p.asked) = (spend != ChainSpend::No, false);
+            // once asked again (message-cost, point 4) it is not a third time
+            p.figure_shown |= spend == ChainSpend::YesWithFigure;
+        })
+        .await
     }
 
     /// Whether a send of `ep` needs the user's spend consent and has none (a chain store of its list is confirmed; nothing is
@@ -138,17 +239,216 @@ impl PqChat {
     /// (CLI-PQC-0006).
     pub async fn confirm_stores(&self, ep: &OpenEpoch) -> Result<(), PqChatError> {
         let stores = self.info_of(ep)?.stores;
-        self.set_prefs(&ep.epoch.session_id, |p| {
-            let later = !p.confirmed.is_empty();
+        self.confirm_list(&ep.epoch.session_id, &stores).await
+    }
+
+    async fn confirm_list(&self, session: &str, stores: &[StoreEntry]) -> Result<(), PqChatError> {
+        self.set_prefs(session, |p| {
+            let later = p.listed || !p.confirmed.is_empty();
             p.listed = true;
-            for s in &stores {
+            for s in stores {
                 if !p.confirmed.contains(s) {
-                    p.chain_spend &= !(later && s.on_chain());
+                    if later && s.on_chain() {
+                        (p.chain_spend, p.figure_shown) = (false, false);
+                    }
                     p.confirmed.push(s.clone());
                 }
             }
         })
         .await
+    }
+
+    /// The newest epoch of `session` in use on this device and the stores it lists that the user has not confirmed, by index.
+    async fn waiting_now(
+        &self,
+        session: &str,
+    ) -> Result<(Arc<OpenEpoch>, Vec<(u32, StoreEntry)>), PqChatError> {
+        self.require_accepted(session).await?;
+        let ep = self.newest(session).ok_or(PqChatError::SessionUnknown)?;
+        let p = self.prefs(session).await?;
+        let stores = (0u32..)
+            .zip(self.info_of(&ep)?.stores)
+            .filter(|(_, e)| !p.confirmed.contains(e))
+            .collect();
+        Ok((ep, stores))
+    }
+
+    /// The stores of `s` that wait for the user (CLI-PQC-0006 #store-confirmed, point 2), of the newest epoch in use on this
+    /// device ([`PqChat::use_epoch`]; none in use: `SessionUnknown`): each with the epoch that added it, that epoch's author and
+    /// whether an admin of its parent. The epochs come from the session's home, a tree session's from `tree`; nothing is asked
+    /// of a store that waits.
+    pub async fn stores_waiting(
+        &self,
+        s: &SessionRef,
+        me: &Me,
+        tree: Option<&TreeState>,
+    ) -> Result<Vec<WaitingStore>, PqChatError> {
+        let (ep, waiting) = self.waiting_now(&s.session_id).await?;
+        if waiting.is_empty() {
+            return Ok(vec![]);
+        }
+        let added = match tree {
+            Some(t) => {
+                let steps = tree_steps(t, &ep.epoch.id);
+                waiting.iter().map(|w| added_in(&steps, &w.1)).collect()
+            }
+            None => self.added(s, me, &ep, &waiting).await?,
+        };
+        Ok(waiting
+            .into_iter()
+            .zip(added)
+            .map(|((index, entry), added)| {
+                let (kind, place, chain) = self.place_of(&entry);
+                WaitingStore {
+                    index,
+                    kind,
+                    place,
+                    chain,
+                    added,
+                    entry,
+                }
+            })
+            .collect())
+    }
+
+    /// Who added each of `waiting` (a flat session): as found before under `ep`, else looked for at home and kept
+    /// ([`Added`]). "Not known" is kept only where no later read could tell more, never after a read that failed.
+    async fn added(
+        &self,
+        s: &SessionRef,
+        me: &Me,
+        ep: &OpenEpoch,
+        waiting: &[(u32, StoreEntry)],
+    ) -> Result<Vec<StoreAdded>, PqChatError> {
+        let kept = || {
+            self.added
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        };
+        let (id, ua) = (&ep.epoch.id, me.ua.to_ascii_lowercase());
+        let mut known = kept()
+            .get(&ep.epoch.session_id)
+            .filter(|a| a.epoch == *id && a.ua == ua)
+            .map(|a| a.stores.clone())
+            .unwrap_or_default();
+        let of = |known: &[(StoreEntry, StoreAdded)], e: &StoreEntry| {
+            known.iter().find(|k| k.0 == *e).map(|k| k.1.clone())
+        };
+        let open: Vec<&StoreEntry> = waiting
+            .iter()
+            .map(|w| &w.1)
+            .filter(|e| of(&known, e).is_none())
+            .collect();
+        if !open.is_empty() {
+            let (steps, whole) = self.steps(s, me, ep, &open).await?;
+            for e in open {
+                let a = added_in(&steps, e);
+                if whole || a != StoreAdded::Unknown {
+                    known.push((e.clone(), a));
+                }
+            }
+            let found = Added {
+                epoch: id.clone(),
+                ua,
+                stores: known.clone(),
+            };
+            let mut all = kept();
+            // a lock meanwhile set its flag before it cleared the map: nothing put back
+            if !self.is_locked() {
+                all.insert(ep.epoch.session_id.clone(), found);
+            }
+        }
+        Ok(waiting
+            .iter()
+            .map(|w| of(&known, &w.1).unwrap_or(StoreAdded::Unknown))
+            .collect())
+    }
+
+    /// `ep` and its ancestors at home, down to the first that lists none of `waiting` or that this device cannot open; and
+    /// whether that is all there is to see: `false` where the search ended at a read that failed or did not check.
+    async fn steps(
+        &self,
+        s: &SessionRef,
+        me: &Me,
+        ep: &OpenEpoch,
+        waiting: &[&StoreEntry],
+    ) -> Result<(Vec<Step>, bool), PqChatError> {
+        let step = |e: &crate::model::Epoch, i: Info| Step {
+            epoch: e.epoch,
+            author: e.author.clone(),
+            admins: e.admins.clone(),
+            stores: i.stores,
+        };
+        let mut steps = vec![step(&ep.epoch, self.info_of(ep)?)];
+        let (mut at, ua) = (ep.epoch.clone(), me.ua.to_ascii_lowercase());
+        while at.epoch > 0
+            && steps.len() <= ADDED_MAX
+            && steps
+                .last()
+                .is_some_and(|x| waiting.iter().any(|w| x.stores.contains(w)))
+        {
+            let p = self
+                .open_epoch_inner(s, &at.parent, &me.key, &ua, None)
+                .await;
+            let p = match p {
+                Ok(p) => p,
+                // a checked record this UA is not in: no later read opens it
+                Err(DropReason::Member) => break,
+                Err(_) => return Ok((steps, false)),
+            };
+            let Ok(i) = self.info_of(&p) else {
+                return Ok((steps, false));
+            };
+            steps.push(step(&p.epoch, i));
+            at = p.epoch;
+        }
+        Ok((steps, true))
+    }
+
+    /// A store's kind, its chain id or host, and the chain profile that serves it.
+    fn place_of(&self, e: &StoreEntry) -> (&'static str, String, Option<String>) {
+        let served = |id: &str, uid: &str| {
+            let c = self.conf.chains.iter().find(|c| self.serves(c, id, uid));
+            c.map(|c| c.chain.clone())
+        };
+        match e {
+            StoreEntry::Matrix { room } => {
+                let host = room.split_once(':').map_or("", |x| x.1);
+                ("matrix", host.into(), None)
+            }
+            StoreEntry::Chain {
+                chain_id,
+                chain_uid,
+                ..
+            } => ("chain", chain_id.clone(), served(chain_id, chain_uid)),
+            StoreEntry::Chainstore {
+                chain_id,
+                chain_uid,
+                ..
+            } => ("chainstore", chain_id.clone(), served(chain_id, chain_uid)),
+            StoreEntry::Hcs { .. } => ("hcs", String::new(), None),
+            StoreEntry::Waku { .. } => ("waku", String::new(), None),
+            StoreEntry::Libp2p => ("libp2p", String::new(), None),
+        }
+    }
+
+    /// The stores `shown` ([`PqChat::stores_waiting`]'s answer as the user saw it) confirmed, these and no other: local, no
+    /// request. `StoreListChanged` when others wait by now (a rekey between the two): nothing confirmed. A chain store clears
+    /// the spend consent (CLI-PQC-0006 #store-confirmed, point 4). Whether the gas is to be asked now
+    /// ([`PqChat::chain_spend_asked`]; a choice that cannot be read: asked).
+    pub async fn confirm_waiting(
+        &self,
+        session: &str,
+        shown: &[WaitingStore],
+    ) -> Result<bool, PqChatError> {
+        let (ep, now) = self.waiting_now(session).await?;
+        let same = |(n, w): (&(u32, StoreEntry), &WaitingStore)| n.0 == w.index && n.1 == w.entry;
+        if now.len() != shown.len() || !now.iter().zip(shown).all(same) {
+            return Err(PqChatError::StoreListChanged);
+        }
+        let stores: Vec<StoreEntry> = now.into_iter().map(|x| x.1).collect();
+        self.confirm_list(session, &stores).await?;
+        Ok(self.chain_spend_asked(&ep).await.unwrap_or(true))
     }
 
     /// The stores `ep` lists confirmed on the session's first open on this device where no preview showed a list; at every
@@ -224,8 +524,8 @@ impl PqChat {
     }
 
     /// A rekey's list naming a store the user has not confirmed: `StoresChanged`, with whether its author is an admin of the
-    /// parent (`parent_admins`; the epoch's own when the parent is not in use). Nothing for a session the user has confirmed
-    /// nothing of yet.
+    /// parent (`parent_admins`; the epoch's own when the parent is not in use). Nothing for a session no list of which was
+    /// shown or confirmed yet (its first open confirms this one).
     pub(crate) async fn stores_changed(&self, ep: &OpenEpoch, parent_admins: Option<&[String]>) {
         if ep.epoch.epoch == 0 {
             return;
@@ -233,7 +533,8 @@ impl PqChat {
         let (Ok(info), Ok(p)) = (self.info_of(ep), self.prefs(&ep.epoch.session_id).await) else {
             return;
         };
-        if p.confirmed.is_empty() || info.stores.iter().all(|s| p.confirmed.contains(s)) {
+        let first = p.confirmed.is_empty() && !p.listed;
+        if first || info.stores.iter().all(|s| p.confirmed.contains(s)) {
             return;
         }
         let admins = parent_admins.unwrap_or(&ep.epoch.admins);
@@ -420,4 +721,21 @@ impl PqChat {
             _ => Err(PqChatError::StoreUnsupported),
         }
     }
+}
+
+/// `st`'s epochs from `epoch_id` down, as far as the info in force there is held and not flagged.
+fn tree_steps(st: &TreeState, epoch_id: &str) -> Vec<Step> {
+    let below = st.replay.epochs.iter().rev();
+    below
+        .skip_while(|e| e.epoch_id != epoch_id)
+        .map_while(|e| {
+            let i: Info = serde_json::from_str(e.in_force.as_ref().filter(|_| !e.flagged)?).ok()?;
+            Some(Step {
+                epoch: e.epoch,
+                author: e.author.to_ascii_lowercase(),
+                admins: e.admins.iter().map(|a| a.to_ascii_lowercase()).collect(),
+                stores: i.stores,
+            })
+        })
+        .collect()
 }

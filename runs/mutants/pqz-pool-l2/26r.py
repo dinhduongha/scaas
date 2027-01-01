@@ -58,9 +58,9 @@ MUTANTS = [
     m(
         "statement-view-ungated",
         (
-            LAYER,
-            "        _poolOn();\n        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepA.selector);\n",
-            "        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepA.selector);\n",
+            "smartcontracts/evm/src/pqz/pool/PqzPoolStmtLib.sol",
+            "        _on();\n        return stepA(w);\n",
+            "        return stepA(w);\n",
         ),
         "test/pqz/pool/PqzPoolViews.t.sol",
         "test_statementViewsOnPoolOffToken_refused",

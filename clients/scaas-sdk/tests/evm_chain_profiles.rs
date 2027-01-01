@@ -580,6 +580,8 @@ async fn a_declared_path_is_not_read_from_the_profile() {
                     Some(GasPerByte {
                         input: "calldata".into(),
                         gas: 64,
+                        regular: None,
+                        measured_max: None,
                     }),
                 ),
                 base("registerMsig", "msig", true, 200_000, None),

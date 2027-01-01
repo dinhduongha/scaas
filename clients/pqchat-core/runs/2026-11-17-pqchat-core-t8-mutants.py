@@ -26,7 +26,7 @@ MUTANTS = [
        "            let admin = self.room_bind(room)?.is_some_and(|b| b.created);")],
      T + "matrix_fake removal_by_a_parent_admin_only"),
     ("send a Matrix read receipt in a bound room",
-     [(FAKE, "        // no receipt, read marker, typing or presence (CLI-PQC-05)\n",
+     [(FAKE, "        // no receipt, read marker, typing or presence (CLI-PQC-0005)\n",
        "        r.ephemeral.push((self.user.clone(), \"m.receipt\".into()));\n")],
      T + "matrix_conformance fake_conforms"),
     ("carry the room id in a chain write",

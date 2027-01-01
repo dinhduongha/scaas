@@ -1030,7 +1030,7 @@ const LIQUIDITY_MAX: usize = 8;
 /// `UASetCompliance`'s rows (the registry's `TooManyRows`, spec §5.3.1), so the node and the contract refuse the same.
 const ENV_MAX_DEPS: usize = 7; // the Zether taxed payment (ZTX-0025; was 5)
 const ENV_MAX_PARAMS: usize = 2;
-const ENV_MAX_LIBS: usize = 32;
+const ENV_MAX_LIBS: usize = 48; // the factory's `MAX_LIBS` (was 32)
 const COMPLIANCE_MAX_ROWS: usize = 256;
 
 fn arr_len(v: &Val) -> usize {
@@ -4567,7 +4567,7 @@ mod tests {
     }
 
     /// Round 3r (spec §5.4, Fable P3): the node refuses what the factory and the registry refuse: an `Env` of more than 7 deps
-    /// (the Zether taxed payment, ZTX-0025; was 5), 2 params or 32 libs, or libs and code hashes of two lengths; `UASetCompliance`
+    /// (the Zether taxed payment, ZTX-0025; was 5), 2 params or 48 libs (was 32), or libs and code hashes of two lengths; `UASetCompliance`
     /// arrays of two lengths or over 256.
     #[test]
     fn admin_decode_bounds() {
@@ -4580,13 +4580,13 @@ mod tests {
             format!("0x{:040x}", 0), "hedera": false, "deps": a(d), "params": h(p), "libs": a(l), "libCodeHashes": h(c)})
         };
         assert!(
-            parse("Env", &env(7, 2, 32, 32), "env").is_ok(),
+            parse("Env", &env(7, 2, 48, 48), "env").is_ok(),
             "the bounds themselves pass"
         );
         for (bad, what) in [
             (env(8, 2, 1, 1), "deps"),
             (env(1, 3, 1, 1), "params"),
-            (env(1, 1, 33, 33), "libs"),
+            (env(1, 1, 49, 49), "libs"),
             (env(1, 1, 2, 1), "libs"),
         ] {
             let e = parse("Env", &bad, "env").unwrap_err().to_string();

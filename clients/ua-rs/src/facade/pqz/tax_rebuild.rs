@@ -3,6 +3,7 @@
 //! inputs and nothing else, public data only. The fee and the terms' words are the landing's, which the token's state keeps by
 //! version (PFS-0015, PFS-0012: `taxedEntry` and the rows its versions name), under every mode; what is in force now, or what a
 //! call carried, is no input. UNAUDITED.
+use super::second_read::SecondAt;
 use super::tax_blob::{BlobRefusal, FeeBlob, LandedTerms, MainBlob, TaxedBlob};
 use super::*;
 use crate::facade::pqz_pack::{unpack, PKP, VP};
@@ -102,11 +103,13 @@ pub enum HeaderFrom<'a> {
     Call(TaxCall<'a>),
 }
 
-/// The blob of the account's last debit before this one: its code and, of a taxed payment, its record.
+/// The blob of the account's last debit before this one: its code and, of a taxed payment, its record. Of a payment with a second auditor
+/// `second` is its entry, that code its main blob's: such a blob is read by the entry's words alone (SAU-0038).
 #[derive(Clone, Copy, Debug)]
 pub struct Predecessor<'a> {
     pub code: &'a [u8],
     pub record: Option<&'a TaxedBlob>,
+    pub second: Option<&'a SecondAt<'a>>,
 }
 
 /// An entry of the window `[p - deltaP, p)`: the pending slot, a skip mark on it, and the code of the blob it names.
@@ -175,6 +178,11 @@ fn lanes(p: &[u8]) -> Rebuild<Vec<u8>> {
 /// `(P(u), P(v_f))` a debit left in its blob: a taxed payment's by its record (`u_f`, or `u_pay` without the opening), an opening
 /// op 1's `u_f`, a burn's `u` at 0, every other transfer's at 16.
 fn left<'a>(p: &Predecessor<'a>, opening: bool) -> Option<(&'a [u8], &'a [u8])> {
+    if let Some(at) = p.second {
+        let same = at.code == p.code && TokenModes::of(&at.slot0).ok()?.opening == opening;
+        let own = at.own_part().ok().filter(|_| same)?;
+        return Some((own.pu, own.pvf));
+    }
     if let Some(r) = p.record.filter(|r| r.part != 0) {
         if r.opening != opening {
             return None;
@@ -436,54 +444,68 @@ impl<'a> TaxRebuild<'a> {
         }
     }
 
-    /// Input 3, the sender's total ciphertext (CTR-PQZ-0033): what the predecessor left, the window with a marked slot as zero, and
-    /// `Trivial(shieldIn)`.
     fn sigma(&self, rec: &Record, opening: bool) -> Rebuild<Vec<u8>> {
-        use RebuildRefusal as R;
-        if self.predecessor.is_some() != rec.has_prev {
-            return Err(R::Record);
-        }
-        let from = rec.p.checked_sub(rec.delta_p).ok_or(R::Record)?;
-        if !(from..rec.p).eq(self.window.iter().map(|e| e.index)) {
-            return Err(R::Record);
-        }
-        let own = self
-            .predecessor
-            .map(|p| left(&p, opening).ok_or(R::Window))
-            .transpose()?
-            .map(|(pu, pvf)| Own {
-                pu,
-                pvf,
-                own_tag: [0; 32],
-                by_proof: None,
-            });
-        let window: Vec<_> = self
-            .window
-            .iter()
-            .map(|e| WindowEntry {
-                token: self.token,
-                index: e.index,
-                slot: e.slot,
-                code: e.code,
-                accepted: None,
-            })
-            .collect();
-        // a marked slot adds zero and needs no blob; a zero word is no entry
-        let read = |e: &PendingAt| {
-            slot_marked(&e.slot)
-                || slot_trivial(&e.slot)
-                || e.code.is_some_and(|c| c.first() == Some(&0))
-        };
-        if !self.window.iter().all(|e| e.slot != [0; 32] && read(e)) {
-            return Err(R::Window);
-        }
-        PqzKeyHandle::total(&Sum {
-            token: self.token,
-            last_debit: 0,
-            own,
-            window: &window,
-            shield_in: rec.shield_in,
-        })
-        .map_err(|_| R::Window)
+        sum(
+            &self.token,
+            self.predecessor.as_ref(),
+            self.window,
+            rec,
+            opening,
+        )
     }
+}
+
+/// Input 3, the sender's total ciphertext (CTR-PQZ-0033): what the predecessor left, the window with a marked slot as zero, and
+/// `Trivial(shieldIn)`.
+pub(super) fn sum(
+    token: &[u8; 20],
+    predecessor: Option<&Predecessor>,
+    window: &[PendingAt],
+    rec: &Record,
+    opening: bool,
+) -> Rebuild<Vec<u8>> {
+    use RebuildRefusal as R;
+    if predecessor.is_some() != rec.has_prev {
+        return Err(R::Record);
+    }
+    let from = rec.p.checked_sub(rec.delta_p).ok_or(R::Record)?;
+    if !(from..rec.p).eq(window.iter().map(|e| e.index)) {
+        return Err(R::Record);
+    }
+    let own = predecessor
+        .map(|p| left(p, opening).ok_or(R::Window))
+        .transpose()?
+        .map(|(pu, pvf)| Own {
+            pu,
+            pvf,
+            own_tag: [0; 32],
+            by_proof: None,
+        });
+    let entries: Vec<_> = window
+        .iter()
+        .map(|e| WindowEntry {
+            token: *token,
+            index: e.index,
+            slot: e.slot,
+            code: e.code,
+            accepted: None,
+        })
+        .collect();
+    // a marked slot adds zero and needs no blob; a zero word is no entry
+    let read = |e: &PendingAt| {
+        slot_marked(&e.slot)
+            || slot_trivial(&e.slot)
+            || e.code.is_some_and(|c| c.first() == Some(&0))
+    };
+    if !window.iter().all(|e| e.slot != [0; 32] && read(e)) {
+        return Err(R::Window);
+    }
+    PqzKeyHandle::total(&Sum {
+        token: *token,
+        last_debit: 0,
+        own,
+        window: &entries,
+        shield_in: rec.shield_in,
+    })
+    .map_err(|_| R::Window)
 }

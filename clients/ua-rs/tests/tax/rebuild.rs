@@ -9,7 +9,9 @@ use scaas_ua::facade::pqz::{
     RebuildRefusal, Rebuilt, TaxCall, TaxRebuild,
 };
 use scaas_ua::facade::pqz_pack::{PKP, VP};
-use scaas_ua::pqz3k::{AuditorKeys, Checked, LandingAuditor, LegKeys, Own, TaxCredit, WindowEntry};
+use scaas_ua::pqz3k::{
+    AuditorKeys, Checked, LandingAuditor, LegKeys, Own, TaxCredit, VersionedKeys, WindowEntry,
+};
 
 /// A wide debit record's words.
 fn record(prev: bool, p: u64, dp: u16, mode: u8, shield: u64, version: u64) -> [Word; 2] {
@@ -238,9 +240,12 @@ fn tax_statement_rebuild_chain() {
             slot: good,
             code: &credits[0].main,
             record: &credits[0].rec,
-            other: Some(LegKeys {
-                pk: &tax.0,
-                kem_pk: &tax.1,
+            other: Some(VersionedKeys {
+                version: 1,
+                keys: LegKeys {
+                    pk: &tax.0,
+                    kem_pk: &tax.1,
+                },
             }),
             auditor: Some(LandingAuditor {
                 version: 1,
@@ -307,6 +312,7 @@ fn tax_statement_rebuild_chain() {
         predecessor: Some(Predecessor {
             code: &l0.main,
             record: Some(&l0.rec),
+            second: None,
         }),
         window: &state,
         main: (&l1.main, &l1.rec),
@@ -342,6 +348,7 @@ fn tax_statement_rebuild_chain() {
         predecessor: Some(Predecessor {
             code: &u_pay,
             record: Some(&l0.rec),
+            second: None,
         }),
         ..base
     };
@@ -398,6 +405,7 @@ fn tax_statement_rebuild_chain() {
             predecessor: Some(Predecessor {
                 code: &l0.main,
                 record: None,
+                second: None,
             }),
             ..base
         },
@@ -499,6 +507,7 @@ fn tax_statement_rebuild_chain_without_the_opening() {
         predecessor: Some(Predecessor {
             code: &l0.main,
             record: Some(&l0.rec),
+            second: None,
         }),
         ..rebuild_first(&l1, b.ua, &k, HeaderFrom::Call(from(&l1)), (7, 0))
     };
@@ -510,6 +519,7 @@ fn tax_statement_rebuild_chain_without_the_opening() {
         predecessor: Some(Predecessor {
             code: &wrong,
             record: Some(&l0.rec),
+            second: None,
         }),
         ..base
     };

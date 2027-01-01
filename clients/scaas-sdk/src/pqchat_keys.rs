@@ -48,6 +48,30 @@ pub struct PqSealedMessage {
     pub payload: Vec<u8>,
 }
 
+/// The length of the envelope of a message padded to `padded` bytes (its bucket) with `parents` parents, signed by a single key of
+/// `kind`: what a message is priced by before there is one (docs/clients/pqchat-core.md, message-cost). A kind of no one length
+/// (a passkey) is taken at its longest signature; `None`: a kind whose single key signs no message.
+pub fn pqchat_envelope_len(kind: u16, padded: usize, parents: usize) -> Option<usize> {
+    // the envelope's nonce and tag, beside the ciphertext's own tag
+    const SEAL: usize = 12 + 16;
+    let signature = vec![0; scaas_ua::verify::signature_len(kind)?];
+    let header = Header {
+        session_id: [0; 32],
+        epoch_id: [0; 32],
+        sender: [0; 32],
+        device: [0; 16],
+        counter: 0,
+        parents: vec![[0; 32]; parents],
+    };
+    let sig = UASig {
+        key_data: vec![],
+        signature,
+        members: vec![],
+    };
+    let inner = pk::encode_inner(&header, &vec![0; padded.checked_add(16)?], &sig);
+    inner.len().checked_add(SEAL)
+}
+
 /// An envelope opened (K4, first half): the record and its signature, not yet checked (V1 and the membership check next).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]

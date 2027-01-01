@@ -9,7 +9,7 @@ public class PqzAnonAuditSpend {
      */
     private java.lang.String nullifierKey;
     /**
-     * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+     * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
      */
     private byte kind;
     /**
@@ -22,6 +22,19 @@ public class PqzAnonAuditSpend {
     private java.lang.String fee;
     private PqzAnonAuditAmount amount;
     private PqzAnonAuditLink link;
+    /**
+     * the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+     */
+    private java.lang.String secondAuditor;
+    /**
+     * whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+     * to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+     */
+    private java.lang.Boolean secondReads;
+    /**
+     * the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+     */
+    private java.lang.String payId;
 
     public PqzAnonAuditSpend(
         java.lang.String nullifierKey, 
@@ -29,7 +42,10 @@ public class PqzAnonAuditSpend {
         java.lang.String recipient, 
         java.lang.String fee, 
         PqzAnonAuditAmount amount, 
-        PqzAnonAuditLink link
+        PqzAnonAuditLink link, 
+        java.lang.String secondAuditor, 
+        java.lang.Boolean secondReads, 
+        java.lang.String payId
     ) {
         
         this.nullifierKey = nullifierKey;
@@ -43,6 +59,12 @@ public class PqzAnonAuditSpend {
         this.amount = amount;
         
         this.link = link;
+        
+        this.secondAuditor = secondAuditor;
+        
+        this.secondReads = secondReads;
+        
+        this.payId = payId;
     }
     
     public java.lang.String nullifierKey() {
@@ -68,6 +90,18 @@ public class PqzAnonAuditSpend {
     public PqzAnonAuditLink link() {
         return this.link;
     }
+    
+    public java.lang.String secondAuditor() {
+        return this.secondAuditor;
+    }
+    
+    public java.lang.Boolean secondReads() {
+        return this.secondReads;
+    }
+    
+    public java.lang.String payId() {
+        return this.payId;
+    }
     public void setNullifierKey(java.lang.String nullifierKey) {
         this.nullifierKey = nullifierKey;
     }
@@ -85,6 +119,15 @@ public class PqzAnonAuditSpend {
     }
     public void setLink(PqzAnonAuditLink link) {
         this.link = link;
+    }
+    public void setSecondAuditor(java.lang.String secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
+    public void setSecondReads(java.lang.Boolean secondReads) {
+        this.secondReads = secondReads;
+    }
+    public void setPayId(java.lang.String payId) {
+        this.payId = payId;
     }
 
     
@@ -105,7 +148,13 @@ public class PqzAnonAuditSpend {
               
               java.util.Objects.equals(amount, t.amount) && 
               
-              java.util.Objects.equals(link, t.link)
+              java.util.Objects.equals(link, t.link) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor) && 
+              
+              java.util.Objects.equals(secondReads, t.secondReads) && 
+              
+              java.util.Objects.equals(payId, t.payId)
               
             );
         };
@@ -120,6 +169,9 @@ public class PqzAnonAuditSpend {
         result = 31 * result + java.util.Objects.hashCode(fee);
         result = 31 * result + java.util.Objects.hashCode(amount);
         result = 31 * result + java.util.Objects.hashCode(link);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
+        result = 31 * result + java.util.Objects.hashCode(secondReads);
+        result = 31 * result + java.util.Objects.hashCode(payId);
         return result;
     }
 

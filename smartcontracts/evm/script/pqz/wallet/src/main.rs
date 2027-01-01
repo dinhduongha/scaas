@@ -34,9 +34,9 @@ use scaas_ua::facade::pqz::{bind_mode, AcceptTokenKeyExposure, Mode, Verificatio
 use scaas_ua::facade::pqz_pack::{ACC_WORDS, PKP, VP};
 use scaas_ua::facade::pqz_path::tail;
 use scaas_ua::pqz3k::{
-    self as k3, Action, AuditorKeys, Checked, Debit, DebitShown, DebitTerms, Layout, Own,
-    PqzKeyHandle, ReaderKeys, ReaderRecord, Reads, RollEntry, RollOver, RollShown, Scope, Skip,
-    WindowEntry,
+    self as k3, Action, AuditorKeys, Checked, Debit, DebitShown, DebitTerms, LandingAuditor,
+    Layout, Own, PqzKeyHandle, ReaderKeys, ReaderRecord, Reads, RollEntry, RollOver, RollShown,
+    Scope, Skip, WindowEntry,
 };
 use scaas_ua::ua_portable::{ScopedKeyRecord, UASig};
 use scaas_ua::wallet::Wallet;
@@ -257,12 +257,12 @@ fn credit(r: &Value) -> Value {
         "openingAuditor": o_a.as_ref().map_or(empty, |o| opening(o))})
 }
 
-/// One pending entry as the matrix read it: a credit's code, its auditor's UA and keys.
+/// One pending entry as the matrix read it: a credit's code, its auditor's UA and keys, the version of the record they are of.
 struct E {
     index: u64,
     slot: [u8; 32],
     code: Vec<u8>,
-    aud: Option<([u8; 32], Vec<u8>, Vec<u8>)>,
+    aud: Option<([u8; 32], Vec<u8>, Vec<u8>, u64)>,
 }
 impl E {
     /// TRIVIAL or skip-marked: nothing to check.
@@ -283,10 +283,13 @@ impl E {
             index: self.index,
             slot: self.slot,
             code: &self.code,
-            auditor: self.aud.as_ref().map(|(ua, pk, kem)| AuditorKeys {
-                ua: *ua,
-                pk,
-                kem_pk: kem,
+            auditor: self.aud.as_ref().map(|(ua, pk, kem, v)| LandingAuditor {
+                version: *v,
+                keys: AuditorKeys {
+                    ua: *ua,
+                    pk,
+                    kem_pk: kem,
+                },
             }),
             reads,
         })
@@ -306,6 +309,7 @@ fn entries_of(r: &Value) -> Vec<E> {
                     arr(&e["auditor"]["ua"]),
                     unhex(&e["auditor"]["pk"]),
                     unhex(&e["auditor"]["kemPk"]),
+                    e["auditor"]["version"].as_u64().expect("version"),
                 )
             }),
         })

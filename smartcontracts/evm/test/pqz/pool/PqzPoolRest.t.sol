@@ -9,6 +9,7 @@ import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
+import {IPqzSecondAuditor} from "../../../src/pqz/IPqzSecondAuditor.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
@@ -36,6 +37,7 @@ import {nid} from "../../helpers/Ids.sol";
 import {MtxDigest} from "../../helpers/MtxDigest.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 import {GasBurner, GasMeter, RegistryKindBurner, kindRows} from "../PqzStateGas.t.sol";
+import {RestEntries} from "../helpers/RestEntries.sol";
 import {PqzPoolGasBase} from "./PqzPoolGas.t.sol";
 
 /// @notice The measurement of `REST` and `REST_FLOOR` (CTR-PQZ-0028's Change of 2026-12-16 (2), R1, controller calls T24c-1
@@ -48,13 +50,16 @@ import {PqzPoolGasBase} from "./PqzPoolGas.t.sol";
 ///         distinct derived UA, registered and cold (R1-1: `kindOf`, the UA ledger); a third case, kind 12 without the link,
 ///         pays and checks both payees in the entry; on kind 12 the deny list and `KYC` on, each party attested by a
 ///         provider, the fee recipient's freeze and the pause live in the record while their issuer bits have no holder
-///         (neither counts, both read it); the calldata of the two withdraws and every proof without a zero byte the
+///         (neither counts, both read it); steps A and B with the payer's second auditor and a reference (SAU-0030), step B with
+///         three openings; the calldata of the two withdraws and every proof without a zero byte the
 ///         encoding does not force (`_dense`); no mock left: the
 ///         registry the real one, a native EOA verifier, the holder's ML-DSA-65 at 151,718. Outside it, two stated limits
 ///         of the contract spec's §10: the hidden ragequit with both openings at `n2560-kmax16384` (over 2^24 with any
 ///         verifier; the table `ragequit-n2560`), and step 2 under `poolAssocStep() = 2` (a chain without the ML-DSA
-///         precompile), logged by `test_offchainRest_assocStep2_statedLimit`. UNAUDITED.
-contract PqzPoolRestTest is PqzPoolGasBase {
+///         precompile), logged by `test_offchainRest_assocStep2_statedLimit`. The
+///         taxed payments are measured in `test/pqz/PqzTaxedRest.t.sol`, and the figures held here are the largest over both;
+///         `RestEntries` lists every entry with a verdict and the test that measures it. UNAUDITED.
+contract PqzPoolRestTest is PqzPoolGasBase, RestEntries {
     uint256 internal constant RKEY = 0xA11CE;
     uint256 internal constant A_TREE = 136; // Layout.assoc: counters, frontier, ring (65 + 2j)
 
@@ -69,6 +74,9 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     uint8 internal constant LINK = 5;
     uint8 internal constant RAGEQUIT_PUB = 6;
     uint8 internal constant RAGEQUIT_HID = 7;
+    uint8 internal constant STEPA_C = 8;
+    uint8 internal constant STEPB_C = 9;
+    bytes32 internal constant PAY_ID = keccak256("the reference");
 
     /// One token and one case of each entry on it, landed up to the entry.
     struct Case {
@@ -83,9 +91,13 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         PqzPoolRagequit rp;
         PqzPoolRagequit rh;
         PqzPoolOutput oh;
+        PqzPoolWithdrawStepA a9c;
+        PqzPoolWithdrawStepB b20;
+        PqzPoolOutput o20;
+        IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs c20;
     }
 
-    Case[3] internal cs;
+    Case[4] internal cs;
     uint256 internal k; // the case in use, its token `L`
     address internal L;
     /// controller call T24c-3's rows: the verdict's signature bytes (0: the native one)
@@ -108,9 +120,6 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     mapping(string => address) internal relLib;
     address[] internal faceLibs;
     uint256 internal maxFloor;
-    /// the regulated namespace (`RegulatedLib`) and the governance one (`GovernanceLib`)
-    uint256 internal constant R_REG = 0xb2c09f76d73c73fd19cb676c5bc2ea2b05d0674d12ed1b6dc6508457a3913d00;
-    uint256 internal constant R_GOV = 0x0a3a361961b35589cdb03530b6f9e23a4db6ca9a0dad5ddf5d7761c7fabc8700;
     uint256 internal constant S_CONFIG_MAX_FEE = 329; // Layout.config.maxFee
     /// the widest fee or amount without a zero byte below `maxShielded` (2^60), three of them below 2^64
     uint64 internal constant WIDE = 0x0101010101010101;
@@ -161,6 +170,8 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     /// Case `i`: the opening token of `v` and its entries, landed up to each through the mocked registry (`_unmock` after
     /// the last case).
     function _fixture(uint256 i, V memory v) internal {
+        uint256 free; // the case is storage: its memory given back at its end, or the cases' memory gas ends the test
+        assembly { free := mload(0x40) }
         vOpening = true;
         (k, L) = (i, _make(v));
         vOpening = false;
@@ -180,7 +191,9 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         _fullRing(S_RING - 65);
         if (IPqzPool(L).poolAssocStep() != 0) _fullRing(A_TREE);
         (x.w9, x.a9) = (_dense(_wOf(3210, v.l, v.c), v.l), _dense(_aOf(3220, v.l, v.c), v.l));
+        x.a9c = x.a9;
         if (v.kind == 12 || v.kind == 13) _regulate();
+        assembly { mstore(0x40, free) }
     }
 
     function _wOf(uint256 s, bool link, bool pass) internal view returns (PqzPoolWithdraw memory w) {
@@ -207,51 +220,43 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         x.b11 = _sb(a);
         x.b11.feeRecipient = more[4];
         (x.o11, x.b11.openingsHash) = _opened(3150);
+        _landC(x, link);
         if (!link) return;
         l = _lk(3160).k;
         (x.lo, x.lk) = (_lo(L, w.nullifier, l), l);
         x.lo.feeRecipient = more[5];
     }
 
-    /// Kind 12's dearest reads that still pass (R1-1): the deny list on beside `KYC`; every party attested by a KYC provider
-    /// of its own (`hasFlags` reads the provider's enabled word too, R2-1); a freeze of each fee recipient and a pause, both live, while bits 5 and 7 have no
-    /// issuer root (their last holder revoked): `frozen` and `paused` read the count and pass.
+    /// What step A with C carries: C is `carol`, who holds a key of the token's scope and is no party.
+    function _argsC() internal view returns (IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs memory) {
+        return IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs(carol, PAY_ID);
+    }
+
+    /// A step A with C landed, with the link its link too, and step B ready on it.
+    function _landC(Case storage x, bool link) internal {
+        IPqzSecondAuditor t = IPqzSecondAuditor(L);
+        PqzPoolWithdrawStepA memory a = _aOf(3140, link, false);
+        t.mtxPoolWithdrawStepASecondAuditor(
+            a, _argsC(), P, _proof(L, 9, t.poolStepASecondAuditorStatement(a, _argsC()))
+        );
+        PqzPoolLink memory l = _lk(3145).k;
+        if (link) _link(L, _lo(L, a.nullifier, l), l);
+        x.b20 = _sb(a);
+        x.b20.feeRecipient = more[4];
+        (x.o20,) = _opened(3155);
+        (x.c20.secondAuditorKeyVersion, x.c20.vSecondAuditor, x.c20.openingSecondAuditor) =
+        (scopedNext[carol][L] - 1, _outH(3158, false).o.vRecipient, _openingOf(3185));
+        x.b20.openingsHash = keccak256(abi.encode(x.o20.openingTo, x.o20.openingAuditor, x.c20.openingSecondAuditor));
+    }
+
+    /// Kind 12's dearest reads (`_regulateAll`): 0 alice, 1 bob, 2 the verifier, 3 + j the fee recipient `more[2 + j]`, those frozen.
     function _regulate() internal {
-        uint256 w = uint256(vm.load(L, bytes32(R_REG)));
-        assertEq(uint8(w >> 160) & 0x40, 0x40, "KYC on");
-        vm.store(L, bytes32(R_REG), bytes32(w | uint256(0x10) << 160 | uint256(type(uint64).max) << 168));
         bytes32[] memory who = new bytes32[](8);
         (who[0], who[1], who[2]) = (alice, bob, _offVerifier());
         for (uint256 i; i < 5; ++i) {
             who[3 + i] = more[2 + i];
-            vm.store(L, keccak256(abi.encode(more[2 + i], R_REG + 3)), bytes32(uint256(type(uint64).max)));
         }
-        for (uint256 i; i < 8; ++i) {
-            _attest(who[i], _provider(i));
-        }
-        vm.store(L, keccak256(abi.encode(uint256(GovernanceBits.FREEZE), R_GOV + 6)), 0);
-        vm.store(L, keccak256(abi.encode(uint256(GovernanceBits.PAUSE), R_GOV + 6)), 0);
-        IRegulatedToken.RegulatedConfig memory g = IRegulatedToken(L).regulatedConfig();
-        assertEq(g.controls & 0x55, 0x55, "FREEZE, PAUSE, DENYLIST, KYC on");
-        assertEq(g.pausedUntil, type(uint64).max, "the pause live in the record");
-        assertFalse(IRegulatedToken(L).isFrozen(more[3]), "no issuer root: the freeze does not count");
-    }
-
-    /// The KYC provider of party `i` of `_regulate` (0 alice, 1 bob, 2 the verifier, 3 + j `more[2 + j]`).
-    function _provider(uint256 i) internal pure returns (address) {
-        return address(uint160(0xA7700 + i));
-    }
-
-    /// `x` attested by `provider`, enabled first.
-    function _attest(bytes32 x, address provider) internal {
-        bytes32 uid = EnvKit.regUidOf(address(creg));
-        vm.prank(cadmin);
-        creg.setKycProvider(nid(provider), true, uid);
-        (bytes32[] memory who, uint64[] memory one, uint64[] memory until) =
-            (new bytes32[](1), new uint64[](1), new uint64[](1));
-        (who[0], one[0], until[0]) = (x, 1, type(uint64).max);
-        vm.prank(provider);
-        creg.setCompliance(who, one, until, uid);
+        _regulateAll(L, creg, cadmin, who, 3);
     }
 
     // ------------------------------------------------------------------ calldata without a zero byte that is not forced
@@ -339,11 +344,15 @@ contract PqzPoolRestTest is PqzPoolGasBase {
             "pool step B (mtxPoolWithdrawStepB), both openings",
             "pool link (mtxPoolLink)",
             "pool ragequit (mtxPoolRagequit), public payout",
-            "pool ragequit (mtxPoolRagequit), hidden payout, both openings"
+            "pool ragequit (mtxPoolRagequit), hidden payout, both openings",
+            "pool step A with C (mtxPoolWithdrawStepASecondAuditor), a pass delivery, a reference",
+            "pool step B with C (mtxPoolWithdrawStepBSecondAuditor), three openings, a reference"
         ][e];
     }
 
     function _len(uint8 e) internal view returns (uint256) {
+        if (e == STEPA_C) return _maxProof("WITHDRAW-COMMIT");
+        if (e == STEPB_C) return _maxProof("stmts-aud2.json", "NOTE-OUT-AUD2");
         if (e != STEP1) {
             return _maxProof(
                 ["", "NOTE-IN", "WITHDRAW", "WITHDRAW-COMMIT", "NOTE-OUT", "LINK", "RAGEQUIT-PUB", "RAGEQUIT-HID"][e]
@@ -399,6 +408,7 @@ contract PqzPoolRestTest is PqzPoolGasBase {
                 (cs[k].b11, cs[k].o11, proof, _signed(id, t.poolStepBStatement(cs[k].b11, cs[k].o11), proof))
             );
         }
+        if (e >= STEPA_C) return _cdC(e, proof);
         if (e == LINK) {
             return abi.encodeCall(
                 t.mtxPoolLink, (cs[k].lo, cs[k].lk, proof, _signed(id, t.poolLinkStatement(cs[k].lo, cs[k].lk), proof))
@@ -411,6 +421,23 @@ contract PqzPoolRestTest is PqzPoolGasBase {
             abi.encodeCall(
                 t.mtxPoolRagequit, (r, o, proof, _pqAuth(), _signed(id, t.poolRagequitStatement(r, o), proof))
             );
+    }
+
+    /// The two steps with C: step A under the built pool id, step B under the id of the ops with C (SAU-0025).
+    function _cdC(uint8 e, bytes memory proof) internal view returns (bytes memory) {
+        IPqzSecondAuditor t = IPqzSecondAuditor(L);
+        Case storage x = cs[k];
+        if (e == STEPA_C) {
+            bytes memory a = t.poolStepASecondAuditorStatement(x.a9c, _argsC());
+            return abi.encodeCall(
+                t.mtxPoolWithdrawStepASecondAuditor, (x.a9c, _argsC(), proof, _signed(IPqzPool(L).poolPsid(), a, proof))
+            );
+        }
+        bytes memory st = t.poolStepBSecondAuditorStatement(x.b20, x.o20, x.c20);
+        return abi.encodeCall(
+            t.mtxPoolWithdrawStepBSecondAuditor,
+            (x.b20, x.o20, x.c20, proof, _signed(t.poolSecondAuditorPsid(), st, proof))
+        );
     }
 
     /// Step 1 relayed as the debits of `PqzVerifierRest.t.sol` are, the delivery populated.
@@ -443,6 +470,7 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         bytes memory cd = _cdOf(e, _zeroFree(_filler(l)));
         (uint256 std, uint256 floor) = _measure(cd, string.concat(row, " | ", _what(e), ", proof ", vm.toString(l)));
         vm.revertToState(s);
+        _saw(e == STEP1 ? IPqzPool.mtxPoolDepositHidden.selector : bytes4(cd));
         if (kindSig == 0 && std > maxStd) maxStd = std;
         if (kindSig == 0 && floor > maxFloor) {
             if (floor <= (1 << 24) - 64 * EOA_SIG) {
@@ -460,36 +488,19 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         assembly { mstore(0x40, free) }
     }
 
-    /// `cd` on `L` as its own transaction, measured cold under `isolate`: its two terms, `std` = 15,000 + calldata 4 / 16 +
-    /// execution (`GasMeter`, its state gas taken out; the callee cold, 2,600 over the chain's warm `to`) and `floor` =
-    /// 15,000 + 64 a byte (EIP-7976), the larger held to forge's regular gas.
+    /// `cd` on `L` (`_terms`).
     function _measure(bytes memory cd, string memory what) internal returns (uint256 std, uint256 floor) {
-        uint256 s = vm.snapshotState();
-        vm.prank(address(meter)); // the meter's own call is the relayer's
-        (bool ok, bytes memory ret) = L.call(cd);
-        if (!ok) {
-            assembly ("memory-safe") { revert(add(ret, 32), mload(ret)) }
-        }
-        Vm.Gas memory g = vm.lastCallGas();
-        vm.revertToState(s);
-        s = vm.snapshotState();
-        std = meter.measure(L, cd);
-        std = std - uint256(int256(vm.lastCallGas().gasStateUsed)) + 15_000 + _cdGas(cd);
-        vm.revertToState(s);
-        floor = 15_000 + 64 * cd.length;
-        assertApproxEqAbs(g.gasTotalUsed, std > floor ? std : floor, 5_000, "regular = max(standard, floor)");
-        console2.log(string.concat("REST ", PqzSet.NAME, " | ", what));
-        console2.log("  regular, standard, floor", g.gasTotalUsed, std, floor);
+        return _terms(meter, L, cd, what);
     }
 
     // ------------------------------------------------------------------ the tests
 
     function _all(uint256 i, string memory row) internal {
         (k, L) = (i, cs[i].t);
-        for (uint8 e; e < 8; ++e) {
+        for (uint8 e; e <= STEPB_C; ++e) {
             if (e == LINK && !IPqzPool(L).poolConfig().auditorLink) continue;
             _rest(e, 2 ** 31 - 1, string.concat(row, ", index 2^31 - 1"));
-            if (e <= STEPA) _rest(e, 2 ** 32 - 1, string.concat(row, ", index 2^32 - 1"));
+            if (e <= STEPA || e == STEPA_C) _rest(e, 2 ** 32 - 1, string.concat(row, ", index 2^32 - 1"));
         }
     }
 
@@ -498,14 +509,16 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     /// the decomposition only); `REST` adds the measured retention gap and the stated margin (`test_offchainRest_holdsTheChainGap`).
     /// The token's own entries (`test/pqz/PqzVerifierRest.t.sol`) are held at most these.
     function test_offchainRest_isTheCostliestVerdictEntry() public {
-        _fixture(0, V(4, true, 0, ALL, true, true, true));
-        _fixture(1, V(12, true, 0, CHAIN, true, true, true));
-        _fixture(2, V(12, true, 0, CHAIN, true, false, true));
+        _fixture(0, V(12, true, 0, CHAIN, true, true, true));
+        _fixture(1, V(12, true, 0, CHAIN, true, false, true));
         _unmock();
-        _all(0, "kind 4, the link");
-        _all(1, "kind 12, CHAIN_DERIVED, the link");
-        _all(2, "kind 12, CHAIN_DERIVED, no link");
+        _all(0, "kind 12, CHAIN_DERIVED, the link");
+        _all(1, "kind 12, CHAIN_DERIVED, no link");
+        _sawAll(BY_POOL);
         _pin(FORGE, maxStd);
+        (uint256 std, uint256 floor) = _taxedRest(); // the taxed payments' (`PqzTaxedRest.t.sol`)
+        if (std > maxStd) maxStd = std;
+        if (floor > maxFloor) maxFloor = floor;
         uint256 faces = vm.parseJsonUint(vm.readFile(_pinFile()), string.concat(".", FACES));
         console2.log(string.concat("REST ", PqzSet.NAME, " | the release build's via-IR faces"), faces);
         if (faces > maxStd) maxStd = faces;
@@ -530,13 +543,14 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     /// the 63/64 retention of the chain's nested frames. On a Nethermind copy of the testnet image at `n2304-kmax4096`
     /// (smartcontracts/evm/runs/2026-12-20-pqz-pool-l2-chain-gap.txt) step A with a 1,024 B native verdict ran to a verifier W
     /// of 6,629,582 (6,629,583 ran out of gas), 6,360,989 with 16,000 B, the public withdraw to 6,715,039: line 1 needed
-    /// 326,686 more `REST` than the forge build's standard term of the same calldata. `RETENTION` is that, rounded up; the
-    /// margin holds a second registry generation's 33,604; and, at the chain's set, every W the bound now admits for those
-    /// signatures is one the chain ran: the positive control.
+    /// 326,686 more `REST` than the forge build's standard term of the same calldata. Measured again 2027-01-01 with the payer's
+    /// second auditor, now the dearest entry (runs/2027-01-01-pqz-step-a-c-chain-gap.txt): W to 6,538,208 with 1,024 B, 6,269,712
+    /// with 16,000 B, 327,009 more `REST`. `RETENTION` is that, rounded up; the margin holds a second registry generation's
+    /// 33,604; and, at the chain's set, every W the bound now admits for those signatures is one the chain ran: the positive control.
     function test_offchainRest_holdsTheChainGap() public pure {
         assertEq(
             PqzSet.PQZ_VERIFIER_RETENTION_GAS,
-            uint256(326_686 + 999) / 1_000 * 1_000,
+            uint256(327_009 + 999) / 1_000 * 1_000,
             "the measured retention gap, rounded up"
         );
         assertGe(PqzSet.PQZ_VERIFIER_REST_MARGIN_GAS, 33_604, "the margin holds a second generation's step A");
@@ -548,9 +562,9 @@ contract PqzPoolRestTest is PqzPoolGasBase {
             "REST: measured + retention + margin"
         );
         if (keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096")) return;
-        assertLe(_admittedW(192 + 1_024), 6_629_582, "1,024 B: the bound admits only a W step A ran");
-        assertGt(_admittedW(192 + 1_024) + 100_000, 6_629_582, "1,024 B: within 100,000 of the edge");
-        assertLe(_admittedW(192 + 16_000), 6_360_989, "16,000 B: the bound admits only a W step A ran");
+        assertLe(_admittedW(192 + 1_024), 6_538_208, "1,024 B: the bound admits only a W step A ran");
+        assertGt(_admittedW(192 + 1_024) + 100_000, 6_538_208, "1,024 B: within 100,000 of the edge");
+        assertLe(_admittedW(192 + 16_000), 6_269_712, "16,000 B: the bound admits only a W step A ran");
     }
 
     /// The largest verifier W line 1 admits at this set's `REST` for a verdict of `a` bytes (a single key: `W + W/63`).
@@ -560,7 +574,17 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         while (w + w / 63 > room) --w;
     }
 
-    /// The same entries on the faces the release build compiles via-IR (kinds 5 and 13, `script/release.sh`), read from the
+    /// Kind 4's rows, a test of their own (the three cases in one pass foundry.toml's 2^33 of test gas at `n2560-kmax16384`):
+    /// none is above the pin and the floor the test above holds equal to the set's figures.
+    function test_offchainRest_kind4_isUnderIt() public {
+        _fixture(0, V(4, true, 0, ALL, true, true, true));
+        _unmock();
+        _all(0, "kind 4, the link");
+        assertLe(maxStd, vm.parseJsonUint(vm.readFile(_pinFile()), string.concat(".", FORGE)), "under kind 12's");
+        assertLe(maxFloor, PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS, "REST_FLOOR holds it");
+    }
+
+    /// The same entries on the faces the release build compiles via-IR (kinds 5, 12 and 13, `script/release.sh`), read from the
     /// artifacts under `POOL_REST_RELEASE` (skipped without it: `script/pqz/rest-release.sh`, CI `contract-evm-release`):
     /// `FACES` is their largest standard term, which the test above holds in `REST`. The floor is the calldata's alone.
     function test_offchainRest_releaseFaces() public {
@@ -569,20 +593,24 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         _fixture(0, V(5, true, 0, ALL, true, true, true));
         _fixture(1, V(13, true, 0, CHAIN, true, true, true));
         _fixture(2, V(13, true, 0, CHAIN, true, false, true));
+        _fixture(3, V(12, true, 0, CHAIN, true, false, true));
         _unmock();
         _all(0, "kind 5 via-IR, the link");
         _all(1, "kind 13 via-IR, CHAIN_DERIVED, the link");
         _all(2, "kind 13 via-IR, CHAIN_DERIVED, no link");
+        _all(3, "kind 12 via-IR, CHAIN_DERIVED, no link");
         console2.log(string.concat("REST ", PqzSet.NAME, " | via-IR faces, largest standard / floor"), maxStd, maxFloor);
         _pin(FACES, maxStd);
         assertLe(maxStd, PqzSet.PQZ_VERIFIER_REST_GAS, "REST holds the release build's faces");
         assertLe(maxFloor, PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS, "REST_FLOOR holds them");
     }
 
-    /// A wrapped kind (5, 13): its release read from `faces_`, its leg the fixture's ERC-20, no minter.
+    /// A kind whose face is via-IR (5, 12, 13): its release read from `faces_`; a wrapped one's leg the fixture's ERC-20, no
+    /// minter.
     function _wrapCfg(uint8 kind, IFactoryToken.TokenConfig memory c) internal override returns (uint64 ver) {
-        if (kind != 5 && kind != 13) return 1;
-        string memory n = kind == 13 ? "WrappedPqzRegulatedToken" : "WrappedPqzToken";
+        if (bytes(faces_).length == 0 || (kind != 5 && kind != 12 && kind != 13)) return 1;
+        string memory n =
+            kind == 5 ? "WrappedPqzToken" : kind == 12 ? "NormalPqzRegulatedToken" : "WrappedPqzRegulatedToken";
         IOpenFactory.TokenKind tk = IOpenFactory.TokenKind(kind);
         ver = factory.latestVersion(tk);
         if (released != kind) {
@@ -591,10 +619,9 @@ contract PqzPoolRestTest is PqzPoolGasBase {
             bytes memory code = _relCode(n);
             // the env pins every library the face links (its code hash), then the kind's modules (`Catalogue.release`): as many
             // as the kind's own release. The forge build's closure beside them would name most libraries twice, over `MAX_LIBS`
-            Catalogue.release(
-                factory, tk, ver, withModules(_penv(), faceLibs), code, kind == 13 ? regArgs() : bytes("")
-            );
+            Catalogue.release(factory, tk, ver, withModules(_penv(), faceLibs), code, kind == 5 ? bytes("") : regArgs());
         }
+        if (kind == 12) return ver;
         c.features = (1 << GovernanceBits.PAYABLE) | (kind == 13 ? c.features & ~uint256(0x1F) : 0);
         (c.lockedFeatures, c.roles.minter) = (0, 0);
         c.legs = new IFactoryToken.Leg[](1);
@@ -657,7 +684,9 @@ contract PqzPoolRestTest is PqzPoolGasBase {
 
     /// Public units of a wrapped kind: wrapped from its leg, not minted.
     function _public(NormalPqzToken t, address to, uint256 units) internal override {
-        if (bytes(faces_).length == 0) return super._public(t, to, units);
+        if (bytes(faces_).length == 0 || WrappedPqzToken(payable(address(t))).underlyings().length == 0) {
+            return super._public(t, to, units); // a normal kind answers with no leg
+        }
         usd.mint(address(this), units);
         usd.approve(address(t), units);
         WrappedPqzToken(payable(address(t))).wrap(address(usd), units);
@@ -687,7 +716,7 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     }
 
     /// R2-1: the shape read of an `msig` verifier grows with its slots, signing or not, and neither `W`'s signers nor `REST`
-    /// (measured with a native verifier) hold it: `n * MSIG_SLOT_GAS` does. Step A, kind 12 without the link (the entry
+    /// (measured with a native verifier) hold it: `n * MSIG_SLOT_GAS` does. Step A with C, kind 12 without the link (the entry
     /// `REST` is measured on, `pqz_pool_forge_rest_standard`), under a 1-of-n verifier whose one accepted `mldsa65` slot
     /// spends its whole cap and whose n - 1 native slots are read cold: at most line 1 of the bound with that pin as `REST`,
     /// the record held by the token's registry and by its predecessor.
@@ -788,7 +817,7 @@ contract PqzPoolRestTest is PqzPoolGasBase {
                 w += w / 63 + 5_000 + PqzCore.LINE_HOP_GAS; // `_verifierWorst`: an `msig` forwarded whole to its holder
             }
             _burnCap();
-            uint256 std = _std(STEPA);
+            uint256 std = _std(STEPA_C);
             uint256 line = rest + w + w / 63 + 5_000 + (16 + PqzCore.SIG_EXEC_GAS) * a;
             console2.log(
                 string.concat("SLOTS ", PqzSet.NAME, " | ", vm.toString(n), " | generation, entry, line 1"),
@@ -867,9 +896,9 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         _unmock();
         (k, L) = (0, cs[0].t);
         (uint256 w, uint256 a) = (_std(WITHDRAW), _std(STEPA));
-        _attest(more[3], _provider(3)); // the withdraw's recipient's, `more[2]`
+        _attest(creg, cadmin, more[3], _provider(3)); // the withdraw's recipient's, `more[2]`
         assertEq(w, _std(WITHDRAW) + 2_000, "the public withdraw: one provider against two");
-        _attest(more[3], _provider(1)); // step A's recipient's, `bob`
+        _attest(creg, cadmin, more[3], _provider(1)); // step A's recipient's, `bob`
         uint256 same = _std(STEPA);
         console2.log(string.concat("PROVIDERS ", PqzSet.NAME, " | step A, two providers / one"), a, same);
         assertEq(a, same + 2_000, "step A: one provider against two");

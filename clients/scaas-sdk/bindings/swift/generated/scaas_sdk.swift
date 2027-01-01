@@ -17658,17 +17658,36 @@ public func FfiConverterTypeGasLine_lower(_ value: GasLine) -> RustBuffer {
 /**
  * A base row's per-byte part (owner 2026-11-19, ruling B): `gas` (whole gas, rounded up) for each byte of the operation's
  * variable-length `input`: `meta.body` (a pay entry's `PayMeta` body, as encoded), `data` (`mtxExecute`'s call data) or
- * `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata).
+ * `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata) or
+ * `args.env` (an app call's bytes argument `env`, which the entry keeps in state: `GAS_KEPT_INPUTS`).
  */
 public struct GasPerByte: Equatable, Hashable {
     public var input: String
     public var gas: UInt64
+    /**
+     * the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+     * entry keeps; `None`: `gas` counted whole on the regular side
+     */
+    public var regular: UInt64?
+    /**
+     * the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+     */
+    public var measuredMax: UInt64?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(input: String, gas: UInt64) {
+    public init(input: String, gas: UInt64, 
+        /**
+         * the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+         * entry keeps; `None`: `gas` counted whole on the regular side
+         */regular: UInt64?, 
+        /**
+         * the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+         */measuredMax: UInt64?) {
         self.input = input
         self.gas = gas
+        self.regular = regular
+        self.measuredMax = measuredMax
     }
 
     
@@ -17688,13 +17707,17 @@ public struct FfiConverterTypeGasPerByte: FfiConverterRustBuffer {
         return
             try GasPerByte(
                 input: FfiConverterString.read(from: &buf), 
-                gas: FfiConverterUInt64.read(from: &buf)
+                gas: FfiConverterUInt64.read(from: &buf), 
+                regular: FfiConverterOptionUInt64.read(from: &buf), 
+                measuredMax: FfiConverterOptionUInt64.read(from: &buf)
         )
     }
 
     public static func write(_ value: GasPerByte, into buf: inout [UInt8]) {
         FfiConverterString.write(value.input, into: &buf)
         FfiConverterUInt64.write(value.gas, into: &buf)
+        FfiConverterOptionUInt64.write(value.regular, into: &buf)
+        FfiConverterOptionUInt64.write(value.measuredMax, into: &buf)
     }
 }
 
@@ -17913,7 +17936,7 @@ public func FfiConverterTypeGasSources_lower(_ value: GasSources) -> RustBuffer 
 
 /**
  * A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
- * verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
+ * verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source, regular?, measured_max?},
  * save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
  * per_item?: {gas, base_count, source, regular?}, stand_in?, regular?: {gas, measured, source}}`, each verify row
  * `{signer, gas, measured, source, sig_bytes, margin?, item?, per_item?, stand_in?, registry?, path?, depth?, write?}` (the
@@ -23117,7 +23140,7 @@ public struct PqzAnonAuditSpend: Equatable, Hashable {
      */
     public var nullifierKey: String
     /**
-     * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+     * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
      */
     public var kind: UInt8
     /**
@@ -23130,6 +23153,19 @@ public struct PqzAnonAuditSpend: Equatable, Hashable {
     public var fee: String
     public var amount: PqzAnonAuditAmount
     public var link: PqzAnonAuditLink
+    /**
+     * the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+     */
+    public var secondAuditor: String?
+    /**
+     * whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+     * to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+     */
+    public var secondReads: Bool?
+    /**
+     * the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+     */
+    public var payId: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -23138,20 +23174,33 @@ public struct PqzAnonAuditSpend: Equatable, Hashable {
          * its nullifier's hash, `0x` + 64 hex
          */nullifierKey: String, 
         /**
-         * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+         * 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
          */kind: UInt8, 
         /**
          * who is paid, `0x` + 64 hex; none: a ragequit, which pays its depositor
          */recipient: String?, 
         /**
          * the token fee, decimal
-         */fee: String, amount: PqzAnonAuditAmount, link: PqzAnonAuditLink) {
+         */fee: String, amount: PqzAnonAuditAmount, link: PqzAnonAuditLink, 
+        /**
+         * the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+         */secondAuditor: String?, 
+        /**
+         * whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+         * to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+         */secondReads: Bool?, 
+        /**
+         * the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+         */payId: String?) {
         self.nullifierKey = nullifierKey
         self.kind = kind
         self.recipient = recipient
         self.fee = fee
         self.amount = amount
         self.link = link
+        self.secondAuditor = secondAuditor
+        self.secondReads = secondReads
+        self.payId = payId
     }
 
     
@@ -23175,7 +23224,10 @@ public struct FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer {
                 recipient: FfiConverterOptionString.read(from: &buf), 
                 fee: FfiConverterString.read(from: &buf), 
                 amount: FfiConverterTypePqzAnonAuditAmount.read(from: &buf), 
-                link: FfiConverterTypePqzAnonAuditLink.read(from: &buf)
+                link: FfiConverterTypePqzAnonAuditLink.read(from: &buf), 
+                secondAuditor: FfiConverterOptionString.read(from: &buf), 
+                secondReads: FfiConverterOptionBool.read(from: &buf), 
+                payId: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -23186,6 +23238,9 @@ public struct FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer {
         FfiConverterString.write(value.fee, into: &buf)
         FfiConverterTypePqzAnonAuditAmount.write(value.amount, into: &buf)
         FfiConverterTypePqzAnonAuditLink.write(value.link, into: &buf)
+        FfiConverterOptionString.write(value.secondAuditor, into: &buf)
+        FfiConverterOptionBool.write(value.secondReads, into: &buf)
+        FfiConverterOptionString.write(value.payId, into: &buf)
     }
 }
 
@@ -26929,15 +26984,25 @@ public struct PqzAuditLeg: Equatable, Hashable {
      * decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
      */
     public var amount: String?
+    /**
+     * of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+     * auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+     */
+    public var recipientReads: Bool?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(to: PqzAuditPaid, 
         /**
          * decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
-         */amount: String?) {
+         */amount: String?, 
+        /**
+         * of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+         * auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+         */recipientReads: Bool?) {
         self.to = to
         self.amount = amount
+        self.recipientReads = recipientReads
     }
 
     
@@ -26957,13 +27022,15 @@ public struct FfiConverterTypePqzAuditLeg: FfiConverterRustBuffer {
         return
             try PqzAuditLeg(
                 to: FfiConverterTypePqzAuditPaid.read(from: &buf), 
-                amount: FfiConverterOptionString.read(from: &buf)
+                amount: FfiConverterOptionString.read(from: &buf), 
+                recipientReads: FfiConverterOptionBool.read(from: &buf)
         )
     }
 
     public static func write(_ value: PqzAuditLeg, into buf: inout [UInt8]) {
         FfiConverterTypePqzAuditPaid.write(value.to, into: &buf)
         FfiConverterOptionString.write(value.amount, into: &buf)
+        FfiConverterOptionBool.write(value.recipientReads, into: &buf)
     }
 }
 

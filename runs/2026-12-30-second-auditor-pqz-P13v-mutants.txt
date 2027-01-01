@@ -1,0 +1,7 @@
+# P13v mutants at commit 255a27bed (name | outcome | test)
+the-other-partys-keys-of-any-version | killed | ../../scripts/capped cargo test --locked -j 2 --features vectors --test tax_build -- --exact reading::tax_credit_not_checked_is_no_skip
+a-taxed-legs-keys-of-any-version | killed | ../../scripts/capped cargo test --locked -j 2 --features vectors --test tax_build -- --exact reading::tax_credit_not_checked_is_no_skip
+an-entrys-recipient-of-any-version | killed | ../../scripts/capped cargo test --locked -j 2 --features vectors --test pqz_pool_link -- --exact sink::audited_credit_of_an_account_read
+an-entrys-auditor-of-any-version | killed | ../../scripts/capped cargo test --locked -j 2 --features vectors --test pqz3k -- --exact handle::roll::auditor_of_the_entry
+the-js-references-auditor-of-any-version | killed | node --test test/pqz-three-keys.test.js
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

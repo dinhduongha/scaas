@@ -861,7 +861,8 @@ impl Shown<'_> {
         {
             let r = self.w.spend(&s.nullifier)?.ok_or(SdkError::Internal)?;
             let link = super::pages::el(&r.link.linkCommit) != El::ZERO && !r.link.linked;
-            let owes = match (link, s.kind == 3 && !r.stepA.consumed) {
+            let step_a = super::pages::step_a(r);
+            let owes = match (link, step_a && !r.stepA.consumed) {
                 (true, true) => Some(PqzAnonOwes::LinkThenStepB),
                 (true, false) => Some(PqzAnonOwes::Link),
                 (false, true) => Some(PqzAnonOwes::StepB),
@@ -873,7 +874,7 @@ impl Shown<'_> {
                     Some(w) if !s.w_verified => PqzAnonAmount::Unverified { amount: w.clone() },
                     w => amount(w.as_ref()),
                 },
-                hidden: s.kind == 3 || !r.nullifier.outBlob.is_zero(),
+                hidden: step_a || !r.nullifier.outBlob.is_zero(),
                 owes,
                 tax: s.tax.clone(),
             });
