@@ -325,3 +325,49 @@ TASKS["P10b"] = [
         "plain 0",
     ),
 ]
+
+# the error a refusal names (review D-4): each refusal still stops the call, under another error, which a bare `expectRevert()` took
+TASKS["P10d"] = [
+    (
+        "another-verdict-word",
+        [(f"{_PQZ}/PqzCore.sol", "PqzVerdictMismatch(uint8(r - 16))", "PqzVerdictMismatch(uint8(r - 15))")],
+        _t10("test_verdictOfAnotherForm_refused"),
+        "PqzVerdictMismatch(3) != PqzVerdictMismatch(2)",
+    ),
+    (
+        "another-error-for-an-unlisted-auditor",
+        [
+            (
+                f"{_PQZ}/PqzAuditorLib.sol",
+                "if (auditorUA != s.auditorUA && !_enabled(s, auditorUA)) revert IConfidentialToken.AuditorNotListed(auditorUA);",
+                "if (auditorUA != s.auditorUA && !_enabled(s, auditorUA)) revert IPqzToken.KeyReused(auditorUA);",
+            )
+        ],
+        _order10,
+        "KeyReused",
+    ),
+    (
+        "another-error-for-an-unknown-class",
+        [
+            (
+                "smartcontracts/evm/src/regulated/ConfTaxLib.sol",
+                "r.usedTaxClasses & _bit(id) == 0) revert IConfidentialTax.ConfTaxClassUnknown(id);",
+                "r.usedTaxClasses & _bit(id) == 0) revert IConfidentialTax.ConfTaxTermsInvalid();",
+            )
+        ],
+        _hooks10,
+        "ConfTaxTermsInvalid",
+    ),
+    (
+        "another-error-for-other-terms",
+        [
+            (
+                "smartcontracts/evm/src/regulated/ConfTaxLib.sol",
+                "revert IConfidentialTax.TaxTermsMismatch();",
+                "revert IConfidentialTax.ConfTaxTermsInvalid();",
+            )
+        ],
+        _hooks10,
+        "ConfTaxTermsInvalid",
+    ),
+]
