@@ -357,7 +357,7 @@ impl Instance {
         self.wait("The seed's vault passphrase");
         let pass = self.pass.clone();
         self.p.write(pass.as_bytes());
-        self.wait("(secret)");
+        self.wait("(filled)");
         self.p.write(b"\r");
         self.wait("> unlocked");
     }

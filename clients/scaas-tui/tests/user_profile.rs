@@ -149,11 +149,11 @@ fn a_hidden_name_is_never_drawn() {
     let mut app = picker(Want::Hidden);
     listed(&mut app, vec![info("a", "default", false)]);
     assert_eq!(kind(&app), Some(Kind::ProfileHidden));
-    // both fields are needed: Enter goes to the second, its Enter sends nothing; Tab goes back to the first
+    // both fields are needed: Enter goes to the second, its Enter sends nothing and goes back to
+    // the first
     assert!(press(&mut app, KeyCode::Enter).is_empty());
     assert!(press(&mut app, KeyCode::Enter).is_empty());
-    assert_eq!(kind(&app), Some(Kind::ProfileHidden));
-    press(&mut app, KeyCode::Tab);
+    empty_of_secrets(&app, 0, "left empty");
     typed(&mut app, NAME);
     let mut seen = text(&mut app);
     press(&mut app, KeyCode::Tab);
@@ -573,7 +573,7 @@ fn fill(app: &mut App, values: &[&str]) -> Vec<Cmd> {
 }
 
 /// Plan S9a: a create of either kind and an export are reviewed before their call; the hidden name is in no frame and no
-/// command's text; what is typed twice must agree; Esc goes back to the form with its fields kept.
+/// command's text; what is typed twice must agree; Esc goes back to the form.
 #[test]
 fn a_create_and_an_export_are_reviewed() {
     const OTHER: &str = "Bq3Another7Word";
@@ -622,14 +622,9 @@ fn a_create_and_an_export_are_reviewed() {
         "the names differ"
     );
     seen.push_str(&text(&mut app));
-    fill(&mut app, &[NAME, NAME, "", ""]);
+    fill(&mut app, &[NAME, NAME, PROFILE_PASS, PROFILE_PASS]);
     seen.push_str(&text(&mut app));
     assert!(seen.contains("not deniable"), "{seen}");
-    press(&mut app, KeyCode::Esc);
-    assert_eq!(kind(&app), Some(Kind::ProfileCreateHidden));
-    // on its last field still: Enter asks again
-    press(&mut app, KeyCode::Enter);
-    seen.push_str(&text(&mut app));
     let c = confirmed(&mut app);
     let [Cmd::ProfileCreateHidden { name, passphrase }] = &c[..] else {
         panic!("{c:?}")
@@ -673,6 +668,92 @@ fn a_create_and_an_export_are_reviewed() {
     ))))));
     press(&mut app, KeyCode::Char('E'));
     assert!(app.dialog.is_none());
+}
+
+/// The open form holds no secret and takes keys at field `first`.
+fn empty_of_secrets(app: &App, first: usize, path: &str) {
+    let Some(Dialog::Form(f)) = &app.dialog else {
+        panic!("{path}: no form")
+    };
+    let held = f.fields.iter().filter(|x| x.secret && !x.is_empty());
+    assert_eq!(held.count(), 0, "{path}: a secret field still holds");
+    assert_eq!((f.focus, f.busy), (first, false), "{path}");
+}
+
+fn holds(s: &Sec, want: &str) -> bool {
+    s.0.with(|b| b == want.as_bytes())
+}
+
+/// S9A-1: a secret field looks the same full or empty, so a form that takes keys again holds no secret: after a refusal that
+/// follows the review, after Esc from it, after two entries that differ, after a field left empty. What is typed next is
+/// what the call carries, alone; a plain field stays.
+#[test]
+fn a_form_that_comes_back_holds_no_secret() {
+    const WEAK: &str = "123456";
+    for path in ["refused", "esc", "differ", "empty"] {
+        let mut app = picker(Want::Pick);
+        listed(&mut app, vec![]);
+        press(&mut app, KeyCode::Char('A'));
+        let second = match path {
+            "differ" => "654321",
+            "empty" => "",
+            _ => WEAK,
+        };
+        fill(&mut app, &["old name", "old name", WEAK, second]);
+        text(&mut app);
+        match path {
+            "refused" => {
+                assert_eq!(confirmed(&mut app).len(), 1);
+                app.msg(Msg::ProfileOpened(Err("ProfilePassphraseWeak")));
+            }
+            "esc" => assert!(press(&mut app, KeyCode::Esc).is_empty()),
+            _ => {}
+        }
+        empty_of_secrets(&app, 0, path);
+        fill(&mut app, &[NAME, NAME, PROFILE_PASS, PROFILE_PASS]);
+        text(&mut app);
+        let c = confirmed(&mut app);
+        let [Cmd::ProfileCreateHidden { name, passphrase }] = &c[..] else {
+            panic!("{path}: {c:?}")
+        };
+        assert!(
+            holds(name, NAME) && holds(passphrase, PROFILE_PASS),
+            "{path}: what was typed before is in the call"
+        );
+        // an export: its visible name and its file stay, the three passphrases go
+        let mut app = picker(Want::One);
+        let o = Open::new(&info("a", "Work", true));
+        app.msg(Msg::ProfileOpened(Ok(Box::new(o))));
+        press(&mut app, KeyCode::Char('E'));
+        fill(&mut app, &["Work", "wrong", WEAK, second, "out.scaas"]);
+        text(&mut app);
+        match path {
+            "refused" => {
+                assert_eq!(confirmed(&mut app).len(), 1);
+                app.msg(Msg::ProfileExported(Err("ProfileOpen")));
+            }
+            "esc" => assert!(press(&mut app, KeyCode::Esc).is_empty()),
+            _ => {}
+        }
+        empty_of_secrets(&app, 1, path);
+        fill(&mut app, &[PROFILE_PASS, NAME, NAME, ""]);
+        text(&mut app);
+        let c = confirmed(&mut app);
+        let [Cmd::ProfileExport {
+            name,
+            passphrase,
+            file_passphrase,
+            file,
+        }] = &c[..]
+        else {
+            panic!("{path}: {c:?}")
+        };
+        assert!(
+            holds(passphrase, PROFILE_PASS) && holds(file_passphrase, NAME),
+            "{path}: what was typed before is in the call"
+        );
+        assert!(holds(name, "Work") && file.ends_with("out.scaas"), "{path}");
+    }
 }
 
 /// Plan S9a over the SDK's store: an export, opened under another root. The review of its import is read to its end before the
@@ -773,6 +854,22 @@ fn an_import_keeps_what_is_confirmed() {
             assert_eq!(doc.contains("Kept on your word:"), answers == 1, "{doc}");
             let mut c = confirmed(&mut app);
             assert_eq!(names(&c), ["profile import"], "{doc}");
+            if answers == 1 {
+                // S9A-1: refused, its passphrases typed again and no answer: the answers stand
+                app.msg(Msg::ProfileMade(Err("ProfilePassphraseWeak")));
+                empty_of_secrets(&app, 23, "import");
+                fill(&mut app, &[PROFILE_PASS, PROFILE_PASS]);
+                for _ in 0..40 {
+                    text(&mut app);
+                    press(&mut app, KeyCode::Down);
+                }
+                text(&mut app);
+                c = confirmed(&mut app);
+                let [Cmd::ProfileImport { passphrase, .. }] = &c[..] else {
+                    panic!("{c:?}")
+                };
+                assert!(holds(passphrase, PROFILE_PASS), "the import's passphrase");
+            }
             let Some(Ctl::Made(r)) = made(all.clone(), None, c.remove(0)).await else {
                 panic!("no answer")
             };

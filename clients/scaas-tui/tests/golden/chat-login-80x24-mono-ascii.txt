@@ -6,7 +6,7 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 |chain    local                                                                |
 |  homeserver     https:/ /hs.example                                          |
 |  user           alice                                                        |
-|> password       (secret)                                                     |
+|> password       (filled)                                                     |
 |                                                                              |
 |                                                                              |
 |                                                                              |

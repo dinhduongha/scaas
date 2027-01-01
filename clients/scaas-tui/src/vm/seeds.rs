@@ -493,6 +493,23 @@ impl Form {
         self.busy = false;
     }
 
+    /// It takes keys again, with `note`: the one way back, from a review, a refusal or an answer. What is typed next is never
+    /// added to a secret the user cannot see: every one is wiped, the focus on the first. The plain fields stay, and so do an
+    /// import's words (typing them again is a risk of its own; drawn as filled, wiped when the form closes).
+    pub fn again(&mut self, note: Option<&'static str>) {
+        self.busy = false;
+        self.note = note;
+        let words = self.kind == Kind::Import;
+        let wiped = |x: &Field| x.secret && !(words && x.number.is_some());
+        if let Some(i) = self.fields.iter().position(wiped) {
+            self.focus = i;
+        }
+        self.fields
+            .iter_mut()
+            .filter(|x| wiped(x))
+            .for_each(Field::wipe);
+    }
+
     pub fn has_secret(&self) -> bool {
         self.fields.iter().any(|f| f.secret)
     }

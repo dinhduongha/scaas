@@ -1076,6 +1076,17 @@ impl World {
         st
     }
 
+    /// The newest landed version of `item`, opened.
+    async fn latest(&self, st: &VaultState, item: B32) -> pqvault_core::item::Item {
+        let pv = &self.vaults.pv;
+        let pass = Passphrase::Given(sec(PASS.as_bytes()));
+        let u = pv.unlock(&self.k1, st.clone(), &pass).await.unwrap();
+        let all = pv.open_latest(&u).await.unwrap();
+        pv.lock(u);
+        let it = all.into_iter().find(|v| v.item_id == item).unwrap();
+        it.value.unwrap()
+    }
+
     /// Another device's edit of `item` to `value`, landed (the seam keeps it).
     async fn theirs(&self, st: &VaultState, item: B32, value: &Value) {
         let pv = &self.vaults.pv;
@@ -1534,7 +1545,7 @@ async fn vault_unlock_secret_field_() {
     d.typed(&"y".repeat(39)).await;
     let forty = d.frame(80, 24);
     assert_eq!(one, forty, "the field's frame never changes with input");
-    assert!(one.contains(PLACEHOLDER));
+    assert!(one.contains("(filled)"));
     let out = d.key(KeyCode::Enter).await;
     assert!(out.iter().any(|c| matches!(c, Cmd::VaultOpen { .. })));
     assert_eq!(d.note(), Some("PassphraseWrong"));
@@ -2498,6 +2509,140 @@ async fn an_edit_is_of_the_item_its_form_named_() {
 #[test]
 fn an_edit_is_of_the_item_its_form_named() {
     run(an_edit_is_of_the_item_its_form_named_())
+}
+
+/// S9A-1 in an edit: its stored password is never added to, and never erased by a form that comes back. Typed: the new one
+/// alone. Left empty, also after Esc from a review that held another: as it is stored, out of the changes. Backspace on the
+/// empty field: erased, which the review names; Esc or typing takes that back. The field says each of these in a word.
+async fn an_edit_replaces_keeps_or_erases_a_secret_() {
+    let _h = HEAVY.lock().await;
+    let w = world().await;
+    let st = w.vault(&[], &[login("mail", PASSWORD)]).await;
+    let mut d = D::new(w).await;
+    d.open_view(vec![Row::of(&st)]).await;
+    d.unlock(PASS).await;
+    d.key(KeyCode::Enter).await;
+    async fn to(d: &mut D, name: &str) {
+        for _ in 0..8 {
+            let Some(Dialog::Form(f)) = &d.app.dialog else {
+                panic!("no form")
+            };
+            if f.fields[f.focus].name == name {
+                return;
+            }
+            d.key(KeyCode::Tab).await;
+        }
+        panic!("no field {name}")
+    }
+    /// The password among the changes: `None` not named, `Some("")` erased.
+    fn password(out: &[Cmd]) -> Option<String> {
+        let req = out.iter().find_map(|c| match c {
+            Cmd::VaultWrite { req, .. } => Some(req),
+            _ => None,
+        });
+        let Some(scaas_tui::vault::VaultReq::Edit { changes, .. }) = req.map(|r| &**r) else {
+            panic!("not an edit: {out:?}")
+        };
+        let (_, v) = changes.iter().find(|(n, _)| n == "password")?;
+        Some(match v {
+            pqvault_core::item::Field::Secret(b) => {
+                b.with(|b| String::from_utf8(b.to_vec()).unwrap())
+            }
+            pqvault_core::item::Field::Plain(Value::Null) => String::new(),
+            _ => panic!("the password in the clear"),
+        })
+    }
+    /// The password's field as the form draws it.
+    fn drawn(d: &mut D) -> String {
+        let t = d.frame(120, 40);
+        let l = t.lines().find(|l| l.contains("> password"));
+        let l = l.unwrap_or_else(|| panic!("{t}"));
+        l[l.find('(').unwrap()..=l.find(')').unwrap()].to_string()
+    }
+    d.op_form(VaultOp::Edit).await;
+    to(&mut d, "password").await;
+    assert_eq!(drawn(&mut d), "(unchanged)");
+    d.typed("new-pw-one").await;
+    assert_eq!(drawn(&mut d), "(replaced)");
+    to(&mut d, "payer").await;
+    let out = d.key(KeyCode::Enter).await;
+    assert_eq!(password(&out).as_deref(), Some("new-pw-one"), "typed");
+    // back from its review: another field edited, the password not typed again
+    d.frame(120, 400);
+    d.key(KeyCode::Esc).await;
+    to(&mut d, "username").await;
+    d.typed("x").await;
+    to(&mut d, "payer").await;
+    let out = d.key(KeyCode::Enter).await;
+    assert_eq!(password(&out), None, "left empty: as it is stored");
+    assert!(edit_of(&out).1.contains(&"username".to_string()));
+    // typed again after Esc: that one alone
+    d.frame(120, 400);
+    d.key(KeyCode::Esc).await;
+    to(&mut d, "password").await;
+    d.typed("new-pw-two").await;
+    to(&mut d, "payer").await;
+    let out = d.key(KeyCode::Enter).await;
+    assert_eq!(password(&out).as_deref(), Some("new-pw-two"), "typed again");
+    d.frame(120, 400);
+    d.key(KeyCode::Esc).await;
+    to(&mut d, "password").await;
+    assert_eq!(drawn(&mut d), "(unchanged)");
+    // erased, taken back by Esc (the form stays) and by typing
+    d.key(KeyCode::Backspace).await;
+    assert_eq!(drawn(&mut d), "(will be erased)");
+    d.key(KeyCode::Esc).await;
+    assert_eq!(drawn(&mut d), "(unchanged)");
+    d.key(KeyCode::Backspace).await;
+    d.typed("z").await;
+    assert_eq!(drawn(&mut d), "(replaced)");
+    d.key(KeyCode::Backspace).await;
+    assert_eq!(drawn(&mut d), "(unchanged)");
+    d.key(KeyCode::Backspace).await;
+    to(&mut d, "payer").await;
+    let out = d.key(KeyCode::Enter).await;
+    assert_eq!(password(&out).as_deref(), Some(""), "erased by the user");
+    assert_eq!(
+        value_of(&d.review(), "item.password"),
+        Some(scaas_tui::vault::ERASED)
+    );
+}
+
+/// An edit of the title alone keeps the stored password byte for byte in the version that lands. The control: the same edit
+/// with a password typed lands that one.
+async fn a_title_edit_keeps_the_password_() {
+    const ODD: &str = " cnry \"\\\u{1}\n\u{e9}e\u{301}\u{1f511} ";
+    let _h = HEAVY.lock().await;
+    for (typed, want) in [(None, ODD), (Some("new-pw"), "new-pw")] {
+        let w = world().await;
+        let st = w.vault(&[], &[login("mail", ODD)]).await;
+        let mut d = D::new(w).await;
+        d.open_view(vec![Row::of(&st)]).await;
+        d.unlock(PASS).await;
+        d.key(KeyCode::Enter).await;
+        let item = d.view().item().unwrap().item;
+        d.op_form(VaultOp::Edit).await;
+        let mut v = vec![("title", "renamed")];
+        v.extend(typed.map(|t| ("password", t)));
+        d.submit(&v).await;
+        d.confirm().await;
+        let it = d.w.latest(&st, item).await;
+        assert_eq!(it.plain("title"), Some(&json!("renamed")));
+        let Some(pqvault_core::item::Field::Secret(b)) = it.fields.get("password") else {
+            panic!("no secret password")
+        };
+        assert!(b.with(|b| b == want.as_bytes()), "{typed:?}");
+    }
+}
+
+#[test]
+fn a_title_edit_keeps_the_password() {
+    run(a_title_edit_keeps_the_password_())
+}
+
+#[test]
+fn an_edit_replaces_keeps_or_erases_a_secret() {
+    run(an_edit_replaces_keeps_or_erases_a_secret_())
 }
 
 /// A second review left with Esc gives its form back with what was typed: a form emptied by its copy would write empty fields.

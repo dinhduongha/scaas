@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The dialogs over the seed list (spec §5.3, §8): the forms (a secret field is one fixed placeholder, whatever it holds), the
+//! The dialogs over the seed list (spec §5.3, §8): the forms (a secret field is its state in one word, never its length), the
 //! backup's gate with its warning (CLI-TUI-0015), the words once, the purge offer (CLI-TUI-0016). UNAUDITED.
 
 use super::messages::said;
 use super::Look;
-use crate::input::secret::{Check, Field, PLACEHOLDER};
+use crate::input::secret::{Check, Field};
 use crate::vm::backup::WARNING;
 use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind, Seeds, IMPORT_WORDS};
@@ -218,7 +218,7 @@ fn status(c: Check) -> &'static str {
     }
 }
 
-/// One field's line: the focus mark, the name, the value (a secret: the placeholder only), the word-list verdict.
+/// One field's line: the focus mark, the name, the value (a secret: its state only), the word-list verdict.
 fn field_line(x: &Field, focused: bool, op: bool, look: Look) -> Line<'static> {
     let mut name = x.name.to_string();
     if let Some(n) = x.number {
@@ -236,7 +236,7 @@ fn field_line(x: &Field, focused: bool, op: bool, look: Look) -> Line<'static> {
             n => format!("(kept as stored: {n} bytes, not text)"),
         }
     } else if x.secret {
-        PLACEHOLDER.to_string()
+        x.state().to_string()
     } else if op {
         crate::ui::text::inert_value(x.text_value())
             .text(look.ascii)
@@ -344,6 +344,11 @@ fn intro(kind: Kind) -> &'static [&'static str] {
         Kind::Op(Op::NativeSend) => {
             &["The value in wei, to an address; no calldata. Nothing is signed before Ctrl-Y."]
         }
+        #[cfg(feature = "pqvault")]
+        Kind::Op(Op::Vault(crate::vm::vault::VaultOp::Edit)) => &[
+            "What is typed in a secret field replaces the stored secret; Bksp there, with",
+            "nothing typed, erases it, and Esc takes that back. Nothing is signed before Ctrl-Y.",
+        ],
         #[cfg(feature = "zether")]
         Kind::Op(Op::ZetherBalance) => &[
             BALANCE,

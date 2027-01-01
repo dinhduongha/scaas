@@ -3,7 +3,7 @@
 //! passphrase asked before the first secret, and the action that locks it. The event loop opens and locks (`crate::user_profile`);
 //! after a lock it starts a new App, so no view model outlives the user profile it was read from. UNAUDITED.
 
-use super::{retype, App, Cmd, Exit, EMPTY, R};
+use super::{App, Cmd, Exit, DIFFER, EMPTY, R};
 use crate::input::secret::{Field, Sec};
 use crate::input::Action;
 use crate::ui::text::{inert_label, inert_value, Inert};
@@ -103,11 +103,14 @@ impl App {
                 let at = f.fields.len().saturating_sub(2);
                 let same = f.fields.get(at).zip(f.fields.get(at + 1));
                 if !same.is_some_and(|(a, b)| a.same(b)) {
-                    f.note = retype(f, at);
+                    f.note = Some(DIFFER);
                     return Some(vec![]);
                 }
                 let passphrase = take(f, at)?;
-                f.fields.iter_mut().for_each(Field::clear);
+                f.fields
+                    .iter_mut()
+                    .filter(|x| x.secret)
+                    .for_each(Field::clear);
                 Cmd::ProfileProtect { passphrase, seeds }
             }
             Kind::ProfileCreate | Kind::ProfileCreateHidden | Kind::ProfileExport => {
@@ -354,13 +357,13 @@ fn imported(f: &Form) -> Option<Vec<Row2>> {
     Some(v)
 }
 
-/// Whether the fields `i` and `i + 1` hold the same; else both cleared and said.
+/// Whether the fields `i` and `i + 1` hold the same; else said.
 fn typed_twice(f: &mut Form, i: usize) -> bool {
     let same = f.fields.get(i).zip(f.fields.get(i + 1));
     if same.is_some_and(|(a, b)| a.same(b)) {
         return true;
     }
-    f.note = retype(f, i);
+    f.note = Some(DIFFER);
     false
 }
 

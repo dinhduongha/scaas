@@ -2242,8 +2242,7 @@ impl App {
             (Some(Dialog::Blocked { .. }), Action::Wait | Action::Back) => {
                 if let Some(Dialog::Blocked { form, .. }) = self.dialog.take() {
                     let mut f = *form;
-                    f.busy = false;
-                    f.note = Some(BUSY_LANE);
+                    f.again(Some(BUSY_LANE));
                     self.dialog = Some(Dialog::Form(f));
                 }
                 vec![]
@@ -2544,7 +2543,7 @@ impl App {
         out
     }
 
-    /// The review left: back to its form with the fields kept (`note` on it), or closed; nothing signed.
+    /// The review left: back to its form, its plain fields kept (`note` on it), or closed; nothing signed.
     fn back_to_form(&mut self, note: Option<&'static str>) -> Vec<Cmd> {
         let r = match self.dialog.take() {
             Some(Dialog::Review { seed }) => self.held.get_mut(&seed).and_then(|h| h.review.take()),
@@ -2560,8 +2559,7 @@ impl App {
             if let Some(c) = f.op.as_deref_mut() {
                 c.max_cost = max_cost.or(c.max_cost.take());
             }
-            f.busy = false;
-            f.note = note;
+            f.again(note);
             self.dialog = Some(Dialog::Form(f));
         }
         vec![]
@@ -2582,6 +2580,14 @@ impl App {
 
     fn act_form(&mut self, a: Action) -> Vec<Cmd> {
         if a == Action::Back {
+            // an erase of the focused field's stored secret is taken back first
+            if self
+                .form()
+                .and_then(Form::field)
+                .is_some_and(|x| x.unerase())
+            {
+                return vec![];
+            }
             if self.form().is_some() {
                 self.words_left();
             }
@@ -2638,8 +2644,16 @@ impl App {
         }
     }
 
-    /// The form's last Enter.
+    /// The form's last Enter. Refused on the form itself (its note said, nothing sent), it takes keys again.
     fn submit(&mut self) -> Vec<Cmd> {
+        let out = self.submit_form();
+        if let Some(f) = self.form().filter(|f| f.note.is_some()) {
+            f.again(f.note);
+        }
+        out
+    }
+
+    fn submit_form(&mut self) -> Vec<Cmd> {
         // a stored value no field here can hold is never written over (a vault edit leaves such a field out of its changes)
         if let Some(f) = self.form().filter(|f| !edits(f.kind)) {
             if f.fields.iter().any(|x| x.kept.is_some()) {
@@ -3379,8 +3393,7 @@ impl App {
             return self.back_to_form(Some(code));
         }
         if let Some(Dialog::Form(f)) = &mut self.dialog {
-            f.busy = false;
-            f.note = Some(code);
+            f.again(Some(code));
         }
         vec![]
     }
@@ -3790,15 +3803,6 @@ fn ask_word(f: &mut Form, i: usize) -> Vec<Cmd> {
     }
 }
 
-/// Two fields typed again: both cleared, the focus on the first; the note.
-fn retype(f: &mut Form, first: usize) -> Option<&'static str> {
-    for x in f.fields.iter_mut().skip(first).take(2) {
-        x.clear();
-    }
-    f.focus = first;
-    Some(DIFFER)
-}
-
 /// Generate or import: the label, the words (import), the vault passphrase typed twice (the last two fields).
 fn new_seed(f: &mut Form) -> Result<Cmd, Option<&'static str>> {
     let last = f.fields.len().saturating_sub(1);
@@ -3809,7 +3813,7 @@ fn new_seed(f: &mut Form) -> Result<Cmd, Option<&'static str>> {
         .zip(f.fields.get(last))
         .is_some_and(|(a, b)| a.same(b));
     if !same {
-        return Err(retype(f, pass));
+        return Err(Some(DIFFER));
     }
     let label = f
         .fields
@@ -3849,7 +3853,7 @@ fn hidden(f: &mut Form, seed: String) -> Result<Cmd, Option<&'static str>> {
         return Err(Some(EMPTY));
     }
     if !b.same(b2) {
-        return Err(retype(f, 1));
+        return Err(Some(DIFFER));
     }
     let bip39 = f.fields.get_mut(1).ok_or(None)?.take().map_err(Some)?;
     let passphrase = f.fields.first_mut().ok_or(None)?.take().map_err(Some)?;
