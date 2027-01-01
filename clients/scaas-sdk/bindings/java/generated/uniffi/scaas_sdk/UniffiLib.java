@@ -3377,6 +3377,15 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_fn_method_op_raised_quote
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_op_raised_quote = findDowncallHandle("uniffi_scaas_sdk_fn_method_op_raised_quote", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_op_raised_quote(long ptr, java.lang.foreign.MemorySegment op) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_op_raised_quote.invokeExact(ptr, op);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_fn_method_op_refusal
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_op_refusal = findDowncallHandle("uniffi_scaas_sdk_fn_method_op_refusal", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
 
@@ -9152,6 +9161,15 @@ final class UniffiLib {
     static short uniffi_scaas_sdk_checksum_method_op_quote_with_gas() {
         try {
             return (short) MH_uniffi_scaas_sdk_checksum_method_op_quote_with_gas.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_op_raised_quote
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_op_raised_quote = findDowncallHandle("uniffi_scaas_sdk_checksum_method_op_raised_quote", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_op_raised_quote() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_op_raised_quote.invokeExact();
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 

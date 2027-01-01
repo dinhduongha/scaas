@@ -1239,6 +1239,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_op_raised_quote() != 29062:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_refusal() != 33165:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_register_bls_multi() != 57695:
@@ -4266,6 +4268,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_op_quote_with_gas.argtypes = (
     ctypes.c_uint64,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_quote_with_gas.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_raised_quote.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_raised_quote.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_refusal.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -6213,6 +6220,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi.restype 
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_raised_quote.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_raised_quote.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_refusal.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_refusal.restype = ctypes.c_uint16
@@ -68056,6 +68066,8 @@ class OpProtocol(typing.Protocol):
         raise NotImplementedError
     async def quote_with_gas(self, prepared: Prepared,path: SubmitPath,gas: int) -> SubmitQuote:
         raise NotImplementedError
+    async def raised_quote(self, op: str) -> typing.Optional[SubmitQuote]:
+        raise NotImplementedError
     async def refusal(self, op: str) -> typing.Optional[str]:
         raise NotImplementedError
     async def register_bls_multi(self, chain: str,key_data: str,parts: typing.List[BlsMultiPart],quote: SubmitQuote) -> str:
@@ -68368,6 +68380,23 @@ class Op(OpProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_op_quote_with_gas(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def raised_quote(self, op: str) -> typing.Optional[SubmitQuote]:
+        
+        _UniffiFfiConverterString.check_lower(op)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(op),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalTypeSubmitQuote.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_op_raised_quote(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
