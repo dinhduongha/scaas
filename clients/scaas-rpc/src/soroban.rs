@@ -35,14 +35,11 @@ impl Soroban {
         self.client.rpc_at(i, method, params).await
     }
 
-    /// An endpoint named this network itself (`getNetwork`), now or before. All are asked at once, so one that hangs keeps no other back;
-    /// one of another network never counts.
+    /// An endpoint named this network itself (`getNetwork`), now or before (the pool keeps it). All are asked at once, so one that hangs
+    /// keeps no other back; one of another network never counts.
     pub async fn named_by_any(&self) -> Result<(), FamilyError> {
-        let (pool, n) = (self.client.pool(), self.client.len());
-        if (0..n).any(|i| pool.identity_of(i) == Some(true)) {
-            return Ok(());
-        }
-        let asked = (0..n).map(|i| Box::pin(pool.admit(self, i, None)));
+        let asked =
+            (0..self.client.len()).map(|i| Box::pin(self.client.pool().admit(self, i, None)));
         futures::future::select_ok(asked).await?;
         Ok(())
     }

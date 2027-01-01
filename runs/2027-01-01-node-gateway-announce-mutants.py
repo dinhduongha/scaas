@@ -89,8 +89,7 @@ MUTANTS = [
         AUTH,
     ),
     m("soroban-word-of-the-configuration", "adapters/soroban.rs", "self.net.named_by_any().await?;", "", SOROBAN),
-    rpc("soroban-word-read-each-time", "if (0..n).any(|i| pool.identity_of(i) == Some(true)) {", "if false {", SOROBAN),
-    rpc("soroban-first-endpoint-only", "let asked = (0..n).map(", "let asked = (0..1).map(", SOROBAN),
+    rpc("soroban-first-endpoint-only", "(0..self.client.len()).map(|i| Box::pin(", "(0..1).map(|i| Box::pin(", SOROBAN),
     rpc(
         "soroban-one-after-another",
         "futures::future::select_ok(asked).await?;",
@@ -98,9 +97,7 @@ MUTANTS = [
         "            }\n        }\n        r?;",
         SOROBAN,
     ),
-    rpc(
-        "soroban-another-network-counts", "pool.identity_of(i) == Some(true)", "pool.identity_of(i).is_some()", SOROBAN
-    ),
+    rpc("soroban-another-network-counts", "Some(p) => Ok(p == self.passphrase),", "Some(_) => Ok(true),", SOROBAN),
     m(
         "announce-waits-for-the-book",
         "dex/venue.rs",
