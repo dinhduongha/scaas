@@ -4,7 +4,7 @@ The gateway is the node's public intake: anyone — a wallet, the console app, a
 meta-transaction, a signed family op, a UA meta-transaction or a DEX order. It is served on `[modules] gateway_bind`
 (default `127.0.0.1:8547`, normally behind a reverse proxy). Status: `/v1/op`, `/v1/ua-metatx` (EVM), `/v1/metatx` (a refusal by
 name since the `ua*` / `mtx*` merge), `/v1/dex/*`, and `/v1/ops` with `GET /v1/intents/{intent_id}` (plan T28) **BUILT**, the EVM
-doors' durable rows ([NODE-GW-0011](#NODE-GW-0011)) too; `/v1/gateway`, `/v1/ua/register`, the UA record cache, CORS and the error contract on the other routes
+doors' durable rows ([NODE-GW-0011](#NODE-GW-0011)) and `GET /v1/gateway` ([NODE-GW-0005](#NODE-GW-0005)) too; `/v1/ua/register`, the UA record cache, CORS and the error contract on the other routes
 **SPECIFIED**.
 
 **Contents**
@@ -68,26 +68,41 @@ only) and the error contract ([errors](#errors)).
 
 ```json
 {"api": 1, "chains": [
-  {"chain": 100, "chain_key": "evm:100", "family": "evm", "routes": ["metatx", "dex"],
+  {"chain": 100, "chain_key": "evm:100", "chain_uid": "0x…", "family": "evm", "routes": ["op", "ua-metatx", "dex"],
    "tokens": ["0x…"], "fee_recipient": "0x…", "breaker_open": false,
-   "max_valid_for_secs": 3600,
    "dex": {"address": "0x…", "relayer": "0x…", "markets": [{"id": 1, "min_base_amount": "1000"}],
-           "relayer_fee_policy": {"modes": [0, 1, 2], "max_ppm": 10000},
-           "max_open_per_maker": 50, "min_ttl_secs": 5, "max_ttl_secs": 2592000}}]}
+           "max_open_per_maker": 50, "min_ttl_secs": 5, "max_ttl_secs": 2592000}},
+  {"chain_key": "soroban:testnet", "chain_uid": "0x…", "family": "soroban", "routes": ["ops"],
+   "tokens": ["C…"], "breaker_open": false, "max_valid_for_secs": 3600}]}
 ```
 
-Shape: `{"api": 1, "chains": [{chain, chain_key, chain_uid?, family, routes, tokens, fee_recipient, breaker_open,
-max_valid_for_secs, dex?: {address, relayer, markets: [{id, min_base_amount}], relayer_fee_policy: {modes, max_ppm},
-max_open_per_maker, min_ttl_secs, max_ttl_secs}}]}`. `chain` is numeric for EVM and Hedera (chain ids 295–298, [hedera.md](../networks/hedera.md)) (the `/v1/op` body);
-`chain_key` is always present. `routes` ⊆ `metatx`, `ops`, `ua-metatx`, `ua-register`, `dex`. `chain_uid` is present
-for chains with a UA registry; clients compare it with the EIP-712 `salt` before signing; UA routes are listed only
-while the [chain binding](#chain-binding) holds. Target (SPECIFIED): `chain_uid` is present for every EVM and Hedera
-chain (every SCaaS domain carries it as `salt`, [NET-ALL-0022](../networks/README.md#NET-ALL-0022)); `dex.address`
-becomes `dex.addresses`, the chain profile's DEX list ([NET-ALL-0024](../networks/README.md#NET-ALL-0024)), with the
-venue's own DEX first; `relayer_fee_policy` disappears (the relayer is paid its share of the signed DEX fee,
-[dex-venue.md#trade-orders](dex-venue.md#trade-orders)). A client checks both against its **own** pinned profile,
-never against this answer alone ([CLI-SGN-0033](../clients/signers-clientkeys.md#CLI-SGN-0033),
-[CLI-SGN-0035](../clients/signers-clientkeys.md#CLI-SGN-0035)).
+Status: **BUILT**, UNAUDITED, except what is marked SPECIFIED. Shape: `{"api": 1, "chains": [{chain?, chain_key, chain_uid, family, routes,
+tokens, fee_recipient?, breaker_open, max_valid_for_secs?, dex?: {address, relayer, markets: [{id, min_base_amount}],
+max_open_per_maker, min_ttl_secs, max_ttl_secs}}]}`, the chains in the order of their keys. The answer holds what this node does now; a field
+whose value is not enforced, or whose feature is not built, is left out.
+
+- **`chain_uid`** is always there, and it is the word the node derived itself ([NET-ALL-0022](../networks/README.md#NET-ALL-0022)), configured
+  or not: on an EVM chain from its RPC's block 0 and chain id, on Soroban from the network id once an endpoint's `getNetwork` named the
+  configured passphrase. **A chain whose identity was not read in this process, or is not the configured one, is not announced**
+  ([chain binding](#chain-binding)); once read it stays announced while its RPC is down. The route waits at most 3 s for an identity
+  not read yet. A client compares it with its own pinned profile, never with this answer alone
+  ([CLI-SGN-0033](../clients/signers-clientkeys.md#CLI-SGN-0033), [CLI-SGN-0035](../clients/signers-clientkeys.md#CLI-SGN-0035)).
+- **`chain`** is the number of the `/v1/op` body, EVM chains only. Hedera (chain ids 295–298, [hedera.md](../networks/hedera.md)) has no gateway route and is
+  not announced (SPECIFIED).
+- **`routes`**: `op` and `ua-metatx` on an EVM chain, `dex` beside them where the node runs a venue, `ops` on a family chain. A family whose ops
+  `/v1/ops` refuses (`FAMILY_NOT_SUPPORTED`: every one but Soroban today) is not announced. `/v1/metatx` only refuses, and is never
+  listed; `ua-register` is listed once it is built (SPECIFIED).
+- **`tokens`**: the registered tokens; none while the chain is paused. **`fee_recipient`**: left out when none is configured; an unbound fee
+  then goes to the lane that submits. **`max_valid_for_secs`**: only `/v1/ops` refuses a longer validity, so only a family chain
+  has it. **`breaker_open`**: new work is answered 503.
+- **`dex.relayer`** is the address an order binds ([dex-venue.md](dex-venue.md#NODE-DEX-0018)), the chain's single lane there. Nothing else of a
+  lane, and no endpoint, key or path, is in the answer.
+- SPECIFIED: `pool_tokens` ([below](#NODE-GW-0003)), left out while this door takes no pool entry; `dex.addresses` in the place of `dex.address`,
+  the chain profile's DEX list ([NET-ALL-0024](../networks/README.md#NET-ALL-0024)) with the venue's own DEX first.
+
+Tests: `the_gateway_announces_what_it_serves` (the whole answer, held to a sample that the SDK's own gateway check reads in
+`the_nodes_own_announce_passes_the_gateway_check`), `an_unbound_chain_is_not_announced`, `a_family_chain_is_announced_by_its_door`,
+`a_venue_is_announced`, `the_announce_keeps_the_gateways_auth`, `soroban_ops_chain_uid_is_the_checked_networks_word`.
 
 Unlike the job API, gateway doors **simulate before INSERT**. An accepted item is a `~gateway` job (origin key = node
 digest = `intent_id`, [NODE-JOB-0002](job-api.md#NODE-JOB-0002); intake steps 3, 6 and 7a–7c and the in-transaction
@@ -631,8 +646,8 @@ the factory registers only implementations whose `chainUid()` equals its own. Co
 `MandateWallet`, `SmartKeyAccount` — are read once before the node relays anything for them (cached; a mismatch ⇒
 `403 CALL_TARGET_REFUSED`, [NODE-JOB-0019](job-api.md#NODE-JOB-0019)). Non-EVM families compare the family's network id
 where the RPC exposes it (Soroban network id, Solana genesis hash), else trust the profile constant
-([NET-ALL-0022](../networks/README.md#NET-ALL-0022)); the node derives no non-EVM `chain_uid` (PLANNED with `GET /v1/gateway`,
-which for a non-EVM chain announces the profile's `chain_uid` when the profile sets one). The word is derived with the
+([NET-ALL-0022](../networks/README.md#NET-ALL-0022)); the node derives a non-EVM `chain_uid` for Soroban only, for
+`GET /v1/gateway` (BUILT, [NODE-GW-0005](#NODE-GW-0005)); the other families' is PLANNED with their `/v1/ops`. The word is derived with the
 configured chain id, which the endpoint's `eth_chainId` must equal first. A mismatch of the derived word or of a chain-wide contract holds the
 chain (readiness reason `chain_uid mismatch`, as `finality violated`): nothing is leased, UA routes answer
 `UNKNOWN_CHAIN`.

@@ -5752,4 +5752,43 @@ mod tests {
         v.load_regulated(vec![BASE]).await.unwrap();
         assert_eq!(v.halted(BASE, now()), Some(u64::MAX), "its list halt");
     }
+
+    /// NODE-GW-0005: a chain with a venue announces the `dex` route, the DEX, its markets, the relayer an order binds and the limits
+    /// the intake applies.
+    #[tokio::test]
+    async fn a_venue_is_announced() {
+        use tower::ServiceExt;
+        let (v, _) = venue(World::default(), vec![]).await;
+        let (chain, relayer) = (v.chain.clone(), v.relayer());
+        let cfg = crate::config::ChainCfg {
+            evm_chain_number: 31337,
+            rpc_urls: vec!["http://127.0.0.1:9".into()],
+            ..Default::default()
+        };
+        let rows = crate::external_pull::tests::Rows::new("evm:31337").await;
+        let gw = crate::gateway::GwChain {
+            chain,
+            queue: rows.queue.clone(),
+            tokens: Default::default(),
+            dex: Some(Arc::new(v)),
+            breaker: None,
+            fee_recipient: None,
+            guard: Arc::new(crate::guard::Guard::new(&cfg, Default::default()).unwrap()),
+        };
+        let app = crate::gateway::router(crate::gateway::AppState {
+            chains: Arc::new([(31337, gw)].into_iter().collect()),
+            ..Default::default()
+        });
+        let req = axum::http::Request::builder()
+            .uri("/v1/gateway")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let r = app.oneshot(req).await.unwrap();
+        let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+        let c = serde_json::from_slice::<Value>(&b).unwrap()["chains"][0].clone();
+        assert_eq!(c["routes"], json!(["op", "ua-metatx", "dex"]));
+        let want = json!({"address": DEX, "relayer": relayer, "markets": [{"id": 1, "min_base_amount": "0"}],
+            "max_open_per_maker": 50, "min_ttl_secs": 5, "max_ttl_secs": 2_592_000});
+        assert_eq!(c["dex"], want);
+    }
 }

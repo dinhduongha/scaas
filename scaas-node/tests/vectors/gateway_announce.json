@@ -1,0 +1,15 @@
+{
+  "api": 1,
+  "chains": [
+    {
+      "chain": 31337,
+      "chain_key": "evm:31337",
+      "chain_uid": "0xa49ce18ddf3afc7c05da73ea4e56dedb96ea2a3e117b0cc0f500df2fdf717935",
+      "family": "evm",
+      "routes": ["op", "ua-metatx"],
+      "tokens": ["0x5ca00000000000000000000000000000000000a1"],
+      "fee_recipient": "0xfefefefefefefefefefefefefefefefefefefefe",
+      "breaker_open": false
+    }
+  ]
+}

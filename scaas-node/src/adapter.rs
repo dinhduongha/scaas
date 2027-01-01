@@ -179,6 +179,12 @@ pub trait ChainAdapter: Send + Sync {
     ) -> std::result::Result<Option<alloy::primitives::B256>, SimError> {
         Ok(None)
     }
+    /// The chain's `chain_uid` (NET-ALL-0022) as `GET /v1/gateway` announces it, from the network identity an endpoint of this chain
+    /// answered itself, never from the configuration alone; an error: none has answered it yet. `Ok(None)`: `/v1/ops` takes no op
+    /// of this family, and the gateway does not announce the chain. Overridden with [`Self::ops_digest`].
+    async fn ops_chain_uid(&self) -> Result<Option<alloy::primitives::B256>> {
+        Ok(None)
+    }
     /// The 0-value self-transfer that takes a slot of `lane` whose transaction never landed (NODE-LANE-0004 on this runner, RC-2),
     /// under the lane's own balance and gas rules; [`Self::sign`] signs it. Default: the family has none, and a job past its
     /// deadline ends on [`Self::op_consumed`] alone.

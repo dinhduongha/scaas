@@ -265,7 +265,7 @@ counters (failover answers, refusals per endpoint) carry no URL.
 `an_error_is_read_by_code_else_by_error_string`, `hmac_headers_follow_node_gw_02`, `a_second_gateway_receives_no_credential_of_the_first`;
 the job API client PLANNED). The client covers the gateway routes the node serves ([gateway.md](../node/gateway.md#NODE-GW-0005)): `POST /v1/op`,
 `POST /v1/ua-metatx`, the DEX routes and `POST /v1/ops` (`submit_ops` / `submit_ops_at`, `{chain, op}` with the family's chain
-key, merged as `submit_op`'s; plan T28, test `submit_ops_sends_the_same_bytes_and_merges`), BUILT in the node; `GET /v1/gateway`,
+key, merged as `submit_op`'s; plan T28, test `submit_ops_sends_the_same_bytes_and_merges`), BUILT in the node; `GET /v1/gateway` (`gateway_at`, BUILT on both sides);
 `POST /v1/ua/register` and the client of `GET /v1/intents/{intent_id}` follow. Bodies are the named-field objects `ua-rs` builds; the client never
 packs fields into hex and never rewrites an operation. A request above the route's body cap is refused before it is sent. An error
 answer is read by its `code` (else the legacy `error` string) with its `detail` and `revert_data`
