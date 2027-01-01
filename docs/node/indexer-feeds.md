@@ -456,11 +456,11 @@ delivers, written in one store transaction:
   storage (no view gives it; test `auditor_list_is_the_pinned_byte`). On a token created without bit 32 two empty words give
   a row with `recorded = false` under the shared auditor of epoch 0; such an entry may carry no auditor copy. A token without
   these views gives no rows.
-- **The second-auditor words first** (SAU-0038, SPECIFIED (code on branch `second-auditor-node`, not run); test `auditor_index_reads_the_second_auditor_first`): before an entry's other
+- **The second-auditor words first** (SAU-0038, BUILT; test `auditor_index_reads_the_second_auditor_first`): before an entry's other
   words the node reads `secondAuditorOf(entryRef)`. Both words empty: the entry is read as above. A second auditor named: the entry has a row
   of the token's auditor only when its record says the copy is there (`stateCopy`). Words the token does not give: no row; such an
   entry is not taken for one without a second auditor.
-- **Entries of a second auditor** ([SAU-0072](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0072), SPECIFIED (code on branch `second-auditor-node`, not run) in the store, no route): for each
+- **Entries of a second auditor** ([SAU-0072](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0072), BUILT in the store, no route): for each
   `SecondAuditorNamed(secondAuditorUA, ref, index, pool)` one row from the record in state, a pool payout's under its nullifier; none when
   the record names another. It is an aid: a second auditor needs no index, the token's own list is complete (SAU-0035). Blocks that a
   node read before store version 6 have no such row; to fill them set the cursor back.

@@ -776,7 +776,7 @@ node's, for every consumer. **UNAUDITED.**
   that names a public store accepts that every request the node put there shows its subject, token and time.
 
 <a id="pqz-proof-carry"></a>**A `HASH` token's job names the proof by its hash** ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082),
-owner 2026-12-30). Status: **SPECIFIED (code on branch `second-auditor-node`, not run)** in the node, except the index's read of the hash word, which is SPECIFIED; UNAUDITED. The node reads the target token's `pqzProofCarry()` with
+owner 2026-12-30). Status: **BUILT** in the node, except the index's read of the hash word, which is SPECIFIED; UNAUDITED. The node reads the target token's `pqzProofCarry()` with
 the verifier mode. On a `PROOF` token (and every `PRECOMPILE` token) a job is as above. On a `HASH` token the job's `args`
 carry the named field `proof_hash` (32 bytes, `0x` hex), required, and `proof`, optional: with it the node builds the call
 with those bytes, without it with an empty `proof`; the `PqzVerdict` takes that `proofHash` either way. Refused by name,
@@ -797,7 +797,7 @@ a carried proof of another hash and the two field mismatches refused with their 
 a PQZ token moves with the config's new field ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082) point 6).
 
 <a id="second-auditor-jobs"></a>**Payments with a second auditor** ([SAU-0072](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0072),
-entries [SAU-0030](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0030)). Status: **SPECIFIED (code on branch `second-auditor-node`, not run)** in the node, UNAUDITED. A PQZ debit on an
+entries [SAU-0030](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0030)). Status: **BUILT** in the node, UNAUDITED. A PQZ debit on an
 `OFFCHAIN` token needs its own `pqz_verdict` until the verifier service serves these entries (SAU-0073, SPECIFIED): without one it waits
 `queued` as `PQZ_VERDICT_MISSING`, zero sends, until its envelope's deadline ([NODE-JOB-0022](#NODE-JOB-0022)).
 

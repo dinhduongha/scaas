@@ -3776,7 +3776,9 @@ alloy::sol! {
     function epoch(address token) external view returns (uint64);
     // T66b §4.5 (CTR-TOK-0030): a token release names its body modules in `implArgs`, one named struct; `modules()` lists them
     struct ImplArgs { address[] modules; }
-    struct RegulatedImplArgs { bytes32 complianceRegistryCodehash; address[] modules; }
+    // SAU-0022: the PQZ kinds' releases name the most payees of a transfer with both auditors
+    struct PqzImplArgs { address[] modules; uint256 secondAuditorBothMaxPayees; }
+    struct RegulatedPqzImplArgs { bytes32 complianceRegistryCodehash; address[] modules; uint256 secondAuditorBothMaxPayees; }
     function implementationOf(uint8 kind, uint64 version) external view returns (address);
     function modules() external view returns (address[]);
 }
@@ -5027,7 +5029,17 @@ async fn zether_transfer_with_a_second_auditor_on_anvil() {
             signed_op(payer, op, chain_id, uid)
         }
     };
-    let (state, _external_pull, mut s) = outbox(chain_id, &rpc, &[t]).await;
+    let state = Arc::new(Mutex::new(FakeExternalPull {
+        tokens: vec![format!("{t:#x}")],
+        ..Default::default()
+    }));
+    let mut cfg = chain_cfg(chain_id, &rpc, None);
+    cfg.max_gas_per_tx = 16_000_000; // the proof's check and the record: 7.4 M
+    let external_pull = external_pull_at(start_fake(state.clone()).await);
+    let chain = Chain::with_signer(&cfg, key(RELAYER)).unwrap();
+    let mut s = Submitter::start(chain, external_pull, cfg, "e2e".into(), Default::default())
+        .await
+        .unwrap();
     let refused = op(1, ua).await;
     let good = op(0, c_ua).await;
     state.lock().unwrap().jobs = vec![
@@ -6295,14 +6307,20 @@ async fn offchain_stack_of(
             envVersion: ev,
             initcode: code.into(),
             implArgs: if kind == 12 {
-                RegulatedImplArgs {
+                RegulatedPqzImplArgs {
                     complianceRegistryCodehash: codehash,
                     modules: ms,
+                    secondAuditorBothMaxPayees: U256::from(4),
                 }
                 .abi_encode()
                 .into()
             } else {
-                ImplArgs { modules: ms }.abi_encode().into()
+                PqzImplArgs {
+                    modules: ms,
+                    secondAuditorBothMaxPayees: U256::from(4),
+                }
+                .abi_encode()
+                .into()
             },
             chainUid: chain_uid,
         }
