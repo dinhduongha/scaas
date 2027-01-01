@@ -1682,8 +1682,9 @@ fn the_stores_that_wait_are_reviewed_on_the_pane() {
     }
 }
 
-/// A host or a chain id a member wrote stands in quotes and is cut, on the pane and in the review, after the flag: it cannot
-/// read as this client's words nor push the flag down. The control: a chain a profile here serves, whose id is its own.
+/// A host or a chain id a member wrote stands in quotes and is cut, on the pane and in the review, after the flag: it
+/// cannot read as this client's words nor push the flag down. The control: a chain that a chain profile here serves,
+/// whose id is its own.
 #[test]
 fn a_members_words_for_a_store_are_quoted_and_cut() {
     let long = "h".repeat(300);
