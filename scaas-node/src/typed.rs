@@ -7361,6 +7361,15 @@ mod tests {
                 let e = with(of, false, other).err().unwrap();
                 let want = "PROOF_HASH_MISMATCH: args.pqzVerdict ";
                 assert!(e.starts_with(want), "{}: {e}", row.entry);
+                // the verdict's time ends the job with its proof left out too
+                let mut j = good.clone();
+                let args = j["args"].as_object_mut().unwrap();
+                args.insert("proof_hash".into(), json!(format!("{of:#x}")));
+                args.remove("proof").unwrap();
+                args["pqzVerdict"]["pqzVerdict"]["proofHash"] = json!(format!("{of:#x}"));
+                args["pqzVerdict"]["pqzVerdict"]["validUntil"] = json!("3000000000");
+                let until = Op::parse(&j, FEE).unwrap().valid_until;
+                assert_eq!(until, 3_000_000_000, "{}", row.entry);
                 pool += 1;
             } else {
                 with(other, false, other).expect("no proof to compare: the token decides");
