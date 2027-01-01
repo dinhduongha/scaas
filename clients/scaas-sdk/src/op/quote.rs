@@ -1284,6 +1284,7 @@ impl Op {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod quote_inputs_tests {
     use super::{QuoteInputs, PROBE, U256};
 

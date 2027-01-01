@@ -1213,7 +1213,8 @@ async fn zether_review_quote_requests_equal_for_every_outcome() {
 }
 
 /// docs/clients/scaas-sdk.md#linea-local-quote: a Zether debit's quote on a `Linea` chain has the chain's priority fee for its length, from
-/// the header its prepare read, with no request. The control: with no `l1_fee`, the chain's own fee.
+/// the header its prepare read, with no request, the same for another amount: the length counts, not the content. The control: with no
+/// `l1_fee`, the chain's own fee.
 #[tokio::test(flavor = "multi_thread")]
 async fn linea_zether_debit_is_priced_from_the_header() {
     use scaas_sdk::confidential::ZetherUnshield;
@@ -1222,43 +1223,48 @@ async fn linea_zether_debit_is_priced_from_the_header() {
         let on = pairs_edited(&[0, 0x0141], MemoryStore::new(), edit).await;
         let (s, seed, c, ..) = on;
         c.lock().unwrap().extra_data = fake_chain::linea_header();
-        let p = s
-            .confidential()
-            .prepare_zether_unshield(ZetherUnshield {
+        let mut seen = vec![];
+        for amount in ["2", "3"] {
+            let p = s
+                .confidential()
+                .prepare_zether_unshield(ZetherUnshield {
+                    seed: seed.clone(),
+                    account: 0,
+                    chain: "local".into(),
+                    token: TOKEN.into(),
+                    batch: "0".into(),
+                    recipient: format!("0x{}{}", "00".repeat(12), "11".repeat(20)),
+                    amount: amount.into(),
+                    valid_until_block: 1000,
+                    envelope: env(),
+                    table_bits: Some(18),
+                    bound_bits: Some(18),
+                    second_auditor: None,
+                })
+                .await
+                .unwrap();
+            c.lock().unwrap().requests.clear();
+            let payer = scaas_sdk::op::KeyRef::Native {
                 seed: seed.clone(),
-                account: 0,
-                chain: "local".into(),
-                token: TOKEN.into(),
-                batch: "0".into(),
-                recipient: format!("0x{}{}", "00".repeat(12), "11".repeat(20)),
-                amount: "2".into(),
-                valid_until_block: 1000,
-                envelope: env(),
-                table_bits: Some(18),
-                bound_bits: Some(18),
-                second_auditor: None,
-            })
-            .await
-            .unwrap();
-        c.lock().unwrap().requests.clear();
-        let payer = scaas_sdk::op::KeyRef::Native {
-            seed,
-            network: "evm".into(),
-            index: 0,
-        };
-        let path = scaas_sdk::op::SubmitPath::SelfRelay { payer };
-        let q = s.op().quote(p, path).await.unwrap();
-        assert!(c.lock().unwrap().requests.is_empty(), "no request");
-        let n = (q.regular_gas - 121_000) / 64;
-        assert!(n > 1_000 && q.regular_gas == 121_000 + 64 * n, "{n}");
-        let asked = fake_chain::linea_priority(n, q.regular_gas);
-        let prio: u128 = q.max_priority_fee_per_gas.parse().unwrap();
-        match l1 {
-            Some(_) => assert_eq!(prio, asked),
-            None => assert!(prio < asked, "{prio}"),
+                network: "evm".into(),
+                index: 0,
+            };
+            let path = scaas_sdk::op::SubmitPath::SelfRelay { payer };
+            let q = s.op().quote(p, path).await.unwrap();
+            assert!(c.lock().unwrap().requests.is_empty(), "no request");
+            let n = (q.regular_gas - 121_000) / 64;
+            assert!(n > 1_000 && q.regular_gas == 121_000 + 64 * n, "{n}");
+            let asked = fake_chain::linea_priority(n, q.regular_gas);
+            let prio: u128 = q.max_priority_fee_per_gas.parse().unwrap();
+            match l1 {
+                Some(_) => assert_eq!(prio, asked),
+                None => assert!(prio < asked, "{prio}"),
+            }
+            let max: u128 = q.max_fee_per_gas.parse().unwrap();
+            assert_eq!(q.max_cost, (u128::from(q.gas_limit) * max).to_string());
+            seen.push((n, prio));
         }
-        let max: u128 = q.max_fee_per_gas.parse().unwrap();
-        assert_eq!(q.max_cost, (u128::from(q.gas_limit) * max).to_string());
+        assert_eq!(seen[0], seen[1], "another content of one length");
     }
 }
 

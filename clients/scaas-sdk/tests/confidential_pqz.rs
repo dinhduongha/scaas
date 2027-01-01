@@ -2248,15 +2248,15 @@ fn last_fees(c: &Fake) -> ((u64, u64), u64) {
 }
 
 /// docs/clients/scaas-sdk.md#linea-local-quote, points 2 and 3: a debit's quote on a `Linea` chain has the chain's priority fee for its
-/// own length, from the header its prepare read, with no request; it grows with the length and not with the content. The control: the
-/// same debit with no `l1_fee` shows the chain's own fees.
+/// own length, from the header its prepare read, with no request. Two proofs of one form differ by some bytes; the content of equal
+/// lengths is the Zether test's. The control: the same debit with no `l1_fee` shows the chain's own fees.
 #[tokio::test(flavor = "multi_thread")]
 async fn linea_debit_is_priced_from_the_header() {
     let (s, seed, c, a) = linea_setup(false).await;
     let (plain, seed_p, c_p, a_p, ..) = debit_setup(false).await;
     let wei = |s: &str| s.parse::<u128>().unwrap();
     let mut seen = vec![];
-    for (op, amount) in [(1, "100"), (1, "101"), (7, "100")] {
+    for (op, amount) in [(1, "100"), (7, "100")] {
         let p = debit(&s, &seed, &a, op, amount).await.unwrap();
         assert!(!p.review().iter().any(|f| f.name == "warning.networkFee"));
         c.lock().unwrap().requests.clear();
@@ -2277,10 +2277,11 @@ async fn linea_debit_is_priced_from_the_header() {
         assert_eq!(wei(&q.max_cost), u128::from(q.gas_limit) * max);
         seen.push((n, asked * u128::from(q.regular_gas)));
     }
-    assert_eq!(seen[0], seen[1], "another content of one length");
-    assert_ne!(seen[0].0, seen[2].0, "another length");
-    let longer = seen[0].0 > seen[2].0;
-    assert_eq!(longer, seen[0].1 > seen[2].1, "the longer one costs more");
+    seen.sort_unstable();
+    assert!(
+        seen[0].0 < seen[1].0 && seen[0].1 < seen[1].1,
+        "the longer one costs more"
+    );
     assert!(c_p.lock().unwrap().sent.is_empty());
 
     // the chain's own fee where it is the higher one
@@ -2357,7 +2358,7 @@ async fn linea_debit_above_its_quote_waits_for_a_new_one() {
         c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee));
         let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
         let mut q = s.op().quote(p.clone(), own_path(&seed)).await.unwrap();
-        q.max_cost = cost.to_string();
+        q.max_cost = (u128::from(q.gas_limit) * fee).to_string();
         s.op().submit(p, q.clone()).await.unwrap();
         assert!(until(&c, |c| !c.sent.is_empty()).await, "{offchain}");
         assert_eq!(last_fees(&c), ((fee as u64, fee as u64), q.gas_limit));
