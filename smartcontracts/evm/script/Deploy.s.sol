@@ -26,7 +26,9 @@ import {DeployBase} from "./DeployBase.sol";
 ///      `pqchat_record_lib`, `pqchat_topics`, `pqchat_tree`, `pqchat_tree_views`, `pqchat_tree_members`,
 ///      `pqchat_implementation`, `pqchat_instance`). DEPLOY_PQVAULT (optional, true/false; PqVault plan V7): `PqVault` on the generic
 ///      path (class 4, kind 0, no body module) and one instance when NOTICE_PERIOD is 0 (`_deployPqVault`; JSON
-///      `pqvault_implementation`, `pqvault_instance`). DEPLOY_NAME (a chain not in chain-uids.json: `<name>-testnet` |
+///      `pqvault_implementation`, `pqvault_instance`). SECOND_AUDITOR_BOTH_MAX_PAYEES (optional, default 4; SAU-0022): the
+///      most payees a transfer with both auditors takes on the PQZ releases of this run, 1, 2, 4 or 8, else refused before
+///      anything is sent (JSON `second_auditor_both_max_payees`; `ReleaseCaps.s.sol` checks it on a token after). DEPLOY_NAME (a chain not in chain-uids.json: `<name>-testnet` |
 ///      `<name>-mainnet`, NET-EVM-0013; refused before anything is sent when missing).
 /// Ghi `deployments/<key>.json` (NET-EVM-0013: the chain's key, its header first; token factory, implementations, the DEX
 /// implementation, the SmartKeyAccount factory, `chain_uid`, the demo tokens) để seed client (`blockchain.token`) và config
@@ -67,7 +69,8 @@ contract Deploy is DeployBase {
 
     /// The PQZ continuation (pqz-pool L2 Task 27, PWR-0016 "A fresh deployment"): `forge script script/Deploy.s.sol --sig
     /// 'continuePqz()'` with PRIVATE_KEY (the factory's admin) and TOKEN_FACTORY (the book's `token_factory`): each PQZ kind
-    /// the factory's catalogue lacks, under the publish-order guard; kind 5 once a proven PQZ key is on the line. The book is
+    /// the factory's catalogue lacks, or holds with another SECOND_AUDITOR_BOTH_MAX_PAYEES only (SAU-0022: then the kind's next
+    /// version, the older ones untouched; `ReleaseCaps.s.sol` `run(address)` after it), under the publish-order guard; kind 5 once a proven PQZ key is on the line. The book is
     /// not rewritten: the run prints the JSON of what it published. Broadcast with `--slow --skip-simulation`: forge's replay
     /// has no PQZ precompile and no stub of it (`PqzChainWords`); each transaction's gas is then the node's own estimate.
     function continuePqz() external {
@@ -79,5 +82,6 @@ contract Deploy is DeployBase {
         _continuePqz(f);
         vm.stopBroadcast();
         console.log(vm.serializeBytes32("deploy", "chain_uid", uid));
+        console.log(releasesJson); // each release's row, its payee cap among them
     }
 }

@@ -10,6 +10,7 @@
 # its ML-DSA / 0x0142 rows are mldsa_on.py's, README-mldsa-on.md).
 # PQZW=1: the group `pqzwallet` the same way (PqzWallet.s.sol, PqzWalletSetup.setup() then PqzWalletRoll.roll()).
 set -eu
+python3 -I script/deploybook.py both-max-payees >/dev/null # SAU-0022: the PQZ releases' payee cap, refused before any send
 # --slow (one transaction per receipt) on a local chain only; a remote target sends each forge run at once (owner 2026-11-15:
 # a run is one unit, the groups stay sequential)
 SLOW="--slow --start-fresh" # a local chain is new each run: an unfinished record of a former one never blocks it
