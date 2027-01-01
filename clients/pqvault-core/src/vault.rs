@@ -1251,10 +1251,46 @@ impl PqVault {
             .await
     }
 
+    /// The lists the next epoch of `v` keeps: the newest one's members and admins less every UA that left it or was removed
+    /// from it, by its removal records and by the contract's flags read now (`v` may be older than the exit; a leave has no
+    /// record), and `add` beside them at its newest KEM key. `add` removed from this epoch: `MemberRemoved`; one that left
+    /// may be added again (CTR-PQV-0013: the contract refuses a removed UA only).
+    pub async fn kept(&self, v: &Unlocked, add: Option<B32>) -> Result<(Vec<MemberKey>, Vec<B32>)> {
+        let e = v.state.newest().ok_or(Error::ChainUnverified)?;
+        let (mut removed, mut left) = (e.removed(), BTreeSet::new());
+        let all = e.members.iter().map(|m| m.ua).chain(e.admins.clone());
+        for ua in all.collect::<BTreeSet<B32>>() {
+            for (view, out) in [("removedIn", &mut removed), ("leftIn", &mut left)] {
+                let sig = format!(
+                    "function {view}(bytes32 epochId,bytes32 member) view returns (bool flagged)"
+                );
+                let r = self
+                    .read(&v.state.at, &sig, json!({"epochId": e.id, "member": ua}))
+                    .await?;
+                if get(&r, "flagged")? {
+                    out.insert(ua);
+                }
+            }
+        }
+        let stays = |ua: &B32| !removed.contains(ua) && !left.contains(ua);
+        let mut members = e.members.clone();
+        members.retain(|m| stays(&m.ua));
+        let mut admins = e.admins.clone();
+        admins.retain(stays);
+        if let Some(ua) = add {
+            if removed.contains(&ua) {
+                return Err(Error::MemberRemoved);
+            }
+            members.push(self.member_key(&v.state.at, ua).await?);
+        }
+        Ok((members, admins))
+    }
+
     /// A new epoch of `v` by its admin (spec §6.7, VC16): `members` and `admins` (sorted here), a fresh `K_e` wrapped to each
     /// member; `pass` `None` keeps the parent's passphrase (its `passKdf` and salt), `Some` changes it (a fresh salt) or turns
     /// it off; `link` writes `prev` (the parent's `K_v` sealed under this epoch's `kPrev`). The exposure: whether the new epoch
     /// is weaker (the passphrase off after on, a member added) and, if it links `prev`, the items and versions it exposes.
+    /// A UA removed from the parent in either list: `MemberRemoved` ([`Self::kept`] gives the lists without it).
     pub async fn rekey(
         &self,
         v: &Unlocked,
@@ -1287,8 +1323,15 @@ impl PqVault {
         self.p1(&v.account).await?;
         let me = author;
         let parent = v.write_epoch()?;
-        if !parent.admins.contains(&me) || parent.removed().contains(&me) {
+        let removed = parent.removed();
+        if !parent.admins.contains(&me) || removed.contains(&me) {
             return Err(Error::NotAdmin);
+        }
+        // refused, never dropped: a share with it would look done; before a random byte is drawn or a wrap made
+        if members.iter().any(|m| removed.contains(&m.ua))
+            || admins.iter().any(|a| removed.contains(a))
+        {
+            return Err(Error::MemberRemoved);
         }
         if let Some(p) = pass {
             p.check_new()?;

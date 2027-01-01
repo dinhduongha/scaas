@@ -438,6 +438,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("Shape", "the item is out of its bounds"),
     ("NotAdmin", "only an admin of the vault may do this"),
     ("NotMember", "this account is not a member of the vault"),
+    (
+        "MemberRemoved",
+        "this UA was removed in the present epoch: it can be added again after the next re-key (a passphrase change)",
+    ),
     ("Conflict", "the item changed meanwhile: review the merge"),
     (
         "FileNotRead",

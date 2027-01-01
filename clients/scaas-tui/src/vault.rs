@@ -44,6 +44,7 @@ pub fn code(e: &Error) -> &'static str {
         Error::Shape => "Shape",
         Error::NotAdmin => "NotAdmin",
         Error::NotMember => "NotMember",
+        Error::MemberRemoved => "MemberRemoved",
         Error::Conflict(_) => "Conflict",
         Error::FileNotRead => "FileNotRead",
         Error::Sdk(e) => e.code(),
@@ -499,9 +500,6 @@ impl Vaults {
         };
         let open = self.open.lock().await;
         let u = open.get(&vault).ok_or("Argument")?;
-        let at = u.state.at.clone();
-        let e = u.state.newest().ok_or("ChainUnverified")?;
-        let (members, admins) = (e.members.clone(), e.admins.clone());
         Ok(match req {
             VaultReq::Accept { .. } => return Err("Argument"),
             VaultReq::Item { value, .. } => {
@@ -553,9 +551,7 @@ impl Vaults {
                 built(u, quote_of(&p), extra, Pending::Edit(p, Box::new(redo)))
             }
             VaultReq::Share { member, .. } => {
-                let mk = pv.member_key(&at, member).await.map_err(c)?;
-                let mut m = members;
-                m.push(mk);
+                let (m, admins) = pv.kept(u, Some(member)).await.map_err(c)?;
                 let (p, x) = pv
                     .rekey(u, &m, &admins, None, Link::Prev, payer)
                     .await
@@ -586,6 +582,7 @@ impl Vaults {
             }
             VaultReq::Passphrase { pass, .. } => {
                 let pass = Passphrase::On(pass.0);
+                let (members, admins) = pv.kept(u, None).await.map_err(c)?;
                 let (p, x) = pv
                     .rekey(u, &members, &admins, Some(&pass), Link::Prev, payer)
                     .await

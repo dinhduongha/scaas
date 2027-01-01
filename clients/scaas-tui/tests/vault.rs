@@ -564,6 +564,7 @@ fn vault_codes_have_messages() {
         V::Shape,
         V::NotAdmin,
         V::NotMember,
+        V::MemberRemoved,
         V::Conflict(pqvault_core::Merge::Clean(PvItem::new("note"))),
         V::Sdk(scaas_sdk::SdkError::Argument),
     ] {
@@ -632,6 +633,8 @@ struct Chainstate {
     catalogue: Vec<Addr>,
     /// the quote before the signature has no gas row (CLI-SDK-0036: `None`)
     unquoted: bool,
+    /// the UAs flagged in the newest epoch, by the view that says so (`leftIn`, `removedIn`)
+    flags: Vec<(&'static str, B32)>,
     /// the fresh call's `max_cost` (wei; `None`: the reviewed one, 100000)
     fresh: Option<&'static str>,
 }
@@ -687,6 +690,10 @@ impl Net for Seam {
             "kemKeyOf" => {
                 json!({"version": "1", "kem": {"scheme": "1", "mlkemEk": "0x", "x25519": B32::default()},
                 "sig": "0x"})
+            }
+            view @ ("leftIn" | "removedIn") => {
+                let ua = b32(arg(&args, "member"));
+                json!({"flagged": st.flags.iter().any(|(v, u)| *v == view && *u == ua)})
             }
             "itemCount" => {
                 let v = b32(arg(&args, "vaultId"));
@@ -1872,6 +1879,45 @@ async fn share_remove_lists_exposure_() {
     assert!(REMOVE_NEXT.contains("change the passphrase"));
 }
 
+/// A re-key keeps nobody who left the epoch or was removed from it, as the contract flags them now (the vault was unlocked
+/// before the exit): the passphrase change's record names the user alone, its twin without a flag both. A share with the UA
+/// just removed is refused by its name, nothing signed; with the one that left it is built.
+async fn a_rekey_keeps_nobody_who_went_() {
+    let _h = HEAVY.lock().await;
+    let w = world().await;
+    let b = w.b;
+    let st = w.vault(&[b], &[]).await;
+    let mut d = D::new(w).await;
+    let signs = d.signs();
+    let new = "cnry-new-pass-16chars";
+    for flag in [None, Some("leftIn"), Some("removedIn")] {
+        d.w.seam.st.lock().unwrap().flags = flag.map(|v| (v, b)).into_iter().collect();
+        for op in [VaultOp::Passphrase, VaultOp::Share] {
+            d.app.dialog = None;
+            d.app.accounts.view = View::List;
+            d.open_view(vec![Row::of(&st)]).await;
+            d.unlock(PASS).await;
+            d.op_form(op).await;
+            let who = hex(&b.0);
+            if op == VaultOp::Share {
+                d.submit(&[("member", &who)]).await;
+            } else {
+                d.submit(&[(NEW_PASSPHRASE, new), ("again", new)]).await;
+            }
+            if (op, flag) == (VaultOp::Share, Some("removedIn")) {
+                assert_eq!(d.note(), Some("MemberRemoved"));
+                continue;
+            }
+            let f = d.review();
+            assert_eq!(value_of(&f, "entry"), Some("rekeyVault"), "{op:?} {flag:?}");
+            let kept = value_of(&f, "args.e").unwrap().contains(&who);
+            let want = op == VaultOp::Share || flag.is_none();
+            assert_eq!(kept, want, "{op:?} {flag:?}: the member kept");
+        }
+    }
+    assert_eq!(d.signs(), signs, "nothing signed");
+}
+
 /// Spec §6 for every vault write the TUI offers (an item, an edit, a delete, share, remove, leave, a passphrase change):
 /// pqvault-core's record, then the SDK's prepared call reviewed with every field of its review (the contract, the entry,
 /// each argument), never a digest alone; nothing submitted before the confirm; a secret value only as the placeholder.
@@ -2092,6 +2138,11 @@ fn reveal_hidden_by_the_app() {
 #[test]
 fn no_copy_of_a_secret() {
     run(no_copy_of_a_secret_())
+}
+
+#[test]
+fn a_rekey_keeps_nobody_who_went() {
+    run(a_rekey_keeps_nobody_who_went_())
 }
 
 #[test]

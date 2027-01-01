@@ -86,6 +86,9 @@ pub enum Error {
     Shape,
     NotAdmin,
     NotMember,
+    /// A rekey whose lists hold a UA removed from the newest epoch (the contract's `PqVaultRemovedKept`): nothing built. It can
+    /// be added again after the next rekey.
+    MemberRemoved,
     /// The version the edit started from is not the latest any more: the merge against the latest.
     Conflict(Merge),
     /// A `file` item confirmed before one gateway read of its object passed the `ctSha256` check (C14): nothing signed.
