@@ -655,6 +655,18 @@ fn an_open_session_asks_for_its_gas() {
         assert!(!f.contains(ASKS_SPEND), "asked no more: {f}");
         let ops = d.offered().await;
         assert!(!ops.contains(&Op::Chat(ChatOp::SessionSpend)), "{ops:?}");
+        // the release has a figure now: the yes was given without one, so the next open asks again, once (message-cost, point 4)
+        d.w.net.figure.store(true, Ordering::SeqCst);
+        for (asked, when) in [(true, "a figure exists"), (false, "answered again")] {
+            d.key(KeyCode::Esc).await;
+            d.key(KeyCode::Enter).await;
+            let f = d.frame(200, 40);
+            assert_eq!(f.contains(ASKS_SPEND), asked, "{when}: {f}");
+            if asked {
+                d.op(ChatOp::SessionSpend).await;
+                d.submit(&["yes"]).await;
+            }
+        }
         assert_eq!(d.signs(), 0, "nothing signed");
     });
 }

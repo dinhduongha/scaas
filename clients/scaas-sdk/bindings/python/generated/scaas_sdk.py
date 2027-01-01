@@ -10185,21 +10185,28 @@ class GasPerByte:
     """
     A base row's per-byte part (owner 2026-11-19, ruling B): `gas` (whole gas, rounded up) for each byte of the operation's
     variable-length `input`: `meta.body` (a pay entry's `PayMeta` body, as encoded), `data` (`mtxExecute`'s call data) or
-    `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata).
+    `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata) or
+    `args.env` (an app call's bytes argument `env`, which the entry keeps in state: `GAS_KEPT_INPUTS`).
 """
-    def __init__(self, *, input:str, gas:int):
+    def __init__(self, *, input:str, gas:int, regular:typing.Optional[int], measured_max:typing.Optional[int]):
         self.input = input
         self.gas = gas
+        self.regular = regular
+        self.measured_max = measured_max
         
         
 
     
     def __str__(self):
-        return "GasPerByte(input={}, gas={})".format(self.input, self.gas)
+        return "GasPerByte(input={}, gas={}, regular={}, measured_max={})".format(self.input, self.gas, self.regular, self.measured_max)
     def __eq__(self, other):
         if self.input != other.input:
             return False
         if self.gas != other.gas:
+            return False
+        if self.regular != other.regular:
+            return False
+        if self.measured_max != other.measured_max:
             return False
         return True
 
@@ -10209,17 +10216,23 @@ class _UniffiFfiConverterTypeGasPerByte(_UniffiConverterRustBuffer):
         return GasPerByte(
             input=_UniffiFfiConverterString.read(buf),
             gas=_UniffiFfiConverterUInt64.read(buf),
+            regular=_UniffiFfiConverterOptionalUInt64.read(buf),
+            measured_max=_UniffiFfiConverterOptionalUInt64.read(buf),
         )
 
     @staticmethod
     def check_lower(value):
         _UniffiFfiConverterString.check_lower(value.input)
         _UniffiFfiConverterUInt64.check_lower(value.gas)
+        _UniffiFfiConverterOptionalUInt64.check_lower(value.regular)
+        _UniffiFfiConverterOptionalUInt64.check_lower(value.measured_max)
 
     @staticmethod
     def write(value, buf):
         _UniffiFfiConverterString.write(value.input, buf)
         _UniffiFfiConverterUInt64.write(value.gas, buf)
+        _UniffiFfiConverterOptionalUInt64.write(value.regular, buf)
+        _UniffiFfiConverterOptionalUInt64.write(value.measured_max, buf)
 
 class _UniffiFfiConverterOptionalTypeGasPerByte(_UniffiConverterRustBuffer):
     @classmethod
@@ -12127,7 +12140,7 @@ class _UniffiFfiConverterTypeLimits(_UniffiConverterRustBuffer):
 class GasTable:
     """
     A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
-    verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
+    verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source, regular?, measured_max?},
     save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
     per_item?: {gas, base_count, source, regular?}, stand_in?, regular?: {gas, measured, source}}`, each verify row
     `{signer, gas, measured, source, sig_bytes, margin?, item?, per_item?, stand_in?, registry?, path?, depth?, write?}` (the

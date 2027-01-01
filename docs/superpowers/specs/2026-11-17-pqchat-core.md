@@ -385,6 +385,8 @@ operation states).
 | `RelayUnavailable` | a relayed topic write on a port or chain with no gateway to relay it (CLI-PQC-0018 F3: the payer's own transaction is the option) |
 | `StoreBehind` | a chain store answered behind the read's kept position (a count below it, a page shorter than its count): a lagging endpoint, retried at the next read with the position kept (review chainstore R-5) |
 | `StoreListChanged` | the stores that wait for the user are not the ones shown (a rekey between the two): nothing confirmed, the client shows the new list (CLI-PQC-0006, `#store-confirmed` point 4) |
+| `SessionEnded` | the session ended for this device: its UA left or was removed, with the last epoch it was in and which of the two (public facts of the home, the only values an error carries); a send, a commit, a rekey, a removal and a leave are refused before anything is signed ([the rule](../../clients/pqchat-core.md#session-ended), controller call 2026-12-30) |
+| `ExitUnread` | the UA is not in the flat session at its head, and the epochs below the head are not read down to its exit yet: at most 256 records a call, the progress kept, or a record that did not read. Refused as `SessionEnded` is, with nothing signed; asked again it goes on (the message-cost review's A-5 and A-10) |
 
 ## 9. Threat model
 

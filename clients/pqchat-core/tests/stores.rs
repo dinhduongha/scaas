@@ -20,7 +20,7 @@ use pqchat_core::message::OpenEpoch;
 use pqchat_core::model::{hex, unhex, Epoch, Member, ZERO32};
 use pqchat_core::reads::SessionRef;
 use pqchat_core::session::{Me, StoreEntry};
-use pqchat_core::stores::{Delivery, SendOpts, StoreAdded, WaitingStore, ADDED_MAX};
+use pqchat_core::stores::{ChainSpend, Delivery, SendOpts, StoreAdded, WaitingStore, ADDED_MAX};
 use pqchat_core::{ChainConf, DropReason, Event, MemoryStore, PqChat, PqChatError};
 use scaas_sdk::app_core::AppKey;
 use scaas_sdk::op::KeyRef;
@@ -344,7 +344,7 @@ async fn alice_sends_on(w: &World, pq: &PqChat, stores: Vec<Value>) -> (Built, S
         .unwrap();
     pq.confirm_stores(&ep).await.unwrap();
     // accepted with the spend consent (CLI-PQC-0008)
-    pq.accept(&s, true).await.unwrap();
+    pq.accept(&s, ChainSpend::YesWithFigure).await.unwrap();
     // its room (if listed) joined through the session and bound (CLI-PQC-0005), then the client detached again
     pq.attach_matrix(Arc::new(Room::default()));
     pq.join_room(&ep).await.unwrap();
@@ -445,7 +445,7 @@ async fn stored_range_paged_sixteen() {
             .unwrap();
     let ep = w.pq.use_epoch(&s, ep).await.unwrap();
     w.pq.confirm_stores(&ep).await.unwrap();
-    w.pq.accept(&s, false).await.unwrap();
+    w.pq.accept(&s, ChainSpend::No).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let mut payloads = vec![];
     for c in 0..16u64 {
@@ -526,7 +526,7 @@ async fn chain_cost_unconfirmed() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
-    w.pq.consent_chain_spend(&s.session_id, false)
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::No)
         .await
         .unwrap();
     let e =
@@ -538,7 +538,9 @@ async fn chain_cost_unconfirmed() {
         (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await
@@ -743,7 +745,7 @@ async fn hcs_listed_refused_before_signing() {
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
     bob.confirm_stores(&ep).await.unwrap();
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, ChainSpend::No).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let m = sealed(
         &w,
@@ -846,7 +848,9 @@ async fn rekey_by_a_member_adds_an_unconfirmed_store() {
         w.pq.send_content(&s, &me(&w.alice), &txt("y"), None, &opts(&w))
             .await;
     assert_eq!(code(e), "ChainCostUnconfirmed");
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("y"), None, &opts(&w))
             .await
@@ -905,7 +909,9 @@ async fn a_confirmed_chain_store_asks_for_its_gas() {
     );
     w.pq.confirm_first_stores(&ep).await.unwrap();
     assert!(w.pq.chain_spend_asked(&ep).await.unwrap(), "no answer yet");
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithoutFigure)
+        .await
+        .unwrap();
     assert!(!w.pq.chain_spend_asked(&ep).await.unwrap(), "after a yes");
 }
 
@@ -926,7 +932,7 @@ async fn a_first_open_after_a_preview_confirms_nothing() {
     .await;
     let s = sref(&b.e);
     w.pq.stores_shown(&s.session_id, &[]).await.unwrap();
-    w.pq.accept(&s, true).await.unwrap();
+    w.pq.accept(&s, ChainSpend::YesWithoutFigure).await.unwrap();
     let first = OpenEpoch {
         chain: CHAIN.into(),
         epoch: b.e.clone(),
@@ -946,7 +952,7 @@ async fn the_gas_answer_never_confirms_a_store() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let (b, s) = alice_sends(&w, vec![room()]).await;
-    w.pq.consent_chain_spend(&s.session_id, false)
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::No)
         .await
         .unwrap();
     let stores = vec![room(), chain(HOME)];
@@ -961,7 +967,9 @@ async fn the_gas_answer_never_confirms_a_store() {
     let unread = || async { code(w.pq.read_chain_store(&ep1, &entry(&chain(HOME))).await) };
     assert_eq!(unread().await, "StoreUnconfirmed", "the next open");
     assert!(!w.pq.chain_spend_asked(&ep1).await.unwrap(), "not used yet");
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithoutFigure)
+        .await
+        .unwrap();
     assert_eq!(unread().await, "StoreUnconfirmed", "the yes");
     // confirmed by the user: the question is asked again
     w.pq.confirm_stores(&ep1).await.unwrap();
@@ -1085,7 +1093,7 @@ async fn a_store_added_out_of_sight_says_so() {
         w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
             .await
             .unwrap();
-        w.pq.accept(&s, false).await.unwrap();
+        w.pq.accept(&s, ChainSpend::No).await.unwrap();
         let (key, ua) = (&w.bob.key, &w.bob.ua);
         let ep = w.pq.open_epoch(&s, &e.e.id, key, ua, None).await.unwrap();
         w.pq.use_epoch(&s, ep).await.unwrap();
@@ -1106,7 +1114,7 @@ async fn a_store_added_out_of_sight_says_so() {
     w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
         .await
         .unwrap();
-    w.pq.accept(&s, false).await.unwrap();
+    w.pq.accept(&s, ChainSpend::No).await.unwrap();
     let (key, ua) = (&w.bob.key, &w.bob.ua);
     let ep = w.pq.open_epoch(&s, &e.e.id, key, ua, None).await.unwrap();
     w.pq.use_epoch(&s, ep).await.unwrap();
@@ -1142,7 +1150,7 @@ async fn who_added_a_store_is_asked_once() {
         w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
             .await
             .unwrap();
-        w.pq.accept(&s, false).await.unwrap();
+        w.pq.accept(&s, ChainSpend::No).await.unwrap();
         // what one look costs, and that it names the store or not
         let look = |who: &Acc| {
             let (w, s, who) = (&w, &s, me(who));
@@ -1226,7 +1234,7 @@ async fn a_store_added_to_an_empty_list_is_told() {
     let b = signed_epoch(&w, &w.alice, None, 1, &[&w.alice, &w.bob], vec![room()]).await;
     let s = sref(&b.e);
     w.pq.stores_shown(&s.session_id, &[]).await.unwrap();
-    w.pq.accept(&s, true).await.unwrap();
+    w.pq.accept(&s, ChainSpend::YesWithoutFigure).await.unwrap();
     let list = vec![room(), chain(HOME)];
     let e1 = signed_epoch(&w, &w.bob, Some(&b.e), 2, &[&w.alice, &w.bob], list).await;
     child(&w.net, HOME, &b.e.id, &e1.e.id);
@@ -1438,7 +1446,7 @@ async fn bob_reads(
     if confirm {
         bob.confirm_stores(&ep).await.unwrap();
     }
-    bob.accept(s, false).await.unwrap();
+    bob.accept(s, ChainSpend::No).await.unwrap();
     (bob, ep)
 }
 
@@ -1619,7 +1627,7 @@ async fn chainstore_cost_unconfirmed() {
     let w = ready().await;
     store_at(&w, STORE, true);
     let (b, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
-    w.pq.consent_chain_spend(&s.session_id, false)
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::No)
         .await
         .unwrap();
     let e =
@@ -1631,7 +1639,9 @@ async fn chainstore_cost_unconfirmed() {
         (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await
@@ -1649,7 +1659,9 @@ async fn chainstore_unconfirmed_neither_read_nor_written() {
     store_at(&w, STORE, true);
     let (b, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
     let (bob, ep) = bob_reads(&w, &s, &b, false).await;
-    bob.consent_chain_spend(&s.session_id, true).await.unwrap();
+    bob.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let st = entry(&chainstore(STORE));
     assert_eq!(
         code(bob.read_chain_store(&ep, &st).await),
@@ -1731,7 +1743,7 @@ async fn chainstore_code_hash_pinned() {
             .unwrap();
         let ep = carol.use_epoch(&s, ep).await.unwrap();
         carol.confirm_stores(&ep).await.unwrap();
-        carol.accept(&s, false).await.unwrap();
+        carol.accept(&s, ChainSpend::No).await.unwrap();
         let e = carol
             .read_chain_store(&ep, &entry(&chainstore(STORE)))
             .await;
@@ -1842,7 +1854,7 @@ async fn read_position_per_chain() {
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
     bob.confirm_stores(&ep).await.unwrap();
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, ChainSpend::No).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let m = sealed(
         &w,
@@ -2143,7 +2155,7 @@ async fn a_kept_envelope_survives_an_rpc_failure() {
         Arc::new(MemoryStore::new()),
         conf(),
     );
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, ChainSpend::No).await.unwrap();
     let ep = bob
         .open_epoch(&s, &b.e.id, &w.bob.key, &w.bob.ua, None)
         .await
@@ -2353,7 +2365,7 @@ async fn a_store_fault_keeps_the_chain_store_position() {
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
     bob.confirm_stores(&ep).await.unwrap();
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, ChainSpend::No).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let mut p = vec![];
     for c in 0..2u64 {

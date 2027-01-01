@@ -433,7 +433,11 @@ fn the_chat_lives_in_the_user_profile() {
         }
         let (p, sdk) = support::default_open(d.path(), vec![]).await;
         let (topics, matrix) = chat_of(&p, &sdk, conf(&[])).unwrap();
-        topics.pq.accept(&s, false).await.unwrap();
+        topics
+            .pq
+            .accept(&s, pqchat_core::stores::ChainSpend::No)
+            .await
+            .unwrap();
         matrix
             .seed_session_for_test(UA, "http://127.0.0.1:9/", "@a:localhost", "DEVA", "tok")
             .await

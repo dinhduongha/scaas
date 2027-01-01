@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `PqChatError` (spec §8): `code()` is the variant's name, stable and appended only. No variant carries anything of its own: no
-//! input, key, handle, ciphertext, room id or Matrix id (CLI-PQC-0003). The SDK's codes pass through by their own names. An error
+//! `PqChatError` (spec §8): `code()` is the variant's name, stable and appended only. No variant carries an input, key, handle,
+//! ciphertext, room id or Matrix id (CLI-PQC-0003); `SessionEnded` alone carries anything, two public facts of the home. The SDK's codes pass through by their own names. An error
 //! comes back only for the user's own action; a received record that fails is a drop reason, never an error (CLI-PQC-0007).
+use crate::ended::{Ended, ExitReason};
 use scaas_sdk::SdkError;
 use std::fmt;
 
 macro_rules! codes {
-    ($($(#[$m:meta])* $v:ident,)*) => {
+    ($($(#[$m:meta])* $v:ident $(($t:ty = $x:expr))?,)*) => {
         /// A `pqchat-core` error. `Display` and `Debug` are the code.
         #[non_exhaustive]
         pub enum PqChatError {
-            $($(#[$m])* $v,)*
+            $($(#[$m])* $v $(($t))?,)*
             /// An SDK error, by its own code.
             Sdk(SdkError),
         }
@@ -22,13 +23,13 @@ macro_rules! codes {
             /// The stable code: the variant's name, or the SDK's code.
             pub fn code(&self) -> &'static str {
                 match self {
-                    $(PqChatError::$v => stringify!($v),)*
+                    $(PqChatError::$v { .. } => stringify!($v),)*
                     PqChatError::Sdk(e) => e.code(),
                 }
             }
             /// Every own variant, for the tests of the names.
             pub fn own_variants() -> Vec<PqChatError> {
-                vec![$(PqChatError::$v,)*]
+                vec![$(PqChatError::$v $(({ let x: $t = $x; x }))?,)*]
             }
         }
     };
@@ -127,6 +128,12 @@ codes! {
     StoreBehind,
     /// the stores that wait for the user are not the ones shown (a rekey between the two): nothing confirmed, shown again
     StoreListChanged,
+    /// the session ended for this device: its UA left or was removed, at the epoch and for the reason named; a send, a commit, a
+    /// rekey, a removal and a leave are refused before anything is signed, the epochs it was in stay readable
+    SessionEnded(Ended = Ended { epoch: 0, reason: ExitReason::Left }),
+    /// the UA is not in the flat session at its head, and the epochs below it are not read to its exit yet (a bounded number a
+    /// call, or a record that did not read): refused all the same, ask again, the progress kept
+    ExitUnread,
 }
 
 impl fmt::Display for PqChatError {
