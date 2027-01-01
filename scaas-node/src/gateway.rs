@@ -794,6 +794,10 @@ fn venue_err(e: VenueError) -> Reply {
 }
 
 async fn dex_place(State(s): State<AppState>, Json(r): Json<OrderReq>) -> Reply {
+    // an order brings new lane work; cancels and reads stay open under an open breaker (docs/node/dex-venue.md, intake)
+    if let Err(e) = open_chain(&s, r.chain) {
+        return e;
+    }
     let v = match venue(&s, r.chain) {
         Ok(v) => v,
         Err(e) => return e,

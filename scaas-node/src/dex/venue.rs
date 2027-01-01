@@ -6335,6 +6335,96 @@ mod tests {
         );
     }
 
+    /// An open breaker stops the order door with the other doors' 503, before the order is checked or stored; cancel, cancel-all and the
+    /// reads stay open under it. The control: the same order once the breaker is closed.
+    #[tokio::test]
+    async fn an_open_breaker_stops_orders_not_cancels() {
+        use tower::ServiceExt;
+        let maker = PrivateKeySigner::random();
+        let asks: Vec<_> = [1, 2]
+            .map(|n| order(maker.address(), QUOTE, 10, 20 + n, n))
+            .into();
+        let signed = |o: &UATradeOrder| (o.clone(), sig_of(&maker, oh(o)));
+        let w = World {
+            domain: Some("SCaaS MetaToken"),
+            ..Default::default()
+        };
+        let (v, world) = venue(w, asks.iter().map(signed).collect()).await;
+        let v = Arc::new(v);
+        let cfg = crate::config::ChainCfg {
+            evm_chain_number: 31338,
+            rpc_urls: vec!["http://127.0.0.1:9".into()],
+            ..Default::default()
+        };
+        let mut k = crate::breaker::Breaker::new(crate::config::BreakerCfg {
+            min_relayer_balance: Some(10),
+            ..Default::default()
+        });
+        k.balance(1);
+        let k = Arc::new(std::sync::Mutex::new(k));
+        let rows = crate::external_pull::tests::Rows::new("evm:31338").await;
+        let gw = crate::gateway::GwChain {
+            chain: v.chain.clone(),
+            queue: rows.queue.clone(),
+            tokens: Default::default(),
+            dex: Some(v.clone()),
+            breaker: Some(k.clone()),
+            fee_recipient: None,
+            guard: Arc::new(crate::guard::Guard::new(&cfg, Default::default()).unwrap()),
+        };
+        let app = crate::gateway::router(crate::gateway::AppState {
+            chains: Arc::new([(31338, gw)].into_iter().collect()),
+            ..Default::default()
+        });
+        let send = |method: &'static str, uri: &'static str, mut body: Value| {
+            body["chain"] = json!(31338);
+            let req = axum::http::Request::builder().method(method).uri(uri);
+            let req = req.header("content-type", "application/json");
+            let req = req.body(axum::body::Body::from(body.to_string())).unwrap();
+            let app = app.clone();
+            async move {
+                let r = app.oneshot(req).await.unwrap();
+                let st = r.status().as_u16();
+                let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+                (st, serde_json::from_slice::<Value>(&b).unwrap())
+            }
+        };
+        let taker = PrivateKeySigner::random();
+        let bid = order(taker.address(), BASE, 5, 5, 1);
+        let bid_body = json!({"sellToken": QUOTE, "order": WireOrder::from_ua(&bid),
+            "auth": ua_sig_json(&ua(sig_of(&taker, oh(&bid))))});
+        let refused = send("POST", "/v1/dex/orders", bid_body.clone()).await;
+        assert_eq!(refused.0, 503, "{}", refused.1);
+        assert_eq!(
+            refused,
+            send("POST", "/v1/op", json!({"op": {}})).await,
+            "as the other doors"
+        );
+        let book = v.rows().await;
+        assert!(book.len() == 2 && !in_book(&book, &bid));
+        assert!(
+            world.lock().unwrap().sims.is_empty(),
+            "nothing is simulated"
+        );
+
+        let (st, got) = send("GET", "/v1/dex/markets?chain=31338", json!({})).await;
+        assert_eq!(st, 200, "{got}");
+        let auth = ua_sig_json(&ua(sig_of(&maker, oh(&asks[0]))));
+        let one = json!({"orderHash": oh(&asks[0]), "auth": auth});
+        let (st, got) = send("POST", "/v1/dex/cancel", one).await;
+        assert_eq!(st, 202, "{got}");
+        let digest = keccak256((asks[1].from, U256::from(1), U256::from(5)).abi_encode());
+        let all = json!({"sellToken": BASE, "from": asks[1].from, "batch": "1", "minNonce": "5",
+            "auth": ua_sig_json(&ua(sig_of(&maker, digest)))});
+        let (st, got) = send("POST", "/v1/dex/cancel-all", all).await;
+        assert_eq!((st, &got["orders"]), (202, &json!(1)), "{got}");
+        assert!(v.rows().await.is_empty());
+
+        k.lock().unwrap().balance(100);
+        let (st, got) = send("POST", "/v1/dex/orders", bid_body).await;
+        assert_eq!((st, &got["status"]), (202, &json!("resting")), "{got}");
+    }
+
     /// `contract_of` is read before the book moves: an unreadable kind leaves the order where it is, and each kind reaches the job.
     #[tokio::test]
     async fn a_cancel_needs_the_token_kind_and_keeps_the_book_without_it() {

@@ -16,11 +16,12 @@ TESTS = " ".join(
         "dex::venue::tests::a_maker_rests",
         "dex::venue::tests::a_foreign_code",
         "dex::venue::tests::a_cap_no_kind",
+        "dex::venue::tests::an_open_breaker",
         "guard::tests::a_dex_lanes",
     ]
 )
 CMD = f"cd scaas-node && ../scripts/capped cargo test --lib -- {TESTS}"
-G, B, V = (f"scaas-node/src/{f}.rs" for f in ("guard", "dex", "dex/venue"))
+G, B, V, W = (f"scaas-node/src/{f}.rs" for f in ("guard", "dex", "dex/venue", "gateway"))
 PREFIX, BOUND, MIN = "a_match_over", "a_prefix_search", "a_prefix_keeps"
 ROOM, CANCEL, LINE = "a_maker_rests", "a_foreign_code", "a_dex_lanes"
 
@@ -140,6 +141,30 @@ MUTANTS = [
         [(G, "(taker, free.saturating_sub(taker))", "(taker, free.saturating_sub(taker).max(50_000))")],
         CMD,
         "a_cap_no_kind",
+    ),
+    (
+        "orders-under-an-open-breaker",
+        [
+            (
+                W,
+                "if let Err(e) = open_chain(&s, r.chain) {",
+                "if let (true, Err(e)) = (false, open_chain(&s, r.chain)) {",
+            )
+        ],
+        CMD,
+        "an_open_breaker",
+    ),
+    (
+        "every-dex-door-under-the-breaker",
+        [
+            (
+                W,
+                "fn venue(s: &AppState, chain: u64) -> Result<Arc<Venue>, Reply> {\n",
+                "fn venue(s: &AppState, chain: u64) -> Result<Arc<Venue>, Reply> {\n    open_chain(s, chain)?;\n",
+            )
+        ],
+        CMD,
+        "an_open_breaker",
     ),
 ]
 

@@ -288,6 +288,9 @@ refused; the chain reads: the order open on chain (`pulled`, `minNonce`), its si
   SCaaS order on its sell token, one `mtxCancelOrders` call on the DEX per market (≤ 50); at most 20 on-chain cancels per maker per hour — beyond the cap the order is still removed from the
   book at once (this relayer is the only one that can settle it) but no gas is spent. Cancel-all only when the maker
   still has ≥ 1 open order.
+- **Breaker open** (controller call 2027-01-02; owner: no): `POST /v1/dex/orders` answers the other doors' 503 before the
+  order is checked or stored; cancel, cancel-all and the reads stay open, and the job of a cancel or of an earlier match
+  waits `queued` like any row.
 
 <a id="fault-attribution"></a><a id="NODE-DEX-0002"></a>**NODE-DEX-0002** — **Failed matches are attributed by evidence,
 and never guessed.** An `mtxSettle` settlement that fails in simulation is attributed from the revert data of
