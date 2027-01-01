@@ -37,6 +37,7 @@ import {nid} from "../../helpers/Ids.sol";
 import {MtxDigest} from "../../helpers/MtxDigest.sol";
 import {PQZ_UID} from "../helpers/PqzRegistryBase.sol";
 import {GasBurner, GasMeter, RegistryKindBurner, kindRows} from "../PqzStateGas.t.sol";
+import {RestEntries} from "../helpers/RestEntries.sol";
 import {PqzPoolGasBase} from "./PqzPoolGas.t.sol";
 
 /// @notice The measurement of `REST` and `REST_FLOOR` (CTR-PQZ-0028's Change of 2026-12-16 (2), R1, controller calls T24c-1
@@ -55,8 +56,10 @@ import {PqzPoolGasBase} from "./PqzPoolGas.t.sol";
 ///         registry the real one, a native EOA verifier, the holder's ML-DSA-65 at 151,718. Outside it, two stated limits
 ///         of the contract spec's §10: the hidden ragequit with both openings at `n2560-kmax16384` (over 2^24 with any
 ///         verifier; the table `ragequit-n2560`), and step 2 under `poolAssocStep() = 2` (a chain without the ML-DSA
-///         precompile), logged by `test_offchainRest_assocStep2_statedLimit`. UNAUDITED.
-contract PqzPoolRestTest is PqzPoolGasBase {
+///         precompile), logged by `test_offchainRest_assocStep2_statedLimit`. The
+///         taxed payments are measured in `test/pqz/PqzTaxedRest.t.sol`, and the figures held here are the largest over both;
+///         `RestEntries` lists every entry with a verdict and the test that measures it. UNAUDITED.
+contract PqzPoolRestTest is PqzPoolGasBase, RestEntries {
     uint256 internal constant RKEY = 0xA11CE;
     uint256 internal constant A_TREE = 136; // Layout.assoc: counters, frontier, ring (65 + 2j)
 
@@ -117,9 +120,6 @@ contract PqzPoolRestTest is PqzPoolGasBase {
     mapping(string => address) internal relLib;
     address[] internal faceLibs;
     uint256 internal maxFloor;
-    /// the regulated namespace (`RegulatedLib`) and the governance one (`GovernanceLib`)
-    uint256 internal constant R_REG = 0xb2c09f76d73c73fd19cb676c5bc2ea2b05d0674d12ed1b6dc6508457a3913d00;
-    uint256 internal constant R_GOV = 0x0a3a361961b35589cdb03530b6f9e23a4db6ca9a0dad5ddf5d7761c7fabc8700;
     uint256 internal constant S_CONFIG_MAX_FEE = 329; // Layout.config.maxFee
     /// the widest fee or amount without a zero byte below `maxShielded` (2^60), three of them below 2^64
     uint64 internal constant WIDE = 0x0101010101010101;
@@ -249,45 +249,14 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         x.b20.openingsHash = keccak256(abi.encode(x.o20.openingTo, x.o20.openingAuditor, x.c20.openingSecondAuditor));
     }
 
-    /// Kind 12's dearest reads that still pass (R1-1): the deny list on beside `KYC`; every party attested by a KYC provider
-    /// of its own (`hasFlags` reads the provider's enabled word too, R2-1); a freeze of each fee recipient and a pause, both live, while bits 5 and 7 have no
-    /// issuer root (their last holder revoked): `frozen` and `paused` read the count and pass.
+    /// Kind 12's dearest reads (`_regulateAll`): 0 alice, 1 bob, 2 the verifier, 3 + j the fee recipient `more[2 + j]`, those frozen.
     function _regulate() internal {
-        uint256 w = uint256(vm.load(L, bytes32(R_REG)));
-        assertEq(uint8(w >> 160) & 0x40, 0x40, "KYC on");
-        vm.store(L, bytes32(R_REG), bytes32(w | uint256(0x10) << 160 | uint256(type(uint64).max) << 168));
         bytes32[] memory who = new bytes32[](8);
         (who[0], who[1], who[2]) = (alice, bob, _offVerifier());
         for (uint256 i; i < 5; ++i) {
             who[3 + i] = more[2 + i];
-            vm.store(L, keccak256(abi.encode(more[2 + i], R_REG + 3)), bytes32(uint256(type(uint64).max)));
         }
-        for (uint256 i; i < 8; ++i) {
-            _attest(who[i], _provider(i));
-        }
-        vm.store(L, keccak256(abi.encode(uint256(GovernanceBits.FREEZE), R_GOV + 6)), 0);
-        vm.store(L, keccak256(abi.encode(uint256(GovernanceBits.PAUSE), R_GOV + 6)), 0);
-        IRegulatedToken.RegulatedConfig memory g = IRegulatedToken(L).regulatedConfig();
-        assertEq(g.controls & 0x55, 0x55, "FREEZE, PAUSE, DENYLIST, KYC on");
-        assertEq(g.pausedUntil, type(uint64).max, "the pause live in the record");
-        assertFalse(IRegulatedToken(L).isFrozen(more[3]), "no issuer root: the freeze does not count");
-    }
-
-    /// The KYC provider of party `i` of `_regulate` (0 alice, 1 bob, 2 the verifier, 3 + j `more[2 + j]`).
-    function _provider(uint256 i) internal pure returns (address) {
-        return address(uint160(0xA7700 + i));
-    }
-
-    /// `x` attested by `provider`, enabled first.
-    function _attest(bytes32 x, address provider) internal {
-        bytes32 uid = EnvKit.regUidOf(address(creg));
-        vm.prank(cadmin);
-        creg.setKycProvider(nid(provider), true, uid);
-        (bytes32[] memory who, uint64[] memory one, uint64[] memory until) =
-            (new bytes32[](1), new uint64[](1), new uint64[](1));
-        (who[0], one[0], until[0]) = (x, 1, type(uint64).max);
-        vm.prank(provider);
-        creg.setCompliance(who, one, until, uid);
+        _regulateAll(L, creg, cadmin, who, 3);
     }
 
     // ------------------------------------------------------------------ calldata without a zero byte that is not forced
@@ -501,6 +470,7 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         bytes memory cd = _cdOf(e, _zeroFree(_filler(l)));
         (uint256 std, uint256 floor) = _measure(cd, string.concat(row, " | ", _what(e), ", proof ", vm.toString(l)));
         vm.revertToState(s);
+        _saw(e == STEP1 ? IPqzPool.mtxPoolDepositHidden.selector : bytes4(cd));
         if (kindSig == 0 && std > maxStd) maxStd = std;
         if (kindSig == 0 && floor > maxFloor) {
             if (floor <= (1 << 24) - 64 * EOA_SIG) {
@@ -518,26 +488,9 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         assembly { mstore(0x40, free) }
     }
 
-    /// `cd` on `L` as its own transaction, measured cold under `isolate`: its two terms, `std` = 15,000 + calldata 4 / 16 +
-    /// execution (`GasMeter`, its state gas taken out; the callee cold, 2,600 over the chain's warm `to`) and `floor` =
-    /// 15,000 + 64 a byte (EIP-7976), the larger held to forge's regular gas.
+    /// `cd` on `L` (`_terms`).
     function _measure(bytes memory cd, string memory what) internal returns (uint256 std, uint256 floor) {
-        uint256 s = vm.snapshotState();
-        vm.prank(address(meter)); // the meter's own call is the relayer's
-        (bool ok, bytes memory ret) = L.call(cd);
-        if (!ok) {
-            assembly ("memory-safe") { revert(add(ret, 32), mload(ret)) }
-        }
-        Vm.Gas memory g = vm.lastCallGas();
-        vm.revertToState(s);
-        s = vm.snapshotState();
-        std = meter.measure(L, cd);
-        std = std - uint256(int256(vm.lastCallGas().gasStateUsed)) + 15_000 + _cdGas(cd);
-        vm.revertToState(s);
-        floor = 15_000 + 64 * cd.length;
-        assertApproxEqAbs(g.gasTotalUsed, std > floor ? std : floor, 5_000, "regular = max(standard, floor)");
-        console2.log(string.concat("REST ", PqzSet.NAME, " | ", what));
-        console2.log("  regular, standard, floor", g.gasTotalUsed, std, floor);
+        return _terms(meter, L, cd, what);
     }
 
     // ------------------------------------------------------------------ the tests
@@ -561,7 +514,11 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         _unmock();
         _all(0, "kind 12, CHAIN_DERIVED, the link");
         _all(1, "kind 12, CHAIN_DERIVED, no link");
+        _sawAll(BY_POOL);
         _pin(FORGE, maxStd);
+        (uint256 std, uint256 floor) = _taxedRest(); // the taxed payments' (`PqzTaxedRest.t.sol`)
+        if (std > maxStd) maxStd = std;
+        if (floor > maxFloor) maxFloor = floor;
         uint256 faces = vm.parseJsonUint(vm.readFile(_pinFile()), string.concat(".", FACES));
         console2.log(string.concat("REST ", PqzSet.NAME, " | the release build's via-IR faces"), faces);
         if (faces > maxStd) maxStd = faces;
@@ -939,9 +896,9 @@ contract PqzPoolRestTest is PqzPoolGasBase {
         _unmock();
         (k, L) = (0, cs[0].t);
         (uint256 w, uint256 a) = (_std(WITHDRAW), _std(STEPA));
-        _attest(more[3], _provider(3)); // the withdraw's recipient's, `more[2]`
+        _attest(creg, cadmin, more[3], _provider(3)); // the withdraw's recipient's, `more[2]`
         assertEq(w, _std(WITHDRAW) + 2_000, "the public withdraw: one provider against two");
-        _attest(more[3], _provider(1)); // step A's recipient's, `bob`
+        _attest(creg, cadmin, more[3], _provider(1)); // step A's recipient's, `bob`
         uint256 same = _std(STEPA);
         console2.log(string.concat("PROVIDERS ", PqzSet.NAME, " | step A, two providers / one"), a, same);
         assertEq(a, same + 2_000, "step A: one provider against two");

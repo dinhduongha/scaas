@@ -288,31 +288,1992 @@ n-of-n quorums accepted: 142 -> 104; turned away: 38
   6-of-6 | 6 secp256k1
   7-of-7 | 2 fndsa512 + 5 secp256k1
 
-==== n2816-kmax65536: REST 5,055,000 -> 5,056,000, REST_FLOOR 8,195,000 -> 8,374,000
+==== n2816-kmax65536: REST 5,055,000 -> 7,263,000, REST_FLOOR 8,195,000 -> 11,685,000
 == ML-DSA checked in Solidity
 single classical: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
-single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
-single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 4 -> 4
+single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 2 -> 1
+single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 4 -> 3
 single mldsa44: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
 single mldsa65: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
 single mldsa87: accepted -> accepted; largest n-of-n of it to 16: 1 -> 1
 single secp256k1: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
-single slhdsa128s: accepted -> accepted; largest n-of-n of it to 16: 7 -> 7
+single slhdsa128s: accepted -> accepted; largest n-of-n of it to 16: 7 -> 5
 2 classical + 1 fndsa1024, 3-of-3: accepted -> accepted
 2 classical + 1 fndsa1024, 2-of-3: accepted -> accepted
-2-of-3 shapes accepted: 82 -> 82; turned away: 0
-n-of-n quorums accepted: 1,014 -> 1,014; turned away: 0
+2-of-3 shapes accepted: 82 -> 56; turned away: 26
+  2-of-3 | 2 classical + 1 mldsa87
+  2-of-3 | 1 classical + 2 fndsa1024
+  2-of-3 | 1 classical + 1 fndsa1024 + 1 mldsa44
+  2-of-3 | 1 classical + 1 fndsa1024 + 1 mldsa65
+  2-of-3 | 1 classical + 1 mldsa44 + 1 mldsa65
+  2-of-3 | 1 classical + 1 mldsa87 + 1 secp256k1
+  2-of-3 | 1 classical + 1 mldsa87 + 1 slhdsa128s
+  2-of-3 | 3 fndsa1024
+  2-of-3 | 2 fndsa1024 + 1 fndsa512
+  2-of-3 | 2 fndsa1024 + 1 mldsa44
+  2-of-3 | 2 fndsa1024 + 1 mldsa65
+  2-of-3 | 2 fndsa1024 + 1 secp256k1
+  2-of-3 | 2 fndsa1024 + 1 slhdsa128s
+  2-of-3 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44
+  2-of-3 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65
+  2-of-3 | 1 fndsa1024 + 2 mldsa44
+  2-of-3 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65
+  2-of-3 | 1 fndsa1024 + 1 mldsa44 + 1 secp256k1
+  2-of-3 | 1 fndsa1024 + 1 mldsa44 + 1 slhdsa128s
+  2-of-3 | 1 fndsa1024 + 1 mldsa65 + 1 secp256k1
+  2-of-3 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65
+  2-of-3 | 2 mldsa44 + 1 mldsa65
+  2-of-3 | 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  2-of-3 | 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  2-of-3 | 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  2-of-3 | 1 mldsa87 + 2 slhdsa128s
+n-of-n quorums accepted: 1,014 -> 603; turned away: 411
+  2-of-2 | 1 classical + 1 mldsa87
+  2-of-2 | 2 fndsa1024
+  2-of-2 | 1 fndsa1024 + 1 mldsa44
+  2-of-2 | 1 fndsa1024 + 1 mldsa65
+  2-of-2 | 1 mldsa44 + 1 mldsa65
+  2-of-2 | 1 mldsa87 + 1 slhdsa128s
+  3-of-3 | 2 classical + 1 mldsa87
+  3-of-3 | 1 classical + 2 fndsa1024
+  3-of-3 | 1 classical + 1 fndsa1024 + 1 mldsa44
+  3-of-3 | 1 classical + 1 mldsa44 + 1 mldsa65
+  3-of-3 | 1 classical + 1 mldsa87 + 1 secp256k1
+  3-of-3 | 1 classical + 1 mldsa87 + 1 slhdsa128s
+  3-of-3 | 2 fndsa1024 + 1 secp256k1
+  3-of-3 | 1 fndsa1024 + 2 fndsa512
+  3-of-3 | 1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s
+  3-of-3 | 1 fndsa1024 + 1 mldsa44 + 1 secp256k1
+  3-of-3 | 1 fndsa1024 + 1 mldsa44 + 1 slhdsa128s
+  3-of-3 | 2 fndsa512 + 1 mldsa44
+  3-of-3 | 2 fndsa512 + 1 mldsa65
+  3-of-3 | 1 fndsa512 + 2 mldsa44
+  3-of-3 | 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  3-of-3 | 2 mldsa44 + 1 slhdsa128s
+  3-of-3 | 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  3-of-3 | 1 mldsa65 + 2 slhdsa128s
+  3-of-3 | 1 mldsa87 + 2 secp256k1
+  3-of-3 | 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  4-of-4 | 3 classical + 1 mldsa87
+  4-of-4 | 2 classical + 1 fndsa1024 + 1 mldsa44
+  4-of-4 | 2 classical + 1 fndsa512 + 1 mldsa65
+  4-of-4 | 2 classical + 2 mldsa44
+  4-of-4 | 2 classical + 1 mldsa44 + 1 mldsa65
+  4-of-4 | 2 classical + 1 mldsa87 + 1 secp256k1
+  4-of-4 | 1 classical + 2 fndsa1024 + 1 secp256k1
+  4-of-4 | 1 classical + 1 fndsa1024 + 2 fndsa512
+  4-of-4 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s
+  4-of-4 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 secp256k1
+  4-of-4 | 1 classical + 2 fndsa512 + 1 mldsa44
+  4-of-4 | 1 classical + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  4-of-4 | 1 classical + 2 mldsa44 + 1 secp256k1
+  4-of-4 | 1 classical + 2 mldsa44 + 1 slhdsa128s
+  4-of-4 | 1 classical + 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  4-of-4 | 1 classical + 1 mldsa65 + 2 slhdsa128s
+  4-of-4 | 1 classical + 1 mldsa87 + 2 secp256k1
+  4-of-4 | 1 classical + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  4-of-4 | 2 fndsa1024 + 2 secp256k1
+  4-of-4 | 1 fndsa1024 + 2 fndsa512 + 1 secp256k1
+  4-of-4 | 1 fndsa1024 + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  4-of-4 | 1 fndsa1024 + 1 fndsa512 + 2 slhdsa128s
+  4-of-4 | 1 fndsa1024 + 1 mldsa44 + 2 secp256k1
+  4-of-4 | 1 fndsa1024 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  4-of-4 | 1 fndsa1024 + 3 slhdsa128s
+  4-of-4 | 4 fndsa512
+  4-of-4 | 3 fndsa512 + 1 slhdsa128s
+  4-of-4 | 2 fndsa512 + 1 mldsa44 + 1 secp256k1
+  4-of-4 | 2 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  4-of-4 | 2 fndsa512 + 1 mldsa65 + 1 secp256k1
+  4-of-4 | 1 fndsa512 + 2 mldsa44 + 1 secp256k1
+  4-of-4 | 1 fndsa512 + 1 mldsa44 + 2 slhdsa128s
+  4-of-4 | 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  4-of-4 | 2 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  4-of-4 | 1 mldsa44 + 1 mldsa65 + 2 secp256k1
+  4-of-4 | 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  4-of-4 | 1 mldsa65 + 3 slhdsa128s
+  4-of-4 | 1 mldsa87 + 3 secp256k1
+  4-of-4 | 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  5-of-5 | 4 classical + 1 mldsa87
+  5-of-5 | 3 classical + 1 fndsa1024 + 1 fndsa512
+  5-of-5 | 3 classical + 1 fndsa1024 + 1 mldsa44
+  5-of-5 | 3 classical + 1 fndsa512 + 1 mldsa65
+  5-of-5 | 3 classical + 2 mldsa44
+  5-of-5 | 3 classical + 1 mldsa87 + 1 secp256k1
+  5-of-5 | 2 classical + 1 fndsa1024 + 2 fndsa512
+  5-of-5 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s
+  5-of-5 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 secp256k1
+  5-of-5 | 2 classical + 1 fndsa1024 + 2 slhdsa128s
+  5-of-5 | 2 classical + 2 fndsa512 + 1 mldsa44
+  5-of-5 | 2 classical + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  5-of-5 | 2 classical + 1 fndsa512 + 1 mldsa65 + 1 secp256k1
+  5-of-5 | 2 classical + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  5-of-5 | 2 classical + 2 mldsa44 + 1 secp256k1
+  5-of-5 | 2 classical + 2 mldsa44 + 1 slhdsa128s
+  5-of-5 | 2 classical + 1 mldsa65 + 2 slhdsa128s
+  5-of-5 | 2 classical + 1 mldsa87 + 2 secp256k1
+  5-of-5 | 1 classical + 2 fndsa1024 + 2 secp256k1
+  5-of-5 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 1 secp256k1
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 secp256k1
+  5-of-5 | 1 classical + 1 fndsa1024 + 3 slhdsa128s
+  5-of-5 | 1 classical + 4 fndsa512
+  5-of-5 | 1 classical + 3 fndsa512 + 1 slhdsa128s
+  5-of-5 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 secp256k1
+  5-of-5 | 1 classical + 1 fndsa512 + 1 mldsa44 + 2 slhdsa128s
+  5-of-5 | 1 classical + 1 fndsa512 + 1 mldsa65 + 2 secp256k1
+  5-of-5 | 1 classical + 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  5-of-5 | 1 classical + 2 mldsa44 + 2 secp256k1
+  5-of-5 | 1 classical + 2 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  5-of-5 | 1 classical + 1 mldsa44 + 1 mldsa65 + 2 secp256k1
+  5-of-5 | 1 classical + 1 mldsa44 + 3 slhdsa128s
+  5-of-5 | 1 classical + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  5-of-5 | 1 classical + 1 mldsa65 + 3 slhdsa128s
+  5-of-5 | 1 classical + 1 mldsa87 + 3 secp256k1
+  5-of-5 | 1 classical + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  5-of-5 | 2 fndsa1024 + 3 secp256k1
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 2 secp256k1
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 1 secp256k1 + 2 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 mldsa44 + 3 secp256k1
+  5-of-5 | 1 fndsa1024 + 1 secp256k1 + 3 slhdsa128s
+  5-of-5 | 4 fndsa512 + 1 secp256k1
+  5-of-5 | 3 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  5-of-5 | 3 fndsa512 + 2 slhdsa128s
+  5-of-5 | 2 fndsa512 + 1 mldsa44 + 2 secp256k1
+  5-of-5 | 2 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  5-of-5 | 2 fndsa512 + 3 slhdsa128s
+  5-of-5 | 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  5-of-5 | 1 fndsa512 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  5-of-5 | 2 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  5-of-5 | 1 mldsa44 + 1 mldsa65 + 3 secp256k1
+  5-of-5 | 1 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  5-of-5 | 1 mldsa44 + 4 slhdsa128s
+  5-of-5 | 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  5-of-5 | 1 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  5-of-5 | 1 mldsa87 + 4 secp256k1
+  5-of-5 | 1 mldsa87 + 3 secp256k1 + 1 slhdsa128s
+  6-of-6 | 5 classical + 1 mldsa87
+  6-of-6 | 4 classical + 1 fndsa1024 + 1 fndsa512
+  6-of-6 | 4 classical + 1 fndsa512 + 1 mldsa65
+  6-of-6 | 4 classical + 2 mldsa44
+  6-of-6 | 4 classical + 1 mldsa65 + 1 slhdsa128s
+  6-of-6 | 4 classical + 1 mldsa87 + 1 secp256k1
+  6-of-6 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1
+  6-of-6 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s
+  6-of-6 | 3 classical + 1 fndsa1024 + 1 mldsa44 + 1 secp256k1
+  6-of-6 | 3 classical + 1 fndsa1024 + 2 slhdsa128s
+  6-of-6 | 3 classical + 2 fndsa512 + 1 mldsa44
+  6-of-6 | 3 classical + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  6-of-6 | 3 classical + 1 fndsa512 + 1 mldsa65 + 1 secp256k1
+  6-of-6 | 3 classical + 2 mldsa44 + 1 secp256k1
+  6-of-6 | 3 classical + 1 mldsa65 + 2 slhdsa128s
+  6-of-6 | 3 classical + 1 mldsa87 + 2 secp256k1
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 2 secp256k1
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 3 slhdsa128s
+  6-of-6 | 2 classical + 4 fndsa512
+  6-of-6 | 2 classical + 3 fndsa512 + 1 slhdsa128s
+  6-of-6 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 secp256k1
+  6-of-6 | 2 classical + 2 fndsa512 + 2 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa512 + 1 mldsa44 + 2 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa512 + 1 mldsa65 + 2 secp256k1
+  6-of-6 | 2 classical + 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 2 classical + 2 mldsa44 + 2 secp256k1
+  6-of-6 | 2 classical + 2 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 2 classical + 1 mldsa44 + 3 slhdsa128s
+  6-of-6 | 2 classical + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 2 classical + 1 mldsa87 + 3 secp256k1
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 2 secp256k1
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 3 secp256k1
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 secp256k1 + 3 slhdsa128s
+  6-of-6 | 1 classical + 4 fndsa512 + 1 secp256k1
+  6-of-6 | 1 classical + 3 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 classical + 3 fndsa512 + 2 slhdsa128s
+  6-of-6 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 secp256k1
+  6-of-6 | 1 classical + 2 fndsa512 + 3 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa512 + 1 mldsa65 + 3 secp256k1
+  6-of-6 | 1 classical + 1 fndsa512 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa512 + 4 slhdsa128s
+  6-of-6 | 1 classical + 2 mldsa44 + 3 secp256k1
+  6-of-6 | 1 classical + 2 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 mldsa44 + 1 mldsa65 + 3 secp256k1
+  6-of-6 | 1 classical + 1 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  6-of-6 | 1 classical + 1 mldsa44 + 4 slhdsa128s
+  6-of-6 | 1 classical + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 mldsa87 + 4 secp256k1
+  6-of-6 | 2 fndsa1024 + 4 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 3 secp256k1
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 3 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 2 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa44 + 4 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 secp256k1 + 3 slhdsa128s
+  6-of-6 | 4 fndsa512 + 2 secp256k1
+  6-of-6 | 3 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 2 fndsa512 + 1 mldsa44 + 3 secp256k1
+  6-of-6 | 2 fndsa512 + 1 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 2 fndsa512 + 1 secp256k1 + 3 slhdsa128s
+  6-of-6 | 1 fndsa512 + 1 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa512 + 1 mldsa65 + 3 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa512 + 5 slhdsa128s
+  6-of-6 | 2 mldsa44 + 3 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 mldsa44 + 1 mldsa65 + 4 secp256k1
+  6-of-6 | 1 mldsa44 + 2 secp256k1 + 3 slhdsa128s
+  6-of-6 | 1 mldsa44 + 1 secp256k1 + 4 slhdsa128s
+  6-of-6 | 1 mldsa65 + 3 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 mldsa65 + 2 secp256k1 + 3 slhdsa128s
+  6-of-6 | 1 mldsa87 + 5 secp256k1
+  6-of-6 | 1 mldsa87 + 4 secp256k1 + 1 slhdsa128s
+  6-of-6 | 6 slhdsa128s
+  7-of-7 | 5 classical + 1 fndsa1024 + 1 fndsa512
+  7-of-7 | 5 classical + 1 fndsa1024 + 1 slhdsa128s
+  7-of-7 | 5 classical + 1 fndsa512 + 1 mldsa44
+  7-of-7 | 5 classical + 1 fndsa512 + 1 mldsa65
+  7-of-7 | 5 classical + 2 mldsa44
+  7-of-7 | 5 classical + 1 mldsa65 + 1 slhdsa128s
+  7-of-7 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1
+  7-of-7 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s
+  7-of-7 | 4 classical + 1 fndsa1024 + 2 slhdsa128s
+  7-of-7 | 4 classical + 3 fndsa512
+  7-of-7 | 4 classical + 2 fndsa512 + 1 mldsa44
+  7-of-7 | 4 classical + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  7-of-7 | 4 classical + 1 fndsa512 + 1 mldsa65 + 1 secp256k1
+  7-of-7 | 4 classical + 2 mldsa44 + 1 secp256k1
+  7-of-7 | 4 classical + 1 mldsa44 + 2 slhdsa128s
+  7-of-7 | 4 classical + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 4 classical + 1 mldsa65 + 2 slhdsa128s
+  7-of-7 | 4 classical + 1 mldsa87 + 2 secp256k1
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 secp256k1
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 mldsa44 + 2 secp256k1
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 3 classical + 3 fndsa512 + 1 slhdsa128s
+  7-of-7 | 3 classical + 2 fndsa512 + 1 mldsa44 + 1 secp256k1
+  7-of-7 | 3 classical + 2 fndsa512 + 2 slhdsa128s
+  7-of-7 | 3 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 classical + 1 fndsa512 + 1 mldsa65 + 2 secp256k1
+  7-of-7 | 3 classical + 2 mldsa44 + 2 secp256k1
+  7-of-7 | 3 classical + 1 mldsa44 + 3 slhdsa128s
+  7-of-7 | 3 classical + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 classical + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 3 classical + 1 mldsa87 + 3 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 3 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 2 classical + 4 fndsa512 + 1 secp256k1
+  7-of-7 | 2 classical + 3 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 2 classical + 2 fndsa512 + 1 mldsa44 + 2 secp256k1
+  7-of-7 | 2 classical + 2 fndsa512 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 classical + 2 fndsa512 + 3 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa512 + 1 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa512 + 1 mldsa65 + 3 secp256k1
+  7-of-7 | 2 classical + 1 fndsa512 + 4 slhdsa128s
+  7-of-7 | 2 classical + 2 mldsa44 + 3 secp256k1
+  7-of-7 | 2 classical + 1 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 2 classical + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 mldsa87 + 4 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 3 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 4 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 3 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 classical + 4 fndsa512 + 2 secp256k1
+  7-of-7 | 1 classical + 3 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 1 mldsa44 + 3 secp256k1
+  7-of-7 | 1 classical + 2 fndsa512 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa512 + 1 mldsa44 + 3 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa512 + 1 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa512 + 1 mldsa65 + 4 secp256k1
+  7-of-7 | 1 classical + 1 fndsa512 + 1 mldsa65 + 3 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa512 + 1 secp256k1 + 4 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa512 + 5 slhdsa128s
+  7-of-7 | 1 classical + 2 mldsa44 + 4 secp256k1
+  7-of-7 | 1 classical + 2 mldsa44 + 3 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 mldsa44 + 1 mldsa65 + 4 secp256k1
+  7-of-7 | 1 classical + 1 mldsa44 + 2 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 mldsa44 + 1 secp256k1 + 4 slhdsa128s
+  7-of-7 | 1 classical + 1 mldsa65 + 3 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 mldsa87 + 5 secp256k1
+  7-of-7 | 1 classical + 6 slhdsa128s
+  7-of-7 | 2 fndsa1024 + 5 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 fndsa512 + 4 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 4 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 5 secp256k1
+  7-of-7 | 1 fndsa1024 + 3 secp256k1 + 3 slhdsa128s
+  7-of-7 | 4 fndsa512 + 3 secp256k1
+  7-of-7 | 3 fndsa512 + 3 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa44 + 4 secp256k1
+  7-of-7 | 2 fndsa512 + 2 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa44 + 3 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa65 + 5 secp256k1
+  7-of-7 | 1 fndsa512 + 1 mldsa65 + 4 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 secp256k1 + 5 slhdsa128s
+  7-of-7 | 2 mldsa44 + 5 secp256k1
+  7-of-7 | 2 mldsa44 + 4 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 mldsa44 + 1 mldsa65 + 5 secp256k1
+  7-of-7 | 1 mldsa44 + 3 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 mldsa44 + 2 secp256k1 + 4 slhdsa128s
+  7-of-7 | 1 mldsa65 + 4 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 mldsa65 + 3 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 mldsa87 + 6 secp256k1
+  7-of-7 | 1 mldsa87 + 5 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 secp256k1 + 6 slhdsa128s
+  7-of-7 | 7 slhdsa128s
+  8-of-8 | 7 classical + 1 mldsa65
+  8-of-8 | 6 classical + 1 fndsa1024 + 1 fndsa512
+  8-of-8 | 6 classical + 1 fndsa1024 + 1 slhdsa128s
+  8-of-8 | 6 classical + 1 fndsa512 + 1 mldsa44
+  8-of-8 | 6 classical + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 5 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1
+  8-of-8 | 5 classical + 1 fndsa1024 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 5 classical + 1 fndsa1024 + 2 slhdsa128s
+  8-of-8 | 5 classical + 3 fndsa512
+  8-of-8 | 5 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1
+  8-of-8 | 5 classical + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  8-of-8 | 5 classical + 1 fndsa512 + 1 mldsa65 + 1 secp256k1
+  8-of-8 | 5 classical + 2 mldsa44 + 1 secp256k1
+  8-of-8 | 5 classical + 1 mldsa44 + 2 slhdsa128s
+  8-of-8 | 5 classical + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 2 secp256k1
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 4 classical + 3 fndsa512 + 1 secp256k1
+  8-of-8 | 4 classical + 3 fndsa512 + 1 slhdsa128s
+  8-of-8 | 4 classical + 2 fndsa512 + 2 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa512 + 1 mldsa65 + 2 secp256k1
+  8-of-8 | 4 classical + 1 fndsa512 + 3 slhdsa128s
+  8-of-8 | 4 classical + 2 mldsa44 + 2 secp256k1
+  8-of-8 | 4 classical + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 4 classical + 1 mldsa44 + 3 slhdsa128s
+  8-of-8 | 4 classical + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 4 classical + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 3 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 3 classical + 3 fndsa512 + 2 secp256k1
+  8-of-8 | 3 classical + 3 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 classical + 2 fndsa512 + 1 mldsa44 + 2 secp256k1
+  8-of-8 | 3 classical + 2 fndsa512 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 3 classical + 2 fndsa512 + 3 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa512 + 1 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa512 + 1 mldsa65 + 3 secp256k1
+  8-of-8 | 3 classical + 1 fndsa512 + 4 slhdsa128s
+  8-of-8 | 3 classical + 2 mldsa44 + 3 secp256k1
+  8-of-8 | 3 classical + 1 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 3 classical + 1 mldsa65 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 3 classical + 1 mldsa87 + 4 secp256k1
+  8-of-8 | 3 classical + 5 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 4 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 4 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 classical + 4 fndsa512 + 2 secp256k1
+  8-of-8 | 2 classical + 3 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 mldsa44 + 3 secp256k1
+  8-of-8 | 2 classical + 2 fndsa512 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 1 mldsa44 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 1 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 1 mldsa65 + 4 secp256k1
+  8-of-8 | 2 classical + 1 fndsa512 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 2 classical + 2 mldsa44 + 4 secp256k1
+  8-of-8 | 2 classical + 1 mldsa44 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 classical + 1 mldsa65 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 mldsa87 + 5 secp256k1
+  8-of-8 | 2 classical + 6 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 4 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 5 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 4 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 3 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 4 fndsa512 + 3 secp256k1
+  8-of-8 | 1 classical + 3 fndsa512 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 4 secp256k1
+  8-of-8 | 1 classical + 2 fndsa512 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa44 + 4 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa44 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa65 + 5 secp256k1
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa65 + 4 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 2 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 secp256k1 + 5 slhdsa128s
+  8-of-8 | 1 classical + 2 mldsa44 + 5 secp256k1
+  8-of-8 | 1 classical + 2 mldsa44 + 4 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 mldsa44 + 3 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 1 mldsa65 + 4 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 mldsa87 + 6 secp256k1
+  8-of-8 | 1 classical + 1 secp256k1 + 6 slhdsa128s
+  8-of-8 | 2 fndsa1024 + 6 secp256k1
+  8-of-8 | 1 fndsa1024 + 2 fndsa512 + 5 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 5 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 6 secp256k1
+  8-of-8 | 1 fndsa1024 + 4 secp256k1 + 3 slhdsa128s
+  8-of-8 | 4 fndsa512 + 4 secp256k1
+  8-of-8 | 3 fndsa512 + 4 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 5 secp256k1
+  8-of-8 | 2 fndsa512 + 3 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa44 + 4 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa65 + 6 secp256k1
+  8-of-8 | 1 fndsa512 + 1 mldsa65 + 5 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa512 + 3 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 secp256k1 + 5 slhdsa128s
+  8-of-8 | 2 mldsa44 + 6 secp256k1
+  8-of-8 | 2 mldsa44 + 5 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 mldsa44 + 1 mldsa65 + 6 secp256k1
+  8-of-8 | 1 mldsa44 + 4 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 mldsa44 + 3 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 mldsa65 + 5 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 mldsa65 + 4 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 mldsa87 + 7 secp256k1
+  8-of-8 | 1 mldsa87 + 6 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 secp256k1 + 6 slhdsa128s
+  8-of-8 | 1 secp256k1 + 7 slhdsa128s
 == ML-DSA on its precompile
 single classical: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
-single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 2 -> 2
-single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 4 -> 4
+single fndsa1024: accepted -> accepted; largest n-of-n of it to 16: 2 -> 1
+single fndsa512: accepted -> accepted; largest n-of-n of it to 16: 4 -> 3
 single mldsa44: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
 single mldsa65: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
 single mldsa87: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
 single secp256k1: accepted -> accepted; largest n-of-n of it to 16: 16 -> 16
-single slhdsa128s: accepted -> accepted; largest n-of-n of it to 16: 7 -> 7
+single slhdsa128s: accepted -> accepted; largest n-of-n of it to 16: 7 -> 5
 2 classical + 1 fndsa1024, 3-of-3: accepted -> accepted
 2 classical + 1 fndsa1024, 2-of-3: accepted -> accepted
-2-of-3 shapes accepted: 120 -> 120; turned away: 0
-n-of-n quorums accepted: 8,432 -> 8,431; turned away: 1
+2-of-3 shapes accepted: 120 -> 112; turned away: 8
+  2-of-3 | 1 classical + 2 fndsa1024
+  2-of-3 | 3 fndsa1024
+  2-of-3 | 2 fndsa1024 + 1 fndsa512
+  2-of-3 | 2 fndsa1024 + 1 mldsa44
+  2-of-3 | 2 fndsa1024 + 1 mldsa65
+  2-of-3 | 2 fndsa1024 + 1 mldsa87
+  2-of-3 | 2 fndsa1024 + 1 secp256k1
+  2-of-3 | 2 fndsa1024 + 1 slhdsa128s
+n-of-n quorums accepted: 8,432 -> 6,915; turned away: 1517
+  2-of-2 | 2 fndsa1024
+  3-of-3 | 1 classical + 2 fndsa1024
+  3-of-3 | 2 fndsa1024 + 1 mldsa44
+  3-of-3 | 2 fndsa1024 + 1 mldsa65
+  3-of-3 | 2 fndsa1024 + 1 mldsa87
+  3-of-3 | 2 fndsa1024 + 1 secp256k1
+  3-of-3 | 1 fndsa1024 + 2 fndsa512
+  3-of-3 | 1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s
+  4-of-4 | 1 classical + 2 fndsa1024 + 1 mldsa44
+  4-of-4 | 1 classical + 2 fndsa1024 + 1 secp256k1
+  4-of-4 | 1 classical + 1 fndsa1024 + 2 fndsa512
+  4-of-4 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s
+  4-of-4 | 2 fndsa1024 + 2 mldsa44
+  4-of-4 | 2 fndsa1024 + 1 mldsa44 + 1 mldsa65
+  4-of-4 | 2 fndsa1024 + 1 mldsa44 + 1 mldsa87
+  4-of-4 | 2 fndsa1024 + 1 mldsa44 + 1 secp256k1
+  4-of-4 | 2 fndsa1024 + 2 mldsa65
+  4-of-4 | 2 fndsa1024 + 1 mldsa65 + 1 mldsa87
+  4-of-4 | 2 fndsa1024 + 1 mldsa65 + 1 secp256k1
+  4-of-4 | 2 fndsa1024 + 1 mldsa87 + 1 secp256k1
+  4-of-4 | 2 fndsa1024 + 2 secp256k1
+  4-of-4 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44
+  4-of-4 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa65
+  4-of-4 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa87
+  4-of-4 | 1 fndsa1024 + 2 fndsa512 + 1 secp256k1
+  4-of-4 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  4-of-4 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  4-of-4 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 slhdsa128s
+  4-of-4 | 1 fndsa1024 + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  4-of-4 | 1 fndsa1024 + 1 fndsa512 + 2 slhdsa128s
+  4-of-4 | 1 fndsa1024 + 3 slhdsa128s
+  4-of-4 | 4 fndsa512
+  4-of-4 | 3 fndsa512 + 1 slhdsa128s
+  5-of-5 | 3 classical + 1 fndsa1024 + 1 fndsa512
+  5-of-5 | 2 classical + 1 fndsa1024 + 2 fndsa512
+  5-of-5 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s
+  5-of-5 | 2 classical + 1 fndsa1024 + 2 slhdsa128s
+  5-of-5 | 1 classical + 2 fndsa1024 + 2 secp256k1
+  5-of-5 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 1 mldsa44
+  5-of-5 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 1 mldsa65
+  5-of-5 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 1 mldsa87
+  5-of-5 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 1 secp256k1
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 slhdsa128s
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s
+  5-of-5 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s
+  5-of-5 | 1 classical + 1 fndsa1024 + 3 slhdsa128s
+  5-of-5 | 1 classical + 4 fndsa512
+  5-of-5 | 1 classical + 3 fndsa512 + 1 slhdsa128s
+  5-of-5 | 2 fndsa1024 + 2 mldsa44 + 1 secp256k1
+  5-of-5 | 2 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  5-of-5 | 2 fndsa1024 + 1 mldsa44 + 2 secp256k1
+  5-of-5 | 2 fndsa1024 + 2 mldsa65 + 1 secp256k1
+  5-of-5 | 2 fndsa1024 + 1 mldsa65 + 2 secp256k1
+  5-of-5 | 2 fndsa1024 + 1 mldsa87 + 2 secp256k1
+  5-of-5 | 2 fndsa1024 + 3 secp256k1
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 2 mldsa44
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 1 mldsa65
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 1 mldsa87
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 1 secp256k1
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 2 mldsa65
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa65 + 1 mldsa87
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa65 + 1 secp256k1
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 2 mldsa87
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa87 + 1 secp256k1
+  5-of-5 | 1 fndsa1024 + 2 fndsa512 + 2 secp256k1
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 fndsa512 + 1 secp256k1 + 2 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 mldsa44 + 3 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 mldsa65 + 3 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 2 mldsa87 + 2 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 mldsa87 + 3 slhdsa128s
+  5-of-5 | 1 fndsa1024 + 1 secp256k1 + 3 slhdsa128s
+  5-of-5 | 4 fndsa512 + 1 mldsa44
+  5-of-5 | 4 fndsa512 + 1 mldsa65
+  5-of-5 | 4 fndsa512 + 1 mldsa87
+  5-of-5 | 4 fndsa512 + 1 secp256k1
+  5-of-5 | 3 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  5-of-5 | 3 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  5-of-5 | 3 fndsa512 + 1 mldsa87 + 1 slhdsa128s
+  5-of-5 | 3 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  5-of-5 | 3 fndsa512 + 2 slhdsa128s
+  5-of-5 | 2 fndsa512 + 3 slhdsa128s
+  6-of-6 | 4 classical + 1 fndsa1024 + 1 fndsa512
+  6-of-6 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44
+  6-of-6 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65
+  6-of-6 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87
+  6-of-6 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1
+  6-of-6 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s
+  6-of-6 | 3 classical + 1 fndsa1024 + 2 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 secp256k1
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 secp256k1
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 secp256k1
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 2 classical + 1 fndsa1024 + 3 slhdsa128s
+  6-of-6 | 2 classical + 4 fndsa512
+  6-of-6 | 2 classical + 3 fndsa512 + 1 slhdsa128s
+  6-of-6 | 2 classical + 2 fndsa512 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 1 secp256k1
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 1 mldsa65 + 1 secp256k1
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 2 secp256k1
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa87
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 1 secp256k1
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 3 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 3 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 mldsa87 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 3 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 2 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa1024 + 1 secp256k1 + 3 slhdsa128s
+  6-of-6 | 1 classical + 4 fndsa512 + 1 mldsa44
+  6-of-6 | 1 classical + 4 fndsa512 + 1 mldsa65
+  6-of-6 | 1 classical + 4 fndsa512 + 1 mldsa87
+  6-of-6 | 1 classical + 4 fndsa512 + 1 secp256k1
+  6-of-6 | 1 classical + 3 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  6-of-6 | 1 classical + 3 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  6-of-6 | 1 classical + 3 fndsa512 + 1 mldsa87 + 1 slhdsa128s
+  6-of-6 | 1 classical + 3 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 classical + 3 fndsa512 + 2 slhdsa128s
+  6-of-6 | 1 classical + 2 fndsa512 + 3 slhdsa128s
+  6-of-6 | 1 classical + 1 fndsa512 + 4 slhdsa128s
+  6-of-6 | 2 fndsa1024 + 1 mldsa44 + 3 secp256k1
+  6-of-6 | 2 fndsa1024 + 1 mldsa65 + 3 secp256k1
+  6-of-6 | 2 fndsa1024 + 1 mldsa87 + 3 secp256k1
+  6-of-6 | 2 fndsa1024 + 4 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 3 mldsa44
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 2 mldsa44 + 1 mldsa65
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 2 mldsa44 + 1 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 2 mldsa65
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 2 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 3 mldsa65
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 2 mldsa65 + 1 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa65 + 2 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 2 mldsa87 + 1 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa87 + 2 secp256k1
+  6-of-6 | 1 fndsa1024 + 2 fndsa512 + 3 secp256k1
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa87
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 3 secp256k1 + 1 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 fndsa512 + 2 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 3 mldsa44 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 2 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 2 mldsa44 + 3 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 3 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 3 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 3 mldsa65 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 2 mldsa65 + 3 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 3 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 3 mldsa87 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 2 mldsa87 + 3 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  6-of-6 | 1 fndsa1024 + 2 secp256k1 + 3 slhdsa128s
+  6-of-6 | 4 fndsa512 + 2 mldsa44
+  6-of-6 | 4 fndsa512 + 1 mldsa44 + 1 mldsa65
+  6-of-6 | 4 fndsa512 + 1 mldsa44 + 1 mldsa87
+  6-of-6 | 4 fndsa512 + 1 mldsa44 + 1 secp256k1
+  6-of-6 | 4 fndsa512 + 2 mldsa65
+  6-of-6 | 4 fndsa512 + 1 mldsa65 + 1 mldsa87
+  6-of-6 | 4 fndsa512 + 1 mldsa65 + 1 secp256k1
+  6-of-6 | 4 fndsa512 + 2 mldsa87
+  6-of-6 | 4 fndsa512 + 1 mldsa87 + 1 secp256k1
+  6-of-6 | 4 fndsa512 + 2 secp256k1
+  6-of-6 | 3 fndsa512 + 2 mldsa44 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 mldsa44 + 2 slhdsa128s
+  6-of-6 | 3 fndsa512 + 2 mldsa65 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 mldsa65 + 2 slhdsa128s
+  6-of-6 | 3 fndsa512 + 2 mldsa87 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 mldsa87 + 2 slhdsa128s
+  6-of-6 | 3 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  6-of-6 | 3 fndsa512 + 1 secp256k1 + 2 slhdsa128s
+  6-of-6 | 2 fndsa512 + 1 mldsa44 + 3 slhdsa128s
+  6-of-6 | 2 fndsa512 + 1 mldsa65 + 3 slhdsa128s
+  6-of-6 | 2 fndsa512 + 1 mldsa87 + 3 slhdsa128s
+  6-of-6 | 2 fndsa512 + 1 secp256k1 + 3 slhdsa128s
+  6-of-6 | 1 fndsa512 + 1 mldsa44 + 4 slhdsa128s
+  6-of-6 | 1 fndsa512 + 1 mldsa65 + 4 slhdsa128s
+  6-of-6 | 1 fndsa512 + 1 mldsa87 + 4 slhdsa128s
+  6-of-6 | 1 fndsa512 + 5 slhdsa128s
+  6-of-6 | 6 slhdsa128s
+  7-of-7 | 5 classical + 1 fndsa1024 + 1 fndsa512
+  7-of-7 | 5 classical + 1 fndsa1024 + 1 slhdsa128s
+  7-of-7 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44
+  7-of-7 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65
+  7-of-7 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87
+  7-of-7 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1
+  7-of-7 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s
+  7-of-7 | 4 classical + 1 fndsa1024 + 2 slhdsa128s
+  7-of-7 | 4 classical + 3 fndsa512
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 secp256k1
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 secp256k1
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 secp256k1
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 3 classical + 1 fndsa1024 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 3 classical + 3 fndsa512 + 1 mldsa44
+  7-of-7 | 3 classical + 3 fndsa512 + 1 mldsa65
+  7-of-7 | 3 classical + 3 fndsa512 + 1 mldsa87
+  7-of-7 | 3 classical + 3 fndsa512 + 1 slhdsa128s
+  7-of-7 | 3 classical + 2 fndsa512 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa87
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 1 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 2 secp256k1
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 3 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 2 mldsa87 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa1024 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 2 classical + 4 fndsa512 + 1 secp256k1
+  7-of-7 | 2 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa87
+  7-of-7 | 2 classical + 3 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  7-of-7 | 2 classical + 3 fndsa512 + 1 mldsa65 + 1 mldsa87
+  7-of-7 | 2 classical + 3 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  7-of-7 | 2 classical + 3 fndsa512 + 2 mldsa87
+  7-of-7 | 2 classical + 3 fndsa512 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 2 classical + 3 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 2 classical + 2 fndsa512 + 1 mldsa44 + 2 slhdsa128s
+  7-of-7 | 2 classical + 2 fndsa512 + 1 mldsa65 + 2 slhdsa128s
+  7-of-7 | 2 classical + 2 fndsa512 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 2 classical + 2 fndsa512 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 classical + 2 fndsa512 + 3 slhdsa128s
+  7-of-7 | 2 classical + 1 fndsa512 + 4 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 3 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa44
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa65
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa87
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 1 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 2 secp256k1
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 3 mldsa44 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 3 mldsa65 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 3 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 3 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa1024 + 2 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 classical + 4 fndsa512 + 2 mldsa44
+  7-of-7 | 1 classical + 4 fndsa512 + 1 mldsa44 + 1 mldsa65
+  7-of-7 | 1 classical + 4 fndsa512 + 1 mldsa44 + 1 mldsa87
+  7-of-7 | 1 classical + 4 fndsa512 + 1 mldsa44 + 1 secp256k1
+  7-of-7 | 1 classical + 4 fndsa512 + 2 mldsa65
+  7-of-7 | 1 classical + 4 fndsa512 + 1 mldsa65 + 1 mldsa87
+  7-of-7 | 1 classical + 4 fndsa512 + 1 mldsa65 + 1 secp256k1
+  7-of-7 | 1 classical + 4 fndsa512 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 1 classical + 4 fndsa512 + 2 secp256k1
+  7-of-7 | 1 classical + 3 fndsa512 + 2 mldsa44 + 1 slhdsa128s
+  7-of-7 | 1 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  7-of-7 | 1 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 classical + 3 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 3 fndsa512 + 2 mldsa65 + 1 slhdsa128s
+  7-of-7 | 1 classical + 3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 classical + 3 fndsa512 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 3 fndsa512 + 3 mldsa87
+  7-of-7 | 1 classical + 3 fndsa512 + 2 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 classical + 3 fndsa512 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 3 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 2 mldsa44 + 2 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 1 mldsa44 + 3 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 2 mldsa65 + 2 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 1 mldsa65 + 3 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 2 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 1 mldsa87 + 3 slhdsa128s
+  7-of-7 | 1 classical + 2 fndsa512 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa512 + 1 mldsa44 + 4 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa512 + 1 mldsa65 + 4 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa512 + 1 mldsa87 + 4 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa512 + 1 secp256k1 + 4 slhdsa128s
+  7-of-7 | 1 classical + 1 fndsa512 + 5 slhdsa128s
+  7-of-7 | 1 classical + 6 slhdsa128s
+  7-of-7 | 2 fndsa1024 + 5 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 fndsa512 + 2 mldsa44 + 2 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 3 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 fndsa512 + 2 mldsa65 + 2 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa65 + 3 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa87 + 3 secp256k1
+  7-of-7 | 1 fndsa1024 + 2 fndsa512 + 4 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa44
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa65
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa65
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa65
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa65
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa65
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 4 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa87
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 1 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 2 secp256k1
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 3 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 fndsa512 + 4 secp256k1 + 1 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 4 mldsa44 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 3 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 3 mldsa44 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa44 + 2 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 4 mldsa65 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 3 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 3 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 3 mldsa65 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa65 + 2 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 4 mldsa87 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 3 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 3 mldsa87 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 2 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa87 + 3 secp256k1 + 2 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 1 mldsa87 + 2 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa1024 + 3 secp256k1 + 3 slhdsa128s
+  7-of-7 | 4 fndsa512 + 3 mldsa44
+  7-of-7 | 4 fndsa512 + 2 mldsa44 + 1 mldsa65
+  7-of-7 | 4 fndsa512 + 2 mldsa44 + 1 mldsa87
+  7-of-7 | 4 fndsa512 + 2 mldsa44 + 1 secp256k1
+  7-of-7 | 4 fndsa512 + 1 mldsa44 + 2 mldsa65
+  7-of-7 | 4 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87
+  7-of-7 | 4 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  7-of-7 | 4 fndsa512 + 1 mldsa44 + 2 mldsa87
+  7-of-7 | 4 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 4 fndsa512 + 1 mldsa44 + 2 secp256k1
+  7-of-7 | 4 fndsa512 + 3 mldsa65
+  7-of-7 | 4 fndsa512 + 2 mldsa65 + 1 mldsa87
+  7-of-7 | 4 fndsa512 + 2 mldsa65 + 1 secp256k1
+  7-of-7 | 4 fndsa512 + 1 mldsa65 + 2 mldsa87
+  7-of-7 | 4 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  7-of-7 | 4 fndsa512 + 1 mldsa65 + 2 secp256k1
+  7-of-7 | 4 fndsa512 + 3 mldsa87
+  7-of-7 | 4 fndsa512 + 2 mldsa87 + 1 secp256k1
+  7-of-7 | 4 fndsa512 + 1 mldsa87 + 2 secp256k1
+  7-of-7 | 4 fndsa512 + 3 secp256k1
+  7-of-7 | 3 fndsa512 + 3 mldsa44 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 2 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 3 fndsa512 + 3 mldsa65 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 2 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 3 fndsa512 + 3 mldsa87 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  7-of-7 | 3 fndsa512 + 3 secp256k1 + 1 slhdsa128s
+  7-of-7 | 3 fndsa512 + 2 secp256k1 + 2 slhdsa128s
+  7-of-7 | 2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 2 fndsa512 + 2 mldsa44 + 3 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 2 fndsa512 + 3 mldsa65 + 2 slhdsa128s
+  7-of-7 | 2 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  7-of-7 | 2 fndsa512 + 2 mldsa65 + 3 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 2 fndsa512 + 3 mldsa87 + 2 slhdsa128s
+  7-of-7 | 2 fndsa512 + 2 mldsa87 + 3 slhdsa128s
+  7-of-7 | 2 fndsa512 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  7-of-7 | 2 fndsa512 + 2 secp256k1 + 3 slhdsa128s
+  7-of-7 | 1 fndsa512 + 2 mldsa44 + 4 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 4 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 4 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 4 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa44 + 5 slhdsa128s
+  7-of-7 | 1 fndsa512 + 2 mldsa65 + 4 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 4 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 4 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa65 + 5 slhdsa128s
+  7-of-7 | 1 fndsa512 + 2 mldsa87 + 4 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa87 + 1 secp256k1 + 4 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 mldsa87 + 5 slhdsa128s
+  7-of-7 | 1 fndsa512 + 1 secp256k1 + 5 slhdsa128s
+  7-of-7 | 1 mldsa44 + 6 slhdsa128s
+  7-of-7 | 1 mldsa65 + 6 slhdsa128s
+  7-of-7 | 1 mldsa87 + 6 slhdsa128s
+  7-of-7 | 1 secp256k1 + 6 slhdsa128s
+  7-of-7 | 7 slhdsa128s
+  8-of-8 | 6 classical + 1 fndsa1024 + 1 fndsa512
+  8-of-8 | 6 classical + 1 fndsa1024 + 1 slhdsa128s
+  8-of-8 | 5 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44
+  8-of-8 | 5 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65
+  8-of-8 | 5 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87
+  8-of-8 | 5 classical + 1 fndsa1024 + 1 fndsa512 + 1 secp256k1
+  8-of-8 | 5 classical + 1 fndsa1024 + 1 mldsa44 + 1 slhdsa128s
+  8-of-8 | 5 classical + 1 fndsa1024 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 5 classical + 1 fndsa1024 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 5 classical + 1 fndsa1024 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 5 classical + 1 fndsa1024 + 2 slhdsa128s
+  8-of-8 | 5 classical + 3 fndsa512
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 secp256k1
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 secp256k1
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 fndsa512 + 2 secp256k1
+  8-of-8 | 4 classical + 1 fndsa1024 + 2 mldsa44 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 2 mldsa65 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa1024 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 4 classical + 3 fndsa512 + 1 mldsa44
+  8-of-8 | 4 classical + 3 fndsa512 + 1 mldsa65
+  8-of-8 | 4 classical + 3 fndsa512 + 1 mldsa87
+  8-of-8 | 4 classical + 3 fndsa512 + 1 secp256k1
+  8-of-8 | 4 classical + 3 fndsa512 + 1 slhdsa128s
+  8-of-8 | 4 classical + 2 fndsa512 + 2 slhdsa128s
+  8-of-8 | 4 classical + 1 fndsa512 + 3 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa87
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 3 secp256k1
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 3 mldsa44 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 3 mldsa65 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 3 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa1024 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 3 classical + 3 fndsa512 + 2 mldsa44
+  8-of-8 | 3 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa65
+  8-of-8 | 3 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa87
+  8-of-8 | 3 classical + 3 fndsa512 + 1 mldsa44 + 1 secp256k1
+  8-of-8 | 3 classical + 3 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  8-of-8 | 3 classical + 3 fndsa512 + 2 mldsa65
+  8-of-8 | 3 classical + 3 fndsa512 + 1 mldsa65 + 1 mldsa87
+  8-of-8 | 3 classical + 3 fndsa512 + 1 mldsa65 + 1 secp256k1
+  8-of-8 | 3 classical + 3 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 3 classical + 3 fndsa512 + 2 mldsa87
+  8-of-8 | 3 classical + 3 fndsa512 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 3 classical + 3 fndsa512 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 classical + 3 fndsa512 + 2 secp256k1
+  8-of-8 | 3 classical + 3 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 classical + 2 fndsa512 + 1 mldsa44 + 2 slhdsa128s
+  8-of-8 | 3 classical + 2 fndsa512 + 1 mldsa65 + 2 slhdsa128s
+  8-of-8 | 3 classical + 2 fndsa512 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 3 classical + 2 fndsa512 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 3 classical + 2 fndsa512 + 3 slhdsa128s
+  8-of-8 | 3 classical + 1 fndsa512 + 4 slhdsa128s
+  8-of-8 | 3 classical + 5 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa44
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa65
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa87
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 1 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 2 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 4 secp256k1
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 fndsa512 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 3 mldsa44 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 2 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 2 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 3 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 3 mldsa65 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 2 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 3 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 4 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 3 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa1024 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 classical + 4 fndsa512 + 2 secp256k1
+  8-of-8 | 2 classical + 3 fndsa512 + 3 mldsa44
+  8-of-8 | 2 classical + 3 fndsa512 + 2 mldsa44 + 1 mldsa65
+  8-of-8 | 2 classical + 3 fndsa512 + 2 mldsa44 + 1 mldsa87
+  8-of-8 | 2 classical + 3 fndsa512 + 2 mldsa44 + 1 secp256k1
+  8-of-8 | 2 classical + 3 fndsa512 + 2 mldsa44 + 1 slhdsa128s
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa44 + 2 mldsa65
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa44 + 2 mldsa87
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 3 fndsa512 + 3 mldsa65
+  8-of-8 | 2 classical + 3 fndsa512 + 2 mldsa65 + 1 mldsa87
+  8-of-8 | 2 classical + 3 fndsa512 + 2 mldsa65 + 1 secp256k1
+  8-of-8 | 2 classical + 3 fndsa512 + 2 mldsa65 + 1 slhdsa128s
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa65 + 2 mldsa87
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 3 fndsa512 + 3 mldsa87
+  8-of-8 | 2 classical + 3 fndsa512 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 2 classical + 3 fndsa512 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 2 classical + 3 fndsa512 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 3 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 2 mldsa44 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 mldsa44 + 3 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 2 mldsa65 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 mldsa65 + 3 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 mldsa87 + 3 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 classical + 2 fndsa512 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 1 mldsa44 + 4 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 1 mldsa65 + 4 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 1 mldsa87 + 4 slhdsa128s
+  8-of-8 | 2 classical + 1 fndsa512 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 2 classical + 1 mldsa44 + 5 slhdsa128s
+  8-of-8 | 2 classical + 1 mldsa65 + 5 slhdsa128s
+  8-of-8 | 2 classical + 1 mldsa87 + 5 slhdsa128s
+  8-of-8 | 2 classical + 6 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 fndsa512 + 4 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 5 mldsa44
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa65
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa65
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa65
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa65
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 5 mldsa65
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 4 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 5 mldsa87
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 2 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 3 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 4 secp256k1
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 fndsa512 + 4 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 4 mldsa44 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 3 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 3 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 4 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 3 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 4 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 3 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 3 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 4 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 5 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 4 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 3 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 2 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 4 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa1024 + 3 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 4 fndsa512 + 2 mldsa44 + 1 secp256k1
+  8-of-8 | 1 classical + 4 fndsa512 + 1 mldsa44 + 2 secp256k1
+  8-of-8 | 1 classical + 4 fndsa512 + 1 mldsa65 + 2 secp256k1
+  8-of-8 | 1 classical + 4 fndsa512 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 1 classical + 4 fndsa512 + 3 secp256k1
+  8-of-8 | 1 classical + 3 fndsa512 + 4 mldsa44
+  8-of-8 | 1 classical + 3 fndsa512 + 3 mldsa44 + 1 mldsa65
+  8-of-8 | 1 classical + 3 fndsa512 + 3 mldsa44 + 1 mldsa87
+  8-of-8 | 1 classical + 3 fndsa512 + 3 mldsa44 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa44 + 2 mldsa65
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa44 + 2 mldsa87
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 3 mldsa65
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 3 mldsa87
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 4 mldsa65
+  8-of-8 | 1 classical + 3 fndsa512 + 3 mldsa65 + 1 mldsa87
+  8-of-8 | 1 classical + 3 fndsa512 + 3 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa65 + 2 mldsa87
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa65 + 3 mldsa87
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 4 mldsa87
+  8-of-8 | 1 classical + 3 fndsa512 + 3 mldsa87 + 1 secp256k1
+  8-of-8 | 1 classical + 3 fndsa512 + 3 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 3 fndsa512 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 3 mldsa44 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 2 mldsa44 + 3 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 3 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 2 mldsa65 + 3 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 3 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 2 mldsa87 + 3 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 2 fndsa512 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 2 mldsa44 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa44 + 5 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 2 mldsa65 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa65 + 5 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 2 mldsa87 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 mldsa87 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 2 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 classical + 1 fndsa512 + 1 secp256k1 + 5 slhdsa128s
+  8-of-8 | 1 classical + 1 mldsa44 + 6 slhdsa128s
+  8-of-8 | 1 classical + 1 mldsa65 + 6 slhdsa128s
+  8-of-8 | 1 classical + 2 mldsa87 + 5 slhdsa128s
+  8-of-8 | 1 classical + 1 mldsa87 + 6 slhdsa128s
+  8-of-8 | 1 classical + 1 secp256k1 + 6 slhdsa128s
+  8-of-8 | 2 fndsa1024 + 6 secp256k1
+  8-of-8 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa44 + 4 secp256k1
+  8-of-8 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa65 + 4 secp256k1
+  8-of-8 | 1 fndsa1024 + 2 fndsa512 + 1 mldsa87 + 4 secp256k1
+  8-of-8 | 1 fndsa1024 + 2 fndsa512 + 5 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 6 mldsa44
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa44 + 1 mldsa65
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa44 + 1 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa44 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa44 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 2 mldsa65
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa65 + 1 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa65 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 2 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 3 mldsa65
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa65 + 1 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa65 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 3 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 4 mldsa65
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa65 + 1 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa65 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 3 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 4 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 5 mldsa65
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa65 + 1 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa65 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 3 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 4 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 5 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 3 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 6 mldsa65
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa65 + 1 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa65 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa65 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 2 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 3 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 4 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 5 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 4 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 4 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 3 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 4 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 6 mldsa87
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 5 mldsa87 + 1 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 2 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 3 secp256k1
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 4 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 fndsa512 + 5 secp256k1 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 5 mldsa44 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 4 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 4 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 4 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 4 mldsa44 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa44 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 3 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 3 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa44 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 4 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 4 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 4 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa44 + 3 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 5 mldsa65 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 4 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 4 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa65 + 3 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa65 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa65 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa65 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa65 + 4 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa65 + 3 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa65 + 4 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa65 + 3 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 6 mldsa87 + 1 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 5 mldsa87 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 4 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 3 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa87 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 2 mldsa87 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa87 + 4 secp256k1 + 2 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 1 mldsa87 + 3 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa1024 + 4 secp256k1 + 3 slhdsa128s
   8-of-8 | 4 fndsa512 + 4 mldsa44
+  8-of-8 | 4 fndsa512 + 3 mldsa44 + 1 secp256k1
+  8-of-8 | 4 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1
+  8-of-8 | 4 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 4 fndsa512 + 2 mldsa44 + 2 secp256k1
+  8-of-8 | 4 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1
+  8-of-8 | 4 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 4 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1
+  8-of-8 | 4 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 4 fndsa512 + 1 mldsa44 + 3 secp256k1
+  8-of-8 | 4 fndsa512 + 3 mldsa65 + 1 secp256k1
+  8-of-8 | 4 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  8-of-8 | 4 fndsa512 + 2 mldsa65 + 2 secp256k1
+  8-of-8 | 4 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  8-of-8 | 4 fndsa512 + 1 mldsa65 + 3 secp256k1
+  8-of-8 | 4 fndsa512 + 2 mldsa87 + 2 secp256k1
+  8-of-8 | 4 fndsa512 + 1 mldsa87 + 3 secp256k1
+  8-of-8 | 4 fndsa512 + 4 secp256k1
+  8-of-8 | 3 fndsa512 + 4 mldsa44 + 1 mldsa87
+  8-of-8 | 3 fndsa512 + 4 mldsa44 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87
+  8-of-8 | 3 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 3 mldsa44 + 2 mldsa87
+  8-of-8 | 3 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 3 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87
+  8-of-8 | 3 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87
+  8-of-8 | 3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 2 mldsa44 + 3 mldsa87
+  8-of-8 | 3 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 2 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 4 mldsa87
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 secp256k1
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa44 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 5 mldsa65
+  8-of-8 | 3 fndsa512 + 4 mldsa65 + 1 mldsa87
+  8-of-8 | 3 fndsa512 + 4 mldsa65 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 3 mldsa65 + 2 mldsa87
+  8-of-8 | 3 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 3 mldsa65 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 2 mldsa65 + 3 mldsa87
+  8-of-8 | 3 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 2 mldsa65 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa65 + 4 mldsa87
+  8-of-8 | 3 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 secp256k1
+  8-of-8 | 3 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa65 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 5 mldsa87
+  8-of-8 | 3 fndsa512 + 4 mldsa87 + 1 secp256k1
+  8-of-8 | 3 fndsa512 + 4 mldsa87 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 3 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 2 mldsa87 + 2 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 1 mldsa87 + 3 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 4 secp256k1 + 1 slhdsa128s
+  8-of-8 | 3 fndsa512 + 3 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 4 mldsa44 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 3 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 3 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 3 mldsa44 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa44 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa44 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 3 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa44 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 4 mldsa65 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 3 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 3 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 3 mldsa65 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa65 + 1 mldsa87 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa65 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa65 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 4 mldsa87 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 3 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 3 mldsa87 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  8-of-8 | 2 fndsa512 + 2 mldsa87 + 1 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 1 mldsa87 + 2 secp256k1 + 3 slhdsa128s
+  8-of-8 | 2 fndsa512 + 3 secp256k1 + 3 slhdsa128s
+  8-of-8 | 1 fndsa512 + 3 mldsa44 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 mldsa44 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 mldsa44 + 5 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 5 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 5 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa44 + 2 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 5 slhdsa128s
+  8-of-8 | 1 fndsa512 + 3 mldsa65 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 mldsa65 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 mldsa65 + 5 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 5 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa65 + 2 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 5 slhdsa128s
+  8-of-8 | 1 fndsa512 + 3 mldsa87 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 mldsa87 + 1 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 mldsa87 + 5 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa87 + 2 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 1 mldsa87 + 1 secp256k1 + 5 slhdsa128s
+  8-of-8 | 1 fndsa512 + 3 secp256k1 + 4 slhdsa128s
+  8-of-8 | 1 fndsa512 + 2 secp256k1 + 5 slhdsa128s
+  8-of-8 | 2 mldsa44 + 6 slhdsa128s
+  8-of-8 | 1 mldsa44 + 1 mldsa65 + 6 slhdsa128s
+  8-of-8 | 1 mldsa44 + 1 mldsa87 + 6 slhdsa128s
+  8-of-8 | 1 mldsa44 + 1 secp256k1 + 6 slhdsa128s
+  8-of-8 | 2 mldsa65 + 6 slhdsa128s
+  8-of-8 | 1 mldsa65 + 1 mldsa87 + 6 slhdsa128s
+  8-of-8 | 1 mldsa65 + 1 secp256k1 + 6 slhdsa128s
+  8-of-8 | 2 mldsa87 + 6 slhdsa128s
+  8-of-8 | 1 mldsa87 + 1 secp256k1 + 6 slhdsa128s
+  8-of-8 | 2 secp256k1 + 6 slhdsa128s
+  8-of-8 | 1 secp256k1 + 7 slhdsa128s
