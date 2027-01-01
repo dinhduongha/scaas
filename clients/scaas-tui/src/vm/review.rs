@@ -38,6 +38,8 @@ pub enum Note {
     NotAllSigned(&'static str),
     /// the quote was refused
     Quote(&'static str),
+    /// `p`: the form's payer field names no native EVM account of the seed (the TUI's own words); the path stays
+    Payer(&'static str),
     /// a resend refused before it sent anything
     NothingSent(&'static str),
     /// a session's stores were not confirmed
@@ -57,8 +59,8 @@ pub struct Review {
     /// a resend of this operation (plan T5): `prepared` shows the stored operation's fields, its `id` the same request
     /// prepared again, whose quote is the new one; confirm resends the same signed bytes (`op resend`)
     pub resend: Option<String>,
-    /// a resend's self-relay payer (a form's is in its context)
-    pub payer: Option<KeyRef>,
+    /// a resend's payer, as its first review's form named it (a form's is its own field)
+    pub payer: Result<Option<KeyRef>, &'static str>,
     pub top: usize,
     /// the document's length at the last completed frame
     pub len: usize,
@@ -107,7 +109,7 @@ impl Review {
             serial: 0,
             form,
             resend: None,
-            payer: None,
+            payer: Ok(None),
             top: 0,
             len: 0,
             seen: BTreeSet::new(),
@@ -230,8 +232,8 @@ impl Review {
         let last = self.len.saturating_sub(view);
         self.top = self.top.saturating_add_signed(by).min(last);
         // a refused quote's line stays until a new quote is asked (it sits at the document's end: scrolling there to read it
-        // must not clear it); a refused submit's clears, so confirm counts again
-        if !matches!(self.note, Some(Note::Quote(_))) {
+        // must not clear it), and so does an unknown payer's; a refused submit's clears, so confirm counts again
+        if !matches!(self.note, Some(Note::Quote(_) | Note::Payer(_))) {
             self.note = None;
         }
     }

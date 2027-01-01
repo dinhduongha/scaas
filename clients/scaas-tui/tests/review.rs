@@ -2616,3 +2616,99 @@ fn a_relayed_quote_draws_no_zero_figures() {
         "{doc}"
     );
 }
+
+/// A refused gateway, a payer picked on the form (path `gateway`): `p` asks the quote of that payer's own transaction and
+/// sends nothing; its path, payer and cost stand on the new review before a confirm counts. The controls: without a payer
+/// `p` goes to `auto` with none; a payer field that names no account of the seed is said, the path kept, no confirm.
+#[test]
+fn refused_gateway_keeps_the_payer() {
+    let refused = |payer: &str| {
+        let mut t = payers();
+        t.press(KeyCode::Char('p'));
+        let mut v = PAY;
+        v[11] = "gateway";
+        v[12] = payer;
+        fill(&mut t, &v);
+        t.press(KeyCode::Enter);
+        let c = t.app.msg(Msg::Prepared {
+            seed: "s1".into(),
+            r: Ok(shown("mtxPay", pay_fields(), false)),
+        });
+        assert!(
+            matches!(
+                c.first(),
+                Some(Cmd::OpQuote {
+                    path: SubmitPath::Gateway,
+                    ..
+                })
+            ),
+            "{c:?}"
+        );
+        t.app.msg(Msg::Quoted {
+            id: "0xprep-mtxPay".into(),
+            serial: quoted(&c),
+            r: Err("NodeRefused"),
+        });
+        t.read_doc();
+        assert!(t.flat().contains("noquote:NodeRefused"), "{}", t.flat());
+        t.doc.clear();
+        t
+    };
+    let mut t = refused(PAYER2);
+    let c = t.press(KeyCode::Char('p'));
+    let [Cmd::OpQuote {
+        path: SubmitPath::SelfRelay {
+            payer: KeyRef::Native { index: 1, .. },
+        },
+        serial,
+        ..
+    }] = c.as_slice()
+    else {
+        panic!("{c:?}")
+    };
+    t.app.msg(Msg::Quoted {
+        id: "0xprep-mtxPay".into(),
+        serial: *serial,
+        r: Ok(SubmitQuote {
+            payer: Some(PAYER2.into()),
+            ..quote()
+        }),
+    });
+    t.draw();
+    t.wait(600);
+    assert_eq!(submits(&t.confirm()), 0, "the new review not read yet");
+    reread(&mut t);
+    let flat = t.flat();
+    for s in ["path asked self-relay", PAYER2, "3703713098725769 wei"] {
+        assert!(flat.contains(&squash(s)), "{s}: {flat}");
+    }
+    t.wait(1200);
+    assert_eq!(submits(&t.confirm()), 1, "the control: read");
+    // no payer: as before
+    let c = refused("").press(KeyCode::Char('p'));
+    assert!(
+        matches!(
+            c.as_slice(),
+            [Cmd::OpQuote {
+                path: SubmitPath::Auto { payer: None },
+                ..
+            }]
+        ),
+        "{c:?}"
+    );
+    // a payer that does not resolve
+    let mut t = refused(PAYER2);
+    let held = t.app.held.get_mut("s1").unwrap();
+    let f = held.review.as_mut().unwrap().form.as_mut().unwrap();
+    f.op.as_mut().unwrap().payers.clear();
+    assert_eq!(t.press(KeyCode::Char('p')), vec![]);
+    t.read_doc();
+    let flat = t.flat();
+    assert!(
+        flat.contains(&squash(scaas_tui::vm::send::PAYER_NOTE)),
+        "{flat}"
+    );
+    assert_eq!(t.app.review().unwrap().path, SubmitPath::Gateway);
+    t.wait(1200);
+    assert_eq!(submits(&t.confirm()), 0);
+}

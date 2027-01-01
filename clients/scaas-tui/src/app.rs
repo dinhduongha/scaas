@@ -682,10 +682,11 @@ pub enum Msg {
         r: R<(String, u64)>,
     },
     /// what an SDK error said beyond its code, sent by the Runner just before the result it belongs to (spec §7, §11): a
-    /// node's own refusal (`code`, `detail`), and the endpoints of `chain`'s RPC list a read named as failed
+    /// node's own refusal (its HTTP status, `code`, empty when it sent none, `detail`), and the endpoints of `chain`'s RPC
+    /// list a read named as failed
     Seen {
         chain: Option<String>,
-        node: Option<(String, Option<String>)>,
+        node: Option<(u16, String, Option<String>)>,
         failed: Vec<(usize, FailureKind)>,
     },
     /// a venue read (plan T9): the gateway's JSON as text, drawn through the filters only
@@ -1785,7 +1786,7 @@ impl App {
             .get(&op)
             .filter(|r| r.in_flight() && r.shown.is_some())
             .and_then(|r| r.again.clone());
-        let Some((seed, req, _)) = again else {
+        let Some((seed, req, ..)) = again else {
             self.activity.note = Some(NO_RESEND);
             return vec![];
         };
@@ -2346,8 +2347,13 @@ impl App {
                 r.path = match &r.path {
                     SubmitPath::Auto { .. } => SubmitPath::Gateway,
                     SubmitPath::Gateway => match payer(r) {
-                        Some(payer) => SubmitPath::SelfRelay { payer },
-                        None => SubmitPath::Auto { payer: None },
+                        Ok(Some(payer)) => SubmitPath::SelfRelay { payer },
+                        Ok(None) => SubmitPath::Auto { payer: None },
+                        Err(n) => {
+                            r.note = Some(Said::Payer(n));
+                            r.redrawn();
+                            return vec![];
+                        }
                     },
                     SubmitPath::SelfRelay { payer } => SubmitPath::Auto {
                         payer: Some(payer.clone()),
@@ -2441,21 +2447,28 @@ impl App {
         let Some(Dialog::Resending { op, .. }) = self.dialog.take() else {
             return vec![];
         };
-        let Some((stored, path)) = self
+        let Some((stored, (_, _, path, payer))) = self
             .activity
             .get(&op)
-            .and_then(|r| Some((r.shown.clone()?, r.again.clone()?.2)))
+            .and_then(|r| Some((r.shown.clone()?, r.again.clone()?)))
         else {
             return vec![];
-        };
-        let payer = match &path {
-            SubmitPath::Auto { payer } => payer.clone(),
-            SubmitPath::SelfRelay { payer } => Some(payer.clone()),
-            SubmitPath::Gateway => None,
         };
         let shown = Shown {
             id: new.id,
             ..stored
+        };
+        // a native payer picked back then is one of the seed's accounts still (an imported key's: the SDK's quote says)
+        let gone = |k: &KeyRef| {
+            let all = self.accounts.all(&self.seeds);
+            matches!(k, KeyRef::Native { .. })
+                && !all
+                    .iter()
+                    .any(|r| send::key_ref(&r.info).as_ref() == Some(k))
+        };
+        let payer = match payer {
+            Ok(Some(k)) if gone(&k) => Err(send::PAYER_NOTE),
+            p => p,
         };
         let out = self.open_review(seed, shown, path, None);
         if let Some(r) = self.review_mut() {
@@ -2803,9 +2816,15 @@ impl App {
                 node,
                 failed,
             } => {
-                if let Some((code, detail)) = node {
+                if let Some((status, code, detail)) = node {
                     self.refusal = Some(NodeRefusal {
-                        code: crate::ui::text::node_code(&code),
+                        code: if code.is_empty() {
+                            crate::ui::text::inert_value(&format!(
+                                "it gave no code (HTTP {status})"
+                            ))
+                        } else {
+                            crate::ui::text::node_code(&code)
+                        },
                         detail: detail.as_deref().map(crate::ui::text::inert_detail),
                         open: false,
                     });
@@ -3145,7 +3164,7 @@ impl App {
                         .as_ref()
                         .and_then(|f| send::request(f).ok())
                         .filter(|(req, _)| req.resendable())
-                        .map(|(req, _)| (rv.seed.clone(), req, rv.path.clone()));
+                        .map(|(req, _)| (rv.seed.clone(), req, rv.path.clone(), payer(rv)));
                     (rv.prepared.clone(), again)
                 });
                 let writes = mine.is_some_and(|rv| rv.reg.is_some());
@@ -3773,15 +3792,11 @@ fn quote(r: &mut Review) -> Cmd {
     }
 }
 
-/// The payer the form named (a self-relay's), if any.
-fn payer(r: &Review) -> Option<KeyRef> {
-    let Some(op) = r.form.as_ref().and_then(|f| f.op.as_ref()) else {
-        return r.payer.clone();
-    };
-    match op.path.clone() {
-        SubmitPath::Auto { payer } => payer,
-        SubmitPath::SelfRelay { payer } => Some(payer),
-        SubmitPath::Gateway => None,
+/// The payer picked on the form, whatever path the form names, if any (`Err`: its field names no account of the seed).
+fn payer(r: &Review) -> Result<Option<KeyRef>, &'static str> {
+    match r.form.as_ref().and_then(|f| Some((f, f.op.as_deref()?))) {
+        Some((f, ctx)) => send::payer(f, ctx),
+        None => r.payer.clone(),
     }
 }
 

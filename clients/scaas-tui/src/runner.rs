@@ -168,14 +168,20 @@ pub struct Runner {
 }
 
 /// What an error says beyond its code (spec §7, §11): a node's own refusal, the endpoints a read's list named as failed.
-type Said = (Option<(String, Option<String>)>, Vec<(usize, FailureKind)>);
+type Said = (
+    Option<(u16, String, Option<String>)>,
+    Vec<(usize, FailureKind)>,
+);
 
 fn said(e: &SdkError) -> Option<Said> {
     let SdkError::Rpc(e) = e else { return None };
     match e {
-        RpcError::NodeRefused { code, detail, .. } => {
-            Some((Some((code.clone(), detail.clone())), vec![]))
-        }
+        RpcError::NodeRefused {
+            status,
+            code,
+            detail,
+            ..
+        } => Some((Some((*status, code.clone(), detail.clone())), vec![])),
         RpcError::EndpointAllFailed { last: Some(f), .. } => {
             Some((None, vec![(f.endpoint, f.kind)]))
         }

@@ -401,6 +401,7 @@ pub fn doc(
     let last = match (r.note, p.opaque, r.quoted(), r.busy) {
         (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {}", said(c))),
         (Some(Note::Quote(c)), ..) => Err(format!("no quote: {}; p: another path", said(c))),
+        (Some(Note::Payer(n)), ..) => Err(n.into()),
         (Some(Note::NothingSent(c)), ..) => Err(format!("{NOTHING_SENT} {}", said(c))),
         (None, true, ..) => Err(OPAQUE.into()),
         (Some(Note::NotAllSigned(c)), ..) => Err(format!("{NOT_ALL_SIGNED} {}", said(c))),
