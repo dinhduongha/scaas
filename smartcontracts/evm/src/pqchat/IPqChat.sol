@@ -439,6 +439,9 @@ interface IPqChat is IPqGroupTree {
     /// @notice C9, C21, C24, C28: an admin of the head removes UAs, naming the head or a complete ancestor within
     ///         `EXIT_LAG_MAX`; they are `gone` from the head and their leaves owed.
     function treeRemove(PqChatTreeRemove calldata r, IUARegistry.UASig calldata sig) external;
+    /// @notice P16, CTR-CHAT-0011: a member of the complete epoch named posts; `PqChatNotMember` for any other sender, and for a
+    ///         member that left that epoch or was removed from it (`leftIn`, `removedIn`; a tree session: gone), before the
+    ///         signature is checked. Taken back by a later epoch, it posts under that one.
     function postMessage(PqChatMessage calldata m, IUARegistry.UASig calldata sig) external returns (uint256 index);
     /// @notice Anyone, no signature, membership or nonce (P29): `v == 1` and the blob fits; appends `abi.encode(v, hint,
     ///         env)` to `hint`'s list.

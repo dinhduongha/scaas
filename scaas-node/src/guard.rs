@@ -1759,7 +1759,7 @@ impl From<Refusal> for SimError {
 /// ARCH-POS-0015: whether an answer read since `mark` ([`Chain::failover_answers`]) may be kept past the job in hand: no failover
 /// endpoint answered meanwhile. The job itself uses it either way: a refusal goes back in the queue while the mark moved
 /// (`Submitter::dead`, the gateway's 503), so only a kept one could end a later job.
-fn may_keep(chain: &Chain, mark: u64) -> bool {
+pub(crate) fn may_keep(chain: &Chain, mark: u64) -> bool {
     chain.failover_answers() == mark
 }
 
