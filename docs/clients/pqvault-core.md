@@ -44,7 +44,7 @@ Status: **BUILT** (`src/lib.rs`, `src/vault.rs`, `src/item.rs`).
 | Reads | `chain_uid(at)`, `member_key(at, ua)`, `vaults_of(at, ua)`, `fetch(at, vault, me)`, `verify(state)`, `load(at, vault, me)`, `replica_agrees(home, replica)`, `recover(account, at)` |
 | Unlock | `unlock(account, state, pass) -> Unlocked`, `lock(unlocked)`, `check_not_reused(pass, personal)`, `share_box(vaults, recipients)` |
 | Items read | `open_latest(v) -> [ItemVersion]`, `history(v, item) -> [ItemVersion]`, `newest_readable(history)`; `ItemVersion.value: Result<Item>` |
-| Writes (unsigned, §4) | `create_vault(account, info, members, at, mode, pass, payer) -> Prepared<VaultCreate>`; `rekey(v, members, admins, pass, link, payer)` and `rekey_by(v, signer, author, members, admins, pass, link, payer) -> (Prepared<VaultEpoch>, Exposure)`; `leave(v, payer) -> Prepared<VaultLeave>`; `remove(v, members, payer) -> (Prepared<VaultRemove>, [AffectedItem])`; `create_item(v, item, payer) -> Prepared<ItemRecord>`; `edit_item(v, base, item, payer) -> Prepared<EditRecord>` (a tombstone: `Item::deleted()`); `resolve(v, base, ours, item, payer) -> (Prepared<EditRecord>, Merge)`; `create_items(v, items, limits, payer) -> [Prepared<BatchRecord>]`; `accept(index, vault, accept, personal, payer) -> Prepared<ItemRecord>` |
+| Writes (unsigned, §4) | `create_vault(account, info, members, at, mode, pass, payer) -> Prepared<VaultCreate>`; `kept(v, add) -> Kept`, then `rekey(v, kept, pass, link, payer)` and `rekey_by(v, signer, author, kept, pass, link, payer) -> (Prepared<VaultEpoch>, Exposure)` ([the lists of a rekey](#rekey-kept)); `leave(v, payer) -> Prepared<VaultLeave>`; `remove(v, members, payer) -> (Prepared<VaultRemove>, [AffectedItem])`; `create_item(v, item, payer) -> Prepared<ItemRecord>`; `edit_item(v, base, item, payer) -> Prepared<EditRecord>` (a tombstone: `Item::deleted()`); `resolve(v, base, ours, item, payer) -> (Prepared<EditRecord>, Merge)`; `create_items(v, items, limits, payer) -> [Prepared<BatchRecord>]`; `accept(index, vault, accept, personal, payer) -> Prepared<ItemRecord>` |
 | Confirm | `confirm(prepared) -> Confirmed<R> { signed, wraps, call: Result<AppCall> }`: the one signing call, then the call for `Wallet::submit_native_send`; `Err` only when nothing was signed |
 | A prepared write | `Prepared::record()`, `wraps()`, `quote()`: read-only (what `confirm` signs is what the review showed) |
 | A signed record | `prepare_signed(at, signed, wraps, payer) -> AppCall` (anyone may submit a signed record, a replica's copy included) |
@@ -245,6 +245,26 @@ set pinned after a measured run; a generated passphrase offered (6 BIP-39 words,
 strength meter, nothing more enforced; a shared vault's passphrase never equal to the user's personal one** (controller
 call, owner may override). SPECIFIED. The generated passphrase is 6 BIP-39 English words (about 66 bits) drawn in `ua-rs`
 (owner 2026-11-22, [CLI-PQV-0015](../decisions/CLI-PQV-0015.md)); BUILT. Design: [spec §6.5](../superpowers/specs/2026-11-17-pqvault.md#65-the-vault-passphrase-p2).
+
+<a id="rekey-kept"></a>**Change (controller calls 2027-01-01; owner: no, the owner may override; BUILT, `src/vault.rs`,
+UNAUDITED): a rekey takes its lists from `kept` and from nowhere else.** Old: the caller gave the members and the
+admins, so a rekey could wrap the new key to a UA that had left or been removed.
+
+1. **`kept(v, add)` reads the lists the next epoch may have:** the newest epoch's members and admins less every UA
+   removed from it or gone from it, and `add` beside them: a member at its newest KEM key, one more key of a UA by
+   its id, or an admin. The answer can be read (members, admins, who left) and made smaller (a member's key or an
+   admin left out); nothing outside the crate builds one or writes into one.
+2. **The exits are read, never assumed.** The removal records, and for each member and admin the contract's
+   `removedIn` and `leftIn` at the home, trusted reads. A read that fails fails the call and nothing is wrapped; it
+   never counts as "nobody left".
+3. **A UA removed in this epoch cannot be added: `MemberRemoved`;** it can be added after the next rekey. A UA that
+   left may be added again and is named among those who left, so that a review says so.
+4. **`rekey` and `rekey_by` refuse other lists.** A `Kept` of another vault or of an epoch that is not the newest:
+   `OtherEpoch`; a UA removed since `kept` was read: `MemberRemoved`; both before a random byte is drawn or a wrap
+   made. A UA that leaves between `kept` and the rekey is not seen, so a client calls `kept` right before the rekey;
+   the contract refuses a removed UA only, not one that left.
+5. **A limit, stated:** an item written between an exit and the next rekey is under the old key, and the one who
+   went still reads it.
 
 <a id="CLI-PQV-0012"></a>**CLI-PQV-0012** — **`pqvault-core` holds key handles only and signs only under PqVault's app purpose:
 the KEM-unwrapped epoch key, the passphrase output, the effective key and every key derived from them stay in `ua-rs`

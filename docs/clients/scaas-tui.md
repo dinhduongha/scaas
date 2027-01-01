@@ -379,7 +379,14 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   (a newer version on chain: the merge, reviewed again after the confirm), delete (a tombstone: "the bytes stay"), share, remove (the exposure, a passphrase change next), leave
   (not for the only member), change passphrase; each write the review of `pqvault-core`'s unsigned record and its quote
   (CLI-SDK-0036), signed on the confirm, sent on it only within that quote, else after a second review of the fresh one
-  (CLI-PQV-0018). Flow: reading, listed, unlocked, an item, a revealed
+  (CLI-PQV-0018). **A share and a passphrase change take their lists from the core's `kept`**
+  ([the rule](pqvault-core.md#rekey-kept); controller calls 2027-01-01, the owner may override; BUILT, UNAUDITED): a
+  share with a UA removed in this epoch is refused before the review, "removed in this epoch: add it again after the
+  next passphrase change"; a share with a UA that left shows the row `member` with "this UA had left the vault; this
+  share adds it again"; `OtherEpoch` reads "the vault has a newer epoch: open it again, then repeat this". A vault
+  opened again without a passphrase reuses the one unlocked before only if its state equals the one just listed;
+  else it is unlocked anew. Gate `tui-b3-vault`: `b3_vault` (a removal) and `b3_vault_left` (a leave), two seeds on
+  two terminals over anvil with `DEPLOY_PQVAULT`. Flow: reading, listed, unlocked, an item, a revealed
   field; locked with the seed, at the idle deadline, hang-up and suspend.
 - **Public topics** (`vm/topics.rs`, `View::Topics`; feature `pqchat`, plan T14 part C; CLI-TUI-0031). A view of a UA account row.
   Model `Topics`: account, seed, key, UA, chain, the instance (`At`: chain, the newest PqChat instance the factory lists), the first
