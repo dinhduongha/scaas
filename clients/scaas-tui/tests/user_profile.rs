@@ -12,17 +12,19 @@ mod support;
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use ratatui::backend::TestBackend;
 use ratatui::Terminal;
-use scaas_sdk::user_profile::{ProfileSettings, UserProfileInfo};
+use scaas_sdk::user_profile::{
+    ChainSettings, Endpoint, EndpointList, ProfileSettings, UserProfileInfo,
+};
 use scaas_sdk::Limits;
 use scaas_tui::app::{App, Cmd, Exit, Msg};
 use scaas_tui::config::Keymap;
 use scaas_tui::input::secret::Sec;
 use scaas_tui::ui::text::inert_label;
 use scaas_tui::ui::Look;
-use scaas_tui::user_profile::{open, protect, Parts, Which};
+use scaas_tui::user_profile::{made, open, protect, Ctl, Parts, Which};
 use scaas_tui::vm::seeds::{Dialog, Kind};
 use scaas_tui::vm::user_profile::{Open, Picker, Want, HIDDEN};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use support::{root, sec, PROFILE_PASS};
 
 const LOOK: Look = Look {
@@ -546,4 +548,244 @@ fn the_older_matrix_data_is_named_once() {
     std::os::unix::fs::symlink(d.path().join("outside"), data.join("tui-matrix")).unwrap();
     assert!(old_store(&data).is_none() && old_store_answer(&data, true).is_err());
     assert!(d.path().join("outside/file").exists());
+}
+
+/// `Ctrl-Y`, each press past the settle time of the one before (two nearer ones count as one).
+fn confirmed(app: &mut App) -> Vec<Cmd> {
+    let y = Event::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL));
+    static PRESSED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    let n = PRESSED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    app.input(&[y], Instant::now() + Duration::from_secs(9 * n))
+}
+
+fn fill(app: &mut App, values: &[&str]) -> Vec<Cmd> {
+    let mut c = vec![];
+    for (i, v) in values.iter().enumerate() {
+        typed(app, v);
+        let next = i + 1 < values.len();
+        c = press(app, if next { KeyCode::Tab } else { KeyCode::Enter });
+    }
+    c
+}
+
+/// Plan S9a: a create of either kind and an export are reviewed before their call; the hidden name is in no frame and no
+/// command's text; what is typed twice must agree; Esc goes back to the form with its fields kept.
+#[test]
+fn a_create_and_an_export_are_reviewed() {
+    const OTHER: &str = "Bq3Another7Word";
+    let mut app = picker(Want::Pick);
+    listed(&mut app, vec![info("a", "Work", true)]);
+    press(&mut app, KeyCode::Char('N'));
+    assert_eq!(kind(&app), Some(Kind::ProfileCreate));
+    assert!(press(&mut app, KeyCode::Enter).is_empty(), "no name");
+    assert_eq!(kind(&app), Some(Kind::ProfileCreate));
+    assert!(fill(&mut app, &["Home"]).is_empty());
+    assert!(confirmed(&mut app).is_empty(), "before its first frame");
+    let t = text(&mut app);
+    assert!(
+        t.contains("name  Home") && t.contains("no passphrase yet"),
+        "{t}"
+    );
+    let c = confirmed(&mut app);
+    assert!(
+        matches!(&c[..], [Cmd::ProfileCreate { name }] if name == "Home"),
+        "{c:?}"
+    );
+    assert!(confirmed(&mut app).is_empty(), "once");
+    // refused: the form again, its name kept
+    app.msg(Msg::ProfileMade(Err("ProfileNameTaken")));
+    let t = text(&mut app);
+    assert!(t.contains("ProfileNameTaken") && t.contains("Home"), "{t}");
+    fill(&mut app, &[""]);
+    text(&mut app);
+    assert_eq!(confirmed(&mut app).len(), 1);
+    let rows = Picker::rows_of(vec![info("a", "Work", true), info("b", "Home", false)]);
+    app.msg(Msg::ProfileMade(Ok(rows)));
+    let t = text(&mut app);
+    assert!(
+        app.dialog.is_none() && t.contains("no passphrase  Home"),
+        "{t}"
+    );
+    // a hidden one
+    press(&mut app, KeyCode::Char('A'));
+    fill(&mut app, &[NAME, OTHER, PROFILE_PASS, PROFILE_PASS]);
+    assert_eq!(
+        kind(&app),
+        Some(Kind::ProfileCreateHidden),
+        "the names differ"
+    );
+    let mut seen = text(&mut app);
+    fill(&mut app, &[NAME, NAME, "", ""]);
+    seen.push_str(&text(&mut app));
+    assert!(seen.contains("not deniable"), "{seen}");
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(kind(&app), Some(Kind::ProfileCreateHidden));
+    // on its last field still: Enter asks again
+    press(&mut app, KeyCode::Enter);
+    seen.push_str(&text(&mut app));
+    let c = confirmed(&mut app);
+    let [Cmd::ProfileCreateHidden { name, passphrase }] = &c[..] else {
+        panic!("{c:?}")
+    };
+    assert!(name.0.with(|b| b == NAME.as_bytes()));
+    assert!(passphrase.0.with(|b| b == PROFILE_PASS.as_bytes()));
+    seen.push_str(&format!("{c:?}{app:?}"));
+    for (o, drawn) in [
+        (Open::hidden(), false),
+        (Open::new(&info("a", NAME, true)), true),
+    ] {
+        let mut app = picker(Want::One);
+        app.msg(Msg::ProfileOpened(Ok(Box::new(o))));
+        press(&mut app, KeyCode::Char('E'));
+        fill(&mut app, &[NAME, PROFILE_PASS, OTHER, OTHER, "out.scaas"]);
+        let t = text(&mut app);
+        assert!(t.contains("new file  out.scaas"), "{t}");
+        // the control: a visible one is named
+        assert_eq!(t.contains(NAME), drawn, "{t}");
+        if !drawn {
+            seen.push_str(&t);
+        }
+        let c = confirmed(&mut app);
+        let [Cmd::ProfileExport { name, file, .. }] = &c[..] else {
+            panic!("{c:?}")
+        };
+        assert!(name.0.with(|b| b == NAME.as_bytes()) && file == "out.scaas");
+    }
+    assert!(
+        !seen.contains(NAME) && !seen.contains(PROFILE_PASS) && !seen.contains(OTHER),
+        "a hidden name or a passphrase drawn: {seen}"
+    );
+    // an unprotected one offers no export
+    let mut app = picker(Want::One);
+    app.msg(Msg::ProfileOpened(Ok(Box::new(Open::new(&info(
+        "a", "A", false,
+    ))))));
+    press(&mut app, KeyCode::Char('E'));
+    assert!(app.dialog.is_none());
+}
+
+/// Plan S9a over the SDK's store: an export, opened under another root. The review of its import is read to its end before the
+/// confirm works, longer than the view; with no setting confirmed the new one keeps only what strengthens (the control: one
+/// node confirmed is kept, and that one only).
+#[test]
+fn an_import_keeps_what_is_confirmed() {
+    const FILE_PASS: &str = "Cx5File8Passphrase2";
+    let d = tempfile::tempdir().unwrap();
+    let file = d.path().join("out.scaas");
+    let file = file.to_str().unwrap().to_string();
+    rt().block_on(async {
+        let (p, sdk) = support::default_open(&d.path().join("one"), vec![]).await;
+        let nodes = (0..20).map(|i| Endpoint {
+            list: EndpointList::Rpc,
+            label: format!("node{i}"),
+            url: format!("https://n{i}.example/"),
+            first: false,
+        });
+        let chain = ChainSettings {
+            endpoints: nodes.collect(),
+            strict_majority: true,
+            ..ChainSettings::default()
+        };
+        let s = ProfileSettings {
+            idle_lock_s: Some(3600),
+            clipboard: true,
+            chains: [("local".to_string(), chain)].into(),
+            ..ProfileSettings::default()
+        };
+        p.set_settings(s, Some(sec(PROFILE_PASS))).await.unwrap();
+        let export = Cmd::ProfileExport {
+            name: Sec(sec("default")),
+            passphrase: Sec(sec(PROFILE_PASS)),
+            file_passphrase: Sec(sec(FILE_PASS)),
+            file: file.clone(),
+        };
+        let all = root(&d.path().join("two")).await;
+        let none = made(all.clone(), None, export.clone()).await;
+        assert!(none.is_none() && !std::path::Path::new(&file).exists());
+        let done = made(all.clone(), Some(p.clone()), export.clone()).await;
+        assert!(matches!(done, Some(Ctl::Exported(Ok(())))));
+        // never over a file that exists
+        let again = made(all.clone(), Some(p.clone()), export).await;
+        assert!(matches!(again, Some(Ctl::Exported(Err("Argument")))));
+        drop(sdk);
+        p.lock().await;
+        for (answers, name) in [(0, "None"), (1, "One")] {
+            let mut app = picker(Want::Pick);
+            listed(&mut app, vec![]);
+            press(&mut app, KeyCode::Char('I'));
+            let mut c = fill(&mut app, &[&file, FILE_PASS]);
+            assert_eq!(names(&c), ["profile import-preview"]);
+            let Some(Ctl::Previewed(r)) = made(all.clone(), None, c.remove(0)).await else {
+                panic!("no preview")
+            };
+            app.msg(Msg::ProfilePreviewed(r));
+            assert_eq!(kind(&app), Some(Kind::ProfileChoices));
+            let t = text(&mut app);
+            assert!(t.contains("local: the node node0, host n0.example"), "{t}");
+            // the last setting's field is scrolled to beside its words
+            let mut v: Vec<&str> = vec![""; 22];
+            if answers == 1 {
+                v[7] = "yes";
+            }
+            v.extend([name, PROFILE_PASS, PROFILE_PASS]);
+            let last = v.pop().unwrap();
+            for w in v {
+                typed(&mut app, w);
+                press(&mut app, KeyCode::Tab);
+            }
+            typed(&mut app, last);
+            let t = text(&mut app);
+            assert!(
+                t.contains("the clipboard on") && t.contains("> again"),
+                "{t}"
+            );
+            press(&mut app, KeyCode::Enter);
+            let mut doc = text(&mut app);
+            assert!(
+                !doc.contains("Ctrl-Y: do it"),
+                "longer than the view: {doc}"
+            );
+            assert!(confirmed(&mut app).is_empty(), "its end is not read");
+            for _ in 0..40 {
+                press(&mut app, KeyCode::Down);
+                doc.push_str(&text(&mut app));
+            }
+            for w in [
+                "most of its nodes must agree",
+                "name here",
+                "Left out:",
+                "node19",
+                "Ctrl-Y: do it",
+            ] {
+                assert!(doc.contains(w), "{w}: {doc}");
+            }
+            assert_eq!(doc.contains("Kept on your word:"), answers == 1, "{doc}");
+            let mut c = confirmed(&mut app);
+            assert_eq!(names(&c), ["profile import"], "{doc}");
+            let Some(Ctl::Made(r)) = made(all.clone(), None, c.remove(0)).await else {
+                panic!("no answer")
+            };
+            app.msg(Msg::ProfileMade(r));
+            let t = text(&mut app);
+            assert!(t.contains(&format!("passphrase     {name}")), "{t}");
+            let id = all.list().await.unwrap();
+            let id = id.into_iter().find(|i| i.name == name).unwrap().id;
+            let w = Which::Visible {
+                id,
+                passphrase: pass(PROFILE_PASS),
+            };
+            let o = open(all.clone(), parts(), w).await.ok().unwrap();
+            let kept = &o.settings.chains["local"];
+            assert!(kept.strict_majority);
+            let labels: Vec<&str> = kept.endpoints.iter().map(|e| e.label.as_str()).collect();
+            let want: &[&str] = if answers == 1 { &["node7"] } else { &[] };
+            assert_eq!(labels, want, "a setting kept without its confirm");
+            assert_eq!(
+                (o.settings.idle_lock_s, o.settings.clipboard),
+                (None, false)
+            );
+            drop(o.sdk);
+            o.user_profile.lock().await;
+        }
+    });
 }

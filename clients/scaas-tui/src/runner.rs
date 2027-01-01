@@ -679,7 +679,12 @@ impl Runner {
                 | Cmd::ProfileList
                 | Cmd::ProfileOpen { .. }
                 | Cmd::ProfileOpenHidden { .. }
-                | Cmd::ProfileProtect { .. } => return,
+                | Cmd::ProfileProtect { .. }
+                | Cmd::ProfileCreate { .. }
+                | Cmd::ProfileCreateHidden { .. }
+                | Cmd::ProfileExport { .. }
+                | Cmd::ProfilePreview { .. }
+                | Cmd::ProfileImport { .. } => return,
                 #[cfg(feature = "pqchat")]
                 Cmd::OldMatrix { .. } => return,
                 Cmd::VaultSeeds => Msg::Seeds(on_heap(|| v.seeds()).await.map_err(&mut code)),

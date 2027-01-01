@@ -18,6 +18,7 @@ use crate::vm::review::{Note as Said, Review, Shown};
 use crate::vm::seeds::{Dialog, Form, HiddenSet, Kind, Mark, Note, Seeds, IMPORT_WORDS};
 use crate::vm::send::{self, Req};
 use crate::vm::target::Target;
+use crate::vm::user_profile::Open;
 use crate::vm::{Held, NodeRefusal, Palette, Public, Screen};
 use crossterm::event::{Event as Term, KeyEventKind};
 use ratatui::layout::{Constraint, Layout};
@@ -74,6 +75,31 @@ pub enum Cmd {
     ProfileProtect {
         passphrase: Sec,
         seeds: Option<u32>,
+    },
+    /// plan S9a, each after its review's confirm but the preview: a new one, a new hidden one (then open), the open one
+    /// exported to a new file, an export opened in memory, its import with the settings `confirm` names
+    ProfileCreate {
+        name: String,
+    },
+    ProfileCreateHidden {
+        name: Sec,
+        passphrase: Sec,
+    },
+    ProfileExport {
+        name: Sec,
+        passphrase: Sec,
+        file_passphrase: Sec,
+        file: String,
+    },
+    ProfilePreview {
+        file: String,
+        passphrase: Sec,
+    },
+    ProfileImport {
+        file: crate::vm::user_profile::Preview,
+        confirm: Vec<u32>,
+        passphrase: Sec,
+        name: Option<Sec>,
     },
     /// the event loop: the user's answer about the Matrix data of the time before the user profile
     #[cfg(feature = "pqchat")]
@@ -446,6 +472,11 @@ impl Cmd {
             Cmd::ProfileOpen { .. } => "profile open",
             Cmd::ProfileOpenHidden { .. } => "profile open-hidden",
             Cmd::ProfileProtect { .. } => "profile set-passphrase",
+            Cmd::ProfileCreate { .. } => "profile create",
+            Cmd::ProfileCreateHidden { .. } => "profile create-hidden",
+            Cmd::ProfileExport { .. } => "profile export",
+            Cmd::ProfilePreview { .. } => "profile import-preview",
+            Cmd::ProfileImport { .. } => "profile import",
             #[cfg(feature = "pqchat")]
             Cmd::OldMatrix { remove: true } => "matrix remove-old",
             #[cfg(feature = "pqchat")]
@@ -569,6 +600,11 @@ impl Cmd {
                 | Cmd::ProfileOpen { .. }
                 | Cmd::ProfileOpenHidden { .. }
                 | Cmd::ProfileProtect { .. }
+                | Cmd::ProfileCreate { .. }
+                | Cmd::ProfileCreateHidden { .. }
+                | Cmd::ProfileExport { .. }
+                | Cmd::ProfilePreview { .. }
+                | Cmd::ProfileImport { .. }
         )
     }
 }
@@ -591,6 +627,10 @@ pub enum Msg {
     UserProfiles(R<Vec<crate::vm::user_profile::Row>>),
     ProfileOpened(R<Box<crate::vm::user_profile::Open>>),
     ProfileProtected(R<Box<crate::vm::user_profile::Open>>),
+    /// plan S9a: an export opened in memory, one made (the list with it), the open one exported
+    ProfilePreviewed(R<crate::vm::user_profile::Preview>),
+    ProfileMade(R<Vec<crate::vm::user_profile::Row>>),
+    ProfileExported(R<()>),
     Seeds(R<Vec<SeedInfo>>),
     Generated(R<SeedInfo>),
     Imported(R<SeedInfo>),
@@ -843,6 +883,9 @@ impl Msg {
             Msg::Asked(_, m) => m.code(),
             Msg::UserProfiles(r) => e(r),
             Msg::ProfileOpened(r) | Msg::ProfileProtected(r) => e(r),
+            Msg::ProfilePreviewed(r) => e(r),
+            Msg::ProfileMade(r) => e(r),
+            Msg::ProfileExported(r) => e(r),
             Msg::Seeds(r) => e(r),
             Msg::Generated(r) | Msg::Imported(r) => e(r),
             Msg::Unlocked(_, r) | Msg::Removed(r) | Msg::Confirmed(r) => e(r),
@@ -918,6 +961,9 @@ impl Msg {
             Msg::UserProfiles(_) => "UserProfiles",
             Msg::ProfileOpened(_) => "ProfileOpened",
             Msg::ProfileProtected(_) => "ProfileProtected",
+            Msg::ProfilePreviewed(_) => "ProfilePreviewed",
+            Msg::ProfileMade(_) => "ProfileMade",
+            Msg::ProfileExported(_) => "ProfileExported",
             Msg::Seeds(_) => "Seeds",
             Msg::Generated(_) => "Generated",
             Msg::Imported(_) => "Imported",
@@ -1222,7 +1268,7 @@ impl App {
     pub fn mode(&self) -> Mode {
         match &self.dialog {
             Some(Dialog::Form(_)) if !self.too_small() => Mode::Field,
-            Some(Dialog::Review { .. }) if !self.too_small() => Mode::Confirm,
+            Some(Dialog::Review { .. } | Dialog::Local(_)) if !self.too_small() => Mode::Confirm,
             None if (self.palette.is_some() || self.searching()) && !self.too_small() => {
                 Mode::Field
             }
@@ -1270,8 +1316,12 @@ impl App {
             Action::Help,
             Action::LockAll,
         ]);
-        if self.user_profile.open.is_some() {
+        if let Some(o) = &self.user_profile.open {
             v.push(Action::UserProfile);
+            // the seeds screen draws its form; an unprotected one keeps no secret to export
+            if o.protected && self.screen == Screen::Seeds {
+                v.push(Action::ExportProfile);
+            }
         }
         v.push(Action::Quit);
         v
@@ -1391,7 +1441,7 @@ impl App {
                 v
             }
             // by line or page only, no jump to the end (CLI-TUI-0008 (2))
-            Some(Dialog::Review { .. }) => {
+            Some(Dialog::Review { .. } | Dialog::Local(_)) => {
                 let mut v = vec![Action::Up, Action::Down, Action::PageUp, Action::PageDown];
                 // a trade order has no path: the venue places it; nor a registration before a write's own quote
                 if !self.review().is_some_and(|r| {
@@ -1651,6 +1701,10 @@ impl App {
             Action::Open => self.dialog = open(Form::unlock),
             Action::Hidden => self.dialog = open(Form::hidden),
             Action::Remove => self.dialog = open(Form::remove),
+            Action::ExportProfile => {
+                let hidden = self.user_profile.open.as_ref().is_none_or(Open::is_hidden);
+                self.dialog = Some(Dialog::Form(Form::profile_export(hidden)));
+            }
             Action::Lock => {
                 if let Some(seed) = sel {
                     return vec![Cmd::Overwrite, Cmd::VaultLock { seed }];
@@ -1664,6 +1718,9 @@ impl App {
             | Action::NextPayer
             | Action::UserProfile
             | Action::OtherProfile
+            | Action::NewProfile
+            | Action::NewHiddenProfile
+            | Action::ImportProfile
             | Action::Receive
             | Action::Chain
             | Action::Search
@@ -2221,7 +2278,7 @@ impl App {
             }
             (Some(Dialog::Ops { .. }), a) => self.act_ops(a),
             (Some(Dialog::Form(_)), a) => self.act_form(a),
-            (Some(Dialog::Review { .. }), a) => self.act_review(a),
+            (Some(Dialog::Review { .. } | Dialog::Local(_)), a) => self.act_review(a),
             _ => vec![],
         }
     }
@@ -2230,6 +2287,7 @@ impl App {
     pub fn review(&self) -> Option<&Review> {
         match &self.dialog {
             Some(Dialog::Review { seed }) => self.held.get(seed)?.review.as_deref(),
+            Some(Dialog::Local(r)) => Some(r),
             _ => None,
         }
     }
@@ -2241,8 +2299,9 @@ impl App {
     }
 
     fn review_mut(&mut self) -> Option<&mut Review> {
-        match &self.dialog {
+        match &mut self.dialog {
             Some(Dialog::Review { seed }) => self.held.get_mut(seed)?.review.as_deref_mut(),
+            Some(Dialog::Local(r)) => Some(r),
             _ => None,
         }
     }
@@ -2374,6 +2433,11 @@ impl App {
         if !r.confirm(at, repeat, burst) {
             return vec![];
         }
+        // a user profile's create, export or import: on this device only
+        if r.doc.is_some() {
+            r.busy = true;
+            return self.local_confirmed();
+        }
         // a session's stores (CLI-TUI-0031): kept on this device, nothing signed or sent
         #[cfg(feature = "pqchat")]
         if let Some(x) = r.stores.as_deref() {
@@ -2480,10 +2544,12 @@ impl App {
 
     /// The review left: back to its form with the fields kept (`note` on it), or closed; nothing signed.
     fn back_to_form(&mut self, note: Option<&'static str>) -> Vec<Cmd> {
-        let Some(Dialog::Review { seed }) = self.dialog.take() else {
-            return vec![];
+        let r = match self.dialog.take() {
+            Some(Dialog::Review { seed }) => self.held.get_mut(&seed).and_then(|h| h.review.take()),
+            Some(Dialog::Local(r)) => Some(r),
+            _ => None,
         };
-        let Some(r) = self.held.get_mut(&seed).and_then(|h| h.review.take()) else {
+        let Some(r) = r else {
             return vec![];
         };
         // the payer picker marks a balance below the quote the user saw (CLI-TUI-0013)
@@ -2643,7 +2709,14 @@ impl App {
                 }
             },
             // `profile_submit` took them
-            Kind::ProfileOpen | Kind::ProfileHidden | Kind::ProfileProtect => return vec![],
+            Kind::ProfileOpen
+            | Kind::ProfileHidden
+            | Kind::ProfileProtect
+            | Kind::ProfileCreate
+            | Kind::ProfileCreateHidden
+            | Kind::ProfileExport
+            | Kind::ProfileImport
+            | Kind::ProfileChoices => return vec![],
             #[cfg(feature = "pqchat")]
             Kind::OldMatrix => return vec![],
             Kind::Unlock => match f.fields.first_mut().map(|x| x.take()) {
@@ -2778,6 +2851,9 @@ impl App {
             Msg::UserProfiles(r) => return self.profiles_listed(r),
             Msg::ProfileOpened(r) => return self.profile_opened(r),
             Msg::ProfileProtected(r) => return self.profile_protected(r),
+            Msg::ProfilePreviewed(r) => return self.profile_previewed(r),
+            Msg::ProfileMade(r) => return self.profile_made(r),
+            Msg::ProfileExported(r) => return self.profile_exported(r),
             m => m,
         };
         #[cfg(feature = "pqvault")]
@@ -3297,6 +3373,9 @@ impl App {
 
     /// A form's call failed: its code on the form, which takes keys again.
     fn refused(&mut self, code: &'static str) -> Vec<Cmd> {
+        if let Some(Dialog::Local(_)) = &self.dialog {
+            return self.back_to_form(Some(code));
+        }
         if let Some(Dialog::Form(f)) = &mut self.dialog {
             f.busy = false;
             f.note = Some(code);
@@ -3574,7 +3653,7 @@ impl App {
             (_, Some(d @ (Dialog::Blocked { .. } | Dialog::Resending { .. }))) => {
                 ui::activity::dialog(f, inner, d, &self.activity, self.look)
             }
-            (_, Some(Dialog::Review { .. })) => match review {
+            (_, Some(Dialog::Review { .. } | Dialog::Local(_))) => match review {
                 Some(r) => {
                     let gw = self
                         .gateways

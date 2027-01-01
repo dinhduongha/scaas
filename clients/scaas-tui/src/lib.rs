@@ -971,6 +971,25 @@ async fn session(
                         tx.send(Ctl::Opened(user_profile::open(all, parts, w).await))
                     });
                 }
+                Cmd::ProfileCreateHidden { name, passphrase } => {
+                    let w = Which::NewHidden { name, passphrase };
+                    let (tx, all, parts) = (lines.ctl_tx.clone(), all.clone(), parts.clone());
+                    tokio::spawn(async move {
+                        tx.send(Ctl::Opened(user_profile::open(all, parts, w).await))
+                    });
+                }
+                c @ (Cmd::ProfileCreate { .. }
+                | Cmd::ProfilePreview { .. }
+                | Cmd::ProfileImport { .. }
+                | Cmd::ProfileExport { .. }) => {
+                    let (tx, all) = (lines.ctl_tx.clone(), all.clone());
+                    let open = live.as_ref().map(|l| l.user_profile.clone());
+                    tokio::spawn(async move {
+                        if let Some(m) = user_profile::made(all, open, c).await {
+                            let _ = tx.send(m);
+                        }
+                    });
+                }
                 Cmd::ProfileProtect { passphrase, seeds } => {
                     if let (Some(l), Some(shown)) = (&live, app.user_profile.open.clone()) {
                         let (tx, p, parts) =
@@ -1085,6 +1104,9 @@ async fn session(
                     Ctl::Opened(Ok(_)) => continue,
                     Ctl::Opened(Err(c)) => Msg::ProfileOpened(Err(c)),
                     Ctl::Protected(Err(c)) => Msg::ProfileProtected(Err(c)),
+                    Ctl::Previewed(r) => Msg::ProfilePreviewed(r),
+                    Ctl::Made(r) => Msg::ProfileMade(r),
+                    Ctl::Exported(r) => Msg::ProfileExported(r),
                 };
                 if let Some(l) = &mut log {
                     l.msg(&m);

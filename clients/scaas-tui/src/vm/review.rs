@@ -94,6 +94,8 @@ pub struct Review {
     pub unquoted: bool,
     /// a topic write relayed by the chain's gateways (CLI-PQC-0021): fee 0, no transaction from the signer, so no quote
     pub relayed: bool,
+    /// a user profile's create, export or import (plan S9a): its document, each row a name and a text; on this device only
+    pub doc: Option<Vec<super::user_profile::Row2>>,
     /// a PqChat session's stores that wait (CLI-TUI-0031): confirmed on this device, nothing signed or sent, so no quote
     #[cfg(feature = "pqchat")]
     pub stores: Option<Box<crate::vm::chat::StoresReview>>,
@@ -127,6 +129,7 @@ impl Review {
             app: false,
             unquoted: false,
             relayed: false,
+            doc: None,
             #[cfg(feature = "pqchat")]
             stores: None,
         }
@@ -178,12 +181,13 @@ impl Review {
             || self.local()
     }
 
-    /// Whether its confirm only writes on this device (a session's stores): no quote and no path.
+    /// Whether its confirm only writes on this device (a session's stores, a user profile): no quote and no path.
     pub fn local(&self) -> bool {
         #[cfg(feature = "pqchat")]
-        return self.stores.is_some();
-        #[cfg(not(feature = "pqchat"))]
-        false
+        if self.stores.is_some() {
+            return true;
+        }
+        self.doc.is_some()
     }
 
     /// A completed frame `d` at `at` that drew this review.

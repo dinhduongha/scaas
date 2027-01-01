@@ -827,6 +827,9 @@ async fn b3_activity() {
 
 /// A hidden user profile's name: a canary, in no stream.
 const HIDDEN_NAME: &str = "Uv8Umbra73Violet2Canary";
+/// Plan S9a: the name of the hidden one the TUI makes, the export file's passphrase.
+const SECOND_HIDDEN: &str = "Dw6Dusk41Walnut9Canary";
+const FILE_PASS: &str = "Gt3Glacier58Tundra7Canary";
 
 /// The connections established from this machine to `base` (`http://127.0.0.1:<port>`): the TUI's sync holds one. Read from the
 /// kernel's table: the TUI is not dumpable, so its own open files cannot be read.
@@ -843,13 +846,12 @@ fn connections_to(base: &str) -> usize {
 /// fixture through the SDK, opened in turn by a switch, each with its own UA. After each switch the bytes written since hold
 /// no row of the ones before (the control: each one's rows are in its own part of the stream). The first signs in to Matrix and
 /// accepts a PqChat session another UA made; its Matrix client is connected until the switch (the control) and not after; in
-/// a new process over the same directory the session is still accepted. The hidden one's name is in no stream. Each stream scanned.
+/// a new process over the same directory the session is still accepted. There the TUI itself makes a visible and a hidden
+/// user profile and exports the first one; an instance over another data directory imports the file and has its UA (S9a). No
+/// hidden name and no file passphrase is in a stream. Each stream scanned.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib and Docker (gate tui-b3-user-profiles)"]
 async fn b3_profiles() {
-    for what in ["create", "export", "import"] {
-        println!("NOT RUN {what}: no action of the TUI does it before plan S9a");
-    }
     let w = World::start(4).await;
     // a session of account 3's with account 0, pending there
     let t = Topics::with(w.chain.pq());
@@ -994,6 +996,25 @@ async fn b3_profiles() {
     // a new process over the same directory
     let d = std::mem::replace(&mut a.p.dirs, pty::dirs());
     a.p = pty::Pty::spawn(&args, &[], d);
+    // a form of plan S9a: its fields, then its review's confirm
+    let asked = |a: &mut Instance, key: &[u8], title: &str, values: &[&str]| {
+        a.p.write(key);
+        a.wait(title);
+        a.submit(values);
+        a.wait(scaas_tui::ui::review::LOCAL_PROMPT);
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        a.p.write(b"\x19");
+    };
+    a.wait("The user profile to open:");
+    a.wait("Second");
+    asked(&mut a, b"N", "A new user profile", &["Third"]);
+    a.wait("no passphrase  Third");
+    let word = user_profile::PROFILE_PASS;
+    let twice = [SECOND_HIDDEN, SECOND_HIDDEN, word, word];
+    asked(&mut a, b"A", "A new hidden user profile", &twice);
+    a.p.wait_for(scaas_tui::vm::user_profile::HIDDEN);
+    a.wait("n new seed");
+    switch(&mut a);
     open(&mut a, "default");
     a.unlock();
     a.chat();
@@ -1006,10 +1027,50 @@ async fn b3_profiles() {
         "{}",
         a.text()
     );
+    for _ in 0..2 {
+        a.key(b"\x1b");
+    }
+    a.screen("Seeds");
+    let out = a.p.dirs.path().join("exported.scaas");
+    let out = out.to_str().unwrap().to_owned();
+    let values = ["default", word, FILE_PASS, FILE_PASS, &out];
+    asked(&mut a, b"E", "Export the user profile", &values);
+    a.wait("is exported to the new file");
     assert!(a.quit().success());
     scanned(&a);
-    assert!(!drawn(&a.p.bytes(), HIDDEN_NAME));
-    println!("b3_profiles: three opened in turn, one session accepted across a restart, both streams scanned");
+    // another instance, its own data directory: the first run's "default" opens by itself, then the picker
+    let mut b = Instance {
+        p: pty::Pty::spawn(&args, &[], pty::dirs()),
+        pass: a.pass.clone(),
+        ua: w.mes[0].ua.clone(),
+        user: group::user(1),
+    };
+    b.p.wait_for("n new seed");
+    b.p.write(b"U");
+    b.wait("The user profile to open:");
+    b.p.write(b"I");
+    b.wait("Import a user profile");
+    b.submit(&[&out, FILE_PASS]);
+    b.wait("name in the file");
+    b.submit(&["Moved", word, word]);
+    b.wait(scaas_tui::ui::review::LOCAL_PROMPT);
+    assert!(b.text().contains("name here  Moved"), "{}", b.text());
+    std::thread::sleep(std::time::Duration::from_millis(800));
+    b.p.write(b"\x19");
+    b.wait("passphrase     Moved");
+    open(&mut b, "Moved");
+    accounts(&mut b, 0);
+    b.screen("Seeds");
+    b.unlock();
+    println!("[user profiles] exported by one instance, imported and unlocked by another");
+    assert!(b.quit().success());
+    scanned(&b);
+    for s in [&a.p.bytes(), &b.p.bytes()] {
+        for word in [HIDDEN_NAME, SECOND_HIDDEN, FILE_PASS] {
+            assert!(!drawn(s, word), "drawn: {word}");
+        }
+    }
+    println!("b3_profiles: opened in turn, made, exported and imported, every stream scanned");
 }
 
 /// The envelope's fields of a form after its own (lane, chain word where the entry has one, valid until, fee mode, fee,

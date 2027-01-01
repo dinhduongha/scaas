@@ -3,13 +3,14 @@
 //! and protect one, each on its own task with its answer sent to the loop, and what an open one sets of the App (its
 //! settings and `tui.toml`: see [`apply`]). No user-profile code of its own: every rule is the SDK's. UNAUDITED.
 
-use crate::app::App;
+use crate::app::{App, Cmd};
 use crate::config::Added;
 use crate::input::secret::Sec;
-use crate::vm::user_profile::{Open, Picker, Row};
+use crate::vm::user_profile::{Open, Picker, Preview, Row};
 use scaas_sdk::user_profile::{
-    ConfirmMigratedSeeds, EndpointList, KdfParams, ProfileSdkConfig, ProfileSettings,
-    ProfileUnlock, UserProfile, UserProfiles,
+    ConfirmExportProfile, ConfirmMigratedSeeds, EndpointList, ExportTarget, ImportChoices,
+    ImportSource, KdfParams, ProfileSdkConfig, ProfileSettings, ProfileUnlock, UserProfile,
+    UserProfiles,
 };
 use scaas_sdk::{ChainProfile, EndpointConfig, Event, Limits, Sdk, SdkError};
 use std::sync::Arc;
@@ -26,8 +27,19 @@ pub struct Parts {
 
 /// Which one, and what opens it. Neither has a `Debug`.
 pub enum Which {
-    Visible { id: String, passphrase: Option<Sec> },
-    Hidden { name: Sec, passphrase: Sec },
+    Visible {
+        id: String,
+        passphrase: Option<Sec>,
+    },
+    Hidden {
+        name: Sec,
+        passphrase: Sec,
+    },
+    /// a new hidden one, open once made (plan S9a)
+    NewHidden {
+        name: Sec,
+        passphrase: Sec,
+    },
 }
 
 /// An open user profile: `sdk` is `None` where its `Sdk` opens only once it is protected.
@@ -64,6 +76,9 @@ pub enum Ctl {
     Listed(R<Vec<Row>>),
     Opened(R<Opened>),
     Protected(R<Opened>),
+    Previewed(R<Preview>),
+    Made(R<Vec<Row>>),
+    Exported(R<()>),
 }
 
 fn c(e: SdkError) -> &'static str {
@@ -87,8 +102,60 @@ pub async fn open(all: Arc<UserProfiles>, parts: Parts, which: Which) -> R<Opene
             let p = all.open_hidden(name.0, passphrase.0).await.map_err(c)?;
             (p, Open::hidden())
         }
+        Which::NewHidden { name, passphrase } => {
+            let p = all.create_hidden(name.0, passphrase.0, kdf()).await;
+            (p.map_err(c)?, Open::hidden())
+        }
     };
     ready(user_profile, parts, shown).await
+}
+
+/// Plan S9a's calls, `open` the open user profile; `None`: another command, or an export with none open.
+pub async fn made(all: Arc<UserProfiles>, open: Option<Arc<UserProfile>>, c_: Cmd) -> Option<Ctl> {
+    let listed = || async { all.list().await.map(Picker::rows_of).map_err(c) };
+    Some(match c_ {
+        Cmd::ProfileCreate { name } => Ctl::Made(match all.create(name).await {
+            Ok(_) => listed().await,
+            Err(e) => Err(c(e)),
+        }),
+        Cmd::ProfilePreview { file, passphrase } => {
+            let r = all.import_preview(ImportSource::Path(file), passphrase.0);
+            Ctl::Previewed(r.await.map(Preview).map_err(c))
+        }
+        Cmd::ProfileImport {
+            file,
+            confirm,
+            passphrase,
+            name,
+        } => {
+            let name = name.map(|n| n.0.with(|b| std::str::from_utf8(b).map(str::to_string)));
+            let Ok(name) = name.transpose() else {
+                return Some(Ctl::Made(Err("ProfileNameInvalid")));
+            };
+            let choices = ImportChoices {
+                confirm,
+                kdf: kdf(),
+            };
+            let r = all.import(file.0, choices, passphrase.0, name);
+            Ctl::Made(match r.await {
+                Ok(_) => listed().await,
+                Err(e) => Err(c(e)),
+            })
+        }
+        Cmd::ProfileExport {
+            name,
+            passphrase,
+            file_passphrase,
+            file,
+        } => {
+            let name = ConfirmExportProfile { name: name.0 };
+            let to = ExportTarget::Path(file);
+            let p = open?;
+            let r = p.export(name, passphrase.0, file_passphrase.0, kdf(), to);
+            Ctl::Exported(r.await.map_err(c))
+        }
+        _ => return None,
+    })
 }
 
 /// Protects it under `passphrase` (`seeds`: the migrated count the user was shown), then its `Sdk`. A migrated one keeps the

@@ -28,7 +28,10 @@ pub fn dialog(
     let lines = match d {
         Dialog::Form(form) => form_lines(form, seeds, warn, look, area.width),
         // drawn by `ui::review` and `ui::activity` (the App never passes them here)
-        Dialog::Review { .. } | Dialog::Blocked { .. } | Dialog::Resending { .. } => vec![],
+        Dialog::Review { .. }
+        | Dialog::Local(_)
+        | Dialog::Blocked { .. }
+        | Dialog::Resending { .. } => vec![],
         Dialog::Ops { ops, sel, .. } => return ops_list(f, area, ops, *sel, look),
         Dialog::Purge { .. } => vec![
             Line::from("The terminal did not confirm its alternate screen: the words may"),
@@ -56,7 +59,7 @@ pub fn dialog(
     if let Dialog::Form(x) = d {
         let picker = payer_lines(x, look).len();
         let at = lines.len().saturating_sub(x.fields.len() + picker) + x.focus;
-        if x.op.is_some() {
+        if tall(x) {
             let w = usize::from(area.width).max(1);
             // ponytail: a line's rows as its width over the view's, which a word wrap may exceed by a row; ratatui's own
             // count (`Paragraph::line_count`) is behind an unstable feature
@@ -67,7 +70,7 @@ pub fn dialog(
                 at + 1
             };
             let pinned = 1 + usize::from(x.busy) + usize::from(x.note.is_some());
-            let tall = |cut: usize| {
+            let over = |cut: usize| {
                 let top = lines
                     .get(..pinned)
                     .map_or(0, |v| v.iter().map(rows).sum::<usize>());
@@ -77,7 +80,7 @@ pub fn dialog(
                 top + rest > usize::from(area.height)
             };
             let mut cut = 0;
-            while pinned + cut < at && tall(cut) {
+            while pinned + cut < at && over(cut) {
                 cut += 1;
             }
             lines.drain(pinned..pinned + cut);
@@ -86,7 +89,7 @@ pub fn dialog(
     let n = lines.len().min(usize::from(area.height));
     let p = Paragraph::new(lines);
     // a send or pay form's values are drawn whole: a long one wraps
-    let op = matches!(d, Dialog::Form(x) if x.op.is_some());
+    let op = matches!(d, Dialog::Form(x) if tall(x));
     f.render_widget(
         if op {
             p.wrap(ratatui::widgets::Wrap { trim: false })
@@ -96,6 +99,11 @@ pub fn dialog(
         area,
     );
     0..n
+}
+
+/// A form that may be taller than the view: a send or pay form, an import's answers (one a setting of the file).
+fn tall(x: &Form) -> bool {
+    x.op.is_some() || x.import.is_some()
 }
 
 /// The payer picker's mark of a balance below the last quote's `max_cost` (CLI-TUI-0013).
@@ -295,6 +303,21 @@ fn intro(kind: Kind) -> &'static [&'static str] {
             "This user profile has no passphrase yet, so it keeps no secret. Choose one: it",
             "opens the user profile from now on, and nothing recovers it.",
         ],
+        Kind::ProfileCreate => &["Its name, drawn in the list."],
+        Kind::ProfileCreateHidden => {
+            &["Its name and its passphrase, each typed twice: neither is drawn."]
+        }
+        Kind::ProfileExport => &[
+            "The name of this user profile typed again, its passphrase, then a passphrase of",
+            "the file's own, twice: the file is made to leave this device.",
+        ],
+        Kind::ProfileImport => {
+            &["The file is opened in memory and shown first: nothing is written yet."]
+        }
+        Kind::ProfileChoices => &[
+            "yes keeps a setting; no or nothing leaves it out. Another name: empty for the",
+            "file's own. The new passphrase opens the user profile on this device.",
+        ],
         #[cfg(feature = "pqchat")]
         Kind::OldMatrix => &[
             "An earlier version left its Matrix data in tui-matrix in the data directory,",
@@ -397,7 +420,7 @@ fn form_lines(
     let mut lines = vec![Line::from(title)];
     let note = look.style(Style::new().fg(Color::Yellow));
     // a send or pay form is tall: its state goes under the title, where 80 x 24 shows it
-    if form.op.is_some() {
+    if tall(form) {
         if form.busy {
             lines.push(Line::from(busy(form.kind)));
         }
@@ -427,10 +450,19 @@ fn form_lines(
     if form.op.is_none() {
         lines.push(Line::from(""));
     }
+    // an import's answer stands beside the setting it is about
+    let about = form.import.as_ref().map_or(vec![], |p| p.asked());
     let at = |i: usize| {
-        form.fields
-            .get(i)
-            .map(|x| field_line(x, form.focus == i, form.op.is_some(), look))
+        let mut l = field_line(
+            form.fields.get(i)?,
+            form.focus == i,
+            form.op.is_some(),
+            look,
+        );
+        if let Some((_, t)) = about.get(i) {
+            l.push_span(Span::raw(format!("  {}", t.text(look.ascii))));
+        }
+        Some(l)
     };
     if form.kind == Kind::Import {
         // the label, the words in two columns (1-12 left, 13-24 right), the passphrases
@@ -453,7 +485,7 @@ fn form_lines(
     } else {
         lines.extend((0..form.fields.len()).filter_map(at));
     }
-    if form.op.is_some() {
+    if tall(form) {
         lines.extend(payer_lines(form, look));
         return lines;
     }

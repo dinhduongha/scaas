@@ -4,8 +4,9 @@
 //! typed into a secret field, goes to the SDK and is kept nowhere here. UNAUDITED.
 
 use crate::input::Action;
-use crate::ui::text::{inert_label, Inert};
-use scaas_sdk::user_profile::{same_name, UserProfileInfo};
+use crate::ui::text::{inert_label, inert_value, Inert};
+use scaas_sdk::user_profile::{same_name, EndpointList, ImportReview, Setting, UserProfileInfo};
+use std::sync::Arc;
 
 /// What a hidden user profile is called, everywhere.
 pub const HIDDEN: &str = "Hidden profile";
@@ -63,6 +64,11 @@ impl Open {
             migrated: None,
             sealed_first: false,
         }
+    }
+
+    /// Whether it is a hidden one: its name stays out of every frame.
+    pub fn is_hidden(&self) -> bool {
+        self.name.is_none()
     }
 
     pub fn shown(&self, ascii: bool) -> &str {
@@ -181,7 +187,120 @@ impl Picker {
         if n > 0 {
             v.push(Action::Open);
         }
-        v.extend([Action::OtherProfile, Action::Help, Action::Quit]);
+        v.extend([
+            Action::OtherProfile,
+            Action::NewProfile,
+            Action::NewHiddenProfile,
+            Action::ImportProfile,
+            Action::Help,
+            Action::Quit,
+        ]);
         v
     }
 }
+
+/// A review's row: its name (none: a sentence) and its text.
+pub type Row2 = (&'static str, Inert);
+
+/// An opened export (CLI-UPR-0027): the SDK's review, its payload in memory only and wiped with its last holder (the form or
+/// the review on screen). No `Debug` of what it holds.
+#[derive(Clone)]
+pub struct Preview(pub Arc<ImportReview>);
+
+impl std::fmt::Debug for Preview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Preview")
+    }
+}
+
+impl PartialEq for Preview {
+    fn eq(&self, o: &Preview) -> bool {
+        Arc::ptr_eq(&self.0, &o.0)
+    }
+}
+
+impl Eq for Preview {}
+
+/// The SDK's warning codes of an import in words (an unknown one is drawn as it is).
+fn warning(code: &str) -> &str {
+    match code {
+        scaas_sdk::OTHER_STORE => {
+            "What these seeds sent from another device is not known here: pay again here only what is seen not to have landed and is past its deadline."
+        }
+        other => other,
+    }
+}
+
+fn words(s: &Setting) -> Inert {
+    let list = |l: &EndpointList| match l {
+        EndpointList::Rpc => "node",
+        EndpointList::Gateways => "gateway",
+        EndpointList::Verifiers => "verifier",
+    };
+    inert_value(&match s {
+        Setting::Caps { chain, caps } => format!(
+            "lowered caps of {}: {}",
+            chain.as_deref().unwrap_or("every chain profile"),
+            serde_json::to_string(caps).unwrap_or_default()
+        ),
+        Setting::DefaultChain(c) => format!("the default chain profile: {c}"),
+        Setting::StrictMajority(c) => format!("{c}: most of its nodes must agree"),
+        Setting::Endpoint {
+            chain,
+            list: l,
+            label,
+            host,
+        } => format!(
+            "{chain}: the {} {label}, host {}",
+            list(l),
+            host.as_deref().unwrap_or("not a plain name, so not shown")
+        ),
+        Setting::First {
+            chain,
+            list: l,
+            label,
+        } => format!("{chain}: the {} {label} asked first", list(l)),
+        Setting::IdleLock(0) => "no idle lock".into(),
+        Setting::IdleLock(n) => format!("the idle lock after {n} s"),
+        Setting::Clipboard => "the clipboard on".into(),
+    })
+}
+
+impl Preview {
+    /// What the file holds, and what the user is told of any import (the user profiles' spec §10.1).
+    pub fn head(&self) -> Vec<Row2> {
+        let r = &self.0;
+        let name = match r.hidden() {
+            true => inert_value(HIDDEN),
+            false => inert_label(r.name()),
+        };
+        let held = format!(
+            "It holds {} seed(s), {} account(s).",
+            r.seeds(),
+            r.accounts()
+        );
+        let mut v = vec![("name in the file", name), ("", inert_value(&held))];
+        v.extend(r.warnings().iter().map(|w| ("", inert_value(warning(w)))));
+        v.extend(OF_AN_IMPORT.iter().map(|t| ("", inert_value(t))));
+        v
+    }
+
+    /// The settings that need the user's own confirm: item id and words.
+    pub fn asked(&self) -> Vec<(u32, Inert)> {
+        let all = self.0.settings().into_iter();
+        all.filter(|i| !i.kept)
+            .map(|i| (i.id, words(&i.setting)))
+            .collect()
+    }
+
+    /// The settings kept without one: they only strengthen.
+    pub fn kept(&self) -> Vec<Inert> {
+        let all = self.0.settings().into_iter();
+        all.filter(|i| i.kept).map(|i| words(&i.setting)).collect()
+    }
+}
+
+const OF_AN_IMPORT: [&str; 2] = [
+    "A copy of it kept elsewhere holds the same seeds.",
+    "Funds sent to its addresses belong to whoever made its seeds.",
+];

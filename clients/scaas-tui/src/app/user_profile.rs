@@ -6,9 +6,17 @@
 use super::{retype, App, Cmd, Exit, EMPTY, R};
 use crate::input::secret::{Field, Sec};
 use crate::input::Action;
-use crate::ui::text::inert_value;
+use crate::ui::text::{inert_label, inert_value, Inert};
+use crate::vm::review::{Review, Shown};
 use crate::vm::seeds::{Dialog, Form, Kind};
-use crate::vm::user_profile::{Next, Open, Row};
+use crate::vm::user_profile::{Next, Open, Preview, Row, Row2, HIDDEN};
+use scaas_sdk::op::{KeyRef, SubmitPath};
+
+/// The list's line after a create or an import.
+pub const MADE: &str =
+    "The user profile is made. A hidden one is not listed: it opens by its name.";
+pub const EXPORTED: &str = "The user profile is exported to the new file.";
+pub const YES_NO: &str = "yes keeps a setting; no or nothing leaves it out";
 
 impl App {
     /// The picker's keys.
@@ -19,6 +27,11 @@ impl App {
             Action::Down => self.user_profile.step(1),
             Action::Open => return self.open_row(),
             Action::OtherProfile => self.dialog = Some(Dialog::Form(Form::profile_hidden())),
+            Action::NewProfile => self.dialog = Some(Dialog::Form(Form::profile_create())),
+            Action::NewHiddenProfile => {
+                self.dialog = Some(Dialog::Form(Form::profile_create_hidden()))
+            }
+            Action::ImportProfile => self.dialog = Some(Dialog::Form(Form::profile_import())),
             _ => {}
         }
         vec![]
@@ -60,6 +73,7 @@ impl App {
             .as_ref()
             .and_then(|o| o.migrated.as_ref())
             .map(|(n, _)| *n);
+        let open = self.user_profile.open.clone();
         let f = self.form()?;
         // not a closure: it would hold the fields the arms read
         fn take(f: &mut Form, i: usize) -> Option<Sec> {
@@ -95,6 +109,53 @@ impl App {
                 let passphrase = take(f, at)?;
                 f.fields.iter_mut().for_each(Field::clear);
                 Cmd::ProfileProtect { passphrase, seeds }
+            }
+            Kind::ProfileCreate | Kind::ProfileCreateHidden | Kind::ProfileExport => {
+                if f.fields.iter().any(Field::is_empty) {
+                    f.note = Some(EMPTY);
+                    return Some(vec![]);
+                }
+                let twice: &[usize] = match f.kind {
+                    Kind::ProfileCreateHidden => &[0, 2],
+                    Kind::ProfileExport => &[2],
+                    _ => &[],
+                };
+                if twice.iter().any(|i| !typed_twice(f, *i)) {
+                    return Some(vec![]);
+                }
+                let doc = match f.kind {
+                    Kind::ProfileCreate => created(f),
+                    Kind::ProfileCreateHidden => sentences(&OF_A_HIDDEN),
+                    _ => exported(f, open.as_ref()),
+                };
+                return Some(self.ask_local(doc));
+            }
+            Kind::ProfileImport => {
+                if f.fields.iter().any(Field::is_empty) {
+                    f.note = Some(EMPTY);
+                    return Some(vec![]);
+                }
+                Cmd::ProfilePreview {
+                    file: f.fields.first()?.text_value().into(),
+                    passphrase: take(f, 1)?,
+                }
+            }
+            Kind::ProfileChoices => {
+                let asked = f.import.as_ref()?.asked().len();
+                let known = |x: &Field| matches!(x.text_value(), "yes" | "no" | "");
+                if !f.fields.iter().take(asked).all(known) {
+                    f.note = Some(YES_NO);
+                    return Some(vec![]);
+                }
+                if f.fields.iter().skip(asked + 1).any(Field::is_empty) {
+                    f.note = Some(EMPTY);
+                    return Some(vec![]);
+                }
+                if !typed_twice(f, asked + 1) {
+                    return Some(vec![]);
+                }
+                let doc = imported(f)?;
+                return Some(self.ask_local(doc));
             }
             #[cfg(feature = "pqchat")]
             Kind::OldMatrix => {
@@ -226,4 +287,183 @@ impl App {
     pub(super) fn switch(&mut self) -> Vec<Cmd> {
         self.leave(Exit::Switch)
     }
+}
+
+/// What the user reads before a hidden one is made (CLI-UPR-0013).
+const OF_A_HIDDEN: [&str; 3] = [
+    "Its name is not drawn, here or later. It opens only by that name and that passphrase.",
+    "Nothing recovers either of them.",
+    "It is in no list, but it is not deniable: its directory stays on this disk.",
+];
+const OF_AN_EXPORT: [&str; 4] = [
+    "In the file: every seed and account, the operations' history, the settings.",
+    "Not in it: the chats, the Matrix login, an endpoint's credentials.",
+    "Whoever has the file and its passphrase has this user profile. A seed in it still",
+    "asks its own vault passphrase. A file that exists already is never written over.",
+];
+
+fn sentences(t: &[&str]) -> Vec<Row2> {
+    t.iter().map(|t| ("", inert_value(t))).collect()
+}
+
+fn created(f: &Form) -> Vec<Row2> {
+    let name = f.fields.first().map_or("", Field::text_value);
+    let mut v = vec![("name", inert_label(name))];
+    v.extend(sentences(&[
+        "It has no passphrase yet: one is asked before its first secret.",
+    ]));
+    v
+}
+
+fn exported(f: &Form, open: Option<&Open>) -> Vec<Row2> {
+    let name = open.map_or_else(|| inert_value(HIDDEN), |o| inert_label(o.shown(false)));
+    let file = f.fields.last().map_or("", Field::text_value);
+    let mut v = vec![("name", name), ("new file", inert_value(file))];
+    v.extend(sentences(&OF_AN_EXPORT));
+    v
+}
+
+/// The import as it is asked: what is in the file, then every setting under what becomes of it.
+fn imported(f: &Form) -> Option<Vec<Row2>> {
+    let p = f.import.as_ref()?;
+    let asked = p.asked();
+    let mut v = p.head();
+    let name = f.fields.get(asked.len())?;
+    v.push((
+        "name here",
+        match (name.is_empty(), p.0.hidden()) {
+            (true, _) => inert_value("as in the file"),
+            (_, true) => inert_value("another one, not drawn"),
+            _ => inert_label(name.text_value()),
+        },
+    ));
+    let mut part = |title: &str, rows: Vec<Inert>| {
+        if !rows.is_empty() {
+            v.push(("", inert_value(title)));
+            v.extend(rows.into_iter().map(|t| ("  -", t)));
+        }
+    };
+    part("Kept without your word, they only strengthen:", p.kept());
+    let (yes, no): (Vec<_>, Vec<_>) = asked
+        .into_iter()
+        .zip(&f.fields)
+        .partition(|(_, x)| x.text_value() == "yes");
+    let text = |v: Vec<((u32, Inert), &Field)>| v.into_iter().map(|((_, t), _)| t).collect();
+    part("Kept on your word:", text(yes));
+    part("Left out:", text(no));
+    Some(v)
+}
+
+/// Whether the fields `i` and `i + 1` hold the same; else both cleared and said.
+fn typed_twice(f: &mut Form, i: usize) -> bool {
+    let same = f.fields.get(i).zip(f.fields.get(i + 1));
+    if same.is_some_and(|(a, b)| a.same(b)) {
+        return true;
+    }
+    f.note = retype(f, i);
+    false
+}
+
+impl App {
+    /// The review of what the open form asks for (plan S9a), the form kept in it: read to its end, then `Ctrl-Y`.
+    fn ask_local(&mut self, doc: Vec<Row2>) -> Vec<Cmd> {
+        let Some(Dialog::Form(mut f)) = self.dialog.take() else {
+            return vec![];
+        };
+        f.note = None;
+        let none = Shown {
+            id: String::new(),
+            chain: String::new(),
+            entry: String::new(),
+            fields: vec![],
+            signer: KeyRef::Key {
+                seed: String::new(),
+                id: String::new(),
+            },
+            expires_at: u64::MAX,
+            opaque: false,
+        };
+        let mut r = Review::new("", none, SubmitPath::Gateway, Some(f));
+        r.doc = Some(doc);
+        self.dialog = Some(Dialog::Local(Box::new(r)));
+        vec![]
+    }
+
+    /// Its confirm: the call, its names and passphrases copied from the form's fields, which a refusal goes back to.
+    pub(super) fn local_confirmed(&mut self) -> Vec<Cmd> {
+        let Some(Dialog::Local(r)) = &self.dialog else {
+            return vec![];
+        };
+        r.form.as_ref().and_then(local_call).into_iter().collect()
+    }
+
+    pub(super) fn profile_previewed(&mut self, r: R<Preview>) -> Vec<Cmd> {
+        // its form was closed (the idle lock): the opened file is dropped, so wiped
+        let waits = matches!(&self.dialog, Some(Dialog::Form(f)) if f.kind == Kind::ProfileImport);
+        match r {
+            Ok(p) if waits => {
+                self.dialog = Some(Dialog::Form(Form::profile_choices(p)));
+                vec![]
+            }
+            Ok(_) => vec![],
+            Err(code) => self.refused(code),
+        }
+    }
+
+    /// One made (created or imported): the list with it.
+    pub(super) fn profile_made(&mut self, r: R<Vec<Row>>) -> Vec<Cmd> {
+        match r {
+            Ok(rows) => {
+                self.user_profile.rows = Some(rows);
+                self.user_profile.note = Some(MADE);
+                self.close()
+            }
+            Err(code) => self.refused(code),
+        }
+    }
+
+    pub(super) fn profile_exported(&mut self, r: R<()>) -> Vec<Cmd> {
+        match r {
+            Ok(()) => {
+                self.seeds.note = Some(crate::vm::seeds::Note::Said(EXPORTED));
+                self.close()
+            }
+            Err(code) => self.refused(code),
+        }
+    }
+}
+
+fn local_call(f: &Form) -> Option<Cmd> {
+    let copy = |i: usize| f.fields.get(i)?.copy().ok();
+    let text = |i: usize| Some(f.fields.get(i)?.text_value().to_string());
+    Some(match f.kind {
+        Kind::ProfileCreate => Cmd::ProfileCreate { name: text(0)? },
+        Kind::ProfileCreateHidden => Cmd::ProfileCreateHidden {
+            name: copy(0)?,
+            passphrase: copy(2)?,
+        },
+        Kind::ProfileExport => Cmd::ProfileExport {
+            name: copy(0)?,
+            passphrase: copy(1)?,
+            file_passphrase: copy(2)?,
+            file: text(4)?,
+        },
+        Kind::ProfileChoices => {
+            let p = f.import.clone()?;
+            let asked = p.asked();
+            let yes = asked.iter().zip(&f.fields);
+            let yes = yes.filter(|(_, x)| x.text_value() == "yes");
+            let n = asked.len();
+            Cmd::ProfileImport {
+                confirm: yes.map(|((id, _), _)| *id).collect(),
+                name: match f.fields.get(n)?.is_empty() {
+                    true => None,
+                    false => Some(copy(n)?),
+                },
+                passphrase: copy(n + 1)?,
+                file: p,
+            }
+        }
+        _ => return None,
+    })
 }
