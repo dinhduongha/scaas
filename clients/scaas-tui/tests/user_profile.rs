@@ -102,8 +102,9 @@ fn the_start_picks() {
     let mut app = picker(Want::One);
     assert!(listed(&mut app, vec![info("a", "default", true)]).is_empty());
     assert_eq!(kind(&app), Some(Kind::ProfileOpen));
-    // two: the choice
+    // two: the choice; a move typed before the rows are read is not kept for them
     let mut app = picker(Want::One);
+    press(&mut app, KeyCode::Down);
     assert!(listed(&mut app, two()).is_empty() && app.dialog.is_none());
     let t = text(&mut app);
     assert!(
