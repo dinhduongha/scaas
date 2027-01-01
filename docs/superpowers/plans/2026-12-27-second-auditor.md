@@ -788,6 +788,8 @@ for them. Only the lines for P8 to P14 below wait for their own tasks.
   The node never chooses C and never decrypts. Tests: rows 12, 13 (the node's fit refusal, per chain profile), 15 (the
   index as a reader: words not supplied, refused), and each JSON refusal by its name (an unknown field, a hex form,
   `recordMode` on the taxed job). Suites: `cargo test`, clippy, the e2e. Note for operators on the job shape.
+- [ ] **Open (D-3 of the node's review, 2027-01-01): two e2e on a chain.** A pool payout with C and a taxed payment with C, each from
+  the job to the entry's row in the index, when their fixtures exist. Today the e2e runs the transfer with C alone.
 
 ### V1 — Verifier service (SAU-0073)
 

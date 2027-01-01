@@ -505,7 +505,8 @@ node's, for every consumer. **UNAUDITED.**
   `pqzVerifierEpoch` a `uint32` (number), `validUntil` a `uint64` decimal string (unix seconds), `auth` the verifier UA's `UASig`
   object, decoded by the bounded `UASig` decoder ([member slots](#member-sig-shape)). The node builds `PqzVerdict{token, chainId,
   proofSystemId, statementHash, proofHash, pqzVerifierEpoch, validUntil}` itself from the target token, the chain id,
-  `proofSystemId()` (for `mtxConfidentialPayWithTax` the token's tax id, `proofSystemIdTax()`), the keccak of the statement the
+  `proofSystemId()` (for `mtxConfidentialPayWithTax` the token's tax id, `proofSystemIdTax()`; for both debits with a second auditor,
+  the taxed one too, `secondAuditorPsid()`), the keccak of the statement the
   token's own view builds for the job's named arguments and its envelope's
   binding, and the keccak of the job's proof, and appends `PqzSignedVerdict{pqzVerdict, sig: auth}` last. A hex or packed verdict
   is `HEX_ARGS_REFUSED`; the struct itself (`pqzVerdict`, or its fields inside `pqz_verdict`) is `BAD_PAYLOAD`. The verdict is
@@ -799,7 +800,8 @@ a PQZ token moves with the config's new field ([CTR-PQZ-0082](../contracts/pq-ze
 <a id="second-auditor-jobs"></a>**Payments with a second auditor** ([SAU-0072](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0072),
 entries [SAU-0030](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0030)). Status: **BUILT** in the node, UNAUDITED. A PQZ debit on an
 `OFFCHAIN` token needs its own `pqz_verdict` until the verifier service serves these entries (SAU-0073, SPECIFIED): without one it waits
-`queued` as `PQZ_VERDICT_MISSING`, zero sends, until its envelope's deadline ([NODE-JOB-0022](#NODE-JOB-0022)).
+`queued` as `PQZ_VERDICT_MISSING`, zero sends, until its envelope's deadline ([NODE-JOB-0022](#NODE-JOB-0022)). That verdict is signed
+under the token's `secondAuditorPsid()`, for the taxed payment too, never under `proofSystemId()` or `proofSystemIdTax()`.
 
 | Kind | Entry | Job kind | Row |
 |---|---|---|---|
@@ -830,6 +832,12 @@ entries [SAU-0030](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0030)).
   `TX_EXCEEDS_CHAIN_LIMIT`, with the figure and the limit ([NODE-JOB-0028](#NODE-JOB-0028)). The same job may fit another chain.
 - **Price and pool entries.** A taxed payment is priced as its twin ([its price](#taxed-payment-price)); a pool payout is its twin's in
   every rule. Not built, for it and its twin alike: the admission of a pool fee and the `POOL_*` waits ([NODE-JOB-0030](#NODE-JOB-0030), SPECIFIED).
+- <a id="second-auditor-e2e"></a>**What the e2e shows, and what it does not** (`zether_transfer_with_a_second_auditor_on_anvil`,
+  `pqz_transfer_with_a_second_auditor_on_anvil`). On a chain only the transfer with C is run, one payee, without the token's auditor's
+  copy. The PQZ run uses 96 dummy bytes as its proof and ciphertexts of ones: it shows the call's shape, `pqzAuth`, the verdict under
+  `secondAuditorPsid()`, the proof's hash in state and the index row, not that a real proof fits the statement, that C can read its copy,
+  or a token's cap. No taxed payment and no pool payout with C is sent to a contract: for those the evidence is that fields, selectors and
+  typehashes equal the contracts'. Both are an open item of the plan (2026-12-27-second-auditor, N1).
 
 <a id="NODE-JOB-0023"></a>**NODE-JOB-0023** — **A PQZ job names the key version it debits; the node refuses a stale, reused or
 pending version by name** (group 3g, spec `2026-11-06-pqz-key-versions.md` §7; key records
