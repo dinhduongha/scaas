@@ -20,7 +20,7 @@
 #                  POOL_STATE_VECTORS=1 ZETHER_POOL_HISTORY=<it> forge test --ffi --match-path test/zether/pool/PoolStateVectors.t.sol;
 #                  git diff --exit-code -- ../vectors/zether-pool/state.json
 #   contract-evm-build (once, the committed set): FOUNDRY_PROFILE=scaas-testnet forge build (src, test and script; in parts first: the workflow step); then on its out/:
-#                  FORK_GATE_ANVIL=1 python3 script/test_*.py (their anvil cases too); forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I ../../pqz-core/nethermind/test_pool_ceilings.py; python3 -I script/onchain/ragequitfit.py self-test; python3 -I script/pqz/test_set_ctx.py; python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check <its run file>, --self-test; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
+#                  FORK_GATE_ANVIL=1 python3 script/test_*.py (their anvil cases too); forge test --ffi --match-path test/ua/UADeploy.t.sol --match-test 'test_sender_'; script/onchain/verifiers.py --self-check, test_mldsa_on.py; python3 -I ../../pqz-core/nethermind/test_pool_ceilings.py; python3 -I script/onchain/ragequitfit.py self-test; python3 -I script/pqz/test_set_ctx.py, test_pool_e2e.py; python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check <its run file>, --self-test; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
 #                  python3 -I ../vectors/chainuid/gen_chain_uid.py --check;
 #                  python3 -I test/zether/pool/harness/gen_test_keys.py --check;
 #                  forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out;
@@ -71,7 +71,7 @@
 #                  wasm32, not run); ! git grep -n 'tokio::time' -- src (no tokio timer in the crate, F18)
 #   pqz:           first scripts/vendor.sh install core kat research, then check (core: pqz-ffi's falcon-rs, fndsa-precompile FP-15);
 #                  every cargo command --locked; in pqz-core: params/sets/gen_set.py --all --check, pqzl/params/to_rust.py --check (generated files in sync);
-#                  params/sets/ks_check.py --all (the headers' knowledge-soundness side conditions, per set);
+#                  params/sets/ks_check.py --all (the headers' knowledge-soundness side conditions, per set); params/sets/test_gen_pool_hash.py;
 #                  scripts/test_retired_ids_check.py, scripts/retired_ids_check.py (no tracked copy of a retired proofSystemId);
 #                  sh gate-controls.sh (the gate scripts' and the set generator's negative controls, stubs only);
 #                  python3 -I nethermind/chain/check-provisional-ids.py (each provisional schedule's ids = PqzSetIds.cs, its optional keys =
@@ -106,6 +106,7 @@
 #                  python3 docker/test_bundle.py static (the node + verifier bundle's static tests, ARCH-POS-0045: docker compose config only, no build);
 #                  python3 scripts/test_deps_current.py (ARCH-POS-0030's check, offline; the check itself runs in deps-weekly.yml);
 #                  python3 scripts/bench/test_bench.py (the benchmark tool's parsers and tables, on sample output; no bench runs);
+#                  python3 -I scripts/test_decisions_split.py, scripts/test_id_pad.py, smartcontracts/evm/script/onchain/test_vcheck.py, clients/scaas-rpc/runs/test_evm_probes.py;
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
@@ -321,6 +322,10 @@ on:
         "scripts/test_deps_current.py",
         "scripts/deps_exceptions.toml",
         "scripts/bench/**",
+        "scripts/decisions_split.py",
+        "scripts/test_decisions_split.py",
+        "scripts/id_pad.py",
+        "scripts/test_id_pad.py",
         "scripts/size_gate.py",
         "scripts/check_test_features.py",
         "pqz-core/**",
@@ -366,6 +371,10 @@ on:
         "scripts/test_deps_current.py",
         "scripts/deps_exceptions.toml",
         "scripts/bench/**",
+        "scripts/decisions_split.py",
+        "scripts/test_decisions_split.py",
+        "scripts/id_pad.py",
+        "scripts/test_id_pad.py",
         "scripts/size_gate.py",
         "scripts/check_test_features.py",
         "pqz-core/**",
@@ -746,6 +755,8 @@ jobs:
           # NET-ALL-0022's other copies of the derivation, by name (the glob above is one level deep and stays so):
           # e2e.set_ctx, genesis-hash.py's own formula against its pinned words, chain_uid.json against its generator
           python3 -I script/pqz/test_set_ctx.py
+          # pool_e2e.py's offline cases, on the default build above
+          python3 -I script/pqz/test_pool_e2e.py
           # CTR-PQZ-0028 R5: the verifiers a move of REST turns away, as the generator writes them
           python3 -I script/pqz/verifier_admission.py n2304-kmax4096 9699000 --check runs/2027-01-01-pqz-verifier-admission.txt
           python3 -I script/pqz/verifier_admission.py --moved n2048-kmax1024=9876000,14108000 n2304-kmax4096=10091000,14897000 n2560-kmax16384=10752000,16275000 n2816-kmax65536=5055000,8195000 --check runs/2027-01-01-pqz-verifier-admission-second-auditor.txt
@@ -1257,6 +1268,13 @@ jobs:
         run: python3 scripts/test_deps_current.py
       - name: the benchmark tool's self-test (scripts/bench, no bench runs)
         run: python3 scripts/bench/test_bench.py
+      # no build, no package: the tests of tools no other job runs
+      - name: self-tests of decisions_split.py, id_pad.py, vcheck.py and the EVM probes
+        run: |
+          python3 -I scripts/test_decisions_split.py
+          python3 -I scripts/test_id_pad.py
+          python3 -I smartcontracts/evm/script/onchain/test_vcheck.py
+          python3 -I clients/scaas-rpc/runs/test_evm_probes.py
       # AGENTS.md Security: no temp path in a committed file ([t]: the step does not match itself)
       - name: no temp paths in tracked files
         run: |
@@ -1451,6 +1469,8 @@ jobs:
         run: |
           python3 -I params/sets/gen_set.py --all --check && python3 -I pqzl/params/to_rust.py --check
           python3 -I params/sets/ks_check.py --all
+      - name: the pool hash generator's tests (test_gen_pool_hash.py)
+        run: python3 -I params/sets/test_gen_pool_hash.py
       - name: no tracked file holds a retired proofSystemId (retired_ids_check.py)
         run: python3 -I ../scripts/test_retired_ids_check.py && python3 -I ../scripts/retired_ids_check.py
       - name: gate scripts fail on a failing check (gate-controls.sh)
