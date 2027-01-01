@@ -22,4 +22,7 @@ of a platform's libm is not correctly rounded, so two clients could order a near
 **Cost if wrong.** A front-end that cannot follow the API; two clients that order one feed differently; a reader that reads
 an unbounded number of versions a node claims.
 **Source.** Controller calls 2026-11-28 under the owner rulings of 2026-11-27 (CLI-SDK-0036, CLI-PQC-0018).
+
+**Change (controller call 2026-12-31, the review of `scaas-tui` of that day; owner: no, the owner may override; BUILT, UNAUDITED).** Where the next `addWraps` of a record starts is read from contract state at home (the wraps in state from the first with none missing, the last of them final, else `EpochNotFinal`), never from the process's own count. That holds within one process (a dismissed review, a call that never landed or landed late, a gap); across a restart it is PLANNED: the record and its wraps are in memory only, and the user makes a new rekey from the same parent, which the contract takes since an incomplete child holds no slot. The text: [pqchat-core.md](../clients/pqchat-core.md#wraps-from-state).
+
 Change (2027-01-01; owner: no, a controller call under the owner's ruling of that day on CTR-CHAT-0011, the owner may override; status: SPECIFIED, not built, UNAUDITED): a send in a flat session is refused `NotMember` before anything is sealed or signed when the sender's `leftIn` or `removedIn` flag is set at home on the epoch in use; a reader drops nothing. The text: [clients/pqchat-core.md#gone-member-post](../clients/pqchat-core.md#gone-member-post).

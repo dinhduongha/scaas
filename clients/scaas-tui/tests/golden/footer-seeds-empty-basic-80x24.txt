@@ -1,0 +1,2 @@
+[keys]  n new seed  i import  ^P palette  Tab/→ next screen
+S-Tab/← previous screen  ? help  L lock all  q quit

@@ -1,0 +1,9 @@
+# b3 mutants (name | outcome | commit | test | first failure line)
+a lock locks every seed | killed | 00ec53f0a | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test pty seed_lifecycle | panicked at tests/pty.rs:1113:5:
+the import's words reversed | killed | 00ec53f0a | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test pty seed_lifecycle | panicked at tests/pty.rs:994:5:
+the RPC policy ignored | killed | 00ec53f0a | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_node_list -- --ignored | panicked at tests/support/group.rs:299:9:
+failover read as a strict majority | killed | 00ec53f0a | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_node_list -- --ignored | panicked at tests/support/group.rs:299:9:
+a chain switch never reads the balances again | killed | 00ec53f0a | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_node_list -- --ignored | panicked at tests/support/group.rs:299:9:
+a registration's first write dropped | killed | 00ec53f0a | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_register -- --ignored | panicked at tests/support/group.rs:299:9:
+a registration held already not said | killed | 00ec53f0a | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_register -- --ignored | panicked at tests/support/group.rs:299:9:
+7 mutants, 7 killed, 0 survived, 0 not loaded, 0 other failure

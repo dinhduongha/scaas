@@ -10,7 +10,7 @@
 )]
 mod common;
 
-use common::sdk::fake_chain::{fake, serve, Fake};
+use common::sdk::fake_chain::{fake, keccak_hex, serve, Fake};
 use common::sdk::*;
 use pqchat_core::{MemoryStore, PqChat};
 use serde_json::json;
@@ -138,4 +138,29 @@ async fn kem_version_lowered() {
         "KemKeyMissing"
     );
     assert_eq!(w.net.writes(), 0);
+}
+
+/// scaas-tui B2c: a tree Add as an app builds it, from the registry alone: the version `kemKeyOf` names (trusted), that
+/// version's key from `kemKeyAt` hashed (spec §4's `kemHash`), direct (`via` zero), at the leaf given; no key at that
+/// version: refused, nothing built.
+#[tokio::test(flavor = "multi_thread")]
+async fn tree_add_reads_version_and_key() {
+    let _one = ONE.lock().await;
+    let (honest, h, _rogue, _r, g) = two_chains().await;
+    let (sdk, seed) = sdk_on(vec![named(h)], g).await;
+    let (bob, carol) = (acc(&seed, 1), acc(&seed, 2));
+    checked(&honest, &bob.id);
+    kem_of(&honest, &bob.id, 2, &bob.kem_pk);
+    let pq = PqChat::new(sdk, Arc::new(MemoryStore::new()), conf()).unwrap();
+    assert!(
+        pq.tree_add(CHAIN, &bob.ua, 5).await.is_err(),
+        "no kemKeyAt answer: nothing built"
+    );
+    kem_at(&honest, &bob.id, 2, &bob.kem_pk);
+    kem_at(&honest, &bob.id, 0, &carol.kem_pk);
+    assert_eq!(
+        pq.tree_add(CHAIN, &bob.ua, 5).await.unwrap(),
+        json!({"leaf": 5, "ua": bob.ua.to_ascii_lowercase(), "keyId": 2,
+            "via": format!("0x{}", "00".repeat(32)), "kemHash": keccak_hex(&bob.kem_pk)})
+    );
 }

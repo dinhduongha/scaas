@@ -1,0 +1,25 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
++ Review ----------------------------------------------------------------------+
+|Every line below is what you sign; read each one.                             |
+|                                                                              |
+|signed   batch                                                                |
+|    86412                                                                     |
+|signed   entryRef                                                             |
+|    0x9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08        |
+|signed   fee                                                                  |
+|    0                                                                         |
+|signed   feeRecipient                                                         |
+|    0x0000000000000000000000000000000000000000                                |
+|signed   from                                                                 |
+|    0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234        |
+|signed   mode                                                                 |
+|    1                                                                         |
+|signed   nonce                                                                |
+|    0                                                                         |
+|signed   relayer                                                              |
+|    0x3333333333333333333333333333333333333333                                |
+|signed   to                                                                   |
++------------------------------------------------------------------------------+
+[confirm]  Up/k up  Down/j down  PgUp page up  PgDn/Space page down  p path
+^Y confirm  Esc back  ? help
+-- styles

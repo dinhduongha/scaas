@@ -1,0 +1,9 @@
+# t4 mutants (name | outcome | commit | test | first failure line)
+shorten an address with an ellipsis | killed | f519b0b42 | ../../scripts/capped cargo test --locked --offline -j1 --test accounts receive_shows_whole_values | panicked at tests/accounts.rs:372:5:
+drop the unlisted mark | killed | f519b0b42 | ../../scripts/capped cargo test --locked --offline -j1 --test accounts unlisted_token_marked_and_inert | panicked at tests/accounts.rs:302:9:
+draw the mark after the name | killed | f519b0b42 | ../../scripts/capped cargo test --locked --offline -j1 --test accounts unlisted_token_marked_and_inert | panicked at tests/accounts.rs:302:9:
+remove the filter from the balances screen (the label filter for a token name) | killed | f519b0b42 | ../../scripts/capped cargo test --locked --offline -j1 --test accounts unlisted_token_marked_and_inert | panicked at tests/accounts.rs:296:9:
+parse a balance as f64 | killed | f519b0b42 | ../../scripts/capped cargo test --locked --offline -j1 --test accounts balances_are_the_sdks_strings | panicked at tests/accounts.rs:347:5:
+offer receive on an unverified row | killed | f519b0b42 | ../../scripts/capped cargo test --locked --offline -j1 --test accounts unverified_rows_marked | panicked at tests/accounts.rs:275:5:
+select a row by index after a re-read | killed | f519b0b42 | ../../scripts/capped cargo test --locked --offline -j1 --test accounts account_selection_by_id | panicked at tests/accounts.rs:520:5:
+7 mutants, 7 killed, 0 survived, 0 not loaded, 0 other failure

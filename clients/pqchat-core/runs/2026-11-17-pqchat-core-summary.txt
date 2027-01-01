@@ -210,3 +210,4 @@ chainstore-recheck | pqc-chain | 342424a4f | 0 | 9 passed, 0 failed, 0 ignored (
 chainstore-recheck | sdk-clippy | 342424a4f | 0 | -
 chainstore-recheck | sdk-test | 342424a4f | 0 | 409 passed, 0 failed, 17 ignored (36 binaries)
 chainstore-recheck | bind | 342424a4f | 0 | -
+one-profile | pqc-e2e | d3db67e01 | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)

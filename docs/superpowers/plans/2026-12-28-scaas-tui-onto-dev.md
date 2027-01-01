@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-28). Not reviewed. Written by reading: branch `scaas-tui` at `b5c5c1fa3`
+**Status:** S1 (`aa7e6ff56`) and S2 (`5f1476289`) done, S3 to S5 done, S6 done (`tui-b3-tokens` green at `79bc152cf`, once `dev` had measured `mtxRevokeRole`'s gas row on a holder), S7's docs done; S8 built, its suites green (`63efb8450`), its mutants not run yet (2026-12-31). Not reviewed. Written by reading: branch `scaas-tui` at `b5c5c1fa3`
 (2026-11-30) and `dev` at `17739fc16`; a trial merge was computed with `git merge-tree` and nothing was built or
 run. A statement below about what compiles is therefore a reading, and step S3 is where it is tested. The code
 this plan moves is **UNAUDITED**. Where it stands among the other L7 work: [the order of L7](2026-12-28-l7-order.md).
@@ -79,6 +79,22 @@ Of the SDK, app-core and profile types and calls the crate names, compared by de
 | The user profile | built in the SDK (`user-profile`, `scaas-profile`) and used by the CLI | the TUI opens none (T15) |
 | The toolchain and pins | Rust 1.100.1, the SDK on alloy 2.6 | `rust-version = "1.97.1"`, a dev-dependency on alloy `~1.6`, its own `Cargo.lock` |
 | Rule ids and the register | four digits; one file per entry under `docs/decisions/` | two digits; entries `CLI-TUI-31` and `CLI-TUI-32` and many Change lines inline in `docs/decisions.md` |
+
+**Corrected in S3 (2026-12-30), from the merged tree** (`dev` at `79bb4c000`, then the SDK's client calls `c1a8b67d9`):
+
+- The dev-dependency on alloy is `~2.8`, `dev`'s own pin by then, not `~2.6`.
+- The SDK's features `zether-anon` and `user-profile` do enter the TUI's tree: the first as a TUI feature of the same
+  name, in the default set (§7, 3 as ruled again), the second with S8.
+- `chain-profiles/release.json` holds no chain profile yet, so the new fields change no byte of it and its pinned SHA-256
+  does not move.
+- The underlying fee on top is asked for by the four wallet wraps too (wrap, wrap leg, add reserve, wrap to a UA), not only
+  by `WrapOrder`: one field, "fee on top", typed yes or no, no default.
+- The build's `Limits` states no gas cap of its own: a cap in `tui.toml` is taken whatever its value, and the SDK takes
+  the lower of the two where both exist.
+- The SDK's admin list has 12 entries more and two optional fields (`UARecordOrder`'s document hash, `UACreateToken`'s
+  pool). The TUI's table is a copy of that list by CLI-TUI-0002's Change (Q-T4 (a), its test both ways), so it follows it:
+  rows of one table under `admin`, no screen. S4's "none is offered by this plan" is read for the other rows.
+- A crate new to the TUI's lock: `clients/scaas-qr`, from the SDK's client calls.
 
 Unchanged by definition, among those the crate names: `SdkConfig`, `OpState`, `ReviewField`, `SubmitPath`,
 `SubmitQuote`, `KeyRef`, `GasRows`, `AccountInfo`, `RegistrationGas`, `SeedInfo`, the wallet's balance and token
@@ -189,7 +205,7 @@ Each step ends with the check that shows it; a step whose check is red stops the
 - [ ] The error table: every code `dev`'s `SdkError` holds has its message, and the table holds no code the SDK
   lacks (the TUI's own test of CLI-TUI-0005, both ways).
 - [ ] `feature_tree`: the SDK's new features are in the TUI's tree only where a TUI feature passes them; this plan
-  passes none.
+  passes `zether-anon` (default, §7) and, with S8, `user-profile`.
 - [ ] The golden frames, the PTY tests, the secret scans.
 - [ ] **Shows it:** the gate runner's rows `tui-test`, `tui-min`, `tui-vault`, `tui-chat`, `tui-features`,
   `tui-pty`, `tui-deny`, `sdk-test` (the SDK's own suite with the imported keys' read in it) and
@@ -243,6 +259,65 @@ Each step ends with the check that shows it; a step whose check is red stops the
 - [ ] **Shows it:** a gate row for each slice; a slice that cannot run writes its own `not run` row with the
   reason.
 
+**The slices** (written 2026-12-30 by reading; nothing of them is built or run). The numbers in brackets are the owner's items
+of [CLI-TUI-0032](../../decisions/CLI-TUI-0032.md). Each slice is one ignored test of `tests/group.rs`, its byte streams scanned
+by `scanned` with the user profile's passphrase as one more canary, and has its positive control in the same test.
+
+| Slice, gate | What it proves | What it stands on |
+|---|---|---|
+| `b3_activity` (3), `tui-b3-activity` | a pay reaches `Landed` (the control); one held from its block until the chain's time is past `valid until` reaches `Expired`; one whose balance is taken between the simulation and the block fails, drawn by its state | `World::chain`; anvil with automine off for the two held ones. The contract's error name is not on the operation (CLI-TUI-0032 Change (i)): the state is what can be shown |
+| `b3_relay` (5), `tui-b3-relay` | path `gateway`: the pay lands and its sender on the chain is the node's lane, not the payer (the control: the same pay by `self-relay`); the node stopped: a topic write answers `RelayUnavailable` and the payer's path is offered | **new fixture:** the `scaas-node` binary, built in the gate's step before the test and named by an environment variable, its gateway on a loopback port, its lane key funded by the fixture; stopped on drop |
+| `b3_matrix` (6), `tui-b3-matrix` | a direct encrypted room between two instances, a text each way, the SAS verification, the recovery key on a second device; the texts in no stream but the two of the room | `World::start(2)`; **two missing actions:** a direct room and a verification request (`scaas-matrix` has `create_direct` and `request_verification`, the TUI calls neither) |
+| `b3_profiles` (7), `tui-b3-profiles` | two visible user profiles and a hidden one opened in turn by a switch; after each switch no row of the one before; the Matrix client closed by the switch; an accepted session still accepted after a restart; the hidden name in no stream | S8; the user profiles made by the fixture through the SDK. **No action of the TUI** creates, exports or imports a user profile |
+| `b3_dex` (8), `tui-b3-dex` | an order placed and cancelled, the chain profile switched while it is open and back, the order still listed | `b3_relay`'s node with its venue, a DEX and two tokens on the world's chain |
+| `b3_vault` (10), `tui-b3-vault` | a vault shared by A, accepted by B, an item of A read by B, B removed: a later item not read by B | `tests/e2e_vault.rs`'s deploy and vault fixture, for two instances |
+| `b3_topics` (10), `tui-b3-topics` | a topic of A with B a writer and C a reader: posts of A and B read by C; C's post refused, nothing of it on the chain | `World::chain(3)`; the posts through `b3_relay`'s node |
+| `b3_zether` (11), `tui-b3-zether` | A shields, transfers to B, B rolls over and unshields; the decrypted amount in its holder's stream only | anvil deployed with `DEPLOY_ZETHER`; the reference gas rows, which now hold the Zether token's calls (`tui-e2e`'s step 4 says none does: to be read again there) |
+| `b3_pqz` (11), `tui-b3-pqz` | the same on a PQZ token, on its own view | the local Nethermind copy with the PQZ precompile, as the SDK's `e2e_pqz_debit_on_a_node` |
+
+**Order:** `b3_activity`, `b3_profiles`, `b3_vault`, `b3_zether` need no new service and no new action; then the node's fixture
+with `b3_relay`, `b3_topics`, `b3_dex`; then S9a and S9b with `b3_accounts` and `b3_matrix`; then `b3_admin`, `b3_wrapped` and
+`b3_pqz`.
+
+**Ruled 2026-12-30** (controller calls; owner: no, the owner may override; the owner's items of CLI-TUI-0032 stand as written,
+so nothing of them is dropped and each thing not yet run has its own `not run` row with the reason):
+
+1. **Item (7)'s create, export and import are owed and are a step of their own, S9a, not part of S8.** The TUI gets the three
+   forms over the SDK calls the CLI uses, with no user-profile code of its own (CLI-UPR-0002). Required: a create of a visible
+   and of a hidden user profile, the hidden name and every passphrase in secret fields and in no stream; an export only with the
+   user profile's passphrase typed; an import that shows the SDK's review and keeps an endpoint, a `first` mark, an idle lock or
+   a clipboard choice only on the user's confirm of each, a credential reference never (CLI-UPR-0026 and the import's rule hold
+   in the SDK; the form adds no path around them). Tests: each form's review read to its end before the confirm key works; an
+   import with nothing confirmed keeps only what strengthens (the control: one endpoint confirmed is kept); the export file
+   opened by a second instance. Mutants: a setting kept without its confirm; the hidden name drawn. `b3_profiles` runs first
+   over user profiles the fixture makes (open, switch, hidden, the Matrix client closed, the restart) and writes `not run` for
+   create, export and import; it takes them in when S9a lands.
+2. **The four forms of CLI-TUI-0032's Change (f) are step S9b**: the `msig` registration, the smart-account deploy, a Matrix
+   direct room, a verification request, each over the SDK or `scaas-matrix` call that exists, each write through review and
+   confirm. `b3_matrix` waits for the two Matrix actions. Item (2)'s `msig` registration and smart-account deploy get the slice
+   the table lacked: `b3_accounts` (2), gate `tui-b3-accounts`, on `World::chain`, its control the FN-DSA-512 registration
+   `b3_register` already runs.
+3. **Item (9) beyond `b3_tokens` gets its rows, none left unnamed**: `b3_admin` (9), every admin option and the holder's side
+   on the Normal token, each non-admin refusal shown once by its state (by name once the operation keeps its revert's name,
+   Change (i)); `b3_wrapped` (9), the Wrapped token over a fixture ERC-20 with its rate and deprecation options; the PQZ and the
+   Zether tokens' creation in `b3_pqz` and `b3_zether`. Every creation through the TUI, the router's included, waits for the
+   gas rows measured again (Change (j)); until then the fixture creates and the row says so.
+4. **The PQZ view gets the action that prepares the account, beside its rollover** (corrected the same day: the first
+   text said a user could not shield without it, which is wrong). The contract asks for a prepared account in one place, the
+   rollover (`AccNotPrepared`); shielding, receiving and a debit that spends pending entries work without it. The action is
+   two transactions (half 0 and half 1, one signed `UAPrepareAcc` each), needed once for a (UA, token, key version) and safe to
+   repeat; the reference gas row puts each at about 23.3 M gas, mostly state gas. Required: the offer appears when the user asks
+   for a rollover on an account not prepared, never as a standing prompt; before any signature the screen says "Needed once
+   before the first rollover on this token: two transactions, about <figure> gas each, mostly state. Shielding and receiving
+   work without it, and no balance changes", the figure from the chain's gas row and never a number of the TUI's own (no row:
+   the words of a missing figure, as every quote); each half goes through review and confirm as any write; a half that landed
+   is not asked again, and the rollover is offered once both have. Tests: a rollover asked on an account not prepared shows
+   the offer and signs nothing (control: on a prepared account the rollover's review opens); a shield and a receive on an
+   account not prepared never show it; with half 0 landed only half 1 is asked; the figure drawn is the row's. Mutants: the
+   offer drawn at a shield; the rollover sent without the two halves; a figure written in the TUI; one confirm for both halves.
+   Until the action lands `b3_pqz` prepares the account in the fixture before B's rollover and its row says so. Zether's view
+   is not changed by this.
+
 ### S10: The closing review (T13)
 
 - [ ] A `scaas-review` round on the built tree by reviewers who did not write it: every dimension of
@@ -273,6 +348,5 @@ on, so that the plan stays what was done.
    closing review (S10); then the branch into `dev` on the owner's word (S11).
 2. **The pins** follow the repository's (§4): `dev`'s where it is newer, the branch's for a crate only the TUI
    names, and no version raised without the owner's word.
-3. **The default features** gain `zether-anon` when the Zether pool's screens are built, as `pqz` carries the PQZ
-   pool: that is [the Zether pool's plan](2026-12-09-zether-anonymity-l7.md), not this one (S4: this plan passes no
-   new feature).
+3. **The default features** hold `zether-anon` from this plan on (ruled again 2026-12-29), as `pqz` carries the PQZ pool:
+   the build signs for the pool's key at a registration. The screens are [the Zether pool's plan](2026-12-09-zether-anonymity-l7.md).

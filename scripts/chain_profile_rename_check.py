@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCAN = [
     "clients/scaas-sdk/",
     "clients/scaas-cli/",
+    "clients/scaas-tui/",
     "clients/scaas-rpc/",
     "clients/pqchat-core/",
     "clients/pqvault-core/",
@@ -188,10 +189,7 @@ EXEMPT = [
     ("*", r"Commit `"),
     # a branch name (history)
     ("*", r"sdk-evm-profiles"),
-    # the TUI is not on `dev` and paused (owner 2026-11-28): its docs follow with its code at its next merge
-    ("docs/clients/scaas-tui.md", ""),
-    ("docs/superpowers/*/2026-11-17-scaas-tui.md", ""),
-    ("docs/audit/prompts/prompt-scaas-tui.md", ""),
+    # the user profiles' and the Matrix client's own docs: "profile" there is a user or Matrix profile
     ("docs/audit/prompts/prompt-scaas-profile.md", ""),
     ("docs/clients/scaas-matrix.md", ""),
     # the register's entries of the user-profile families and of section 42 (one file per entry since the split)
