@@ -915,7 +915,12 @@ const withoutProof = {};
 for (const [name, { message, domains, ...row }] of Object.entries({ ...ops, ...secondPqz })) {
   const [op, d] = [TYPED_OPS[name], domains.pqz];
   if (!op.call || !d || message.proof === undefined) continue;
-  const at = { name: d.domain.name, contract: CONTRACT.pqz, chainId: contexts.A.chainId, chainUid: contexts.A.chainUid };
+  const at = {
+    name: d.domain.name,
+    contract: CONTRACT.pqz,
+    chainId: contexts.A.chainId,
+    chainUid: contexts.A.chainUid,
+  };
   const td = OP_BUILDERS[`${op.builder}TypedData`]({ ...at, message: { ...message, proof: "0x" } });
   const digest = hex(hashTypedData(td));
   const signature = nativeSig(fromHex(digest));
