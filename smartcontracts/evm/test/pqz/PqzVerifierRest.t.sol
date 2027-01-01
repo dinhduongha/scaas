@@ -18,6 +18,7 @@ import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 import {PqzNamed} from "./helpers/PqzNamed.sol";
+import {RestEntries} from "./helpers/RestEntries.sol";
 import {PqzSecondAuditorKit} from "./helpers/PqzSecondAuditorKit.sol";
 import {IPqzSecondAuditor} from "../../src/pqz/IPqzSecondAuditor.sol";
 
@@ -38,8 +39,9 @@ using PqzNamed for IPqzToken;
 ///         is at least every standard term and `PQZ_VERIFIER_REST_FLOOR_GAS` every floor term; at the set without a pool
 ///         `PQZ_VERIFIER_REST_MEASURED_GAS` and `REST_FLOOR` each equal the largest rounded up to 1,000 and `REST` is the
 ///         measured part + the retention gap + the margin (CTR-PQZ-0028 "verifier-rest-parts"; where a pool exists its
-///         entries, `test/pqz/pool/PqzPoolRest.t.sol`, are the costliest). UNAUDITED.
-contract PqzVerifierRestTokenTest is PqzOffchainBase, PqzSecondAuditorKit {
+///         entries, `test/pqz/pool/PqzPoolRest.t.sol`, are the costliest), the taxed payments' rows of `PqzTaxedRest.t.sol` among
+///         them. UNAUDITED.
+contract PqzVerifierRestTokenTest is PqzOffchainBase, PqzSecondAuditorKit, RestEntries {
     uint256 internal constant RKEY = 0xA11CE;
     address internal constant RELAYER = address(0x7E1A7E);
     bytes32 internal constant TO = bytes32(uint256(0xD00D));
@@ -162,6 +164,7 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase, PqzSecondAuditorKit {
         assertApproxEqAbs(
             reg, std > floor ? std : floor, 5_000, "regular = max(standard, floor), the meter's cold call apart"
         );
+        _saw(bytes4(data));
         if (std > maxStd) maxStd = std;
         if (floor > maxFloor) maxFloor = floor;
         console2.log(
@@ -375,6 +378,7 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase, PqzSecondAuditorKit {
         _singleC();
         _unshield();
         _unwrap();
+        _sawAll(BY_TOKEN);
         (uint256 rest, uint256 restFloor) = (PqzSet.PQZ_VERIFIER_REST_GAS, PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS);
         console2.log(string.concat("REST ", PqzSet.NAME, " | the costliest token entry: ", maxRow), maxReg);
         console2.log(
@@ -383,6 +387,9 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase, PqzSecondAuditorKit {
         assertGe(rest, maxStd, "PQZ_VERIFIER_REST_GAS: at least every token entry's standard term");
         assertGe(restFloor, maxFloor, "set.toml verifier_rest_floor_gas: at least every token entry's floor term");
         if (!PqzSet.HAS_POOL) {
+            (uint256 std, uint256 floor) = _taxedRest(); // the taxed payments' (`PqzTaxedRest.t.sol`)
+            if (std > maxStd) maxStd = std;
+            if (floor > maxFloor) maxFloor = floor;
             // the measured terms rounded up to 1,000, nothing added (the 5,000 above is the decomposition's check only)
             assertEq(
                 PqzSet.PQZ_VERIFIER_REST_MEASURED_GAS,
