@@ -438,10 +438,22 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("Shape", "the item is out of its bounds"),
     ("NotAdmin", "only an admin of the vault may do this"),
     ("NotMember", "this account is not a member of the vault"),
+    (
+        "OtherEpoch",
+        "the vault has a newer epoch: open it again, then repeat this",
+    ),
+    (
+        "MemberRemoved",
+        "removed in this epoch: add it again after the next passphrase change",
+    ),
     ("Conflict", "the item changed meanwhile: review the merge"),
     (
         "FileNotRead",
         "a file item not yet read and checked by a gateway: nothing signed",
+    ),
+    (
+        "NotHome",
+        "this is a copy of the vault: changes are made at its home only",
     ),
     (
         "PqVaultNoInstance",
@@ -545,6 +557,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
     (
         "RelayUnavailable",
         "no gateway relays topic records here: p uses your payer's transaction",
+    ),
+    (
+        "StoreListChanged",
+        "the stores that wait have changed: nothing confirmed, read them again",
     ),
     // the TUI's own (`topics.rs`): an incomplete epoch holds no slot, so another from the same parent goes through
     (

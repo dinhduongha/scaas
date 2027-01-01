@@ -40,6 +40,8 @@ pub enum Note {
     Quote(&'static str),
     /// a resend refused before it sent anything
     NothingSent(&'static str),
+    /// a session's stores were not confirmed
+    NotConfirmed(&'static str),
 }
 
 #[derive(Debug, Clone)]
@@ -90,6 +92,9 @@ pub struct Review {
     pub unquoted: bool,
     /// a topic write relayed by the chain's gateways (CLI-PQC-0021): fee 0, no transaction from the signer, so no quote
     pub relayed: bool,
+    /// a PqChat session's stores that wait (CLI-TUI-0031): confirmed on this device, nothing signed or sent, so no quote
+    #[cfg(feature = "pqchat")]
+    pub stores: Option<Box<crate::vm::chat::StoresReview>>,
 }
 
 impl Review {
@@ -120,7 +125,14 @@ impl Review {
             app: false,
             unquoted: false,
             relayed: false,
+            #[cfg(feature = "pqchat")]
+            stores: None,
         }
+    }
+
+    /// Whether the confirm of a session's stores was refused and its new list is being read: nothing signed, nothing sent.
+    pub fn waits_for_list(&self) -> bool {
+        self.busy && self.note == Some(Note::NotConfirmed("StoreListChanged"))
     }
 
     /// Whether its path is the SDK's one (a registry write's, a native send's: its payer's own transaction); `p` only asks
@@ -161,7 +173,20 @@ impl Review {
 
     /// Whether what it costs is on the document: its quote, or the words that say why there is none.
     pub fn quoted(&self) -> bool {
-        self.quote.is_some() || self.order || self.unquoted || self.relayed || self.whole()
+        self.quote.is_some()
+            || self.order
+            || self.unquoted
+            || self.relayed
+            || self.whole()
+            || self.local()
+    }
+
+    /// Whether its confirm only writes on this device (a session's stores): no quote and no path.
+    pub fn local(&self) -> bool {
+        #[cfg(feature = "pqchat")]
+        return self.stores.is_some();
+        #[cfg(not(feature = "pqchat"))]
+        false
     }
 
     /// A completed frame `d` at `at` that drew this review.

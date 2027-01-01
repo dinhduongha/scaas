@@ -41,11 +41,11 @@ MUTANTS = [
     ),
     (
         "a session's record signed when it is built",
-        [(SE, "        let quote = self\n            .quote_unsigned(&then.at, then.item, args, &then.payer, &me.key)",
+        [(SE, "        let quote = match self\n            .quote_unsigned(&then.at, then.item, args.clone(), &then.payer, &me.key)",
           "        let _ = self\n            .net\n            .sign(Unsigned::Record(self.app.prepare_pqchat_leave(me.key.clone(), PqChatLeave {\n"
           "                session_id: then.session_id.clone(), epoch_id: then.epoch_id.clone(), member: me.ua.clone(), nonce: 0,\n"
           "            }).await?))\n            .await;\n"
-          "        let quote = self\n            .quote_unsigned(&then.at, then.item, args, &then.payer, &me.key)")],
+          "        let quote = match self\n            .quote_unsigned(&then.at, then.item, args.clone(), &then.payer, &me.key)")],
         SES + "nothing_is_signed_before_the_confirm",
     ),
     (

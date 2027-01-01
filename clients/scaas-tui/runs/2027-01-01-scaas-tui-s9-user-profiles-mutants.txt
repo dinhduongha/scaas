@@ -1,0 +1,4 @@
+# s9-user-profiles mutants (name | outcome | commit | test | first failure line)
+the seeds of the user profile before kept at a switch | killed | a3f24b727 | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_profiles -- --ignored | assertion `left == right` failed: part 1: seed0
+the hidden user profile's name drawn | killed | a3f24b727 | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group b3_profiles -- --ignored | the hidden name drawn
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure

@@ -903,7 +903,8 @@ async fn run() {
             .unwrap();
         w.delivered(&r.stores[0].1).await;
     }
-    assert_eq!(pb2.read_chain_store(&o3.epoch, &h).await.unwrap(), 1);
+    let read = pb2.read_chain_store(&o3.epoch, &h).await.unwrap();
+    assert_eq!(read, 1, "mutant 6: the second record shown");
     assert_eq!(
         pb2.dropped(&sid3).get(&DropReason::Counter),
         Some(&1),

@@ -900,6 +900,49 @@ fn only_this_makers_orders_and_only_json() {
     assert_eq!(orders(&t).0, 1);
 }
 
+/// C-12 of the review of 2026-12-31: an answer of more rows than the cap lists the cap and says how many it left out (the view is
+/// built again each frame); the control: an answer of the cap says nothing.
+#[test]
+fn a_long_answer_is_capped_and_said() {
+    use scaas_tui::vm::dex::ROWS_MAX;
+    for over in [0, 7] {
+        let mut t = T::new();
+        t.view();
+        let n = ROWS_MAX + over;
+        let ms: Vec<Value> = (0..n)
+            .map(|i| json!({"id": i, "base": TOKEN, "quote": TOKEN}))
+            .collect();
+        for (read, r) in [
+            (Read::Markets, json!({"dex": DEX, "markets": ms})),
+            (Read::Orders, json!({"orders": vec![json!({}); n]})),
+        ] {
+            t.app.msg(Msg::DexRead {
+                chain: CHAIN.into(),
+                read,
+                market: None,
+                maker: Some(UA.into()),
+                r: Ok(r.to_string()),
+            });
+        }
+        let View::Dex(d) = &t.app.accounts.view else {
+            panic!("not the DEX view")
+        };
+        assert_eq!((d.rows(), d.more), (2 * ROWS_MAX, (over, over)));
+        let mut all = Terminal::new(TestBackend::new(120, 9000)).unwrap();
+        all.draw(|f| {
+            scaas_tui::ui::dex::draw(f, f.area(), d, t.app.look);
+        })
+        .unwrap();
+        let b = all.backend().buffer();
+        let doc: Vec<String> = (0..b.area.height).map(|y| row_text(b, y)).collect();
+        let doc = doc.join("\n");
+        for what in ["markets", "orders"] {
+            let said = doc.contains(&format!("... {over} more {what}, not listed"));
+            assert_eq!(said, over > 0, "{what}");
+        }
+    }
+}
+
 /// B-1: a cancel's form takes the terms of the order its list was opened on, whatever the orders read again put there; gone,
 /// it is refused by name.
 #[test]

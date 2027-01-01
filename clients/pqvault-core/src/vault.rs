@@ -204,6 +204,18 @@ impl VaultState {
     pub fn newest(&self) -> Option<&EpochState> {
         self.epochs.last()
     }
+    /// Whether the vault was read at its home, the instance its create record names: the home alone flags who left or was
+    /// removed and holds one child per epoch (VC17), so every write starts from what it says. `NotHome` at a copy.
+    pub fn at_home(&self) -> Result<()> {
+        let c = &self.create;
+        if self.chain_uid == c.home_chain && self.at.contract == c.home_vault_contract {
+            return Ok(());
+        }
+        Err(Error::NotHome {
+            home_chain: c.home_chain,
+            home: c.home_vault_contract,
+        })
+    }
     fn domain(&self) -> Domain {
         domain_of(self.mode(), &self.at, self.create.home_vault_contract)
     }
@@ -266,8 +278,10 @@ impl Unlocked {
             .rev()
             .find(|e| self.keys.contains_key(&e.id))
     }
-    /// The epoch a write goes under: the newest, if it opened.
+    /// The epoch a write goes under: the newest at the home, if it opened. At a copy `NotHome`: its newest epoch may be one
+    /// whose key a removed member holds.
     pub(crate) fn write_epoch(&self) -> Result<&EpochState> {
+        self.state.at_home()?;
         let n = self.state.newest().ok_or(Error::ChainUnverified)?;
         if let Some((epoch, author)) = self.unopenable {
             return Err(Error::EpochUnopenable { epoch, author });
@@ -327,6 +341,52 @@ pub struct Exposure {
     pub weaker: bool,
     pub items: u64,
     pub versions: u64,
+}
+
+/// The lists of a vault's next epoch, as [`PqVault::kept`] read them for its newest one: the only lists [`PqVault::rekey`] takes.
+/// No caller builds one or writes into one; it may leave a UA, a key or an admin out.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Kept {
+    /// the instance they were read at
+    at: Instance,
+    /// the epoch they were read for; its id names its vault too ([`epoch_id`])
+    epoch: B32,
+    members: Vec<MemberKey>,
+    admins: Vec<B32>,
+    removed: BTreeSet<B32>,
+    left: BTreeSet<B32>,
+}
+
+impl Kept {
+    pub fn members(&self) -> &[MemberKey] {
+        &self.members
+    }
+    pub fn admins(&self) -> &[B32] {
+        &self.admins
+    }
+    /// The UAs that left the epoch: in neither list, unless an [`Add`] named them (a review says so).
+    pub fn left(&self) -> &BTreeSet<B32> {
+        &self.left
+    }
+    /// The members' keys `keep` holds for, the others left out (a removal by rekey, an old key after a rotation).
+    pub fn retain_members(&mut self, keep: impl FnMut(&MemberKey) -> bool) {
+        self.members.retain(keep);
+    }
+    /// The admins `keep` holds for, the others left out.
+    pub fn retain_admins(&mut self, keep: impl FnMut(&B32) -> bool) {
+        self.admins.retain(keep);
+    }
+}
+
+/// What a rekey adds to the lists it keeps ([`PqVault::kept`]).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Add {
+    /// a member at its newest KEM key
+    Member(B32),
+    /// a member's key by its id (one more device of a UA)
+    Key(MemberKey),
+    /// an admin, which needs no key (an msig holds none)
+    Admin(B32),
 }
 
 /// An item whose latest version a removed member could read (V5): its secrets are to be changed at their services.
@@ -1251,22 +1311,74 @@ impl PqVault {
             .await
     }
 
-    /// A new epoch of `v` by its admin (spec §6.7, VC16): `members` and `admins` (sorted here), a fresh `K_e` wrapped to each
-    /// member; `pass` `None` keeps the parent's passphrase (its `passKdf` and salt), `Some` changes it (a fresh salt) or turns
+    /// The lists the next epoch of `v` keeps: the newest one's members and admins less every UA that left it or was removed
+    /// from it, by its removal records and by the contract's flags read now at the home (trusted reads: `v` may be older than
+    /// the exit, and a leave has no record; a read that fails fails the call, never "nobody left"), and `add` beside them. A UA
+    /// of `add` removed from this epoch: `MemberRemoved`; one that left may be added again (CTR-PQV-0013: the contract refuses a
+    /// removed UA only) and is in [`Kept::left`]. A vault read at another instance than its home: `NotHome`, nothing read.
+    pub async fn kept(&self, v: &Unlocked, add: &[Add]) -> Result<Kept> {
+        v.state.at_home()?;
+        let e = v.state.newest().ok_or(Error::ChainUnverified)?;
+        let (mut removed, mut left) = (e.removed(), BTreeSet::new());
+        let all = e.members.iter().map(|m| m.ua).chain(e.admins.clone());
+        for ua in all.collect::<BTreeSet<B32>>() {
+            for (view, out) in [("removedIn", &mut removed), ("leftIn", &mut left)] {
+                let sig = format!(
+                    "function {view}(bytes32 epochId,bytes32 member) view returns (bool flagged)"
+                );
+                let r = self
+                    .read(&v.state.at, &sig, json!({"epochId": e.id, "member": ua}))
+                    .await?;
+                if get(&r, "flagged")? {
+                    out.insert(ua);
+                }
+            }
+        }
+        let stays = |ua: &B32| !removed.contains(ua) && !left.contains(ua);
+        let mut members = e.members.clone();
+        members.retain(|m| stays(&m.ua));
+        let mut admins = e.admins.clone();
+        admins.retain(stays);
+        for a in add {
+            let (Add::Member(ua) | Add::Key(MemberKey { ua, .. }) | Add::Admin(ua)) = a;
+            if removed.contains(ua) {
+                return Err(Error::MemberRemoved);
+            }
+            match a {
+                Add::Member(ua) => members.push(self.member_key(&v.state.at, *ua).await?),
+                Add::Key(k) => members.push(k.clone()),
+                Add::Admin(ua) => admins.push(*ua),
+            }
+        }
+        Ok(Kept {
+            at: v.state.at.clone(),
+            epoch: e.id,
+            members,
+            admins,
+            removed,
+            left,
+        })
+    }
+
+    /// A new epoch of `v` by its admin (spec §6.7, VC16): the members and admins of `kept` (sorted here), a fresh `K_e` wrapped to
+    /// each member; `pass` `None` keeps the parent's passphrase (its `passKdf` and salt), `Some` changes it (a fresh salt) or turns
     /// it off; `link` writes `prev` (the parent's `K_v` sealed under this epoch's `kPrev`). The exposure: whether the new epoch
     /// is weaker (the passphrase off after on, a member added) and, if it links `prev`, the items and versions it exposes.
+    /// Refused before a random byte is drawn or a wrap made: a vault read at another instance than its home (`NotHome`);
+    /// `kept` of another vault, of another epoch than the newest or read at another instance (`OtherEpoch`); no admin left in it
+    /// (`Shape`: nobody could rekey the vault again); an author whom `kept` saw leave or removed (`NotAdmin`); a UA whose
+    /// removal `v` holds (`MemberRemoved`). An exit after `kept` is not seen here unless `v` was loaded again: the contract
+    /// refuses a removed UA then, after the signature, and takes one that left, up to the moment the epoch lands.
     pub async fn rekey(
         &self,
         v: &Unlocked,
-        members: &[MemberKey],
-        admins: &[B32],
+        kept: &Kept,
         pass: Option<&Passphrase>,
         link: Link,
         payer: KeyRef,
     ) -> Result<(Prepared<VaultEpoch>, Exposure)> {
         let (signer, me) = (v.account.clone(), v.state.me);
-        self.rekey_by(v, &signer, me, members, admins, pass, link, payer)
-            .await
+        self.rekey_by(v, &signer, me, kept, pass, link, payer).await
     }
 
     /// [`Self::rekey`] authored by another admin of the newest epoch, `author`, signing by `signer` (an `msig` admin by its
@@ -1278,8 +1390,7 @@ impl PqVault {
         v: &Unlocked,
         signer: &KeyRef,
         author: B32,
-        members: &[MemberKey],
-        admins: &[B32],
+        kept: &Kept,
         pass: Option<&Passphrase>,
         link: Link,
         payer: KeyRef,
@@ -1287,14 +1398,32 @@ impl PqVault {
         self.p1(&v.account).await?;
         let me = author;
         let parent = v.write_epoch()?;
-        if !parent.admins.contains(&me) || parent.removed().contains(&me) {
+        let removed = parent.removed();
+        if !parent.admins.contains(&me) || removed.contains(&me) {
             return Err(Error::NotAdmin);
+        }
+        if kept.epoch != parent.id || kept.at != v.state.at {
+            return Err(Error::OtherEpoch);
+        }
+        // gone when `kept` read the home: no admin of the parent any more for the contract, added again or not
+        if kept.removed.contains(&me) || kept.left.contains(&me) {
+            return Err(Error::NotAdmin);
+        }
+        if kept.admins.is_empty() {
+            return Err(Error::Shape);
+        }
+        let (members, admins) = (&kept.members, &kept.admins);
+        // refused, never dropped: a share with it would look done; before a random byte is drawn or a wrap made
+        if members.iter().any(|m| removed.contains(&m.ua))
+            || admins.iter().any(|a| removed.contains(a))
+        {
+            return Err(Error::MemberRemoved);
         }
         if let Some(p) = pass {
             p.check_new()?;
         }
         let members = member_keys(members)?;
-        let mut admins = admins.to_vec();
+        let mut admins = admins.clone();
         admins.sort();
         admins.dedup();
         let vid = v.state.vault_id;
@@ -1382,6 +1511,7 @@ impl PqVault {
     /// The user leaves the newest epoch of `v` (O3 (b)).
     pub async fn leave(&self, v: &Unlocked, payer: KeyRef) -> Result<Prepared<VaultLeave>> {
         self.p1(&v.account).await?;
+        v.state.at_home()?;
         let e = v.state.newest().ok_or(Error::ChainUnverified)?;
         // a member a removal already took out is the contract's PqVaultNotMember (A-4)
         if e.removed().contains(&v.state.me) {
@@ -1406,6 +1536,7 @@ impl PqVault {
         payer: KeyRef,
     ) -> Result<(Prepared<VaultRemove>, Vec<AffectedItem>)> {
         self.p1(&v.account).await?;
+        v.state.at_home()?;
         let e = v.state.newest().ok_or(Error::ChainUnverified)?;
         if !e.admins.contains(&v.state.me) || members.is_empty() || members.len() > 16 {
             return Err(Error::NotAdmin);
@@ -1462,6 +1593,8 @@ impl PqVault {
         if value.ty == "file" {
             return Err(Error::Shape);
         }
+        // refused before the nonce is drawn
+        v.write_epoch()?;
         let nonce = self.item_nonce(v)?;
         self.item_record_at(v, value, nonce)
     }
@@ -1558,6 +1691,8 @@ impl PqVault {
         item_id: B32,
         payer: KeyRef,
     ) -> Result<(Prepared<EditRecord>, Merge)> {
+        // refused before the history is read
+        v.write_epoch()?;
         let history = self.history(v, item_id).await?;
         let latest = history.last().ok_or(Error::Unreadable)?;
         let theirs = latest.value.as_ref().map_err(|_| Error::Unreadable)?;
