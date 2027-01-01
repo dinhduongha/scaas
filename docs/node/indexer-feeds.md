@@ -442,6 +442,14 @@ listed auditors", "members of a group" and "entries of an auditor" are answered 
 state is the authority and a row is an aid: the node never chooses an auditor, decrypts nothing and reads no ciphertext for
 this index ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 
+<a id="token-answer-never-stops"></a>**A token's own odd answer never stops an index or a scan over other tokens; only a
+failed transport does** (SPECIFIED; controller call 2027-01-01; owner: no, the owner may override; the node's half is being
+mended). A registered token that answers one of the reads below in a way its class does not allow (a revert, a word of
+another length, a view it does not have) is that token's matter: it gets no row for that entry, and the range is written
+for every other token. A request that fails as transport (no answer, a timeout, an endpoint error) is no answer of a
+token: nothing is written and the range is read again. Anybody can create a token, so a rule that let one token's answer
+hold the range would let one token stop the index of all. The clients' scans over several tokens follow the same rule.
+
 **What the index reads** (BUILT), for every registered token of the chain, up to the last block of each range the indexer
 delivers, written in one store transaction:
 

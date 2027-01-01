@@ -838,6 +838,17 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   state, never from an event: `freeze_record` and `pause_record` with the act it is of (`AdminAct`), `operator_ref` of an account
   debited by an operator transfer, `wrap_leg` with a disabled leg's reason, `Wallet::public_wraps`' `wrap_enabled` and
   `disable_reason`, and `exclude_ref` of an excluded deposit in both pools' audits. An earlier act's reference is in its event only.
+- **Whether the other reader can read, in an auditor's read of a PQZ payment** (BUILT, UNAUDITED;
+  `src/confidential/pqz_audit.rs`, `src/confidential/pqz_pool/audit.rs`). `PqzAuditLeg.recipient_reads`, of a payment with tax
+  on a token with the opening, says whether the leg's recipient can read it: `false` when the payer gave the auditor a good
+  copy and the recipient none. It is absent for another entry or token, and where the auditor's own opening does not open.
+  `PqzAnonAuditSpend.second_reads`, of a hidden payout on a token with the opening, says by this auditor's own read whether
+  the second auditor the payer named (`second_auditor`) can read the payment: `false` means that to it the payment did not
+  happen. It is absent where it is not known here: at a first step, and where this auditor reads nothing. Both are checked
+  with the other reader's keys at the version the entry names
+  ([the rule of every reader](../superpowers/specs/2026-11-16-pqz3k-handle-store.md#versioned-keys)). An index or a scan
+  over several tokens follows [the node's rule](../node/indexer-feeds.md#token-answer-never-stops) (SPECIFIED): a token's
+  own odd answer never stops it for the other tokens, only a failed transport does.
 - **The PQZ pool's auditor** ([PFS-0030](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0030), [PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031); BUILT, UNAUDITED). On an `OFFCHAIN` token
   `pqz_anon_audit_scan` knows a link's landed proof by the hash its record keeps, compared at each read and never stored as a mark.
   A proof of the landing transaction with another hash is discarded unverified; one the caller imports is verified whole before
