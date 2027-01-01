@@ -1,0 +1,9 @@
+# P14 mutants at commit 97c2d71f8 (name | outcome | test)
+a-hash-tokens-job-without-the-hash | killed | ../../scripts/capped cargo test --locked -j 1 --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks --test confidential_pqz -- --exact a_hash_tokens_debit_names_its_proof
+a-proof-tokens-job-with-the-hash | killed | ../../scripts/capped cargo test --locked -j 1 --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks --test confidential_pqz -- --exact a_hash_tokens_debit_names_its_proof
+the-hash-lost-with-the-verdict | killed | ../../scripts/capped cargo test --locked -j 1 --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks --test confidential_pqz -- --exact a_hash_tokens_debit_names_its_proof
+the-carry-read-from-another-byte | killed | ../../scripts/capped cargo test --locked -j 1 --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks --test confidential_pqz -- --exact a_hash_tokens_debit_names_its_proof
+a-debit-that-does-not-say-it | killed | ../../scripts/capped cargo test --locked -j 1 --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks --test confidential_pqz -- --exact a_hash_tokens_debit_names_its_proof
+a-taxed-payment-that-does-not-say-it | killed | ../../scripts/capped cargo test --locked -j 1 --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks --test confidential_tax -- --exact a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request
+a-pool-that-does-not-say-it | killed | ../../scripts/capped cargo test --locked -j 1 --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks --test confidential_pqz_pool -- --exact an_offchain_step_one_is_accepted_shown_and_asked
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
