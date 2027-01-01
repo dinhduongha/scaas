@@ -35,6 +35,7 @@ use scaas_rpc::verify_store::{Dir, StoreLimits};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
+use abi::ISecondAuditorRefusal::ISecondAuditorRefusalErrors as SecondRefusal;
 use abi::{
     IPqzPool, IPqzSecondAuditor, IPqzTaxedPayment, IPqzToken, IUARegistry, PqzBurnArgs,
     PqzMultiArgs, PqzPayWithTaxArgs, PqzPoolDelivery, PqzPoolDigest, PqzPoolLink, PqzPoolLinkOpen,
@@ -1186,19 +1187,18 @@ fn auditor_refusal(revert: &[u8]) -> Option<Refusal> {
     Some(refuse(class, format!("{e:?}")))
 }
 
-/// A statement view's refusal of the second auditor C (SAU-0004, SAU-0022, SAU-0050) by the contract's name, in the node's two classes:
-/// `SECOND_AUDITOR_KEY_MOVED`, final only when `signedVersion` is below `currentVersion`, and `SECOND_AUDITOR_REFUSED` for a key C has
-/// not registered or shares with another party, which may change; any other is `STATEMENT_VIEW_REVERTED`. `None`: no refusal of C's.
-/// The error's words are the request's and public state.
-fn second_auditor_refusal(revert: &[u8]) -> Option<Refusal> {
-    use abi::ISecondAuditorRefusal::ISecondAuditorRefusalErrors as E;
-    let e = E::abi_decode(revert).ok()?;
+/// The landing's refusal `e` of a payment's second auditor `c` (SAU-0004, SAU-0022, SAU-0050) by the contract's name, in the node's two
+/// classes: `SECOND_AUDITOR_KEY_MOVED`, final only when `signedVersion` is below `currentVersion`, and `SECOND_AUDITOR_REFUSED` for a
+/// key C has not registered or shares with another party, which may change; any other, `KeyReused` of two other parties among them, is
+/// `STATEMENT_VIEW_REVERTED`. The error's words are the request's and public state.
+fn second_auditor_refusal(e: &SecondRefusal, c: B256) -> Refusal {
     let class = match e {
-        E::SecondAuditorKeyMoved(_) => "SECOND_AUDITOR_KEY_MOVED",
-        E::SecondAuditorKeyMissing(_) | E::KeyReused(_) => "SECOND_AUDITOR_REFUSED",
+        SecondRefusal::SecondAuditorKeyMoved(_) => "SECOND_AUDITOR_KEY_MOVED",
+        SecondRefusal::SecondAuditorKeyMissing(_) => "SECOND_AUDITOR_REFUSED",
+        SecondRefusal::KeyReused(k) if k.ua == c => "SECOND_AUDITOR_REFUSED",
         _ => "STATEMENT_VIEW_REVERTED",
     };
-    Some(refuse(class, format!("{e:?}")))
+    refuse(class, format!("{e:?}"))
 }
 
 fn args<T: serde::de::DeserializeOwned>(v: serde_json::Value) -> Result<T, Refusal> {
@@ -1327,6 +1327,15 @@ impl Plan {
     fn second(&self) -> bool {
         matches!(self, Plan::TransferSecond(..) | Plan::TaxSecond(_))
             || matches!(self, Plan::DiscloseSecond(d) if d.kind == SECOND_KIND)
+    }
+
+    /// C and the version of its key, as a payment from a balance names them.
+    fn second_auditor(&self) -> Option<(B256, u64)> {
+        match self {
+            Plan::TransferSecond(_, a) => Some((a.secondAuditorUA, a.secondAuditorKeyVersion)),
+            Plan::TaxSecond(x) => Some((x.1.secondAuditorUA, x.1.secondAuditorKeyVersion)),
+            _ => None,
+        }
     }
 
     fn tax(&self) -> bool {
@@ -2493,12 +2502,7 @@ impl Service {
             }
         }
         // C's key at the version the payment names, which the view held against the current one (SAU-0004)
-        let second = match plan {
-            Plan::TransferSecond(_, a) => Some((a.secondAuditorUA, a.secondAuditorKeyVersion)),
-            Plan::TaxSecond(x) => Some((x.1.secondAuditorUA, x.1.secondAuditorKeyVersion)),
-            _ => None,
-        };
-        if let Some((ua, version)) = second {
+        if let Some((ua, version)) = plan.second_auditor() {
             k.push((ua, version, keys_at + k.len() * PK));
         }
         Ok(k)

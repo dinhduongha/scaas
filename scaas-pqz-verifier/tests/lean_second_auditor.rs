@@ -426,7 +426,6 @@ async fn refusals_of_the_view_by_the_contracts_names() {
             1,
             "SECOND_AUDITOR_REFUSED",
         ),
-        ("KeyReused(bytes32)", 1, "SECOND_AUDITOR_REFUSED"),
         (
             "SecondAuditorKeyMoved(bytes32,uint64,uint64)",
             3,
@@ -455,6 +454,32 @@ async fn refusals_of_the_view_by_the_contracts_names() {
         let detail = v["refusal"]["detail"].as_str().unwrap();
         let name = error.split_once('(').unwrap().0;
         assert!(detail.contains(name), "{error}: {detail}");
+    }
+    // `KeyReused` names the later party of the two (`PqzCore._distinct`): C's class where that is C, else what a built payment gives
+    for f in two() {
+        let selector = if f.op == 18 {
+            S::transferSecondAuditorStatementCall::SELECTOR
+        } else {
+            let c = tax_second_statement_call(&tax_args(), &Default::default(), B256::ZERO);
+            c[..4].try_into().unwrap()
+        };
+        for (ua, code) in [
+            (SECOND, "SECOND_AUDITOR_REFUSED"),
+            (AUD, "STATEMENT_VIEW_REVERTED"),
+            (B256::repeat_byte(0x10), "STATEMENT_VIEW_REVERTED"),
+        ] {
+            let (q, mut w) = payment_2(f);
+            let data = [&keccak256("KeyReused(bytes32)")[..4], &ua[..]].concat();
+            (w.revert_data, w.reverts) = (data, HashMap::from([(selector, vec![0])]));
+            let r = Lean::new(w, no_proof(), &CONFIG).run(&q).await.unwrap();
+            assert_eq!(result(&r).err().as_deref(), Some(code), "{} {ua}", f.name);
+            let v: Value = serde_json::from_slice(&r.result.unwrap()).unwrap();
+            let detail = v["refusal"]["detail"].as_str().unwrap();
+            assert!(
+                detail.contains(&format!("KeyReused {{ ua: {ua} }}")),
+                "{detail}"
+            );
+        }
     }
     // `KeyReused` of a built payment stays what it was
     let (st, proof) = vector("TRANSFER", None);

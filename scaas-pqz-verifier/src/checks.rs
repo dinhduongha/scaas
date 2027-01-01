@@ -7,10 +7,11 @@ use std::future::Future;
 use std::pin::Pin;
 
 use alloy::primitives::{b256, keccak256, Address, Bytes, B256, U256};
-use alloy::sol_types::{SolCall, SolError, SolValue};
+use alloy::sol_types::{SolCall, SolError, SolInterface, SolValue};
 use pqz_ffi::stmt::{self, Form};
 use tokio::sync::watch;
 
+use crate::abi::ISecondAuditorRefusal::{self as E, ISecondAuditorRefusalErrors as SecondRefusal};
 use crate::abi::{
     known_revert, IPqzPool, IPqzSecondAuditor, IPqzToken, IUARegistry, PqzPoolDigest, PqzVerdict,
     PqzVerifyConfig,
@@ -507,7 +508,11 @@ impl Service {
 
     /// Step 6: the token's own view builds the statement from `op` at the pinned block, byte for byte the request's. For a payment the
     /// view first runs the landing's checks of the named auditors, and its refusal there is answered by the contract's name.
+    /// A pool payout's view checks no state, so its second auditor is held here first ([`Self::payout_second_auditor`]).
     async fn rebuilt(&self, at: At<'_>, r: &Request, t: &Released) -> Result<(), Refusal> {
+        if let Plan::Pool(p) = &r.op.plan {
+            self.payout_second_auditor(at, p, t).await?;
+        }
         let view = r.op.plan.view(r.op.binding);
         let asked = at.chain.call(at.node, at.block, t.token.at, view.into());
         let out = asked.await.map_err(|e| match e {
@@ -515,8 +520,10 @@ impl Service {
                 let named = r.op.plan.named().and_then(|_| auditor_refusal(&d));
                 // the contract's names of a second auditor, on the entries that have one
                 let second = r.op.entry.ends_with("SecondAuditor").then_some(&d);
+                let second = second.and_then(|d| SecondRefusal::abi_decode(d).ok());
+                let c = r.op.plan.second_auditor().unwrap_or_default().0;
                 named
-                    .or_else(|| second.and_then(|d| second_auditor_refusal(d)))
+                    .or_else(|| second.map(|e| second_auditor_refusal(&e, c)))
                     .unwrap_or_else(|| refuse("STATEMENT_VIEW_REVERTED", d.to_string()))
             }
             e => chain_refusal("statement view", e),
@@ -526,6 +533,80 @@ impl Service {
         if rebuilt != r.statement {
             let what = "the token's view builds other bytes at the pinned block";
             return Err(refuse("STATEMENT_MISMATCH", what));
+        }
+        Ok(())
+    }
+
+    /// What the landing of a pool payout holds of its second auditor C at the pinned block (SAU-0004), in its order and by its names: C
+    /// has a key of the set, current at the version the payout names (a step A names none), and is none of the other parties: the
+    /// payee, the auditor of the copy's epoch where the token has one, a taxed payout's tax account and fee payee.
+    async fn payout_second_auditor(
+        &self,
+        at: At<'_>,
+        p: &Pool,
+        t: &Released,
+    ) -> Result<(), Refusal> {
+        let record = |nf| self.read(at, t.token.at, step_a_second_of(nf));
+        let (c, signed, mut parties, epoch) = match p {
+            Pool::StepASecond((w, a)) => (a.secondAuditorUA, None, vec![w.recipient], None),
+            Pool::WithdrawHiddenSecond((w, _, a)) => {
+                let version = Some(a.secondAuditorKeyVersion);
+                (a.secondAuditorUA, version, vec![w.recipient], None)
+            }
+            Pool::StepBSecond((b, _, a)) => {
+                let r = record(&b.nullifier).await?;
+                let (version, epoch) = (a.secondAuditorKeyVersion, r.stepA.auditorEpoch);
+                let parties = vec![r.stepA.recipient];
+                (r.secondAuditorUA, Some(version), parties, Some(epoch))
+            }
+            Pool::PayWithTaxSecond((b, _)) => {
+                let r = record(&b.nullifier).await?;
+                let (version, epoch) = (b.secondAuditorKeyVersion, r.stepA.auditorEpoch);
+                // without the fee leg the fee payee is 0, which C is not
+                let parties = vec![r.stepA.recipient, b.taxAccount, b.feePayee];
+                (r.secondAuditorUA, Some(version), parties, Some(epoch))
+            }
+            _ => return Ok(()),
+        };
+        let no = |e: SecondRefusal| Err(second_auditor_refusal(&e, c));
+        if c.is_zero() {
+            return no(SecondRefusal::SecondAuditorRequired(
+                E::SecondAuditorRequired {},
+            ));
+        }
+        let held = async {
+            let version = self.current(at, c, Some(t.scope())).await?;
+            self.stored_key(at, c, t.scope(), version).await?;
+            Ok(version)
+        };
+        let current = match held.await.map_err(by_request("KEY_NOT_STORED")) {
+            Err(e) if e.error == "KEY_NOT_STORED" => {
+                let e = E::SecondAuditorKeyMissing { secondAuditorUA: c };
+                return no(SecondRefusal::SecondAuditorKeyMissing(e));
+            }
+            v => v?,
+        };
+        if let Some(signed) = signed.filter(|v| *v != current) {
+            let e = E::SecondAuditorKeyMoved {
+                secondAuditorUA: c,
+                signedVersion: signed,
+                currentVersion: current,
+            };
+            return no(SecondRefusal::SecondAuditorKeyMoved(e));
+        }
+        let mode = self.read(at, t.token.at, IPqzToken::auditorModeCall {});
+        if mode.await? != 0 {
+            parties.push(match epoch {
+                Some(e) => self.auditor_at(at, &t.token, e).await?,
+                None => {
+                    self.read(at, t.token.at, IPqzToken::auditorUACall {})
+                        .await?
+                }
+            });
+        }
+        if parties.contains(&c) {
+            let e = E::SecondAuditorAsParty { secondAuditorUA: c };
+            return no(SecondRefusal::SecondAuditorAsParty(e));
         }
         Ok(())
     }

@@ -113,20 +113,162 @@ async fn a_step_b_takes_no_step_a_of_the_other_kind() {
     }
 }
 
-/// C's key stands at the version the payout names: another version's record is another key, and one that is none has none.
-#[tokio::test]
-async fn second_auditor_key_at_the_named_version() {
-    for entry in [STEP_B_2, WITHDRAW_HIDDEN_2, PAY_TAX_2] {
-        for (version, want) in [("9", "KEY_MISMATCH"), ("8", "KEY_NOT_STORED")] {
-            let moved = |q: &mut Value, w: &mut World| {
-                w.keys.insert((SECOND, 9), key(&pk(8), &[8; 8]));
-                let args = &mut q["op"]["args"];
-                let at = if entry == PAY_TAX_2 { "b" } else { "a" };
-                args[at]["secondAuditorKeyVersion"] = json!(version);
-                *q = by(q.clone(), RECIPIENT);
-            };
-            changed(entry, moved, want).await;
+/// The four payouts with C, the three whose statement holds C's key behind step A.
+const SECONDS: [&str; 4] = [STEP_A_2, STEP_B_2, WITHDRAW_HIDDEN_2, PAY_TAX_2];
+
+/// `ua` is the second auditor of `entry`'s case `(q, w)`, where the payout names it: in the request, or in its step A's record; its
+/// key at `version`, which the statement holds as the token's view loads it.
+fn second_is(entry: &str, q: &mut Value, w: &mut World, ua: B256, version: u64) {
+    let holder = if entry == PAY_TAX_2 { "b" } else { "a" };
+    let args = &mut q["op"]["args"][holder];
+    if [STEP_A_2, WITHDRAW_HIDDEN_2].contains(&entry) {
+        args["secondAuditorUA"] = json!(ua);
+    }
+    if entry != STEP_A_2 {
+        args["secondAuditorKeyVersion"] = json!(version.to_string());
+        let op = RELATIONS.iter().find(|r| r.0 == entry).unwrap().2;
+        let at = offset(&w.statement, op, "pk_c");
+        if let Some(k) = w.keys.get(&(ua, version)).filter(|k| k.pk.len() == PK) {
+            w.statement[at..at + PK].copy_from_slice(&k.pk);
         }
+        q["statement"] = json!(hx(&w.statement));
+    }
+    for r in w.second_steps.values_mut() {
+        r.secondAuditorUA = ua;
+    }
+    *q = by(q.clone(), RECIPIENT);
+}
+
+/// `case(entry)` with `change`: refused by `class` and the contract's error `name` in the detail, all of it read at one block and
+/// before any proof is looked at; beside the case itself, which is signed.
+async fn second_refused(
+    entry: &str,
+    change: impl Fn(&mut Value, &mut World),
+    class: &str,
+    name: &str,
+) {
+    let (q, w) = case(entry);
+    assert!(answer(w, &q).await.is_ok(), "{entry}: control");
+    let (mut q, mut w) = case(entry);
+    change(&mut q, &mut w);
+    let l = Lean::new(w, no_proof(), &POOL);
+    let r = l.run(&q).await.unwrap();
+    assert_eq!(result(&r).err().as_deref(), Some(class), "{entry}: {name}");
+    let v: Value = serde_json::from_slice(&r.result.unwrap()).unwrap();
+    let detail = v["refusal"]["detail"].as_str().unwrap();
+    assert!(detail.contains(name), "{entry}: {name}: {detail}");
+    let w = l.world();
+    assert!(w.seen.iter().all(|s| *s == w.seen[0]), "{:?}", w.seen);
+}
+
+/// SAU-0004 at the payouts, whose views check no state: no key of C's, or none of the set's length, is the landing's
+/// `SecondAuditorKeyMissing`, at step A too, which names no version.
+#[tokio::test]
+async fn second_auditor_without_a_usable_key() {
+    let (class, name) = ("SECOND_AUDITOR_REFUSED", "SecondAuditorKeyMissing");
+    for entry in SECONDS {
+        let none = |_: &mut Value, w: &mut World| {
+            w.keys.retain(|k, _| k.0 != SECOND);
+        };
+        second_refused(entry, none, class, name).await;
+        let short = |_: &mut Value, w: &mut World| {
+            w.keys.insert((SECOND, 10), key(&pk(7)[1..], &[7; 8]));
+        };
+        second_refused(entry, short, class, name).await;
+    }
+}
+
+/// A version of C's key that is not its current one is the landing's `SecondAuditorKeyMoved`, although its record still stands and the
+/// view builds the request's own statement from it; the current one is signed, and a step A names none.
+#[tokio::test]
+async fn second_auditor_key_at_another_version_than_the_current() {
+    let rotated = |w: &mut World| hold(w, SECOND, 11, &pk(8));
+    for entry in [STEP_B_2, WITHDRAW_HIDDEN_2, PAY_TAX_2] {
+        let (class, name) = ("SECOND_AUDITOR_KEY_MOVED", "SecondAuditorKeyMoved");
+        let past = |_: &mut Value, w: &mut World| rotated(w);
+        second_refused(entry, past, class, name).await;
+        let ahead = |q: &mut Value, w: &mut World| second_is(entry, q, w, SECOND, 11);
+        second_refused(entry, ahead, class, name).await;
+    }
+    for entry in SECONDS {
+        let (mut q, mut w) = case(entry);
+        rotated(&mut w);
+        second_is(entry, &mut q, &mut w, SECOND, 11);
+        assert!(answer(w, &q).await.is_ok(), "{entry}: the current one");
+    }
+}
+
+/// C is none of the payout's other parties: the payee, the token's auditor, and of a taxed payout the tax account and the fee payee.
+#[tokio::test]
+async fn second_auditor_who_is_another_party() {
+    for entry in SECONDS {
+        let mut parties = vec![(RECIPIENT, 6), (AUD, 7)];
+        if entry == PAY_TAX_2 {
+            parties.extend([(D, 9), (C, 8)]);
+        }
+        for (ua, version) in parties {
+            let party = |q: &mut Value, w: &mut World| second_is(entry, q, w, ua, version);
+            let name = "SecondAuditorAsParty";
+            second_refused(entry, party, "STATEMENT_VIEW_REVERTED", name).await;
+        }
+    }
+}
+
+/// The token's auditor is the one of the epoch the payout's copy is for: on record at a step B, today's at a step A, none without one.
+#[tokio::test]
+async fn second_auditor_and_the_auditor_of_the_epoch() {
+    for (entry, op) in [(STEP_B_2, 20), (PAY_TAX_2, 22)] {
+        let past = |q: &mut Value, w: &mut World| {
+            w.second_steps
+                .values_mut()
+                .for_each(|r| r.stepA.auditorEpoch = 2);
+            w.auditors.insert(2, PAST);
+            hold(w, PAST, 1, &pk(6));
+            let at = offset(&w.statement, op, "pk_a");
+            w.statement[at..at + PK].copy_from_slice(&pk(6));
+            second_is(entry, q, w, AUD, 7);
+        };
+        let (mut q, mut w) = case(entry);
+        past(&mut q, &mut w);
+        assert!(answer(w, &q).await.is_ok(), "{entry}: today's auditor");
+        let his = |q: &mut Value, w: &mut World| {
+            past(q, w);
+            second_is(entry, q, w, PAST, 1);
+        };
+        let (class, name) = ("STATEMENT_VIEW_REVERTED", "SecondAuditorAsParty");
+        second_refused(entry, his, class, name).await;
+    }
+    let (mut q, mut w) = case(STEP_A_2);
+    second_is(STEP_A_2, &mut q, &mut w, AUD, 7);
+    w.audits = 0;
+    assert!(answer(w, &q).await.is_ok(), "a token without an auditor");
+}
+
+/// Where the request names C, it names one: step A and the payout in one step.
+#[tokio::test]
+async fn second_auditor_of_zero() {
+    for entry in [STEP_A_2, WITHDRAW_HIDDEN_2] {
+        let zero = |q: &mut Value, w: &mut World| second_is(entry, q, w, B256::ZERO, 0);
+        let (class, name) = ("STATEMENT_VIEW_REVERTED", "SecondAuditorRequired");
+        second_refused(entry, zero, class, name).await;
+    }
+}
+
+/// The contract's order: C's key, its version, then the parties.
+#[tokio::test]
+async fn second_auditor_refusals_in_the_contracts_order() {
+    for entry in [STEP_B_2, WITHDRAW_HIDDEN_2, PAY_TAX_2] {
+        let moved = |q: &mut Value, w: &mut World| second_is(entry, q, w, RECIPIENT, 5);
+        let (class, name) = ("SECOND_AUDITOR_KEY_MOVED", "SecondAuditorKeyMoved");
+        second_refused(entry, moved, class, name).await;
+    }
+    for entry in SECONDS {
+        let none = |q: &mut Value, w: &mut World| {
+            second_is(entry, q, w, RECIPIENT, 6);
+            w.keys.retain(|k, _| k.0 != RECIPIENT);
+        };
+        let (class, name) = ("SECOND_AUDITOR_REFUSED", "SecondAuditorKeyMissing");
+        second_refused(entry, none, class, name).await;
     }
 }
 
@@ -140,13 +282,16 @@ async fn opening_only_relation_refused_without_the_opening() {
         assert_eq!(n.op(), 22);
         let mut st = blank(stmt::pool::stmt_len(n, f), pool_ids(22)[0].0);
         st[..32].copy_from_slice(&stmt::pool::op_tag(n, f));
+        // C's, which the view loads
+        let at = offset(&st, 22, "pk_c");
+        st[at..at + PK].copy_from_slice(&pk(7));
         let (mut q, mut w) = case(PAY_TAX_2);
         q["statement"] = json!(hx(&st));
         let q = by(q, RECIPIENT);
         w.statement = st.clone();
         let got = answer(w, &q).await.err();
         assert_eq!(got.as_deref(), Some("PROOF_SYSTEM"), "{n:?}");
-        // past step 3 on an opening token: no key of this statement is anybody's
+        // past step 3 on an opening token: no other key of this statement is anybody's
         let mut w = case(PAY_TAX_2).1;
         (w.statement, w.opening) = (st, true);
         let got = answer(w, &q).await.err();

@@ -197,7 +197,7 @@ checks what would otherwise make a wrong verdict acceptable.
 `mtxConfidentialPayWithTax`, `mtxUnshield`, `mtxUnshieldUnwrap`), the disclosure `verifyTransferAmount`, and the pool's
 (`mtxPoolDepositHidden`, `mtxPoolDepositComplete`, `mtxPoolWithdraw`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawHidden`,
 `mtxPoolWithdrawStepB`, `mtxPoolRagequit`, `mtxPoolLink`, `mtxPoolPayWithTax`); any other is `OP_NOT_SERVED`. No `OFFCHAIN` token
-takes `mtxPoolWithdrawHidden`: its payout is step A and step B. The set `n2816-kmax65536` has no pool.
+takes `mtxPoolWithdrawHidden` or its twin with a second auditor: its payout is step A and step B. The set `n2816-kmax65536` has no pool.
 
 **Entries with a second auditor** ([SAU-0073](../docs/superpowers/specs/2026-12-27-second-auditor.md#SAU-0073); BUILT, UNAUDITED): each of
 six has its own name, its built twin's with `SecondAuditor` at the end (`mtxConfidentialTransferSecondAuditor`,
@@ -210,8 +210,12 @@ six has its own name, its built twin's with `SecondAuditor` at the end (`mtxConf
 - A verdict names the id of the payment's own relation (`secondAuditorPsid()`, `poolSecondAuditorPsid()`, `poolTaxSecondAuditorPsid()`),
   never the built one; step A with a second auditor is the built step A's relation and keeps its id.
 - The second auditor's key is read at the version the request names and held to one owner, as every other key. A second auditor the
-  chain refuses is a 422 before any proof is run, by the node's two classes, the contract's error in the `detail`:
-  `SECOND_AUDITOR_KEY_MOVED`, `SECOND_AUDITOR_REFUSED`.
+  landing would refuse is a 422 before any proof is run, the contract's error in the `detail`. Two have the node's classes:
+  `SECOND_AUDITOR_KEY_MOVED` (the version named is not the key's current one) and `SECOND_AUDITOR_REFUSED` (no usable key, or one
+  another party has too). The others are `STATEMENT_VIEW_REVERTED`: none named, or one who is another party of the payment, the payee,
+  the token's auditor, the tax account and the fee payee among them. `KeyReused` of two other parties is no refusal of the second
+  auditor and has that code too. The pool's views check no state, so for its four payouts the service makes these checks itself, at
+  the block it reads everything else at.
 - A disclosure reads whom the entry names as its second auditor first. `subjectRole` 4 is that party, and on a token without the sealed
   opening it has `kind` 3 alone and nobody else has it. Either name of the disclosure on an entry of the other sort is
   `SUBJECT_MISMATCH`.

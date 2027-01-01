@@ -569,7 +569,8 @@ alloy::sol! {
         function poolTaxSecondAuditorPsid() external view returns (bytes32);
     }
 
-    /// The refusals of an entry's second auditor (SAU-0004, SAU-0022, SAU-0036, SAU-0050), and the one of a key two parties share.
+    /// The refusals of an entry's second auditor (SAU-0004, SAU-0022, SAU-0036, SAU-0050), and the one of a key two parties share, which names
+    /// the later of the two.
     #[derive(Debug)]
     interface ISecondAuditorRefusal {
         error SecondAuditorRequired();
@@ -579,7 +580,7 @@ alloy::sol! {
         error RecordModeUnsupported(uint8 recordMode);
         error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);
         error NoSecondAuditorCopy(uint8 leg);
-        error KeyReused(bytes32 keyHash);
+        error KeyReused(bytes32 ua);
     }
 
     /// The pool's statement views, ids and records (`IPqzPool.sol`, `IPqzPoolTax.sol`; VS-0003's map).

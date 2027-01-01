@@ -674,20 +674,55 @@ impl Chain for Fake {
                     P::poolPayWithTaxStatementCall => |_| st(),
                 }
             }
+            // a pool payout with C: no state check, and `pk_c` from C's key at the version named, whatever is current (`_keyAtOf`)
+            let second = |op: u8, ua: B256, version: u64| {
+                let mut s = w.statement.clone();
+                let tag = s[..32].try_into().unwrap();
+                if let Some((n, f)) = stmt::pool::from_op_tag(op, tag) {
+                    let l = stmt::pool::layout(n, f);
+                    let i = l.iter().position(|x| x.0 == "pk_c").unwrap();
+                    let o: usize = l[..i].iter().map(|x| x.1).sum();
+                    match w.keys.get(&(ua, version)) {
+                        Some(k) if k.pk.len() == PK => s[o..o + PK].copy_from_slice(&k.pk),
+                        _ => return Err(ChainError::Revert(hex!("baadf00d").into())),
+                    }
+                }
+                Ok(Bytes::from(s).abi_encode().into())
+            };
+            let record = |nf| {
+                let r = w.second_steps.get(&nf_key(nf));
+                r.map(|r| r.secondAuditorUA).unwrap_or_default()
+            };
+            if w.pool_second_psid.is_some() {
+                if sel == S::poolWithdrawHiddenSecondAuditorStatementCall::SELECTOR {
+                    let c = S::poolWithdrawHiddenSecondAuditorStatementCall::abi_decode(&data);
+                    let a = c.unwrap().a;
+                    return second(21, a.secondAuditorUA, a.secondAuditorKeyVersion);
+                }
+                if sel == S::poolStepBSecondAuditorStatementCall::SELECTOR {
+                    let c = S::poolStepBSecondAuditorStatementCall::abi_decode(&data).unwrap();
+                    let version = c.a.secondAuditorKeyVersion;
+                    return second(20, record(&c.b.nullifier), version);
+                }
+            }
+            if w.pool_tax_second_psid.is_some()
+                && sel == S::poolPayWithTaxSecondAuditorStatementCall::SELECTOR
+            {
+                let c = S::poolPayWithTaxSecondAuditorStatementCall::abi_decode(&data);
+                let b = c.unwrap().b;
+                return second(22, record(&b.nullifier), b.secondAuditorKeyVersion);
+            }
             if let Some(id) = w.pool_second_psid {
                 answer! { sel, data;
                     S::poolSecondAuditorPsidCall => |_| id,
                     S::poolStepASecondAuditorCall => |c| w.second_steps.get(&nf_key(&c.nullifier)).cloned()
                         .unwrap_or_default(),
-                    S::poolWithdrawHiddenSecondAuditorStatementCall => |_| st(),
                     S::poolStepASecondAuditorStatementCall => |_| st(),
-                    S::poolStepBSecondAuditorStatementCall => |_| st(),
                 }
             }
             if let Some(id) = w.pool_tax_second_psid {
                 answer! { sel, data;
                     S::poolTaxSecondAuditorPsidCall => |_| id,
-                    S::poolPayWithTaxSecondAuditorStatementCall => |_| st(),
                 }
             }
             answer! { sel, data;
@@ -1067,7 +1102,7 @@ fn word_of(b: &[u8], i: usize) -> usize {
 }
 
 /// Some `PqzPayWithTaxArgs`: what a selector needs of them.
-fn tax_args() -> PqzPayWithTaxArgs {
+pub fn tax_args() -> PqzPayWithTaxArgs {
     serde_json::from_value(tax_op(&vec![0; 1_024], false)["args"].take()).unwrap()
 }
 

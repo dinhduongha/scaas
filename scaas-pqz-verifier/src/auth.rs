@@ -313,13 +313,11 @@ mod tests {
         assert_ne!(d[1], d[0]);
     }
 
-    /// The row's message as a request: its 32 words, then a body and a proof of our own, whose hashes the row does not have.
-    fn tax_request() -> (Value, Value) {
-        let f = file("typed/typed_ops.json");
-        let row = f["ops"]["PqzTaxAuth"].clone();
-        let (m, types) = (&row["message"], &row["types"]["PqzTaxAuth"]);
-        let words = types.as_array().unwrap()[1..33].iter().map(|t| {
-            let v = &m[t["name"].as_str().unwrap()];
+    /// The `n` words of the struct `name` in the row's message that a statement's header spells, which follow the op byte.
+    fn header_of(row: &Value, name: &str, n: usize) -> Vec<u8> {
+        let types = row["types"][name].as_array().unwrap();
+        let words = types[1..=n].iter().map(|t| {
+            let v = &row["message"][t["name"].as_str().unwrap()];
             let n = match v {
                 Value::Bool(b) => U256::from(*b as u8),
                 Value::Number(n) => U256::from(n.as_u64().unwrap()),
@@ -327,7 +325,15 @@ mod tests {
             };
             n.to_be_bytes::<32>()
         });
-        let head = words.collect::<Vec<_>>().concat();
+        words.collect::<Vec<_>>().concat()
+    }
+
+    /// The row's message as a request: its 32 words, then a body and a proof of our own, whose hashes the row does not have.
+    fn tax_request() -> (Value, Value) {
+        let f = file("typed/typed_ops.json");
+        let row = f["ops"]["PqzTaxAuth"].clone();
+        let m = &row["message"];
+        let head = header_of(&row, "PqzTaxAuth", 32);
         assert_eq!(head.len(), TAX_HEADER);
         let mut q = payment(16);
         let text = |k: &str| m[k].as_str().unwrap().to_owned();
@@ -361,6 +367,77 @@ mod tests {
         let (purpose, digest) = q.signed_digest(salt).unwrap();
         assert_eq!(json!(purpose), d["msig"]["purposeTag"]);
         assert_eq!(digest, of([keccak256("body"), keccak256("proof")]));
+    }
+
+    /// SAU-0031: the signed structs of ops 18 and 19 by clientkeys' rows, whose body and proof hashes are fillers with no preimage: the
+    /// words as the request gives them under the row's hashes are the row's digest, and under its own are what the subject signs. The
+    /// structs bind no relayer and no fee recipient, and the request has neither.
+    #[test]
+    fn second_auditor_auth_digests_equal_typed_ops_rows() {
+        let rows = file("typed/typed_ops_second_auditor_pqz.json")["ops"].take();
+        let wire = file("pqz/verdict_wire.json")["lean"]["requests"].take();
+        for (name, entry, op, words) in [
+            (
+                "PqzSecondAuditorAuth",
+                "mtxConfidentialTransferSecondAuditor",
+                18,
+                20,
+            ),
+            (
+                "PqzTaxSecondAuditorAuth",
+                "mtxConfidentialPayWithTaxSecondAuditor",
+                19,
+                32,
+            ),
+        ] {
+            let (row, m) = (&rows[name], &rows[name]["message"]);
+            assert_eq!(m["op"], op);
+            let mut wire = wire.as_array().unwrap().iter();
+            let mut q = wire.find(|r| r["name"] == entry).unwrap()["body"].clone();
+            q["chainId"] = m["chainId"]
+                .as_str()
+                .unwrap()
+                .parse::<u64>()
+                .unwrap()
+                .into();
+            q["token"] = m["token"].clone();
+            let head = header_of(row, name, words);
+            q["statement"] = json!(alloy::hex::encode_prefixed([&head[..], b"body"].concat()));
+            q["proof"] = json!(alloy::hex::encode_prefixed(b"proof"));
+            let args = &mut q["op"]["args"];
+            let class = (op == 19).then(|| m["taxClass"].as_u64().unwrap() as u8);
+            if let Some(c) = class {
+                args["t"]["taxClass"] = c.into();
+            }
+            let signed = [
+                "auditorUA",
+                "auditorKeyVersion",
+                "auditorCheck",
+                "secondAuditorUA",
+                "secondAuditorKeyVersion",
+            ];
+            let signed = signed
+                .into_iter()
+                .chain(["payId", "recordMode"].into_iter().filter(|_| op == 18));
+            let mut auditors = Vec::new();
+            for k in signed {
+                args["a"][k] = m[k].clone();
+                let n = m[k].as_u64().map(U256::from);
+                auditors.push(B256::from(
+                    n.unwrap_or_else(|| m[k].as_str().unwrap().parse().unwrap()),
+                ));
+            }
+            let (d, th) = (&row["domains"]["pqz"], word(&row["typehash"]));
+            let salt = word(&d["domain"]["salt"]);
+            let q = request(&q);
+            let domain = token_domain(q.chain_id, q.token, salt);
+            assert_eq!(json!(domain.separator()), d["domainSeparator"]);
+            let of = |h| debit_digest(th, op, &head, class, h, &auditors, &domain);
+            let hashes = ["bodyHash", "proofHash"].map(|k| word(&m[k]));
+            assert_eq!(json!(of(hashes)), d["digest"], "{entry}");
+            let own = q.signed_digest(salt).unwrap().1;
+            assert_eq!(own, of([keccak256("body"), keccak256("proof")]), "{entry}");
+        }
     }
 
     #[test]
