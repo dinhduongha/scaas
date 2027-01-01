@@ -107,8 +107,10 @@ contract PqChatGasTest is PqTopicsBase {
     // -> 2,351,908; state 51,879,240 -> 52,252,560 (+244 x 1,530); asked x 1.05 57,334,691 of 60 M.
     // ARCH-POS-0033 (`addPathList` in pages, its five-argument forwarder): 33,776 -> 33,840 B; regular 2,351,908 -> 2,356,069;
     // state 52,252,560 -> 52,350,480 (+64 x 1,530); asked x 1.05 57,441,876 of 60 M.
-    uint256 internal constant RELEASE_REGULAR = 2_356_069;
-    uint256 internal constant RELEASE_STATE = 52_350_480;
+    // CTR-CHAT-0011 (owner 2027-01-01: `postMessage` refuses a member that left the epoch or was removed from it): 33,840 ->
+    // 33,926 B; regular 2,356,069 -> 2,362,311; state 52,350,480 -> 52,482,060 (+86 x 1,530); asked x 1.05 57,586,589 of 60 M.
+    uint256 internal constant RELEASE_REGULAR = 2_362_311;
+    uint256 internal constant RELEASE_STATE = 52_482_060;
     // owner 2026-11-10 (group 3p): the topic `name` bound 128 -> 512 B, one PUSH2 for a PUSH1 twice:
     // 16,396 -> 16,398 B, state
     // 25,269,480 -> 25,272,540 (+2 x 1,530), regular unchanged
@@ -234,7 +236,9 @@ contract PqChatGasTest is PqTopicsBase {
         chat.postMessage(m, sig);
         // CTR-CHAT-0023: 153,744 / 2,732,580 -> 157,767 / 3,124,260
         // CTR-CHAT-0032 (owner 2026-11-28: the signed-record step by DELEGATECALL into the linked PqChatLib, the entry's calldata copied): regular 160,139 -> 167,129
-        _row("postMessage 2 members, 1,040 B ciphertext", 167_129, 3_124_260);
+        // CTR-CHAT-0011 (owner 2027-01-01: the sender's `left` flag read cold): regular 167,129 -> 169,248 (measured before it
+        // 166,867: +2,381)
+        _row("postMessage 2 members, 1,040 B ciphertext", 169_248, 3_124_260);
 
         m = _msg(sid, e2, ids[1], 1, 1040);
         sig = _sig(m.sender, h.message(m));
@@ -242,7 +246,8 @@ contract PqChatGasTest is PqTopicsBase {
         chat.postMessage(m, sig);
         // CTR-CHAT-0023: 153,756 / 2,536,740 -> 157,779 / 2,928,420
         // CTR-CHAT-0032 (owner 2026-11-28: the signed-record step by DELEGATECALL into the linked PqChatLib, the entry's calldata copied): regular 160,151 -> 167,141
-        _row("postMessage 2 members, 1,040 B ciphertext, warm list", 167_141, 2_928_420);
+        // CTR-CHAT-0011 (the same read): regular 167,141 -> 169,260 (measured before it 166,879: +2,381)
+        _row("postMessage 2 members, 1,040 B ciphertext, warm list", 169_260, 2_928_420);
 
         IPqChat.PqChatLeave memory l = IPqChat.PqChatLeave(sid, e2, ids[1], 9);
         sig = _sig(ids[1], h.leave(l));
@@ -407,6 +412,13 @@ contract PqChatGasTest is PqTopicsBase {
         // regular 179,122 -> 184,160
         // E-2, A-16 (controller call 2026-11-25: the home flag read once more, the newly flagged count): 184,160 -> 184,888
         _row("remove 1 of 3 members", 184_888, 1_459_620);
+        IPqChat.PqChatMessage memory pm = _msg(sid, sid, ids[1], 0, 1040);
+        sig = _sig(pm.sender, h.message(pm));
+        vm.prank(STRANGER);
+        chat.postMessage(pm, sig);
+        // CTR-CHAT-0011 (owner 2027-01-01), a new row: `left` and, the epoch having a removal, `removedOf` read cold; measured
+        // before the check 167,782: +4,572
+        _row("postMessage 3 members, 1,040 B ciphertext, a removal in the epoch", 172_354, 3_124_260);
         IPqChat.MemberKey[] memory m = new IPqChat.MemberKey[](2);
         (m[0], m[1]) = (s.members[0], s.members[1]);
         (IPqChat.PqChatEpoch memory e, IPqChat.Wrap[] memory ew) = _epoch(sid, ids[0], 1, 1, sid, s.admins, m);

@@ -857,6 +857,24 @@ under CLI-SDK-0036 and CLI-PQC-0018; the owner may override; BUILT on branch `pq
 | `resolve_ref`: a pinned hash `HashUnchecked` | checked: `VerifiedVersion(v)`, `HashMismatch` or `HashUnchecked` (past 64 versions) |
 | — | `entry_rows`, `page_newest`, `ranked`, `rank`, `content_hash_at`; `Net::quote`, `Net::sign`, `Net::relay` (defaults: unquoted, the SDK's signature, `RelayUnavailable`) |
 
+<a id="gone-member-post"></a>**Change (owner 2027-01-01 for the rule, [CTR-CHAT-0011](../contracts/pqchat.md#gone-member-post);
+its client half a controller call of that day, owner: no, the owner may override; SPECIFIED, not built; UNAUDITED).**
+**A member that left a flat session's epoch or was removed from it sends nothing under it, and is told why before
+anything is signed.** Before a message is sealed for any store, the crate reads the two flags of the epoch in use for
+the sender's own UA at the session's home, by the trusted reads its rekey and removal checks use, and refuses with
+`NotMember` when either is set: no counter is taken, nothing is sealed, signed or handed to a lane, so no lane pays
+for the contract's refusal. A read that fails refuses too, by the read's own error. The refusal covers every store,
+not the contract's alone: the user is no longer in the session. **A reader decides nothing by this rule and drops
+nothing:** messages stored before the exit stay shown, and no message is hidden for its sender's later exit.
+**What a screen says** to the member that is gone: that it left, or was removed, at that epoch; that it can send
+no more here; that it still reads what the others post until they change the session's key, since its device holds
+the key until then; and that being added again lets it send again. To the others: the member is shown as gone from
+the exit on, and that it still reads until the next key change. A tree session has its own rule
+([CLI-PQC-0017](#CLI-PQC-0017)). Tests (required): after a leave and after a removal read at home, a send gives
+`NotMember` with zero counters taken and zero signer calls (the control: before the exit it sends); the flags' read
+failing gives the read's error and nothing signed; a reader's list of the session's messages is the same before
+and after the sender's exit. Mutants: one flag's read dropped; the check made after the counter is taken.
+
 ## 5. Vectors and tests
 
 Status: **BUILT** (`tests/vectors.rs` over `smartcontracts/vectors/pqchat/`; the local real-crypto e2e `tests/e2e.rs`, gate

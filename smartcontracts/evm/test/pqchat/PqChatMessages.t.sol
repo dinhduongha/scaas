@@ -175,6 +175,117 @@ contract PqChatMessagesTest is PqChatBase {
         _post(chat, _msg(ids[1], 1, 0, 64_700));
     }
 
+    // ----- a gone member (CTR-CHAT-0011, docs/contracts/pqchat.md#gone-member-post, owner 2027-01-01) -----
+
+    function _leave(PqChat c, bytes32 eid, bytes32 ua) internal {
+        IPqChat.PqChatLeave memory l = IPqChat.PqChatLeave(sid, eid, ua, 90);
+        c.leave(l, _sig(ua, h.leave(l)));
+    }
+
+    function _remove(PqChat c, bytes32 ua) internal {
+        IPqChat.PqChatRemove memory r = IPqChat.PqChatRemove(sid, sid, 1, _list(ua), ids[0], 91);
+        c.remove(r, _sig(ids[0], h.remove(r)));
+    }
+
+    /// The session of `setUp` in `chatB`, a replica (its home is `chat`).
+    function _replica() internal {
+        (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory w) = _session(3, 1, address(chat));
+        assertEq(_create(chatB, s, w), sid);
+    }
+
+    function _goneRefused(PqChat c, IPqChat.PqChatMessage memory m, string memory what) internal {
+        uint256 n = c.messageCount(sid);
+        IUARegistry.UASig memory sig = _sig(m.sender, h.message(m));
+        vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatNotMember.selector, m.sender), address(c));
+        c.postMessage(m, sig);
+        assertEq(c.messageCount(sid), n, string.concat(what, ": nothing stored"));
+        assertFalse(c.nonceUsed(PqChatTypes.scopeMessage(m.epochId, m.sender, m.device), m.counter), what);
+    }
+
+    /// `ids[1]` posts, goes (a leave, or the admin's removal), is refused; `ids[2]` still posts.
+    function _goneAt(PqChat c, bool removed) internal {
+        _post(c, _msg(ids[1], 1, 0, 32)); // the control: the same member before its exit
+        if (removed) _remove(c, ids[1]);
+        else _leave(c, sid, ids[1]);
+        assertEq(c.leftIn(sid, ids[1]), !removed);
+        assertEq(c.removedIn(sid, ids[1]), removed);
+        _goneRefused(c, _msg(ids[1], 1, 1, 32), removed ? "removed" : "left");
+        _post(c, _msg(ids[2], 1, 0, 32)); // the control: another member after it
+        assertEq(c.messageCount(sid), 2);
+    }
+
+    function test_postMessage_leftMemberRefusedAtHome() public {
+        _goneAt(chat, false);
+    }
+
+    function test_postMessage_leftMemberRefusedInAReplica() public {
+        _replica();
+        _goneAt(chatB, false);
+    }
+
+    function test_postMessage_removedMemberRefusedAtHome() public {
+        _goneAt(chat, true);
+    }
+
+    function test_postMessage_removedMemberRefusedInAReplica() public {
+        _replica();
+        _goneAt(chatB, true);
+    }
+
+    /// No exception for an admin: the session's admin, a member too, left.
+    function test_postMessage_adminThatLeftRefused() public {
+        _post(chat, _msg(ids[0], 1, 0, 32));
+        _leave(chat, sid, ids[0]);
+        _goneRefused(chat, _msg(ids[0], 1, 1, 32), "an admin that left");
+    }
+
+    /// The flags are an epoch's: a member that left, dropped by a rekey and taken back by the next, posts under the new epoch and
+    /// never under the one it left (at home that epoch is superseded; a replica answers by the flag).
+    function test_postMessage_memberTakenBackPostsUnderTheNewEpoch() public {
+        _replica();
+        IPqChat.PqChatMessage memory m = _msg(ids[2], 1, 0, 32);
+        for (uint256 i; i < 2; ++i) {
+            PqChat c = i == 0 ? chat : chatB;
+            _leave(c, sid, ids[2]);
+            (IPqChat.PqChatEpoch memory e, IPqChat.Wrap[] memory w) =
+                _epoch(sid, ids[1], 1, 1, sid, _list(ids[0]), _members(2));
+            bytes32 e1 = _rekey(c, e, w);
+            (e, w) = _epoch(sid, ids[0], 2, 2, e1, _list(ids[0]), _members(3));
+            m.epochId = _rekey(c, e, w);
+            _post(c, m);
+            assertEq(c.messageCount(sid), 1, "under the epoch that took it back");
+            if (i == 0) {
+                _refusedPost(_msg(ids[2], 1, 1, 32), abi.encodeWithSelector(IPqChat.PqChatEpochTaken.selector, sid, e1));
+            } else {
+                _goneRefused(c, _msg(ids[2], 1, 1, 32), "the epoch it left");
+            }
+        }
+    }
+
+    /// The refusal comes before the signature check and the nonce: a gone member's wrong signature and its used counter both
+    /// answer `PqChatNotMember`. The controls, before the exit: the signature's error, the nonce's.
+    function test_postMessage_goneRefusedBeforeSignatureAndNonce() public {
+        IPqChat.PqChatMessage memory used = _msg(ids[1], 1, 0, 32);
+        IPqChat.PqChatMessage memory m = _msg(ids[1], 1, 1, 32);
+        IUARegistry.UASig memory good = _sig(ids[1], h.message(used));
+        IUARegistry.UASig memory wrong = _sig(ids[2], h.message(m));
+        chat.postMessage(used, good);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IPqChat.PqChatNonceUsed.selector, PqChatTypes.scopeMessage(sid, ids[1], _dev(1)), uint64(0)
+            )
+        );
+        chat.postMessage(used, good);
+        vm.expectRevert(_unauthorized(ids[1]));
+        chat.postMessage(m, wrong);
+        _leave(chat, sid, ids[1]);
+        bytes memory gone = abi.encodeWithSelector(IPqChat.PqChatNotMember.selector, ids[1]);
+        vm.expectRevert(gone);
+        chat.postMessage(used, good);
+        vm.expectRevert(gone);
+        chat.postMessage(m, wrong);
+    }
+
     // ----- storeMessage (P29) -----
 
     function _payload() internal view returns (uint8 v, bytes8 hint, bytes memory env, bytes memory payload) {
