@@ -1,0 +1,54 @@
+{
+  "body": {
+    "chainId": 31337,
+    "expiresAt": "1798738860",
+    "op": {
+      "args": {
+        "beneficiaryUA": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "fromUA": "0x01202bdd4baa9daf11626124d91ed4f9ea1430af91080e71c0f5e2cb5da3d2e3",
+        "keyVersion": "0",
+        "openingAuditor": {
+          "mlkemCt": "0x",
+          "sealedSeed": "0x",
+          "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "openingTo": {
+          "mlkemCt": "0x",
+          "sealedSeed": "0x",
+          "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "ownTag": "0xb9f511e3c851fb0ec9f6e60373ef9dc8d735247763b950dfbd231bc79bc674df",
+        "p": "2",
+        "salt": "0xfa13ee48d97cff7ae50ba0f85c8211b7",
+        "sealedMemo": "0x",
+        "shieldIn": "0",
+        "toUA": "0x7e3252de1ec981f8866165c36f8a1ae867eea0155bad53ef8c0058e7fd96885e",
+        "u": "0x0000276008",
+        "uFrom": "0x",
+        "vAuditor": "0x",
+        "vFrom": "0x00001128bf",
+        "vTo": "0x000017ef77",
+        "validUntilBlock": "1000"
+      },
+      "auditorCheck": 0,
+      "auditorKeyVersion": "0",
+      "auditorUA": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "binding": "0xb13d5022fc8525bbdf005d5acb99b72ece4b30a6d721a54e5bd1846f41dda5b1",
+      "entry": "mtxConfidentialTransferSingle"
+    },
+    "pqzAuth": {
+      "keyData": "0x",
+      "members": [],
+      "signature": "0x4c5eb95b4b"
+    },
+    "pqzVerifierEpoch": 3,
+    "proof": "0x7cdc926ff8",
+    "statement": "0xef22f3d1c1",
+    "subject": "0x01202bdd4baa9daf11626124d91ed4f9ea1430af91080e71c0f5e2cb5da3d2e3",
+    "token": "0x5ca00000000000000000000000000000000000c2",
+    "v": 1,
+    "verdictValidUntil": "1798738860",
+    "verifier": "0x08fe4264d63a31dfd3d03b0003aa42295008412f99acd53fd50f0add1e89549a"
+  },
+  "requestId": "0x41e1ed7b6e94c6d0459c1005ccacdd11f853ff4d51ce8a2e67d28d5743b00fa6"
+}

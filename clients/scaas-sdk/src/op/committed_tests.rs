@@ -4,6 +4,8 @@
 //! part of it: statement and proof are bytes. The control of every rule is the same burn `at-send`.
 use super::*;
 use crate::confidential::pqz_pool::ask::{stored, Ask, Lean};
+use crate::confidential::pqz_pool::verifier::Direct as Endpoints;
+use crate::config::{PqzSignerConfig, PqzStoreConfig};
 use scaas_rpc::verify::{self, StoreFuture, StoreReply, VerifyClient, VerifyStore};
 use scaas_rpc::FailureKind;
 use std::sync::Mutex;
@@ -26,11 +28,13 @@ const PROOF: &str = "0xb9b9b9b9";
 const FEE: u8 = 7;
 
 /// A mailbox of the verifier `NATIVE`: each row it was handed with `sdk.state` at that moment.
-struct Shelf {
-    state: Arc<Flaky>,
-    put: Mutex<Vec<(Value, Value)>>,
+pub(crate) struct Shelf {
+    state: Arc<dyn SecureStore>,
+    pub(crate) put: Mutex<Vec<(Value, Value)>>,
     full: AtomicBool,
-    answers: AtomicBool,
+    pub(crate) answers: AtomicBool,
+    /// the proof system its verdicts name; none: the doubles' own
+    psid: Option<W>,
     /// what it answers is a refusal of this code
     refuses: Mutex<Option<&'static str>>,
 }
@@ -40,7 +44,14 @@ impl VerifyStore for Shelf {
         Box::pin(async {
             let s = self.state.get("sdk.state".into(), String::new()).await;
             let s = serde_json::from_slice(&s.unwrap().unwrap().bytes).unwrap();
-            let row = serde_json::from_slice(row).unwrap();
+            let row: Value = serde_json::from_slice(row).unwrap();
+            // the service skips another form without a word; here it is said
+            let no = fake_chain::fake_verifier::lean_refusal(&row["request"]);
+            assert_eq!(
+                no, None,
+                "no request of the service: {}",
+                row["request"]["op"]
+            );
             self.put.lock().unwrap().push((row, s));
             if self.full.load(SeqCst) {
                 return Err(FailureKind::Http);
@@ -54,8 +65,14 @@ impl VerifyStore for Shelf {
             scaas_ua::facade::pqz_pool::pqz_request_id(&r["request"]).unwrap() == *id
         });
         let of = of.filter(|_| self.answers.load(SeqCst));
+        let named = |mut v: Value| {
+            if let Some(psid) = self.psid {
+                v["result"]["pqzVerdict"]["proofSystemId"] = hex(&psid).into();
+            }
+            v
+        };
         let list: Vec<Value> = of
-            .map(|(r, _)| result(&r["request"], id, *self.refuses.lock().unwrap()))
+            .map(|(r, _)| named(result(&r["request"], id, *self.refuses.lock().unwrap())))
             .into_iter()
             .collect();
         let body = json!(list).to_string().into_bytes();
@@ -79,7 +96,15 @@ fn result(r: &Value, id: &W, no: Option<&str>) -> Value {
         v["refusal"] = json!({"error": no, "code": no, "detail": "why"});
         return json!({"v": 1, "requestId": v["requestId"], "writer": v["writer"], "expiresAt": "1800090000", "result": v});
     }
-    v["pqzVerdict"] = json!({"token": r["token"], "chainId": r["chainId"], "proofSystemId": hex(&[0x9c; 32]),
+    // the pool's own relations are of its own proof system, a taxed payout's of another; step 1 is op 1's
+    let entry = r["op"]["entry"].as_str().unwrap();
+    let psid = match entry {
+        "mtxPoolPayWithTax" => 0x1b,
+        e if e.starts_with("mtxPool") && e != "mtxPoolDepositHidden" => 0x1a,
+        _ => 0x9c,
+    };
+    let psid = hex(&[psid; 32]);
+    v["pqzVerdict"] = json!({"token": r["token"], "chainId": r["chainId"], "proofSystemId": psid,
         "statementHash": of("statement"), "proofHash": of("proof"), "pqzVerifierEpoch": r["pqzVerifierEpoch"],
         "validUntil": r["verdictValidUntil"]});
     json!({"v": 1, "requestId": v["requestId"], "writer": v["writer"], "expiresAt": "1800090000", "result": v})
@@ -87,7 +112,16 @@ fn result(r: &Value, id: &W, no: Option<&str>) -> Value {
 
 /// An SDK whose token is `OFFCHAIN` under `NATIVE` at epoch 7, that verifier's store configured.
 async fn offchain() -> (T, Arc<Shelf>) {
-    let t = setup(1, |p, _| p.registry = Some(OTHER.into())).await;
+    offchain_on(|_| {}).await
+}
+
+/// [`offchain`] on the chain profile that `edit` makes.
+async fn offchain_on(edit: impl FnOnce(&mut ChainProfile)) -> (T, Arc<Shelf>) {
+    let t = setup(1, |p, _| {
+        p.registry = Some(OTHER.into());
+        edit(p);
+    })
+    .await;
     let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
     {
         let mut c = t.chain.lock().unwrap();
@@ -100,25 +134,36 @@ async fn offchain() -> (T, Arc<Shelf>) {
             c.storage.insert((TOKEN.into(), hex(&slot)), hex(&w));
         }
         let auth = "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
-        c.answers
-            .push((TOKEN.into(), sel("poolPsid()"), hex(&[0x1a; 32])));
+        for (view, psid) in [("poolPsid()", 0x1a), ("poolTaxPsid()", 0x1b)] {
+            c.answers.push((TOKEN.into(), sel(view), hex(&[psid; 32])));
+        }
         c.answers.push((OTHER.into(), sel(auth), "0x".into()));
     }
-    let shelf = Arc::new(Shelf {
-        state: t.store.clone(),
-        put: Mutex::default(),
-        full: AtomicBool::new(false),
-        answers: AtomicBool::new(false),
-        refuses: Mutex::default(),
-    });
+    let shelf = Shelf::over(t.store.clone(), None);
     configure(&t.sdk, &shelf);
     (t, shelf)
 }
 
-fn configure(sdk: &Sdk, shelf: &Arc<Shelf>) {
+impl Shelf {
+    pub(crate) fn over(state: Arc<dyn SecureStore>, psid: Option<W>) -> Arc<Shelf> {
+        Arc::new(Shelf {
+            state,
+            put: Mutex::default(),
+            full: AtomicBool::new(false),
+            answers: AtomicBool::new(false),
+            psid,
+            refuses: Mutex::default(),
+        })
+    }
+}
+
+/// The one way to the verifier `NATIVE`: its store `shelf`.
+pub(crate) fn configure(sdk: &Sdk, shelf: &Arc<Shelf>) {
     let mut lean = Lean::default();
     let store: Arc<dyn VerifyStore> = shelf.clone();
-    lean.paths.stores.insert(NATIVE, vec![store]);
+    lean.paths
+        .stores
+        .insert(NATIVE, vec![("shelf".into(), store)]);
     sdk.lean
         .lock()
         .unwrap()
@@ -127,16 +172,27 @@ fn configure(sdk: &Sdk, shelf: &Arc<Shelf>) {
 
 /// The burn of batch `batch`, its verdict request authenticated or `at-send`.
 async fn burn(t: &T, batch: u64, at_request: bool) -> Result<Arc<Prepared>, SdkError> {
+    burn_until(t, batch, at_request, 1_000_000).await
+}
+
+/// [`burn`] whose proof's last block is `last`.
+async fn burn_until(
+    t: &T,
+    batch: u64,
+    at_request: bool,
+    last: u64,
+) -> Result<Arc<Prepared>, SdkError> {
     let until = (t.chain.lock().unwrap().timestamp + 3600).to_string();
     let statement = statement();
-    let args = json!({"p": "1", "validUntilBlock": "1000000", "shieldIn": "0", "fromUA": ua(), "keyVersion": "0",
+    let args = json!({"p": "1", "validUntilBlock": last.to_string(), "shieldIn": "0", "fromUA": ua(), "keyVersion": "0",
         "beneficiaryUA": hex(&[0; 32]), "ownTag": hex(&[9; 32]), "u": "0x0a0b", "vFrom": "0x0c0d"});
     let recipient = hex(&[0x77; 32]);
     let named = json!({"entry": "mtxUnshield", "args": args, "binding": hex(&[0x16; 32]), "amount": "4", "recipient": recipient});
     let me: W = unhex(&ua()).unwrap().try_into().unwrap();
-    let mut verdict = stored(("local", TOKEN), named, (&statement, PROOF), &me);
+    let mut verdict = stored(("local", TOKEN), named, (&statement, PROOF), &me).unwrap();
     if !at_request {
-        verdict = json!({"chain": "local", "token": TOKEN, "op": verdict["op"], "statement": verdict["statement"], "proof": PROOF});
+        let op = scaas_ua::facade::pqz_pool::pqz_verdict_op(&verdict["op"]).unwrap();
+        verdict = json!({"chain": "local", "token": TOKEN, "op": op, "statement": verdict["statement"], "proof": PROOF});
     }
     let auth = scaas_ua::facade::pqz::pqz_auth_message(
         2,
@@ -160,6 +216,14 @@ async fn burn(t: &T, batch: u64, at_request: bool) -> Result<Arc<Prepared>, SdkE
     let b = alloy::primitives::U256::from(batch);
     let lane = (d.contract, from.as_slice(), b, None);
     let r = Op::reads(&t.sdk, "local", "pqz", &d.signer, Some(lane)).await?;
+    // as the debit's own prepare reads them; one the lane holds is never quoted anew
+    let r = match r.committed.is_empty() {
+        true => {
+            let r = r.with_quote(&t.sdk, "local", &d.signer, d.contract).await?;
+            r.with_check(&t.sdk, "local", &d.contract).await?
+        }
+        false => r,
+    };
     Op::build(&t.sdk, d, None, r, Some(verdict))
 }
 
@@ -173,14 +237,8 @@ const COMMITTED: OpState = OpState::InFlight {
     detail: InFlight::VerdictCommitted,
 };
 
-/// The row is on disk, Committed and with the request it is about to send, when that request leaves; it holds its lane from then on.
-#[tokio::test(flavor = "multi_thread")]
-async fn at_request_row_written_committed_before_the_request_leaves() {
-    let (t, shelf) = offchain().await;
-    let op = submitted(&t, true).await;
-    let put = shelf.put.lock().unwrap().clone();
-    assert_eq!(put.len(), 1, "one request, to the one store");
-    let (row, state) = &put[0];
+/// `sdk.state` as `state`, taken when `request` arrived, holds `op` Committed with that request: the row's request.
+fn written(state: &Value, op: &str, request: &Value) -> Value {
     let held = &state["ops"][0];
     assert_eq!(held["op"], op);
     assert_eq!(
@@ -189,10 +247,44 @@ async fn at_request_row_written_committed_before_the_request_leaves() {
         "written before it leaves"
     );
     let life = &held["verdict"]["asked"]["lives"][0];
-    for k in ["expiresAt", "verdictValidUntil", "pqzAuth", "subject"] {
-        assert_eq!(life["request"][k], row["request"][k], "{k}");
+    for k in ["expiresAt", "verdictValidUntil", "subject"] {
+        assert!(request[k].is_string(), "{k}");
+        assert_eq!(life["request"][k], request[k], "{k}");
     }
+    for k in ["pqzAuth", "poolAuth", "requestSig"] {
+        assert_eq!(life["request"].get(k), request.get(k), "{k}");
+    }
+    life.clone()
+}
+
+/// The row is on disk, Committed and with the request it is about to send, when that request leaves, to an endpoint and to a store; it
+/// holds its lane from then on.
+#[tokio::test(flavor = "multi_thread")]
+async fn at_request_row_written_committed_before_the_request_leaves() {
+    // the first request of all leaves inside the round, to the signer's endpoint
+    let (t, shelf, d) = Direct::world(true).await;
+    *d.no.lock().unwrap() = Some("PENDING");
+    let op = submitted(&t, true).await;
+    let sent = (d.seen.lock().unwrap().len(), d.rows.lock().unwrap().len());
+    assert_eq!(sent, (1, 1), "written before it leaves");
+    let (request, state) = (
+        d.seen.lock().unwrap()[0].clone(),
+        d.rows.lock().unwrap()[0].clone(),
+    );
+    assert!(request["pqzAuth"].is_object());
+    let life = written(&state, &op, &request);
+    assert_eq!(life["asked"][0]["puts"], json!({}), "no store is due");
+    assert_eq!((d.posts(), shelf.put.lock().unwrap().len()), (1, 0));
+
+    let (t, shelf) = offchain().await;
+    let op = submitted(&t, true).await;
+    let put = shelf.put.lock().unwrap().clone();
+    assert_eq!(put.len(), 1, "one request, to the one store");
+    let (row, state) = &put[0];
+    let life = written(state, &op, &row["request"]);
     assert!(life["request"].get("proof").is_none(), "the proof once");
+    let put = &life["asked"][0]["puts"]["shelf"];
+    assert_eq!(put["made"], false, "the put on the row before it is made");
     assert_eq!(t.sdk.op().state(op.clone()).await.unwrap(), COMMITTED);
     assert_eq!(
         t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
@@ -319,8 +411,13 @@ mod view {
 
 /// The verifier's own endpoint: it refuses with the code it holds, else grants. The requests it was posted, in their order.
 struct Direct {
+    /// `PENDING`: it took the request and has no result yet
     no: Mutex<Option<&'static str>>,
+    /// a field of its verdict, changed
+    edit: Mutex<Option<(String, Value)>>,
     seen: Mutex<Vec<Value>>,
+    /// `sdk.state` as each of them arrived
+    rows: Mutex<Vec<Value>>,
 }
 
 impl Direct {
@@ -329,14 +426,22 @@ impl Direct {
         let (t, shelf) = offchain().await;
         let d = Arc::new(Direct {
             no: Mutex::new(Some("STATEMENT_MISMATCH")),
+            edit: Mutex::default(),
             seen: Mutex::default(),
+            rows: Mutex::default(),
         });
-        let of = d.clone();
+        let (of, disk) = (d.clone(), t.store.clone());
         let answer = move |m: &str, path: &str, body: &[u8]| {
             let r = match m {
                 "POST" => {
                     let r: Value = serde_json::from_slice(body).unwrap();
+                    if let Some((status, no)) = fake_chain::fake_verifier::lean_refusal(&r) {
+                        return (status, no.to_string().into_bytes());
+                    }
                     of.seen.lock().unwrap().push(r.clone());
+                    let now = disk.puts.lock().unwrap().last().cloned();
+                    let now = serde_json::from_slice(&now.unwrap()).unwrap();
+                    of.rows.lock().unwrap().push(now);
                     r
                 }
                 _ => {
@@ -345,7 +450,19 @@ impl Direct {
                     l.iter().find(of).unwrap().clone()
                 }
             };
-            let row = result(&r, &id_of(&r), *of.no.lock().unwrap());
+            let no = *of.no.lock().unwrap();
+            // told before any record
+            if let Some(no) = no.filter(|no| ["UNKNOWN_ENTRY", "BAD_REQUEST"].contains(no)) {
+                let (status, b) = fake_chain::fake_verifier::lean_error(no);
+                return (status, b.to_string().into_bytes());
+            }
+            if no == Some("PENDING") {
+                return (202, json!({"status": "pending"}).to_string().into_bytes());
+            }
+            let mut row = result(&r, &id_of(&r), no);
+            if let Some((k, v)) = of.edit.lock().unwrap().clone() {
+                row["result"]["pqzVerdict"][k] = v;
+            }
             (200, row["result"].to_string().into_bytes())
         };
         let (url, _) = fake_http::serve(Arc::new(answer)).await;
@@ -354,10 +471,12 @@ impl Direct {
         let l =
             scaas_rpc::NodeList::new(vec![e], scaas_rpc::Policy::Failover, 5_000, 5_000, 10_000);
         let client = VerifyClient::new(l.unwrap()).unwrap();
-        lean.paths.endpoints.insert(NATIVE, client);
+        let names = vec![url];
+        let direct = Endpoints { names, client };
+        lean.paths.endpoints.insert(NATIVE, direct);
         if store {
             let s: Arc<dyn VerifyStore> = shelf.clone();
-            lean.paths.stores.insert(NATIVE, vec![s]);
+            lean.paths.stores.insert(NATIVE, vec![("shelf".into(), s)]);
         }
         let mut m = t.sdk.lean.lock().unwrap();
         m.insert("local".into(), Arc::new(lean));
@@ -527,6 +646,49 @@ async fn an_open_request_over_a_moved_statement_is_not_posted_again() {
     }
 }
 
+/// PQP-0100: where every endpoint of too many signers is on a release without the entry, the operation waits and says so by their names, and is
+/// asked again. The control: a wrong request ends there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_service_without_the_entry_is_waited_for() {
+    let named = format!(
+        "UNKNOWN_ENTRY: the services of {} do not serve mtxUnshield yet",
+        hex(&NATIVE)
+    );
+    for (no, why, lands) in [
+        ("UNKNOWN_ENTRY", named.as_str(), 1),
+        ("BAD_REQUEST", "VerdictRefused", 0),
+    ] {
+        let (t, _, d) = Direct::world(false).await;
+        *d.no.lock().unwrap() = Some(no);
+        let op = submitted(&t, true).await;
+        assert_eq!(d.posts(), 1);
+        let said = async || t.sdk.op().refusal(op.clone()).await;
+        assert_eq!(said().await.unwrap().as_deref(), Some(why));
+        // in the same minute: nothing new to ask, and the same is said
+        assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+        assert_eq!(said().await.unwrap().as_deref(), Some(why));
+        assert_eq!(d.posts(), 1, "{no}");
+        *d.no.lock().unwrap() = None;
+        later(&t, 120, 1);
+        assert_eq!(t.sdk.op().resume().await.unwrap(), lands, "{no}");
+        assert_eq!(d.posts(), 1 + lands as usize, "{no}");
+    }
+}
+
+/// What another build kept of the asking is none: the row is asked anew.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_asking_of_another_build_is_none() {
+    let (t, _, d) = Direct::world(false).await;
+    *d.no.lock().unwrap() = Some("BUSY");
+    let op = submitted(&t, true).await;
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    let mut pending = row.verdict.clone().unwrap();
+    pending["asked"]["lives"][0]["asked"][0]["posted"] = 1.into();
+    let a = Ask::open(&t.sdk, &row.chain, &row.message, &pending).await;
+    let a = a.unwrap_or_else(|e| panic!("{e:?}")).kept().unwrap();
+    assert_eq!(a["lives"].as_array().unwrap().len(), 1);
+}
+
 /// An endpoint that fails at the view is no revert: the round ends with nothing decided, and the next one reads it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_view_that_was_not_answered_decides_nothing() {
@@ -578,11 +740,14 @@ async fn a_verdict_after_the_refusal_is_used() {
         let mut now = statement();
         now[699] ^= u8::from(moved);
         views(&t, Ok(now));
+        *d.no.lock().unwrap() = Some("BUSY");
         let op = submitted(&t, true).await;
-        assert_eq!(d.posts(), 0, "the store first");
+        let puts = shelf.put.lock().unwrap().len();
+        assert_eq!((d.posts(), puts), (1, 1), "the endpoint first");
+        *d.no.lock().unwrap() = Some("STATEMENT_MISMATCH");
         later(&t, 61, 0);
         assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
-        assert_eq!(d.posts(), 1, "its endpoint after a minute, refused");
+        assert_eq!(d.posts(), 2, "its endpoint after a minute, refused");
         if moved {
             later(&t, 1, 1);
             assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
@@ -592,7 +757,7 @@ async fn a_verdict_after_the_refusal_is_used() {
         shelf.answers.store(true, SeqCst);
         assert_eq!(t.sdk.op().resume().await.unwrap(), 1, "moved: {moved}");
         bodies(&t, 1).await;
-        assert_eq!(d.posts(), 1);
+        assert_eq!(d.posts(), 2);
         let row = state::row(&t.sdk, &op).await.unwrap();
         assert_eq!(row.refusal, None);
     }
@@ -600,7 +765,7 @@ async fn a_verdict_after_the_refusal_is_used() {
 
 /// A moved statement holds nothing for ever: past the operation's own `validUntil` at a final block its row is `Expired` as any other's,
 /// its lane and its account are free, and the same burn starts anew on the same nonce. So does step 1 of a pool's hidden deposit, the
-/// debit of the same facts: no build makes it on an `OFFCHAIN` token yet, so its row is written here.
+/// debit of the same facts; its row alone is written here, no proof.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_moved_operation_ends_and_starts_anew() {
     use crate::confidential::hold;
@@ -666,3 +831,115 @@ async fn a_moved_operation_ends_and_starts_anew() {
     let new = state::row(&t.sdk, &anew).await.unwrap();
     assert_eq!((new.batch, new.nonce), (row.batch, row.nonce));
 }
+
+/// PQP-0143 point 3: a renewal goes on where the last request stopped. With requests shorter than the endpoints' turns, two endpoints that
+/// take each and never answer, the store is reached over two renewals, and the operation lands once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_renewal_goes_on_behind_the_endpoints_that_failed() {
+    let (t, shelf) = offchain().await;
+    let mut urls = vec![];
+    let posts: [Arc<Mutex<usize>>; 2] = Default::default();
+    for n in &posts {
+        let n = n.clone();
+        let answer = move |m: &str, _: &str, _: &[u8]| {
+            *n.lock().unwrap() += usize::from(m == "POST");
+            (202, br#"{"status":"pending"}"#.to_vec())
+        };
+        urls.push(fake_http::serve(Arc::new(answer)).await.0);
+    }
+    let e = urls
+        .iter()
+        .map(|u| scaas_rpc::Endpoint::new(u, scaas_rpc::Class::Named, None, None).unwrap());
+    let l = scaas_rpc::NodeList::new(
+        e.collect(),
+        scaas_rpc::Policy::Failover,
+        5_000,
+        5_000,
+        10_000,
+    );
+    let direct = Endpoints {
+        client: VerifyClient::new(l.unwrap()).unwrap(),
+        names: urls,
+    };
+    let mut lean = Lean::default();
+    let store: Arc<dyn VerifyStore> = shelf.clone();
+    lean.paths
+        .stores
+        .insert(NATIVE, vec![("shelf".into(), store)]);
+    lean.paths.endpoints.insert(NATIVE, direct);
+    lean.caps.insert(NATIVE, (7_856, 120, 600));
+    let lean = Arc::new(lean);
+    t.sdk.lean.lock().unwrap().insert("local".into(), lean);
+    let asked = || {
+        let puts = shelf.put.lock().unwrap().len();
+        (*posts[0].lock().unwrap(), *posts[1].lock().unwrap(), puts)
+    };
+    submitted(&t, true).await;
+    assert_eq!(asked(), (1, 0, 0));
+    // each time past the request's expiry: no round finds it open a minute after it was taken
+    later(&t, 120, 1);
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+    assert_eq!(asked(), (1, 1, 0));
+    later(&t, 120, 1);
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+    assert_eq!(asked(), (1, 1, 1));
+    shelf.answers.store(true, SeqCst);
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 1);
+    bodies(&t, 1).await;
+    assert_eq!(asked(), (1, 1, 1));
+}
+
+/// PQP-0143 point 2: a chain profile that names a store alone lands the operation through it, the row and its result as files.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_of_a_store_alone_lands_through_the_directory() {
+    use scaas_rpc::verify::{listed, request_row, Mailbox};
+    let (t, _) = offchain().await;
+    let root = std::env::temp_dir().join(format!("scaas-sdk-mail-{}", std::process::id()));
+    // the directory reads this machine's clock
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    t.chain.lock().unwrap().timestamp = now.unwrap().as_secs();
+    let signer = PqzSignerConfig {
+        ua: hex(&NATIVE),
+        endpoints: vec![],
+        stores: vec![PqzStoreConfig {
+            name: "mail".into(),
+            adapter: "dir".into(),
+            place: root.to_str().unwrap().into(),
+        }],
+        sig_max: None,
+        request_max_secs: None,
+        valid_max_secs: None,
+    };
+    let lean = Lean::of(&[signer], |e| crate::list(e, scaas_rpc::Policy::Failover)).unwrap();
+    let lean = Arc::new(lean);
+    t.sdk.lean.lock().unwrap().insert("local".into(), lean);
+    let op = submitted(&t, true).await;
+    assert_eq!(t.sdk.op().state(op).await.unwrap(), COMMITTED);
+    // the signer's side of the same directory
+    let mail = scaas_rpc::verify_store::Dir::open(
+        &root,
+        scaas_rpc::verify_store::StoreLimits {
+            request_json: 1 << 20,
+            request_abi: 1 << 20,
+            request_max_secs: 600,
+            clock: Arc::new(|| 0),
+        },
+    )
+    .unwrap();
+    let rows = listed(&mail, &NATIVE, 9).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    let row = request_row(&mail, &rows[0].row_id, |_| 1 << 20).await;
+    let row: Value = serde_json::from_slice(&row.unwrap().unwrap().0).unwrap();
+    let mut answer = result(&row["request"], &id_of(&row["request"]), None);
+    answer["expiresAt"] = row["expiresAt"].clone();
+    let answer = answer.to_string();
+    mail.put_result(answer.as_bytes(), verify::Encoding::Json)
+        .await
+        .unwrap();
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 1);
+    bodies(&t, 1).await;
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[path = "offchain_tests.rs"]
+mod offchain;

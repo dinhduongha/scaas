@@ -35,7 +35,7 @@ TASKS["22"] = [
     ),
     (
         "request-sent-after-its-expiry",
-        [(_K, "_ if open => {", "_ if open || head > 0 => {")],
+        [(_K, "if a.state != State::Due || head >= self.expires_at {", "if a.state != State::Due {")],
         sdk_test("--lib no_dispatch_after_12_02_replacement_at_12_03"),
         "no dispatch at or after its expiry",
     ),

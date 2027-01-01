@@ -13,7 +13,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'config.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `RuntimeChoice`, `SdkConfig`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// A chain as the app's release pins it (spec §4).
 class ChainProfile {
@@ -871,8 +871,11 @@ class PqzSignerConfig {
   /// `0x` + 64 hex
   final String ua;
 
-  /// asked in order with failover; none: the signer has no path
+  /// asked first, in order with failover, each known to a row by its label (else a hash of its URL)
   final List<EndpointConfig> endpoints;
+
+  /// where the request is put when no endpoint took it; with none of either the signer has no path. A store sees the whole request
+  final List<PqzStoreConfig> stores;
 
   /// the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
   final int? sigMax;
@@ -886,6 +889,7 @@ class PqzSignerConfig {
   const PqzSignerConfig({
     required this.ua,
     required this.endpoints,
+    required this.stores,
     this.sigMax,
     this.requestMaxSecs,
     this.validMaxSecs,
@@ -895,6 +899,7 @@ class PqzSignerConfig {
   int get hashCode =>
       ua.hashCode ^
       endpoints.hashCode ^
+      stores.hashCode ^
       sigMax.hashCode ^
       requestMaxSecs.hashCode ^
       validMaxSecs.hashCode;
@@ -906,9 +911,41 @@ class PqzSignerConfig {
           runtimeType == other.runtimeType &&
           ua == other.ua &&
           endpoints == other.endpoints &&
+          stores == other.stores &&
           sigMax == other.sigMax &&
           requestMaxSecs == other.requestMaxSecs &&
           validMaxSecs == other.validMaxSecs;
+}
+
+/// A store of a signer's requests and results (VS-0036, PQP-0143 point 2). It has no field for a credential: the one built adapter takes
+/// none, and a place that carries one is `Argument` at `Sdk::open`.
+class PqzStoreConfig {
+  /// its name among the signer's stores: a row keeps it, so it stays
+  final String name;
+
+  /// `dir`: rows as files in a directory that processes of this machine share
+  final String adapter;
+
+  /// `dir`: the directory's absolute path
+  final String place;
+
+  const PqzStoreConfig({
+    required this.name,
+    required this.adapter,
+    required this.place,
+  });
+
+  @override
+  int get hashCode => name.hashCode ^ adapter.hashCode ^ place.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzStoreConfig &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          adapter == other.adapter &&
+          place == other.place;
 }
 
 /// The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).

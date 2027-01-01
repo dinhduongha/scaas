@@ -9,7 +9,7 @@
 //! on the call (one total, at most `Limits::max_gas`) → none. The quote names both sources ([`GasSources`]). Without a figure
 //! a self-relay is `GasUnquoted`; a relayed (gateway) quote reports the gas as unquoted and is not refused for it. EVM only
 //! today; every family follows the same principle with its own row shape (spec §13.3).
-pub(crate) use super::row::{GasFrom, Sum};
+pub(crate) use super::row::{Check, GasFrom, Sum};
 use crate::config::PAID_LEGS;
 use crate::{GasPerItem, GasRows, GasTable, GasVerify, SdkError};
 
@@ -196,7 +196,11 @@ pub(crate) fn variant_gas(
     })
 }
 
-/// The execution gas `(regular, regular + state)` of the row `(entry, kind)` without a variant and its source, with its `fee_extra`
+/// The variant of a debit's row measured on an `OFFCHAIN` token, whose proof no precompile checks. The row of no variant is a `PRECOMPILE`
+/// token's and never answers for it.
+pub(crate) const OFFCHAIN: &str = "path=offchain";
+
+/// The execution gas `(regular, regular + state)` of the row `(entry, kind)` of `variant` and its source, with its `fee_extra`
 /// where the envelope's `fee` is above 0 and its `ua_extra` where the debited holder is a `derived` UA, as [`lookup_in`] adds them
 /// (whole, to both). `None`: no such row, or one that counts something, which its caller has no count for.
 #[cfg(any(feature = "pqz", feature = "zether"))]
@@ -204,7 +208,7 @@ pub(crate) fn plain_gas(
     chain: &GasRows,
     opt_in: &[String],
     tables: &[GasTable],
-    (entry, kind): (&str, &str),
+    (entry, kind, variant): (&str, &str, Option<&str>),
     fee: bool,
     derived: bool,
 ) -> Option<((u64, u64), GasFrom)> {
@@ -213,7 +217,7 @@ pub(crate) fn plain_gas(
         let b = r
             .base
             .iter()
-            .find(|b| b.key() == (entry, kind, true) && b.variant.is_none())
+            .find(|b| b.key() == (entry, kind, true) && b.variant.as_deref() == variant)
             .filter(|b| !counts(b))?;
         let fee = b.fee_extra.filter(|_| fee).unwrap_or(0);
         let more = fee.saturating_add(b.ua_extra.filter(|_| derived).unwrap_or(0));
@@ -418,6 +422,8 @@ pub(crate) struct OpGas<'a> {
     pub variant: Option<&'a str>,
     /// the execution where it is a sum of rows its caller made (`tax::fit::execution`), in place of the key's one base row
     pub sum: Option<&'a Sum>,
+    /// what the check of its verdict adds, where the entry carries one
+    pub check: Check,
 }
 
 impl OpGas<'_> {
@@ -426,6 +432,7 @@ impl OpGas<'_> {
     pub(crate) const PLAIN: OpGas<'static> = OpGas {
         variant: None,
         sum: None,
+        check: Check::None,
         statement: None,
         len: &|_| Some(0),
         count: &|_| None,
@@ -739,6 +746,8 @@ pub(crate) fn statement(entry: &str, kind: &str) -> Option<bool> {
     }
     match entry {
         "mtxPoolDepositHidden" => Some(true),
+        // on PQZ the holder's `ownerSig` is of its UA's own kind (CLI-SDK-0009's Change of 2026-12-29)
+        "mtxRollOverSigned" => Some(false),
         "mtxConfidentialTransfer"
         | "mtxConfidentialTransferCompact"
         | "mtxConfidentialTransferSingle"
@@ -896,6 +905,7 @@ pub(crate) fn debit_sum(
         registry: None,
         precompiled: &[],
         slots: &[],
+        check: Check::None,
     };
     let uncounted = std::cell::Cell::new(false);
     let Some(((mut total, mut regular), mut from)) =
@@ -920,7 +930,7 @@ pub(crate) fn debit_parts(
 ) -> Result<Option<Sum>, SdkError> {
     let mut out: Option<Sum> = None;
     for (kind, n) in parts.iter().filter(|p| p.1 > 0) {
-        let of = ("mtxConfidentialPayWithTax", *kind);
+        let of = ("mtxConfidentialPayWithTax", *kind, None);
         let ((r, t), at) =
             plain_gas(chain, opt_in, tables, of, false, false).ok_or(SdkError::GasUnquoted)?;
         let (was, from) = out.unwrap_or(((0, 0), at.clone()));
@@ -1035,13 +1045,19 @@ fn lookup_in(
     if uncounted.get() {
         return Err(SdkError::GasCountUnknown);
     }
+    let checked = match op.check {
+        Check::None => Some((0, 0)),
+        Check::Unquoted => None,
+        Check::Of { gas, bytes } => Some((gas, bytes)),
+    };
     let execute = entry == EXECUTE;
-    Ok(match (base, verify, second) {
-        (Some(((total, regular), base)), Some(((v, sig_bytes), verify)), Some(s)) => {
+    Ok(match (base, verify, second.zip(checked)) {
+        (Some(((total, regular), base)), Some(((v, sig_bytes), verify)), Some((s, (g, b)))) => {
             let inner = if execute { app } else { Some(0) };
             inner.map(|inner| {
                 let (own, sig_bytes) = own_checks(signer, (v, sig_bytes), op.statement);
                 let checks = own.saturating_add(s).saturating_add(inner);
+                let (checks, sig_bytes) = (checks.saturating_add(g), sig_bytes.saturating_add(b));
                 Execution {
                     total: total.saturating_add(checks),
                     regular: regular.min(total).saturating_add(checks),
@@ -1472,7 +1488,7 @@ pub(crate) fn quoted_over(
 /// The calldata bytes a quote of signer kind `signer` counted (owner 2026-11-19, G3): the unsigned calldata (`unsigned`) plus
 /// the verify row's `sig_bytes` when the verify part came from a row (looked up in the same order for the same bound
 /// `registry`, so from the same row) and what an `msig`'s `slots` add ([`msig_bytes`]), those of its own `statement` too
-/// ([`statement`]); an app's figure, an estimate or no source counted the unsigned calldata only.
+/// ([`statement`]) and its verdict's (`check`); an app's figure, an estimate or no source counted the unsigned calldata only.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn counted_bytes(
     chain: &GasRows,
@@ -1484,7 +1500,7 @@ pub(crate) fn counted_bytes(
     precompiled: &[u16],
     from: Option<&GasSources>,
     unsigned: usize,
-    statement: Option<bool>,
+    (statement, check): (Option<bool>, Check),
 ) -> u64 {
     let unsigned = u64::try_from(unsigned).unwrap_or(u64::MAX);
     let sig = match from.map(|f| &f.verify) {
@@ -1492,7 +1508,13 @@ pub(crate) fn counted_bytes(
             let own = sig_bytes(chain, opt_in, tables, signer, registry, precompiled);
             let of = msig_bytes(chain, opt_in, tables, slots, registry, precompiled);
             let one = own.unwrap_or(0).saturating_add(of.unwrap_or(0));
-            own_checks(signer, (0, one), statement).1
+            let verdict = match check {
+                Check::Of { bytes, .. } => bytes,
+                _ => 0,
+            };
+            own_checks(signer, (0, one), statement)
+                .1
+                .saturating_add(verdict)
         }
         _ => 0,
     };
@@ -2954,6 +2976,7 @@ mod tests {
         let chains = [(GasRows::default(), vec![MLDSA65]), (soft, vec![])];
         let forms = (0..8u8).map(|n| TaxForm {
             opening: n & 4 != 0,
+            offchain: n & 4 != 0,
             hidden_fee: n & 2 != 0,
             audited: n & 1 != 0,
             envelopes: u8::from(n & 4 == 0),
@@ -3365,7 +3388,7 @@ mod tests {
                 &[],
                 Some(&from),
                 1_000,
-                s,
+                (s, Check::None),
             );
             assert_eq!(n, 1_000 + bytes * 3_328, "{entry}: counted");
         }
@@ -4590,7 +4613,7 @@ mod tests {
                 &crate::line::BY_PRECOMPILE,
                 from.as_ref(),
                 500,
-                None,
+                (None, Check::None),
             )
         };
         assert_eq!(c(&r, Some(GasSources::both(GasFrom::Chain))), 628);
@@ -5164,7 +5187,7 @@ mod tests {
                 &[],
                 Some(&from),
                 1_000,
-                statement,
+                (statement, Check::None),
             )
         };
         let by = |signer, slots: &[u16]| of(signer, slots, None);

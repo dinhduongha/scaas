@@ -48,19 +48,37 @@ TASKS["32"] = [
     ),
     (
         "sign-before-the-proof-check",
-        [(_RQ, "    checked.await?;\n", "    let _ = checked.await;\n")],
+        [
+            (
+                _RQ,
+                "    let stmt = hex(&checked.await?).into();\n",
+                "    let stmt = hex(&checked.await.unwrap_or_default()).into();\n",
+            )
+        ],
         _t32("cooperative_exit_between_two_wallets_sharing_no_state", "ragequit::world_tests"),
         "proof",
     ),
     (
         "terms-not-the-shown-ones",
-        [(_RQ, "if word(&t.depositor)? != d.depositor.0 || units(&t.value)? != v {", "if word(&t.depositor)? != d.depositor.0 {")],
+        [
+            (
+                _RQ,
+                "if word(&t.depositor)? != d.depositor.0 || units(&t.value)? != v {",
+                "if word(&t.depositor)? != d.depositor.0 {",
+            )
+        ],
         _t32("cooperative_exit_between_two_wallets_sharing_no_state", "ragequit::world_tests"),
         "cooperative_exit_between_two_wallets_sharing_no_state",
     ),
     (
         "exit-fit-ignores-the-kind",
-        [(_AV, "            false => t.signature(by.kind),\n", "            false => t.signature(by.kind).map(|((_, n), f)| ((0, n), f)),\n")],
+        [
+            (
+                _AV,
+                "            false => t.signature(by.kind),\n",
+                "            false => t.signature(by.kind).map(|((_, n), f)| ((0, n), f)),\n",
+            )
+        ],
         _t32("unfit_exit_refused_for_every_row_of_the_record", "availability::tests"),
         "REFUSED_CAP",
     ),
@@ -78,7 +96,11 @@ TASKS["32"] = [
                 "        f => f?,\n"
                 "    };\n",
             ),
-            (_RQ, "async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit)", "async fn ragequit(sdk: &Arc<Sdk>, mut r: PqzAnonRagequit)"),
+            (
+                _RQ,
+                "async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit)",
+                "async fn ragequit(sdk: &Arc<Sdk>, mut r: PqzAnonRagequit)",
+            ),
         ],
         _UNFIT,
         "GasAboveTxCap",

@@ -516,7 +516,9 @@ impl Sdk {
         let list = scaas_rpc::NodeList::new(vec![e], policy, 5_000, 5_000, 10_000)?;
         let mut lean = confidential::pqz_pool::ask::Lean::default();
         let client = scaas_rpc::verify::VerifyClient::new(list)?;
-        lean.paths.endpoints.insert(ua, client);
+        let names = vec![url.to_owned()];
+        let direct = confidential::pqz_pool::verifier::Direct { names, client };
+        lean.paths.endpoints.insert(ua, direct);
         let mut l = self.lean.lock().unwrap_or_else(PoisonError::into_inner);
         l.insert(chain.into(), Arc::new(lean));
         Ok(())

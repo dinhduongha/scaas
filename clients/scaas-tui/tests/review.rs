@@ -2460,6 +2460,7 @@ fn complete(op: Op) {
                     | "auditor"
                     | "auditor_of"
                     | "rebuilds"
+                    | "accept_token_key_exposure"
             ),
             _ => false,
         };

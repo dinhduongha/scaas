@@ -64,6 +64,7 @@ async fn unfit_exit_refused_for_every_row_of_the_record() {
                 ..Known::default()
             },
             limit: 1 << 27,
+            anyone: false,
             precompiled: vec![],
         };
         let hidden = payout == "hidden";
@@ -112,7 +113,7 @@ const MLDSA65: u16 = 0x0131;
 fn reached(w: &World, kinds: &[u16]) -> Vec<super::super::price::Signer> {
     use super::super::ask::Lean;
     use super::super::price::Signer;
-    use super::super::verifier::Paths;
+    use super::super::verifier::{Direct, Paths};
     let slot = |(index, kind): (u16, &u16)| Signer {
         index,
         ua: [index as u8 + 1; 32],
@@ -128,7 +129,10 @@ fn reached(w: &World, kinds: &[u16]) -> Vec<super::super::price::Signer> {
         5_000,
         10_000,
     );
-    let client = scaas_rpc::verify::VerifyClient::new(list.unwrap()).unwrap();
+    let client = Direct {
+        names: vec!["v".into()],
+        client: scaas_rpc::verify::VerifyClient::new(list.unwrap()).unwrap(),
+    };
     let paths = Paths {
         endpoints: slots.iter().map(|s| (s.ua, client.clone())).collect(),
         ..Paths::default()
@@ -165,7 +169,58 @@ fn offchain(verifier: super::super::price::Verifier, limit: u64) -> Fit {
             ..Known::default()
         },
         limit,
+        anyone: false,
         precompiled: vec![MLDSA65],
+    }
+}
+
+/// A chain profile without any gas row, on a token of either mode: what `prepare` holds back, whoever carries it, and what goes on to
+/// its quote, where a gateway asks no figure. Held back is a transaction that owes another one nobody can price, and a hidden exit.
+#[tokio::test(flavor = "multi_thread")]
+#[cfg(feature = "pqz-set-n2304-kmax4096")]
+async fn without_a_gas_row_only_what_owes_another_is_held_back() {
+    use super::super::ops::Tx as Of;
+    use super::super::price::Verifier;
+    use super::super::relay::Fees;
+    let w = World::owner(false).await;
+    let (c, ..) = evm(&w.sdk, "local").unwrap();
+    assert!(c.gas.base.is_empty() && c.gas.verify.is_empty() && c.gas_opt_in.is_empty());
+    let one = (w.sdk.as_ref(), &c);
+    let code = |r: Result<(), SdkError>| r.err().map_or("ok", |e| e.code());
+    let d = Some(false);
+    let checked = offchain(Verifier::Single(reached(&w, &[MLDSA65]).remove(0)), 1 << 27);
+    assert_eq!(checked.check(one).unwrap(), Check::Unquoted);
+    let plain = Fit {
+        side: None,
+        modes: Modes::default(),
+        known: Known::default(),
+        limit: 1 << 27,
+        anyone: false,
+        precompiled: vec![],
+    };
+    for f in [checked, plain] {
+        let (m, at) = (f.modes, f.modes.offchain);
+        for e in [
+            Entry::Withdraw { delivery: d },
+            Entry::WithdrawHidden { delivery: d },
+            Entry::StepA { delivery: d },
+            Entry::StepB,
+            Entry::Link,
+            Entry::DepositComplete,
+        ] {
+            assert_eq!(code(f.takes(one, &m, e, 0)), "ok", "{} {at}", e.name());
+        }
+        assert_eq!(code(f.exits(one, &m, false, None)), "ok", "{at}");
+        // a hidden exit; a hidden deposit, for its step 2; a first spend, for the step B or the link it owes
+        assert_eq!(code(f.exits(one, &m, true, None)), "GasUnquoted", "{at}");
+        let lean = w.sdk.lean("local");
+        let two = f.step_two(one.0, one.1, lean.as_deref(), &[], w.sdk.now());
+        assert_eq!(code(two.map(|_| ())), "GasUnquoted", "{at}");
+        for owed in [Of::StepB, Of::Link] {
+            let all = (&[owed][..], &Fees::default());
+            let r = f.owed(one, lean.as_deref(), w.sdk.now(), &m, all);
+            assert_eq!(code(r.map(|_| ())), "GasUnquoted", "{at}");
+        }
     }
 }
 
@@ -393,6 +448,7 @@ async fn a_word_that_no_landing_creates_refuses_nothing() {
         modes: Modes::default(),
         known,
         limit,
+        anyone: false,
         precompiled: vec![],
     };
     let least = |admits: &dyn Fn(u64) -> bool| {
@@ -521,6 +577,7 @@ async fn every_measured_withdraw_and_exit_fits_a_cap_of_two_to_the_24() {
             modes,
             known: Known::default(),
             limit: 1 << 27,
+            anyone: false,
             precompiled: vec![],
         };
         for (i, e) in [
@@ -572,6 +629,7 @@ async fn an_exit_of_an_unknown_depositor_is_told_over_all_kinds() {
             modes,
             known: Known::default(),
             limit: 1 << 27,
+            anyone: false,
             precompiled: crate::line::PQ_VERIFY.to_vec(),
         };
         let r = fit.exits((w.sdk.as_ref(), &c), &modes, true, None);
@@ -592,4 +650,158 @@ async fn an_exit_of_an_unknown_depositor_is_told_over_all_kinds() {
             "without a row {rowless:x?}, dear {dear:x?}"
         );
     }
+}
+
+/// CLI-SDK-0009's Change of 2026-12-29: every debit of an `OFFCHAIN` token is its own path's row and the check of the verdict by the
+/// verifier's own kind, an `msig`'s with its slots'; the `PRECOMPILE` row never answers, and a check without a row is no figure. A
+/// roll-over asks no verdict: its quote is its one row, whatever the token.
+#[tokio::test(flavor = "multi_thread")]
+#[cfg(feature = "pqz-set-n2304-kmax4096")]
+async fn a_debit_is_its_paths_row_and_its_verifiers_check() {
+    use super::super::price::Verifier;
+    use crate::op::gas::{self, Calldata, Figure, OFFCHAIN};
+    let w = World::owner(false).await;
+    let (mut c, ..) = evm(&w.sdk, "local").unwrap();
+    c.gas = with_tx(GasTable::parse(reference_file()).unwrap().rows);
+    const DEBITS: [&str; 6] = [
+        "mtxConfidentialTransferSingle",
+        "mtxConfidentialTransferSingleCompact",
+        "mtxConfidentialTransfer",
+        "mtxConfidentialTransferCompact",
+        "mtxUnshield",
+        "mtxUnshieldUnwrap",
+    ];
+    let shape =
+        json!({"mode": 0, "fee": "0", "amount": "1", "n": "0", "args": {"legs": [null, null]}});
+    let figure = |c: &ChainProfile, entry: &str, check| {
+        crate::op::quote::figure(
+            &w.sdk,
+            c,
+            (entry, "pqz", MLDSA65, false),
+            &json!(null),
+            &shape,
+            "0",
+            None,
+            Calldata::Unsigned(1_000),
+            None,
+            &[],
+            &[],
+            &[MLDSA65],
+            &[],
+            None,
+            check,
+        )
+        .unwrap()
+    };
+    let one = |kind| Verifier::Single(reached(&w, &[kind]).remove(0));
+    let check = |c: &ChainProfile, v| offchain(v, 1 << 27).check((&w.sdk, c)).unwrap();
+    let eoa = check(&c, one(0));
+    assert_eq!(eoa, Check::Of { gas: 0, bytes: 96 });
+    for e in DEBITS {
+        assert!(
+            figure(&c, e, Check::None).is_some(),
+            "{e}: its PRECOMPILE row"
+        );
+        assert_eq!(figure(&c, e, eoa), None, "{e}: another path's row");
+    }
+    // rows of this test's own, each a little under the measured one of the other path
+    let more: Vec<_> = c
+        .gas
+        .base
+        .iter()
+        .filter(|b| DEBITS.contains(&&*b.entry))
+        .cloned()
+        .collect();
+    c.gas.base.extend(more.into_iter().map(|b| crate::GasBase {
+        variant: Some(OFFCHAIN.into()),
+        gas: b.gas - 1_000_000,
+        regular: b.regular.map(|r| r - 1_000_000),
+        ..b
+    }));
+    let of = |f: Option<Figure>| f.map(|f| (f.regular, f.whole)).unwrap();
+    let byte = gas::tx_gas(&c.gas, &[], &[]).unwrap().standard_byte;
+    for e in DEBITS {
+        let (r, t) = of(figure(&c, e, Check::None));
+        let base = of(figure(&c, e, eoa));
+        let less = 1_000_000 - 96 * byte;
+        assert_eq!(
+            base,
+            (r - less, t - less),
+            "{e}: an EOA's check is in the row"
+        );
+        let msig = |n| Verifier::Msig {
+            version: 0,
+            threshold: n,
+            slots: reached(&w, &[MLDSA65; 3]),
+        };
+        for v in [one(MLDSA65), one(0x0132), msig(1), msig(2)] {
+            let k = check(&c, v.clone());
+            let Check::Of { gas, bytes } = k else {
+                panic!("{v:?}")
+            };
+            assert!(gas > 100_000, "{v:?}: {gas}");
+            let more = gas + (bytes - 96) * byte;
+            assert_eq!(
+                of(figure(&c, e, k)),
+                (base.0 + more, base.1 + more),
+                "{e}: {v:?}"
+            );
+        }
+        assert!(
+            of(figure(&c, e, check(&c, msig(2)))).0 > of(figure(&c, e, check(&c, msig(1)))).0,
+            "{e}: each slot that signs"
+        );
+        assert_eq!(figure(&c, e, Check::Unquoted), None, "{e}");
+    }
+    // both slots sign and both are checked, of one kind or of two: 15,000 and 11,443 a slot, 174,000 the one kind and 2,356,000 the
+    // other, and the memory of their bytes, 1,512 and 586
+    for (kinds, gas, bytes) in [
+        ([MLDSA65, MLDSA65], 387_398, 7_040),
+        ([MLDSA65, 0x0132], 2_568_472, 4_384),
+    ] {
+        let v = Verifier::Msig {
+            version: 0,
+            threshold: 2,
+            slots: reached(&w, &kinds),
+        };
+        let k = check(&c, v);
+        assert_eq!(k, Check::Of { gas, bytes }, "{kinds:x?}");
+        let (r, t) = of(figure(&c, "mtxUnshield", eoa));
+        let more = gas + (bytes - 96) * byte;
+        let got = of(figure(&c, "mtxUnshield", k));
+        assert_eq!(got, (r + more, t + more), "{kinds:x?}: the quote");
+    }
+    let mut bare = c.clone();
+    bare.gas.verify.retain(|v| v.signer != MLDSA65);
+    assert_eq!(check(&bare, one(MLDSA65)), Check::Unquoted);
+    // no verdict, no part of one: its row, the transaction's own part and its signer's one check
+    let row = c.gas.base.iter();
+    let row = row
+        .clone()
+        .find(|b| b.key() == ("mtxRollOver", "pqz", false));
+    let (_, whole) = of(figure(&c, "mtxRollOver", Check::None));
+    let row = row.unwrap();
+    let held = whole - row.gas - row.ua_extra.unwrap() - 21_000 - 1_000 * byte;
+    let own = c.gas.verify.iter().filter(|v| v.signer == MLDSA65);
+    let mut own = own.map(|v| v.gas + v.margin + v.sig_bytes * byte);
+    assert!(own.any(|v| v == held), "{held}");
+
+    // the caps, at the figure and one under it: no debit that fits is refused, none that does not is sent
+    let k = check(&c, one(MLDSA65));
+    let (regular, whole) = of(figure(&c, "mtxUnshield", k));
+    let l = crate::Limits::default();
+    c.tx_gas_cap = Some(regular);
+    assert!(crate::op::quote::above_caps(&l, &c, regular, whole, whole, whole).is_ok());
+    c.tx_gas_cap = Some(regular - 1);
+    let r = crate::op::quote::above_caps(&l, &c, regular, whole, whole, whole);
+    assert_eq!(r.err().map(|e| e.code()), Some("GasAboveTxCap"));
+}
+
+/// On PQZ a signed roll-over has a second check, the holder's `ownerSig` of its UA's own kind: its row holds neither.
+#[test]
+fn a_signed_roll_over_has_two_checks_of_its_holder() {
+    use crate::op::gas::statement;
+    assert_eq!(statement("mtxRollOverSigned", "pqz"), Some(false));
+    assert_eq!(statement("mtxRollOver", "pqz"), None);
+    assert_eq!(statement("mtxRollOverSigned", "zether"), None);
 }

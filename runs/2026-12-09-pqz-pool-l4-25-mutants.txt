@@ -19,3 +19,9 @@ export-drops-a-committed-row | killed | ../../scripts/capped cargo test --locked
 # 25 mutants at commit f83b70a1c (name | outcome | test)
 at-request-written-pending | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib op::tests::committed
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 25 mutants at commit 8d4afb7fb (name | outcome | test)
+request-leaves-before-its-row | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib at_request_row_written_committed_before_the_request_leaves
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 25 mutants at commit dee049320 (name | outcome | test)
+kept-requests-not-read-back | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib committed_resume_asks_the_same_request
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

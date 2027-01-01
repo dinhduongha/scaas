@@ -9,6 +9,7 @@
 pub(crate) mod ask;
 pub(crate) mod asp;
 pub(crate) mod audit;
+pub(crate) mod auth;
 pub(crate) mod availability;
 // no caller yet: a carrier's steps over a stored request (PQP-0096)
 #[cfg_attr(not(test), allow(dead_code))]

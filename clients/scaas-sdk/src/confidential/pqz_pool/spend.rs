@@ -5,6 +5,7 @@
 //! the same whatever the note: the gateways' announces, the token's words, its verifier, the scan's pages, the head. Then the refusals
 //! that depend on the note, what the spend commits to later priced among them, then the proof, and nothing asked after it (CLI-SDK-0010).
 //! PQZ != Zether. UNAUDITED.
+use super::auth::party;
 use super::availability::Fit;
 use super::door::{Handle, Tier, Token};
 use super::gas::{Entry, Modes};
@@ -398,6 +399,10 @@ pub(super) async fn draft(
     // the gas check before the pages (CLI-SDK-0042): by the request and the token's own words, never by a note
     let word = reader_.withdraw_form().await?;
     let form = Form::of(payout.is_ok(), word)?;
+    // the token has the merged form on `PRECOMPILE` alone: a node that says otherwise is not believed
+    if t.offchain && form == Form::Merged {
+        return Err(node_fault());
+    }
     // only a step A leaves its payout to a later transaction (PPX-0002)
     if taxed.is_some() && form != Form::TwoStep {
         return Err(SdkError::Argument);
@@ -469,7 +474,8 @@ pub(super) async fn draft(
     let reads = Op::reads(sdk, &r.scan.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &r.scan.chain, &signer, at.token)
-        .await?;
+        .await?
+        .checked(fit.check((sdk, &chain_profile))?)?;
     // --- and nothing asked from here ---
     let mut said_of = vec![];
     if let (Some(x), Some(v)) = (taxed, &verifier) {
@@ -616,6 +622,10 @@ pub(super) async fn entered(
     if form == Form::Merged {
         super::door::set(&mut args, "out", of("out")?)?;
     }
+    // the caller's own account, or the payout's recipient: never the note's owner as such (VS-0003)
+    let (subject, by) = party(!by_gateway, &o.relayer, &word(&recipient)?, &r.scan)?;
+    let of_entry = (entry.name(), &args);
+    let verdict = super::auth::verdict((&at, &t), of_entry, &built, (&subject, Some(by)), None)?;
     let keep = Keep {
         seed: r.scan.seed.clone(),
         scope: Scope::Pool {
@@ -661,7 +671,7 @@ pub(super) async fn entered(
             fee: o.fees.fee,
             door: by_gateway.then_some(o.door),
         },
-        verdict: verdict(&t)?,
+        verdict,
     })?;
     if let Some(t) = &tries {
         earlier(sdk, t, &p).await?;
@@ -679,15 +689,6 @@ pub(super) fn modes_of(t: &Terms) -> Modes {
         opening: t.opening,
         poseidon2: t.token.hash_matrix == 1,
         ..t.modes(t.auditor)
-    }
-}
-
-/// The verifier's request of an `OFFCHAIN` token's proof.
-// ponytail: as `complete`'s: its signature is the relayer's own, asked at `submit`, a shape the shared row has not yet
-pub(super) fn verdict(t: &Terms) -> Result<Option<Value>, SdkError> {
-    match t.offchain {
-        false => Ok(None),
-        true => Err(SdkError::VerdictRefused),
     }
 }
 
@@ -1068,4 +1069,4 @@ impl Confidential {
 
 #[cfg(all(test, feature = "vectors"))]
 #[path = "spend_tests.rs"]
-mod tests;
+pub(super) mod tests;

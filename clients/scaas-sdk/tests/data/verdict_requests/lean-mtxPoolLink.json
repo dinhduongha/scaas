@@ -1,0 +1,41 @@
+{
+  "body": {
+    "chainId": 31337,
+    "expiresAt": "1800000300",
+    "op": {
+      "args": {
+        "l": {
+          "chainUid": "0xa49ce18ddf3afc7c05da73ea4e56dedb96ea2a3e117b0cc0f500df2fdf717935",
+          "feeRecipient": "0x7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e",
+          "linkHash": "0xd693d6951ec04dd4906d3337791d5ed8cb3d344b0bb21e75bb75d0651e772772",
+          "nullifier": {
+            "w0": "244603622383223370263956761175839824697403456386432255297578561178446610",
+            "w1": "351662564969662627666024582604820047217888774126377165706090262712748745"
+          },
+          "relayer": "0x58a57ed9d8d624cbd12e2c467d34787555bb1b25",
+          "token": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+          "validUntilBlock": "138"
+        },
+        "link": {
+          "u": "0x3a5286cfdc",
+          "v": "0x5456df8db4"
+        }
+      },
+      "entry": "mtxPoolLink"
+    },
+    "pqzVerifierEpoch": 0,
+    "proof": "0x67a20578a5",
+    "requestSig": {
+      "keyData": "0x",
+      "members": [],
+      "signature": "0x961c6eceec"
+    },
+    "statement": "0x58e9295971",
+    "subject": "0x00000000000000000000000058a57ed9d8d624cbd12e2c467d34787555bb1b25",
+    "token": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+    "v": 1,
+    "verdictValidUntil": "1800000300",
+    "verifier": "0x0000000000000000000000003333333333333333333333333333333333333333"
+  },
+  "requestId": "0x8ad3aec16520d77bd826947073491e12df7f4ec2fa911429464ef667eae4baf0"
+}

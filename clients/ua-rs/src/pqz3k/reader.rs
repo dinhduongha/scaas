@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The keys of a leg's reader (its recipient, or the token's auditor) on a token with the opening, as a sender may use them
 //! (CTR-PQZ-0040, CTR-UA-0043, ARCH-POS-0015): taken out of the reader's scoped key record once that record is verified for the
-//! reader's UA, never from bare bytes. The token checks the lengths of an opening only: sealed to a wrong key or version, a
+//! reader's UA; on the JSON call's path (`ReaderKeys::unsigned`), as the caller read them, which rests on the caller's reads alone. The token checks the lengths of an opening only: sealed to a wrong key or version, a
 //! credit is unspendable for good, the sender's loss. UNAUDITED.
 use super::handle::{Reads, Refused};
 use crate::ua_portable::{
@@ -30,7 +30,8 @@ pub struct ReaderRecord<'a> {
     pub reads: Reads,
 }
 
-/// A reader's PQZ key, opening KEM key and key version, of a verified record. Made by [`ReaderKeys::verified`] only.
+/// A reader's PQZ key, opening KEM key and key version: of a verified record ([`ReaderKeys::verified`]), or as the caller's own reads gave
+/// them, which nothing here checks ([`ReaderKeys::unsigned`], ARCH-POS-0015).
 #[derive(Clone, PartialEq, Eq)]
 pub struct ReaderKeys {
     pub(crate) ua: [u8; 32],
@@ -40,7 +41,7 @@ pub struct ReaderKeys {
     version: u64,
     pub(crate) pk: Box<[u8; PK_BYTES]>,
     kem_pk: Vec<u8>,
-    /// Whether a strict majority of nodes gave the record.
+    /// Whether a strict majority of nodes gave the record; of [`ReaderKeys::unsigned`] always set, and no word on the caller's reads.
     agreed: bool,
 }
 
@@ -78,6 +79,41 @@ impl ReaderKeys {
             ),
             kem_pk: k.open_kem.to_vec(),
             agreed: r.reads.strict_majority,
+        })
+    }
+
+    /// The pool's sink as the recipient of a debit in `scope` on `chain_uid`, `pk` its key `pk_pool`: no kind, version 0, no
+    /// opening key, for it reads nothing (PQP-0020).
+    pub(crate) fn sink(
+        chain_uid: &[u8; 32],
+        scope: &[u8; 20],
+        pk: &[u8],
+    ) -> crate::wallet::Result<Self> {
+        let (ua, kem_pk) = (crate::pqz_pool_sink(), vec![]);
+        Self::unsigned(ua, chain_uid, scope, 0, pk, kem_pk)
+    }
+
+    /// A reader whose keys its caller held to their registry record by agreed reads (the pool's `key_on_record`), for `scope` on
+    /// `chain_uid`.
+    pub(crate) fn unsigned(
+        ua: [u8; 32],
+        chain_uid: &[u8; 32],
+        scope: &[u8; 20],
+        version: u64,
+        pk: &[u8],
+        kem_pk: Vec<u8>,
+    ) -> crate::wallet::Result<Self> {
+        let none = |_| crate::wallet::Error::Argument;
+        check_pk(pk).map_err(|_| crate::wallet::Error::Argument)?;
+        Ok(Self {
+            ua,
+            kind: 0,
+            scope: *scope,
+            chain_uid: *chain_uid,
+            version,
+            pk: Box::new(pk.try_into().map_err(none)?),
+            kem_pk,
+            agreed: true,
         })
     }
 

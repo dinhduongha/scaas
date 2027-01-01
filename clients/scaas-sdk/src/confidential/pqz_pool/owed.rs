@@ -5,6 +5,7 @@
 //! built from what the first spend was proved with; afterwards from the entries that scan holds, never from a read of a destination.
 //! Its fee was fixed by the first spend: no quote that takes it is a state with its exits, and nothing is sent of itself. PQZ != Zether.
 //! UNAUDITED.
+use super::auth::{party, verdict};
 use super::availability::Fit;
 use super::door::{set, Tier, W};
 use super::gas::Entry;
@@ -12,12 +13,12 @@ use super::kept::Kept;
 use super::keys::{Current, Got, KeySpace, Keys};
 use super::lines::Words;
 use super::ops::{Class, End, Ends, Tx};
-use super::pages::{el, token_json, El, Reader, Spend};
+use super::pages::{el, node_fault, token_json, El, Reader, Spend};
 use super::price::{fresh_slots, Later};
 use super::public::{finish, line, At, Built, Place};
 use super::relay::{child_bound, continues, next, said, Ask, Continues, Exit, Next, Offer, Priced};
 use super::scan::{live, spend_handle, spent, On, PqzAnonScanRequest};
-use super::spend::{modes_of, pay_to, prove, reader, verdict, word, PqzAnonPayout};
+use super::spend::{modes_of, pay_to, prove, reader, word, PqzAnonPayout};
 use super::tries::{kept, Tries};
 use super::withdraw::{field, nullifier_key, units};
 use crate::confidential::pqz_debit::no_verdict;
@@ -107,6 +108,8 @@ struct Parent {
     fee: u64,
     /// by the struct of a first spend that is out: no committed scan has its record
     sent: bool,
+    /// whom its payout pays: a party of its continuations' verifier requests (VS-0003); none: its record names nobody
+    to: Option<W>,
     deposit_no: u64,
     /// the auditor of the epoch of what is owed first: the link's, else step A's
     auditor: Option<W>,
@@ -141,6 +144,10 @@ impl Parent {
             link,
             fee: s.nullifier.fee,
             sent: false,
+            // a step A leaves it to its own record
+            to: [a.recipient.0, s.nullifier.recipient.0]
+                .into_iter()
+                .find(|to| *to != [0; 32]),
             deposit_no: 0,
             auditor: auditors.get(epoch as usize).copied(),
             until: None,
@@ -176,6 +183,7 @@ impl Parent {
             link,
             fee: units(op, "fee")?,
             sent: true,
+            to: field(op, "recipient")?.try_into().ok(),
             deposit_no: 0,
             auditor,
             until,
@@ -394,7 +402,8 @@ pub(super) async fn owed(
     let reads = Op::reads(sdk, &r.chain, "pqz", &unsigned, None)
         .await?
         .with_quote(sdk, &r.chain, &unsigned, at.token)
-        .await?;
+        .await?
+        .checked(fit.check((sdk, &chain_profile))?)?;
     // the fee recipient the person names by its registry record, whatever the fee (PQP-0116); a relayer's is its gateway's own
     if let PqzAnonOwedBy::Anyone {
         fee_recipient: Some(to),
@@ -565,6 +574,11 @@ pub(super) async fn owed(
         Some((_, _, to, _)) => hex(to),
         None => hex(&on.who.ua),
     };
+    let to = match parent.to {
+        Some(to) => to,
+        None if t.offchain => return Err(node_fault()),
+        None => W::default(),
+    };
     let signer = KeyRef::Signed { signer: recipient };
     let n = tries.as_ref().map_or(0, |t| t.count(tx));
     let group = tries.map(|t| t.id);
@@ -609,6 +623,9 @@ pub(super) async fn owed(
             "this account sends it: the chain shows it beside the withdrawal's record, whose recipient is public, for good",
         ));
     }
+    let (subject, by) = party(!door, &o.relayer, &to, &r)?;
+    let of_entry = (entry.name(), &args);
+    let verdict = verdict((&at, &t), of_entry, &built, (&subject, Some(by)), Some(&to))?;
     let prepared = finish(Built {
         at: &at,
         name,
@@ -637,7 +654,7 @@ pub(super) async fn owed(
             fee,
             door: door.then_some(o.door),
         },
-        verdict: verdict(&t)?,
+        verdict,
     })?;
     let prepared = reviewed(sdk, prepared).await?;
     Ok(PqzAnonOwed::Ready { prepared })

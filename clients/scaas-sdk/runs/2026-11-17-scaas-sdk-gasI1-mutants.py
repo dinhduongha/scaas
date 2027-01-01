@@ -28,7 +28,7 @@ MUTANTS = [
      ADD),
     ("not saturating", [(G, "Some((p.gas.saturating_mul(n), regular.saturating_mul(n)))", "Some((p.gas.wrapping_mul(n), regular.wrapping_mul(n)))")], ADD),
     # fail closed: a count unknown or above the bound
-    ("an unknown count falls through (no refusal)", [(G, "    if uncounted.get() {\n        return Err(SdkError::GasCountUnknown);\n    }\n    let execute", "    if false && uncounted.get() {\n        return Err(SdkError::GasCountUnknown);\n    }\n    let execute")], ADD),
+    ("an unknown count falls through (no refusal)", [(G, "    if uncounted.get() {\n        return Err(SdkError::GasCountUnknown);\n    }\n    let checked", "    if false && uncounted.get() {\n        return Err(SdkError::GasCountUnknown);\n    }\n    let checked")], ADD),
     ("an unknown count read as 0",
      [(G, "count(&p.item).filter(|n| *n <= COUNT_MAX && p.measured_max.is_none_or(|m| *n <= m));", "Some(count(&p.item).unwrap_or(0));")], ADD),
     ("the count unbounded", [(G, "count(&p.item).filter(|n| *n <= COUNT_MAX && p.measured_max.is_none_or(|m| *n <= m));", "count(&p.item);")], ADD),

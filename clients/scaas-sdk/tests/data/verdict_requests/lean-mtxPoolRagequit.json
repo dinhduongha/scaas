@@ -1,0 +1,57 @@
+{
+  "body": {
+    "chainId": 31337,
+    "expiresAt": "1800000300",
+    "op": {
+      "args": {
+        "out": {
+          "openingAuditor": {
+            "mlkemCt": "0x",
+            "sealedSeed": "0x",
+            "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "openingTo": {
+            "mlkemCt": "0x",
+            "sealedSeed": "0x",
+            "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "u": "0x",
+          "vAuditor": "0x",
+          "vRecipient": "0x"
+        },
+        "r": {
+          "amount": "400",
+          "chainUid": "0xa49ce18ddf3afc7c05da73ea4e56dedb96ea2a3e117b0cc0f500df2fdf717935",
+          "depositNo": "0",
+          "depositor": "0x3a03faa4fade39c1482ca29b13ec6c3a1c5c53c32507f1a6c62725c6277aa905",
+          "keyVersion": "0",
+          "leafIndex": 0,
+          "nullifier": {
+            "w0": "100620222618287227260780202778819955362711318054831037708539005283466866",
+            "w1": "210601072920779778137825476641767381185555825750655784542811567250262313"
+          },
+          "openingsHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "payout": 1,
+          "salt": "0x6f138860dcd1b5e9f0ff9bc16a07f58c",
+          "token": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+          "validUntilBlock": "136"
+        }
+      },
+      "entry": "mtxPoolRagequit"
+    },
+    "poolAuth": {
+      "keyData": "0x",
+      "members": [],
+      "signature": "0xc5f6b4460a"
+    },
+    "pqzVerifierEpoch": 0,
+    "proof": "0xef9f66565e",
+    "statement": "0x4b7e567e43",
+    "subject": "0x3a03faa4fade39c1482ca29b13ec6c3a1c5c53c32507f1a6c62725c6277aa905",
+    "token": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+    "v": 1,
+    "verdictValidUntil": "1800000300",
+    "verifier": "0x0000000000000000000000003333333333333333333333333333333333333333"
+  },
+  "requestId": "0x076e20b67fcf11e465c49456eaf8a4971f0ba9736119154ac9fc72233e3542b3"
+}

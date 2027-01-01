@@ -367,6 +367,15 @@ digest are never in one list.
 - [ ] **Steps 1–4**, **Step 5:** mutants `request-signed-by-the-notes-owner`, `renewal-proves-again`,
   `handed-signature-not-checked`, `late-handoff-asked`, `parts-of-two-requests-assembled`. **Step 6:** commit.
 
+**Added 2026-12-30: the handed request's review**
+([PQP-0172](../specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0172)). **Files:** `P/handoff.rs`, `P/auth.rs`, their tests,
+the CLI's two commands, the binding rows, PQP-0116's rows and the view handle's row in the same commit as the code,
+and the "not covered yet" sentence of `docs/clients/scaas-sdk.md` replaced. **Required:** a review call beside each
+of the two signing calls of a handed request, with the signing's checks and refusals and no signature; the signing
+takes the review back and signs only what it rebuilds equal to it, with the times shown; nothing a handoff carries is
+decrypted; a refusal stays with the caller. **Tests and mutants:** PQP-0172's, each negative beside its signing
+control, the mutants through `scripts/mutant_guard.py`.
+
 ### Task 5: The committed row: expiry, resume, the same request
 
 **Files:** `O/submit.rs`, `O/state.rs`, `P/ask.rs`.

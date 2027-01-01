@@ -149,8 +149,8 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
     let mut gws = vec![];
     for i in 0..gateways {
         if i < dead {
-            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-            gws.push(endpoint(&format!("http://{}", l.local_addr().unwrap())));
+            // privileged ports, one each: no other test's ephemeral bind can take them
+            gws.push(endpoint(&format!("http://127.0.0.1:{}", i + 1)));
         } else {
             gws.push(endpoint(&serve(chain.clone()).await));
         }

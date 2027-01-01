@@ -1125,7 +1125,7 @@ impl super::Confidential {
                     (Owner::Mode(_), _) => Default::default(),
                     (Owner::Roll, relay) => {
                         let batch = relay.as_ref().map(|r| dec(&json!(r.batch))).transpose()?;
-                        super::hold::own_roll(&sdk, &chain, &t, &ua, batch).await?
+                        super::hold::own_roll(&sdk, &chain, (&t, "zether"), &ua, batch).await?
                     }
                 };
                 let r = read::zether(&sdk, &chain, &token, Some(&y), ua, &[]).await?;

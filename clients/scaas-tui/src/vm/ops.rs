@@ -906,9 +906,11 @@ fn confidential(op: Op, f: &Form, ctx: &Ctx) -> Option<Result<(Req, SubmitPath),
                         chain,
                         token: s(TOKEN)?,
                         key_version: number(f, KEY_VERSION)?,
+                        // not asked for here: the SDK refuses by name where the holder's word is needed
+                        accept_token_key_exposure: None,
                     }),
                     read,
-                ))
+                ));
             }
             #[cfg(feature = "zether")]
             Op::ZetherShield => Req::ZetherShield(c::ZetherShield {
@@ -993,6 +995,8 @@ fn confidential(op: Op, f: &Form, ctx: &Ctx) -> Option<Result<(Req, SubmitPath),
                 valid_until_block: number(f, VALID_BLOCK)?,
                 envelope: envelope(f)?,
                 rebuilds: None,
+                // not asked for here: the SDK refuses by name where the holder's word is needed
+                accept_token_key_exposure: None,
             }),
             #[cfg(feature = "pqz")]
             Op::PqzUnshield => Req::PqzUnshield(c::PqzUnshield {
@@ -1005,6 +1009,8 @@ fn confidential(op: Op, f: &Form, ctx: &Ctx) -> Option<Result<(Req, SubmitPath),
                 amount: s(AMOUNT)?,
                 valid_until_block: number(f, VALID_BLOCK)?,
                 envelope: envelope(f)?,
+                // not asked for here: the SDK refuses by name where the holder's word is needed
+                accept_token_key_exposure: None,
             }),
             #[cfg(feature = "pqz")]
             Op::PqzRollOver => Req::PqzRollOver(c::PqzAccountOp {

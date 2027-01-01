@@ -348,6 +348,30 @@ public class Account implements AutoCloseable, AccountInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<PqzScopedKeyRegistration> pqzScopedKeyRegistration(java.lang.String id){
+        return pqzScopedKeyRegistration(id, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzScopedKeyRegistration> pqzScopedKeyRegistration(java.lang.String id, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_account_pqz_scoped_key_registration(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(id)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzScopedKeyRegistration.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<RegistryWrite> prepareAcceptMembership(AcceptMembership req){
         return prepareAcceptMembership(req, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<RegistryWrite> prepareAcceptMembership(AcceptMembership req, java.util.concurrent.Executor uniffiExecutor
@@ -876,6 +900,30 @@ public class Account implements AutoCloseable, AccountInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<PqzScopedKeyReview> reviewPqzScopedKey(RegisterPqzScopedKey req){
+        return reviewPqzScopedKey(req, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzScopedKeyReview> reviewPqzScopedKey(RegisterPqzScopedKey req, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_account_review_pqz_scoped_key(
+                uniffiHandle,
+                FfiConverterTypeRegisterPqzScopedKey.INSTANCE.lower(req)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzScopedKeyReview.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<UnsignedRegistration> reviewRegister(Register req){
         return reviewRegister(req, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<UnsignedRegistration> reviewRegister(Register req, java.util.concurrent.Executor uniffiExecutor
@@ -893,6 +941,30 @@ public class Account implements AutoCloseable, AccountInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future),
         // lift function
         (it) -> FfiConverterTypeUnsignedRegistration.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<PqzScopedKeyRegistration> signPqzScopedKey(RegisterPqzScopedKey req, PqzScopedKeyReview review){
+        return signPqzScopedKey(req, review, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<PqzScopedKeyRegistration> signPqzScopedKey(RegisterPqzScopedKey req, PqzScopedKeyReview review, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_account_sign_pqz_scoped_key(
+                uniffiHandle,
+                FfiConverterTypeRegisterPqzScopedKey.INSTANCE.lower(req), FfiConverterTypePqzScopedKeyReview.INSTANCE.lower(review)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypePqzScopedKeyRegistration.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );

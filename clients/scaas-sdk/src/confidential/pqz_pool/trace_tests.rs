@@ -117,9 +117,20 @@ async fn pool_step_b_prepare_requests_equal_for_every_outcome() {
 
 /// A wallet whose step A owes its link and its step B, in the last scan; the spend's nullifier.
 pub(super) async fn owing_a_link() -> (World, String) {
+    owing_a_link_to(false).await
+}
+
+/// [`owing_a_link`], the spend's payout paid, `own`, to this wallet's own account.
+pub(super) async fn owing_a_link_to(own: bool) -> (World, String) {
     use super::pages::abi::PqzPoolLinkRecord;
     use scaas_ua::facade::pqz_pool::{Line, Spent};
     let (mut w, _) = World::signing(false, 0x0131).await;
+    if own {
+        let payer = own_account(&w.sdk, &w.r.seed).0.unwrap();
+        w.to = crate::confidential::words::pad(
+            &crate::op::addr20(&payer.to_ascii_lowercase()).unwrap(),
+        );
+    }
     let (ua, t) = (w.depositors.0, token());
     let of = wallet(OWNER);
     let me = of.pqz_pool_spend(ua).unwrap();

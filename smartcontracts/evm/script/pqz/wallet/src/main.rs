@@ -611,9 +611,12 @@ fn plain(r: &Value) -> Value {
     let rec = Rec::of(r);
     let w = rec.wallet();
     let token = rec.scope.expect("scope: the token");
-    let ok = AcceptTokenKeyExposure;
+    let ok = AcceptTokenKeyExposure {
+        chain_uid: rec.cu,
+        token,
+    };
     let k = w
-        .pqz_token_key_without_opening(0, 0, &rec.cu, &token, rec.version, ok)
+        .pqz_token_key_without_opening(0, 0, &rec.cu, &token, rec.version)
         .expect("the token's key");
     let cmd = r["command"].as_str().expect("command");
     let (slot0, slot2) = (arr(&r["slot0"]), arr(&r["slot2"]));
@@ -624,7 +627,7 @@ fn plain(r: &Value) -> Value {
         q["envelopeBinding"] = json!(hex(&bind_mode(&[0; 32], mode, vf)));
     }
     let out = k
-        .call(cmd, &slot0, &slot2, q.to_string().as_bytes())
+        .call(cmd, &slot0, &slot2, q.to_string().as_bytes(), Some(&ok))
         .expect("the debit proved");
     let mut out: Value = serde_json::from_str(&out).expect("json");
     let op = if cmd == "proveTransfer" { 1 } else { 2 };
