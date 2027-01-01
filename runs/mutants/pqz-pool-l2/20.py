@@ -76,8 +76,8 @@ MUTANTS = [
         "reg-stepB-no-recheck",
         (
             LAYER,
-            "bool r = _deferred(to, true, b.feeRecipient, feeB);",
-            "bool r = _deferred(to, false, b.feeRecipient, feeB);",
+            "PqzPoolWithdrawLib.checkStepB(b, out);\n        bool r = _deferred(to, true, b.feeRecipient, feeB);",
+            "PqzPoolWithdrawLib.checkStepB(b, out);\n        bool r = _deferred(to, false, b.feeRecipient, feeB);",
         ),
         "test_stepB_recipientDeniedBetween",
         TF,

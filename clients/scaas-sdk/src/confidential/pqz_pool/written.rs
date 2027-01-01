@@ -2,7 +2,7 @@
 //! The pool records of the tests as the token writes them, one function for each contract entry (`PqzPoolWithdrawLib`,
 //! `PqzPoolExitLib`, `PqzPoolTaxLib`, `PqzPoolDepositLib`): what an entry does not write stays zero here, so no test reads a field
 //! that no chain has. A later entry of a key is written over its record, as the views show it at every place of the log. UNAUDITED.
-#![allow(dead_code)]
+#![allow(dead_code, clippy::panic)]
 use super::door::W;
 use super::pages::abi::PqzPoolLinkRecord as Link;
 use super::pages::{
@@ -167,6 +167,17 @@ pub(super) fn link(s: &mut Spend, of: &Link) {
     let l = &mut s.link;
     (l.blob, l.keyVersion, l.linked) = (of.blob, of.keyVersion, true);
     (l.proofHash, l.pqzVerifierEpoch) = (of.proofHash, of.pqzVerifierEpoch);
+}
+
+/// The first spend `s` made with a second auditor (SAU-0033): its kind and event alone differ, a step A's or a merged payout's. The
+/// built page has no words of such a step A; they stand in a page of their own.
+pub(super) fn seconded(s: &mut Spend) {
+    let (kind, event) = match s.nullifier.kind {
+        3 => (4, 7),
+        1 if !s.nullifier.outBlob.is_zero() => (5, 9),
+        k => panic!("no second auditor on kind {k}"),
+    };
+    (s.nullifier.kind, s.spendEvent) = (kind, event);
 }
 
 /// `mtxPoolRagequit` paid out in public.

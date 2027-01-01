@@ -152,7 +152,7 @@ impl PqzKey {
 }
 
 /// The amount of one auditor copy; `None`: it decrypts to none. A fault of this process says nothing of the copy and is an error.
-fn copy(sk: &Sk, ct: &[u8], window: usize) -> Result<Option<u64>> {
+pub(super) fn copy(sk: &Sk, ct: &[u8], window: usize) -> Result<Option<u64>> {
     let ct: &[u8; CT_BYTES] = ct.try_into().map_err(|_| Error::Argument)?;
     match value(pqzl::try_dec_win(&sk.0.s, ct, window)) {
         Ok(n) => Ok(Some(n)),

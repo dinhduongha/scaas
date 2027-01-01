@@ -109,7 +109,7 @@ MUTANTS = [
     # R3-1: a coherent regeneration with a smaller margin (margin and REST both 1,000 lower)
     ("r3-1-margin-and-rest-lower", [("smartcontracts/evm/src/pqz/PqzSet.sol", "PQZ_VERIFIER_REST_MARGIN_GAS = 50_000;",
       "PQZ_VERIFIER_REST_MARGIN_GAS = 49_000;"), ("smartcontracts/evm/src/pqz/PqzSet.sol",
-      "PQZ_VERIFIER_REST_GAS = 10_091_000;", "PQZ_VERIFIER_REST_GAS = 10_090_000;")],
+      "PQZ_VERIFIER_REST_GAS = 10_168_000;", "PQZ_VERIFIER_REST_GAS = 10_167_000;")],
      forge("test/pqz/pool/PqzPoolRest.t.sol", "test_offchainRest_holdsTheChainGap", "pqz/pool"),
      "test_offchainRest_holdsTheChainGap"),
     # C-1: a pool row fetched like a debit; C-2: the pool's errors undecoded

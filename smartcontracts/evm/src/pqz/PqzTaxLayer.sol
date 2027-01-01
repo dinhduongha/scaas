@@ -8,9 +8,13 @@ import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {IPqzToken} from "./IPqzToken.sol";
 import {IPqzTaxedPayment} from "./IPqzTaxedPayment.sol";
+import {IPqzSecondAuditorTax} from "./IPqzSecondAuditor.sol";
 import {PqzCore} from "./PqzCore.sol";
 import {PqzTaxLib} from "./PqzTaxLib.sol";
+import {PqzSecondAuditorTaxLib} from "./PqzSecondAuditorTaxLib.sol";
 import {PqzPoolLayer} from "./pool/PqzPoolLayer.sol";
+import {PqzPoolPayWithTaxSecondAuditor, PqzPoolTaxSecondAuditorOutput} from "./pool/PqzPoolSecondAuditorTypes.sol";
+import {PqzPoolSecondAuditorTaxLib} from "./pool/PqzPoolSecondAuditorTaxLib.sol";
 import {PqzPoolTaxLib} from "./pool/PqzPoolTaxLib.sol";
 import {IPqzPoolTax} from "./pool/IPqzPoolTax.sol";
 import {PqzPoolPayWithTax, PqzPoolTaxOutput} from "./pool/PqzPoolTypes.sol";
@@ -23,6 +27,8 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
     /// @dev `mtxConfidentialPayWithTax(UAEnvelope, PqzPayWithTaxArgs, bytes, UASig, bytes, UASig, PqzSignedVerdict)`'s selector,
     ///      declared on the faces (`PqzTax.t.sol` reads it from the ABI): refused in the batches as the direct form is.
     bytes4 internal constant PAY_WITH_TAX_TWIN = 0x21aed76e;
+    /// @dev The same of `mtxConfidentialPayWithTaxSecondAuditor` (`PqzSecondAuditorTax.t.sol` reads it from the ABI).
+    bytes4 internal constant PAY_WITH_TAX_SECOND_AUDITOR_TWIN = 0xc3d68f42;
     bytes32 private constant UA_PAY_WITH_TAX_TYPEHASH = keccak256(
         "UAPqzPayWithTax(bytes32 from,PqzPayWithTaxArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzPayWithTaxArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor)"
     );
@@ -106,6 +112,50 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
         v(address(ConfTaxLib), ConfTaxLib.requirePqzTerms.selector);
     }
 
+    // ------------------------------------------------------------------ the taxed payment with a second auditor (SAU-0030)
+
+    /// @notice The twin's hooks in the twin's order, the rest in `PqzSecondAuditorTaxLib`. No hook is given C: it is no party
+    ///         of the money, and no rule of the token or of its regulator can forbid it (SAU-0036).
+    function _mtxConfidentialPayWithTaxSecondAuditorBody(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal returns (bytes32 r) {
+        GovernanceLib.requireFeature(GovernanceBits.TAX);
+        ConfTaxLib.requireLive(t.taxClass);
+        if (block.number > t.validUntilBlock) revert IPqzToken.Expired(t.validUntilBlock);
+        _regSender(t.fromUA);
+        if (t.shieldIn != 0) _regPayer();
+        _regName(t.beneficiaryUA);
+        _regName(PqzCore.verifierPayee());
+        _regName(t.taxAccount);
+        _regName(t.feePayee);
+        _requireTerms();
+        _pullShieldIn(t.shieldIn);
+        PqzCore.Paid memory f;
+        (r, f) = PqzSecondAuditorTaxLib.paySecondAuditor(_env(), t, a, accHint, proof, pqzAuth, pqzVerdict);
+        _payFees(f, f.fee - f.verifierFee);
+    }
+
+    /// @notice Its signed form (`UAPqzPayWithTaxSecondAuditor`): the library hashes the call's own calldata and builds the self-call.
+    function _mtxConfidentialPayWithTaxSecondAuditorBody(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata
+    ) internal returns (bytes32) {
+        return _payAnswer(
+            _libAnswer(address(PqzSecondAuditorTaxLib), PqzSecondAuditorTaxLib.uaPayCall.selector), e, auth
+        );
+    }
+
     // ------------------------------------------------------------------ the pool's taxed payment (PPX-0040 to PPX-0045)
 
     /// @notice PPX-0042, in its order: the pool's common checks; `PqzPoolTaxLib.check` (the record, a live class with feature 23
@@ -143,15 +193,6 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
         return _libAnswer(address(PqzPoolTaxLib), sel);
     }
 
-    function _poolPayWithTaxStatementBody(PqzPoolPayWithTax calldata, PqzPoolTaxOutput calldata)
-        internal
-        view
-        returns (bytes memory)
-    {
-        _poolOn();
-        _lib(address(PqzPoolTaxLib), PqzPoolTaxLib.statement.selector);
-    }
-
     function _poolTaxPsidBody() internal view returns (bytes32) {
         return PqzPoolTaxLib.psid();
     }
@@ -173,54 +214,57 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
 
     // ------------------------------------------------------------------ views
 
-    function _taxStatementBody(
-        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
-        bytes32 auditorUA,
-        uint64 auditorKeyVersion,
-        uint8 auditorCheck,
-        bytes32 binding
-    ) internal view returns (bytes memory) {
-        _requireTerms();
-        return PqzTaxLib.statement(_envOf(binding), _named(auditorUA, auditorKeyVersion, auditorCheck), t);
-    }
-
     function _proofSystemIdTaxBody() internal view returns (bytes32) {
         return PqzTaxLib.taxId();
-    }
-
-    function _taxedBlobBody(address blob) internal view returns (IPqzTaxedPayment.TaxedBlobView memory) {
-        return PqzTaxLib.blobRecord(blob);
-    }
-
-    function _taxedEntryBody(bytes32 entryRef)
-        internal
-        view
-        returns (address, IPqzTaxedPayment.TaxedBlobView memory, IPqzTaxedPayment.TaxedLanding memory)
-    {
-        return PqzTaxLib.entryRecord(entryRef);
     }
 
     // ------------------------------------------------------------------ the allowlist (CTR-PQZ-0021)
 
     function _isPqzOp(bytes4 sel) internal pure virtual override returns (bool) {
-        return super._isPqzOp(sel) || sel == IPqzTaxedPayment.mtxConfidentialPayWithTax.selector;
+        return super._isPqzOp(sel) || sel == IPqzTaxedPayment.mtxConfidentialPayWithTax.selector
+            || sel == IPqzSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor.selector;
     }
 
     function _batchable(bytes4 sel) internal view virtual override returns (bool) {
-        return sel != PAY_WITH_TAX_TWIN && sel != IPqzPoolTax.mtxPoolPayWithTax.selector && super._batchable(sel);
+        return sel != PAY_WITH_TAX_TWIN && sel != PAY_WITH_TAX_SECOND_AUDITOR_TWIN
+            && sel != IPqzPoolTax.mtxPoolPayWithTax.selector
+            && sel != IPqzSecondAuditorTax.mtxPoolPayWithTaxSecondAuditor.selector && super._batchable(sel);
     }
 
-    /// @dev The base kind's list and the taxed payment, `ABSOLUTE`.
+    /// @dev The base kind's list and the taxed payment without and with a second auditor, `ABSOLUTE`.
     function _withPayWithTax(bytes4[] memory s, uint8[] memory c, uint8[] memory a)
         internal
         pure
         returns (bytes4[] memory s1, uint8[] memory c1, uint8[] memory a1)
     {
         uint256 n = s.length;
-        (s1, c1, a1) = (new bytes4[](n + 1), new uint8[](n + 1), new uint8[](n + 1));
+        (s1, c1, a1) = (new bytes4[](n + 2), new uint8[](n + 2), new uint8[](n + 2));
         for (uint256 i; i < n; ++i) {
             (s1[i], c1[i], a1[i]) = (s[i], c[i], a[i]);
         }
         (s1[n], c1[n]) = (IPqzTaxedPayment.mtxConfidentialPayWithTax.selector, FEE_CLASS_ABSOLUTE);
+        (s1[n + 1], c1[n + 1]) =
+        (IPqzSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor.selector, FEE_CLASS_ABSOLUTE); // SAU-0030
+    }
+
+    // ------------------------------------------------------------------ the pool's taxed payment with a second auditor C (SAU-0039)
+
+    /// @notice In the twin's order: the pool's common checks; the library's (the record, a live class, the terms, the parties and C,
+    ///         their keys); the seats of the tax account and the fee payee, then the payee's and `feeB`'s recipient's; the library's
+    ///         proof and effects; `feeB`. C is checked against no hook (SAU-0036). No `PAUSE` and no feature 23 read.
+    function _mtxPoolPayWithTaxSecondAuditorBody(
+        PqzPoolPayWithTaxSecondAuditor calldata b,
+        PqzPoolTaxSecondAuditorOutput calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) internal {
+        _poolCommon(b.chainUid, b.token, b.validUntilBlock);
+        (bytes32 payee, uint64 feeB) =
+            _poolObligation(address(PqzPoolSecondAuditorTaxLib), PqzPoolSecondAuditorTaxLib.check.selector);
+        _regName(b.taxAccount);
+        _regName(b.feePayee);
+        bool r = _deferred(payee, true, b.feeRecipient, feeB);
+        _poolFinish(address(PqzPoolSecondAuditorTaxLib), PqzPoolSecondAuditorTaxLib.finish.selector);
+        _payFee(b.nullifier, b.feeRecipient, feeB, payee, r);
     }
 }

@@ -1,0 +1,10 @@
+# P13p mutants at commit f85e2dc48 (name | outcome | test)
+the-payees-keys-for-cs | killed | ../../scripts/capped cargo test --locked -j 2 --features pqz,pqz-set-n2304-kmax4096,vectors --lib -- --exact confidential::pqz_pool::second::the_auditor_reads_a_merged_payout_with_c_by_its_opening
+the-auditors-keys-for-cs | killed | ../../scripts/capped cargo test --locked -j 2 --features pqz,pqz-set-n2304-kmax4096,vectors --lib -- --exact confidential::pqz_pool::second::the_auditor_reads_every_leg_of_a_taxed_payout_with_c
+the-auditors-keys-for-the-payees | killed | ../../scripts/capped cargo test --locked -j 2 --features pqz,pqz-set-n2304-kmax4096,vectors --lib -- --exact confidential::pqz_pool::second::the_auditor_reads_every_leg_of_a_taxed_payout_with_c
+the-tax-accounts-leg-for-the-fee-payees | killed | ../../scripts/capped cargo test --locked -j 2 --features pqz,pqz-set-n2304-kmax4096,vectors --lib -- --exact confidential::pqz_pool::second::the_auditor_reads_every_leg_of_a_taxed_payout_with_c
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# P13p mutants at commit 255a27bed (name | outcome | test)
+the-payees-and-the-tax-accounts-keys-swapped | killed | ../../scripts/capped cargo test --locked -j 2 --features pqz,pqz-set-n2304-kmax4096,vectors --lib -- --exact confidential::pqz_pool::second::the_auditor_reads_every_leg_of_a_taxed_payout_with_c
+cs-read-not-shown | killed | ../../scripts/capped cargo test --locked -j 2 --features pqz,pqz-set-n2304-kmax4096,vectors --lib -- --exact confidential::pqz_pool::second::the_auditor_reads_every_leg_of_a_taxed_payout_with_c
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

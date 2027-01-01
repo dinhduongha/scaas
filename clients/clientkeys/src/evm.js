@@ -324,6 +324,13 @@ export const STRUCTS = Object.fromEntries(
     PqzMultiArgs:
       "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt," +
       "bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo",
+    // SAU-0030: the second auditor C's named arguments, signed whole
+    PqzSecondAuditorArgs:
+      "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion," +
+      "bytes[] vSecondAuditor,bytes uFrom,PqzOpening openingTo,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,bytes32 payId,uint8 recordMode",
+    PqzTaxSecondAuditorArgs:
+      "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion," +
+      "bytes vNetSecondAuditor,bytes uTax,PqzOpening openingSecondAuditor",
     PqzBurnArgs:
       "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes32 ownTag,bytes u,bytes vFrom",
     Unwrap: "address underlying,bytes32 recipient,uint256 amount,uint256 minOut",
@@ -468,11 +475,19 @@ const pqzAuthOf = (x) => ["UASig", uaSigOf(x.pqzAuth, "pqzAuth")];
 // ABS-0010: a confidential payment names its auditor (0 for none), that auditor's key version and which side's assignment the token
 // checks it against
 const PQZ_AUDITOR_WORDS = "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck";
+const PQZ_SECOND_WORDS = "bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion";
 const pqzPayOp = (args) => (m, x) => [
   [args, m.args],
   ["bytes32", m.auditorUA],
   ["uint64", m.auditorKeyVersion],
   ["uint8", m.auditorCheck],
+  ["bytes", m.proof],
+  pqzAuthOf(x),
+  ["bytes", m.accHint],
+];
+const pqzSecondPayOp = (args, second) => (m, x) => [
+  [args, m.args],
+  [second, m.second],
   ["bytes", m.proof],
   pqzAuthOf(x),
   ["bytes", m.accHint],
@@ -634,6 +649,22 @@ const OPS = {
     on: PQZ,
     entry: "ConfidentialTransferCompact",
     args: pqzPayOp("PqzMultiArgs"),
+    tail: pqzVerdictTail,
+  },
+  // SAU-0030: op 18, the transfer with a second auditor; its row and the next one's are in vectors/typed/typed_ops_second_auditor_pqz.json
+  UAPqzTransferSecondAuditor: {
+    fields: `PqzMultiArgs args,PqzSecondAuditorArgs second,${PQZ_TAIL}`,
+    on: PQZ,
+    entry: "ConfidentialTransferSecondAuditor",
+    args: pqzSecondPayOp("PqzMultiArgs", "PqzSecondAuditorArgs"),
+    tail: pqzVerdictTail,
+  },
+  // op 19, the taxed payment with a second auditor: the kinds 12 and 13 only
+  UAPqzPayWithTaxSecondAuditor: {
+    fields: `PqzPayWithTaxArgs args,PqzTaxSecondAuditorArgs second,${PQZ_TAIL}`,
+    on: PQZ_REGULATED,
+    entry: "ConfidentialPayWithTaxSecondAuditor",
+    args: pqzSecondPayOp("PqzPayWithTaxArgs", "PqzTaxSecondAuditorArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzUnshield: {
@@ -1195,6 +1226,26 @@ const OPS = {
       "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId," +
       "bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash," +
       PQZ_AUDITOR_WORDS,
+    on: PQZ_REGULATED,
+  },
+  // SAU-0031: the payer's authorization of a payment with a second auditor (`pqzAuth` of the two entries): the twin's words, then C's;
+  // the transfer's purpose is `zether-auth`, the taxed payment's `pqz-tax-auth`
+  PqzSecondAuditorAuth: {
+    raw:
+      "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary," +
+      "uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn," +
+      "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash," +
+      `${PQZ_AUDITOR_WORDS},${PQZ_SECOND_WORDS},bytes32 payId,uint8 recordMode`,
+    on: PQZ,
+  },
+  PqzTaxSecondAuditorAuth: {
+    raw:
+      "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary," +
+      "uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn," +
+      "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee," +
+      "uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId," +
+      "bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash," +
+      `${PQZ_AUDITOR_WORDS},${PQZ_SECOND_WORDS}`,
     on: PQZ_REGULATED,
   },
 };

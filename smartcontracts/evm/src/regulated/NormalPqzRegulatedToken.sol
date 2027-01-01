@@ -12,12 +12,25 @@ import "../governance/GovernanceLib.sol";
 import "../governance/IGovernance.sol";
 import "../governance/RoleHolderLevelLib.sol";
 import "../metatx/ITokenModule.sol";
+import "../pqz/IPqzSecondAuditor.sol";
 import "../pqz/IPqzTaxedPayment.sol";
 import "../pqz/IPqzToken.sol";
 import "../pqz/PqzAuditorLib.sol";
+import "../pqz/PqzSecondAuditorLib.sol";
+import "../pqz/PqzSecondAuditorTaxLib.sol";
+import "../pqz/PqzSecondAuditorViewLib.sol";
 import "../pqz/PqzSet.sol";
+import "../pqz/PqzTaxLib.sol";
+import "../pqz/PqzViewLib.sol";
 import "../pqz/pool/IPqzPoolTax.sol";
+import "../pqz/pool/PqzPoolDepositLib.sol";
+import "../pqz/pool/PqzPoolSecondAuditorLib.sol";
+import "../pqz/pool/PqzPoolSecondAuditorTaxLib.sol";
+import "../pqz/pool/PqzPoolSecondAuditorTypes.sol";
+import "../pqz/pool/PqzPoolStmtLib.sol";
+import "../pqz/pool/PqzPoolTaxLib.sol";
 import "../pqz/pool/PqzPoolTypes.sol";
+import "./ConfTaxLib.sol";
 import "./IRegulatedToken.sol";
 import "./NormalPqzRegulatedTokenCore.sol";
 import "../trade/ITradeToken.sol";
@@ -185,6 +198,7 @@ interface INormalPqzRegulatedTokenAbi {
     event RoleHolderLevelCancelled(uint8 level, uint64 eta);
     event AllowedSet(bytes32 indexed account, bytes32 indexed by, bool on);
     event DeniedSet(bytes32 indexed account, bytes32 indexed by, bool on);
+    event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);
     event ConfTaxClassSet(
         uint8 indexed taxClass, IConfidentialTax.TaxTerms previous, IConfidentialTax.TaxTerms next, uint64 eta
     );
@@ -472,6 +486,13 @@ interface INormalPqzRegulatedTokenAbi {
     error PqzProofCarryInvalid(uint8 pqzProofCarry);
     error ProofStoreNeedsProof();
     error PqzProofMissing();
+    error SecondAuditorRequired();
+    error SecondAuditorKeyMissing(bytes32 secondAuditorUA);
+    error SecondAuditorAsParty(bytes32 secondAuditorUA);
+    error RecordModeUnsupported(uint8 recordMode);
+    error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);
+    error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);
+    error NoSecondAuditorCopy(uint8 leg);
     error ConfTaxClassUnknown(uint8 taxClass);
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();
@@ -497,10 +518,14 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     address private immutable _MS;
     address private immutable _MR;
     address private immutable _MO;
+    uint256 private immutable _BOTH_MAX;
 
-    /// @param implArgs `abi.encode(RegulatedImplArgs(...))`: the modules in the order P, T, A, Q, S, R, O (`modules()`).
+    /// @notice SAU-0022: a deployment names 1, 2, 4 or 8.
+    error SecondAuditorBothMaxPayeesInvalid(uint256 value);
+
+    /// @param implArgs `abi.encode(RegulatedPqzImplArgs(...))`: the modules in the order P, T, A, Q, S, R, O (`modules()`).
     constructor(address factory_, bytes memory implArgs) NormalPqzRegulatedTokenCore(factory_, _coreArgs(implArgs)) {
-        RegulatedImplArgs memory a = abi.decode(implArgs, (RegulatedImplArgs));
+        RegulatedPqzImplArgs memory a = abi.decode(implArgs, (RegulatedPqzImplArgs));
         if (a.modules.length != 7) revert ModuleMissing(a.modules.length);
         _MP = _module(a.modules, 0, 1);
         _MT = _module(a.modules, 1, 2);
@@ -509,10 +534,13 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         _MS = _module(a.modules, 4, 8);
         _MR = _module(a.modules, 5, 12);
         _MO = _module(a.modules, 6, 13);
+        uint256 cap = a.secondAuditorBothMaxPayees;
+        if (cap != 1 && cap != 2 && cap != 4 && cap != 8) revert SecondAuditorBothMaxPayeesInvalid(cap);
+        _BOTH_MAX = cap;
     }
 
     function _coreArgs(bytes memory implArgs) private pure returns (bytes memory) {
-        RegulatedImplArgs memory a = abi.decode(implArgs, (RegulatedImplArgs));
+        RegulatedPqzImplArgs memory a = abi.decode(implArgs, (RegulatedPqzImplArgs));
         a;
         return abi.encode(a.complianceRegistryCodehash);
     }
@@ -556,6 +584,11 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         (m[0], m[1], m[2], m[3], m[4], m[5], m[6]) = (_MP, _MT, _MA, _MQ, _MS, _MR, _MO);
     }
 
+    /// @notice `IPqzSecondAuditor.secondAuditorBothMaxPayees` (SAU-0022).
+    function secondAuditorBothMaxPayees() external view returns (uint256) {
+        return _BOTH_MAX;
+    }
+
     function GOV_ROUTER() external view returns (address _p0) {
         _forwardView(_MA);
         assembly ("memory-safe") { revert(0, 0) }
@@ -594,7 +627,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MS);
+        _forwardViewAs(address(PqzViewLib), PqzViewLib.burnStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -641,7 +674,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function disclosureStatement(bytes32, uint256, uint256, uint8, uint64) external view returns (bytes memory _p0) {
-        _forwardView(_MS);
+        _forwardView(address(PqzViewLib));
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -696,6 +729,32 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
 
     function grantDelay() external view returns (uint64 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MR);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MR);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1248,6 +1307,15 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         assembly ("memory-safe") { revert(0, 0) }
     }
 
+    function taxSecondAuditorStatement(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata,
+        IPqzSecondAuditorTax.PqzTaxSecondAuditorArgs calldata,
+        bytes32
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(address(PqzSecondAuditorTaxLib), PqzSecondAuditorTaxLib.taxSecondAuditorStatement.selector);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
     function verifierAt(uint32) external view returns (bytes32 _p0) {
         _forwardView(_MS);
         assembly ("memory-safe") { revert(0, 0) }
@@ -1439,7 +1507,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MS);
+        _forwardViewAs(address(PqzViewLib), PqzViewLib.transferSingleStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1448,7 +1516,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MS);
+        _forwardViewAs(address(PqzViewLib), PqzViewLib.transferStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1484,7 +1552,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (bool _p0)
     {
-        _forwardView(_MQ);
+        _forwardView(address(PqzViewLib));
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1497,7 +1565,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         bytes calldata,
         IPqzToken.PqzSignedVerdict calldata
     ) external view returns (bool _p0) {
-        _forwardView(_MQ);
+        _forwardViewAs(address(PqzViewLib), PqzViewLib.verifyTransferAmountWithVerdict.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1575,7 +1643,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         PqzPoolDelivery calldata,
         bytes32
     ) external view returns (bytes memory _p0) {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolDepositLib), PqzPoolDepositLib.poolDepositHiddenStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1599,7 +1667,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function poolWithdrawStatement(PqzPoolWithdraw calldata) external view returns (bytes memory _p0) {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolStmtLib), PqzPoolStmtLib.poolWithdrawStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1617,7 +1685,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolStmtLib), PqzPoolStmtLib.poolWithdrawHiddenStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1628,7 +1696,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function poolStepAStatement(PqzPoolWithdrawStepA calldata) external view returns (bytes memory _p0) {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolStmtLib), PqzPoolStmtLib.poolStepAStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1646,7 +1714,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolStmtLib), PqzPoolStmtLib.poolStepBStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1664,7 +1732,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolStmtLib), PqzPoolStmtLib.poolLinkStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1794,12 +1862,12 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function confTaxClasses() external view returns (IConfidentialTax.ConfTaxClass[] memory _p0) {
-        _forwardView(_MR);
+        _forwardViewAs(address(ConfTaxLib), ConfTaxLib.classes.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
     function confTaxClass(uint8) external view returns (IConfidentialTax.ConfTaxClass memory _p0) {
-        _forwardView(_MR);
+        _forwardViewAs(address(ConfTaxLib), ConfTaxLib.class_.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1808,7 +1876,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom)
     {
-        _forwardView(_MR);
+        _forwardViewAs(address(ConfTaxLib), ConfTaxLib.classAt.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1822,12 +1890,12 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version) {
-        _forwardView(_MR);
+        _forwardView(address(PqzTaxLib));
         assembly ("memory-safe") { revert(0, 0) }
     }
 
     function confMinAmtAt(uint16) external view returns (uint64 minAmt, uint64 inForceFrom) {
-        _forwardView(_MR);
+        _forwardViewAs(address(ConfTaxLib), ConfTaxLib.minAmtAt.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1847,12 +1915,12 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
             uint16 version
         )
     {
-        _forwardView(_MR);
+        _forwardView(address(PqzTaxLib));
         assembly ("memory-safe") { revert(0, 0) }
     }
 
     function confFeeFloorsAt(uint16) external view returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom) {
-        _forwardView(_MR);
+        _forwardViewAs(address(ConfTaxLib), ConfTaxLib.feeFloorsAt.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1861,7 +1929,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function confTaxAccount() external view returns (bytes32 _p0) {
-        _forwardView(_MR);
+        _forwardView(address(PqzTaxLib));
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1909,7 +1977,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MR);
+        _forwardViewAs(address(PqzTaxLib), PqzTaxLib.taxStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1919,7 +1987,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
     }
 
     function taxedBlob(address) external view returns (IPqzTaxedPayment.TaxedBlobView memory _p0) {
-        _forwardView(_MR);
+        _forwardViewAs(address(PqzTaxLib), PqzTaxLib.blobRecord.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1932,7 +2000,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
             IPqzTaxedPayment.TaxedLanding memory landing
         )
     {
-        _forwardView(_MR);
+        _forwardViewAs(address(PqzTaxLib), PqzTaxLib.entryRecord.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -1950,7 +2018,7 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MO);
+        _forwardViewAs(address(PqzPoolTaxLib), PqzPoolTaxLib.poolPayWithTaxStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 
@@ -2029,6 +2097,244 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
 
     function entryAuditorMeta(bytes32) external view returns (bool shared, uint8 auditorCheck, uint32 epoch) {
         _forwardView(address(PqzAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorOf(bytes32) external view returns (IPqzSecondAuditor.SecondAuditorRecord memory _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorEntryCount(bytes32) external view returns (uint64 _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorEntryAt(bytes32, uint64) external view returns (bytes32 ref) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorEntries(bytes32, uint64, uint64) external view returns (bytes32[] memory _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorEntry(bytes32) external view returns (bytes memory _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorCiphertextHash(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorEntryBlob(bytes32) external view returns (bytes memory main, bytes memory other) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorLeg(bytes32, uint256) external view returns (IPqzSecondAuditor.SecondAuditorLeg memory _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function disclosureSecondAuditorStatement(bytes32, uint256, uint256, uint8, uint64)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function verifyTransferAmountSecondAuditor(bytes32, uint256, uint256, uint8, uint64, bytes calldata)
+        external
+        view
+        returns (bool _p0)
+    {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function verifyTransferAmountSecondAuditor(
+        bytes32,
+        uint256,
+        uint256,
+        uint8,
+        uint64,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external view returns (bool _p0) {
+        _forwardViewAs(
+            address(PqzSecondAuditorViewLib),
+            PqzSecondAuditorViewLib.verifyTransferAmountSecondAuditorWithVerdict.selector
+        );
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolSecondAuditorSpends(uint64, uint64)
+        external
+        view
+        returns (IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord[] memory records, uint64 spendCount)
+    {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolStepASecondAuditor(PqzPoolDigest calldata)
+        external
+        view
+        returns (IPqzSecondAuditor.PqzPoolStepASecondAuditorRecord memory _p0)
+    {
+        _forwardViewAs(address(PqzSecondAuditorViewLib), PqzSecondAuditorViewLib.poolStepASecondAuditor.selector);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorPsid() external view returns (bytes32 _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolSecondAuditorPsid() external view returns (bytes32 _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function secondAuditorTaxedEntry(bytes32)
+        external
+        view
+        returns (
+            address blob,
+            bool split,
+            IPqzTaxedPayment.TaxedBlobView memory record,
+            IPqzTaxedPayment.TaxedLanding memory landing
+        )
+    {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolTaxSecondAuditorPsid() external view returns (bytes32 _p0) {
+        _forwardView(address(PqzSecondAuditorViewLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function transferSecondAuditorStatement(
+        IPqzToken.PqzMultiArgs calldata,
+        IPqzSecondAuditor.PqzSecondAuditorArgs calldata,
+        bytes calldata,
+        bytes32
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(address(PqzSecondAuditorLib), PqzSecondAuditorLib.transferSecondAuditorStatement.selector);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxPoolWithdrawHiddenSecondAuditor(
+        PqzPoolWithdrawHidden calldata,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolWithdrawHiddenSecondAuditorStatement(
+        PqzPoolWithdrawHidden calldata,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(
+            address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.poolWithdrawHiddenSecondAuditorStatement.selector
+        );
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxPoolWithdrawStepASecondAuditor(
+        PqzPoolWithdrawStepA calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolStepASecondAuditorStatement(
+        PqzPoolWithdrawStepA calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(
+            address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.poolStepASecondAuditorStatement.selector
+        );
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxPoolWithdrawStepBSecondAuditor(
+        PqzPoolWithdrawStepB calldata,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolStepBSecondAuditorStatement(
+        PqzPoolWithdrawStepB calldata,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(
+            address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.poolStepBSecondAuditorStatement.selector
+        );
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxPoolPayWithTaxSecondAuditor(
+        PqzPoolPayWithTaxSecondAuditor calldata,
+        PqzPoolTaxSecondAuditorOutput calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolPayWithTaxSecondAuditorStatement(
+        PqzPoolPayWithTaxSecondAuditor calldata,
+        PqzPoolTaxSecondAuditorOutput calldata
+    ) external view returns (bytes memory _p0) {
+        _forwardViewAs(
+            address(PqzPoolSecondAuditorTaxLib),
+            PqzPoolSecondAuditorTaxLib.poolPayWithTaxSecondAuditorStatement.selector
+        );
         assembly ("memory-safe") { revert(0, 0) }
     }
 }

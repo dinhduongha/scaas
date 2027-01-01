@@ -33753,8 +33753,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PqzAnonAuditSpend dco_decode_pqz_anon_audit_spend(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
     return PqzAnonAuditSpend(
       nullifierKey: dco_decode_String(arr[0]),
       kind: dco_decode_u_8(arr[1]),
@@ -33762,6 +33762,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       fee: dco_decode_String(arr[3]),
       amount: dco_decode_pqz_anon_audit_amount(arr[4]),
       link: dco_decode_pqz_anon_audit_link(arr[5]),
+      secondAuditor: dco_decode_opt_String(arr[6]),
+      secondReads: dco_decode_opt_box_autoadd_bool(arr[7]),
+      payId: dco_decode_opt_String(arr[8]),
     );
   }
 
@@ -34696,11 +34699,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PqzAuditLeg dco_decode_pqz_audit_leg(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return PqzAuditLeg(
       to: dco_decode_pqz_audit_paid(arr[0]),
       amount: dco_decode_opt_String(arr[1]),
+      recipientReads: dco_decode_opt_box_autoadd_bool(arr[2]),
     );
   }
 
@@ -48634,6 +48638,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_fee = sse_decode_String(deserializer);
     var var_amount = sse_decode_pqz_anon_audit_amount(deserializer);
     var var_link = sse_decode_pqz_anon_audit_link(deserializer);
+    var var_secondAuditor = sse_decode_opt_String(deserializer);
+    var var_secondReads = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_payId = sse_decode_opt_String(deserializer);
     return PqzAnonAuditSpend(
       nullifierKey: var_nullifierKey,
       kind: var_kind,
@@ -48641,6 +48648,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       fee: var_fee,
       amount: var_amount,
       link: var_link,
+      secondAuditor: var_secondAuditor,
+      secondReads: var_secondReads,
+      payId: var_payId,
     );
   }
 
@@ -49826,7 +49836,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_to = sse_decode_pqz_audit_paid(deserializer);
     var var_amount = sse_decode_opt_String(deserializer);
-    return PqzAuditLeg(to: var_to, amount: var_amount);
+    var var_recipientReads = sse_decode_opt_box_autoadd_bool(deserializer);
+    return PqzAuditLeg(
+      to: var_to,
+      amount: var_amount,
+      recipientReads: var_recipientReads,
+    );
   }
 
   @protected
@@ -65019,6 +65034,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.fee, serializer);
     sse_encode_pqz_anon_audit_amount(self.amount, serializer);
     sse_encode_pqz_anon_audit_link(self.link, serializer);
+    sse_encode_opt_String(self.secondAuditor, serializer);
+    sse_encode_opt_box_autoadd_bool(self.secondReads, serializer);
+    sse_encode_opt_String(self.payId, serializer);
   }
 
   @protected
@@ -65912,6 +65930,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_pqz_audit_paid(self.to, serializer);
     sse_encode_opt_String(self.amount, serializer);
+    sse_encode_opt_box_autoadd_bool(self.recipientReads, serializer);
   }
 
   @protected

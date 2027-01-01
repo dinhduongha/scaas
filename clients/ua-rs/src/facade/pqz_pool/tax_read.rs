@@ -9,18 +9,26 @@
 //! read    N, T, F from what was encrypted; then `payNo` from an envelope's coins or the sealed reference's key
 //! ```
 //!
+//! A payment with the payer's second auditor C (SAU-0038) is read the same way over C's form of the entry, C's copy of the net among what is
+//! encrypted again: `read_tax_payment_second_auditor`, asked of every such entry of a page with the same reads.
+//!
 //! The stored `ownTag` is zero on every payout of the pool and says nothing of who paid. No KEM secret and no PQZ secret is used;
 //! what is read are ciphertexts this wallet made. The full view handle reads the same and proves nothing. UNAUDITED.
 use super::derive::Elem;
 use super::request::PqzPoolToken;
 use super::slot::Leased;
 use super::{PqzPoolFull, PqzPoolSpend};
-use crate::facade::pqz::{sender_amount, FeeBlob, LandedTerms, MainBlob, Reference, TaxedBlob};
+use crate::facade::pqz::tax_blob::own_envelope;
+use crate::facade::pqz::{
+    sender_amount, FeeBlob, LandedTerms, MainBlob, PqzSecondNamed, Reference, SecondAt, SecondForm,
+    TaxedBlob,
+};
 use crate::facade::pqz_pack::unpack;
 use crate::pqz3k::Origin;
 use crate::wallet::{Error, Result};
+use pqz_ffi::payout_seed;
 use pqz_ffi::pqzl::{try_enc_win, PK_BYTES};
-use pqz_ffi::tax::{open_own_envelope, EnvelopeAt, FAMILY_PQZ};
+use pqz_ffi::tax::{open_own_envelope, EnvelopeAt, Party, RefContext, FAMILY_PQZ};
 use shake::{ExtendableOutput, Shake256, Update, XofReader};
 use zeroize::{Zeroize, Zeroizing};
 
@@ -49,6 +57,22 @@ pub struct PqzPoolTaxAt<'a> {
 }
 
 name_alone!(PqzPoolTaxAt<'a>);
+
+/// A landed taxed step B with a second auditor as the pages give it.
+#[derive(Clone, Copy)]
+pub struct PqzPoolTaxSecondAt<'a> {
+    pub nullifier: Elem,
+    /// Its entry, whose list word is not asked for.
+    pub at: SecondAt<'a>,
+    /// Of every party the entry's versions name: the legs' owners, the state's auditor of the landing, the second auditor.
+    pub keys: &'a [PqzPoolTaxKey<'a>],
+    /// On a token with the opening, the second auditor's opening KEM key at that version.
+    pub second_open_kem: Option<&'a [u8]>,
+    /// As [`PqzPoolTaxAt::kem_keys`].
+    pub kem_keys: [Option<&'a [u8]>; 2],
+}
+
+name_alone!(PqzPoolTaxSecondAt<'a>);
 
 /// The wallet's own taxed payment, read back.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -98,13 +122,14 @@ fn group_seed(seed: &Word, g: u32, legs: &[Leg]) -> Zeroizing<Word> {
     out
 }
 
-/// The amounts of a group stored as `pu` and its legs, encrypted again under `seed`: `None` unless `u`, every `v` and every copy
-/// for the auditor (leg `i`'s at window `i`) are what this seed encrypts.
+/// The amounts of a group stored as `pu` and its legs, encrypted again under `seed`: `None` unless `u`, every `v`, every copy
+/// for the auditor (leg `i`'s at window `i`) and the second auditor's of the first leg are what this seed encrypts.
 fn group_amounts(
     seed: &Word,
     pu: &[u8],
     legs: &[Leg],
     pk_a: Option<&Pk>,
+    second: Option<(&Pk, &[u8])>,
 ) -> Result<Option<Vec<u64>>> {
     let part = |p: &[u8]| unpack(p).ok_or(Error::Argument);
     let mut pks: Vec<&Pk> = legs.iter().map(|l| l.pk).collect();
@@ -113,24 +138,29 @@ fn group_amounts(
         pks.extend(legs.iter().map(|_| a));
         win.extend(0..legs.len() as u8);
     }
+    if let Some((c, _)) = second {
+        pks.push(c);
+        win.push(0);
+    }
     let zeros = vec![[0; 16]; pks.len()];
     let enc = try_enc_win(&pks, Some(&win), &zeros, seed).map_err(|_| Error::InternalFault)?;
     let Some(mut enc) = enc else { return Ok(None) };
     let mut same = enc.u[..] == part(pu)?[..];
     let mut amounts = vec![];
     for (i, l) in legs.iter().enumerate() {
-        let mut at = |p: &[u8], i: usize| -> Result<u64> {
+        let at = |p: &[u8], i: usize| -> Result<(u64, bool)> {
             let zero = enc.vs.get(i).ok_or(Error::InternalFault)?;
             let (amount, ok) = sender_amount(&part(p)?, zero);
-            same &= bool::from(ok);
-            Ok(amount)
+            Ok((amount, bool::from(ok)))
         };
-        let amount = at(l.pv, i)?;
-        let copy = match (pk_a, l.pv_a) {
-            (Some(_), Some(p)) => at(p, legs.len() + i)?,
-            _ => amount,
-        };
-        same &= copy == amount;
+        let (amount, ok) = at(l.pv, i)?;
+        same &= ok;
+        if let (Some(_), Some(p)) = (pk_a, l.pv_a) {
+            same &= at(p, legs.len() + i)? == (amount, true);
+        }
+        if let (0, Some((_, p))) = (i, second) {
+            same &= at(p, pks.len() - 1)? == (amount, true);
+        }
         amounts.push(amount);
     }
     enc.vs.iter_mut().for_each(Zeroize::zeroize); // the legs' masks
@@ -224,13 +254,13 @@ impl Leased<'_> {
             auditor.map(|a| (&a.0[..], a.1)),
         )?;
         let Some(mut amounts) =
-            group_amounts(&group_seed(&seed, 1, &group), b.pu_pay, &group, pk_a)?
+            group_amounts(&group_seed(&seed, 1, &group), b.pu_pay, &group, pk_a, None)?
         else {
             return Ok(None);
         };
         if let (Some(l), Some(f)) = (&fee_group, &fee_blob) {
             let l = core::slice::from_ref(l);
-            match group_amounts(&group_seed(&seed, 2, l), f.pu_fee, l, pk_a)? {
+            match group_amounts(&group_seed(&seed, 2, l), f.pu_fee, l, pk_a, None)? {
                 Some(a) => amounts.extend(a),
                 // the payment group is this wallet's own: this is no other payer's blob
                 None => return Err(Error::Argument),
@@ -272,6 +302,126 @@ impl Leased<'_> {
             reference,
         }))
     }
+
+    fn tax_paid_second(
+        &self,
+        t: &PqzPoolToken,
+        p: &PqzPoolTaxSecondAt<'_>,
+    ) -> Result<Option<(PqzPoolTaxPaid, PqzSecondNamed)>> {
+        let (at, no) = (&p.at, Error::Argument);
+        let e = at.entry()?;
+        let own = Origin::Pool {
+            nullifier: p.nullifier,
+        };
+        let ([payee, tax, rest @ ..], Some(terms), Some(record)) = (&e.legs[..], e.terms, at.tax)
+        else {
+            return Err(no);
+        };
+        if e.words.form != SecondForm::PoolTaxed
+            || e.origin != own
+            || (at.chain_uid, at.token) != (t.chain_uid, t.token)
+            || record.record.opening != p.second_open_kem.is_some()
+        {
+            return Err(no);
+        }
+        let key = |ua: &Word, version: u64| {
+            let k = p.keys.iter().find(|k| (k.ua, k.version) == (*ua, version));
+            k.and_then(|k| <&Pk>::try_from(k.pk).ok()).ok_or(no)
+        };
+        let mut groups: Vec<Vec<Leg<'_>>> = vec![];
+        for l in &e.legs {
+            if l.window == 0 {
+                groups.push(vec![]);
+            }
+            groups.last_mut().ok_or(no)?.push(Leg {
+                ua: l.ua,
+                pk: key(&l.ua, l.own.key_version)?,
+                version: l.own.key_version,
+                pv: l.own.pv,
+                pv_a: l.auditor.map(|c| c.pv),
+            });
+        }
+        let auditor = match (at.state_auditor(&e)?, payee.auditor) {
+            (Some(ua), Some(c)) => Some((ua, c.key_version, key(&ua, c.key_version)?)),
+            (None, None) => None,
+            _ => return Err(no),
+        };
+        // both blobs name one key of the auditor's
+        let of = |l: &crate::facade::pqz::SecondLeg<'_>| l.auditor.map(|c| c.key_version);
+        if e.legs.iter().any(|l| of(l) != auditor.map(|a| a.1)) {
+            return Err(no);
+        }
+        let copy = payee.second.ok_or(no)?;
+        let pk_c = key(&e.words.ua, copy.key_version)?;
+
+        let party = |ua, key_version, pk, kem_pk| Party {
+            ua,
+            key_version,
+            pk,
+            kem_pk,
+        };
+        let legs = groups.iter().flatten();
+        let legs: Vec<_> = legs.map(|l| party(&l.ua, l.version, l.pk, &[])).collect();
+        let a = auditor.as_ref().map(|(ua, v, pk)| party(ua, *v, pk, &[]));
+        let kem = p.second_open_kem.unwrap_or_default();
+        let c = party(&e.words.ua, copy.key_version, pk_c, kem);
+        let seed = self.second_seed(t, &p.nullifier, e.salt, |fvk, spent| {
+            payout_seed::seed_pay(fvk, spent, record.record.opening, &legs, a.as_ref(), &c)
+        })?;
+
+        let mut amounts = vec![];
+        let pus = e.legs.iter().filter(|l| l.window == 0).map(|l| l.pu);
+        for ((g, legs), pu) in (1u32..).zip(&groups).zip(pus) {
+            let second = (g == 1).then_some((pk_c, copy.pv));
+            let seed = group_seed(&seed, g, legs);
+            match group_amounts(&seed, pu, legs, auditor.map(|a| a.2), second)? {
+                Some(a) => amounts.extend(a),
+                None if g == 1 => return Ok(None),
+                // the payee's group is this wallet's own: this is no other payer's blob
+                None => return Err(no),
+            }
+        }
+        let amount = |i: usize| amounts.get(i).copied();
+
+        // the payment is this wallet's own; what follows changes nothing above
+        let envelope = |role: u8| {
+            let kem_pk = (*p.kem_keys.get(usize::from(role))?)?;
+            let at = (&t.chain_uid, &t.token);
+            let to = [&payee.ua, &tax.ua];
+            own_envelope(&e.envelopes, role, at, to, &e.pay_id, (&seed, kem_pk))
+        };
+        let reference = match e.sealed_ref {
+            Some(s) => RefContext {
+                chain_uid: &t.chain_uid,
+                token: &t.token,
+                payee: &payee.ua,
+                tax_account: &tax.ua,
+                auditor: &record.record.auditor_ua,
+                second_auditor: Some(&e.words.ua),
+                pay_id: &e.pay_id,
+            }
+            .open_own(
+                &seed,
+                key(&payee.ua, payee.own.key_version)?,
+                key(&tax.ua, tax.own.key_version)?,
+                s,
+            ),
+            None => envelope(0).or_else(|| envelope(1)),
+        };
+        let paid = PqzPoolTaxPaid {
+            payee: payee.ua,
+            tax_account: tax.ua,
+            fee_payee: rest.first().map(|l| l.ua),
+            net: amount(0).ok_or(Error::InternalFault)?,
+            tax: amount(1).ok_or(Error::InternalFault)?,
+            hidden_fee: amount(2).unwrap_or(0),
+            class: record.record.tax_class,
+            terms,
+            pay_id: e.pay_id,
+            reference,
+        };
+        Ok(Some((paid, PqzSecondNamed::of(&e))))
+    }
 }
 
 macro_rules! payer {
@@ -287,6 +437,16 @@ macro_rules! payer {
                 at: &PqzPoolTaxAt<'_>,
             ) -> Result<Option<PqzPoolTaxPaid>> {
                 self.0.leased(|l| l.tax_paid(t, at))
+            }
+
+            /// [`Self::read_tax_payment`] of a payment with a second auditor, and whom it named. `None`: another payer's; nothing was
+            /// read of it. `Argument`, besides its refusals: words that are not the entry's of this nullifier, or no taxed payout's.
+            pub fn read_tax_payment_second_auditor(
+                &self,
+                t: &PqzPoolToken,
+                at: &PqzPoolTaxSecondAt<'_>,
+            ) -> Result<Option<(PqzPoolTaxPaid, PqzSecondNamed)>> {
+                self.0.leased(|l| l.tax_paid_second(t, at))
             }
         }
     )*};

@@ -282,11 +282,20 @@ contract MsgSenderLintTest is Test {
         assertEq(_count("src/regulated/RegulatedLib.sol", "msg.sender", false), 0, "RegulatedLib");
         assertEq(_count("src/regulated/ConfTaxLib.sol", "msg.sender", false), 0, "ConfTaxLib");
         assertEq(_count("src/pqz/PqzTaxLib.sol", "msg.sender", false), 0, "PqzTaxLib");
+        assertEq(_count("src/pqz/PqzSecondAuditorTaxLib.sol", "msg.sender", false), 0, "PqzSecondAuditorTaxLib");
         assertEq(_count("src/pqz/PqzTaxLayer.sol", "msg.sender", false), 0, "PqzTaxLayer");
         assertEq(
             _count("src/pqz/pool/PqzPoolTaxLib.sol", "msg.sender", false),
             1,
             "PqzPoolTaxLib: the relayer named by the open struct, as the untaxed step B's"
+        );
+        assertEq(
+            _count("src/pqz/pool/PqzPoolSecondAuditorLib.sol", "msg.sender", false),
+            1,
+            "PqzPoolSecondAuditorLib: the relayer named by the open struct, one check for its three entries and the taxed one"
+        );
+        assertEq(
+            _count("src/pqz/pool/PqzPoolSecondAuditorTaxLib.sol", "msg.sender", false), 0, "PqzPoolSecondAuditorTaxLib"
         );
         assertEq(_count("src/regulated/WrappedRegulatedTokenCore.sol", "msg.sender", false), 0, "WrappedRegulatedToken");
         assertEq(
@@ -313,8 +322,14 @@ contract MsgSenderLintTest is Test {
         // ua-mtx-merge MD-6: three files read `this.` outside a selector on purpose, outside any allowlisted body
         assertEq(
             _count("src/pqz/PqzLayer.sol", "this.", true) + _count("src/pqz/PqzLayer.sol", "address(this)).", false),
+            0,
+            "PqzLayer: none since `verifyTransferAmount` left it for `PqzViewLib` (SAU-0037)"
+        );
+        assertEq(
+            _count("src/pqz/PqzViewLib.sol", "this.", true)
+                + _count("src/pqz/PqzViewLib.sol", "address(this)).", false),
             1,
-            "PqzLayer: `try IPqzDisclosureStatement(address(this)).disclosureStatement` (a view; `try this.` before T66b)"
+            "PqzViewLib: `try IPqzDisclosureStatement(address(this)).disclosureStatement` (a view of the token on itself)"
         );
         assertEq(
             _count("src/pqz/PqzAuditorLib.sol", "address(this)).", false),

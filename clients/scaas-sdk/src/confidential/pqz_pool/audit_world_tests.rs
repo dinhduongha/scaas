@@ -522,7 +522,7 @@ async fn pqz_anon_audit_scan_reads_an_opening_payout() {
         c.code.insert(low(at), hex(code));
     };
     // the payee's key is one of its own, its opening KEM key the fake registry's one
-    l.w.node.s.lock().unwrap().keyed_apart = Some((OTHER, AT_OTHER));
+    l.w.node.s.lock().unwrap().keyed_apart = vec![(OTHER, AT_OTHER)];
     put(&l, AT_OTHER, &[&[0u8][..], &theirs].concat());
     let origin = payout_of(&l);
     let blob = |n| {
@@ -593,7 +593,7 @@ fn hidden_too(l: &mut Linked, ua: &W) {
             .insert(low(AT_OTHER), hex(&[&[0u8][..], &theirs].concat()));
         let mut s = l.w.node.s.lock().unwrap();
         s.sunk_for = *ua;
-        s.keyed_apart = Some((OTHER, AT_OTHER));
+        s.keyed_apart = vec![(OTHER, AT_OTHER)];
     }
     l.w.land();
     let paid = paid_by(l, 5, PAYOUT, 0);

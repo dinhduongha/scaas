@@ -157,7 +157,7 @@ interface IOpenFactory is IAdmin {
     error EnvUnknown(uint32 domain, uint16 envVersion);
     error EnvAlreadyPublished(uint32 domain, uint16 envVersion);
     /// @notice `libs` and `libCodeHashes` of different lengths, a library code hash that pins nothing (`0` or
-    ///         `keccak256("")`), more than 7 `deps`, 2 `params` or 32 `libs` (`MAX_LIBS`, the node's decode bound).
+    ///         `keccak256("")`), more than 7 `deps`, 2 `params` or 48 `libs` (`MAX_LIBS`, the node's decode bound).
     error EnvInvalid();
     /// @notice A linked library of the env does not have its published code hash (checked at each release deployment).
     error LibraryCodeHashMismatch(address library_, bytes32 expected, bytes32 got);
@@ -373,7 +373,7 @@ interface IOpenFactory is IAdmin {
     /// @notice Admin only: publishes env `envVersion` (from 1, append-only, never changed) of a kind's releases. A
     ///         `registry ≠ 0` must name this factory's `chainUid` (`ChainUidMismatch`); with a router, a `registry ≠ 0`
     ///         must be `uaRegistry()` (`EnvRegistryMismatch`) and a `smartKeyAccountImpl ≠ 0` an implementation of the
-    ///         router's `smartKeyCloneHash()` (`EnvSmartKeyAccountMismatch`, spec §13.4). At most `MAX_LIBS` (32) libraries.
+    ///         router's `smartKeyCloneHash()` (`EnvSmartKeyAccountMismatch`, spec §13.4). At most `MAX_LIBS` (48) libraries.
     ///         `chainUid_` this factory's (`ChainUidMismatch`, CTR-GOV-0027), checked after the admin, before any write; the
     ///         same word on `publishDexEnv` and `publishClassEnv`.
     function publishTokenEnv(TokenKind kind, uint16 envVersion, bytes32 chainUid_, IFactoryToken.Env calldata env)

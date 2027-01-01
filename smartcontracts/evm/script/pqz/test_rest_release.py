@@ -15,8 +15,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 EVM = HERE.parents[1]
 SET = "n2304-kmax4096"
+FACES = ("WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
 PINS, ROW = f"test/vectors/pqz-pool-gas/{SET}.json", "pqz_pool_release_rest_standard"
-FACES = ("WrappedPqzToken", "WrappedPqzRegulatedToken")
 
 # what forge would do, and what each step saw: the lane's lock, the artifact the test reads
 FORGE = r"""#!/bin/sh
@@ -26,7 +26,7 @@ if flock -n "$LANES_DIR/$STUB_SET.lock" true; then say "$1 unlocked"; else say "
 if [ "$1" = build ]; then
     [ "$STUB" != no-build ] || exit 0
     [ "$STUB" != build-fails ] || exit 1
-    for n in WrappedPqzToken WrappedPqzRegulatedToken; do
+    for n in WrappedPqzToken NormalPqzRegulatedToken WrappedPqzRegulatedToken; do
         mkdir -p "$FOUNDRY_OUT/$n.sol"
         echo '{"metadata":{"settings":{"viaIR":true}},"built":"now"}' >"$FOUNDRY_OUT/$n.sol/$n.json"
     done

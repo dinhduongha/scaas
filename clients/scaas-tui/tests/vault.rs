@@ -1940,7 +1940,7 @@ async fn a_rekey_keeps_nobody_who_went_() {
     d.unlock(PASS).await;
     d.op_form(VaultOp::Share).await;
     d.submit(&[("member", &other)]).await;
-    assert_eq!(members(&d.review()), [out]);
+    assert_eq!(members(&d.review()), [out], "a share with another UA");
     assert_eq!(d.signs(), signs, "nothing signed");
 }
 

@@ -278,6 +278,22 @@ export const POOL_TYPES = Object.freeze({
     "PqzPoolPayWithTax(bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
 });
 
+/// A payout with a second auditor (SAU-0033): its twin's struct with C's words after the twin's own fields. The taxed one has C's key
+/// version after the other three and no `payId`, which its step A bound. In a table of their own: `typed.json` is the twins'.
+const withSecond = (name, words) =>
+  POOL_TYPES[name].replace(`${name}(`, `${name}SecondAuditor(`).replace(")", `,${words})`);
+export const POOL_SECOND_AUDITOR_TYPES = Object.freeze({
+  PqzPoolWithdrawHiddenSecondAuditor: withSecond(
+    "PqzPoolWithdrawHidden",
+    "bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId",
+  ),
+  PqzPoolWithdrawStepASecondAuditor: withSecond("PqzPoolWithdrawStepA", "bytes32 secondAuditorUA,bytes32 payId"),
+  PqzPoolWithdrawStepBSecondAuditor: withSecond("PqzPoolWithdrawStepB", "uint64 secondAuditorKeyVersion"),
+  PqzPoolPayWithTaxSecondAuditor: POOL_TYPES.PqzPoolPayWithTax.replace("PayWithTax(", "PayWithTaxSecondAuditor(")
+    .replace("uint64 feeKeyVersion,", "uint64 feeKeyVersion,uint64 secondAuditorKeyVersion,")
+    .replace("bytes32 payId,", ""),
+});
+
 /// the custody attestation (PQP-0112, controller calls 53 and 298): what a group's building member signs, and role 1's record
 /// (the deposit's signed digest and its five payee terms, `aK` empty and the rest zero for a self-deposit), both under the
 /// registry's portable domain
@@ -303,7 +319,9 @@ export const POOL_SELF_TERMS = Object.freeze({
 /// the EIP-712 `types` of every struct the strings define (each `Name(type name,…)` of each string)
 const TYPES = (() => {
   const t = {};
-  for (const str of [POOL_TYPES, POOL_CUSTODY_TYPES, PQZ_VERIFY_TYPES].flatMap(Object.values))
+  for (const str of [POOL_TYPES, POOL_SECOND_AUDITOR_TYPES, POOL_CUSTODY_TYPES, PQZ_VERIFY_TYPES].flatMap(
+    Object.values,
+  ))
     for (const [, name, body] of str.matchAll(/(\w+)\(([^)]*)\)/g))
       t[name] = body.split(",").map((f) => {
         const [type, n] = f.split(" ");

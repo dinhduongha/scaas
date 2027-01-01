@@ -560,6 +560,13 @@ One rule covers what a table cannot: **no member asks another to open, check or 
 (MOK-0006).
 *Test:* `no_entry_takes_foreign_credit_bytes` (a source test over the held handle's entries: a credit's bytes arrive
 only in the read structure; no entry returns an outcome for a second party's bytes).
+**Change (controller call 2027-01-01; owner: no, the owner may override; BUILT in `ua-rs`, UNAUDITED): the entries
+that give a credit's outcome are four.** The three of a payment without a second auditor (the check of a credit, of
+an entry and of a taxed credit) and the check of a credit of a payment with a second auditor
+([SAU-0038](2026-12-27-second-auditor.md#SAU-0038)), which takes the slot, the entry's words and blobs and the
+reads' marks in one structure of the wallet's own read and, for a group's audited credit, answers `NOT_CHECKED`
+without finalized reads of a strict majority (MOK-0006). The source test lists the four and holds the new read
+structure to the same rule.
 
 ## 10. What others learn
 

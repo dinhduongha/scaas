@@ -207,6 +207,57 @@ impl PqzTokenKey {
         self.accepted(accept)?
             .prove_tax_drawn(debit, r, pay, mode, cache, &Draw::os()?)
     }
+
+    /// [`PqzKey::prove_tax_payment_second_auditor`] on this handle's token, as [`Self::prove_transfer_second_auditor`] is a transfer's.
+    #[allow(clippy::too_many_arguments)]
+    pub fn prove_tax_payment_second_auditor(
+        &self,
+        slot0: &Word,
+        slot2: &Word,
+        debit: &[u8],
+        r: &BuildRead,
+        pay: &TaxPayment,
+        second_auditor: &Word,
+        mode: Mode,
+        cache: &mut KeyCache,
+        accept: Option<&AcceptTokenKeyExposure>,
+    ) -> core::result::Result<ProvenSecondTax, TaxError> {
+        self.admit("proveRefresh", slot0, slot2, debit)?;
+        if r.class != (TokenKeyClass::OffchainToken { opening: false }) {
+            return Err(Error::Argument.into());
+        }
+        self.accepted(accept)?.second_tax_drawn(
+            debit,
+            r,
+            pay,
+            second_auditor,
+            mode,
+            cache,
+            &Draw::os()?,
+        )
+    }
+
+    /// [`PqzKey::prove_transfer_second_auditor`] on this handle's token, `slot0` and `slot2` as [`Self::call`] takes them. C reads such a
+    /// payment only with its proof (SAU-0040): [`SecondShown::proof_needed_by_second_auditor`] says so to the payer before it signs.
+    #[allow(clippy::too_many_arguments)]
+    pub fn prove_transfer_second_auditor(
+        &self,
+        slot0: &Word,
+        slot2: &Word,
+        debit: &[u8],
+        r: &BuildRead,
+        pay: &SecondTransfer,
+        mode: Mode,
+        cache: &mut KeyCache,
+        accept: Option<&AcceptTokenKeyExposure>,
+    ) -> core::result::Result<ProvenSecond, TaxError> {
+        self.admit("proveRefresh", slot0, slot2, debit)?;
+        if r.class != (TokenKeyClass::OffchainToken { opening: false }) {
+            return Err(Error::Argument.into());
+        }
+        self.accepted(accept)?
+            .second_drawn(debit, r, pay, mode, cache, &Draw::os()?)
+    }
 }
 
 impl core::fmt::Debug for PqzTokenKey {

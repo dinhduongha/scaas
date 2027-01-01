@@ -419,9 +419,10 @@ const ACCEPTED = new WeakMap(); // acceptance object -> { handle, token, index, 
  *  which runs K3-0007 steps 3-9 again; `value` = `{ digits, amount }`. The holder's key is the module's `publicKey` of this handle's
  *  own PQZ seed, once per wallet (owner ruling 2026-12-03, core-l0 F-CPZ-1: never the caller's). The seeds go to no other
  *  `verify`. A `verify` that throws (the wallet's check did not run, PQH-1) makes `check` throw: no outcome, never a skip.
- *  On an audited leg the auditor's `kemPk` must be 1,601 bytes with scheme byte 1, else a read error (`Input`), never a skip
+ *  On an audited leg `auditor.version` is the version of the record the auditor's keys are of: another one than the blob names is a
+ *  read error (`Input`), never a skip (ua-rs `NOT_CHECKED`). The auditor's `kemPk` must be 1,601 bytes with scheme byte 1, else a read error (`Input`), never a skip
  *  (core-l0 CPZ-2); a key of that shape that fails later is a skip.
- *  `credit = { token, index, slot, code, auditor?: { ua, pk, kemPk }, reads: { block, finalized, strictMajority } }`.
+ *  `credit = { token, index, slot, code, auditor?: { ua, version, pk, kemPk }, reads: { block, finalized, strictMajority } }`.
  *  UNAUDITED. */
 export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua, version, layout }) {
   const kind = token === undefined ? "offchain-shared" : "offchain-token";
@@ -506,6 +507,8 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
       refuse("Input: an audited leg without the auditor's keys (a read error, not a skip)");
     const lanes = (p) => pqzUnpack(p, layout.vp / 2);
     if (b.n === 2) {
+      if (intOf(credit.auditor.version, "auditor.version") !== b.kv[1])
+        refuse("Input: the auditor's keys are of another version than the blob names (a read error, not a skip)");
       // CPZ-2: a missing or malformed auditor kemPk is a read error, never a skip a single read could mark
       let ak = null;
       try {

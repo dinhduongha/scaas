@@ -30967,7 +30967,7 @@ func (_ FfiDestroyerPqzAnonAuditRequest) Destroy(value PqzAnonAuditRequest) {
 type PqzAnonAuditSpend struct {
 	// its nullifier's hash, `0x` + 64 hex
 	NullifierKey string
-	// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+	// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
 	Kind uint8
 	// who is paid, `0x` + 64 hex; none: a ragequit, which pays its depositor
 	Recipient *string
@@ -30975,6 +30975,13 @@ type PqzAnonAuditSpend struct {
 	Fee    string
 	Amount PqzAnonAuditAmount
 	Link   PqzAnonAuditLink
+	// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+	SecondAuditor *string
+	// whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+	// to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+	SecondReads *bool
+	// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+	PayId *string
 }
 
 func (r *PqzAnonAuditSpend) Destroy() {
@@ -30984,6 +30991,9 @@ func (r *PqzAnonAuditSpend) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Fee)
 	FfiDestroyerPqzAnonAuditAmount{}.Destroy(r.Amount)
 	FfiDestroyerPqzAnonAuditLink{}.Destroy(r.Link)
+	FfiDestroyerOptionalString{}.Destroy(r.SecondAuditor)
+	FfiDestroyerOptionalBool{}.Destroy(r.SecondReads)
+	FfiDestroyerOptionalString{}.Destroy(r.PayId)
 }
 
 type FfiConverterPqzAnonAuditSpend struct{}
@@ -31002,6 +31012,9 @@ func (c FfiConverterPqzAnonAuditSpend) Read(reader io.Reader) PqzAnonAuditSpend 
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterPqzAnonAuditAmountINSTANCE.Read(reader),
 		FfiConverterPqzAnonAuditLinkINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalBoolINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 	}
 }
 
@@ -31020,6 +31033,9 @@ func (c FfiConverterPqzAnonAuditSpend) Write(writer io.Writer, value PqzAnonAudi
 	FfiConverterStringINSTANCE.Write(writer, value.Fee)
 	FfiConverterPqzAnonAuditAmountINSTANCE.Write(writer, value.Amount)
 	FfiConverterPqzAnonAuditLinkINSTANCE.Write(writer, value.Link)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.SecondAuditor)
+	FfiConverterOptionalBoolINSTANCE.Write(writer, value.SecondReads)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.PayId)
 }
 
 type FfiDestroyerPqzAnonAuditSpend struct{}
@@ -33615,11 +33631,15 @@ type PqzAuditLeg struct {
 	To PqzAuditPaid
 	// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
 	Amount *string
+	// of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+	// auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+	RecipientReads *bool
 }
 
 func (r *PqzAuditLeg) Destroy() {
 	FfiDestroyerPqzAuditPaid{}.Destroy(r.To)
 	FfiDestroyerOptionalString{}.Destroy(r.Amount)
+	FfiDestroyerOptionalBool{}.Destroy(r.RecipientReads)
 }
 
 type FfiConverterPqzAuditLeg struct{}
@@ -33634,6 +33654,7 @@ func (c FfiConverterPqzAuditLeg) Read(reader io.Reader) PqzAuditLeg {
 	return PqzAuditLeg{
 		FfiConverterPqzAuditPaidINSTANCE.Read(reader),
 		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalBoolINSTANCE.Read(reader),
 	}
 }
 
@@ -33648,6 +33669,7 @@ func (c FfiConverterPqzAuditLeg) LowerExternal(value PqzAuditLeg) ExternalCRustB
 func (c FfiConverterPqzAuditLeg) Write(writer io.Writer, value PqzAuditLeg) {
 	FfiConverterPqzAuditPaidINSTANCE.Write(writer, value.To)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterOptionalBoolINSTANCE.Write(writer, value.RecipientReads)
 }
 
 type FfiDestroyerPqzAuditLeg struct{}

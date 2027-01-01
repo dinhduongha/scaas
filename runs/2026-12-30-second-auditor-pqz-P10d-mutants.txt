@@ -1,0 +1,6 @@
+# P10d mutants at commit 81c0f2b27 (name | outcome | test)
+another-verdict-word | killed | ../../scripts/capped forge test --match-path 'test/as/confidential/PqzSecondAuditorTax.t.sol' --match-test '^test_verdictOfAnotherForm_refused\('
+another-error-for-an-unlisted-auditor | killed | ../../scripts/capped forge test --match-path 'test/as/confidential/PqzSecondAuditorTax.t.sol' --match-test '^test_theOrderOfTheChecks\('
+another-error-for-an-unknown-class | killed | ../../scripts/capped forge test --match-path 'test/as/confidential/PqzSecondAuditorTax.t.sol' --match-test '^test_theTwinsRefusals\('
+another-error-for-other-terms | killed | ../../scripts/capped forge test --match-path 'test/as/confidential/PqzSecondAuditorTax.t.sol' --match-test '^test_theTwinsRefusals\('
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

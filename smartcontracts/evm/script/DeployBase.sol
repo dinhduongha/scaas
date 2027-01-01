@@ -102,6 +102,7 @@ import {
 import {IZetherInnerProductVerifier} from "../src/zether/IZetherVerifier.sol";
 import {NormalZetherToken} from "../src/zether/NormalZetherToken.sol";
 import {WrappedZetherToken} from "../src/zether/WrappedZetherToken.sol";
+import {IPqzSecondAuditor} from "../src/pqz/IPqzSecondAuditor.sol";
 import {PqzKeyVerifier} from "../src/pqz/PqzKeyVerifier.sol";
 import {PqzSafety} from "../src/pqz/PqzSafety.sol";
 import {PqzSet} from "../src/pqz/PqzSet.sol";
@@ -1349,6 +1350,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         _requireWrapHooks(f, kind, code, implArgs);
         address at = f.deployTokenImplementation(kind, 1, 1, code, implArgs, f.chainUid());
         _taxFields(f, kind, name);
+        _capField(kind, name, at);
         _releaseRow(
             name,
             1,
@@ -1579,9 +1581,21 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         _taxFieldsMatch(file, name, row);
     }
 
-    /// @dev Each `_taxFields` word the listed row of `name` has is the one of this deploy's `row`.
+    /// @dev SAU-0022: a PQZ release's row names its most payees with both auditors, read from the implementation. Additive too.
+    function _capField(IOpenFactory.TokenKind kind, string memory name, address at) internal {
+        uint8 n = uint8(kind);
+        if (n == 4 || n == 5 || n == 12 || n == 13) {
+            vm.serializeUint(
+                string.concat("releases.", name),
+                "secondAuditorBothMaxPayees",
+                IPqzSecondAuditor(at).secondAuditorBothMaxPayees()
+            );
+        }
+    }
+
+    /// @dev Each `_taxFields` and `_capField` word the listed row of `name` has is the one of this deploy's `row`.
     function _taxFieldsMatch(string memory file, string memory name, string memory row) internal view {
-        string[9] memory fields = [
+        string[10] memory fields = [
             "taxedEntry",
             "minAmtSetter",
             "proofSystemIdTax",
@@ -1590,7 +1604,8 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             "pqzSet",
             "proofSystemIdTaxSplit",
             "poolProofSystemIdTaxMds",
-            "poolProofSystemIdTaxP2"
+            "poolProofSystemIdTaxP2",
+            "secondAuditorBothMaxPayees"
         ];
         for (uint256 i; i < fields.length; ++i) {
             string memory at = string.concat(".", name, ".", fields[i]);
@@ -2532,7 +2547,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         vm.serializeAddress("deploy", key, _kindRelease(f, kind, name, code, coreArgs, e));
     }
 
-    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib`, `ConfTaxLib`, `PqzTaxLib`, `PqzPoolTaxLib` on 12, 13).
+    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib`, `ConfTaxLib`, `PqzTaxLib`, `PqzPoolTaxLib`, `PqzSecondAuditorTaxLib`, `PqzPoolSecondAuditorTaxLib` on 12, 13).
     function _pqzEnv(
         OpenFactory f,
         address reg,

@@ -173,6 +173,7 @@ fn legs(all: &[(u32, Option<u64>)]) -> Vec<PqzAuditLeg> {
     let leg = |(i, n): &(u32, Option<u64>)| PqzAuditLeg {
         to: PqzAuditPaid::Account { ua: hx(&ua(*i)) },
         amount: n.map(|n| n.to_string()),
+        recipient_reads: None,
     };
     all.iter().map(leg).collect()
 }
@@ -263,7 +264,11 @@ async fn pqz_audit_read_opens_the_named_entry() {
         let got = read(&w, &q(&w, class, AUDITOR, 4)).await.unwrap();
         assert_eq!(got.entry, PqzAuditEntry::Taxed);
         let all = [(PAYEE, Some(100)), (TAX, Some(10)), (FEE, Some(7))];
-        assert!(got.legs == legs(&all), "{class:?}: a taxed payment");
+        let mut want = legs(&all);
+        for l in &mut want {
+            l.recipient_reads = class.opening().then_some(true);
+        }
+        assert!(got.legs == want, "{class:?}: a taxed payment");
         let tax = PqzAuditTax {
             tax_class: 1,
             payee: taxed.payee,

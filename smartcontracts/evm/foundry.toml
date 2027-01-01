@@ -98,7 +98,7 @@ fail_on_revert = true
 bytecode_hash = "none"
 evm_version = "amsterdam"
 
-# The release build (controller call 21, owner ruling 2026-12-13; kind 11 with the second auditor): the faces of kinds 5, 11 and 13 compile with via-IR, every
+# The release build (controller call 21, owner ruling 2026-12-13; kinds 11 and 12 with the second auditor): the faces of kinds 5, 11, 12 and 13 compile with via-IR, every
 # other contract (their body modules and libraries included) with legacy codegen, as the default build. Every deploy and
 # verify path builds and reads it, through script/release.sh only (its own out/ and cache/ directories, cleaned when this
 # block changes); the forge suites, local and CI, stay on the default build. Dropping this block (and release.sh's use)
@@ -109,6 +109,7 @@ evm_version = "amsterdam"
 additional_compiler_profiles = [{ name = "via-ir", via_ir = true }]
 compilation_restrictions = [
   { paths = "src/pqz/WrappedPqzToken.sol", via_ir = true },
+  { paths = "src/regulated/NormalPqzRegulatedToken.sol", via_ir = true },
   { paths = "src/regulated/WrappedPqzRegulatedToken.sol", via_ir = true },
   { paths = "src/regulated/WrappedZetherRegulatedToken.sol", via_ir = true },
 ]

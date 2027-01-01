@@ -40243,7 +40243,7 @@ class FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer<PqzAnonAuditRe
 /// its nullifier's hash, `0x` + 64 hex
 /// </param>
 /// <param name="Kind">
-/// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+/// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
 /// </param>
 /// <param name="Recipient">
 /// who is paid, `0x` + 64 hex; none: a ragequit, which pays its depositor
@@ -40251,13 +40251,23 @@ class FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer<PqzAnonAuditRe
 /// <param name="Fee">
 /// the token fee, decimal
 /// </param>
+/// <param name="SecondAuditor">
+/// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+/// </param>
+/// <param name="SecondReads">
+/// whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+/// to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+/// </param>
+/// <param name="PayId">
+/// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+/// </param>
 internal record PqzAnonAuditSpend (
     /// <summary>
     /// its nullifier's hash, `0x` + 64 hex
     /// </summary>
     string NullifierKey, 
     /// <summary>
-    /// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+    /// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps; with a second auditor 4 a withdraw in two steps, 5 a hidden withdraw in one
     /// </summary>
     byte Kind, 
     /// <summary>
@@ -40269,7 +40279,20 @@ internal record PqzAnonAuditSpend (
     /// </summary>
     string Fee, 
     PqzAnonAuditAmount Amount, 
-    PqzAnonAuditLink Link
+    PqzAnonAuditLink Link, 
+    /// <summary>
+    /// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
+    /// </summary>
+    string? SecondAuditor, 
+    /// <summary>
+    /// whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+    /// to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+    /// </summary>
+    bool? SecondReads, 
+    /// <summary>
+    /// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
+    /// </summary>
+    string? PayId
 ) {
 }
 
@@ -40283,7 +40306,10 @@ class FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonAuditSpen
             Recipient: FfiConverterOptionalString.INSTANCE.Read(stream),
             Fee: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterTypePqzAnonAuditAmount.INSTANCE.Read(stream),
-            Link: FfiConverterTypePqzAnonAuditLink.INSTANCE.Read(stream)
+            Link: FfiConverterTypePqzAnonAuditLink.INSTANCE.Read(stream),
+            SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream),
+            SecondReads: FfiConverterOptionalBoolean.INSTANCE.Read(stream),
+            PayId: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -40294,7 +40320,10 @@ class FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonAuditSpen
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Recipient)
             + FfiConverterString.INSTANCE.AllocationSize(value.Fee)
             + FfiConverterTypePqzAnonAuditAmount.INSTANCE.AllocationSize(value.Amount)
-            + FfiConverterTypePqzAnonAuditLink.INSTANCE.AllocationSize(value.Link);
+            + FfiConverterTypePqzAnonAuditLink.INSTANCE.AllocationSize(value.Link)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor)
+            + FfiConverterOptionalBoolean.INSTANCE.AllocationSize(value.SecondReads)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.PayId);
     }
 
     public override void Write(PqzAnonAuditSpend value, BigEndianStream stream) {
@@ -40304,6 +40333,9 @@ class FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonAuditSpen
             FfiConverterString.INSTANCE.Write(value.Fee, stream);
             FfiConverterTypePqzAnonAuditAmount.INSTANCE.Write(value.Amount, stream);
             FfiConverterTypePqzAnonAuditLink.INSTANCE.Write(value.Link, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
+            FfiConverterOptionalBoolean.INSTANCE.Write(value.SecondReads, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.PayId, stream);
     }
 }
 
@@ -43118,12 +43150,21 @@ class FfiConverterTypePqzAnonWithdrawState: FfiConverterRustBuffer<PqzAnonWithdr
 /// <param name="Amount">
 /// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
 /// </param>
+/// <param name="RecipientReads">
+/// of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+/// auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+/// </param>
 internal record PqzAuditLeg (
     PqzAuditPaid To, 
     /// <summary>
     /// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
     /// </summary>
-    string? Amount
+    string? Amount, 
+    /// <summary>
+    /// of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+    /// auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+    /// </summary>
+    bool? RecipientReads
 ) {
 }
 
@@ -43133,19 +43174,22 @@ class FfiConverterTypePqzAuditLeg: FfiConverterRustBuffer<PqzAuditLeg> {
     public override PqzAuditLeg Read(BigEndianStream stream) {
         return new PqzAuditLeg(
             To: FfiConverterTypePqzAuditPaid.INSTANCE.Read(stream),
-            Amount: FfiConverterOptionalString.INSTANCE.Read(stream)
+            Amount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            RecipientReads: FfiConverterOptionalBoolean.INSTANCE.Read(stream)
         );
     }
 
     public override int AllocationSize(PqzAuditLeg value) {
         return 0
             + FfiConverterTypePqzAuditPaid.INSTANCE.AllocationSize(value.To)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Amount);
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterOptionalBoolean.INSTANCE.AllocationSize(value.RecipientReads);
     }
 
     public override void Write(PqzAuditLeg value, BigEndianStream stream) {
             FfiConverterTypePqzAuditPaid.INSTANCE.Write(value.To, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterOptionalBoolean.INSTANCE.Write(value.RecipientReads, stream);
     }
 }
 

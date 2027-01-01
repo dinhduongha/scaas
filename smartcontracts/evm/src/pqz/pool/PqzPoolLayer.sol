@@ -11,6 +11,7 @@ import {GovernanceBits} from "../../governance/GovernanceBits.sol";
 import {PqzLayer} from "../PqzLayer.sol";
 import {PqzCore} from "../PqzCore.sol";
 import {IPqzToken} from "../IPqzToken.sol";
+import {IPqzSecondAuditor} from "../IPqzSecondAuditor.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {MetaTxLib} from "../../common/MetaTxLib.sol";
 import {PqzViewLib} from "../PqzViewLib.sol";
@@ -18,6 +19,7 @@ import {PqzPoolDepositLib} from "./PqzPoolDepositLib.sol";
 import {PqzPoolStmtLib} from "./PqzPoolStmtLib.sol";
 import {PqzPoolWithdrawLib} from "./PqzPoolWithdrawLib.sol";
 import {PqzPoolExitLib} from "./PqzPoolExitLib.sol";
+import {PqzPoolSecondAuditorLib} from "./PqzPoolSecondAuditorLib.sol";
 import {PqzPoolViewLib} from "./PqzPoolViewLib.sol";
 import {IMetaTx} from "../../metatx/IMetaTx.sol";
 import {
@@ -231,19 +233,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         );
     }
 
-    /// @notice PQP-0061: step 1's statement (`binding` as `transferSingleStatement`'s).
-    function _poolDepositHiddenStatementBody(
-        IPqzToken.PqzTransferArgs calldata t,
-        PqzPoolDigest calldata commitment,
-        PqzPoolDelivery calldata delivery,
-        bytes32 binding
-    ) internal view returns (bytes memory) {
-        _poolOn();
-        PqzCore.Env memory e = _envOf(binding);
-        e.mode = _defaultMode();
-        return PqzPoolDepositLib.statement(e, t, commitment, delivery);
-    }
-
     // ------------------------------------------------------------------ hidden deposit, step 2 (PQP-0021)
 
     /// @notice Step 2, unsigned: §6's common checks, then `PqzPoolDepositLib.noteInStatement` (the leaf canonical, the
@@ -385,12 +374,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         _fromPool(w.feeRecipient, w.fee);
     }
 
-    /// @notice PQP-0061: the public withdraw's statement (no state check: a view does not repeat the entry's).
-    function _poolWithdrawStatementBody(PqzPoolWithdraw calldata) internal view returns (bytes memory) {
-        _poolOn();
-        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.withdraw.selector);
-    }
-
     // ------------------------------------------------------------------ merged hidden withdraw (PQP-0027, PQP-0035)
 
     /// @notice The merged hidden withdraw, in PQP-0027's order: §6's common checks, `PAUSE` (kinds 12 / 13),
@@ -419,16 +402,6 @@ abstract contract PqzPoolLayer is PqzLayer {
             w, out, PqzCore.$().pqzVerifyMode != PqzCore.OFFCHAIN, _poolHash(PqzPoolStore.layout().config.hashMatrix)
         );
         _fromPool(w.feeRecipient, w.fee);
-    }
-
-    /// @notice PQP-0061: the merged hidden withdraw's statement, `out` through the entry's decoder; no other check.
-    function _poolWithdrawHiddenStatementBody(PqzPoolWithdrawHidden calldata, PqzPoolOutput calldata)
-        internal
-        view
-        returns (bytes memory)
-    {
-        _poolOn();
-        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.withdrawHidden.selector);
     }
 
     // ------------------------------------------------------------------ two-step hidden withdraw (PQP-0028)
@@ -460,12 +433,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         if (!PqzPoolStore.layout().config.auditorLink) _fromPool(w.feeRecipient, w.fee);
     }
 
-    /// @notice PQP-0061: step A's statement (no state check).
-    function _poolStepAStatementBody(PqzPoolWithdrawStepA calldata) internal view returns (bytes memory) {
-        _poolOn();
-        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepA.selector);
-    }
-
     /// @notice Step B, in PQP-0028's order, open under `PAUSE`: §6's common checks, `PqzPoolWithdrawLib.checkStepB` (the
     ///         record, the link landed (PQP-0036), the relayer, the fee rules on `feeB`, the credit checks over the keys and
     ///         `out`); on kinds 12 / 13 the recipient's receiver check again (ruling 16: `PoolRecipientRefused` unless it
@@ -488,14 +455,86 @@ abstract contract PqzPoolLayer is PqzLayer {
         _payFee(b.nullifier, b.feeRecipient, feeB, to, r);
     }
 
-    /// @notice PQP-0061: step B's statement, `out` through the entry's decoder; no other check.
-    function _poolStepBStatementBody(PqzPoolWithdrawStepB calldata, PqzPoolOutput calldata)
-        internal
-        view
-        returns (bytes memory)
-    {
-        _poolOn();
-        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.stepB.selector);
+    // ------------------------------------------------------------------ the payouts with a second auditor C (SAU-0033)
+
+    /// @notice The merged payout with C, in the twin's order: §6's common checks, `PAUSE`, the library's checks, the payee's and the
+    ///         fee recipient's hooks, the library's proof and effects, `fee`. C is checked against no hook (SAU-0036).
+    function _mtxPoolWithdrawHiddenSecondAuditorBody(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawHiddenSecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) internal {
+        _poolCommon(w.chainUid, w.token, w.validUntilBlock);
+        _poolPaused();
+        _libAnswer(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.checkHidden.selector);
+        _regReceiver(w.recipient);
+        _regFeeTo(w.feeRecipient, w.fee);
+        _poolFinish(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.finishHidden.selector);
+        _fromPool(w.feeRecipient, w.fee);
+    }
+
+    /// @notice Step A with C, in the twin's order; with the link the fee and its hook are `mtxPoolLink`'s. The proof is checked here,
+    ///         as the twin's: it is the built relation under the built id, and the library never gets a copy of it.
+    function _mtxPoolWithdrawStepASecondAuditorBody(
+        PqzPoolWithdrawStepA calldata w,
+        IPqzSecondAuditor.PqzPoolWithdrawStepASecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal {
+        _poolCommon(w.chainUid, w.token, w.validUntilBlock);
+        _poolPaused();
+        PqzPoolSecondAuditorLib.checkStepA(w, a);
+        _regReceiver(w.recipient);
+        bool link = PqzPoolStore.layout().config.auditorLink;
+        if (!link) _regFeeTo(w.feeRecipient, w.fee);
+        PqzPoolDepositLib.requireDelivery(w.delivery);
+        bytes memory st = PqzPoolSecondAuditorLib.poolStepASecondAuditorStatement(w, a);
+        bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_WITHDRAW, st, proof, pqzVerdict);
+        PqzPoolSecondAuditorLib.spendStepA(w, a, ph, _poolHash(PqzPoolStore.layout().config.hashMatrix));
+        if (!link) _fromPool(w.feeRecipient, w.fee);
+    }
+
+    /// @notice Step B with C, in the twin's order, open under `PAUSE` as it is.
+    function _mtxPoolWithdrawStepBSecondAuditorBody(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata,
+        IPqzSecondAuditor.PqzPoolWithdrawStepBSecondAuditorArgs calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) internal {
+        _poolCommon(b.chainUid, b.token, b.validUntilBlock);
+        (bytes32 to, uint64 feeB) =
+            _poolObligation(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.checkStepB.selector);
+        bool r = _deferred(to, true, b.feeRecipient, feeB);
+        _poolFinish(address(PqzPoolSecondAuditorLib), PqzPoolSecondAuditorLib.finishStepB.selector);
+        _payFee(b.nullifier, b.feeRecipient, feeB, to, r);
+    }
+
+    /// @dev A step B's checks in `lib`: the payee and `feeB` of the step-A record.
+    function _poolObligation(address lib, bytes4 sel) internal returns (bytes32, uint64) {
+        return abi.decode(_libAnswer(lib, sel), (bytes32, uint64));
+    }
+
+    /// @dev This call's arguments under `lib`'s entry `sel`, as `_libAnswer`, then the two words a library cannot find by itself: the
+    ///      domain separator, which a verdict is signed under (0 on a `PRECOMPILE` token, which reads none), and the pool hash's
+    ///      address. They are values its sender could have written: an argument whose offset reached them would gain nothing.
+    function _poolFinish(address lib, bytes4 sel) internal {
+        bytes32 separator = PqzCore.$().pqzVerifyMode == PqzCore.OFFCHAIN ? _envOf(0).domainSeparator : bytes32(0);
+        address hash = _poolHash(PqzPoolStore.layout().config.hashMatrix);
+        assembly ("memory-safe") {
+            let p := mload(0x40)
+            let n := calldatasize()
+            mstore(p, sel)
+            calldatacopy(add(p, 4), 4, sub(n, 4))
+            mstore(add(p, n), separator)
+            mstore(add(add(p, n), 0x20), hash)
+            if iszero(delegatecall(gas(), lib, p, add(n, 0x40), 0, 0)) {
+                returndatacopy(p, 0, returndatasize())
+                revert(p, returndatasize())
+            }
+        }
     }
 
     // ------------------------------------------------------------------ the auditor link (PQP-0029, PQP-0036)
@@ -533,16 +572,6 @@ abstract contract PqzPoolLayer is PqzLayer {
         if (keccak256(abi.encode(link)) != o.linkHash) revert IPqzToken.BadPayload(0);
         bytes32 ph = _poolVerify(PqzPoolStmtLib.OP_LINK, PqzPoolStmtLib.link(o, link), proof, pqzVerdict);
         PqzPoolWithdrawLib.spendLink(o, link, ph);
-    }
-
-    /// @notice PQP-0061: the link's statement, `link` through the entry's decoder; no other check.
-    function _poolLinkStatementBody(PqzPoolLinkOpen calldata, PqzPoolLink calldata)
-        internal
-        view
-        returns (bytes memory)
-    {
-        _poolOn();
-        _lib(address(PqzPoolStmtLib), PqzPoolStmtLib.link.selector);
     }
 
     // ------------------------------------------------------------------ the ragequit (PQP-0030, PQP-0032, PQP-0033)

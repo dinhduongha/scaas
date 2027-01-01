@@ -10,7 +10,7 @@ RUNNER = EVM + "script/pqz/rest-release.sh"
 LANES = EVM + "script/pqz/lanes.sh"
 CHECK = f"python3 -I {EVM}script/pqz/test_rest_release.py"
 ADM = EVM + "script/pqz/verifier_admission.py"
-LIST = f"python3 -I {ADM} n2304-kmax4096 9699000 --check {EVM}runs/2026-12-30-pqz-verifier-admission.txt"
+LIST = f"python3 -I {ADM} n2304-kmax4096 9699000 --check {EVM}runs/2027-01-01-pqz-verifier-admission.txt"
 STALE = "is not the generator's output"
 
 
@@ -66,11 +66,11 @@ MUTANTS = [
         [
             (
                 EVM + "test/vectors/pqz-pool-gas/n2304-kmax4096.json",
-                '"pqz_pool_release_rest_standard": 9713005',
-                '"pqz_pool_release_rest_standard": 9713001',
+                '"pqz_pool_release_rest_standard": 9789194',
+                '"pqz_pool_release_rest_standard": 9789190',
             )
         ],
         EVM + "script/pqz/rest-release.sh n2304-kmax4096",
-        "pqz_pool_release_rest_standard: 9713005 != 9713001",
+        "pqz_pool_release_rest_standard: 9789194 != 9789190",
     ),
 ]

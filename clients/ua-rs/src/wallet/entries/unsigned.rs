@@ -24,6 +24,15 @@ const SECOND_AUDITOR: &[(&str, &str, &str)] = &[
     ("ZetherPoolPayWithTaxSecondAuditorCtx", "mtxPoolPayWithTaxSecondAuditor", "ZetherPoolPayWithTax p,ZetherPoolTaxCredit credit,ZetherPoolPayWithTaxSecondAuditorArgs a,ZetherPoolTaxSigma sigma,bytes rangeProofs,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
 ];
 
+/// SAU-0030, SAU-0039: the PQZ pool's four with a second auditor, apart from [`PQZ`] as [`SECOND_AUDITOR`] from [`ZETHER`]. The struct is
+/// the one the proof is bound to; the call takes its twin's and C's words beside it, but for the taxed one, which has its own.
+const PQZ_SECOND_AUDITOR: &[(&str, &str, &str)] = &[
+    ("PqzPoolWithdrawHiddenSecondAuditor", "mtxPoolWithdrawHiddenSecondAuditor", "PqzPoolWithdrawHidden w,PqzPoolOutput out,PqzPoolWithdrawHiddenSecondAuditorArgs a,bytes proof,PqzSignedVerdict pqzVerdict"),
+    ("PqzPoolWithdrawStepASecondAuditor", "mtxPoolWithdrawStepASecondAuditor", "PqzPoolWithdrawStepA w,PqzPoolWithdrawStepASecondAuditorArgs a,bytes proof,PqzSignedVerdict pqzVerdict"),
+    ("PqzPoolWithdrawStepBSecondAuditor", "mtxPoolWithdrawStepBSecondAuditor", "PqzPoolWithdrawStepB b,PqzPoolOutput out,PqzPoolWithdrawStepBSecondAuditorArgs a,bytes proof,PqzSignedVerdict pqzVerdict"),
+    ("PqzPoolPayWithTaxSecondAuditor", "mtxPoolPayWithTaxSecondAuditor", "PqzPoolPayWithTaxSecondAuditor b,PqzPoolTaxSecondAuditorOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
+];
+
 /// The same on the `pqz` kind, the verdict last wherever a proof is (the empty one on a `PRECOMPILE` token); the job's id is
 /// of the calldata (PQP-0129).
 const PQZ: &[(&str, &str, &str)] = &[
@@ -72,9 +81,11 @@ pub fn unsigned_rows() -> Vec<UnsignedRow> {
         .collect()
 }
 
-/// The two pool payments with a second auditor: no node row yet, so not in [`unsigned_rows`] and without a job `op`.
+/// The pool payments with a second auditor, two on a Zether token and four on a PQZ one: no node row yet, so not in [`unsigned_rows`] and without a job `op`.
 pub fn unsigned_second_auditor_rows() -> Vec<UnsignedRow> {
-    rows_of("zether", SECOND_AUDITOR).collect()
+    rows_of("zether", SECOND_AUDITOR)
+        .chain(rows_of("pqz", PQZ_SECOND_AUDITOR))
+        .collect()
 }
 
 fn rows_of(
@@ -131,7 +142,8 @@ pub fn unsigned_id(
     chain_uid: &[u8; 32],
     args: &Value,
 ) -> Result<[u8; 32]> {
-    let known = PQZ.iter().find(|r| r.0 == name).ok_or(Error::Argument)?;
+    let mut rows = PQZ.iter().chain(PQZ_SECOND_AUDITOR);
+    let known = rows.find(|r| r.0 == name).ok_or(Error::Argument)?;
     if known.2.contains("UASig ") {
         return Err(Error::Argument);
     }

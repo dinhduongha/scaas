@@ -356,7 +356,7 @@ contract PqzWalletRoll is PqzWalletKit {
         string memory aud = string.concat(
             '{"ua":"',
             vm.toString(erin),
-            '","pk":"',
+            '","version":0,"pk":"',
             vm.toString(_keyOf(erin, sc)),
             '","kemPk":"',
             vm.toString(_kemOf(erin, sc)),

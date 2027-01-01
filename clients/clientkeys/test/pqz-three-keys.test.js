@@ -871,7 +871,7 @@ test("U4h-3: malformed hex and out-of-range integers are refused, never changed;
     assert.throws(() => pqzMarks([{ index: bad, reads }]), /skip index: a uint64/, `skip ${bad}`);
 });
 
-test("P2-1: an audited credit checked against the auditor's key of another version is a skip that a single read cannot mark", () => {
+test("P2-1: an audited credit checked against the auditor's key of another version is no outcome; another key said to be the leg's is a skip that a single read cannot mark", () => {
   const h = pqzKeyHandle(SEED, at0);
   const audUA = "0x" + "33".repeat(32);
   const aud = (v) => openKemKey(openKemSeed(SEED, { ua: audUA, chainUid: CU[0], version: v })).kemPk;
@@ -881,18 +881,29 @@ test("P2-1: an audited credit checked against the auditor's key of another versi
     index: 4,
     slot: SLOT,
     code,
-    auditor: { ua: audUA, pk: AUD_PK, kemPk },
+    auditor: { ua: audUA, version: 0, pk: AUD_PK, kemPk },
     reads,
   });
   const one = { block: 100, finalized: false, strictMajority: false };
   assert.equal(h.check(c(aud(0), one), () => 5n).value, 5n, "control: the auditor key of the leg's version");
   const s = h.check(c(aud(1), one), () => 5n);
-  assert.ok(s.skip, "version 1's kemPk for a leg sealed to version 0");
+  assert.ok(s.skip, "version 1's kemPk said to be the leg's version 0");
   assert.throws(() => pqzMarks([s.skip]), /not a reason to mark/);
   assert.throws(
     () => h.check({ ...c(aud(0), one), auditor: undefined }, () => 5n),
     /without the auditor's keys/,
     "a missing read is an error, not a skip",
+  );
+  const good = c(aud(0), one);
+  for (const kemPk of [aud(0), aud(1)])
+    assert.throws(
+      () => h.check({ ...good, auditor: { ...good.auditor, version: 1, kemPk } }, () => 5n),
+      /Input: the auditor's keys are of another version/,
+      "ua-rs NOT_CHECKED",
+    );
+  assert.throws(
+    () => h.check({ ...good, auditor: { ...good.auditor, version: undefined } }, () => 5n),
+    /auditor\.version/,
   );
 });
 
@@ -907,7 +918,7 @@ test("CPZ-2: an audited leg's auditor kemPk absent, empty, short or of scheme 2 
     index: 4,
     slot: SLOT,
     code,
-    auditor: { ua: audUA, pk: AUD_PK, kemPk },
+    auditor: { ua: audUA, version: 0, pk: AUD_PK, kemPk },
     reads: all,
   });
   assert.equal(h.check(c(kp), () => 5n).value, 5n, "control: the full inputs accept");
@@ -927,7 +938,14 @@ test("F-1 (core-l0 audit): an audited leg's auditor pk absent, 0x, empty, short 
   const kp = openKemKey(openKemSeed(SEED, { ua: audUA, chainUid: CU[0], version: 0 })).kemPk;
   const code = blob({ h, token: TOK[0], seedLeg: filled(32, 0x5e), aud: { ua: audUA, kemPk: kp, kv: 0 } });
   const all = { block: 100, finalized: true, strictMajority: true };
-  const c = (pk) => ({ token: TOK[0], index: 4, slot: SLOT, code, auditor: { ua: audUA, pk, kemPk: kp }, reads: all });
+  const c = (pk) => ({
+    token: TOK[0],
+    index: 4,
+    slot: SLOT,
+    code,
+    auditor: { ua: audUA, version: 0, pk, kemPk: kp },
+    reads: all,
+  });
   assert.equal(h.check(c(AUD_PK), () => 5n).value, 5n, "control: a key of the set's PK length accepts");
   for (const [pk, why] of [
     [undefined, "absent"],

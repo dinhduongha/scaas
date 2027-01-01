@@ -31,13 +31,17 @@ library PqzPoolDepositLib {
     /// PQP-0011's tag of the leaf `H_1(v_lo, v_hi, β, label, p)`
     uint8 internal constant TAG_LEAF = 1;
 
-    /// @notice PQP-0061: step 1's statement after every cheap check (no proof, no state written).
-    function statement(
-        PqzCore.Env memory e,
+    /// @notice PQP-0061: step 1's statement after every cheap check, no proof, no state written (`binding` as
+    ///         `transferSingleStatement`'s). The face's declared forwarder calls it (`entries.json`, key `lib`).
+    function poolDepositHiddenStatement(
         IPqzToken.PqzTransferArgs calldata t,
         PqzPoolDigest calldata commitment,
-        PqzPoolDelivery calldata delivery
-    ) public view returns (bytes memory) {
+        PqzPoolDelivery calldata delivery,
+        bytes32 binding
+    ) external view returns (bytes memory) {
+        PqzPoolStmtLib._on();
+        PqzCore.Env memory e = PqzCore.viewEnv(binding);
+        e.mode = PqzCore._defaultMode();
         (, bytes memory buf) = _prepare(e, t, commitment, delivery, msg.data[0:0], 0);
         return PqzCore._stmtOf(buf);
     }

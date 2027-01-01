@@ -6,6 +6,8 @@ import {SSTORE2} from "../common/SSTORE2.sol";
 import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {ZetherTypes} from "../zether/ZetherTypes.sol";
 import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
+import {RegulatedLib} from "../regulated/RegulatedLib.sol";
+import {Versions} from "../common/Versions.sol";
 import {IRegulatedToken} from "../regulated/IRegulatedToken.sol";
 import {IPqzToken} from "./IPqzToken.sol";
 import {IPqzTaxedPayment} from "./IPqzTaxedPayment.sol";
@@ -75,14 +77,57 @@ library PqzTaxLib {
         paid = PqzCore._paid(o);
     }
 
-    /// @notice The statement `pay` would verify for `t` (PTX-0033): the same checks and the same bytes.
-    function statement(PqzCore.Env memory e, bytes32[3] memory named, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
-        public
-        view
-        returns (bytes memory)
-    {
-        (,, bytes memory buf) = _prepare(e, named, t, msg.data[0:0], 0);
+    // ------------------------------------------------------------------ views (the face's declared forwarders, `entries.json`)
+
+    /// @notice The statement `pay` would verify for `t` (PTX-0033): the terms in force first, as the payment's entry reads them,
+    ///         then the same checks and the same bytes. `binding` as `transferSingleStatement`'s.
+    function taxStatement(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) external view returns (bytes memory) {
+        _requireTerms(t);
+        (,, bytes memory buf) = _prepare(
+            PqzCore.viewEnv(binding),
+            [auditorUA, bytes32(uint256(auditorKeyVersion)), bytes32(uint256(auditorCheck))],
+            t,
+            msg.data[0:0],
+            0
+        );
         return PqzCore._stmtOf(buf);
+    }
+
+    /// @dev `ConfTaxLib.requirePqzTerms`, the words alone encoded.
+    function _requireTerms(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) internal view {
+        ConfTaxLib.PaymentTerms memory p;
+        (p.taxClass, p.payee, p.taxAccount) = (t.taxClass, t.payee, t.taxAccount);
+        (p.taxRateLo, p.taxFloor, p.taxRateHi, p.taxCap) = (t.taxRateLo, t.taxFloor, t.taxRateHi, t.taxCap);
+        (p.minAmt, p.feeLeg, p.feeRateLo, p.feeFloor) = (t.minAmt, t.feePayee != 0, t.feeRateLo, t.feeFloor);
+        ConfTaxLib.requireTerms(p);
+    }
+
+    /// @notice `RegulatedBase._confMinAmtBody`, `_confFeeFloorsBody`, `_confTaxAccountBody` for the faces of kinds 12 and 13; the
+    ///         other views of the tax configuration go to `ConfTaxLib` itself.
+    function confMinAmt() external view returns (uint64 value, uint64 pending, uint64 eta, uint16 version) {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        version = Versions.inForce(r.minAmtVersion, r.minAmtEta);
+        (value, pending, eta) = ConfTaxLib.minAmt();
+    }
+
+    function confFeeFloors()
+        external
+        view
+        returns (uint32 rate, uint64 floor, uint32 pendingRate, uint64 pendingFloor, uint64 eta, uint16 version)
+    {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        version = Versions.inForce(r.feeFloorsVersion, r.feeFloorsEta);
+        (rate, floor, pendingRate, pendingFloor, eta) = ConfTaxLib.feeFloors();
+    }
+
+    function confTaxAccount() external view returns (bytes32) {
+        return RegulatedLib.$().defaultTaxAccount;
     }
 
     /// @notice PTX-0021: the id of the token's taxed statements, by its opening flag.
@@ -127,7 +172,7 @@ library PqzTaxLib {
         PqzCore.Env memory e,
         Form memory f,
         IPqzTaxedPayment.PqzPayWithTaxArgs calldata t
-    ) private view {
+    ) internal view {
         PqzCore.PqzStorage storage s = PqzCore.$();
         if (f.aud && s.auditorMode == ZetherTypes.AuditorMode.NONE) revert IPqzToken.AuditorForbidden();
         if (!f.aud && s.auditorMode == ZetherTypes.AuditorMode.FULL) revert IPqzToken.AuditorRequired();
@@ -195,14 +240,14 @@ library PqzTaxLib {
         if (x.length != want) revert IPqzToken.BadPayload(x.length);
     }
 
-    function _part(bytes calldata x, uint256 want) private pure {
+    function _part(bytes calldata x, uint256 want) internal pure {
         _len(x, want);
         PqzCore._canon(x);
     }
 
     /// @dev The openings of the payment group in the stored form, each present or empty by the form (`BadPayload`).
     function _mainOpenings(Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
-        private
+        internal
         pure
         returns (bytes memory)
     {
@@ -215,7 +260,7 @@ library PqzTaxLib {
 
     /// @dev The openings of the fee group.
     function _feeOpenings(Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
-        private
+        internal
         pure
         returns (bytes memory)
     {
@@ -225,7 +270,7 @@ library PqzTaxLib {
 
     /// @dev PTX-0011, PTX-0016: the block's `envHash`, 0 without an envelope or a reference; nothing cryptographic is checked.
     function _envHash(address registry, Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
-        private
+        internal
         view
         returns (bytes32)
     {
@@ -307,13 +352,13 @@ library PqzTaxLib {
     }
 
     /// @dev The part at `off` (none when its form lacks it), and the offset after it.
-    function _cat(bytes memory buf, uint256 off, bytes calldata x) private pure returns (uint256) {
+    function _cat(bytes memory buf, uint256 off, bytes calldata x) internal pure returns (uint256) {
         PqzCore._cd(buf, off, x);
         return off + x.length;
     }
 
     /// @dev PTX-0001's twelve words after the header. The caller's nine of the token's state were compared with it (PTX-0009).
-    function _block(bytes memory buf, Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) private pure {
+    function _block(bytes memory buf, Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) internal pure {
         PqzCore._mem(
             buf,
             PqzCore.HEADER,
@@ -482,7 +527,7 @@ library PqzTaxLib {
         bytes32 ref,
         address main,
         address feeBlob
-    ) private {
+    ) internal {
         emit IPqzTaxedPayment.ConfidentialPaymentTaxed(
             ref,
             o.from,
@@ -536,7 +581,7 @@ library PqzTaxLib {
     }
 
     /// @dev The envelopes present, each with its version, and the sealed reference.
-    function _refs(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) private pure returns (bytes memory) {
+    function _refs(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) internal pure returns (bytes memory) {
         return bytes.concat(
             t.envelopePayee.length == 0 ? bytes("") : abi.encodePacked(t.envelopePayee, t.kemVersionPayee),
             t.envelopeTax.length == 0 ? bytes("") : abi.encodePacked(t.envelopeTax, t.kemVersionTax),
@@ -547,7 +592,7 @@ library PqzTaxLib {
     /// @dev The fee blob: `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)] ‖ feePayee ‖ [openings] ‖ kv ‖ origin ‖ u8(n)`; no own debit, so no `v_f` and
     ///      no `ownTag`.
     function _feeBlob(PqzCore.Op memory o, Form memory f, IPqzTaxedPayment.PqzPayWithTaxArgs calldata t)
-        private
+        internal
         pure
         returns (bytes memory blob)
     {
@@ -563,7 +608,7 @@ library PqzTaxLib {
 
     /// @dev `P(v) ‖ [P(v_a)] ‖ ua` at `at`; the offset after it.
     function _leg(bytes memory blob, uint256 at, bytes calldata v, bytes calldata va, bytes32 ua)
-        private
+        internal
         pure
         returns (uint256)
     {
@@ -573,7 +618,7 @@ library PqzTaxLib {
         return at + 32;
     }
 
-    function _pack(bytes memory blob, uint256 at, bytes calldata x, uint256 len) private pure returns (uint256) {
+    function _pack(bytes memory blob, uint256 at, bytes calldata x, uint256 len) internal pure returns (uint256) {
         PqzCt.packCd(blob, at, x);
         return at + len;
     }
@@ -632,7 +677,7 @@ library PqzTaxLib {
         ];
     }
 
-    function _hashArgs(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) private pure returns (bytes32) {
+    function _hashArgs(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t) internal pure returns (bytes32) {
         return keccak256(bytes.concat(_h0(t), _h1(t), _h2(t), _h3(t), _h4(t)));
     }
 
@@ -695,7 +740,7 @@ library PqzTaxLib {
         );
     }
 
-    function _hashOpening(IPqzToken.PqzOpening calldata x) private pure returns (bytes32) {
+    function _hashOpening(IPqzToken.PqzOpening calldata x) internal pure returns (bytes32) {
         return keccak256(abi.encode(TH_OPENING, keccak256(x.mlkemCt), x.x25519Eph, keccak256(x.sealedSeed)));
     }
 }

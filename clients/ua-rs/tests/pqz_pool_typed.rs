@@ -183,6 +183,26 @@ fn ctx_struct(relation: &str) -> &'static str {
     }
 }
 
+/// The four structs with a second auditor (SAU-0033): `clientkeys`' rows, and one more or one less field refused.
+#[test]
+fn second_auditor_rows() {
+    let v = load("pqz-pool/typed-second-auditor.json");
+    assert_eq!(list(&v, "rows").len(), 4);
+    for r in list(&v, "rows") {
+        let name = r["struct"].as_str().unwrap();
+        let td = built(name, [0x11; 20], 1, [7; 32], &r["value"]);
+        assert_eq!(td.encode_type(), r["typeString"], "{name}");
+        assert_eq!(td.struct_hash().unwrap(), arr(&r["ctx"]), "{name}");
+        let mut more = r["value"].clone();
+        more["amount"] = 1.into();
+        let mut less = r["value"].clone();
+        less.as_object_mut().unwrap().remove("feeRecipient");
+        for bad in [more, less] {
+            assert!(pqz_pool_typed_data(name, &[0x11; 20], 1, &[7; 32], &bad).is_err());
+        }
+    }
+}
+
 /// Each struct's `encodeType` and typehash (`typed.json`), from the crate's own table; then the token's side
 /// (`entries-fixture.json`, `entries.json`): the domain separator each fixture token answers, and the `ctx` word of each
 /// statement whose row gives the call's struct, which only the token's own typehash gives.

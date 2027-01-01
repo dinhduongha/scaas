@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+pragma solidity ^0.8.24;
+
+import {console2} from "forge-std/Test.sol";
+import {IPqzSecondAuditor} from "../../../src/pqz/IPqzSecondAuditor.sol";
+import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
+import {PqzCore} from "../../../src/pqz/PqzCore.sol";
+import {PqzSet} from "../../../src/pqz/PqzSet.sol";
+import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
+import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
+import {PqzPoolRestTest} from "./PqzPoolRest.t.sol";
+
+/// Probe of run.sh, put into a lane and never built with the suites: step A with C, and the entry without C as the control, in the
+/// case `REST` is measured on (kind 12, `CHAIN_DERIVED`, no link), its state and calldata for a replay on a chain (the 63/64
+/// retention forge's gas figures do not see). The form of 2026-12-20-pqz-pool-l2-chain-gap's probe. UNAUDITED.
+contract PqzPoolRestGapC is PqzPoolRestTest {
+    function setUp() public override {
+        vm.chainId(22779);
+        super.setUp();
+    }
+
+    /// The entry's call, its verdict's signature `GAP_SIG` bytes without a zero one: line 1's `A` is 192 + those.
+    function _cd(uint8 e, uint256 sig) internal returns (bytes memory) {
+        (k, L) = (0, cs[0].t);
+        _next(S_RING - 65, 2 ** 31 - 1, 0);
+        bytes memory proof = _zeroFree(_filler(_len(e)));
+        IPqzSecondAuditor t = IPqzSecondAuditor(L);
+        bytes memory st = e == STEPA_C
+            ? t.poolStepASecondAuditorStatement(cs[0].a9c, _argsC())
+            : IPqzPool(L).poolStepAStatement(cs[0].a9);
+        IPqzToken.PqzSignedVerdict memory sv = _verdict(L, IPqzPool(L).poolPsid(), st, proof);
+        sv.sig.signature = _zeroFree(new bytes(sig));
+        return e == STEPA_C
+            ? abi.encodeCall(t.mtxPoolWithdrawStepASecondAuditor, (cs[0].a9c, _argsC(), proof, sv))
+            : abi.encodeCall(IPqzPool.mtxPoolWithdrawStepA, (cs[0].a9, proof, sv));
+    }
+
+    function test_dump() public {
+        vm.roll(vm.envUint("GAP_BLOCK"));
+        vm.warp(vm.envUint("GAP_TIME"));
+        (uint256 sig, string memory name) = (vm.envUint("GAP_SIG"), vm.envString("GAP_NAME"));
+        _fixture(0, V(12, true, 0, CHAIN, true, false, true));
+        _unmock();
+        bytes memory cd = _cd(vm.envBool("GAP_C") ? STEPA_C : STEPA, sig);
+        address impl = address(uint160(uint256(keccak256("T24c-3 registry copy"))));
+        vm.etch(impl, address(reg).code);
+        vm.etch(address(reg), address(new TunableBurner(impl, _offVerifier())).code);
+        // the entry's standard term, the verifier's own check at no cost: what the chain's edge is held against
+        uint256 s = vm.snapshotState();
+        uint256 std = meter.measure(L, cd);
+        std = std - uint256(int256(vm.lastCallGas().gasStateUsed)) + 15_000 + _cdGas(cd);
+        vm.revertToState(s);
+        console2.log("GAP forge standard", name, std);
+        string memory d = string.concat("./cache/test-fixtures/", name);
+        vm.dumpState(string.concat(d, "-state.json"));
+        vm.writeFileBinary(string.concat(d, "-cd.bin"), cd);
+        uint256 room = (1 << 24) - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - (16 + PqzCore.SIG_EXEC_GAS) * (192 + sig);
+        string memory j = "env";
+        vm.serializeAddress(j, "t", L);
+        vm.serializeAddress(j, "from", address(meter));
+        vm.serializeAddress(j, "reg", address(reg));
+        vm.serializeUint(j, "time", block.timestamp);
+        vm.serializeUint(j, "block", block.number);
+        vm.serializeUint(j, "chain", block.chainid);
+        vm.serializeUint(j, "rest", PqzSet.PQZ_VERIFIER_REST_GAS);
+        vm.serializeUint(j, "standard", std);
+        vm.writeFile(string.concat(d, "-env.json"), vm.serializeUint(j, "room", room));
+    }
+}
+
+/// The registry with the verifier's check replaced by a burn of its balance, which a replay sets by a state override; the gas the
+/// check received is read by a threshold.
+contract TunableBurner {
+    address internal immutable IMPL;
+    bytes32 internal immutable UA;
+
+    constructor(address impl, bytes32 ua) {
+        (IMPL, UA) = (impl, ua);
+    }
+
+    fallback() external payable {
+        if (msg.sig == IUARegistry.requireAuthorized.selector && bytes32(msg.data[4:36]) == UA) {
+            uint256 g0 = gasleft();
+            bytes32 th = keccak256("gap.threshold");
+            uint256 x;
+            assembly { x := sload(th) }
+            if (g0 < x) revert("below threshold");
+            uint256 w = address(this).balance;
+            while (g0 - gasleft() < w) {}
+            return;
+        }
+        address i = IMPL;
+        assembly ("memory-safe") {
+            calldatacopy(0, 0, calldatasize())
+            let ok := delegatecall(gas(), i, 0, calldatasize(), 0, 0)
+            returndatacopy(0, 0, returndatasize())
+            if iszero(ok) { revert(0, returndatasize()) }
+            return(0, returndatasize())
+        }
+    }
+}

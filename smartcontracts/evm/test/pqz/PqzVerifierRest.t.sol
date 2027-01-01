@@ -18,6 +18,9 @@ import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 import {PqzNamed} from "./helpers/PqzNamed.sol";
+import {RestEntries} from "./helpers/RestEntries.sol";
+import {PqzSecondAuditorKit} from "./helpers/PqzSecondAuditorKit.sol";
+import {IPqzSecondAuditor} from "../../src/pqz/IPqzSecondAuditor.sol";
 
 using PqzNamed for NormalPqzToken;
 using PqzNamed for IPqzToken;
@@ -36,8 +39,9 @@ using PqzNamed for IPqzToken;
 ///         is at least every standard term and `PQZ_VERIFIER_REST_FLOOR_GAS` every floor term; at the set without a pool
 ///         `PQZ_VERIFIER_REST_MEASURED_GAS` and `REST_FLOOR` each equal the largest rounded up to 1,000 and `REST` is the
 ///         measured part + the retention gap + the margin (CTR-PQZ-0028 "verifier-rest-parts"; where a pool exists its
-///         entries, `test/pqz/pool/PqzPoolRest.t.sol`, are the costliest). UNAUDITED.
-contract PqzVerifierRestTokenTest is PqzOffchainBase {
+///         entries, `test/pqz/pool/PqzPoolRest.t.sol`, are the costliest), the taxed payments' rows of `PqzTaxedRest.t.sol` among
+///         them. UNAUDITED.
+contract PqzVerifierRestTokenTest is PqzOffchainBase, PqzSecondAuditorKit, RestEntries {
     uint256 internal constant RKEY = 0xA11CE;
     address internal constant RELAYER = address(0x7E1A7E);
     bytes32 internal constant TO = bytes32(uint256(0xD00D));
@@ -62,6 +66,8 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
         _releaseWrapped();
         pStore = PqzCore.LOG;
         c3o = _mk(true, "rest-c3o");
+        cAud = carol; // `_scopedAll` gave it a key of the token's scope
+        payee[0] = bob;
         c3 = _mk(false, "rest-c3");
         (vMode, vUA, vOwnKey, vOpening) = (PqzCore.OFFCHAIN, vA, true, false);
         w3 = _newWrapped("rest-w3");
@@ -103,13 +109,21 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
     }
 
     /// The set's largest split proof (op 1 on an opening token, `PQZL_SPLIT_ID`), 0 without split vectors at this set.
-    function _splitLen() internal view returns (uint256 n) {
-        string memory p = string.concat(vm.projectRoot(), "/../vectors/pqz/", PqzSet.NAME, "/proof_pqzl_split.json");
+    function _splitLen() internal view returns (uint256) {
+        return _splitLen("proof_pqzl_split.json", 1);
+    }
+
+    /// The largest split proof of `op` in the set's vector file `file`, 0 without the file.
+    function _splitLen(string memory file, uint256 op) internal view returns (uint256 n) {
+        string memory p = string.concat(vm.projectRoot(), "/../vectors/pqz/", PqzSet.NAME, "/", file);
         if (!vm.exists(p)) return 0;
         string memory j = vm.readFile(p);
         for (uint256 i;; ++i) {
             string memory k = string.concat(".rows[", vm.toString(i), "]");
             if (!vm.keyExistsJson(j, k)) break;
+            if (vm.parseJsonUint(j, string.concat(k, ".op")) != op) continue;
+            string memory sp = string.concat(k, ".split");
+            if (vm.keyExistsJson(j, sp) && vm.parseJsonUint(j, sp) == 0) continue;
             uint256 l = vm.parseJsonUint(j, string.concat(k, ".proof_bytes"));
             if (l > n) n = l;
         }
@@ -150,6 +164,7 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
         assertApproxEqAbs(
             reg, std > floor ? std : floor, 5_000, "regular = max(standard, floor), the meter's cold call apart"
         );
+        _saw(bytes4(data));
         if (std > maxStd) maxStd = std;
         if (floor > maxFloor) maxFloor = floor;
         console2.log(
@@ -263,6 +278,25 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
         );
     }
 
+    /// Op 18, the transfer with the payer's second auditor (SAU-0030), one leg of alice to bob on the opening token: the split
+    /// proof, both auditors, three openings and a reference.
+    function _singleC() internal {
+        NormalPqzToken t = c3o;
+        Pay memory p = _payC(address(t), alice, 1, true, HASH, 71);
+        uint256 n = _splitLen("proof_pqzl_aud2.json", 18);
+        if (n == 0) n = _len("TRANSFER"); // no vectors of the op at this set: the plain transfer's length, logged so
+        bytes memory proof = _proof(n);
+        IPqzSecondAuditor s = _second(address(t));
+        IPqzToken.PqzVerdict memory v =
+            _verdict(t, s.transferSecondAuditorStatement(p.t, p.a, "", _b(address(t))), proof);
+        v.proofSystemId = s.secondAuditorPsid();
+        _relayed(
+            address(t),
+            abi.encodeCall(s.mtxConfidentialTransferSecondAuditor, (p.t, p.a, proof, _pqAuth(), "", _sign(t, VKEY, v))),
+            string.concat("op 18 one leg, opening, both auditors, proof ", vm.toString(n))
+        );
+    }
+
     /// Op 7 with one leg (`multi`, `compact`) of alice to bob on the token without the opening.
     function _multi(bool compact) internal {
         NormalPqzToken t = c3;
@@ -341,8 +375,10 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
         _single(true);
         _multi(false);
         _multi(true);
+        _singleC();
         _unshield();
         _unwrap();
+        _sawAll(BY_TOKEN);
         (uint256 rest, uint256 restFloor) = (PqzSet.PQZ_VERIFIER_REST_GAS, PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS);
         console2.log(string.concat("REST ", PqzSet.NAME, " | the costliest token entry: ", maxRow), maxReg);
         console2.log(
@@ -351,6 +387,9 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
         assertGe(rest, maxStd, "PQZ_VERIFIER_REST_GAS: at least every token entry's standard term");
         assertGe(restFloor, maxFloor, "set.toml verifier_rest_floor_gas: at least every token entry's floor term");
         if (!PqzSet.HAS_POOL) {
+            (uint256 std, uint256 floor) = _taxedRest(); // the taxed payments' (`PqzTaxedRest.t.sol`)
+            if (std > maxStd) maxStd = std;
+            if (floor > maxFloor) maxFloor = floor;
             // the measured terms rounded up to 1,000, nothing added (the 5,000 above is the decomposition's check only)
             assertEq(
                 PqzSet.PQZ_VERIFIER_REST_MEASURED_GAS,

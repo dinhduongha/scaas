@@ -10,11 +10,21 @@ import {PqzCt} from "./PqzCt.sol";
 import {PqzSafety} from "./PqzSafety.sol";
 import {PqzKeyVerifier} from "./PqzKeyVerifier.sol";
 import {PqzCore} from "./PqzCore.sol";
+import {PqzAuditorLib} from "./PqzAuditorLib.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {PqzPoolStmtLib} from "./pool/PqzPoolStmtLib.sol";
 
+/// @dev The token's `disclosureStatement` entry, for `PqzViewLib`'s self-call.
+interface IPqzDisclosureStatement {
+    function disclosureStatement(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
+        external
+        view
+        returns (bytes memory);
+}
+
 /// @title statement views and disclosure (D14): one of the four `DELEGATECALL` libraries of the PQZ release (plan 5h D14), in the ERC-7201
-///        namespace `scaas.pqz`; the shared steps are `internal` in `PqzCore`, compiled into each.
+///        namespace `scaas.pqz`; the shared steps are `internal` in `PqzCore`, compiled into each. A statement view or a disclosure check is the face's declared entry, forwarded here
+///        (`entries.json`, key `lib`), so no body module holds it.
 /// @notice **UNAUDITED.** `address(this)` is the token.
 library PqzViewLib {
     bytes32 private constant TH_TRANSFER_ARGS = keccak256(
@@ -30,34 +40,78 @@ library PqzViewLib {
     bytes32 private constant TH_UNWRAP =
         keccak256("Unwrap(address underlying,bytes32 recipient,uint256 amount,uint256 minOut)");
 
-    /// @notice The op 7 statement an entry point would build for `t`, after every cheap check; a `sealedMemo` reads as
-    ///         commit-reveal. `T` is read from the current state (plan 5h D5). Public, so the builders stay in the library
-    ///         and out of the tokens' code.
-    function multiStatement(PqzCore.Env memory e, bytes32[3] memory named, IPqzToken.PqzMultiArgs calldata t)
-        public
-        view
-        returns (bytes memory)
-    {
-        e.mode = t.sealedMemo.length != 0 ? ZetherTypes.TransferMode.HASH : PqzCore._defaultMode();
-        (, bytes memory buf) = PqzCore.prepareMulti(e, named, t, msg.data[0:0], 0);
+    // ------------------------------------------------------------------ the statement views (the face's declared forwarders)
+
+    /// @notice The op 7 statement the token builds for `t`, after every cheap check; a `sealedMemo` reads as commit-reveal.
+    ///         `binding` 0 = a direct call, else the relayed call's envelope binding; the statement's word is either folded
+    ///         with the mode (W-A, D15). `T` is read from the current state (plan 5h D5).
+    function transferStatement(
+        IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) external view returns (bytes memory) {
+        PqzCore.Env memory e = PqzCore.viewEnv(binding);
+        e.mode = _modeOf(t.sealedMemo);
+        (, bytes memory buf) =
+            PqzCore.prepareMulti(e, _named(auditorUA, auditorKeyVersion, auditorCheck), t, msg.data[0:0], 0);
         return PqzCore._stmtOf(buf);
     }
 
-    /// @notice The op 1 statement, as `multiStatement`.
-    function singleStatement(PqzCore.Env memory e, bytes32[3] memory named, IPqzToken.PqzTransferArgs calldata t)
-        public
-        view
-        returns (bytes memory)
-    {
-        e.mode = t.sealedMemo.length != 0 ? ZetherTypes.TransferMode.HASH : PqzCore._defaultMode();
-        (, bytes memory buf) = PqzCore.prepareTransfer(e, named, t, msg.data[0:0], 0);
+    /// @notice The op 1 statement of `t` (`mtxConfidentialTransferSingle*`; `binding` as above).
+    function transferSingleStatement(
+        IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) external view returns (bytes memory) {
+        PqzCore.Env memory e = PqzCore.viewEnv(binding);
+        e.mode = _modeOf(t.sealedMemo);
+        (, bytes memory buf) =
+            PqzCore.prepareTransfer(e, _named(auditorUA, auditorKeyVersion, auditorCheck), t, msg.data[0:0], 0);
         return PqzCore._stmtOf(buf);
     }
 
-    /// @notice The burn / refresh statement of `e.amount`, `e.recipient`.
-    function burnStatement(PqzCore.Env memory e, IPqzToken.PqzBurnArgs calldata b) public view returns (bytes memory) {
+    /// @notice The burn (`amount > 0`) or refresh (`amount = 0`, `recipient = 0`) statement.
+    function burnStatement(IPqzToken.PqzBurnArgs calldata b, uint256 amount, bytes32 recipient, bytes32 binding)
+        external
+        view
+        returns (bytes memory)
+    {
+        return _burnStatement(b, amount, recipient, binding);
+    }
+
+    /// @notice Kinds 5 and 13: the burn statement of `mtxUnshieldUnwrap`. The binding word: `unwrapBinding(u, minOut)`
+    ///         direct, `keccak256(abi.encode(envelope, unwrapBinding(u, minOut)))` relayed (plan 5h D15).
+    function unshieldUnwrapStatement(
+        IPqzToken.PqzBurnArgs calldata b,
+        IConfidentialWrappedToken.Unwrap calldata x,
+        bytes32 binding
+    ) external view returns (bytes memory) {
+        bytes32 w = keccak256(abi.encode(PqzCore.TAG_UNWRAP, x.underlying, x.minOut));
+        return _burnStatement(b, x.amount, x.recipient, binding == 0 ? w : keccak256(abi.encode(binding, w)));
+    }
+
+    function _burnStatement(IPqzToken.PqzBurnArgs calldata b, uint256 amount, bytes32 recipient, bytes32 binding)
+        private
+        view
+        returns (bytes memory)
+    {
+        PqzCore.Env memory e = PqzCore.viewEnv(binding);
+        (e.amount, e.recipient) = (amount, recipient);
         (, bytes memory buf) = PqzCore.prepareBurn(e, b, msg.data[0:0], 0);
         return PqzCore._stmtOf(buf);
+    }
+
+    function _modeOf(bytes calldata sealedMemo) private view returns (ZetherTypes.TransferMode) {
+        return sealedMemo.length != 0 ? ZetherTypes.TransferMode.HASH : PqzCore._defaultMode();
+    }
+
+    /// @dev `PqzLayer._named`.
+    function _named(bytes32 auditorUA, uint64 keyVersion, uint8 check) private pure returns (bytes32[3] memory) {
+        return [auditorUA, bytes32(uint256(keyVersion)), bytes32(uint256(check))];
     }
 
     // ------------------------------------------------------------------ EIP-712 hashes of the explicit parameters (TS-D17)
@@ -84,8 +138,8 @@ library PqzViewLib {
                     keccak256(t.vAuditor),
                     keccak256(t.uFrom),
                     keccak256(t.sealedMemo),
-                    _hashOpening(t.openingTo),
-                    _hashOpening(t.openingAuditor)
+                    hashOpening(t.openingTo),
+                    hashOpening(t.openingAuditor)
                 )
             )
         );
@@ -93,11 +147,11 @@ library PqzViewLib {
 
     bytes32 private constant TH_OPENING = keccak256("PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)");
 
-    function _hashOpening(IPqzToken.PqzOpening calldata x) private pure returns (bytes32) {
+    function hashOpening(IPqzToken.PqzOpening calldata x) internal pure returns (bytes32) {
         return keccak256(abi.encode(TH_OPENING, keccak256(x.mlkemCt), x.x25519Eph, keccak256(x.sealedSeed)));
     }
 
-    function _hashMulti(IPqzToken.PqzMultiArgs calldata t) private pure returns (bytes32) {
+    function hashMulti(IPqzToken.PqzMultiArgs calldata t) internal pure returns (bytes32) {
         return keccak256(
             bytes.concat(
                 abi.encode(
@@ -112,7 +166,7 @@ library PqzViewLib {
                     t.salt,
                     t.ownTag
                 ),
-                abi.encode(_hashParts(t.u), _hashLegs(t.legs), keccak256(t.vFrom), keccak256(t.sealedMemo))
+                abi.encode(hashParts(t.u), _hashLegs(t.legs), keccak256(t.vFrom), keccak256(t.sealedMemo))
             )
         );
     }
@@ -150,7 +204,7 @@ library PqzViewLib {
         bytes calldata accHint
     ) public pure returns (bytes32[6] memory) {
         return [
-            _hashMulti(t),
+            hashMulti(t),
             auditorUA,
             bytes32(uint256(auditorKeyVersion)),
             bytes32(uint256(auditorCheck)),
@@ -198,7 +252,7 @@ library PqzViewLib {
         );
     }
 
-    function _hashParts(bytes[] calldata u) private pure returns (bytes32) {
+    function hashParts(bytes[] calldata u) internal pure returns (bytes32) {
         bytes32[] memory h = new bytes32[](u.length);
         for (uint256 g; g < u.length; ++g) {
             h[g] = keccak256(u[g]);
@@ -214,27 +268,103 @@ library PqzViewLib {
         return keccak256(abi.encodePacked(h));
     }
 
-    /// @notice The disclosure statement of leg `leg` of `ref`, `R` from the op blob (reverts as
-    ///         `PqzCore.disclosureBuffer`).
-    function disclosureStatementOf(
-        bytes32 ref,
+    // ------------------------------------------------------------------ the disclosure (§7.9; the face's declared forwarders)
+
+    /// @notice The disclosure statement (§7.9) of leg `leg` of `entryRef` for `kind` (0 `SENDER_S`, 1 `RECEIVER_X`,
+    ///         2 `AUDITOR`); a single-recipient entry is leg 0. `R` is read from the entry's op blob (D11). Group 3g (KV-11):
+    ///         `keyVersion` selects the registered key the opening is checked against (the leg owner's, the auditor's for
+    ///         `AUDITOR`); a version not stored: `KeyVersionUnknown`. It does not attest which version the leg was for.
+    function disclosureStatement(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
+        external
+        view
+        returns (bytes memory)
+    {
+        return PqzCore._stmtOf(PqzCore.disclosureBuffer(entryRef, leg, amount, kind, keyVersion, PqzCore.viewEnv(0), 0));
+    }
+
+    /// @notice CTR-PQZ-0014 / -0026: the precompile's verdict on `proof` for `amount` in leg `leg` of `entryRef` (`R` from
+    ///         the op blob, D11). A view; no attestation. An empty proof, an unknown entry, no leg `leg`, `kind > 2`
+    ///         and `amount ≥ 2^64` are false; a precompile call that fails (out of gas) reverts (C2-6).
+    function verifyTransferAmount(
+        bytes32 entryRef,
         uint256 leg,
         uint256 amount,
         uint8 kind,
         uint64 keyVersion,
-        PqzCore.Env memory e
-    ) public view returns (bytes memory) {
-        return PqzCore._stmtOf(PqzCore.disclosureBuffer(ref, leg, amount, kind, keyVersion, e, 0));
+        bytes calldata proof
+    ) external view returns (bool) {
+        // group 3f (spec §5.4): an `OFFCHAIN` token cannot verify without a verdict; `false` would read "the wrong amount"
+        if (PqzCore.$().pqzVerifyMode != PqzCore.PRECOMPILE) revert IPqzToken.PqzVerdictRequired();
+        return _verifyAmount(entryRef, leg, amount, kind, keyVersion, proof);
     }
 
-    /// @notice Group 3f (spec §5.4): the `OFFCHAIN` disclosure's answer, spec §5.3 against the statement's and the proof's
-    ///         hashes (`UAVerifyGas` reverts).
-    function verdictOk(bytes32 sh, bytes32 ph, IPqzToken.PqzSignedVerdict calldata pqzVerdict, PqzCore.Env memory e)
-        public
+    /// @notice Group 3f (spec §5.4): `verifyTransferAmount` with the verifier's verdict. `PRECOMPILE`: the verdict ignored, the
+    ///         precompile's answer as above. `OFFCHAIN`: true iff the verdict passes spec §5.3 against `disclosureStatement`
+    ///         and `proof`; false on a mismatch, a refused signature, a revoked or changed verifier, and on the statement's
+    ///         shape errors as above; a starved signature check reverts `UAVerifyGas`. A view: nothing recorded
+    ///         (CTR-PQZ-0014). The stronger check runs off chain: `pqz-ffi`'s verifier on `disclosureStatement` and `proof`.
+    function verifyTransferAmountWithVerdict(
+        bytes32 entryRef,
+        uint256 leg,
+        uint256 amount,
+        uint8 kind,
+        uint64 keyVersion,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external view returns (bool) {
+        PqzCore.PqzStorage storage s = PqzCore.$();
+        if (s.pqzVerifyMode == PqzCore.PRECOMPILE) {
+            return _verifyAmount(entryRef, leg, amount, kind, keyVersion, proof);
+        }
+        bytes memory st = proof.length == 0 ? bytes("") : _discStatement(entryRef, leg, amount, kind, keyVersion);
+        if (st.length == 0) return false;
+        PqzCore.Env memory e = PqzCore.viewEnv(0);
+        return PqzPoolStmtLib.verdictStatus(
+            keccak256(st), keccak256(proof), pqzVerdict, s.psid, e.registry, PqzAuditorLib._domain(e.chainUid)
+        ) == 0;
+    }
+
+    /// @dev The precompile's answer (C2-6: only the statement's shape errors read false).
+    function _verifyAmount(
+        bytes32 entryRef,
+        uint256 leg,
+        uint256 amount,
+        uint8 kind,
+        uint64 keyVersion,
+        bytes calldata proof
+    ) private view returns (bool) {
+        // C2-6: only the statement's shape errors (custom errors) read false; an empty revert (out of gas in the
+        // sub-call) is propagated, and a failed precompile call reverts in `verdict`. KV-11: an unknown version reverts.
+        if (proof.length == 0 || _discStatement(entryRef, leg, amount, kind, keyVersion).length == 0) return false;
+        bytes memory buf =
+            PqzCore.disclosureBuffer(entryRef, leg, amount, kind, keyVersion, PqzCore.viewEnv(0), proof.length);
+        uint256 off = PqzCore.DISCLOSE;
+        assembly ("memory-safe") { calldatacopy(add(add(buf, 37), off), proof.offset, proof.length) }
+        return PqzCore.verdict(PqzCore.$().pqz, buf);
+    }
+
+    /// @dev `disclosureStatement`, empty on its shape errors (custom errors); an empty revert and `KeyVersionUnknown`
+    ///      propagate, as the precompile form's.
+    function _discStatement(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
+        private
         view
-        returns (bool)
+        returns (bytes memory st)
     {
-        return PqzPoolStmtLib.verdictStatus(sh, ph, pqzVerdict, PqzCore.$().psid, e.registry, e.domainSeparator) == 0;
+        try IPqzDisclosureStatement(address(this))
+            .disclosureStatement(entryRef, leg, amount, kind, keyVersion) returns (
+            bytes memory r
+        ) {
+            st = r;
+        } catch (bytes memory err) {
+            if (
+                err.length == 0 || bytes4(err) == IPqzToken.KeyVersionUnknown.selector
+                    || bytes4(err) == IPqzToken.OpUnsupported.selector
+            ) {
+                assembly ("memory-safe") {
+                    revert(add(err, 32), mload(err))
+                }
+            }
+        }
     }
 
     /// @notice Group 3h (PP-2, `pqzDebitRecord`): the record's two words as named fields; no record (`w0 == 0`):
@@ -253,21 +383,5 @@ library PqzViewLib {
         } else if (r.hasPrev) {
             r.prevCounter = counter - 1;
         }
-    }
-
-    /// @notice The precompile's verdict on the disclosure of leg `leg` with `proof` (the token checked the shape).
-    function verifyAmountOf(
-        bytes32 ref,
-        uint256 leg,
-        uint256 amount,
-        uint8 kind,
-        uint64 keyVersion,
-        bytes calldata proof,
-        PqzCore.Env memory e
-    ) public view returns (bool) {
-        bytes memory buf = PqzCore.disclosureBuffer(ref, leg, amount, kind, keyVersion, e, proof.length);
-        uint256 off = PqzCore.DISCLOSE;
-        assembly ("memory-safe") { calldatacopy(add(add(buf, 37), off), proof.offset, proof.length) }
-        return PqzCore.verdict(PqzCore.$().pqz, buf);
     }
 }
