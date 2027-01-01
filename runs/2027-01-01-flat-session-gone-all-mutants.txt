@@ -1,0 +1,10 @@
+# all mutants at commit 6df04b70c (name | outcome | test)
+left-read-dropped | killed | ../../scripts/capped forge test --match-path test/pqchat/PqChatMessages.t.sol --match-test test_postMessage_leftMemberRefusedAtHome
+removed-read-dropped | killed | ../../scripts/capped forge test --match-path test/pqchat/PqChatMessages.t.sol --match-test test_postMessage_removedMemberRefusedAtHome
+left-at-home-only | killed | ../../scripts/capped forge test --match-path test/pqchat/PqChatMessages.t.sol --match-test test_postMessage_leftMemberRefusedInAReplica
+removed-at-home-only | killed | ../../scripts/capped forge test --match-path test/pqchat/PqChatMessages.t.sol --match-test test_postMessage_removedMemberRefusedInAReplica
+check-after-the-nonce | killed | ../../scripts/capped forge test --match-path test/pqchat/PqChatMessages.t.sol --match-test test_postMessage_goneRefusedBeforeSignatureAndNonce
+check-after-the-signature | killed | ../../scripts/capped forge test --match-path test/pqchat/PqChatMessages.t.sol --match-test test_postMessage_goneRefusedBeforeSignatureAndNonce
+flags-of-the-session-not-the-epoch | killed | ../../scripts/capped forge test --match-path test/pqchat/PqChatMessages.t.sol --match-test test_postMessage_memberTakenBackPostsUnderTheNewEpoch
+removed-read-always | killed | ../../scripts/capped forge test --match-path test/pqchat/PqChatGas.t.sol --match-test test_gas_twoMembers
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
