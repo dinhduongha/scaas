@@ -2271,6 +2271,96 @@ async fn a_tree_session_names_who_added_a_store() {
     assert_eq!(left, []);
 }
 
+/// #store-confirmed points 3 and 4, a tree session: a store a later epoch lists gets no message and no request while it waits
+/// (`Delivery::Unconfirmed`), and the next message once the user confirmed it. The port refuses each write it records.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tree_send_reaches_a_store_once_it_is_confirmed() {
+    use common::sdk::{uid, HOME, REPLICA};
+    use pqchat_core::session::{Info, StoreEntry};
+    use pqchat_core::stores::{Delivery, SendOpts};
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let home = Home::scenario(&v, &scenario(&v, "main"), None);
+    let s = sref(&home);
+    // the factory lists both instances
+    let listed: Tamper = Box::new(|i, a, v| {
+        if i == "IOpenFactory.infoOf" {
+            *v = json!({"0": {"addr": a["c"], "contractClass": "3", "version": "1"}});
+        }
+    });
+    let net = HomeNet::with(home, Some(listed), 3, true);
+    let r = crate_over(&w, net.clone());
+    let mut st = replay(&r, &v, &s, "A").await.unwrap();
+    let at = |contract: &str| StoreEntry::Chain {
+        chain_id: "31337".into(),
+        chain_uid: uid(),
+        contract: contract.into(),
+    };
+    let info = Info {
+        stores: vec![at(HOME), at(REPLICA)],
+        ..Info::default()
+    };
+    let head = Arc::get_mut(&mut st.replay).unwrap().epochs.last_mut();
+    let head = head.unwrap();
+    (head.in_force, head.flagged) = (Some(serde_json::to_string(&info).unwrap()), false);
+    let id = head.epoch_id.clone();
+    r.pq.stores_shown(&s.session_id, &[at(HOME)]).await.unwrap();
+    r.pq.accept(&s, true).await.unwrap();
+    let mut ep = r.pq.tree_open(&s, &st, &id).unwrap();
+    // no key of the vectors' devices signs here: this seed's UA stands among the members
+    let mut member = ep.epoch.members[0].clone();
+    member.ua = w.alice.ua.clone();
+    ep.epoch.members.push(member);
+    r.pq.use_epoch(&s, ep).await.unwrap();
+    let me = pqchat_core::session::Me {
+        key: w.alice.key.clone(),
+        ua: w.alice.ua.clone(),
+    };
+    let o = SendOpts {
+        payer: KeyRef::Native {
+            seed: w.seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        },
+        post: false,
+        post_cost_confirmed: false,
+    };
+    let text = pqchat_core::content::Content::Text {
+        media_type: None,
+        body: "to the stores".into(),
+    };
+    for confirmed in [false, true] {
+        if confirmed {
+            let shown = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
+            assert_eq!(shown.len(), 1);
+            r.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+            r.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+        }
+        net.prepared.lock().unwrap().clear();
+        net.reads.lock().unwrap().clear();
+        let got = r.pq.send_content(&s, &me, &text, None, &o).await.unwrap();
+        let second = match confirmed {
+            true => Delivery::Failed("Internal"),
+            false => Delivery::Unconfirmed,
+        };
+        assert_eq!(got.stores, [(0, Delivery::Failed("Internal")), (1, second)]);
+        let n = 1 + usize::from(confirmed);
+        assert_eq!(
+            *net.prepared.lock().unwrap(),
+            vec!["IPqChat.storeMessage"; n],
+            "confirmed {confirmed}"
+        );
+        let named = net
+            .reads
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(_, a)| a.to_string().contains(&REPLICA[2..]));
+        assert_eq!(named, confirmed, "a request naming the store that waits");
+    }
+}
+
 /// R2-C-4 of the T4-T9 re-check: with the list's first endpoint down, a record not stored reverts on every other endpoint
 /// (the pool's failover keeps the revert): `tree_next` reads it as "not landed" and prepares the commit, never fails.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

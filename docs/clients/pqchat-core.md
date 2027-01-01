@@ -318,8 +318,7 @@ yes; the reason left out.
 
 <a id="store-confirmed"></a>**Change (controller call 2026-12-31; owner: no, the owner may override; points 1 and 3 BUILT
 (`095e94ffe`: `confirm_first_stores`, `stores_shown`; `tests/stores.rs`, scaas-tui's `tree_session` on a local chain), points 2 and 4 BUILT
-(`507432232`: `stores_waiting`, `confirm_waiting`; mutants 15/15), point 5 BUILT in scaas-tui (`124c8cf44`); not tested yet: a send to
-a confirmed store of a tree session; UNAUDITED): a store is confirmed by the user's own act, never by
+(`507432232`: `stores_waiting`, `confirm_waiting`; mutants 15/15), point 5 BUILT in scaas-tui (`124c8cf44`); UNAUDITED): a store is confirmed by the user's own act, never by
 an open.** The rule above says it for a rekey's store; this states it for every open and both session kinds, since
 the tree session's open confirmed the whole list each time it ran, so a store a later epoch added was read and
 written to without the user.
@@ -338,9 +337,12 @@ written to without the user.
    epoch the device cannot read still waits and is still shown. Not known is the answer when the device cannot read
    the epoch before the first one that lists the store (it joined later, or was out of the session meanwhile); when
    the epochs between have a gap or a tree info flagged as not checked; when the store was added more than 32
-   epochs before the newest in use (the search's bound); and when a read at the session's home fails. It is never
+   epochs before the newest in use (the search's bound, for a flat session, whose epochs are read from its home one by
+   one; a tree session's are in the replay the device holds, so the search there has no bound); and when a read at the
+   session's home fails. It is never
    given as an empty author and never as "not an admin": a client says in words that this device cannot tell who
-   added the store, and shows no flag for it.
+   added the store, and shows no flag for it. An answer found is kept in memory until the newest epoch in use changes or
+   the device locks, so a second open asks the home for no ancestor; "not known" from a read that failed is not kept.
 3. **Until confirmed the store is not used, in either direction.** No request goes to it or names it: not a read,
    not a join of its room, not a quote of its write (its figure comes from the gas table's row,
    [the message's cost](#message-cost)). A send goes to the confirmed stores and reports the other

@@ -138,6 +138,8 @@ pub struct PqChat {
     pub(crate) unfinal: Mutex<std::collections::HashMap<String, String>>,
     pub(crate) in_use: Mutex<message::InUse>,
     pub(crate) timelines: Mutex<std::collections::HashMap<String, order::Timeline>>,
+    /// who added a session's waiting stores, as found once (CLI-PQC-0006 #store-confirmed, point 2)
+    pub(crate) added: Mutex<std::collections::HashMap<String, stores::Added>>,
     pub(crate) matrix: Mutex<Option<Arc<dyn matrix::MatrixTransport>>>,
     /// the seed is locked: Matrix events are kept, never read (CLI-PQC-0010)
     pub(crate) seed_locked: std::sync::atomic::AtomicBool,
@@ -229,6 +231,7 @@ impl PqChat {
             tree_epochs: Mutex::new(Default::default()),
             in_use: Mutex::new(Default::default()),
             timelines: Mutex::new(Default::default()),
+            added: Mutex::new(Default::default()),
             matrix: Mutex::new(None),
             seed_locked: Default::default(),
         })

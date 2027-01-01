@@ -1098,7 +1098,7 @@ async fn a_store_added_out_of_sight_says_so() {
         );
         w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
     }
-    // a read at home that fails: named before it (the control), then not
+    // a read at home that fails: not named, and not kept so: named once it answers, and from then on without it
     let e0 = signed_epoch(&w, &w.alice, None, 30, &us, vec![chain(HOME)]).await;
     let e = signed_epoch(&w, &w.alice, Some(&e0.e), 31, &us, both()).await;
     child(&w.net, HOME, &e0.e.id, &e.e.id);
@@ -1110,13 +1110,80 @@ async fn a_store_added_out_of_sight_says_so() {
     let (key, ua) = (&w.bob.key, &w.bob.ua);
     let ep = w.pq.open_epoch(&s, &e.e.id, key, ua, None).await.unwrap();
     w.pq.use_epoch(&s, ep).await.unwrap();
-    for down in [false, true] {
+    for (step, down, known) in [(1, true, false), (2, false, true), (3, true, true)] {
         if down {
             w.net.forget("IPqChat.sessionOf");
+        } else {
+            put_record(&w.net, HOME, &e0.e);
         }
         let shown = w.pq.stores_waiting(&s, &me(&w.bob), None).await.unwrap();
-        assert_eq!(shown.len(), 1, "down {down}");
-        assert_eq!(shown[0].added == StoreAdded::Unknown, down, "{shown:?}");
+        assert_eq!(shown.len(), 1, "step {step}");
+        let named = shown[0].added != StoreAdded::Unknown;
+        assert_eq!(named, known, "step {step}: {shown:?}");
+    }
+}
+
+/// #store-confirmed point 2: who added a store is looked for once per session, epoch in use and UA, whatever the answer: the
+/// second open asks the home for no ancestor. Looked for again: for another UA, under a later epoch, and after a lock.
+#[tokio::test(flavor = "multi_thread")]
+async fn who_added_a_store_is_asked_once() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (us, them) = ([&w.bob, &w.alice], [&w.alice, &w.carol]);
+    let both = || vec![chain(HOME), chain(REPLICA)];
+    let reads = || w.net.reads.lock().unwrap().len();
+    // the epoch before was bob's too (who added it: epoch 1's author), or was not (not known, and no read will tell)
+    for (n, before, known) in [(10, us, true), (20, them, false)] {
+        let first = if known { vec![chain(HOME)] } else { both() };
+        let e0 = signed_epoch(&w, &w.alice, None, n, &before, first).await;
+        let mut last = signed_epoch(&w, &w.alice, Some(&e0.e), n + 1, &us, both()).await;
+        child(&w.net, HOME, &e0.e.id, &last.e.id);
+        let s = sref(&last.e);
+        w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
+            .await
+            .unwrap();
+        w.pq.accept(&s, false).await.unwrap();
+        // what one look costs, and that it names the store or not
+        let look = |who: &Acc| {
+            let (w, s, who) = (&w, &s, me(who));
+            async move {
+                let n = reads();
+                let shown = w.pq.stores_waiting(s, &who, None).await.unwrap();
+                assert_eq!(shown.len(), 1);
+                (reads() - n, shown[0].added != StoreAdded::Unknown)
+            }
+        };
+        let used = |id: String| {
+            let (w, s) = (&w, &s);
+            async move {
+                let (key, ua) = (&w.bob.key, &w.bob.ua);
+                let ep = w.pq.open_epoch(s, &id, key, ua, None).await.unwrap();
+                w.pq.use_epoch(s, ep).await.unwrap();
+            }
+        };
+        used(last.e.id.clone()).await;
+        let (asked, named) = look(&w.bob).await;
+        assert!(asked > 0 && named == known, "known {known}: the first open");
+        assert_eq!(look(&w.bob).await, (0, known), "the second open");
+        assert!(look(&w.alice).await.0 > 0, "another UA's own answer");
+        look(&w.bob).await;
+        let e2 = signed_epoch(&w, &w.alice, Some(&last.e), n + 2, &us, both()).await;
+        child(&w.net, HOME, &last.e.id, &e2.e.id);
+        last = e2;
+        used(last.e.id.clone()).await;
+        let (asked, named) = look(&w.bob).await;
+        assert!(asked > 0 && named == known, "known {known}: a later epoch");
+        assert_eq!(look(&w.bob).await, (0, known), "the later epoch again");
+        w.pq.locked();
+        used(last.e.id.clone()).await;
+        for when in ["over a lock", "while locked"] {
+            assert!(look(&w.bob).await.0 > 0, "nothing kept {when}");
+        }
+        // unlocked again, an answer is kept again
+        let _ = w.pq.resume(&me(&w.bob)).await;
+        used(last.e.id.clone()).await;
+        look(&w.bob).await;
+        assert_eq!(look(&w.bob).await, (0, known), "after the unlock");
     }
 }
 

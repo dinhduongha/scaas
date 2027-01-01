@@ -20,6 +20,7 @@ ST = "clients/pqchat-core/src/stores.rs"
 T = "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test "
 FLAT = T + "stores the_stores_that_wait_are_confirmed_as_shown"
 SIGHT = T + "stores a_store_added_out_of_sight_says_so"
+ONCE = T + "stores who_added_a_store_is_asked_once"
 LONG = T + "stores a_store_added_long_ago_says_so"
 TOLD = T + "stores a_store_added_to_an_empty_list_is_told"
 TREE = T + "tree_scenarios --features vectors a_tree_session_names_who_added_a_store"
@@ -74,11 +75,11 @@ MUTANTS = [
         [
             (
                 ST,
-                "        let steps = match tree {\n",
+                "        let added = match tree {\n",
                 "        for (_, e) in &waiting {\n            if let StoreEntry::Chain { contract, .. } = e {\n"
                 '                let a = serde_json::json!({"sessionId": s.session_id});\n'
                 '                let _ = self.net.read(&s.chain, contract, "IPqChat.storedCount", a).await;\n'
-                "            }\n        }\n        let steps = match tree {\n",
+                "            }\n        }\n        let added = match tree {\n",
             )
         ],
         FLAT,
@@ -160,6 +161,42 @@ MUTANTS = [
         "a tree epoch's flagged info believed",
         [(ST, ".filter(|_| !e.flagged)", ".filter(|_| true)")],
         TREE,
+    ),
+    # the fix of the S9 review (A-1)
+    (
+        "A-1: who added a store asked at every open",
+        [(ST, "                all.insert(ep.epoch.session_id.clone(), found);\n", "                drop(found);\n")],
+        ONCE,
+    ),
+    (
+        "A-1: a failed read kept as not known",
+        [(ST, "                if whole || a != StoreAdded::Unknown {\n", "                {\n")],
+        SIGHT,
+    ),
+    (
+        "A-1: not known asked again though nothing more can be read",
+        [(ST, "                if whole || a != StoreAdded::Unknown {\n", "                if a != StoreAdded::Unknown {\n")],
+        ONCE,
+    ),
+    (
+        "A-1: an earlier epoch's answer taken",
+        [(ST, ".filter(|a| a.epoch == *id && a.ua == ua)", ".filter(|a| a.ua == ua)")],
+        ONCE,
+    ),
+    (
+        "A-1: another UA's answer taken",
+        [(ST, ".filter(|a| a.epoch == *id && a.ua == ua)", ".filter(|a| a.epoch == *id)")],
+        ONCE,
+    ),
+    (
+        "A-1: an answer put back while locked",
+        [(ST, "            if !self.is_locked() {\n                all", "            {\n                all")],
+        ONCE,
+    ),
+    (
+        "A-1: the answers kept over a lock",
+        [("clients/pqchat-core/src/message.rs", "        self.added\n            .lock()\n            .unwrap_or_else(std::sync::PoisonError::into_inner)\n            .clear();\n", "")],
+        ONCE,
     ),
 ]
 
