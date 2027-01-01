@@ -73,6 +73,7 @@ contract Deploy is DeployBase {
     /// version, the older ones untouched; `ReleaseCaps.s.sol` `run(address)` after it), under the publish-order guard; kind 5 once a proven PQZ key is on the line. The book is
     /// not rewritten: the run prints the JSON of what it published. Broadcast with `--slow --skip-simulation`: forge's replay
     /// has no PQZ precompile and no stub of it (`PqzChainWords`); each transaction's gas is then the node's own estimate.
+    /// On a chain whose base fee is 0, `--with-gas-price 1gwei --priority-gas-price 1gwei` too (script/onchain/fee.sh says why).
     function continuePqz() external {
         uint256 pk = vm.envUint("PRIVATE_KEY");
         OpenFactory f = OpenFactory(vm.envAddress("TOKEN_FACTORY"));
