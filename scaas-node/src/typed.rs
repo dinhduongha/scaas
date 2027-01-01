@@ -3904,7 +3904,7 @@ pub mod testkit {
     /// A job of a factory kind (`pqchat`, `pqvault`), every argument named, each value from its type and a running counter.
     pub fn factory_kind_op(kind: &str, entry: &str, instance: Address) -> Value {
         fn sample(ty: &str, n: &mut u8) -> Value {
-            *n += 1;
+            *n = n.wrapping_add(1);
             if let Some(el) = ty.strip_suffix("[]") {
                 return json!([sample(el, n)]);
             }
@@ -7353,7 +7353,7 @@ mod tests {
         }
         assert_eq!(
             (debits, pool),
-            (10, 11),
+            (10, 12),
             "the debits and the pool's entries"
         );
         assert!(others > 5, "{others}");

@@ -4230,6 +4230,11 @@ pub(crate) mod tests {
                         Ok(word(U256::from(if e.domain == Some("SCaaS ZetherToken") { 10 } else { 12 })))
                     } else if let Some(v) = e.words.get(&sel[..]) {
                         Ok(word(*v))
+                    } else if [crate::abi::IPqzToken::pqzProofCarryCall::SELECTOR, crate::abi::ISecondAuditor::secondAuditorBothMaxPayeesCall::SELECTOR]
+                        .contains(&<[u8; 4]>::try_from(&sel[..]).unwrap())
+                    {
+                        // CTR-PQZ-0082, SAU-0022: a token without the view, unless `words` answers it
+                        Err(err(3, "execution reverted", Some("0x".into())))
                     } else if sel == IToken::mtxSelectorsCall::SELECTOR {
                         // the published allowlist: cancelNonce, ABSOLUTE
                         let out = IToken::mtxSelectorsCall::abi_encode_returns(&IToken::mtxSelectorsReturn {
@@ -13559,7 +13564,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 }
             }
         }
-        assert_eq!(n, 11, "the pool's entries with a verdict");
+        assert_eq!(n, 12, "the pool's entries with a verdict");
     }
 
     /// Review Z23-1: the token's kind has answered, so a revert or an empty answer of `shieldScale()` or `confidentialFee()` is the
