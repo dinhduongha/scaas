@@ -99,6 +99,8 @@ whose value is not enforced, or whose feature is not built, is left out.
   it. **`breaker_open`**: new work on `op`, `ua-metatx` and `ops` is answered 503.
 - **`dex.markets`**: the smallest base amount of a fill, and the two rates an order's signed `fee` must reach for the role it plays
   (`FEE_TOO_LOW`, [dex-venue.md](dex-venue.md)), in millionths.
+  The first design's `relayer_fee_policy` (`modes`, `max_ppm`) is not announced: the relayer is paid its share of the signed DEX fee
+  ([dex-venue.md#trade-orders](dex-venue.md#trade-orders)).
 - **`dex.relayer`** is the address an order binds ([dex-venue.md](dex-venue.md#NODE-DEX-0018)), the chain's single lane there. Nothing else of a
   lane, and no endpoint, key or path, is in the answer.
 - SPECIFIED: `pool_tokens` ([below](#NODE-GW-0003)), left out while this door takes no pool entry; `dex.addresses` in the place of `dex.address`,
