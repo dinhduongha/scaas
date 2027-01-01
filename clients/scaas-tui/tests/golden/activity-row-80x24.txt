@@ -1,0 +1,36 @@
+scaas-tui  Seeds  Accounts [Activity] Endpoints  Settings
+┌ Activity ────────────────────────────────────────────────────────────────────┐
+│> in flight: signed  mtxPay  local-evm                                        │
+│    op 0xop1                                                                  │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  R resend  C cancel  ^P palette  Tab/→ next screen
+S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  27..37  Cyan Reset BOLD
+ 2   1..39  Cyan Reset BOLD
+22   8..9   Cyan Reset NONE
+22  18..19  Cyan Reset NONE
+22  28..30  Cyan Reset NONE
+22  40..45  Cyan Reset NONE
+23   0..7   Cyan Reset NONE
+23  25..26  Cyan Reset NONE
+23  33..34  Cyan Reset NONE
+23  45..46  Cyan Reset NONE

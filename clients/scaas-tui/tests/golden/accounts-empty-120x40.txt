@@ -1,0 +1,49 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│chain: none (no chain profile in this build: balances need one)                                                       │
+│                                                                                                                      │
+│seed daily                                                                                                            │
+│  reading the accounts                                                                                                │
+│seed savings 2026                                                                                                     │
+│  reading the accounts                                                                                                │
+│seed imported twelve                                                                                                  │
+│  reading the accounts                                                                                                │
+│seed a label long enough to wrap at eighty columns: sixty-four bytes                                                  │
+│  reading the accounts                                                                                                │
+│seed Ünïcödé pay\u{202E}fdp                                                                                           │
+│  reading the accounts                                                                                                │
+│seed an old key                                                                                                       │
+│  reading the accounts                                                                                                │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[keys]  ^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+39   8..10  Cyan Reset NONE
+39  20..25  Cyan Reset NONE
+39  39..46  Cyan Reset NONE
+39  64..65  Cyan Reset NONE
+39  72..73  Cyan Reset NONE
+39  84..85  Cyan Reset NONE

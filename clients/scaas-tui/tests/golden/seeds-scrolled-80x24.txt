@@ -1,0 +1,64 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────┐
+│  locked  seed 12                                                             │
+│  locked  seed 13                                                             │
+│  locked  seed 14                                                             │
+│  locked  seed 15                                                             │
+│  locked  seed 16                                                             │
+│  locked  seed 17                                                             │
+│  locked  seed 18                                                             │
+│  locked  seed 19                                                             │
+│  locked  seed 20                                                             │
+│  locked  seed 21                                                             │
+│  locked  seed 22                                                             │
+│  locked  seed 23                                                             │
+│  locked  seed 24                                                             │
+│  locked  seed 25                                                             │
+│  locked  seed 26                                                             │
+│  locked  seed 27                                                             │
+│  locked  seed 28                                                             │
+│> locked  seed 29                                                             │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last
+Enter open  n new seed  i import  H hidden set  d remove  / search  ^P palette
+Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 2   3..9   Blue Reset NONE
+ 3   3..9   Blue Reset NONE
+ 4   3..9   Blue Reset NONE
+ 5   3..9   Blue Reset NONE
+ 6   3..9   Blue Reset NONE
+ 7   3..9   Blue Reset NONE
+ 8   3..9   Blue Reset NONE
+ 9   3..9   Blue Reset NONE
+10   3..9   Blue Reset NONE
+11   3..9   Blue Reset NONE
+12   3..9   Blue Reset NONE
+13   3..9   Blue Reset NONE
+14   3..9   Blue Reset NONE
+15   3..9   Blue Reset NONE
+16   3..9   Blue Reset NONE
+17   3..9   Blue Reset NONE
+18   3..9   Blue Reset NONE
+19   3..9   Blue Reset NONE
+19  11..18  Reset Reset BOLD
+21   8..9   Cyan Reset NONE
+21  14..15  Cyan Reset NONE
+21  22..26  Cyan Reset NONE
+21  36..40  Cyan Reset NONE
+21  52..56  Cyan Reset NONE
+21  64..67  Cyan Reset NONE
+22   0..5   Cyan Reset NONE
+22  12..13  Cyan Reset NONE
+22  24..25  Cyan Reset NONE
+22  34..35  Cyan Reset NONE
+22  48..49  Cyan Reset NONE
+22  58..59  Cyan Reset NONE
+22  68..70  Cyan Reset NONE
+23   0..5   Cyan Reset NONE
+23  19..26  Cyan Reset NONE
+23  44..45  Cyan Reset NONE
+23  52..53  Cyan Reset NONE
+23  64..65  Cyan Reset NONE

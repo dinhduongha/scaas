@@ -1,0 +1,548 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Plan T15 headless (CLI-UPR-0002, CLI-UPR-0010, CLI-UPR-0016, CLI-UPR-0029): the picker, the hidden prompt, the
+//! passphrase before the first secret, the lock that ends a user profile's session, and the event loop's calls over the SDK's
+//! own store in a temporary directory.
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+#[path = "support/golden.rs"]
+mod golden;
+#[path = "support/user_profile.rs"]
+mod support;
+
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+use ratatui::backend::TestBackend;
+use ratatui::Terminal;
+use scaas_sdk::user_profile::{ProfileSettings, UserProfileInfo};
+use scaas_sdk::Limits;
+use scaas_tui::app::{App, Cmd, Exit, Msg};
+use scaas_tui::config::Keymap;
+use scaas_tui::input::secret::Sec;
+use scaas_tui::ui::text::inert_label;
+use scaas_tui::ui::Look;
+use scaas_tui::user_profile::{open, protect, Parts, Which};
+use scaas_tui::vm::seeds::{Dialog, Kind};
+use scaas_tui::vm::user_profile::{Open, Picker, Want, HIDDEN};
+use std::time::Instant;
+use support::{root, sec, PROFILE_PASS};
+
+const LOOK: Look = Look {
+    colour: true,
+    ascii: false,
+};
+/// a hidden user profile's name: a canary, in no frame
+const NAME: &str = "Zq8Hidden4Name";
+
+fn key(c: KeyCode) -> Event {
+    Event::Key(KeyEvent::new(c, KeyModifiers::NONE))
+}
+
+fn text(app: &mut App) -> String {
+    let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+    let mut d = None;
+    t.draw(|f| d = Some(app.render(f))).unwrap();
+    app.frame_done(d.unwrap(), Instant::now());
+    let f = golden::frame(t.backend().buffer());
+    f.split("\n-- styles").next().unwrap().to_string()
+}
+
+fn press(app: &mut App, c: KeyCode) -> Vec<Cmd> {
+    app.input(&[key(c)], Instant::now())
+}
+
+fn typed(app: &mut App, s: &str) {
+    let v: Vec<Event> = s.chars().map(|c| key(KeyCode::Char(c))).collect();
+    app.input(&v, Instant::now());
+}
+
+fn info(id: &str, name: &str, protected: bool) -> UserProfileInfo {
+    UserProfileInfo {
+        id: id.into(),
+        name: name.into(),
+        protected,
+        hidden: false,
+    }
+}
+
+fn picker(want: Want) -> App {
+    let mut app = App::new(vec![], LOOK, Keymap::Basic);
+    app.alt_confirmed = true;
+    app.user_profile.picking = true;
+    app.user_profile.want = want;
+    app
+}
+
+fn listed(app: &mut App, v: Vec<UserProfileInfo>) -> Vec<Cmd> {
+    app.msg(Msg::UserProfiles(Ok(Picker::rows_of(v))))
+}
+
+fn kind(app: &App) -> Option<Kind> {
+    match &app.dialog {
+        Some(Dialog::Form(f)) => Some(f.kind),
+        _ => None,
+    }
+}
+
+fn names(v: &[Cmd]) -> Vec<&'static str> {
+    v.iter().map(Cmd::name).collect()
+}
+
+/// One visible user profile opens by itself, a protected one after its passphrase; more than one waits for the choice; the
+/// name on the command line picks, an unknown or a doubled one opens nothing and asks nothing.
+#[test]
+fn the_start_picks() {
+    let two = || vec![info("a", "Work", false), info("b", "Home", true)];
+    // before any answer, the picker only: no seed is read
+    let mut app = picker(Want::One);
+    assert_eq!(names(&app.start()), ["profile list"]);
+    let c = listed(&mut app, vec![info("a", "default", false)]);
+    assert!(
+        matches!(&c[..], [Cmd::ProfileOpen { id, passphrase: None }] if id == "a"),
+        "{c:?}"
+    );
+    let mut app = picker(Want::One);
+    assert!(listed(&mut app, vec![info("a", "default", true)]).is_empty());
+    assert_eq!(kind(&app), Some(Kind::ProfileOpen));
+    // two: the choice
+    let mut app = picker(Want::One);
+    assert!(listed(&mut app, two()).is_empty() && app.dialog.is_none());
+    let t = text(&mut app);
+    assert!(
+        t.contains("> no passphrase  Work") && t.contains("  passphrase     Home"),
+        "{t}"
+    );
+    press(&mut app, KeyCode::Down);
+    assert!(press(&mut app, KeyCode::Enter).is_empty());
+    assert_eq!(kind(&app), Some(Kind::ProfileOpen));
+    typed(&mut app, "pass one");
+    let c = press(&mut app, KeyCode::Enter);
+    assert!(
+        matches!(&c[..], [Cmd::ProfileOpen { id, passphrase: Some(_) }] if id == "b"),
+        "{c:?}"
+    );
+    // by name
+    let mut app = picker(Want::Named("home".into()));
+    listed(&mut app, two());
+    assert_eq!(
+        (app.user_profile.sel, kind(&app)),
+        (1, Some(Kind::ProfileOpen))
+    );
+    for (rows, code) in [
+        (two(), "ProfileUnknown"),
+        (
+            vec![info("a", "Gone", true), info("b", "gone", true)],
+            "ProfileNameTaken",
+        ),
+    ] {
+        let mut app = picker(Want::Named("Gone".into()));
+        assert!(listed(&mut app, rows).is_empty() && app.dialog.is_none());
+        assert_eq!(app.user_profile.note, Some(code));
+        assert!(text(&mut app).contains(code));
+    }
+}
+
+/// A hidden user profile: its name is a secret field, sent once, and drawn nowhere: not in the prompt, not once open.
+#[test]
+fn a_hidden_name_is_never_drawn() {
+    let mut app = picker(Want::Hidden);
+    listed(&mut app, vec![info("a", "default", false)]);
+    assert_eq!(kind(&app), Some(Kind::ProfileHidden));
+    // both fields are needed: Enter goes to the second, its Enter sends nothing; Tab goes back to the first
+    assert!(press(&mut app, KeyCode::Enter).is_empty());
+    assert!(press(&mut app, KeyCode::Enter).is_empty());
+    assert_eq!(kind(&app), Some(Kind::ProfileHidden));
+    press(&mut app, KeyCode::Tab);
+    typed(&mut app, NAME);
+    let mut seen = text(&mut app);
+    press(&mut app, KeyCode::Tab);
+    typed(&mut app, PROFILE_PASS);
+    seen.push_str(&text(&mut app));
+    let c = press(&mut app, KeyCode::Enter);
+    let [Cmd::ProfileOpenHidden { name, passphrase }] = &c[..] else {
+        panic!("{c:?}")
+    };
+    assert!(name.0.with(|b| b == NAME.as_bytes()));
+    assert!(passphrase.0.with(|b| b == PROFILE_PASS.as_bytes()));
+    seen.push_str(&format!("{c:?}"));
+    app.msg(Msg::ProfileOpened(Ok(Box::new(Open::hidden()))));
+    let open = text(&mut app);
+    assert!(open.contains(HIDDEN), "{open}");
+    seen.push_str(&open);
+    assert!(
+        !seen.contains(NAME) && !seen.contains(PROFILE_PASS),
+        "{seen}"
+    );
+    // the control: a visible one is drawn by its name
+    let mut app = picker(Want::One);
+    let o = Open::new(&info("a", NAME, false));
+    app.msg(Msg::ProfileOpened(Ok(Box::new(o))));
+    assert!(text(&mut app).contains(NAME));
+}
+
+/// A user profile without a passphrase asks one before the first secret, then goes on to what was asked.
+#[test]
+fn the_first_secret_asks_a_passphrase() {
+    for (k, then) in [('n', Kind::Generate), ('i', Kind::Import)] {
+        let mut app = picker(Want::One);
+        let o = |p| Msg::ProfileOpened(Ok(Box::new(Open::new(&info("a", "default", p)))));
+        app.msg(o(false));
+        press(&mut app, KeyCode::Char(k));
+        assert_eq!(kind(&app), Some(Kind::ProfileProtect));
+        typed(&mut app, "one");
+        press(&mut app, KeyCode::Tab);
+        typed(&mut app, "two");
+        assert!(press(&mut app, KeyCode::Enter).is_empty(), "they differ");
+        // both cleared: the same one twice
+        typed(&mut app, PROFILE_PASS);
+        press(&mut app, KeyCode::Tab);
+        typed(&mut app, PROFILE_PASS);
+        let c = press(&mut app, KeyCode::Enter);
+        assert!(
+            matches!(&c[..], [Cmd::ProfileProtect { seeds: None, .. }]),
+            "{c:?}"
+        );
+        let done = Open::new(&info("a", "default", true));
+        app.msg(Msg::ProfileProtected(Ok(Box::new(done))));
+        assert_eq!(kind(&app), Some(then));
+        // a protected one goes there at once
+        let mut app = picker(Want::One);
+        app.msg(o(true));
+        press(&mut app, KeyCode::Char(k));
+        assert_eq!(kind(&app), Some(then));
+    }
+}
+
+/// A migrated "default" opens on its passphrase form: the seeds it holds are shown, their count confirmed; Esc locks it.
+#[test]
+fn a_migrated_one_is_sealed_first() {
+    let mut o = Open::new(&info("a", "default", false));
+    o.migrated = Some((2, vec![inert_label("first"), inert_label("second")]));
+    o.sealed_first = true;
+    let mut app = picker(Want::One);
+    let c = app.msg(Msg::ProfileOpened(Ok(Box::new(o))));
+    assert!(!names(&c).contains(&"vault seeds"), "{c:?}");
+    assert_eq!(kind(&app), Some(Kind::ProfileProtect));
+    let t = text(&mut app);
+    for w in ["2 seed(s)", "first", "second"] {
+        assert!(t.contains(w), "{w}: {t}");
+    }
+    let mut esc = app.clone();
+    let c = press(&mut esc, KeyCode::Esc);
+    assert!(names(&c).contains(&"profile lock"), "{c:?}");
+    // the passphrase typed is not the confirm: the count of the seeds is
+    let sent = |count: &str| {
+        let mut app = app.clone();
+        typed(&mut app, count);
+        for _ in 0..2 {
+            press(&mut app, KeyCode::Tab);
+            typed(&mut app, PROFILE_PASS);
+        }
+        press(&mut app, KeyCode::Enter)
+    };
+    assert!(sent("").is_empty() && sent("3").is_empty());
+    let c = sent("2");
+    assert!(matches!(
+        &c[..],
+        [Cmd::ProfileProtect { seeds: Some(2), .. }]
+    ));
+}
+
+/// The action locks the user profile from any screen, after the signed rows are sent, as a quit; not offered with none open.
+#[test]
+fn the_lock_waits_as_a_quit() {
+    let mut app = picker(Want::One);
+    listed(&mut app, vec![info("a", "A", true), info("b", "B", true)]);
+    assert!(press(&mut app, KeyCode::Char('U')).is_empty());
+    let o = Open::new(&info("a", "A", true));
+    app.msg(Msg::ProfileOpened(Ok(Box::new(o))));
+    // the start's own resend is a write in flight: the lock waits for its answer too
+    app.msg(Msg::Resumed(Ok(0)));
+    let mut idle = app.clone();
+    let c = press(&mut idle, KeyCode::Char('U'));
+    assert!(matches!(&c[..], [Cmd::Exit(Exit::Switch)]), "{c:?}");
+    app.activity
+        .add("0xop".into(), "c".into(), "mtxPay".into(), None, None);
+    let c = press(&mut app, KeyCode::Char('U'));
+    assert!(!names(&c).contains(&"profile lock"), "{c:?}");
+    assert!(app.quitting.is_some());
+    assert!(text(&mut app).contains("Locking the user profile"));
+}
+
+fn parts() -> Parts {
+    Parts {
+        chain_profiles: vec![],
+        limits: Limits::default(),
+        handle: tokio::runtime::Handle::current(),
+    }
+}
+
+fn pass(s: &str) -> Option<Sec> {
+    Some(Sec(sec(s)))
+}
+
+fn rt() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread()
+        .thread_stack_size(8 << 20)
+        .enable_all()
+        .build()
+        .unwrap()
+}
+
+/// Over the SDK's store: the first run's "default" opens with no passphrase, is protected, then opens under it alone, once at
+/// a time; its settings set the App's; a hidden one opens by its name and passphrase and is not listed.
+#[test]
+fn opened_over_the_store() {
+    let d = tempfile::tempdir().unwrap();
+    rt().block_on(async {
+        let all = root(d.path()).await;
+        let id = all.list().await.unwrap().remove(0).id;
+        let w = |p: Option<Sec>| Which::Visible {
+            id: id.clone(),
+            passphrase: p,
+        };
+        let code = |r: Result<scaas_tui::user_profile::Opened, &'static str>| r.err();
+        let o = open(all.clone(), parts(), w(None)).await.ok().unwrap();
+        assert!(!o.open.protected && !o.open.sealed_first && o.sdk.is_some());
+        // settings stored in the clear are not sealed with the passphrase, and the user is told
+        let s = ProfileSettings {
+            idle_lock_s: Some(60),
+            ..ProfileSettings::default()
+        };
+        o.user_profile.set_settings(s, None).await.unwrap();
+        let p = protect(
+            o.user_profile,
+            parts(),
+            o.open,
+            Sec(sec(PROFILE_PASS)),
+            None,
+        )
+        .await
+        .ok()
+        .unwrap();
+        assert!(p.open.protected && p.dropped && p.settings.idle_lock_s.is_none());
+        let again = open(all.clone(), parts(), w(pass(PROFILE_PASS))).await;
+        assert_eq!(code(again), Some("ProfileInUse"));
+        let s = ProfileSettings {
+            idle_lock_s: Some(60),
+            clipboard: true,
+            ..ProfileSettings::default()
+        };
+        let typed = Some(sec(PROFILE_PASS));
+        p.user_profile.set_settings(s, typed).await.unwrap();
+        drop(p.sdk);
+        p.user_profile.lock().await;
+        let wrong = open(all.clone(), parts(), w(pass("another passphrase 77"))).await;
+        assert_eq!(code(wrong), Some("ProfileOpen"));
+        let o = open(all.clone(), parts(), w(pass(PROFILE_PASS))).await;
+        let o = o.ok().unwrap();
+        let mut app = App::new(vec![], LOOK, Keymap::Basic);
+        app.idle = scaas_tui::idle::Idle::new(300);
+        scaas_tui::user_profile::apply(&mut app, &o, o.sdk.as_ref().unwrap(), &[], &[]);
+        assert_eq!((app.idle.secs, app.settings.clipboard), (60, true));
+        // CLI-UPR-0026: `tui.toml` only strengthens a protected one. (`tui.toml`, protected, the profile's lock and clipboard)
+        // to the lock and the clipboard in force
+        let mut o = o;
+        let sdk = o.sdk.take().unwrap();
+        let mut set = |toml: &str, protected: bool, idle: Option<u64>, clipboard: bool| {
+            let tui = scaas_tui::config::parse_tui(toml).unwrap();
+            let mut app = App::new(vec![], LOOK, Keymap::Basic);
+            app.settings = scaas_tui::vm::settings::Settings::of(&tui, LOOK, sdk.limits());
+            app.idle = scaas_tui::idle::Idle::new(app.settings.idle_secs);
+            o.open.protected = protected;
+            o.settings.idle_lock_s = idle;
+            o.settings.clipboard = clipboard;
+            scaas_tui::user_profile::apply(&mut app, &o, &sdk, &[], &[]);
+            assert_eq!(app.idle.secs, app.settings.idle_secs, "{toml}");
+            (app.idle.secs, app.settings.clipboard)
+        };
+        // the clipboard: on in the plain file and the sealed settings silent, off; control: on in the sealed settings
+        assert_eq!(set("clipboard = true", true, None, false), (300, false));
+        assert_eq!(set("clipboard = true", true, None, true), (300, true));
+        assert_eq!(set("", true, None, true), (300, true));
+        // the idle lock: the plain file shortens, never lengthens
+        assert_eq!(set("idle_secs = 60", true, Some(120), false).0, 60);
+        assert_eq!(set("idle_secs = 900", true, Some(120), false).0, 120);
+        assert_eq!(set("idle_secs = 900", true, None, false).0, 300);
+        // "off" is not a value of `tui.toml`: the default stands, and the user profile's lock is taken under it
+        assert!(scaas_tui::config::parse_tui("idle_secs = 0").is_err());
+        assert_eq!(set("", true, Some(120), false).0, 120);
+        // the default, not named there, shortens no sealed lock; a named one does
+        assert_eq!(set("", true, Some(600), false).0, 600);
+        assert_eq!(set("idle_secs = 300", true, Some(600), false).0, 300);
+        // an unprotected one: `tui.toml` holds, the other plain file's word is not taken
+        assert_eq!(set("clipboard = true", false, Some(60), false), (300, true));
+        assert_eq!(set("idle_secs = 900", false, Some(60), true), (900, false));
+        // the chain profile a session starts on is an unprotected one's too, only one this build holds
+        for (named, taken) in [("local", Some("local")), ("elsewhere", None)] {
+            let mut app = App::new(vec![], LOOK, Keymap::Basic);
+            app.accounts.chains = vec![scaas_tui::vm::accounts::Chain {
+                key: "local".into(),
+                index: false,
+            }];
+            o.open.protected = false;
+            o.settings.default_chain = Some(named.into());
+            scaas_tui::user_profile::apply(&mut app, &o, &sdk, &[], &[]);
+            assert_eq!(app.accounts.chain.as_deref(), taken);
+        }
+        drop(sdk);
+        o.user_profile.clone().lock().await;
+        // hidden
+        let h = all
+            .create_hidden(sec(NAME), sec(PROFILE_PASS), support::kdf())
+            .await
+            .unwrap();
+        h.lock().await;
+        assert_eq!(all.list().await.unwrap().len(), 1);
+        let hidden = |n: &str| Which::Hidden {
+            name: Sec(sec(n)),
+            passphrase: Sec(sec(PROFILE_PASS)),
+        };
+        assert_eq!(
+            code(open(all.clone(), parts(), hidden("another")).await),
+            Some("ProfileOpen")
+        );
+        let o = open(all.clone(), parts(), hidden(NAME)).await.ok().unwrap();
+        assert_eq!(o.open.shown(false), HIDDEN);
+        o.user_profile.lock().await;
+    });
+}
+
+/// The chat's store is the user profile's: an answer to a session is there after a lock and a new open (a restart); the lock
+/// closes the Matrix client, and the directory and the store of a locked one open nothing. An unprotected one has no chat.
+#[cfg(all(feature = "pqchat", feature = "test-hooks"))]
+#[test]
+fn the_chat_lives_in_the_user_profile() {
+    use scaas_tui::topics::conf;
+    use scaas_tui::user_profile::chat_of;
+    const UA: &str = "0x01310000000000000000000000000000000000000000000000000000000000aa";
+    let d = tempfile::tempdir().unwrap();
+    let s = pqchat_core::reads::SessionRef {
+        chain: "c".into(),
+        home: format!("0x{}", "11".repeat(20)),
+        session_id: format!("0x{}", "22".repeat(32)),
+    };
+    rt().block_on(async {
+        {
+            let all = root(d.path()).await;
+            let id = all.list().await.unwrap().remove(0).id;
+            let p = all.open(id, None).await.unwrap();
+            let sdk = p.sdk(support::sdk_config(vec![])).await.unwrap();
+            assert!(chat_of(&p, &sdk, conf(&[])).is_none(), "unprotected");
+            drop(sdk);
+            p.lock().await;
+        }
+        let (p, sdk) = support::default_open(d.path(), vec![]).await;
+        let (topics, matrix) = chat_of(&p, &sdk, conf(&[])).unwrap();
+        topics.pq.accept(&s, false).await.unwrap();
+        matrix
+            .seed_session_for_test(UA, "http://127.0.0.1:9/", "@a:localhost", "DEVA", "tok")
+            .await
+            .unwrap();
+        matrix
+            .open(UA, None, Some(&topics.pq), |_| {})
+            .await
+            .unwrap();
+        assert!(matrix.is_open());
+        drop(sdk);
+        p.lock().await;
+        assert!(!matrix.is_open(), "the lock reaches the client");
+        let locked = matrix.open(UA, None, Some(&topics.pq), |_| {}).await;
+        assert_eq!(locked.err(), Some("ProfileLocked"));
+        assert!(topics.pq.consent(&s.session_id).await.is_err());
+        drop((topics, matrix));
+        let (p, sdk) = support::default_open(d.path(), vec![]).await;
+        let (topics, matrix) = chat_of(&p, &sdk, conf(&[])).unwrap();
+        assert_eq!(
+            topics.pq.consent(&s.session_id).await.unwrap(),
+            Some(pqchat_core::consent::Consent::Accepted)
+        );
+        matrix
+            .open(UA, None, Some(&topics.pq), |_| {})
+            .await
+            .unwrap();
+        drop(sdk);
+        p.lock().await;
+    });
+}
+
+/// The Matrix data of the time before the user profile: named once after the first open, kept on `no` and on Esc, and only its
+/// directory removed on `yes`; a link in it is removed, what it points at is not; a link in its place is never taken for it.
+#[cfg(feature = "pqchat")]
+#[test]
+fn the_older_matrix_data_is_named_once() {
+    use scaas_tui::matrix::{old_store, old_store_answer};
+    let made = || {
+        let d = tempfile::tempdir().unwrap();
+        let old = d.path().join("data/tui-matrix");
+        std::fs::create_dir_all(old.join("0xf0")).unwrap();
+        std::fs::write(old.join("0xf0/store-key.sealed"), b"x").unwrap();
+        std::fs::create_dir(d.path().join("outside")).unwrap();
+        std::fs::write(d.path().join("outside/file"), b"x").unwrap();
+        std::fs::write(d.path().join("data/beside"), b"x").unwrap();
+        std::os::unix::fs::symlink(d.path().join("outside"), old.join("link")).unwrap();
+        d
+    };
+    let d = made();
+    let data = d.path().join("data");
+    assert_eq!(old_store(&data), Some(false));
+    // asked after the open, in words
+    let asked = || {
+        let mut app = picker(Want::One);
+        app.settings.old_matrix = old_store(&data);
+        let o = Open::new(&info("a", "A", true));
+        app.msg(Msg::ProfileOpened(Ok(Box::new(o))));
+        app
+    };
+    let mut app = asked();
+    assert_eq!(kind(&app), Some(Kind::OldMatrix));
+    let t = text(&mut app);
+    assert!(
+        t.contains("tui-matrix") && t.contains("signed in until you sign it out"),
+        "{t}"
+    );
+    // anything but yes or no answers nothing
+    typed(&mut app, "y");
+    assert!(press(&mut app, KeyCode::Enter).is_empty());
+    assert_eq!(kind(&app), Some(Kind::OldMatrix));
+    let answer = |w: &str| {
+        let mut app = asked();
+        typed(&mut app, w);
+        let c = press(&mut app, KeyCode::Enter);
+        assert_eq!(kind(&app), None);
+        c
+    };
+    assert!(matches!(
+        &answer("yes")[..],
+        [Cmd::OldMatrix { remove: true }]
+    ));
+    assert!(matches!(
+        &answer("no")[..],
+        [Cmd::OldMatrix { remove: false }]
+    ));
+    let c = press(&mut asked(), KeyCode::Esc);
+    assert!(
+        matches!(&c[..], [Cmd::OldMatrix { remove: false }]),
+        "{c:?}"
+    );
+    // no: every file kept, and it is not named again; the settings screen keeps the line and the offer
+    old_store_answer(&data, false).unwrap();
+    assert!(data.join("tui-matrix/0xf0/store-key.sealed").exists());
+    assert_eq!(old_store(&data), Some(true));
+    let mut app = asked();
+    assert_eq!(kind(&app), None);
+    app.screen = scaas_tui::vm::Screen::Settings;
+    let t = text(&mut app);
+    assert!(t.contains("older Matrix data"), "{t}");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(kind(&app), Some(Kind::OldMatrix));
+    old_store_answer(&data, false).unwrap();
+    // yes: that directory and nothing else
+    let d = made();
+    let data = d.path().join("data");
+    old_store_answer(&data, true).unwrap();
+    assert!(!data.join("tui-matrix").exists() && old_store(&data).is_none());
+    assert!(data.join("beside").exists() && d.path().join("outside/file").exists());
+    // a link in its place
+    std::os::unix::fs::symlink(d.path().join("outside"), data.join("tui-matrix")).unwrap();
+    assert!(old_store(&data).is_none() && old_store_answer(&data, true).is_err());
+    assert!(d.path().join("outside/file").exists());
+}

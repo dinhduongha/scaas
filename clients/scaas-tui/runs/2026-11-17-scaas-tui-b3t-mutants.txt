@@ -1,0 +1,5 @@
+# b3t mutants (name | outcome | commit | test | first failure line)
+a struct field held to a scalar field's bound | killed | 1747b6aa1 | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features admin --test admin creation_takes_a_whole_config | panicked at tests/admin.rs:343:5:
+the chain profile's router dropped | killed | 1747b6aa1 | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks,admin --test group b3_tokens -- --ignored | panicked at tests/support/group.rs:335:9:
+every admin form but the first refused at its prepare | killed | 1747b6aa1 | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks,admin --test group b3_tokens -- --ignored | panicked at tests/support/group.rs:335:9:
+3 mutants, 3 killed, 0 survived, 0 not loaded, 0 other failure

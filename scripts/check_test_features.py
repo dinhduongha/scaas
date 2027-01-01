@@ -81,6 +81,8 @@ ARTIFACTS = [
     ("clients/scaas-sdk/ffi", []),
     # the CLI `scaas` (plan T22): every feature it ships (dev-chain-profiles included); the SDK's `vectors` never reaches it
     ("clients/scaas-cli", "shipped"),
+    # the terminal front-end: every feature it ships, its own `test-hooks` excepted (scaas-tui review 2026-12-31, C-11)
+    ("clients/scaas-tui", "shipped"),
     # PqVault's app core (plan V10): every feature it ships; its own test feature `vectors` excepted
     ("clients/pqvault-core", "shipped"),
     # the profile store (owner 2026-11-27): every feature it ships, its own test feature `test-hooks` excepted

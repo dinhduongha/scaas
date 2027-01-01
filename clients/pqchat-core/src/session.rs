@@ -823,6 +823,35 @@ impl PqChat {
         Ok((c != ZERO32).then_some(c))
     }
 
+    /// How many of `b`'s wraps are in state at home, from the first with none missing: where the next `addWraps` starts. Read
+    /// at the latest block; the last of them is then asked at the final block (`EpochNotFinal` while it is not there), so a
+    /// call is never built on a write that can still go.
+    pub async fn wraps_landed(&self, s: &SessionRef, b: &Built) -> Result<usize, PqChatError> {
+        let args = |i: usize| json!({"epochId": b.epoch_id, "i": i.to_string()});
+        let there = |v: &Value| {
+            at(at(v, "0"), "mlkemCt")
+                .as_str()
+                .is_some_and(|h| h.len() > 2)
+        };
+        let item = "IPqChat.wrapAt";
+        let mut n = 0;
+        // ponytail: one read a wrap from the first; a bisection once an epoch of many thousand direct members is real
+        while n < b.wraps.len()
+            && there(
+                &self
+                    .net
+                    .read_latest(&s.chain, &s.home, item, args(n))
+                    .await?,
+            )
+        {
+            n += 1;
+        }
+        if n > 0 && !there(&self.net.read(&s.chain, &s.home, item, args(n - 1)).await?) {
+            return Err(PqChatError::EpochNotFinal);
+        }
+        Ok(n)
+    }
+
     /// The next `addWraps` of `b` once its earlier writes landed (`None` when every wrap is in): as many as the quote
     /// accepts. `EpochTaken` when another child of the parent holds the home's slot.
     pub async fn next_wraps(

@@ -4381,13 +4381,8 @@ async fn bls_multi_register_sends_the_pop() {
     }
 }
 
-/// A URL nothing listens on (connection refused).
-fn closed_url() -> String {
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = l.local_addr().unwrap().port();
-    drop(l);
-    format!("http://127.0.0.1:{port}")
-}
+/// A URL nothing listens on (connection refused): a privileged port, which no other test's ephemeral bind can take.
+const DOWN: &str = "http://127.0.0.1:1";
 
 /// Waits until row `op` has the state `want`.
 async fn row_state(sdk: &Arc<Sdk>, op: &str, want: &str) -> state::Row {
@@ -4587,10 +4582,9 @@ async fn a_gateway_down_or_of_another_chain_is_left_out() {
     wrong.lock().unwrap().gw_info["chains"][0]["chain_uid"] =
         format!("0x{}", "61".repeat(32)).into();
     let wrong_url = serve(wrong.clone()).await;
-    let down = closed_url();
-    let (w2, d2) = (wrong_url.clone(), down.clone());
+    let w2 = wrong_url.clone();
     let t = setup(1, move |p, _| {
-        p.gateways.push(endpoint(&d2));
+        p.gateways.push(endpoint(DOWN));
         p.gateways.push(endpoint(&w2));
     })
     .await;
@@ -4605,16 +4599,24 @@ async fn a_gateway_down_or_of_another_chain_is_left_out() {
         "nothing to another chain's gateway"
     );
     // none left: refused, by the last reason
-    let (w3, d3) = (wrong_url, down);
     let t = setup(0, move |p, _| {
-        p.gateways.push(endpoint(&d3));
-        p.gateways.push(endpoint(&w3));
+        p.gateways.push(endpoint(DOWN));
+        p.gateways.push(endpoint(&wrong_url));
     })
     .await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     assert_eq!(
         code(t.sdk.op().quote(p, SubmitPath::Gateway).await),
         "ChainProfileMismatch"
+    );
+    // the one that is down, alone: its connection failed, its address was not refused
+    let t = setup(0, |p, _| p.gateways.push(endpoint(DOWN))).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let e = t.sdk.op().quote(p, SubmitPath::Gateway).await.unwrap_err();
+    assert!(
+        matches!(&e, SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed { last: Some(f), .. })
+            if f.kind == scaas_rpc::FailureKind::Transport),
+        "{e:?}"
     );
     // the twin: two good gateways
     let t = setup(2, |_, _| {}).await;

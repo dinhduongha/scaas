@@ -1,0 +1,34 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────┐
+│chain: local-evm                                                              │
+│                                                                              │
+│seed daily                                                                    │
+│  reading the accounts                                                        │
+│seed savings                                                                  │
+│  reading the accounts                                                        │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  c chain  ^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help
+L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+22   8..9   Cyan Reset NONE
+22  17..19  Cyan Reset NONE
+22  29..34  Cyan Reset NONE
+22  48..55  Cyan Reset NONE
+22  73..74  Cyan Reset NONE
+23   0..1   Cyan Reset NONE
+23  12..13  Cyan Reset NONE

@@ -183,7 +183,7 @@ the app supplies only the keychain items (anchors, the `protected` marker, the u
 | `keystore.head` (file or keychain) | the same, the keychain item named `scaas.profile.<id>.keystore.head` by the app's keychain interface |
 | a seed's platform-secret key behind its PRF envelope | the same key, named under the profile id by the app's `Authenticator` |
 | the CLI's `overlay.json` (`$XDG_CONFIG_HOME/scaas/` or `~/.config/scaas/`), the TUI's proposed `endpoints.toml` (Q-T8) | `settings`, per chain-profile key, under CLI-TUI-0006's rules; `--overlay` is withdrawn (§13) |
-| `tui.toml`'s idle lock, clipboard opt-in, default chain profile, lowered caps per chain profile (CLI-TUI-0012, CLI-TUI-0014) | `settings` |
+| `tui.toml`'s idle lock, clipboard opt-in, default chain profile, lowered caps per chain profile (CLI-TUI-0012, CLI-TUI-0014) | `settings`; `tui.toml` stays and beside a protected profile only strengthens: lower caps, a shorter idle lock, never the clipboard on (controller call 2026-12-30; owner: no, the owner may override; CLI-TUI-0012, CLI-TUI-0014) |
 | pqchat-core's store and its device anchor, PqVault's cache, the Matrix store and login | parts `pqchat`, `pqvault`; `matrix/`; the device anchor a keychain item named by the id |
 
 **What stays machine-wide** (`$XDG_CONFIG_HOME/scaas/`, read before any profile opens, never secret and never per person): the
@@ -997,7 +997,10 @@ zero at its commit.
 - [CLI-TUI-0006](../../clients/scaas-tui.md#CLI-TUI-0006): the overlay "one file for the CLI and the TUI" becomes the profile's sealed
   `settings`; the CLI's `--overlay` is withdrawn for `scaas profile settings import`; a weakening change needs the profile passphrase.
 - [CLI-TUI-0012](../../clients/scaas-tui.md#CLI-TUI-0012) and [CLI-TUI-0014](../../clients/scaas-tui.md#CLI-TUI-0014): the lowered caps and
-  the clipboard opt-in live in the profile's `settings`, not `tui.toml`; the clipboard value the TUI set is cleared at profile lock.
+  the clipboard opt-in live in the profile's `settings`; the clipboard value the TUI set is cleared at profile lock. Controller call
+  2026-12-30 (owner: no, the owner may override): `tui.toml` stays beside them and, beside a protected profile, only strengthens (lower
+  caps, a shorter idle lock; its idle lock holds up to the build's default where the settings name none); the clipboard is turned on
+  by a protected profile's sealed settings alone, since that change needs the profile passphrase (§7.7) and `tui.toml` is a plain file.
 - SDK spec §6.9: a sealed item's size bound is the base64 of its plain bound plus 1 KiB, and `rev_of` reads it to that bound;
   `keystore.head` stays unsealed; `StoreError` gains `VaultFormat`, `ProfileLocked`, `ProfilePassphraseRequired`, `ProfileRollback`,
   `ProfileDamaged`.

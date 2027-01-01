@@ -1,4 +1,5 @@
 # e2e mutants (name | outcome | commit | test | first failure line)
+# every row below is older than 604944e29 (2026-12-03: an SDK refuses two chain profiles of one chain), which stopped e2e_run at its set-up until the e2e was mended on 2026-12-31; fixtures 13 and 15 changed there: to be run again
 1 K2 unwrap with another KEM version's key | killed | fea2a1a6a | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:264:10:
 2 the envelope check skipped | killed | 992a0a60e | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:712:5:
 3 V1 skipped | killed | 992a0a60e | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:720:5:

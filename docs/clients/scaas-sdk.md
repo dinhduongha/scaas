@@ -1729,6 +1729,14 @@ are for clients that use the signer without the SDK ([the wallet surface](ua-lib
 The JS binding follows [CLI-SDK-0002's browser custody rule](#pool-web-custody) for pool secrets (BUILT for both pools): the browser
 package's one public entry is `bindings/js/web/index.js`, over wasm-bindgen's glue, which it does not expose.
 
+**Rust-only calls** (BUILT; the list of `clients/scaas-sdk/tests/binding.rs`'s `rust_only`, each kept out of the UniFFI surface
+and, where it says so, out of the FRB Dart surface by `frb_hint!(ignore)`): `Sdk::open`, `spawn`, `poll` and `close`,
+`Wallet::native_sign`, `Vault::lock` and `lock_all`; until the bindings' wave-2 regeneration (user-profiles plan W7):
+`Vault::import_key_locked`, `unlock_key`, `lock_key`, `lock_key_separately`, `Op::follow_imported`, `Op::resend_imported`, and
+`Vault::imported_keys` (owner 2026-11-30, [CLI-TUI-0013](scaas-tui.md#CLI-TUI-0013); FRB-ignored too, UNAUDITED): a seed's
+imported keys as rows, each its network, index, `locked` (key-locked and not open in this session) and its address while
+open, no secret; the seed unlocked (`WalletLocked`); test `imported_keys_lists_the_locked_and_the_open`.
+
 **In the browser** (owner 2026-11-27; PLANNED): scaas-app's web build and extension sign only through the SDK, a native EOA signs a
 dApp's typed EIP-712 data only (never `eth_sign` or `personal_sign`), the provider sits in the top frame only, bridge mode to the
 native app comes before a wasm key host, Firefox and Safari re-open from a session key in `storage.session`, and the passkey
@@ -1808,7 +1816,7 @@ code. The rename touches no on-chain byte (spec §15): the stable code `ProfileM
 
 <a id="CLI-UPR-0002"></a>**CLI-UPR-0002** — **User profiles live in the SDK layer and every client uses them** (owner 2026-11-27;
 BUILT: the one surface, `scaas-profile` and the SDK's `user_profile`, plan UP5 to UP10, `scaas-profile` `tests/*.rs` and the SDK's
-`tests/user_profile.rs`; its use by the CLI, plan W6, `clients/scaas-cli`; SPECIFIED: its use by `scaas-tui` and scaas-app, and its bindings, wave 2): scaas-app desktop and mobile, `scaas-tui` and the CLI `scaas` open, lock and switch profiles through one SDK surface
+`tests/user_profile.rs`; its use by the CLI, plan W6, `clients/scaas-cli`; its use by `scaas-tui`, plan T15, `clients/scaas-tui` `tests/user_profile.rs`; SPECIFIED: its use by scaas-app, and its bindings, wave 2): scaas-app desktop and mobile, `scaas-tui` and the CLI `scaas` open, lock and switch profiles through one SDK surface
 (spec §11), with no profile logic of their own. **Change (owner 2026-11-27, decisions CLI-UPR-0002's Change of that date;
 BUILT, `74b860488` and plan UP6 to UP10):** the store lives in `scaas-profile`, used by the SDK and by scaas-app's default build: a crate of its own over `ua-rs`
 only (the profile root, the index, the envelope, the instance lock, the sealed store with its journal, generations, manifests and
@@ -1964,7 +1972,8 @@ the last profile an app opened** (controller call; BUILT: `ProfilesConfig.write_
 setting), `scaas-profile` `e5_cli_never_writes_last`, the SDK's `e5_write_last_through_sdk`; the CLI's flags, descriptors and
 `profile` commands, plan W6, `clients/scaas-cli` `tests/cli.rs` (`cli_never_follows_last`, `profile_unknown_without_a_prompt`,
 `one_descriptor_per_secret`, `list_create_import_rebuild_open_no_profile`, `hidden_by_descriptors`, `write_last_never`, …);
-SPECIFIED: the TUI's flags, the apps' pickers, wave 2). `--profile <name>` or `--profile-name-fd` (else "default"; an unknown
+the TUI's flags and picker, plan T15, `clients/scaas-tui` `tests/user_profile.rs`, `tests/pty.rs`;
+SPECIFIED: the apps' pickers, wave 2). `--profile <name>` or `--profile-name-fd` (else "default"; an unknown
 name `ProfileUnknown`) and `--profile-hidden`, the hidden name and every passphrase from the terminal without echo or one file
 descriptor per secret, never the command line or the environment, a descriptor never read for two secrets (owner 2026-11-28,
 decisions CLI-UPR-0016's Change); commands that need no profile open none; the CLI names the profile

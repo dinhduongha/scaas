@@ -1,0 +1,37 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────┐
+│No seed in this data directory.                                               │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+the node refused: <invalid code>  (e: no detail sent)
+[keys]  n new seed  i import  e node detail  ^P palette  Tab/→ next screen
+S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+21   0..32  Yellow Reset NONE
+22   8..9   Cyan Reset NONE
+22  20..21  Cyan Reset NONE
+22  30..31  Cyan Reset NONE
+22  45..47  Cyan Reset NONE
+22  57..62  Cyan Reset NONE
+23   0..7   Cyan Reset NONE
+23  25..26  Cyan Reset NONE
+23  33..34  Cyan Reset NONE
+23  45..46  Cyan Reset NONE
