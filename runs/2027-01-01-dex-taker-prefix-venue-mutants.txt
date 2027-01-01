@@ -22,3 +22,7 @@ two-of-a-kind-off-by-one | killed | ../scripts/capped cargo test --lib -- dex::v
 no-kind-fits-and-all-rest | killed | ../scripts/capped cargo test --lib -- dex::venue::tests::a_match_over dex::venue::tests::a_prefix_ dex::venue::tests::a_maker_rests dex::venue::tests::a_foreign_code dex::venue::tests::a_cap_no_kind guard::tests::a_dex_lanes
 the-room-under-no-kind | killed | ../scripts/capped cargo test --lib -- dex::venue::tests::a_match_over dex::venue::tests::a_prefix_ dex::venue::tests::a_maker_rests dex::venue::tests::a_foreign_code dex::venue::tests::a_cap_no_kind guard::tests::a_dex_lanes
 22 mutants, 22 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# venue mutants at commit 1c81ee021 (name | outcome | test)
+orders-under-an-open-breaker | killed | ../scripts/capped cargo test --lib -- dex::venue::tests::a_match_over dex::venue::tests::a_prefix_ dex::venue::tests::a_maker_rests dex::venue::tests::a_foreign_code dex::venue::tests::a_cap_no_kind dex::venue::tests::an_open_breaker guard::tests::a_dex_lanes
+every-dex-door-under-the-breaker | killed | ../scripts/capped cargo test --lib -- dex::venue::tests::a_match_over dex::venue::tests::a_prefix_ dex::venue::tests::a_maker_rests dex::venue::tests::a_foreign_code dex::venue::tests::a_cap_no_kind dex::venue::tests::an_open_breaker guard::tests::a_dex_lanes
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
