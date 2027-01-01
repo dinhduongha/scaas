@@ -70,17 +70,11 @@ pub fn dialog(
                 at + 1
             };
             let pinned = 1 + usize::from(x.busy) + usize::from(x.note.is_some());
-            let over = |cut: usize| {
-                let top = lines
-                    .get(..pinned)
-                    .map_or(0, |v| v.iter().map(rows).sum::<usize>());
-                let rest = lines
-                    .get(pinned + cut..end)
-                    .map_or(0, |v| v.iter().map(rows).sum::<usize>());
-                top + rest > usize::from(area.height)
-            };
+            // the rows down to the field, less each line cut: one pass, an import may ask of many thousands
+            let mut left: usize = lines.iter().take(end).map(rows).sum();
             let mut cut = 0;
-            while pinned + cut < at && over(cut) {
+            while pinned + cut < at && left > usize::from(area.height) {
+                left -= lines.get(pinned + cut).map_or(0, rows);
                 cut += 1;
             }
             lines.drain(pinned..pinned + cut);
@@ -456,7 +450,7 @@ fn form_lines(
         lines.push(Line::from(""));
     }
     // an import's answer stands beside the setting it is about
-    let about = form.import.as_ref().map_or(vec![], |p| p.asked());
+    let about = form.import.as_ref().map_or(&[][..], |p| p.asked());
     let at = |i: usize| {
         let mut l = field_line(
             form.fields.get(i)?,

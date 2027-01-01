@@ -110,6 +110,11 @@ pub async fn open(all: Arc<UserProfiles>, parts: Parts, which: Which) -> R<Opene
     ready(user_profile, parts, shown).await
 }
 
+pub const FILE_EXISTS: &str = "a file of that name exists already; nothing was written";
+pub const NO_FILE: &str = "there is no file at that path";
+pub const WRONG_PASSPHRASE: &str = "that is not the passphrase of this user profile";
+pub const WRONG_NAME: &str = "that is not the name of this user profile";
+
 /// Plan S9a's calls, `open` the open user profile; `None`: another command, or an export with none open.
 pub async fn made(all: Arc<UserProfiles>, open: Option<Arc<UserProfile>>, c_: Cmd) -> Option<Ctl> {
     let listed = || async { all.list().await.map(Picker::rows_of).map_err(c) };
@@ -120,7 +125,10 @@ pub async fn made(all: Arc<UserProfiles>, open: Option<Arc<UserProfile>>, c_: Cm
         }),
         Cmd::ProfilePreview { file, passphrase } => {
             let r = all.import_preview(ImportSource::Path(file), passphrase.0);
-            Ctl::Previewed(r.await.map(Preview).map_err(c))
+            Ctl::Previewed(r.await.map(Preview::new).map_err(|e| match c(e) {
+                "Argument" => NO_FILE,
+                code => code,
+            }))
         }
         Cmd::ProfileImport {
             file,
@@ -136,7 +144,7 @@ pub async fn made(all: Arc<UserProfiles>, open: Option<Arc<UserProfile>>, c_: Cm
                 confirm,
                 kdf: kdf(),
             };
-            let r = all.import(file.0, choices, passphrase.0, name);
+            let r = all.import(file.review, choices, passphrase.0, name);
             Ctl::Made(match r.await {
                 Ok(_) => listed().await,
                 Err(e) => Err(c(e)),
@@ -149,10 +157,17 @@ pub async fn made(all: Arc<UserProfiles>, open: Option<Arc<UserProfile>>, c_: Cm
             file,
         } => {
             let name = ConfirmExportProfile { name: name.0 };
-            let to = ExportTarget::Path(file);
             let p = open?;
+            // never written over by the SDK (`O_EXCL`): looked at only to name that refusal
+            let there = std::path::Path::new(&file).symlink_metadata().is_ok();
+            let to = ExportTarget::Path(file);
             let r = p.export(name, passphrase.0, file_passphrase.0, kdf(), to);
-            Ctl::Exported(r.await.map_err(c))
+            Ctl::Exported(r.await.map_err(|e| match c(e) {
+                "Argument" if there => FILE_EXISTS,
+                "ProfileOpen" => WRONG_PASSPHRASE,
+                "ConfirmationMissing" => WRONG_NAME,
+                code => code,
+            }))
         }
         _ => return None,
     })

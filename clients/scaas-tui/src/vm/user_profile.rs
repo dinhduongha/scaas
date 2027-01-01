@@ -86,7 +86,7 @@ pub struct Picker {
     pub rows: Option<Vec<Row>>,
     pub sel: usize,
     pub open: Option<Open>,
-    /// an open asked and not answered
+    /// a user profile's call (an open, a create, an export, an import) asked and not answered: no second one meanwhile
     pub busy: bool,
     pub note: Option<&'static str>,
 }
@@ -205,7 +205,12 @@ pub type Row2 = (&'static str, Inert);
 /// An opened export (CLI-UPR-0027): the SDK's review, its payload in memory only and wiped with its last holder (the form or
 /// the review on screen). No `Debug` of what it holds.
 #[derive(Clone)]
-pub struct Preview(pub Arc<ImportReview>);
+pub struct Preview {
+    pub review: Arc<ImportReview>,
+    /// its settings in words, made once: a file may hold many thousands, and every frame draws them
+    asked: Arc<[(u32, Inert)]>,
+    kept: Arc<[Inert]>,
+}
 
 impl std::fmt::Debug for Preview {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -215,7 +220,7 @@ impl std::fmt::Debug for Preview {
 
 impl PartialEq for Preview {
     fn eq(&self, o: &Preview) -> bool {
-        Arc::ptr_eq(&self.0, &o.0)
+        Arc::ptr_eq(&self.review, &o.review)
     }
 }
 
@@ -231,7 +236,9 @@ fn warning(code: &str) -> &str {
     }
 }
 
-fn words(s: &Setting) -> Inert {
+/// A setting in words. Every name in it is the file's: quoted, so none reads as the TUI's words, and an endpoint's label last,
+/// after its real host; `http`: over plain http.
+fn words(s: &Setting, http: bool) -> Inert {
     let list = |l: &EndpointList| match l {
         EndpointList::Rpc => "node",
         EndpointList::Gateways => "gateway",
@@ -240,36 +247,63 @@ fn words(s: &Setting) -> Inert {
     inert_value(&match s {
         Setting::Caps { chain, caps } => format!(
             "lowered caps of {}: {}",
-            chain.as_deref().unwrap_or("every chain profile"),
+            chain
+                .as_ref()
+                .map_or("every chain profile".into(), |c| format!("{c:?}")),
             serde_json::to_string(caps).unwrap_or_default()
         ),
-        Setting::DefaultChain(c) => format!("the default chain profile: {c}"),
-        Setting::StrictMajority(c) => format!("{c}: most of its nodes must agree"),
+        Setting::DefaultChain(c) => format!("the default chain profile: {c:?}"),
+        Setting::StrictMajority(c) => format!("{c:?}: most of its nodes must agree"),
         Setting::Endpoint {
             chain,
             list: l,
             label,
             host,
         } => format!(
-            "{chain}: the {} {label}, host {}",
+            "the {} at {}{}, for {chain:?}, labelled {label:?}",
             list(l),
-            host.as_deref().unwrap_or("not a plain name, so not shown")
+            host.as_ref()
+                .map_or(NO_HOST.into(), |h| format!("host {h}")),
+            if http { PLAIN_HTTP } else { "" }
         ),
         Setting::First {
             chain,
             list: l,
             label,
-        } => format!("{chain}: the {} {label} asked first", list(l)),
+        } => format!(
+            "the {} labelled {label:?} of {chain:?} asked first",
+            list(l)
+        ),
         Setting::IdleLock(0) => "no idle lock".into(),
         Setting::IdleLock(n) => format!("the idle lock after {n} s"),
         Setting::Clipboard => "the clipboard on".into(),
     })
 }
 
+const NO_HOST: &str = "a host that is no plain name, so not shown";
+const PLAIN_HTTP: &str = " over plain http (others can read and change it)";
+
 impl Preview {
+    pub fn new(review: Arc<ImportReview>) -> Preview {
+        let http = review.plain_http();
+        let (kept, asked): (Vec<_>, Vec<_>) = review
+            .settings()
+            .into_iter()
+            .map(|i| {
+                let t = words(&i.setting, http.binary_search(&i.id).is_ok());
+                (i.kept, (i.id, t))
+            })
+            .partition(|(kept, _)| *kept);
+        Preview {
+            review,
+            asked: asked.into_iter().map(|(_, x)| x).collect(),
+            kept: kept.into_iter().map(|(_, (_, t))| t).collect(),
+        }
+    }
+
     /// What the file holds, and what the user is told of any import (the user profiles' spec §10.1).
     pub fn head(&self) -> Vec<Row2> {
-        let r = &self.0;
+        let r = &self.review;
         let name = match r.hidden() {
             true => inert_value(HIDDEN),
             false => inert_label(r.name()),
@@ -286,17 +320,13 @@ impl Preview {
     }
 
     /// The settings that need the user's own confirm: item id and words.
-    pub fn asked(&self) -> Vec<(u32, Inert)> {
-        let all = self.0.settings().into_iter();
-        all.filter(|i| !i.kept)
-            .map(|i| (i.id, words(&i.setting)))
-            .collect()
+    pub fn asked(&self) -> &[(u32, Inert)] {
+        &self.asked
     }
 
     /// The settings kept without one: they only strengthen.
-    pub fn kept(&self) -> Vec<Inert> {
-        let all = self.0.settings().into_iter();
-        all.filter(|i| i.kept).map(|i| words(&i.setting)).collect()
+    pub fn kept(&self) -> &[Inert] {
+        &self.kept
     }
 }
 

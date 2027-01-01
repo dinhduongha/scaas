@@ -2708,6 +2708,11 @@ fn refused_gateway_keeps_the_payer() {
         flat.contains(&squash(scaas_tui::vm::send::PAYER_NOTE)),
         "{flat}"
     );
+    // S9A-4: the way on is named
+    assert!(
+        flat.contains(&squash(scaas_tui::ui::review::LEAVE)),
+        "{flat}"
+    );
     assert_eq!(t.app.review().unwrap().path, SubmitPath::Gateway);
     t.wait(1200);
     assert_eq!(submits(&t.confirm()), 0);

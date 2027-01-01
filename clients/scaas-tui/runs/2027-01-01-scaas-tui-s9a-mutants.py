@@ -17,6 +17,9 @@ T = (
     "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 "
     "--features test-hooks --test user_profile "
 )
+SEEDS = T.replace("--test user_profile", "--test seeds")
+REVIEW = T.replace("--test user_profile", "--test review")
+VAULT = T.replace("--features test-hooks --test user_profile", "--features pqvault,test-hooks --test vault")
 
 MUTANTS = [
     (
@@ -42,6 +45,113 @@ MUTANTS = [
         ],
         T + "a_create_and_an_export_are_reviewed",
         "a hidden name or a passphrase drawn",
+    ),
+    # S9A-1, a row per path back to a form (a busy lane's has no secret field; a chat form's secret is moved out at submit)
+    (
+        "secrets kept after Esc from a review",
+        [(S + "app.rs", "            f.again(note);\n", "            f.busy = false;\n            f.note = note;\n")],
+        T + "a_form_that_comes_back_holds_no_secret",
+        "esc: a secret field still holds",
+    ),
+    (
+        "secrets kept after a refusal on the form",
+        [(S + "app.rs", "            f.again(f.note);\n", "")],
+        SEEDS + "a_form_that_comes_back_holds_no_secret",
+        "Generate true: field",
+    ),
+    (
+        "secrets kept after the answer's refusal",
+        [
+            (
+                S + "app.rs",
+                "        if let Some(Dialog::Form(f)) = &mut self.dialog {\n            f.again(Some(code));\n",
+                "        if let Some(Dialog::Form(f)) = &mut self.dialog {\n            f.busy = false;\n            f.note = Some(code);\n",
+            )
+        ],
+        SEEDS + "a_form_that_comes_back_holds_no_secret",
+        "assertion `left == right` failed: Import false",
+    ),
+    (
+        "an import's words wiped",
+        [(S + "vm/seeds.rs", "x.secret && !(words && x.number.is_some())", "x.secret && !(words && x.number.is_none())")],
+        SEEDS + "a_form_that_comes_back_holds_no_secret",
+        "Import true: field 1",
+    ),
+    (
+        "a full secret field drawn empty",
+        [(S + "input/secret.rs", '(None, false) => "(filled)"', '(None, false) => "(empty)"')],
+        SEEDS + "secret_field_shows_nothing",
+    ),
+    (
+        "a stored secret copied into its field",
+        [(S + "vm/vault.rs", "b.with(|v| x.stand(v))", "b.with(|v| x.fill(v))")],
+        VAULT + "an_edit_replaces_keeps_or_erases_a_secret",
+        '"(unchanged)"',
+    ),
+    (
+        "an untouched secret among the changes",
+        [(S + "app/vault.rs", "!x.unchanged()", "x.kept.is_none()")],
+        VAULT + "a_title_edit_keeps_the_password",
+        "no secret password",
+    ),
+    (
+        "an erase not taken back",
+        [(S + "app.rs", ".is_some_and(|x| x.unerase())", ".is_some_and(|_| false)")],
+        VAULT + "an_edit_replaces_keeps_or_erases_a_secret",
+    ),
+    (
+        "an erase not named in the review",
+        [(S + "vault.rs", "            f if erased(k, f) =>", "            f if erased(k, f) && false =>")],
+        VAULT + "an_edit_replaces_keeps_or_erases_a_secret",
+    ),
+    # S9A-2 to S9A-7
+    (
+        "plain http not said",
+        [(S + "vm/user_profile.rs", "if http { PLAIN_HTTP }", "if false && http { PLAIN_HTTP }")],
+        T + "an_import_keeps_what_is_confirmed",
+        "over plain http",
+    ),
+    (
+        "a late success closes another dialog",
+        [(S + "app/user_profile.rs", "            (Ok(()), false) => vec![],\n", "            (Ok(()), false) => self.close(),\n")],
+        T + "a_late_answer_touches_no_other_dialog",
+        "closed by another's answer",
+    ),
+    (
+        "a late refusal lost",
+        [(S + "app/user_profile.rs", "                    self.user_profile.note = Some(code);\n                } else", "                } else")],
+        T + "a_late_answer_touches_no_other_dialog",
+    ),
+    (
+        "a second call while one runs",
+        [(S + "app/user_profile.rs", "        self.user_profile.busy = c.is_some();\n", "")],
+        T + "a_late_answer_touches_no_other_dialog",
+        "waiting for the SDK",
+    ),
+    (
+        "a passphrase set late closes another dialog",
+        [(S + "app/user_profile.rs", "            Some(Dialog::Form(f)) if f.kind == Kind::ProfileProtect => Some(f.then),\n", "            Some(Dialog::Form(f)) => Some(f.then),\n")],
+        T + "a_late_answer_touches_no_other_dialog",
+    ),
+    (
+        "the path reviewed as typed",
+        [(S + "app/user_profile.rs", "std::path::absolute(x.text_value())", "Ok::<_, std::io::Error>(std::path::PathBuf::from(x.text_value()))")],
+        T + "a_create_and_an_export_are_reviewed",
+    ),
+    (
+        "a line break in a path",
+        [(S + "app/user_profile.rs", "    x.text_value().chars().any(char::is_control)\n", "    x.text_value().is_empty()\n")],
+        T + "a_path_holds_no_line_break",
+    ),
+    (
+        "an existing file refused without its words",
+        [(S + "user_profile.rs", '"Argument" if there => FILE_EXISTS', '"Argument" if !there => FILE_EXISTS')],
+        T + "an_import_keeps_what_is_confirmed",
+    ),
+    (
+        "the payer's note names no way on",
+        [(S + "ui/review.rs", 'Err(format!("{n}. {LEAVE}"))', 'Err(format!("{n}. "))')],
+        REVIEW + "refused_gateway_keeps_the_payer",
     ),
 ]
 

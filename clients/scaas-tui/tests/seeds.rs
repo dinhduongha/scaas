@@ -1053,6 +1053,15 @@ fn a_form_that_comes_back_holds_no_secret() {
         for short in [false, true] {
             let mut app = App::new(vec![], LOOK, Keymap::Basic);
             app.seeds.read(Ok(vec![info("s1", "one", false, "done")]));
+            // the picker's row, which the form of a user profile's passphrase opens
+            app.user_profile.rows = Some(scaas_tui::vm::user_profile::Picker::rows_of(vec![
+                scaas_sdk::user_profile::UserProfileInfo {
+                    id: "a".into(),
+                    name: "Work".into(),
+                    protected: true,
+                    hidden: false,
+                },
+            ]));
             let mut f = make();
             let kind = f.kind;
             for (i, x) in f.fields.iter_mut().enumerate() {

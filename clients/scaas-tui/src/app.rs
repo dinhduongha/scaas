@@ -1319,7 +1319,7 @@ impl App {
         if let Some(o) = &self.user_profile.open {
             v.push(Action::UserProfile);
             // the seeds screen draws its form; an unprotected one keeps no secret to export
-            if o.protected && self.screen == Screen::Seeds {
+            if o.protected && self.screen == Screen::Seeds && !self.user_profile.busy {
                 v.push(Action::ExportProfile);
             }
         }

@@ -8,7 +8,7 @@ use crate::input::secret::{Field, Sec};
 use crate::input::Action;
 use crate::ui::text::{inert_label, inert_value, Inert};
 use crate::vm::review::{Review, Shown};
-use crate::vm::seeds::{Dialog, Form, Kind};
+use crate::vm::seeds::{Dialog, Form, Kind, Note};
 use crate::vm::user_profile::{Next, Open, Preview, Row, Row2, HIDDEN};
 use scaas_sdk::op::{KeyRef, SubmitPath};
 
@@ -16,6 +16,7 @@ use scaas_sdk::op::{KeyRef, SubmitPath};
 pub const MADE: &str =
     "The user profile is made. A hidden one is not listed: it opens by its name.";
 pub const EXPORTED: &str = "The user profile is exported to the new file.";
+pub const FILE_NAME: &str = "a file's path holds no line break or other control character";
 pub const YES_NO: &str = "yes keeps a setting; no or nothing leaves it out";
 
 impl App {
@@ -118,6 +119,10 @@ impl App {
                     f.note = Some(EMPTY);
                     return Some(vec![]);
                 }
+                if f.kind == Kind::ProfileExport && f.fields.last().is_some_and(broken) {
+                    f.note = Some(FILE_NAME);
+                    return Some(vec![]);
+                }
                 let twice: &[usize] = match f.kind {
                     Kind::ProfileCreateHidden => &[0, 2],
                     Kind::ProfileExport => &[2],
@@ -136,6 +141,10 @@ impl App {
             Kind::ProfileImport => {
                 if f.fields.iter().any(Field::is_empty) {
                     f.note = Some(EMPTY);
+                    return Some(vec![]);
+                }
+                if f.fields.first().is_some_and(broken) {
+                    f.note = Some(FILE_NAME);
                     return Some(vec![]);
                 }
                 Cmd::ProfilePreview {
@@ -176,21 +185,17 @@ impl App {
         };
         f.note = None;
         f.busy = true;
+        self.user_profile.busy = true;
         Some(vec![cmd])
     }
 
     /// A user profile open: its seeds read, or its passphrase asked where nothing works before it.
     pub(super) fn profile_opened(&mut self, r: R<Box<Open>>) -> Vec<Cmd> {
-        self.user_profile.busy = false;
         let open = match r {
             Ok(o) => *o,
-            Err(code) => {
-                if self.dialog.is_none() {
-                    self.user_profile.note = Some(code);
-                }
-                return self.refused(code);
-            }
+            Err(code) => return self.answered(&OPENS, Err(code)),
         };
+        self.user_profile.busy = false;
         let first = open.sealed_first;
         self.user_profile.picking = false;
         self.user_profile.open = Some(open);
@@ -226,27 +231,32 @@ impl App {
     pub(super) fn profile_protected(&mut self, r: R<Box<Open>>) -> Vec<Cmd> {
         let open = match r {
             Ok(o) => *o,
-            Err(code) => return self.refused(code),
+            Err(code) => return self.answered(&[Kind::ProfileProtect], Err(code)),
         };
+        self.user_profile.busy = false;
         let first = self
             .user_profile
             .open
             .replace(open)
             .is_some_and(|o| o.sealed_first);
-        let then = match &self.dialog {
-            Some(Dialog::Form(f)) => f.then,
+        // closed meanwhile: what the user opened since stays
+        let asked = match &self.dialog {
+            Some(Dialog::Form(f)) if f.kind == Kind::ProfileProtect => Some(f.then),
             _ => None,
         };
-        let mut out = self.close();
+        let mut out = match asked {
+            Some(_) => self.close(),
+            None => vec![],
+        };
         out.extend(self.start());
         if first {
             out.extend(self.resume());
         }
-        self.dialog = match then {
-            Some(Kind::Generate) => Some(Dialog::Form(Form::generate())),
-            Some(Kind::Import) => Some(Dialog::Form(Form::import())),
-            _ => None,
-        };
+        match asked.flatten() {
+            Some(Kind::Generate) => self.dialog = Some(Dialog::Form(Form::generate())),
+            Some(Kind::Import) => self.dialog = Some(Dialog::Form(Form::import())),
+            _ => {}
+        }
         #[cfg(feature = "pqchat")]
         self.name_old_matrix();
         out
@@ -320,8 +330,8 @@ fn created(f: &Form) -> Vec<Row2> {
 
 fn exported(f: &Form, open: Option<&Open>) -> Vec<Row2> {
     let name = open.map_or_else(|| inert_value(HIDDEN), |o| inert_label(o.shown(false)));
-    let file = f.fields.last().map_or("", Field::text_value);
-    let mut v = vec![("name", name), ("new file", inert_value(file))];
+    let file = f.fields.last().map(target).unwrap_or_default();
+    let mut v = vec![("name", name), ("new file", inert_value(&file))];
     v.extend(sentences(&OF_AN_EXPORT));
     v
 }
@@ -334,26 +344,30 @@ fn imported(f: &Form) -> Option<Vec<Row2>> {
     let name = f.fields.get(asked.len())?;
     v.push((
         "name here",
-        match (name.is_empty(), p.0.hidden()) {
+        match (name.is_empty(), p.review.hidden()) {
             (true, _) => inert_value("as in the file"),
             (_, true) => inert_value("another one, not drawn"),
             _ => inert_label(name.text_value()),
         },
     ));
-    let mut part = |title: &str, rows: Vec<Inert>| {
+    let mut part = |title: &str, rows: Vec<&Inert>| {
         if !rows.is_empty() {
             v.push(("", inert_value(title)));
-            v.extend(rows.into_iter().map(|t| ("  -", t)));
+            v.extend(rows.into_iter().map(|t| ("  -", t.clone())));
         }
     };
-    part("Kept without your word, they only strengthen:", p.kept());
-    let (yes, no): (Vec<_>, Vec<_>) = asked
-        .into_iter()
-        .zip(&f.fields)
-        .partition(|(_, x)| x.text_value() == "yes");
-    let text = |v: Vec<((u32, Inert), &Field)>| v.into_iter().map(|((_, t), _)| t).collect();
-    part("Kept on your word:", text(yes));
-    part("Left out:", text(no));
+    part(
+        "Kept without your word, they only strengthen:",
+        p.kept().iter().collect(),
+    );
+    let said = |yes: bool| {
+        let all = asked.iter().zip(&f.fields);
+        all.filter(|(_, x)| (x.text_value() == "yes") == yes)
+            .map(|((_, t), _)| t)
+            .collect()
+    };
+    part("Kept on your word:", said(true));
+    part("Left out:", said(false));
     Some(v)
 }
 
@@ -397,43 +411,87 @@ impl App {
         let Some(Dialog::Local(r)) = &self.dialog else {
             return vec![];
         };
-        r.form.as_ref().and_then(local_call).into_iter().collect()
+        let c = r.form.as_ref().and_then(local_call);
+        self.user_profile.busy = c.is_some();
+        c.into_iter().collect()
+    }
+
+    /// The answer to a user profile's call: its dialog, the one of `kinds` that waits for it, closed or given back. Closed
+    /// meanwhile (the idle lock, a suspend), no other dialog is touched and a refusal is said where a success is.
+    fn answered(&mut self, kinds: &[Kind], r: R<()>) -> Vec<Cmd> {
+        self.user_profile.busy = false;
+        let waits = match &self.dialog {
+            Some(Dialog::Form(f)) => f.busy && kinds.contains(&f.kind),
+            Some(Dialog::Local(r)) => {
+                let kind = r.form.as_ref().map(|f| f.kind);
+                r.busy && kind.is_some_and(|k| kinds.contains(&k))
+            }
+            _ => false,
+        };
+        match (r, waits) {
+            (Ok(()), true) => self.close(),
+            (Ok(()), false) => vec![],
+            (Err(code), true) => self.refused(code),
+            (Err(code), false) => {
+                if self.user_profile.picking {
+                    self.user_profile.note = Some(code);
+                } else {
+                    self.seeds.note = Some(Note::Code(code));
+                }
+                vec![]
+            }
+        }
     }
 
     pub(super) fn profile_previewed(&mut self, r: R<Preview>) -> Vec<Cmd> {
-        // its form was closed (the idle lock): the opened file is dropped, so wiped
-        let waits = matches!(&self.dialog, Some(Dialog::Form(f)) if f.kind == Kind::ProfileImport);
+        let waits = matches!(&self.dialog, Some(Dialog::Form(f)) if f.busy && f.kind == Kind::ProfileImport);
         match r {
-            Ok(p) if waits => {
-                self.dialog = Some(Dialog::Form(Form::profile_choices(p)));
+            Ok(p) => {
+                self.user_profile.busy = false;
+                // its form was closed (the idle lock): the opened file is dropped, so wiped
+                if waits {
+                    self.dialog = Some(Dialog::Form(Form::profile_choices(p)));
+                }
                 vec![]
             }
-            Ok(_) => vec![],
-            Err(code) => self.refused(code),
+            Err(code) => self.answered(&[Kind::ProfileImport], Err(code)),
         }
     }
 
     /// One made (created or imported): the list with it.
     pub(super) fn profile_made(&mut self, r: R<Vec<Row>>) -> Vec<Cmd> {
-        match r {
-            Ok(rows) => {
-                self.user_profile.rows = Some(rows);
-                self.user_profile.note = Some(MADE);
-                self.close()
-            }
-            Err(code) => self.refused(code),
-        }
+        let r = r.map(|rows| {
+            self.user_profile.rows = Some(rows);
+            self.user_profile.note = Some(MADE);
+        });
+        self.answered(&[Kind::ProfileCreate, Kind::ProfileChoices], r)
     }
 
     pub(super) fn profile_exported(&mut self, r: R<()>) -> Vec<Cmd> {
-        match r {
-            Ok(()) => {
-                self.seeds.note = Some(crate::vm::seeds::Note::Said(EXPORTED));
-                self.close()
-            }
-            Err(code) => self.refused(code),
+        if r.is_ok() {
+            self.seeds.note = Some(Note::Said(EXPORTED));
         }
+        self.answered(&[Kind::ProfileExport], r)
     }
+}
+
+/// The forms answered by an opened user profile.
+const OPENS: [Kind; 3] = [
+    Kind::ProfileOpen,
+    Kind::ProfileHidden,
+    Kind::ProfileCreateHidden,
+];
+
+/// A path that would break its line, or a pasted line break in it.
+fn broken(x: &Field) -> bool {
+    x.text_value().chars().any(char::is_control)
+}
+
+/// An export's file as it is reviewed and written: its absolute path.
+fn target(x: &Field) -> String {
+    let p = std::path::absolute(x.text_value()).ok();
+    p.and_then(|p| p.into_os_string().into_string().ok())
+        .unwrap_or_else(|| x.text_value().into())
 }
 
 fn local_call(f: &Form) -> Option<Cmd> {
@@ -449,7 +507,7 @@ fn local_call(f: &Form) -> Option<Cmd> {
             name: copy(0)?,
             passphrase: copy(1)?,
             file_passphrase: copy(2)?,
-            file: text(4)?,
+            file: target(f.fields.get(4)?),
         },
         Kind::ProfileChoices => {
             let p = f.import.clone()?;

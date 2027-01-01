@@ -439,7 +439,7 @@ impl Form {
             .map(|n| Field::new("keep", u32::try_from(n).ok(), false, 8))
             .collect();
         f.extend([
-            Field::new("another name", None, p.0.hidden(), 256),
+            Field::new("another name", None, p.review.hidden(), 256),
             Field::secret("new passphrase"),
             Field::secret("again"),
         ]);

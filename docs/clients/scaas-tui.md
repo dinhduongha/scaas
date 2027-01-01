@@ -331,6 +331,17 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
     single keystore and the CLI's overlay into "default" once. A user profile without a passphrase asks for one before its first
     secret. A migrated one first shows the seeds being moved, by count and label; the user confirms that count
     (the rule's `ConfirmMigratedSeeds`), and only then is the passphrase set that seals them. Typing the passphrase is not the confirm.
+  - **Made, exported, imported** (plan slice S9a; CLI-UPR-0013, CLI-UPR-0027; BUILT, UNAUDITED: `tests/user_profile.rs`, gate
+    `tui-b3-user-profiles`, mutant list `s9a`). In the picker `N` makes a user profile (its name; no passphrase before its first secret), `A` a hidden
+    one (its name and its passphrase in secret fields, each typed twice; it opens at once) and `I` imports a file (its path and its
+    passphrase: opened in memory, nothing written; then `yes`, `no` or nothing beside each setting that asks a confirm, another
+    name, the new passphrase twice). In an open protected one `E`, on the seeds screen, exports it (its name typed again, its passphrase,
+    the file's own passphrase twice, a new file). Each but the first step of an import has a review on this device, read to its
+    end, then `Ctrl-Y`: what the file holds and does not, the absolute path, that a hidden one is not deniable, every setting under
+    `Kept without your word`, `Kept on your word` or `Left out`. Every name from a file is quoted, an endpoint's label stands after its real host,
+    and plain `http` is said. A path with a control character is refused on the form; a file that exists, one that does not, a
+    wrong passphrase and a wrong name have words of their own. While one of these calls runs the picker starts no other; its answer closes
+    or marks only the dialog that asked, and is said in the list's line where that dialog is gone.
   - **Chat lives in the user profile** (2026-12-30; [CLI-UPR-0029](../decisions/CLI-UPR-0029.md#CLI-UPR-0029),
     [CLI-UPR-0022](scaas-sdk.md#CLI-UPR-0022)). The chat core's store is the user profile's sealed part `pqchat`, so an accepted
     session is accepted after a restart. The Matrix client's store is the user profile's Matrix store (`matrix_store()`), a directory a

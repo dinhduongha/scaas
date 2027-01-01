@@ -421,7 +421,7 @@ pub fn doc(
     let last = match (r.note, p.opaque, r.quoted(), r.busy) {
         (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {}", said(c))),
         (Some(Note::Quote(c)), ..) => Err(format!("no quote: {}; p: another path", said(c))),
-        (Some(Note::Payer(n)), ..) => Err(n.into()),
+        (Some(Note::Payer(n)), ..) => Err(format!("{n}. {LEAVE}")),
         (Some(Note::NothingSent(c)), ..) => Err(format!("{NOTHING_SENT} {}", said(c))),
         (None, true, ..) => Err(OPAQUE.into()),
         (Some(Note::NotAllSigned(c)), ..) => Err(format!("{NOT_ALL_SIGNED} {}", said(c))),
@@ -450,6 +450,9 @@ pub fn doc(
     }
     (out, prompt)
 }
+
+/// The way on where no path asked can be taken.
+pub const LEAVE: &str = "Esc: leave this review, nothing is signed";
 
 /// The words of a quote's row that has no figure.
 const NO_TX: &str = "none: no transaction from you";
