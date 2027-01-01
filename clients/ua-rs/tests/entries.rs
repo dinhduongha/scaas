@@ -754,7 +754,7 @@ fn entries_second_auditor() {
 fn entries_pqz_without_proof() {
     let v = load("smartcontracts/vectors/typed/typed_ops_pqz_hash.json");
     let file = v["ops"].as_object().unwrap();
-    let all = entry_rows().into_iter().chain(second_auditor_rows());
+    let all = entry_rows().into_iter();
     let rows: Vec<_> = all.filter(|r| file.contains_key(r.name)).collect();
     assert_eq!((rows.len(), file.len()), (10, 10));
     for r in rows {
