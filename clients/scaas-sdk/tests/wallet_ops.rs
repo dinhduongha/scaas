@@ -598,6 +598,8 @@ fn gas_rows() -> GasRows {
                 per_byte: (entry == "mtxPay").then(|| GasPerByte {
                     input: "meta.body".into(),
                     gas: 1_000,
+                    regular: None,
+                    measured_max: None,
                 }),
                 save: Some(1_000), // ruling 1: a saving pay answered
                 fee_extra: (entry == "mtxPay").then_some(2_000), // ruling 3
@@ -1685,6 +1687,8 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
         per_byte: Some(scaas_sdk::GasPerByte {
             input: "calldata".into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         save: None,
         fee_extra: None,

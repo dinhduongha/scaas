@@ -161,6 +161,8 @@ async fn tui_pay_on_anvil() {
                 per_byte: Some(scaas_sdk::GasPerByte {
                     input: "calldata".into(),
                     gas: 64,
+                    regular: None,
+                    measured_max: None,
                 }),
                 save: None,
                 fee_extra: None,
