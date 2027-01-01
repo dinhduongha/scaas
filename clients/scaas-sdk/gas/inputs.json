@@ -1594,12 +1594,27 @@
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
       "SdkGasConfZetherSecondTest",
-      "test_sdkGas_zetherSecondBothTo7"
+      "test_sdkGas_zetherSecondBothTo5"
     ],
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
       "SdkGasConfZetherSecondTest",
-      "test_sdkGas_zetherSecondBothTo12"
+      "test_sdkGas_zetherSecondBothTo8"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondBothTo11"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondBothTo13"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondBothTo15"
     ],
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
@@ -1614,12 +1629,27 @@
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
       "SdkGasConfZetherSecondTest",
-      "test_sdkGas_zetherSecondCommitBothTo7"
+      "test_sdkGas_zetherSecondCommitBothTo5"
     ],
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
       "SdkGasConfZetherSecondTest",
-      "test_sdkGas_zetherSecondCommitBothTo12"
+      "test_sdkGas_zetherSecondCommitBothTo8"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitBothTo11"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitBothTo13"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitBothTo15"
     ],
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
@@ -1634,12 +1664,27 @@
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
       "SdkGasConfZetherSecondTest",
-      "test_sdkGas_zetherSecondAloneTo7"
+      "test_sdkGas_zetherSecondAloneTo5"
     ],
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
       "SdkGasConfZetherSecondTest",
-      "test_sdkGas_zetherSecondAloneTo12"
+      "test_sdkGas_zetherSecondAloneTo8"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondAloneTo11"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondAloneTo13"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondAloneTo15"
     ],
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
@@ -1654,12 +1699,27 @@
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
       "SdkGasConfZetherSecondTest",
-      "test_sdkGas_zetherSecondCommitAloneTo7"
+      "test_sdkGas_zetherSecondCommitAloneTo5"
     ],
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
       "SdkGasConfZetherSecondTest",
-      "test_sdkGas_zetherSecondCommitAloneTo12"
+      "test_sdkGas_zetherSecondCommitAloneTo8"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitAloneTo11"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitAloneTo13"
+    ],
+    [
+      "test/gas/SdkGasConfZetherSecond.t.sol",
+      "SdkGasConfZetherSecondTest",
+      "test_sdkGas_zetherSecondCommitAloneTo15"
     ],
     [
       "test/gas/SdkGasConfZetherSecond.t.sol",
