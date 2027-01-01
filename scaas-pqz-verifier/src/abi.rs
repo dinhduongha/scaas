@@ -343,6 +343,7 @@ alloy::sol! {
         uint8 status;
         bool excluded;
         bytes32 excludeRef;
+        bytes32 proofHash;
     }
     #[derive(Debug, Default)]
     struct PqzPoolNullifierRecord {
@@ -356,6 +357,7 @@ alloy::sol! {
         uint64[2] vMemo;
         bytes32 recipient;
         bytes32 feeRecipient;
+        bytes32 proofHash;
     }
     #[derive(Debug, Default)]
     struct PqzPoolStepARecord {
@@ -365,6 +367,7 @@ alloy::sol! {
         uint64 feeB;
         uint32 auditorEpoch;
         bool consumed;
+        bytes32 proofHash;
     }
     #[derive(Debug, Default)]
     struct PqzPoolLinkRecord {
@@ -376,6 +379,207 @@ alloy::sol! {
         uint64 keyVersion;
         bytes32 proofHash;
         uint32 pqzVerifierEpoch;
+    }
+
+    // What an entry with a second auditor C adds (`IPqzSecondAuditor.sol`, `PqzPoolSecondAuditorTypes.sol`; SAU-0030, SAU-0039), in the
+    // request's form as the pool's structs are.
+    /// The transfer's (op 18): the token's auditor as a payment names it, then C.
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzSecondAuditorArgs {
+        bytes32 auditorUA;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 auditorKeyVersion;
+        uint8 auditorCheck;
+        bytes32 secondAuditorUA;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 secondAuditorKeyVersion;
+        bytes[] vSecondAuditor;
+        bytes uFrom;
+        PqzOpening openingTo;
+        PqzOpening openingAuditor;
+        PqzOpening openingSecondAuditor;
+        bytes32 payId;
+        uint8 recordMode;
+    }
+    /// The taxed payment's (op 19).
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzTaxSecondAuditorArgs {
+        bytes32 auditorUA;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 auditorKeyVersion;
+        uint8 auditorCheck;
+        bytes32 secondAuditorUA;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 secondAuditorKeyVersion;
+        bytes vNetSecondAuditor;
+        bytes uTax;
+        PqzOpening openingSecondAuditor;
+    }
+    /// The merged hidden payout's (op 20).
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolWithdrawHiddenSecondAuditorArgs {
+        bytes32 secondAuditorUA;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 secondAuditorKeyVersion;
+        bytes32 payId;
+        bytes vSecondAuditor;
+        PqzOpening openingSecondAuditor;
+    }
+    /// Step A's, which fixes C and the reference for step B.
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolWithdrawStepASecondAuditorArgs {
+        bytes32 secondAuditorUA;
+        bytes32 payId;
+    }
+    /// Step B's (op 21).
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolWithdrawStepBSecondAuditorArgs {
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 secondAuditorKeyVersion;
+        bytes vSecondAuditor;
+        PqzOpening openingSecondAuditor;
+    }
+    /// The taxed step B (op 22): its `ctx` fields.
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolPayWithTaxSecondAuditor {
+        bytes32 chainUid;
+        address token;
+        PqzPoolDigest nullifier;
+        bytes16 salt;
+        bytes32 taxAccount;
+        bytes32 feePayee;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 payeeKeyVersion;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 taxKeyVersion;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 feeKeyVersion;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 secondAuditorKeyVersion;
+        uint8 taxClass;
+        uint32 taxRateLo;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 taxFloor;
+        uint32 taxRateHi;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 taxCap;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 minAmt;
+        uint32 feeRateLo;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 feeFloor;
+        bytes32 openingsHash;
+        address relayer;
+        bytes32 feeRecipient;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 validUntilBlock;
+    }
+    /// The taxed step B's output.
+    #[derive(Debug, Default, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PqzPoolTaxSecondAuditorOutput {
+        bytes uPay;
+        bytes vNet;
+        bytes vTax;
+        bytes vNetAuditor;
+        bytes vTaxAuditor;
+        bytes vNetSecondAuditor;
+        bytes vFee;
+        bytes vFeeAuditor;
+        bytes uFee;
+        bytes uTax;
+        PqzOpening openingPayee;
+        PqzOpening openingTax;
+        PqzOpening openingAuditor;
+        PqzOpening openingSecondAuditor;
+        PqzOpening openingFee;
+        PqzOpening openingFeeAuditor;
+        bytes envPayee;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 envPayeeKemVersion;
+        bytes envTax;
+        #[serde(deserialize_with = "crate::lean::decimal")]
+        uint64 envTaxKemVersion;
+        bytes sealedRef;
+    }
+    /// SAU-0035: what state keeps of C on an entry; every field 0 for an entry without C, but `payId` between a payout's two steps.
+    #[derive(Debug, Default)]
+    struct SecondAuditorRecord {
+        bytes32 secondAuditorUA;
+        uint64 index;
+        bool stateCopy;
+        bool pool;
+        uint8 legs;
+        uint8 form;
+        uint64 landedBlock;
+        bytes32 payId;
+        uint64 keyVersion;
+        address blob;
+        bool split;
+        address other;
+    }
+    /// One leg of an entry with C, as the token cuts it (SAU-0038).
+    #[derive(Debug, Default)]
+    struct SecondAuditorLeg {
+        bytes32 ua;
+        bytes u;
+        bytes v;
+        bytes vAuditor;
+        bytes vSecondAuditor;
+        bytes opening;
+        bytes openingAuditor;
+        bytes openingSecondAuditor;
+        uint64 keyVersion;
+        uint64 auditorKeyVersion;
+        uint64 secondAuditorKeyVersion;
+    }
+    /// The record of a step A made with C.
+    #[derive(Debug, Default)]
+    struct PqzPoolStepASecondAuditorRecord {
+        PqzPoolStepARecord stepA;
+        bytes32 secondAuditorUA;
+        bytes32 payId;
+    }
+
+    /// The statement views, records and ids of the entries with C. `taxSecondAuditorStatement` is [`tax_second_statement_call`]'s.
+    interface IPqzSecondAuditor {
+        function transferSecondAuditorStatement(PqzMultiArgs t, PqzSecondAuditorArgs a, bytes accHint, bytes32 binding)
+            external view returns (bytes);
+        function poolWithdrawHiddenSecondAuditorStatement(PqzPoolWithdrawHidden w, PqzPoolOutput out,
+            PqzPoolWithdrawHiddenSecondAuditorArgs a) external view returns (bytes);
+        function poolStepASecondAuditorStatement(PqzPoolWithdrawStepA w, PqzPoolWithdrawStepASecondAuditorArgs a)
+            external view returns (bytes);
+        function poolStepBSecondAuditorStatement(PqzPoolWithdrawStepB b, PqzPoolOutput out,
+            PqzPoolWithdrawStepBSecondAuditorArgs a) external view returns (bytes);
+        function poolPayWithTaxSecondAuditorStatement(PqzPoolPayWithTaxSecondAuditor b, PqzPoolTaxSecondAuditorOutput out)
+            external view returns (bytes);
+        function disclosureSecondAuditorStatement(bytes32 entryRef, uint256 leg, uint256 amount, uint8 kind, uint64 keyVersion)
+            external view returns (bytes);
+        function secondAuditorOf(bytes32 ref) external view returns (SecondAuditorRecord);
+        function secondAuditorLeg(bytes32 ref, uint256 leg) external view returns (SecondAuditorLeg);
+        function poolStepASecondAuditor(PqzPoolDigest nullifier) external view returns (PqzPoolStepASecondAuditorRecord);
+        function secondAuditorPsid() external view returns (bytes32);
+        function poolSecondAuditorPsid() external view returns (bytes32);
+        function poolTaxSecondAuditorPsid() external view returns (bytes32);
+    }
+
+    /// The refusals of an entry's second auditor (SAU-0004, SAU-0022, SAU-0036, SAU-0050), and the one of a key two parties share.
+    #[derive(Debug)]
+    interface ISecondAuditorRefusal {
+        error SecondAuditorRequired();
+        error SecondAuditorKeyMissing(bytes32 secondAuditorUA);
+        error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);
+        error SecondAuditorAsParty(bytes32 secondAuditorUA);
+        error RecordModeUnsupported(uint8 recordMode);
+        error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);
+        error NoSecondAuditorCopy(uint8 leg);
+        error KeyReused(bytes32 keyHash);
     }
 
     /// The pool's statement views, ids and records (`IPqzPool.sol`, `IPqzPoolTax.sol`; VS-0003's map).
@@ -736,8 +940,34 @@ pub fn tax_statement_call(
     .concat()
 }
 
-/// The errors the token's and the registry's interfaces declare (`IPqzToken`, `IPqzTaxedPayment`, `IUARegistry`, `UAKinds`), the
-/// pool's, and the language's own two. `UAVerifyGas` is not one of them: it speaks of the call's gas, never of a word of the call; nor are
+/// `IPqzSecondAuditorTax.taxSecondAuditorStatement(t, a, binding)`'s calldata.
+pub fn tax_second_statement_call(
+    t: &PqzPayWithTaxArgs,
+    a: &PqzTaxSecondAuditorArgs,
+    binding: B256,
+) -> Vec<u8> {
+    let (t, a) = (t.abi_encode(), PqzTaxSecondAuditorArgs::abi_encode(a));
+    [
+        &keccak256(tax_second_signature())[..4],
+        &U256::from(3 * 32).to_be_bytes::<32>(),
+        &U256::from(3 * 32 + t.len()).to_be_bytes::<32>(),
+        binding.as_slice(),
+        &t,
+        &a[32..], // the encoding alone begins with its own offset
+    ]
+    .concat()
+}
+
+/// The view's signature, both structs spelled out.
+fn tax_second_signature() -> String {
+    format!(
+        "taxSecondAuditorStatement({},(bytes32,uint64,uint8,bytes32,uint64,bytes,bytes,(bytes,bytes32,bytes)),bytes32)",
+        PqzPayWithTaxArgs::abi_type()
+    )
+}
+
+/// The errors the token's and the registry's interfaces declare (`IPqzToken`, `IPqzTaxedPayment`, `IPqzSecondAuditor`, `IUARegistry`,
+/// `UAKinds`), the pool's, and the language's own two. `UAVerifyGas` is not one of them: it speaks of the call's gas, never of a word of the call; nor are
 /// the pool's three that speak of a hash the node did not answer, a length and a relation its own code fixes, and the three of how a
 /// token takes a proof (CTR-PQZ-0082): `PqzProofCarryInvalid` and `ProofStoreNeedsProof` of a creation or `setProofStore`,
 /// `PqzProofMissing` of a landing, none of which the service calls.
@@ -777,7 +1007,10 @@ pub const ERRORS: &str = "Error(string) Panic(uint256) \
     UnknownAspRoot() NullifierSpent() PoolWithdrawForm(uint8) PoolStepAUnknown() PoolStepAConsumed() \
     PoolRecipientRefused(bytes32) PoolLinkUnknown() PoolLinkDone() PoolLinkPending() PoolPayoutKind() \
     PoolNotDepositor() PoolLeafUnknown() PoolAlreadyExcluded() PoolPathMismatch() PoolUnsupportedSet() \
-    PoolNotCanonical()";
+    PoolNotCanonical() \
+    SecondAuditorRequired() SecondAuditorKeyMissing(bytes32) SecondAuditorKeyMoved(bytes32,uint64,uint64) \
+    SecondAuditorAsParty(bytes32) RecordModeUnsupported(uint8) SecondAuditorPayeesOverCap(uint256,uint256) \
+    NoSecondAuditorCopy(uint8)";
 
 /// Whether a view that reverted with `data` refused its own arguments: without data, or by an error of [`ERRORS`].
 pub fn known_revert(data: &[u8]) -> bool {
@@ -792,6 +1025,13 @@ pub fn known_revert(data: &[u8]) -> bool {
 mod tests {
     use super::*;
     use alloy::sol_types::{SolCall, SolValue};
+
+    /// The selector of `IPqzSecondAuditorTax.taxSecondAuditorStatement` in the built ABI.
+    #[test]
+    fn tax_second_call_is_the_views() {
+        let c = keccak256(tax_second_signature());
+        assert_eq!(c[..4], [0xbb, 0x62, 0xbb, 0x38]);
+    }
 
     long_struct! {
         Transfer {

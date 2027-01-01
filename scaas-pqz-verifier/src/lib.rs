@@ -36,11 +36,14 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
 use abi::{
-    IPqzPool, IPqzTaxedPayment, IPqzToken, IUARegistry, PqzBurnArgs, PqzMultiArgs,
-    PqzPayWithTaxArgs, PqzPoolDelivery, PqzPoolDigest, PqzPoolLink, PqzPoolLinkOpen, PqzPoolNoteIn,
-    PqzPoolOutput, PqzPoolPayWithTax, PqzPoolRagequit, PqzPoolTaxOutput, PqzPoolWithdraw,
-    PqzPoolWithdrawHidden, PqzPoolWithdrawStepA, PqzPoolWithdrawStepB, PqzTransferArgs, PqzVerdict,
-    TaxedBlobView, UAAuth, Unwrap,
+    IPqzPool, IPqzSecondAuditor, IPqzTaxedPayment, IPqzToken, IUARegistry, PqzBurnArgs,
+    PqzMultiArgs, PqzPayWithTaxArgs, PqzPoolDelivery, PqzPoolDigest, PqzPoolLink, PqzPoolLinkOpen,
+    PqzPoolNoteIn, PqzPoolOutput, PqzPoolPayWithTax, PqzPoolPayWithTaxSecondAuditor,
+    PqzPoolRagequit, PqzPoolTaxOutput, PqzPoolTaxSecondAuditorOutput, PqzPoolWithdraw,
+    PqzPoolWithdrawHidden, PqzPoolWithdrawHiddenSecondAuditorArgs, PqzPoolWithdrawStepA,
+    PqzPoolWithdrawStepASecondAuditorArgs, PqzPoolWithdrawStepB,
+    PqzPoolWithdrawStepBSecondAuditorArgs, PqzSecondAuditorArgs, PqzTaxSecondAuditorArgs,
+    PqzTransferArgs, PqzVerdict, TaxedBlobView, UAAuth, Unwrap,
 };
 use chain::{Block, Chain, ChainError};
 
@@ -739,7 +742,10 @@ pub struct Op {
 /// The kinds with the taxed payment and its views (`TokenStore.KIND_NORMAL_PQZ_REGULATED`, `KIND_WRAPPED_PQZ_REGULATED`).
 const KINDS_TAX: [u8; 2] = [12, 13];
 
-/// `verifyTransferAmount`'s statement arguments (`disclosureStatement`).
+/// The disclosure kind of C's own copy, which only an entry with a second auditor has (SAU-0060).
+const SECOND_KIND: u8 = 3;
+
+/// `verifyTransferAmount`'s statement arguments (`disclosureStatement`), and its twin's on an entry with a second auditor.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct DisclosureArgs {
@@ -1042,6 +1048,11 @@ enum Plan {
     Disclose(DisclosureArgs),
     /// the taxed payment (op 16, PTX-0031), on the kinds 12 and 13
     Tax(Box<PqzPayWithTaxArgs>, NamedAuditor),
+    /// the payments with a second auditor C (ops 18 and 19, SAU-0030), on the lean routes alone
+    TransferSecond(PqzMultiArgs, PqzSecondAuditorArgs),
+    TaxSecond(Box<(PqzPayWithTaxArgs, PqzTaxSecondAuditorArgs)>),
+    /// a disclosure of an entry with C (SAU-0060), on the lean routes alone
+    DiscloseSecond(DisclosureArgs),
     /// an entry of the anonymity pool, on the lean routes alone
     Pool(Pool),
 }
@@ -1059,6 +1070,28 @@ enum Pool {
     Ragequit((PqzPoolRagequit, PqzPoolOutput)),
     Link((PqzPoolLinkOpen, PqzPoolLink)),
     PayWithTax((PqzPoolPayWithTax, PqzPoolTaxOutput)),
+    // the payouts with a second auditor C (SAU-0039)
+    WithdrawHiddenSecond(
+        (
+            PqzPoolWithdrawHidden,
+            PqzPoolOutput,
+            PqzPoolWithdrawHiddenSecondAuditorArgs,
+        ),
+    ),
+    StepASecond((PqzPoolWithdrawStepA, PqzPoolWithdrawStepASecondAuditorArgs)),
+    StepBSecond(
+        (
+            PqzPoolWithdrawStepB,
+            PqzPoolOutput,
+            PqzPoolWithdrawStepBSecondAuditorArgs,
+        ),
+    ),
+    PayWithTaxSecond(
+        (
+            PqzPoolPayWithTaxSecondAuditor,
+            PqzPoolTaxSecondAuditorOutput,
+        ),
+    ),
 }
 
 impl Pool {
@@ -1074,6 +1107,10 @@ impl Pool {
             Pool::Ragequit(x) => x.abi_encode_params(),
             Pool::Link(x) => x.abi_encode_params(),
             Pool::PayWithTax(x) => x.abi_encode_params(),
+            Pool::WithdrawHiddenSecond(x) => x.abi_encode_params(),
+            Pool::StepASecond(x) => x.abi_encode_params(),
+            Pool::StepBSecond(x) => x.abi_encode_params(),
+            Pool::PayWithTaxSecond(x) => x.abi_encode_params(),
         }
     }
 
@@ -1081,18 +1118,23 @@ impl Pool {
         match self {
             Pool::Hidden(_) => stmt::OP_TRANSFER,
             Pool::NoteIn(_) => stmt::pool::OP_POOL_NOTE_IN,
-            Pool::Withdraw(_) | Pool::StepA(_) => stmt::pool::OP_POOL_WITHDRAW,
+            Pool::Withdraw(_) | Pool::StepA(_) | Pool::StepASecond(_) => {
+                stmt::pool::OP_POOL_WITHDRAW
+            }
             Pool::WithdrawHidden(_) => stmt::pool::OP_POOL_WITHDRAW_HIDDEN,
             Pool::StepB(_) => stmt::pool::OP_POOL_NOTE_OUT,
             Pool::Ragequit(_) => stmt::pool::OP_POOL_RAGEQUIT,
             Pool::Link(_) => stmt::pool::OP_POOL_LINK,
             Pool::PayWithTax(_) => stmt::pool::OP_POOL_NOTE_OUT_TAX,
+            Pool::WithdrawHiddenSecond(_) => stmt::pool::OP_POOL_WITHDRAW_HIDDEN_AUD2,
+            Pool::StepBSecond(_) => stmt::pool::OP_POOL_NOTE_OUT_AUD2,
+            Pool::PayWithTaxSecond(_) => stmt::pool::OP_POOL_NOTE_OUT_TAX_AUD2,
         }
     }
 
     /// The statement view's calldata.
     fn view(&self, binding: B256) -> Vec<u8> {
-        use IPqzPool as P;
+        use {IPqzPool as P, IPqzSecondAuditor as S};
         let selector = match self {
             Pool::Hidden((t, commitment, delivery)) => {
                 return P::poolDepositHiddenStatementCall {
@@ -1111,6 +1153,12 @@ impl Pool {
             Pool::Ragequit(_) => P::poolRagequitStatementCall::SELECTOR,
             Pool::Link(_) => P::poolLinkStatementCall::SELECTOR,
             Pool::PayWithTax(_) => P::poolPayWithTaxStatementCall::SELECTOR,
+            Pool::WithdrawHiddenSecond(_) => {
+                S::poolWithdrawHiddenSecondAuditorStatementCall::SELECTOR
+            }
+            Pool::StepASecond(_) => S::poolStepASecondAuditorStatementCall::SELECTOR,
+            Pool::StepBSecond(_) => S::poolStepBSecondAuditorStatementCall::SELECTOR,
+            Pool::PayWithTaxSecond(_) => S::poolPayWithTaxSecondAuditorStatementCall::SELECTOR,
         };
         [&selector[..], &self.params()].concat()
     }
@@ -1134,6 +1182,21 @@ fn auditor_refusal(revert: &[u8]) -> Option<Refusal> {
     let class = match e {
         E::AuditorNotListed(_) | E::AuditorNotAssigned(_) => "AUDITOR_REFUSED",
         E::AuditorKeyMoved(_) => "AUDITOR_KEY_MOVED",
+    };
+    Some(refuse(class, format!("{e:?}")))
+}
+
+/// A statement view's refusal of the second auditor C (SAU-0004, SAU-0022, SAU-0050) by the contract's name, in the node's two classes:
+/// `SECOND_AUDITOR_KEY_MOVED`, final only when `signedVersion` is below `currentVersion`, and `SECOND_AUDITOR_REFUSED` for a key C has
+/// not registered or shares with another party, which may change; any other is `STATEMENT_VIEW_REVERTED`. `None`: no refusal of C's.
+/// The error's words are the request's and public state.
+fn second_auditor_refusal(revert: &[u8]) -> Option<Refusal> {
+    use abi::ISecondAuditorRefusal::ISecondAuditorRefusalErrors as E;
+    let e = E::abi_decode(revert).ok()?;
+    let class = match e {
+        E::SecondAuditorKeyMoved(_) => "SECOND_AUDITOR_KEY_MOVED",
+        E::SecondAuditorKeyMissing(_) | E::KeyReused(_) => "SECOND_AUDITOR_REFUSED",
+        _ => "STATEMENT_VIEW_REVERTED",
     };
     Some(refuse(class, format!("{e:?}")))
 }
@@ -1226,19 +1289,44 @@ impl Plan {
             Plan::Multi(..) => stmt::OP_TRANSFER_MULTI,
             Plan::Single(..) => stmt::OP_TRANSFER,
             Plan::Burn(..) | Plan::Unwrap(..) => stmt::OP_BURN,
-            Plan::Disclose(d) if d.kind == 0 => stmt::OP_DISCLOSE_SENDER,
-            Plan::Disclose(_) => stmt::OP_DISCLOSE_RECEIVER,
+            Plan::Disclose(d) | Plan::DiscloseSecond(d) if d.kind == 0 => stmt::OP_DISCLOSE_SENDER,
+            Plan::Disclose(_) | Plan::DiscloseSecond(_) => stmt::OP_DISCLOSE_RECEIVER,
             Plan::Tax(..) => stmt::tax::OP_TRANSFER_TAX,
+            Plan::TransferSecond(..) => stmt::aud2::OP_TRANSFER_AUD2,
+            Plan::TaxSecond(_) => stmt::aud2::OP_TRANSFER_TAX_AUD2,
             Plan::Pool(p) => p.op(),
         }
     }
 
-    /// The auditor a payment names; none on any other operation.
-    fn named(&self) -> Option<&NamedAuditor> {
+    /// The token's auditor as a payment names it; none on any other operation.
+    fn named(&self) -> Option<NamedAuditor> {
+        let of = |ua, key_version, check| NamedAuditor {
+            ua,
+            key_version,
+            check,
+        };
         match self {
-            Plan::Multi(_, n) | Plan::Single(_, n) | Plan::Tax(_, n) => Some(n),
-            Plan::Burn(..) | Plan::Unwrap(..) | Plan::Disclose(_) | Plan::Pool(_) => None,
+            Plan::Multi(_, n) | Plan::Single(_, n) | Plan::Tax(_, n) => Some(*n),
+            Plan::TransferSecond(_, a) => {
+                Some(of(a.auditorUA, a.auditorKeyVersion, a.auditorCheck))
+            }
+            Plan::TaxSecond(x) => {
+                let a = &x.1;
+                Some(of(a.auditorUA, a.auditorKeyVersion, a.auditorCheck))
+            }
+            Plan::Burn(..)
+            | Plan::Unwrap(..)
+            | Plan::Disclose(_)
+            | Plan::DiscloseSecond(_)
+            | Plan::Pool(_) => None,
         }
+    }
+
+    /// An entry under the token's proof system of a second auditor, `secondAuditorPsid()` (SAU-0021): the payments from a balance with
+    /// C and the disclosure of C's own copy. The other kinds on an entry with C are the token's own; the pool's have ids of their own.
+    fn second(&self) -> bool {
+        matches!(self, Plan::TransferSecond(..) | Plan::TaxSecond(_))
+            || matches!(self, Plan::DiscloseSecond(d) if d.kind == SECOND_KIND)
     }
 
     fn tax(&self) -> bool {
@@ -1258,7 +1346,10 @@ impl Plan {
     /// A debit of a balance: authenticated by `pqzAuth`, its `binding` part of the operation (VS-0003).
     fn debit(&self) -> bool {
         matches!(self, Plan::Pool(Pool::Hidden(_)))
-            || !matches!(self, Plan::Pool(_) | Plan::Disclose(_))
+            || !matches!(
+                self,
+                Plan::Pool(_) | Plan::Disclose(_) | Plan::DiscloseSecond(_)
+            )
     }
 
     /// The nullifier a pool entry names.
@@ -1273,6 +1364,10 @@ impl Plan {
                 Pool::Ragequit((r, _)) => Some(&r.nullifier),
                 Pool::Link((l, _)) => Some(&l.nullifier),
                 Pool::PayWithTax((b, _)) => Some(&b.nullifier),
+                Pool::WithdrawHiddenSecond((w, ..)) => Some(&w.nullifier),
+                Pool::StepASecond((w, _)) => Some(&w.nullifier),
+                Pool::StepBSecond((b, ..)) => Some(&b.nullifier),
+                Pool::PayWithTaxSecond((b, _)) => Some(&b.nullifier),
             },
             _ => None,
         }
@@ -1328,6 +1423,23 @@ impl Plan {
             }
             .abi_encode(),
             Plan::Tax(t, n) => abi::tax_statement_call(t, n.ua, n.key_version, n.check, binding),
+            Plan::TransferSecond(t, a) => IPqzSecondAuditor::transferSecondAuditorStatementCall {
+                t: t.clone(),
+                a: a.clone(),
+                // a hint only the landing reads: no byte of the statement is of it
+                accHint: Bytes::new(),
+                binding,
+            }
+            .abi_encode(),
+            Plan::TaxSecond(x) => abi::tax_second_statement_call(&x.0, &x.1, binding),
+            Plan::DiscloseSecond(d) => IPqzSecondAuditor::disclosureSecondAuditorStatementCall {
+                entryRef: d.entry_ref,
+                leg: d.leg,
+                amount: d.amount,
+                kind: d.kind,
+                keyVersion: d.key_version,
+            }
+            .abi_encode(),
             Plan::Pool(p) => p.view(binding),
         }
     }
@@ -2134,13 +2246,41 @@ impl Service {
         Ok((psid, want))
     }
 
-    /// The token's proof system of the pool op `op`: `poolTaxPsid()` for the taxed payment, else `poolPsid()`, one of this set's
-    /// that serves the op.
-    async fn pool_system(&self, at: At<'_>, t: &Token, op: u8) -> Result<B256, Refusal> {
-        let id = if op == stmt::pool::OP_POOL_NOTE_OUT_TAX {
-            self.read(at, t.at, IPqzPool::poolTaxPsidCall {}).await?
+    /// The token's `secondAuditorPsid()`, required to be this set's id for its opening flag (SAU-0021), and that id.
+    async fn second_system(
+        &self,
+        at: At<'_>,
+        t: &Token,
+        opening: bool,
+    ) -> Result<(B256, Word), Refusal> {
+        let c = IPqzSecondAuditor::secondAuditorPsidCall {};
+        let psid = self.read(at, t.at, c).await?;
+        let want = if opening {
+            stmt::aud2::PQZL_AUD2_SPLIT_ID
         } else {
-            self.read(at, t.at, IPqzPool::poolPsidCall {}).await?
+            stmt::aud2::PQZL_AUD2_ID
+        };
+        if psid != B256::from(want) {
+            let what = "the token's secondAuditorPsid is not this set's";
+            return Err(refuse("PROOF_SYSTEM", what));
+        }
+        Ok((psid, want))
+    }
+
+    /// The token's proof system of the pool op `op`: `poolTaxPsid()` for the taxed payment, `poolPsid()` else, and their twins for a
+    /// payout with a second auditor; one of this set's that serves the op.
+    async fn pool_system(&self, at: At<'_>, t: &Token, op: u8) -> Result<B256, Refusal> {
+        use {stmt::pool as p, IPqzSecondAuditor as S};
+        let id = match op {
+            p::OP_POOL_NOTE_OUT_TAX => self.read(at, t.at, IPqzPool::poolTaxPsidCall {}).await?,
+            p::OP_POOL_NOTE_OUT_AUD2 | p::OP_POOL_WITHDRAW_HIDDEN_AUD2 => {
+                self.read(at, t.at, S::poolSecondAuditorPsidCall {}).await?
+            }
+            p::OP_POOL_NOTE_OUT_TAX_AUD2 => {
+                let c = S::poolTaxSecondAuditorPsidCall {};
+                self.read(at, t.at, c).await?
+            }
+            _ => self.read(at, t.at, IPqzPool::poolPsidCall {}).await?,
         };
         if !stmt::pool::id_serves(op, &id.0) {
             let what = "the token's pool id is none of this set's for the entry";
@@ -2290,6 +2430,23 @@ impl Service {
                 };
                 return Ok(vec![(owner, d.key_version, stmt::DISC_WORDS * 32)]);
             }
+            Plan::DiscloseSecond(d) => {
+                let entry_ref = d.entry_ref;
+                let owner = match d.kind {
+                    SECOND_KIND => {
+                        let c = IPqzSecondAuditor::secondAuditorOfCall { r#ref: entry_ref };
+                        self.read(at, t.at, c).await?.secondAuditorUA
+                    }
+                    2 => {
+                        let c = IPqzToken::auditorUAOfCall {
+                            entryRef: entry_ref,
+                        };
+                        self.read(at, t.at, c).await?
+                    }
+                    _ => self.second_leg(at, t, d).await?.ua,
+                };
+                return Ok(vec![(owner, d.key_version, stmt::DISC_WORDS * 32)]);
+            }
             Plan::Pool(_) => return Err(lean::not_served("a pool entry")),
             Plan::Single(a, _) => vec![
                 (a.fromUA, a.keyVersion, HEADER),
@@ -2303,7 +2460,21 @@ impl Service {
                 }
                 k
             }
-            Plan::Tax(a, _) => {
+            Plan::TransferSecond(a, _) => {
+                keys_at += 32; // `payId`
+                let mut k = vec![(a.fromUA, a.keyVersion, keys_at)];
+                for l in &a.legs {
+                    let v = self.current(at, l.ua, scope).await?;
+                    k.push((l.ua, v, keys_at + k.len() * PK));
+                }
+                k
+            }
+            Plan::Tax(..) | Plan::TaxSecond(_) => {
+                let a = match plan {
+                    Plan::Tax(a, _) => &**a,
+                    Plan::TaxSecond(x) => &x.0,
+                    _ => unreachable!("the two of this arm"),
+                };
                 keys_at += stmt::tax::TAX_BLOCK_BYTES;
                 let mut k = vec![(a.fromUA, a.keyVersion, keys_at)];
                 for ua in [a.payee, a.taxAccount, a.feePayee] {
@@ -2321,7 +2492,30 @@ impl Service {
                 k.push((n.ua, n.key_version, keys_at + k.len() * PK));
             }
         }
+        // C's key at the version the payment names, which the view held against the current one (SAU-0004)
+        let second = match plan {
+            Plan::TransferSecond(_, a) => Some((a.secondAuditorUA, a.secondAuditorKeyVersion)),
+            Plan::TaxSecond(x) => Some((x.1.secondAuditorUA, x.1.secondAuditorKeyVersion)),
+            _ => None,
+        };
+        if let Some((ua, version)) = second {
+            k.push((ua, version, keys_at + k.len() * PK));
+        }
         Ok(k)
+    }
+
+    /// The leg a disclosure of an entry with C names, as the token cuts it (SAU-0038): never by the built reader.
+    async fn second_leg(
+        &self,
+        at: At<'_>,
+        t: &Token,
+        d: &DisclosureArgs,
+    ) -> Result<abi::SecondAuditorLeg, Refusal> {
+        let c = IPqzSecondAuditor::secondAuditorLegCall {
+            r#ref: d.entry_ref,
+            leg: d.leg,
+        };
+        self.read(at, t.at, c).await
     }
 
     /// Spec §6 and 3g KV-12 for key `pk` of `(ua, version)`: one owner (the registry's `keyOwner`, and this verifier's

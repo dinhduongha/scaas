@@ -140,8 +140,12 @@ fn body_one_byte_over_limit_refused_before_parsing() {
 #[test]
 fn limits_are_vs_0005s() {
     use pqz_ffi::stmt;
-    let s = stmt::multi_len(8, true);
+    // eight payees, both auditors (SAU-0073)
+    let second = stmt::aud2::AUD2_FORMS.iter().map(|f| f.stmt).max().unwrap();
+    assert!(second > stmt::multi_len(8, true));
+    let s = second;
     let p = stmt::MAX_PROOF_PQZL.max(stmt::MAX_PROOF_PQZH);
+    assert!(p >= stmt::aud2::MAX_PROOF_AUD2);
     let g = sig_payload(SIG_MAX);
     let a = 2 * s + p + g + 4_096;
     assert_eq!(body_limit(Encoding::Abi, SIG_MAX), a);

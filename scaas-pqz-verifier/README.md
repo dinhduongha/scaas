@@ -199,6 +199,23 @@ checks what would otherwise make a wrong verdict acceptable.
 `mtxPoolWithdrawStepB`, `mtxPoolRagequit`, `mtxPoolLink`, `mtxPoolPayWithTax`); any other is `OP_NOT_SERVED`. No `OFFCHAIN` token
 takes `mtxPoolWithdrawHidden`: its payout is step A and step B. The set `n2816-kmax65536` has no pool.
 
+**Entries with a second auditor** ([SAU-0073](../docs/superpowers/specs/2026-12-27-second-auditor.md#SAU-0073); BUILT, UNAUDITED): each of
+six has its own name, its built twin's with `SecondAuditor` at the end (`mtxConfidentialTransferSecondAuditor`,
+`mtxConfidentialPayWithTaxSecondAuditor`, `mtxPoolWithdrawStepASecondAuditor`, `mtxPoolWithdrawStepBSecondAuditor`,
+`mtxPoolWithdrawHiddenSecondAuditor`, `mtxPoolPayWithTaxSecondAuditor`), and the disclosure of such a payment is
+`verifyTransferAmountSecondAuditor`. This route serves them; `POST /v1/pqz-verdict` does not (`UNKNOWN_ENTRY`).
+
+- `op.args` is the entry's own structs by their names: `{t, a}` for the two debits, `{w, out, a}`, `{w, a}`, `{b, out, a}` and `{b, out}`
+  for the pool's. A debit names the token's auditor in `a`, and nowhere beside it.
+- A verdict names the id of the payment's own relation (`secondAuditorPsid()`, `poolSecondAuditorPsid()`, `poolTaxSecondAuditorPsid()`),
+  never the built one; step A with a second auditor is the built step A's relation and keeps its id.
+- The second auditor's key is read at the version the request names and held to one owner, as every other key. A second auditor the
+  chain refuses is a 422 before any proof is run, by the node's two classes, the contract's error in the `detail`:
+  `SECOND_AUDITOR_KEY_MOVED`, `SECOND_AUDITOR_REFUSED`.
+- A disclosure reads whom the entry names as its second auditor first. `subjectRole` 4 is that party, and on a token without the sealed
+  opening it has `kind` 3 alone and nobody else has it. Either name of the disclosure on an entry of the other sort is
+  `SUBJECT_MISMATCH`.
+
 ### A mailbox
 
 A store of request rows and result rows ([VS-0030](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0030) and the
@@ -226,7 +243,7 @@ their own in the `record_store` file, public data only:
 | `keep_kem_keys` | the public KEM keys of each UA served: the registry's own record and the PQZ pool's payment record | the operator's own copy |
 | `keep_proofs` | the arguments and the proof of each request answered valid | a pool link's proof is served by the route below |
 
-- **A disclosure (`verifyTransferAmount`) is never kept**: its request holds a plain amount.
+- **A disclosure (`verifyTransferAmount`, `verifyTransferAmountSecondAuditor`) is never kept**: its request holds a plain amount.
 - **A UA served** is a request's subject and each UA whose PQZ key was checked for it. Its signing key and KEM keys are read after the
   answer, by an endpoint once a day and after a start; no answer waits for them. A kept key holds nothing of the request.
 - **Nothing kept decides.** The owner of a key and the record of its version are read from the chain on every request; under

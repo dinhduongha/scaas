@@ -5,8 +5,9 @@
 use std::sync::LazyLock;
 
 use pqz_ffi::stmt::pool::{
-    from_op_tag, layout, op_tag, stmt_len, Flags, PoolName, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
-    PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
+    from_op_tag, layout, op_tag, stmt_len, Flags, PoolName, PQZH_POOL_AUD2_ID_MDS,
+    PQZH_POOL_AUD2_ID_P2, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_AUD2_ID_MDS,
+    PQZH_POOL_TAX_AUD2_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
 };
 use pqz_ffi::stmt::{self, Form};
 
@@ -22,9 +23,14 @@ pub const STEP_B: &str = "mtxPoolWithdrawStepB";
 pub const RAGEQUIT: &str = "mtxPoolRagequit";
 pub const LINK: &str = "mtxPoolLink";
 pub const PAY_TAX: &str = "mtxPoolPayWithTax";
+// the payouts with a second auditor
+pub const WITHDRAW_HIDDEN_2: &str = "mtxPoolWithdrawHiddenSecondAuditor";
+pub const STEP_A_2: &str = "mtxPoolWithdrawStepASecondAuditor";
+pub const STEP_B_2: &str = "mtxPoolWithdrawStepBSecondAuditor";
+pub const PAY_TAX_2: &str = "mtxPoolPayWithTaxSecondAuditor";
 
 /// Every pool entry with a relation of its own, that relation and its op byte (VS-0003).
-pub const RELATIONS: [(&str, PoolName, u8); 8] = [
+pub const RELATIONS: [(&str, PoolName, u8); 12] = [
     (COMPLETE, PoolName::NoteIn, 8),
     (WITHDRAW, PoolName::Withdraw, 9),
     (STEP_A, PoolName::WithdrawCommit, 9),
@@ -33,6 +39,10 @@ pub const RELATIONS: [(&str, PoolName, u8); 8] = [
     (RAGEQUIT, PoolName::RagequitPub, 12),
     (LINK, PoolName::Link, 14),
     (PAY_TAX, PoolName::NoteOutTax, 17),
+    (STEP_A_2, PoolName::WithdrawCommit, 9),
+    (STEP_B_2, PoolName::NoteOutAud2, 20),
+    (WITHDRAW_HIDDEN_2, PoolName::WithdrawHiddenAud2, 21),
+    (PAY_TAX_2, PoolName::NoteOutTaxAud2, 22),
 ];
 
 pub const NONE: Flags = Flags {
@@ -57,12 +67,19 @@ pub static POOL: LazyLock<String> = LazyLock::new(|| {
 
 /// The two ids that serve the entry of op `op`, MDS first.
 pub fn pool_ids(op: u8) -> [B256; 2] {
-    let ids = if op == 17 {
-        [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2]
-    } else {
-        [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2]
+    let ids = match op {
+        17 => [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2],
+        20 | 21 => [PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2],
+        22 => [PQZH_POOL_TAX_AUD2_ID_MDS, PQZH_POOL_TAX_AUD2_ID_P2],
+        _ => [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2],
     };
     ids.map(B256::from)
+}
+
+/// Each of the token's pool ids is `id`.
+pub fn only_id(w: &mut World, id: B256) {
+    (w.pool_psid, w.pool_tax_psid) = (Some(id), Some(id));
+    (w.pool_second_psid, w.pool_tax_second_psid) = (Some(id), Some(id));
 }
 
 /// The statement of `n` in the form `f` under the MDS id, blank but for the keys, each at its field.
@@ -97,6 +114,8 @@ pub fn pool_world(st: &[u8]) -> World {
     World {
         pool_psid: Some(pool_ids(8)[0]),
         pool_tax_psid: Some(pool_ids(17)[0]),
+        pool_second_psid: Some(pool_ids(20)[0]),
+        pool_tax_second_psid: Some(pool_ids(22)[0]),
         ..world(st, &[])
     }
 }
@@ -141,10 +160,11 @@ pub fn nf(q: &Value) -> B256 {
 }
 
 /// A request of `entry` that gets its verdict, on the chain where it does: the depositor's at version 5, the recipient's at 6, the
-/// auditor's at 7, one key each; the auditor's copy where the relation has one; the records of the step before.
+/// auditor's at 7, one key each; the auditor's copy where the relation has one; the records of the step before. The second auditor's
+/// at version 10, of the bytes 7.
 pub fn case(entry: &str) -> (Value, World) {
     let relation = |name| RELATIONS.iter().find(|r| r.0 == name).unwrap().1;
-    let (mine, his, aud, fee, tax) = (pk(1), pk(2), pk(3), pk(4), pk(5));
+    let (mine, his, aud, fee, tax, second) = (pk(1), pk(2), pk(3), pk(4), pk(5), pk(7));
     let audited = |n: PoolName, keys: &[(&str, &[u8])]| statement(n, AUDITED, keys);
     let st = match entry {
         HIDDEN => {
@@ -156,9 +176,24 @@ pub fn case(entry: &str) -> (Value, World) {
             st
         }
         COMPLETE => statement(PoolName::NoteIn, NONE, &[("pk_pool", &sink())]),
-        WITHDRAW | STEP_A => statement(relation(entry), Flags { l: true, ..NONE }, &[]),
+        WITHDRAW | STEP_A | STEP_A_2 => statement(relation(entry), Flags { l: true, ..NONE }, &[]),
         WITHDRAW_HIDDEN => audited(PoolName::WithdrawHidden, &[("pk_R", &his), ("pk_a", &aud)]),
         STEP_B => audited(PoolName::NoteOut, &[("pk_R", &his), ("pk_a", &aud)]),
+        WITHDRAW_HIDDEN_2 | STEP_B_2 => audited(
+            relation(entry),
+            &[("pk_R", &his), ("pk_a", &aud), ("pk_c", &second)],
+        ),
+        PAY_TAX_2 => audited(
+            // the shape a token without the opening takes at this set
+            stmt::pool::aud2_tax_shape(false, true, true).unwrap(),
+            &[
+                ("pk_payee", &his),
+                ("pk_tax", &tax),
+                ("pk_fee", &fee),
+                ("pk_a", &aud),
+                ("pk_c", &second),
+            ],
+        ),
         RAGEQUIT => audited(PoolName::RagequitHid, &[("pk_D", &mine), ("pk_a", &aud)]),
         LINK => statement(PoolName::Link, NONE, &[("pk_a", &aud)]),
         PAY_TAX => audited(
@@ -187,9 +222,20 @@ pub fn case(entry: &str) -> (Value, World) {
         ("taxAccount", json!(D)),
         ("taxKeyVersion", json!("9")),
         ("depositNo", json!("17")),
+        ("secondAuditorKeyVersion", json!("10")),
     ] {
         if a.get(f).is_some() {
             a[f] = v;
+        }
+    }
+    if let Some(a) = q["op"]["args"].get_mut("a") {
+        for (f, v) in [
+            ("secondAuditorUA", json!(SECOND)),
+            ("secondAuditorKeyVersion", json!("10")),
+        ] {
+            if a.get(f).is_some() {
+                a[f] = v;
+            }
         }
     }
     let mut w = pool_world(&st);
@@ -199,6 +245,7 @@ pub fn case(entry: &str) -> (Value, World) {
         (AUD, 7, aud),
         (C, 8, fee),
         (D, 9, tax),
+        (SECOND, 10, second),
     ] {
         hold(&mut w, ua, v, &k);
     }
@@ -231,6 +278,18 @@ pub fn case(entry: &str) -> (Value, World) {
         } else {
             w.steps.insert(k, step);
         }
+    }
+    if [STEP_B_2, PAY_TAX_2].contains(&entry) {
+        let step = PqzPoolStepASecondAuditorRecord {
+            stepA: PqzPoolStepARecord {
+                recipient: RECIPIENT,
+                auditorEpoch: EPOCH_NOW,
+                ..Default::default()
+            },
+            secondAuditorUA: SECOND,
+            ..Default::default()
+        };
+        w.second_steps.insert(nf(&q), step);
     }
     let subject = match entry {
         HIDDEN | COMPLETE | RAGEQUIT => DEPOSITOR,

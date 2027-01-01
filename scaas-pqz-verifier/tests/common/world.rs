@@ -23,9 +23,11 @@ pub use serde_json::{json, Value};
 pub use tower::ServiceExt;
 
 pub use scaas_pqz_verifier::abi::{
-    tax_statement_call, IPqzAuditor, IPqzPool as P, IPqzTaxedPayment as X, IPqzToken as T,
-    IUARegistry as R, KemKey, MemberSig, PqzPayWithTaxArgs, PqzPoolDepositRecord, PqzPoolDigest,
-    PqzPoolLinkRecord, PqzPoolNullifierRecord, PqzPoolStepARecord, PqzVerdict, PqzVerifyConfig,
+    tax_second_statement_call, tax_statement_call, IPqzAuditor, IPqzPool as P,
+    IPqzSecondAuditor as S, IPqzTaxedPayment as X, IPqzToken as T, IUARegistry as R, KemKey,
+    MemberSig, PqzPayWithTaxArgs, PqzPoolDepositRecord, PqzPoolDigest, PqzPoolLinkRecord,
+    PqzPoolNullifierRecord, PqzPoolStepARecord, PqzPoolStepASecondAuditorRecord,
+    PqzTaxSecondAuditorArgs, PqzVerdict, PqzVerifyConfig, SecondAuditorLeg, SecondAuditorRecord,
     TaxedBlobView, UAAttrs, UASig,
 };
 pub use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};
@@ -68,6 +70,8 @@ pub const D: B256 = B256::repeat_byte(0xd4);
 pub const AUD: B256 = B256::repeat_byte(0xad);
 /// An auditor of the token's list beside the shared one (ABS-0003).
 pub const LISTED: B256 = B256::repeat_byte(0xae);
+/// The second auditor of a payment (SAU-0001).
+pub const SECOND: B256 = B256::repeat_byte(0x5c);
 pub const EPOCH: u32 = 3;
 /// A debit's `ownTag` (group 3h): a named field of every debit's args.
 pub const TAG: B256 = B256::repeat_byte(0x7a);
@@ -93,7 +97,9 @@ concurrency = 2
 queue = 8
 rate_per_minute = 1000
 entries = ["mtxConfidentialTransferSingle", "mtxConfidentialTransferSingleCompact", "mtxConfidentialTransfer",
-    "mtxConfidentialTransferCompact", "mtxConfidentialPayWithTax", "mtxUnshield", "mtxUnshieldUnwrap", "verifyTransferAmount"]
+    "mtxConfidentialTransferCompact", "mtxConfidentialPayWithTax", "mtxUnshield", "mtxUnshieldUnwrap",
+    "mtxConfidentialTransferSecondAuditor", "mtxConfidentialPayWithTaxSecondAuditor", "verifyTransferAmountSecondAuditor",
+    "verifyTransferAmount"]
 valid_max_secs = 1200
 sig_max = 7856
 record_store = "unused-in-tests.sqlite"
@@ -232,6 +238,15 @@ pub struct World {
     pub audits: u8,
     pub auditor_epoch: u32,
     pub auditors: HashMap<u32, B256>,
+    /// what the token keeps of a second auditor: by entry, by entry and leg, and by nullifier (`nf_key`); absent: all zero, as the
+    /// views answer
+    pub seconds: HashMap<B256, SecondAuditorRecord>,
+    pub second_legs: HashMap<(B256, u64), SecondAuditorLeg>,
+    pub second_steps: HashMap<B256, PqzPoolStepASecondAuditorRecord>,
+    /// what `secondAuditorPsid()` answers (`None`: the id of `opening`), and its twins of the pool
+    pub second_psid: Option<B256>,
+    pub pool_second_psid: Option<B256>,
+    pub pool_tax_second_psid: Option<B256>,
     /// what `proofSystemIdTax()` answers (`None`: the tax id of `opening`)
     pub tax_psid: Option<B256>,
     /// `taxedEntry`'s record; `None`: the view reverts
@@ -324,6 +339,22 @@ impl World {
                     &[ua, resolved],
                 ));
             }
+        }
+        Ok(())
+    }
+
+    /// What the landing holds of the second auditor `ua` named at `signed` (SAU-0004, SAU-0050): a key, at its current version.
+    pub fn second_named(&self, ua: B256, signed: u64) -> Result<(), ChainError> {
+        let current = self.current.get(&ua).copied().unwrap_or(0);
+        if !self.keys.contains_key(&(ua, current)) {
+            return Err(reverted("SecondAuditorKeyMissing(bytes32)", &[ua]));
+        }
+        if signed != current {
+            let words = [ua, U256::from(signed).into(), U256::from(current).into()];
+            return Err(reverted(
+                "SecondAuditorKeyMoved(bytes32,uint64,uint64)",
+                &words,
+            ));
         }
         Ok(())
     }
@@ -575,6 +606,30 @@ impl Chain for Fake {
                 }
                 return Ok(<(Bytes,)>::abi_encode_params(&(s.into(),)).into());
             }
+            // `taxSecondAuditorStatement(PqzPayWithTaxArgs,PqzTaxSecondAuditorArgs,bytes32)`: the same checks, then C's
+            static TAX_2: LazyLock<[u8; 4]> = LazyLock::new(|| {
+                let c = tax_second_statement_call(&tax_args(), &Default::default(), B256::ZERO);
+                c[..4].try_into().unwrap()
+            });
+            if sel == *TAX_2 {
+                let (t, a) = (word_of(&data[4..], 0), word_of(&data[4..], 1));
+                let ua = |i: usize| B256::from_slice(&data[4 + t + 32 * i..][..32]);
+                let a = [&U256::from(32).to_be_bytes::<32>()[..], &data[4 + a..]].concat();
+                let a = PqzTaxSecondAuditorArgs::abi_decode(&a).unwrap();
+                let named = (a.auditorUA, a.auditorKeyVersion, a.auditorCheck);
+                w.landing(named, ua(3), &[ua(11)])?;
+                w.second_named(a.secondAuditorUA, a.secondAuditorKeyVersion)?;
+                return Ok(st().abi_encode().into());
+            }
+            if sel == S::transferSecondAuditorStatementCall::SELECTOR {
+                let c = S::transferSecondAuditorStatementCall::abi_decode(&data).unwrap();
+                let to: Vec<B256> = c.t.legs.iter().map(|l| l.ua).collect();
+                let a = c.a;
+                let named = (a.auditorUA, a.auditorKeyVersion, a.auditorCheck);
+                w.landing(named, c.t.fromUA, &to)?;
+                w.second_named(a.secondAuditorUA, a.secondAuditorKeyVersion)?;
+                return Ok(st().abi_encode().into());
+            }
             if let Some(d) = w
                 .kind_revert
                 .clone()
@@ -618,6 +673,32 @@ impl Chain for Fake {
                     P::poolTaxPsidCall => |_| id,
                     P::poolPayWithTaxStatementCall => |_| st(),
                 }
+            }
+            if let Some(id) = w.pool_second_psid {
+                answer! { sel, data;
+                    S::poolSecondAuditorPsidCall => |_| id,
+                    S::poolStepASecondAuditorCall => |c| w.second_steps.get(&nf_key(&c.nullifier)).cloned()
+                        .unwrap_or_default(),
+                    S::poolWithdrawHiddenSecondAuditorStatementCall => |_| st(),
+                    S::poolStepASecondAuditorStatementCall => |_| st(),
+                    S::poolStepBSecondAuditorStatementCall => |_| st(),
+                }
+            }
+            if let Some(id) = w.pool_tax_second_psid {
+                answer! { sel, data;
+                    S::poolTaxSecondAuditorPsidCall => |_| id,
+                    S::poolPayWithTaxSecondAuditorStatementCall => |_| st(),
+                }
+            }
+            answer! { sel, data;
+                S::secondAuditorPsidCall => |_| w.second_psid.unwrap_or(second_id(w.opening)),
+                S::secondAuditorOfCall => |c| w.seconds.get(&c.r#ref).cloned().unwrap_or_default(),
+                S::secondAuditorLegCall => |c| w.second_legs.get(&(c.r#ref, c.leg.to())).cloned().unwrap_or_default(),
+                S::disclosureSecondAuditorStatementCall => |c| {
+                    let mut s = w.statement.clone();
+                    s[9 * 32 - 1] = c.kind;
+                    Bytes::from(s)
+                },
             }
             answer! { sel, data;
                 X::proofSystemIdTaxCall => |_| w.tax_psid.unwrap_or(tax_id(w.opening)),
@@ -978,6 +1059,35 @@ pub fn strict_service(w: World, pqz: Pqz) -> Svc {
 pub fn strict_config() -> String {
     CONFIG.replace(r#"rpc_urls = ["http://127.0.0.1:1"]"#,
         "rpc_urls = [\"http://127.0.0.1:1\", \"http://127.0.0.1:2\", \"http://127.0.0.1:3\"]\nrpc_policy = \"strict_majority\"")
+}
+
+/// The word `i` of `b`, an offset.
+fn word_of(b: &[u8], i: usize) -> usize {
+    U256::from_be_slice(&b[32 * i..][..32]).to()
+}
+
+/// Some `PqzPayWithTaxArgs`: what a selector needs of them.
+fn tax_args() -> PqzPayWithTaxArgs {
+    serde_json::from_value(tax_op(&vec![0; 1_024], false)["args"].take()).unwrap()
+}
+
+/// The set's id with a second auditor of a token by its opening flag (SAU-0021).
+pub fn second_id(opening: bool) -> B256 {
+    B256::from(if opening {
+        stmt::aud2::PQZL_AUD2_SPLIT_ID
+    } else {
+        stmt::aud2::PQZL_AUD2_ID
+    })
+}
+
+/// `(statement, proof)` of the row `case` of `proof_pqzl_aud2.json`: a payment's form, or `DISCLOSE-AUD2-w<window>`.
+pub fn second_vector(case: &str) -> (Vec<u8>, Vec<u8>) {
+    static FILE: OnceLock<Value> = OnceLock::new();
+    let f = FILE.get_or_init(|| set_file("proof_pqzl_aud2.json"));
+    let rows = ["rows", "disclosures"].map(|k| f[k].as_array().unwrap());
+    let r = rows.into_iter().flatten().find(|r| r["case"] == case);
+    let r = r.unwrap();
+    (bytes(&r["stmt"]), bytes(&r["proof"]))
 }
 
 /// The set's tax id of a token by its opening flag (PTX-0021).

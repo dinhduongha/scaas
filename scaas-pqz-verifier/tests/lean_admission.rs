@@ -156,6 +156,10 @@ async fn an_entry_takes_its_own_lengths() {
         Form::TransferSplit,
         Form::TransferSplit0,
     ];
+    let second = |op: u8| {
+        let of = stmt::aud2::AUD2_FORMS.iter().filter(|f| f.op == op);
+        of.map(|f| f.stmt).collect::<Vec<_>>()
+    };
     let all = [
         (
             vec![SINGLE, "mtxConfidentialTransferSingleCompact"],
@@ -174,6 +178,9 @@ async fn an_entry_takes_its_own_lengths() {
             vec![TAX],
             stmt::tax::TAX_FORMS.iter().map(|f| f.4).collect(),
         ),
+        (vec![TRANSFER_2], second(18)),
+        (vec![TAX_2], second(19)),
+        (vec![DISCLOSE_2], forms(&[Form::DiscloseAuditor2])),
     ];
     let s = service();
     for (entries, own) in &all {
@@ -181,6 +188,8 @@ async fn an_entry_takes_its_own_lengths() {
             for e in entries {
                 let id = if *e == TAX {
                     stmt::tax::PQZL_TAX_ID
+                } else if [TRANSFER_2, TAX_2].contains(e) {
+                    stmt::aud2::PQZL_AUD2_ID
                 } else {
                     stmt::PQZL_ID
                 };
@@ -308,7 +317,7 @@ fn pool_entries_are_served_where_the_set_has_a_pool() {
     let served: Vec<bool> = pool
         .map(|e| entries(&json!([e]).to_string()).is_ok())
         .collect();
-    assert_eq!(served, [stmt::pool::HAS_POOL; 9]);
+    assert_eq!(served, [stmt::pool::HAS_POOL; 13]);
 }
 
 #[test]

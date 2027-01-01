@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! What the subject of a request signed (VS-0003), rebuilt from the request alone: the token's own `PqzAuth` of a debit
-//! (`PqzCore.authDigest`), `PqzTaxAuth` of a taxed payment (`PqzTaxLib.authDigest`), `PqzPoolRagequitAuth` of a ragequit, else
+//! (`PqzCore.authDigest`), `PqzTaxAuth` of a taxed payment (`PqzTaxLib.authDigest`), each with the second auditor's words in a struct of
+//! its own where the payment names one (SAU-0031), `PqzPoolRagequitAuth` of a ragequit, else
 //! `PqzVerifyRequest`, each in the token's EIP-712 domain and under its own purpose. Pure, of any body: a short statement is read as if zeros followed. UNAUDITED.
 
 use alloy::primitives::{keccak256, Address, B256, U256};
@@ -20,16 +21,29 @@ macro_rules! header {
 }
 macro_rules! tail {
     () => {
-        "bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)"
+        "bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck"
     };
 }
-const PQZ_AUTH: &str = concat!("PqzAuth(", header!(), tail!());
-const PQZ_TAX_AUTH: &str = concat!(
-    "PqzTaxAuth(",
+macro_rules! block {
+    () => {
+        "bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,\
+         uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,"
+    };
+}
+const PQZ_AUTH: &str = concat!("PqzAuth(", header!(), tail!(), ")");
+const PQZ_TAX_AUTH: &str = concat!("PqzTaxAuth(", header!(), block!(), tail!(), ")");
+const PQZ_SECOND_AUTH: &str = concat!(
+    "PqzSecondAuditorAuth(",
     header!(),
-    "bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,\
-     uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,",
-    tail!()
+    tail!(),
+    ",bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId,uint8 recordMode)"
+);
+const PQZ_TAX_SECOND_AUTH: &str = concat!(
+    "PqzTaxSecondAuditorAuth(",
+    header!(),
+    block!(),
+    tail!(),
+    ",bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion)"
 );
 /// The statement's header, and with a taxed payment's rule block.
 pub(crate) const HEADER: usize = 640;
@@ -54,30 +68,33 @@ pub fn token_domain(chain_id: U256, token: Address, chain_uid: B256) -> Eip712Do
     )
 }
 
+fn number(x: u64) -> B256 {
+    U256::from(x).into()
+}
+
 /// The three words of the auditor a payment names; zero for a debit that names none.
-fn auditor_words(n: Option<&NamedAuditor>) -> [B256; 3] {
-    let word = |x: u64| B256::from(U256::from(x));
+fn auditor_words(n: Option<NamedAuditor>) -> [B256; 3] {
     n.map_or([B256::ZERO; 3], |n| {
-        [n.ua, word(n.key_version), word(n.check.into())]
+        [n.ua, number(n.key_version), number(n.check.into())]
     })
 }
 
 /// The typed data over the op byte, the statement's first words as they stand, `class` (a taxed payment's), the hash of the
-/// statement's rest, the proof's hash and the auditor's words.
+/// statement's rest, the proof's hash and the words of the auditors named.
 fn debit_digest(
     typehash: B256,
     op: u8,
     head: &[u8],
     class: Option<u8>,
     hashes: [B256; 2],
-    auditor: [B256; 3],
+    auditors: &[B256],
     domain: &Eip712Domain,
 ) -> B256 {
     let byte = |x: u8| B256::with_last_byte(x);
     let mut b = [typehash, byte(op)].concat();
     b.extend(head);
     b.extend(class.iter().flat_map(|c| byte(*c)));
-    b.extend([&hashes[..], &auditor].concat().iter().flatten());
+    b.extend([&hashes[..], auditors].concat().iter().flatten());
     signing_hash(domain, keccak256(b))
 }
 
@@ -99,19 +116,33 @@ impl Request {
         let domain = token_domain(self.chain_id, self.token, chain_uid);
         let (st, plan) = (&self.statement, &self.op.plan);
         let proof = keccak256(&self.proof);
-        let auditor = auditor_words(plan.named());
-        Ok(match plan {
-            Plan::Tax(t, _) => {
-                let (head, body) = cut(st, TAX_HEADER);
-                let (th, class) = (keccak256(PQZ_TAX_AUTH), Some(t.taxClass));
-                let d = debit_digest(th, plan.op(), &head, class, [body, proof], auditor, &domain);
-                (keccak256("scaas.ua.purpose.pqz-tax-auth.v1"), d)
+        let mut auditors = auditor_words(plan.named()).to_vec();
+        // the struct of a debit, how much of the statement it spells, its class
+        let (fields, head, class) = match plan {
+            Plan::Tax(t, _) => (PQZ_TAX_AUTH, TAX_HEADER, Some(t.taxClass)),
+            Plan::TaxSecond(x) => {
+                let (t, a) = &**x;
+                auditors.extend([a.secondAuditorUA, number(a.secondAuditorKeyVersion)]);
+                (PQZ_TAX_SECOND_AUTH, TAX_HEADER, Some(t.taxClass))
             }
+            Plan::TransferSecond(_, a) => {
+                auditors.extend([a.secondAuditorUA, number(a.secondAuditorKeyVersion)]);
+                auditors.extend([a.payId, number(a.recordMode.into())]);
+                (PQZ_SECOND_AUTH, HEADER, None)
+            }
+            _ => (PQZ_AUTH, HEADER, None),
+        };
+        Ok(match plan {
             p if p.debit() => {
-                let (head, body) = cut(st, HEADER);
-                let th = keccak256(PQZ_AUTH);
-                let d = debit_digest(th, plan.op(), &head, None, [body, proof], auditor, &domain);
-                (keccak256("scaas.ua.purpose.zether-auth.v1"), d)
+                let (head, body) = cut(st, head);
+                let th = keccak256(fields);
+                let d = debit_digest(th, p.op(), &head, class, [body, proof], &auditors, &domain);
+                let purpose = if class.is_some() {
+                    "scaas.ua.purpose.pqz-tax-auth.v1"
+                } else {
+                    "scaas.ua.purpose.zether-auth.v1"
+                };
+                (keccak256(purpose), d)
             }
             // `poolAuth`, over the pool's own struct, as the token checks it at the landing
             Plan::Pool(Pool::Ragequit((r, _))) => {
@@ -176,6 +207,17 @@ mod tests {
                 "PqzTaxAuth",
                 keccak256(PQZ_TAX_AUTH),
                 "0x9f10be21d01606aea342a2980812596bdc608471da442c10fe8293b594686a75",
+            ),
+            // `PqzSecondAuditorLib`'s and `PqzSecondAuditorTaxLib`'s, by clientkeys' rows
+            (
+                "PqzSecondAuditorAuth",
+                keccak256(PQZ_SECOND_AUTH),
+                "0x426e778cbb7dde1063cc08a2172a5e3ee65dc449079e2e46bb880f06ef985ada",
+            ),
+            (
+                "PqzTaxSecondAuditorAuth",
+                keccak256(PQZ_TAX_SECOND_AUTH),
+                "0x16c428b0028bec99a913e787e6f518a509e09d570776a373775993f606066b81",
             ),
         ] {
             assert_eq!(got.to_string(), want, "{what}");
@@ -311,10 +353,10 @@ mod tests {
             panic!("not a taxed payment")
         };
         let (head, class) = (&q.statement[..TAX_HEADER], Some(t.taxClass));
-        let (th, words) = (keccak256(PQZ_TAX_AUTH), auditor_words(Some(n)));
+        let (th, words) = (keccak256(PQZ_TAX_AUTH), auditor_words(Some(*n)));
         let hashes = ["bodyHash", "proofHash"].map(|k| word(&m[k]));
         // the row's two hashes are fillers with no preimage: the words as this file orders them, then the hashes a request gives
-        let of = |h| debit_digest(th, 16, head, class, h, words, &domain);
+        let of = |h| debit_digest(th, 16, head, class, h, &words, &domain);
         assert_eq!(json!(of(hashes)), d["digest"]);
         let (purpose, digest) = q.signed_digest(salt).unwrap();
         assert_eq!(json!(purpose), d["msig"]["purposeTag"]);

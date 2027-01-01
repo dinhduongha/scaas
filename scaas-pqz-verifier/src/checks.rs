@@ -12,7 +12,8 @@ use pqz_ffi::stmt::{self, Form};
 use tokio::sync::watch;
 
 use crate::abi::{
-    known_revert, IPqzPool, IPqzToken, IUARegistry, PqzPoolDigest, PqzVerdict, PqzVerifyConfig,
+    known_revert, IPqzPool, IPqzSecondAuditor, IPqzToken, IUARegistry, PqzPoolDigest, PqzVerdict,
+    PqzVerifyConfig,
 };
 use crate::auth::HEADER;
 use crate::chain::{Block, ChainError};
@@ -20,9 +21,9 @@ use crate::lean::{not_served, result_abi, result_json, Encoding, Outcome, Reques
 use crate::msig::Member;
 use crate::records::{Claim, Record};
 use crate::{
-    agree, auditor_refusal, chain_refusal, leg_owner, on_nodes, pqz_key_hash, refuse, At,
-    DisclosureArgs, KeyOf, Pass, Plan, Pool, Refusal, Scope, Service, Token, Word, READS_DONE,
-    VALID,
+    agree, auditor_refusal, chain_refusal, leg_owner, on_nodes, pqz_key_hash, refuse,
+    second_auditor_refusal, At, DisclosureArgs, KeyOf, Pass, Plan, Pool, Refusal, Scope, Service,
+    Token, Word, READS_DONE, SECOND_KIND, VALID,
 };
 
 /// `expiresAt` is a multiple of this (VS-0004).
@@ -52,15 +53,49 @@ impl Plan {
                 .flat_map(|&m| [false, true].map(|aud| stmt::multi_len(m, aud)))
                 .collect(),
             Plan::Burn(..) | Plan::Unwrap(..) => vec![Form::Burn.stmt_len()],
-            Plan::Disclose(_) => vec![Form::DiscloseSender.stmt_len()],
+            Plan::Disclose(_) | Plan::DiscloseSecond(_) => vec![Form::DiscloseSender.stmt_len()],
             Plan::Tax(..) => stmt::tax::TAX_FORMS.iter().map(|f| f.4).collect(),
-            Plan::Pool(p) => pqz_ffi::pool::rows()
-                .into_iter()
-                .filter(|r| r.op == p.op())
-                .map(|r| r.stmt_len)
+            Plan::TransferSecond(..) | Plan::TaxSecond(_) => stmt::aud2::AUD2_FORMS
+                .iter()
+                .filter(|f| f.op == self.op())
+                .map(|f| f.stmt)
+                .collect(),
+            Plan::Pool(p) => pool_lengths()
+                .filter(|(op, _)| *op == p.op())
+                .map(|(_, n)| n)
                 .collect(),
         }
     }
+
+    /// Whether a statement of `n` bytes is one of the entry's on a token with the opening flag `opening`, for the entries whose forms
+    /// the flag parts (VS-0003, SAU-0021).
+    fn fits(&self, opening: bool, n: usize) -> bool {
+        match self {
+            Plan::Tax(..) => stmt::tax::TAX_FORMS
+                .iter()
+                .any(|f| f.0 == opening && f.4 == n),
+            Plan::TransferSecond(..) | Plan::TaxSecond(_) => stmt::aud2::AUD2_FORMS
+                .iter()
+                .filter(|f| f.split == opening && (opening || !f.opening_only))
+                .any(|f| (f.op, f.stmt) == (self.op(), n)),
+            _ => true,
+        }
+    }
+}
+
+/// The op and the length of every pool statement of this set, those which only an opening token takes among them (SAU-0021; the
+/// precompile's table, `pqz_ffi::pool::rows`, leaves these out).
+pub(crate) fn pool_lengths() -> impl Iterator<Item = (u8, usize)> {
+    use stmt::pool as p;
+    let all = p::variants().filter(|_| p::HAS_POOL);
+    all.map(|(n, f)| (n.op(), p::stmt_len(n, f)))
+}
+
+/// The longest proof of any relation (VS-0005).
+pub(crate) fn max_proof() -> usize {
+    stmt::MAX_PROOF_PQZL
+        .max(stmt::aud2::MAX_PROOF_AUD2)
+        .max(stmt::MAX_PROOF_PQZH)
 }
 
 impl Service {
@@ -91,7 +126,12 @@ impl Service {
             let what = "word 1 of the statement: another entry's proof system";
             return Err(refuse("STATEMENT_PROOF_SYSTEM", what));
         }
-        let max = stmt::MAX_PROOF_PQZL.max(stmt::MAX_PROOF_PQZH);
+        // so do the second auditor's ids in the entries' under `secondAuditorPsid()` (SAU-0021)
+        if stmt::aud2::is_aud2_id(&st[32..64]) != plan.second() {
+            let what = "word 1 of the statement: another entry's proof system";
+            return Err(refuse("STATEMENT_PROOF_SYSTEM", what));
+        }
+        let max = max_proof();
         if r.proof.len() > max {
             let what = format!("{} B, over {max} B", r.proof.len());
             return Err(refuse("PROOF_TOO_LARGE", what));
@@ -227,15 +267,15 @@ impl Service {
 
     /// Step 3: the token, a proxy of a configured release over the pinned registry; its class; the entry's proof system.
     async fn released(&self, at: At<'_>, r: &Request) -> Result<Released, Refusal> {
-        let (st, tax) = (&r.statement[..], r.op.plan.tax());
+        let (st, plan) = (&r.statement[..], &r.op.plan);
+        let (tax, second) = (plan.tax(), plan.second());
         let token = self.token(at, r.token).await?;
         let cfg = self
             .read(at, token.at, IPqzToken::pqzVerifyConfigCall {})
             .await?;
         let (opening, n) = (cfg.pqzOpening, st.len());
-        let mut forms = stmt::tax::TAX_FORMS.iter();
-        if tax && !forms.any(|f| f.0 == opening && f.4 == n) {
-            let what = format!("{n} B is no taxed statement of this token's");
+        if !plan.fits(opening, n) {
+            let what = format!("{n} B is no {} statement of this token's", r.op.entry);
             return Err(refuse("STATEMENT_LENGTH", what));
         }
         // a token without a pool has no pool id: its revert is the request's, which named the entry
@@ -248,9 +288,15 @@ impl Service {
         };
         // the pool's bound is the relation's, which the statement's tag names; an unknown tag is no view's, step 6
         let max = match &pool {
+            None if second => stmt::aud2::MAX_PROOF_AUD2,
             None => stmt::MAX_PROOF_PQZL,
             Some((op, id)) => {
                 let tag = B256::from_slice(&st[..32]);
+                // SAU-0021: the flag is the token's, never the request's
+                if !opening && stmt::pool::opening_only(&tag.0) {
+                    let what = "word 0 of the statement: a relation of the opening tokens alone";
+                    return Err(refuse("PROOF_SYSTEM", what));
+                }
                 pqz_ffi::pool::max_proof_len(*op, &tag.0, &id.0).unwrap_or(stmt::MAX_PROOF_PQZH)
             }
         };
@@ -262,14 +308,18 @@ impl Service {
             return Ok(Released { token, cfg, psid });
         }
         // a token without the taxed payment has no tax id: its revert is the request's, which named the entry
-        let id = self.proof_system(at, &token, &cfg, tax).await;
-        let (psid, want) = if tax {
+        let id = if second {
+            self.second_system(at, &token, opening).await
+        } else {
+            self.proof_system(at, &token, &cfg, tax).await
+        };
+        let (psid, want) = if tax || second {
             id.map_err(by_request("PROOF_SYSTEM"))?
         } else {
             id?
         };
-        if tax && st[32..64] != want {
-            let what = "word 1 of the statement is not the token's tax id";
+        if (tax || second) && st[32..64] != want {
+            let what = "word 1 of the statement is not the token's id for the entry";
             return Err(refuse("PROOF_SYSTEM", what));
         }
         Ok(Released { token, cfg, psid })
@@ -278,7 +328,7 @@ impl Service {
     /// Step 4, first half: the subject is the entry's party (VS-0003), read from the statement or from the chain, never believed.
     async fn party(&self, at: At<'_>, r: &Request, t: &Released) -> Result<(), Refusal> {
         let party = match &r.op.plan {
-            Plan::Disclose(d) => self.discloser(at, r, t, d).await?,
+            Plan::Disclose(d) | Plan::DiscloseSecond(d) => self.discloser(at, r, t, d).await?,
             p if p.debit() => Some(B256::from_slice(&r.statement[160..192])),
             Plan::Pool(p) => self.pool_party(at, p, &t.token, r.subject).await?,
             _ => return Err(not_served(r.op.entry)),
@@ -302,6 +352,7 @@ impl Service {
     ) -> Result<Option<B256>, Refusal> {
         let named = by_request("SUBJECT_MISMATCH");
         let step_a = |nf: &PqzPoolDigest| self.read(at, t.at, step_a_of(nf));
+        let step_a_second = |nf: &PqzPoolDigest| self.read(at, t.at, step_a_second_of(nf));
         let parties = match p {
             Pool::Hidden(_) => return Err(not_served("a debit")),
             Pool::NoteIn((n,)) => {
@@ -313,6 +364,16 @@ impl Service {
             Pool::Withdraw((w,)) => [w.relayer.into_word(), w.recipient],
             Pool::StepA((w,)) => [w.relayer.into_word(), w.recipient],
             Pool::WithdrawHidden((w, _)) => [w.relayer.into_word(), w.recipient],
+            Pool::StepASecond((w, _)) => [w.relayer.into_word(), w.recipient],
+            Pool::WithdrawHiddenSecond((w, ..)) => [w.relayer.into_word(), w.recipient],
+            Pool::StepBSecond((b, ..)) => {
+                let record = step_a_second(&b.nullifier).await.map_err(named)?;
+                [b.relayer.into_word(), record.stepA.recipient]
+            }
+            Pool::PayWithTaxSecond((b, _)) => {
+                let record = step_a_second(&b.nullifier).await.map_err(named)?;
+                [b.relayer.into_word(), record.stepA.recipient]
+            }
             Pool::StepB((b, _)) => {
                 let record = step_a(&b.nullifier).await.map_err(named)?;
                 [b.relayer.into_word(), record.recipient]
@@ -340,7 +401,9 @@ impl Service {
     }
 
     /// Who may ask for the disclosure `d` in the role the request names; none where the role does not fit the kind or the entry has
-    /// no such party. A taxed entry's parties are its record's, never what `_legOf` reads (VS-0003's Change of 2026-12-22).
+    /// no such party. A taxed entry's parties are its record's, never what `_legOf` reads (VS-0003's Change of 2026-12-22). The entry's
+    /// second auditor is read before its bytes (SAU-0038): each of the two disclosure entries takes its own entries alone, and only an
+    /// entry with C has role 4, C itself, and kind 3, C's copy.
     async fn discloser(
         &self,
         at: At<'_>,
@@ -349,13 +412,21 @@ impl Service {
         d: &DisclosureArgs,
     ) -> Result<Option<B256>, Refusal> {
         let (role, opening, t) = (r.op.subject_role, t.cfg.pqzOpening, &t.token);
+        let twin = matches!(r.op.plan, Plan::DiscloseSecond(_));
         // an opening token has one kind, `SENDER_S`, which every holder of the leg's seed proves
         let fits = if opening {
             d.kind == 0
         } else {
             role.checked_sub(1) == Some(d.kind)
         };
-        if !fits || !(1..=3).contains(&role) {
+        let roles = if twin { SECOND_KIND + 1 } else { 3 };
+        if !fits || !(1..=roles).contains(&role) {
+            return Ok(None);
+        }
+        let c = IPqzSecondAuditor::secondAuditorOfCall { r#ref: d.entry_ref };
+        let c = self.read(at, t.at, c).await;
+        let second = c.map_err(by_request("SUBJECT_MISMATCH"))?;
+        if second.secondAuditorUA.is_zero() == twin {
             return Ok(None);
         }
         if role == 1 {
@@ -367,6 +438,20 @@ impl Service {
         let named = by_request("SUBJECT_MISMATCH");
         // it takes no word of the request, so its revert is the node's fault: read here before the lookup below names one
         self.read(at, t.at, IPqzToken::kindCall {}).await?;
+        if twin {
+            let c = IPqzToken::auditorUAOfCall {
+                entryRef: entry_ref,
+            };
+            return match role {
+                2 => {
+                    let leg = self.second_leg(at, t, d).await.map_err(&named)?;
+                    Ok(Some(leg.ua))
+                }
+                3 if second.stateCopy => self.read(at, t.at, c).await.map(Some).map_err(&named),
+                4 => Ok(Some(second.secondAuditorUA)),
+                _ => Ok(None),
+            };
+        }
         if let Some(x) = self.taxed_entry(at, t, entry_ref).await.map_err(&named)? {
             return if role == 3 {
                 Ok(x.auditorOn.then_some(x.auditorUA))
@@ -421,14 +506,18 @@ impl Service {
     }
 
     /// Step 6: the token's own view builds the statement from `op` at the pinned block, byte for byte the request's. For a payment the
-    /// view first runs the landing's checks of the named auditor, and its refusal there is answered by the contract's name.
+    /// view first runs the landing's checks of the named auditors, and its refusal there is answered by the contract's name.
     async fn rebuilt(&self, at: At<'_>, r: &Request, t: &Released) -> Result<(), Refusal> {
         let view = r.op.plan.view(r.op.binding);
         let asked = at.chain.call(at.node, at.block, t.token.at, view.into());
         let out = asked.await.map_err(|e| match e {
             ChainError::Revert(d) => {
                 let named = r.op.plan.named().and_then(|_| auditor_refusal(&d));
-                named.unwrap_or_else(|| refuse("STATEMENT_VIEW_REVERTED", d.to_string()))
+                // the contract's names of a second auditor, on the entries that have one
+                let second = r.op.entry.ends_with("SecondAuditor").then_some(&d);
+                named
+                    .or_else(|| second.and_then(|d| second_auditor_refusal(d)))
+                    .unwrap_or_else(|| refuse("STATEMENT_VIEW_REVERTED", d.to_string()))
             }
             e => chain_refusal("statement view", e),
         })?;
@@ -444,7 +533,8 @@ impl Service {
     /// The keys of a pool entry. The pool's sink key belongs to nobody and has no record: it is held here against its own expansion
     /// from the chain's seed (PQP-0005). Two entries spend a note although only the entry after them names a key: step A, whose step
     /// B needs the recipient's key and the auditor's, and a withdraw with the auditor link, whose link needs the auditor's; so those
-    /// are held at this block too, by their records' bytes, and no such spend gets a verdict whose next step could get none.
+    /// are held at this block too, by their records' bytes, and no such spend gets a verdict whose next step could get none. A second
+    /// auditor's key is held wherever the auditor's is: at the version the payout names, and after a step A at its current one.
     async fn pool_keys(
         &self,
         at: At<'_>,
@@ -505,11 +595,27 @@ impl Service {
                     keys.push((auditor().await?, None, None));
                 }
             }
+            Pool::StepASecond((w, a)) => {
+                keys.push((w.recipient, None, None));
+                let mode = self.read(at, token.at, IPqzToken::auditorModeCall {});
+                if mode.await? != 0 {
+                    keys.push((auditor().await?, None, None));
+                }
+                keys.push((a.secondAuditorUA, None, None));
+            }
             Pool::WithdrawHidden((w, _)) => {
                 keys.push((w.recipient, Some(w.recipientKeyVersion), field("pk_R")));
                 if copy.is_some() {
                     keys.push((auditor().await?, None, copy));
                 }
+            }
+            Pool::WithdrawHiddenSecond((w, _, a)) => {
+                keys.push((w.recipient, Some(w.recipientKeyVersion), field("pk_R")));
+                if copy.is_some() {
+                    keys.push((auditor().await?, None, copy));
+                }
+                let version = Some(a.secondAuditorKeyVersion);
+                keys.push((a.secondAuditorUA, version, field("pk_c")));
             }
             Pool::Ragequit((r, _)) => {
                 if let Some(o) = field("pk_D") {
@@ -543,6 +649,37 @@ impl Service {
                 if copy.is_some() {
                     let ua = self.auditor_at(at, token, record.auditorEpoch).await?;
                     keys.push((ua, None, copy));
+                }
+            }
+            Pool::StepBSecond((b, _, a)) => {
+                let c = step_a_second_of(&b.nullifier);
+                let record = self.read(at, token.at, c).await?;
+                let version = Some(b.recipientKeyVersion);
+                keys.push((record.stepA.recipient, version, field("pk_R")));
+                if copy.is_some() {
+                    let epoch = record.stepA.auditorEpoch;
+                    keys.push((self.auditor_at(at, token, epoch).await?, None, copy));
+                }
+                let version = Some(a.secondAuditorKeyVersion);
+                keys.push((record.secondAuditorUA, version, field("pk_c")));
+            }
+            Pool::PayWithTaxSecond((b, _)) => {
+                let c = step_a_second_of(&b.nullifier);
+                let record = self.read(at, token.at, c).await?;
+                for (ua, version, f) in [
+                    (record.stepA.recipient, b.payeeKeyVersion, "pk_payee"),
+                    (b.taxAccount, b.taxKeyVersion, "pk_tax"),
+                    (b.feePayee, b.feeKeyVersion, "pk_fee"),
+                    (record.secondAuditorUA, b.secondAuditorKeyVersion, "pk_c"),
+                ] {
+                    // as the built one's
+                    if f != "pk_fee" || field(f).is_some() {
+                        keys.push((ua, Some(version), field(f)));
+                    }
+                }
+                if copy.is_some() {
+                    let epoch = record.stepA.auditorEpoch;
+                    keys.push((self.auditor_at(at, token, epoch).await?, None, copy));
                 }
             }
             Pool::Link((l, _)) => {
@@ -740,6 +877,12 @@ impl Released {
 
 fn step_a_of(nf: &PqzPoolDigest) -> IPqzPool::poolStepACall {
     IPqzPool::poolStepACall { nf: nf.clone() }
+}
+
+fn step_a_second_of(nf: &PqzPoolDigest) -> IPqzSecondAuditor::poolStepASecondAuditorCall {
+    IPqzSecondAuditor::poolStepASecondAuditorCall {
+        nullifier: nf.clone(),
+    }
 }
 
 /// `e` of a read that takes a word of the request: a revert without data, or by an error the contracts declare, is the request's

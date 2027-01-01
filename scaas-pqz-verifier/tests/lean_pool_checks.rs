@@ -18,7 +18,7 @@ use pqz_ffi::stmt::pool::PoolName;
 use pqz_ffi::{stmt, INVALID};
 use world::*;
 
-const ALL: [&str; 9] = [
+const ALL: [&str; 13] = [
     HIDDEN,
     COMPLETE,
     WITHDRAW,
@@ -28,6 +28,10 @@ const ALL: [&str; 9] = [
     RAGEQUIT,
     LINK,
     PAY_TAX,
+    WITHDRAW_HIDDEN_2,
+    STEP_A_2,
+    STEP_B_2,
+    PAY_TAX_2,
 ];
 
 async fn answer(w: World, q: &Value) -> Result<Value, String> {
@@ -73,6 +77,84 @@ async fn op_17_verdict_carries_the_pool_tax_id() {
     let (q, w) = case(PAY_TAX);
     let v = answer(w, &q).await.unwrap();
     assert_eq!(v["pqzVerdict"]["proofSystemId"], json!(pool_ids(17)[0]));
+}
+
+/// SAU-0073: a payout with a second auditor under its own id, step A under the built pool id.
+#[tokio::test]
+async fn second_auditor_verdicts_carry_their_own_ids() {
+    for (entry, op) in [
+        (STEP_A_2, 9),
+        (STEP_B_2, 20),
+        (WITHDRAW_HIDDEN_2, 21),
+        (PAY_TAX_2, 22),
+    ] {
+        let (q, w) = case(entry);
+        let v = answer(w, &q).await.unwrap();
+        let id = json!(pool_ids(op)[0]);
+        assert_eq!(v["pqzVerdict"]["proofSystemId"], id, "{entry}");
+    }
+}
+
+/// A step A's record is one kind's: a later step asked by the other kind's entry finds none, so nobody is its party.
+#[tokio::test]
+async fn a_step_b_takes_no_step_a_of_the_other_kind() {
+    for (entry, other) in [(STEP_B, STEP_B_2), (PAY_TAX, PAY_TAX_2)] {
+        for (entry, other) in [(entry, other), (other, entry)] {
+            let theirs = |q: &mut Value, w: &mut World| {
+                let (key, (_, o)) = (nf(q), case(other));
+                w.steps = HashMap::new();
+                w.second_steps = HashMap::new();
+                w.steps.extend(o.steps.into_values().map(|s| (key, s)));
+                let s = o.second_steps.into_values().map(|s| (key, s));
+                w.second_steps.extend(s);
+            };
+            changed(entry, theirs, "SUBJECT_MISMATCH").await;
+        }
+    }
+}
+
+/// C's key stands at the version the payout names: another version's record is another key, and one that is none has none.
+#[tokio::test]
+async fn second_auditor_key_at_the_named_version() {
+    for entry in [STEP_B_2, WITHDRAW_HIDDEN_2, PAY_TAX_2] {
+        for (version, want) in [("9", "KEY_MISMATCH"), ("8", "KEY_NOT_STORED")] {
+            let moved = |q: &mut Value, w: &mut World| {
+                w.keys.insert((SECOND, 9), key(&pk(8), &[8; 8]));
+                let args = &mut q["op"]["args"];
+                let at = if entry == PAY_TAX_2 { "b" } else { "a" };
+                args[at]["secondAuditorKeyVersion"] = json!(version);
+                *q = by(q.clone(), RECIPIENT);
+            };
+            changed(entry, moved, want).await;
+        }
+    }
+}
+
+/// SAU-0021: a relation of the opening tokens alone is refused on a token whose own flag is off, and taken where it is on.
+#[tokio::test]
+async fn opening_only_relation_refused_without_the_opening() {
+    let all = stmt::pool::variants();
+    let only = all.filter(|&(n, f)| stmt::pool::opening_only(&stmt::pool::op_tag(n, f)));
+    let mut met = 0;
+    for (n, f) in only {
+        assert_eq!(n.op(), 22);
+        let mut st = blank(stmt::pool::stmt_len(n, f), pool_ids(22)[0].0);
+        st[..32].copy_from_slice(&stmt::pool::op_tag(n, f));
+        let (mut q, mut w) = case(PAY_TAX_2);
+        q["statement"] = json!(hx(&st));
+        let q = by(q, RECIPIENT);
+        w.statement = st.clone();
+        let got = answer(w, &q).await.err();
+        assert_eq!(got.as_deref(), Some("PROOF_SYSTEM"), "{n:?}");
+        // past step 3 on an opening token: no key of this statement is anybody's
+        let mut w = case(PAY_TAX_2).1;
+        (w.statement, w.opening) = (st, true);
+        let got = answer(w, &q).await.err();
+        assert_eq!(got.as_deref(), Some("KEY_MISMATCH"), "{n:?}");
+        met += 1;
+    }
+    // the one set with such a tag (SAU-0028)
+    assert_eq!(met > 0, stmt::SET == "n2048-kmax1024");
 }
 
 /// The signature of the subject says nothing of the proof: the checker's no is the answer, over the entry's own op byte.
@@ -156,7 +238,13 @@ async fn consumed_deposit_is_signed() {
 /// The relayer the operation names, as a native id, or the recipient; the note's owner is no party, nor is a relayer not named.
 #[tokio::test]
 async fn public_withdraw_by_neither_relayer_nor_recipient() {
-    for entry in [WITHDRAW, STEP_A, WITHDRAW_HIDDEN] {
+    for entry in [
+        WITHDRAW,
+        STEP_A,
+        WITHDRAW_HIDDEN,
+        STEP_A_2,
+        WITHDRAW_HIDDEN_2,
+    ] {
         let (q, w) = case(entry);
         let relayed = by(q, RELAYER.into_word());
         assert!(answer(w, &relayed).await.is_ok(), "{entry}: the relayer");
@@ -242,17 +330,18 @@ async fn nullifier_over_q_refused_before_any_read() {
             }
         }
     }
-    assert_eq!(carrying, 7);
+    assert_eq!(carrying, 11);
 }
 
 #[tokio::test]
 async fn op_17_by_the_recorded_recipient_accepted() {
     by_the_recorded_recipient(PAY_TAX).await;
+    by_the_recorded_recipient(PAY_TAX_2).await;
 }
 
 #[tokio::test]
 async fn step_b_and_link_by_another_ua() {
-    for entry in LATER.into_iter().chain([PAY_TAX]) {
+    for entry in LATER.into_iter().chain([PAY_TAX, STEP_B_2, PAY_TAX_2]) {
         let other = |q: &mut Value, _: &mut World| *q = by(q.clone(), DEPOSITOR);
         changed(entry, other, "SUBJECT_MISMATCH").await;
     }
@@ -260,9 +349,10 @@ async fn step_b_and_link_by_another_ua() {
 
 #[tokio::test]
 async fn step_b_and_link_with_no_record() {
-    for entry in LATER.into_iter().chain([PAY_TAX]) {
+    for entry in LATER.into_iter().chain([PAY_TAX, STEP_B_2, PAY_TAX_2]) {
         let none = |_: &mut Value, w: &mut World| {
             w.steps.clear();
+            w.second_steps.clear();
             w.spends.clear();
         };
         changed(entry, none, "SUBJECT_MISMATCH").await;
@@ -302,12 +392,16 @@ async fn sink_key_not_the_seeds_expansion_is_key_sink_mismatch() {
 /// Every key a statement names, by the field it stands in: its owner's record, the version the operation or the registry names.
 #[tokio::test]
 async fn every_key_of_a_pool_statement_is_checked() {
-    let named: [(&str, &[u8]); 5] = [
+    let named: [(&str, &[u8]); 9] = [
         (HIDDEN, &[1, 3]),
         (WITHDRAW_HIDDEN, &[2, 3]),
         (STEP_B, &[2, 3]),
         (RAGEQUIT, &[1, 3]),
         (LINK, &[3]),
+        (WITHDRAW_HIDDEN_2, &[2, 3, 7]),
+        (STEP_A_2, &[2, 3, 7]),
+        (STEP_B_2, &[2, 3, 7]),
+        (PAY_TAX_2, &[2, 3, 4, 5, 7]),
     ];
     for (entry, keys) in named {
         each_key(entry, keys).await;
@@ -322,8 +416,8 @@ async fn op_17_key_of_each_named_party_checked() {
 /// The keys of `entry` are those of the bytes `keys`: one whose `R_REG` fails is `POP_INVALID`, one another UA owns is
 /// refused, and no other key of the world matters.
 async fn each_key(entry: &str, keys: &[u8]) {
-    static BAD: [[u8; 1]; 6] = [[0], [1], [2], [3], [4], [5]];
-    for n in 1..=5 {
+    static BAD: [[u8; 1]; 8] = [[0], [1], [2], [3], [4], [5], [6], [7]];
+    for n in [1, 2, 3, 4, 5, 7] {
         let (q, w) = case(entry);
         let l = Lean::new(w, no_rreg(&BAD[n as usize]), &POOL);
         let got = l.answer(&q).await;
@@ -342,8 +436,24 @@ async fn each_key(entry: &str, keys: &[u8]) {
 /// Without the auditor's copy no auditor's key is asked for; a payout without the fee leg names no fee payee's.
 #[tokio::test]
 async fn forms_without_the_copy_name_no_auditor() {
-    let (his, tax) = (pk(2), pk(5));
+    let (his, tax, second) = (pk(2), pk(5), pk(7));
     for (entry, st) in [
+        (
+            STEP_B_2,
+            statement(
+                PoolName::NoteOutAud2,
+                NONE,
+                &[("pk_R", &his), ("pk_c", &second)],
+            ),
+        ),
+        (
+            PAY_TAX_2,
+            statement(
+                PoolName::NoteOutTaxAud2,
+                NONE,
+                &[("pk_payee", &his), ("pk_tax", &tax), ("pk_c", &second)],
+            ),
+        ),
         (
             STEP_B,
             statement(PoolName::NoteOut, NONE, &[("pk_R", &his)]),
@@ -372,7 +482,7 @@ async fn forms_without_the_copy_name_no_auditor() {
 #[tokio::test]
 async fn auditor_of_the_recorded_epoch() {
     for (entry, _, op) in RELATIONS {
-        if ![STEP_B, PAY_TAX, LINK].contains(&entry) {
+        if ![STEP_B, PAY_TAX, LINK, STEP_B_2, PAY_TAX_2].contains(&entry) {
             continue;
         }
         let past = |epoch: u32| {
@@ -383,6 +493,9 @@ async fn auditor_of_the_recorded_epoch() {
             }
             if let Some(r) = w.links.get_mut(&k) {
                 r.auditorEpoch = epoch;
+            }
+            if let Some(r) = w.second_steps.get_mut(&k) {
+                r.stepA.auditorEpoch = epoch;
             }
             w.auditors.insert(2, PAST);
             hold(&mut w, PAST, 1, &pk(6));
@@ -450,13 +563,15 @@ fn asked_for_the_auditor(l: &Lean) -> bool {
 
 #[tokio::test]
 async fn step_a_on_a_none_token_reads_no_auditor_key() {
-    for (mode, read) in [(0, false), (1, true), (2, true)] {
-        let (q, mut w) = case(STEP_A);
-        w.audits = mode;
-        let l = Lean::new(w, no_rreg(&[3]), &POOL);
-        let got = l.answer(&q).await;
-        assert_eq!(got.is_ok(), !read, "mode {mode}");
-        assert_eq!(asked_for_the_auditor(&l), read, "mode {mode}");
+    for entry in [STEP_A, STEP_A_2] {
+        for (mode, read) in [(0, false), (1, true), (2, true)] {
+            let (q, mut w) = case(entry);
+            w.audits = mode;
+            let l = Lean::new(w, no_rreg(&[3]), &POOL);
+            let got = l.answer(&q).await;
+            assert_eq!(got.is_ok(), !read, "{entry}: mode {mode}");
+            assert_eq!(asked_for_the_auditor(&l), read, "{entry}: mode {mode}");
+        }
     }
 }
 
