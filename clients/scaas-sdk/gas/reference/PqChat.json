@@ -59,6 +59,26 @@
         "measured_max": 64
       },
       "stand_in": "the record's verifier the stand-in (MockVerifier, test/pqchat/PqChatBase.sol); the quote adds the signer kind's verify row on the chain's verify path; owner 2026-12-01 (review R4-C-2, option (a)), the flat rekey (groupMode 0) of PqChat (factory class 3), derived from forge's pinned rows (no new measurement), counted by its member keys and the wraps it carries, held to 64 member keys (CLI-PQC-32's bound)"
+    },
+    {
+      "entry": "storeMessage",
+      "kind": "app_3",
+      "fresh": false,
+      "gas": 624000,
+      "measured": 623042,
+      "source": "clients/scaas-sdk/gas/inputs.json#kept_bytes.app_3:storeMessage (smartcontracts/evm/test/vectors/sdk_gas.json#app_storeMessage_used_pqchat,app_storeMessage_size5100_pqchat,app_storeMessage_size24416_pqchat)",
+      "per_byte": {
+        "input": "args.env",
+        "gas": 1538,
+        "source": "clients/scaas-sdk/gas/inputs.json#kept_bytes.app_3:storeMessage (smartcontracts/evm/test/vectors/sdk_gas.json#app_storeMessage_used_pqchat,app_storeMessage_size5100_pqchat,app_storeMessage_size24416_pqchat)",
+        "regular": 2,
+        "measured_max": 24416
+      },
+      "regular": {
+        "gas": 47000,
+        "measured": 46616,
+        "source": "clients/scaas-sdk/gas/inputs.json#kept_bytes.app_3:storeMessage (smartcontracts/evm/test/vectors/sdk_gas.json#app_storeMessage_used_pqchat,app_storeMessage_size5100_pqchat,app_storeMessage_size24416_pqchat)"
+      }
     }
   ]
 }

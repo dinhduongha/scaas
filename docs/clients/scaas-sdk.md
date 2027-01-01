@@ -384,8 +384,8 @@ never the SDK's clock (`a_transfer_ends_on_its_expiry_ledger_not_on_the_clock`, 
 
 ## 6. Confidential tokens
 
-<a id="gas-bytes-kept"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, nothing built,
-UNAUDITED): a row whose bytes are kept in state.** One rule for every base row with a per-byte part whose input is
+<a id="gas-bytes-kept"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; BUILT, `src/config.rs`,
+`src/op/gas.rs`, `gas/generate.py`, `gas/inputs.json` `kept_bytes`; UNAUDITED): a row whose bytes are kept in state.** One rule for every base row with a per-byte part whose input is
 written to state. `storeMessage`'s envelope is the only such row today. A saved record's body is not one: the pins
 show no state part that moves with it (a token's `mtxPay` saved with a body of 0, 256 and 1,024 B: 489,600 state each
 time; the mandate wallet's, 685,440 each time), and its 9 to 10 gas a byte is regular alone, so the body rows stay as
@@ -1538,8 +1538,17 @@ the fourth re-review's C-2, option (a)): all its regular on the member keys (146
 rekey carrying fewer wraps costs no more regular than one carrying all; a plain rekey (the same UAs): an admin rekey that adds a UA also indexes it (up to two new slots, 195,840 state a UA), which no pinned point covers, so such a rekey may pass the row by that much; the 50 % margin and the estimate check (B-1) carry it, nothing lands under-funded (the fifth re-review's B-1)), a wrap's state the smallest per-wrap slope
 measured (`addWraps`', 2,680,560), held to 64 member keys past the 20 measured (BUILT, `op::gas`
 `rekey_quote_takes_the_rows_regular_part`); a tree creation has no row in the gas table (pqchat-core quotes it from the chain's tree rows, `prepare_app_call_measured`, else by its estimate);
-`storeMessage` has none yet (its 1,538 gas a byte is above the per-byte bound of 1,000; [its row and the rule for bytes kept in state](#gas-bytes-kept) are SPECIFIED), and every other PqChat entry comes
-with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
+`storeMessage` is priced by its envelope's bytes, their regular gas apart from the state they are kept in ([its row and the rule
+for bytes kept in state](#gas-bytes-kept), BUILT), and every other PqChat entry comes with round `gas-8037`.
+`AppCore::quote_app_class_calls(chain, entry, args, payer)` (BUILT, UNAUDITED; `tests/app_core.rs`
+`a_class_call_is_quoted_without_its_contract`) prices calls of the scope's own class before there is a contract to name, the
+SDK's half of [the cost of a message](pqchat-core.md#message-cost): each of `args` its quote from the class's rows, or
+`GasUnquoted` (no row, or a chain whose `l1_fee` is `linea`, where a send's fees come from an estimate of the call itself),
+`GasCountUnknown`, `GasAboveTxCap` or `FeeAboveCap` in its place; one read of the chain's block and fees for all of
+them, none where no call has a figure, and no request that names a contract. **A known gap, PLANNED to be mended:** two
+other places still give a figure on a chain whose `l1_fee` is `linea`, where this quote answers `GasUnquoted`: the
+local quote of a decrypting operation (`op/quote.rs`) and the payer's check of a hidden pool deposit's step 2
+(`confidential/pqz_pool/hidden.rs`); a figure from either is without the raise a send there pays. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-0021](pqchat-core.md#CLI-PQC-0021)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3;
 BUILT, UNAUDITED): `AppCore::relay_app_call(chain, kind, contract, entry, args)` checks `entry` and `args` as `prepare_app_call`

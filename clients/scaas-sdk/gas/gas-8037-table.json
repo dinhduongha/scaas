@@ -716,6 +716,21 @@
    "misfit": []
   },
   {
+   "row": "sdk app_storeMessage_size24416_pqchat",
+   "regular": 78132,
+   "state": 37933290,
+   "total": 38011422,
+   "old": 38011422,
+   "old_kind": "total (sdk_gas.json pins the sum and both parts)",
+   "misfit": [
+    "arbitrum-mainnet:total",
+    "arbitrum-testnet:total",
+    "avalanche-testnet:total",
+    "celo-mainnet:total",
+    "celo-testnet:total"
+   ]
+  },
+  {
    "row": "sdk app_storeMessage_size5100_pqchat",
    "regular": 52144,
    "state": 8410410,
@@ -31819,6 +31834,15 @@
    "state": 2360694,
    "total": 2506803,
    "old": 2507000,
+   "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
+   "misfit": []
+  },
+  {
+   "row": "reference app_3 storeMessage used",
+   "regular": 46616,
+   "state": 576426,
+   "total": 623042,
+   "old": 624000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },

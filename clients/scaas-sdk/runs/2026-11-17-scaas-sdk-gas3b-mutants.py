@@ -25,15 +25,15 @@ MUTANTS = [
         [
             (
                 G,
-                "            g = g.saturating_add(p.gas.saturating_mul((op.len)(&p.input)?));\n",
-                "",
+                "bytes = (p.gas.saturating_mul(n), part.saturating_mul(n));",
+                "bytes = (0, part.saturating_mul(0));",
             )
         ],
         U + "gas_per_byte_part_adds_the_inputs_length",
     ),
     (
         "a missing input answers as 0",
-        [(G, "p.gas.saturating_mul((op.len)(&p.input)?)", "p.gas.saturating_mul((op.len)(&p.input).unwrap_or(0))")],
+        [(G, "let n = (op.len)(&p.input)?;", "let n = (op.len)(&p.input).unwrap_or(0);")],
         U + "gas_per_byte_part_adds_the_inputs_length",
     ),
     ("data counted in hex digits", [(G, "            h.len() / 2\n", "            h.len()\n")], U + "gas_per_byte"),
@@ -54,22 +54,22 @@ MUTANTS = [
     ),
     (
         "parse: any per-byte input",
-        [(C, "                                .filter(|i| GAS_PER_BYTE_INPUTS.contains(&i.as_str()))?,", "?,")],
+        [(C, " && GAS_PER_BYTE_INPUTS.contains(&input)", "")],
         U + "gas_table_per_byte_parse",
     ),
     (
         "parse: a per-byte gas of 0",
-        [(C, ".filter(|g| (1..=GAS_PER_BYTE_MAX).contains(g))?,", ".filter(|g| *g <= GAS_PER_BYTE_MAX)?,")],
+        [(C, "None => (1..=GAS_PER_BYTE_MAX).contains(&gas),", "None => gas <= GAS_PER_BYTE_MAX,")],
         U + "gas_table_per_byte_parse",
     ),
     (
         "parse: no per-byte bound",
-        [(C, ".filter(|g| (1..=GAS_PER_BYTE_MAX).contains(g))?,", ".filter(|g| *g >= 1)?,")],
+        [(C, "None => (1..=GAS_PER_BYTE_MAX).contains(&gas),", "None => gas >= 1,")],
         U + "gas_table_per_byte_parse",
     ),
     (
         "parse: a per-byte part without source",
-        [(C, '                        p.get("source")?.as_str().filter(|s| !s.is_empty())?;\n', "")],
+        [(C, '-> Option<GasPerByte> {\n    p.get("source")?.as_str().filter(|s| !s.is_empty())?;\n', "-> Option<GasPerByte> {\n")],
         U + "gas_table_per_byte_parse",
     ),
     (

@@ -469,6 +469,21 @@ fn arg_count(o: &serde_json::Map<String, serde_json::Value>, item: &str) -> Opti
     }
 }
 
+/// The length an app gas row's `per_byte` names in a call: `calldata`'s, or a top-level bytes argument's (`args.<name>`,
+/// docs/clients/scaas-sdk.md#gas-bytes-kept); `None` for one that is not there or is no hex.
+fn arg_len(
+    o: &serde_json::Map<String, serde_json::Value>,
+    calldata: usize,
+    input: &str,
+) -> Option<u64> {
+    if input == "calldata" {
+        return u64::try_from(calldata).ok();
+    }
+    let hex = o.get(input.strip_prefix("args.")?)?.as_str()?;
+    let n = hex.strip_prefix("0x")?.len();
+    n.is_multiple_of(2).then_some(n as u64 / 2)
+}
+
 /// A call of an app's own contract quoted before its record is signed ([`AppCore::quote_app_call`], CLI-SDK-0036): the review
 /// of `prepare_app_call` with the signature empty, and the payer's quote from the gas rows (`None`: unquoted). It is no
 /// `NativeQuote`, so `Wallet::submit_native_send` does not take it; the signed record's call is `prepare_app_call`'s. The
@@ -1864,13 +1879,36 @@ impl AppCore {
         };
         let precompiled =
             crate::line::precompiled(pool, chain_profile.registry.as_deref(), &[kind]).await;
-        let len = data.len();
+        let len = crate::op::gas::Calldata::Unsigned(data.len());
+        match self.class_figure(chain_profile, class, entry, o, len, kind, &precompiled) {
+            // review C-1: a count the rows were not measured at (or not read) is no row: ARCH-POS-0033's estimate, whole
+            Err(SdkError::GasCountUnknown) => Ok(None),
+            r => r,
+        }
+    }
+
+    /// The rows' figure of a call of `entry` with the arguments `o` and calldata `data` to a contract of the class `class`, its
+    /// record signed by a key of `kind` ([`Self::app_figure`]); `None`: no row; `GasCountUnknown`: a count or a length outside
+    /// the row's measured range. No request.
+    #[allow(clippy::too_many_arguments)]
+    fn class_figure(
+        &self,
+        chain_profile: &crate::ChainProfile,
+        class: u16,
+        entry: &str,
+        o: &serde_json::Map<String, serde_json::Value>,
+        data: crate::op::gas::Calldata,
+        kind: u16,
+        precompiled: &[u16],
+    ) -> Result<Option<crate::op::gas::Figure>, SdkError> {
+        let (crate::op::gas::Calldata::Unsigned(len) | crate::op::gas::Calldata::Signed(len)) =
+            data;
         let counted = |path: &str| arg_count(o, path);
         let op = crate::op::gas::OpGas {
             variant: None,
             sum: None,
             check: crate::op::gas::Check::None,
-            len: &|i| (i == "calldata").then_some(len as u64),
+            len: &|i| arg_len(o, len, i),
             count: &counted,
             saves: false,
             fee: false,
@@ -1879,23 +1917,101 @@ impl AppCore {
             statement: None,
             holder: false,
             registry: chain_profile.registry.as_deref(),
-            precompiled: &precompiled,
+            precompiled,
             slots: &[],
         };
         let app_kind = app_row_kind(class);
-        match crate::op::gas::quoted(
+        crate::op::gas::quoted(
             &chain_profile.gas,
             &chain_profile.gas_opt_in,
             &self.sdk.gas_tables,
             None,
             (entry, &app_kind, kind, false),
-            crate::op::gas::Calldata::Unsigned(len),
+            data,
             &op,
-        ) {
-            // review C-1: a count the rows were not measured at (or not read) is no row: ARCH-POS-0033's estimate, whole
-            Err(SdkError::GasCountUnknown) => Ok(None),
-            r => r,
+        )
+    }
+
+    /// `entry` with `args` priced by the rows of the scope's own class, a call that carries no record signature: its calldata and
+    /// figure, `GasUnquoted` without a row, `GasCountUnknown` outside the row's measured range. No request. `GasUnquoted` too on a
+    /// chain whose fees grow with the call (`L1Fee::Linea`): a send there asks the node for them over the call itself, contract
+    /// included, and a figure without that raise would be under the send's.
+    fn own_class_figure(
+        &self,
+        chain_profile: &crate::ChainProfile,
+        entry: &str,
+        args: &str,
+    ) -> Result<(Vec<u8>, Result<crate::op::gas::Figure, SdkError>), SdkError> {
+        let class = self.class.ok_or(SdkError::Argument)?;
+        let (f, o, data) = entry_call(entry, args)?;
+        let len = crate::op::gas::Calldata::Signed(data.len());
+        let native = crate::op::gas::NATIVE_EVM;
+        let raised = chain_profile.l1_fee == Some(crate::L1Fee::Linea);
+        let fig = self
+            .class_figure(chain_profile, class, &f.name, &o, len, native, &[])
+            .and_then(|f| f.filter(|_| !raised).ok_or(SdkError::GasUnquoted));
+        Ok((data, fig))
+    }
+
+    /// The payer's quotes of `entry` with each of `args`, on a contract of the scope's own class that is not named: what such a
+    /// call costs before the app has one to make (docs/clients/pqchat-core.md, message-cost). `entry` carries no record signature.
+    /// Each figure is the gas rows' ([`Self::quote_app_call`]'s, the calldata as it is sent), never an estimate: without a row
+    /// `GasUnquoted` (also on a chain whose fees follow the call itself, `L1Fee::Linea`), outside its measured range
+    /// `GasCountUnknown`, above a cap `GasAboveTxCap` or `FeeAboveCap`, each in its own place. One read of the chain's block and
+    /// fees (and, on a rollup, of its L1 fee over public bytes) serves them all, none where no call has a figure; no request names
+    /// a contract, and nothing is signed. `Argument`: a payer that is no native EVM key, a scope without a class, an entry or
+    /// arguments that do not parse. Not a transaction.
+    pub async fn quote_app_class_calls(
+        self: &Arc<Self>,
+        chain: String,
+        entry: String,
+        args: Vec<String>,
+        payer: KeyRef,
+    ) -> Result<Vec<Result<crate::op::SubmitQuote, SdkError>>, SdkError> {
+        crate::op::quote::payer_address(&self.sdk, &payer)?;
+        let (chain_profile, _, _) = crate::op::evm(&self.sdk, &chain)?;
+        let calls = args
+            .iter()
+            .map(|a| self.own_class_figure(&chain_profile, &entry, a))
+            .collect::<Result<Vec<_>, _>>()?;
+        if calls.iter().all(|(_, f)| f.is_err()) {
+            return Ok(calls
+                .into_iter()
+                .map(|(_, f)| f.and(Err(SdkError::Internal)))
+                .collect());
         }
+        let (native, none) = (crate::op::gas::NATIVE_EVM, Address::ZERO);
+        let read = crate::op::quote::quote_inputs(&self.sdk, &chain, native, vec![], none).await?;
+        let mut out = Vec::with_capacity(calls.len());
+        for (data, fig) in calls {
+            out.push(match fig {
+                Err(e) => Err(e),
+                Ok(fig) => {
+                    crate::op::quote::self_relay(
+                        &self.sdk,
+                        &chain,
+                        &payer,
+                        none,
+                        alloy::primitives::U256::ZERO,
+                        Bytes::from(data),
+                        "0".into(),
+                        false,
+                        Some(fig),
+                        Some(&read),
+                    )
+                    .await
+                }
+            });
+        }
+        Ok(out)
+    }
+
+    /// Whether the gas rows give `entry` with `args` a figure on `chain` ([`Self::quote_app_class_calls`]); no request.
+    pub fn app_class_call_measured(&self, chain: &str, entry: &str, args: &str) -> bool {
+        crate::op::evm(&self.sdk, chain).is_ok_and(|(p, _, _)| {
+            self.own_class_figure(&p, entry, args)
+                .is_ok_and(|(_, f)| f.is_ok())
+        })
     }
 
     /// The quote of a call of the app's own contract before its record is signed (CLI-SDK-0036): `entry`, `args` and `payer` as
@@ -2322,6 +2438,26 @@ impl AppCore {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    /// docs/clients/scaas-sdk.md#gas-bytes-kept: the length a row's `per_byte` names is the calldata's or a top-level bytes
+    /// argument's; no other input and no malformed hex answers.
+    #[test]
+    fn an_app_rows_length_is_a_bytes_argument() {
+        let o = serde_json::json!({"env": "0x0102ab", "odd": "0x012", "plain": "0102", "v": {"in": "0x01"}});
+        let o = o.as_object().unwrap();
+        let len = |i: &str| super::arg_len(o, 7, i);
+        assert_eq!((len("args.env"), len("calldata")), (Some(3), Some(7)));
+        for i in [
+            "env",
+            "args.odd",
+            "args.plain",
+            "args.in",
+            "args.none",
+            "data",
+        ] {
+            assert_eq!(len(i), None, "{i}");
+        }
+    }
+
     /// Review A-1: an app row's per-item count is the length of the one argument array of its name, top level or one level
     /// down; none or two: no count (`GasCountUnknown`).
     #[test]

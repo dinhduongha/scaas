@@ -200,7 +200,7 @@ async fn chain_sessions_epochs_removal_leave() {
             .await,
     )
     .await;
-    assert_eq!(code(e), "NotMember");
+    assert_eq!(code(e), "SessionEnded");
     let r2 = confirmed(
         &pq,
         pq.rekey(
@@ -246,7 +246,7 @@ async fn chain_sessions_epochs_removal_leave() {
             .await,
     )
     .await;
-    assert_eq!(code(e), "NotMember");
+    assert_eq!(code(e), "SessionEnded");
     // a UA without a KEM key: skipped and named
     let b = confirmed(
         &pq,
@@ -285,11 +285,13 @@ async fn chain_twenty_members_in_chunks() {
     let mut runs = vec![];
     let (mut last_sid, mut last_head): (Option<String>, Option<String>) = (None, None);
     for nonce in 1u64..=3 {
-        // the whole session's gas, then three quarters of it, then nine sixteenths
+        // The first write's limit, then five eighths and a half of it: both under that write's figure, not only under what it
+        // asks. The limit asked is the figure with half again on it, cut to the block's (CLI-SDK-0009), so a block between
+        // the two still takes the whole creation in one write.
         let limit = match nonce {
             1 => None,
-            2 => Some(whole * 3 / 4),
-            _ => Some(whole * 9 / 16),
+            2 => Some(whole * 5 / 8),
+            _ => Some(whole / 2),
         };
         if let Some(g) = limit {
             l.block_gas(g);
