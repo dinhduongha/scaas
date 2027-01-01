@@ -39,7 +39,8 @@ zether = ["evm", "scaas-ua/zether", "dep:zether-prover", "dep:scaas-qr"]
 # Zether anonymity L4 Task 1 (ZAP-0077): the Zether pool's calls (`zether_anon_*`), over `zether` and no dependency of its own;
 # the pool crate and its second arkworks major already come with `zether` (`scaas-ua/zether`)
 zether-anon = ["zether"]
-pqz = ["evm", "scaas-ua/pqz", "dep:scaas-qr"]
+# PQP-0143 point 2: a signer's stores, the `dir` adapter among them (nothing of it on wasm32)
+pqz = ["evm", "scaas-ua/pqz", "scaas-rpc/verify-dir", "dep:scaas-qr"]
 pqz-set-n2048-kmax1024 = ["scaas-ua/pqz-set-n2048-kmax1024"]
 pqz-set-n2304-kmax4096 = ["scaas-ua/pqz-set-n2304-kmax4096"]
 pqz-set-n2560-kmax16384 = ["scaas-ua/pqz-set-n2560-kmax16384"]

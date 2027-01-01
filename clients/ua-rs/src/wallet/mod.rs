@@ -185,6 +185,8 @@ pub use issue::{NotOwnSeed, RequestShown};
 #[cfg(feature = "wallet")]
 #[cfg(feature = "zether")]
 pub(crate) use kem::own_record_digest;
+#[cfg(feature = "vectors")]
+pub use kem::vectors_decapsulations;
 #[cfg(feature = "wallet")]
 pub use kem::{
     is_kem_holder, kem_encaps, KemKeyPair, KemRecord, KemVersionShown, PaymentKemKey,
@@ -420,14 +422,18 @@ pub enum Error {
     WalletMismatch,
     /// A PQZ call whose `proofSystemId` or deployed parameter set is not this build's (spec §10.2: one set per build).
     PqzSetMismatch,
-    /// A pool deposit on a PQZ token with openings (`PQZL_SPLIT_ID`): this build has no op 1 prover for the split relation, so
-    /// nothing is proved or signed. The token is not at fault, and another set does not help. Also a member's part of a taxed
-    /// payment on such a token, until the member call checks the openings (MOK-0011).
+    /// A member's part of a taxed payment on a PQZ token with openings (`PQZL_SPLIT_ID`), until the member call checks the openings
+    /// (MOK-0011). The token is not at fault, and another set does not help.
     PqzOpeningUnsupported,
-    /// A pool deposit from an `OFFCHAIN` token's account whose key is not the registry-class key given: a scoped one (`pqz3k`),
-    /// for which this build has no op 1 prover, or another version's registry-class key; the call cannot tell the two apart
-    /// (review F4). Nothing is proved or signed.
+    /// An operation this build does not make under a scoped key. No call of this crate answers it now (PQP-0142); the name stays.
     PqzScopedKeyUnsupported,
+    /// The PQZ key handed is not the one the token reads: another class (registry, the token's own, with the opening), another
+    /// token's or chain's scoped key, or a key that is not the account's registered one on an `OFFCHAIN` token (PQP-0142). Refused
+    /// before any secret is used.
+    PqzKeyMismatch,
+    /// A call that decrypts under a token's own key without the opening, not given the holder's acceptance of that key's exposure for
+    /// this chain and token ([`crate::facade::pqz::AcceptTokenKeyExposure`]). Refused before the key is used.
+    TokenKeyExposureNotAccepted,
     /// An external key's answer that, once normalised (low-s, `v`), does not verify against its [`KeyRef`] under the request's
     /// role (spec §9.4, MD-13): nothing is returned.
     ExternalSignature,
@@ -564,6 +570,8 @@ impl Error {
             Error::PqzSetMismatch => "PqzSetMismatch",
             Error::PqzOpeningUnsupported => "PqzOpeningUnsupported",
             Error::PqzScopedKeyUnsupported => "PqzScopedKeyUnsupported",
+            Error::PqzKeyMismatch => "PqzKeyMismatch",
+            Error::TokenKeyExposureNotAccepted => "TokenKeyExposureNotAccepted",
             Error::ExternalSignature => "ExternalSignature",
             Error::AppKeyUsage => "AppKeyUsage",
             Error::AppHandleForeign => "AppHandleForeign",
@@ -1550,10 +1558,11 @@ impl Wallet {
     }
 
     /// The PQZ key of `account` / `index` at key version `version` for one `OFFCHAIN` token that has its own key and **no
-    /// opening** (class `offchain-token`, CTR-PQZ-0037; owner 2026-11-13). Its acceptance is the caller's explicit marker,
-    /// taken per token: the token's verifier can recover the holder's key OF THIS TOKEN, and then every chain observer reads
-    /// the holder's amounts in it; nothing else is exposed. The handle proves debits of that token only, and only when the
-    /// token's raw words say so ([`crate::facade::pqz::PqzTokenKey::call`]). `WalletLocked` while locked.
+    /// opening** (class `offchain-token`, CTR-PQZ-0037; owner 2026-11-13). The token's verifier can recover the holder's key OF THIS
+    /// TOKEN, and then every chain observer reads the holder's amounts in it; nothing else is exposed. Every call that decrypts under
+    /// the handle takes the holder's acceptance of that ([`crate::facade::pqz::AcceptTokenKeyExposure`]). The handle proves debits of
+    /// that token only, and only when the token's raw words say so ([`crate::facade::pqz::PqzTokenKey::call`]). `WalletLocked` while
+    /// locked.
     pub fn pqz_token_key_without_opening(
         &self,
         account: u32,
@@ -1561,7 +1570,6 @@ impl Wallet {
         chain_uid: &[u8; 32],
         token: &[u8; 20],
         version: u64,
-        _: crate::facade::pqz::AcceptTokenKeyExposure,
     ) -> Result<crate::facade::pqz::PqzTokenKey> {
         crate::facade::pqz::token_key::derive(
             &self.store,

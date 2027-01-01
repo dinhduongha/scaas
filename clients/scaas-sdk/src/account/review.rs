@@ -665,7 +665,10 @@ pub(super) async fn refusal_check(
     };
     let selector = |sig: &[u8]| scaas_ua::keccak256(sig).get(..4).map(<[u8]>::to_vec);
     let expected = if !entry.starts_with("register") {
-        let holder = crate::line::ua_line(&pool, bound, *ua).await?.holder;
+        let line = crate::line::ua_line(&pool, bound, *ua).await?;
+        // as `line::write_target` picks it: a PQZ write is judged by the UA's PQZ home
+        let home = line.pqz_home.filter(|_| entry.contains("Pqz"));
+        let holder = home.unwrap_or(line.holder);
         selector(b"UAUnauthorized(bytes32)")
             .filter(|_| holder.parse() == Ok(to))
             .map(|s| [s, ua.to_vec()].concat())

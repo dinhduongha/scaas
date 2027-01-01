@@ -26,7 +26,7 @@ use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{ReadAt, ReadError};
 use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz::STATE_LAYOUT;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 
 /// The PQZ kinds of the factory record (R5).
 const PQZ_KINDS: [u16; 4] = [4, 5, 12, 13];
@@ -246,33 +246,6 @@ pub(crate) async fn epoch(sdk: &Sdk, chain: &str, token: &str) -> Result<u64, Sd
 fn body(token: &[u8; 20], chain_id: u64, r: &PqzVerdictRequest, epoch: u64) -> Value {
     json!({"token": hex(token), "chainId": chain_id, "op": r.op, "statement": r.statement, "proof": r.proof,
         "pqzVerifierEpoch": epoch})
-}
-
-/// The verifier's `op` of a debit: `args` the node job's named fields with `p` and `keyVersion` as numbers, which the verifier
-/// decodes its `uint64`s from (core-l0 cx G-3), `rest` the entry's `amount` and `recipient`, its `unwrap`, or a payment's
-/// `auditorUA`, `auditorKeyVersion` (a number too) and `auditorCheck`.
-pub(super) fn verifier_op(
-    entry: &str,
-    binding: &str,
-    mut args: Map<String, Value>,
-    rest: Map<String, Value>,
-) -> Result<Value, SdkError> {
-    let number = |o: &mut Map<String, Value>, k: &str| {
-        let n = o.get(k).and_then(Value::as_str);
-        let n: u64 = n.and_then(|n| n.parse().ok()).ok_or(SdkError::Internal)?;
-        o.insert(k.into(), json!(n));
-        Ok::<_, SdkError>(())
-    };
-    number(&mut args, "p")?;
-    number(&mut args, "keyVersion")?;
-    let mut op = rest;
-    if op.contains_key("auditorKeyVersion") {
-        number(&mut op, "auditorKeyVersion")?;
-    }
-    op.insert("entry".into(), json!(entry));
-    op.insert("binding".into(), json!(binding));
-    op.insert("args".into(), Value::Object(args));
-    Ok(Value::Object(op))
 }
 
 /// A verifier's answer as read (VWF-0007): a single signer's `{pqzVerdict, pqzVerdictSig}`.

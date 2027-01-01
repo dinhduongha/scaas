@@ -97,7 +97,7 @@ impl Op {
     /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
     /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }` or `{ VerdictCommitted }`, core-l0 G-1): the code of why none is attached
     /// (`VerdictRefused`, `PreparedStale`, ...); `StatementMoved`, then the revert's words where there is one: the token no longer builds
-    /// the statement that was proved, so no verifier is asked again and a payment may be built again (PQP-0100). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
+    /// the statement that was proved, so no verifier is asked again and a payment may be built again (PQP-0100); else, in words, what it waits for: its first spend to be final, or a verifier's services that do not know the entry yet (`UNKNOWN_ENTRY`). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
     /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
     /// import). `Argument`: no such operation.
     pub async fn refusal(&self, op: String) -> Result<Option<String>, SdkError> {
@@ -347,23 +347,26 @@ async fn seen(
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .insert(row.op.clone(), at.saturating_add(1));
         }
-        let failed = |spent: bool, ts: u64| lane.is_some() && (spent || row.valid_until < ts);
+        // a deadline alone ends it only by a final block past it (OPL-0003 (b))
+        let past = row.past(at, ts)?;
+        let failed = |spent: bool, past: bool| lane.is_some() && (spent || past);
         match landed {
             Some((block, hash)) if decisive => OpState::Landed { block, hash },
-            _ if decisive && failed(spent, ts) => {
+            _ if decisive && failed(spent, past) => {
                 // review T26 B-11 (CLI-RPC-0009, owner 2026-11-17, T13 S7): under strict_majority a failed-for-good
                 // rests on the agreed read at `finalized`; a read at another depth that shows one reads it again
-                let (landed, spent, ts) = if strict && choice != BlockChoice::Finalized {
-                    read(BlockChoice::Finalized).await?.value.0
+                let (landed, spent, past) = if strict && choice != BlockChoice::Finalized {
+                    let ((landed, spent, ts), at) = read(BlockChoice::Finalized).await?.value;
+                    (landed, spent, row.past(at, ts)?)
                 } else {
-                    (None, spent, ts)
+                    (None, spent, past)
                 };
                 match landed {
                     Some((block, hash)) => OpState::Landed { block, hash },
-                    None if failed(spent, ts) && spent => OpState::Consumed {
+                    None if failed(spent, past) && spent => OpState::Consumed {
                         basis: crate::events::Basis::of(strict),
                     },
-                    None if failed(spent, ts) => OpState::Expired {
+                    None if failed(spent, past) => OpState::Expired {
                         basis: crate::events::Basis::of(strict),
                     },
                     None => OpState::InFlight {

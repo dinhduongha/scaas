@@ -95,6 +95,7 @@ pub(super) fn figures(
         precompiled,
         variant: Some(variant),
         sum: None,
+        check: gas::Check::None,
         slots: &[],
     };
     let key = (entry, "zether", signer.unwrap_or(gas::NATIVE_EVM), true);

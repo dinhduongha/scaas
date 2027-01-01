@@ -19,8 +19,9 @@ use super::deposit::{attested, shown_is, some_proof};
 use super::typed::{digest_elem, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 use crate::facade::pqz::{
     bind_mode, envelope_binding, pqz_auth_message, step1_system, Mode, NamedAuditor, PqzEnvelope,
-    Verification,
+    Verification, PQZL_SPLIT_ID,
 };
+use crate::pqz3k::{opening_memo_hash, OPENING};
 use crate::ua_portable::UASig;
 use crate::wallet::{
     confirmed, encode_atom, from_hex, pqz_auth_typed_data, scaas_typed_data, to_hex,
@@ -49,6 +50,17 @@ fn hex_of(m: &Value, name: &str) -> Result<Vec<u8>> {
         .ok_or(Error::Argument)
 }
 
+/// The bytes of the `PqzOpening` `name`, `mlkemCt ‖ x25519Eph ‖ sealedSeed`; empty for the empty form.
+fn hex_opening(a: &Value, name: &str) -> Result<Vec<u8>> {
+    let o = a.get(name).ok_or(Error::Argument)?;
+    let [ct, eph, sealed] = ["mlkemCt", "x25519Eph", "sealedSeed"].map(|k| hex_of(o, k));
+    let (ct, eph, sealed) = (ct?, eph?, sealed?);
+    if ct.is_empty() && sealed.is_empty() && eph == [0; 32] {
+        return Ok(vec![]);
+    }
+    Ok([ct, eph, sealed].concat())
+}
+
 /// `td`'s digest once `shown` is an [`Expect::Op`] of the struct `op` that names every field of it, the envelope's five shown
 /// terms included, and rebuilds it.
 fn op_confirmed(td: &TypedData, op: &str, shown: &Expect) -> Result<Word> {
@@ -69,7 +81,7 @@ fn step1_digest(d: &PqzPoolDomain, stmt: &[u8], m: &Value) -> Result<Word> {
     let proof = hex_of(m, "proof")?;
     some_proof(&proof)?;
     let mut auth = pqz_auth_message(1, stmt, &proof, &NamedAuditor::default())?;
-    step1_system(&word(&auth, "psid")?)?;
+    let split = step1_system(&word(&auth, "psid")?)? == PQZL_SPLIT_ID;
     for (k, v) in [
         ("u", Some(s.u)),
         ("vTo", s.v_t),
@@ -87,7 +99,22 @@ fn step1_digest(d: &PqzPoolDomain, stmt: &[u8], m: &Value) -> Result<Word> {
     } else {
         (Mode::Hash, [&salt[..], &sealed].concat())
     };
-    let m1 = crate::keccak256(&[&memo[..], &word(a, "ownTag")?].concat());
+    let own_tag = word(a, "ownTag")?;
+    let (to, auditor) = (
+        hex_opening(a, "openingTo")?,
+        hex_opening(a, "openingAuditor")?,
+    );
+    let m1 = if split {
+        // the sink's opening is empty in the call and its zero bytes in the entry; the auditor's is there with the copy alone
+        shown_is(to.is_empty() && auditor.len() == if s.v_a.is_some() { OPENING } else { 0 })?;
+        let sink = [0; OPENING];
+        let openings = [&sink[..], &auditor[..]];
+        let n = 1 + usize::from(s.v_a.is_some());
+        opening_memo_hash(&memo, &own_tag, openings.get(..n).ok_or(Error::Argument)?)
+    } else {
+        shown_is(to.is_empty() && auditor.is_empty())?;
+        crate::keccak256(&[&memo[..], &own_tag].concat())
+    };
     let commitment = digest_elem(m.get("commitment").ok_or(Error::Argument)?)?;
     let delivery = m.get("delivery").ok_or(Error::Argument)?;
     let e = |t: &str, k: &str| encode_atom(t, m.get(k));
@@ -136,8 +163,7 @@ fn step1_digest(d: &PqzPoolDomain, stmt: &[u8], m: &Value) -> Result<Word> {
 ///
 /// Nothing signed on a refusal: `UAPqzHolder`; `Argument` for an envelope of another UA, a receiver that is not the sink, an
 /// attestation of another role or `msig`, a digest beside an `msig` or an attestation beside a single key, a statement that is not
-/// op 1's, no proof, a value its type refuses; `PqzSetMismatch`, `PqzOpeningUnsupported` for another build's or an opening
-/// token's statement; `PolicyRefused` for a term shown that differs or is not shown, an unbound relayer or fee recipient, and
+/// op 1's, no proof, a value its type refuses; `PqzSetMismatch` for another build's statement; `PolicyRefused` for a term shown that differs or is not shown, an unbound relayer or fee recipient, and
 /// fields that rebuild another `PqzAuth`.
 pub fn sign_envelope(
     domain: &PqzPoolDomain,

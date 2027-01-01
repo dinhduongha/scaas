@@ -35,9 +35,7 @@
 //!
 //! **An inconsistent read is `Argument` for the call**, before any key: a followed spend's `changeIndex` at or above the leaf
 //! count, a public deposit's delivery at a change's position. No answer holds `ρ`, `ρ′`, an owner or a pad. On a token
-//! with openings a received line's entry is held to its deposit as a scan's; an own hidden deposit's `credit` is refused there by
-//! name (`PqzOpeningUnsupported`: its re-encryption waits for the opening token's debits), its line followed
-//! without it. PQZ ≠ Zether. UNAUDITED.
+//! with openings a received line's entry is held to its deposit as a scan's. PQZ ≠ Zether. UNAUDITED.
 use super::delivery::POOL_NO_DEPOSIT;
 use super::derive::{
     nullifier, precommitment, q_of, rho_next, salt_words, step1_commitment, value_memo, Branch,
@@ -55,7 +53,7 @@ use super::slot::{Leased, Slot};
 use super::tree::{sink_key, Trees};
 use super::withdraw::{spent_id, Hash, PqzPoolStepARecord};
 use super::{PqzPoolFull, PqzPoolSpend};
-use crate::facade::pqz::{PqzKey, SinkCredit};
+use crate::facade::pqz::{PqzHolderKey, SinkCredit};
 use crate::wallet::{Error, Result};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -74,7 +72,7 @@ pub struct PqzPoolOwnDeposit<'a> {
     pub denomination: u64,
     /// A hidden deposit's amount, on the spend handle only: the depositor's PQZ key and step 1's entry
     /// ([`super::PqzPoolCompleteArgs`]' `key`, `credit`). `None`: the amount is not known.
-    pub credit: Option<(&'a PqzKey, &'a Value)>,
+    pub credit: Option<(PqzHolderKey<'a>, &'a Value)>,
     /// The `creatorMemo` of the deposit's delivery record; `None`: no delivery, a self-deposit.
     pub creator_memo: Option<&'a [u8]>,
 }

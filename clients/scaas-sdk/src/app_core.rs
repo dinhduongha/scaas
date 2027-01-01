@@ -1869,6 +1869,7 @@ impl AppCore {
         let op = crate::op::gas::OpGas {
             variant: None,
             sum: None,
+            check: crate::op::gas::Check::None,
             len: &|i| (i == "calldata").then_some(len as u64),
             count: &counted,
             saves: false,

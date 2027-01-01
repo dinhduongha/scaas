@@ -55,7 +55,7 @@ crate::text::name_only!(OwnRecord);
 
 /// The `depositNo` of the step 1 built with `commitment` and `salt`; never the last of the list: another wallet of the UA may
 /// have landed one in the same block. `None`: not there yet.
-// no caller yet: a step 2's verdict of an `OFFCHAIN` token
+// no caller: the last scan names an own deposit's number
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn deposit_no(own: &[OwnRecord], commitment: &Digest, salt: &[u8; 16]) -> Option<u64> {
     let mut of = own.iter();
@@ -74,7 +74,7 @@ pub(crate) fn delivery_hash(d: &Value) -> Result<Option<W>, SdkError> {
 
 /// Where a step 2 of an `OFFCHAIN` token was put.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-// `Submitter` has no caller yet: a step 2's verdict of an `OFFCHAIN` token
+// `Submitter`: the app holds that job and renews it by `pqz_anon_request_auth`
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum At {
     Submitter,
@@ -118,14 +118,10 @@ pub(crate) enum Do {
 }
 
 /// The waiting reason of a step 2 whose verdict expired in the queue (NODE-JOB-0031).
-// no caller yet: a step 2's verdict of an `OFFCHAIN` token
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) const REQUEST_AUTH: &str = "POOL_REQUEST_AUTH";
 
 /// What a step 2 does next (PQP-0091): proved again only when its struct expired or an input its proof binds changed; never
 /// refused, a quorum above the cap waits.
-// no caller yet: a step 2's verdict of an `OFFCHAIN` token
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn step_two(p: &Pending<'_>) -> Do {
     if !p.proved || p.block > p.until || p.moved {
         return Do::Prove;
@@ -141,15 +137,13 @@ pub(crate) fn step_two(p: &Pending<'_>) -> Do {
 }
 
 /// The node's job of a pool entry, by its named fields. It names its `contract`: the Zether pool has entries of the same names.
-// no caller yet: a step 2's verdict of an `OFFCHAIN` token
+// no caller: an operation's entry is built from its struct (`crate::op::submit`)
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn job(entry: &str, token: &str, args: Value) -> Value {
     json!({"entry": entry, "contract": "pqz", "token": token, "args": args})
 }
 
 /// `op` with its verdict argument replaced and nothing else: the same entry, so the same id (PQP-0129).
-// no caller yet: a step 2's verdict of an `OFFCHAIN` token
-#[cfg_attr(not(test), allow(dead_code))]
 fn with_verdict(op: &Value, verdict: Value) -> Result<Value, SdkError> {
     let mut op = op.clone();
     let at = op.pointer_mut("/args/pqzVerdict");
@@ -161,8 +155,6 @@ fn with_verdict(op: &Value, verdict: Value) -> Result<Value, SdkError> {
 /// goes out, to that gateway (PQP-0091's renewal at a door, PQP-0130). `verdict`: the PQP-0104 request signed and answered over the
 /// same proof, asked only when one is due. `p.at` and `p.reason` are the job's and are not read. The gateway's answer to the post is
 /// the node's to give and is shown as it is; none: nothing was sent.
-// no caller yet: a step 2's verdict of an `OFFCHAIN` token
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) async fn at_door(
     c: &NodeClient,
     i: usize,

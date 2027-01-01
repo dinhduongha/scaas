@@ -91,10 +91,14 @@ use zeroize::{Zeroize, Zeroizing};
 mod audit;
 /// An `msig` cosigner's check of an op 1 and an op 7 (CLI-SGN-0089), over [`leg`].
 mod cosign;
+/// The holder's key of a token, one kind for the three classes (PQP-0142).
+mod holder;
 /// The amount of a debit's leg, checked by the holder of the debited key (CLI-SGN-0089).
 mod leg;
 /// The debits of a token with the opening (CTR-PQZ-0040), for the scoped handle.
 pub(crate) mod opening;
+/// The plain commands of a key with the opening.
+mod opening_call;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
 /// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
@@ -107,7 +111,7 @@ pub(crate) mod tax_build;
 /// The taxed payment's build read.
 pub(crate) mod tax_read;
 /// The rebuild of a past taxed statement.
-mod tax_rebuild;
+pub(crate) mod tax_rebuild;
 pub(crate) mod token_key;
 pub use super::tax_read::{
     HiddenFee, KemLatest, PayReference, PaymentKemRead, PaymentKemRecord, SealTo, Served,
@@ -115,6 +119,7 @@ pub use super::tax_read::{
 };
 pub use audit::{entry_parts, EntryParts, TaxAuditAt};
 pub use cosign::{CosignLeg, CosignTerms};
+pub use holder::PqzHolderKey;
 pub(crate) use leg::CheckedAmount;
 #[cfg(feature = "vectors")]
 pub use leg::{LegCheck, OwnLeg};
@@ -122,7 +127,7 @@ pub use leg::{LegCheck, OwnLeg};
 pub use pqz_ffi::tax::Reference;
 #[cfg(feature = "vectors")]
 pub use step1::Step1Drawn;
-pub(crate) use step1::{step1_system, SinkCredit, SinkLeg};
+pub(crate) use step1::{step1_system, OpeningTerms, SinkCredit, SinkLeg, Step1};
 pub use tax::{TaxAmounts, TaxTerms};
 pub use tax_blob::{
     BlobRefusal, FeeBlob, LandedTerms, MainBlob, ReferenceKeys, SentAt, SentTax, SharedFee,
@@ -1512,6 +1517,16 @@ impl TokenModes {
         })
     }
 
+    /// The token's key class; `Argument` for a combination no token has (CTR-PQZ-0037).
+    pub(crate) fn class(&self) -> Result<TokenKeyClass> {
+        match (self.offchain, self.own_key, self.opening) {
+            (false, false, false) => Ok(TokenKeyClass::Registry),
+            (true, false, true) => Ok(TokenKeyClass::OffchainShared),
+            (true, true, opening) => Ok(TokenKeyClass::OffchainToken { opening }),
+            _ => Err(Error::Argument),
+        }
+    }
+
     /// A token with its own key and no opening (CTR-PQZ-0037), whose key exists on its holder's acceptance alone.
     pub(crate) fn own_without_opening(&self) -> bool {
         self.offchain && self.own_key && !self.opening
@@ -2759,6 +2774,8 @@ pub fn check_proven(request_json: &[u8]) -> Result<String> {
 pub struct PqzKey {
     account: u32,
     index: u32,
+    /// The key version; `None`: not known here, a key rebuilt from its backup.
+    version: Option<u64>,
     pk: Vec<u8>,
     secret: Handle,
     /// Path (B)'s one session (no-oracle spec §4.14.2): public sums only, never exported; dropped by a second `provenOpen`, a
@@ -2868,6 +2885,7 @@ pub(crate) fn derive(
     Ok(PqzKey {
         account,
         index,
+        version: Some(version),
         pk,
         secret,
         session: Default::default(),
@@ -2894,6 +2912,7 @@ pub(crate) fn derive_of(
     Ok(PqzKey {
         account,
         index,
+        version: Some(0),
         pk,
         secret,
         session: Default::default(),
@@ -2917,6 +2936,7 @@ pub(crate) fn install(
     Ok(PqzKey {
         account: u32::MAX,
         index: u32::MAX,
+        version: None,
         pk,
         secret,
         session: Default::default(),
@@ -2930,6 +2950,7 @@ pub(crate) fn held(store: &Arc<SecretStore>, pqz_key_hash: &[u8; 32]) -> Result<
     Ok(PqzKey {
         account: u32::MAX,
         index: u32::MAX,
+        version: None,
         pk,
         secret,
         session: Default::default(),
@@ -2966,6 +2987,7 @@ impl PqzKey {
             Ok(PqzKey {
                 account,
                 index,
+                version: Some(version),
                 pk,
                 secret: SecretStore::single(&seed32)?,
                 session: Default::default(),
@@ -2980,6 +3002,10 @@ impl PqzKey {
     }
     pub fn index(&self) -> u32 {
         self.index
+    }
+    /// The key version it was made at; `None` for a key rebuilt from a k-of-n backup, whose record names it.
+    pub fn version(&self) -> Option<u64> {
+        self.version
     }
     /// `pk = A·s + e`, `PK` bytes of this build's set.
     pub fn pk(&self) -> Vec<u8> {
@@ -3852,6 +3878,7 @@ impl PqzKey {
         Ok(PqzKey {
             account: 0,
             index: 0,
+            version: None,
             pk,
             secret: SecretStore::single(seed32)?,
             session: Default::default(),

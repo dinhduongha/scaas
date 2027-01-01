@@ -277,6 +277,19 @@ fn nested(ty: &str) -> Option<&'static str> {
     row
 }
 
+/// Test-only: the names of the fields of `ty` that are no struct themselves (a digest is one value), its nested structs' among them.
+#[cfg(all(feature = "pqz", feature = "vectors"))]
+pub(crate) fn leaves(ty: &str) -> Vec<&'static str> {
+    let fields = nested(ty).unwrap_or_default().split(',');
+    let of = fields.filter_map(|f| f.split_once(' '));
+    of.flat_map(|(t, n)| match t.trim_end_matches("[]") {
+        "PqzPoolDigest" => vec![n],
+        t if nested(t).is_some() => leaves(t),
+        _ => vec![n],
+    })
+    .collect()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Sig {
     Bytes,
@@ -726,9 +739,20 @@ pub(crate) fn abi_fields(ty: &str) -> Result<Vec<(String, String)>> {
     fields_of(nested(ty).ok_or(Error::Argument)?)
 }
 
+/// `j` as the type `ty`, parsed strictly, in [`to_json`]'s form but with an integer of up to `bits` bits a JSON number.
+#[cfg(feature = "pqz")]
+pub(crate) fn spelled(ty: &str, j: &Value, bits: usize) -> Result<Value> {
+    json_of(ty, &parse(ty, j)?, bits)
+}
+
 // --- canonical JSON (the node's `to_json`) ---
 
 fn to_json(ty: &str, v: &Val) -> Result<Value> {
+    json_of(ty, v, 32)
+}
+
+/// `v` as JSON, an integer of up to `number` bits (64 at most) a number and a longer one a decimal string.
+fn json_of(ty: &str, v: &Val, number: usize) -> Result<Value> {
     if ty == "PayMeta" {
         return Err(Error::Argument); // kept as the canonical named form instead (`Built::meta`)
     }
@@ -736,7 +760,9 @@ fn to_json(ty: &str, v: &Val) -> Result<Value> {
         (ty.strip_suffix("[]").or_else(|| sized(ty).map(|x| x.0)), v)
     {
         return Ok(Value::Array(
-            a.iter().map(|x| to_json(el, x)).collect::<Result<_>>()?,
+            a.iter()
+                .map(|x| json_of(el, x, number))
+                .collect::<Result<_>>()?,
         ));
     }
     if let (Some(f), Val::Tuple(t)) = (nested(ty), v) {
@@ -744,7 +770,7 @@ fn to_json(ty: &str, v: &Val) -> Result<Value> {
         return Ok(Value::Object(
             f.iter()
                 .zip(t)
-                .map(|((ty, n), x)| Ok((n.clone(), to_json(ty, x)?)))
+                .map(|((ty, n), x)| Ok((n.clone(), json_of(ty, x, number)?)))
                 .collect::<Result<_>>()?,
         ));
     }
@@ -767,13 +793,14 @@ fn to_json(ty: &str, v: &Val) -> Result<Value> {
                 .get(4..)
                 .and_then(|x| x.parse().ok())
                 .ok_or(Error::Argument)?;
-            match bits {
-                ..=32 => json!(u64::from_be_bytes(
+            if bits <= number {
+                json!(u64::from_be_bytes(
                     w.get(24..)
                         .and_then(|x| x.try_into().ok())
                         .ok_or(Error::Argument)?
-                )),
-                _ => json!(u256_to_dec(w)),
+                ))
+            } else {
+                json!(u256_to_dec(w))
             }
         }
         (t, Val::Word(w)) if t.starts_with("int") => {

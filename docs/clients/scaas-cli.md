@@ -86,10 +86,10 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
   steps go the same way. One that ends early prints what was signed and sent (`registration` or `receive`) and refuses by the
-  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (84 commands): the command signs with a held key or submits (submits and resends, hand-offs,
+  step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (89 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
-  (302 commands): no signature, no submit; the few of them that ask in one case say when under `asks` of `scaas commands`. The answer is `y` or `yes`; anything
+  (305 commands): no signature, no submit; the few of them that ask in one case say when under `asks` of `scaas commands`. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
   `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`, `pqz-tax-invoice`, `pqz-tax-invoice-check`, the four
@@ -152,6 +152,12 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   to the note before it proves; another is `Argument`. The flag is one the process list shows (`scaas commands`). A cooperative
   exit is the owner's `pqz-anon-ragequit-prove`, whose answer the depositor signs by `pqz-anon-ragequit-sign --handoff-file <path>`,
   a file its owner alone can open.
+- **A verifier request signed for an operation another party holds** (BUILT;
+  [PQP-0172](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0172)): `pqz-anon-payout-auth --handoff-file <path>`, the recipient's
+  of a payout, and `pqz-anon-request-auth --handoff-file <path>`, the depositor's of its step 2, print the request's terms, who sends it and
+  what the verifier learns, ask, and sign only that. The spender's side of a payout is `pqz-anon-payout-handoff --op <id>` and
+  `pqz-anon-payout-attach --op <id> --auth <answer>`, which asks before the verifier is asked. A refusal is for whoever ran the command: do
+  not send its name back to the party that handed the file.
 - **A payment with tax from a PQZ pool** (BUILT in a session;
   [PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)) is two transactions and one word.
   `confidential pqz-anon-tax-review` (its request by `--req-file`, `by` naming who sends) proves nothing and returns the

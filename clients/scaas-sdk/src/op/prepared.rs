@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Prepare and review (spec §13.1, CLI-SDK-0008): the typed data and its check built by `scaas-ua` from a module's named fields,
 //! kept in the SDK's table as an opaque [`Prepared`]; nothing is signed here.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+use super::gas::Check;
 use super::{dec, evm, hex, lane_nonce, KeyRef, Op};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, U256};
@@ -131,6 +133,9 @@ pub(crate) struct Typed {
     /// what a PQZ pool's deposit for another owner seals into the store at `submit`; unset on every other
     #[cfg(feature = "pqz")]
     pub pqz_keep: std::sync::OnceLock<crate::confidential::pqz_pool::public::Keep>,
+    /// it decrypts or decrypted under a key the token's verifier can recover: the review has to say so ([`crate::confidential::pqz_key::told`])
+    #[cfg(feature = "pqz")]
+    pub exposed: std::sync::OnceLock<()>,
     /// what a payment is known again by ([`super::rebuild`])
     pub attempt: std::sync::OnceLock<super::rebuild::Opened>,
     /// of a taxed payment: what `submit` checks and writes in one step with its row
@@ -717,7 +722,7 @@ pub(crate) struct Reads {
     listing: Option<Vec<u32>>,
     /// the operations past their commitment point that keep this one back (OPL-0005): the confidential ones on its lane and
     /// nonce, and those of its account ([`Self::held_by`])
-    committed: Vec<super::state::Row>,
+    pub(super) committed: Vec<super::state::Row>,
     /// the signer and the batch the nonce is of, for a struct that is no envelope (`build` reads an envelope's own)
     lane: Option<([u8; 32], U256)>,
     /// the token's verdict requests carry the sealed opening ([`Self::sealed`])
@@ -811,7 +816,7 @@ impl Reads {
     }
 
     /// `TxExceedsChainLimit` unless a taxed payment of form `f` fits the limits read ([`crate::tax::fit`]); its quote is then over
-    /// the same rows.
+    /// the same rows. No row of its form: nothing is refused here, whatever its verdict's check costs, and the quote has no figure.
     #[cfg(feature = "pqz")]
     pub(crate) fn tax_fits(
         &mut self,
@@ -820,20 +825,28 @@ impl Reads {
         f: &crate::tax::fit::TaxForm,
     ) -> Result<(), SdkError> {
         let l = self.limits(sdk, chain_profile)?;
+        let (rows, opt_in) = (&chain_profile.gas, &chain_profile.gas_opt_in);
+        let entry = crate::tax::fit::ENTRY;
+        let sum = crate::tax::fit::execution(rows, opt_in, &sdk.gas_tables, entry, f)?;
+        if sum.is_none() {
+            return self.quoted_over(None);
+        }
         let t = crate::tax::fit::Tables {
-            entry: crate::tax::fit::ENTRY,
+            entry,
             calldata: crate::tax::fit::TaxForm::calldata,
-            rows: &chain_profile.gas,
-            opt_in: &chain_profile.gas_opt_in,
+            rows,
+            opt_in,
             registry: chain_profile.registry.as_deref(),
             tables: &sdk.gas_tables,
             precompiled: &l.precompiled,
-            verdict: (0, 0),
+            verdict: match self.quote.as_ref().ok_or(SdkError::Internal)?.check {
+                Check::None => (0, 0),
+                Check::Unquoted => return Err(SdkError::GasUnquoted),
+                Check::Of { gas, bytes } => (gas, bytes),
+            },
         };
         crate::tax::fit::fits(&t, f, l.regular, l.block)?;
-        self.quoted_over(crate::tax::fit::execution(
-            t.rows, t.opt_in, t.tables, t.entry, f,
-        )?)
+        self.quoted_over(sum)
     }
 
     /// The quote of the debit `name` of `kind` over its own row and what its account's state adds, `parts` ([`super::gas::debit_sum`]);
@@ -855,8 +868,11 @@ impl Reads {
         let entry = entry_named(name, kind).ok_or(SdkError::Argument)?;
         // a pool entry's rows are each a fresh lane's
         let fresh = variant.is_some() || self.nonce.is_some_and(|n| n.is_zero());
-        let variant =
-            variant.or(super::gas::audited((entry, kind), shape).then_some(super::gas::AUDITED));
+        // an `OFFCHAIN` token's row is its path's own: the one of a token that checks the proof never prices it
+        let offchain = self.quote.as_ref().is_some_and(|q| q.check != Check::None);
+        let variant = variant
+            .or(offchain.then_some(super::gas::OFFCHAIN))
+            .or(super::gas::audited((entry, kind), shape).then_some(super::gas::AUDITED));
         let inline = entry.starts_with("mtxConfidentialTransfer") && !entry.ends_with("Compact");
         let row = match compact && inline {
             true => format!("{entry}Compact"),
@@ -881,6 +897,27 @@ impl Reads {
     pub(crate) fn quoted_over(&mut self, sum: Option<super::gas::Sum>) -> Result<(), SdkError> {
         self.quote.as_mut().ok_or(SdkError::Internal)?.sum = sum;
         Ok(())
+    }
+
+    /// The quote with what the check of the operation's verdict adds ([`Check`]).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn checked(mut self, check: Check) -> Result<Self, SdkError> {
+        self.quote.as_mut().ok_or(SdkError::Internal)?.check = check;
+        Ok(self)
+    }
+
+    /// [`Self::checked`] of a debit of an `OFFCHAIN` token, whose verifier is read here: before anything is decrypted.
+    #[cfg(feature = "pqz")]
+    pub(crate) async fn with_check(
+        self,
+        sdk: &Sdk,
+        chain: &str,
+        token: &[u8; 20],
+    ) -> Result<Self, SdkError> {
+        let limit = self.quote.as_ref().ok_or(SdkError::Internal)?.block();
+        let of = crate::confidential::pqz_pool::availability::check(sdk, chain, token, limit);
+        let check = of.await?;
+        self.checked(check)
     }
 
     #[cfg(any(feature = "pqz", feature = "zether"))]
@@ -1008,6 +1045,7 @@ impl Reads {
             &l.precompiled,
             variants,
             q.sum.as_ref(),
+            q.check,
         );
         match f {
             // a count past the row's largest measured one is no row of this shape either: the quote names it
@@ -1341,6 +1379,12 @@ impl Op {
             use crate::confidential::pqz_pool::learns;
             let l = learns::line(&entry, &canonical, v, r.sealed)?;
             review.push(field(learns::FIELD, &l, &l, Source::Derived));
+            let paths = sdk
+                .lean(&d.chain)
+                .map_or((false, false), |l| l.paths.kinds());
+            let at = learns::address(paths.0, paths.1);
+            let row = learns::row(&entry, &canonical, v, r.sealed, at)?;
+            review.push(field(learns::ROW, &row, &row, Source::Derived));
         }
         // an order row ends on its order's event, not an executed event (the token's and the DEX's trade events, R18)
         let order_hash = |ty: &str, m: &Value| -> Result<[u8; 32], SdkError> {
@@ -1430,6 +1474,8 @@ impl Op {
                 pqz_pool: std::sync::OnceLock::new(),
                 #[cfg(feature = "pqz")]
                 pqz_keep: std::sync::OnceLock::new(),
+                #[cfg(feature = "pqz")]
+                exposed: std::sync::OnceLock::new(),
                 attempt: std::sync::OnceLock::new(),
                 paying: std::sync::OnceLock::new(),
             },

@@ -3241,7 +3241,7 @@ fn payment_lane(p: &Val) -> Option<(B256, U256, U256)> {
     Some((word_of(&t[0])?, t[4].as_uint()?.0, t[5].as_uint()?.0))
 }
 
-/// A job's deadline: what the chain enforces on the op (the envelope, a fee's, the sooner of a payee fee and its payment)
+/// A job's deadline: what the chain enforces on the op (the envelope, a fee's, the sooner of a payee fee and its payment, a verdict's)
 /// and `op.validUntil`, the job's own, whichever comes first: a job deadline narrows a signed one, never extends it. A cancel
 /// has no enforced deadline, so its order's `validUntil` is used only when the job names none. With it, the enforced one alone:
 /// the job's stops new sends, only the chain's ends the bytes (NODE-LANE-0009).
@@ -3281,10 +3281,19 @@ fn deadline(o: &Map<String, Value>, a: &Assembled, row: &Row) -> Result<(u64, Op
                 .map(|x| x.0)
         })
         .flatten();
+    // the verdict a pool entry carries, `pqzVerdict.pqzVerdict.validUntil`: the token refuses it past that time; an empty one (a
+    // `PRECOMPILE` token's) names none
+    let verdict = a
+        .vals
+        .get("pqzVerdict")
+        .and_then(|v| v.as_tuple()?.first()?.as_tuple()?.get(6)?.as_uint())
+        .map(|x| x.0)
+        .filter(|t| !t.is_zero());
     let enforced = own
         .into_iter()
         .chain(nested("payment", 6))
         .chain(plan)
+        .chain(verdict)
         .min();
     let t = match (enforced, job) {
         (Some(x), Some(y)) => x.min(y),
@@ -3788,8 +3797,15 @@ pub mod testkit {
         factory_kind_op("pqvault", entry, instance)
     }
 
-    /// A job of a factory kind (`pqchat`, `pqvault`), every argument named, each value from its type and a running counter.
+    /// A job of a factory kind (`pqchat`, `pqvault`), every argument named, each value from its type and a running counter, but each
+    /// `validUntil`, at any depth: what the chain takes the job until is as far off as the job's own.
     pub fn factory_kind_op(kind: &str, entry: &str, instance: Address) -> Value {
+        const UNTIL: &str = "4000000000";
+        fn named((ty, k): &(String, String), n: &mut u8) -> (String, Value) {
+            let v = sample(ty, n);
+            let until = k == "validUntil";
+            (k.clone(), if until { json!(UNTIL) } else { v })
+        }
         fn sample(ty: &str, n: &mut u8) -> Value {
             *n += 1;
             if let Some(el) = ty.strip_suffix("[]") {
@@ -3800,7 +3816,7 @@ pub mod testkit {
                 return (0..len).map(|_| sample(el, n)).collect();
             }
             if let Some(f) = nested(ty) {
-                return Value::Object(f.iter().map(|(t, k)| (k.clone(), sample(t, n))).collect());
+                return Value::Object(f.iter().map(|f| named(f, n)).collect());
             }
             let b = |len: usize| json!(format!("0x{}", alloy::hex::encode(vec![*n; len])));
             match ty {
@@ -3819,8 +3835,8 @@ pub mod testkit {
             .find(|r| r.entry == entry && r.contracts == [kind])
             .unwrap_or_else(|| panic!("no {kind} {entry}"));
         let mut n = 0;
-        json!({"entry": entry, "contract": kind, "token": format!("{instance:#x}"), "validUntil": "4000000000",
-            "args": Value::Object(row.fields.iter().map(|(t, k)| (k.clone(), sample(t, &mut n))).collect())})
+        json!({"entry": entry, "contract": kind, "token": format!("{instance:#x}"), "validUntil": UNTIL,
+            "args": Value::Object(row.fields.iter().map(|f| named(f, &mut n)).collect())})
     }
 }
 

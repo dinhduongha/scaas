@@ -486,6 +486,8 @@ fn no_confidential_read_names_the_finalized_tag() {
         let files = sources(&src.join(dir)).into_iter().filter(|f| own(&f.0));
         let at = |(p, text): (std::path::PathBuf, String)| {
             let hits = text.lines().enumerate().filter(|(_, l)| {
+                // `scaas-ua`'s own word of an account, by its name: that the words were read at the final block
+                let l = l.replace(r#"("finalized", json!(true))"#, "");
                 l.replace("Finality::Finalized", "").contains("::Finalized")
                     || l.contains("\"finalized\"")
             });

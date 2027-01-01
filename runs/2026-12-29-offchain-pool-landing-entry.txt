@@ -1,0 +1,104 @@
+Landing of OFFCHAIN PQZ pool tokens (docs/superpowers/plans/2026-12-29-offchain-pool-landing.md), Task 0: the entry gate. UNAUDITED.
+Base: dev 79bb4c000 (PR #226, the PQZ pool L6 part C). Branch offchain-pool-landing.
+P/ = clients/scaas-sdk/src/confidential/pqz_pool/, C/ = clients/scaas-sdk/src/confidential/, O/ = clients/scaas-sdk/src/op/,
+R/ = clients/ua-rs/src/. "read" = shown by the code alone, no test.
+
+1. The rows of "Today"
+
+operation                         | holds | code                                             | shown by
+public deposit                    | yes, now by a test: prepared, posted, landed, no request and no signer | P/public.rs |
+                                                P/public_tests.rs a_public_deposit_on_an_offchain_token_asks_no_verdict (new)
+hidden deposit, step 1            | yes   | P/hidden.rs, P/availability.rs, P/complete.rs OFFCHAIN = false | P/ask_tests.rs pqz_signers_absent_is_named
+hidden deposit, step 2            | yes   | P/complete.rs verdict; P/deposit.rs has no caller | read
+withdraw, step A                  | yes   | P/spend.rs verdict, called after the proof         | read
+step B, link                      | yes   | P/owed.rs, the same stub after the proof           | read
+merged hidden withdraw            | yes   | P/pages.rs withdraw_form (poolWithdrawForm)         | read; the token's side: scaas-pqz-verifier/tests/common/anvil_pool.rs
+ragequit, one party and two       | yes   | P/ragequit.rs                                      | P/ragequit_world_tests.rs an_exit_no_list_of_signers_fits_is_refused_by_name
+taxed pool payment                | yes   | P/tax_pay.rs, the stub before the proof            | read
+plain transfer, burn, unwrap      | NO, see 2 | C/pqz.rs holder, key_maps                      | tests/confidential_pqz.rs a_debit_under_the_tokens_own_key_is_not_made_yet (new)
+roll-over, refresh                | NO, see 2 | the same read                                  | the same
+the same on an opening token      | yes   | C/pqz.rs PqzOpeningUnsupported                     | tests/confidential_pqz.rs offchain_shared_scope_or_opening_refused
+taxed payment                     | yes   | C/pqz_tax.rs, class other than Registry            | tests/confidential_tax.rs (PqzOpeningUnsupported)
+the link's proof as evidence      | yes   | P/link_again.rs                                    | read
+disclosure                        | yes, no SDK call                                                  | read
+
+2. Correction: no plain debit of an OFFCHAIN token lands through the SDK on a real chain
+
+The token reads the holder's key from its scoped record (pqzOwnKey: the token's own scope). The SDK opens the registry-class key
+(Wallet::pqz_key_version) and holds it to that record, so the call ends LegKeyMismatch before a proof. The two keys are never
+equal on a chain: the registry refuses a scoped key whose hash it has used (UARegistryAuxLib, UAKeyInUse), and ua-rs derives the
+token's key from another seed. The tests that "land" a debit put the registry-class key into the scoped record, which no registry
+does. The balance and the received reads (C/pqz.rs, C/pqz_received.rs) hold the same key and end the same way.
+The SDK and the CLI have no call that registers a scoped key (setPqzScopedKey, storePqzScopedPop): only its reads and its line's
+routing. Task 16 ("through the CLI alone") needs one.
+
+3. ua-rs: which debit each key handle serves
+
+handle                                              | serves                                                   | lacks
+PqzTokenKey (own key, no opening; needs the holder's | transfer (one, several), burn, refresh, taxed payment,   | balance, openMemo, pickDecoys, the R_REG
+  AcceptTokenKeyExposure, CTR-PQZ-0037)              |   the link's read, audit                                 |   proof of its own record, every pool step
+pqz3k PqzKeyHandle (shared or own key, opening)      | marks, transfer, migration, unwrap, refresh, roll-over,  | op 7 (refused on an opening token by rule),
+                                                     |   taxed payment, R_REG, the received credit              |   every pool step
+PqzKey (registry class)                              | pool step 1, step 2, poolSignVerifyRequest under pqzAuth | -
+
+Pool steps 1 and 2 take the registry-class key alone: under a scoped key they answer PqzScopedKeyUnsupported, on an opening token
+PqzOpeningUnsupported (clients/ua-rs/tests/pqz_pool_deposit.rs a_scoped_key_is_refused_by_name). Every OFFCHAIN token reads a
+scoped key, so a hidden deposit (Tasks 7 and 13) needs ua-rs work first. The spends, the ragequit and the taxed pool payment hold
+the note's key and need none.
+
+4. The verdict flow's gaps
+
+gap                                                                  | state on the base
+requestSig classes are asked for                                     | open: the two stubs; P/ask.rs renews pqzAuth and poolAuth alone, a requestSig class is Internal
+stores of a signer in the chain profile                              | open: P/ask.rs Lean fills endpoints only; Paths.stores is filled in tests alone
+direct first, a store only when every endpoint is silent             | open, Q1: P/verifier.rs puts the row on the stores first and asks an endpoint
+                                                                     |   60 s after (PQP-0105)
+the asker sets the times, the handed party signs exactly those       | open, Q2: P/handoff.rs lets the depositor set them (PQP-0104); step 2 only
+the last block read from the message of every class                  | open: O/submit.rs live reads /args/validUntilBlock alone (hidden step 1, the debits). It stands at the
+                                                                     |   top level in a spend, step B, link, taxed payout, step 2 and public deposit, at /op in a ragequit
+a proof whose last block passes before its envelope's validUntil     | open: found by live, but the row stays in flight until validUntil
+parts of an msig of one digest only                                  | closed: P/verifier.rs counts the parts of the expected verdict alone
+fetch before asking again after a restart                            | closed for a request once posted: the row keeps what was asked of whom, written before and after a round
+the quote of an OFFCHAIN debit names an OFFCHAIN row                 | open: the PRECOMPILE row is used
+
+5. Gas rows (clients/scaas-sdk/gas/reference/PqzToken.json, path offchain): 16
+
+mtxPoolDepositHidden   U0, U1                                                  2
+mtxPoolDepositComplete mds, the association step 0                             1
+mtxPoolDepositPublic                                                           1
+mtxPoolWithdraw        A{0,1} x L{0,1} x {mds, p2}, no auditor's copy           8
+mtxPoolWithdrawStepA   mds: A0 C0 L0 U0, A0 C1 L0 U1                            2
+mtxPoolWithdrawStepB   mds: U0, C1 U1                                           2
+
+Missing: the link; the ragequit; the taxed pool payment; a withdraw with the auditor's copy; steps A and B with the association
+root, the link or p2; step 2 with p2, the creator's exit or the association steps 1 and 2; a populated delivery; every form of an
+opening token; every plain debit and the taxed payment on the offchain path. The software check of an ML-DSA verdict has its rows
+(UARegistry.json, kinds 304, 305, 308, paths cache and uncached). Nothing was measured for this record.
+
+6. The second auditor: none of its code is in the base (no SAU rule is named in the contracts, the core, the clients or the
+service; its plan and specs alone).
+
+7. Order and open questions
+
+Controller call (2026-12-29): the ua-rs work of 3 is this plan's and comes before Task 7: pool steps 1 and 2 and the pqzAuth request
+signature under a token's own key; then, with Tasks 12 and 13, the balance, the received reads, openMemo, pickDecoys and the R_REG
+proof for the scoped key and the opening class. One design serves the three classes of key (registry, the token's own, shared with
+the opening), not three copies. The second auditor's P13 comes after it and builds on it.
+
+Controller call (2026-12-29): Task 12 covers the plain debits, the balance and the received reads of an own-key token, not the taxed
+payment alone, the holder's acceptance of the key's exposure a named field of each request that opens it; and a call that registers a
+scoped key joins the SDK and the CLI before Task 16.
+
+Questions of Task 1 (its writer answers; the built behaviour stays as it is until then):
+Q1  Routes: the plan's flow section asks the endpoints first and writes a store only when every endpoint is silent; PQP-0105 as
+    built writes the stores first and asks an endpoint after 60 s. Which order holds?
+Q2  A handed-over request: the plan has the asker set the times and the handed party sign exactly those; PQP-0104 as built lets the
+    depositor who signs set them (step 2 only). Who sets them, and for which entries?
+
+8. Run for this record (clients/scaas-sdk, --no-default-features, vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin)
+
+--test confidential_pqz -- offchain a_debit_under_the_tokens_own_key | rc 0 | 4 passed
+--lib -- pqz_pool::public::tests:: (with zether,zether-anon,vectors, | rc 0 | 21 passed
+  file-store; -j1 under the 3 GB cap)
+
+offchain_holder_key_need_not_be_proven wrote its record under scope 0, which the token does not read; it writes the token's own now.

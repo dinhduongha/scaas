@@ -21,6 +21,11 @@ public class PqzTransferMulti {
      * one of its attempts landed, `PaymentNonceSpent` where another operation took it
      */
     private java.lang.String rebuilds;
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    private AcceptPqzTokenKeyExposure acceptTokenKeyExposure;
 
     public PqzTransferMulti(
         KeyRef signer, 
@@ -33,7 +38,8 @@ public class PqzTransferMulti {
         java.lang.String decoyFee, 
         long validUntilBlock, 
         Envelope envelope, 
-        java.lang.String rebuilds
+        java.lang.String rebuilds, 
+        AcceptPqzTokenKeyExposure acceptTokenKeyExposure
     ) {
         
         this.signer = signer;
@@ -57,6 +63,8 @@ public class PqzTransferMulti {
         this.envelope = envelope;
         
         this.rebuilds = rebuilds;
+        
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
     
     public KeyRef signer() {
@@ -102,6 +110,10 @@ public class PqzTransferMulti {
     public java.lang.String rebuilds() {
         return this.rebuilds;
     }
+    
+    public AcceptPqzTokenKeyExposure acceptTokenKeyExposure() {
+        return this.acceptTokenKeyExposure;
+    }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
     }
@@ -135,6 +147,9 @@ public class PqzTransferMulti {
     public void setRebuilds(java.lang.String rebuilds) {
         this.rebuilds = rebuilds;
     }
+    public void setAcceptTokenKeyExposure(AcceptPqzTokenKeyExposure acceptTokenKeyExposure) {
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
+    }
 
     
 
@@ -164,7 +179,9 @@ public class PqzTransferMulti {
               
               java.util.Objects.equals(envelope, t.envelope) && 
               
-              java.util.Objects.equals(rebuilds, t.rebuilds)
+              java.util.Objects.equals(rebuilds, t.rebuilds) && 
+              
+              java.util.Objects.equals(acceptTokenKeyExposure, t.acceptTokenKeyExposure)
               
             );
         };
@@ -184,6 +201,7 @@ public class PqzTransferMulti {
         result = 31 * result + java.lang.Long.hashCode(validUntilBlock);
         result = 31 * result + java.util.Objects.hashCode(envelope);
         result = 31 * result + java.util.Objects.hashCode(rebuilds);
+        result = 31 * result + java.util.Objects.hashCode(acceptTokenKeyExposure);
         return result;
     }
 

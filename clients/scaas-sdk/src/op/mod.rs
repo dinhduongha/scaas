@@ -17,7 +17,7 @@ pub(crate) mod row;
 pub(crate) mod state;
 pub(crate) mod submit;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use crate::events::{InFlight, OpState};
 pub use bls_multi::BlsMultiPart;

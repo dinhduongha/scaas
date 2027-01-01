@@ -38,6 +38,8 @@ pub(crate) enum Restricted {
     DepositHidden,
     DepositComplete,
     RequestAuth,
+    RequestReview,
+    PayoutReview,
     DepositPublic,
     Withdraw,
     Ragequit,

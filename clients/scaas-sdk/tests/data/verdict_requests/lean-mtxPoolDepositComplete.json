@@ -1,0 +1,35 @@
+{
+  "body": {
+    "chainId": 31337,
+    "expiresAt": "1800000300",
+    "op": {
+      "args": {
+        "n": {
+          "chainUid": "0xa49ce18ddf3afc7c05da73ea4e56dedb96ea2a3e117b0cc0f500df2fdf717935",
+          "depositNo": "0",
+          "leaf": {
+            "w0": "349953776024218244581987727867003129025976197778777919352314163498380461",
+            "w1": "90528160261331801506453126937316489101490022798430765083683054112930797"
+          },
+          "token": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+          "validUntilBlock": "950"
+        }
+      },
+      "entry": "mtxPoolDepositComplete"
+    },
+    "pqzVerifierEpoch": 7,
+    "proof": "0x054d30c2b1",
+    "requestSig": {
+      "keyData": "0x",
+      "members": [],
+      "signature": "0xc34c3fc4bd"
+    },
+    "statement": "0x7768c2a007",
+    "subject": "0x3a03faa4fade39c1482ca29b13ec6c3a1c5c53c32507f1a6c62725c6277aa905",
+    "token": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+    "v": 1,
+    "verdictValidUntil": "1800000300",
+    "verifier": "0x0000000000000000000000003333333333333333333333333333333333333333"
+  },
+  "requestId": "0x396f456da3dcf75f78f8fd9855b6e993ac4a141e747b27861a5a0f363125c4c5"
+}

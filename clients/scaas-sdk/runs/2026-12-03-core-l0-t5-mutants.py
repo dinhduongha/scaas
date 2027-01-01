@@ -26,9 +26,9 @@ T5A = [
         [
             (
                 D,
-                "                let proved = call(&sdk, key, cmd, &req).await?;\n",
+                "                let proved = key.call(&sdk, (r.slot0, r.psid), cmd, &req).await?;\n",
                 (
-                    "                let proved = call(&sdk, key, cmd, &req).await?;\n"
+                    "                let proved = key.call(&sdk, (r.slot0, r.psid), cmd, &req).await?;\n"
                     "                let _ = crate::op::head(&evm(&sdk, &d.chain)?.2).await?;\n"
                 ),
             )
@@ -40,10 +40,12 @@ T5A = [
         [
             (
                 D,
-                "                    Some(serde_json::to_value(q).map_err(|_| SdkError::Internal)?)\n",
+                "                        Some(requested(c, of, op, (&stmt, &proof), &ua, &mut d.review)?)\n",
                 (
-                    "                    super::verdict_of(&sdk, &q).await?;\n"
-                    "                    Some(serde_json::to_value(q).map_err(|_| SdkError::Internal)?)\n"
+                    "                        let q = requested(c, of, op, (&stmt, &proof), &ua, &mut d.review)?;\n"
+                    "                        let v = serde_json::from_value(q.clone()).map_err(|_| SdkError::Internal)?;\n"
+                    "                        super::verdict_of(&sdk, &v).await?;\n"
+                    "                        Some(q)\n"
                 ),
             )
         ],
@@ -92,16 +94,23 @@ T5A = [
         [
             (
                 P,
-                '    if (field(&x.slot0, "pqzVerifyMode") == 1 && field(&x.slot0, "pqzOwnKey") == 0)\n',
-                '    if (field(&x.slot0, "pqzVerifyMode") == 1 && false)\n',
+                "    let class = super::pqz_audit::class_of(&x.slot0)?;\n",
+                "    let class = super::pqz_audit::class_of(&x.slot0).unwrap_or(super::pqz_audit::Class::TokenKey);\n",
             )
         ],
-        TP + "offchain_shared_scope_or_opening_refused",
+        TP + "a_shared_scope_without_the_opening_is_no_token",
     ),
     (
-        "XPQZ2-2 opening accepted",
-        [(P, '        || field(&x.slot0, "pqzOpening") == 1\n', "        || false\n")],
-        TP + "offchain_shared_scope_or_opening_refused",
+        # 2026-12-30: a token with the opening is used under its split relation, and under no other
+        "XPQZ2-2 opening accepted under the plain relation",
+        [
+            (
+                P,
+                "    if (r.psid == PQZL_SPLIT_ID) != class.opening() {\n",
+                "    if r.psid == PQZL_SPLIT_ID && !class.opening() {\n",
+            )
+        ],
+        TP.replace("--test ", "--features user-profile,test-hooks --test ") + "the_relation_goes_with_the_opening",
     ),
 ]
 

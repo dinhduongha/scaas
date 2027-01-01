@@ -1,0 +1,30 @@
+{
+  "body": {
+    "chainId": 31337,
+    "op": {
+      "args": {
+        "beneficiaryUA": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "fromUA": "0x01202bdd4baa9daf11626124d91ed4f9ea1430af91080e71c0f5e2cb5da3d2e3",
+        "keyVersion": 0,
+        "ownTag": "0xbdcaedc89f04b56467555be4881e0573d43a7113bca4272c3eef95ce747ac5bc",
+        "p": 2,
+        "shieldIn": "0",
+        "u": "0x00001ec912",
+        "vFrom": "0x00002b4ab2",
+        "validUntilBlock": "1000"
+      },
+      "binding": "0x1cb48b7ff7f0d4d0007e5c6126385171c5e5546c1aa3ee42e4e97ae19c48f79a",
+      "entry": "mtxUnshieldUnwrap",
+      "unwrap": {
+        "amount": "100",
+        "minOut": "5",
+        "recipient": "0x0303030303030303030303030303030303030303030303030303030303030303",
+        "underlying": "0x5ca00000000000000000000000000000000000a1"
+      }
+    },
+    "pqzVerifierEpoch": 3,
+    "proof": "0x77562728f0",
+    "statement": "0x7383374d83",
+    "token": "0x5ca00000000000000000000000000000000000c2"
+  }
+}

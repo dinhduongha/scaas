@@ -13,3 +13,6 @@ O-6-part-of-another-fork | not loaded | ../../scripts/capped cargo test --locked
 # RV mutants at commit 4f87ef61b (name | outcome | test)
 O-6-part-of-another-fork | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_missing_part_holds_only_what_uses_it
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# RV mutants at commit dee049320 (name | outcome | test)
+S-1-verdict-held-unverified | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib a_junk_verdict_of_a_single_key_hides_nothing
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

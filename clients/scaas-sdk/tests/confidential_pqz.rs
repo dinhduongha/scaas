@@ -13,13 +13,16 @@
 
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
+#[path = "common/pqz_made.rs"]
+mod pqz_made;
 #[path = "common/pqz_world.rs"]
 mod pqz_world;
 
 use fake_chain::{fake, fake_verifier, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
 use scaas_sdk::confidential::{
-    PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest, PqzShieldPayer, PqzTaxRole, PqzUnread,
+    PqzBalanceRequest, PqzReceivedFrom, PqzReceivedPage, PqzReceivedRequest, PqzShieldPayer,
+    PqzTaxRole, PqzUnread,
 };
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::MemoryStore;
@@ -117,9 +120,13 @@ async fn set_mismatch_before_parse() {
     );
     assert_eq!(
         count(&c, "eth_getStorageAt"),
-        2,
-        "the factory record and psid only"
+        3,
+        "the token's key class, the factory record and psid only"
     );
+    let words = map(&be(0), &map(&ua, &add(&root, 8)));
+    let asked = c.lock().unwrap().requests.clone();
+    let of = &hx(&words)[2..];
+    assert!(!asked.iter().any(|r| r.contains(of)), "its account");
     assert_eq!(count(&c, "eth_getCode"), 1, "the token's code only");
 }
 
@@ -300,53 +307,8 @@ async fn pqz_word_failure_never_fails_over() {
 
 // --- verdicts (spec §9.3; owner 2026-11-19, T16-a, T16-c) ---
 
-/// The verifier's UA key (secp256k1 UA, `pq_kat` account 0, `index`), beside its wallet (a dropped wallet revokes it).
-fn verifier_key(index: u32) -> (scaas_ua::wallet::Wallet, scaas_ua::wallet::UaKey) {
-    let w = scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "").unwrap();
-    let k = w.ua_key(0x0108, 0, index).unwrap();
-    (w, k)
-}
-
-const VKEYPTR: &str = "0x5ca00000000000000000000000000000000000b9";
-const EPOCH: u64 = 3;
-
-/// The token names the verifier of `index` at epoch 3; the registry holds its record (kind 0x0108) and key.
-fn name_verifier(c: &Fake, index: u32) {
-    let (_w, k) = verifier_key(index);
-    let ua = k.ua().unwrap();
-    let root = root();
-    put(c, TOKEN, &add(&root, 13), &ua);
-    put(c, TOKEN, &add(&root, 15), &be(EPOCH));
-    let mut r = [0u8; 32];
-    r[5..25].copy_from_slice(&a20(VKEYPTR));
-    r[30] = 0x01;
-    r[31] = 0x08;
-    put(c, REGISTRY, &map(&ua, &be(0)), &r);
-    let mut code = vec![0u8];
-    code.extend(k.key_data());
-    c.lock().unwrap().code.insert(VKEYPTR.into(), hx(&code));
-}
-
 const STMT: &str = "0x01020304";
 const PROOF: &str = "0x0a0b";
-
-/// The verifier's answer: `m` signed by the key of `index` under `pqz-verdict`.
-fn answer(m: &Value, index: u32) -> Value {
-    let uid: W = unhex(&uid()).try_into().unwrap();
-    // the verdict's own token and chain (a verdict of another token or chain is signed as such: T3)
-    let token = a20(m["token"].as_str().unwrap_or(TOKEN));
-    let chain = m["chainId"].as_u64().unwrap_or(CHAIN_ID);
-    let mut m = m.clone();
-    m["chainId"] = chain.into();
-    let d = scaas_ua::wallet::pqz_verdict_typed_data(&token, chain, &uid, &m)
-        .unwrap()
-        .digest()
-        .unwrap();
-    let (_w, k) = verifier_key(index);
-    let s = scaas_ua::wallet::ua_sig(&k, None, &scaas_ua::purpose_tag("pqz-verdict").unwrap(), &d)
-        .unwrap();
-    fake_verifier::answer(&m, &hx(&s.key_data), &hx(&s.signature))
-}
 
 fn verdict_of(psid: &str) -> Value {
     serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": psid,
@@ -408,7 +370,7 @@ async fn verdict_reads_are_plain() {
     {
         let mut cc = c.lock().unwrap();
         cc.timestamp = now();
-        cc.verdict = Some((200, answer(&verdict_of(&psid), 7)));
+        cc.verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     }
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
     assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], EPOCH);
@@ -418,7 +380,7 @@ async fn verdict_reads_are_plain() {
 async fn verdict_checked_before_attach() {
     let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;
     // control: the token's verifier signs the verdict of this statement and proof
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    c.lock().unwrap().verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
     assert_eq!(
         v["pqzVerdict"]["statementHash"],
@@ -447,7 +409,7 @@ async fn verdict_checked_before_attach() {
         let c = c.clone();
         let s = s.clone();
         async move {
-            c.lock().unwrap().verdict = Some((200, answer(&m, index)));
+            c.lock().unwrap().verdict = Some((200, verdict_answer(&m, index)));
             code(s.confidential().request_verdict(vreq()).await)
         }
     };
@@ -459,7 +421,7 @@ async fn verdict_checked_before_attach() {
     // the verifier's own key, its signature over another verdict
     let mut other = verdict_of(&psid);
     other["validUntil"] = serde_json::json!(now() + 900);
-    let mut a = answer(&other, 7);
+    let mut a = verdict_answer(&other, 7);
     a["pqzVerdict"] = verdict_of(&psid);
     c.lock().unwrap().verdict = Some((200, a));
     assert_eq!(
@@ -482,7 +444,7 @@ async fn verdict_checked_before_attach() {
         assert_eq!(refuse(m, 7).await, "VerdictRefused", "{k}");
     }
     // a derived-key verifier's signature with members (an `msig` form): refused; the same answer without them is the control
-    let mut a = answer(&verdict_of(&psid), 7);
+    let mut a = verdict_answer(&verdict_of(&psid), 7);
     a["pqzVerdictSig"]["members"] = serde_json::json!([{"index": 0, "members": [], "sig": "0x00"}]);
     c.lock().unwrap().verdict = Some((200, a));
     assert_eq!(
@@ -573,7 +535,7 @@ async fn verdict_of_a_stored_key() {
         "the fixture's context is this test's"
     );
     // the control: the built derived secp256k1 verifier, its key data attached
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    c.lock().unwrap().verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
     assert_ne!(
         v["sig"]["keyData"], "0x",
@@ -625,7 +587,7 @@ async fn verdict_unreachable_sends_nothing() {
         "VerdictRefused"
     );
     // a token naming no verifier: no verifier is asked
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    c.lock().unwrap().verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     put(&c, TOKEN, &add(&root(), 13), &[0; 32]);
     let n = c.lock().unwrap().verdict_bodies.len();
     assert_eq!(
@@ -658,8 +620,8 @@ async fn verdict_verifiers_strict_majority() {
     let (ua, ub) = (serve(a.clone()).await, serve(b.clone()).await);
     let (s, c, psid) = verdict_setup(Some(vec![ua, ub]), scaas_rpc::Policy::StrictMajority).await;
     let m = verdict_of(&psid);
-    a.lock().unwrap().verdict = Some((200, answer(&m, 7)));
-    b.lock().unwrap().verdict = Some((200, answer(&m, 7)));
+    a.lock().unwrap().verdict = Some((200, verdict_answer(&m, 7)));
+    b.lock().unwrap().verdict = Some((200, verdict_answer(&m, 7)));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "Ok",
@@ -668,7 +630,7 @@ async fn verdict_verifiers_strict_majority() {
     // F14 (review 2026-11-20): another `validUntil` (each verifier's own clock) is the same verdict: a majority
     let mut m2 = m.clone();
     m2["validUntil"] = serde_json::json!(now() + 900);
-    b.lock().unwrap().verdict = Some((200, answer(&m2, 7)));
+    b.lock().unwrap().verdict = Some((200, verdict_answer(&m2, 7)));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "Ok",
@@ -677,7 +639,7 @@ async fn verdict_verifiers_strict_majority() {
     // another verdict (another statement) has no majority
     let mut m3 = m.clone();
     m3["statementHash"] = serde_json::json!(format!("0x{}", "ab".repeat(32)));
-    b.lock().unwrap().verdict = Some((200, answer(&m3, 7)));
+    b.lock().unwrap().verdict = Some((200, verdict_answer(&m3, 7)));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "VerdictRefused"
@@ -876,18 +838,6 @@ const PARTS: [&str; 5] = [
     "pqz.version",
 ];
 
-/// The verifier of index 7 answering from the statement and proof it was sent (a verdict over exactly those).
-fn verifier_answers(body: &Value) -> (u16, Value) {
-    let (st, pr) = (
-        unhex(body["statement"].as_str().unwrap()),
-        unhex(body["proof"].as_str().unwrap()),
-    );
-    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
-        "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH,
-        "validUntil": now() + 600});
-    (200, answer(&m, 7))
-}
-
 /// A fake holding B (index 1: 257 units at key version 0) and A (index 0, its current key version 1), a gateway, the PQZ
 /// token's domain, the debits' gas rows. `offchain`: the token verifies off chain (`pqzVerifyMode` 1, the token's scope), each holder's
 /// scoped record holding its key, the verifier of index 7 named and answering from what it is sent.
@@ -953,7 +903,8 @@ async fn debit_chain(offchain: bool, l1: Option<scaas_sdk::L1Fee>) -> (Fake, Cha
             })
             .chain(DEBITS.iter().flat_map(|e| {
                 [true, false].map(|fresh| scaas_sdk::GasBase {
-                    variant: None,
+                    // CLI-SDK-0009: the row of the token's own path answers, no other
+                    variant: offchain.then(|| "path=offchain".into()),
                     per_item_also: None,
                     entry: (*e).into(),
                     kind: "pqz".into(),
@@ -968,14 +919,17 @@ async fn debit_chain(offchain: bool, l1: Option<scaas_sdk::L1Fee>) -> (Fake, Cha
                 })
             }))
             .collect(),
-        verify: vec![scaas_sdk::GasVerify {
-            line: Default::default(),
-            signer: KIND,
-            gas: 0,
-            sig_bytes: 0,
-            margin: 0,
-            per_item: None,
-        }],
+        // the holders' kind and the verifier's
+        verify: [KIND, 0x0108]
+            .map(|signer| scaas_sdk::GasVerify {
+                line: Default::default(),
+                signer,
+                gas: 0,
+                sig_bytes: 0,
+                margin: 0,
+                per_item: None,
+            })
+            .to_vec(),
     });
     (c, pr)
 }
@@ -997,31 +951,12 @@ async fn debit_on(
             .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     }
     if offchain {
-        // `pqzVerifyMode` 1 and `pqzOwnKey` 1 (the token's own scope, CTR-PQZ-0037; XPQZ2-2: a shared-scope token has the
-        // opening, which the SDK refuses)
-        let mut slot0 = [0u8; 32];
-        slot0[32 - 22 - 1] = 1;
-        slot0[32 - 24 - 1] = 1;
-        put(&c, TOKEN, &root(), &slot0);
-        for (ua, r) in [(&a, row("A v1")), (&b, row("B:"))] {
-            let q = &r["request"];
-            let v = q["keyVersion"].as_u64().unwrap();
-            let mut scope = [0u8; 32];
-            scope[12..].copy_from_slice(&a20(TOKEN));
-            put(
-                &c,
-                REGISTRY,
-                &map(&be(v), &map(&scope, &map(ua, &be(20)))),
-                &w(&q["keyRecord"]),
-            );
-            put(
-                &c,
-                REGISTRY,
-                &map(&scope, &map(ua, &be(24))),
-                &w(&q["keyVersions"]),
-            );
-        }
+        // each holder's record at the token's own scope is the key its wallet derives for this token (CTR-PQZ-0037)
+        own_key_token(&c);
+        own_key(&c, 0, "A v1", 700);
+        own_key(&c, 1, "B:", 250);
         name_verifier(&c, 7);
+        verifier_read(&c, &verifier_key(7).1);
         c.lock().unwrap().verdict_fn = Some(verifier_answers);
     }
     (s, seed, c, a, b, store)
@@ -1123,6 +1058,7 @@ fn pqz_auth_ok(op: &Value, digest: &W) {
 
 fn transfer(seed: &str, to: &W, amount: &str) -> scaas_sdk::confidential::PqzTransfer {
     scaas_sdk::confidential::PqzTransfer {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -1240,6 +1176,7 @@ async fn pqz_transfer_multi_pairs() {
     let (s, seed, c, a, b, store) = debit_setup(false).await;
     let cf = s.confidential();
     let r = || PqzTransferMulti {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(&seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -1307,6 +1244,7 @@ async fn pqz_op7_draws_its_decoys_from_the_line() {
         }
     }
     let r = |decoys| PqzTransferMulti {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(&seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -1375,6 +1313,7 @@ async fn pqz_unshield_pairs() {
     let cf = s.confidential();
     let to = hx(&[3u8; 32]);
     let p = cf.prepare_pqz_unshield(PqzUnshield {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(&seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -1387,6 +1326,7 @@ async fn pqz_unshield_pairs() {
     });
     let under = "0x5ca00000000000000000000000000000000000a1";
     let pu = cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(&seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -1535,7 +1475,7 @@ async fn pqz_auth_attached_by_the_facade() {
     // `VerdictPending`, `refusal` the code), nothing sent
     let n = c.lock().unwrap().bodies.len();
     c.lock().unwrap().verdict_fn = None;
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&hx(&stmt[32..64])), 7)));
+    c.lock().unwrap().verdict = Some((200, verdict_answer(&verdict_of(&hx(&stmt[32..64])), 7)));
     let p = s
         .confidential()
         .prepare_pqz_transfer(transfer(&seed, &a, "100"))
@@ -1640,36 +1580,6 @@ async fn stale_proof_is_not_terminal() {
         "in flight, nothing sent"
     );
     let _ = store;
-}
-
-/// P-T16-4: a token with the sealed opening (`PQZL_SPLIT_ID`) has its own code, before any account word is read.
-#[tokio::test(flavor = "multi_thread")]
-async fn opening_token_refused() {
-    let (s, seed, c, a, _, _) = debit_setup(false).await;
-    put(
-        &c,
-        TOKEN,
-        &add(&root(), 2),
-        &scaas_ua::facade::pqz::PQZL_SPLIT_ID,
-    );
-    c.lock().unwrap().requests.clear();
-    assert_eq!(
-        code(
-            s.confidential()
-                .prepare_pqz_transfer(transfer(&seed, &a, "100"))
-                .await
-        ),
-        "PqzOpeningUnsupported"
-    );
-    assert_eq!(
-        code(s.confidential().pqz_balance(req(&seed, 1, 0)).await),
-        "PqzOpeningUnsupported"
-    );
-    assert_eq!(
-        count(&c, "eth_getStorageAt"),
-        4,
-        "the factory record and psid only, twice"
-    );
 }
 
 // --- P-T16-3: a native-id verifier; P-T16-5: every key version's balance ---
@@ -1920,7 +1830,7 @@ async fn verdict_verifier_in_predecessor_read_at_holder() {
     .unwrap();
     put(&c, G1, &slot, &rec);
     put(&c, REGISTRY, &slot, &[0; 32]);
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    c.lock().unwrap().verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "VerdictRefused",
@@ -1972,20 +1882,18 @@ async fn pqz_recipient_in_predecessor_read_at_home() {
 #[tokio::test(flavor = "multi_thread")]
 async fn offchain_holder_key_need_not_be_proven() {
     let (s, seed, c, a, b, _) = debit_setup(true).await;
-    let q = &row("B:")["request"];
-    let mut k = w(&q["keyRecord"]);
+    let at = scoped(&b, 0).0;
+    let slot = (REGISTRY.to_ascii_lowercase(), hx(&at));
+    let mut k: W = unhex(&c.lock().unwrap().storage[&slot]).try_into().unwrap();
+    assert_eq!(k[11], 1);
     k[11] = 0;
-    let v = q["keyVersion"].as_u64().unwrap();
-    put(
-        &c,
-        REGISTRY,
-        &map(&be(v), &map(&[0u8; 32], &map(&b, &be(20)))),
-        &k,
-    );
-    put(&c, REGISTRY, &map(&be(0), &map(&b, &be(2))), &k);
+    put(&c, REGISTRY, &at, &k);
     assert_eq!(
         s.confidential()
-            .pqz_balance(req(&seed, 1, 0))
+            .pqz_balance(PqzBalanceRequest {
+                accept_token_key_exposure: accepted(TOKEN),
+                ..req(&seed, 1, 0)
+            })
             .await
             .unwrap()
             .amount,
@@ -1999,7 +1907,7 @@ async fn offchain_holder_key_need_not_be_proven() {
 
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
-    rows.base.push(scaas_sdk::GasBase {
+    let tx = scaas_sdk::GasBase {
         variant: None,
         per_item_also: None,
         entry: "transaction".into(),
@@ -2015,7 +1923,19 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
         ua_extra: None,
         per_item: None,
         regular: None,
+    };
+    // the check of a verdict is held to the chain's limits, a new slot's gas among them
+    rows.base.push(scaas_sdk::GasBase {
+        entry: "transaction.standard".into(),
+        per_item: Some(scaas_sdk::GasPerItem {
+            item: "slots".into(),
+            gas: 0,
+            regular: None,
+            measured_max: None,
+        }),
+        ..tx.clone()
     });
+    rows.base.push(tx);
     rows
 }
 
@@ -2055,11 +1975,24 @@ async fn debit(
     op: u8,
     amount: &str,
 ) -> Result<Arc<scaas_sdk::op::Prepared>, SdkError> {
+    debit_with(s, seed, to, op, amount, accepted(TOKEN)).await
+}
+
+/// [`debit`] with `accept` as the holder's word on the exposure of its key of the token.
+async fn debit_with(
+    s: &Arc<Sdk>,
+    seed: &str,
+    to: &W,
+    op: u8,
+    amount: &str,
+    accept: Option<scaas_sdk::confidential::AcceptPqzTokenKeyExposure>,
+) -> Result<Arc<scaas_sdk::op::Prepared>, SdkError> {
     use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield, PqzUnshieldUnwrap};
     let cf = s.confidential();
     match op {
         3 => {
             cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
+                accept_token_key_exposure: accept,
                 signer: signer(seed, 1),
                 chain: "local".into(),
                 token: TOKEN.into(),
@@ -2074,13 +2007,19 @@ async fn debit(
             })
             .await
         }
-        1 => cf.prepare_pqz_transfer(transfer(seed, to, amount)).await,
-        11 => {
-            let t = transfer(seed, to, amount);
-            cf.prepare_pqz_transfer_compact(t).await
+        1 | 11 => {
+            let t = scaas_sdk::confidential::PqzTransfer {
+                accept_token_key_exposure: accept,
+                ..transfer(seed, to, amount)
+            };
+            match op {
+                1 => cf.prepare_pqz_transfer(t).await,
+                _ => cf.prepare_pqz_transfer_compact(t).await,
+            }
         }
         7 | 17 => {
             let t = PqzTransferMulti {
+                accept_token_key_exposure: accept,
                 signer: signer(seed, 1),
                 chain: "local".into(),
                 token: TOKEN.into(),
@@ -2103,6 +2042,7 @@ async fn debit(
         }
         _ => {
             cf.prepare_pqz_unshield(PqzUnshield {
+                accept_token_key_exposure: accept,
                 signer: signer(seed, 1),
                 chain: "local".into(),
                 token: TOKEN.into(),
@@ -2348,7 +2288,7 @@ async fn offchain_verdict_asked_at_submit() {
     {
         let mut cc = c.lock().unwrap();
         cc.verdict_fn = None;
-        cc.verdict = Some((200, answer(&verdict_of(&psid), 7)));
+        cc.verdict = Some((200, verdict_answer(&verdict_of(&psid), 7)));
     }
     let q = s
         .op()
@@ -2413,7 +2353,7 @@ fn short_answers(body: &Value) -> (u16, Value) {
     let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
         "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH,
         "validUntil": now() + 190});
-    (200, answer(&m, 7))
+    (200, verdict_answer(&m, 7))
 }
 
 /// The verifier of index 7 at the token's next epoch (`EPOCH + 1`).
@@ -2425,7 +2365,7 @@ fn next_epoch_answers(body: &Value) -> (u16, Value) {
     let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
         "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH + 1,
         "validUntil": now() + 600});
-    (200, answer(&m, 7))
+    (200, verdict_answer(&m, 7))
 }
 
 fn payer_of(seed: &str) -> KeyRef {
@@ -2475,20 +2415,6 @@ fn verdict_pending() -> scaas_sdk::op::OpState {
     }
 }
 
-/// The registry's record of the verifier `k` beside its key, and the pool's proof system id: what an authenticated request reads.
-fn verifier_read(c: &Fake, k: &scaas_ua::wallet::UaKey) {
-    use alloy::sol_types::SolValue;
-    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
-    let key = alloy::primitives::Bytes::from(k.key_data());
-    let ua = k.ua().unwrap();
-    let call = format!("{}{}", sel("registrationOf(bytes32)"), &hx(&ua)[2..]);
-    let mut c = c.lock().unwrap();
-    c.answers
-        .push((TOKEN.into(), sel("poolPsid()"), hx(&[0x1a; 32])));
-    let rec = (0x0108u16, key).abi_encode_params();
-    c.answers.push((REGISTRY.into(), call, hx(&rec)));
-}
-
 /// PQP-0097, PQP-0098 of a plain debit, by the chain profile's own `pqz_signers`: a verifier whose signer is named but cannot be asked in
 /// time is `NoFittingPath` in `prepare`, nothing proved, asked or written; with 300 s it is `at-request`.
 #[tokio::test(flavor = "multi_thread")]
@@ -2499,6 +2425,7 @@ async fn a_debit_below_the_threshold_is_refused_in_prepare() {
         pr.pqz_signers = vec![scaas_sdk::config::PqzSignerConfig {
             ua: hx(&k.ua().unwrap()),
             endpoints: pr.verifiers.clone(),
+            stores: vec![],
             sig_max: None,
             request_max_secs: None,
             valid_max_secs: Some(secs),
@@ -2597,6 +2524,7 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
     let p = s
         .confidential()
         .prepare_pqz_unshield(PqzUnshield {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -2659,6 +2587,34 @@ async fn a_debit_with_an_authenticated_request_is_committed() {
     for k in ["args", "auditorUA", "auditorKeyVersion", "auditorCheck"] {
         assert!(!m[k].is_null());
         assert_eq!(o[k], m[k], "{k}");
+    }
+}
+
+/// VS-0007, VS-0020: the request of every debit, by either route, has the form the verifier service reads: [`fake_chain::made`].
+#[tokio::test(flavor = "multi_thread")]
+async fn every_debits_request_is_the_services() {
+    let (_w, k) = verifier_key(7);
+    for at_request in [false, true] {
+        for (n, op) in [1, 11, 7, 17, 0, 3].into_iter().enumerate() {
+            let (s, seed, c, a, _, _) = debit_setup(true).await;
+            if at_request {
+                let url = serve(c.clone()).await;
+                verifier_read(&c, &k);
+                s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+            }
+            let p = debit(&s, &seed, &a, op, "100").await.unwrap();
+            assert_eq!(p.entry(), DEBITS[n]);
+            let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+            s.op().submit(p, q).await.unwrap();
+            let c = c.lock().unwrap();
+            let (route, all) = match at_request {
+                true => ("lean", &c.requests),
+                false => ("kept", &c.verdict_bodies),
+            };
+            let all = all.iter().filter_map(|b| serde_json::from_str(b).ok());
+            let mut all = all.filter(|b: &Value| b["op"]["entry"] == DEBITS[n]);
+            pqz_made::made(route, &all.next().unwrap());
+        }
     }
 }
 
@@ -3012,7 +2968,7 @@ async fn verdict_wire_as_the_verifier_reads_it() {
     }
     // the verifier's `chainId` form, the answer row's
     let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;
-    let a = answer(&verdict_of(&psid), 7);
+    let a = verdict_answer(&verdict_of(&psid), 7);
     assert_eq!(a["pqzVerdict"]["chainId"], format!("{CHAIN_ID:#x}"));
     c.lock().unwrap().verdict = Some((200, a));
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
@@ -3080,35 +3036,193 @@ async fn pending_verdict_expiry_by_the_chain_head() {
     assert_eq!(row_of(&store, &op2).await.unwrap()["state"], "signed");
 }
 
-/// XPQZ2-2: an `OFFCHAIN` token of the shared scope (`pqzOwnKey` 0) or with the opening flag is the `pqz3k` handles'
-/// (`PqzOpeningUnsupported`), as the split id is; control: the token's own scope prepares.
+/// XPQZ2-2, CTR-PQZ-0037: the shared scope goes with the opening: a token of it without one is none of the factory's; control: the
+/// token's own scope prepares.
 #[tokio::test(flavor = "multi_thread")]
-async fn offchain_shared_scope_or_opening_refused() {
+async fn a_shared_scope_without_the_opening_is_no_token() {
     let (s, seed, c, a, _, _) = debit_setup(true).await;
     assert_eq!(code(debit(&s, &seed, &a, 1, "100").await), "Ok", "control");
-    for byte in [None, Some(25)] {
-        let mut slot0 = [0u8; 32];
-        slot0[32 - 22 - 1] = 1;
-        match byte {
-            // the shared scope
-            None => {}
-            // the opening, on the token's own scope
-            Some(b) => {
-                slot0[32 - 24 - 1] = 1;
-                slot0[32 - b - 1] = 1;
+    let mut slot0 = [0u8; 32];
+    slot0[32 - 22 - 1] = 1;
+    put(&c, TOKEN, &root(), &slot0);
+    let got = code(debit(&s, &seed, &a, 1, "100").await);
+    assert_eq!(got, "TokenUncatalogued");
+    let got = code(s.confidential().pqz_balance(req(&seed, 1, 0)).await);
+    assert_eq!(got, "TokenUncatalogued");
+}
+
+/// The holder of a token with the sealed opening; its credits are laid with `scaas-ua`'s test-only encryptions.
+#[cfg(feature = "test-hooks")]
+#[path = "common/pqz_opening_holder.rs"]
+mod opening_holder;
+
+/// PQP-0142, PQP-0143 point 7: on a token of its own key without the opening every debit and every read of the holder takes the holder's
+/// word on that key's exposure for this token on this chain: without it, or with another's, refused by name before a word of the holder is
+/// read; with it served, a debit's review naming the token and the chain. What the registry holds at that scope is still compared: the
+/// holder's registry key there is `LegKeyMismatch`, nothing proven.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tokens_own_key_is_used_under_the_holders_word() {
+    let (s, seed, c, a, b, _) = debit_setup(true).await;
+    // the words of the holder: its versions and its key's code
+    let named = [hx(&scoped(&b, 0).1), hx(&[0xd7; 20])].map(|x| x[2..].to_owned());
+    let mut elsewhere = accepted(TOKEN);
+    elsewhere.as_mut().unwrap().chain_uid = hx(&[7; 32]);
+    let not = "TokenKeyExposureNotAccepted";
+    for (accept, want) in [
+        (None, not),
+        (accepted(REGISTRY), not),
+        (elsewhere, not),
+        (accepted(TOKEN), "Ok"),
+    ] {
+        for op in [1u8, 11, 7, 17, 2, 3] {
+            c.lock().unwrap().requests.clear();
+            let p = debit_with(&s, &seed, &a, op, "100", accept.clone()).await;
+            assert_eq!(p.as_ref().map_or_else(|e| e.code(), |_| "Ok"), want, "{op}");
+            let read = |c: &Fake| {
+                let c = c.lock().unwrap();
+                named
+                    .iter()
+                    .all(|x| c.requests.iter().any(|r| r.contains(x)))
+            };
+            assert_eq!(read(&c), want == "Ok", "{op}: a word of the holder");
+            if let Ok(p) = p {
+                let r = p.review();
+                let f = r.iter().find(|f| f.name == "exposure.tokenKey").unwrap();
+                assert!(f.value.contains(TOKEN) && f.value.contains(&uid()), "{op}");
             }
         }
-        put(&c, TOKEN, &root(), &slot0);
-        assert_eq!(
-            code(debit(&s, &seed, &a, 1, "100").await),
-            "PqzOpeningUnsupported",
-            "{byte:?}"
-        );
-        assert_eq!(
-            code(s.confidential().pqz_balance(req(&seed, 1, 0)).await),
-            "PqzOpeningUnsupported",
-            "{byte:?}"
-        );
+        let cf = s.confidential();
+        let ask = |v| PqzBalanceRequest {
+            accept_token_key_exposure: accept.clone(),
+            ..req(&seed, 1, v)
+        };
+        c.lock().unwrap().requests.clear();
+        let one = cf.pqz_balance(ask(0)).await;
+        let all = cf.pqz_balance_all(ask(0)).await;
+        assert_eq!(code(one.map(|b| assert_eq!(b.amount, "257"))), want);
+        assert_eq!(code(all), want);
+        let came = cf.pqz_received(PqzReceivedRequest {
+            accept_token_key_exposure: accept.clone(),
+            ..from(&seed, 1, (0, 0), 0)
+        });
+        let first = |p: PqzReceivedPage| p.credits[0].amount.clone();
+        let came = came
+            .await
+            .map(|p| assert_eq!(first(p).as_deref(), Some("250")));
+        assert_eq!(code(came), want);
+        let r = c.lock().unwrap().requests.clone();
+        assert_eq!(r.iter().any(|r| r.contains(&named[0])), want == "Ok");
+    }
+    assert!(c.lock().unwrap().bodies.is_empty());
+    let wallet = scaas_ua::wallet::Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let registry = wallet.pqz_key_version(0, 1, 0).unwrap().pk();
+    scoped_key(&c, &b, 0, &registry, [0xe7; 20]);
+    for op in [1u8, 7, 2, 3] {
+        let e = debit(&s, &seed, &a, op, "100").await;
+        assert_eq!(code(e), "LegKeyMismatch", "{op}");
+    }
+    let of = PqzBalanceRequest {
+        accept_token_key_exposure: accepted(TOKEN),
+        ..req(&seed, 1, 0)
+    };
+    let balance = s.confidential().pqz_balance(of).await;
+    assert_eq!(code(balance), "LegKeyMismatch");
+}
+
+/// PQP-0143 point 7: the key the registration's own write carries is the one the holder's next debit on that token opens with.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_debit_opens_with_the_key_it_registered() {
+    use scaas_sdk::account::RegisterPqzScopedKey;
+    let (s, seed, c, a, b, _) = debit_setup(true).await;
+    let slot = (REGISTRY.to_ascii_lowercase(), hx(&scoped(&b, 0).0));
+    assert!(c.lock().unwrap().storage.remove(&slot).is_some());
+    assert_ne!(
+        code(debit(&s, &seed, &a, 1, "100").await),
+        "Ok",
+        "no key registered"
+    );
+    for (view, out) in [
+        ("pqzScopedKeyLatest(bytes32,address)", hx(&[0; 32])),
+        ("pqzScopedKeyAt(bytes32,address,uint64)", hx(&[0; 96])),
+        (
+            "pqzScopedPopOf(bytes32,address,uint64)",
+            hx(&[be(32), be(0)].concat()),
+        ),
+    ] {
+        let sel = fake_chain::keccak_hex(view.as_bytes())[..10].to_owned();
+        c.lock().unwrap().answers.push((REGISTRY.into(), sel, out));
+    }
+    let r = RegisterPqzScopedKey {
+        signer: KeyRef::Ua {
+            seed: seed.clone(),
+            kind: KIND,
+            account: 0,
+            index: 1,
+        },
+        chain: "local".into(),
+        token: Some(TOKEN.into()),
+        valid_until_block: 1_000_000,
+        path: None,
+        accept_token_key_exposure: accepted(TOKEN),
+    };
+    let v = s.account().review_pqz_scoped_key(r.clone()).await.unwrap();
+    let made = s.account().sign_pqz_scoped_key(r, v).await.unwrap();
+    let args: Value = serde_json::from_str(&made.job.unwrap().args).unwrap();
+    assert_eq!(
+        (&args["version"], &args["ua"]),
+        (&"0".into(), &hx(&b).into())
+    );
+    scoped_key(
+        &c,
+        &b,
+        0,
+        &unhex(args["pqzKey"].as_str().unwrap()),
+        [0xd7; 20],
+    );
+    assert_eq!(code(debit(&s, &seed, &a, 1, "100").await), "Ok");
+}
+
+/// The public roll-over of an account of such a token: anyone's, it decrypts nothing, so no word is asked and none is shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_roll_over_on_a_token_of_its_own_key_asks_no_word() {
+    let (s, seed, c, _, b, _) = debit_setup(true).await;
+    fake_chain::holds(&c, REGISTRY, &hx(&b), Some(KIND));
+    let roll = scaas_sdk::confidential::PqzAccountOp {
+        signer: signer(&seed, 1),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        ua: hx(&b),
+        key_version: 0,
+        value: "2".into(),
+        envelope: env(),
+    };
+    let p = s.confidential().prepare_pqz_roll_over(roll).await.unwrap();
+    assert_eq!(p.entry(), "mtxRollOver");
+    assert!(p.review().iter().all(|f| f.name != "exposure.tokenKey"));
+}
+
+/// ARCH-POS-0015: which key a token reads feeds a decryption too, so a discovered node alone answers neither that nor the balance under the
+/// token's own key; the same node named by the user does.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tokens_own_key_is_not_read_from_a_discovered_node_alone() {
+    for (class, want) in [
+        (scaas_rpc::Class::Discovered, "NoTrustedEndpoint"),
+        (scaas_rpc::Class::Named, "Ok"),
+    ] {
+        let (c, mut pr) = debit_chain(true, None).await;
+        pr.rpc[0].class = class;
+        let (s, seed, c, ..) = debit_on(c, pr, true).await;
+        let of = PqzBalanceRequest {
+            accept_token_key_exposure: accepted(TOKEN),
+            ..req(&seed, 1, 0)
+        };
+        c.lock().unwrap().requests.clear();
+        assert_eq!(code(s.confidential().pqz_balance(of).await), want);
+        // the token's mode word names the key: the balance behind it is refused by the same name, so this alone tells the two reads apart
+        let asked = hx(&root())[2..].to_owned();
+        let r = c.lock().unwrap().requests.clone();
+        assert_eq!(r.iter().any(|r| r.contains(&asked)), want == "Ok");
     }
 }
 
@@ -3198,6 +3312,7 @@ async fn pqz_auditor_never_a_decoy() {
     let cf = s.confidential();
     let one = |rebuilds: Option<&str>, decoys| {
         cf.prepare_pqz_transfer_multi(PqzTransferMulti {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -3285,6 +3400,7 @@ async fn pqz_rebuild_keeps_its_legs_and_their_order() {
     let cf = s.confidential();
     let build = |rebuilds: Option<&str>, decoys| {
         cf.prepare_pqz_transfer_multi(PqzTransferMulti {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -3435,6 +3551,7 @@ async fn pqz_audited_token_every_form() {
             "single, compact {compact}"
         );
         let m = PqzTransferMulti {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -3463,6 +3580,7 @@ async fn pqz_audited_token_every_form() {
     let to = hx(&[3u8; 32]);
     let p = cf
         .prepare_pqz_unshield(PqzUnshield {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -3478,6 +3596,7 @@ async fn pqz_audited_token_every_form() {
     let (auth, _) = auth_of(&p);
     named_auditor(&auth, &auth, &[0; 32], 0);
     cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(&seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -3501,7 +3620,7 @@ fn answers_until(body: &Value, until: u64) -> (u16, Value) {
     let (_, a) = verifier_answers(body);
     let mut m = a["pqzVerdict"].clone();
     m["validUntil"] = serde_json::json!(until);
-    (200, answer(&m, 7))
+    (200, verdict_answer(&m, 7))
 }
 
 /// A verdict of the verifier for 3000 s of the device's clock.
@@ -4473,6 +4592,49 @@ async fn pqz_debit_quote_counts_its_waiting_entries() {
     assert_eq!(code(s.op().quote(p, path).await), "GasUnquoted");
 }
 
+/// A debit of an `OFFCHAIN` token is its path's row, what its account's state adds and its verifier's check, each of them; where the chain
+/// has no row of that path it is built and has no figure, whatever a `PRECOMPILE` token's row says (CLI-SDK-0009).
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offchain_debit_is_its_paths_row_and_its_accounts_state() {
+    const EACH: u64 = 1_000_000;
+    const PLAIN: u64 = 50_000_000;
+    // the gas of a waiting entry, of the verifier's check, and whether the path has its rows; the plain ones are there always
+    let quote = |op: u8, each: u64, check: u64, own: bool| async move {
+        let (c, mut pr) = debit_chain(true, None).await;
+        pr.tx_gas_cap = None;
+        for b in &mut pr.gas.base {
+            if b.kind == "pqz.credit" {
+                (b.gas, b.regular) = (each, Some(each));
+            }
+        }
+        let rows = pr.gas.base.clone();
+        let of_path = |b: &scaas_sdk::GasBase| b.variant.is_some();
+        for mut b in rows.into_iter().filter(of_path) {
+            (b.variant, b.gas) = (None, PLAIN);
+            pr.gas.base.push(b);
+        }
+        pr.gas.base.retain(|b| own || !of_path(b));
+        for v in pr.gas.verify.iter_mut().filter(|v| v.signer == 0x0108) {
+            v.gas = check;
+        }
+        let (s, seed, c, a, _, _) = debit_on(c, pr, true).await;
+        c.lock().unwrap().block_gas_limit = 200_000_000;
+        let p = debit(&s, &seed, &a, op, "100").await.expect("built");
+        let payer = payer_of(&seed);
+        let path = scaas_sdk::op::SubmitPath::SelfRelay { payer };
+        s.op().quote(p, path).await.map(|q| q.gas.unwrap())
+    };
+    for op in [1, 11, 2] {
+        let none = quote(op, 0, 0, true).await.unwrap();
+        assert!(none < PLAIN, "op {op}: {none}");
+        let all = quote(op, EACH, EACH, true).await.unwrap();
+        // the limit asked is the figure and its half: the holder's two entries and the check
+        let over = all.abs_diff(none + 3 * EACH * 3 / 2);
+        assert!(over < EACH / 2, "op {op}: {none} {all}");
+        assert_eq!(code(quote(op, EACH, EACH, false).await), "GasUnquoted");
+    }
+}
+
 /// A debit's quote reads the token's settings: the proof a token logs (`proofStore` 1) on every debit; on a token whose every transfer is
 /// compact (`disclosureMode` 1) the compact entry's row for the inline one; and a `decoyFee` above 0 for each leg paid and the ledger's
 /// pool, no figure where the row has none of it.
@@ -4530,6 +4692,7 @@ async fn a_quote_reads_the_tokens_settings() {
     }
     set(20, 0);
     let pay = |fee: &str| PqzTransferMulti {
+        accept_token_key_exposure: accepted(TOKEN),
         signer: signer(seed, 1),
         chain: "local".into(),
         token: TOKEN.into(),
@@ -4685,6 +4848,7 @@ async fn pqz_rebuild_is_the_refused_payment_only() {
                 amount: amount.into(),
             };
             let m = PqzTransferMulti {
+                accept_token_key_exposure: accepted(TOKEN),
                 signer: signer(&seed, 1),
                 chain: "local".into(),
                 token: TOKEN.into(),
@@ -4946,6 +5110,7 @@ async fn pqz_rebuild_above_a_cap_refused_before_the_proof() {
             amount: "100".into(),
         };
         let m = PqzTransferMulti {
+            accept_token_key_exposure: accepted(TOKEN),
             signer: signer(&seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -4985,6 +5150,7 @@ fn from(
     payers: u32,
 ) -> PqzReceivedRequest {
     PqzReceivedRequest {
+        accept_token_key_exposure: None,
         signer: signer(seed, index),
         chain: "local".into(),
         token: TOKEN.into(),

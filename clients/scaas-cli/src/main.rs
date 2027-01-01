@@ -27,8 +27,8 @@ use scaas_sdk::confidential::receive::{
     AnonReceive, AnonReceiveRequest, AnonReceiveStep, AnonReceiveTerm, AnonReceived,
 };
 use scaas_sdk::confidential::{
-    Confidential, PqzAnonCarrier, PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwnSteps, PqzAnonStepTwo,
-    PqzAnonTaxNext, PqzAnonTaxReview,
+    Confidential, PqzAnonCarrier, PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwnSteps,
+    PqzAnonRequestReview, PqzAnonStepTwo, PqzAnonTaxNext, PqzAnonTaxReview,
 };
 use scaas_sdk::op::{
     ConfirmPayerLink, InFlight, KeyRef, OpState, Prepared, ReviewField, SubmitPath, SubmitQuote,
@@ -682,6 +682,22 @@ impl Cx {
         Ok(true)
     }
 
+    /// The holder's word on the exposure of its own key of the token `accept` names, before a read under that key: asked in what it is
+    /// exposed to. Left out nothing is asked, and the SDK refuses such a token by name; an operation shows it in its own review.
+    pub fn exposed(
+        &mut self,
+        accept: Option<&scaas_sdk::confidential::AcceptPqzTokenKeyExposure>,
+    ) -> Result<(), Fail> {
+        let Some(a) = accept else {
+            return Ok(());
+        };
+        self.ask(
+            json!({"accept_token_key_exposure": a,
+                "exposed": "where this token has its own key and no opening, its verifier can recover your key of this token, and whoever holds that key reads every amount you hold, receive and send in this token"}),
+            "nothing was read",
+        )
+    }
+
     /// [`Self::confirm_link`] of the account chosen by a command's `--own-account`, before the command reads or proves. Outside a
     /// session the operation goes by `--path`: a path that does not name that account is `Argument`, nothing asked.
     pub async fn own_link(
@@ -1082,6 +1098,15 @@ pub fn handle<T: Send + Sync + 'static>(v: T, shown: Value) -> Out {
 /// A taxed pool payment's review, whole: its salt is for the sink of its command.
 pub fn tax_shown(r: &PqzAnonTaxReview) -> Value {
     json!({"review": review(&r.fields()), "one_deposit": r.one_deposit()})
+}
+
+/// What the signer of a handed verifier request is shown (PQP-0172), its terms as a record.
+pub fn request_shown(r: &PqzAnonRequestReview) -> Result<Value, Fail> {
+    let terms: Value = serde_json::from_str(&r.terms)?;
+    Ok(
+        json!({"verifier_request": {"terms": terms, "learns": r.learns, "expires_at": r.expires_at,
+        "verdict_valid_until": r.verdict_valid_until, "handoff_hash": r.handoff_hash}}),
+    )
 }
 
 pub fn tax_review(r: Arc<PqzAnonTaxReview>) -> Out {

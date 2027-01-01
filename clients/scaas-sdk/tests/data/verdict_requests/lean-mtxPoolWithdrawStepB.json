@@ -1,0 +1,53 @@
+{
+  "body": {
+    "chainId": 31337,
+    "expiresAt": "1800000300",
+    "op": {
+      "args": {
+        "b": {
+          "chainUid": "0xa49ce18ddf3afc7c05da73ea4e56dedb96ea2a3e117b0cc0f500df2fdf717935",
+          "feeRecipient": "0x7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e",
+          "nullifier": {
+            "w0": "100620222618287227260780202778819955362711318054831037708539005283466866",
+            "w1": "210601072920779778137825476641767381185555825750655784542811567250262313"
+          },
+          "openingsHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "recipientKeyVersion": "1",
+          "relayer": "0x3061750d3df69ef7b8d4407cb7f3f879fd9d2398",
+          "token": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+          "validUntilBlock": "140"
+        },
+        "out": {
+          "openingAuditor": {
+            "mlkemCt": "0x",
+            "sealedSeed": "0x",
+            "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "openingTo": {
+            "mlkemCt": "0x",
+            "sealedSeed": "0x",
+            "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "u": "0xc368c3cbaf",
+          "vAuditor": "0x",
+          "vRecipient": "0xbe9f0b8c71"
+        }
+      },
+      "entry": "mtxPoolWithdrawStepB"
+    },
+    "pqzVerifierEpoch": 0,
+    "proof": "0x9faa5dbf33",
+    "requestSig": {
+      "keyData": "0x",
+      "members": [],
+      "signature": "0x030d5ee272"
+    },
+    "statement": "0xd5b4500e88",
+    "subject": "0x0000000000000000000000003061750d3df69ef7b8d4407cb7f3f879fd9d2398",
+    "token": "0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+    "v": 1,
+    "verdictValidUntil": "1800000300",
+    "verifier": "0x0000000000000000000000003333333333333333333333333333333333333333"
+  },
+  "requestId": "0x81329653fe92e7b8d4b6feedd57a3d2fe3c236c1102ac4b346e0d94a8fdfafe7"
+}

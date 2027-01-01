@@ -1,0 +1,39 @@
+{
+  "body": {
+    "chainId": 31337,
+    "op": {
+      "args": {
+        "beneficiaryUA": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "decoyFee": "0",
+        "fromUA": "0x01202bdd4baa9daf11626124d91ed4f9ea1430af91080e71c0f5e2cb5da3d2e3",
+        "keyVersion": 0,
+        "legs": [
+          {
+            "ua": "0x7e3252de1ec981f8866165c36f8a1ae867eea0155bad53ef8c0058e7fd96885e",
+            "v": "0x000000dd7b",
+            "vAuditor": "0x"
+          }
+        ],
+        "ownTag": "0x24935c65c21296c42347ceac2f0edc61a4dbacf228268b8a06cdcfc58e7a913b",
+        "p": 2,
+        "salt": "0xd02323b97e8854156067cf9b66685cef",
+        "sealedMemo": "0x",
+        "shieldIn": "0",
+        "u": [
+          "0x0000136880"
+        ],
+        "vFrom": "0x00000c69b2",
+        "validUntilBlock": "1000"
+      },
+      "auditorCheck": 0,
+      "auditorKeyVersion": 0,
+      "auditorUA": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "binding": "0x781f4a0381831fb31ab898174207acab44b0cbaff68c096b99a72db6c094a438",
+      "entry": "mtxConfidentialTransfer"
+    },
+    "pqzVerifierEpoch": 3,
+    "proof": "0x2a62283cc9",
+    "statement": "0x6f6a773a4c",
+    "token": "0x5ca00000000000000000000000000000000000c2"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "body": {
+    "chainId": 31337,
+    "op": {
+      "args": {
+        "beneficiaryUA": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "envelopePayee": "0x",
+        "envelopeTax": "0x",
+        "feeFloor": 0,
+        "feePayee": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "feeRateLo": 0,
+        "fromUA": "0x01202bdd4baa9daf11626124d91ed4f9ea1430af91080e71c0f5e2cb5da3d2e3",
+        "kemVersionPayee": 0,
+        "kemVersionTax": 0,
+        "keyVersion": 0,
+        "minAmt": 0,
+        "openingAuditor": {
+          "mlkemCt": "0x",
+          "sealedSeed": "0x",
+          "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "openingFeeAuditor": {
+          "mlkemCt": "0x",
+          "sealedSeed": "0x",
+          "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "openingFeePayee": {
+          "mlkemCt": "0x",
+          "sealedSeed": "0x",
+          "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "openingPayee": {
+          "mlkemCt": "0x",
+          "sealedSeed": "0x",
+          "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "openingTax": {
+          "mlkemCt": "0x",
+          "sealedSeed": "0x",
+          "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "ownTag": "0x5b14a09ab278a3d8577c3099663bf0e2fc3e992f738d0509a8f57c2f0bb85b31",
+        "p": 2,
+        "payId": "0x9a9c426901640c0ccec31410e9833806925e0525adc1bab175cd184abb7e41b6",
+        "payee": "0x7e3252de1ec981f8866165c36f8a1ae867eea0155bad53ef8c0058e7fd96885e",
+        "salt": "0x14ca09d1bfbd91436a2fe09672b1120c",
+        "sealedMemo": "0x",
+        "sealedRef": "0x",
+        "shieldIn": "0",
+        "taxAccount": "0xe36beda5fe7c445caf11f0baf75ad3abbfb3eb90f3a822c05c9566cba7df3393",
+        "taxCap": 0,
+        "taxClass": 1,
+        "taxFloor": 0,
+        "taxRateHi": 100000,
+        "taxRateLo": 100000,
+        "uFee": "0x",
+        "uFrom": "0x",
+        "uPay": "0x000030edfd",
+        "vFee": "0x",
+        "vFeeAuditor": "0x",
+        "vFrom": "0x0000032a8d",
+        "vNet": "0x0000075bb4",
+        "vNetAuditor": "0x",
+        "vTax": "0x00003422a6",
+        "vTaxAuditor": "0x",
+        "validUntilBlock": "1000"
+      },
+      "auditorCheck": 0,
+      "auditorKeyVersion": 0,
+      "auditorUA": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "binding": "0x9df700be54bd1828ddebbed5cd7700b6ee9a8847801b07f8da3e769599e0c9a0",
+      "entry": "mtxConfidentialPayWithTax"
+    },
+    "pqzVerifierEpoch": 3,
+    "proof": "0xce2b27991e",
+    "statement": "0x76cbd03399",
+    "token": "0x5ca00000000000000000000000000000000000c2"
+  }
+}

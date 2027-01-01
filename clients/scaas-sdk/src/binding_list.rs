@@ -59,6 +59,9 @@ macro_rules! binding_list {
                 #[cfg(feature = "evm")] async quote_registry_write / quote_registry_write_blocking (write: Arc<RegistryWrite>) -> Option<SubmitQuote>;
                 #[cfg(feature = "evm")] async submit_registry_write / submit_registry_write_blocking (write: Arc<RegistryWrite>, quote: SubmitQuote) -> String;
                 #[cfg(feature = "evm")] async registration_of / registration_of_blocking (chain: String, ua: String) -> RegistrationState;
+                #[cfg(feature = "pqz")] async review_pqz_scoped_key / review_pqz_scoped_key_blocking (req: RegisterPqzScopedKey) -> PqzScopedKeyReview;
+                #[cfg(feature = "pqz")] async sign_pqz_scoped_key / sign_pqz_scoped_key_blocking (req: RegisterPqzScopedKey, review: PqzScopedKeyReview) -> PqzScopedKeyRegistration;
+                #[cfg(feature = "pqz")] async pqz_scoped_key_registration / pqz_scoped_key_registration_blocking (id: String) -> PqzScopedKeyRegistration;
                 #[cfg(feature = "evm")] async ua_line / ua_line_blocking (chain: String, ua: String) -> UaLine;
                 #[cfg(feature = "evm")] async register_target / register_target_blocking (chain: String, kind: u16) -> String;
                 #[cfg(feature = "evm")] async pqz_decoy_candidates / pqz_decoy_candidates_blocking (chain: String) -> Vec<String>;
@@ -151,6 +154,7 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async prepare_pqz_wrap_shield / prepare_pqz_wrap_shield_blocking (r: PqzWrapShield) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_prepare_acc / prepare_pqz_prepare_acc_blocking (r: PqzAccountOp) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_roll_over / prepare_pqz_roll_over_blocking (r: PqzAccountOp) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async prepare_pqz_owner_roll_over / prepare_pqz_owner_roll_over_blocking (r: PqzOwnerRollOver) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_transfer / prepare_pqz_transfer_blocking (r: PqzTransfer) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_transfer_compact / prepare_pqz_transfer_compact_blocking (r: PqzTransfer) -> Arc<Prepared>;
                 #[cfg(feature = "pqz")] async prepare_pqz_transfer_multi / prepare_pqz_transfer_multi_blocking (r: PqzTransferMulti) -> Arc<Prepared>;
@@ -263,6 +267,10 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async pqz_anon_link_proof / pqz_anon_link_proof_blocking (req: PqzAnonScanRequest, nullifier: String) -> PqzAnonLinkAgain;
                 #[cfg(feature = "pqz")] async pqz_anon_notes / pqz_anon_notes_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
                 #[cfg(feature = "pqz")] async pqz_anon_payee_terms / pqz_anon_payee_terms_blocking (chain: String, token: String, payee: AnonPayee) -> AnonPayeeTerms;
+                #[cfg(feature = "pqz")] async pqz_anon_payout_attach / pqz_anon_payout_attach_blocking (op: String, auth: PqzAnonRequestAuth) -> ();
+                #[cfg(feature = "pqz")] async pqz_anon_payout_auth / pqz_anon_payout_auth_blocking (req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff, review: PqzAnonRequestReview) -> PqzAnonRequestAuth;
+                #[cfg(feature = "pqz")] async pqz_anon_payout_review / pqz_anon_payout_review_blocking (req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff) -> PqzAnonRequestReview;
+                #[cfg(feature = "pqz")] async pqz_anon_payout_handoff / pqz_anon_payout_handoff_blocking (op: String) -> PqzAnonPayoutHandoff;
                 #[cfg(feature = "pqz")] async pqz_anon_publish_kem / pqz_anon_publish_kem_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
                 #[cfg(feature = "pqz")] async pqz_anon_publish_request / pqz_anon_publish_request_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
                 #[cfg(feature = "pqz")] async pqz_anon_published_request / pqz_anon_published_request_blocking (chain: String, payee: String, token: String) -> String;
@@ -276,7 +284,8 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async pqz_anon_receive_submit / pqz_anon_receive_submit_blocking (plan: Arc<AnonReceive>, quote: Option<SubmitQuote>, terms: Vec<AnonReceiveTerm>) -> AnonReceived;
                 #[cfg(feature = "pqz")] async pqz_anon_replay / pqz_anon_replay_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
                 #[cfg(feature = "pqz")] async pqz_anon_request / pqz_anon_request_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
-                #[cfg(feature = "pqz")] async pqz_anon_request_auth / pqz_anon_request_auth_blocking (req: PqzAnonScanRequest, handoff: PqzAnonHandoff) -> PqzAnonRequestAuth;
+                #[cfg(feature = "pqz")] async pqz_anon_request_auth / pqz_anon_request_auth_blocking (req: PqzAnonScanRequest, handoff: PqzAnonHandoff, review: PqzAnonRequestReview) -> PqzAnonRequestAuth;
+                #[cfg(feature = "pqz")] async pqz_anon_request_review / pqz_anon_request_review_blocking (req: PqzAnonScanRequest, handoff: PqzAnonHandoff) -> PqzAnonRequestReview;
                 #[cfg(feature = "pqz")] async pqz_anon_resend_opening / pqz_anon_resend_opening_blocking (req: PqzAnonScanRequest, at: PqzAnonNoteId) -> String;
                 #[cfg(feature = "pqz")] async pqz_anon_scan / pqz_anon_scan_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
                 #[cfg(feature = "pqz")] async pqz_anon_tax_confirm / pqz_anon_tax_confirm_blocking (scan: PqzAnonScanRequest, payment: String, payee: String, confirm: String) -> ();

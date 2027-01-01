@@ -459,7 +459,7 @@ TASKS["5"] = [
     ("slot2-dropped", [(_T, "if *slot2 != PQZL_ID {", "if false && *slot2 != PQZL_ID {")], _TOKEN, "slot 2"),
     ("another-tokens-debit", [(_T, 'f.arr::<20>("token")? != self.token || ', "")], _TOKEN, "another token"),
     ("another-chains-debit", [(_T, ' || f.word("chainUid")? != self.chain_uid', "")], _TOKEN, "another chainUid"),
-    ("any-command", [(_T, "if !DEBITS.contains(&cmd) {", "if false && !DEBITS.contains(&cmd) {")], _TOKEN, "not a debit"),
+    ("any-command", [(_T, "if !DECRYPTS.contains(&cmd) {", "if false && !DECRYPTS.contains(&cmd) {")], _TOKEN, "not a debit"),
 ]
 
 # --- CLI-SGN-0089: an msig's cosigner ------------------------------------------------------------------------------------
@@ -467,8 +467,8 @@ _L, _C, _F = f"{UA}/src/facade/pqz/leg.rs", f"{UA}/src/facade/pqz/cosign.rs", f"
 _LEG = ua_test("--test facade_pqz a_leg_is_checked_or_refused_or_a_fault")
 _COSIGN = ua_test("--test facade_pqz an_msig_cosigner_checks_the_amounts")
 TASKS["7"] = [
-    ("leg-u-not-compared", [(_L, "enc.0.u[..].ct_eq(l.u) & v_eq", "v_eq")], _LEG, "u changed"),
-    ("leg-v-not-compared", [(_L, "enc.0.u[..].ct_eq(l.u) & v_eq", "enc.0.u[..].ct_eq(l.u)")], _LEG, "key changed"),
+    ("leg-u-not-compared", [(_L, "enc.0.u[..].ct_eq(u) & v_eq", "v_eq")], _LEG, "u changed"),
+    ("leg-v-not-compared", [(_L, "enc.0.u[..].ct_eq(u) & v_eq", "enc.0.u[..].ct_eq(u)")], _LEG, "key changed"),
     ("leg-v-cut", [(_F, " & Choice::from(u8::from(v.len() == v0.len()))", "")], _LEG, "v cut at its end"),
     ("leg-of-another-key", [(_L, "if l.pk_f != self.pk {", "if false && l.pk_f != self.pk {")], _LEG, "another key"),
     ("a-false-leg-skipped", [(_C, "return Err(Error::PolicyRefused);", "continue;")], _COSIGN, "part 0"),

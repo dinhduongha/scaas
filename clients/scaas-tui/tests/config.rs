@@ -219,3 +219,29 @@ label = "gw"
     .unwrap_err();
     assert!(!format!("{r:?}").contains("secret.example"), "{r:?}");
 }
+
+/// PQP-0097, PQP-0143 point 2: a PQZ signer's endpoints and its stores are read by name, either may be left out, an unknown key is refused.
+#[cfg(feature = "pqz")]
+#[test]
+fn a_pqz_signer_is_read_with_its_stores() {
+    let read = |paths: &str| {
+        let ua = "ab".repeat(32);
+        let signers = format!(r#""pqz_signers":[{{"ua":"0x{ua}"{paths}}}],"finality""#);
+        chain_profiles::parse(&P.replace(r#""finality""#, &signers))
+    };
+    const STORE: &str = r#"{"name":"mail","adapter":"dir","place":"/var/lib/mail"}"#;
+    let p = read(&format!(r#","stores":[{STORE}]"#)).unwrap();
+    let s = &p[0].pqz_signers[0];
+    let x = &s.stores[0];
+    assert_eq!(
+        (x.name.as_str(), x.adapter.as_str(), x.place.as_str()),
+        ("mail", "dir", "/var/lib/mail")
+    );
+    assert!(s.endpoints.is_empty());
+    let p = read(r#","endpoints":[{"url":"https://v.example","label":"v"}]"#).unwrap();
+    assert_eq!(p[0].pqz_signers[0].endpoints[0].url, "https://v.example");
+    assert!(p[0].pqz_signers[0].stores.is_empty());
+    let more = STORE.replace('}', r#","credential":"x"}"#);
+    let bad = read(&format!(r#","stores":[{more}]"#));
+    assert_eq!(code(bad), "ChainProfilesRefused");
+}

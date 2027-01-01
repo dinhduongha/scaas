@@ -1514,10 +1514,9 @@ fn a_token_key_without_the_opening() {
     }
     let (alice, bob) = (who(ALICE), who(BOB));
     let at = |token: &[u8; 20], cu: &[u8; 32]| -> PqzTokenKey {
-        let ok = AcceptTokenKeyExposure;
         alice
             .w
-            .pqz_token_key_without_opening(0, 0, cu, token, 0, ok)
+            .pqz_token_key_without_opening(0, 0, cu, token, 0)
             .unwrap()
     };
     let k = at(&T1, &CU);
@@ -1525,7 +1524,12 @@ fn a_token_key_without_the_opening() {
     let to = bob.at(Some(T1), 0).pk();
     let req = |cmd: &str| plain_request(cmd, &alice.ua, &k.pk(), &to);
     let run = |k: &PqzTokenKey, cmd: &str, s0, s2: &[u8; 32], r: &Value| {
-        k.call(cmd, &s0, s2, r.to_string().as_bytes())
+        // the holder's word for the token the request names
+        let ok = AcceptTokenKeyExposure {
+            chain_uid: b(&r["chainUid"]).try_into().unwrap(),
+            token: b(&r["token"]).try_into().unwrap(),
+        };
+        k.call(cmd, &s0, s2, r.to_string().as_bytes(), Some(&ok))
     };
     let s0 = slot0(1, 1, 0);
     for (cmd, op) in [
@@ -1578,9 +1582,16 @@ fn a_token_key_without_the_opening() {
             let e = run(&k, cmd, s0, &st::PQZL_ID, &r2).err();
             assert_eq!(e, Some(Error::Argument), "{cmd}: another {field}");
         }
+        // PQP-0142: the holder's acceptance for this chain and token, given with the call
+        let accept = |chain_uid, token| Some(AcceptTokenKeyExposure { chain_uid, token });
+        for a in [None, accept(CU, [0xa2; 20]), accept([0xC6; 32], T1)] {
+            let e = k.call(cmd, &s0, &st::PQZL_ID, r.to_string().as_bytes(), a.as_ref());
+            let not = Some(Error::TokenKeyExposureNotAccepted);
+            assert_eq!(e.err(), not, "{cmd}: the acceptance: {a:?}");
+        }
         assert_eq!(uses(), before, "{cmd}: refused before any key use");
     }
-    // a well-formed `balance` request: the command alone is refused
+    // an auditor's read of a well-formed `balance` request: the command alone is refused
     let r = req("proveRefresh");
     let mut read = r.clone();
     read.as_object_mut().unwrap().retain(|k, _| {
@@ -1595,8 +1606,8 @@ fn a_token_key_without_the_opening() {
         .contains(&k.as_str())
     });
     read["forOp7"] = false.into();
-    let e = run(&k, "balance", s0, &st::PQZL_ID, &read).err();
-    assert_eq!(e, Some(Error::Argument), "balance: not a debit");
+    let e = run(&k, "auditRead", s0, &st::PQZL_ID, &read).err();
+    assert_eq!(e, Some(Error::Argument), "auditRead: not the holder's");
     alice.w.lock();
     let e = run(&k, "proveRefresh", s0, &st::PQZL_ID, &r).err();
     assert_eq!(e, Some(Error::KeyRevoked));

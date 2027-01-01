@@ -157,7 +157,7 @@ impl PqzKeyHandle {
 
     /// The cut of a proven debit: the end of its window, which starts at `p_last` and has no gap (`Window`: the token sums every
     /// entry below the cut, so a proof over fewer is of another `T`).
-    pub(super) fn cut(d: &Debit, p_last: u64) -> Result<u64, Refused> {
+    pub(crate) fn cut(d: &Debit, p_last: u64) -> Result<u64, Refused> {
         d.window
             .iter()
             .try_fold(p_last, |at, e| {
@@ -321,6 +321,30 @@ impl PqzKeyHandle {
         draw: &Draw,
         row: Option<&[Word; 20]>,
     ) -> Result<ProvenDebit, Refused> {
+        let (p, proven) = self.op1(d, terms, to, auditor, amount, mode, draw, row)?;
+        let action = Action::Transfer {
+            to_ua: to.ua(),
+            amount,
+            mode,
+            auditor_ua: auditor.map(ReaderKeys::ua),
+        };
+        let named = named(auditor);
+        Ok(self.proven(1, d, terms, p, action, named, proven))
+    }
+
+    /// Op 1 to any recipient, the pool's sink among them: its cut and its public bytes, which nothing here signs.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn op1(
+        &self,
+        d: &Debit,
+        terms: &DebitTerms,
+        to: &ReaderKeys,
+        auditor: Option<&ReaderKeys>,
+        amount: u64,
+        mode: Mode,
+        draw: &Draw,
+        row: Option<&[Word; 20]>,
+    ) -> Result<(u64, Proven), Refused> {
         self.live()?;
         let readers = || core::iter::once(to).chain(auditor);
         if !readers().all(|r| r.is_in(&self.chain_uid, &self.scope)) {
@@ -359,14 +383,7 @@ impl PqzKeyHandle {
             )
             .map_err(Refused::Wallet)
         })?;
-        let action = Action::Transfer {
-            to_ua: to.ua(),
-            amount,
-            mode,
-            auditor_ua: auditor.map(ReaderKeys::ua),
-        };
-        let named = named(auditor);
-        Ok(self.proven(1, d, terms, p, action, named, proven))
+        Ok((p, proven))
     }
 }
 

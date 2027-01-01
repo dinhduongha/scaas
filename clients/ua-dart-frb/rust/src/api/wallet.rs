@@ -1509,7 +1509,7 @@ impl UaPqzPoolHandles {
         f(&qpool::PqzPoolHandles {
             signers: &signers,
             ua,
-            pqz: self.pqz.as_deref(),
+            pqz: self.pqz.as_deref().map(Into::into),
             auditor: self.auditor.as_deref(),
             payment_kem: self.payment_kem.as_deref(),
             verified: None,

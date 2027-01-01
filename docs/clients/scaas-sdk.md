@@ -285,7 +285,14 @@ the opening, the hidden fee, the auditor's copy) and a row a part a payment may 
 quote read one sum of them (`src/tax/fit.rs` `execution`; BUILT for both, UNAUDITED; from the pool it is
 the taxed step B's). A row of a form with openings holds the off-chain verdict of one native signature; a verifier of
 another kind adds its own kind's verify row. A kind with no row on the chain's path is `GasUnquoted`; for a hidden deposit both
-checks are held to the caps before step 1's proof. By default the total cap is the block gas limit as the
+checks are held to the caps before step 1's proof. **On an `OFFCHAIN` token** (the decision's Change of 2026-12-29; BUILT for the
+pool's entries, the plain debits and the taxed payment, `src/op/gas.rs` `Check`, `src/confidential/pqz_pool/availability.rs`
+`a_debit_is_its_paths_row_and_its_verifiers_check`, UNAUDITED) the figure is the entry's own row on the path `offchain` and the check of
+the verdict: the verify row of the verifier's kind, of an `msig` its row at the slots that sign with each slot's, the dearest
+verdict the verifier's signers may give; the `PRECOMPILE` row never answers. No row of the path, or none of the check, is
+`GasUnquoted`, and a roll-over adds no check, since it asks no verdict. **The reference table has the path's rows for the pool's measured
+entries alone:** until the plain debits' are measured (the landing plan's Task 15), a self-relay of one on an `OFFCHAIN`
+token is `GasUnquoted` there, and a gateway takes it with the gas reported as unquoted. By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
 `max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap
@@ -443,7 +450,7 @@ debit: PQZ op 1, op 7 and unshield on a `PRECOMPILE` and an `OFFCHAIN` token, Ze
 Zether multi-transfer and unshield-unwrap at `afb013dca`). A call of `PqzKeyHandle::check`, `open_debit` or a prove entry of the
 handle counts as a facade call under this rule: an opening token's debit goes through the handle's gates only, its
 slot words, blobs and own part are `FeedsDecryption` reads made before those calls, and the handle proves inside (no
-seed leaves it); the layer that P-T16-7 adds over the handle is bound by the same order.
+seed leaves it); the SDK's layer over the handle (P-T16-7) keeps the same order.
 **The review quote sends nothing either** (owner 2026-12-05, [decisions](../decisions/CLI-SDK-0010.md) Change of that
 day; BUILT on `core-l0-spec`, UNAUDITED). The quote of a decrypting operation, shown to the holder before confirmation,
 makes no request: `prepare` reads its public inputs (gas limit, fee model, fees, the signer's cache line, and on an
@@ -466,7 +473,11 @@ written-ahead operation (a second `submit` of the prepared value is `PreparedUnk
 holder signature.
 **The rules of the operation's lifecycle for a verdict** (BUILT, UNAUDITED; `tests/confidential_pqz.rs`, `src/op/tests.rs`;
 [spec](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md)). A verdict holds while its `validUntil` is at least the chain
-head's time plus `Limits::verdict_margin_secs` (180 s by default), never judged by the device's clock (OPL-0003). After every attach
+head's time plus `Limits::verdict_margin_secs` (180 s by default), never judged by the device's clock (OPL-0003). **A proof's last block
+ends its row, by two thresholds** (OPL-0003's Change of 2026-12-29; `op/state.rs` `last_block`, read where each entry's own message keeps
+it, an entry whose place is not known a fault by name): once the head is at the last block nothing is asked, signed for or sent
+(`PreparedStale`), and the row stays in flight, since what was sent before may land up to that block; once a final block is past it and the
+operation is not found landed, it is `Expired` and its lane is free, whatever its envelope's `validUntil`. After every attach
 the row's payer transaction is the one over the row's calldata, and a row moved to the gateways keeps none (OPL-0004). A row waiting
 for its verdict holds nothing: the write of another operation on its lane and nonce (`submit`, `hand_off`) removes it, as
 `Op::drop_unsent` does, and a call that held it in memory neither writes nor sends it, nor does one that held it while another call
@@ -516,12 +527,32 @@ profile names a signer's path, with no request to a signer: `at-send` (the built
 request: nothing that lands leaves before the send to a node) and `at-request` (the authenticated request or a store:
 the operation is public from the verdict request on, whatever the answer). It is shown before the holder confirms.
 **Where a verifier's signers are asked** (BUILT, UNAUDITED; [PQP-0097's Change](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#pqz-signers)):
-the chain profile's `pqz_signers` names each signer's UA, its endpoints and the caps its operator tells. An authenticated request goes
-there alone; `verifiers` stays the list asked `at-send`. Where it names no path for any signer of the token's verifier, a pool call
+the chain profile's `pqz_signers` names each signer's UA, its endpoints, its stores and the caps its operator tells. An authenticated request goes
+there alone; `verifiers` stays the list asked `at-send`. **Its endpoints are asked first, in order with failover; a store takes the request
+only where every one of them failed in the round, or the signer has none** ([PQP-0143](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0143)
+points 2 and 3; BUILT, UNAUDITED): an endpoint that took a request and gave no result in 60 s of the head's time counts as failed, a renewal goes on
+behind the paths that failed, and a store is read only where the row records a put on it, written before the put is made. A store is
+`{name, adapter, place}`: `dir` is the one adapter built (`place`: a directory of this machine by its absolute path). It takes no credential,
+so there is no field for one; a place with user information, a query, a fragment or a scheme is `Argument` at `Sdk::open`. A row keeps an
+endpoint by its `label` (a hash of its URL without one) and a store by its `name`, so both stay as they are named. Whoever reads a store
+sees the whole request, before the operation lands and also where it never does. Where it names no path for any signer of the token's verifier, a pool call
 that needs a verdict is refused `SignerPathUnconfigured` before anything is built (`NoFittingPath` where those it reaches are below
 the verifier's threshold, or the chain takes no verdict of theirs; a hidden deposit's step 1 is `AnonDepositUnavailable` then), and a plain debit that would have been `at-request`
 stays `at-send`, its review carrying `commitment.reason` `signer-path-unconfigured`. A build that does not know the field refuses a chain
 profile that carries it: ship it only with builds that do.
+**Who signs a request** ([PQP-0104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0104), PQP-0143 point 4; BUILT, UNAUDITED,
+`src/confidential/pqz_pool/auth.rs`): a debit, step 1 and a
+ragequit by their own `pqzAuth` / `poolAuth`; every other pool operation by a `requestSig` of the party VS-0003 names, the first request and
+each renewal alike, over the same statement and proof. The SDK signs with the struct's `relayer` where that is the caller's own account, else
+with the recipient's key where the caller holds it. A payout whose recipient is someone else waits: its state is Committed and its refusal
+`RequestAuthDue`. `pqz_anon_payout_handoff` gives what the recipient signs. `pqz_anon_payout_review` is the recipient's read of it: it rebuilds
+the statement from the chain, verifies the proof, sets the times, and answers the terms and what the verifier learns, with nothing signed.
+`pqz_anon_payout_auth` signs only over that answer given back: a changed handoff or changed terms are `HandoffMismatch`, times that no longer
+stand `VerdictRefused`. `pqz_anon_payout_attach` checks what came back at the sender's own head:
+`RequestAuthRefused`, with nothing asked, where the times, the verifier, the last block or the signature do not hold. A request that expired with
+no verdict is `RequestAuthDue` again, over the same proof. **What a restart asks** (PQP-0143 point 5; BUILT, UNAUDITED): the row holds each
+request as sent, without its id, which is made again from it; a live request is read on, on the paths it was sent, and a new one is made only
+where the row holds none that is live.
 **A disclosure** (owner 2026-12-03, CTR-PQZ-0081; SPECIFIED on its own, not built by T5a: the SDK has no disclosure
 call in this round): `verifyTransferAmount` is never put on a store by the SDK, its amount is a cleartext field; a
 verdict for the view form on an `OFFCHAIN` token is asked from a verifier's direct endpoint only.
@@ -648,8 +679,11 @@ ZTX-0005 and ZTX-0030 of the [spec](../superpowers/specs/2026-12-22-zether-taxed
   `TX_EXCEEDS_CHAIN_LIMIT` with the figures and what fits. The figure is the gas table's row of the form (its `variant`),
   measured with first credits, less the rows `zether.point-held` and `zether.counters-held` for slots a credited account has
   written. Without the form's row nothing is refused there and a self-relay is `GasUnquoted`; with it and without the signer's or
-  the transaction's row both calls are `GasUnquoted`, before the proof. The two saving rows are not measured yet, so every credit
-  counts as a first one. The reference gas table has every form of a payment from the balance (78).
+  the transaction's row both calls are `GasUnquoted`, before the proof. **A PQZ taxed payment from a balance has the same rule for its own
+  rows** (`pqz_tax_fit`, `prepare_pqz_tax_payment`), on an `OFFCHAIN` token too, whose verdict's check is one of the parts: without
+  the form's row it is prepared and a gateway takes it, with it and without the row of the verifier's kind it is `GasUnquoted`. One from
+  the PQZ pool is `GasUnquoted` without its form's row: after step A nothing takes the amount back. Of the Zether rows, the
+  two saving ones are not measured yet, so every credit counts as a first one. The reference gas table has every form of a payment from the balance (78).
 - **The seller.** `zether_tax_invoice` makes its invoice, signed with the account's Zether key where asked. The payment takes it as
   it was handed over, with the signature, and checks that itself before anything is read (`QrSignatureInvalid`; none: shown as not
   signed): no field says for the caller that it is valid. `zether_tax_invoice_check` gives the verdict alone, to show the invoice
@@ -722,13 +756,22 @@ and attached, relayed by a gateway (its job submission cap, NODE-GW-0008) or sel
 debit (asked, checked, attached) is SPECIFIED for a real holder: its tests run on a fake chain state whose scoped record holds
 the facade's registry key, and no real `OFFCHAIN` holder reaches it before P-T16-7 below (review 2026-11-20, F30). Under
 `strict_majority` verifiers agree on the verdict apart from `validUntil` (each sets it from its own clock), and of the agreeing answers
-the one with the median `validUntil` is taken, so no one replica decides (F14, M3). `pqz_balance_all` reads every key version at one final block (F3). An opening token
-is `PqzOpeningUnsupported`; so is an `msig`'s shield to its own UA there, before a slot signs it
+the one with the median `validUntil` is taken, so no one replica decides (F14, M3). `pqz_balance_all` reads every key version at one final block (F3). An `msig`'s
+shield to its own UA on an opening token is `PqzOpeningUnsupported` before a slot signs it
 ([MOK-0003](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0003)). A native-id verifier is checked (P-T16-3, `verdict_native_verifier`); `pqz_balance_all` sums the key
-versions (P-T16-5, `pqz_balance_all_versions`). PLANNED (P-T16-7): an `OFFCHAIN` holder's
-debits and `PqzRollOver` through the SDK. `ua-rs` proves and signs both ([CLI-SGN-0051](signers-clientkeys.md#pqz-opening-debits), BUILT);
-the SDK's reads of an opening token, its `prepare` / `submit` and its choice of `n` are not built, and until then such a holder is
-`LegKeyMismatch` here.
+versions (P-T16-5, `pqz_balance_all_versions`).
+
+**A token with the sealed opening** (P-T16-7; BUILT on `offchain-pool-landing`, UNAUDITED; `src/confidential/pqz_opening.rs`):
+its holder, of the shared key or of the token's own, reads its balance and its received credits, transfers, unshields, unwraps,
+refreshes and pays with a tax. The keys come from the registry's scoped records, the opening KEM key beside them, and must be the
+ones the wallet derives (`LegKeyMismatch`). `ua-rs` checks every pending credit against its opening before its amount counts
+([CLI-SGN-0051](signers-clientkeys.md#pqz-opening-debits)): the sum ends before the first credit that fails, and `pqz_received` lists that one as
+`NotOpened`. The token must name the split relation, and a token without the opening must not (`PqzSetMismatch`). A window of
+more than 256 credits is taken up to that many. `prepare_pqz_owner_roll_over` is the holder's own roll-over
+(`mtxRollOverSigned`): it folds up to `n` checked credits and marks the failing ones, shown in the review. A mark is for good, so it is made
+only on what a strict majority of at least three nodes said (`PolicyRefused` otherwise). The two public halves of a roll-over
+(`mtxPrepareAcc`) and the age the contract asks are not checked beforehand; the simulation shows them. No payment to several
+recipients exists on such a token (`PqzOpeningUnsupported`). A hidden deposit from it is `GasUnquoted` until its gas row is measured.
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
 
@@ -784,8 +827,8 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
 - **What a holder paid** ([PTX-0045](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0045)). `pqz_tax_sent` is the
   same list on a PQZ token, under the same limits as `zether_tax_sent`. The token's creation words choose the key that reads:
   the registry's, or the scoped handle where it keeps sealed openings; a debit's record names the key version. A token with its own
-  key and no opening is `PqzOpeningUnsupported`, as its payment is: only the holder accepts that key's exposure, and no call takes
-  the acceptance yet. The
+  key and no opening is `PqzOpeningUnsupported`: only the holder accepts that key's exposure, and this call does not take the
+  acceptance. The
   amounts are absent on a token without a memo; the reference is `Unavailable` where the key it was sealed to is another now.
 - **An order record** ([PFS-0021](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0021); BUILT, UNAUDITED). `Admin::order_record` reads what a regulated token keeps of a
   recorded order: its parties, limits, `order_id`, `document_hash` and, once revoked, `reason_ref`; `null` is "none given",
@@ -836,8 +879,7 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
     `GasUnquoted`, before step A.
   - Its commands and binding rows are BUILT with the pool's others.
 - **PLANNED:** the seller's opening of its own amount (the caller hands it in today: `ua-rs` reads no single taxed credit of
-  a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
-  sealed opening; a payment by an `msig`.
+  a registry key); a payment by an `msig`.
 
 **The PQZ pool's scans** (feature `pqz`; BUILT, UNAUDITED; the rule is
 [PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s, its Change of 2026-12-27 included).
@@ -1167,9 +1209,10 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
 **What the verifier of an `OFFCHAIN` PQZ token learns** (BUILT, UNAUDITED; PQP-0114's
 [class by class](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)) is the review field `verifier.learns` of every
 operation built by `Op::build` with a verdict request, and of no other (`src/confidential/pqz_pool/learns.rs`); an entry without a
-sentence there is refused. **Not covered yet**: a request signed for another submitter, outside such an operation
-(`pqz_anon_request_auth`, `src/confidential/pqz_pool/handoff.rs`), whose answer shows neither the terms nor the sentence before the
-signature. PLANNED with the `OFFCHAIN` landing of the pool.
+sentence there is refused. A request signed for another party's operation has a review call of its own
+([PQP-0172](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0172); BUILT, UNAUDITED, `src/confidential/pqz_pool/handoff.rs`):
+`pqz_anon_request_review` before `pqz_anon_request_auth`, `pqz_anon_payout_review` before `pqz_anon_payout_auth`. It answers the terms and
+the same sentence and signs nothing; the signing takes that answer back and signs only what it rebuilds equal to it.
 
 **The Zether pool's reference string**: `zether_anon_reference` answers its size and how much a load has received (BUILT).
 
@@ -1645,7 +1688,7 @@ code of a send outcome, never final ([CLI-RPC-0008](scaas-rpc.md#CLI-RPC-0008)).
 by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `KeystoreRollback`, `AccountUnverified`, `SeedUnknown`,
 `SeedExists`, `AccountExists`, `LabelTaken`, `ConfirmationMissing`, `VaultPassphraseWeak`, `DerivationPassphraseShort`, `OriginSignature`,
 `AuthenticatorRefused`, `ChainProfileMismatch`, `FeatureMissing`, `PreparedStale`, `PreparedUnknown`, `OpaqueCallRefused`, `FeeAboveCap`,
-`GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
+`GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `RequestAuthDue`, `RequestAuthRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `ReceiverKindNotAccepted`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`,
 `RegistrationKemMissing`, `RegistrationPqzKeyInUse`,
