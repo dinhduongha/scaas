@@ -1776,3 +1776,174 @@ async fn b3_relay() {
     assert!(a.quit().success());
     scanned(&a);
 }
+
+/// A topic write of the open topics view (`op`, its form `values`, known by its `field`) by the payer's own transaction (`p` on
+/// the review, the relayed path being the first): landed, the view shown again.
+fn by_payer(i: &mut Instance, op: &str, field: &str, values: &[&str], entry: &str) {
+    i.op(op);
+    i.wait(field);
+    i.submit(values);
+    i.wait("Every line below is what you sign");
+    i.p.write(b"p");
+    called(i, entry);
+    i.screen("Accounts");
+}
+
+/// The topics view of the instance's UA, closed if open, and the one topic named `name` opened in it.
+fn topic(i: &mut Instance, name: &str) {
+    i.screen("Accounts");
+    for _ in 0..3 {
+        i.key(b"\x1b");
+    }
+    let row = format!("ua{}", &i.user[1..]);
+    i.row(&row);
+    i.op("Public topics (pqchat-core, UNAUDITED)");
+    i.wait("Topics: every topic of the instance");
+    i.select(&format!("topic {name}"), b"\x1b[B", 2);
+    i.key(b"\r");
+    i.wait("  about  the group");
+}
+
+/// Plan S9's `b3_topics` (owner 2026-11-28, 10) on three instances: A's public topic, B made a writer by A, C a reader. A's and
+/// B's posts are read by C, each under its author's UA. C's own post is refused before anything is sent: the topic's posts,
+/// C's entries and C's entry nonces on the chain are as before. Posts go by the payer's transaction; the relayed ones wait for
+/// the node's `GET /v1/gateway` (`b3_relay`). The streams scanned.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-topics)"]
+async fn b3_topics() {
+    const POST: &str = "A new post";
+    let w = World::chain(3).await;
+    group::clock_to_now(&w);
+    let home = w.chain.home.clone();
+    let uas: Vec<String> = w.mes.iter().map(|m| m.ua.to_ascii_lowercase()).collect();
+    let mut a = w.instance(0).await;
+    let mut b = w.instance(1).await;
+    let mut c = w.instance(2).await;
+    for i in [&mut a, &mut b, &mut c] {
+        i.unlock();
+    }
+    // A's topic, then B its writer
+    a.row("ua0");
+    a.op("Public topics (pqchat-core, UNAUDITED)");
+    a.wait("Topics: every topic of the instance");
+    let create = "A new topic (replies open to any registered UA)";
+    by_payer(
+        &mut a,
+        create,
+        "about",
+        &["garden", "the group", ""],
+        "createTopic",
+    );
+    let id = chain::cast(&[
+        "call",
+        "--rpc-url",
+        &w.chain.rpc,
+        &home,
+        "topics(uint256,uint256)(bytes32[],uint256)",
+        "0",
+        "1",
+    ]);
+    let id = id
+        .lines()
+        .next()
+        .unwrap()
+        .trim_matches(['[', ']'])
+        .to_owned();
+    let granted = |ua: &str| {
+        group::view(
+            &w.chain,
+            &home,
+            "writerOf(bytes32,bytes32)(bool,uint64)",
+            &[&id, ua],
+        )
+    };
+    assert_eq!(granted(&uas[1]), "false");
+    topic(&mut a, "garden");
+    let grant = "Grant or revoke a writer (the topic owner's)";
+    by_payer(
+        &mut a,
+        grant,
+        "granted",
+        &[&uas[1], "", ""],
+        "setTopicWriter",
+    );
+    assert_eq!(
+        [&uas[1], &uas[2]].map(|u| granted(u)),
+        ["true", "false"],
+        "B is a writer, C is none"
+    );
+    println!("[topics] {id}: A's, B a writer, C none");
+    // a post of each, read by C under its author
+    topic(&mut a, "garden");
+    by_payer(
+        &mut a,
+        POST,
+        "ref instance",
+        &["tomatoes-by-A", "", "", "", "", ""],
+        "postEntry",
+    );
+    topic(&mut b, "garden");
+    by_payer(
+        &mut b,
+        POST,
+        "ref instance",
+        &["beans-by-B", "", "", "", "", ""],
+        "postEntry",
+    );
+    topic(&mut c, "garden");
+    for (body, ua) in [("tomatoes-by-A", &uas[0]), ("beans-by-B", &uas[1])] {
+        // the second post is below the first's four lines: selected, it is scrolled onto the screen whole
+        if body == "beans-by-B" {
+            c.wait("posts 1-2 of 2");
+            c.key(b"\x1b[B");
+        }
+        c.wait(body);
+        let rows = group::rows_of(&pty::screen(&c.p.bytes()));
+        let at = rows.iter().position(|r| r.contains(body)).unwrap();
+        let by = rows[..at]
+            .iter()
+            .rev()
+            .find(|r| r.contains("  by "))
+            .unwrap();
+        assert!(
+            by.to_ascii_lowercase().contains(&ua[..18]),
+            "not under its author: {body}, {by}\n{}",
+            c.text()
+        );
+    }
+    println!("[topics] C reads both posts under their authors");
+    // C's post: refused, nothing of it on the chain
+    let list = |sig: &str, of: &str| {
+        let sig = format!("{sig}(bytes32,uint256,uint256)(bytes32[],uint256)");
+        let v = chain::cast(&["call", "--rpc-url", &w.chain.rpc, &home, &sig, of, "0", "9"]);
+        v.lines().nth(1).unwrap().to_owned()
+    };
+    let head = || chain::cast(&["block-number", "--rpc-url", &w.chain.rpc]);
+    assert_eq!(
+        [list("posts", &id), list("byAuthor", &uas[1])],
+        ["2", "1"],
+        "the control"
+    );
+    let at = head();
+    c.op(POST);
+    c.wait("ref instance");
+    c.submit(&["weeds-by-C", "", "", "", "", ""]);
+    c.wait("Every line below is what you sign");
+    c.p.write(b"p");
+    // no gas row: the signed call is quoted on the confirm, and the contract refuses it there
+    c.confirm_at(
+        "Ctrl-Y: sign, then send or review again",
+        &["unquoted: no gas row"],
+    );
+    c.wait(scaas_tui::ui::review::NOTHING_SENT);
+    let why = said(&c, scaas_tui::ui::review::NOTHING_SENT);
+    println!("[topics] C: {why}");
+    assert!(why.contains("the contract reverted"), "{}", c.text());
+    assert_eq!(head(), at, "no transaction");
+    assert_eq!([list("posts", &id), list("byAuthor", &uas[2])], ["2", "0"]);
+    println!("[topics] C's post refused, nothing on the chain");
+    for i in [&mut a, &mut b, &mut c] {
+        assert!(i.quit().success());
+        scanned(i);
+    }
+}
