@@ -37,7 +37,7 @@ import 'tax/seller.dart';
 import 'wallet.dart';
 part 'confidential.freezed.dart';
 
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `HiddenFeeFit`, `ZetherSigner`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ZetherSigner`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `confidential`
 
@@ -580,6 +580,17 @@ abstract class Confidential implements RustOpaqueInterface {
     required IssuedInvoice invoice,
   });
 
+  /// What [`Self::pqz_anon_withdraw`] with a second auditor ([`PqzAnonWithdraw::second_auditor`]) will do, before anything is proved: the
+  /// payout and its fees, who the second auditor is and under which version of its key, that its UA stands on the payment for good and
+  /// what that costs in the pool, the private way in its place, what it reads, its reference, and, before a step A, that only a payout
+  /// that names it can follow and which of the ways out fit this chain. The payout takes the word of it in
+  /// [`PqzSecondAuditor::confirm`]. `Argument`: no second auditor; `SecondAuditorFormUnsupported`: a public payout;
+  /// `SecondAuditorKeyMissing`, `SecondAuditorAsParty`; `AnonContinuationUnfit`: its step B does not fit; `GasUnquoted`: this chain has no
+  /// measured row of one of its transactions; `PoolReleaseUnsupported`: a token of an off-chain verifier.
+  Future<PqzSecondReview> pqzPoolWithdrawSecondAuditorReview({
+    required PqzAnonWithdraw req,
+  });
+
   /// The payments `r.signer`'s UA received on `r.token` after the request's place, at most 64 a call (PFS-0005): each with its
   /// block, where it came from (a transfer's sender, a shield's payers, a pool payout's nullifier) and the amount of the UA's own
   /// leg. From contract state alone: no event and no transaction is asked for. `TokenUncatalogued`: no PQZ token; `Argument`: a
@@ -587,6 +598,32 @@ abstract class Confidential implements RustOpaqueInterface {
   /// which `EndpointAllFailed` with a failure of the kind `BehindHead`: the node asked ends below the place, and may be behind;
   /// `TokenKeyExposureNotAccepted`: before a word of the holder is read.
   Future<PqzReceivedPage> pqzReceived({required PqzReceivedRequest r});
+
+  /// The second auditor's opening of its copy on one leg, for a third party the caller chose: whoever holds it learns that amount, for
+  /// good. The refusals of [`Self::pqz_second_auditor_read`]; `Argument` also for a leg without its copy and for a copy that opens to
+  /// no amount.
+  Future<PqzSecondAuditorDisclosure> pqzSecondAuditorDisclose({
+    required PqzSecondAuditorDisclosureRequest r,
+  });
+
+  /// The payments on a token that name `ua` as their second auditor, from the position `from` on, at most 64 a call, by their public
+  /// words at the chain profile's final block: no key is used. A payment of a block that is not final is not here. One that is missing
+  /// names another second auditor, or none. `Argument`: `from` past the list's end; `TokenUncatalogued`: no PQZ token of the chain
+  /// profile's factory; `ChainProfileMismatch`, `PqzSetMismatch`; the pool's codes.
+  Future<PqzSecondAuditorList> pqzSecondAuditorList({
+    required PqzSecondAuditorListRequest r,
+  });
+
+  /// One payment as its second auditor reads it, at the chain profile's final block: the payee and the amount of each leg it has a copy
+  /// of, the payer of a payment from a balance, the reference, and where it was read. The caller names the chain, the token and the
+  /// reference, and no word of the entry. Act on it alone, and count each reference once: it is no consent, no statement to anyone
+  /// else, and it says nothing of what happened to the credit afterwards. Nothing is asked of a node after the key is used.
+  /// `Argument`: no entry at that block that names this key's UA in its list, or words that do not hold together, all before the key;
+  /// `LegKeyMismatch`: the key registered at the entry's version is not this seed's; `PoolReleaseUnsupported`: a token of an off-chain
+  /// verifier; `TokenUncatalogued`, `ChainProfileMismatch`, `PqzSetMismatch`, the pool's codes.
+  Future<PqzSecondAuditorRead> pqzSecondAuditorRead({
+    required PqzSecondAuditorReadRequest r,
+  });
 
   /// The person saw the changes [`Self::pqz_tax_reread`] returned with `confirm`: the payment is built from the new read from
   /// now on. `Argument`: nothing waits, or another read does.
@@ -653,6 +690,20 @@ abstract class Confidential implements RustOpaqueInterface {
   /// opening, whose key only the holder's own acceptance makes; `Argument`: `from` past the holder's counter, or a signer
   /// that is no PQZ holder's UA key; the pool's codes.
   Future<PqzTaxSent> pqzTaxSent({required PqzTaxSentRequest r});
+
+  /// Everything the transfer `r` with a second auditor will do ([`PqzTransferMulti::second_auditor`]), before anything of it is
+  /// drawn, proven or signed: the payees, the token's auditor, who the second one is and under which version of its key, that it is
+  /// public on the payment, what it reads, and its reference. The payment ([`Self::prepare_pqz_transfer_multi`], or with `compact`
+  /// [`Self::prepare_pqz_transfer_multi_compact`]) takes the word of it in [`PqzSecondAuditor::confirm`]. `Argument`: no second
+  /// auditor. The token's own names: `SecondAuditorRequired`, `SecondAuditorKeyMissing`, `SecondAuditorAsParty`, `OpUnsupported`
+  /// (several payees on a token with the opening, or another number than 1, 2, 4 and 8), `SecondAuditorPayeesOverCap` (more payees
+  /// with both auditors than the token's view gives: a larger payment is several payments, each of its own; none is split here).
+  /// `GasUnquoted` on a chain without a measured row of this form; `TX_EXCEEDS_CHAIN_LIMIT`. `PoolReleaseUnsupported`: a token of an
+  /// off-chain verifier, whose request of a payment with a second auditor is not built yet.
+  Future<PqzSecondReview> pqzTransferSecondAuditorReview({
+    required PqzTransferMulti r,
+    required bool compact,
+  });
 
   /// Prepares `PqzRollOver` (the direct `mtxRollOverSigned`): every credit among the first 64 past the account's `rolled` is put
   /// through the holder's check, and each that fails is marked with the call. **A mark is for good:** such a credit counts for
@@ -3684,6 +3735,10 @@ class PqzAnonTaxPay {
   /// the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
   final BigInt? leastDeposits;
 
+  /// a second auditor for this payment alone, `0x` + 64 hex (none: none, and the SDK never proposes one). The review says everything of
+  /// it (`secondAuditor.…`) and its one confirmation is for that too; the reference is the payment's own
+  final String? secondAuditor;
+
   const PqzAnonTaxPay({
     required this.scan,
     required this.note,
@@ -3700,6 +3755,7 @@ class PqzAnonTaxPay {
     required this.readAgreed,
     required this.paidConfirmed,
     this.leastDeposits,
+    this.secondAuditor,
   });
 
   @override
@@ -3718,7 +3774,8 @@ class PqzAnonTaxPay {
       readWith.hashCode ^
       readAgreed.hashCode ^
       paidConfirmed.hashCode ^
-      leastDeposits.hashCode;
+      leastDeposits.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3739,7 +3796,8 @@ class PqzAnonTaxPay {
           readWith == other.readWith &&
           readAgreed == other.readAgreed &&
           paidConfirmed == other.paidConfirmed &&
-          leastDeposits == other.leastDeposits;
+          leastDeposits == other.leastDeposits &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// What a taxed payment pays and says.
@@ -3991,6 +4049,11 @@ class PqzAnonWithdraw {
   /// the blocks from the head to its `validUntilBlock`
   final BigInt validBlocks;
 
+  /// a second auditor for a hidden payout alone ([`PqzSecondAuditor`]; none: none, and the SDK never proposes one), reviewed first by
+  /// [`Confidential::pqz_pool_withdraw_second_auditor_review`]. `SecondAuditorFormUnsupported` with a public one. A next attempt keeps
+  /// it, its reference too
+  final PqzSecondAuditor? secondAuditor;
+
   const PqzAnonWithdraw({
     required this.scan,
     required this.note,
@@ -4002,6 +4065,7 @@ class PqzAnonWithdraw {
     this.confirmed,
     this.change,
     required this.validBlocks,
+    this.secondAuditor,
   });
 
   @override
@@ -4015,7 +4079,8 @@ class PqzAnonWithdraw {
       payee.hashCode ^
       confirmed.hashCode ^
       change.hashCode ^
-      validBlocks.hashCode;
+      validBlocks.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4031,7 +4096,8 @@ class PqzAnonWithdraw {
           payee == other.payee &&
           confirmed == other.confirmed &&
           change == other.change &&
-          validBlocks == other.validBlocks;
+          validBlocks == other.validBlocks &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// A withdraw over all its attempts (PQP-0116 "When an operation ends").
@@ -4486,6 +4552,9 @@ class PqzReceived {
   final PqzUnread? unread;
   final PqzReceivedFrom from;
 
+  /// the second auditor the payment names; `None`: none
+  final PqzSecondAuditorOf? secondAuditor;
+
   const PqzReceived({
     required this.keyVersion,
     required this.index,
@@ -4493,6 +4562,7 @@ class PqzReceived {
     this.amount,
     this.unread,
     required this.from,
+    this.secondAuditor,
   });
 
   @override
@@ -4502,7 +4572,8 @@ class PqzReceived {
       block.hashCode ^
       amount.hashCode ^
       unread.hashCode ^
-      from.hashCode;
+      from.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4514,7 +4585,8 @@ class PqzReceived {
           block == other.block &&
           amount == other.amount &&
           unread == other.unread &&
-          from == other.from;
+          from == other.from &&
+          secondAuditor == other.secondAuditor;
 }
 
 @freezed
@@ -4674,6 +4746,453 @@ class PqzReceivedTax {
           role == other.role &&
           taxClass == other.taxClass &&
           payId == other.payId;
+}
+
+/// A second auditor the payer names on one payment (SAU-0070): it reads that payment beside the token's own auditor, and its UA is
+/// public on the payment for good.
+class PqzSecondAuditor {
+  final String ua;
+
+  /// the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference. A taxed
+  /// payment takes none here: its own reference is the one
+  final String? payId;
+
+  /// the word of the review ([`PqzSecondReview`]) the person confirmed. A review takes none; a payment without it is
+  /// `ConfirmationMissing`
+  final String? confirm;
+
+  const PqzSecondAuditor({required this.ua, this.payId, this.confirm});
+
+  static Future<PqzSecondAuditor> default_() =>
+      ScaasSdk.instance.api.scaasSdkConfidentialPqzSecondAuditorDefault();
+
+  @override
+  int get hashCode => ua.hashCode ^ payId.hashCode ^ confirm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditor &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          payId == other.payId &&
+          confirm == other.confirm;
+}
+
+/// The second auditor's opening of one copy (SAU-0050): a proof of the amount for the token's `verifyTransferAmountSecondAuditor`.
+class PqzSecondAuditorDisclosure {
+  final PqzSecondAuditorPlace place;
+  final int index;
+
+  /// decimal, in shielded units
+  final String amount;
+
+  /// the opening's kind at that view
+  final int kind;
+
+  /// the version the entry records of the key it is opened under
+  final BigInt keyVersion;
+  final String opening;
+
+  const PqzSecondAuditorDisclosure({
+    required this.place,
+    required this.index,
+    required this.amount,
+    required this.kind,
+    required this.keyVersion,
+    required this.opening,
+  });
+
+  @override
+  int get hashCode =>
+      place.hashCode ^
+      index.hashCode ^
+      amount.hashCode ^
+      kind.hashCode ^
+      keyVersion.hashCode ^
+      opening.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditorDisclosure &&
+          runtimeType == other.runtimeType &&
+          place == other.place &&
+          index == other.index &&
+          amount == other.amount &&
+          kind == other.kind &&
+          keyVersion == other.keyVersion &&
+          opening == other.opening;
+}
+
+/// One copy for its second auditor to open to someone else.
+class PqzSecondAuditorDisclosureRequest {
+  final PqzSecondAuditorReadRequest entry;
+
+  /// the leg
+  final int index;
+
+  const PqzSecondAuditorDisclosureRequest({
+    required this.entry,
+    required this.index,
+  });
+
+  @override
+  int get hashCode => entry.hashCode ^ index.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditorDisclosureRequest &&
+          runtimeType == other.runtimeType &&
+          entry == other.entry &&
+          index == other.index;
+}
+
+/// One entry of the list, by its public words.
+class PqzSecondAuditorEntry {
+  /// its position in the list
+  final BigInt index;
+  final String entryRef;
+  final PqzSecondAuditorForm form;
+
+  /// the payment's legs, of which the auditor may have a copy of the first alone
+  final int legs;
+
+  /// the token's own auditor has its copy too
+  final bool stateCopy;
+
+  /// the block the payment landed in
+  final BigInt landedBlock;
+
+  const PqzSecondAuditorEntry({
+    required this.index,
+    required this.entryRef,
+    required this.form,
+    required this.legs,
+    required this.stateCopy,
+    required this.landedBlock,
+  });
+
+  @override
+  int get hashCode =>
+      index.hashCode ^
+      entryRef.hashCode ^
+      form.hashCode ^
+      legs.hashCode ^
+      stateCopy.hashCode ^
+      landedBlock.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditorEntry &&
+          runtimeType == other.runtimeType &&
+          index == other.index &&
+          entryRef == other.entryRef &&
+          form == other.form &&
+          legs == other.legs &&
+          stateCopy == other.stateCopy &&
+          landedBlock == other.landedBlock;
+}
+
+/// What a payment with a second auditor is.
+enum PqzSecondAuditorForm {
+  /// from a balance, to one recipient or several
+  transfer,
+
+  /// from a balance, with tax
+  taxed,
+
+  /// a hidden payout of the token's pool
+  poolWithdraw,
+
+  /// a taxed payment from the token's pool
+  poolTaxed,
+}
+
+/// The entries from `from` to `next`, each payment once: two entries are two payments, whatever reference they carry.
+class PqzSecondAuditorList {
+  final String chainUid;
+  final String token;
+  final List<PqzSecondAuditorEntry> entries;
+
+  /// positions whose reference names no entry of this list at this position: told, never counted
+  final Uint64List refused;
+
+  /// what the next call takes as `from`
+  final BigInt next;
+  final bool complete;
+
+  /// the final block all of it was read at, and the nodes that served it
+  final BigInt block;
+  final String blockHash;
+  final List<String> sources;
+
+  const PqzSecondAuditorList({
+    required this.chainUid,
+    required this.token,
+    required this.entries,
+    required this.refused,
+    required this.next,
+    required this.complete,
+    required this.block,
+    required this.blockHash,
+    required this.sources,
+  });
+
+  @override
+  int get hashCode =>
+      chainUid.hashCode ^
+      token.hashCode ^
+      entries.hashCode ^
+      refused.hashCode ^
+      next.hashCode ^
+      complete.hashCode ^
+      block.hashCode ^
+      blockHash.hashCode ^
+      sources.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditorList &&
+          runtimeType == other.runtimeType &&
+          chainUid == other.chainUid &&
+          token == other.token &&
+          entries == other.entries &&
+          refused == other.refused &&
+          next == other.next &&
+          complete == other.complete &&
+          block == other.block &&
+          blockHash == other.blockHash &&
+          sources == other.sources;
+}
+
+/// A part of a second auditor's list on one token.
+class PqzSecondAuditorListRequest {
+  final String chain;
+  final String token;
+
+  /// the second auditor's UA; the list is public
+  final String ua;
+
+  /// the first position to read: 0, then the last answer's `next`
+  final BigInt from;
+
+  const PqzSecondAuditorListRequest({
+    required this.chain,
+    required this.token,
+    required this.ua,
+    required this.from,
+  });
+
+  @override
+  int get hashCode =>
+      chain.hashCode ^ token.hashCode ^ ua.hashCode ^ from.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditorListRequest &&
+          runtimeType == other.runtimeType &&
+          chain == other.chain &&
+          token == other.token &&
+          ua == other.ua &&
+          from == other.from;
+}
+
+/// The second auditor a payment names, as its receiver reads it out of the record. A receiver compares it with the one it agreed on, before
+/// it delivers: another one, or none, is told apart here alone.
+class PqzSecondAuditorOf {
+  final String ua;
+
+  /// the token's own auditor has its copy too
+  final bool stateCopy;
+
+  /// the payment's reference, 32 bytes; 0: the payer gave none
+  final String payId;
+
+  const PqzSecondAuditorOf({
+    required this.ua,
+    required this.stateCopy,
+    required this.payId,
+  });
+
+  @override
+  int get hashCode => ua.hashCode ^ stateCopy.hashCode ^ payId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditorOf &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          stateCopy == other.stateCopy &&
+          payId == other.payId;
+}
+
+/// The payer of a payment from a balance, and its send counter then.
+class PqzSecondAuditorPayer {
+  final String ua;
+  final BigInt sendCounter;
+
+  const PqzSecondAuditorPayer({required this.ua, required this.sendCounter});
+
+  @override
+  int get hashCode => ua.hashCode ^ sendCounter.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditorPayer &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          sendCounter == other.sendCounter;
+}
+
+/// Where an entry was read (SAU-0077): its reference holds the chain and the token, which this SDK recomputed it over.
+class PqzSecondAuditorPlace {
+  final String chain;
+  final String chainUid;
+  final String token;
+  final String entryRef;
+
+  /// the block the payment landed in
+  final BigInt landedBlock;
+
+  /// the final block all of it was read at, and the nodes that served it
+  final BigInt block;
+  final String blockHash;
+  final List<String> sources;
+
+  const PqzSecondAuditorPlace({
+    required this.chain,
+    required this.chainUid,
+    required this.token,
+    required this.entryRef,
+    required this.landedBlock,
+    required this.block,
+    required this.blockHash,
+    required this.sources,
+  });
+
+  @override
+  int get hashCode =>
+      chain.hashCode ^
+      chainUid.hashCode ^
+      token.hashCode ^
+      entryRef.hashCode ^
+      landedBlock.hashCode ^
+      block.hashCode ^
+      blockHash.hashCode ^
+      sources.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditorPlace &&
+          runtimeType == other.runtimeType &&
+          chain == other.chain &&
+          chainUid == other.chainUid &&
+          token == other.token &&
+          entryRef == other.entryRef &&
+          landedBlock == other.landedBlock &&
+          block == other.block &&
+          blockHash == other.blockHash &&
+          sources == other.sources;
+}
+
+/// One payment as its second auditor reads it (SAU-0042).
+class PqzSecondAuditorRead {
+  final PqzSecondAuditorPlace place;
+
+  /// `None`: a payout of the pool, which names no payer
+  final PqzSecondAuditorPayer? payer;
+
+  /// the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+  final String payId;
+
+  /// the legs the second auditor has a copy of, each with its amount; an unreadable copy is no 0
+  final List<PqzAuditLeg> legs;
+
+  const PqzSecondAuditorRead({
+    required this.place,
+    this.payer,
+    required this.payId,
+    required this.legs,
+  });
+
+  @override
+  int get hashCode =>
+      place.hashCode ^ payer.hashCode ^ payId.hashCode ^ legs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditorRead &&
+          runtimeType == other.runtimeType &&
+          place == other.place &&
+          payer == other.payer &&
+          payId == other.payId &&
+          legs == other.legs;
+}
+
+/// One entry for its second auditor to read.
+class PqzSecondAuditorReadRequest {
+  /// the second auditor's UA key (`KeyRef::Ua`)
+  final KeyRef secondAuditor;
+  final String chain;
+  final String token;
+
+  /// the payment's reference, as the list gives it
+  final String entryRef;
+
+  const PqzSecondAuditorReadRequest({
+    required this.secondAuditor,
+    required this.chain,
+    required this.token,
+    required this.entryRef,
+  });
+
+  @override
+  int get hashCode =>
+      secondAuditor.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      entryRef.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondAuditorReadRequest &&
+          runtimeType == other.runtimeType &&
+          secondAuditor == other.secondAuditor &&
+          chain == other.chain &&
+          token == other.token &&
+          entryRef == other.entryRef;
+}
+
+/// What a payment with a second auditor will do, for the person to see before anything is proven.
+class PqzSecondReview {
+  /// the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+  final List<ReviewField> fields;
+
+  /// what [`PqzSecondAuditor::confirm`] takes once the person has seen all of it
+  final String confirm;
+
+  const PqzSecondReview({required this.fields, required this.confirm});
+
+  @override
+  int get hashCode => fields.hashCode ^ confirm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSecondReview &&
+          runtimeType == other.runtimeType &&
+          fields == other.fields &&
+          confirm == other.confirm;
 }
 
 /// `pqz_shield` (`UAShield` on a PQZ token): `amount` of the signer's public balance into `to_ua`'s pending window.
@@ -4890,6 +5409,10 @@ class PqzTaxPayment {
   /// is decrypted under that key. Shown to the holder before; none: not given
   final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
 
+  /// a second auditor for this payment, named by the payer alone (SAU-0070): [`PqzTaxReview::second`] is what it will do, and the
+  /// payment takes its word. It names no reference of its own: the payment's is the one
+  final PqzSecondAuditor? secondAuditor;
+
   const PqzTaxPayment({
     required this.signer,
     required this.chain,
@@ -4907,6 +5430,7 @@ class PqzTaxPayment {
     required this.readAgreed,
     required this.paidConfirmed,
     this.acceptTokenKeyExposure,
+    this.secondAuditor,
   });
 
   @override
@@ -4926,7 +5450,8 @@ class PqzTaxPayment {
       readWith.hashCode ^
       readAgreed.hashCode ^
       paidConfirmed.hashCode ^
-      acceptTokenKeyExposure.hashCode;
+      acceptTokenKeyExposure.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4948,7 +5473,8 @@ class PqzTaxPayment {
           readWith == other.readWith &&
           readAgreed == other.readAgreed &&
           paidConfirmed == other.paidConfirmed &&
-          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// The taxed payments to a seller among the credits of one call ([`super::Confidential::pqz_received`]'s place and bound).
@@ -5069,10 +5595,19 @@ class PqzTaxReview {
   /// payment's own name
   final List<String> paid;
 
-  const PqzTaxReview({this.fit, required this.warnings, required this.paid});
+  /// of a payment with a second auditor: everything it will do, for the person to confirm; `None` beside `fit` or `paid`
+  final PqzSecondReview? second;
+
+  const PqzTaxReview({
+    this.fit,
+    required this.warnings,
+    required this.paid,
+    this.second,
+  });
 
   @override
-  int get hashCode => fit.hashCode ^ warnings.hashCode ^ paid.hashCode;
+  int get hashCode =>
+      fit.hashCode ^ warnings.hashCode ^ paid.hashCode ^ second.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -5081,7 +5616,8 @@ class PqzTaxReview {
           runtimeType == other.runtimeType &&
           fit == other.fit &&
           warnings == other.warnings &&
-          paid == other.paid;
+          paid == other.paid &&
+          second == other.second;
 }
 
 /// Which account of a taxed payment a credit is for.
@@ -5371,6 +5907,10 @@ class PqzTransferMulti {
   /// is decrypted under that key. Shown to the holder before; none: not given
   final AcceptPqzTokenKeyExposure? acceptTokenKeyExposure;
 
+  /// a second auditor for this payment, named by the payer alone ([`super::Confidential::pqz_transfer_second_auditor_review`] first):
+  /// 1, 2, 4 or 8 payees, the decoys among them; `decoy_fee` is 0 for one
+  final PqzSecondAuditor? secondAuditor;
+
   const PqzTransferMulti({
     required this.signer,
     required this.chain,
@@ -5384,6 +5924,7 @@ class PqzTransferMulti {
     required this.envelope,
     this.rebuilds,
     this.acceptTokenKeyExposure,
+    this.secondAuditor,
   });
 
   @override
@@ -5399,7 +5940,8 @@ class PqzTransferMulti {
       validUntilBlock.hashCode ^
       envelope.hashCode ^
       rebuilds.hashCode ^
-      acceptTokenKeyExposure.hashCode;
+      acceptTokenKeyExposure.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -5417,7 +5959,8 @@ class PqzTransferMulti {
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
           rebuilds == other.rebuilds &&
-          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// Why a credit has no amount.
