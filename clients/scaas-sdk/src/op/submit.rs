@@ -533,7 +533,9 @@ impl Op {
     /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An
     /// `OFFCHAIN` PQZ debit's verdict is asked after the write: refused, unreachable, or its payer transaction refused at the
     /// attach, the row's id is answered all the same, its state `InFlight { VerdictPending }` and `Op::refusal` the code,
-    /// nothing sent (module doc; core-l0 G-1). An `Err` means nothing was written or sent (a signature made before a failed
+    /// nothing sent (module doc; core-l0 G-1). So is a self-relay on a `Linea` chain that costs more than `quote.max_cost`: its
+    /// state is `InFlight { SimRefused }`, `Op::refusal` `QuoteRaised`, and [`Op::raised_quote`] the quote to confirm by
+    /// [`Op::resend`] (docs/clients/scaas-sdk.md#linea-local-quote). An `Err` means nothing was written or sent (a signature made before a failed
     /// write never leaves the SDK): `PreparedUnknown`,
     /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ChainProfileMismatch`, a store failure; a self-relay's
     /// gas recomputed from the signed calldata (owner 2026-11-19, G3: never below the quote's, its transaction sent with it)
@@ -649,6 +651,7 @@ impl Op {
                             return Err(e);
                         }
                     };
+                let mut raised = None;
                 let quote = match &quote.path {
                     SubmitPath::SelfRelay { .. } if pending.is_none() => {
                         match signed_quote(
@@ -670,6 +673,11 @@ impl Op {
                         .await
                         {
                             Ok(q) => q,
+                            // the endpoint has the signed call: written as one that may land, nothing of it sent
+                            Err(SdkError::QuoteRaised(q)) => {
+                                raised = Some(json!(q));
+                                *q
+                            }
                             Err(e) => {
                                 put_back(&sdk, &prepared);
                                 return Err(e);
@@ -682,7 +690,7 @@ impl Op {
                 // holder confirmed
                 let quote = match &quote.path {
                     SubmitPath::SelfRelay { payer }
-                        if pending.is_none() && prepared.t.quote.is_some() =>
+                        if pending.is_none() && raised.is_none() && prepared.t.quote.is_some() =>
                     {
                         let n = match payer_address(&sdk, payer) {
                             Ok(from) => payer_nonce(&sdk, &prepared.chain(), from).await,
@@ -699,7 +707,7 @@ impl Op {
                     _ => quote,
                 };
                 let (raw, tx_id, payer, taken) = match &quote.path {
-                    SubmitPath::SelfRelay { payer } if pending.is_some() => (
+                    SubmitPath::SelfRelay { payer } if pending.is_some() || raised.is_some() => (
                         None,
                         None,
                         Some(format!("{:#x}", payer_address(&sdk, payer)?)),
@@ -729,8 +737,10 @@ impl Op {
                     .as_ref()
                     .map(|(f, b, n)| (hex(f), b.to_string(), n.to_string()))
                     .unwrap_or_default();
+                let held = raised.is_some();
                 let row = Row {
-                    refusal: None,
+                    refusal: held.then(|| RAISED.into()),
+                    raised,
                     op: crate::vault::uuid4()?,
                     chain: prepared.chain(),
                     entry: prepared.entry(),
@@ -746,8 +756,8 @@ impl Op {
                     calldata: hex(&built.calldata),
                     raw,
                     tx_id,
-                    tx_nonce: payer.as_ref().map(|_| quote.tx_nonce),
-                    gas_limit: payer.as_ref().map(|_| quote.gas_limit),
+                    tx_nonce: payer.as_ref().filter(|_| !held).map(|_| quote.tx_nonce),
+                    gas_limit: payer.as_ref().filter(|_| !held).map(|_| quote.gas_limit),
                     signer_kind: Some(signer),
                     unsigned_len: Some(unsigned_len as u64),
                     members: super::bls_multi::members(&prepared.signer()),
@@ -772,6 +782,7 @@ impl Op {
                         // OPL-0005 (b): Committed before its authenticated request leaves
                         Some(v) if state::at_request(v) => "VerdictCommitted",
                         Some(_) => "VerdictPending",
+                        None if held => "SimRefused",
                         None => "Signed",
                     }
                     .into(),
@@ -906,6 +917,7 @@ impl Op {
     /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
     /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
     /// [`Op::follow_imported`]): `Argument`.
+    /// On a `Linea` chain a cost above `quote.max_cost` is `QuoteRaised` with the new quote: nothing sent, the row kept.
     /// A pool entry that names no sender goes from another own account than the one that sent it only by [`Op::resend_linked`]
     /// (`ConfirmationMissing` here).
     /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
@@ -982,12 +994,28 @@ impl Op {
                 }
                 if row.verdict.is_some() {
                     let mut read = row.clone();
-                    let turn =
-                        resend_debit(&sdk, &mut row, &mut read, quote, confirm.as_ref()).await?;
-                    // as below: what an earlier send met says nothing of this one
-                    row.detail = format!("{:?}", InFlight::Signed);
+                    let debit =
+                        resend_debit(&sdk, &mut row, &mut read, quote, confirm.as_ref()).await;
+                    let turn = match debit {
+                        // a new path's: the row stays on its own
+                        Err(SdkError::QuoteRaised(q)) => {
+                            let mut noted = read.clone();
+                            noted.raised = Some(json!(q));
+                            state::put_held(&sdk, &noted, &read).await?;
+                            return Err(SdkError::QuoteRaised(q));
+                        }
+                        turn => turn?,
+                    };
+                    if !unconfirmed(&row) {
+                        // as below: what an earlier send met says nothing of this one
+                        row.detail = format!("{:?}", InFlight::Signed);
+                    }
                     if !keep(&sdk, &row, &read, turn).await? {
                         return Err(SdkError::Argument);
+                    }
+                    if unconfirmed(&row) {
+                        let q = raised_of(&row)?.ok_or(SdkError::Internal)?;
+                        return Err(SdkError::QuoteRaised(Box::new(q)));
                     }
                     send(&sdk, row).await;
                     return Ok(());
@@ -998,13 +1026,18 @@ impl Op {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
                         row.path = "gateway".into()
                     }
-                    (SubmitPath::SelfRelay { .. }, "self") if same => {
+                    (SubmitPath::SelfRelay { .. }, "self") if same && row.raised.is_none() => {
                         if nonce_taken(&sdk, &row) {
                             return Err(SdkError::PreparedStale);
                         }
                     }
                     (SubmitPath::SelfRelay { payer }, _) => {
-                        if row.relayer_bound {
+                        let from = payer_address(&sdk, payer)?;
+                        // the payer a raised quote is of has its relayer's place already
+                        let again = row.path == "self"
+                            && row.raised.is_some()
+                            && row.payer.as_deref() == Some(format!("{from:#x}").as_str());
+                        if row.relayer_bound && !again {
                             return Err(SdkError::Argument);
                         }
                         let named = confirm
@@ -1015,7 +1048,22 @@ impl Op {
                         }
                         let (_, chain_id, _) = evm(&sdk, &row.chain)?;
                         let to = super::addr20(&row.contract)?;
-                        let quote = requoted(&sdk, &row, &quote).await?;
+                        let mut quote = match requoted(&sdk, &row, &quote).await {
+                            Err(SdkError::QuoteRaised(q)) => {
+                                // kept beside the row, which stays as it is: what it was sent as may land
+                                row.raised = Some(json!(q));
+                                if row.path == "self" && row.raw.is_none() {
+                                    row.refusal = Some(RAISED.into());
+                                }
+                                state::put_over(&sdk, &row, &read).await?;
+                                return Err(SdkError::QuoteRaised(q));
+                            }
+                            q => q?,
+                        };
+                        if again {
+                            // its nonce was taken by nobody when the quote was made
+                            quote.tx_nonce = payer_nonce(&sdk, &row.chain, from).await?;
+                        }
                         let (raw, id, taken) = sign_tx(
                             &sdk,
                             chain_id,
@@ -1025,10 +1073,13 @@ impl Op {
                             unhex(&row.calldata)?,
                         )?;
                         signed = Some(taken);
-                        carry(&mut row, (&raw, id), &quote, payer_address(&sdk, payer)?);
+                        carry(&mut row, (&raw, id), &quote, from);
                         row.path = "self".into();
                     }
                     _ => return Err(SdkError::Argument),
+                }
+                if row.raised.take().is_some() {
+                    row.refusal = None;
                 }
                 // what an earlier send met says nothing of this one, should it be cut
                 row.detail = format!("{:?}", InFlight::Signed);
@@ -1207,8 +1258,9 @@ async fn resumed(sdk: &Arc<Sdk>, mut row: Row) -> bool {
             return false;
         }
     }
+    let sent = !unconfirmed(&row);
     send(sdk, row).await;
-    true
+    sent
 }
 
 /// The Committed row of `op` that waits for its verdict, and its asking as it stands; `Argument`: another row.
@@ -1383,6 +1435,8 @@ async fn resend_debit<'a>(
         SubmitPath::Auto { .. } => return Err(SdkError::Argument),
     };
     let moved = to_path != row.path;
+    // the new quote of one that waits for it ([`unconfirmed`])
+    let again = !moved && unconfirmed(row);
     if moved {
         // codex G-2: a row waiting for its verdict keeps its path; nothing reads its signed calldata before the verdict
         if awaiting(row) {
@@ -1401,16 +1455,28 @@ async fn resend_debit<'a>(
                 requoted(sdk, row, &quote).await?
             }
             _ if row.op_json.is_null() => return Err(SdkError::Argument),
-            _ => quote,
+            _ => quote.clone(),
         };
-        row.verdict
-            .as_mut()
-            .and_then(Value::as_object_mut)
-            .ok_or(SdkError::Internal)?
-            .insert("quote".into(), json!(q));
+        // the cost held to at each signing is the one the person confirmed, not a lower one read just now
+        let q = SubmitQuote {
+            max_cost: quote.max_cost,
+            ..q
+        };
+        confirmed_as(row, &q)?;
         row.path = to_path.into();
+    } else if again {
+        if let SubmitPath::SelfRelay { payer } = &quote.path {
+            let from = format!("{:#x}", payer_address(sdk, payer)?);
+            if row.relayer_bound && row.payer.as_deref() != Some(from.as_str()) {
+                return Err(SdkError::Argument);
+            }
+        }
+        confirmed_as(row, &quote)?;
     }
-    let resign = moved || (row.path == "self" && nonce_taken(sdk, row));
+    if row.raised.take().is_some() {
+        row.refusal = None;
+    }
+    let resign = moved || again || (row.path == "self" && nonce_taken(sdk, row));
     ensure(sdk, row, read, resign).await
 }
 
@@ -1450,7 +1516,16 @@ async fn ensure<'a>(
     if r.path == "self" && (asked || resign) {
         turn = Some(sdk.attaching.lock().await);
         if state::holds(sdk, read).await? {
-            sign_self(sdk, &mut r).await?;
+            match sign_self(sdk, &mut r).await {
+                // as a refused simulation: the endpoint has the call, its verdict attached, and the SDK no transaction of it
+                Err(SdkError::QuoteRaised(q)) => {
+                    (r.raw, r.tx_id, r.tx_nonce, r.gas_limit) = (None, None, None, None);
+                    r.raised = Some(json!(q));
+                    r.refusal = Some(RAISED.into());
+                    r.detail = format!("{:?}", InFlight::SimRefused);
+                }
+                signed => signed?,
+            }
         } else {
             (r.raw, r.tx_id, r.tx_nonce, r.gas_limit) = (None, None, None, None);
         }
@@ -1594,6 +1669,28 @@ async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
     Ok(())
 }
 
+/// The quote the person confirmed, kept beside the verdict request of `row`: what each of its transactions is signed under.
+fn confirmed_as(row: &mut Row, q: &SubmitQuote) -> Result<(), SdkError> {
+    let kept = row.verdict.as_mut().and_then(Value::as_object_mut);
+    kept.ok_or(SdkError::Internal)?
+        .insert("quote".into(), json!(q));
+    Ok(())
+}
+
+/// The new quote `row` keeps, to be confirmed.
+pub(crate) fn raised_of(row: &Row) -> Result<Option<SubmitQuote>, SdkError> {
+    let q = row.raised.clone().map(serde_json::from_value).transpose();
+    q.map_err(|_| SdkError::Internal)
+}
+
+/// [`Op::refusal`] of a row whose quote was raised: the error's own code.
+const RAISED: &str = "QuoteRaised";
+
+/// Whether `row` is a self-relay that waits for a new quote's confirmation: there is no transaction of it to send.
+fn unconfirmed(row: &Row) -> bool {
+    row.path == "self" && row.raised.is_some()
+}
+
 /// The payer's transaction `row` carries from here on: `raw`, its `id`, signed over `quote` from the account `from`. It was sent to no
 /// endpoint yet, whatever the row's job or its earlier transaction met: `signed`, so that a cut send is resumed and a refused one's nonce
 /// goes back ([`move_floor`]). At the nonce of the one the row carried, what is known of that one stands: it may be in a mempool.
@@ -1665,6 +1762,12 @@ async fn verdict_for(_: &Sdk, _: &Value) -> Result<Value, SdkError> {
 /// error before any post, a simulation that failed in transport, every gateway unreachable) leaves it `signed` with the
 /// detail `Signed`, so `resume` sends it again.
 pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
+    // written so before this call: nothing is sent, and a gateway is not its path
+    if unconfirmed(&row) {
+        let detail = InFlight::SimRefused;
+        state::announce(sdk, &row, OpState::InFlight { detail });
+        return;
+    }
     // a payment's rebuild opens on the refusal of its last send (`super::rebuild`): none stands while this one has no answer
     // not written: it ended meanwhile, and is not sent again
     if row.attempt.is_some()

@@ -706,6 +706,7 @@ fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -
     Row {
         pqz_pool: None,
         refusal: None,
+        raised: None,
         op: id.into(),
         chain: p.chain.clone(),
         entry: p.entry.clone(),
@@ -1479,6 +1480,7 @@ impl Wallet {
                 let mut row = Row {
                     pqz_pool: None,
                     refusal: None,
+                    raised: None,
                     op: id.clone(),
                     chain: q.chain.clone(),
                     entry: "payment".into(),

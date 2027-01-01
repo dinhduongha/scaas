@@ -1536,10 +1536,10 @@ local quote of a decrypting operation (`op/quote.rs`) and the payer's check of a
 
 <a id="linea-local-quote"></a>**A decrypting operation's quote on a chain whose `l1_fee` is `linea`: priced on the device
 from the chain's own fee parameters, and never silently below what is sent** (controller call 2027-01-01; owner: no, the
-owner may override; SPECIFIED, not built; UNAUDITED; [CLI-SDK-0030](../decisions/CLI-SDK-0030.md), Change of 2027-01-01).
-Today `with_l1_local` (`src/op/quote.rs`) takes `L1Fee::Linea` as no raise, so the figure a person confirms for a Zether
+owner may override; BUILT on branch `linea-quote`, UNAUDITED; [CLI-SDK-0030](../decisions/CLI-SDK-0030.md), Change of 2027-01-01).
+Before it `with_l1_local` (`src/op/quote.rs`) took `L1Fee::Linea` as no raise, so the figure a person confirms for a Zether
 or a PQZ balance debit, and the payer's check before a hidden deposit's own-account step 2
-(`src/confidential/pqz_pool/hidden.rs`), are too low there; what is sent is right, since `submit` asks
+(`src/confidential/pqz_pool/hidden.rs`), were too low there; what was sent was right, since `submit` asks
 `linea_estimateGas` over the signed call. `GasUnquoted` is no answer here: it would end the self-relay of these operations
 on such a chain, and [CLI-SDK-0033](../decisions/CLI-SDK-0033.md) and
 [ARCH-POS-0018](../decisions/ARCH-POS-0018.md) disable nothing. The rule is one for every decrypting operation of
@@ -1582,7 +1582,7 @@ Zether and of PQZ, and for that payer's check:
    a named refusal that carries the new quote, and is sent only after the person confirms that one. This also covers an
    operation that uses less gas than `G`, whose fee per gas is then higher than the local figure. The built place that
    changes is the `Linea` arm of `with_l1_by` in `src/op/quote.rs`, which `signed_quote` reaches at `submit` and at a
-   self-relay `resend`: today it raises both fee fields to the estimate's, held by the caps alone (`FeeAboveCap`).
+   self-relay `resend`: before, it raised both fee fields to the estimate's, held by the caps alone (`FeeAboveCap`).
 5. **What the endpoint holds when the person declines the new quote.** The estimate of point 4 runs after the first
    confirmation, as every simulation does, and carries the signed call. Two cases, by what the call is to somebody else:
    - **A call that carries a subject's signed `mtx`** (any key kind whose gas another account pays): whoever holds the
@@ -1617,7 +1617,13 @@ fee follows the compressed size, the answer for filler bytes is not the answer f
 alone tells nothing about the cost, while pricing the chain's own bound of the size (point 3) with its own two parameters is an upper bound of
 the data term, sends nothing, and leaves the ceiling's role to point 4.
 
-*Code places (SPECIFIED):* `src/op/quote.rs` (`QuoteInputs` and `quote_inputs` for the two costs, `with_l1_local` for
+*As built.* The refusal is `QuoteRaised`. `Op::submit` has written the row by then and answers its id, as it does where an
+`OFFCHAIN` verdict is missing: the state is `InFlight { SimRefused }`, `Op::refusal` the code and `Op::raised_quote` the new quote,
+which the person confirms by `Op::resend`; nothing else sends the row. `Op::resend` above its quote and
+`Op::register_bls_multi`, which writes no row, answer the error `QuoteRaised` with the new quote in it. Under point 6 the quote's
+`max_cost` is empty and the review has the line `warning.networkFee`. An input above the compressor's limit is `GasAboveTxCap`.
+
+*Code places:* `src/op/quote.rs` (`QuoteInputs` and `quote_inputs` for the two costs, `with_l1_local` for
 point 3, `with_l1_by`, `signed_quote` and the `submit` above it for point 4, `src/op/state.rs` for point 5), `src/confidential/pqz_pool/hidden.rs` (the payer's
 check, through the same inputs), `clients/scaas-rpc/src/evm.rs` (the header read, beside `linea_fees`), the fake chain of
 `tests/common/fake_chain.rs`. *Tests (required), each with its control:* the quote of a Zether debit and of a PQZ debit
@@ -1803,7 +1809,7 @@ code of a send outcome, never final ([CLI-RPC-0008](scaas-rpc.md#CLI-RPC-0008)).
 by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `KeystoreRollback`, `AccountUnverified`, `SeedUnknown`,
 `SeedExists`, `AccountExists`, `LabelTaken`, `ConfirmationMissing`, `VaultPassphraseWeak`, `DerivationPassphraseShort`, `OriginSignature`,
 `AuthenticatorRefused`, `ChainProfileMismatch`, `FeatureMissing`, `PreparedStale`, `PreparedUnknown`, `OpaqueCallRefused`, `FeeAboveCap`,
-`GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `RequestAuthDue`, `RequestAuthRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
+`GasAboveTxCap`, `GasUnquoted`, `QuoteRaised` (a self-relay on a Linea chain costs more than was confirmed, [its quote](#linea-local-quote)), `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `RequestAuthDue`, `RequestAuthRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `ReceiverKindNotAccepted`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`,
 `RegistrationKemMissing`, `RegistrationPqzKeyInUse`,

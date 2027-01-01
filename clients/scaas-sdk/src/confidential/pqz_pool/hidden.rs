@@ -144,6 +144,7 @@ pub(super) async fn payer(
         gas: with_margin(whole),
         whole,
         regular,
+        bytes,
         from: GasSources::both(GasFrom::Chain),
     };
     let data = vec![0; usize::try_from(bytes).map_err(|_| SdkError::Internal)?];

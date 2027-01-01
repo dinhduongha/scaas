@@ -1242,6 +1242,7 @@ pub(crate) fn registry_gas(
         gas,
         whole: gas,
         regular: regular.min(gas),
+        bytes: n,
         from: GasSources {
             verify: verify.unwrap_or_else(|| base.clone()),
             base,
@@ -1300,6 +1301,8 @@ pub(crate) struct Figure {
     pub gas: u64,
     pub whole: u64,
     pub regular: u64,
+    /// the calldata it counts, the signatures' bytes among it; 0: it counts none of its own (an estimate, the app's figure)
+    pub bytes: u64,
     pub from: GasSources,
 }
 
@@ -1310,6 +1313,7 @@ impl Figure {
             gas,
             whole: gas,
             regular: gas,
+            bytes: 0,
             from,
         }
     }
@@ -1324,6 +1328,7 @@ impl Figure {
             gas,
             whole: gas,
             regular,
+            bytes: 0,
             from: GasSources::both(GasFrom::App),
         }
     }
@@ -1340,6 +1345,7 @@ impl Figure {
             gas: est,
             whole: est,
             regular: self.regular.saturating_add(more).min(est),
+            bytes: self.bytes,
             from: GasSources {
                 base: GasFrom::Estimate,
                 verify: self.from.verify,
@@ -1374,6 +1380,7 @@ pub(crate) fn with_calldata(
         gas: with_margin(whole),
         whole,
         regular,
+        bytes: n,
         from: GasSources {
             base: coarser(from.base, &tx.from),
             verify: from.verify,
@@ -1480,6 +1487,7 @@ pub(crate) fn quoted_over(
             out.gas = out.gas.max(f.gas);
             out.whole = out.whole.max(f.whole);
             out.regular = out.regular.max(f.regular);
+            out.bytes = out.bytes.max(f.bytes);
         }
     }
     Ok(Some(out))
@@ -1979,6 +1987,7 @@ mod tests {
             gas: 1_050,
             whole: 700,
             regular: 300,
+            bytes: 0,
             from: GasSources::both(GasFrom::Reference),
         };
         let up = f.clone().with_estimate(1_500);
@@ -2045,6 +2054,7 @@ mod tests {
                 gas: (1_010 + 21_000 + 640) * 3 / 2,
                 whole: 1_010 + 21_000 + 640,
                 regular: 1_010 + 21_000 + 640,
+                bytes: 10,
                 from: src(GasFrom::Chain, GasFrom::Chain)
             })
         );

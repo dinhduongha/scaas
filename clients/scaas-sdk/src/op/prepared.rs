@@ -672,6 +672,10 @@ pub(crate) fn flatten(prefix: &str, v: &Value, out: &mut Vec<ReviewField>) {
     }
 }
 
+/// The review's line of an operation whose network fee no quote can say yet, and its words.
+pub(crate) const UNPRICED: &str = "warning.networkFee";
+const UNPRICED_IS: &str = "sent from your own account, the network fee is known only once the proof is made: the chain's fee parameters could not be read. You are asked again with the amount before anything is sent";
+
 pub(crate) fn field(name: &str, value: &str, display: &str, source: Source) -> ReviewField {
     ReviewField {
         name: name.into(),
@@ -1365,6 +1369,10 @@ impl Op {
                 .find(|l| l.address.eq_ignore_ascii_case(&a));
             let display = listed.map_or("unlisted".to_string(), |l| format!("listed {}", l.symbol));
             review.push(field("token", &a, &display, Source::Derived));
+        }
+        // docs/clients/scaas-sdk.md#linea-local-quote, point 6: no figure can be shown before the call is made
+        if quote.as_ref().is_some_and(|q| q.unpriced(&chain_profile)) {
+            review.push(field(UNPRICED, UNPRICED_IS, UNPRICED_IS, Source::Derived));
         }
         let entry = match d.ids {
             true if d.name == "UAMetaTransfer" => "mtxExecuteTransfer".to_string(),

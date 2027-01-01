@@ -168,6 +168,7 @@ impl Wallet {
                     sign_tx(&sdk, chain_id, &q.quote, addr20(&q.to)?, value, data)?;
                 let row = Row {
                     refusal: None,
+                    raised: None,
                     op: crate::vault::uuid4()?,
                     chain: q.chain.clone(),
                     entry: "transfer".into(),

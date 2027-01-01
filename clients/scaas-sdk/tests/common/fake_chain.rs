@@ -116,6 +116,8 @@ pub struct Chain {
     pub pending_answers: Vec<(String, String, String)>,
     /// `linea_estimateGas`'s answer (T26 B2-1); `None`: the chain's own `gas`, base fee and priority fee
     pub linea: Option<Value>,
+    /// every block's `extraData` (Linea's two costs are in it)
+    pub extra_data: String,
     /// `eth_getLogs` answers every log, whatever the filter and the range asked (T26 B2-4)
     pub logs_unfiltered: bool,
     /// `eth_getLogs` filters by address and topics but answers every block (a range ignored; T26 B2-4)
@@ -202,6 +204,7 @@ impl Default for Chain {
             head_answers: vec![],
             pending_answers: vec![],
             linea: None,
+            extra_data: "0x".into(),
             logs_unfiltered: false,
             logs_unranged: false,
             gas_of: None,
@@ -323,7 +326,7 @@ pub fn number_of_hash(h: &str) -> Option<u64> {
 
 pub fn block(c: &Chain, n: u64) -> Value {
     let z = format!("0x{}", "00".repeat(32));
-    let mut b = json!({"timestamp": format!("{:#x}", c.timestamp), "difficulty": "0x0", "extraData": "0x",
+    let mut b = json!({"timestamp": format!("{:#x}", c.timestamp), "difficulty": "0x0", "extraData": c.extra_data,
         "gasLimit": format!("{:#x}", c.block_gas_limit), "baseFeePerGas": format!("{:#x}", c.base_fee),
         "gasUsed": "0x0", "logsBloom": format!("0x{}", "00".repeat(256)), "miner": format!("0x{}", "00".repeat(20)),
         "mixHash": z, "nonce": "0x0000000000000000", "receiptsRoot": z, "sha3Uncles": z, "size": "0x200", "stateRoot": z,
@@ -1030,4 +1033,25 @@ pub fn elsewhere(c: &Fake) -> String {
 
 pub fn fake() -> Fake {
     Arc::new(Mutex::new(Chain::default()))
+}
+
+/// A Linea block's `extraData` as its mainnet had it: a fixed cost of 30,000,000 wei and a variable one of 1,000,000,000.
+#[allow(dead_code)]
+pub fn linea_header() -> String {
+    format!("0x0100007530000f42400000a3b0{}", "00".repeat(19))
+}
+
+/// The priority fee per gas Linea asks of a call of `n` calldata bytes that do not compress and that uses `gas`, by its own formula
+/// over [`linea_header`]'s costs, with the largest envelope of a call without value (97 bytes with the sender).
+#[allow(dead_code)]
+pub fn linea_priority(n: u64, gas: u64) -> u128 {
+    let size = u128::from(((n + 97 + 3) * 8).div_ceil(254)) * 32;
+    let (gas, fixed, variable) = (u128::from(gas), 30_000_000, 1_000_000_000);
+    (12 * (variable * size + fixed * gas)).div_ceil(10 * gas)
+}
+
+/// `linea_estimateGas`'s answer with the priority fee `prio` and no base fee: the fee a send then offers is `prio`.
+#[allow(dead_code)]
+pub fn linea_asks(prio: u128) -> Value {
+    json!({"gasLimit": "0x5208", "baseFeePerGas": "0x0", "priorityFeePerGas": format!("{prio:#x}")})
 }

@@ -31,6 +31,11 @@ macro_rules! own_codes {
             /// never replaced, before anything is drawn or signed (SAU-0070).
             #[cfg(feature = "zether")]
             HiddenFeeUnfit(Box<crate::confidential::HiddenFeeFit>),
+            /// What the operation costs is above the cost the person confirmed, on a chain whose fees follow the signed call
+            /// (`L1Fee::Linea`): nothing was sent. The new quote, to confirm in its turn; an operation's is also
+            /// [`crate::op::Op::raised_quote`]'s.
+            #[cfg(feature = "evm")]
+            QuoteRaised(Box<crate::op::SubmitQuote>),
             /// A `scaas-ua` wallet error, by its own code.
             Ua(scaas_ua::wallet::Error),
             /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
@@ -55,6 +60,8 @@ macro_rules! own_codes {
                     SdkError::SecondAuditorAsParty(e) => ("SecondAuditorAsParty", e),
                     #[cfg(feature = "zether")]
                     SdkError::HiddenFeeUnfit(e) => ("HiddenFeeUnfit", e),
+                    #[cfg(feature = "evm")]
+                    SdkError::QuoteRaised(e) => ("QuoteRaised", e),
                     SdkError::Ua(e) => ("Ua", e),
                     SdkError::Rpc(e) => ("Rpc", e),
                     #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -82,6 +89,8 @@ macro_rules! own_codes {
                     SdkError::SecondAuditorAsParty(_) => "SecondAuditorAsParty",
                     #[cfg(feature = "zether")]
                     SdkError::HiddenFeeUnfit(_) => "HiddenFeeUnfit",
+                    #[cfg(feature = "evm")]
+                    SdkError::QuoteRaised(_) => "QuoteRaised",
                     SdkError::Ua(e) => e.code(),
                     SdkError::Rpc(e) => e.code(),
                     #[cfg(any(feature = "zether", feature = "pqz"))]

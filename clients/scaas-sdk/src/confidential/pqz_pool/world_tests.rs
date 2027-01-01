@@ -982,6 +982,19 @@ pub(super) async fn sdk_edited(
     gateways: Vec<EndpointConfig>,
     edit: impl FnOnce(&mut ChainProfile),
 ) -> Arc<Sdk> {
+    let edit = |p: &mut ChainProfile, _: &mut Limits| edit(p);
+    sdk_limited(store, (urls, classes), policy, gas, gateways, edit).await
+}
+
+/// [`sdk_edited`] with the SDK's own limits edited too.
+pub(super) async fn sdk_limited(
+    store: Arc<dyn SecureStore>,
+    (urls, classes): (&[&str], &[Class]),
+    policy: Policy,
+    gas: crate::GasRows,
+    gateways: Vec<EndpointConfig>,
+    edit: impl FnOnce(&mut ChainProfile, &mut Limits),
+) -> Arc<Sdk> {
     let endpoint = |(u, c): (&&str, &Class)| at(u, *c);
     let mut p = ChainProfile {
         key: "local".into(),
@@ -1017,14 +1030,15 @@ pub(super) async fn sdk_edited(
         disabled_kinds: vec![],
         family_params: None,
     };
-    edit(&mut p);
+    let mut limits = Limits::default();
+    edit(&mut p, &mut limits);
     Sdk::open(SdkConfig {
         chain_profiles: vec![p],
         store,
         authenticator: None,
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
+        limits,
         clock: None,
         gas_tables: vec![],
     })
