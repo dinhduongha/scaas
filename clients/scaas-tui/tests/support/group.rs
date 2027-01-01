@@ -523,20 +523,21 @@ impl Instance {
 
     /// The open review read to its end and its quote in, then `Ctrl-Y` past the settle interval (CLI-TUI-0008).
     pub fn confirm(&mut self) {
-        self.confirm_at("Ctrl-Y: sign and send", "max cost");
+        self.confirm_at("Ctrl-Y: sign and send", &["max cost"]);
     }
 
-    /// [`Self::confirm`] of a review whose prompt starts with `prompt` and whose last figures hold `figures`.
-    pub fn confirm_at(&mut self, prompt: &str, figures: &str) {
+    /// [`Self::confirm`] of a review whose prompt starts with `prompt` and whose last figures hold one of `figures`.
+    pub fn confirm_at(&mut self, prompt: &str, figures: &[&str]) {
         self.wait_long(
             Duration::from_secs(120),
             "Every line below is what you sign",
         );
-        // a Down that moves nothing (the end reached, the quote not in yet) is no line of the review: waited, not counted
+        // read by whole pages (a long record is hundreds of lines); a page key that moves nothing (the end reached, the
+        // quote not in yet) is not counted: waited
         let (mut downs, mut still) = (0, 0);
         let mut seen = self.text();
         while !seen.contains(prompt) {
-            self.key(b"\x1b[B");
+            self.key(b"\x1b[6~");
             let now = self.text();
             if now == seen {
                 still += 1;
@@ -551,15 +552,19 @@ impl Instance {
                 self.user
             );
         }
-        self.wait_long(Duration::from_secs(60), figures);
+        let quoted = self.p.wait_until(Duration::from_secs(60), |b| {
+            let s = screen(b).contents();
+            figures.iter().any(|f| s.contains(f))
+        });
+        assert!(quoted, "[{}] no quote\n{}", self.user, self.text());
         // the quote's lines came in after the first pass: read again from the top to the end (each read empties what was
         // seen, CLI-TUI-0008)
         for _ in 0..downs + 5 {
-            self.key(b"\x1b[A");
+            self.key(b"\x1b[5~");
         }
         let mut again = 0;
         while !self.text().contains(prompt) {
-            self.key(b"\x1b[B");
+            self.key(b"\x1b[6~");
             again += 1;
             assert!(
                 again < 440,

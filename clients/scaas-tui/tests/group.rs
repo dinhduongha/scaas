@@ -37,6 +37,9 @@ mod pty;
 mod synapse;
 #[path = "support/user_profile.rs"]
 mod user_profile;
+#[cfg(feature = "pqvault")]
+#[path = "support/vault.rs"]
+mod vault;
 
 use group::{Instance, World};
 use pqchat_core::tree::TreeCommit;
@@ -534,14 +537,14 @@ async fn b3_register() {
         .nth(1)
         .and_then(|t| t.split(':').next()?.trim().parse::<usize>().ok())
         .expect("the first write's place on the review");
-    a.confirm_at("Ctrl-Y: sign this registration", "signatures");
+    a.confirm_at("Ctrl-Y: sign this registration", &["signatures"]);
     println!("[register] signed, {steps} write(s)");
     for k in 1..=steps {
         a.wait_long(
             std::time::Duration::from_secs(180),
             &format!("Write {k} of {steps}: "),
         );
-        a.confirm_at("Ctrl-Y: send this write", "max cost");
+        a.confirm_at("Ctrl-Y: send this write", &["max cost"]);
         println!("[register] write {k} of {steps} confirmed");
     }
     // the activity (the confirm opens it): every step landed
@@ -1102,4 +1105,260 @@ async fn b3_tokens() {
     println!(
         "b3_tokens: a Normal token minted, a mint refused, a role granted and revoked, burnt, sent"
     );
+}
+
+/// Member B's words: `pqvault-core`'s e2e's (records.json `pqvAccount`, public test words).
+#[cfg(feature = "pqvault")]
+const OTHER: &str = "math street property crazy mercy device click story exist velvet cute angle unusual satisfy limit copy resource media rough deal fragile panther acoustic agent";
+
+/// Member `i` of the vault slice, of the seed `words`: its own user profile with the UA `ua{i}` (FN-DSA-512) and the payer,
+/// funded, the UA registered with its KEM key; then `name`'s vault: under `pass` the UA's own shared one (B is added by the
+/// TUI), without it the index vault of the seed's per-vault UA 0 (what an accept writes into). Its vault's id.
+#[cfg(feature = "pqvault")]
+async fn vault_member(
+    w: &World,
+    i: u32,
+    words: &str,
+    name: &str,
+    pass: Option<&str>,
+) -> (Instance, String) {
+    use pqvault_core::{Passphrase, PqVault, FNDSA512};
+    use scaas_sdk::account::{AddNative, AddUa};
+    use scaas_sdk::op::KeyRef;
+    let sec = user_profile::sec;
+    let d = pty::dirs();
+    let file = d.path().join("chain profiles.json");
+    std::fs::write(&file, &w.chain_profiles).unwrap();
+    let chains = scaas_tui::chain_profiles::parse(&w.chain_profiles)
+        .map_err(|r| r.code)
+        .unwrap();
+    let (up, sdk) = user_profile::default_open(d.path(), chains).await;
+    let canary = group::canary();
+    let words = scaas_sdk::vault::ImportWords {
+        label: format!("seed {i}"),
+        words: sec(words),
+        vault_passphrase: sec(&canary),
+    };
+    let seed = sdk.vault().import_words(words).await.unwrap().id;
+    let ua = AddUa {
+        seed: seed.clone(),
+        kind: FNDSA512,
+        account: 0,
+        index: 0,
+        name: format!("ua{i}"),
+    };
+    let ua = sdk.account().add_ua(ua).await.unwrap().id_text;
+    let native = AddNative {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+        name: "payer".into(),
+    };
+    let from = sdk.account().add_native(native).await.unwrap().id_text;
+    let ten = "0x8ac7230489e80000";
+    let rpc = w.chain.rpc.as_str();
+    chain::cast(&["rpc", "--rpc-url", rpc, "anvil_setBalance", &from, ten]);
+    let payer = KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let main = KeyRef::Ua {
+        seed: seed.clone(),
+        kind: FNDSA512,
+        account: 0,
+        index: 0,
+    };
+    vault::register(&sdk, &main, &payer).await;
+    let (key, word) = match pass {
+        Some(p) => (main, Passphrase::On(sec(p))),
+        None => {
+            let k = PqVault::vault_key(&seed, 0);
+            vault::register(&sdk, &k, &payer).await;
+            (k, Passphrase::Off)
+        }
+    };
+    // the instance as the TUI finds it: the factory's catalogue
+    let all = scaas_tui::vault::Vaults::new(PqVault::new(sdk.clone()).unwrap());
+    let cfg = scaas_tui::vm::vault::VaultChain {
+        chain_id: 31337,
+        factory: Some(w.chain.factory.clone()),
+        contract: None,
+    };
+    let at = all.instance(chain::CHAIN, &cfg).await.unwrap();
+    let at = pqvault_core::Instance {
+        chain: at.chain,
+        chain_id: at.chain_id,
+        contract: serde_json::from_value(json!(at.contract)).unwrap(),
+    };
+    let made = vault::create(
+        &all.pv,
+        &sdk,
+        &payer,
+        &at,
+        &key,
+        &word,
+        name,
+        pass.is_some(),
+    )
+    .await;
+    drop(all);
+    let _ = sdk.vault().lock_all().await;
+    drop(sdk);
+    up.lock().await;
+    let mut p = pty::Pty::spawn(&["--chain-profiles", file.to_str().unwrap()], &[], d);
+    p.open_with(user_profile::PROFILE_PASS);
+    let it = Instance {
+        p,
+        pass: canary,
+        ua: ua.to_ascii_lowercase(),
+        user: group::user(i),
+    };
+    (it, pqvault_core::records::hex(&made.vault_id.0))
+}
+
+/// Plan S9, the vault: A shares its vault with B on the terminal, B accepts it and reads A's item (its password revealed: the
+/// control), A removes B and changes the passphrase as the removal's review says, from the view as it stands; the item A
+/// writes then is read by A and not by B, whose list still holds the first one. Neither passphrase on a terminal.
+#[cfg(feature = "pqvault")]
+#[test]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-vault)"]
+fn b3_vault() {
+    // `forge` takes it from this process: the deploy lists a PqVault instance beside the others
+    std::env::set_var("DEPLOY_PQVAULT", "true");
+    // pqvault-core's work overflows the default 2 MiB at opt-level 0 (tests/e2e_vault.rs)
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .thread_stack_size(8 << 20)
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(vault_of_two());
+}
+
+#[cfg(feature = "pqvault")]
+async fn vault_of_two() {
+    const DOWN: &[u8] = b"\x1b[B";
+    const FIRST: &str = "first-item";
+    const SECOND: &str = "second-item";
+    let long = std::time::Duration::from_secs(120);
+    let w = World::chain(0).await;
+    let (old, new) = (group::canary(), group::canary());
+    let (first, second) = (group::canary(), group::canary());
+    let (mut a, vid) = vault_member(&w, 0, chain::REPO, "shared", Some(&old)).await;
+    let (mut b, _) = vault_member(&w, 1, OTHER, "index", None).await;
+    println!("[vault] A's vault {vid}, B's index vault");
+    // the vaults of the UA read anew (the view closed first), A's selected
+    let list = |i: &mut Instance| {
+        i.screen("Accounts");
+        for _ in 0..3 {
+            i.key(b"\x1b");
+        }
+        let row = format!("ua{}", &i.user[1..]);
+        i.row(&row);
+        i.op("PqVault: your vaults");
+        i.wait_long(long, "offers");
+        i.select(&vid[..40], DOWN, 8);
+    };
+    let open = |i: &mut Instance, pass: &str, shown: &str| {
+        list(i);
+        i.key(b"\r");
+        i.wait("Unlock the vault");
+        i.key(pass.as_bytes());
+        i.key(b"\r");
+        i.wait_long(long, shown);
+    };
+    // a vault write's review and confirm (a second one when its fresh quote is above the reviewed), then landed
+    let sent = |i: &mut Instance, entry: &str| {
+        i.confirm_at(
+            "Ctrl-Y: sign, then send or review again",
+            &["max cost", "unquoted: no gas row"],
+        );
+        let next = i.p.wait_until(long, |b| {
+            let s = pty::screen(b).contents();
+            s.contains("second review") || s.contains("[Activity]")
+        });
+        assert!(next, "[{}] {entry} was not sent\n{}", i.user, i.text());
+        if i.text().contains("second review") {
+            i.confirm();
+        }
+        i.wait("[Activity]");
+        i.key(b"\x1b[F");
+        // the activity names it by the call's signature, or `transfer` after a second review
+        let landed = |b: &[u8]| pty::screen(b).contents().contains("> landed  ");
+        assert!(
+            i.p.wait_until(long, landed),
+            "[{}] {entry} never landed\n{}",
+            i.user,
+            i.text()
+        );
+        println!("[vault] {} {entry}: landed", i.user);
+    };
+    let login = |i: &mut Instance, title: &str, word: &str| {
+        i.op("A new login");
+        i.wait("username");
+        i.submit(&[title, "ann", word, "", ""]);
+        sent(i, "createItem");
+    };
+    let them = b.ua.clone();
+
+    a.unlock();
+    open(&mut a, &old, "no item in this vault");
+    login(&mut a, FIRST, &first);
+    open(&mut a, &old, FIRST);
+    a.op("Share: add a member");
+    a.wait("member");
+    a.submit(&[&them, ""]);
+    sent(&mut a, "rekeyVault");
+
+    b.unlock();
+    list(&mut b);
+    b.wait("> pending vault");
+    b.op("Accept the vault");
+    b.wait("payer");
+    b.submit(&[""]);
+    sent(&mut b, "createItem");
+    open(&mut b, &old, FIRST);
+    b.key(b"\r");
+    b.wait("(secret)");
+    b.select("password", DOWN, 8);
+    b.p.write(b"v");
+    b.wait(&first);
+    println!("[vault] the control: B reads A's item");
+
+    open(&mut a, &old, FIRST);
+    a.op("Remove a member");
+    a.wait("member");
+    a.submit(&[&them, ""]);
+    sent(&mut a, "removeVaultMembers");
+    // from the view as it stands, as the removal's review says
+    a.screen("Accounts");
+    a.op("Change the vault passphrase");
+    a.wait("again");
+    a.submit(&[&new, &new, ""]);
+    sent(&mut a, "rekeyVault");
+    open(&mut a, &new, FIRST);
+    login(&mut a, SECOND, &second);
+    open(&mut a, &new, SECOND);
+    println!("[vault] B removed, the passphrase changed, a later item written and read by A");
+
+    open(&mut b, &old, FIRST);
+    b.wait("unreadable");
+    for i in [&mut a, &mut b] {
+        assert!(i.quit().success());
+        scanned(i);
+        let s = i.p.bytes();
+        for word in [&old, &new] {
+            assert!(!contains(&s, word.as_bytes()), "a vault passphrase drawn");
+        }
+    }
+    let s = b.p.bytes();
+    assert!(
+        contains(&s, FIRST.as_bytes()),
+        "the control: the first item"
+    );
+    for later in [SECOND, &second] {
+        assert!(!contains(&s, later.as_bytes()), "B read the later item");
+    }
+    println!("[vault] B reads the first item only");
 }
