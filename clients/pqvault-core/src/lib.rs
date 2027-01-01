@@ -86,10 +86,18 @@ pub enum Error {
     Shape,
     NotAdmin,
     NotMember,
-    /// A rekey by lists ([`Kept`]) read for another vault or another epoch than the newest: nothing built; to be read again.
+    /// A write of a vault read at another instance than its home (the create record's `homeChain` and `homeVaultContract`): the
+    /// home alone keeps the exits and orders the epochs, so nothing is read, built or signed elsewhere. A record signed for the
+    /// home is still copied to another instance ([`PqVault::prepare_signed`]).
+    NotHome {
+        home_chain: B32,
+        home: Addr,
+    },
+    /// A rekey by lists ([`Kept`]) read for another vault, for another epoch than the newest or at another instance: nothing
+    /// built; to be read again.
     OtherEpoch,
-    /// A rekey whose lists hold a UA removed from the newest epoch (the contract's `PqVaultRemovedKept`): nothing built. It can
-    /// be added again after the next rekey.
+    /// A rekey whose lists hold a UA whose removal from the newest epoch was read, by [`PqVault::kept`] or with the vault (the
+    /// contract's `PqVaultRemovedKept`): nothing built. It can be added again after the next rekey.
     MemberRemoved,
     /// The version the edit started from is not the latest any more: the merge against the latest.
     Conflict(Merge),

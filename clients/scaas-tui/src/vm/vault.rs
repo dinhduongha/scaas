@@ -38,6 +38,10 @@ pub const REMOVE_NEXT: &str =
     "the removed member keeps what it could read; change the passphrase next (o, change passphrase)";
 /// The share's review row when the UA named left the vault in its newest epoch.
 pub const HAD_LEFT: &str = "this UA had left the vault; this share adds it again";
+/// A new epoch's review row for each other UA that left the newest one (after the UA itself).
+pub const LEFT_OUT: &str = "had left the vault: not in the new epoch";
+/// A write refused because the vault was read at a copy, its home elsewhere (drawn with [`Row::home`]).
+pub const NOT_HOME: &str = "NotHome";
 /// A form's note: the two passphrase fields differ.
 pub const AGAIN_DIFFERS: &str = "the two passphrases differ";
 /// The note of a vault form whose value does not parse.
@@ -88,6 +92,8 @@ pub struct Row {
     pub pass: bool,
     /// the user is an admin of the newest epoch
     pub admin: bool,
+    /// read at a copy: the vault's home, where its changes are made (`None`: read at the home)
+    pub home: Option<Inert>,
 }
 
 impl Row {
@@ -97,6 +103,14 @@ impl Row {
         let e = s.newest();
         let admins = e.map_or(&s.create.admins, |e| &e.admins);
         let members = e.map_or(&s.create.members, |e| &e.members);
+        let home = s.at_home().is_err().then(|| {
+            let at = hex(&s.create.home_vault_contract.0);
+            inert_value(&if s.create.home_chain == s.chain_uid {
+                format!("{at} on {}", s.at.chain)
+            } else {
+                format!("{at} on the chain {}", hex(&s.create.home_chain.0))
+            })
+        });
         Row {
             vault: s.vault_id,
             id_text: ua(&s.vault_id),
@@ -108,6 +122,7 @@ impl Row {
             verified: s.verified,
             pass: e.map_or(s.create.pass_kdf.0, |e| u64::from(e.pass_kdf)) != 0,
             admin: admins.contains(&s.me),
+            home,
         }
     }
 
@@ -535,6 +550,11 @@ impl Vault {
 
     pub fn row(&self) -> Option<&Row> {
         self.rows().get(self.sel)
+    }
+
+    /// The row of the vault a key acts on: the one open, else the one selected.
+    pub fn row_shown(&self) -> Option<&Row> {
+        self.open_row().or_else(|| self.row())
     }
 
     /// The row of the vault unlocked now.

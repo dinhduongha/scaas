@@ -383,7 +383,9 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   ([the rule](pqvault-core.md#rekey-kept); controller calls 2027-01-01, the owner may override; BUILT, UNAUDITED): a
   share with a UA removed in this epoch is refused before the review, "removed in this epoch: add it again after the
   next passphrase change"; a share with a UA that left shows the row `member` with "this UA had left the vault; this
-  share adds it again"; `OtherEpoch` reads "the vault has a newer epoch: open it again, then repeat this". A vault
+  share adds it again", and every other UA that had left shows one saying that it is not in the new epoch. A vault read
+  at a copy is marked in the list with its home; it is read there, and a write is refused before its form opens, naming
+  the home (`NotHome`). `OtherEpoch` reads "the vault has a newer epoch: open it again, then repeat this". A vault
   opened again without a passphrase reuses the one unlocked before only if its state equals the one just listed;
   else it is unlocked anew. Gate `tui-b3-vault`: `b3_vault` (a removal) and `b3_vault_left` (a leave), two seeds on
   two terminals over anvil with `DEPLOY_PQVAULT`. Flow: reading, listed, unlocked, an item, a revealed

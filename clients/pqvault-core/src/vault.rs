@@ -204,6 +204,18 @@ impl VaultState {
     pub fn newest(&self) -> Option<&EpochState> {
         self.epochs.last()
     }
+    /// Whether the vault was read at its home, the instance its create record names: the home alone flags who left or was
+    /// removed and holds one child per epoch (VC17), so every write starts from what it says. `NotHome` at a copy.
+    pub fn at_home(&self) -> Result<()> {
+        let c = &self.create;
+        if self.chain_uid == c.home_chain && self.at.contract == c.home_vault_contract {
+            return Ok(());
+        }
+        Err(Error::NotHome {
+            home_chain: c.home_chain,
+            home: c.home_vault_contract,
+        })
+    }
     fn domain(&self) -> Domain {
         domain_of(self.mode(), &self.at, self.create.home_vault_contract)
     }
@@ -266,8 +278,10 @@ impl Unlocked {
             .rev()
             .find(|e| self.keys.contains_key(&e.id))
     }
-    /// The epoch a write goes under: the newest, if it opened.
+    /// The epoch a write goes under: the newest at the home, if it opened. At a copy `NotHome`: its newest epoch may be one
+    /// whose key a removed member holds.
     pub(crate) fn write_epoch(&self) -> Result<&EpochState> {
+        self.state.at_home()?;
         let n = self.state.newest().ok_or(Error::ChainUnverified)?;
         if let Some((epoch, author)) = self.unopenable {
             return Err(Error::EpochUnopenable { epoch, author });
@@ -333,10 +347,13 @@ pub struct Exposure {
 /// No caller builds one or writes into one; it may leave a UA, a key or an admin out.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Kept {
+    /// the instance they were read at
+    at: Instance,
     /// the epoch they were read for; its id names its vault too ([`epoch_id`])
     epoch: B32,
     members: Vec<MemberKey>,
     admins: Vec<B32>,
+    removed: BTreeSet<B32>,
     left: BTreeSet<B32>,
 }
 
@@ -1298,8 +1315,9 @@ impl PqVault {
     /// from it, by its removal records and by the contract's flags read now at the home (trusted reads: `v` may be older than
     /// the exit, and a leave has no record; a read that fails fails the call, never "nobody left"), and `add` beside them. A UA
     /// of `add` removed from this epoch: `MemberRemoved`; one that left may be added again (CTR-PQV-0013: the contract refuses a
-    /// removed UA only) and is in [`Kept::left`].
+    /// removed UA only) and is in [`Kept::left`]. A vault read at another instance than its home: `NotHome`, nothing read.
     pub async fn kept(&self, v: &Unlocked, add: &[Add]) -> Result<Kept> {
+        v.state.at_home()?;
         let e = v.state.newest().ok_or(Error::ChainUnverified)?;
         let (mut removed, mut left) = (e.removed(), BTreeSet::new());
         let all = e.members.iter().map(|m| m.ua).chain(e.admins.clone());
@@ -1333,9 +1351,11 @@ impl PqVault {
             }
         }
         Ok(Kept {
+            at: v.state.at.clone(),
             epoch: e.id,
             members,
             admins,
+            removed,
             left,
         })
     }
@@ -1344,8 +1364,11 @@ impl PqVault {
     /// each member; `pass` `None` keeps the parent's passphrase (its `passKdf` and salt), `Some` changes it (a fresh salt) or turns
     /// it off; `link` writes `prev` (the parent's `K_v` sealed under this epoch's `kPrev`). The exposure: whether the new epoch
     /// is weaker (the passphrase off after on, a member added) and, if it links `prev`, the items and versions it exposes.
-    /// `kept` of another vault or of another epoch than the newest: `OtherEpoch`. A UA removed from the parent since `kept` was
-    /// read: `MemberRemoved`.
+    /// Refused before a random byte is drawn or a wrap made: a vault read at another instance than its home (`NotHome`);
+    /// `kept` of another vault, of another epoch than the newest or read at another instance (`OtherEpoch`); no admin left in it
+    /// (`Shape`: nobody could rekey the vault again); an author whom `kept` saw leave or removed (`NotAdmin`); a UA whose
+    /// removal `v` holds (`MemberRemoved`). An exit after `kept` is not seen here unless `v` was loaded again: the contract
+    /// refuses a removed UA then, after the signature, and takes one that left, up to the moment the epoch lands.
     pub async fn rekey(
         &self,
         v: &Unlocked,
@@ -1379,8 +1402,15 @@ impl PqVault {
         if !parent.admins.contains(&me) || removed.contains(&me) {
             return Err(Error::NotAdmin);
         }
-        if kept.epoch != parent.id {
+        if kept.epoch != parent.id || kept.at != v.state.at {
             return Err(Error::OtherEpoch);
+        }
+        // gone when `kept` read the home: no admin of the parent any more for the contract, added again or not
+        if kept.removed.contains(&me) || kept.left.contains(&me) {
+            return Err(Error::NotAdmin);
+        }
+        if kept.admins.is_empty() {
+            return Err(Error::Shape);
         }
         let (members, admins) = (&kept.members, &kept.admins);
         // refused, never dropped: a share with it would look done; before a random byte is drawn or a wrap made
@@ -1481,6 +1511,7 @@ impl PqVault {
     /// The user leaves the newest epoch of `v` (O3 (b)).
     pub async fn leave(&self, v: &Unlocked, payer: KeyRef) -> Result<Prepared<VaultLeave>> {
         self.p1(&v.account).await?;
+        v.state.at_home()?;
         let e = v.state.newest().ok_or(Error::ChainUnverified)?;
         // a member a removal already took out is the contract's PqVaultNotMember (A-4)
         if e.removed().contains(&v.state.me) {
@@ -1505,6 +1536,7 @@ impl PqVault {
         payer: KeyRef,
     ) -> Result<(Prepared<VaultRemove>, Vec<AffectedItem>)> {
         self.p1(&v.account).await?;
+        v.state.at_home()?;
         let e = v.state.newest().ok_or(Error::ChainUnverified)?;
         if !e.admins.contains(&v.state.me) || members.is_empty() || members.len() > 16 {
             return Err(Error::NotAdmin);
@@ -1561,6 +1593,8 @@ impl PqVault {
         if value.ty == "file" {
             return Err(Error::Shape);
         }
+        // refused before the nonce is drawn
+        v.write_epoch()?;
         let nonce = self.item_nonce(v)?;
         self.item_record_at(v, value, nonce)
     }
@@ -1657,6 +1691,8 @@ impl PqVault {
         item_id: B32,
         payer: KeyRef,
     ) -> Result<(Prepared<EditRecord>, Merge)> {
+        // refused before the history is read
+        v.write_epoch()?;
         let history = self.history(v, item_id).await?;
         let latest = history.last().ok_or(Error::Unreadable)?;
         let theirs = latest.value.as_ref().map_err(|_| Error::Unreadable)?;

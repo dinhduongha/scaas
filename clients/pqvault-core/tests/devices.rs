@@ -39,9 +39,10 @@ fn sec(b: &[u8]) -> Arc<SecretBytes> {
 
 /// The chain's side: `factoryInfo`'s `chainUid`, a wrap to the repository seed's KEM key of the vault UA at the version asked
 /// (`kemKeyAt` as the registry answers it), every signature accepted and a dummy signer; each wrap's `(ua, keyId)` recorded,
-/// each signing call and each quote counted, each prepared call's arguments kept (its answer an empty call).
+/// each read, each signing call and each quote counted, each prepared call's arguments kept (its answer an empty call).
 struct Seam {
     core: Arc<AppCore>,
+    reads: Mutex<u32>,
     kem: Vec<(B32, u64, Vec<u8>)>,
     calls: Mutex<Vec<(B32, u64)>>,
     signs: Mutex<u32>,
@@ -62,6 +63,7 @@ struct Seam {
 #[async_trait::async_trait]
 impl Net for Seam {
     async fn read(&self, _: &str, _: Addr, sig: &str, args: Value) -> Result<Value, SdkError> {
+        *self.reads.lock().unwrap() += 1;
         for view in ["leftIn", "removedIn"] {
             if sig.starts_with(&format!("function {view}(")) {
                 if *self.fail_flag.lock().unwrap() == view {
@@ -266,6 +268,7 @@ async fn world() -> World {
     }
     let seam = Arc::new(Seam {
         core: core.clone(),
+        reads: Mutex::new(0),
         kem,
         calls: Mutex::new(vec![]),
         signs: Mutex::new(0),
@@ -725,6 +728,207 @@ async fn kept_lists_hold_nobody_who_went() {
         }
         *w.seam.fail_flag.lock().unwrap() = "";
     }
+}
+
+/// CLI-PQV-0010 `#rekey-kept` point 2, VC17: a vault read at another instance than its home, where nobody copied `b`'s removal
+/// (the home flags it): every write is `NotHome` naming the home, with nothing read, wrapped, quoted or signed. Another
+/// contract, then the same address on another chain; the home is the control, which builds every one and keeps `b` out.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_replica_writes_nothing() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let u = of_two(&w, false).await;
+    let home = u.state.create.home_vault_contract;
+    let k = w.pv.kept(&u, &[]).await.unwrap();
+    let (mut login, tomb) = (Item::new("login"), Item::deleted());
+    login.set("title", Field::Plain(json!("mail")));
+    let base = ItemVersion {
+        item_id: B32([5; 32]),
+        version: 1,
+        version_count: 1,
+        epoch_id: u.state.vault_id,
+        author: w.a,
+        value: Ok(login.clone()),
+    };
+    let limits = pqvault_core::ChainLimits {
+        max_gas: 30_000_000,
+        base_gas: 400_000,
+        item_gas: 150_000,
+        byte_gas: 700,
+    };
+    let pay = || w.payer.clone();
+    let file = || pqvault_core::file::FileToSave {
+        file: zeroize::Zeroizing::new(vec![7; 100]),
+        title: "t".into(),
+        media_type: "application/pdf".into(),
+        name: "a.pdf".into(),
+        max_object: (1u64 << 17) + 16,
+    };
+    let mut other_contract = u.state.clone();
+    other_contract.at.contract = Addr([0xab; 20]);
+    let mut other_chain = u.state.clone();
+    other_chain.chain_uid = B32([2; 32]);
+    for (st, at_home, what) in [
+        (u.state.clone(), true, "the home"),
+        (other_contract, false, "another contract"),
+        (other_chain, false, "another chain"),
+    ] {
+        let u = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
+        *w.seam.flags.lock().unwrap() = if at_home {
+            vec![("removedIn", w.b)]
+        } else {
+            vec![]
+        };
+        let all = || {
+            let count = |v: &Mutex<u32>| *v.lock().unwrap();
+            let reads = count(&w.seam.reads) as usize;
+            let wraps = w.seam.calls.lock().unwrap().len();
+            reads + wraps + count(&w.seam.quotes) as usize + signs(&w) as usize
+        };
+        let n = all();
+        let out = [
+            (
+                "kept",
+                w.pv.kept(&u, &[])
+                    .await
+                    .map(|k| assert!(!k.admins().contains(&w.b))),
+            ),
+            (
+                "rekey",
+                w.pv.rekey(&u, &k, None, Link::Prev, pay()).await.map(drop),
+            ),
+            (
+                "rekey_by",
+                w.pv.rekey_by(&u, &w.me, w.a, &k, None, Link::None, pay())
+                    .await
+                    .map(drop),
+            ),
+            ("leave", w.pv.leave(&u, pay()).await.map(drop)),
+            ("remove", w.pv.remove(&u, &[w.b], pay()).await.map(drop)),
+            (
+                "create_item",
+                w.pv.create_item(&u, &login, pay()).await.map(drop),
+            ),
+            (
+                "edit_item",
+                w.pv.edit_item(&u, &base, &tomb, pay()).await.map(drop),
+            ),
+            (
+                "create_items",
+                w.pv.create_items(&u, std::slice::from_ref(&login), &limits, pay())
+                    .await
+                    .map(drop),
+            ),
+            (
+                "prepare_file",
+                w.pv.prepare_file(&u, file(), pay()).await.map(drop),
+            ),
+            (
+                "accept",
+                w.pv.accept(&u, &u.state, true, None, pay()).await.map(drop),
+            ),
+        ];
+        for (call, r) in out {
+            let named = matches!(&r, Err(Error::NotHome { home_chain, home: h }) if *home_chain == UID && *h == home);
+            assert_eq!(named, !at_home, "{what}: {call}: {r:?}");
+            assert_eq!(r.is_ok(), at_home, "{what}: {call}: {r:?}");
+        }
+        assert_eq!(
+            all() == n,
+            !at_home,
+            "{what}: read, wrapped, quoted or signed"
+        );
+        // this seam has no history: at the home `resolve` gets as far as its read, elsewhere not
+        if !at_home {
+            let r =
+                w.pv.resolve(&u, &login, &login, base.item_id, pay())
+                    .await
+                    .map(drop);
+            assert!(
+                matches!(r, Err(Error::NotHome { .. })),
+                "{what}: resolve: {r:?}"
+            );
+            assert_eq!(all(), n, "{what}: resolve read");
+        }
+    }
+    // a record signed at the home is still sent to a copy
+    let p = w.pv.create_item(&u, &login, pay()).await.unwrap();
+    let c = w.pv.confirm(p).await.unwrap();
+    let mut copy = at();
+    copy.contract = Addr([0xab; 20]);
+    let sent = w.pv.prepare_signed(&copy, &c.signed, &[], pay()).await;
+    assert!(sent.is_ok(), "the copy of a signed record");
+}
+
+/// Lists are of the instance they were read at (another chain profile here: `OtherEpoch`), and an epoch without an admin, which
+/// nobody could rekey again, is `Shape`; each with no wrap made. The control: the same lists, unchanged, are built.
+#[tokio::test(flavor = "multi_thread")]
+async fn lists_of_another_instance_or_without_an_admin_are_refused() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let u = of_two(&w, false).await;
+    let k = w.pv.kept(&u, &[]).await.unwrap();
+    let mut none = k.clone();
+    none.retain_admins(|_| false);
+    let mut st = u.state.clone();
+    st.at.chain = "another chain profile".into();
+    let moved = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
+    for (u, k, want) in [
+        (&u, &k, "ok"),
+        (&moved, &k, "instance"),
+        (&u, &none, "admin"),
+    ] {
+        w.seam.calls.lock().unwrap().clear();
+        let r = w.pv.rekey(u, k, None, Link::Prev, w.payer.clone()).await;
+        let got = match &r {
+            Ok(_) => "ok",
+            Err(Error::OtherEpoch) => "instance",
+            Err(Error::Shape) => "admin",
+            Err(_) => "another refusal",
+        };
+        assert_eq!(got, want);
+        let wraps = w.seam.calls.lock().unwrap().len();
+        assert_eq!(wraps, if want == "ok" { 2 } else { 0 }, "{want}: wraps");
+    }
+}
+
+/// An admin whom `kept` saw go authors no rekey: `NotAdmin` with no wrap made, whether it left or was removed since the unlock,
+/// and added again too (the contract asks for an admin still in the parent). The control: no flag, the same author.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_admin_who_went_authors_no_rekey() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let u = of_two(&w, false).await;
+    for (flag, add) in [
+        (None, false),
+        (Some("leftIn"), false),
+        (Some("leftIn"), true),
+        (Some("removedIn"), false),
+    ] {
+        *w.seam.flags.lock().unwrap() = flag.map(|v| (v, w.a)).into_iter().collect();
+        let back: &[Add] = if add {
+            &[Add::Admin(w.a), Add::Key(key(w.a, 1))]
+        } else {
+            &[]
+        };
+        let k = w.pv.kept(&u, back).await.unwrap();
+        w.seam.calls.lock().unwrap().clear();
+        let r = w.pv.rekey(&u, &k, None, Link::Prev, w.payer.clone()).await;
+        let what = format!("{flag:?}, added {add}");
+        assert_eq!(matches!(r, Err(Error::NotAdmin)), flag.is_some(), "{what}");
+        assert_eq!(r.is_ok(), flag.is_none(), "{what}");
+        let wraps = w.seam.calls.lock().unwrap().len();
+        assert_eq!(wraps, if flag.is_none() { 2 } else { 0 }, "{what}: wraps");
+    }
+    // an admin that hands over and stays out of the next epoch's admins is one still
+    *w.seam.flags.lock().unwrap() = vec![];
+    let mut k = w.pv.kept(&u, &[]).await.unwrap();
+    k.retain_admins(|a| *a != w.a);
+    assert!(w
+        .pv
+        .rekey(&u, &k, None, Link::Prev, w.payer.clone())
+        .await
+        .is_ok());
 }
 
 fn signs(w: &World) -> u32 {
