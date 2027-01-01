@@ -183,8 +183,8 @@ async fn migrations_create_identity_and_counters() {
         .fetch_one(&s.pool)
         .await
         .unwrap();
-    assert_eq!(v, "5");
-    // reserved namespaces exist (R90; `~node`, T21 L63b)
+    assert_eq!(v, "6"); // SAU-0072: 5 -> 6, `second_auditor_entry`
+                        // reserved namespaces exist (R90; `~node`, T21 L63b)
     let n: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM namespace WHERE name IN ('~gateway', '~mesh', '~dex', '~node')",
     )
@@ -2120,7 +2120,15 @@ async fn auditor_index_answers_after_changes_and_a_reorg() {
         recorded: true,
     };
     let put = |from: i64, to: i64, changes: Vec<(i64, i64, AuditorChange)>, entries| {
-        let rows = vec![(c.clone(), AuditorRows { changes, entries })];
+        let second = vec![];
+        let rows = vec![(
+            c.clone(),
+            AuditorRows {
+                changes,
+                entries,
+                second,
+            },
+        )];
         let s = &s;
         async move { s.index_auditors(CHAIN, from, to, &rows).await.unwrap() }
     };

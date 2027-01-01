@@ -447,8 +447,8 @@ The label is inside the hashed input, so two families never share a word, and a 
 word is derived with chain id 0, which the node refuses for an EVM chain profile; elsewhere the separation rests on the hash (an EVM
 block hash would have to equal a SHA-256 output). Known answer: identity `00 01 … 1f` under `solana` gives
 `0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71`, under `near`
-`0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae`. The node neither derives nor checks a non-EVM word
-(PLANNED with `GET /v1/gateway`, [gateway.md](../node/gateway.md#chain-binding)); the SDK checks its own chain profiles. The
+`0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae`. The node derives Soroban's word for
+`GET /v1/gateway`, from the network its endpoint named (BUILT, [gateway.md](../node/gateway.md#NODE-GW-0005)), and no other non-EVM word (PLANNED); the SDK checks its own chain profiles. The
 encoding, its limits (Aptos localnets share chain id 4; a Soroban test network reset under an unchanged passphrase keeps its
 word; a weaker payload identity on Sui, Cosmos and GRAM) and the vectors are in the
 [spec](../superpowers/specs/2026-12-02-chain-uid-derived.md) §9.

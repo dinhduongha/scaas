@@ -2016,7 +2016,8 @@ impl TonAdapter {
     }
 
     /// Wallet code of a registered master (`get_jetton_data`, cached). A contract that answers with a non-zero
-    /// exit code is not a jetton master (e.g. a Mandate ExternalPull registered): `None`, never a stall. Only a code is
+    /// exit code (e.g. a Mandate ExternalPull registered), or with no code where a master has it, is not a jetton master: `None`,
+    /// never a stall. An answer without a stack is the endpoint's fault. Only a code is
     /// cached: `None` is asked again, so a master not yet deployed or one wrong answer does not disable it (review E-4). Endpoint
     /// 0's only, inside `build` too: kept for the process, it says which contract gets the attached value (NET-TON-0013), and a
     /// send waits for endpoint 0 anyway.
@@ -2029,11 +2030,13 @@ impl TonAdapter {
         let v = v.map_err(|e| Api::error("runGetMethod", e))?;
         let code = match v.get("exit_code").and_then(Value::as_i64).unwrap_or(0) {
             0 => {
-                let c = stack_cell(
-                    v.pointer("/stack/4")
-                        .ok_or_else(|| anyhow!("get_jetton_data: no wallet code"))?,
-                )?;
-                Some((c.hash(), c.depth()))
+                let stack = v.get("stack").and_then(Value::as_array);
+                let stack = stack.ok_or_else(|| anyhow!("get_jetton_data: no stack"))?;
+                let c = stack.get(4).and_then(|c| stack_cell(c).ok());
+                if c.is_none() {
+                    tracing::warn!(master = %master.raw(), "get_jetton_data gives no wallet code: not a jetton master");
+                }
+                c.map(|c| (c.hash(), c.depth()))
             }
             _ => None,
         };
@@ -4188,6 +4191,8 @@ pub(crate) mod tests {
         keys: Vec<Option<String>>,
         /// every request is answered 503
         down: bool,
+        /// `transactionsByMasterchainBlock`'s answer, of every block.
+        by_block: Vec<Value>,
     }
 
     type Shared = Arc<std::sync::Mutex<Fake>>;
@@ -4237,6 +4242,7 @@ pub(crate) mod tests {
                     json!({"transactions": f.by_msg.get(&q["msg_hash"]).into_iter().collect::<Vec<_>>()})
                 }
                 "transactions" => json!({"transactions": f.by_account}),
+                "transactionsByMasterchainBlock" => json!({"transactions": f.by_block}),
                 "walletInformation" => json!({"seqno": 3}),
                 "accountStates" => f.accounts.clone(),
                 "message" => {
@@ -4978,6 +4984,42 @@ pub(crate) mod tests {
         assert_eq!(ad.wallet_code(&MASTER).await.unwrap(), want);
         let ran = shared.lock().unwrap().ran.clone();
         assert_eq!(ran, ["get_jetton_data", "get_jetton_data"]);
+    }
+
+    /// Review C-1 of 2027-01-01: a registered contract whose `get_jetton_data` ends well and holds no wallet code is no jetton master; it
+    /// stops no other token's events. An answer without a stack is the endpoint's fault: the range is read again.
+    #[tokio::test]
+    async fn ton_events_outlive_a_bad_master() {
+        let v = vectors();
+        let (good, bad) = (s(&v, "/jetton/master"), CONTRACT.raw());
+        let body = b64encode(&alloy::hex::decode(s(&v, "/events/mte_boc")).unwrap());
+        let tx = json!({"account": s(&v, "/jetton/payer_wallet"), "hash": b64encode(&[7; 32]),
+            "out_msgs": [{"destination": null, "message_content": {"body": body}}]});
+        let (url, shared) = fake_api_shared(Fake {
+            getters: relay_getters(),
+            by_block: vec![tx],
+            ..Default::default()
+        })
+        .await;
+        let ad = adapter(&url);
+        let both = [bad.clone(), good.to_string()];
+        let key = format!("get_jetton_data@{bad}");
+        let cell = json!({"type": "cell", "value": "AA=="});
+        for stack in [
+            json!([]),
+            json!([1, 2, 3, 4, {"type": "num", "value": "0x1"}]),
+            json!([1, 2, 3, 4, cell]),
+        ] {
+            let odd = json!({"exit_code": 0, "stack": stack});
+            shared.lock().unwrap().getters.insert(key.clone(), odd);
+            let evs = ad.events(4, 4, &both).await.unwrap();
+            assert_eq!(evs.len(), 1, "{stack}");
+            assert_eq!(evs[0]["contract"], good);
+        }
+        // the control
+        let none = json!({"exit_code": 0});
+        shared.lock().unwrap().getters.insert(key, none);
+        ad.events(4, 4, &both).await.unwrap_err();
     }
 
     /// The Mandate target: a code other than the jetton wallet's, owned by the payer.

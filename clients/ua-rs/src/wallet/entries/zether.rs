@@ -171,7 +171,7 @@ pub(super) const ROWS: &[Def] = &[
     ),
 ];
 
-/// SAU-0030, SAU-0031: the two signed payments with a second auditor C, apart from [`ROWS`] until the node has their rows (SAU-0072).
+/// SAU-0030, SAU-0031: the two signed payments with a second auditor C.
 /// C's copies are not in the signed struct: the proof's statement binds them, and they travel as the extra `cAud2`.
 pub(super) const SECOND_AUDITOR: &[Def] = &[
     (

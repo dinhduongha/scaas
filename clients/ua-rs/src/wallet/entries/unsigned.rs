@@ -18,13 +18,13 @@ const ZETHER: &[(&str, &str, &str)] = &[
     ("ZetherPoolPayWithTaxCtx", "mtxPoolPayWithTax", "ZetherPoolPayWithTax p,ZetherPoolTaxCredit credit,ZetherPoolTaxSigma sigma,bytes rangeProofs,bytes envelopePayee,bytes envelopeTax,bytes splitMemo,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
 ];
 
-/// SAU-0030: the same with a second auditor, apart from [`ZETHER`] until the node has their rows (SAU-0072).
+/// SAU-0030: the same with a second auditor.
 const SECOND_AUDITOR: &[(&str, &str, &str)] = &[
     ("ZetherPoolWithdrawHiddenSecondAuditorCtx", "mtxPoolWithdrawHiddenSecondAuditor", "ZetherPoolWithdrawHidden w,ZetherPoolCredit credit,ZetherPoolWithdrawHiddenSecondAuditorArgs a,ZetherPoolCreditSigma sigma,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
     ("ZetherPoolPayWithTaxSecondAuditorCtx", "mtxPoolPayWithTaxSecondAuditor", "ZetherPoolPayWithTax p,ZetherPoolTaxCredit credit,ZetherPoolPayWithTaxSecondAuditorArgs a,ZetherPoolTaxSigma sigma,bytes rangeProofs,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
 ];
 
-/// SAU-0030, SAU-0039: the PQZ pool's four with a second auditor, apart from [`PQZ`] as [`SECOND_AUDITOR`] from [`ZETHER`]. The struct is
+/// SAU-0030, SAU-0039: the PQZ pool's four with a second auditor. The struct is
 /// the one the proof is bound to; the call takes its twin's and C's words beside it, but for the taxed one, which has its own.
 const PQZ_SECOND_AUDITOR: &[(&str, &str, &str)] = &[
     ("PqzPoolWithdrawHiddenSecondAuditor", "mtxPoolWithdrawHiddenSecondAuditor", "PqzPoolWithdrawHidden w,PqzPoolOutput out,PqzPoolWithdrawHiddenSecondAuditorArgs a,bytes proof,PqzSignedVerdict pqzVerdict"),
@@ -75,17 +75,15 @@ impl UnsignedRow {
 
 /// Every such entry.
 pub fn unsigned_rows() -> Vec<UnsignedRow> {
-    [("zether", ZETHER), ("pqz", PQZ)]
-        .into_iter()
-        .flat_map(|(kind, l)| rows_of(kind, l))
-        .collect()
-}
-
-/// The pool payments with a second auditor, two on a Zether token and four on a PQZ one: no node row yet, so not in [`unsigned_rows`] and without a job `op`.
-pub fn unsigned_second_auditor_rows() -> Vec<UnsignedRow> {
-    rows_of("zether", SECOND_AUDITOR)
-        .chain(rows_of("pqz", PQZ_SECOND_AUDITOR))
-        .collect()
+    [
+        ("zether", ZETHER),
+        ("zether", SECOND_AUDITOR),
+        ("pqz", PQZ),
+        ("pqz", PQZ_SECOND_AUDITOR),
+    ]
+    .into_iter()
+    .flat_map(|(kind, l)| rows_of(kind, l))
+    .collect()
 }
 
 fn rows_of(
@@ -104,11 +102,9 @@ fn rows_of(
 /// canonical `args`. `Argument`: no such row (a PQZ pool's in a build without `pqz`), an argument missing or unknown, a value
 /// its type refuses.
 pub fn unsigned_entry(name: &str, contract: &[u8; 20], args: &Value) -> Result<Built> {
-    let node = unsigned_rows().into_iter().map(|r| (r, true));
-    let second = unsigned_second_auditor_rows().into_iter();
-    let (r, node) = node
-        .chain(second.map(|r| (r, false)))
-        .find(|(r, _)| r.name == name)
+    let r = unsigned_rows()
+        .into_iter()
+        .find(|r| r.name == name)
         .ok_or(Error::Argument)?;
     let fields = fields_of(r.fields)?;
     let vals = take(&fields, args.as_object().ok_or(Error::Argument)?)?;
@@ -126,9 +122,9 @@ pub fn unsigned_entry(name: &str, contract: &[u8; 20], args: &Value) -> Result<B
     let args = Value::Object(args);
     Ok(Built {
         calldata,
-        op: node.then(|| {
-            json!({"entry": r.entry, "contract": r.kind, "token": to_hex(contract), "args": args})
-        }),
+        op: Some(
+            json!({"entry": r.entry, "contract": r.kind, "token": to_hex(contract), "args": args}),
+        ),
         message: args,
     })
 }

@@ -123,6 +123,8 @@ pub(crate) struct Terms {
     /// `auditorMode` is not `NONE`
     pub auditor: bool,
     pub opening: bool,
+    /// it takes a proof by its hash ([`crate::confidential::pqz::hash_carry`])
+    pub hash_carry: bool,
     /// the lists' lengths
     pub from: super::facts::From,
 }
@@ -366,6 +368,8 @@ pub(super) struct Built<'a> {
     pub signer: KeyRef,
     pub kind: u16,
     pub reads: Reads,
+    /// its token's ([`Terms::hash_carry`])
+    pub hash_carry: bool,
     pub review: Vec<ReviewField>,
     pub ends: super::ops::Ends,
     pub until: u64,
@@ -424,7 +428,7 @@ fn signed(mut b: Built<'_>, signature: Value) -> Result<Arc<Prepared>, SdkError>
         b.at.sdk,
         d,
         Some((signature, b.kind)),
-        b.reads.sealed(b.modes.opening),
+        b.reads.sealed(b.modes.opening).hash_carry(b.hash_carry),
         b.verdict,
     )?;
     let row = PoolRow {
@@ -664,6 +668,7 @@ fn entry<'a>(
         signer: r.key.clone(),
         kind,
         reads: f.reads,
+        hash_carry: f.t.hash_carry,
         review,
         ends: s.ends,
         until: r.valid_until_block,
@@ -927,6 +932,7 @@ pub(crate) async fn post_asp_root(
         signer: r.key.clone(),
         kind,
         reads,
+        hash_carry: t.hash_carry,
         review: vec![line("sequence", &next)],
         ends: post.ends(),
         until: r.valid_until_block,

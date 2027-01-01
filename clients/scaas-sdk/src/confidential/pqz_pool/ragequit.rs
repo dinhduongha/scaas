@@ -525,6 +525,7 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
         signer: x.key,
         kind: x.by.1,
         reads: x.reads,
+        hash_carry: x.f.t.hash_carry,
         review,
         ends: ends(&x.op)?,
         until,

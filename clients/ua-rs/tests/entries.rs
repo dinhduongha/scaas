@@ -7,8 +7,7 @@
 //! approvals excepted, by the node's own list). UNAUDITED.
 use scaas_ua::wallet::entries::{
     entry, entry_rows, entry_structs, init_hash, pay_meta_of, relay_fee_op,
-    relay_fee_router_calldata, relay_ref, second_auditor_rows, transfer_on_ids,
-    unsigned_second_auditor_rows, EntryRow,
+    relay_fee_router_calldata, relay_ref, transfer_on_ids, EntryRow,
 };
 use scaas_ua::wallet::Error;
 use serde_json::{json, Map, Value};
@@ -707,25 +706,13 @@ fn entries_zether() {
     refusals("zether", "ZetherRollOver");
 }
 
-/// SAU-0031: the calldata of the two signed payments with a second auditor, from the signed message and from the one a relayer
-/// sends. The node has no row of the four entries yet (SAU-0072), so no job `op` is given: the change that adds the node's rows
-/// moves these into the tables held equal to the node's.
+/// SAU-0031, SAU-0072: the calldata and the job `op` of the four signed payments with a second auditor, from the signed message and
+/// from the one a relayer sends.
 #[test]
 fn entries_second_auditor() {
-    let n = node();
-    let (rows, unsigned) = (second_auditor_rows(), unsigned_second_auditor_rows());
-    assert_eq!((rows.len(), unsigned.len()), (4, 6));
-    let src = std::fs::read_to_string(root("scaas-node/src/typed.rs")).unwrap();
-    for e in unsigned
-        .iter()
-        .map(|r| r.entry)
-        .chain(rows.iter().map(|r| r.entry))
-    {
-        assert!(
-            !src.contains(&format!("\"{e}\"")),
-            "{e}: the node has its row"
-        );
-    }
+    let signed = |r: &EntryRow| r.entry.ends_with("SecondAuditor");
+    let rows: Vec<_> = entry_rows().into_iter().filter(signed).collect();
+    assert_eq!(rows.len(), 4);
     for r in rows {
         let (name, kind) = (r.name, r.kinds[0]);
         let suffix = if kind == "pqz" { "_pqz" } else { "" };
@@ -733,7 +720,6 @@ fn entries_second_auditor() {
             "smartcontracts/vectors/typed/typed_ops_second_auditor{suffix}.json"
         ));
         let o = &v["ops"][name];
-        assert!(!n.rows.contains_key(&(name.into(), kind.into())));
         let d = &o["domains"][kind];
         let x = Value::Object(extra_of(name, r.plan, d));
         let sig = sig_of(sig_form(name, kind, r.plan), &d["signature"]);
@@ -743,7 +729,10 @@ fn entries_second_auditor() {
         for m in [&o["message"], sent] {
             let b = build(m, &x).unwrap();
             assert_eq!(hex::encode(&b.calldata), hex::encode(bytes(&d["calldata"])));
-            assert_eq!((b.op, b.message == *sent), (None, false), "{name}");
+            assert_ne!(b.message, *sent, "{name}");
+            // the job names what the signature covers: an unbound relayer is zero in it
+            let want = op_of(&r, kind, &o["message"], x.as_object().unwrap(), d);
+            assert_eq!(norm(&b.op.unwrap()), norm(&want), "{name}: the job op");
         }
         let zero = "0x0000000000000000000000000000000000000000";
         assert!(sent["relayer"] != zero && sent["feeRecipient"] != zero);
@@ -1406,7 +1395,7 @@ fn unsigned_rows_equal_the_node() {
             let sig = r.signature().unwrap();
             assert!(regulated.contains(&sig), "{kind} {}: {sig}", r.entry);
             // ZPX-0010, PPX-0040: the taxed payment is of the regulated kinds alone
-            let taxed = r.entry == "mtxPoolPayWithTax";
+            let taxed = r.entry.starts_with("mtxPoolPayWithTax");
             assert_eq!(plain.contains(&sig), !taxed, "{kind} {}: {sig}", r.entry);
         }
     }

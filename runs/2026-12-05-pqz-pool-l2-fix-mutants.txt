@@ -98,3 +98,7 @@ f1-1-pool-refusal-503 | killed | "$CAPPED" cargo test -j 2 --lib -- gateway::tes
 f1-5-target-unchecked | killed | python3 -I smartcontracts/evm/script/onchain/ragequitfit.py self-test
 37 mutants, 37 killed, 0 survived (0 killed elsewhere), 0 not loaded
 # local rerun after the CI sweep 50658959466 (baseline red on CI: a build input missing, now the runner's PREPARE)
+# fix mutants at commit bf56e2199 (name | outcome | test)
+c-1-pool-row-fetched | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::pool_entry_verdict_is_the_jobs_own --exact
+f1-1-pool-refusal-503 | killed | "$CAPPED" cargo test -j 2 --lib -- gateway::tests::pqz_fee_mismatch_is_422 --exact
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

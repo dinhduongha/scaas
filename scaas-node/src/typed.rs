@@ -160,6 +160,15 @@ const NESTED: &[(&str, &str)] = &[
     // PPX-0041: the taxed step B's struct, unsigned (`ctx` binds it), and its output, on the kinds 12 and 13 only
     ("PqzPoolPayWithTax", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
     ("PqzPoolTaxOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
+    // SAU-0030, SAU-0033, SAU-0039 (spec 2026-12-27-second-auditor.md): what a PQZ payment with a second auditor C adds to its twin's
+    // arguments, one named struct per entry; the taxed step B with C has its own struct and output
+    ("PqzSecondAuditorArgs", "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes[] vSecondAuditor,bytes uFrom,PqzOpening openingTo,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,bytes32 payId,uint8 recordMode"),
+    ("PqzTaxSecondAuditorArgs", "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes vNetSecondAuditor,bytes uTax,PqzOpening openingSecondAuditor"),
+    ("PqzPoolWithdrawHiddenSecondAuditorArgs", "bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId,bytes vSecondAuditor,PqzOpening openingSecondAuditor"),
+    ("PqzPoolWithdrawStepASecondAuditorArgs", "bytes32 secondAuditorUA,bytes32 payId"),
+    ("PqzPoolWithdrawStepBSecondAuditorArgs", "uint64 secondAuditorKeyVersion,bytes vSecondAuditor,PqzOpening openingSecondAuditor"),
+    ("PqzPoolPayWithTaxSecondAuditor", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint64 secondAuditorKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    ("PqzPoolTaxSecondAuditorOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vNetSecondAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,bytes uTax,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingSecondAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
     // PQP-0029: the link's open struct, unsigned (`ctx` binds it), and its ciphertext in the stored form (pqz-pool L2 Task 16)
     ("PqzPoolLinkOpen", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
     ("PqzPoolLink", "bytes u,bytes v"),
@@ -206,6 +215,9 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherPoolTaxCredit", "G1 dW,G1 cCpW,ZetherPoolTaxCreditLeg net,ZetherPoolTaxCreditLeg tax,ZetherPoolTaxCreditLeg relayFee"),
     ("ZetherPoolTaxSigmaLeg", "G1 a2,G1 a3,G1 a4,G1 a6,uint256 zV,uint256 zT,uint256 zG"),
     ("ZetherPoolTaxSigma", "G1 a1,G1 a5,ZetherPoolTaxSigmaLeg net,ZetherPoolTaxSigmaLeg tax,ZetherPoolTaxSigmaLeg relayFee,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
+    // SAU-0030, SAU-0039: what the Zether pool's payouts with a second auditor C add to their twins' arguments
+    ("ZetherPoolWithdrawHiddenSecondAuditorArgs", "bytes32 secondAuditorUA,bytes32 payId,G1 cWa2,G1 a6"),
+    ("ZetherPoolPayWithTaxSecondAuditorArgs", "bytes32 secondAuditorUA,G1 cA2,G1 a7,bytes envelopePayee,bytes envelopeTax,bytes splitMemo"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -308,6 +320,12 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("UAZetherUnshield", "mtxUnshield", Z, "bytes32 from,ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof,E", ""),
     ("UAZetherUnshieldUnwrap", "mtxUnshieldUnwrap", Z, "bytes32 from,ZetherBurn args,Unwrap unwrap,bytes proof,E", ""),
     ("UAZetherPayWithTax", "mtxConfidentialPayWithTax", Z, "bytes32 from,ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E", ""),
+    // SAU-0030, SAU-0072: the payments with a second auditor C. `cAud2`, C's copy of each leg (of the payee's leg alone on the taxed one),
+    // is on the wire and bound by the proof, not a word of the signed struct (SAU-0031); the PQZ rows take C's part as `second`
+    ("UAZetherTransferSecondAuditor", "mtxConfidentialTransferSecondAuditor", Z, "bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA,bytes32 payId,uint8 recordMode,bytes proof,E", "E args (cAud2:G1[],auditorUA,auditorCheck,secondAuditorUA,payId,recordMode) proof @"),
+    ("UAZetherPayWithTaxSecondAuditor", "mtxConfidentialPayWithTaxSecondAuditor", Z, "bytes32 from,ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes32 secondAuditorUA,bytes proof,E", "E args (cAud2:G1,auditorUA,auditorCheck,secondAuditorUA) proof @"),
+    ("UAPqzTransferSecondAuditor", "mtxConfidentialTransferSecondAuditor", P, "bytes32 from,PqzMultiArgs args,PqzSecondAuditorArgs second,bytes proof,bytes accHint,E", PQZ_SECOND_PLAN),
+    ("UAPqzPayWithTaxSecondAuditor", "mtxConfidentialPayWithTaxSecondAuditor", P, "bytes32 from,PqzPayWithTaxArgs args,PqzTaxSecondAuditorArgs second,bytes proof,bytes accHint,E", PQZ_SECOND_PLAN),
     ("UARollOverSigned", "mtxRollOverSigned", Z, "bytes32 from,bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock,E", OWNER_ROLL_PLAN),
     ("UASetRollOverMode", "mtxSetRollOverMode", Z, "bytes32 from,bytes32 ua,uint8 rollOverMode,uint64 validUntilBlock,E", OWNER_MODE_PLAN),
     ("UARollOverBatch", "mtxRollOverBatch", Z, "bytes32 from,bytes32[] uas,E", ""),
@@ -349,6 +367,9 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("AuditorListConsent", "", ZP, "address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid", ""),
     // PTX-0032: the buyer's authorization of a taxed payment, no entry of its own
     ("PqzTaxAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck", ""),
+    // SAU-0030: the buyer's authorization of a payment with a second auditor, of a transfer and of a taxed one
+    ("PqzSecondAuditorAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion,bytes32 payId,uint8 recordMode", ""),
+    ("PqzTaxSecondAuditorAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes32 secondAuditorUA,uint64 secondAuditorKeyVersion", ""),
     ("PqzAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck", ""),
     // the `GovernanceRouter`'s closed table (spec §3.2, ua-mtx-merge T7): `mtx<Op>`, `target` the first op word, fee mode `NONE`;
     // the Change of CTR-GOV-0028 in round 3zb + 3zc (O5, O6, owner 2026-11-13): every op of a role holder and `UASetWrapLimits`
@@ -473,6 +494,7 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
 // ABS-0010: a payment's named auditor, its key version and the check flag follow the arguments
 const PQZ_PLAN: &str =
     "E args auditorUA auditorKeyVersion auditorCheck proof pqzAuth:UASig accHint @ verdict";
+const PQZ_SECOND_PLAN: &str = "E args second proof pqzAuth:UASig accHint @ verdict";
 const PQZ_BURN_PLAN: &str = "E args (amount,recipient) proof pqzAuth:UASig accHint @ verdict";
 const PQZ_UNWRAP_PLAN: &str = "E args unwrap proof pqzAuth:UASig accHint @ verdict";
 const OWNER_ROLL_PLAN: &str = "E ua expectedPendingSeq validUntilBlock ownerSig:UASig @";
@@ -521,6 +543,10 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // ZPX-0010, ZPX-0013: the taxed payment from a pool note (kinds 10 and 11 alone declare it), unsigned and PERMISSIONLESS
     // like `mtxPoolWithdrawHidden`
     ("mtxPoolPayWithTax", Z, "ZetherPoolPayWithTax p,ZetherPoolTaxCredit credit,ZetherPoolTaxSigma sigma,bytes rangeProofs,bytes envelopePayee,bytes envelopeTax,bytes splitMemo,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+    // SAU-0030, SAU-0033, SAU-0039: the two payouts of the Zether pool with a second auditor C, unsigned and PERMISSIONLESS like
+    // their twins (`ctx` binds C); the taxed one on the kinds 10 and 11 alone
+    ("mtxPoolWithdrawHiddenSecondAuditor", Z, "ZetherPoolWithdrawHidden w,ZetherPoolCredit credit,ZetherPoolWithdrawHiddenSecondAuditorArgs a,ZetherPoolCreditSigma sigma,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+    ("mtxPoolPayWithTaxSecondAuditor", Z, "ZetherPoolPayWithTax p,ZetherPoolTaxCredit credit,ZetherPoolPayWithTaxSecondAuditorArgs a,ZetherPoolTaxSigma sigma,bytes rangeProofs,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
     // PQP-0021, PQP-0124 (pqz-pool L2 Task 11): the hidden deposit's step 2, unsigned and PERMISSIONLESS (a proof over the
     // step-1 credit; the leaf is a function of state); anyone sends it, the verdict a named argument (the empty one on a
     // `PRECOMPILE` token); the node-built pool verdict, the job kind and the relayer's checks are the node's round
@@ -542,6 +568,12 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // PPX-0040: the taxed step B, declared by the kinds 12 and 13 only, unsigned and PERMISSIONLESS as step B; the job kind and
     // the relayer's checks are the node's round
     ("mtxPoolPayWithTax", P, "PqzPoolPayWithTax b,PqzPoolTaxOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // SAU-0030, SAU-0033, SAU-0039: the PQZ pool's payouts with a second auditor C, unsigned and PERMISSIONLESS like their twins
+    // (`ctx` binds C); the taxed step B on the kinds 12 and 13 alone
+    ("mtxPoolWithdrawHiddenSecondAuditor", P, "PqzPoolWithdrawHidden w,PqzPoolOutput out,PqzPoolWithdrawHiddenSecondAuditorArgs a,bytes proof,PqzSignedVerdict pqzVerdict"),
+    ("mtxPoolWithdrawStepASecondAuditor", P, "PqzPoolWithdrawStepA w,PqzPoolWithdrawStepASecondAuditorArgs a,bytes proof,PqzSignedVerdict pqzVerdict"),
+    ("mtxPoolWithdrawStepBSecondAuditor", P, "PqzPoolWithdrawStepB b,PqzPoolOutput out,PqzPoolWithdrawStepBSecondAuditorArgs a,bytes proof,PqzSignedVerdict pqzVerdict"),
+    ("mtxPoolPayWithTaxSecondAuditor", P, "PqzPoolPayWithTaxSecondAuditor b,PqzPoolTaxSecondAuditorOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
     // PQP-0029, PQP-0124 (pqz-pool L2 Task 16): the link, unsigned and PERMISSIONLESS (anyone unless `l.relayer` names its one
     // sender); the job kind and the relayer's checks are the node's round
     ("mtxPoolLink", P, "PqzPoolLinkOpen l,PqzPoolLink link,bytes proof,PqzSignedVerdict pqzVerdict"),
@@ -611,7 +643,8 @@ enum Tok {
     Env,
     Field(String),
     Extra(String, String),
-    Group(Vec<String>),
+    /// A tuple of fields, and of values the job names outside the signed struct (`cAud2:G1[]`).
+    Group(Vec<Tok>),
     List(Box<Tok>),
     Whole,
     WrapAsTrade(String),
@@ -707,7 +740,7 @@ fn tok(t: &str, sig: Sig) -> Tok {
         return Tok::List(Box::new(tok(l, sig)));
     }
     if let Some(g) = t.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
-        return Tok::Group(g.split(',').map(str::to_string).collect());
+        return Tok::Group(g.split(',').map(|t| tok(t, sig)).collect());
     }
     match t {
         "@" => Tok::Sign(sig),
@@ -759,10 +792,10 @@ fn tok_abi(t: &Tok, fields: &[(String, String)]) -> String {
         ),
         Tok::Field(n) => of(n),
         Tok::Extra(_, ty) => abi_type(ty),
-        Tok::Group(g) => format!(
-            "({})",
-            g.iter().map(|n| of(n)).collect::<Vec<_>>().join(",")
-        ),
+        Tok::Group(g) => {
+            let g: Vec<_> = g.iter().map(|t| tok_abi(t, fields)).collect();
+            format!("({})", g.join(","))
+        }
         Tok::List(x) => format!("{}[]", tok_abi(x, fields)),
         Tok::Whole => format!(
             "({})",
@@ -1957,7 +1990,7 @@ fn emit(t: &Tok, row: &Row, a: &Assembled) -> Result<Val> {
         Tok::Field(n) => field_val(&row.fields, &a.vals, n)
             .ok_or_else(|| anyhow!("BAD_PAYLOAD: {n}: missing"))?,
         Tok::Extra(n, _) => get(n)?,
-        Tok::Group(g) => Val::Tuple(g.iter().map(|n| get(n)).collect::<Result<_>>()?),
+        Tok::Group(g) => Val::Tuple(g.iter().map(|t| emit(t, row, a)).collect::<Result<_>>()?),
         Tok::List(x) => Val::Array(vec![emit(x, row, a)?]),
         Tok::Whole => Val::Tuple(
             row.fields
@@ -2108,13 +2141,18 @@ fn empty_verdict() -> Val {
 }
 
 fn extras(row: &Row) -> Vec<(&str, &str)> {
-    row.plan
-        .iter()
-        .filter_map(|t| match t {
-            Tok::Extra(n, ty) | Tok::Init(n, ty) => Some((n.as_str(), ty.as_str())),
-            _ => None,
-        })
-        .collect()
+    fn of<'a>(plan: &'a [Tok], out: &mut Vec<(&'a str, &'a str)>) {
+        for t in plan {
+            match t {
+                Tok::Extra(n, ty) | Tok::Init(n, ty) => out.push((n, ty)),
+                Tok::Group(g) => of(g, out),
+                _ => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    of(&row.plan, &mut out);
+    out
 }
 
 /// Reads `envelope`, `args` and the signature of a row, every field once, and builds what it signs and what it sends.
@@ -2231,13 +2269,6 @@ pub fn assemble(
     {
         bail!("BAD_PAYLOAD: args.wrapKind: 0 (zether) or 1 (pqz), the PublicWrapKind number");
     }
-    // ABS-0015: the token refuses any other flag (`BadAuditorCheck`)
-    if pos(&row.fields, "auditorCheck")
-        .and_then(|i| vals[i].as_uint())
-        .is_some_and(|(k, _)| k > U256::from(2))
-    {
-        bail!("BAD_PAYLOAD: args.auditorCheck: 0, 1 or 2");
-    }
     if row.contracts == PC {
         tree_shape(row.entry, &row.fields, &vals)?;
     }
@@ -2261,6 +2292,13 @@ pub fn assemble(
         .typed
         .then(|| hash_tuple(primary_of(row.name), &row.fields, &vals));
     let mut map: HashMap<String, Val> = row.fields.iter().map(|f| f.1.clone()).zip(vals).collect();
+    // ABS-0015: the token refuses any other flag (`BadAuditorCheck`)
+    if let Some(p) = auditor_path(row).map(|p| format!("{p}auditorCheck")) {
+        let flag = field_val(&row.fields, &map, &p).and_then(|v| v.as_uint());
+        if flag.is_none_or(|(k, _)| k > U256::from(2)) {
+            bail!("BAD_PAYLOAD: args.{p}: 0, 1 or 2");
+        }
+    }
     for (n, ty) in ext {
         let p = format!("args.{n}");
         map.insert(
@@ -2370,6 +2408,9 @@ pub struct Typed {
     /// `uint64` decimal string): required on an `OFFCHAIN` token, optional on a `PRECOMPILE` one; [`crate::pqz`] checks it
     /// against word 256 of the statement the token's own view builds (`PQZ_FEE_MISMATCH`), never sends it.
     pub pqz_fee: Option<u64>,
+    /// CTR-PQZ-0082: the proof's hash as the job named it (`args.proof_hash`), required on a `HASH` token, refused on any other
+    /// ([`crate::pqz`]); `args.proof` may then be left out. A relay fee's is its inner call's.
+    pub proof_hash: Option<B256>,
 }
 
 /// Group 3f: a job's named `pqz_verdict: {pqzVerifierEpoch, validUntil, auth}` (or a PQZ verifier's answer of that shape): the
@@ -2691,8 +2732,8 @@ impl Op {
             }
         }
         // PTX-0040: a PQZ debit's `args`, a record or a list at any level of it, of `pqzAuth` or of `auth` as one hex string is
-        // refused alike (the verdict's below); ZTX-0021, ZPX-0015: a taxed Zether entry's too
-        if verdict_slot(row).is_some() || taxed(row) {
+        // refused alike (the verdict's below); ZTX-0021, ZPX-0015: a taxed Zether entry's too; SAU-0072: every row's with a second auditor
+        if verdict_slot(row).is_some() || taxed(row) || second_auditor(row) {
             let args = o.get("args");
             let of =
                 |(t, n): (&str, &str)| args.and_then(|a| a.get(n)).is_some_and(|v| hexed(t, v));
@@ -2775,6 +2816,7 @@ impl Op {
             },
             None => None,
         };
+        let mut proof_hash = named_proof(row, &mut args)?;
         let sig = o.get(if row.sig == Some(Sig::Bytes) {
             "signature"
         } else {
@@ -2825,6 +2867,7 @@ impl Op {
                 }
                 args["target"] = json!(format!("{:#x}", c.to));
                 args["callDataHash"] = json!(format!("{:#x}", keccak256(&c.data)));
+                proof_hash = c.typed.proof_hash;
                 Some(c)
             }
             (true, None) => bail!("BAD_PAYLOAD: a relay fee needs op.call"),
@@ -2961,6 +3004,7 @@ impl Op {
             pqz_auditor,
             pqz_verdict,
             pqz_fee,
+            proof_hash,
         };
         let own = match (lane, row.name) {
             (Some(_), _) => None,
@@ -3151,6 +3195,7 @@ impl Op {
             pqz_auditor: false,
             pqz_verdict: None,
             pqz_fee: None,
+            proof_hash: None,
         };
         Self {
             row,
@@ -3166,8 +3211,39 @@ impl Op {
     }
 }
 
+/// CTR-PQZ-0082 (job-api.md#pqz-proof-carry): `args.proof_hash` of an entry that takes a PQZ verdict, taken out of `args`: with it
+/// `args.proof` is optional (absent: the call's `proof` is empty). A carried proof, or the verdict a pool entry carries, of another hash is
+/// refused here, before any read; whether the token takes the field is its own setting ([`crate::pqz`]). On any other entry the field
+/// stays and is unknown.
+fn named_proof(row: &Row, args: &mut Value) -> Result<Option<B256>> {
+    let own = pos(&row.fields, "pqzVerdict").is_some();
+    let Some(a) = args
+        .as_object_mut()
+        .filter(|_| own || verdict_slot(row).is_some())
+    else {
+        return Ok(None);
+    };
+    let Some(h) = a.remove("proof_hash").filter(|h| !h.is_null()) else {
+        return Ok(None);
+    };
+    let h = word_of(&parse("bytes32", &h, "args.proof_hash")?).expect("a bytes32");
+    let proof = a.entry("proof").or_insert(json!("0x"));
+    let proof = parse("bytes", proof, "args.proof")?;
+    let carried = proof.as_bytes().filter(|p| !p.is_empty()).map(keccak256);
+    let in_verdict = a
+        .get("pqzVerdict")
+        .and_then(|v| v["pqzVerdict"]["proofHash"].as_str()?.parse().ok());
+    for (what, got) in [("args.proof", carried), ("args.pqzVerdict", in_verdict)] {
+        if let Some(got) = got.filter(|x| *x != h) {
+            bail!("PROOF_HASH_MISMATCH: {what} is of the proof {got:#x}, args.proof_hash {h:#x}");
+        }
+    }
+    Ok(Some(h))
+}
+
 /// Group 3g (KV-7): the receivers of a PQZ debit's `args` and whether it has auditor copies; none for any other op (a burn has no
-/// receiver and no copies).
+/// receiver and no copies). A second auditor is none of them: a payment with C lands at the version of C's key it names while that is
+/// the current one, so a pending version of C refuses nothing (SAU-0004, SAU-0072), and a moved one answers by its own name.
 fn pqz_parties(row: &Row, vals: &HashMap<String, Val>) -> (Vec<B256>, bool) {
     let Some(ty) = pos(&row.fields, "args").map(|i| row.fields[i].0.as_str()) else {
         return (vec![], false);
@@ -3411,7 +3487,26 @@ pub fn verdict_slot(row: &Row) -> Option<usize> {
 
 /// A taxed payment of a confidential family, from a balance or from a pool.
 pub fn taxed(row: &Row) -> bool {
-    matches!(row.entry, "mtxConfidentialPayWithTax" | "mtxPoolPayWithTax")
+    let twin = row.entry.strip_suffix(SECOND_AUDITOR).unwrap_or(row.entry);
+    matches!(twin, "mtxConfidentialPayWithTax" | "mtxPoolPayWithTax")
+}
+
+const SECOND_AUDITOR: &str = "SecondAuditor";
+
+/// A payment with a second auditor C (SAU-0030): each has an entry of its own, its twin's name and this suffix.
+pub fn second_auditor(row: &Row) -> bool {
+    row.entry.ends_with(SECOND_AUDITOR)
+}
+
+/// Where `row` names the payment's own auditor and its check flag (ABS-0001): fields of their own, or members of `second` (the PQZ rows
+/// with C). `None`: the row names no auditor (the pool's, every other entry).
+pub fn auditor_path(row: &Row) -> Option<&'static str> {
+    let has = |f: &[(String, String)]| pos(f, "auditorCheck").is_some();
+    if has(&row.fields) {
+        return Some("");
+    }
+    let second = field_type(&row.fields, "second")?;
+    has(nested(&second)?).then_some("second.")
 }
 
 /// The value of argument `name` in a row's [`call_values`] (a field, a member of a tuple of fields, an envelope field; `a.b`: member
@@ -3427,7 +3522,9 @@ pub fn arg_of(row: &Row, vals: &[Val], name: &str) -> Option<(String, Val)> {
     for (t, v) in row.plan.iter().zip(vals) {
         let at = match t {
             Tok::Field(n) if n == name => return Some((ty(n)?, v.clone())),
-            Tok::Group(g) => g.iter().position(|n| n == name),
+            Tok::Group(g) => g
+                .iter()
+                .position(|t| matches!(t, Tok::Field(n) if n == name)),
             Tok::Env if name == "from" => Some(0),
             Tok::Env => ENV.iter().position(|n| *n == name).map(|i| i + 1),
             _ => None,
@@ -3556,6 +3653,17 @@ pub mod testkit {
         let ops = v["ops"].as_object_mut().unwrap();
         for n in NO_NODE_ROW {
             assert!(ops.remove(n).is_some(), "{n}: the vector's row");
+        }
+        // SAU-0074: the payments with a second auditor, in files of their own
+        for f in [
+            include_str!("../../smartcontracts/vectors/typed/typed_ops_second_auditor.json"),
+            include_str!("../../smartcontracts/vectors/typed/typed_ops_second_auditor_pqz.json"),
+        ] {
+            let mut more: Value = serde_json::from_str(f).unwrap();
+            assert_eq!(more["key"], v["key"]);
+            for (n, op) in more["ops"].as_object_mut().unwrap() {
+                v["ops"][n] = op.take();
+            }
         }
         v
     }
@@ -3720,8 +3828,13 @@ pub mod testkit {
                     args.remove("initHash");
                 }
                 Tok::Group(g) => {
-                    for (n, y) in g.iter().zip(x.as_tuple().unwrap()) {
-                        args.insert(n.clone(), to_json(&ty_of(n), y));
+                    for (t, y) in g.iter().zip(x.as_tuple().unwrap()) {
+                        let (n, ty) = match t {
+                            Tok::Field(n) => (n, ty_of(n)),
+                            Tok::Extra(n, ty) => (n, ty.clone()),
+                            t => panic!("{t:?} in a group"),
+                        };
+                        args.insert(n.clone(), to_json(&ty, y));
                     }
                 }
                 Tok::Whole => {
@@ -3807,7 +3920,7 @@ pub mod testkit {
             (k.clone(), if until { json!(UNTIL) } else { v })
         }
         fn sample(ty: &str, n: &mut u8) -> Value {
-            *n += 1;
+            *n = n.wrapping_add(1);
             if let Some(el) = ty.strip_suffix("[]") {
                 return json!([sample(el, n)]);
             }
@@ -3863,6 +3976,7 @@ mod tests {
             pqz_auditor: false,
             pqz_verdict: None,
             pqz_fee: None,
+            proof_hash: None,
             contract,
             domain_of,
             struct_hash: Some(h),
@@ -3960,7 +4074,8 @@ mod tests {
             // pqz-tax C9, C10: -> (126, 161, 156), `UAPqzPayWithTax` and the raw `PqzTaxAuth` (no entry)
             // CTR-GOV-0038: -> (127, 162, 157), the router's `UASetRoleHolderLevel`
             // ABS-0003 to ABS-0006: -> (135, 171, 164), the router's seven ops of the auditor list and the raw `AuditorListConsent` (both domains)
-            (135, 171, 164),
+            // SAU-0072: -> (141, 177, 168), the four payments with a second auditor and the two raw authorizations (no entry)
+            (141, 177, 168),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3983,8 +4098,9 @@ mod tests {
             rows().iter().filter(|r| r.typed).count(),
             // CTR-GOV-0038: 131 -> 132, `UASetRoleHolderLevel`; ABS-0003 to ABS-0006: 132 -> 140, the router's seven ops of the auditor
             // list and `AuditorListConsent`
-            140, // zether-pool-tax P3 (ZPX-0003): 129 -> 130, `ZetherPoolPayWithTaxCtx`; zether-tax Z13: 130 -> 131, `UAZetherPayWithTax`
-            "135 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            // SAU-0072: 140 -> 146, the four payments with a second auditor, `PqzSecondAuditorAuth`, `PqzTaxSecondAuditorAuth`
+            146, // zether-pool-tax P3 (ZPX-0003): 129 -> 130, `ZetherPoolPayWithTaxCtx`; zether-tax Z13: 130 -> 131, `UAZetherPayWithTax`
+            "141 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-0030)
@@ -4006,7 +4122,8 @@ mod tests {
         // pqz-tax PC3 (PPX-0040): 66 -> 67, the PQZ kinds' `mtxPoolPayWithTax` (PERMISSIONLESS, on 12 and 13)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            68, // zether-pool-tax P6 (ZPX-0013): 67 -> 68, the kinds 10 and 11's `mtxPoolPayWithTax` (PERMISSIONLESS)
+            // SAU-0072: 68 -> 74, the pools' payouts with a second auditor, two of Zether's and four of PQZ's (PERMISSIONLESS)
+            74, // zether-pool-tax P6 (ZPX-0013): 67 -> 68, the kinds 10 and 11's `mtxPoolPayWithTax` (PERMISSIONLESS)
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }
@@ -5776,8 +5893,12 @@ mod tests {
             l.flat_map(|r| r.contracts.iter().copied()).collect()
         };
         let mut shared: Vec<&str> = rows().iter().map(|r| r.entry).collect();
-        // `mtxConfidentialPayWithTax` beside them: both families' taxed payment
-        let named = |e: &str| e.starts_with("mtxPool") || e == "mtxConfidentialPayWithTax";
+        // `mtxConfidentialPayWithTax` beside them, both families' taxed payment, and the payments with a second auditor (SAU-0072)
+        let named = |e: &str| {
+            e.starts_with("mtxPool")
+                || e == "mtxConfidentialPayWithTax"
+                || e.ends_with(SECOND_AUDITOR)
+        };
         shared.retain(|e| named(e) && kinds_of(e).len() == 2);
         shared.sort();
         shared.dedup();
@@ -5785,12 +5906,16 @@ mod tests {
             shared,
             [
                 "mtxConfidentialPayWithTax",
+                "mtxConfidentialPayWithTaxSecondAuditor",
+                "mtxConfidentialTransferSecondAuditor",
                 "mtxPoolDepositHidden",
                 "mtxPoolDepositPublic",
                 "mtxPoolPayWithTax",
+                "mtxPoolPayWithTaxSecondAuditor",
                 "mtxPoolRagequit",
                 "mtxPoolWithdraw",
                 "mtxPoolWithdrawHidden",
+                "mtxPoolWithdrawHiddenSecondAuditor",
             ]
         );
         for e in shared {
@@ -6244,13 +6369,17 @@ mod tests {
                 "mtxPoolDepositPublic",
                 "mtxPoolLink",
                 "mtxPoolPayWithTax",
+                "mtxPoolPayWithTaxSecondAuditor",
                 "mtxPoolPostAspRoot",
                 "mtxPoolRagequit",
                 "mtxPoolSetAspRoot",
                 "mtxPoolWithdraw",
                 "mtxPoolWithdrawHidden",
+                "mtxPoolWithdrawHiddenSecondAuditor",
                 "mtxPoolWithdrawStepA",
+                "mtxPoolWithdrawStepASecondAuditor",
                 "mtxPoolWithdrawStepB",
+                "mtxPoolWithdrawStepBSecondAuditor",
                 "mtxRollOverSigned",
                 "mtxSetRollOverMode",
                 "setPqzScopedKey",
@@ -7023,47 +7152,236 @@ mod tests {
         let named: Vec<&Row> = rows()
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts.contains(&kind))
-            .filter(|r| pos(&r.fields, "auditorCheck").is_some())
+            .filter(|r| auditor_path(r).is_some())
             .collect();
         assert_eq!(named.len(), n, "{kind}");
         for row in named {
             let good = op_of(row.name, kind, &v).unwrap();
             Op::parse(&good, FEE).unwrap_or_else(|e| panic!("{}: {e:#}", row.name));
+            // the payment's own fields, or members of `second` (SAU-0030)
+            let at = auditor_path(row).unwrap();
+            let of = format!("/args/{}", at.trim_end_matches('.'));
+            let of = of.trim_end_matches('/');
             let mut fields = vec!["auditorUA", "auditorCheck"];
             if kind == "pqz" {
                 fields.push("auditorKeyVersion");
             }
+            if second_auditor(row) {
+                fields.push("secondAuditorUA");
+                if kind == "pqz" {
+                    fields.push("secondAuditorKeyVersion");
+                }
+                if row.entry.contains("Transfer") {
+                    fields.extend(["payId", "recordMode"]);
+                }
+            }
             for f in fields {
                 let mut old = good.clone();
-                old["args"].as_object_mut().unwrap().remove(f);
+                let o = old.pointer_mut(of).unwrap().as_object_mut().unwrap();
+                o.remove(f).unwrap();
                 let e = Op::parse(&old, FEE).unwrap_err().to_string();
-                assert_eq!(e, format!("BAD_PAYLOAD: args.{f}: missing"), "{}", row.name);
+                let want = format!("BAD_PAYLOAD: args.{at}{f}: missing");
+                assert_eq!(e, want, "{}", row.name);
             }
             for (flag, ok) in [(0, true), (1, true), (2, true), (3, false), (255, false)] {
                 let mut j = good.clone();
-                j["args"]["auditorCheck"] = json!(flag);
+                j.pointer_mut(of).unwrap()["auditorCheck"] = json!(flag);
                 let r = Op::parse(&j, FEE).map(|_| ()).map_err(|e| e.to_string());
-                match ok {
-                    true => assert_eq!(r, Ok(()), "{}: {flag}", row.name),
-                    false => assert_eq!(
-                        r,
-                        Err("BAD_PAYLOAD: args.auditorCheck: 0, 1 or 2".into()),
-                        "{}: {flag}",
-                        row.name
-                    ),
-                }
+                let want = match ok {
+                    true => Ok(()),
+                    false => Err(format!("BAD_PAYLOAD: args.{at}auditorCheck: 0, 1 or 2")),
+                };
+                assert_eq!(r, want, "{}: {flag}", row.name);
             }
         }
     }
 
     #[test]
     fn auditor_job_shape_pqz() {
-        auditor_job_shape("pqz", 5);
+        auditor_job_shape("pqz", 7); // SAU-0072: 5 -> 7, the two payments with a second auditor
     }
 
     #[test]
     fn auditor_job_shape_zether() {
-        auditor_job_shape("zether", 4);
+        auditor_job_shape("zether", 6); // SAU-0072: 4 -> 6, the two payments with a second auditor
+    }
+
+    /// SAU-0072: every row with a second auditor takes named fields alone: an unknown field (`recordMode` on the taxed entries among
+    /// them, which have none), a hex string for a struct, and the field that names C taken out are each refused by name; the job as it
+    /// is parses.
+    #[test]
+    fn a_job_with_a_second_auditor_names_its_fields() {
+        let v = vectors();
+        let token = Address::repeat_byte(0x70);
+        let mut seen = 0;
+        for row in rows().iter().filter(|r| second_auditor(r)) {
+            seen += 1;
+            let [kind] = row.contracts else {
+                panic!("one family a row")
+            };
+            let good = match row.enveloped {
+                true => op_of(row.name, kind, &v).unwrap(),
+                false => pool_op(kind, row.entry, token),
+            };
+            Op::parse(&good, FEE).unwrap_or_else(|e| panic!("{kind} {}: {e:#}", row.entry));
+            let refused = |at: &str, f: &dyn Fn(&mut Value)| {
+                let mut j = good.clone();
+                f(j.pointer_mut(at).unwrap());
+                Op::parse(&j, FEE).unwrap_err().to_string()
+            };
+            // the struct that holds C's words: `second`, a pool row's `a`; the taxed step B takes C from its step A
+            let has = |n: &str| row.fields.iter().any(|f| f.1 == n);
+            let inner = ["second", "a", "b"].into_iter().find(|n| has(n));
+            let inner = inner.map_or("args".into(), |n| format!("args.{n}"));
+            let ptr = format!("/{}", inner.replace('.', "/"));
+            for at in ["args", &inner] {
+                let p = format!("/{}", at.replace('.', "/"));
+                let e = refused(&p, &|o| o["thirdAuditorUA"] = json!("1"));
+                let want = format!("BAD_PAYLOAD: {at}.thirdAuditorUA: unknown field");
+                assert!(e.starts_with(&want), "{kind} {}: {e}", row.entry);
+            }
+            let moded = nested_or_fields(row, &inner).contains(&"recordMode".to_string());
+            assert_eq!(moded, row.entry == "mtxConfidentialTransferSecondAuditor");
+            if !moded {
+                let e = refused(&ptr, &|o| o["recordMode"] = json!(0));
+                let want = format!("BAD_PAYLOAD: {inner}.recordMode: unknown field");
+                assert!(e.starts_with(&want), "{kind} {}: {e}", row.entry);
+            }
+            for (ty, n) in row.fields.iter().filter(|f| nested(&f.0).is_some()) {
+                let e = refused("/args", &|o| o[n.as_str()] = json!("0x00"));
+                assert!(
+                    e.starts_with("HEX_ARGS_REFUSED"),
+                    "{kind} {} {ty} {n}: {e}",
+                    row.entry
+                );
+            }
+            for c in ["secondAuditorUA", "secondAuditorKeyVersion"] {
+                if nested_or_fields(row, &inner).contains(&c.to_string()) {
+                    let e = refused(&ptr, &|o| drop(o.as_object_mut().unwrap().remove(c)));
+                    assert_eq!(e, format!("BAD_PAYLOAD: {inner}.{c}: missing"), "{kind}");
+                }
+            }
+        }
+        assert_eq!(seen, 10, "the four payments and the six pool payouts");
+    }
+
+    /// The names of the fields of the struct at `at` (`args` or `args.<field>`).
+    fn nested_or_fields(row: &Row, at: &str) -> Vec<String> {
+        let f = match at.strip_prefix("args.") {
+            Some(n) => nested(&field_type(&row.fields, n).unwrap())
+                .unwrap()
+                .clone(),
+            None => row.fields.clone(),
+        };
+        f.into_iter()
+            .map(|(_, n)| n)
+            .chain(extras(row).iter().map(|x| x.0.to_string()))
+            .collect()
+    }
+
+    /// A pool entry's op whose signed deadlines are in the future, as the SDK's.
+    fn pool_op(kind: &str, entry: &str, token: Address) -> Value {
+        let mut op = factory_kind_op(kind, entry, token);
+        if let Some(v) = op.pointer_mut("/args/pqzVerdict/pqzVerdict/validUntil") {
+            *v = json!("4000000000");
+        }
+        op
+    }
+
+    /// CTR-PQZ-0082 (job-api.md#pqz-proof-carry): `args.proof_hash` is taken by the entries that take a PQZ verdict and by no other;
+    /// with it `args.proof` is optional, a call without it carries an empty one; a proof, or a pool entry's own verdict, of another
+    /// hash is `PROOF_HASH_MISMATCH`. A job without the field is what it was, byte for byte.
+    #[test]
+    fn a_proof_may_be_named_by_its_hash() {
+        let v = vectors();
+        let token = Address::repeat_byte(0x70);
+        let (mut debits, mut pool, mut others) = (0, 0, 0);
+        for row in rows().iter().filter(|r| !r.entry.is_empty()) {
+            let own = row.fields.iter().any(|f| f.1 == "pqzVerdict");
+            let takes = own || verdict_slot(row).is_some();
+            let Some(kind) = row
+                .contracts
+                .first()
+                .filter(|k| ["pqz", "zether"].contains(k))
+            else {
+                continue;
+            };
+            let has = |n: &str| row.fields.iter().any(|f| f.1 == n);
+            if !takes && !has("proof") {
+                continue;
+            }
+            let good = match row.enveloped {
+                true => op_of(row.name, kind, &v).unwrap(),
+                false if row.typed => continue,
+                false => pool_op(kind, row.entry, token),
+            };
+            let plain = Op::parse(&good, FEE).unwrap();
+            assert_eq!(plain.typed.proof_hash, None, "{}", row.entry);
+            let of = keccak256(hex(&good["args"]["proof"]));
+            let with = |h: B256, proof: bool, verdict: B256| {
+                let mut j = good.clone();
+                let a = j["args"].as_object_mut().unwrap();
+                a.insert("proof_hash".into(), json!(format!("{h:#x}")));
+                if !proof {
+                    a.remove("proof").unwrap();
+                }
+                if own {
+                    a["pqzVerdict"]["pqzVerdict"]["proofHash"] = json!(format!("{verdict:#x}"));
+                }
+                Op::parse(&j, FEE).map_err(|e| e.to_string())
+            };
+            if !takes {
+                let e = with(of, true, of).err().unwrap();
+                assert!(
+                    e.contains("args.proof_hash: unknown field"),
+                    "{}: {e}",
+                    row.entry
+                );
+                others += 1;
+                continue;
+            }
+            let both = with(of, true, of).unwrap();
+            assert_eq!(both.typed.proof_hash, Some(of), "{}", row.entry);
+            if !own {
+                assert_eq!(both.data, plain.data, "{}: the same call", row.entry);
+            }
+            let alone = with(of, false, of).unwrap();
+            assert_eq!(alone.typed.proof_hash, Some(of), "{}", row.entry);
+            let vals = call_values(row, &alone.data).unwrap();
+            let sent = arg_of(row, &vals, "proof").unwrap().1;
+            assert_eq!(sent, Val::Bytes(vec![]), "{}: an empty proof", row.entry);
+            let other = B256::repeat_byte(0xee);
+            let e = with(other, true, other).err().unwrap();
+            assert!(
+                e.starts_with("PROOF_HASH_MISMATCH: args.proof "),
+                "{}: {e}",
+                row.entry
+            );
+            if own {
+                let e = with(of, false, other).err().unwrap();
+                let want = "PROOF_HASH_MISMATCH: args.pqzVerdict ";
+                assert!(e.starts_with(want), "{}: {e}", row.entry);
+                // the verdict's time ends the job with its proof left out too
+                let mut j = good.clone();
+                let args = j["args"].as_object_mut().unwrap();
+                args.insert("proof_hash".into(), json!(format!("{of:#x}")));
+                args.remove("proof").unwrap();
+                args["pqzVerdict"]["pqzVerdict"]["proofHash"] = json!(format!("{of:#x}"));
+                args["pqzVerdict"]["pqzVerdict"]["validUntil"] = json!("3000000000");
+                let until = Op::parse(&j, FEE).unwrap().valid_until;
+                assert_eq!(until, 3_000_000_000, "{}", row.entry);
+                pool += 1;
+            } else {
+                with(other, false, other).expect("no proof to compare: the token decides");
+                debits += 1;
+            }
+        }
+        assert_eq!(
+            (debits, pool),
+            (10, 12),
+            "the debits and the pool's entries"
+        );
+        assert!(others > 5, "{others}");
     }
 
     /// pay-meta-tax T42 (spec §7.1, C2, Codex #1): `tax_job_signer_is_payer_distinct_payee`, `tax_job_outer_digest_is_job_id`: the

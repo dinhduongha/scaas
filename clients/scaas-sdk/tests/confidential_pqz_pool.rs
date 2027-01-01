@@ -537,7 +537,7 @@ async fn a_hidden_deposit_without_a_gas_row_is_refused() {
 /// The depositor on a token of its own key ([`pqz_world::own_key`]). The verifier of index 7 is reached and answers.
 fn own_key(w: &World) {
     let (_w, k) = verifier_key(7);
-    own_key_token(&w.c);
+    hash_token(&w.c);
     pqz_world::own_key(&w.c, 1, "B:", 5_000_000);
     name_verifier(&w.c, 7);
     verifier_read(&w.c, &k);
@@ -601,6 +601,7 @@ async fn an_offchain_step_one_is_accepted_shown_and_asked() {
     let of = all.iter().find(|b| b.contains("\"pqzAuth\"")).unwrap();
     pqz_made::made("lean", &serde_json::from_str(of).unwrap());
     pqz_made::posted(&op, None);
+    pqz_made::carried(&op, true);
     let epoch = &op["args"]["pqz_verdict"]["pqzVerifierEpoch"];
     assert_eq!(epoch.as_u64(), Some(EPOCH), "{op}");
 

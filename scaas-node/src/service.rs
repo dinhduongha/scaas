@@ -500,6 +500,7 @@ pub fn op(o: &Map<String, Value>, entry: &str, types: &Types) -> Result<Op> {
         pqz_auditor: false,
         pqz_verdict: None,
         pqz_fee: None,
+        proof_hash: None,
     };
     Ok(Op {
         row: &typed::SERVICE_ROW,

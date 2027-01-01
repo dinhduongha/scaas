@@ -50,7 +50,8 @@ impl PqzKeyHandle {                                      // release build
     pub fn secret_loads(&self) -> u32;  pub fn keygens(&self) -> u32;
 }
 pub struct Credit<'a> { pub token: [u8; 20], pub index: u64, pub slot: [u8; 32], pub code: &'a [u8],
-                        pub auditor: Option<AuditorKeys<'a>>, pub reads: Reads }
+                        pub auditor: Option<LandingAuditor<'a>>, pub reads: Reads }
+pub struct LandingAuditor<'a> { pub version: u64, pub keys: AuditorKeys<'a> }  // the version of the record the keys are of
 pub struct AuditorKeys<'a> { pub ua: [u8; 32], pub pk: &'a [u8], pub kem_pk: &'a [u8] }
 pub enum Checked { Accepted(Accepted, u64 /* amount */), Skip(Skip) }
 pub struct Accepted { handle, token, index, content }                 // fields private; made by `check` only
@@ -99,10 +100,24 @@ In order, each refusal before any secret is read: revoked → `KeyRevoked`; TRIV
 `(16, 16 + P(u))`, the offsets the contract writes for an op 1 credit (`PqzCore._credit`), → `Input` (Fable F1: the acceptance
 vouches for exactly the bytes it checked, and every reader of `T` loads the entry at the slot's offsets); code not `STOP ‖ data`
 → `Input`; not an opening op 1 blob of this build's set → `Input`; a token not the handle's (class 3), `toUA` not the handle's
-UA, `kv[0]` not its version → `NotThisHandle`; an audited leg without `AuditorKeys`, or an auditor `pk` of another length →
-`Input`. Then, under the lease, pqz-ffi `opening::check_recipient(openKemSeed, …)` on the blob's own bytes, the handle's `pk`
+UA, `kv[0]` not its version → `NotThisHandle`; an audited leg without its `LandingAuditor`, or an auditor `pk` of another length →
+`Input`; an auditor's keys of another version than the blob's `kv[1]` → `Input` with `NOT_CHECKED`
+([the rule of every reader](#versioned-keys)). Then, under the lease, pqz-ffi `opening::check_recipient(openKemSeed, …)` on the blob's own bytes, the handle's `pk`
 and `kemPk`, the auditor's keys as given: `Some(digits)` → `Checked::Accepted(Accepted { id, token, index, h(i) }, Σ dᵢ·16ⁱ)`;
 `None` → `Checked::Skip(Skip { index, h(i), reads })`, one outcome. The PQZ seed is not an input of `check`.
+
+<a id="versioned-keys"></a>**Another reader's keys come with their version, in every read** (BUILT, UNAUDITED;
+`clients/ua-rs/src/pqz3k/handle.rs`, `handle/tax.rs`, `handle/second.rs`, `handle/audit.rs`; `clients/clientkeys/src/pqzopen.js`).
+Whoever checks an entry with the keys of another reader of it gives each such reader's keys together with the version of
+the registry record they are of: `Credit.auditor`, `TaxCredit.auditor` and `SecondKeys.auditor` as `LandingAuditor { version, keys }`;
+`TaxCredit.other`, the keys of `audit_tax`, the payee of `read_audited_credit` and the other readers of a payment with a second
+auditor as `VersionedKeys { version, keys }`. The entry names the version of each of its readers. A version other than the
+one the entry names gives no outcome: the read answers `Input` with `NOT_CHECKED`, never an amount, never a skip and never
+"its recipient cannot read it". A check with such keys fails on a good entry, and a skip, once a group has marked it, is
+permanent (MOK-0006). `clientkeys`' `pqzKeyHandle.check` requires `credit.auditor.version` on an audited leg and refuses
+another version as `Input`; the facade's JSON of a taxed credit requires `version` in `tax.other` beside `pqzKey` and
+`openKem`. Two auditors may hold equal versions: the caller still holds the auditor's epoch, and no word given to the
+handle tells them apart.
 
 ## 5. The debit (`open_debit`)
 

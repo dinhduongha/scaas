@@ -45,6 +45,8 @@ use crate::submit::now;
 
 /// Rounds of "drop the maker at fault and match again" before giving up (NODE-DEX-0002).
 const MAX_ROUNDS: usize = 3;
+/// Simulations of one sync round beyond the first of each market (they run under the book's lock): what is left over waits for the next.
+const SPLIT_SIMULATIONS: usize = 24;
 const RECENT_TRADES: usize = 200;
 /// On-chain cancels cost relayer gas: at most this many per signer per hour (review D14).
 const ONCHAIN_CANCELS_PER_HOUR: usize = 20;
@@ -123,6 +125,13 @@ struct FailedTrade {
     tag: String,
     taker: FailedLeg,
     makers: Vec<FailedLeg>,
+}
+
+/// Failed trades of one market matched again ([`Venue::rematch`]): the book after it, what settles and the orders handed back.
+struct Rematch {
+    book: Book,
+    settlements: Vec<PlannedSettlement>,
+    touched: Vec<(i64, Resting)>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -223,6 +232,9 @@ pub struct Venue {
     /// ERC-1271 signer given 400 k gas (CTR-DEX-0008). `None` = no implementation on this chain.
     clone_codehash: Option<B256>,
     book: Mutex<Book>,
+    /// The book's markets, by id: written where the book gets one (the start, [`Venue::open_markets`]), read without the book's lock, which an
+    /// admission or a round holds over its RPC calls.
+    served: std::sync::RwLock<Vec<MarketCfg>>,
     trades: std::sync::Mutex<VecDeque<TradeView>>,
     cancels: std::sync::Mutex<CancelQueue>,
     /// The regulated legs (kinds 8-13: ERC-165 at start) and the `pausedUntil` last seen of each (regulated-kinds spec §7,
@@ -231,6 +243,11 @@ pub struct Venue {
     /// Round 3s (spec 2026-11-10-token-lists.md §9, Fable R-7, P2-1): the regulated legs whose live list refuses the DEX or its
     /// puller ([`venue_halts`], computed at start and on each list event naming one or `FeatureEnabled(8 | 9)`): their markets halt.
     list_halted: std::sync::Mutex<HashSet<Address>>,
+    /// The SCaaS tokens whose own answer could not be read, each with its alert's name: their markets halt, nothing of them is dropped,
+    /// until [`Venue::read_odd`] reads the whole leg.
+    odd: std::sync::Mutex<HashMap<Address, &'static str>>,
+    /// The tags of the failed trades that waited in the last sync round, the first to be tried first.
+    waited: std::sync::Mutex<Vec<String>>,
     /// The chain's `compliance_registry`, its code hash checked when the chain was loaded (fail closed); `None`: a regulated
     /// leg with a list on is refused `REGISTRY_NOT_CONFIGURED`.
     registry: Option<Address>,
@@ -331,11 +348,14 @@ impl Venue {
             waiting: std::sync::Mutex::new(waiting),
             unread: std::sync::Mutex::new(unread),
             clone_codehash: clone_codehash(ska),
+            served: std::sync::RwLock::new(markets_of(&book)),
             book: Mutex::new(book),
             trades: Default::default(),
             cancels: Default::default(),
             regulated: Default::default(),
             list_halted: Default::default(),
+            odd: Default::default(),
+            waited: Default::default(),
             registry: me_registry,
         });
         me.load_pending(&mut *me.book.lock().await)
@@ -351,16 +371,21 @@ impl Venue {
     /// The unmined part of each partly filled order, from the chain: `amount − pulled` there minus the book's
     /// `remaining` (review T3 I1). After a restart or reload an unmined remainder is still never planned as closing.
     async fn load_pending(&self, book: &mut Book) -> Result<()> {
-        let partial: Vec<Resting> = book
-            .all()
-            .filter(|r| r.remaining < r.order.amount)
-            .cloned()
-            .collect();
-        for r in partial {
-            let c = self.on_chain(r.sell, r.hash, &r.order).await?;
-            let p = c.remaining.saturating_sub(r.remaining);
-            if !p.is_zero() {
-                book.pending.insert(r.hash, p);
+        let mark = self.chain.failover_answers();
+        for r in partly_filled(book, |_| true) {
+            if self.odd_answer(r.sell).is_some() {
+                continue; // read with the rest of the leg ([`Venue::read_odd`])
+            }
+            match self.remaining(r.sell, r.hash, &r.order).await {
+                Ok(left) => set_pending(book, &r, left),
+                Err(e)
+                    if is_odd(&e)
+                        && self.kind(r.sell) == KIND_SCAAS
+                        && may_keep(&self.chain, mark) =>
+                {
+                    self.set_odd(r.sell, TOKEN_ANSWER_ODD, &e)
+                }
+                Err(e) => return Err(e),
             }
         }
         Ok(())
@@ -517,6 +542,9 @@ impl Venue {
             );
         }
         book.add_markets(opened);
+        if let Ok(mut s) = self.served.write() {
+            *s = markets_of(book);
+        }
     }
 
     // ------------------------------------------------------------------------------ regulated legs (NODE-DEX-0011)
@@ -524,38 +552,138 @@ impl Venue {
     /// The SCaaS legs that answer `type(IRegulatedToken).interfaceId` (M-10), each with its `pausedUntil`; for each, the venue's
     /// own eligibility, alerted by name, never assumed: the registry admin attests the DEX and its puller `ELIGIBLE_CONTRACT`
     /// (an operator step, owner 2026-11-06); until then intake refuses `VENUE_NOT_ELIGIBLE` on a listed leg. A leg of a regulated
-    /// kind by the factory that does not answer that id is never taken for a plain one: halted, alerted, refused at intake.
-    /// A leg is set from the first endpoint's answers only ([`first_only`]).
+    /// kind by the factory that does not answer that id is never taken for a plain one: halted, alerted
+    /// (`REGULATED_INTERFACE_UNKNOWN`), refused at intake. A leg is set from the first endpoint's answers only ([`first_only`]).
+    ///
+    /// A token whose own answer cannot be read (a revert, a halt within the view's gas, no such word) halts its own markets by name and stops
+    /// no other's ([`Venue::read_odd`] reads it again); only the endpoint's failure is an error.
     async fn load_regulated(&self, tokens: Vec<Address>) -> Result<()> {
         for t in tokens {
             let mark = self.chain.failover_answers();
-            let call = IERC165::supportsInterfaceCall {
-                id: crate::abi::regulated_interface_id().into(),
+            let read = async {
+                let c = self.regulated_config(t).await?;
+                // Fable P2-1 (c): the list halt from live reads at start too, never only from events seen since
+                let halt = match &c {
+                    Some(c) => self.venue_halted(t, c.controls).await?,
+                    None => false,
+                };
+                Ok(c.map(|c| (c, halt)))
             };
-            let regulated = match self.chain.call_view(t, call).await {
-                Ok(yes) => yes,
-                Err(SimError::Revert(_)) => false,
-                Err(SimError::Transport(e)) => bail!("supportsInterface of {t:#x}: {e}"),
+            let read = match read.await {
+                Err(e) if !is_odd(&e) => return Err(e),
+                read => read,
             };
-            if !regulated {
-                let token = crate::abi::IOpenFactory::versionOfCall { token: t };
-                let kind = view(&self.chain, self.factory, token).await?.kind;
-                first_only(&self.chain, mark)?;
-                if REGULATED_KINDS.contains(&kind) {
-                    // halted and not loaded: its records may have another shape, so none is read ([`Venue::precheck`] refuses)
-                    self.set_list_halt(t, true);
-                    warn!(chain = self.chain.number, token = %t, kind, alert = "REGULATED_INTERFACE_UNKNOWN",
-                        "a regulated leg does not answer this node's IRegulatedToken: its markets are halted; run a node of its release");
-                }
-                continue;
-            }
-            let c = view(&self.chain, t, IRegulatedToken::regulatedConfigCall {}).await?;
-            // Fable P2-1 (c): the list halt from live reads at start too, never only from events seen since
-            let halt = self.venue_halted(t, c.controls).await?;
             first_only(&self.chain, mark)?;
+            match read {
+                Ok(None) => {}
+                Ok(Some((c, halt))) => {
+                    self.set_paused(t, c.pausedUntil);
+                    self.set_list_halt(t, halt);
+                    self.alert_eligibility(t, &c).await;
+                }
+                Err(e) => self.set_odd(t, odd_name(&e), &e),
+            }
+        }
+        Ok(())
+    }
+
+    /// `t`'s `regulatedConfig`, `None` for a token of no regulated kind. A token of a regulated kind by the factory that does not answer
+    /// this node's `IRegulatedToken` id is an odd answer ([`UnknownInterface`]): its records may have another shape, so none is read.
+    async fn regulated_config(
+        &self,
+        t: Address,
+    ) -> Result<Option<IRegulatedToken::RegulatedConfig>> {
+        let call = IERC165::supportsInterfaceCall {
+            id: crate::abi::regulated_interface_id().into(),
+        };
+        let regulated = match self.chain.call_view(t, call).await {
+            Ok(yes) => yes,
+            Err(SimError::Revert(_)) => false,
+            Err(SimError::Transport(e)) => bail!("supportsInterface of {t:#x}: {e}"),
+        };
+        if regulated {
+            return view(&self.chain, t, IRegulatedToken::regulatedConfigCall {})
+                .await
+                .map(Some);
+        }
+        let token = crate::abi::IOpenFactory::versionOfCall { token: t };
+        // the factory's answer, never the token's
+        let kind = view(&self.chain, self.factory, token).await;
+        let kind = kind.map_err(|e| anyhow!("versionOf({t:#x}): {e}"))?.kind;
+        if REGULATED_KINDS.contains(&kind) {
+            return Err(anyhow::Error::msg(UnknownInterface(kind)));
+        }
+        Ok(None)
+    }
+
+    /// The alert's name while `token`'s markets are halted for its own odd answer.
+    fn odd_answer(&self, token: Address) -> Option<&'static str> {
+        self.odd.lock().ok()?.get(&token).copied()
+    }
+
+    /// Halt `token`'s markets for its own odd answer `e`, alerted once by `name`.
+    fn set_odd(&self, token: Address, name: &'static str, e: &anyhow::Error) {
+        if self
+            .odd
+            .lock()
+            .is_ok_and(|mut o| o.insert(token, name).is_none())
+        {
+            warn!(chain = self.chain.number, %token, alert = name,
+                "the token's own answer cannot be read: its markets are halted and it is read again each round: {e:#}");
+        }
+    }
+
+    /// Each round of [`Venue::run_loops`], with or without a new block or an indexer: every token halted for its own odd answer is read
+    /// again, the only way out of that halt. One token's failure is its own.
+    async fn read_odd(&self) {
+        let odd: Vec<Address> = self
+            .odd
+            .lock()
+            .map(|o| o.keys().copied().collect())
+            .unwrap_or_default();
+        for t in odd {
+            match self.read_odd_leg(t).await {
+                Ok(()) => {
+                    info!(chain = self.chain.number, token = %t, "the token answers again: no longer halted for its answer")
+                }
+                Err(e) if is_odd(&e) => {}
+                Err(e) => {
+                    warn!(chain = self.chain.number, token = %t, "halted token unread: {e:#}")
+                }
+            }
+        }
+    }
+
+    /// The whole leg of `t`, as at start, and what its halt left unread: every maker's and receiver's list flag (the list events of
+    /// meanwhile) and the unmined fills. The halt ends only when all of it is read, from the first endpoint, and stored.
+    async fn read_odd_leg(&self, t: Address) -> Result<()> {
+        let mark = self.chain.failover_answers();
+        let c = self.regulated_config(t).await?;
+        let plan = match &c {
+            Some(c) => self.read_leg(t, c, &[], true).await?,
+            None => ListPlan::default(),
+        };
+        let partial = partly_filled(&*self.book.lock().await, |r| r.sell == t);
+        let mut left = vec![];
+        for r in partial {
+            left.push((self.remaining(t, r.hash, &r.order).await?, r));
+        }
+        first_only(&self.chain, mark)?;
+        let mut book = self.book.lock().await;
+        for (left, r) in &left {
+            set_pending(&mut book, r, *left);
+        }
+        if let Some(c) = &c {
             self.set_paused(t, c.pausedUntil);
-            self.set_list_halt(t, halt);
-            self.alert_eligibility(t, &c).await;
+        }
+        let gone = self.apply_lists(&mut book, &plan);
+        self.commit_gone(&mut book, &gone).await?;
+        if let Ok(mut o) = self.odd.lock() {
+            o.remove(&t);
+        }
+        drop(book);
+        if let Some(c) = &c {
+            self.alert_eligibility(t, c).await;
         }
         Ok(())
     }
@@ -579,7 +707,7 @@ impl Venue {
     }
 
     /// Fable P2-1: leg `t`'s list halt, computed from its live `controls` and the DEX's and the puller's live flags
-    /// ([`venue_halts`]), never toggled by one event; both lists off, no read. A transport error is an error (fail closed).
+    /// ([`venue_halts`]), never toggled by one event; both lists off, no read. An unread flag is an error, the token's or the endpoint's.
     async fn venue_halted(&self, t: Address, controls: u8) -> Result<bool> {
         if controls & (C_ALLOW | C_DENY) == 0 {
             return Ok(false);
@@ -612,7 +740,9 @@ impl Venue {
 
     /// `Some(pausedUntil)` while a regulated `token` is paused at `at` (a market with it halts); reopens at `pausedUntil`.
     fn halted(&self, token: Address, at: u64) -> Option<u64> {
-        if self.list_halted.lock().is_ok_and(|h| h.contains(&token)) {
+        if self.odd_answer(token).is_some()
+            || self.list_halted.lock().is_ok_and(|h| h.contains(&token))
+        {
             return Some(u64::MAX); // round 3s: until a live read admits the DEX and its puller again (Fable P2-1)
         }
         self.regulated
@@ -721,11 +851,11 @@ impl Venue {
     ) -> std::result::Result<(), VenueError> {
         let at = now();
         for t in [sell, o.receiveToken] {
-            if !self.is_regulated(t) {
-                if self.halted(t, at).is_some() {
-                    return Err(bad(format!("REGULATED_INTERFACE_UNKNOWN: {t:#x} is of a regulated kind and does not answer this node's IRegulatedToken")));
-                }
-                continue;
+            match self.odd_answer(t) {
+                Some(REGULATED_INTERFACE_UNKNOWN) => return Err(bad(format!("{REGULATED_INTERFACE_UNKNOWN}: {t:#x} is of a regulated kind and does not answer this node's IRegulatedToken"))),
+                Some(name) => return Err(bad(format!("{name}: {t:#x} does not answer as its kind does; its markets are halted until it does"))),
+                None if !self.is_regulated(t) => continue,
+                None => {}
             }
             let mark = self.chain.failover_answers();
             let c = view(&self.chain, t, IRegulatedToken::regulatedConfigCall {})
@@ -842,9 +972,8 @@ impl Venue {
         }
     }
 
-    /// `amount − pulled` (0 when the lane's `minNonce` passed the order) and the signer's deliverable balance: an address's
-    /// `balanceOf` (and, for an outside token, its allowance to the puller), a derived id's `balanceOfUA` on the token.
-    async fn on_chain(&self, sell: Address, h: B256, o: &UATradeOrder) -> Result<OnChain> {
+    /// `amount − pulled` (0 when the lane's `minNonce` passed the order), from the contract that keeps the order.
+    async fn remaining(&self, sell: Address, h: B256, o: &UATradeOrder) -> Result<U256> {
         let (pulled, min) = if self.kind(sell) == KIND_OUTSIDE {
             let from = Address::from_word(o.from);
             (
@@ -878,11 +1007,17 @@ impl Venue {
                 .await?,
             )
         };
-        let remaining = if o.nonce < min {
+        Ok(if o.nonce < min {
             U256::ZERO
         } else {
             o.amount.saturating_sub(pulled)
-        };
+        })
+    }
+
+    /// [`Venue::remaining`] and the signer's deliverable balance: an address's `balanceOf` (and, for an outside token, its allowance to
+    /// the puller), a derived id's `balanceOfUA` on the token.
+    async fn on_chain(&self, sell: Address, h: B256, o: &UATradeOrder) -> Result<OnChain> {
+        let remaining = self.remaining(sell, h, o).await?;
         let fundable = match native(&o.from) {
             None => view(&self.chain, sell, IUALedger::balanceOfUACall { ua: o.from }).await?,
             Some(who) if self.kind(sell) == KIND_OUTSIDE => {
@@ -973,40 +1108,140 @@ impl Venue {
         Ok(ok)
     }
 
-    /// Simulate `mtxSettle` from the lane: `Ok(ok per settlement)`; all failed ⇒ `NothingSettled` ⇒ all `false`. A
-    /// whole-call `SigCheckGasStarved` (CTR-DEX-0008) is split and each settlement simulated alone, never retried whole
-    /// with more gas: a party's hook-token destination can forge that selector (P2b-2 H5).
+    /// Simulate `mtxSettle` from the lane with the gas its job may have: `Ok(ok per settlement)`; all failed ⇒ `NothingSettled` ⇒
+    /// all `false`. A `SigCheckGasStarved` of one settlement (CTR-DEX-0008) is its own failure, never retried with more gas: a party's
+    /// hook-token destination can forge that selector (P2b-2 H5). Of several, it is an error, as `UAVerifyGas` is: no verdict on any.
     async fn simulate(&self, ps: &[PlannedSettlement]) -> std::result::Result<Vec<bool>, SimError> {
-        let s: Vec<_> = ps.iter().map(PlannedSettlement::to_settlement).collect();
-        match self
-            .call(
-                self.relayer(),
-                self.dex,
-                ISCaaSDex::mtxSettleCall { s: s.clone() }.abi_encode(),
-                BlockNumberOrTag::Pending,
-            )
-            .await
-        {
+        let s = ps.iter().map(PlannedSettlement::to_settlement).collect();
+        let block = self.chain.block_gas().await;
+        let block = block.map_err(|e| SimError::Transport(format!("block gas limit: {e:#}")))?;
+        let tx = TransactionRequest::default()
+            .from(self.relayer())
+            .to(self.dex)
+            .input(ISCaaSDex::mtxSettleCall { s }.abi_encode().into())
+            .gas_limit(crate::guard::settle_cap(self.chain.max_gas_per_tx, block));
+        match self.chain.call_tx(tx, BlockNumberOrTag::Pending).await {
             Ok(out) => ISCaaSDex::mtxSettleCall::abi_decode_returns(&out)
                 .map_err(|e| SimError::Revert(format!("decode: {e}"))),
             Err(SimError::Revert(r)) if r.starts_with("NothingSettled") => {
                 Ok(vec![false; ps.len()])
             }
-            Err(SimError::Revert(r)) if r.starts_with("SigCheckGasStarved") && ps.len() > 1 => {
-                let mut ok = vec![];
-                for p in ps {
-                    ok.push(
-                        Box::pin(self.simulate(std::slice::from_ref(p)))
-                            .await?
-                            .first()
-                            .copied()
-                            .unwrap_or(false),
-                    );
-                }
-                Ok(ok)
+            Err(SimError::Revert(r)) if r.starts_with("SigCheckGasStarved") && ps.len() == 1 => {
+                Ok(vec![false])
             }
-            Err(SimError::Revert(r)) if r.starts_with("SigCheckGasStarved") => Ok(vec![false]),
             Err(e) => Err(e),
+        }
+    }
+
+    /// Match `trades` of one market again on `base`, its job's one `mtxSettle` simulated within `left` simulations. A settlement that fails
+    /// on its own leaves its orders out, in `skip` (still acked): one bad order never jams the chain (review I3). `None`: no verdict, the trades
+    /// wait: the call halts or reverts as a whole, a settlement fails beside the others only (their gas), or `left` is used up.
+    // ponytail: drops the healthy legs of a bad settlement too; split per leg if that ever costs real fills.
+    async fn rematch(
+        &self,
+        base: &Book,
+        trades: &[&FailedTrade],
+        chain: &HashMap<B256, OnChain>,
+        skip: &mut Vec<B256>,
+        left: &mut usize,
+    ) -> Result<Option<Rematch>> {
+        let mut round = 0;
+        loop {
+            let give_up = round >= MAX_ROUNDS; // the last round hands nothing back: ack, never jam
+            if give_up && trades.len() > 1 {
+                return Ok(None); // the last trade's own, never the others' loss
+            }
+            let mut out = Rematch {
+                book: base.clone(),
+                settlements: vec![],
+                touched: vec![],
+            };
+            for ft in trades {
+                // makers first: each goes back as it rested, then the taker takes again in its original role
+                for leg in ft.makers.iter().chain(std::iter::once(&ft.taker)) {
+                    let Some(row) = &leg.row else { continue };
+                    let r = row.resting()?;
+                    let fill = crate::metatx::uint(&leg.fill)?;
+                    let next = &mut out.book;
+                    next.settled(r.hash, fill); // a failed fill is never mined: no longer pending
+                    if give_up
+                        || skip.contains(&r.hash)
+                        || r.order.flags & FLAG_IOC != 0
+                        || r.order.validUntil < U256::from(now())
+                    {
+                        continue;
+                    }
+                    let Some(market_id) =
+                        next.market_of(r.sell, r.order.receiveToken).map(|m| m.id)
+                    else {
+                        continue;
+                    };
+                    let in_book = next.get(r.hash).map(|x| x.remaining).unwrap_or_default();
+                    let Some(c) = chain.get(&r.hash) else {
+                        continue;
+                    };
+                    let add = restorable(fill, c.remaining, in_book, next.pending_of(r.hash));
+                    if add.is_zero() || c.fundable < in_book + add {
+                        continue;
+                    }
+                    // Through the matcher: two healthy sides trade again, never a crossed book.
+                    out.settlements
+                        .extend(next.restore(r.clone(), add).settlement);
+                    out.touched.push((market_id, r));
+                }
+            }
+            let ss = &out.settlements;
+            if ss.is_empty() {
+                return Ok(Some(out));
+            }
+            let Some(ok) = self.verdicts(ss, left).await? else {
+                return Ok(None);
+            };
+            if ok.iter().all(|ok| *ok) {
+                return Ok(Some(out));
+            }
+            for (s, _) in ss.iter().zip(&ok).filter(|(_, ok)| !**ok) {
+                if ss.len() > 1
+                    && self.verdicts(std::slice::from_ref(s), left).await? != Some(vec![false])
+                {
+                    return Ok(None);
+                }
+                warn!(chain = self.chain.number, market = s.market_id, taker = %s.taker.hash, "a re-matched settlement does not simulate; not restoring its orders");
+                skip.extend(
+                    s.makers
+                        .iter()
+                        .map(|(m, _, _)| m.hash)
+                        .chain([s.taker.hash]),
+                );
+            }
+            round += 1;
+        }
+    }
+
+    /// [`Venue::simulate`] as one of the `left` simulations; `None`: no verdict, or none left. Only the endpoint's failure is an error.
+    async fn verdicts(
+        &self,
+        ss: &[PlannedSettlement],
+        left: &mut usize,
+    ) -> Result<Option<Vec<bool>>> {
+        if *left == 0 {
+            return Ok(None);
+        }
+        *left -= 1;
+        match self.simulate(ss).await {
+            Ok(v) => Ok(Some(v)),
+            Err(SimError::Transport(e)) if !crate::chain::halted(&e) => {
+                bail!("re-match simulation: transport: {e}")
+            }
+            Err(e) => {
+                info!(
+                    chain = self.chain.number,
+                    market = ss[0].market_id,
+                    n = ss.len(),
+                    "re-match simulation: {e}"
+                );
+                Ok(None)
+            }
         }
     }
 
@@ -1779,10 +2014,6 @@ impl Venue {
         let mut book = self.book.lock().await;
         book.purge(now());
         let mut commit = Commit::default();
-        // Match again; a settlement that does not simulate leaves its orders out of this round (still acked): one bad
-        // order never jams the chain (review I3). ponytail: drops the healthy legs of a bad settlement too; split
-        // per leg if that ever costs real fills.
-        let mut skip: Vec<B256> = vec![];
         // a failed trade on a halted market (a regulated leg paused) waits, unacked, until the market reopens
         let at = now();
         let open = |ft: &&FailedTrade| {
@@ -1795,74 +2026,96 @@ impl Venue {
                         || self.halted(r.order.receiveToken, at).is_some()
                 })
         };
-        let failed: Vec<&FailedTrade> = sr.failed.iter().filter(open).collect();
-        let (mut next, mut settlements, mut touched);
-        let (mut round, mut give_up) = (0, false);
-        loop {
-            next = book.clone();
-            settlements = Vec::<PlannedSettlement>::new();
-            touched = Vec::<(i64, Resting)>::new();
-            for ft in &failed {
-                // makers first: each goes back as it rested, then the taker takes again in its original role
-                for leg in ft.makers.iter().chain(std::iter::once(&ft.taker)) {
-                    let Some(row) = &leg.row else { continue };
-                    let r = row.resting()?;
-                    let fill = crate::metatx::uint(&leg.fill)?;
-                    next.settled(r.hash, fill); // a failed fill is never mined: no longer pending
-                    if give_up
-                        || skip.contains(&r.hash)
-                        || r.order.flags & FLAG_IOC != 0
-                        || r.order.validUntil < U256::from(now())
-                    {
-                        continue;
+        // what each leg that may go back has on chain; a trade with a token that does not answer waits, unacked, and holds no other
+        let (mut failed, mut chain) = (Vec::<&FailedTrade>::new(), HashMap::new());
+        'trades: for ft in sr.failed.iter().filter(open) {
+            for leg in ft.makers.iter().chain(std::iter::once(&ft.taker)) {
+                let Some(row) = &leg.row else { continue };
+                let r = row.resting()?;
+                if chain.contains_key(&r.hash)
+                    || r.order.flags & FLAG_IOC != 0
+                    || r.order.validUntil < U256::from(at)
+                    || book.market_of(r.sell, r.order.receiveToken).is_none()
+                {
+                    continue;
+                }
+                match self.on_chain(r.sell, r.hash, &r.order).await {
+                    Ok(c) => _ = chain.insert(r.hash, c),
+                    Err(e) if is_odd(&e) => {
+                        warn!(chain = self.chain.number, token = %r.sell, tag = %ft.tag, alert = TOKEN_ANSWER_ODD,
+                            "a failed trade waits for its token's answer: {e:#}");
+                        continue 'trades;
                     }
-                    let Some(market_id) =
-                        next.market_of(r.sell, r.order.receiveToken).map(|m| m.id)
-                    else {
-                        continue;
-                    };
-                    let in_book = next.get(r.hash).map(|x| x.remaining).unwrap_or_default();
-                    let c = self.on_chain(r.sell, r.hash, &r.order).await?;
-                    let add = restorable(fill, c.remaining, in_book, next.pending_of(r.hash));
-                    if add.is_zero() || c.fundable < in_book + add {
-                        continue;
-                    }
-                    // Through the matcher: two healthy sides trade again, never a crossed book.
-                    settlements.extend(next.restore(r.clone(), add).settlement);
-                    touched.push((market_id, r));
+                    Err(e) => return Err(e),
                 }
             }
-            if settlements.is_empty() {
-                break;
-            }
-            let ok = self
-                .simulate(&settlements)
-                .await
-                .map_err(|e| anyhow!("re-match simulation: {e}"))?;
-            let failed: Vec<B256> = settlements
-                .iter()
-                .zip(&ok)
-                .filter(|(_, ok)| !**ok)
-                .flat_map(|(s, _)| {
-                    s.makers
-                        .iter()
-                        .map(|(m, _, _)| m.hash)
-                        .chain([s.taker.hash])
-                })
-                .collect();
-            if failed.is_empty() {
-                break;
-            }
-            warn!(
-                chain = self.chain.number,
-                n = failed.len(),
-                "re-matched settlements do not simulate; not restoring them"
-            );
-            skip.extend(failed);
-            round += 1;
-            give_up = round >= MAX_ROUNDS; // the last round hands nothing back: ack, never jam
+            failed.push(ft);
         }
-        commit.acks.extend(failed.iter().map(|ft| ft.tag.clone()));
+        // the trades that waited before, in their order, then the new ones
+        if let Ok(w) = self.waited.lock() {
+            failed.sort_by_key(|ft| w.iter().position(|t| *t == ft.tag).unwrap_or(w.len()));
+        }
+        let mut markets: Vec<(Option<i64>, Vec<&FailedTrade>)> = vec![];
+        for ft in failed {
+            let market = ft
+                .makers
+                .iter()
+                .chain(std::iter::once(&ft.taker))
+                .filter_map(|l| l.row.as_ref()?.resting().ok())
+                .find_map(|r| Some(book.market_of(r.sell, r.order.receiveToken)?.id));
+            match markets.iter_mut().find(|(m, _)| *m == market) {
+                Some((_, trades)) => trades.push(ft),
+                None => markets.push((market, vec![ft])),
+            }
+        }
+        // Each market alone, as its job is: one simulation of all its trades, and if that is not clean, trade by trade: each is kept if the
+        // call of all the kept ones and it passes, which is the job's own.
+        let mut next = book.clone();
+        let mut settlements = Vec::<PlannedSettlement>::new();
+        let mut touched = Vec::<(i64, Resting)>::new();
+        let (mut wait, mut wait_last) = (vec![], vec![]);
+        let mut left = SPLIT_SIMULATIONS;
+        for (market, trades) in markets {
+            let mut done = None;
+            let (mut kept, mut skip) = (vec![], vec![]);
+            if trades.len() > 1 {
+                done = self
+                    .rematch(&next, &trades, &chain, &mut vec![], &mut 1)
+                    .await?;
+            }
+            if done.is_some() {
+                kept = trades;
+            } else {
+                for ft in trades {
+                    let alone = kept.is_empty() && left > 0;
+                    let skipped = skip.len();
+                    kept.push(ft);
+                    match self
+                        .rematch(&next, &kept, &chain, &mut skip, &mut left)
+                        .await?
+                    {
+                        Some(r) => done = Some(r),
+                        None => {
+                            kept.pop();
+                            skip.truncate(skipped);
+                            warn!(chain = self.chain.number, market, tag = %ft.tag, alone, "a failed trade waits for the next round");
+                            // refused beside others or not tried: among the first next time, so alone; refused alone: behind them
+                            if alone { &mut wait_last } else { &mut wait }.push(ft.tag.clone());
+                        }
+                    }
+                }
+            }
+            if let Some(r) = done {
+                next = r.book;
+                settlements.extend(r.settlements);
+                touched.extend(r.touched);
+            }
+            commit.acks.extend(kept.iter().map(|ft| ft.tag.clone()));
+        }
+        if let Ok(mut w) = self.waited.lock() {
+            wait.append(&mut wait_last);
+            *w = wait;
+        }
         self.add_settlements(&mut commit, &next, &settlements);
         // Every order handed back (re-matched or not) is written to the client, or a restart loses it.
         for (market_id, r) in &touched {
@@ -1903,7 +2156,10 @@ impl Venue {
                 {
                     self.kind(a) == KIND_SCAAS
                 } else if REGULATED_TOPICS.contains(t) {
+                    // a halted token's frozen makers leave too: no later read finds them
                     self.is_regulated(a)
+                        || (*t == IRegulatedToken::AccountFrozen::SIGNATURE_HASH
+                            && self.odd_answer(a).is_some())
                 } else {
                     a == self.dex
                 }
@@ -1994,12 +2250,12 @@ impl Venue {
     /// cursor moves and before the book lock: one `regulatedConfig` per leg; a leg whose event names the DEX or its puller, or
     /// `FeatureEnabled(8 | 9)`, gets its halt recomputed ([`Venue::venue_halted`]); an account a list event refuses, and on
     /// `FeatureEnabled(8 | 9)` every maker and receiver of the leg's orders, is dropped only if its live flag refuses it;
-    /// `FeatureEnabled(28)` reruns the venue's eligibility alert. A transport error fails the round: the range is read again.
+    /// `FeatureEnabled(28)` reruns the venue's eligibility alert. A transport error fails the round: the range is read again. A token's own
+    /// odd answer halts that token's markets, drops nobody, and the round goes on; [`Venue::read_odd`] reads what it left.
     /// Fable recheck 5 R5-3: a drop or a halt read while a failover endpoint answered is no verdict: `LIST_UNREAD`, the range
     /// is read again (no maker `invalid` on an answer that may be a block behind).
     async fn read_lists(&self, events: &[Value]) -> Result<ListPlan> {
         let mark = self.chain.failover_answers();
-        let venue = [self.dex.into_word(), self.puller.into_word()];
         let mut legs: std::collections::BTreeMap<Address, Vec<&Value>> = Default::default();
         for e in events.iter().filter(|e| {
             matches!(
@@ -2017,55 +2273,79 @@ impl Venue {
         }
         let mut plan = ListPlan::default();
         for (t, evs) in legs {
-            let c = view(&self.chain, t, IRegulatedToken::regulatedConfigCall {})
-                .await
-                .with_context(|| format!("LIST_UNREAD: regulatedConfig of {t:#x}"))?;
-            let (mut halt, mut recheck, mut who) =
-                (false, false, std::collections::BTreeSet::new());
-            for e in evs {
-                match list_effect(e, c.controls, venue) {
-                    ListEffect::Drop(a) => _ = who.insert(a),
-                    ListEffect::Venue => halt = true,
-                    ListEffect::Recheck => (halt, recheck) = (true, true),
-                    ListEffect::Kyc => self.alert_eligibility(t, &c).await,
-                    ListEffect::None => {}
+            if self.odd_answer(t).is_some() {
+                continue; // its whole leg is read before it reopens
+            }
+            let read = async {
+                let c = view(&self.chain, t, IRegulatedToken::regulatedConfigCall {})
+                    .await
+                    .with_context(|| format!("LIST_UNREAD: regulatedConfig of {t:#x}"))?;
+                self.read_leg(t, &c, &evs, false).await
+            };
+            match read.await {
+                Ok(leg) => {
+                    plan.halts.extend(leg.halts);
+                    plan.drops.extend(leg.drops);
                 }
-            }
-            if halt {
-                plan.halts
-                    .push((t, self.venue_halted(t, c.controls).await?));
-            }
-            if recheck {
-                // the accounts under a short lock, their flags read after it (Fable P2-2: no RPC under the book)
-                let book = self.book.lock().await;
-                who.extend(
-                    book.all()
-                        .filter(|r| r.sell == t)
-                        .map(|r| r.order.from)
-                        .chain(
-                            book.all()
-                                .filter(|r| r.order.receiveToken == t)
-                                .map(receiver_of),
-                        ),
-                );
-            }
-            for a in who {
-                let f = view(
-                    &self.chain,
-                    t,
-                    IRegulatedToken::listFlagsOfCall { account: a },
-                )
-                .await
-                .with_context(|| format!("LIST_UNREAD: listFlagsOf({a:#x}) on {t:#x}"))?;
-                if !list_admits(c.controls, f) {
-                    plan.drops.push((t, a));
-                }
+                Err(e) if is_odd(&e) => plan.odd.push((t, format!("{e:#}"))),
+                Err(e) => return Err(e),
             }
         }
-        if (!plan.drops.is_empty() || !plan.halts.is_empty())
-            && self.chain.failover_answers() != mark
-        {
+        if plan != ListPlan::default() && self.chain.failover_answers() != mark {
             bail!("LIST_UNREAD: a failover endpoint answered the list reads (the first endpoint did not); read again");
+        }
+        Ok(plan)
+    }
+
+    /// Leg `t`'s part of a round's [`ListPlan`] under its live config `c`; `recheck`: its halt and every account, no event asked.
+    async fn read_leg(
+        &self,
+        t: Address,
+        c: &IRegulatedToken::RegulatedConfig,
+        evs: &[&Value],
+        mut recheck: bool,
+    ) -> Result<ListPlan> {
+        let venue = [self.dex.into_word(), self.puller.into_word()];
+        let mut plan = ListPlan::default();
+        let (mut halt, mut who) = (recheck, std::collections::BTreeSet::new());
+        for e in evs {
+            match list_effect(e, c.controls, venue) {
+                ListEffect::Drop(a) => _ = who.insert(a),
+                ListEffect::Venue => halt = true,
+                ListEffect::Recheck => (halt, recheck) = (true, true),
+                ListEffect::Kyc => self.alert_eligibility(t, c).await,
+                ListEffect::None => {}
+            }
+        }
+        if halt {
+            plan.halts
+                .push((t, self.venue_halted(t, c.controls).await?));
+        }
+        if recheck && c.controls & (C_ALLOW | C_DENY) != 0 {
+            // the accounts under a short lock, their flags read after it (Fable P2-2: no RPC under the book)
+            let book = self.book.lock().await;
+            who.extend(
+                book.all()
+                    .filter(|r| r.sell == t)
+                    .map(|r| r.order.from)
+                    .chain(
+                        book.all()
+                            .filter(|r| r.order.receiveToken == t)
+                            .map(receiver_of),
+                    ),
+            );
+        }
+        for a in who {
+            let f = view(
+                &self.chain,
+                t,
+                IRegulatedToken::listFlagsOfCall { account: a },
+            )
+            .await
+            .with_context(|| format!("LIST_UNREAD: listFlagsOf({a:#x}) on {t:#x}"))?;
+            if !list_admits(c.controls, f) {
+                plan.drops.push((t, a));
+            }
         }
         Ok(plan)
     }
@@ -2075,6 +2355,9 @@ impl Venue {
     fn apply_lists(&self, book: &mut Book, plan: &ListPlan) -> Vec<Resting> {
         for &(t, on) in &plan.halts {
             self.set_list_halt(t, on);
+        }
+        for (t, e) in &plan.odd {
+            self.set_odd(*t, TOKEN_ANSWER_ODD, &anyhow!("{e}"));
         }
         let mut out = vec![];
         for &(t, a) in &plan.drops {
@@ -2197,23 +2480,30 @@ impl Venue {
         if let Some(o) = opened {
             self.open_markets(&mut book, o);
         }
-        if !frozen.is_empty() {
-            let mut commit = Commit::default();
-            for r in &frozen {
-                if let Some(m) = book.market_of(r.sell, r.order.receiveToken).map(|m| m.id) {
-                    commit.order(m, r, "invalid");
-                }
-            }
-            let next = book.clone();
-            self.commit_or_reload(&mut book, next, commit)
-                .await
-                .map_err(|e| anyhow!("{e}"))?;
-        }
+        self.commit_gone(&mut book, &frozen).await?;
         Ok(true)
+    }
+
+    /// The client's rows of the orders that left the book for their leg's sake: `invalid`.
+    async fn commit_gone(&self, book: &mut Book, gone: &[Resting]) -> Result<()> {
+        if gone.is_empty() {
+            return Ok(());
+        }
+        let mut commit = Commit::default();
+        for r in gone {
+            if let Some(m) = book.market_of(r.sell, r.order.receiveToken).map(|m| m.id) {
+                commit.order(m, r, "invalid");
+            }
+        }
+        let next = book.clone();
+        self.commit_or_reload(book, next, commit)
+            .await
+            .map_err(|e| anyhow!("{e}"))
     }
 
     pub async fn run_loops(self: Arc<Self>, poll: Duration) {
         loop {
+            self.read_odd().await;
             if let Err(e) = self.sync_once().await {
                 warn!(chain = self.chain.number, "dex sync: {e:#}");
             }
@@ -2233,8 +2523,9 @@ impl Venue {
 
     // ------------------------------------------------------------------------------ reads
 
-    pub async fn markets(&self) -> Vec<MarketCfg> {
-        self.book.lock().await.markets().cloned().collect()
+    /// The markets served now; never waits for the book.
+    pub fn markets(&self) -> Vec<MarketCfg> {
+        self.served.read().map(|s| s.clone()).unwrap_or_default()
     }
 
     pub async fn depth(&self, market_id: i64, levels: usize) -> Option<Value> {
@@ -2290,6 +2581,12 @@ impl Venue {
     pub async fn rows(&self) -> Vec<Row> {
         self.book.lock().await.rows()
     }
+}
+
+fn markets_of(book: &Book) -> Vec<MarketCfg> {
+    let mut all: Vec<_> = book.markets().cloned().collect();
+    all.sort_by_key(|m| m.id);
+    all
 }
 
 /// What a failed fill may hand back: at most `fill`, and never more than the chain still has open for the order
@@ -2351,7 +2648,54 @@ fn clone_code(implementation: Address) -> Vec<u8> {
 const REGULATED_KINDS: std::ops::RangeInclusive<u8> = 8..=13;
 
 async fn view<C: SolCall>(chain: &Chain, to: Address, call: C) -> Result<C::Return> {
-    chain.call_view(to, call).await.map_err(|e| anyhow!("{e}"))
+    chain.call_view(to, call).await.map_err(anyhow::Error::msg)
+}
+
+/// The alert of a token that does not answer as its kind does, and of one of a regulated kind this node does not know.
+const TOKEN_ANSWER_ODD: &str = "TOKEN_ANSWER_ODD";
+const REGULATED_INTERFACE_UNKNOWN: &str = "REGULATED_INTERFACE_UNKNOWN";
+
+/// A token of regulated kind `.0` that does not answer this node's `IRegulatedToken` id.
+#[derive(Debug)]
+struct UnknownInterface(u8);
+
+impl std::fmt::Display for UnknownInterface {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "of regulated kind {} and not this node's IRegulatedToken: run a node of its release",
+            self.0
+        )
+    }
+}
+
+/// `e`, of [`view`]s of a token, is that token's own answer (a revert, a halt within the view's gas, no such word), never the endpoint's.
+fn is_odd(e: &anyhow::Error) -> bool {
+    matches!(e.downcast_ref(), Some(SimError::Revert(_))) || e.is::<UnknownInterface>()
+}
+
+fn odd_name(e: &anyhow::Error) -> &'static str {
+    match e.is::<UnknownInterface>() {
+        true => REGULATED_INTERFACE_UNKNOWN,
+        false => TOKEN_ANSWER_ODD,
+    }
+}
+
+fn partly_filled(book: &Book, of: impl Fn(&Resting) -> bool) -> Vec<Resting> {
+    book.all()
+        .filter(|r| r.remaining < r.order.amount && of(r))
+        .cloned()
+        .collect()
+}
+
+/// The unmined part of `r`: what is `left` of it on chain minus what rests.
+fn set_pending(book: &mut Book, r: &Resting, left: U256) {
+    let p = left.saturating_sub(r.remaining);
+    if p.is_zero() {
+        book.pending.remove(&r.hash);
+    } else {
+        book.pending.insert(r.hash, p);
+    }
 }
 
 /// ARCH-POS-0015: what the venue keeps is the first endpoint's word: `FAILOVER_ANSWER` when a later one answered a read since `mark`.
@@ -2698,6 +3042,8 @@ struct ListPlan {
     halts: Vec<(Address, bool)>,
     /// (leg, account): the account's live flag refuses it; its orders on that leg leave the book.
     drops: Vec<(Address, B256)>,
+    /// The legs whose own answer could not be read, and why: halted, nothing of them applied.
+    odd: Vec<(Address, String)>,
 }
 
 /// Round 3s (spec §9, Fable P2-1, P3-1, P3-2, R-1, R-7): what one list event asks of its leg, against the leg's live
@@ -3238,6 +3584,23 @@ mod tests {
         version_down: HashSet<Address>,
         /// The DEX's `features()` answers a transport error.
         features_down: bool,
+        /// What a token answers to `regulatedConfig`, and to `listFlagsOf` of any account, instead of its own.
+        odd_config: HashMap<Address, Value>,
+        odd_flags: HashMap<Address, Value>,
+        /// What a token answers to `pulled`.
+        odd_pulled: HashMap<Address, Value>,
+        /// A settlement with a leg selling one of these burns the call's gas.
+        burns: HashSet<Address>,
+        /// Orders whose checks fit one transaction one at a time only: a second one in the same `mtxSettle` is `UAVerifyGas`.
+        heavy: HashSet<B256>,
+        /// ... or a plain out of gas of its own settlement, as of one whose token call starves.
+        starves_alone: bool,
+        /// Every settlement is heavy.
+        all_heavy: bool,
+        /// Orders whose settlement reverts the whole call alone too.
+        too_heavy: HashSet<B256>,
+        /// `mtxSettle` simulations asked.
+        settles: usize,
     }
     const FACTORY: Address = Address::repeat_byte(0xfa);
     const REG_REGISTRY: Address = Address::repeat_byte(0xc0);
@@ -3315,6 +3678,17 @@ mod tests {
                     let at = if settles { "pending" } else { "latest" };
                     assert!(p[1] == at || p[1].is_object(), "{sel:02x?} at {}", p[1]);
                     let word = |v: U256| hexs(&v.abi_encode());
+                    let odd = match sel {
+                        IRegulatedToken::regulatedConfigCall::SELECTOR => w.odd_config.get(&to),
+                        IRegulatedToken::listFlagsOfCall::SELECTOR => w.odd_flags.get(&to),
+                        IToken::pulledCall::SELECTOR => w.odd_pulled.get(&to),
+                        _ => None,
+                    };
+                    if let (Some(answer), false) = (odd, w.lists_down) {
+                        let mut a = answer.clone();
+                        (a["jsonrpc"], a["id"]) = (json!("2.0"), r["id"].clone());
+                        return Json(a);
+                    }
                     let fails = |w: &World, sell: Address, o: &UATradeOrder| -> Option<Vec<u8>> {
                         let h = if sell == BASE || sell == QUOTE {
                             oh(o)
@@ -3433,11 +3807,34 @@ mod tests {
                         }
                     } else if sel == ISCaaSDex::mtxSettleCall::SELECTOR {
                         let c = ISCaaSDex::mtxSettleCall::abi_decode(&input).unwrap();
-                        let ok: Vec<bool> =
-                            c.s.iter()
-                                .map(|s| legs(s).iter().all(|(t, o)| fails(&w, *t, o).is_none()))
-                                .collect();
-                        if ok.iter().any(|x| *x) {
+                        assert_eq!(p[0]["gas"], "0x1000000", "the most its job may have");
+                        if c.s
+                            .iter()
+                            .any(|s| legs(s).iter().any(|(t, _)| w.burns.contains(t)))
+                        {
+                            return Json(
+                                json!({"jsonrpc": "2.0", "id": r["id"], "error": {"code": -32000, "message": "out of gas"}}),
+                            );
+                        }
+                        let has = |s, set: &HashSet<B256>| {
+                            legs(s).iter().any(|(_, o)| set.contains(&oh(o)))
+                        };
+                        let mut heavy = 0;
+                        let ok: Vec<bool> = c
+                            .s
+                            .iter()
+                            .map(|s| {
+                                heavy += usize::from(w.all_heavy || has(s, &w.heavy));
+                                let starved = w.starves_alone && heavy > 1 && has(s, &w.heavy);
+                                !starved && legs(s).iter().all(|(t, o)| fails(&w, *t, o).is_none())
+                            })
+                            .collect();
+                        let whole = heavy > 1 && !w.starves_alone
+                            || c.s.iter().any(|s| has(s, &w.too_heavy));
+                        w.settles += 1;
+                        if whole {
+                            revert(ISCaaSDex::UAVerifyGas {}.abi_encode())
+                        } else if ok.iter().any(|x| *x) {
                             Ok(hexs(&ok.abi_encode()))
                         } else {
                             revert(ISCaaSDex::NothingSettled {}.abi_encode())
@@ -3579,6 +3976,7 @@ mod tests {
             evm_chain_number: 31337,
             chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 31337))),
             rpc_urls,
+            max_gas_per_tx: 64_000_000,
             ..Default::default()
         };
         Arc::new(Chain::with_signer(&cfg, relayer_key()).unwrap())
@@ -3636,6 +4034,7 @@ mod tests {
             family: "evm".into(),
             evm_chain_number: 31337,
             rpc_urls: vec![url],
+            max_gas_per_tx: 64_000_000,
             chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 31337))),
             ..Default::default()
         };
@@ -3668,11 +4067,14 @@ mod tests {
             waiting: Default::default(),
             unread: Default::default(),
             clone_codehash: None,
+            served: std::sync::RwLock::new(markets_of(&book)),
             book: Mutex::new(book),
             trades: Default::default(),
             cancels: Default::default(),
             regulated: Default::default(),
             list_halted: Default::default(),
+            odd: Default::default(),
+            waited: Default::default(),
             registry: None,
         };
         (v, world)
@@ -4065,6 +4467,425 @@ mod tests {
         assert!(!in_book(&v.rows().await, &ask), "the live flag refuses it");
     }
 
+    const ODD: Address = Address::repeat_byte(0xbd);
+
+    /// A token's own odd answers: a revert, a halt within the view's gas, no such word. Never the endpoint's.
+    fn odd_answers() -> [Value; 3] {
+        [
+            json!({"error": {"code": 3, "message": "execution reverted", "data": "0x"}}),
+            json!({"error": {"code": -32000, "message": "out of gas"}}),
+            json!({"result": "0x01"}),
+        ]
+    }
+
+    /// Two markets, BASE / QUOTE (1) and ODD / QUOTE (2), both bases regulated under `DENYLIST`, one maker of 10 for 30 each.
+    async fn two_markets(mut w: World) -> (Venue, W, [PrivateKeySigner; 2], [UATradeOrder; 2]) {
+        w.reg.insert(ODD, (C_DENY, 0, 0, 0));
+        let makers = [PrivateKeySigner::random(), PrivateKeySigner::random()];
+        let asks = [&makers[0], &makers[1]].map(|k| order(k.address(), QUOTE, 10, 30, 1));
+        let (v, world) = regulated_venue(w, C_DENY, 0, 0, vec![]).await;
+        v.kinds.write().unwrap().insert(ODD, KIND_SCAAS);
+        v.set_paused(ODD, 0);
+        let second = MarketCfg {
+            id: 2,
+            base: ODD,
+            ..market()
+        };
+        let mut book = Book::new(vec![market(), second]);
+        for (i, sell) in [BASE, ODD].into_iter().enumerate() {
+            book.insert(Resting {
+                hash: oh(&asks[i]),
+                sell,
+                remaining: asks[i].amount,
+                order: asks[i].clone(),
+                auth: Auth::Ua(ua(sig_of(&makers[i], oh(&asks[i])))),
+                seq: i as u64 + 1,
+            });
+        }
+        book.next_seq = 100;
+        *v.book.lock().await = book;
+        (v, world, makers, asks)
+    }
+
+    /// A taker of 10 of `base` for 30.
+    async fn take_of(v: &Venue, base: Address, nonce: u64) -> String {
+        let k = PrivateKeySigner::random();
+        let o = order(k.address(), base, 30, 10, nonce);
+        let auth = ua_sig_json(&ua(sig_of(&k, oh(&o))));
+        match v
+            .place(QUOTE, &WireOrder::from_ua(&o), None, Some(&auth))
+            .await
+        {
+            Ok(r) => r.status.into(),
+            Err(VenueError::Bad(e)) => e,
+            Err(e) => format!("unavailable: {e}"),
+        }
+    }
+
+    fn denied(who: B256) -> LogData {
+        IRegulatedToken::DeniedSet {
+            account: who,
+            by: B256::ZERO,
+            on: true,
+        }
+        .encode_log_data()
+    }
+
+    /// Controller ruling 2027-01-01 (NODE-DEX-0011): a token whose own list answer is odd halts its own markets by name, loses no order and
+    /// holds no other market's round; a later read that answers, with no new block, opens it again with the edits of meanwhile. The
+    /// controls: an endpoint that fails stops the round before the cursor, and a token that answers halts nothing.
+    #[tokio::test]
+    async fn a_tokens_odd_list_answer_halts_its_own_markets_only() {
+        for odd in odd_answers() {
+            for in_config in [true, false] {
+                let (v, world, makers, asks) = two_markets(World::default()).await;
+                let id = |i: usize| makers[i].address().into_word();
+                let allowed = IRegulatedToken::AllowedSet {
+                    account: id(1),
+                    by: B256::ZERO,
+                    on: false,
+                };
+                let logs = [
+                    (ODD, allowed.encode_log_data()),
+                    (ODD, denied(id(1))),
+                    (BASE, denied(id(0))),
+                ];
+                let (idx, client) =
+                    crate::adapter::tests::fake_external_pull(crate::adapter::tests::Fake {
+                        tokens: json!([]),
+                        ..Default::default()
+                    })
+                    .await;
+                let v = Venue {
+                    indexer: Some(idx),
+                    ..v
+                };
+                {
+                    let mut w = world.lock().unwrap();
+                    w.logs = logs
+                        .map(|(t, d)| serde_json::to_value(log_at(t, d)).unwrap())
+                        .into();
+                    w.lists = [(id(0), 2), (id(1), 2)].into();
+                    w.lists_down = true;
+                }
+                let e = v.watch_once().await.unwrap_err();
+                assert!(
+                    format!("{e:#}").contains("LIST_UNREAD"),
+                    "the endpoint: {e:#}"
+                );
+                assert_eq!(client.lock().unwrap().ingests, 1, "the cursor did not move");
+                {
+                    let mut w = world.lock().unwrap();
+                    w.lists_down = false;
+                    match in_config {
+                        true => w.odd_config.insert(ODD, odd.clone()),
+                        false => w.odd_flags.insert(ODD, odd.clone()),
+                    };
+                }
+                let round = v.watch_once().await;
+                assert!(
+                    round.is_ok(),
+                    "{odd}: the round goes on: {:#}",
+                    round.unwrap_err()
+                );
+                let rows = v.rows().await;
+                assert!(
+                    !in_book(&rows, &asks[0]),
+                    "the other token's denied maker left"
+                );
+                assert!(in_book(&rows, &asks[1]), "an odd answer drops nobody");
+                assert_eq!(v.halted(BASE, now()), None);
+                assert_eq!(v.halted(ODD, now()), Some(u64::MAX));
+                let e = take_of(&v, ODD, 1).await;
+                assert!(e.starts_with("TOKEN_ANSWER_ODD"), "{e}");
+                assert_eq!(
+                    take_of(&v, BASE, 2).await,
+                    "resting",
+                    "the other market is open"
+                );
+                // still odd; then an endpoint that fails; neither opens it
+                v.read_odd().await;
+                assert!(v.halted(ODD, now()).is_some());
+                world.lock().unwrap().lists_down = true;
+                v.read_odd().await;
+                assert!(v.halted(ODD, now()).is_some() && in_book(&v.rows().await, &asks[1]));
+                // it answers: open, and the denial of meanwhile applied
+                {
+                    let mut w = world.lock().unwrap();
+                    (w.odd_config, w.odd_flags, w.lists_down) = Default::default();
+                }
+                v.read_odd().await;
+                assert_eq!(v.halted(ODD, now()), None);
+                assert!(!in_book(&v.rows().await, &asks[1]), "denied meanwhile");
+                assert_eq!(take_of(&v, ODD, 3).await, "resting");
+            }
+        }
+        // the control: both answer, both admitted
+        let (v, _, makers, asks) = two_markets(World::default()).await;
+        let logs = [log_at(ODD, denied(makers[1].address().into_word()))];
+        let plan = v.read_lists(&v.accepted(&logs)).await.unwrap();
+        v.apply_lists(&mut *v.book.lock().await, &plan);
+        assert_eq!(v.halted(ODD, now()), None);
+        assert!(in_book(&v.rows().await, &asks[1]));
+    }
+
+    /// The same at start and at a market's opening: the odd token's markets wait, halted, its unmined fills unread; the venue starts.
+    #[tokio::test]
+    async fn a_tokens_odd_answer_at_start_halts_its_own_markets_only() {
+        for odd in odd_answers() {
+            let (v, world, makers, asks) = two_markets(World::default()).await;
+            let v = Venue {
+                regulated: Default::default(),
+                ..v
+            };
+            world.lock().unwrap().odd_config.insert(ODD, odd.clone());
+            let start = v.load_regulated(v.scaas_tokens()).await;
+            assert!(start.is_ok(), "{odd}: {:#}", start.unwrap_err());
+            assert!(v.is_regulated(BASE) && v.halted(BASE, now()).is_none());
+            assert!(!v.is_regulated(ODD) && v.halted(ODD, now()).is_some());
+            assert!(take_of(&v, ODD, 1).await.starts_with("TOKEN_ANSWER_ODD"));
+            assert_eq!(take_of(&v, BASE, 2).await, "filled");
+            // the makers it freezes meanwhile leave: the event says so, no answer is asked
+            let frozen = IRegulatedToken::AccountFrozen {
+                account: makers[1].address().into_word(),
+                r#ref: B256::ZERO,
+                recordId: B256::ZERO,
+                until: u64::MAX,
+            };
+            let frozen = log_at(ODD, frozen.encode_log_data());
+            assert_eq!(v.accepted(&[frozen]).len(), 1);
+            world.lock().unwrap().odd_config.clear();
+            v.read_odd().await;
+            assert!(v.is_regulated(ODD) && v.halted(ODD, now()).is_none());
+            assert!(in_book(&v.rows().await, &asks[1]));
+
+            // an unmined fill that cannot be read: 4 of 10 rest, the market waits; read, 6 are pending
+            let (v, world, _, asks) = two_markets(World::default()).await;
+            let mut book = v.book.lock().await.clone();
+            for a in &asks {
+                let mut r = book.remove(oh(a)).unwrap();
+                r.remaining = U256::from(4);
+                book.insert(r);
+            }
+            world.lock().unwrap().odd_pulled.insert(ODD, odd.clone());
+            v.load_pending(&mut book).await.unwrap();
+            *v.book.lock().await = book;
+            let pending = |b: &Book| [b.pending_of(oh(&asks[0])), b.pending_of(oh(&asks[1]))];
+            let six = U256::from(6);
+            assert_eq!(pending(&*v.book.lock().await), [six, U256::ZERO]);
+            assert!(v.halted(ODD, now()).is_some() && v.halted(BASE, now()).is_none());
+            v.read_odd().await;
+            assert!(v.halted(ODD, now()).is_some(), "still unread");
+            world.lock().unwrap().odd_pulled.clear();
+            v.read_odd().await;
+            assert_eq!(pending(&*v.book.lock().await), [six, six]);
+            assert_eq!(v.halted(ODD, now()), None);
+        }
+        // review E-2: a failover endpoint's odd answer halts nothing: the read fails as an endpoint's
+        for odd in odd_answers() {
+            let odd = World {
+                odd_pulled: [(ODD, odd)].into(),
+                ..Default::default()
+            };
+            let (v, _, _, asks) = two_markets(World::default()).await;
+            let mut book = v.book.lock().await.clone();
+            let mut r = book.remove(oh(&asks[1])).unwrap();
+            r.remaining = U256::from(4);
+            book.insert(r);
+            let (v, _) = on_failover(v, odd).await;
+            assert!(v.load_pending(&mut book).await.is_err());
+            assert_eq!(v.halted(ODD, now()), None);
+        }
+        // the control: the endpoint fails, the start fails
+        let down = World {
+            lists_down: true,
+            ..Default::default()
+        };
+        let (v, ..) = two_markets(down).await;
+        v.load_regulated(v.scaas_tokens()).await.unwrap_err();
+        assert_eq!(v.halted(ODD, now()), None);
+    }
+
+    /// The same in the settlement's round: a failed trade whose token does not answer, or whose settlement burns the call's gas, waits
+    /// unacked; the other market's goes back to the book and is acked. The control: an endpoint that fails stops the round.
+    #[tokio::test]
+    async fn a_tokens_odd_answer_holds_its_own_failed_trades_only() {
+        let run = |w: World| async move {
+            let (v, _, makers, asks) = two_markets(w).await;
+            let leg = |sell: Address, k: &PrivateKeySigner, o: &UATradeOrder| {
+                let r = Resting {
+                    hash: oh(o),
+                    sell,
+                    order: o.clone(),
+                    auth: Auth::Ua(ua(sig_of(k, oh(o)))),
+                    remaining: o.amount,
+                    seq: 50,
+                };
+                json!({"row": Row::of(&r), "fill": o.amount.to_string()})
+            };
+            let mut failed = vec![];
+            for (i, base) in [BASE, ODD].into_iter().enumerate() {
+                let k = PrivateKeySigner::random();
+                let bid = order(k.address(), base, 30, 10, 1);
+                v.book.lock().await.remove(oh(&asks[i]));
+                failed.push(
+                    json!({"tag": format!("0x0{}", i + 1), "taker": leg(QUOTE, &k, &bid),
+                    "makers": [leg(base, &makers[i], &asks[i])]}),
+                );
+            }
+            let (relay, client) =
+                crate::adapter::tests::fake_external_pull(crate::adapter::tests::Fake {
+                    dex_sync: json!({"failed": failed}),
+                    ..Default::default()
+                })
+                .await;
+            let v = Venue { relay, ..v };
+            let r = v.sync_once().await.map_err(|e| format!("{e:#}"));
+            let commits = client.lock().unwrap().commits.clone();
+            (r, commits)
+        };
+        let odd_pulled = |answer: Value| World {
+            odd_pulled: [(ODD, answer)].into(),
+            ..Default::default()
+        };
+        let burns = World {
+            burns: [ODD].into(),
+            ..Default::default()
+        };
+        for w in odd_answers().map(odd_pulled).into_iter().chain([burns]) {
+            let (r, commits) = run(w).await;
+            r.unwrap();
+            assert_eq!(commits.len(), 1);
+            assert_eq!(commits[0]["acks"], json!(["0x01"]), "the other waits");
+            assert_eq!(
+                commits[0]["trades"].as_array().unwrap().len(),
+                1,
+                "matched again"
+            );
+            let orders = commits[0]["orders"].as_array().unwrap();
+            assert!(!orders.is_empty() && orders.iter().all(|o| o["market_id"] == 1));
+        }
+        // the control: both answer, and each market's call is its own
+        let heavy = World {
+            all_heavy: true,
+            ..Default::default()
+        };
+        let (r, commits) = run(heavy).await;
+        r.unwrap();
+        assert_eq!(commits[0]["acks"], json!(["0x01", "0x02"]));
+        let busy = json!({"error": {"code": -32000, "message": "busy"}});
+        let (r, commits) = run(odd_pulled(busy)).await;
+        assert!(r.unwrap_err().contains("busy") && commits.is_empty());
+    }
+
+    /// A failed trade of a maker (10 base for 30) and a taker, and the maker's order hash.
+    fn failed_trade(tag: &str) -> (Value, B256) {
+        let [m, t] = [(); 2].map(|()| PrivateKeySigner::random());
+        let (ask, bid) = (
+            order(m.address(), QUOTE, 10, 30, 1),
+            order(t.address(), BASE, 30, 10, 1),
+        );
+        let leg = |sell: Address, k: &PrivateKeySigner, o: &UATradeOrder| {
+            let r = Resting {
+                hash: oh(o),
+                sell,
+                order: o.clone(),
+                auth: Auth::Ua(ua(sig_of(k, oh(o)))),
+                remaining: o.amount,
+                seq: 50,
+            };
+            json!({"row": Row::of(&r), "fill": o.amount.to_string()})
+        };
+        (
+            json!({"tag": tag, "taker": leg(QUOTE, &t, &bid), "makers": [leg(BASE, &m, &ask)]}),
+            oh(&ask),
+        )
+    }
+
+    /// Settlement rounds of one venue, each given its failed trades: the tags each acked, its trades and its simulations.
+    async fn sync_rounds(w: World, rounds: Vec<Vec<Value>>) -> Vec<(Vec<String>, usize, usize)> {
+        let (v, world) = venue(w, vec![]).await;
+        let (relay, client) =
+            crate::adapter::tests::fake_external_pull(crate::adapter::tests::Fake::default()).await;
+        let v = Venue { relay, ..v };
+        let mut out = vec![];
+        for failed in rounds {
+            client.lock().unwrap().dex_sync = json!({"failed": failed});
+            v.sync_once().await.unwrap();
+            let commits = std::mem::take(&mut client.lock().unwrap().commits);
+            let all = |k: &str| -> Vec<Value> {
+                commits
+                    .iter()
+                    .flat_map(|c| c[k].as_array().cloned().unwrap_or_default())
+                    .collect()
+            };
+            // the job is the call that was simulated
+            assert_eq!(all("jobs").len(), usize::from(!all("trades").is_empty()));
+            let acks = all("acks");
+            let tags = acks.iter().map(|a| a.as_str().unwrap().into());
+            let settles = std::mem::take(&mut world.lock().unwrap().settles);
+            out.push((tags.collect(), all("trades").len(), settles));
+        }
+        out
+    }
+
+    /// Review E-1 (NODE-DEX-0011): failed trades of one market that fit a transaction alone and not together settle in turn, the one
+    /// that waited first, whether the call reverts whole (`UAVerifyGas`) or the last one starves in its own item; a trade that fits no
+    /// transaction waits behind the others.
+    #[tokio::test]
+    async fn failed_trades_too_heavy_together_settle_in_turn() {
+        for starves_alone in [false, true] {
+            let [(a, ha), (b, hb), (c, hc), (d, _)] = ["a", "b", "c", "d"].map(failed_trade);
+            let w = World {
+                heavy: [ha, hb, hc].into(),
+                starves_alone,
+                ..Default::default()
+            };
+            let rounds = vec![vec![a, b.clone(), d], vec![c.clone(), b], vec![c]];
+            let got = sync_rounds(w, rounds).await;
+            let acked: Vec<_> = got.iter().map(|(a, n, _)| (a.join(" "), *n)).collect();
+            let want = [("a d", 2), ("b", 1), ("c", 1)].map(|(a, n)| (a.to_string(), n));
+            assert_eq!(acked, want, "starves_alone {starves_alone}");
+        }
+        let [(x, hx), (a, _), (b, _)] = ["x", "a", "b"].map(failed_trade);
+        let w = World {
+            too_heavy: [hx].into(),
+            ..Default::default()
+        };
+        let got = sync_rounds(w, vec![vec![x.clone(), a], vec![x, b]]).await;
+        assert_eq!((&got[0].0[..], got[0].1), (&["a".to_string()][..], 1));
+        assert_eq!((&got[1].0[..], got[1].1), (&["b".to_string()][..], 1));
+    }
+
+    /// Review E-1, its control and its bound: a bad trade is acked and left out by its own verdict and holds no good one; a round
+    /// asks at most one simulation of the market and [`SPLIT_SIMULATIONS`], and trades that fit none hold a good one some rounds at most.
+    #[tokio::test]
+    async fn a_bad_failed_trade_holds_no_good_one() {
+        let [(x, hx), (a, _), (b, _)] = ["x", "a", "b"].map(failed_trade);
+        let w = World {
+            named: [hx].into(),
+            ..Default::default()
+        };
+        let got = sync_rounds(w, vec![vec![a.clone(), x, b]]).await;
+        assert_eq!((got[0].0.join(" "), got[0].1), ("a x b".into(), 2));
+        let stuck: Vec<_> = (0..SPLIT_SIMULATIONS * 2)
+            .map(|i| failed_trade(&format!("s{i}")))
+            .collect();
+        let w = World {
+            too_heavy: stuck.iter().map(|(_, h)| *h).collect(),
+            ..Default::default()
+        };
+        let failed: Vec<_> = stuck.into_iter().map(|(t, _)| t).chain([a]).collect();
+        let got = sync_rounds(w, vec![failed; 3]).await;
+        assert!(
+            got.iter().all(|r| r.2 <= 1 + SPLIT_SIMULATIONS),
+            "{:?}",
+            got.iter().map(|r| r.2).collect::<Vec<_>>()
+        );
+        assert!(got[0].0.is_empty() && got[1].0.is_empty());
+        assert_eq!((got[2].0.join(" "), got[2].1), ("a".into(), 1));
+    }
+
     /// PFS-0024 (D-1): a token of a regulated kind that does not answer this build's `IRegulatedToken` is no plain leg: its markets
     /// halt and intake refuses it by name, its records unread; a plain token beside it is none of that.
     #[tokio::test]
@@ -4086,6 +4907,8 @@ mod tests {
             matches!(&err, VenueError::Bad(e) if e.starts_with("REGULATED_INTERFACE_UNKNOWN")),
             "{err}"
         );
+        v.read_odd().await;
+        assert!(v.halted(BASE, now()).is_some(), "read again, still unknown");
     }
 
     /// Fable P2-2: a list event whose leg cannot be read fails the watcher round BEFORE the client ingests the range (the cursor
@@ -5424,7 +6247,13 @@ mod tests {
     async fn round(v: &Venue, world: &W, logs: Vec<Value>, base: Address, quote: Address) -> bool {
         world.lock().unwrap().logs = logs;
         assert!(v.watch_once().await.unwrap());
-        v.book.lock().await.market_of(base, quote).is_some()
+        let book = v.book.lock().await;
+        assert_eq!(
+            v.markets(),
+            markets_of(&book),
+            "what is announced is the book's"
+        );
+        book.market_of(base, quote).is_some()
     }
 
     /// NODE-DEX-0020 (CTR-DEX-0032; Fable N-1, N-2): a closed DEX's unlisted market waits; the DEX's own `FeatureDisabled(29)` log,
@@ -5751,5 +6580,61 @@ mod tests {
         );
         v.load_regulated(vec![BASE]).await.unwrap();
         assert_eq!(v.halted(BASE, now()), Some(u64::MAX), "its list halt");
+    }
+
+    /// NODE-GW-0005: a chain with a venue announces the `dex` route, the DEX, its markets, the relayer an order binds and the limits
+    /// the intake applies, its two fee rates included, as the sample's second chain; while an admission or a round holds the book too, and
+    /// with a market opened after the start.
+    #[tokio::test]
+    async fn a_venue_is_announced() {
+        use tower::ServiceExt;
+        let sample: Value =
+            serde_json::from_str(include_str!("../../tests/vectors/gateway_announce.json"))
+                .unwrap();
+        let (v, _) = venue(World::default(), vec![]).await;
+        let (chain, relayer) = (v.chain.clone(), v.relayer());
+        let cfg = crate::config::ChainCfg {
+            evm_chain_number: 31338,
+            rpc_urls: vec!["http://127.0.0.1:9".into()],
+            ..Default::default()
+        };
+        let rows = crate::external_pull::tests::Rows::new("evm:31338").await;
+        let v = Arc::new(v);
+        let gw = crate::gateway::GwChain {
+            chain,
+            queue: rows.queue.clone(),
+            tokens: Default::default(),
+            dex: Some(v.clone()),
+            breaker: None,
+            fee_recipient: None,
+            guard: Arc::new(crate::guard::Guard::new(&cfg, Default::default()).unwrap()),
+        };
+        let app = crate::gateway::router(crate::gateway::AppState {
+            chains: Arc::new([(31338, gw)].into_iter().collect()),
+            ..Default::default()
+        });
+        let ask = || async {
+            let req = axum::http::Request::builder().uri("/v1/gateway");
+            let req = req.body(axum::body::Body::empty()).unwrap();
+            let r = app.clone().oneshot(req).await.unwrap();
+            let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+            serde_json::from_slice::<Value>(&b).unwrap()["chains"].clone()
+        };
+        let mut want = sample["chains"][1].clone();
+        assert_eq!(want["dex"]["relayer"], json!(relayer));
+        let mut book = v.book.lock().await;
+        let fees = MarketCfg {
+            id: 2,
+            quote: Address::repeat_byte(0x77),
+            maker_fee_ppm: 1_000,
+            taker_fee_ppm: 2_000,
+            ..market()
+        };
+        let all = want["dex"]["markets"].take();
+        want["dex"]["markets"] = json!([all[0]]);
+        assert_eq!(ask().await, json!([want]), "the book is held");
+        v.open_markets(&mut book, Book::new(vec![fees]));
+        want["dex"]["markets"] = all;
+        assert_eq!(ask().await, json!([want]), "a market opened later");
     }
 }

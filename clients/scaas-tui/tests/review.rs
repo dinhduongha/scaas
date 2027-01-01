@@ -367,7 +367,7 @@ fn review_shows_every_field() {
 
 /// The rows no form offers, each with the plan that will offer it or why none does. Named one by one: a row the SDK gains is
 /// red here until it is assigned.
-const NOT_OFFERED: [(&str, &str); 31] = [
+const NOT_OFFERED: [(&str, &str); 37] = [
     // plan T8's own: decisions §42, controller call of plan T8
     ("WrapShield", T8),
     ("UAZetherTransfer", T8),
@@ -387,6 +387,11 @@ const NOT_OFFERED: [(&str, &str); 31] = [
     // the taxed payment's client plan (2026-12-28), Parts Z and P
     ("UAZetherPayWithTax", TAXED),
     ("UAPqzPayWithTax", TAXED),
+    // the payments with a second auditor (SAU-0030)
+    ("UAZetherTransferSecondAuditor", SECOND),
+    ("UAZetherPayWithTaxSecondAuditor", SECOND),
+    ("UAPqzTransferSecondAuditor", SECOND),
+    ("UAPqzPayWithTaxSecondAuditor", SECOND),
     // the pools' L7 plans (2026-12-09)
     ("ZetherPoolDepositPublic", ZETHER_POOL),
     ("ZetherPoolDepositHidden", ZETHER_POOL),
@@ -400,6 +405,8 @@ const NOT_OFFERED: [(&str, &str); 31] = [
     // a debit's authorization, signed with the debit it is attached to (the SDK's `surface::EXCLUDED`)
     ("PqzAuth", PART),
     ("PqzTaxAuth", PART),
+    ("PqzSecondAuditorAuth", PART),
+    ("PqzTaxSecondAuditorAuth", PART),
     // an auditor's own statements (CLI-TUI-0002, plan T10 (d))
     ("AuditorConsent", CONSENT),
     ("AuditorListConsent", CONSENT),
@@ -409,6 +416,7 @@ const NOT_OFFERED: [(&str, &str); 31] = [
 ];
 const T8: &str = "T8: wrap-shield, multi and compact transfers, unwrap legs, the owner's statements, the prepare";
 const TAXED: &str = "the taxed payment's client plan";
+const SECOND: &str = "not offered: no form takes a second auditor yet";
 const ZETHER_POOL: &str = "the Zether pool's L7 plan";
 const PQZ_POOL: &str = "the PQZ pool's L7 plan";
 const OPERATOR: &str =
