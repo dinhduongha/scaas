@@ -74,7 +74,7 @@ be written against M3's answer of "none" before M2 lands: the words are shown to
 
 - [ ] **Required:** both creation forms and the acceptance draw, beside `pay gas per message`, the two sizes with
   their bytes and their cost in the chain's native unit for the payer picked, a sum where several chain stores are
-  listed, or the words "no gas figure for this chain in this release" for a size without one; the question keeps no
+  listed, or the words "not shown in this version" for a size without one; the question keeps no
   default and is asked either way; the review shows the answer and what was shown with it; the figures are read when
   the form opens or its payer changes, never on a timer; a session asked again (M4) says why.
 - [ ] **Tests:** golden frames of the form with both figures, with one, with none; the answer typed with none shown

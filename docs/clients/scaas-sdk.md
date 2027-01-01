@@ -1562,15 +1562,37 @@ Zether and of PQZ, and for that payer's check:
    the figures of the other two fee models count it: the compressed size is taken as the whole length, the bound of
    bytes that do not compress, which a proof nearly is. `G` is the operation's counted gas without the margin. The
    maximum cost is then the gas limit times that fee, held to the caps (`FeeAboveCap`).
-4. **Never below what is sent.** At `submit` the fees of `linea_estimateGas` over the signed call are taken as they
-   are while the maximum cost they give is at or below the one the person confirmed. Above it nothing is sent: the
-   operation answers a named refusal that carries the new quote, and is sent only after the person confirms that one.
-   This also covers an operation that uses less gas than `G`, whose fee per gas is then higher than the local figure.
-   As with every simulation after the confirmation, the estimate holds the signed call and runs only after the first
-   confirmation.
-5. **A header the SDK cannot read.** An `extraData` of another layout or version than the one Linea documents gives
+4. **Never below what is sent, for every send on such a chain.** This point holds for every operation the SDK sends
+   itself on a chain whose `l1_fee` is `linea`, decrypting or not: no raise above the confirmed maximum cost without a
+   new confirmation. At `submit` the fees of `linea_estimateGas` over the signed call are taken as they are while the
+   maximum cost they give is at or below the one the person confirmed. Above it nothing is sent: the operation answers
+   a named refusal that carries the new quote, and is sent only after the person confirms that one. This also covers an
+   operation that uses less gas than `G`, whose fee per gas is then higher than the local figure. The built place that
+   changes is the `Linea` arm of `with_l1_by` in `src/op/quote.rs`, which `signed_quote` reaches at `submit` and at a
+   self-relay `resend`: today it raises both fee fields to the estimate's, held by the caps alone (`FeeAboveCap`).
+5. **What the endpoint holds when the person declines the new quote.** The estimate of point 4 runs after the first
+   confirmation, as every simulation does, and carries the signed call. Two cases, by what the call is to somebody else:
+   - **A call that carries a subject's signed `mtx`** (any key kind whose gas another account pays): whoever holds the
+     calldata can send it from an account of its own. A decline is then never reported as "not sent": the operation
+     is kept as a row that holds its lane's nonce (`Row::holds_nonce`, `src/op/state.rs`; the state a self-relay whose
+     simulation was refused already has, written and never broadcast by the SDK), shown as one that may still land,
+     until the chain uses its nonce or its deadline passes. Meanwhile nothing of the same intent is built beside it:
+     a prepare on that lane is `LaneCommitted`, and a payment's own rule (`PayIdPaid`, `warning.live`) names it. No new
+     state is needed.
+   - **A call that is of use to its sender alone** (the contract takes `msg.sender` as the account, no signed request
+     in the calldata): nobody else can make it. It is treated as not sent, and the payer's nonce is given back as after
+     a refused simulation.
+6. **A header the SDK cannot read.** An `extraData` of another layout or version than the one Linea documents gives
    no local figure. The operation is still offered: its review says in words that the fee is known only once the proof
    is made, and point 4's second confirmation is then always asked, with the chain's figure.
+
+*Open, settled by the code task before it builds* (none of the three is verified here):
+(a) the byte layout, the version and the units of `extraData`: read from Linea's own published source and from a real
+block header, not from this text; (b) that Linea's compressor never makes a transaction longer than its raw length by
+more than a fixed few bytes, which point 3's bound and the last test rest on; (c) which gas the sequencer divides by
+for a transaction that uses less than its limit. Until (b) and (c) are known the local figure is not proven high in
+every case, and point 4 is what holds the guarantee. That `linea_estimateGas` refuses a call that reverts is the code's
+own note in `src/op/quote.rs`; Linea's page does not say it.
 
 *Why this one.* A public probe of filler bytes does not work on this chain: `linea_estimateGas` runs the call, so
 filler bytes sent to the token revert, and sent to another address they are divided by another gas figure; and since the
@@ -1579,7 +1601,7 @@ alone tells nothing about the cost, while pricing the whole length with the chai
 the data term, sends nothing, and leaves the ceiling's role to point 4.
 
 *Code places (SPECIFIED):* `src/op/quote.rs` (`QuoteInputs` and `quote_inputs` for the two costs, `with_l1_local` for
-point 3, `signed_quote` and the `submit` above it for point 4), `src/confidential/pqz_pool/hidden.rs` (the payer's
+point 3, `with_l1_by`, `signed_quote` and the `submit` above it for point 4, `src/op/state.rs` for point 5), `src/confidential/pqz_pool/hidden.rs` (the payer's
 check, through the same inputs), `clients/scaas-rpc/src/evm.rs` (the header read, beside `linea_fees`), the fake chain of
 `tests/common/fake_chain.rs`. *Tests (required), each with its control:* the quote of a Zether debit and of a PQZ debit
 on a `linea` chain profile has the figure of point 3 for a given `extraData`, and a recorder sees no
@@ -1588,9 +1610,12 @@ own fees); the figure grows with the calldata's length and not with its content 
 the payer's check refuses `FeeAboveCap` a step 2 whose raised cost is above the cap and whose cost without the raise
 is below it (control: the cap one unit higher passes); a `submit` whose estimate is at or below the confirmed cost
 sends with the estimate's fees (control), one unit above sends nothing, makes no broadcast request and answers the new
-quote; an `extraData` of another layout gives the words of point 5 and no number; against the formula of point 1 over
+quote, for a decrypting operation and for one that decrypts nothing; a declined new quote of a relayed subject's `mtx`
+leaves a row that holds its lane's nonce, a prepare beside it is `LaneCommitted`, and it ends when its nonce is used
+or its deadline passes (control: a declined call of the sender's own account leaves no such row and its payer nonce
+is taken by the next quote); an `extraData` of another layout gives the words of point 5 and no number; against the formula of point 1 over
 calldata of every compressed size from 0 to `L` and a gas used of `G`, the local figure is never the lower one.
-*Mutants:* the raise dropped; the margin 1.0; `L` without the signature; the comparison of point 4 dropped, and turned
+*Mutants:* the declined `mtx` reported as not sent; the raise dropped; the margin 1.0; `L` without the signature; the comparison of point 4 dropped, and turned
 to "above or equal"; the chain's own fee taken where the local one is larger.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-0021](pqchat-core.md#CLI-PQC-0021)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3;

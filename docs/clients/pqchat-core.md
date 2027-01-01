@@ -265,8 +265,9 @@ write is inside a session.
    ([CLI-PQC-0008](#CLI-PQC-0008), [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)). They go by the node list as every
    read ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)).
 4. **With no figure a client says so in words and still asks.** Where the chain has no row, or a size is outside the
-   row's measured range, the answer is none, and the creation or the acceptance shows **"no gas figure for this chain
-   in this release"** in the figure's place and asks `pay gas per message` all the same, with no default. The
+   row's measured range, the answer is none, and the creation or the acceptance shows **"not shown in this version"**
+   (controller call 2027-01-01: true of a chain without a row and of a size outside it; first "no gas figure for this
+   chain in this release") in the figure's place and asks `pay gas per message` all the same, with no default. The
    consent then records that no figure was shown; once the call first gives a figure for that session's stores, the
    session's next open asks again with it, once (as a new chain store asks again); an open says so until the user
    has answered. **A chain whose fee grows with the call itself** (the chain profile's `L1Fee::Linea`, where the
