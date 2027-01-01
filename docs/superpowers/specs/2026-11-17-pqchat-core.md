@@ -324,10 +324,10 @@ impl PqChat {
     pub async fn accept(&self, session: SessionId, chain_spend: ChainSpendConsent) -> Result<(), PqChatError>;
     pub async fn decline(&self, session: SessionId);
     pub async fn confirm_stores(&self, session: SessionId, epoch: EpochId) -> Result<(), PqChatError>;
-    // Beside it, two calls of CLI-PQC-0006's Change "a store is confirmed by the user's own act" (2026-12-31; SPECIFIED,
-    // written on branch `scaas-tui-s9`, not compiled; no signature sketched: the properties are the rule's): a read of
+    // Beside it, two calls of CLI-PQC-0006's Change "a store is confirmed by the user's own act" (2026-12-31; BUILT:
+    // `stores_waiting`, `confirm_waiting`; no signature sketched: the properties are the rule's): a read of
     // the stores that wait, each with who added it as one of two answers, {epoch, author, admin then} or not known to
-    // this device (`StoreAdded::Unknown` on the branch); and the confirmation of the stores that read showed, local,
+    // this device (`StoreAdded::Unknown`); and the confirmation of the stores that read showed, local,
     // refused `StoreListChanged` when the stores that wait are no longer those.
     pub async fn create(&self, req: CreateSession) -> Result<Prepared, PqChatError>;       // members, admins, home, stores, spend
     pub async fn rekey(&self, req: Rekey) -> Result<Prepared, PqChatError>;                // plain, or a membership change
@@ -385,6 +385,8 @@ operation states).
 | `RelayUnavailable` | a relayed topic write on a port or chain with no gateway to relay it (CLI-PQC-0018 F3: the payer's own transaction is the option) |
 | `StoreBehind` | a chain store answered behind the read's kept position (a count below it, a page shorter than its count): a lagging endpoint, retried at the next read with the position kept (review chainstore R-5) |
 | `StoreListChanged` | the stores that wait for the user are not the ones shown (a rekey between the two): nothing confirmed, the client shows the new list (CLI-PQC-0006, `#store-confirmed` point 4) |
+| `SessionEnded` | the session ended for this device: its UA left or was removed, with the last epoch it was in and which of the two (public facts of the home, the only values an error carries); a send, a commit, a rekey, a removal and a leave are refused before anything is signed ([the rule](../../clients/pqchat-core.md#session-ended), controller call 2026-12-30) |
+| `ExitUnread` | the UA is not in the flat session at its head, and the epochs below the head are not read down to its exit yet: at most 256 records a call, the progress kept, or a record that did not read. Refused as `SessionEnded` is, with nothing signed; asked again it goes on (the message-cost review's A-5 and A-10) |
 
 ## 9. Threat model
 

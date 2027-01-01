@@ -44,8 +44,10 @@ fn codes_are_spec_8_in_order() {
     // (D-10, C-3): `TreeStale`, `TreeInfoMissing`, 36 -> 38; the path-less review (D-1 = G-2): `TreeLeavesUnderReview`,
     // 38 -> 39; relayed topic writes (CLI-PQC-0018 F3): `RelayUnavailable`, 39 -> 40; a lagging chain store (review chainstore
     // R-5): `StoreBehind`, 40 -> 41; ARCH-POS-0033 (owner 2026-11-30, a 1,024 session refuses ML-DSA-87 signers): `TreeSigner`,
-    // 41 -> 42; a confirmation of a store list that changed (CLI-PQC-0006 #store-confirmed): `StoreListChanged`, 42 -> 43
-    assert_eq!(want.len(), 43, "{want:?}");
+    // 41 -> 42; a confirmation of a store list that changed (CLI-PQC-0006 #store-confirmed): `StoreListChanged`, 42 -> 43;
+    // a session that ended for this device (pqchat-core.md session-ended): `SessionEnded`, 43 -> 44;
+    // its walk not at the exit yet (message-cost review A-5, A-10): `ExitUnread`, 44 -> 45
+    assert_eq!(want.len(), 45, "{want:?}");
     assert_eq!(
         CODES,
         want.iter()

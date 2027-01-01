@@ -11,7 +11,7 @@
 //! passphrase in any of them). UNAUDITED.
 
 use crate::input::secret::Sec;
-use crate::vm::vault::{At, Item, Row, VaultChain, BYTES_STAY, HAD_LEFT, REMOVE_NEXT};
+use crate::vm::vault::{At, Item, Row, VaultChain, BYTES_STAY, HAD_LEFT, LEFT_OUT, REMOVE_NEXT};
 use pqvault_core::records::{
     hex, Addr, EditRecord, ItemRecord, Num, Record, VaultEpoch, VaultLeave, VaultRemove,
 };
@@ -44,6 +44,7 @@ pub fn code(e: &Error) -> &'static str {
         Error::Shape => "Shape",
         Error::NotAdmin => "NotAdmin",
         Error::NotMember => "NotMember",
+        Error::NotHome { .. } => "NotHome",
         Error::OtherEpoch => "OtherEpoch",
         Error::MemberRemoved => "MemberRemoved",
         Error::Conflict(_) => "Conflict",
@@ -556,9 +557,7 @@ impl Vaults {
                 let k = pv.kept(u, &[Add::Member(member)]).await.map_err(c)?;
                 let (p, x) = pv.rekey(u, &k, None, Link::Prev, payer).await.map_err(c)?;
                 let mut extra = exposure(x.weaker, x.items, x.versions);
-                if k.left().contains(&member) {
-                    extra.push(row("member", HAD_LEFT, Source::Derived));
-                }
+                extra.extend(left_rows(&k, Some(member)));
                 built(u, quote_of(&p), extra, Pending::Epoch(p))
             }
             VaultReq::Remove { member, .. } => {
@@ -590,7 +589,8 @@ impl Vaults {
                     .await
                     .map_err(c)?;
                 drop(pass);
-                let extra = exposure(x.weaker, x.items, x.versions);
+                let mut extra = exposure(x.weaker, x.items, x.versions);
+                extra.extend(left_rows(&k, None));
                 built(u, quote_of(&p), extra, Pending::Epoch(p))
             }
         })
@@ -701,6 +701,18 @@ fn exposure(weaker: bool, items: u64, versions: u64) -> Vec<ReviewField> {
         row("exposure.items", &items.to_string(), Source::Derived),
         row("exposure.versions", &versions.to_string(), Source::Derived),
     ]
+}
+
+/// A new epoch's rows for the UAs that left the one before (`Kept::left`): `back`, the member shared with, is in the new one
+/// again, every other is not.
+fn left_rows(k: &pqvault_core::Kept, back: Option<B32>) -> Vec<ReviewField> {
+    let words = |ua: &B32| match Some(*ua) == back {
+        true => HAD_LEFT.to_string(),
+        false => format!("{} {LEFT_OUT}", hex(&ua.0)),
+    };
+    let left = k.left().iter();
+    left.map(|ua| row("member", &words(ua), Source::Derived))
+        .collect()
 }
 
 /// A write's review parts: the SDK's quote of its call (its review, its figures), `extra`, the vault's chain and signer.

@@ -60,7 +60,7 @@ MUTANTS = [
     # review fixes
     (
         "create_item writes a file item (E-1)",
-        [(V, '        if value.ty == "file" {\n            return Err(Error::Shape);\n        }\n        let nonce', "        let nonce")],
+        [(V, '        if value.ty == "file" {\n            return Err(Error::Shape);\n        }\n', "")],
         DEV,
     ),
     (

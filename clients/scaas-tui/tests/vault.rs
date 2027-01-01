@@ -43,7 +43,7 @@ use scaas_tui::vm::ops::Op;
 use scaas_tui::vm::seeds::Dialog;
 use scaas_tui::vm::vault::{
     offers, At, Item, Offer, Row, VaultChain, VaultOp, BYTES_STAY, FROM_CATALOGUE, FROM_CONFIG,
-    HAD_LEFT, NEW_PASSPHRASE, REMOVE_NEXT, REVEAL, UNAUDITED,
+    HAD_LEFT, LEFT_OUT, NEW_PASSPHRASE, REMOVE_NEXT, REVEAL, UNAUDITED,
 };
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -564,6 +564,11 @@ fn vault_codes_have_messages() {
         V::Shape,
         V::NotAdmin,
         V::NotMember,
+        V::NotHome {
+            home_chain: UID,
+            home: Addr(INSTANCE),
+        },
+        V::OtherEpoch,
         V::MemberRemoved,
         V::Conflict(pqvault_core::Merge::Clean(PvItem::new("note"))),
         V::Sdk(scaas_sdk::SdkError::Argument),
@@ -1881,15 +1886,21 @@ async fn share_remove_lists_exposure_() {
 
 /// A re-key keeps nobody who left the epoch or was removed from it, as the contract flags them now (the vault was unlocked
 /// before the exit): the passphrase change's record names the user alone, its twin without a flag both. A share with the UA
-/// just removed is refused by its name, nothing signed; with the one that left it is built.
+/// just removed is refused by its name, nothing signed; with the one that left it is built. Each review names every UA that
+/// had left: in the new epoch again (the one shared with), or not in it.
 async fn a_rekey_keeps_nobody_who_went_() {
     let _h = HEAVY.lock().await;
     let w = world().await;
-    let b = w.b;
+    let (b, other) = (w.b, hex(&w.c.0));
     let st = w.vault(&[b], &[]).await;
     let mut d = D::new(w).await;
     let signs = d.signs();
     let new = "cnry-new-pass-16chars";
+    let members = |f: &[ReviewField]| -> Vec<String> {
+        let all = f.iter().filter(|x| x.name == "member");
+        all.map(|x| x.value.clone()).collect()
+    };
+    let out = format!("{} {LEFT_OUT}", hex(&b.0));
     for flag in [None, Some("leftIn"), Some("removedIn")] {
         d.w.seam.st.lock().unwrap().flags = flag.map(|v| (v, b)).into_iter().collect();
         for op in [VaultOp::Passphrase, VaultOp::Share] {
@@ -1913,12 +1924,81 @@ async fn a_rekey_keeps_nobody_who_went_() {
             let kept = value_of(&f, "args.e").unwrap().contains(&who);
             let want = op == VaultOp::Share || flag.is_none();
             assert_eq!(kept, want, "{op:?} {flag:?}: the member kept");
-            let said = (op, flag) == (VaultOp::Share, Some("leftIn"));
-            let row = value_of(&f, "member") == Some(HAD_LEFT);
-            assert_eq!(row, said, "{op:?} {flag:?}: the review says it had left");
+            let said = match (op, flag) {
+                (VaultOp::Share, Some("leftIn")) => vec![HAD_LEFT.to_string()],
+                (_, Some("leftIn")) => vec![out.clone()],
+                _ => vec![],
+            };
+            assert_eq!(members(&f), said, "{op:?} {flag:?}: who had left");
         }
     }
+    // a share with another UA while `b` has left: `b` is not in the new epoch, said so
+    d.w.seam.st.lock().unwrap().flags = vec![("leftIn", b)];
+    d.app.dialog = None;
+    d.app.accounts.view = View::List;
+    d.open_view(vec![Row::of(&st)]).await;
+    d.unlock(PASS).await;
+    d.op_form(VaultOp::Share).await;
+    d.submit(&[("member", &other)]).await;
+    assert_eq!(members(&d.review()), [out]);
     assert_eq!(d.signs(), signs, "nothing signed");
+}
+
+/// A vault read at a copy (another contract on this chain, or its home on another chain): the list names its home, it is
+/// unlocked and read, and each write is refused before its form opens, by a note that names the home, drawn under an open
+/// item too. The control: the vault at its home, whose forms open.
+async fn a_copy_names_its_home_() {
+    let _h = HEAVY.lock().await;
+    let w = world().await;
+    let b = w.b;
+    let home = w.vault(&[b], &[login("mail", PASSWORD)]).await;
+    let mut copy = home.clone();
+    copy.at.contract = Addr([0xab; 20]);
+    let mut far = copy.clone();
+    far.chain_uid = B32([0xcd; 32]);
+    let mut d = D::new(w).await;
+    let (here, its) = (hex(&INSTANCE), "a copy: changes are made at its home");
+    let on = [
+        format!("{here} on {CHAIN}"),
+        format!("{here} on the chain {}", hex(&UID.0)),
+    ];
+    let flat = |s: &str| s.split_whitespace().collect::<String>();
+    for (st, at) in [(home, None), (copy, Some(&on[0])), (far, Some(&on[1]))] {
+        let account = d.w.k1.clone();
+        d.w.vaults.keep(&account, st.clone()).await;
+        d.app.dialog = None;
+        d.app.accounts.view = View::List;
+        d.open_view(vec![Row::of(&st)]).await;
+        let f = flat(&d.frame(200, 60));
+        assert_eq!(f.contains(&flat(its)), at.is_some(), "{f}");
+        if let Some(x) = at {
+            assert!(f.contains(&flat(x)), "{x}: {f}");
+        }
+        d.unlock(PASS).await;
+        assert_eq!(d.view().open.as_ref().unwrap().items.len(), 1);
+        for item in [false, true] {
+            if item {
+                d.key(KeyCode::Enter).await;
+            }
+            for op in d.view().ops() {
+                let sel = d.view().ops().iter().position(|o| *o == op).unwrap();
+                d.key(KeyCode::Char('o')).await;
+                for _ in 0..sel {
+                    d.key(KeyCode::Down).await;
+                }
+                d.key(KeyCode::Enter).await;
+                let form = matches!(&d.app.dialog, Some(Dialog::Form(_)));
+                assert_eq!(form, at.is_none(), "{op:?}");
+                d.app.dialog = None;
+                let f = flat(&d.frame(200, 60));
+                let note = flat(scaas_tui::ui::messages::message("NotHome").unwrap());
+                assert_eq!(f.contains(&note), at.is_some(), "{op:?}: {f}");
+                if let Some(x) = at {
+                    assert!(f.contains(&flat(x)), "{op:?}: {x}: {f}");
+                }
+            }
+        }
+    }
 }
 
 /// An unlocked vault without a passphrase, opened again after a new epoch was listed: unlocked anew, so its next write names the
@@ -2211,6 +2291,11 @@ fn no_copy_of_a_secret() {
 #[test]
 fn a_vault_listed_anew_is_unlocked_anew() {
     run(a_vault_listed_anew_is_unlocked_anew_())
+}
+
+#[test]
+fn a_copy_names_its_home() {
+    run(a_copy_names_its_home_());
 }
 
 #[test]

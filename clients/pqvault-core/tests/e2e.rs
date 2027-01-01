@@ -1211,12 +1211,28 @@ async fn shared_vault_both_modes() {
                     .verify(pa.fetch(&replica, vid, ua).await.unwrap())
                     .await
                     .unwrap();
-                let u0 = pa.unlock(&ka, s0, &given()).await.unwrap();
-                let only = pa
-                    .create_item(&u0, &login("replica only", "r"), da.payer.clone())
-                    .await
-                    .unwrap();
-                sent(&pa, &da, only).await;
+                // the replica holds the first epoch alone, whose key `B`, gone since, has: no write starts from it
+                let mut u0 = pa.unlock(&ka, s0, &given()).await.unwrap();
+                assert_eq!(u0.state.newest().unwrap().id, vid);
+                let v = login("replica only", "r");
+                let r = pa.create_item(&u0, &v, da.payer.clone()).await.map(drop);
+                assert!(
+                    matches!(&r, Err(Error::NotHome { home: h, .. }) if *h == at.contract),
+                    "{r:?}"
+                );
+                let r = pa.kept(&u0, &[]).await.map(drop);
+                assert!(matches!(r, Err(Error::NotHome { .. })), "{r:?}");
+                // a record another client signed under that epoch and sent to the replica only (the home refuses it)
+                u0.state.at = at.clone();
+                let p = pa.create_item(&u0, &v, da.payer.clone()).await.unwrap();
+                let c = pa.confirm(p).await.unwrap();
+                send(
+                    &da,
+                    pa.prepare_signed(&replica, &c.signed, &[], da.payer.clone())
+                        .await
+                        .unwrap(),
+                )
+                .await;
                 assert!(
                     !pa.replica_agrees(&home, &replica).await.unwrap(),
                     "a divergent replica is found"

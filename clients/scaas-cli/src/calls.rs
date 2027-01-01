@@ -2097,6 +2097,12 @@ calls! { cx;
         { let tx = sdk(cx)?.wallet().submit_native_send(call.quote).await?; cx.sent_tx(tx).await }
     };
     "app-core quote-app-call" "AppCore::quote_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, signer: KeyRef} => js(cx.app()?.quote_app_call(chain, contract, entry, args, payer, signer).await?);
+    "app-core quote-app-class-calls" "AppCore::quote_app_class_calls" {chain: String, entry: String, args: Vec<String>, payer: KeyRef} => {
+        // one line per `args`, in their order: its quote, or the code it was refused with
+        let q = cx.app()?.quote_app_class_calls(chain, entry, args, payer).await?;
+        js(q.into_iter().map(|q| q.map_or_else(|e| json!({"error": e.code()}), |q| json!({"quote": q}))).collect::<Vec<_>>())
+    };
+    "app-core app-class-call-measured" "AppCore::app_class_call_measured" {chain: String, entry: String, args: String} => named("measured", cx.app()?.app_class_call_measured(&chain, &entry, &args));
     "app-core review-app-call" "AppCore::review_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef} => js(cx.app()?.review_app_call(chain, contract, entry, args, payer).await?);
     "app-core relay-app-call" "AppCore::relay_app_call" {chain: String, kind: String, contract: String, entry: String, args: String} => js(cx.app()?.relay_app_call(chain, kind, contract, entry, args).await?);
     "app-core read-app-latest" "AppCore::read_app_latest" {chain: String, contract: String, entry: String, args: String} => named("result", raw_json(cx.app()?.read_app_latest(chain, contract, entry, args).await?));
@@ -2138,6 +2144,7 @@ calls! { cx;
     "app-core pqchat-open-info" "AppCore::pqchat_open_info" {k: H<Arc<AppKey>>, session_id: String, epoch_id: String, sealed: Vec<u8>} => {
         let p = cx.app()?.pqchat_open_info(k.0, session_id, epoch_id, sealed)?; p.with(|b| hexed("info", b))
     };
+    "app-core pqchat-envelope-len" "pqchat_keys::pqchat_envelope_len" {kind: u16, padded: usize, parents: usize} => named("len", pqchat_envelope_len(kind, padded, parents));
     "app-core pqchat-open-envelope" "AppCore::pqchat_open_envelope" {k: H<Arc<AppKey>>, session_id: String, epoch_id: String, env: Vec<u8>} => js(cx.app()?.pqchat_open_envelope(k.0, session_id, epoch_id, env)?);
     "app-core pqchat-open-message" "AppCore::pqchat_open_message" {pos: H<Arc<AppKey>>, record: PqChatMessage} => {
         let p = cx.app()?.pqchat_open_message(pos.0, record)?; p.with(|b| hexed("content", b))

@@ -44,7 +44,7 @@ Status: **BUILT** (`src/lib.rs`, `src/vault.rs`, `src/item.rs`).
 | Reads | `chain_uid(at)`, `member_key(at, ua)`, `vaults_of(at, ua)`, `fetch(at, vault, me)`, `verify(state)`, `load(at, vault, me)`, `replica_agrees(home, replica)`, `recover(account, at)` |
 | Unlock | `unlock(account, state, pass) -> Unlocked`, `lock(unlocked)`, `check_not_reused(pass, personal)`, `share_box(vaults, recipients)` |
 | Items read | `open_latest(v) -> [ItemVersion]`, `history(v, item) -> [ItemVersion]`, `newest_readable(history)`; `ItemVersion.value: Result<Item>` |
-| Writes (unsigned, §4) | `create_vault(account, info, members, at, mode, pass, payer) -> Prepared<VaultCreate>`; `kept(v, add) -> Kept`, then `rekey(v, kept, pass, link, payer)` and `rekey_by(v, signer, author, kept, pass, link, payer) -> (Prepared<VaultEpoch>, Exposure)` ([the lists of a rekey](#rekey-kept)); `leave(v, payer) -> Prepared<VaultLeave>`; `remove(v, members, payer) -> (Prepared<VaultRemove>, [AffectedItem])`; `create_item(v, item, payer) -> Prepared<ItemRecord>`; `edit_item(v, base, item, payer) -> Prepared<EditRecord>` (a tombstone: `Item::deleted()`); `resolve(v, base, ours, item, payer) -> (Prepared<EditRecord>, Merge)`; `create_items(v, items, limits, payer) -> [Prepared<BatchRecord>]`; `accept(index, vault, accept, personal, payer) -> Prepared<ItemRecord>` |
+| Writes (unsigned, §4) | `create_vault(account, info, members, at, mode, pass, payer) -> Prepared<VaultCreate>`; `kept(v, add) -> Kept`, then `rekey(v, kept, pass, link, payer)` and `rekey_by(v, signer, author, kept, pass, link, payer) -> (Prepared<VaultEpoch>, Exposure)` ([the lists of a rekey](#rekey-kept)); `leave(v, payer) -> Prepared<VaultLeave>`; `remove(v, members, payer) -> (Prepared<VaultRemove>, [AffectedItem])`; `create_item(v, item, payer) -> Prepared<ItemRecord>`; `edit_item(v, base, item, payer) -> Prepared<EditRecord>` (a tombstone: `Item::deleted()`); `resolve(v, base, ours, item, payer) -> (Prepared<EditRecord>, Merge)`; `create_items(v, items, limits, payer) -> [Prepared<BatchRecord>]`; `accept(index, vault, accept, personal, payer) -> Prepared<ItemRecord>`. Each but `create_vault` is `NotHome` for a vault not read at its home (`VaultState::at_home`) |
 | Confirm | `confirm(prepared) -> Confirmed<R> { signed, wraps, call: Result<AppCall> }`: the one signing call, then the call for `Wallet::submit_native_send`; `Err` only when nothing was signed |
 | A prepared write | `Prepared::record()`, `wraps()`, `quote()`: read-only (what `confirm` signs is what the review showed) |
 | A signed record | `prepare_signed(at, signed, wraps, payer) -> AppCall` (anyone may submit a signed record, a replica's copy included) |
@@ -259,12 +259,21 @@ admins, so a rekey could wrap the new key to a UA that had left or been removed.
    never counts as "nobody left".
 3. **A UA removed in this epoch cannot be added: `MemberRemoved`;** it can be added after the next rekey. A UA that
    left may be added again and is named among those who left, so that a review says so.
-4. **`rekey` and `rekey_by` refuse other lists.** A `Kept` of another vault or of an epoch that is not the newest:
-   `OtherEpoch`; a UA removed since `kept` was read: `MemberRemoved`; both before a random byte is drawn or a wrap
-   made. A UA that leaves between `kept` and the rekey is not seen, so a client calls `kept` right before the rekey;
-   the contract refuses a removed UA only, not one that left.
+4. **`rekey` and `rekey_by` refuse other lists,** before a random byte is drawn or a wrap made. A `Kept` of another
+   vault, of an epoch that is not the newest or read at another instance: `OtherEpoch`; one with no admin left, which
+   nobody could rekey again: `Shape`; an author whom `kept` saw gone: `NotAdmin`. **An exit after `kept`:** a removal is
+   `MemberRemoved` only when the vault was loaded again since; with the same unlocked vault it is the contract that
+   refuses, after the signature. One that leaves is seen by neither, since the contract refuses a removed UA only: that
+   lasts until the epoch lands, the time of the review included, so a client calls `kept` right before the rekey.
 5. **A limit, stated:** an item written between an exit and the next rekey is under the old key, and the one who
    went still reads it.
+6. **At the home only** (the "at the home" of point 2, now checked; BUILT, UNAUDITED). Who left, who was removed and
+   which epoch follows which are kept by the home alone ([CTR-PQV-0006](../contracts/pqvault.md#CTR-PQV-0006)), so at a
+   copy `kept` would read "nobody left". A vault read at another instance than the create record's home (its chain uid
+   and its contract) is refused by `NotHome`, which names the home, before anything is read, drawn, wrapped or signed:
+   by `kept`, `rekey` and `rekey_by`, and by every other write that starts from the vault's newest epoch (an item, an
+   edit, a merge, a batch, a file, a removal, a leave; an accept by the home of the index vault it writes into). A copy
+   is still read, checked and unlocked, and a record signed for the home is still sent to it (`prepare_signed`).
 
 <a id="CLI-PQV-0012"></a>**CLI-PQV-0012** — **`pqvault-core` holds key handles only and signs only under PqVault's app purpose:
 the KEM-unwrapped epoch key, the passphrase output, the effective key and every key derived from them stay in `ua-rs`

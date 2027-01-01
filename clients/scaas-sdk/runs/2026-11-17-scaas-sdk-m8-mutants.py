@@ -32,7 +32,7 @@ MUTANTS = [
      [(Q, "let (regular, whole) = now;", "let (regular, whole) = (regular, now.1);")],
      T + "op::tests::signed_gas_regular_is_held_to_the_cap"),
     ("a row without `regular` read as 0",
-     [(G, "(b.gas, b.regular.unwrap_or(b.gas));", "(b.gas, b.regular.unwrap_or(0));")],
+     [(G, "let mut regular = b.regular.unwrap_or(b.gas)", "let mut regular = b.regular.unwrap_or(0)")],
      T + "op::gas::tests::quoted_regular_bound"),
     ("M17: the caller's quote lowers the regular bound",
      [(Q, "now = (now.0.max(f.regular), now.1.max(f.whole));", "now = (now.0, now.1.max(f.whole));")],

@@ -32773,6 +32773,8 @@ const _: fn() = || {
         let GasPerByte = None::<scaas_sdk::config::GasPerByte>.unwrap();
         let _: String = GasPerByte.input;
         let _: u64 = GasPerByte.gas;
+        let _: Option<u64> = GasPerByte.regular;
+        let _: Option<u64> = GasPerByte.measured_max;
     }
     {
         let GasPerItem = None::<scaas_sdk::config::GasPerItem>.unwrap();
@@ -39867,9 +39869,13 @@ impl SseDecode for scaas_sdk::config::GasPerByte {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_input = <String>::sse_decode(deserializer);
         let mut var_gas = <u64>::sse_decode(deserializer);
+        let mut var_regular = <Option<u64>>::sse_decode(deserializer);
+        let mut var_measuredMax = <Option<u64>>::sse_decode(deserializer);
         return scaas_sdk::config::GasPerByte {
             input: var_input,
             gas: var_gas,
+            regular: var_regular,
+            measured_max: var_measuredMax,
         };
     }
 }
@@ -55629,6 +55635,8 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::GasPerByte>
         [
             self.0.input.into_into_dart().into_dart(),
             self.0.gas.into_into_dart().into_dart(),
+            self.0.regular.into_into_dart().into_dart(),
+            self.0.measured_max.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -70012,6 +70020,8 @@ impl SseEncode for scaas_sdk::config::GasPerByte {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.input, serializer);
         <u64>::sse_encode(self.gas, serializer);
+        <Option<u64>>::sse_encode(self.regular, serializer);
+        <Option<u64>>::sse_encode(self.measured_max, serializer);
     }
 }
 

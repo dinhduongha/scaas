@@ -18,6 +18,10 @@ T = (
     "a_rekey_keeps_nobody_who_went"
 )
 
+COPY = T.replace("a_rekey_keeps_nobody_who_went", "a_copy_names_its_home")
+S = "clients/scaas-tui/src/"
+LEFT_OUT = "had left the vault: not in the new epoch"
+
 MUTANTS = [
     # a re-key by lists of the caller's own is no mutant: `Kept` has no public field and no constructor, it does not compile
     (
@@ -28,9 +32,45 @@ MUTANTS = [
     ),
     (
         "a share with one that left not said",
-        [(V, "                if k.left().contains(&member) {\n", "                if k.left().len() > 99 {\n")],
+        [(V, "                extra.extend(left_rows(&k, Some(member)));\n", "")],
         T,
-        'Share Some("leftIn"): the review says it had left',
+        'Share Some("leftIn"): who had left',
+    ),
+    (
+        "one that left dropped by a passphrase change, not said",
+        [(V, "                extra.extend(left_rows(&k, None));\n", "")],
+        T,
+        'Passphrase Some("leftIn"): who had left',
+    ),
+    (
+        "another that left said to be added again",
+        [(V, "match Some(*ua) == back {", "match back.is_some() {")],
+        T,
+        LEFT_OUT,
+    ),
+    (
+        "a write's form opened at a copy",
+        [(S + "app/vault.rs", "writes && v.row_shown()", "writes && false && v.row_shown()")],
+        COPY,
+        "Vault(NewLogin)",
+    ),
+    (
+        "a copy's refusal without its home",
+        [(S + "ui/vault.rs", "filter(|_| n == NOT_HOME)", "filter(|_| false)")],
+        COPY,
+        "Vault(NewLogin)",
+    ),
+    (
+        "an open vault's note not drawn",
+        [(S + "ui/vault.rs", "        doc.splice(top..top, n);\n", "")],
+        COPY,
+        "Vault(NewLogin)",
+    ),
+    (
+        "a copy listed as the home",
+        [(S + "ui/vault.rs", "        if let Some(h) = &r.home {\n", "        if let Some(h) = r.home.as_ref().filter(|_| false) {\n")],
+        COPY,
+        "left == right",
     ),
     (
         "an unlocked vault kept in its old state",

@@ -401,15 +401,16 @@ impl Instance {
 
     /// `o`, the operation titled `title` chosen, Enter.
     pub fn op(&mut self, title: &str) {
-        self.p.write(b"o");
+        // by `key`: the mark comes after the frame, and one not waited for is taken for the next key's (one row too far)
+        self.key(b"o");
         self.wait("Operations of this account");
         self.select(title, b"\x1b[B", 40);
-        self.p.write(b"\r");
+        self.key(b"\r");
     }
 
     /// The accounts screen, the UA's row, its chat view.
     pub fn chat(&mut self) {
-        self.p.write(b"\t");
+        self.key(b"\t");
         self.wait(&self.ua.clone()[..18]);
         let name = format!("ua{}", &self.user[1..]);
         self.select(&name, b"\x1b[A", 8);

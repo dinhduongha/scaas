@@ -14,7 +14,7 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │  r's, public with its time and size, paid in gas. The nodes this device reads│
 │   it from see which session it follows.                                      │
 │                                                                              │
-│store 3: a Matrix room at hs\u{202E}.example                                  │
+│store 3: a Matrix room at "hs\u{202E}.example"                                │
 │  this device cannot tell who added it                                        │
 │  Its homeserver sees the room, the Matrix ids in it, each message's time and │
 │  size, and the network address this device reaches it from.                  │

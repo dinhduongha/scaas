@@ -18,7 +18,8 @@ use common::{called, confirmed};
 use async_trait::async_trait;
 use pqchat_core::net::Net;
 use pqchat_core::reads::SessionRef;
-use pqchat_core::{MemoryStore, PqChat, PqChatError};
+use pqchat_core::stores::ChainSpend;
+use pqchat_core::{Ended, ExitReason, MemoryStore, PqChat, PqChatError};
 use scaas_sdk::app_core::AppCall;
 use scaas_sdk::op::KeyRef;
 use scaas_ua::wallet::tree_public::{Changes, Leaf, Node, Remove, Tree};
@@ -414,6 +415,15 @@ impl Home {
             "IPqChat.epochComplete" => {
                 let id = a["epochId"].as_str()?.to_ascii_lowercase();
                 json!({"0": self.epochs.iter().any(|e| e.id == id)})
+            }
+            // the exit records kept under the epoch alone (a commit's Remove sets no flag)
+            "IPqChat.removedIn" => {
+                let hit = |r: &(Value, Value)| {
+                    r.0["members"]
+                        .as_array()
+                        .is_some_and(|m| m.contains(&a["member"]))
+                };
+                json!({"0": self.ep(&a["epochId"])?.removals.iter().any(hit)})
             }
             "IPqChatTreeViews.goneOf" => {
                 let (k, e) = self.gone.get(a["ua"].as_str()?).copied().unwrap_or((0, 0));
@@ -851,11 +861,33 @@ async fn recovery_every_scenario_device() {
     let w = common::sdk::world().await;
     let v = vectors();
     let mut n = 0;
+    // the ended states seen: left, removed, a key taken out of a UA that stayed (none), and an exit no commit applied yet
+    let mut ends = [0; 4];
     for sc in v["scenarios"].as_array().unwrap() {
         let name = sc["name"].as_str().unwrap();
         for (dev, want) in sc["replays"].as_object().unwrap() {
             let home = Home::scenario(&v, sc, None);
             let s = sref(&home);
+            let head = home.epochs.len() as u64 - 1;
+            // session-ended, points 1 and 2: by the home's own `goneOf`, for a device whose key is out of the tree and for one
+            // whose UA went out under the head
+            let gone = home
+                .gone
+                .get(&v["devices"][dev]["ua"].as_str().unwrap().to_lowercase());
+            let end = want["endEpoch"].as_u64();
+            let ended = gone.map(|g| {
+                let reason = match g.0 {
+                    1 => ExitReason::Left,
+                    _ => ExitReason::Removed,
+                };
+                ends[(reason == ExitReason::Removed) as usize] += 1;
+                ends[3] += end.is_none() as usize;
+                Ended {
+                    epoch: end.map_or(head, |e| e - 1),
+                    reason,
+                }
+            });
+            ends[2] += (end.is_some() && ended.is_none()) as usize;
             let net = HomeNet::new(home);
             let r = crate_over(&w, net.clone());
             let st = replay(&r, &v, &s, dev)
@@ -865,6 +897,10 @@ async fn recovery_every_scenario_device() {
             assert_eq!(json!(st.replay.leaf), want["leaf"], "{at} leaf");
             assert_eq!(json!(st.replay.join_epoch), want["joinEpoch"], "{at} join");
             assert_eq!(json!(st.replay.end_epoch), want["endEpoch"], "{at} end");
+            assert_eq!(st.ended, ended, "{at} ended");
+            assert_eq!(st.head, head, "{at}: the head is the home's");
+            let below = |e: Ended| e.epoch < head || end.is_none() && e.epoch == head;
+            assert!(ended.is_none_or(below), "{at}: below it, or under it");
             let (states, info, warnings) = rows(&st);
             assert_eq!(states, want["states"], "{at} states");
             assert_eq!(info, want["info"], "{at} info");
@@ -883,6 +919,7 @@ async fn recovery_every_scenario_device() {
     }
     println!("[tree] {n} device replays through the crate equal the vectors");
     assert!(n >= 80, "{n}");
+    assert!(ends.iter().all(|k| *k > 0), "{ends:?}");
 }
 
 /// T6a's hostile reads (each a view the home serves altered): a substituted path ciphertext, a substituted live leaf key, a
@@ -1790,7 +1827,7 @@ async fn a_tree_epoch_sends_no_receipt_by_default() {
         info.with(|b| String::from_utf8(b.to_vec()).unwrap()),
         head.in_force.clone().unwrap()
     );
-    r.pq.accept(&s, false).await.unwrap();
+    r.pq.accept(&s, ChainSpend::No).await.unwrap();
     let me = pqchat_core::session::Me {
         key: KeyRef::Ua {
             seed: w.seed.clone(),
@@ -1946,7 +1983,7 @@ async fn a_tree_send_meets_its_child_and_an_exit_its_lag() {
         .unwrap();
     let ep = r.pq.tree_open(&s, &st, &older.epoch_id).unwrap();
     r.pq.use_epoch(&s, ep).await.unwrap();
-    r.pq.accept(&s, false).await.unwrap();
+    r.pq.accept(&s, ChainSpend::No).await.unwrap();
     let me = pqchat_core::session::Me {
         key: KeyRef::Ua {
             seed: w.seed.clone(),
@@ -2010,6 +2047,228 @@ async fn a_tree_send_meets_its_child_and_an_exit_its_lag() {
         *net.prepared.lock().unwrap(),
         vec!["IPqChat.treeLeave".to_string()]
     );
+}
+
+/// `pqchat-core.md#session-ended`, points 3 to 5: for a device whose UA left (`exits`' own leave) or was removed, a send under the
+/// last epoch it was in, a commit (path, path-less, its plan), a leave and a removal are `SessionEnded` with its epoch and its
+/// reason, nothing signed and nothing prepared; the epochs in its range open, the head's does not (their stores are read in
+/// `chain_tree_session`). A device that never replayed is refused its exits by the home's `goneOf`. Control: a member at the head leaves with one
+/// signature.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_ended_tree_device_writes_nothing() {
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let payer = KeyRef::Native {
+        seed: w.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    for (name, dev, epoch, reason) in [
+        ("pathless-exit", "C", 1, ExitReason::Left),
+        ("main", "B", 4, ExitReason::Removed),
+        // taken out by a commit's Remove with no exit record: `goneOf` names the first epoch it is out of
+        ("retired", "D", 4, ExitReason::Removed),
+        // under the head, no commit after it: its leaf is live still
+        ("pin-exit", "C", 1, ExitReason::Removed),
+    ] {
+        let want = Ended { epoch, reason };
+        let home = Home::scenario(&v, &scenario(&v, name), None);
+        let under_head = epoch == home.epochs.len() as u64 - 1;
+        let (s, head) = (sref(&home), home.epochs.last().unwrap().id.clone());
+        let ua = v["devices"][dev]["ua"].as_str().unwrap().to_string();
+        let net = HomeNet::new(home);
+        let r = crate_over(&w, net.clone());
+        let is = |e: Option<PqChatError>, what: &str| match e {
+            Some(PqChatError::SessionEnded(e)) => assert_eq!(e, want, "{name}: {what}"),
+            e => panic!("{name}: {what}: {e:?}"),
+        };
+        let req = commit_req(&w, &v, dev, None, vec![]);
+        let me = req.me.clone();
+        assert_eq!(me.ua, ua);
+        for what in ["leave", "removal"] {
+            let e = match what {
+                "leave" => r.pq.tree_leave(&s, &me, &head, 1, &payer).await.err(),
+                _ => {
+                    let who = vec![v["devices"]["A"]["ua"].as_str().unwrap().to_string()];
+                    r.pq.tree_remove(&s, &me, &head, who, 1, &payer).await.err()
+                }
+            };
+            is(e, &format!("{what} before a replay"));
+        }
+        let st = replay(&r, &v, &s, dev).await.unwrap();
+        assert_eq!(
+            (st.ended, st.ids.last()),
+            (Some(want), Some(&head)),
+            "{name}"
+        );
+        // in its range: opened for reading; past it: ended, never "not complete"
+        for e in &st.replay.epochs {
+            let ep = r.pq.tree_open(&s, &st, &e.epoch_id).unwrap();
+            r.pq.use_epoch(&s, ep).await.unwrap();
+        }
+        assert_eq!(st.replay.epochs.last().unwrap().epoch, epoch, "{name}");
+        r.pq.accept(&s, ChainSpend::YesWithFigure).await.unwrap();
+        if !under_head {
+            is(r.pq.tree_open(&s, &st, &head).err(), "the head opened");
+        }
+        let o = pqchat_core::stores::SendOpts {
+            payer: payer.clone(),
+            post: false,
+            post_cost_confirmed: false,
+        };
+        let text = pqchat_core::content::Content::Text {
+            media_type: None,
+            body: "after".into(),
+        };
+        is(
+            r.pq.send_content(&s, &me, &text, None, &o).await.err(),
+            "a send",
+        );
+        let add = json!({"leaf": 9, "ua": v["devices"]["H"]["ua"], "keyId": u(&v["devices"]["H"]["keyId"]),
+            "via": ZERO, "kemHash": ZERO});
+        let refresh = pqchat_core::tree::TreeCommit {
+            refresh: true,
+            ..req.clone()
+        };
+        let pathless = pqchat_core::tree::TreeCommit {
+            adds: vec![add],
+            ..req.clone()
+        };
+        for (c, what) in [
+            (refresh, "a refresh"),
+            (pathless, "an Add"),
+            (req, "a commit"),
+        ] {
+            is(
+                r.pq.tree_commit_plan(&s, &st, &c, 0).await.err(),
+                &format!("{what}'s plan"),
+            );
+            is(r.pq.tree_commit(&s, &st, c, 0).await.err(), what);
+        }
+        is(
+            r.pq.tree_leave(&s, &me, &head, 1, &payer).await.err(),
+            "a leave",
+        );
+        assert_eq!(
+            (
+                net.signs.load(std::sync::atomic::Ordering::SeqCst),
+                *net.writes.lock().unwrap()
+            ),
+            (0, 0),
+            "{name}: nothing signed, nothing sent"
+        );
+        let a = commit_req(&w, &v, "A", None, vec![]).me;
+        let p = r.pq.tree_leave(&s, &a, &head, 1, &payer).await.unwrap();
+        r.pq.confirm(p).await.unwrap();
+        assert_eq!(net.signs.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+}
+
+/// `pqchat-core.md#session-ended`, points 2 and 4: a member that was in the tree at its last replay and went out since, under the
+/// same head and with no commit after it, is refused as soon as the home says so, with no other replay: a send, a file, a typing
+/// notice, a commit and its plan, and the pieces left of a commit it signed before. Nothing signed, nothing prepared; the epoch
+/// it was in still opens. Control: before the exit the same calls pass that check.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tree_exit_after_the_replay_ends_the_writes() {
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let sc = scenario(&v, "pin-exit");
+    let want = Ended {
+        epoch: 1,
+        reason: ExitReason::Removed,
+    };
+    let home = Home::scenario(&v, &sc, Some(1));
+    let (s, head) = (sref(&home), home.epochs.last().unwrap().id.clone());
+    let net = HomeNet::new(home);
+    let r = crate_over(&w, net.clone());
+    let req = commit_req(&w, &v, "C", None, vec![]);
+    let me = req.me.clone();
+    let payer = KeyRef::Native {
+        seed: w.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let o = pqchat_core::stores::SendOpts {
+        payer: payer.clone(),
+        post: false,
+        post_cost_confirmed: false,
+    };
+    let st = replay(&r, &v, &s, "C").await.unwrap();
+    assert_eq!(st.ended, None, "in the tree at the head");
+    let ep = r.pq.tree_open(&s, &st, &head).unwrap();
+    r.pq.use_epoch(&s, ep).await.unwrap();
+    r.pq.accept(&s, ChainSpend::YesWithFigure).await.unwrap();
+    // a commit on the head by C, signed before the exit: the vectors' next step with C as its author
+    let mut c = signed_of(&w, &sc["steps"][0]);
+    c.record["author"] = json!(me.ua);
+    c.epoch_id = format!("0x{}", "c0".repeat(32));
+    let plan = scaas_sdk::pqchat_tree::PqTreePlan {
+        txs: vec![scaas_sdk::pqchat_tree::PqTreeTx {
+            entry: "commit",
+            first: 0,
+            count: 0,
+            gas: Default::default(),
+        }],
+        completion: Default::default(),
+        dearest_last: Default::default(),
+    };
+    let text = pqchat_core::content::Content::Text {
+        media_type: None,
+        body: "after".into(),
+    };
+    let typing = pqchat_core::content::Content::Typing { on: true };
+    let file = pqchat_core::file::FileToSend {
+        file: vec![7; 8],
+        media_type: "text/plain".into(),
+        name: "a.txt".into(),
+        max_object: 1 << 20,
+    };
+    for exited in [false, true] {
+        if exited {
+            net.home.lock().unwrap().land_gone(&sc["steps"][1]["gone"]);
+        }
+        let prepared = net.prepared.lock().unwrap().len();
+        let got = [
+            (
+                "a send",
+                r.pq.send_content(&s, &me, &text, None, &o).await.err(),
+            ),
+            (
+                "typing",
+                r.pq.send_content(&s, &me, &typing, None, &o).await.err(),
+            ),
+            (
+                "a file",
+                r.pq.send_file(&s, &me, &file, None, &o).await.err(),
+            ),
+            (
+                "a plan",
+                r.pq.tree_commit_plan(&s, &st, &req, 0).await.err(),
+            ),
+            (
+                "a commit",
+                r.pq.tree_commit(&s, &st, req.clone(), 0).await.err(),
+            ),
+            ("a piece", r.pq.tree_next(&s, &c, &plan, &payer).await.err()),
+        ];
+        for (what, e) in got {
+            match e {
+                Some(PqChatError::SessionEnded(e)) if exited => assert_eq!(e, want, "{what}"),
+                e if exited => panic!("{what} after the exit: {e:?}"),
+                e => assert_ne!(
+                    e.map(|e| e.code()),
+                    Some("SessionEnded"),
+                    "{what}: the control"
+                ),
+            }
+        }
+        let now = net.prepared.lock().unwrap().len();
+        assert_eq!(now > prepared, !exited, "a piece prepared");
+        assert_eq!(net.signs.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+    r.pq.tree_open(&s, &st, &head).unwrap();
 }
 
 /// D-14 (C-11) of the review: a record landed at the latest block and not final is waited for (`EpochNotFinal`), never
@@ -2222,7 +2481,7 @@ async fn a_tree_session_names_who_added_a_store() {
         .any(|a| a.eq_ignore_ascii_case(&author));
     let head = e.last().unwrap().epoch_id.clone();
     r.pq.stores_shown(&s.session_id, &[room]).await.unwrap();
-    r.pq.accept(&s, true).await.unwrap();
+    r.pq.accept(&s, ChainSpend::YesWithoutFigure).await.unwrap();
     let ep = r.pq.tree_open(&s, &st, &head).unwrap();
     let ep = r.pq.use_epoch(&s, ep).await.unwrap();
     r.pq.confirm_first_stores(&ep).await.unwrap();
@@ -2269,6 +2528,98 @@ async fn a_tree_session_names_who_added_a_store() {
     assert!(r.pq.chain_spend_asked(&ep).await.unwrap());
     let left = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
     assert_eq!(left, []);
+}
+
+/// #store-confirmed points 3 and 4, a tree session: a store a later epoch lists gets no message and no request while it waits
+/// (`Delivery::Unconfirmed`), and the next message once the user confirmed it. The port refuses each write it records.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tree_send_reaches_a_store_once_it_is_confirmed() {
+    use common::sdk::{uid, HOME, REPLICA};
+    use pqchat_core::session::{Info, StoreEntry};
+    use pqchat_core::stores::{Delivery, SendOpts};
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let home = Home::scenario(&v, &scenario(&v, "main"), None);
+    let s = sref(&home);
+    // the factory lists both instances
+    let listed: Tamper = Box::new(|i, a, v| {
+        if i == "IOpenFactory.infoOf" {
+            *v = json!({"0": {"addr": a["c"], "contractClass": "3", "version": "1"}});
+        }
+    });
+    let net = HomeNet::with(home, Some(listed), 3, true);
+    let r = crate_over(&w, net.clone());
+    let mut st = replay(&r, &v, &s, "A").await.unwrap();
+    let at = |contract: &str| StoreEntry::Chain {
+        chain_id: "31337".into(),
+        chain_uid: uid(),
+        contract: contract.into(),
+    };
+    let info = Info {
+        stores: vec![at(HOME), at(REPLICA)],
+        ..Info::default()
+    };
+    let head = Arc::get_mut(&mut st.replay).unwrap().epochs.last_mut();
+    let head = head.unwrap();
+    (head.in_force, head.flagged) = (Some(serde_json::to_string(&info).unwrap()), false);
+    let id = head.epoch_id.clone();
+    r.pq.stores_shown(&s.session_id, &[at(HOME)]).await.unwrap();
+    r.pq.accept(&s, ChainSpend::YesWithoutFigure).await.unwrap();
+    let mut ep = r.pq.tree_open(&s, &st, &id).unwrap();
+    // no key of the vectors' devices signs here: this seed's UA stands among the members
+    let mut member = ep.epoch.members[0].clone();
+    member.ua = w.alice.ua.clone();
+    ep.epoch.members.push(member);
+    r.pq.use_epoch(&s, ep).await.unwrap();
+    let me = pqchat_core::session::Me {
+        key: w.alice.key.clone(),
+        ua: w.alice.ua.clone(),
+    };
+    let o = SendOpts {
+        payer: KeyRef::Native {
+            seed: w.seed.clone(),
+            network: "evm".into(),
+            index: 0,
+        },
+        post: false,
+        post_cost_confirmed: false,
+    };
+    let text = pqchat_core::content::Content::Text {
+        media_type: None,
+        body: "to the stores".into(),
+    };
+    for confirmed in [false, true] {
+        if confirmed {
+            let shown = r.pq.stores_waiting(&s, &me, Some(&st)).await.unwrap();
+            assert_eq!(shown.len(), 1);
+            r.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+            r.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithoutFigure)
+                .await
+                .unwrap();
+        }
+        net.prepared.lock().unwrap().clear();
+        net.reads.lock().unwrap().clear();
+        let got = r.pq.send_content(&s, &me, &text, None, &o).await.unwrap();
+        let second = match confirmed {
+            true => Delivery::Failed("Internal"),
+            false => Delivery::Unconfirmed,
+        };
+        assert_eq!(got.stores, [(0, Delivery::Failed("Internal")), (1, second)]);
+        let n = 1 + usize::from(confirmed);
+        assert_eq!(
+            *net.prepared.lock().unwrap(),
+            vec!["IPqChat.storeMessage"; n],
+            "confirmed {confirmed}"
+        );
+        let named = net
+            .reads
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(_, a)| a.to_string().contains(&REPLICA[2..]));
+        assert_eq!(named, confirmed, "a request naming the store that waits");
+    }
 }
 
 /// R2-C-4 of the T4-T9 re-check: with the list's first endpoint down, a record not stored reverts on every other endpoint
@@ -2480,7 +2831,7 @@ async fn a_send_without_the_info_in_force_is_refused() {
     );
     let ep = r.pq.tree_open(&s, &st, &head.epoch_id).unwrap();
     r.pq.use_epoch(&s, ep).await.unwrap();
-    r.pq.accept(&s, false).await.unwrap();
+    r.pq.accept(&s, ChainSpend::No).await.unwrap();
     let me = pqchat_core::session::Me {
         key: KeyRef::Ua {
             seed: w.seed.clone(),

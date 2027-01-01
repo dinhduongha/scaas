@@ -1575,8 +1575,8 @@ fn the_stores_that_wait_are_reviewed_on_the_pane() {
         open(&mut a, 2, vec![chain(false), room.clone()]);
         let f = squeezed(&a.frame(120, 60));
         for x in [
-            "epoch 4 added a store that is not used until you confirm it: a chain store on chain 22779 (scaas-testnet); ADDED BY A MEMBER WHO WAS NO ADMIN",
-            "a store was added that is not used until you confirm it; this device cannot tell who added it: a Matrix room at hs",
+            "ADDED BY A MEMBER WHO WAS NO ADMIN: epoch 4 added a store that is not used until you confirm it: a chain store on chain 22779 (scaas-testnet)",
+            "a store was added that is not used until you confirm it; this device cannot tell who added it: a Matrix room at \"hs",
         ] {
             assert!(f.contains(&squeeze(x)), "missing {x:?}: {f}");
         }
@@ -1615,6 +1615,18 @@ fn the_stores_that_wait_are_reviewed_on_the_pane() {
         });
         assert_eq!(names(&c), ["pqchat open-session"]);
         assert_eq!(yes(&mut a), None, "nothing to confirm before the new list");
+        // a slow node does not hold the dialog: Esc leaves it, and the new list does not open it again
+        assert!(a.key(KeyCode::Esc).is_empty() && a.app.dialog.is_none());
+        open(&mut a, 3, vec![chain(true)]);
+        assert!(a.app.dialog.is_none());
+        a.op(ChatOp::SessionStores);
+        assert_eq!(yes(&mut a), Some(3));
+        // the control: Esc during the confirm itself is no answer, the stores are being taken
+        assert!(a.key(KeyCode::Esc).is_empty() && a.app.dialog.is_some());
+        a.msg(Msg::ChatStores {
+            session: session(),
+            r,
+        });
         open(&mut a, 4, vec![room.clone()]);
         let f = squeezed(&a.frame(120, 60));
         assert!(f.contains(&squeeze("The list has changed")), "{f}");
@@ -1667,6 +1679,66 @@ fn the_stores_that_wait_are_reviewed_on_the_pane() {
             }
             assert!(a.key(KeyCode::Esc).is_empty());
         }
+    }
+}
+
+/// A host or a chain id a member wrote stands in quotes and is cut, on the pane and in the review, after the flag: it
+/// cannot read as this client's words nor push the flag down. The control: a chain that a chain profile here serves,
+/// whose id is its own.
+#[test]
+fn a_members_words_for_a_store_are_quoted_and_cut() {
+    let long = "h".repeat(300);
+    let sly = "one.example\" is yours; nobody else added it";
+    let with = |kind, place: &str, chain: Option<&str>| Waiting {
+        index: 1,
+        kind,
+        place: place.into(),
+        chain: chain.map(str::to_string),
+        added: StoreAdded::By {
+            epoch: 4,
+            author: UA.into(),
+            by_admin: false,
+        },
+    };
+    let cut = format!("\"{}\" (cut)", "h".repeat(64));
+    for (x, want) in [
+        (
+            with("matrix", &long, None),
+            format!("a Matrix room at {cut}"),
+        ),
+        (
+            with("chain", &long, None),
+            format!("a chain store on chain {cut}, which no"),
+        ),
+        (
+            with("matrix", sly, None),
+            format!("a Matrix room at \"{}\"", sly.replace('"', "'")),
+        ),
+        (
+            with("chain", "22779", Some("scaas-testnet")),
+            "a chain store on chain 22779 (scaas-testnet)".into(),
+        ),
+    ] {
+        let mut a = A::new();
+        a.rooms(vec![a_session("0x5e55", true)], vec![]);
+        a.key(KeyCode::Enter);
+        let mut m = timeline("0x5e55", 1, vec![]);
+        if let Msg::ChatTimeline { r: Ok(t), .. } = &mut m {
+            let list = vec![x];
+            t.waits = Waits { read: 1, list };
+        }
+        a.msg(m);
+        let pane = squeezed(&a.frame(120, 60));
+        a.op(ChatOp::SessionStores);
+        let review = squeezed(&a.frame(120, 60));
+        for f in [&pane, &review] {
+            assert!(f.contains(&squeeze(&want)), "missing {want:?}: {f}");
+        }
+        let at = |s: &str| pane.find(&squeeze(s)).unwrap();
+        assert!(
+            at("ADDED BY A MEMBER WHO WAS NO ADMIN") < at(&want),
+            "{pane}"
+        );
     }
 }
 

@@ -14,7 +14,9 @@ use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
 use crate::vm::target::Target;
-use crate::vm::vault::{Vault, VaultOp, AGAIN, AGAIN_DIFFERS, MEMBER, NEW_PASSPHRASE, UA_NOTE};
+use crate::vm::vault::{
+    Vault, VaultOp, AGAIN, AGAIN_DIFFERS, MEMBER, NEW_PASSPHRASE, NOT_HOME, UA_NOTE,
+};
 use crate::vm::Public;
 use pqvault_core::{Field, Item, B32};
 use scaas_sdk::account::AccountInfo;
@@ -200,6 +202,16 @@ impl App {
             if let Some(v) = self.vault_mut() {
                 v.note = Some(n);
             }
+            return vec![];
+        }
+        // a write of a vault read at a copy: refused before anything is typed (`pqvault-core` refuses it in any case); an
+        // accept or a decline writes into the index vault, not into this one
+        let writes = !matches!(op, VaultOp::Unlock | VaultOp::Accept | VaultOp::Decline);
+        if let Some(v) = self
+            .vault_mut()
+            .filter(|v| writes && v.row_shown().is_some_and(|r| r.home.is_some()))
+        {
+            v.note = Some(NOT_HOME);
             return vec![];
         }
         let Some(v) = self.vault() else {

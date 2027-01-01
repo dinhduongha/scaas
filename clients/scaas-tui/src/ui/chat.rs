@@ -258,26 +258,37 @@ refresh: an admin removes the UA and the user returns as a new UA.";
 /// The waiting stores named on the pane at most (its review lists every one).
 const WAITS_MAX: usize = 3;
 
+/// The characters shown of a host or a chain id that a member wrote.
+const PLACE_MAX: usize = 64;
+
+/// A host or a chain id as a member wrote it into the list: in quotes (a quote in it drawn as `'`) and cut, so it cannot pass
+/// for this client's words nor push them off the screen.
+fn theirs(t: &str) -> String {
+    let cut: String = t.chars().take(PLACE_MAX).collect();
+    let more = if cut.len() < t.len() { " (cut)" } else { "" };
+    format!("\"{}\"{more}", cut.replace('"', "'"))
+}
+
 /// A store in words: its kind, its chain or host, and whether a chain profile here serves it.
 fn store_words(s: &Waiting) -> String {
     let at = |what: &str| match &s.chain {
         Some(c) => format!("{what} on chain {} ({c})", s.place),
         None => format!(
             "{what} on chain {}, which no chain profile here serves",
-            s.place
+            theirs(&s.place)
         ),
     };
     match s.kind {
         "matrix" if s.place.is_empty() => "a Matrix room that names no host".into(),
-        "matrix" => format!("a Matrix room at {}", s.place),
+        "matrix" => format!("a Matrix room at {}", theirs(&s.place)),
         "chain" => at("a chain store"),
         "chainstore" => at("a chain store (PqChatStore)"),
         k => format!("a store of the kind {k}"),
     }
 }
 
-/// An open session's stores that wait for the user (CLI-TUI-0031): one sentence each, an adder not an admin flagged, an adder
-/// this device cannot tell said so.
+/// An open session's stores that wait for the user (CLI-TUI-0031): one sentence each, an adder not an admin flagged first,
+/// before any word a member wrote, an adder this device cannot tell said so.
 fn waits(doc: &mut Doc, list: &[Waiting], look: Look, w: usize) {
     for s in list.iter().take(WAITS_MAX) {
         let what = store_words(s);
@@ -285,11 +296,11 @@ fn waits(doc: &mut Doc, list: &[Waiting], look: Look, w: usize) {
             StoreAdded::By {
                 epoch, by_admin, ..
             } => format!(
-                "epoch {epoch} added a store that is not used until you confirm it: {what}{}",
+                "{}epoch {epoch} added a store that is not used until you confirm it: {what}",
                 if *by_admin {
                     ""
                 } else {
-                    "; ADDED BY A MEMBER WHO WAS NO ADMIN"
+                    "ADDED BY A MEMBER WHO WAS NO ADMIN: "
                 }
             ),
             StoreAdded::Unknown => {

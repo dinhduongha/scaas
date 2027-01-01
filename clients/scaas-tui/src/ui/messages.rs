@@ -452,6 +452,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "a file item not yet read and checked by a gateway: nothing signed",
     ),
     (
+        "NotHome",
+        "this is a copy of the vault: changes are made at its home only",
+    ),
+    (
         "PqVaultNoInstance",
         "no PqVault instance: none in the catalogue, none in tui.toml",
     ),

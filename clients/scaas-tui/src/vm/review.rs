@@ -135,6 +135,11 @@ impl Review {
         }
     }
 
+    /// Whether the confirm of a session's stores was refused and its new list is being read: nothing signed, nothing sent.
+    pub fn waits_for_list(&self) -> bool {
+        self.busy && self.note == Some(Note::NotConfirmed("StoreListChanged"))
+    }
+
     /// Whether its path is the SDK's one (a registry write's, a native send's: its payer's own transaction); `p` only asks
     /// the quote again.
     pub fn fixed_path(&self) -> bool {
