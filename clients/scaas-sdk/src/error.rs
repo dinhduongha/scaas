@@ -13,8 +13,9 @@ macro_rules! own_codes {
             $($(#[$m])* $v $(($t))?,)*
             /// A taxed payment that is not built, by the names of its rule (PTX-0012).
             Tax(scaas_ua::tax::TaxRefusal),
-            /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-            /// figures, the limits and what fits instead (PTX-0041).
+            /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+            /// compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+            /// CLI-SDK-0042).
             TxExceedsChainLimit(Box<crate::tax::fit::TaxFit>),
             /// A payment, or its reference, that this wallet has already paid or is paying: built only once the person has confirmed
             /// it. The operations that say so, all of which are handed back (OPL-0010, 8).

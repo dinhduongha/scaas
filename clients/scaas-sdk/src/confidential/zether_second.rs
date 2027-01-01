@@ -331,6 +331,8 @@ pub(super) struct TransferForm {
     pub inline: bool,
     /// the envelope pays its relayer
     pub paid: bool,
+    /// every leg is paid a `decoyFee`
+    pub decoy_fee: bool,
 }
 
 pub(super) const TRANSFER: &str = "UAZetherTransferSecondAuditor";
@@ -368,10 +370,16 @@ impl TransferForm {
     /// (SAU-0061); a larger payment is several payments.
     pub(super) fn fits(&self, sdk: &Sdk, chain: &ChainProfile, l: &Limits) -> Result<(), SdkError> {
         let key = (TRANSFER_ENTRY, Some(ZETHER_KIND));
+        let paid_legs = if self.decoy_fee {
+            self.legs as u64 + 1
+        } else {
+            0
+        };
         let cost = figures(
             (sdk, chain, &l.precompiled),
             key,
             self.paid,
+            paid_legs,
             &self.variant(),
             self.calldata(),
             (0, 0),

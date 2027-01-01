@@ -836,8 +836,48 @@ impl Reads {
         )?)
     }
 
+    /// The quote of the debit `name` of `kind` over its own row and what its account's state adds, `parts` ([`super::gas::debit_sum`]);
+    /// `shape` and `variant` as [`Self::fits`] takes them. `compact`: the token's every transfer is compact, so the inline entry stores what
+    /// the compact one does and is priced by that entry's row. The variants to quote it by: none, or [`super::gas::UNMEASURED`] where the table has
+    /// its row and not one of a part it has: like a debit without a row it is built, and only the app's figure prices it.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn debits(
+        &mut self,
+        sdk: &Sdk,
+        chain: &str,
+        (name, kind, compact): (&str, &str, bool),
+        variant: Option<&str>,
+        shape: &Value,
+        parts: &[(&str, u64)],
+    ) -> Result<Vec<String>, SdkError> {
+        let (chain_profile, _, _) = evm(sdk, chain)?;
+        let signer = self.quote.as_ref().ok_or(SdkError::Internal)?.signer;
+        let entry = entry_named(name, kind).ok_or(SdkError::Argument)?;
+        // a pool entry's rows are each a fresh lane's
+        let fresh = variant.is_some() || self.nonce.is_some_and(|n| n.is_zero());
+        let variant =
+            variant.or(super::gas::audited((entry, kind), shape).then_some(super::gas::AUDITED));
+        let inline = entry.starts_with("mtxConfidentialTransfer") && !entry.ends_with("Compact");
+        let row = match compact && inline {
+            true => format!("{entry}Compact"),
+            false => entry.to_owned(),
+        };
+        let fee = scaas_ua::wallet::fee_due(name, shape).is_ok_and(|f| f != "0");
+        let rows = (
+            &chain_profile.gas,
+            &chain_profile.gas_opt_in[..],
+            &sdk.gas_tables[..],
+        );
+        let key = (row.as_str(), kind, signer, fresh);
+        match super::gas::debit_sum(rows, key, variant, (shape, fee), parts) {
+            Err(SdkError::GasUnquoted) => Ok(vec![super::gas::UNMEASURED.to_owned()]),
+            Ok(None) if row != entry => Ok(vec![super::gas::UNMEASURED.to_owned()]),
+            sum => self.quoted_over(sum?).map(|()| vec![]),
+        }
+    }
+
     /// The quote over `sum` in place of one base row ([`super::gas::OpGas::sum`]).
-    #[cfg(feature = "pqz")]
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn quoted_over(&mut self, sum: Option<super::gas::Sum>) -> Result<(), SdkError> {
         self.quote.as_mut().ok_or(SdkError::Internal)?.sum = sum;
         Ok(())
@@ -890,6 +930,62 @@ impl Reads {
         variants: &[String],
     ) -> Result<bool, SdkError> {
         let (chain_profile, _, _) = evm(sdk, chain)?;
+        let l = self.limits(sdk, &chain_profile)?;
+        let Some(f) = self.shaped(sdk, chain, (name, kind), signer, shape, variants)? else {
+            return Ok(false);
+        };
+        let c = &chain_profile;
+        super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block).map(|_| true)
+    }
+
+    /// [`Self::fits`] of a Zether transfer to several inline: one above a cap whose compact entry is not is
+    /// `TxExceedsChainLimit`, which names that entry. The form stays the caller's: the two keep their proof's word differently.
+    #[cfg(feature = "zether")]
+    pub(crate) fn fits_or_compact(
+        &self,
+        sdk: &Sdk,
+        chain: &str,
+        signer: &KeyRef,
+        shape: &Value,
+    ) -> Result<(), SdkError> {
+        const INLINE: (&str, &str) = ("UAZetherTransfer", "zether");
+        const COMPACT: (&str, &str) = ("UAZetherTransferCompact", "zether");
+        let over = match self.fits(sdk, chain, INLINE, signer, shape, &[]) {
+            Err(SdkError::GasAboveTxCap) => SdkError::GasAboveTxCap,
+            other => return other.map(drop),
+        };
+        let (chain_profile, _, _) = evm(sdk, chain)?;
+        let l = self.limits(sdk, &chain_profile)?;
+        let of = |name| self.shaped(sdk, chain, name, signer, shape, &[]);
+        let (Some(f), Some(_)) = (of(INLINE)?, of(COMPACT)?) else {
+            return Err(over);
+        };
+        if self.fits(sdk, chain, COMPACT, signer, shape, &[]).is_err() {
+            return Err(over);
+        }
+        Err(SdkError::TxExceedsChainLimit(Box::new(
+            crate::tax::fit::TaxFit {
+                regular_gas: f.regular,
+                total_gas: f.whole,
+                regular_cap: l.regular,
+                block_gas_limit: l.block,
+                fits: vec![crate::tax::fit::TaxFitOffer::Compact],
+            },
+        )))
+    }
+
+    /// The figure of the shape [`Self::fits`] holds to the caps. `None`: no row of it.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    fn shaped(
+        &self,
+        sdk: &Sdk,
+        chain: &str,
+        (name, kind): (&str, &str),
+        signer: &KeyRef,
+        shape: &Value,
+        variants: &[String],
+    ) -> Result<Option<super::gas::Figure>, SdkError> {
+        let (chain_profile, _, _) = evm(sdk, chain)?;
         let q = self.quote.as_ref().ok_or(SdkError::Internal)?;
         let l = q.limits(sdk, &chain_profile);
         let entry = entry_named(name, kind).ok_or(SdkError::Argument)?;
@@ -911,17 +1007,12 @@ impl Reads {
             &[],
             &l.precompiled,
             variants,
-            None,
+            q.sum.as_ref(),
         );
         match f {
-            Ok(Some(f)) => {
-                let c = &chain_profile;
-                super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)
-                    .map(|_| true)
-            }
             // a count past the row's largest measured one is no row of this shape either: the quote names it
-            Ok(None) | Err(SdkError::GasCountUnknown) => Ok(false),
-            Err(e) => Err(e),
+            Err(SdkError::GasCountUnknown) => Ok(None),
+            f => f,
         }
     }
 }

@@ -671,9 +671,10 @@ const GAS_MARGIN_MAX: u64 = 100_000;
 /// `mtxCreateToken`'s `extra.config.legs`), `accounts` (`uas` of `mtxRollOverBatch`, a list parameter `accounts`),
 /// `entries` (a PQZ rollover's `n` and its `skip` marks), `members` (a `0x0121` signer's n; not read by the SDK yet),
 /// `env_items` (an env publish's four `Env` arrays), `orders` (a DEX cancel's orders), `wraps` (an app call's `wraps`
-/// argument, wave-2 review B-2), `slots` (the new storage slots a pool entry may create beyond its measured run's: the pool's
+/// argument, wave-2 review B-2), `paid_legs` (the first public credits of a multi transfer whose `args.decoyFee` is above 0: every leg's and
+/// the ledger's pool; 0 at a fee of 0), `slots` (the new storage slots a pool entry may create beyond its measured run's: the pool's
 /// pricing counts them, `confidential::pqz_pool::price`).
-pub(crate) const GAS_ITEMS: [&str; 8] = [
+pub(crate) const GAS_ITEMS: [&str; 9] = [
     "legs",
     "accounts",
     "entries",
@@ -681,8 +682,11 @@ pub(crate) const GAS_ITEMS: [&str; 8] = [
     "env_items",
     "orders",
     "wraps",
+    PAID_LEGS,
     "slots",
 ];
+/// The item of a multi transfer's `decoyFee`: a row that has no figure of it answers no transfer that pays one (`GasCountUnknown`).
+pub(crate) const PAID_LEGS: &str = "paid_legs";
 /// A per-item part's largest `gas`: EIP-7825's transaction cap, 2^24 (a Zether leg is about 3.1 M).
 const GAS_PER_ITEM_MAX: u64 = 1 << 24;
 /// The keys a gas table may carry (PR A review, finding 1): any other key at the top, on a row or inside a row's part is refused

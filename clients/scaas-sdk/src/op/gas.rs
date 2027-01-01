@@ -10,6 +10,7 @@
 //! a self-relay is `GasUnquoted`; a relayed (gateway) quote reports the gas as unquoted and is not refused for it. EVM only
 //! today; every family follows the same principle with its own row shape (spec §13.3).
 pub(crate) use super::row::{GasFrom, Sum};
+use crate::config::PAID_LEGS;
 use crate::{GasPerItem, GasRows, GasTable, GasVerify, SdkError};
 
 /// A native EVM key's signer kind in the table: the reference signer.
@@ -198,7 +199,7 @@ pub(crate) fn variant_gas(
 /// The execution gas `(regular, regular + state)` of the row `(entry, kind)` without a variant and its source, with its `fee_extra`
 /// where the envelope's `fee` is above 0 and its `ua_extra` where the debited holder is a `derived` UA, as [`lookup_in`] adds them
 /// (whole, to both). `None`: no such row, or one that counts something, which its caller has no count for.
-#[cfg(feature = "pqz")]
+#[cfg(any(feature = "pqz", feature = "zether"))]
 pub(crate) fn plain_gas(
     chain: &GasRows,
     opt_in: &[String],
@@ -773,50 +774,35 @@ struct Execution {
     from: GasSources,
 }
 
-/// The execution gas of the key `(entry, kind, signer, fresh)` and its sources: base + verify, each looked up on its own;
-/// without both, the app's figure (one total); `None`: no figure. The base row adds (owner 2026-11-19) its per-byte part
-/// times the input's length (ruling B; an input the operation lacks: the row does not answer), its `save` when the operation
-/// saves its record (ruling 1; a row without one does not answer: fail closed), its `fee_extra` when the fee is > 0 (ruling
-/// 3; a row without one adds nothing: the entry's fee is its own payment), its `ua_extra` once when either party the entry
-/// debits is a derived UA, the signer or an attached signature's owner (A1, G1; a row without one adds nothing); the verify
-/// part names its `sig_bytes`, which join the calldata (ruling 2); a second signature, the one attached (ruling 4 as A2 reads it), adds its kind's verify gas without its bytes (A3), or when its kind
-/// is unknown the most expensive of [`ACCEPTED_SIGNERS`] (a kind without a row: no answer; a row counting `members` at
-/// `bls12381-multi`'s cap of 64); the signer's own statement ([`statement`]) adds the signer's verify part once more, its bytes
-/// where the unsigned calldata has none of them. `mtxExecute` (ruling 5): the
-/// app's figure is its inner call's, added to the rows, never a total; without it, or without the rows, no figure. A base
-/// or verify row's `per_item` (I1) adds its gas times the count it names, read by `op.count` (the signer's verify row) and
-/// at most [`COUNT_MAX`]; a row read whose count is unknown or above it refuses the operation, `GasCountUnknown` (fail
-/// closed: never quoted from a later table or the app's figure instead), an attached signature's verify row with one too
-/// (its count is not read).
-///
-/// The regular part (EIP-8037; controller call, owner auto-run 2026-11-19): the base row's `regular` figure and its `per_item`'s
-/// `regular` slope in place of their whole gas where the row has them, every other part (and a row without them, an app's figure)
-/// counted whole.
-fn lookup_in(
+/// What a counted part adds, `(whole, regular)`: the regular slope where the row splits its base (`split`); `uncounted` is set
+/// where the count is not read.
+fn items(
+    p: &Option<GasPerItem>,
+    split: bool,
+    count: &dyn Fn(&str) -> Option<u64>,
+    uncounted: &std::cell::Cell<bool>,
+) -> Option<(u64, u64)> {
+    let Some(p) = p else { return Some((0, 0)) };
+    // M18: never above the largest measured count (the line is not extrapolated past its points)
+    let n = count(&p.item).filter(|n| *n <= COUNT_MAX && p.measured_max.is_none_or(|m| *n <= m));
+    if n.is_none() {
+        uncounted.set(true);
+    }
+    let n = n?;
+    let regular = p.regular.filter(|_| split).unwrap_or(p.gas);
+    Some((p.gas.saturating_mul(n), regular.saturating_mul(n)))
+}
+
+/// The base row of `key` with what `op` adds to it, `(whole, regular)`, and its source ([`lookup_in`]).
+fn base_part(
     chain: &GasRows,
     opt_in: &[String],
     tables: &[GasTable],
-    app: Option<u64>,
     key: (&str, &str, u16, bool),
     op: &OpGas,
-) -> Result<Option<Execution>, SdkError> {
+    uncounted: &std::cell::Cell<bool>,
+) -> Option<((u64, u64), GasFrom)> {
     let (entry, kind, signer, fresh) = key;
-    let uncounted = std::cell::Cell::new(false);
-    // (whole, regular): the regular slope where the row splits its base
-    let items = |p: &Option<GasPerItem>, split: bool, count: &dyn Fn(&str) -> Option<u64>| {
-        let Some(p) = p else { return Some((0, 0)) };
-        // M18: never above the largest measured count (the line is not extrapolated past its points)
-        let n =
-            count(&p.item).filter(|n| *n <= COUNT_MAX && p.measured_max.is_none_or(|m| *n <= m));
-        if n.is_none() {
-            uncounted.set(true);
-        }
-        let n = n?;
-        let regular = p.regular.filter(|_| split).unwrap_or(p.gas);
-        Some((p.gas.saturating_mul(n), regular.saturating_mul(n)))
-    };
-    let own = |p: &Option<GasPerItem>| items(p, false, op.count).map(|x| x.0);
-    let attached = |p: &Option<GasPerItem>| items(p, false, &|_| None).map(|x| x.0);
     let row = |r: &GasRows| {
         let bands = r
             .base
@@ -853,20 +839,123 @@ fn lookup_in(
             g = g.saturating_add(b.ua_extra.unwrap_or(0));
         }
         let (mut total, mut regular) = (b.gas, b.regular.unwrap_or(b.gas));
+        // a fee paid to every leg, which a row without its figure says nothing of
+        let named = |p: &Option<GasPerItem>| p.as_ref().is_some_and(|p| p.item == PAID_LEGS);
+        if (op.count)(PAID_LEGS).is_some_and(|n| n > 0) && !named(&b.per_item_also) {
+            uncounted.set(true);
+            return None;
+        }
         // review B-2: a second count of the same call (a creation's wraps beside its members)
         for (p, n) in [
             (&b.per_item, &count as &dyn Fn(&str) -> Option<u64>),
             (&b.per_item_also, op.count),
         ] {
-            let (whole, part) = items(p, b.regular.is_some(), n)?;
+            let (whole, part) = items(p, b.regular.is_some(), n, uncounted)?;
             total = total.saturating_add(whole);
             regular = regular.saturating_add(part);
         }
         Some((total.saturating_add(g), regular.saturating_add(g)))
     };
+    part(chain, opt_in, tables, row)
+}
+
+/// The execution of a confidential debit by `key`'s own row with what the account's state adds: `parts`, rows of the taxed payment
+/// (`pqz.credit`, `pqz.materialised`, `pqz.epoch`, `pqz.log`, `pqz.version`; a Zether debit has none) as often as the debit has each.
+/// Every PQZ debit forms its statement and its record by the functions of the token those rows measure. `shape`: what its message
+/// shows before the proof. `None`: no row of the key; `GasUnquoted`: a part it has has none.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) fn debit_sum(
+    (chain, opt_in, tables): (&GasRows, &[String], &[GasTable]),
+    key: (&str, &str, u16, bool),
+    variant: Option<&str>,
+    (shape, fee): (&serde_json::Value, bool),
+    parts: &[(&str, u64)],
+) -> Result<Option<Sum>, SdkError> {
+    let op = OpGas {
+        variant,
+        sum: None,
+        statement: None,
+        len: &|_| None,
+        count: &|i| item_count(&serde_json::Value::Null, shape, i),
+        saves: false,
+        fee,
+        attached: None,
+        attached_slots: &[],
+        holder: false,
+        registry: None,
+        precompiled: &[],
+        slots: &[],
+    };
+    let uncounted = std::cell::Cell::new(false);
+    let Some(((mut total, mut regular), mut from)) =
+        base_part(chain, opt_in, tables, key, &op, &uncounted)
+    else {
+        return Ok(None);
+    };
+    if let Some(((r, t), at)) = debit_parts((chain, opt_in, tables), parts)? {
+        regular = regular.saturating_add(r);
+        total = total.saturating_add(t);
+        from = coarser(from, &at);
+    }
+    Ok(Some(((regular, total), from)))
+}
+
+/// What `parts` add to a PQZ debit's row ([`debit_sum`]), `(regular, regular + state)`; `None`: the debit has none of them;
+/// `GasUnquoted`: one it has has no row.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) fn debit_parts(
+    (chain, opt_in, tables): (&GasRows, &[String], &[GasTable]),
+    parts: &[(&str, u64)],
+) -> Result<Option<Sum>, SdkError> {
+    let mut out: Option<Sum> = None;
+    for (kind, n) in parts.iter().filter(|p| p.1 > 0) {
+        let of = ("mtxConfidentialPayWithTax", *kind);
+        let ((r, t), at) =
+            plain_gas(chain, opt_in, tables, of, false, false).ok_or(SdkError::GasUnquoted)?;
+        let (was, from) = out.unwrap_or(((0, 0), at.clone()));
+        let add = |was: u64, g: u64| was.saturating_add(g.saturating_mul(*n));
+        out = Some(((add(was.0, r), add(was.1, t)), coarser(from, &at)));
+    }
+    Ok(out)
+}
+
+/// The execution gas of the key `(entry, kind, signer, fresh)` and its sources: base + verify, each looked up on its own;
+/// without both, the app's figure (one total); `None`: no figure. The base row adds (owner 2026-11-19) its per-byte part
+/// times the input's length (ruling B; an input the operation lacks: the row does not answer), its `save` when the operation
+/// saves its record (ruling 1; a row without one does not answer: fail closed), its `fee_extra` when the fee is > 0 (ruling
+/// 3; a row without one adds nothing: the entry's fee is its own payment), its `ua_extra` once when either party the entry
+/// debits is a derived UA, the signer or an attached signature's owner (A1, G1; a row without one adds nothing); the verify
+/// part names its `sig_bytes`, which join the calldata (ruling 2); a second signature, the one attached (ruling 4 as A2 reads it), adds its kind's verify gas without its bytes (A3), or when its kind
+/// is unknown the most expensive of [`ACCEPTED_SIGNERS`] (a kind without a row: no answer; a row counting `members` at
+/// `bls12381-multi`'s cap of 64); the signer's own statement ([`statement`]) adds the signer's verify part once more, its bytes
+/// where the unsigned calldata has none of them. `mtxExecute` (ruling 5): the
+/// app's figure is its inner call's, added to the rows, never a total; without it, or without the rows, no figure. A base
+/// or verify row's `per_item` (I1) adds its gas times the count it names, read by `op.count` (the signer's verify row) and
+/// at most [`COUNT_MAX`]; a row read whose count is unknown or above it refuses the operation, `GasCountUnknown` (fail
+/// closed: never quoted from a later table or the app's figure instead), an attached signature's verify row with one too
+/// (its count is not read).
+///
+/// The regular part (EIP-8037; controller call, owner auto-run 2026-11-19): the base row's `regular` figure and its `per_item`'s
+/// `regular` slope in place of their whole gas where the row has them, every other part (and a row without them, an app's figure)
+/// counted whole.
+fn lookup_in(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    app: Option<u64>,
+    key: (&str, &str, u16, bool),
+    op: &OpGas,
+) -> Result<Option<Execution>, SdkError> {
+    let (entry, _, signer, _) = key;
+    let uncounted = std::cell::Cell::new(false);
+    let items = |p: &Option<GasPerItem>, split: bool, count: &dyn Fn(&str) -> Option<u64>| {
+        items(p, split, count, &uncounted)
+    };
+    let own = |p: &Option<GasPerItem>| items(p, false, op.count).map(|x| x.0);
+    let attached = |p: &Option<GasPerItem>| items(p, false, &|_| None).map(|x| x.0);
     let base = match op.sum {
         Some(((regular, total), from)) => Some(((*total, *regular), from.clone())),
-        None => part(chain, opt_in, tables, row),
+        None => base_part(chain, opt_in, tables, key, op, &uncounted),
     };
     let verify = match signer {
         MSIG => msig_part(
@@ -1455,7 +1544,8 @@ pub(crate) fn input_len(
 /// `legs`, the length of `args.legs` (a Zether or PQZ multi-recipient transfer, `mtxConfidentialTransfer[Compact]`), of a
 /// list parameter `legs` (`mtxSetWrapLimits`) or of `extra.config.legs` (`mtxCreateToken`'s `TokenConfig`, K2); `accounts`,
 /// the length of `uas` (`mtxRollOverBatch`) or of a list parameter `accounts` (`mtxSetAllowed`, `mtxSetDenied`,
-/// `mtxSetCompliance`); `entries`, a rollover's `n` (PQZ `mtxRollOver`, `mtxRollOverSigned`), any `uint256` held to the
+/// `mtxSetCompliance`); `paid_legs`, the first public credits of a transfer whose `args.decoyFee` is above 0, one a leg of `args.legs` and the
+/// ledger's pool's, and 0 at a fee of 0; `entries`, a rollover's `n` (PQZ `mtxRollOver`, `mtxRollOverSigned`), any `uint256` held to the
 /// set's [`roll_max`] (owner 2026-11-19, K1: the contract's own bound, so an app's huge `n` meaning "all" is quoted at
 /// `ROLL_MAX`), plus the length of its `skip` marks where it has them (P1, "approved": min(n, ROLL_MAX) + len(skip));
 /// `env_items` (P1, K2), the elements of an env publish's four `Env` arrays (`env.deps`, `env.params`, `env.libs`,
@@ -1472,6 +1562,15 @@ pub(crate) fn item_count(
         "legs" => len(message.get("args").and_then(|a| a.get("legs")))
             .or_else(|| len(message.get("legs")))
             .or_else(|| len(extra.get("config").and_then(|c| c.get("legs"))))?,
+        PAID_LEGS => {
+            let args = message.get("args")?;
+            // a number or its decimal text, as the encoder takes both; one that is neither counts as paid
+            let zero = |f| super::dec(f).is_ok_and(|f| f.is_zero());
+            match args.get("decoyFee").is_some_and(|f| !zero(f)) {
+                true => len(args.get("legs"))?.checked_add(1)?,
+                false => 0,
+            }
+        }
         "accounts" => len(message.get("uas")).or_else(|| len(message.get("accounts")))?,
         "entries" => {
             let n = super::dec(message.get("n")?).ok()?;
@@ -1549,6 +1648,24 @@ pub(crate) fn attached_msig<'a>(
     (attached_kind(extra, message)? == Some(MSIG)).then_some(())?;
     let (sig, owner) = attached(extra, message)?;
     Some((sig, owner?.as_str()?))
+}
+
+/// The variant of a debit whose table lacks the row of a part it has ([`debit_sum`]): no row is one of it.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) const UNMEASURED: &str = "unmeasured";
+
+/// The variant of a direct confidential transfer that carries the auditor's copy: a row of its own, the copy and the auditor's
+/// record written (CTR-GOV-0037), which a transfer without one never pays for.
+pub(crate) const AUDITED: &str = "audited";
+
+/// Whether the message of a Zether transfer names the auditor of its copy (ABS-0001: `auditorUA`, 0 without one), the UA its
+/// prepare took from the read that gave the proof its key. A PQZ transfer's rows hold the copy already; the word of its record
+/// is a part ([`debit_sum`]).
+pub(crate) fn audited((entry, kind): (&str, &str), message: &serde_json::Value) -> bool {
+    let ua = message.get("auditorUA").and_then(|a| a.as_str());
+    kind == "zether"
+        && entry.starts_with("mtxConfidentialTransfer")
+        && ua.is_some_and(|a| a.trim_start_matches("0x").bytes().any(|b| b != b'0'))
 }
 
 /// Whether an entry debits a third party besides its signer that is, or may be, a derived UA (PR A review, finding 4; G1's
@@ -2721,6 +2838,16 @@ mod tests {
         assert_eq!(entries.len(), 8 + one.len(), "{entries:?}");
     }
 
+    /// The counts of a transfer to `legs` that pays them nothing (`decoyFee` 0), as [`item_count`] reads them from its message.
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    fn free_legs(item: &str, legs: u64) -> Option<u64> {
+        match item {
+            "legs" => Some(legs),
+            PAID_LEGS => Some(0),
+            _ => None,
+        }
+    }
+
     /// Whether the pin `k` is a counted entry's at one count (`…_n4_fresh_…`), which its line is at or above, and not the line's own.
     fn counted_at(k: &str) -> bool {
         k.split('_').any(|p| {
@@ -2765,7 +2892,7 @@ mod tests {
                 let sum = form.and_then(|f| of(f).unwrap());
                 let op = OpGas {
                     sum: sum.as_ref(),
-                    count: &|i| (i == "legs").then_some(legs),
+                    count: &|i| free_legs(i, legs),
                     statement: statement(entry, "pqz"),
                     precompiled,
                     ..OpGas::PLAIN
@@ -2805,7 +2932,7 @@ mod tests {
                     v.map(of).into_iter().max().unwrap() - check
                 };
                 let op = OpGas {
-                    count: &|i| (i == "legs").then_some(legs),
+                    count: &|i| free_legs(i, legs),
                     statement: statement(entry, "pqz"),
                     ..OpGas::PLAIN
                 };
@@ -2823,6 +2950,272 @@ mod tests {
                 assert_eq!(fits, legs <= 2, "{entry} {legs}: {}", x.regular);
             }
         }
+    }
+
+    /// The largest pin of `pre` over the token kinds measured, its variants `v`.
+    #[cfg(feature = "zether")]
+    fn worst(m: &serde_json::Value, pre: &str, v: &[&str], part: &str) -> Option<u64> {
+        let of = |v: &&str| m.get(format!("{pre}_{v}{part}")).and_then(|x| x.as_u64());
+        v.iter().filter_map(of).max()
+    }
+
+    /// A PQZ debit's figure holds its measurement in every state of its account: over no waiting entry, one and the window's sixteen,
+    /// received payments all; after a debit before it; with `acc` in state words; naming a listed auditor of a token with a list; on a
+    /// token that logs each proof (its part counted at the longest proof, a debit's own being shorter); at key version 1 for the first
+    /// time; and an inline transfer on a token whose every transfer is compact, by the compact entry's row.
+    /// The parts are the taxed payment's rows: one function of the token forms every debit's statement.
+    #[cfg(feature = "pqz")]
+    #[test]
+    fn a_pqz_debit_is_quoted_by_the_state_of_its_account() {
+        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let opt_in = all(&[REFERENCE]);
+        let (chain, m) = (GasRows::default(), sdk_gas_pins());
+        let of = (&chain, &opt_in[..], &tables[..]);
+        let check = tables[0].rows.verify.iter();
+        let mut check = check.filter(|v| v.signer == 0x0131 && v.line.depth == 0);
+        let check = check.next().unwrap().gas;
+        let shape = serde_json::json!({"args": {"legs": [{}, {}, {}, {}, {}, {}, {}, {}]}});
+        let (credit, words, epoch) = ("pqz.credit", "pqz.materialised", "pqz.epoch");
+        let mut seen = 0;
+        for (entry, listed) in [
+            ("mtxConfidentialTransferSingle", true),
+            ("mtxConfidentialTransferSingleCompact", true),
+            ("mtxConfidentialTransfer", true),
+            ("mtxConfidentialTransferCompact", true),
+            ("mtxUnshield", false),
+            ("mtxUnshieldUnwrap", false),
+        ] {
+            let states: [(&str, &[(&str, u64)]); 9] = [
+                ("n0", &[(credit, 0)]),
+                ("n1", &[(credit, 1)]),
+                ("n16", &[(credit, 16)]),
+                ("blob", &[(credit, 1)]),
+                ("words", &[(words, 1)]),
+                ("listed", &[(epoch, 1)]),
+                ("log", &[("pqz.log", 1)]),
+                ("version", &[("pqz.version", 1)]),
+                ("hash", &[(credit, 0)]),
+            ];
+            let measured = |state: &str| match state {
+                "listed" => listed,
+                "log" | "version" => entry != "mtxUnshieldUnwrap",
+                "hash" => listed && !entry.ends_with("Compact"),
+                _ => true,
+            };
+            for (state, parts) in states.iter().filter(|s| measured(s.0)) {
+                seen += 1;
+                let row = match *state {
+                    "hash" => format!("{entry}Compact"),
+                    _ => entry.to_owned(),
+                };
+                let key = (row.as_str(), "pqz", NATIVE_EVM, true);
+                let longest = if *state == "log" { 650_000 } else { 0 };
+                let sum = debit_sum(of, key, None, (&shape, false), parts).unwrap();
+                let ((regular, whole), from) = sum.unwrap();
+                assert_eq!(from, GasFrom::Reference);
+                let pin = |p: &str| {
+                    let k = format!("pqz_{entry}_state_{state}{p}");
+                    m[&k].as_u64().unwrap_or_else(|| panic!("{k}"))
+                };
+                let over = (whole + check).checked_sub(pin(""));
+                assert!(
+                    over.is_some_and(|o| o < 250_000 + longest),
+                    "{entry} {state}: {over:?}"
+                );
+                // the recipients' check reads the group of each payee, under flag 2 alone, which the SDK names on no PQZ payment:
+                // eight payees are more than the row's own excess
+                let eight = *state == "listed" && !entry.contains("Single");
+                let flag = if eight { 20_000 } else { 0 };
+                let over = (regular + check + flag).checked_sub(pin("_regular"));
+                assert!(
+                    over.is_some_and(|o| o < 45_000 + longest),
+                    "{entry} {state}: {over:?}"
+                );
+            }
+        }
+        assert_eq!(seen, 6 * 5 + 4 + 5 + 5 + 2);
+        // a part the table has no row of is no figure, and no part at all is the row alone
+        let mut none = tables[0].clone();
+        none.rows.base.retain(|b| b.kind != credit);
+        let none = [none];
+        let of = (&chain, &opt_in[..], &none[..]);
+        let key = ("mtxUnshield", "pqz", NATIVE_EVM, true);
+        let at = |n| debit_sum(of, key, None, (&shape, false), &[(credit, n)]);
+        assert!(matches!(at(1), Err(SdkError::GasUnquoted)));
+        assert!(matches!(at(0), Ok(Some(_))));
+    }
+
+    /// A Zether transfer that names an auditor has a row of its own, at or above its measurement at every count of legs, and one that
+    /// names none keeps the row it had. The rows are the figure's own parts; the calldata is taken at the most a row is kept for.
+    #[cfg(feature = "zether")]
+    #[test]
+    fn an_audited_zether_transfer_has_a_row_of_its_own() {
+        const BLOCK: u64 = 60_000_000;
+        let kinds = ["normal", "normal_reg", "wrapped", "wrapped_reg"];
+        let tables = [GasTable::parse(reference_file()).unwrap()];
+        let opt_in = all(&[REFERENCE]);
+        let m = sdk_gas_pins();
+        let whole = |entry: &str, audited: bool, legs: u64, bytes: usize| {
+            let op = OpGas {
+                count: &|i| free_legs(i, legs),
+                ..OpGas::PLAIN
+            };
+            let own = [AUDITED.to_owned()];
+            let variants = if audited { &own[..] } else { &[] };
+            let key = (entry, "zether", NATIVE_EVM, true);
+            let len = Calldata::Unsigned(bytes);
+            let f = quoted_over(
+                &GasRows::default(),
+                &opt_in,
+                &tables,
+                None,
+                key,
+                variants,
+                len,
+                &op,
+            );
+            let f = f.unwrap().unwrap();
+            (f.whole, f.regular)
+        };
+        let (single, inline, compact) = (
+            "mtxConfidentialTransferSingle",
+            "mtxConfidentialTransfer",
+            "mtxConfidentialTransferCompact",
+        );
+        for (entry, counts) in [
+            (single, &[0][..]),
+            (inline, &[1, 2, 4, 8, 16]),
+            (compact, &[1, 2, 4, 8, 16]),
+        ] {
+            for n in counts {
+                let at = if *n == 0 {
+                    String::new()
+                } else {
+                    format!("_n{n}")
+                };
+                let pin = |audited: &str, part: &str| {
+                    let pre = format!("zether_{entry}{audited}{at}_fresh");
+                    worst(&m, &pre, &kinds, part).unwrap()
+                };
+                let (got, plain) = (whole(entry, true, *n, 0), whole(entry, false, *n, 0));
+                assert!(got.0 >= pin("_audited", "") && got.1 >= pin("_audited", "_regular"));
+                assert!(plain.0 >= pin("", "") && plain.1 >= pin("", "_regular"));
+                // the control: the plain row is short of the audited payment (the compact one's copy is zero words or points in one
+                // blob, so its two rows are close)
+                assert!(
+                    entry == compact || plain.0 < pin("_audited", ""),
+                    "{entry} {n}"
+                );
+            }
+        }
+        // the calldata a transfer of `n` legs has at the most (`zether.rs` keeps its row by the same bound, in hex)
+        let bytes = |n: u64| usize::try_from((16 + 4 * n) * 1024).unwrap();
+        let largest = |entry, audited| {
+            let fits = |n: &u64| whole(entry, audited, *n, bytes(*n)).0 <= BLOCK;
+            (1..=16).rev().find(fits).unwrap()
+        };
+        assert_eq!((largest(inline, false), largest(inline, true)), (16, 13));
+        assert_eq!((largest(compact, false), largest(compact, true)), (16, 16));
+        assert!(
+            whole(inline, true, 14, 0).0 > BLOCK,
+            "whatever its calldata"
+        );
+        // on a token whose every transfer is compact the inline entry costs what the compact one does, by whose row it is quoted
+        for (audited, tail) in [(false, ""), (true, "_audited")] {
+            for n in [1, 16] {
+                let pre = format!("zether_{inline}{tail}_state_hash_n{n}");
+                let pin = |p: &str| m[format!("{pre}{p}")].as_u64().unwrap();
+                let got = whole(compact, audited, n, 0);
+                assert!(
+                    got.0 >= pin("") && got.1 >= pin("_regular"),
+                    "{pre}: {got:?}"
+                );
+            }
+        }
+    }
+
+    /// A `decoyFee` above 0 pays every leg's public balance: a multi transfer of either scheme is quoted at or above its measurement with
+    /// one, at its row's largest count of legs and at a smaller one, every payee and the ledger's pool holding nothing; at a fee of 0 the
+    /// figure is the row's own. A row without a figure of it answers no transfer that pays one.
+    #[cfg(all(feature = "pqz", feature = "zether"))]
+    #[test]
+    fn a_fee_paid_to_every_leg_is_counted() {
+        let mut tables = [GasTable::parse(reference_file()).unwrap()];
+        let opt_in = all(&[REFERENCE]);
+        let m = sdk_gas_pins();
+        let check = m["verify_0x0131_delta"].as_u64().unwrap();
+        let at = |tables: &[GasTable], (kind, entry), variant, legs: usize, fee: &str| {
+            let message = serde_json::json!({"args": {"legs": vec![(); legs], "decoyFee": fee}});
+            let none = serde_json::Value::Null;
+            let op = OpGas {
+                variant,
+                count: &|i| item_count(&none, &message, i),
+                ..OpGas::PLAIN
+            };
+            let key = (entry, kind, NATIVE_EVM, true);
+            let x = lookup_in(&GasRows::default(), &opt_in, tables, None, key, &op);
+            x.map(|x| x.map(|x| (x.total, x.regular)).unwrap())
+        };
+        let (inline, compact) = ("mtxConfidentialTransfer", "mtxConfidentialTransferCompact");
+        let mut seen = 0;
+        for entry in [inline, compact] {
+            for (kind, variant, tail, points) in [
+                ("zether", None, "", [(16, "also"), (1, "m1w")]),
+                (
+                    "zether",
+                    Some(AUDITED),
+                    "_audited",
+                    [(16, "also"), (1, "m1w")],
+                ),
+                ("pqz", None, "_le2", [(2, "also"), (1, "m1w")]),
+                ("pqz", None, "_le8", [(8, "also"), (4, "m4w")]),
+            ] {
+                let held = if kind == "pqz" { check } else { 0 };
+                for (legs, tag) in points {
+                    for (fee, credits) in [("0", 0), ("1", legs + 1)] {
+                        let pre = format!("{kind}_{entry}{tail}_{tag}{credits}_fresh");
+                        let pin = |p| worst(&m, &pre, &["normal", "wrapped"], p).unwrap() - held;
+                        let got = at(&tables, (kind, entry), variant, legs, fee).unwrap();
+                        assert!(
+                            got.0 >= pin("") && got.1 >= pin("_regular"),
+                            "{pre}: {got:?}"
+                        );
+                        seen += 1;
+                        let free = at(&tables, (kind, entry), variant, legs, "0").unwrap();
+                        assert_eq!(free.0 < pin(""), fee == "1", "{pre}: the control");
+                    }
+                }
+            }
+        }
+        assert_eq!(seen, 2 * 4 * 2 * 2);
+        for b in &mut tables[0].rows.base {
+            b.per_item_also = None;
+        }
+        let of = ("zether", inline);
+        assert_eq!(
+            at(&tables, of, None, 2, "1").unwrap_err().code(),
+            "GasCountUnknown"
+        );
+        assert!(at(&tables, of, None, 2, "0").is_ok());
+    }
+
+    /// Which row a message takes: the audited one where a Zether transfer names an auditor, on no other entry or domain.
+    #[test]
+    fn a_transfer_is_audited_by_the_auditor_it_names() {
+        let named = |a: &str| serde_json::json!({"auditorUA": a});
+        let zero = format!("0x{}", "0".repeat(64));
+        let one = format!("0x{}1", "0".repeat(63));
+        for entry in [
+            "mtxConfidentialTransferSingle",
+            "mtxConfidentialTransfer",
+            "mtxConfidentialTransferCompact",
+        ] {
+            assert!(audited((entry, "zether"), &named(&one)));
+            assert!(!audited((entry, "zether"), &named(&zero)));
+            assert!(!audited((entry, "zether"), &serde_json::json!({})));
+            assert!(!audited((entry, "pqz"), &named(&one)));
+        }
+        assert!(!audited(("mtxUnshield", "zether"), &named(&one)));
     }
 
     /// Each signature the entry has checked, at this chain's check for its key: a debit's two are its holder's kind's row twice, on
@@ -3389,6 +3782,17 @@ mod tests {
             Some(3),
             "a multi-recipient transfer's legs"
         );
+        for (fee, paid) in [
+            (j!("0"), 0),
+            (j!(0), 0),
+            (j!("1"), 4),
+            (j!(1), 4),
+            (j!("0x00"), 4),
+        ] {
+            let m = j!({"args": {"legs": [{}, {}, {}], "decoyFee": fee}});
+            assert_eq!(item_count(&m, PAID_LEGS), Some(paid), "{m}");
+        }
+        assert_eq!(item_count(&multi, PAID_LEGS), Some(0), "none named");
         assert_eq!(
             item_count(&j!({"legs": [{}, {}]}), "legs"),
             Some(2),

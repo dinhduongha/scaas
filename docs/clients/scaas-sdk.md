@@ -1102,13 +1102,33 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
   opted in, the reference table; no figure in code), and holds it to the two caps as the quote does
   ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md)): regular gas above the regular cap (the lower of the chain
   profile's `tx_gas_cap` and `Limits::max_regular_gas`), or regular + state gas above the block gas limit, is
-  `GasAboveTxCap`, the one name this check gives: the block share is held at the quote of the operation whose rule names it.
+  `GasAboveTxCap`, the name this check gives (but for the compact entry's, below): the block share is held at the quote of the operation whose rule names it.
   Nothing is decrypted, proved, kept or sent.
 - **The shape** is what the operation shows in public and `prepare` knows before the proof: its entry (the bundle or
   the compact form), the signer's kind, a lane used for the first time, the counts its row names (a multi transfer's
-  legs as the operation carries them, decoys included), a fee above 0, a saved record, an attached signature. Nothing
+  legs as the operation carries them, decoys included), a fee above 0, a saved record, an attached signature, the state of the
+  debited account and the auditor's copy ("The state a debit meets", below). Nothing
   of it comes from a decryption, so the refusal tells nothing of a balance
   ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
+- **The state a debit meets** (BUILT, UNAUDITED; [CLI-SDK-0009](../decisions/CLI-SDK-0009.md)'s Change of 2026-12-31; the check
+  here, the quote and a `resend` alike). A PQZ debit's figure is its row and what the account's public words add, by the rows of the
+  taxed payment's parts: `pqz.credit` for each entry of the window it folds (a received payment's figure, a shield costs less)
+  and for the blob of the account's last debit, `pqz.materialised` for an `acc` in state words, `pqz.epoch` for the record of an auditor's
+  copy on a token with an auditor list, `pqz.log` on a token that logs each proof (`proofStore` 1), `pqz.version` for a UA's first debit at
+  another key version than 0; the hidden deposit into the PQZ pool takes all but the third, which its row has, and a taxed payment
+  `pqz.memo` besides, on a token whose every payment is compact. On such a token an inline transfer, PQZ or Zether, is priced by
+  its compact entry's row: it stores the same. A `decoyFee` above 0, which pays every leg's public balance, is counted (`paid_legs`: a
+  credit a leg and the ledger's pool's); a row without its figure answers no such transfer (`GasCountUnknown`). A table with
+  the debit's row and not a part's gives no figure (`GasUnquoted` at a self-relay's quote), and `prepare` builds the debit as without
+  a row. A Zether transfer whose message names an auditor takes its entry's row of the variant `audited`, never the plain one, and one
+  that names none the plain one. A payment with a second auditor is priced by the row of its own entry and form alone, a `decoyFee`
+  counted in it, and is refused by name before the proof where a table has none (SAU-0070; `second_transfer_quoted_by_its_own_form`):
+  no table has one yet. What the SDK cannot know when it quotes is in the row at its dearest: a roll-over's (its call names no
+  state of the account) and a public payee's kind. A roll-over by anyone between the quote and the landing leaves the proof valid and
+  moves `acc` into state words, about 0.9 M gas more than its blob: the half on the gas limit holds it, the figure at a cap does not
+  (`pqz_debit_quote_counts_its_waiting_entries`, `a_step_one_counts_its_waiting_entries`, `a_quote_reads_the_tokens_settings`,
+  `a_pqz_debit_is_quoted_by_the_state_of_its_account`, `an_audited_zether_transfer_has_a_row_of_its_own`,
+  `a_fee_paid_to_every_leg_is_counted`).
 - **The limits** are read with `prepare`'s other reads, before anything is decrypted (the read of
   [CLI-SDK-0010](#CLI-SDK-0010)'s Change of 2026-12-05, which the quote uses). The check makes no request of its own.
 - **Only from a row the table has.** Without a row of the shape nothing is refused here and the operation goes on to its
@@ -1119,8 +1139,12 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
 - **The figure is the quote's, and neither carries a margin** ([CLI-SDK-0009](../decisions/CLI-SDK-0009.md)'s Change of
   2026-12-27, which took the margin off every figure that a cap decides; it stays on the gas limit asked). `prepare` and
   the quote hold one figure, so nothing passes here to be refused by its own quote for what was known here. With the
-  reference rows, a regular cap of 2^24 and a block gas limit of 60,000,000, a Zether multi transfer is built up to the
-  rows' largest measured count, 16 legs, as a bundle and in the compact form.
+  reference rows and a block gas limit of 60,000,000, a Zether multi transfer is built up to the rows' largest measured
+  count, 16 legs, in the compact form and, without an auditor's copy, as a bundle; as a bundle with the copy up to 13 legs.
+- **The compact entry where the inline one does not fit** (BUILT, UNAUDITED; controller call 2026-12-31): a Zether multi transfer
+  above a cap (`prepare_zether_transfer_multi`) whose compact entry is under both is `TX_EXCEEDS_CHAIN_LIMIT`, with the
+  figures, the limits and `Compact` in `fits`; one neither form fits stays `GasAboveTxCap`. The SDK never changes the form the
+  caller chose (`zether_audited_payees_above_the_block_are_offered_the_compact_entry`).
 - **Every path**, a gateway's too, so that one operation is built or refused whichever path it takes. A relayer's
   transaction is under the same limits of the chain. The gateway quote reports the gas and refuses nothing for it
   ([CLI-SDK-0009](#CLI-SDK-0009)), so there this check is the SDK's only one, and the node holds the job to the limits by

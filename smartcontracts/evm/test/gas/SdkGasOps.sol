@@ -314,6 +314,56 @@ abstract contract SdkGasRows is SdkGasDeploy {
         if (_sgPinned()) _sgLine(kind, entry, variant, counts, tags);
     }
 
+    /// A multi transfer whose rows get a second count, `paid_legs` (`_sgPaidLegs`).
+    struct PaidRow {
+        string kind;
+        string entry;
+        string variant;
+        address c;
+        bytes32 from;
+        uint256 top; // the row's largest count of legs
+        uint256 low; // a smaller one
+    }
+
+    /// What `_sgPaidLegs` sets before each call: the count of legs and the fee a leg is paid.
+    function _sgPaidPrep(uint256 legs, uint256 fee) internal virtual {}
+
+    /// The second count of a multi transfer: with a `decoyFee` above 0 the token pays the public balance of EVERY leg, the first of
+    /// them the ledger's pool too, each a first write here: `legs + 1` credits, none at a fee of 0. Measured at the row's largest count
+    /// of legs (`<kind>_<entry>_also<credits>_<lane>_<variant>`) and at a smaller one (`..._m<legs>w<credits>_...`), on both lanes; the
+    /// whole gas a credit, the largest of them, is `<kind>_<entry>_per_also_<variant>`.
+    function _sgPaidLegs(PaidRow memory r, function(address, uint256) internal view returns (bytes memory) build)
+        internal
+    {
+        assertEq(IERC20MetaTx(r.c).balanceOf(MetaTxLib.UA_POOL), 0, "the ledger's pool holds nothing: its first credit");
+        uint256 s;
+        for (uint256 i; i < 4; ++i) {
+            uint256 legs = i < 2 ? r.top : r.low;
+            uint256 free = _sgPaidOne(r, build, legs, i & 1, false);
+            uint256 d = _sgPaidOne(r, build, legs, i & 1, true) - free;
+            uint256 each = (d + legs) / (legs + 1);
+            if (each > s) s = each;
+        }
+        _pin(string.concat(r.kind, "_", r.entry, "_per_also_", r.variant), s);
+    }
+
+    function _sgPaidOne(
+        PaidRow memory r,
+        function(address, uint256) internal view returns (bytes memory) build,
+        uint256 legs,
+        uint256 lane,
+        bool paid
+    ) private returns (uint256 g) {
+        uint256 s = vm.snapshotState();
+        _sgPaidPrep(legs, paid ? 1 : 0);
+        if (lane != 0) _setNonce(r.c, r.from, SG_LANE, lane);
+        string memory w = vm.toString(paid ? legs + 1 : 0);
+        sgCount = legs;
+        sgCountTag = legs == r.top ? string.concat("also", w, "_") : string.concat("m", vm.toString(legs), "w", w, "_");
+        g = _measure(_k(r.kind, r.entry, lane == 0 ? "fresh" : "used", r.variant), r.c, build(r.c, lane));
+        vm.revertToState(s);
+    }
+
     /// `key` as measured: the pin file's value (written by this run under `SDK_GAS_WRITE`, else asserted equal to it), in a
     /// frame of its own as `sgPin`; `false` when the key is absent.
     function sgRead(string calldata key) external view returns (bool, uint256) {

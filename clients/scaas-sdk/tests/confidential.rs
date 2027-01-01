@@ -3252,6 +3252,7 @@ async fn zether_multi_above_a_cap_refused_before_the_proof() {
     const GAS: u64 = 100_000 + 2 * 1_000_000 + 21_000;
     const REG: u64 = 50_000 + 2 * 400_000 + 21_000;
     let (s, seed, c, k, k2, mut base) = pairs_on(&[0x0141], MemoryStore::new()).await;
+    let auditors = seed.clone();
     let k3 = s.confidential().zether_key(seed, 2).await.unwrap();
     register(&c, &k3, KEYPTR3);
     list(&c, &[&k, &k2, &k3]);
@@ -3361,6 +3362,118 @@ async fn zether_multi_above_a_cap_refused_before_the_proof() {
     };
     let (e, _, q, _) = case(none, "3").await;
     assert_eq!((e, code(q.unwrap())), ("Ok", "GasUnquoted"), "no row");
+    // a token whose every transfer is compact, with an auditor: the inline entry's audited row says nothing of what it stores
+    let k4 = s.confidential().zether_key(auditors, 3).await.unwrap();
+    register(&c, &k4, "0x00000000000000000000000000000000000a4d17");
+    modes(&c, 1, 1, Some(&k4));
+    let mut audited = base.clone();
+    let of = |entry: &str| {
+        let row = rows.iter().cloned().map(|b| scaas_sdk::GasBase {
+            entry: entry.into(),
+            variant: Some("audited".into()),
+            ..b
+        });
+        row.collect::<Vec<_>>()
+    };
+    audited.gas.base.extend(of("mtxConfidentialTransfer"));
+    let q = case(audited.clone(), "3").await.2.unwrap();
+    assert_eq!(code(q), "GasUnquoted", "the inline row alone");
+    audited
+        .gas
+        .base
+        .extend(of("mtxConfidentialTransferCompact"));
+    let q = case(audited, "3").await.2.unwrap();
+    assert!(q.unwrap().regular_gas > REG, "control");
+}
+
+/// CLI-SDK-0042 over the reference rows, a block of 60,000,000 gas: sixteen payees fit inline without an auditor, thirteen with one;
+/// above that the inline entry is refused before the proof and names the compact one, which takes the sixteen. The form stays the
+/// caller's. One that fits goes on to the facade, which says `Argument`: the holder has 5.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_audited_payees_above_the_block_are_offered_the_compact_entry() {
+    use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
+    use scaas_sdk::tax::fit::TaxFitOffer;
+    let (s, seed, c, k, _, mut p) = pairs_on(&[0x0141], MemoryStore::new()).await;
+    p.gas = scaas_sdk::GasRows::default();
+    p.gas_opt_in = vec!["reference".into()];
+    p.tx_gas_cap = Some(1 << 25);
+    let mut keys = vec![];
+    for i in 1..=17 {
+        let x = s.confidential().zether_key(seed.clone(), i).await.unwrap();
+        register(&c, &x, &format!("0x{:040x}", 0xA000 + i));
+        keys.push(x);
+    }
+    let auditor = keys.pop().unwrap();
+    list(&c, &keys.iter().chain([&k]).collect::<Vec<_>>());
+    let (s, seed) = sdk_on(p, MemoryStore::new()).await;
+    let pay_with = |n: usize, compact: bool, fee: &str| {
+        let recipients = keys[..n].iter().map(|x| ZetherLeg {
+            to_ua: x.ua.clone(),
+            amount: "1".into(),
+        });
+        let r = ZetherTransferMulti {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            recipients: recipients.collect(),
+            decoys: 0,
+            decoy_fee: fee.into(),
+            ua_signer_gas: 0,
+            valid_until_block: 1000,
+            envelope: env(),
+            table_bits: Some(18),
+            bound_bits: Some(18),
+            auditor: None,
+            auditor_of: None,
+            auditor_check: 0,
+            rebuilds: None,
+            second_auditor: None,
+        };
+        let cf = s.confidential();
+        async move {
+            match compact {
+                true => cf.prepare_zether_transfer_compact(r).await,
+                false => cf.prepare_zether_transfer_multi(r).await,
+            }
+        }
+    };
+    let pay = |n, compact| pay_with(n, compact, "0");
+    let block = |n| c.lock().unwrap().block_gas_limit = n;
+    block(60_000_000);
+    modes(&c, 0, 0, None);
+    assert_eq!(code(pay(16, false).await), "Argument", "no auditor");
+    modes(&c, 0, 1, Some(&auditor));
+    assert_eq!(code(pay(13, false).await), "Argument", "thirteen fit");
+    assert_eq!(code(pay(16, true).await), "Argument", "the compact entry");
+    for n in [14, 16] {
+        let Err(SdkError::TxExceedsChainLimit(f)) = pay(n, false).await else {
+            panic!("{n} payees")
+        };
+        assert_eq!(f.fits, [TaxFitOffer::Compact]);
+        assert!(f.total_gas > 60_000_000 && f.regular_gas < 1 << 25);
+        assert_eq!(
+            (f.block_gas_limit, f.regular_cap),
+            (60_000_000, Some(1 << 25))
+        );
+    }
+    // a fee paid to every leg is in the figure: thirteen are over a block that takes them without one
+    block(57_500_000);
+    assert_eq!(code(pay(13, false).await), "Argument", "no fee to a leg");
+    let Err(SdkError::TxExceedsChainLimit(f)) = pay_with(13, false, "1").await else {
+        panic!("thirteen paid legs")
+    };
+    assert_eq!(f.fits, [TaxFitOffer::Compact]);
+    // a token whose every transfer is compact takes the sixteen by either entry
+    block(60_000_000);
+    modes(&c, 1, 1, Some(&auditor));
+    assert_eq!(code(pay(16, false).await), "Argument", "a compact token");
+    modes(&c, 0, 1, Some(&auditor));
+    // a block neither form fits offers none
+    block(40_000_000);
+    assert_eq!(code(pay(16, false).await), "GasAboveTxCap");
+    assert_eq!(code(pay(16, true).await), "GasAboveTxCap");
 }
 
 // --- OPL-0005, Change of 2026-12-27: what keeps an operation of the account back ---

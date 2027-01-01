@@ -2,7 +2,7 @@ package uniffi.scaas_sdk;
 
 
 /**
- * Something that fits this chain where the payment asked for does not.
+ * Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
  */
 
 public enum TaxFitOffer {
@@ -17,7 +17,11 @@ public enum TaxFitOffer {
     /**
      * the same payment without its sealed reference
      */
-  WITHOUT_REFERENCE;
+  WITHOUT_REFERENCE,
+    /**
+     * a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+     */
+  COMPACT;
 
   
   

@@ -60035,14 +60035,16 @@ func (self SdkErrorTax) Is(target error) bool {
 	return target == ErrSdkErrorTax
 }
 
-// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-// figures, the limits and what fits instead (PTX-0041).
+// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+// compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+// CLI-SDK-0042).
 type SdkErrorTxExceedsChainLimit struct {
 	message string
 }
 
-// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-// figures, the limits and what fits instead (PTX-0041).
+// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+// compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+// CLI-SDK-0042).
 func NewSdkErrorTxExceedsChainLimit() *SdkError {
 	return &SdkError{err: &SdkErrorTxExceedsChainLimit{}}
 }
@@ -62425,7 +62427,7 @@ type FfiDestroyerTaxDifference struct{}
 func (_ FfiDestroyerTaxDifference) Destroy(value TaxDifference) {
 }
 
-// Something that fits this chain where the payment asked for does not.
+// Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
 type TaxFitOffer uint
 
 const (
@@ -62435,6 +62437,8 @@ const (
 	TaxFitOfferWithoutEnvelope TaxFitOffer = 2
 	// the same payment without its sealed reference
 	TaxFitOfferWithoutReference TaxFitOffer = 3
+	// a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+	TaxFitOfferCompact TaxFitOffer = 4
 )
 
 type FfiConverterTaxFitOffer struct{}
