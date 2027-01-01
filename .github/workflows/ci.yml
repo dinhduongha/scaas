@@ -28,6 +28,7 @@
 #   contract-evm-release (controller call 21): script/release.sh --self-test; script/release.sh forge build src --sizes --json > "$T"/sizes.json;
 #                  FOUNDRY_OUT=out/release python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline;
 #                  python3 script/modules/gen_faces.py --check; FOUNDRY_OUT=out/release python3 -I script/modules/face_errors.py;
+#                  (cd ../../clients/clientkeys && npm ci --ignore-scripts); forge build src test/helpers; python3 -I script/pqz/test_e2e_linked.py;
 #                  python3 -I script/pqz/test_rest_release.py; script/pqz/rest-release.sh n2048-kmax1024 n2304-kmax4096 n2560-kmax16384
 #                  (REST over the via-IR faces); anvil, deploy.sh evm on it
 #                  (matrix.sh local's environment, TX_GAS_CAP=16777216), wraplimits.sh with WRAPLIMITS_PHASES=setup (kinds 1, 5, 13)
@@ -823,6 +824,16 @@ jobs:
           NET=local RPC=http://127.0.0.1:18620 DEPLOY_JSON=deployments/local-31337-testnet.json WRAPLIMITS_PHASES=setup \
             sh script/onchain/wraplimits.sh || { tail -n 60 "$RUNNER_TEMP"/matrix/wraplimits/wraplimits-local.log; exit 1; }
           cat "$RUNNER_TEMP"/matrix/wraplimits/summary.txt
+      # the one job with a release build: e2e.py's linked deploy and its release pins (test_e2e_linked.py) read that build and
+      # the default one, and build their messages through clients/clientkeys
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.13.1
+      - name: test_e2e_linked.py (the release build beside the default one)
+        run: |
+          (cd ../../clients/clientkeys && npm ci --ignore-scripts)
+          forge build src test/helpers
+          python3 -I script/pqz/test_e2e_linked.py
 
   contract-soroban:
     needs: changes
