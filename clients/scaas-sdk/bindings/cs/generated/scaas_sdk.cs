@@ -36438,11 +36438,28 @@ class FfiConverterTypeGasLine: FfiConverterRustBuffer<GasLine> {
 /// <summary>
 /// A base row's per-byte part (owner 2026-11-19, ruling B): `gas` (whole gas, rounded up) for each byte of the operation's
 /// variable-length `input`: `meta.body` (a pay entry's `PayMeta` body, as encoded), `data` (`mtxExecute`'s call data) or
-/// `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata).
+/// `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata) or
+/// `args.env` (an app call's bytes argument `env`, which the entry keeps in state: `GAS_KEPT_INPUTS`).
 /// </summary>
+/// <param name="Regular">
+/// the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+/// entry keeps; `None`: `gas` counted whole on the regular side
+/// </param>
+/// <param name="MeasuredMax">
+/// the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+/// </param>
 internal record GasPerByte (
     string Input, 
-    ulong Gas
+    ulong Gas, 
+    /// <summary>
+    /// the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+    /// entry keeps; `None`: `gas` counted whole on the regular side
+    /// </summary>
+    ulong? Regular, 
+    /// <summary>
+    /// the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+    /// </summary>
+    ulong? MeasuredMax
 ) {
 }
 
@@ -36452,19 +36469,25 @@ class FfiConverterTypeGasPerByte: FfiConverterRustBuffer<GasPerByte> {
     public override GasPerByte Read(BigEndianStream stream) {
         return new GasPerByte(
             Input: FfiConverterString.INSTANCE.Read(stream),
-            Gas: FfiConverterUInt64.INSTANCE.Read(stream)
+            Gas: FfiConverterUInt64.INSTANCE.Read(stream),
+            Regular: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            MeasuredMax: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
         );
     }
 
     public override int AllocationSize(GasPerByte value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Input)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Gas);
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Gas)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.Regular)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.MeasuredMax);
     }
 
     public override void Write(GasPerByte value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Input, stream);
             FfiConverterUInt64.INSTANCE.Write(value.Gas, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.Regular, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.MeasuredMax, stream);
     }
 }
 
@@ -36597,7 +36620,7 @@ class FfiConverterTypeGasSources: FfiConverterRustBuffer<GasSources> {
 
 /// <summary>
 /// A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
-/// verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
+/// verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source, regular?, measured_max?},
 /// save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
 /// per_item?: {gas, base_count, source, regular?}, stand_in?, regular?: {gas, measured, source}}`, each verify row
 /// `{signer, gas, measured, source, sig_bytes, margin?, item?, per_item?, stand_in?, registry?, path?, depth?, write?}` (the
@@ -40231,6 +40254,10 @@ class FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer<PqzAnonAuditRe
 /// <param name="SecondAuditor">
 /// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
 /// </param>
+/// <param name="SecondReads">
+/// whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+/// to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+/// </param>
 /// <param name="PayId">
 /// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
 /// </param>
@@ -40258,6 +40285,11 @@ internal record PqzAnonAuditSpend (
     /// </summary>
     string? SecondAuditor, 
     /// <summary>
+    /// whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+    /// to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+    /// </summary>
+    bool? SecondReads, 
+    /// <summary>
     /// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
     /// </summary>
     string? PayId
@@ -40276,6 +40308,7 @@ class FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonAuditSpen
             Amount: FfiConverterTypePqzAnonAuditAmount.INSTANCE.Read(stream),
             Link: FfiConverterTypePqzAnonAuditLink.INSTANCE.Read(stream),
             SecondAuditor: FfiConverterOptionalString.INSTANCE.Read(stream),
+            SecondReads: FfiConverterOptionalBoolean.INSTANCE.Read(stream),
             PayId: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
@@ -40289,6 +40322,7 @@ class FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonAuditSpen
             + FfiConverterTypePqzAnonAuditAmount.INSTANCE.AllocationSize(value.Amount)
             + FfiConverterTypePqzAnonAuditLink.INSTANCE.AllocationSize(value.Link)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.SecondAuditor)
+            + FfiConverterOptionalBoolean.INSTANCE.AllocationSize(value.SecondReads)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.PayId);
     }
 
@@ -40300,6 +40334,7 @@ class FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonAuditSpen
             FfiConverterTypePqzAnonAuditAmount.INSTANCE.Write(value.Amount, stream);
             FfiConverterTypePqzAnonAuditLink.INSTANCE.Write(value.Link, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.SecondAuditor, stream);
+            FfiConverterOptionalBoolean.INSTANCE.Write(value.SecondReads, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.PayId, stream);
     }
 }
@@ -43115,12 +43150,21 @@ class FfiConverterTypePqzAnonWithdrawState: FfiConverterRustBuffer<PqzAnonWithdr
 /// <param name="Amount">
 /// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
 /// </param>
+/// <param name="RecipientReads">
+/// of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+/// auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+/// </param>
 internal record PqzAuditLeg (
     PqzAuditPaid To, 
     /// <summary>
     /// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
     /// </summary>
-    string? Amount
+    string? Amount, 
+    /// <summary>
+    /// of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+    /// auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+    /// </summary>
+    bool? RecipientReads
 ) {
 }
 
@@ -43130,19 +43174,22 @@ class FfiConverterTypePqzAuditLeg: FfiConverterRustBuffer<PqzAuditLeg> {
     public override PqzAuditLeg Read(BigEndianStream stream) {
         return new PqzAuditLeg(
             To: FfiConverterTypePqzAuditPaid.INSTANCE.Read(stream),
-            Amount: FfiConverterOptionalString.INSTANCE.Read(stream)
+            Amount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            RecipientReads: FfiConverterOptionalBoolean.INSTANCE.Read(stream)
         );
     }
 
     public override int AllocationSize(PqzAuditLeg value) {
         return 0
             + FfiConverterTypePqzAuditPaid.INSTANCE.AllocationSize(value.To)
-            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Amount);
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterOptionalBoolean.INSTANCE.AllocationSize(value.RecipientReads);
     }
 
     public override void Write(PqzAuditLeg value, BigEndianStream stream) {
             FfiConverterTypePqzAuditPaid.INSTANCE.Write(value.To, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterOptionalBoolean.INSTANCE.Write(value.RecipientReads, stream);
     }
 }
 

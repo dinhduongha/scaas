@@ -384,8 +384,8 @@ never the SDK's clock (`a_transfer_ends_on_its_expiry_ledger_not_on_the_clock`, 
 
 ## 6. Confidential tokens
 
-<a id="gas-bytes-kept"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, nothing built,
-UNAUDITED): a row whose bytes are kept in state.** One rule for every base row with a per-byte part whose input is
+<a id="gas-bytes-kept"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; BUILT, `src/config.rs`,
+`src/op/gas.rs`, `gas/generate.py`, `gas/inputs.json` `kept_bytes`; UNAUDITED): a row whose bytes are kept in state.** One rule for every base row with a per-byte part whose input is
 written to state. `storeMessage`'s envelope is the only such row today. A saved record's body is not one: the pins
 show no state part that moves with it (a token's `mtxPay` saved with a body of 0, 256 and 1,024 B: 489,600 state each
 time; the mandate wallet's, 685,440 each time), and its 9 to 10 gas a byte is regular alone, so the body rows stay as
@@ -471,6 +471,12 @@ feed a decryption. Refused or unreachable is `VerdictRefused`: nothing is sent t
 operation stays. The SDK runs no loop of its own: the verdict is asked again at the next `resume` or `resend` of that
 written-ahead operation (a second `submit` of the prepared value is `PreparedUnknown`) while it is unexpired, and an expired or stale verdict is fetched again there with no new
 holder signature.
+**A job of a `HASH` token names its proof by its hash** ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082),
+[the node's rule](../node/job-api.md#pqz-proof-carry); BUILT, UNAUDITED; `a_hash_tokens_debit_names_its_proof` and each pool
+entry's own test). `pqzProofCarry` is the top byte of the token's slot 0, a word every debit and every pool entry reads
+already, so no request is added. Where it is `HASH` the job's `args.proof_hash` is the keccak256 of the `proof` that
+stands beside it, the verdict's `proofHash` too, in the forms with an envelope and in the pool's, and again when the
+verdict is attached or renewed. On any other token the job has no such field: the node refuses it there.
 **The rules of the operation's lifecycle for a verdict** (BUILT, UNAUDITED; `tests/confidential_pqz.rs`, `src/op/tests.rs`;
 [spec](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md)). A verdict holds while its `validUntil` is at least the chain
 head's time plus `Limits::verdict_margin_secs` (180 s by default), never judged by the device's clock (OPL-0003). **A proof's last block
@@ -838,6 +844,17 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   state, never from an event: `freeze_record` and `pause_record` with the act it is of (`AdminAct`), `operator_ref` of an account
   debited by an operator transfer, `wrap_leg` with a disabled leg's reason, `Wallet::public_wraps`' `wrap_enabled` and
   `disable_reason`, and `exclude_ref` of an excluded deposit in both pools' audits. An earlier act's reference is in its event only.
+- **Whether the other reader can read, in an auditor's read of a PQZ payment** (BUILT, UNAUDITED;
+  `src/confidential/pqz_audit.rs`, `src/confidential/pqz_pool/audit.rs`). `PqzAuditLeg.recipient_reads`, of a payment with tax
+  on a token with the opening, says whether the leg's recipient can read it: `false` when the payer gave the auditor a good
+  copy and the recipient none. It is absent for another entry or token, and where the auditor's own opening does not open.
+  `PqzAnonAuditSpend.second_reads`, of a hidden payout on a token with the opening, says by this auditor's own read whether
+  the second auditor the payer named (`second_auditor`) can read the payment: `false` means that to it the payment did not
+  happen. It is absent where it is not known here: at a first step, and where this auditor reads nothing. Both are checked
+  with the other reader's keys at the version the entry names
+  ([the rule of every reader](../superpowers/specs/2026-11-16-pqz3k-handle-store.md#versioned-keys)). An index or a scan
+  over several tokens follows [the node's rule](../node/indexer-feeds.md#token-answer-never-stops) (SPECIFIED): a token's
+  own odd answer never stops it for the other tokens, only a failed transport does.
 - **The PQZ pool's auditor** ([PFS-0030](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0030), [PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031); BUILT, UNAUDITED). On an `OFFCHAIN` token
   `pqz_anon_audit_scan` knows a link's landed proof by the hash its record keeps, compared at each read and never stored as a mark.
   A proof of the landing transaction with another hash is discarded unverified; one the caller imports is verified whole before
@@ -1521,8 +1538,17 @@ the fourth re-review's C-2, option (a)): all its regular on the member keys (146
 rekey carrying fewer wraps costs no more regular than one carrying all; a plain rekey (the same UAs): an admin rekey that adds a UA also indexes it (up to two new slots, 195,840 state a UA), which no pinned point covers, so such a rekey may pass the row by that much; the 50 % margin and the estimate check (B-1) carry it, nothing lands under-funded (the fifth re-review's B-1)), a wrap's state the smallest per-wrap slope
 measured (`addWraps`', 2,680,560), held to 64 member keys past the 20 measured (BUILT, `op::gas`
 `rekey_quote_takes_the_rows_regular_part`); a tree creation has no row in the gas table (pqchat-core quotes it from the chain's tree rows, `prepare_app_call_measured`, else by its estimate);
-`storeMessage` has none yet (its 1,538 gas a byte is above the per-byte bound of 1,000; [its row and the rule for bytes kept in state](#gas-bytes-kept) are SPECIFIED), and every other PqChat entry comes
-with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
+`storeMessage` is priced by its envelope's bytes, their regular gas apart from the state they are kept in ([its row and the rule
+for bytes kept in state](#gas-bytes-kept), BUILT), and every other PqChat entry comes with round `gas-8037`.
+`AppCore::quote_app_class_calls(chain, entry, args, payer)` (BUILT, UNAUDITED; `tests/app_core.rs`
+`a_class_call_is_quoted_without_its_contract`) prices calls of the scope's own class before there is a contract to name, the
+SDK's half of [the cost of a message](pqchat-core.md#message-cost): each of `args` its quote from the class's rows, or
+`GasUnquoted` (no row, or a chain whose `l1_fee` is `linea`, where a send's fees come from an estimate of the call itself),
+`GasCountUnknown`, `GasAboveTxCap` or `FeeAboveCap` in its place; one read of the chain's block and fees for all of
+them, none where no call has a figure, and no request that names a contract. **A known gap, PLANNED to be mended:** two
+other places still give a figure on a chain whose `l1_fee` is `linea`, where this quote answers `GasUnquoted`: the
+local quote of a decrypting operation (`op/quote.rs`) and the payer's check of a hidden pool deposit's step 2
+(`confidential/pqz_pool/hidden.rs`); a figure from either is without the raise a send there pays. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-0021](pqchat-core.md#CLI-PQC-0021)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-0018](../decisions/CLI-PQC-0018.md) F3;
 BUILT, UNAUDITED): `AppCore::relay_app_call(chain, kind, contract, entry, args)` checks `entry` and `args` as `prepare_app_call`

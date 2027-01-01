@@ -28,7 +28,7 @@ use scaas_ua::facade::pqz::{
     TaxedBlob,
 };
 use scaas_ua::facade::pqz_path::entry_ref;
-use scaas_ua::pqz3k::{LegKeys, PqzKeyHandle, Refused, Scope};
+use scaas_ua::pqz3k::{LegKeys, PqzKeyHandle, Refused, Scope, VersionedKeys};
 use scaas_ua::wallet::Error;
 use serde_json::json;
 use std::sync::Arc;
@@ -88,6 +88,9 @@ pub struct PqzAuditLeg {
     pub to: PqzAuditPaid,
     /// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
     pub amount: Option<String>,
+    /// of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+    /// auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+    pub recipient_reads: Option<bool>,
 }
 
 /// The public parts of a payment with tax, and its reference. The legs are the net, the tax and, with a fee payee, the hidden fee,
@@ -133,10 +136,13 @@ pub struct PqzAuditRead {
 crate::text::name_only!(PqzAuditLeg, PqzAuditTax, PqzAuditRead);
 
 impl Registered {
-    fn leg(&self) -> LegKeys<'_> {
-        LegKeys {
-            pk: self.pk(),
-            kem_pk: &self.open_kem,
+    fn leg(&self, version: u64) -> VersionedKeys<'_> {
+        VersionedKeys {
+            version,
+            keys: LegKeys {
+                pk: self.pk(),
+                kem_pk: &self.open_kem,
+            },
         }
     }
 }
@@ -177,15 +183,16 @@ pub(super) struct Parts {
 
 impl Parts {
     /// The legs with their amounts, one for each.
-    pub(super) fn shown(&self, amounts: &[Option<u64>]) -> Vec<PqzAuditLeg> {
-        let leg = |((to, _), n): (&(W, u64), &Option<u64>)| PqzAuditLeg {
+    pub(super) fn shown(&self, read: &[LegRead]) -> Vec<PqzAuditLeg> {
+        let leg = |((to, _), (n, recipient_reads)): (&(W, u64), &LegRead)| PqzAuditLeg {
             to: match *to == scaas_ua::pqz_pool_sink() {
                 true => PqzAuditPaid::Pool,
                 false => PqzAuditPaid::Account { ua: hex(to) },
             },
             amount: n.map(|n| n.to_string()),
+            recipient_reads: *recipient_reads,
         };
-        self.legs.iter().zip(amounts).map(leg).collect()
+        self.legs.iter().zip(read).map(leg).collect()
     }
 }
 
@@ -284,16 +291,20 @@ pub(super) struct TaxedRead<'a> {
     /// the main blob, then the fee blob
     pub blobs: [Option<(&'a TaxedBlob, &'a [u8])>; 2],
     /// on a token with the opening, the keys of the legs in their order
-    pub to: &'a [LegKeys<'a>],
+    pub to: &'a [VersionedKeys<'a>],
 }
 
+/// What the auditor reads of a leg: its amount, `None` where its copy opens to none, and [`PqzAuditLeg::recipient_reads`].
+pub(super) type LegRead = (Option<u64>, Option<bool>);
+
 impl TaxedRead<'_> {
-    /// The legs' amounts in their order, `None` one whose copy opens to none, and the reference.
+    /// The legs in their order, and the reference.
     pub(super) fn open(
         &self,
         key: TaxKey<'_>,
-    ) -> Result<(Vec<Option<u64>>, Option<InvoiceReference>), Refused> {
+    ) -> Result<(Vec<LegRead>, Option<InvoiceReference>), Refused> {
         let (mut all, mut reference) = (vec![], None);
+        let amounts = |l: Vec<Option<u64>>| l.into_iter().map(|n| (n, None)).collect();
         for (i, (record, code)) in self.blobs.into_iter().flatten().enumerate() {
             let at = TaxAuditAt {
                 slot0: self.slots[0],
@@ -305,10 +316,10 @@ impl TaxedRead<'_> {
                 record,
             };
             all.extend(match key {
-                TaxKey::Registry(k) => k.audit_tax(&at).map_err(Refused::Wallet)?,
+                TaxKey::Registry(k) => amounts(k.audit_tax(&at).map_err(Refused::Wallet)?),
                 TaxKey::Token(k, accepted) => {
                     let read = k.audit_tax(self.chain_uid, self.token, &at, Some(accepted));
-                    read.map_err(Refused::Wallet)?
+                    amounts(read.map_err(Refused::Wallet)?)
                 }
                 TaxKey::Opening(k) => {
                     // the payee's and the tax account's of the main blob, the fee payee's of the other
@@ -316,13 +327,13 @@ impl TaxedRead<'_> {
                     let of = if i == 0 { pay } else { fee };
                     match k.audit_tax(self.token, code, record, of)? {
                         // one check for the group: unreadable as a whole
-                        None => vec![None; of.len()],
+                        None => vec![(None, None); of.len()],
                         Some(a) => {
                             reference = reference.or(a.reference.map(|r| InvoiceReference {
                                 salt: hex(&r.salt),
                                 pay_no: hex(&r.pay_no),
                             }));
-                            a.legs.into_iter().map(|l| l.0).collect()
+                            a.legs.into_iter().map(|(n, r)| (n, Some(r))).collect()
                         }
                     }
                 }
@@ -531,18 +542,19 @@ impl Reader {
         })
     }
 
-    /// The amounts of the entry's legs in their order, and a taxed payment's reference.
+    /// What the key reads of the entry's legs in their order, and a taxed payment's reference.
     fn open(
         &self,
         key: &Key,
         raw: &Raw,
         p: &Parts,
-    ) -> Result<(Vec<Option<u64>>, Option<InvoiceReference>), Error> {
+    ) -> Result<(Vec<LegRead>, Option<InvoiceReference>), Error> {
         let Some((r, _)) = &raw.tax else {
-            let all = match key {
+            let all: Vec<Option<u64>> = match key {
                 Key::Opening(k) => {
-                    let to = raw.to.first().filter(|k| !k.code.is_empty());
-                    let to = to.map(Registered::leg);
+                    let to = raw.to.first().zip(p.legs.first());
+                    let to = to.filter(|(k, _)| !k.code.is_empty());
+                    let to = to.map(|(k, (_, version))| k.leg(*version));
                     vec![k
                         .read_audited_credit(&self.token, &raw.blob, to.as_ref())
                         .map_err(fault)?]
@@ -551,9 +563,10 @@ impl Reader {
                     .map(|leg| self.leg(key, raw, p.version, leg))
                     .collect::<Result<_, _>>()?,
             };
-            return Ok((all, None));
+            return Ok((all.into_iter().map(|n| (n, None)).collect(), None));
         };
-        let to: Vec<LegKeys> = raw.to.iter().map(Registered::leg).collect();
+        let to = raw.to.iter().zip(&p.legs);
+        let to: Vec<VersionedKeys> = to.map(|(k, (_, version))| k.leg(*version)).collect();
         let fee = raw.fee.as_ref().map(|(r, c)| (r, &c[..]));
         TaxedRead {
             chain_uid: &self.chain_uid,
@@ -666,8 +679,8 @@ async fn audit(sdk: &Arc<Sdk>, r: &PqzAuditReadRequest) -> Result<PqzAuditRead, 
         }
         #[cfg(feature = "test-hooks")]
         hooks.hook("pqz_audit.open");
-        let (amounts, reference) = reader.open(&key, &raw, &parts)?;
-        if amounts.len() != parts.legs.len() {
+        let (read, reference) = reader.open(&key, &raw, &parts)?;
+        if read.len() != parts.legs.len() {
             return Err(SdkError::Internal);
         }
         Ok(PqzAuditRead {
@@ -678,7 +691,7 @@ async fn audit(sdk: &Arc<Sdk>, r: &PqzAuditReadRequest) -> Result<PqzAuditRead, 
             auditor: hex(&raw.auditor),
             auditor_epoch: epoch,
             key_version: parts.version,
-            legs: parts.shown(&amounts),
+            legs: parts.shown(&read),
             tax: parts.tax.map(|t| PqzAuditTax { reference, ..t }),
             key_exposure: (class == Class::TokenKey).then(|| EXPOSURE.into()),
             block: raw.number,

@@ -11,12 +11,12 @@
 //! passphrase in any of them). UNAUDITED.
 
 use crate::input::secret::Sec;
-use crate::vm::vault::{At, Item, Row, VaultChain, BYTES_STAY, REMOVE_NEXT};
+use crate::vm::vault::{At, Item, Row, VaultChain, BYTES_STAY, HAD_LEFT, LEFT_OUT, REMOVE_NEXT};
 use pqvault_core::records::{
     hex, Addr, EditRecord, ItemRecord, Num, Record, VaultEpoch, VaultLeave, VaultRemove,
 };
 use pqvault_core::{
-    Error, Field, Instance, Item as PvItem, ItemVersion, Link, Merge, Passphrase, PqVault,
+    Add, Error, Field, Instance, Item as PvItem, ItemVersion, Link, Merge, Passphrase, PqVault,
     Prepared, Unlocked, VaultState, B32,
 };
 use scaas_sdk::app_core::{AppCall, AppQuote};
@@ -44,6 +44,9 @@ pub fn code(e: &Error) -> &'static str {
         Error::Shape => "Shape",
         Error::NotAdmin => "NotAdmin",
         Error::NotMember => "NotMember",
+        Error::NotHome { .. } => "NotHome",
+        Error::OtherEpoch => "OtherEpoch",
+        Error::MemberRemoved => "MemberRemoved",
         Error::Conflict(_) => "Conflict",
         Error::FileNotRead => "FileNotRead",
         Error::Sdk(e) => e.code(),
@@ -378,10 +381,11 @@ impl Vaults {
         if s.pending {
             return Err("Pending");
         }
-        // unlocked already and no passphrase given: its items read again (no unlock)
+        // unlocked already in the state just listed and no passphrase given: its items read again (no unlock); in another (a
+        // new epoch, an exit) it is unlocked anew, or its next write would name the old epoch
         if pass.is_none() {
             let open = self.open.lock().await;
-            if let Some(u) = open.get(&vault) {
+            if let Some(u) = open.get(&vault).filter(|u| u.state == s) {
                 let opened = self.pv.open_latest(u).await.map_err(c)?;
                 let items = opened.iter().map(Item::of).collect();
                 self.items.lock().await.insert(vault, opened);
@@ -499,9 +503,6 @@ impl Vaults {
         };
         let open = self.open.lock().await;
         let u = open.get(&vault).ok_or("Argument")?;
-        let at = u.state.at.clone();
-        let e = u.state.newest().ok_or("ChainUnverified")?;
-        let (members, admins) = (e.members.clone(), e.admins.clone());
         Ok(match req {
             VaultReq::Accept { .. } => return Err("Argument"),
             VaultReq::Item { value, .. } => {
@@ -553,14 +554,10 @@ impl Vaults {
                 built(u, quote_of(&p), extra, Pending::Edit(p, Box::new(redo)))
             }
             VaultReq::Share { member, .. } => {
-                let mk = pv.member_key(&at, member).await.map_err(c)?;
-                let mut m = members;
-                m.push(mk);
-                let (p, x) = pv
-                    .rekey(u, &m, &admins, None, Link::Prev, payer)
-                    .await
-                    .map_err(c)?;
-                let extra = exposure(x.weaker, x.items, x.versions);
+                let k = pv.kept(u, &[Add::Member(member)]).await.map_err(c)?;
+                let (p, x) = pv.rekey(u, &k, None, Link::Prev, payer).await.map_err(c)?;
+                let mut extra = exposure(x.weaker, x.items, x.versions);
+                extra.extend(left_rows(&k, Some(member)));
                 built(u, quote_of(&p), extra, Pending::Epoch(p))
             }
             VaultReq::Remove { member, .. } => {
@@ -586,12 +583,14 @@ impl Vaults {
             }
             VaultReq::Passphrase { pass, .. } => {
                 let pass = Passphrase::On(pass.0);
+                let k = pv.kept(u, &[]).await.map_err(c)?;
                 let (p, x) = pv
-                    .rekey(u, &members, &admins, Some(&pass), Link::Prev, payer)
+                    .rekey(u, &k, Some(&pass), Link::Prev, payer)
                     .await
                     .map_err(c)?;
                 drop(pass);
-                let extra = exposure(x.weaker, x.items, x.versions);
+                let mut extra = exposure(x.weaker, x.items, x.versions);
+                extra.extend(left_rows(&k, None));
                 built(u, quote_of(&p), extra, Pending::Epoch(p))
             }
         })
@@ -702,6 +701,18 @@ fn exposure(weaker: bool, items: u64, versions: u64) -> Vec<ReviewField> {
         row("exposure.items", &items.to_string(), Source::Derived),
         row("exposure.versions", &versions.to_string(), Source::Derived),
     ]
+}
+
+/// A new epoch's rows for the UAs that left the one before (`Kept::left`): `back`, the member shared with, is in the new one
+/// again, every other is not.
+fn left_rows(k: &pqvault_core::Kept, back: Option<B32>) -> Vec<ReviewField> {
+    let words = |ua: &B32| match Some(*ua) == back {
+        true => HAD_LEFT.to_string(),
+        false => format!("{} {LEFT_OUT}", hex(&ua.0)),
+    };
+    let left = k.left().iter();
+    left.map(|ua| row("member", &words(ua), Source::Derived))
+        .collect()
 }
 
 /// A write's review parts: the SDK's quote of its call (its review, its figures), `extra`, the vault's chain and signer.

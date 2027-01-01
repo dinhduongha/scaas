@@ -81,6 +81,16 @@ fn read_c<'a>(rules: &PqzPoolRules, pk_c: Option<Vec<u8>>) -> BuildRead<'a> {
     r
 }
 
+/// The node's job of the entry `ty` over `args`: its contract entry, its token and every argument by its name, the proof as given.
+fn job(ty: &str, args: &Value) {
+    let op = unsigned_entry(ty, &TOKEN, args).unwrap().op.expect("a job");
+    assert_eq!(op["entry"], ty.replacen("Pqz", "mtx", 1));
+    assert_eq!(op["token"], hx(&TOKEN));
+    let names = |v: &Value| -> Vec<String> { v.as_object().unwrap().keys().cloned().collect() };
+    assert_eq!(names(&op["args"]), names(args));
+    assert_eq!(op["args"]["proof"], args["proof"]);
+}
+
 struct Keys(BuildRead<'static>, Vec<PqzPoolKeyRecord>);
 impl Keys {
     fn of(rules: &PqzPoolRules, r: BuildRead<'static>) -> Self {
@@ -446,7 +456,7 @@ fn hidden_payouts_with_c_prove_and_are_read() {
             &over,
         );
         let args = json!({"w": m.op, "out": out_of(&m), "a": m.second, "proof": hx(&m.proof), "pqzVerdict": no_verdict()});
-        assert!(unsigned_entry(ty, &TOKEN, &args).unwrap().op.is_none());
+        job(ty, &args);
 
         let auditor = rules.auditor.then_some(AUD);
         let a = w
@@ -637,7 +647,7 @@ fn taxed_payouts_with_c_prove_and_are_read_back() {
         holds(22, name, f, (&b.stmt, &b.proof), ty, &b.op);
         let args =
             json!({"b": b.op, "out": b.out, "proof": hx(&b.proof), "pqzVerdict": no_verdict()});
-        assert!(unsigned_entry(ty, &TOKEN, &args).unwrap().op.is_none());
+        job(ty, &args);
         let six = [
             "Payee",
             "Tax",

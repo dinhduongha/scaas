@@ -9,7 +9,7 @@
 use crate::PqChatError;
 use async_trait::async_trait;
 use scaas_sdk::app_core::{AppCall, AppCore, AppQuote, AppRelay, AppUaSig};
-use scaas_sdk::op::KeyRef;
+use scaas_sdk::op::{KeyRef, SubmitQuote};
 use scaas_sdk::pqchat_records::{PqChatPrepared, PqChatSigned};
 use scaas_sdk::pqchat_tree::{PqTreeCommit, PqTreeCommitSigned, PqTreeExit};
 use scaas_sdk::Sdk;
@@ -262,6 +262,27 @@ pub trait Net: Send + Sync {
             quote: None,
         })
     }
+    /// What the write `item` costs `payer` with each of `args`, from the SDK's gas rows alone, before there is a record or a
+    /// contract to name (docs/clients/pqchat-core.md, message-cost; the SDK's `quote_app_class_calls`): each with its quote or the
+    /// reason it has none, the call itself failing on a failed read. A port without rows has no figure.
+    async fn cost(
+        &self,
+        chain: &str,
+        item: &'static str,
+        args: Vec<Value>,
+        payer: &KeyRef,
+    ) -> Result<Vec<Result<SubmitQuote, PqChatError>>, PqChatError> {
+        let _ = (chain, item, payer);
+        Ok(args
+            .iter()
+            .map(|_| Err(scaas_sdk::SdkError::GasUnquoted.into()))
+            .collect())
+    }
+    /// Whether the gas rows give the write `item` with `args` a figure on `chain`; no request. A port without rows: no.
+    fn measured(&self, chain: &str, item: &'static str, args: Value) -> bool {
+        let _ = (chain, item, args);
+        false
+    }
     /// The one signing call of a confirmed write (CLI-SDK-0036); the tests count it.
     async fn sign(&self, u: Unsigned) -> Result<Signature, PqChatError> {
         sign_now(u).await
@@ -455,6 +476,31 @@ impl Net for SdkNet {
             .await?)
     }
 
+    async fn cost(
+        &self,
+        chain: &str,
+        item: &'static str,
+        args: Vec<Value>,
+        payer: &KeyRef,
+    ) -> Result<Vec<Result<SubmitQuote, PqChatError>>, PqChatError> {
+        if !WRITES.contains(&item) {
+            return Err(PqChatError::Internal);
+        }
+        let args = args.iter().map(Value::to_string).collect();
+        let entry = abi(item)?.into();
+        let q = (self.app)
+            .quote_app_class_calls(chain.into(), entry, args, payer.clone())
+            .await?;
+        Ok(q.into_iter().map(|q| q.map_err(Into::into)).collect())
+    }
+
+    fn measured(&self, chain: &str, item: &'static str, args: Value) -> bool {
+        abi(item).is_ok_and(|e| {
+            self.app
+                .app_class_call_measured(chain, e, &args.to_string())
+        })
+    }
+
     async fn relay(
         &self,
         chain: &str,
@@ -616,6 +662,20 @@ impl Net for AgreedNet {
         payer: &KeyRef,
     ) -> Result<AppQuote, PqChatError> {
         self.0.review(chain, contract, item, args, payer).await
+    }
+
+    async fn cost(
+        &self,
+        chain: &str,
+        item: &'static str,
+        args: Vec<Value>,
+        payer: &KeyRef,
+    ) -> Result<Vec<Result<SubmitQuote, PqChatError>>, PqChatError> {
+        self.0.cost(chain, item, args, payer).await
+    }
+
+    fn measured(&self, chain: &str, item: &'static str, args: Value) -> bool {
+        self.0.measured(chain, item, args)
     }
 
     async fn relay(

@@ -27,6 +27,11 @@ public class PqzAnonAuditSpend {
      */
     private java.lang.String secondAuditor;
     /**
+     * whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+     * to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+     */
+    private java.lang.Boolean secondReads;
+    /**
      * the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
      */
     private java.lang.String payId;
@@ -39,6 +44,7 @@ public class PqzAnonAuditSpend {
         PqzAnonAuditAmount amount, 
         PqzAnonAuditLink link, 
         java.lang.String secondAuditor, 
+        java.lang.Boolean secondReads, 
         java.lang.String payId
     ) {
         
@@ -55,6 +61,8 @@ public class PqzAnonAuditSpend {
         this.link = link;
         
         this.secondAuditor = secondAuditor;
+        
+        this.secondReads = secondReads;
         
         this.payId = payId;
     }
@@ -87,6 +95,10 @@ public class PqzAnonAuditSpend {
         return this.secondAuditor;
     }
     
+    public java.lang.Boolean secondReads() {
+        return this.secondReads;
+    }
+    
     public java.lang.String payId() {
         return this.payId;
     }
@@ -110,6 +122,9 @@ public class PqzAnonAuditSpend {
     }
     public void setSecondAuditor(java.lang.String secondAuditor) {
         this.secondAuditor = secondAuditor;
+    }
+    public void setSecondReads(java.lang.Boolean secondReads) {
+        this.secondReads = secondReads;
     }
     public void setPayId(java.lang.String payId) {
         this.payId = payId;
@@ -137,6 +152,8 @@ public class PqzAnonAuditSpend {
               
               java.util.Objects.equals(secondAuditor, t.secondAuditor) && 
               
+              java.util.Objects.equals(secondReads, t.secondReads) && 
+              
               java.util.Objects.equals(payId, t.payId)
               
             );
@@ -153,6 +170,7 @@ public class PqzAnonAuditSpend {
         result = 31 * result + java.util.Objects.hashCode(amount);
         result = 31 * result + java.util.Objects.hashCode(link);
         result = 31 * result + java.util.Objects.hashCode(secondAuditor);
+        result = 31 * result + java.util.Objects.hashCode(secondReads);
         result = 31 * result + java.util.Objects.hashCode(payId);
         return result;
     }

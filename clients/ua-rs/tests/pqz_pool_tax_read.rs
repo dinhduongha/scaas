@@ -20,7 +20,7 @@ use scaas_ua::facade::pqz_pool::{
 };
 use scaas_ua::pqz3k::{
     AuditorKeys, Checked, Credit, LandingAuditor, LegKeys, Origin, PqzKeyHandle, Reads, Refused,
-    RollEntry, RollOver, RollShown, Scope, TaxChecked, TaxCredit,
+    RollEntry, RollOver, RollShown, Scope, TaxChecked, TaxCredit, VersionedKeys,
 };
 use scaas_ua::ua_portable::{payment_kem_record_digest, purpose_payment_kem, UASig};
 use scaas_ua::wallet::{ua_sig, Error, UaKey, Wallet};
@@ -707,9 +707,12 @@ impl Readers {
             slot: slot_of(leg),
             code: if fee { &l.fee } else { &l.main },
             record: if fee { &l.fee_rec } else { &l.rec },
-            other: (!fee).then(|| LegKeys {
-                pk: &keys[1 - leg].0,
-                kem_pk: &keys[1 - leg].1,
+            other: (!fee).then(|| VersionedKeys {
+                version: 2 - leg as u64,
+                keys: LegKeys {
+                    pk: &keys[1 - leg].0,
+                    kem_pk: &keys[1 - leg].1,
+                },
             }),
             auditor: Some(LandingAuditor {
                 version: 4,
@@ -756,11 +759,14 @@ fn pool_tax_reader_checks_record() {
         assert_eq!(r.h[leg].secret_loads(), 0, "no PQZ secret");
     }
     let keys = r.h.each_ref().map(|h| (h.pk(), h.open_kem_pk()));
-    let of = |i: usize| LegKeys {
-        pk: &keys[i].0,
-        kem_pk: &keys[i].1,
+    let of = |i: usize| VersionedKeys {
+        version: i as u64 + 1,
+        keys: LegKeys {
+            pk: &keys[i].0,
+            kem_pk: &keys[i].1,
+        },
     };
-    let audit = |code, rec, keys: &[LegKeys]| r.h[3].audit_tax(&TOKEN, code, rec, keys);
+    let audit = |code, rec, keys: &[VersionedKeys]| r.h[3].audit_tax(&TOKEN, code, rec, keys);
     let a = audit(&l.main, &l.rec, &[of(0), of(1)]).unwrap().unwrap();
     assert_eq!(a.legs, [(Some(1000), true), (Some(100), true)]);
     let a = audit(&l.fee, &l.fee_rec, &[of(2)]).unwrap().unwrap();
@@ -783,10 +789,13 @@ fn pool_tax_reader_checks_record() {
                     index: 1,
                     slot,
                     code,
-                    auditor: Some(AuditorKeys {
-                        ua: AUD,
-                        pk: &keys[3].0,
-                        kem_pk: &keys[3].1,
+                    auditor: Some(LandingAuditor {
+                        version: 4,
+                        keys: AuditorKeys {
+                            ua: AUD,
+                            pk: &keys[3].0,
+                            kem_pk: &keys[3].1,
+                        },
                     }),
                     reads: FINAL,
                 });

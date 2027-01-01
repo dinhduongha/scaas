@@ -20,7 +20,7 @@ use pqchat_core::message::OpenEpoch;
 use pqchat_core::model::{hex, unhex, Epoch, Member, ZERO32};
 use pqchat_core::reads::SessionRef;
 use pqchat_core::session::{Me, StoreEntry};
-use pqchat_core::stores::{Delivery, SendOpts};
+use pqchat_core::stores::{ChainSpend, Delivery, SendOpts, StoreAdded, WaitingStore, ADDED_MAX};
 use pqchat_core::{ChainConf, DropReason, Event, MemoryStore, PqChat, PqChatError};
 use scaas_sdk::app_core::AppKey;
 use scaas_sdk::op::KeyRef;
@@ -344,7 +344,7 @@ async fn alice_sends_on(w: &World, pq: &PqChat, stores: Vec<Value>) -> (Built, S
         .unwrap();
     pq.confirm_stores(&ep).await.unwrap();
     // accepted with the spend consent (CLI-PQC-0008)
-    pq.accept(&s, true).await.unwrap();
+    pq.accept(&s, ChainSpend::YesWithFigure).await.unwrap();
     // its room (if listed) joined through the session and bound (CLI-PQC-0005), then the client detached again
     pq.attach_matrix(Arc::new(Room::default()));
     pq.join_room(&ep).await.unwrap();
@@ -445,7 +445,7 @@ async fn stored_range_paged_sixteen() {
             .unwrap();
     let ep = w.pq.use_epoch(&s, ep).await.unwrap();
     w.pq.confirm_stores(&ep).await.unwrap();
-    w.pq.accept(&s, false).await.unwrap();
+    w.pq.accept(&s, ChainSpend::No).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let mut payloads = vec![];
     for c in 0..16u64 {
@@ -526,7 +526,7 @@ async fn chain_cost_unconfirmed() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
-    w.pq.consent_chain_spend(&s.session_id, false)
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::No)
         .await
         .unwrap();
     let e =
@@ -538,7 +538,9 @@ async fn chain_cost_unconfirmed() {
         (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await
@@ -743,7 +745,7 @@ async fn hcs_listed_refused_before_signing() {
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
     bob.confirm_stores(&ep).await.unwrap();
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, ChainSpend::No).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let m = sealed(
         &w,
@@ -846,7 +848,9 @@ async fn rekey_by_a_member_adds_an_unconfirmed_store() {
         w.pq.send_content(&s, &me(&w.alice), &txt("y"), None, &opts(&w))
             .await;
     assert_eq!(code(e), "ChainCostUnconfirmed");
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("y"), None, &opts(&w))
             .await
@@ -905,7 +909,9 @@ async fn a_confirmed_chain_store_asks_for_its_gas() {
     );
     w.pq.confirm_first_stores(&ep).await.unwrap();
     assert!(w.pq.chain_spend_asked(&ep).await.unwrap(), "no answer yet");
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithoutFigure)
+        .await
+        .unwrap();
     assert!(!w.pq.chain_spend_asked(&ep).await.unwrap(), "after a yes");
 }
 
@@ -926,7 +932,7 @@ async fn a_first_open_after_a_preview_confirms_nothing() {
     .await;
     let s = sref(&b.e);
     w.pq.stores_shown(&s.session_id, &[]).await.unwrap();
-    w.pq.accept(&s, true).await.unwrap();
+    w.pq.accept(&s, ChainSpend::YesWithoutFigure).await.unwrap();
     let first = OpenEpoch {
         chain: CHAIN.into(),
         epoch: b.e.clone(),
@@ -946,7 +952,7 @@ async fn the_gas_answer_never_confirms_a_store() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let (b, s) = alice_sends(&w, vec![room()]).await;
-    w.pq.consent_chain_spend(&s.session_id, false)
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::No)
         .await
         .unwrap();
     let stores = vec![room(), chain(HOME)];
@@ -961,11 +967,289 @@ async fn the_gas_answer_never_confirms_a_store() {
     let unread = || async { code(w.pq.read_chain_store(&ep1, &entry(&chain(HOME))).await) };
     assert_eq!(unread().await, "StoreUnconfirmed", "the next open");
     assert!(!w.pq.chain_spend_asked(&ep1).await.unwrap(), "not used yet");
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithoutFigure)
+        .await
+        .unwrap();
     assert_eq!(unread().await, "StoreUnconfirmed", "the yes");
     // confirmed by the user: the question is asked again
     w.pq.confirm_stores(&ep1).await.unwrap();
     assert!(w.pq.chain_spend_asked(&ep1).await.unwrap());
+}
+
+/// #store-confirmed points 2 and 4, a flat session: each store that waits is listed with the epoch that added it, its author
+/// and whether an admin then, with no request to it; the confirmation takes the list as shown, refuses a changed one, and
+/// asks the gas again.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_stores_that_wait_are_confirmed_as_shown() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
+    let alice = me(&w.alice);
+    assert_eq!(w.pq.stores_waiting(&s, &alice, None).await.unwrap(), []);
+    let two = vec![chain(HOME), chain(REPLICA)];
+    let e1 = signed_epoch(&w, &w.bob, Some(&b.e), 2, &[&w.alice, &w.bob], two).await;
+    child(&w.net, HOME, &b.e.id, &e1.e.id);
+    let used = |id: String| {
+        let (w, s) = (&w, &s);
+        async move {
+            let (key, ua) = (&w.alice.key, &w.alice.ua);
+            let ep = w.pq.open_epoch(s, &id, key, ua, None).await.unwrap();
+            w.pq.use_epoch(s, ep).await.unwrap()
+        }
+    };
+    let ep1 = used(e1.e.id.clone()).await;
+    let shown = w.pq.stores_waiting(&s, &alice, None).await.unwrap();
+    let said = |v: &[WaitingStore]| {
+        v.iter()
+            .map(|x| {
+                let StoreAdded::By {
+                    epoch,
+                    author,
+                    by_admin,
+                } = x.added.clone()
+                else {
+                    panic!("{x:?}")
+                };
+                (x.index, x.kind, epoch, author, by_admin)
+            })
+            .collect::<Vec<_>>()
+    };
+    let bobs = (1, "chain", 1, w.bob.ua.clone(), false);
+    assert_eq!(said(&shown), std::slice::from_ref(&bobs));
+    assert_eq!(shown[0].chain.as_deref(), Some(CHAIN));
+    // an admin's rekey between the list and the confirmation: another list, nothing confirmed
+    let three = vec![chain(HOME), chain(REPLICA), room()];
+    let e2 = signed_epoch(&w, &w.alice, Some(&e1.e), 3, &[&w.alice, &w.bob], three).await;
+    child(&w.net, HOME, &e1.e.id, &e2.e.id);
+    let ep2 = used(e2.e.id.clone()).await;
+    let r = w.pq.confirm_waiting(&s.session_id, &shown).await;
+    assert_eq!(code(r), "StoreListChanged");
+    for ep in [&ep1, &ep2] {
+        let r = w.pq.read_chain_store(ep, &entry(&chain(REPLICA))).await;
+        assert_eq!(code(r), "StoreUnconfirmed");
+    }
+    let shown = w.pq.stores_waiting(&s, &alice, None).await.unwrap();
+    let alices = (2, "matrix", 2, w.alice.ua.clone(), true);
+    assert_eq!(said(&shown), [bobs, alices]);
+    assert_eq!(
+        (
+            w.net.reads_of("IPqChat.storedCount"),
+            w.net.reads_of("IPqChat.storedRange")
+        ),
+        (0, 0),
+        "nothing asked of a store that waits"
+    );
+    // left waiting, it stays out across a restart of the device
+    let again = PqChat::with_net(w.app.clone(), w.net.clone(), w.store.clone(), conf());
+    let ep = again
+        .open_epoch(&s, &e2.e.id, &w.alice.key, &w.alice.ua, None)
+        .await
+        .unwrap();
+    let ep = again.use_epoch(&s, ep).await.unwrap();
+    let r = again.read_chain_store(&ep, &entry(&chain(REPLICA))).await;
+    assert_eq!(code(r), "StoreUnconfirmed");
+    // the list as shown now: confirmed, local, the gas asked again
+    let before = w.net.writes();
+    assert!(w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap());
+    assert_eq!(w.net.writes(), before);
+    assert!(w.pq.chain_spend_asked(&ep2).await.unwrap());
+    assert_eq!(w.pq.stores_waiting(&s, &alice, None).await.unwrap(), []);
+    let hint = w.app.pqchat_hint(ep2.k.clone()).unwrap();
+    w.net.answer(
+        REPLICA,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+        json!({ "0": [] }),
+    );
+    w.pq.read_chain_store(&ep2, &entry(&chain(REPLICA)))
+        .await
+        .unwrap();
+}
+
+/// Controller call 2026-12-31: a store whose adding epoch this device cannot read is listed as such, never as a member's. The
+/// device's user joined later, or was out of the session when it was added (a gap).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_added_out_of_sight_says_so() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let both = || vec![chain(HOME), chain(REPLICA)];
+    let (us, them) = ([&w.bob, &w.alice], [&w.alice, &w.carol]);
+    // joined later: the session's epoch 0, not bob's, lists it already. A gap: epoch 1, not bob's, adds it
+    for gap in [false, true] {
+        let n = if gap { 10 } else { 20 };
+        let e0 = match gap {
+            true => signed_epoch(&w, &w.alice, None, n, &us, vec![chain(HOME)]).await,
+            false => signed_epoch(&w, &w.alice, None, n, &them, both()).await,
+        };
+        let mut last = e0;
+        if gap {
+            let e1 = signed_epoch(&w, &w.alice, Some(&last.e), n + 1, &them, both()).await;
+            child(&w.net, HOME, &last.e.id, &e1.e.id);
+            last = e1;
+        }
+        let e = signed_epoch(&w, &w.alice, Some(&last.e), n + 2, &us, both()).await;
+        child(&w.net, HOME, &last.e.id, &e.e.id);
+        let s = sref(&e.e);
+        w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
+            .await
+            .unwrap();
+        w.pq.accept(&s, ChainSpend::No).await.unwrap();
+        let (key, ua) = (&w.bob.key, &w.bob.ua);
+        let ep = w.pq.open_epoch(&s, &e.e.id, key, ua, None).await.unwrap();
+        w.pq.use_epoch(&s, ep).await.unwrap();
+        let shown = w.pq.stores_waiting(&s, &me(&w.bob), None).await.unwrap();
+        assert_eq!(shown.len(), 1, "gap {gap}");
+        assert_eq!(
+            (shown[0].index, &shown[0].added),
+            (1, &StoreAdded::Unknown),
+            "gap {gap}"
+        );
+        w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+    }
+    // a read at home that fails: not named, and not kept so: named once it answers, and from then on without it
+    let e0 = signed_epoch(&w, &w.alice, None, 30, &us, vec![chain(HOME)]).await;
+    let e = signed_epoch(&w, &w.alice, Some(&e0.e), 31, &us, both()).await;
+    child(&w.net, HOME, &e0.e.id, &e.e.id);
+    let s = sref(&e.e);
+    w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
+        .await
+        .unwrap();
+    w.pq.accept(&s, ChainSpend::No).await.unwrap();
+    let (key, ua) = (&w.bob.key, &w.bob.ua);
+    let ep = w.pq.open_epoch(&s, &e.e.id, key, ua, None).await.unwrap();
+    w.pq.use_epoch(&s, ep).await.unwrap();
+    for (step, down, known) in [(1, true, false), (2, false, true), (3, true, true)] {
+        if down {
+            w.net.forget("IPqChat.sessionOf");
+        } else {
+            put_record(&w.net, HOME, &e0.e);
+        }
+        let shown = w.pq.stores_waiting(&s, &me(&w.bob), None).await.unwrap();
+        assert_eq!(shown.len(), 1, "step {step}");
+        let named = shown[0].added != StoreAdded::Unknown;
+        assert_eq!(named, known, "step {step}: {shown:?}");
+    }
+}
+
+/// #store-confirmed point 2: who added a store is looked for once per session, epoch in use and UA, whatever the answer: the
+/// second open asks the home for no ancestor. Looked for again: for another UA, under a later epoch, and after a lock.
+#[tokio::test(flavor = "multi_thread")]
+async fn who_added_a_store_is_asked_once() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (us, them) = ([&w.bob, &w.alice], [&w.alice, &w.carol]);
+    let both = || vec![chain(HOME), chain(REPLICA)];
+    let reads = || w.net.reads.lock().unwrap().len();
+    // the epoch before was bob's too (who added it: epoch 1's author), or was not (not known, and no read will tell)
+    for (n, before, known) in [(10, us, true), (20, them, false)] {
+        let first = if known { vec![chain(HOME)] } else { both() };
+        let e0 = signed_epoch(&w, &w.alice, None, n, &before, first).await;
+        let mut last = signed_epoch(&w, &w.alice, Some(&e0.e), n + 1, &us, both()).await;
+        child(&w.net, HOME, &e0.e.id, &last.e.id);
+        let s = sref(&last.e);
+        w.pq.stores_shown(&s.session_id, &[entry(&chain(HOME))])
+            .await
+            .unwrap();
+        w.pq.accept(&s, ChainSpend::No).await.unwrap();
+        // what one look costs, and that it names the store or not
+        let look = |who: &Acc| {
+            let (w, s, who) = (&w, &s, me(who));
+            async move {
+                let n = reads();
+                let shown = w.pq.stores_waiting(s, &who, None).await.unwrap();
+                assert_eq!(shown.len(), 1);
+                (reads() - n, shown[0].added != StoreAdded::Unknown)
+            }
+        };
+        let used = |id: String| {
+            let (w, s) = (&w, &s);
+            async move {
+                let (key, ua) = (&w.bob.key, &w.bob.ua);
+                let ep = w.pq.open_epoch(s, &id, key, ua, None).await.unwrap();
+                w.pq.use_epoch(s, ep).await.unwrap();
+            }
+        };
+        used(last.e.id.clone()).await;
+        let (asked, named) = look(&w.bob).await;
+        assert!(asked > 0 && named == known, "known {known}: the first open");
+        assert_eq!(look(&w.bob).await, (0, known), "the second open");
+        assert!(look(&w.alice).await.0 > 0, "another UA's own answer");
+        look(&w.bob).await;
+        let e2 = signed_epoch(&w, &w.alice, Some(&last.e), n + 2, &us, both()).await;
+        child(&w.net, HOME, &last.e.id, &e2.e.id);
+        last = e2;
+        used(last.e.id.clone()).await;
+        let (asked, named) = look(&w.bob).await;
+        assert!(asked > 0 && named == known, "known {known}: a later epoch");
+        assert_eq!(look(&w.bob).await, (0, known), "the later epoch again");
+        w.pq.locked();
+        used(last.e.id.clone()).await;
+        for when in ["over a lock", "while locked"] {
+            assert!(look(&w.bob).await.0 > 0, "nothing kept {when}");
+        }
+        // unlocked again, an answer is kept again
+        let _ = w.pq.resume(&me(&w.bob)).await;
+        used(last.e.id.clone()).await;
+        look(&w.bob).await;
+        assert_eq!(look(&w.bob).await, (0, known), "after the unlock");
+    }
+}
+
+/// The same for a store added more than `ADDED_MAX` epochs ago (control: exactly that many, still named).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_added_long_ago_says_so() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
+    let mut last = b.e;
+    for n in 1..=ADDED_MAX as u64 + 1 {
+        let both = vec![chain(HOME), chain(REPLICA)];
+        let e = signed_epoch(&w, &w.bob, Some(&last), 100 + n, &[&w.alice, &w.bob], both).await;
+        child(&w.net, HOME, &last.id, &e.e.id);
+        last = e.e;
+        if n < ADDED_MAX as u64 {
+            continue;
+        }
+        let (key, ua) = (&w.alice.key, &w.alice.ua);
+        let ep = w.pq.open_epoch(&s, &last.id, key, ua, None).await.unwrap();
+        w.pq.use_epoch(&s, ep).await.unwrap();
+        let shown = w.pq.stores_waiting(&s, &me(&w.alice), None).await.unwrap();
+        let want = match n == ADDED_MAX as u64 {
+            true => StoreAdded::By {
+                epoch: 1,
+                author: w.bob.ua.clone(),
+                by_admin: false,
+            },
+            false => StoreAdded::Unknown,
+        };
+        assert_eq!((shown.len(), &shown[0].added), (1, &want), "epoch {n}");
+    }
+}
+
+/// Review B-12: a session accepted after a preview that listed no store: a rekey that adds one is told all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_added_to_an_empty_list_is_told() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let b = signed_epoch(&w, &w.alice, None, 1, &[&w.alice, &w.bob], vec![room()]).await;
+    let s = sref(&b.e);
+    w.pq.stores_shown(&s.session_id, &[]).await.unwrap();
+    w.pq.accept(&s, ChainSpend::YesWithoutFigure).await.unwrap();
+    let list = vec![room(), chain(HOME)];
+    let e1 = signed_epoch(&w, &w.bob, Some(&b.e), 2, &[&w.alice, &w.bob], list).await;
+    child(&w.net, HOME, &b.e.id, &e1.e.id);
+    let (key, ua) = (&w.alice.key, &w.alice.ua);
+    let ep = w.pq.open_epoch(&s, &e1.e.id, key, ua, None).await.unwrap();
+    w.pq.use_epoch(&s, ep).await.unwrap();
+    let told = w.pq.events();
+    let is = |e: &Event| matches!(e, Event::StoresChanged { author, .. } if *author == w.bob.ua);
+    assert!(told.iter().any(is), "{told:?}");
+    // nor does its confirmation take the acceptance's yes for a store that was not listed then
+    let shown = w.pq.stores_waiting(&s, &me(&w.alice), None).await.unwrap();
+    assert_eq!(shown.len(), 2);
+    w.pq.confirm_waiting(&s.session_id, &shown).await.unwrap();
+    let ep = w.pq.open_epoch(&s, &e1.e.id, key, ua, None).await.unwrap();
+    assert!(w.pq.chain_spend_asked(&ep).await.unwrap());
 }
 
 /// A Matrix room listed without an attached client: `MatrixDetached`, nothing signed.
@@ -1162,7 +1446,7 @@ async fn bob_reads(
     if confirm {
         bob.confirm_stores(&ep).await.unwrap();
     }
-    bob.accept(s, false).await.unwrap();
+    bob.accept(s, ChainSpend::No).await.unwrap();
     (bob, ep)
 }
 
@@ -1343,7 +1627,7 @@ async fn chainstore_cost_unconfirmed() {
     let w = ready().await;
     store_at(&w, STORE, true);
     let (b, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
-    w.pq.consent_chain_spend(&s.session_id, false)
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::No)
         .await
         .unwrap();
     let e =
@@ -1355,7 +1639,9 @@ async fn chainstore_cost_unconfirmed() {
         (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
-    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await
@@ -1373,7 +1659,9 @@ async fn chainstore_unconfirmed_neither_read_nor_written() {
     store_at(&w, STORE, true);
     let (b, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
     let (bob, ep) = bob_reads(&w, &s, &b, false).await;
-    bob.consent_chain_spend(&s.session_id, true).await.unwrap();
+    bob.consent_chain_spend(&s.session_id, ChainSpend::YesWithFigure)
+        .await
+        .unwrap();
     let st = entry(&chainstore(STORE));
     assert_eq!(
         code(bob.read_chain_store(&ep, &st).await),
@@ -1455,7 +1743,7 @@ async fn chainstore_code_hash_pinned() {
             .unwrap();
         let ep = carol.use_epoch(&s, ep).await.unwrap();
         carol.confirm_stores(&ep).await.unwrap();
-        carol.accept(&s, false).await.unwrap();
+        carol.accept(&s, ChainSpend::No).await.unwrap();
         let e = carol
             .read_chain_store(&ep, &entry(&chainstore(STORE)))
             .await;
@@ -1566,7 +1854,7 @@ async fn read_position_per_chain() {
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
     bob.confirm_stores(&ep).await.unwrap();
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, ChainSpend::No).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let m = sealed(
         &w,
@@ -1867,7 +2155,7 @@ async fn a_kept_envelope_survives_an_rpc_failure() {
         Arc::new(MemoryStore::new()),
         conf(),
     );
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, ChainSpend::No).await.unwrap();
     let ep = bob
         .open_epoch(&s, &b.e.id, &w.bob.key, &w.bob.ua, None)
         .await
@@ -2077,7 +2365,7 @@ async fn a_store_fault_keeps_the_chain_store_position() {
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
     bob.confirm_stores(&ep).await.unwrap();
-    bob.accept(&s, false).await.unwrap();
+    bob.accept(&s, ChainSpend::No).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let mut p = vec![];
     for c in 0..2u64 {

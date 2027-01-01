@@ -8,14 +8,14 @@
 //! one (`Confirmed::within_review`), else after a second review. The only value the TUI picks is a record's nonce (P36): 8
 //! bytes of the OS generator. An error crosses as its code only. UNAUDITED.
 
-use crate::vm::chat::{Preview, Said, Timeline, Tree, Warn};
+use crate::vm::chat::{Preview, Said, Timeline, Tree, Waiting, Waits, Warn};
 use crate::vm::topics::{Answer, Read, Score, PAGE};
 use pqchat_core::confirm::{Path, Sent};
 use pqchat_core::content::Content;
 use pqchat_core::model::ZERO32;
 use pqchat_core::reads::SessionRef;
 use pqchat_core::session::{Built, CreateSession, Info, Me, Rekey, SessionWrite, StoreEntry};
-use pqchat_core::stores::{Delivery, SendOpts};
+use pqchat_core::stores::{ChainSpend, Delivery, SendOpts, WaitingStore};
 use pqchat_core::topics::{At, TopicWrite, Vote};
 use pqchat_core::tree::{CreateTree, TreeBuilt, TreeCommit, TreeCreateWrite, TreeState, TreeWrite};
 use pqchat_core::{ChainConf, PqChat, PqChatConfig, PqChatError, PqChatStore};
@@ -134,8 +134,12 @@ pub struct Topics {
     /// plan B2c: each tree session's commit this process signed whose transactions are not all sent, by session id (with its
     /// session); each next one goes by [`Topics::exit`] (`Exit::Next`), its own review. In memory, as `built`.
     pub commits: std::sync::Mutex<std::collections::HashMap<String, (SessionRef, TreeBuilt)>>,
-    /// the tree sessions opened here whose device's range ended before the head (a removed member's): read, never written.
-    ended: std::sync::Mutex<std::collections::HashSet<String>>,
+    /// the tree sessions opened here whose device's range ended (a removed member's, one's that left): read, never written; each with its
+    /// refusal ([`no_head`]).
+    ended: std::sync::Mutex<std::collections::HashMap<String, &'static str>>,
+    /// each open session's stores that wait for the user, by session id: the list's number and what the core named (what a
+    /// confirmation gives back to it).
+    waits: std::sync::Mutex<std::collections::HashMap<String, (u64, Vec<WaitingStore>)>>,
 }
 
 fn c(e: PqChatError) -> &'static str {
@@ -171,6 +175,7 @@ impl Topics {
             built: Default::default(),
             commits: Default::default(),
             ended: Default::default(),
+            waits: Default::default(),
         }
     }
 
@@ -334,7 +339,8 @@ impl Topics {
 
     /// The user's answer on chain-store gas for `session`: without a yes its messages are refused (`ChainCostUnconfirmed`).
     pub async fn spend(&self, session: &str, yes: bool) -> R<()> {
-        self.pq.consent_chain_spend(session, yes).await.map_err(c)
+        let spend = spend_of(yes);
+        self.pq.consent_chain_spend(session, spend).await.map_err(c)
     }
 
     /// The creator's answer, kept once the creation is signed. A fault of the device's store never holds back a signed
@@ -371,7 +377,7 @@ impl Topics {
     /// nothing written.
     pub async fn consent(&self, s: &SessionRef, accept: bool, chain_spend: bool) -> R<()> {
         if accept {
-            self.pq.accept(s, chain_spend).await
+            self.pq.accept(s, spend_of(chain_spend)).await
         } else {
             self.pq.decline(s).await
         }
@@ -388,7 +394,50 @@ impl Topics {
         let o = self.pq.open_session(s, me).await.map_err(c)?;
         let mut t = self.timeline(s, &o.epoch).await;
         t.unread = unread(&o.skipped, &o.behind);
+        self.waits(s, me, None, &mut t).await;
         Ok(t)
+    }
+
+    /// `t` with `s`'s stores that wait for the user: nothing is asked of them. A read that fails is said beside the timeline.
+    async fn waits(&self, s: &SessionRef, me: &Me, tree: Option<&TreeState>, t: &mut Timeline) {
+        let kept = match self.pq.stores_waiting(s, me, tree).await {
+            Ok(k) => k,
+            Err(e) => {
+                let code = e.code();
+                t.unread.push(format!(
+                    "whether a store waits for you was not read ({code}); Enter tries again"
+                ));
+                return;
+            }
+        };
+        let list = kept
+            .iter()
+            .map(|w| Waiting {
+                index: w.index,
+                kind: w.kind,
+                place: w.place.clone(),
+                chain: w.chain.clone(),
+                added: w.added.clone(),
+            })
+            .collect();
+        let mut all = self.waits.lock().unwrap_or_else(PoisonError::into_inner);
+        // the same list keeps its number: a session read again under an open review is no change of it
+        let read = all
+            .get(&s.session_id)
+            .map_or(1, |(n, was)| n + u64::from(*was != kept));
+        all.insert(s.session_id.clone(), (read, kept));
+        t.waits = Waits { read, list };
+    }
+
+    /// The stores of `session` as its list `read` named them, confirmed on this device; whether its gas is to be asked now.
+    /// `StoreListChanged`: another list was read since, or the core's is another by now; nothing confirmed.
+    pub async fn confirm_stores(&self, session: &str, read: u64) -> R<bool> {
+        let shown = {
+            let all = self.waits.lock().unwrap_or_else(PoisonError::into_inner);
+            all.get(session).filter(|(n, _)| *n == read).cloned()
+        };
+        let (_, shown) = shown.ok_or("StoreListChanged")?;
+        self.pq.confirm_waiting(session, &shown).await.map_err(c)
     }
 
     /// `s`'s timeline, and whether the user is to be asked for its gas (a choice that cannot be read: asked).
@@ -397,6 +446,7 @@ impl Topics {
             asks_spend: self.pq.chain_spend_asked(ep).await.unwrap_or(true),
             said: self.said(s),
             unread: vec![],
+            waits: Waits::default(),
         }
     }
 
@@ -426,13 +476,13 @@ impl Topics {
     /// A text sent by `me` to every store of `s`'s current epoch, its chain stores paid by `payer` (CLI-PQC-0004: the send
     /// is its confirm); how many stores took it and the first refusal's code.
     pub async fn send(&self, s: &SessionRef, me: &Me, text: String, payer: KeyRef) -> R<Sent2> {
-        if self
+        if let Some(code) = self
             .ended
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .contains(&s.session_id)
+            .get(&s.session_id)
         {
-            return Err("EpochIncomplete");
+            return Err(code);
         }
         let content = Content::Text {
             media_type: None,
@@ -664,22 +714,42 @@ pub fn commit_rows(w: &TreeWrite) -> Vec<ReviewField> {
     v
 }
 
-/// A removed member's last epoch, where this device's range ended (the epoch before the one that removed its leaf); `None`:
-/// it is in the tree.
+/// The user's answer on the gas as the crate keeps it: no form here shows a figure, so a yes is one without.
+fn spend_of(yes: bool) -> ChainSpend {
+    if yes {
+        ChainSpend::YesWithoutFigure
+    } else {
+        ChainSpend::No
+    }
+}
+
+/// The last epoch of this device's range where it ended: by the crate's ended state (its UA left or was removed, also under
+/// the head with no commit after it), or the epoch before the one that took its key out of a UA that stayed; `None`: it is in
+/// the tree.
 fn ended_at(st: &TreeState) -> Option<u64> {
-    st.replay.end_epoch.map(|e| e.saturating_sub(1))
+    let key_out = st.replay.end_epoch.map(|e| e.saturating_sub(1));
+    st.ended.map(|e| e.epoch).or(key_out)
+}
+
+/// Why a device that does not follow the head writes nothing: `SessionEnded` when its UA left or was removed (pqchat-core.md,
+/// session-ended), else `EpochIncomplete`.
+fn no_head(st: &TreeState) -> &'static str {
+    match st.ended {
+        Some(e) => c(PqChatError::SessionEnded(e)),
+        None => "EpochIncomplete",
+    }
 }
 
 /// A tree session's `(ua, keyId)` per leaf at its head (`None`: blank).
 fn roster(st: &TreeState) -> R<&Vec<Option<(String, u64)>>> {
-    st.replay.rosters.get(&st.head).ok_or("EpochIncomplete")
+    st.replay.rosters.get(&st.head).ok_or(no_head(st))
 }
 
 /// The session's head as this device replays it: none where the device's range ended before it (its replay stops at the last
 /// epoch it was in), so a removed member's old epoch is never taken for the head.
 fn tree_head(st: &TreeState) -> R<&scaas_sdk::pqchat_tree::PqTreeEpoch> {
     let last = st.replay.epochs.last();
-    last.filter(|e| e.epoch == st.head).ok_or("EpochIncomplete")
+    last.filter(|e| e.epoch == st.head).ok_or(no_head(st))
 }
 
 fn leaf_of(roster: &[Option<(String, u64)>], ua: &str) -> Option<usize> {
@@ -767,7 +837,7 @@ impl Topics {
 
     /// A tree session opened for `me` at the last epoch it was in (C22: an epoch not followed is refused by the crate, nothing
     /// sent): its stores confirmed at the first open only, each confirmed chain store of the info in force read, its timeline.
-    /// Where that epoch is not the session's head the session has ended for this device: noted, so that a send is refused.
+    /// Where the session has ended for this device ([`ended_at`]) it is noted, so that a send is refused.
     /// The last epoch of a replay is the head or the one before `end_epoch`, never one between: `scaas-ua`'s `replay` walks
     /// `first..=last` with `last = end_epoch.map_or(head, |e| e - 1)`, a row an epoch, and fails whole on any fault.
     async fn tree_open(&self, s: &SessionRef, me: &Me) -> R<Timeline> {
@@ -777,7 +847,7 @@ impl Topics {
         {
             let mut ended = self.ended.lock().unwrap_or_else(PoisonError::into_inner);
             match ended_at(&st) {
-                Some(_) => ended.insert(s.session_id.clone()),
+                Some(_) => ended.insert(s.session_id.clone(), no_head(&st)),
                 None => ended.remove(&s.session_id),
             };
         }
@@ -801,6 +871,7 @@ impl Topics {
         }
         let mut t = self.timeline(s, &ep).await;
         t.unread = unread(&skipped, &[]);
+        self.waits(s, me, Some(&st), &mut t).await;
         Ok(t)
     }
 
@@ -981,11 +1052,13 @@ pub fn counted(stores: &[StoreEntry]) -> (usize, bool) {
     )
 }
 
-/// What of a session's stores an open did not read, in words: `skipped` by its code, `behind` with the payloads left.
+/// What of a session's stores an open did not read, in words: `skipped` by its code, `behind` with the payloads left. A store
+/// the user has not confirmed is none of these: it is named with those that wait.
 fn unread(skipped: &[(u32, String)], behind: &[(u32, u64)]) -> Vec<String> {
     let n = |i: &u32| u64::from(*i) + 1;
     let a = skipped
         .iter()
+        .filter(|(_, code)| code != "StoreUnconfirmed")
         .map(|(i, code)| format!("store {} was not read ({code}); Enter tries again", n(i)));
     let b = behind
         .iter()

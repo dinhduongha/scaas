@@ -1422,6 +1422,14 @@ impl Runner {
                     session: s.session,
                 },
                 #[cfg(feature = "pqchat")]
+                Cmd::ChatStores { s, read } => Msg::ChatStores {
+                    r: match &topics {
+                        Some(t) => t.confirm_stores(&s.session, read).await,
+                        None => Err("AppLabelRefused"),
+                    },
+                    session: s.session,
+                },
+                #[cfg(feature = "pqchat")]
                 Cmd::ChatSend {
                     s,
                     key,

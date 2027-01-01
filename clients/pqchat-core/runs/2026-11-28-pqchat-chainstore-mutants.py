@@ -64,7 +64,7 @@ MUTANTS = [
     ),
     (
         "a pin that is not the build's accepted (the release data's hash)",
-        [(REL, '"runtimeCodeHash": "0xb7c1', '"runtimeCodeHash": "0xb7c2')],
+        [(REL, '"runtimeCodeHash": "0x889e', '"runtimeCodeHash": "0x889f')],
         CHAIN + "chain_chainstore_over_matrix_and_pqchatstore",
     ),
     (
@@ -126,8 +126,8 @@ MUTANTS = [
         [
             (
                 CS,
-                '            .prepare(&c.chain, &contract, "IPqChat.storeMessage", a, payer)',
-                '            .prepare(&c.chain, &c.factory, "IPqChat.storeMessage", a, payer)',
+                '            .prepare(&c.chain, &contract, "IPqChat.storeMessage", a, payer, None)',
+                '            .prepare(&c.chain, &c.factory, "IPqChat.storeMessage", a, payer, None)',
             )
         ],
         STORES + "chainstore_written_and_read",
@@ -215,7 +215,7 @@ MUTANTS = [
     ),
     (
         "E-3: the spend consent kept after a rekey's chain store is confirmed",
-        [(ST, "                    p.chain_spend &= !(later && s.on_chain());", "                    let _ = later;")],
+        [(ST, "if later && s.on_chain() {", "if later && s.on_chain() && false {")],
         STORES + "rekey_by_a_member_adds_an_unconfirmed_store",
     ),
     # A-2's refusal (`env` above ENV_MAX for a chainstore) has no mutant: no envelope of this build reaches it (a sender holds a
@@ -225,8 +225,8 @@ MUTANTS = [
         [
             (
                 CS,
-                "            .find(|c| self.serves(c, chain_id, chain_uid))",
-                "            .find(|c| c.chain_uid.eq_ignore_ascii_case(chain_uid))\n            .filter(|c| self.serves(c, chain_id, chain_uid))",
+                "chains.find(|c| self.serves(c, chain_id, chain_uid))",
+                "chains.find(|c| c.chain_uid.eq_ignore_ascii_case(chain_uid)).filter(|c| self.serves(c, chain_id, chain_uid))",
             )
         ],
         STORES + "store_entries_resolve_by_the_chain_pair",
@@ -349,8 +349,8 @@ MUTANTS = [
         [
             (
                 ST,
-                "                    p.chain_spend &= !(later && s.on_chain());",
-                "                    p.chain_spend &= !(s.on_chain() || later && false);",
+                "if later && s.on_chain() {",
+                "if s.on_chain() || later && false {",
             )
         ],
         RECOVERY + "first_open_keeps_the_spend_consent",

@@ -62,29 +62,38 @@ impl PqChat {
         })
     }
 
+    /// The served chain the chain store `e` names by its `(chainId, chainUid)` ([`PqChat::serves`]); no request.
+    pub(crate) fn chain_of(&self, e: &StoreEntry) -> Option<&ChainConf> {
+        match e {
+            StoreEntry::Chain {
+                chain_id,
+                chain_uid,
+                ..
+            }
+            | StoreEntry::Chainstore {
+                chain_id,
+                chain_uid,
+                ..
+            } => {
+                let mut chains = self.conf.chains.iter();
+                chains.find(|c| self.serves(c, chain_id, chain_uid))
+            }
+            _ => None,
+        }
+    }
+
     /// The chain store `e` as this app serves it: its chain and contract. The entry resolves only to a served chain of its
     /// `(chainId, chainUid)` ([`PqChat::serves`]); a `chain` entry's instance is listed by that chain's factory (a trusted
     /// read), a `chainstore` entry's contract is a `PqChatStore` ([`PqChat::is_chat_store`]). `InstanceUnlisted` otherwise,
     /// nothing read there.
     async fn chain_store(&self, e: &StoreEntry) -> Result<(ChainConf, String), PqChatError> {
-        let (chain_id, chain_uid, contract, store) = match e {
-            StoreEntry::Chain {
-                chain_id,
-                chain_uid,
-                contract,
-            } => (chain_id, chain_uid, contract, false),
-            StoreEntry::Chainstore {
-                chain_id,
-                chain_uid,
-                contract,
-            } => (chain_id, chain_uid, contract, true),
+        let (contract, store) = match e {
+            StoreEntry::Chain { contract, .. } => (contract, false),
+            StoreEntry::Chainstore { contract, .. } => (contract, true),
             _ => return Err(PqChatError::StoreUnsupported),
         };
         let c = self
-            .conf
-            .chains
-            .iter()
-            .find(|c| self.serves(c, chain_id, chain_uid))
+            .chain_of(e)
             .ok_or(PqChatError::InstanceUnlisted)?
             .clone();
         let contract = contract.to_ascii_lowercase();

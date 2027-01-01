@@ -389,7 +389,8 @@ Drift A (inbound transfers that match no payment) and drift C (balances of watch
 height) are computed by the indexer from the watch lists and delivered as events; the client compares them with its
 books ([INT-ERP-0009](../integration.md#INT-ERP-0009)). Non-EVM drift needs a family `balanceOf` and transfer events
 (PLANNED per family). `/readyz` per chain: ≥ quorum RPCs answer within 3 s, indexer lag ≤ `max_index_lag`, finality
-not violated ([ops.md#health](ops.md#health)).
+not violated ([ops.md#health](ops.md#health)). A token that does not give its balances stops no other token's
+report ([the rule](#token-answer-never-stops)).
 
 ## <a id="snapshots"></a>6. Snapshots
 
@@ -441,6 +442,18 @@ listed auditors", "members of a group" and "entries of an auditor" are answered 
 state is the authority and a row is an aid: the node never chooses an auditor, decrypts nothing and reads no ciphertext for
 this index ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
 
+<a id="token-answer-never-stops"></a>**A token's own odd answer never stops an index or a scan over other tokens; only a
+failed transport does** (controller call 2027-01-01; owner: no, the owner may override). Status: **BUILT** in the node's auditor index, balance
+report, TON feed and DEX venue, UNAUDITED (tests `auditor_index_outlives_a_bad_token`, `balances_outlive_a_bad_token`, `ton_events_outlive_a_bad_master`). A registered token that
+answers a read in a way its class does not allow (a revert, a halt within the 10,000,000 gas the node gives each of these views on EVM, a word
+that does not decode or fit, a view it does not have) is that token's matter: it gets no row for that entry and a warning in the
+log, and the range is written for every other token. In the balance report ([§5](#5-drift-and-readiness)) such a token has no row at all: a
+part of its balances would be a false difference. On TON a registered contract that gives no wallet code is no jetton master. A
+request that fails as transport (no answer, a timeout, an endpoint error) is no answer of a token: nothing is written and the
+range is read again. Anybody can create a token, so a rule that let one token's answer hold the range would let one token stop the
+index of all. The clients' scans over several tokens follow the same rule (SPECIFIED).
+In the DEX venue such a token's own markets halt by name until it answers, and no order is dropped for it ([dex-venue.md](dex-venue.md#odd-token)).
+
 **What the index reads** (BUILT), for every registered token of the chain, up to the last block of each range the indexer
 delivers, written in one store transaction:
 
@@ -461,14 +474,15 @@ delivers, written in one store transaction:
   of the token's auditor only when its record says the copy is there (`stateCopy`). Words the token does not give: no row; such an
   entry is not taken for one without a second auditor.
 - **Entries of a second auditor** ([SAU-0072](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0072), BUILT in the store, no route): for each
-  `SecondAuditorNamed(secondAuditorUA, ref, index, pool)` one row from the record in state, a pool payout's under its nullifier; none when
+  `SecondAuditorNamed(secondAuditorUA, ref, index, pool)` one row from the record in state, a pool payout's under its `ref`: on Zether
+  its nullifier, on PQZ the payout's entry reference, a hash over the nullifier; none when
   the record names another. It is an aid: a second auditor needs no index, the token's own list is complete (SAU-0035). Blocks that a
   node read before store version 6 have no such row; to fill them set the cursor back.
 - **One source, one block** ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md); test
   `auditor_index_reads_one_source_at_one_block`): a range's logs and records come from the first endpoint alone, never failed
   over; every record is read at the hash of the chain's newest final block (a record never changes once written, and a node
   drops an old block's state). The range's last block must still have the hash the quorum agreed on when the read ends; else, or
-  when any part of the read fails, nothing is written and the range is read again.
+  when the endpoint fails to answer, nothing is written and the range is read again.
 - **An aid beside the feed** (test `auditor_index_failure_does_not_stop_the_feed`): a read of the index that fails is logged and
   stops no payment: the range is delivered and the client's cursor moves. The index has its own place, each token's line: the
   next round reads on from there, at most `MAX_SPAN` blocks, so no block is skipped and `to_block` tells a reader how far it is.

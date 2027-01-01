@@ -239,6 +239,8 @@ pub(crate) fn tx_row() -> crate::GasBase {
         per_byte: Some(crate::GasPerByte {
             input: TX_INPUT.into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         save: None,
         fee_extra: None,
@@ -833,8 +835,16 @@ fn base_part(
         let count = |i: &str| (op.count)(i).map(|n| n.max(first));
         // the parts of both alike
         let mut g = 0u64;
+        // the bytes of an input, whole and regular apart where the row splits them (docs: gas-bytes-kept)
+        let mut bytes = (0, 0);
         if let Some(p) = &b.per_byte {
-            g = g.saturating_add(p.gas.saturating_mul((op.len)(&p.input)?));
+            let n = (op.len)(&p.input)?;
+            if p.measured_max.is_some_and(|m| n > m) {
+                uncounted.set(true);
+                return None;
+            }
+            let part = p.regular.filter(|_| b.regular.is_some()).unwrap_or(p.gas);
+            bytes = (p.gas.saturating_mul(n), part.saturating_mul(n));
         }
         if op.saves {
             g = g.saturating_add(b.save?);
@@ -847,7 +857,8 @@ fn base_part(
         if signer != NATIVE_EVM || op.attached.is_some_and(|k| k != Some(NATIVE_EVM)) || op.holder {
             g = g.saturating_add(b.ua_extra.unwrap_or(0));
         }
-        let (mut total, mut regular) = (b.gas, b.regular.unwrap_or(b.gas));
+        let mut total = b.gas.saturating_add(bytes.0);
+        let mut regular = b.regular.unwrap_or(b.gas).saturating_add(bytes.1);
         // a fee paid to every leg, which a row without its figure says nothing of
         let named = |p: &Option<GasPerItem>| p.as_ref().is_some_and(|p| p.item == PAID_LEGS);
         if (op.count)(PAID_LEGS).is_some_and(|n| n > 0) && !named(&b.per_item_also) {
@@ -946,7 +957,7 @@ pub(crate) fn debit_parts(
 /// (its count is not read).
 ///
 /// The regular part (EIP-8037; controller call, owner auto-run 2026-11-19): the base row's `regular` figure and its `per_item`'s
-/// `regular` slope in place of their whole gas where the row has them, every other part (and a row without them, an app's figure)
+/// and `per_byte`'s `regular` slope in place of their whole gas where the row has them, every other part (and a row without them, an app's figure)
 /// counted whole.
 fn lookup_in(
     chain: &GasRows,
@@ -1907,6 +1918,59 @@ mod tests {
         assert_eq!(at(65, 0, true), Err("GasCountUnknown"));
     }
 
+    /// docs/clients/scaas-sdk.md#gas-bytes-kept, point 5: the reference table quotes `storeMessage` (class 3) at each length
+    /// forge pins, regular and state apart: never under the pin, the regular part over it by its rounding alone (the row to the
+    /// next 1,000, a slope to the next gas a byte), the whole within 10 gas a byte (the steepest slope of the line); the largest message fits a chain whose regular cap is 2^24, which the same row with its
+    /// whole slope counted as regular does not (the control); above the largest length measured `GasCountUnknown`.
+    #[test]
+    fn store_message_quoted_to_its_pins() {
+        let mut t = GasTable::parse(reference_file()).unwrap();
+        let reference = [REFERENCE.to_string()];
+        let empty = GasRows::default();
+        let pins = sdk_gas_pins();
+        let pin = |k: &str| pins[k].as_u64().unwrap_or_else(|| panic!("{k}"));
+        let key = ("storeMessage", "app_3", NATIVE_EVM, false);
+        let at = |t: &GasTable, n: u64| {
+            let len = move |i: &str| (i == "args.env").then_some(n);
+            let op = OpGas {
+                len: &len,
+                ..OpGas::PLAIN
+            };
+            // the calldata of an envelope of `n` bytes: its selector, four words and the padded bytes
+            let data = Calldata::Signed(usize::try_from(4 + 128 + n.div_ceil(32) * 32).unwrap());
+            let t = std::slice::from_ref(t);
+            let x = lookup_in(&empty, &reference, t, None, key, &op).map_err(|e| e.code())?;
+            let f = quoted(&empty, &reference, t, None, key, data, &op).unwrap();
+            Ok::<_, &str>((x.unwrap(), f.unwrap()))
+        };
+        for (n, k) in [
+            (64, "app_storeMessage_used_pqchat"),
+            (5_100, "app_storeMessage_size5100_pqchat"),
+            (24_416, "app_storeMessage_size24416_pqchat"),
+        ] {
+            let (x, _) = at(&t, n).unwrap();
+            let (regular, state) = (pin(&format!("{k}_regular")), pin(&format!("{k}_state")));
+            assert_eq!(pin(k), regular + state);
+            for (got, pin, over) in [(x.regular, regular, 2), (x.total, regular + state, 10)] {
+                assert!(
+                    pin <= got && got <= pin + 1_000 + over * n,
+                    "{n} B: {got} for the pin {pin}"
+                );
+            }
+        }
+        // what a regular cap of 2^24 is compared with (`above_caps`)
+        let (_, largest) = at(&t, 24_416).unwrap();
+        assert!(largest.regular < 1 << 24 && largest.whole > 1 << 24);
+        assert_eq!(at(&t, 24_417).map(|x| x.1), Err("GasCountUnknown"));
+        // the control: the whole slope as regular gas
+        let row = |b: &&mut crate::GasBase| b.key() == ("storeMessage", "app_3", false);
+        let p = t.rows.base.iter_mut().find(row).unwrap();
+        let p = p.per_byte.as_mut().unwrap();
+        assert_eq!((p.gas, p.measured_max), (1_538, Some(24_416)));
+        p.regular = Some(p.gas);
+        assert!(at(&t, 24_416).unwrap().1.regular > 1 << 24);
+    }
+
     /// Wave-2 review B-1: the rows' figure against an estimate above it: the gas the estimate's, the excess added to the regular
     /// bound (at most the gas), the base `Estimate`; an estimate at or below the figure changes nothing.
     #[test]
@@ -2687,6 +2751,19 @@ mod tests {
                     &r["margin"],
                     &inputs["margin"][sg.to_string()],
                     "margin {r}"
+                );
+                continue;
+            }
+            // gas-bytes-kept: a line over pinned lengths, held point by point in `store_message_quoted_to_its_pins`
+            if let Some(k) = r["source"]
+                .as_str()
+                .unwrap()
+                .strip_prefix("clients/scaas-sdk/gas/inputs.json#kept_bytes.")
+            {
+                let key = |k: &str| r[k].as_str().unwrap().to_string();
+                assert_eq!(
+                    k.split(' ').next(),
+                    Some(&*format!("{}:{}", key("kind"), key("entry")))
                 );
                 continue;
             }
@@ -3617,6 +3694,8 @@ mod tests {
         r.base[0].per_byte = Some(GasPerByte {
             input: "meta.body".into(),
             gas: 9,
+            regular: None,
+            measured_max: None,
         });
         let by = |n: Option<u64>| {
             let len = move |i: &str| (i == "meta.body").then_some(n).flatten();
@@ -3659,6 +3738,42 @@ mod tests {
             "the body's encoding grows a byte a character"
         );
         assert!(note("ab") > 0);
+    }
+
+    /// docs/clients/scaas-sdk.md#gas-bytes-kept: a per-byte part with its regular figure adds the whole gas of a byte to the
+    /// total and its regular part alone to the regular bound; the row answers up to the largest length measured and is
+    /// `GasCountUnknown` above it; a part without the split is whole on both sides, as before.
+    #[test]
+    fn gas_kept_bytes_split_the_regular_bound() {
+        let mut r = rows(100_000, 10);
+        r.base[0].regular = Some(40_000);
+        r.base[0].per_byte = Some(GasPerByte {
+            input: "args.env".into(),
+            gas: 1_538,
+            regular: Some(2),
+            measured_max: Some(5_000),
+        });
+        let at = |r: &GasRows, n: u64| {
+            let len = move |i: &str| (i == "args.env").then_some(n);
+            let op = OpGas {
+                len: &len,
+                ..OpGas::PLAIN
+            };
+            lookup_in(r, &[], &[], None, K, &op)
+                .map(|x| x.map(|x| (x.regular, x.total)))
+                .map_err(|e| e.code())
+        };
+        let want = |n: u64| Ok(Some((40_010 + 2 * n, 100_010 + 1_538 * n)));
+        assert_eq!(at(&r, 0), want(0));
+        assert_eq!(at(&r, 5_000), want(5_000), "at the largest length measured");
+        assert_eq!(at(&r, 5_001), Err("GasCountUnknown"), "above it");
+        let p = r.base[0].per_byte.as_mut().unwrap();
+        (p.gas, p.regular, p.measured_max) = (9, None, None);
+        assert_eq!(
+            at(&r, 9_000),
+            Ok(Some((40_010 + 81_000, 100_010 + 81_000))),
+            "a part of one figure: regular whole, no range"
+        );
     }
 
     fn per_item(item: &str, gas: u64) -> Option<GasPerItem> {
@@ -4695,7 +4810,9 @@ mod tests {
             ok.rows.base[0].per_byte,
             Some(GasPerByte {
                 input: "meta.body".into(),
-                gas: 9
+                gas: 9,
+                regular: None,
+                measured_max: None,
             })
         );
         assert!(GasTable::parse(&with(r#"{"input":"data","gas":1000,"source":"s"}"#)).is_ok());
@@ -4711,6 +4828,65 @@ mod tests {
         }
     }
 
+    /// docs/clients/scaas-sdk.md#gas-bytes-kept, points 1, 3 and 4: the regular part a byte 0-1,000, the whole figure then at
+    /// or above it and at most a counted item's bound, its range named; the part's regular figure without the row's, and of an
+    /// input kept in state either without the other, `GasItemUnpaired`. Each refusal beside its control.
+    #[test]
+    fn gas_table_kept_bytes_parse() {
+        const OWN: &str = r#","regular":{"gas":47000,"measured":46700,"source":"s"}"#;
+        let parse = |input: &str, part: &str, own: &str| {
+            let row = format!(
+                r#""source":"s","per_byte":{{"input":"{input}","source":"s",{part}}}{own}"#
+            );
+            GasTable::parse(&file(
+                &b(98_000, 97_947).replace(r#""source":"s""#, &row),
+                "",
+            ))
+            .map(|t| t.rows.base[0].per_byte.clone().unwrap())
+            .map_err(|e| e.code())
+        };
+        let env = |part: &str, own: &str| parse("args.env", part, own);
+        let split = r#""gas":1538,"regular":2,"measured_max":24416"#;
+        assert_eq!(
+            env(split, OWN),
+            Ok(GasPerByte {
+                input: "args.env".into(),
+                gas: 1_538,
+                regular: Some(2),
+                measured_max: Some(24_416),
+            })
+        );
+        // the bounds: the regular part's own, the whole figure's
+        for (part, ok) in [
+            (r#""gas":1538,"regular":1000,"measured_max":1"#, true),
+            (r#""gas":1538,"regular":1001,"measured_max":1"#, false),
+            (r#""gas":16777216,"regular":2,"measured_max":1"#, true),
+            (r#""gas":16777217,"regular":2,"measured_max":1"#, false),
+            (r#""gas":2,"regular":2,"measured_max":1"#, true),
+            (r#""gas":1,"regular":2,"measured_max":1"#, false),
+            (r#""gas":1538,"regular":2,"measured_max":0"#, false),
+            (r#""gas":1538,"regular":2"#, false),
+            (r#""gas":1538,"regular":"2","measured_max":1"#, false),
+        ] {
+            let got = env(part, OWN);
+            assert_eq!(got.is_ok(), ok, "{part}: {got:?}");
+            assert!(ok || got == Err("Argument"), "{part}");
+        }
+        // one figure keeps its bound
+        assert!(parse("data", r#""gas":1000"#, "").is_ok());
+        assert_eq!(parse("data", r#""gas":1001"#, ""), Err("Argument"));
+        // the two regular figures together, either way
+        assert_eq!(env(split, ""), Err("GasItemUnpaired"), "the row's missing");
+        assert_eq!(
+            env(r#""gas":900"#, OWN),
+            Err("GasItemUnpaired"),
+            "the part's missing"
+        );
+        assert_eq!(parse("data", split, ""), Err("GasItemUnpaired"));
+        // bytes that are not kept are regular whole: a row may name its own regular figure beside such a part
+        assert!(parse("meta.body", r#""gas":9"#, OWN).is_ok());
+    }
+
     /// Owner 2026-11-19 (part 3b, ruling 6): every entry the SDK prepares is either quotable from the reference table (a
     /// base row on both lane states, `QUOTABLE`) or listed as not measured yet (`UNMEASURED`), never both, none missing; the
     /// verify rows cover every accepted signer kind (the native key, 0x0101-0x0108, 0x0130-0x0135), each with its
@@ -4719,7 +4895,7 @@ mod tests {
     fn reference_table_covers_every_quotable_key() {
         use super::super::prepared::signed_rows;
         use super::super::prepared::{BY_FORM, BY_VARIANT, QUOTABLE, UNMEASURED};
-        use scaas_ua::wallet::entries::{unsigned_rows, unsigned_second_auditor_rows};
+        use scaas_ua::wallet::entries::unsigned_rows;
         let t = GasTable::parse(reference_file()).unwrap();
         let mut preparable: Vec<(String, String)> = signed_rows()
             .filter(|r| !r.entry.is_empty()) // a struct without an entry of its own
@@ -4732,7 +4908,6 @@ mod tests {
             .chain(
                 unsigned_rows()
                     .into_iter()
-                    .chain(unsigned_second_auditor_rows())
                     .map(|r| (r.entry.to_string(), r.kind.to_string())),
             )
             .collect();

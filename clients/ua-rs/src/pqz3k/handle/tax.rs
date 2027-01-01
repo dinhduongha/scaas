@@ -4,6 +4,7 @@
 //! (PTX-0016, PTX-0022): the holder check of the reader's own leg decides the credit; the reference is read after it, and
 //! nothing of it moves the outcome, a skip mark or a rollover (ARCH-POS-0013). UNAUDITED.
 use super::debit::DebitTerms;
+use super::second::VersionedKeys;
 use super::{
     amount, lanes, offsets, slot_trivial, AuditorKeys, Checked, Debit, KeyClass, PqzKeyHandle,
     Reads, Refused, LAYOUT, NOT_CHECKED, OPEN_KEM, SEED,
@@ -43,7 +44,7 @@ pub struct TaxCredit<'a> {
     pub code: &'a [u8],
     pub record: &'a TaxedBlob,
     /// In the payment group the other party's keys: the tax account's for the payee, the payee's for the tax account.
-    pub other: Option<LegKeys<'a>>,
+    pub other: Option<VersionedKeys<'a>>,
     /// The auditor of the landing, `record.auditor_ua`, at the version the blob's tail names.
     pub auditor: Option<LandingAuditor<'a>>,
     pub reads: Reads,
@@ -370,8 +371,8 @@ impl PqzKeyHandle {
     /// The holder check of a taxed credit on this handle's own leg (PTX-0022, CLI-SGN-0051), as [`Self::check`] is an op 1
     /// credit's: refused as there for inputs that are missing, malformed or another handle's; every failure of the check itself
     /// is one skip. The PQZ secret is no input. Then, of an accepted credit alone, the other leg's amount and the reference.
-    /// [`NOT_CHECKED`], never a skip: the auditor's keys of another version than the blob names and, for a group's handle, an
-    /// audited credit whose reads are not of a finalized block by a strict majority (MOK-0006).
+    /// [`NOT_CHECKED`], never a skip: the auditor's or the other party's keys of another version than the blob names and, for a group's
+    /// handle, an audited credit whose reads are not of a finalized block by a strict majority (MOK-0006).
     pub fn check_tax(&self, c: &TaxCredit) -> Result<TaxChecked, Refused> {
         self.live()?;
         if slot_trivial(&c.slot) {
@@ -405,9 +406,9 @@ impl PqzKeyHandle {
             let other = c.other.ok_or(Refused::Input("the other party's keys"))?;
             let copies = 1 + usize::from(c.record.auditor_on);
             let (leg, keys, v_at) = if b.payee == self.ua {
-                (0, [own, other], 16 + pkp)
+                (0, [own, other.keys], 16 + pkp)
             } else if b.tax_account == self.ua {
-                (1, [other, own], 48 + pkp + copies * vp)
+                (1, [other.keys, own], 48 + pkp + copies * vp)
             } else {
                 return Err(Refused::NotThisHandle);
             };
@@ -419,6 +420,10 @@ impl PqzKeyHandle {
         let mine = stored.legs.get(usize::from(leg % 2));
         if mine.map(|l| l.version) != Some(self.version) {
             return Err(Refused::NotThisHandle);
+        }
+        let other = stored.legs.get(usize::from(leg ^ 1));
+        if main.is_some() && other.map(|l| l.version) != c.other.map(|o| o.version) {
+            return Err(Refused::Input(NOT_CHECKED));
         }
         if offsets(&c.slot) != at {
             return Err(Refused::Input("the slot's offsets are not this leg's"));
@@ -450,13 +455,14 @@ impl PqzKeyHandle {
     /// The group of a blob as its auditor of the landing reads it (PTX-0034), this handle the auditor's of the version the blob
     /// names: `Ok(None)`, unreadable, when its own opening does not pass the check, alike for every reason. `keys`: of the payment
     /// group in a main blob the payee's, then the tax account's; of the hidden fee in a fee blob (`record.part` 2) the fee
-    /// payee's, and there is no reference.
+    /// payee's, and there is no reference. [`NOT_CHECKED`] for keys of another version than the blob names: with them a good leg would be
+    /// said to be one its recipient cannot read.
     pub fn audit_tax(
         &self,
         token: &[u8; 20],
         code: &[u8],
         record: &TaxedBlob,
-        keys: &[LegKeys],
+        keys: &[VersionedKeys],
     ) -> Result<Option<TaxAudited>, Refused> {
         self.live()?;
         if !record.opening {
@@ -489,10 +495,18 @@ impl PqzKeyHandle {
             },
         });
         let stored = match (&main, &fee, keys) {
-            (Some(b), _, [payee, tax]) => payment_group(b, record, [*payee, *tax], own)?,
-            (_, Some(b), [payee]) => fee_group(b, record, *payee, own)?,
+            (Some(b), _, [payee, tax]) => payment_group(b, record, [payee.keys, tax.keys], own)?,
+            (_, Some(b), [payee]) => fee_group(b, record, payee.keys, own)?,
             _ => return Err(Refused::Input("one key for each leg of the group")),
         };
+        if stored
+            .legs
+            .iter()
+            .zip(keys)
+            .any(|(l, k)| l.version != k.version)
+        {
+            return Err(Refused::Input(NOT_CHECKED));
+        }
         let read = self.leased(OPEN_KEM, |ok| {
             let ok: &[u8; 96] = ok.try_into().map_err(|_| Refused::KeyRevoked)?;
             stored

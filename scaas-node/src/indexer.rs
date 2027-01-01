@@ -15,7 +15,7 @@ use crate::abi::{
     IGovernance, IPqzEvents, IPqzToken, IRegulatedToken, IRelayFeeRouter, IToken, IUALedger,
     IUARegistry,
 };
-use crate::chain::{Chain, SimError};
+use crate::chain::{halted, Chain, SimError, VIEW_GAS};
 use crate::external_pull::ExternalPull;
 use crate::finality::{next_range, quorum_ok, safe_head, Mode};
 use crate::store::{AuditorChange, AuditorEntry, AuditorRows, Backend, SecondAuditorEntry};
@@ -1170,8 +1170,8 @@ fn auditor_change(log: &Log) -> Option<AuditorChange> {
     })
 }
 
-/// `token`'s view `call` on `p` at block `state`, by its hash. A revert (`None`) is "no such view"; a transport error stops the range,
-/// which is read again.
+/// `token`'s view `call` on `p` at block `state`, by its hash. `None`, the token's own answer: a revert ("no such view"), a halt within
+/// [`VIEW_GAS`], bytes that do not decode. Only the endpoint's failure is an error: it stops the range, which is read again.
 async fn auditor_view<C: SolCall>(
     p: &DynProvider,
     state: B256,
@@ -1180,11 +1180,13 @@ async fn auditor_view<C: SolCall>(
 ) -> anyhow::Result<Option<C::Return>> {
     let tx = TransactionRequest::default()
         .with_to(token)
-        .with_input(call.abi_encode());
+        .with_input(call.abi_encode())
+        .with_gas_limit(VIEW_GAS);
     match p.call(tx).block(at_hash(state)).await {
         Ok(b) => Ok(C::abi_decode_returns(&b).ok()),
         Err(e) => match scaas_rpc::evm::classify(&e) {
             SimError::Revert(_) => Ok(None),
+            SimError::Transport(e) if halted(&e) => Ok(None),
             SimError::Transport(e) => Err(anyhow::anyhow!("the entry's auditor: {e}")),
         },
     }
@@ -1239,12 +1241,19 @@ async fn second_entry(
     let Some(r) = words.filter(|r| r.secondAuditorUA == ua && !ua.is_zero()) else {
         return Ok(None);
     };
+    let Ok(idx) = r.index.try_into() else {
+        warn!(
+            "{token:#x} entry {entry_ref:#x}: its place {} is none: not indexed",
+            r.index
+        );
+        return Ok(None);
+    };
     Ok(Some(SecondAuditorEntry {
         second_auditor: ua.to_vec(),
         block: at.0,
         log_index: at.1,
         entry_ref: entry_ref.to_vec(),
-        idx: r.index.try_into()?,
+        idx,
         state_copy: r.stateCopy,
         pool: r.pool,
         legs: r.legs.into(),
@@ -1271,6 +1280,7 @@ async fn entry_auditor(
     let ua = auditor_view(p, state, token, L::entryAuditorUACall { entryRef: entry }).await?;
     let meta = auditor_view(p, state, token, L::entryAuditorMetaCall { entryRef: entry }).await?;
     let (Some(ua), Some(meta)) = (ua, meta) else {
+        warn!("{token:#x} entry {entry:#x}: no auditor words: not indexed");
         return Ok(None);
     };
     let recorded = !ua.is_zero() || meta.shared || meta.auditorCheck != 0 || meta.epoch != 0;
@@ -1293,9 +1303,13 @@ async fn entry_auditor(
     } else {
         // Zether answers the key: its UA is `ZetherTypes.toUA`
         let key = auditor_view(p, state, token, L::auditorKeyOfCall { entryRef: entry }).await?;
-        match key.filter(|k| !k.is_empty()) {
+        match key {
+            Some(k) if k.is_empty() => B256::ZERO,
             Some(k) => crate::guard::zether_ua(&k),
-            None => B256::ZERO,
+            None => {
+                warn!("{token:#x} entry {entry:#x}: its shared auditor not told: not indexed");
+                B256::ZERO
+            }
         }
     };
     Ok((!auditor.is_zero()).then(|| AuditorEntry {
@@ -2936,6 +2950,103 @@ mod tests {
         assert_eq!(second(ZETHER).await, [((16, 2, 5), false, true, 2)]);
         read(12).await;
         assert!(second(PQZ).await.is_empty() && second(ZETHER).await.is_empty());
+    }
+
+    /// Review C-1: a token's own odd answer is no row and stops no other token: a place above 2^63, a view that reverts, one that runs out
+    /// of gas, one whose answer is no word. Only an endpoint that fails stops the range, which is read again.
+    #[tokio::test]
+    async fn auditor_index_outlives_a_bad_token() {
+        use crate::abi::{IAuditorList as L, ISecondAuditor as S};
+        use alloy::sol_types::{SolCall, SolValue};
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+        const BAD: Address = Address::repeat_byte(0xbd);
+        static BUSY: AtomicBool = AtomicBool::new(false);
+        fn with_a_bad_token(r: &Value) -> Value {
+            let p = &r["params"][0];
+            if r["method"] == "eth_getLogs" {
+                let mut built = auditor_chain(r);
+                let logs = built["result"].as_array_mut().unwrap();
+                let paid = logs[2].clone();
+                for entry in 1..=7u8 {
+                    let (mut l, r) = (paid.clone(), B256::repeat_byte(entry));
+                    l["address"] = json!(BAD);
+                    l["logIndex"] = json!(format!("{entry:#x}"));
+                    if entry == 1 {
+                        let d = S::SecondAuditorNamed {
+                            secondAuditorUA: A,
+                            r#ref: r,
+                            index: 0,
+                            pool: false,
+                        };
+                        let d = d.encode_log_data();
+                        (l["topics"], l["data"]) = (json!(d.topics()), json!(d.data));
+                    } else {
+                        l["topics"][1] = json!(r);
+                    }
+                    logs.insert(0, l);
+                }
+                return built;
+            }
+            if r["method"] != "eth_call" || p["to"] != json!(BAD) {
+                return auditor_chain(r);
+            }
+            let input = p["input"].as_str().or(p["data"].as_str()).unwrap();
+            let input = alloy::hex::decode(input).unwrap();
+            let (view, entry) = (<[u8; 4]>::try_from(&input[..4]).unwrap(), input[4]);
+            let error = |m: &str| json!({"error": {"code": -32000, "message": m}});
+            let out = match (view, entry) {
+                (S::secondAuditorOfCall::SELECTOR, 1) => {
+                    let mut w = [B256::ZERO; 8];
+                    (w[0], w[1]) = (A, U256::from(u64::MAX).into());
+                    w.concat()
+                }
+                (S::secondAuditorOfCall::SELECTOR, 2) if BUSY.load(SeqCst) => return error("busy"),
+                // it burns what it is given: without a bound the endpoint's own time limit ends the call
+                (S::secondAuditorOfCall::SELECTOR, 2) => {
+                    return error(match p["gas"] == "0x989680" {
+                        true => "out of gas",
+                        false => "request timed out",
+                    })
+                }
+                (S::secondAuditorOfCall::SELECTOR, _) => vec![0; 8 * 32],
+                (L::entryAuditorUACall::SELECTOR, 3) => return error("execution reverted"),
+                (L::entryAuditorUACall::SELECTOR, 4) => return error("EVM error: InvalidFEOpcode"),
+                (L::entryAuditorUACall::SELECTOR, _) => B256::ZERO.abi_encode(),
+                (L::entryAuditorMetaCall::SELECTOR, 5) => vec![1],
+                (L::entryAuditorMetaCall::SELECTOR, 7) => {
+                    return error("gas required exceeds allowance (1)")
+                }
+                (L::entryAuditorMetaCall::SELECTOR, _) => {
+                    (true, U256::from(1), U256::from(4)).abi_encode()
+                }
+                // entry 6: a shared auditor recorded, and neither view gives it
+                _ => return error("out of gas"),
+            };
+            json!({"result": alloy::hex::encode_prefixed(out)})
+        }
+        let (url, _) = crate::chain::tests::fake_rpc(with_a_bad_token).await;
+        let chain = auditor_chain_of(vec![url]);
+        let (_t, st) = crate::store::tests::scratch().await;
+        let read = || {
+            let all = [BAD, PQZ];
+            let (chain, st) = (&chain, &st);
+            async move {
+                let r = index_auditors(chain, (st, "evm:296"), &all, (10, 19), (19, TO), STATE);
+                let r = r.await;
+                let good = st.auditor_entries("evm:296", &PQZ[..], &A[..], (-1, -1), 9);
+                let bad = st.second_auditor_entries("evm:296", &BAD[..], &A[..], (-1, -1), 9);
+                let line = st.auditor_line("evm:296", &PQZ[..]).await.unwrap();
+                let (good, bad) = (good.await.unwrap().len(), bad.await.unwrap().len());
+                (r.map_err(|e| format!("{e:#}")), good, bad, line)
+            }
+        };
+        // the control: an endpoint that does not answer
+        BUSY.store(true, SeqCst);
+        let (r, good, _, line) = read().await;
+        assert!(r.unwrap_err().contains("busy"));
+        assert_eq!((good, line), (0, None), "nothing written, read again");
+        BUSY.store(false, SeqCst);
+        assert_eq!(read().await, (Ok(()), 2, 0, Some((10, 19))));
     }
 
     /// Review M-8: a read of the auditor index that fails stops no payment: the range is ingested and the client's cursor moves. The

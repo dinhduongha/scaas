@@ -1917,6 +1917,8 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
         per_byte: Some(scaas_sdk::GasPerByte {
             input: "calldata".into(),
             gas: 64,
+            regular: None,
+            measured_max: None,
         }),
         save: None,
         fee_extra: None,
@@ -2340,6 +2342,37 @@ async fn offchain_verdict_asked_at_submit() {
         body["op"]["args"]["pqz_verdict"]["pqzVerifierEpoch"],
         serde_json::json!(EPOCH)
     );
+}
+
+/// CTR-PQZ-0082 (job-api.md#pqz-proof-carry): on a token that takes a proof by its hash every debit's job names it, the proof still beside
+/// it; a token that takes it whole has no such field in its job. What tells them apart is a word the debit reads anyway. A verdict over
+/// another proof's hash is refused, nothing sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hash_tokens_debit_names_its_proof() {
+    for hash in [false, true] {
+        let (s, seed, c, a, _, store) = debit_setup(true).await;
+        if hash {
+            hash_token(&c);
+        }
+        for op in [1, 2, 3, 7, 11, 17] {
+            let p = debit(&s, &seed, &a, op, "100").await.unwrap();
+            let (_, job) = relay(&s, &c, &store, p).await;
+            pqz_made::carried(&job, hash);
+        }
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        c.lock().unwrap().verdict_fn = Some(|body| {
+            let mut other = body.clone();
+            other["proof"] = "0xb8".into();
+            verifier_answers(&other)
+        });
+        let (o, path) = (s.op(), scaas_sdk::op::SubmitPath::Gateway);
+        let q = o.quote(p.clone(), path).await.unwrap();
+        let n = c.lock().unwrap().bodies.len();
+        let op = s.op().submit(p, q).await.unwrap();
+        let why = s.op().refusal(op).await.unwrap();
+        assert_eq!(why.as_deref(), Some("VerdictRefused"), "{hash}");
+        assert_eq!(c.lock().unwrap().bodies.len(), n, "{hash}: zero sends");
+    }
 }
 
 // --- core-l0 D-1, E-1, G-1, G-4, G-5, cx G-2 / D-4: an `OFFCHAIN` debit written ahead, its verdict later ---

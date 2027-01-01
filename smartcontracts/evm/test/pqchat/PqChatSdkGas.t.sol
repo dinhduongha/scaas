@@ -29,7 +29,9 @@ import {sgPinKey} from "../gas/SdkGasOps.sol";
 ///   creation: no member indexed, the dearest case (an indexed member's 65 B of state are 99,450 gas less);
 /// - `storeMessage` at a 64-B envelope `app_storeMessage_used_pqchat` (with `_regular`, `_state`) and its whole-gas slope a
 ///   byte up to 5,100 B (an ML-DSA-65 envelope of a 1,024-B bucket, spec §11; that point `app_storeMessage_size5100_pqchat`)
-///   `app_storeMessage_per_byte_pqchat`.
+///   `app_storeMessage_per_byte_pqchat`; and at 24,416 B, the largest envelope a chain store takes (`PqChatStore`'s blob bound),
+///   `app_storeMessage_size24416_pqchat`, at or under the line of the first two. The three points are the table's row of
+///   `storeMessage` (clients/scaas-sdk/gas/inputs.json `kept_bytes`), whole and regular gas a byte apart.
 /// UNAUDITED.
 contract PqChatSdkGasTest is PqChatBase {
     uint256 internal constant SG_METER_CALL = 3_038;
@@ -141,7 +143,7 @@ contract PqChatSdkGasTest is PqChatBase {
         _pin("app_3_createSession_used_flat", b);
         _pin("app_3_createSession_overshoot_flat", b + sm * 64 + sw * 64 - gw[6]);
 
-        // two new hints: the slope between the two envelope lengths, each a first write of its hint
+        // three new hints: the slope between the first two envelope lengths, each a first write of its hint
         uint256 lo = _measure(
             "app_storeMessage_used_pqchat",
             abi.encodeCall(IPqChat.storeMessage, (1, bytes8(keccak256("lo")), new bytes(64)))
@@ -150,6 +152,12 @@ contract PqChatSdkGasTest is PqChatBase {
             "app_storeMessage_size5100_pqchat",
             abi.encodeCall(IPqChat.storeMessage, (1, bytes8(keccak256("hi")), new bytes(5100)))
         );
-        _pin("app_storeMessage_per_byte_pqchat", (hi - lo + 5100 - 64 - 1) / (5100 - 64));
+        uint256 slope = (hi - lo + 5100 - 64 - 1) / (5100 - 64);
+        _pin("app_storeMessage_per_byte_pqchat", slope);
+        uint256 top = _measure(
+            "app_storeMessage_size24416_pqchat",
+            abi.encodeCall(IPqChat.storeMessage, (1, bytes8(keccak256("top")), new bytes(24_416)))
+        );
+        assertLe(top, lo + slope * (24_416 - 64), "the largest envelope at or under the line");
     }
 }

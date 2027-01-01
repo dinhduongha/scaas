@@ -244,9 +244,10 @@ spend consent, asked again with the new figure (review chainstore E-3; controlle
 store it can and skips one it cannot (unserved, unconfirmed, an RPC failure), naming it by index and code (`Opened.skipped`);
 the room and the other stores are read (review chainstore A-1). The crate creates sessions only with stores it implements, at least one message store.
 
-<a id="message-cost"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED, nothing built,
-UNAUDITED): the figure per message that the consent shows.** The rule above asks for it and nothing gave it: the
-SDK's release data has no row for `storeMessage` ([its row](scaas-sdk.md#gas-bytes-kept)), and the crate's quote of a
+<a id="message-cost"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; BUILT in the crate,
+`src/cost.rs` `PqChat::message_cost` (Rust-only, as the tree mode: its answer holds the SDK's quote) and `Opened.ask_spend`,
+`tests/message_cost.rs`, `tests/recovery.rs`; what a client draws SPECIFIED; UNAUDITED): the figure per message that the consent
+shows.** The rule above asks for it and nothing gave it: the SDK's release data had no row for `storeMessage` ([its row](scaas-sdk.md#gas-bytes-kept)), and the crate's quote of a
 write is inside a session.
 
 1. **One call for the cost of a message, with no session.** It takes the chain, the chain store's contract, the
@@ -267,7 +268,14 @@ write is inside a session.
    row's measured range, the answer is none, and the creation or the acceptance shows **"no gas figure for this chain
    in this release"** in the figure's place and asks `pay gas per message` all the same, with no default. The
    consent then records that no figure was shown; once the call first gives a figure for that session's stores, the
-   session's next open asks again with it, once (as a new chain store asks again).
+   session's next open asks again with it, once (as a new chain store asks again); an open says so until the user
+   has answered. **A chain whose fee grows with the call itself** (the chain profile's `L1Fee::Linea`, where the
+   node raises the fees over the very call, contract included) has no figure either, `GasUnquoted` as for a missing
+   row: a row's figure without that raise would be under what a send pays, and this call names no contract to ask
+   over (point 3). The user is asked without a figure, in the same words, and a send there still quotes over the
+   real call before it is confirmed. Test (required): on a chain profile with that fee kind both sizes answer no
+   figure with `GasUnquoted` and no request names a contract (the control: the same rows on a chain profile
+   without it give figures).
 5. **A message carried by a gateway.** Where a message goes relayed (only the six topic records do today), the
    gateway's lane pays the gas and the user pays the relayer's fee the gateway announces, 0 at the open door. The
    screen shows the path, that fee and "no transaction from you", and no gas figure; the consent of this rule is
@@ -317,8 +325,8 @@ an unconfirmed store; a yes confirming the list; the creation held back by the s
 yes; the reason left out.
 
 <a id="store-confirmed"></a>**Change (controller call 2026-12-31; owner: no, the owner may override; points 1 and 3 BUILT
-(`095e94ffe`: `confirm_first_stores`, `stores_shown`; `tests/stores.rs`, scaas-tui's `tree_session` on a local chain), points 2, 4 and 5 SPECIFIED,
-UNAUDITED): a store is confirmed by the user's own act, never by
+(`095e94ffe`: `confirm_first_stores`, `stores_shown`; `tests/stores.rs`, scaas-tui's `tree_session` on a local chain), points 2 and 4 BUILT
+(`507432232`: `stores_waiting`, `confirm_waiting`; mutants 15/15), point 5 BUILT in scaas-tui (`124c8cf44`); UNAUDITED): a store is confirmed by the user's own act, never by
 an open.** The rule above says it for a rekey's store; this states it for every open and both session kinds, since
 the tree session's open confirmed the whole list each time it ran, so a store a later epoch added was read and
 written to without the user.
@@ -331,6 +339,18 @@ written to without the user.
    confirmed: its index, its kind, its chain or host, the epoch that added it, that epoch's author, and whether the
    author was an admin then. It reads state the device already holds and the session's home; it asks nothing of the
    store that waits. `Opened.skipped` keeps naming it at each open.
+   **Who added it has three states, never two** (controller call 2026-12-31; owner: no, the owner may override; BUILT,
+   `507432232`, UNAUDITED): the adding epoch with its author and whether the
+   author was an admin then, or **not known to this device**. A store is listed in either case: one whose adding
+   epoch the device cannot read still waits and is still shown. Not known is the answer when the device cannot read
+   the epoch before the first one that lists the store (it joined later, or was out of the session meanwhile); when
+   the epochs between have a gap or a tree info flagged as not checked; when the store was added more than 32
+   epochs before the newest in use (the search's bound, for a flat session, whose epochs are read from its home one by
+   one; a tree session's are in the replay the device holds, so the search there has no bound); and when a read at the
+   session's home fails. It is never
+   given as an empty author and never as "not an admin": a client says in words that this device cannot tell who
+   added the store, and shows no flag for it. An answer found is kept in memory until the newest epoch in use changes or
+   the device locks, so a second open asks the home for no ancestor; "not known" from a read that failed is not kept.
 3. **Until confirmed the store is not used, in either direction.** No request goes to it or names it: not a read,
    not a join of its room, not a quote of its write (its figure comes from the gas table's row,
    [the message's cost](#message-cost)). A send goes to the confirmed stores and reports the other
@@ -346,17 +366,25 @@ written to without the user.
    its homeserver sees the room, the Matrix ids in it, and each message's time and size, and the network address
    this device reaches it from; a **chain store**: each message's sealed envelope is kept in that chain's public
    state for good, under the session's id, and each of this user's messages is a transaction of the payer's, public
-   with its time and size, paid in gas; the nodes this device reads it from see which session it follows. No store
-   reads a message's text. The kind and the chain or host are drawn inert: they come from a member's rekey.
+   with its time and size, paid in gas; the nodes this device reads it from see which session it follows; a **store
+   of a kind this build does not use** (HCS or Waku in this round): "This build uses no store of this kind:
+   confirmed, it stays unused here." (controller call 2026-12-31; BUILT in scaas-tui) and, before the confirm:
+   "This build cannot send in this session while the store is on its list." (controller call 2027-01-01; BUILT in
+   scaas-tui), which is all that can be said of it: the build has no code that would read or write it, and the
+   refusal of a send while the list names such a kind (`StoreUnsupported`, above) stands whether it is confirmed or
+   not. No store reads a message's text. The kind and the chain or host are drawn inert: they come from a member's rekey.
 
 *Tests, for a flat and for a tree session each:* a later epoch adds a store; every open after it leaves the store
 unconfirmed, and a recorder on the ports shows no request to it or naming it (control: the first open of a session
-accepted without a preview confirms its list); the read lists it with epoch and author, a non-admin's flagged; a
+accepted without a preview confirms its list); the read lists it with epoch and author, a non-admin's flagged; a store whose adding epoch cannot be told is
+listed as not known, one test for each cause (joined later; a gap; a flagged tree info; more than 32 epochs ago;
+a failed read at home), and its confirmation works as any other's; a
 send reaches the confirmed stores and reports `Delivery::Unconfirmed` for it; after the confirmation it is read and
 written to; left unconfirmed, it stays out across a restart; a rekey between the read and the confirmation refuses
 the confirmation; a chain store confirmed clears the spend consent. *Mutants:* confirmed at open; confirmed by the
 gas answer; a read of the waiting store before the confirmation; the confirmation taking the latest list instead of
-the one shown; the author left out.
+the one shown; the author left out; a store with an unknown adding epoch left out of the list; not known given
+as an empty author; not known given as "not an admin"; the search going on past a gap.
 
 <a id="CLI-PQC-0007"></a>**CLI-PQC-0007** — **Every record read is checked before it is shown or used; a record that fails is dropped
 silently, and nothing sent depends on whether anything opened or checked** (UA-7 P25, P49, P12; [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)
@@ -412,11 +440,13 @@ transport holds an invite to a room a pending session's `sealedInfo` names, unan
 declining writes nothing. A session found in any instance is shown only when its home instance is listed and reachable, holds the
 equal record and has `epochCount > 0` (CTR-CHAT-0014).
 
-<a id="flat-session-ended"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; SPECIFIED; as the
-code was read, half built; UNAUDITED): a flat session that ended for this device.** The rule of
+<a id="flat-session-ended"></a>**Change (controller call 2026-12-30; owner: no, the owner may override; BUILT in the
+crate, `src/ended.rs`, `Opened.ended`, `tests/recovery.rs`; what a client draws SPECIFIED; UNAUDITED): a flat session that
+ended for this device.** The rule of
 [a tree session](#session-ended) holds for a flat one (`groupMode` 0): the open's answer says that the device's UA left
 or was removed, at which epoch and why; a send, a rekey, a removal and a leave by that UA are `SessionEnded` before
-anything is signed; the epochs it was in stay readable. **What the code does today, read on 2026-12-30 and not run:**
+anything is signed; the epochs it was in stay readable. **What the code did before, (b) run on 2026-12-31 (the test red: the send
+went out):**
 `open_session` opens the home's `latestEpoch` for the device. (a) After a rekey that dropped the UA, that epoch holds
 no key of it, so the open is `NotMember`: the session is not drawn as current, but the answer names no epoch and no
 reason, and the earlier epochs are not opened by that call. (b) Between a UA's signed leave or its removal and the
@@ -426,8 +456,24 @@ leave are refused for such a UA (`NotMember`). **One test decides (b):** a membe
 with no rekey after it, opens the session and sends; the rule holds if the open says ended and the send is refused
 with nothing signed. If the code already does it, the test is green as written and only the name and the epoch are
 added. *Tests:* that one, for a removal and for a leave (control: a member that did not exit opens and sends); case
-(a) answers `SessionEnded` with the epoch of its exit. *Mutants:* the head's exits not read at the open; the send not
+(a) answers `SessionEnded` with the epoch of its exit, `ExitUnread` while the epochs from the head down to it are not
+all read. *Mutants:* the head's exits not read at the open; the send not
 held to them.
+**The walk down, and `ExitUnread`** (BUILT, `src/ended.rs`; the message-cost review's A-5 and A-10). Where the head
+does not list the UA, the crate reads the epochs from the head down, one record a step, to the last epoch that
+lists it as a member or an admin; that epoch is its exit's. A call reads at most 256 records (`EXIT_STEPS`) and
+keeps where it stopped, in memory, under the head it started from, so the next call reads on from there and, after
+the head moved, reads the epochs since that head alone. An epoch that lists the UA is met before anything kept is
+used, so a UA that was added again is never read as ended. While the walk is not at its end, or a record of it did
+not read or does not hold, the answer is `ExitUnread`: refused as `SessionEnded` is, nothing signed, and asked
+again it goes on; a home the factory does not list answers `InstanceUnlisted` instead. Nothing is kept across a
+restart: the walk starts again at the head. **What an app shows on `ExitUnread`:** neither "not a member" nor
+"ended", which are not known yet, but that the session's history is still being read, with a way to ask again; no
+send, rekey, removal or leave is offered meanwhile. *Tests:* a UA dropped more than 256 epochs below the head
+answers `ExitUnread`, then `SessionEnded` with its epoch on a later call, the second call reading only what the
+first did not; a record of the walk that does not read gives `ExitUnread` and nothing signed; a UA added again
+above a kept stop opens as current. *Mutants:* the bound dropped; the kept stop used before the head's list is
+read; `ExitUnread` answered as `NotMember`.
 
 <a id="CLI-PQC-0009"></a>**CLI-PQC-0009** — **Recovery from contract state alone; the local store is a cache with no secret and no
 source of truth, encrypted at rest by the app, and bound to the device** (owner 2026-11-10,
@@ -719,8 +765,8 @@ profile's sealed store: `PqChat::{draft, set_draft}` per (topic, parent), `Argum
 ([CTR-CHAT-0029](../contracts/pqchat.md#CTR-CHAT-0029) to [CTR-CHAT-0031](../contracts/pqchat.md#CTR-CHAT-0031)).
 
 <a id="session-ended"></a>**Change to [CLI-PQC-0017](#CLI-PQC-0017) (controller call 2026-12-30; owner: no, the owner may
-override; SPECIFIED, nothing built, UNAUDITED): the session's head and the device's range are two things, and the
-replay says which.** Found in a client: a removed member's replay ends at the last epoch it was in, the client took
+override; BUILT in the crate, `src/ended.rs`, `TreeState.ended`, `tests/tree_scenarios.rs`; what a client draws SPECIFIED;
+UNAUDITED): the session's head and the device's range are two things, and the replay says which.** Found in a client: a removed member's replay ends at the last epoch it was in, the client took
 that epoch for the head and drew the session as current. Any client can make the same mistake, so the rule is the
 crate's.
 
@@ -729,15 +775,16 @@ crate's.
 2. **The replay's answer says where the device's range ends.** Beside the head it gives the device's range in the
    session and, where the range ends before the head because its UA left or was removed, **the ended state**: the
    epoch at which it ended and the reason, `left` or `removed`. A device that is in the tree at the head has no ended
-   state. "Not followed" (a ciphertext that did not open) and the compromise warning stay states of their own and
+   state, unless its UA left or was removed under that head (no commit has to follow an exit): then its range ends at the
+   head. "Not followed" (a ciphertext that did not open) and the compromise warning stay states of their own and
    are never this one.
 3. **Its own name.** A call that needs a member at the head and meets the ended state is refused `SessionEnded`, with
    the epoch and the reason, never `EpochIncomplete` (which says that a parent is not complete, a passing condition)
    and never `NotMember` alone (which gives no epoch).
 4. **The crate refuses the writes itself, before anything is signed:** a message sent under an epoch of an ended
    device, a commit (path or path-less, a refresh included) and a leave are `SessionEnded` at the build, with the
-   signing port not reached and nothing sent. Today a send meets `EpochTaken` only later, when it finds a newer
-   epoch at home.
+   signing port not reached and nothing sent. Each of these writes asks the home (`goneOf`), so an exit after the
+   device's last replay ends them too, before any commit applies it.
 5. **Earlier messages stay readable.** An epoch inside the device's range opens for reading as before, and its
    stores are read on the user's request; the ended state changes no read and starts none
    ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md): the reads of a replay do not depend on what opened).
@@ -864,20 +911,24 @@ under CLI-SDK-0036 and CLI-PQC-0018; the owner may override; BUILT on branch `pq
 **Not across a restart (PLANNED, nothing built).** The built record and its wraps are held in memory only, by the process that prepared them. After a restart there is nothing to continue from: a client that is asked to go on answers that no wraps are left (the TUI: `NoWrapsLeft`). Continuing needs the wraps kept in the device's sealed store, or built again from the epoch's key, and neither is specified. Until then, from the contract's rules ([CTR-CHAT-0008](../contracts/pqchat.md#CTR-CHAT-0008)): a child epoch whose wraps did not all land is incomplete and never takes its parent's slot (`childOf` stays zero), so the user makes a new rekey from the same parent, with a new key and a new nonce, and it goes through as if the first had not been sent. Lost: the gas of the first record and of the wraps that landed, whose bytes stay in state under an epoch that no client completes today, since the wraps not yet sent are gone; and a message cannot be posted under it (`PqChatIncomplete`). No message, no member and no key of the session is lost, and the session is not locked. A creation left incomplete by a restart has no parent to rekey from: the user creates the session again.
 
 <a id="gone-member-post"></a>**Change (owner 2027-01-01 for the rule, [CTR-CHAT-0011](../contracts/pqchat.md#gone-member-post);
-its client half a controller call of that day, owner: no, the owner may override; SPECIFIED, not built; UNAUDITED).**
+its client half a controller call of that day, owner: no, the owner may override; BUILT, `src/ended.rs`, the rule of
+[a flat session that ended](#flat-session-ended); UNAUDITED).**
 **A member that left a flat session's epoch or was removed from it sends nothing under it, and is told why before
 anything is signed.** Before a message is sealed for any store, the crate reads the two flags of the epoch in use for
 the sender's own UA at the session's home, by the trusted reads its rekey and removal checks use, and refuses with
-`NotMember` when either is set: no counter is taken, nothing is sealed, signed or handed to a lane, so no lane pays
+`SessionEnded`, which carries the last epoch the UA was in and whether it left or was removed, when either is set
+(controller call 2027-01-01: the built name; the first text said `NotMember`; the contract's own refusal stays
+`PqChatNotMember`): no counter is taken, nothing is sealed, signed or handed to a lane, so no lane pays
 for the contract's refusal. A read that fails refuses too, by the read's own error. The refusal covers every store,
 not the contract's alone: the user is no longer in the session. **A reader decides nothing by this rule and drops
 nothing:** messages stored before the exit stay shown, and no message is hidden for its sender's later exit.
 **What a screen says** to the member that is gone: that it left, or was removed, at that epoch; that it can send
 no more here; that it still reads what the others post until they change the session's key, since its device holds
 the key until then; and that being added again lets it send again. To the others: the member is shown as gone from
-the exit on, and that it still reads until the next key change. A tree session has its own rule
+the exit on, and that it still reads until the next key change. On a device that never accepted the session, a UA
+removed and not yet taken out by a rekey still sees the session as pending, until the rekey. A tree session has its own rule
 ([CLI-PQC-0017](#CLI-PQC-0017)). Tests (required): after a leave and after a removal read at home, a send gives
-`NotMember` with zero counters taken and zero signer calls (the control: before the exit it sends); the flags' read
+`SessionEnded` with zero counters taken and zero signer calls (the control: before the exit it sends); the flags' read
 failing gives the read's error and nothing signed; a reader's list of the session's messages is the same before
 and after the sender's exit. Mutants: one flag's read dropped; the check made after the counter is taken.
 

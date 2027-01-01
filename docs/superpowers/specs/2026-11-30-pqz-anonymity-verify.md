@@ -238,10 +238,13 @@ every eligible shape of its key. **Dispositions:**
 - **The other entries' own work is measured** since 2026-12-19 (L2 re-review R2-10, `pool_ceilings.py` `WORK_ENTRY`;
   BUILT; UNAUDITED) on the forge pins of both figure sets, the largest rounded up to 5,000; since 2026-12-29 the pins
   hold the dearest case under their key (an auditor replaced once, a memo, a salt, a list and a log that are not zero):
-  NOTE-IN 630,000, WITHDRAW 520,000, WITHDRAW-COMMIT 580,000, WITHDRAW-HIDDEN 870,000 with one leg and 1,075,000 with
-  two (measured at `n2304-kmax4096` since the Fable review's D-1), NOTE-OUT 1,105,000, the link 835,000 (the spike's
-  100,000 for an entry that inserts and 200,000 for NOTE-OUT and the link before). No shape moves from fit to over its
-  figure; the smallest margin is 170,200 at `n2304-kmax4096` (WITHDRAW-HIDDEN A0C0L0U1 p2, `floor-bound`) and 479,362
+  the figures are the record's own and are not repeated here (`pqz-core/nethermind/pool_ceilings.py` `WORK_ENTRY`,
+  written out by its tool to `pool-ceilings.json`; each move with its reason in
+  [CTR-PQZ-0011](../../decisions/CTR-PQZ-0011.md)'s Changes, the last of 2027-01-01). WITHDRAW-HIDDEN with two legs is
+  measured at `n2304-kmax4096` since the Fable review's D-1; the spike's 100,000 for an entry that inserts and 200,000
+  for NOTE-OUT and the link stood before. The margins that follow are those of 2026-12-29, before the proof's hash in
+  state and the second auditor moved the figures; today's are the record's. No shape moved from fit to over its
+  figure; the smallest margin was 170,200 at `n2304-kmax4096` (WITHDRAW-HIDDEN A0C0L0U1 p2, `floor-bound`) and 479,362
   at `n2048-kmax1024` (WITHDRAW A1C0L1U0 p2). Per entry at `n2304-kmax4096`: NOTE-IN 2,879,790, WITHDRAW 688,568,
   WITHDRAW-COMMIT 305,404, WITHDRAW-HIDDEN 170,200, NOTE-OUT 4,508,375, the link 5,572,025.
 - The merged form's headroom under 2^24 at the installed prices, 332,904 to 1,057,896 at `n2304-kmax4096`, is

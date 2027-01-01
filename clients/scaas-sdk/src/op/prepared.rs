@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Prepare and review (spec §13.1, CLI-SDK-0008): the typed data and its check built by `scaas-ua` from a module's named fields,
 //! kept in the SDK's table as an opaque [`Prepared`]; nothing is signed here.
-#[cfg(feature = "pqz")]
+#[cfg(any(feature = "pqz", feature = "zether"))]
 use super::gas::Check;
 use super::{dec, evm, hex, lane_nonce, KeyRef, Op};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, U256};
-use scaas_ua::wallet::entries::{entry_rows, second_auditor_rows};
+use scaas_ua::wallet::entries::entry_rows;
 use scaas_ua::wallet::{scaas_typed_data, Expect, TypedData};
 use serde_json::{Map, Value};
 use std::sync::{Arc, PoisonError};
@@ -94,6 +94,8 @@ pub(crate) struct Typed {
     pub relay_call: Option<(Value, Vec<u8>)>,
     /// the statement signed before the entry, with its check and the slot its signature goes in
     pub owner: Option<(TypedData, Expect, &'static str)>,
+    /// of a PQZ token that takes a proof by its hash: the job names it beside the proof ([`super::submit::name_proof`])
+    pub hash_carry: bool,
     /// a taxed payment's proof: its holder's statement is signed by it alone, over the terms it was built with (PTX-0042)
     #[cfg(feature = "pqz")]
     pub tax: std::sync::OnceLock<scaas_ua::facade::pqz::ProvenTax>,
@@ -361,10 +363,12 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     // ABS-0006: a PQZ list's enrolment, no SDK entry point yet (`surface::PLANNED`), its row with it
     ("mtxEnrolAuditorUA", &["gov_router"]),
     // SAU-0070: measured with the entries' own task; until then a payment with a second auditor is `GasUnquoted`
-    ("mtxConfidentialPayWithTaxSecondAuditor", &["zether"]),
-    ("mtxConfidentialTransferSecondAuditor", &["zether"]),
-    ("mtxPoolPayWithTaxSecondAuditor", &["zether"]),
-    ("mtxPoolWithdrawHiddenSecondAuditor", &["zether"]),
+    ("mtxConfidentialPayWithTaxSecondAuditor", &["pqz", "zether"]),
+    ("mtxConfidentialTransferSecondAuditor", &["pqz", "zether"]),
+    ("mtxPoolPayWithTaxSecondAuditor", &["pqz", "zether"]),
+    ("mtxPoolWithdrawHiddenSecondAuditor", &["pqz", "zether"]),
+    ("mtxPoolWithdrawStepASecondAuditor", &["pqz"]),
+    ("mtxPoolWithdrawStepBSecondAuditor", &["pqz"]),
 ];
 
 /// The entries whose reference rows are keyed by variant (PQP-0118, ZAP-0078: "The row's key"), each a fresh lane's alone: a
@@ -473,7 +477,9 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxPoolWithdrawHidden",
     "mtxPoolWithdrawHiddenSecondAuditor",
     "mtxPoolWithdrawStepA",
+    "mtxPoolWithdrawStepASecondAuditor",
     "mtxPoolWithdrawStepB",
+    "mtxPoolWithdrawStepBSecondAuditor",
     "mtxPqzCancelVerifier",
     "mtxPqzPoolExclude",
     "mtxPqzRevokeVerifier",
@@ -561,16 +567,13 @@ pub(crate) fn deposit_classification(lists: &[&[(&str, &[&str])]]) -> Result<(),
 
 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
 fn unsigned_row(name: &str) -> Option<scaas_ua::wallet::entries::UnsignedRow> {
-    use scaas_ua::wallet::entries::{unsigned_rows, unsigned_second_auditor_rows};
-    let mut rows = unsigned_rows()
-        .into_iter()
-        .chain(unsigned_second_auditor_rows());
+    let mut rows = scaas_ua::wallet::entries::unsigned_rows().into_iter();
     rows.find(|r| r.name == name)
 }
 
-/// Every signed entry, the payments with a second auditor among them, which the node has no row of yet (SAU-0072).
+/// Every signed entry, the payments with a second auditor among them.
 pub(crate) fn signed_rows() -> impl Iterator<Item = scaas_ua::wallet::entries::EntryRow> {
-    entry_rows().into_iter().chain(second_auditor_rows())
+    entry_rows().into_iter()
 }
 
 /// The entry of a struct that is an argument of its call, never an envelope: one no key signs (the Zether pool's withdraws,
@@ -728,6 +731,8 @@ pub(crate) struct Reads {
     /// the token's verdict requests carry the sealed opening ([`Self::sealed`])
     #[cfg(feature = "pqz")]
     sealed: bool,
+    /// [`Self::hash_carry`]
+    hash_carry: bool,
 }
 
 /// The operations that keep one back, and the ids of all it was compared with ([`crate::confidential::hold`]).
@@ -746,6 +751,13 @@ impl Reads {
     #[cfg(feature = "pqz")]
     pub(crate) fn sealed(mut self, opening: bool) -> Self {
         self.sealed |= opening;
+        self
+    }
+
+    /// Of a token that takes a proof by its hash (CTR-PQZ-0082): the operation's job names it.
+    #[cfg(feature = "pqz")]
+    pub(crate) fn hash_carry(mut self, hash: bool) -> Self {
+        self.hash_carry = hash;
         self
     }
 
@@ -1167,6 +1179,7 @@ impl Op {
             lane: None,
             #[cfg(feature = "pqz")]
             sealed: false,
+            hash_carry: false,
         })
     }
 
@@ -1455,6 +1468,7 @@ impl Op {
                 fact,
                 verdict,
                 quote,
+                hash_carry: r.hash_carry,
                 gas_variants: std::sync::OnceLock::new(),
                 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
                 signs: std::sync::OnceLock::new(),

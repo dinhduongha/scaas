@@ -1853,7 +1853,7 @@ async fn taxpay_decided_row_is_small() {
 
 /// The token of `c` as an `OFFCHAIN` one of its own key, its holders' keys and its verifier, whose key is returned.
 fn verified(c: &fake_chain::Fake) -> (Wallet, scaas_ua::wallet::UaKey) {
-    own_key_token(c);
+    hash_token(c);
     own_key(c, 1, "B:", 250);
     for i in [0, 2] {
         set_scoped(c, &ua(i), i);
@@ -1961,6 +1961,7 @@ async fn a_tax_payment_on_a_tokens_own_key_is_asked_at_its_request() {
     let body = c.lock().unwrap().bodies[0].clone();
     let body: Value = serde_json::from_str(&body).unwrap();
     pqz_made::posted(&body["op"], None);
+    pqz_made::carried(&body["op"], true);
 }
 
 /// On an `OFFCHAIN` token too, a payment whose form has no row is refused nothing before its proof: the gateways take it, the holder's

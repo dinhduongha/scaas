@@ -372,6 +372,12 @@ pub enum Cmd {
         key: KeyRef,
         ua: String,
     },
+    /// the stores the read `read` of the session named, confirmed on this device: local, nothing signed or sent
+    #[cfg(feature = "pqchat")]
+    ChatStores {
+        s: crate::vm::chat::Session,
+        read: u64,
+    },
     /// a text sent to the session's stores, its chain stores paid by `payer` (`Debug`: the name only)
     #[cfg(feature = "pqchat")]
     ChatSend {
@@ -536,6 +542,8 @@ impl Cmd {
             Cmd::ChatConsent { .. } => "pqchat decline",
             #[cfg(feature = "pqchat")]
             Cmd::ChatOpen { .. } => "pqchat open-session",
+            #[cfg(feature = "pqchat")]
+            Cmd::ChatStores { .. } => "pqchat confirm-stores",
             #[cfg(feature = "pqchat")]
             Cmd::ChatSend { .. } => "pqchat send",
             #[cfg(feature = "pqchat")]
@@ -809,6 +817,12 @@ pub enum Msg {
         session: String,
         r: R<crate::vm::chat::Timeline>,
     },
+    /// a session's waiting stores confirmed: whether its gas is to be asked now
+    #[cfg(feature = "pqchat")]
+    ChatStores {
+        session: String,
+        r: R<bool>,
+    },
     /// a message's send: the stores that took it, the first refusal
     #[cfg(feature = "pqchat")]
     ChatSent {
@@ -888,6 +902,8 @@ impl Msg {
             Msg::ChatPreview { r, .. } => e(r),
             #[cfg(feature = "pqchat")]
             Msg::ChatTimeline { r, .. } => e(r),
+            #[cfg(feature = "pqchat")]
+            Msg::ChatStores { r, .. } => e(r),
             #[cfg(feature = "pqchat")]
             Msg::ChatSent { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
@@ -971,6 +987,8 @@ impl Msg {
             Msg::ChatPreview { .. } => "ChatPreview",
             #[cfg(feature = "pqchat")]
             Msg::ChatTimeline { .. } => "ChatTimeline",
+            #[cfg(feature = "pqchat")]
+            Msg::ChatStores { .. } => "ChatStores",
             #[cfg(feature = "pqchat")]
             Msg::ChatSent { .. } => "ChatSent",
         }
@@ -1375,10 +1393,9 @@ impl App {
             Some(Dialog::Review { .. }) => {
                 let mut v = vec![Action::Up, Action::Down, Action::PageUp, Action::PageDown];
                 // a trade order has no path: the venue places it; nor a registration before a write's own quote
-                if !self
-                    .review()
-                    .is_some_and(|r| r.order || r.reg.as_ref().is_some_and(|g| !g.quotes()))
-                {
+                if !self.review().is_some_and(|r| {
+                    r.order || r.local() || r.reg.as_ref().is_some_and(|g| !g.quotes())
+                }) {
                     v.push(Action::Path);
                 }
                 // a registration's outcome confirms nothing
@@ -2290,8 +2307,10 @@ impl App {
 
     fn act_review(&mut self, a: Action) -> Vec<Cmd> {
         let view = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1));
-        // a second key while the submission runs does nothing (spec §6)
-        if self.review().is_none_or(|r| r.busy) {
+        // a second key while the submission runs does nothing (spec §6); Esc leaves a review that only waits for its new list:
+        // nothing was signed or sent, and a slow node must not hold the dialog
+        let held = |r: &Review| r.busy && !(a == Action::Back && r.waits_for_list());
+        if self.review().is_none_or(held) {
             return vec![];
         }
         match a {
@@ -2350,6 +2369,16 @@ impl App {
         };
         if !r.confirm(at, repeat, burst) {
             return vec![];
+        }
+        // a session's stores (CLI-TUI-0031): kept on this device, nothing signed or sent
+        #[cfg(feature = "pqchat")]
+        if let Some(x) = r.stores.as_deref() {
+            let c = Cmd::ChatStores {
+                s: x.session.clone(),
+                read: x.waits.read,
+            };
+            r.busy = true;
+            return vec![c];
         }
         #[cfg(feature = "dex")]
         if r.order {

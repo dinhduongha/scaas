@@ -502,6 +502,11 @@ impl PqChat {
         self.set_locked(true);
         self.chains().clear();
         self.in_use().0.clear();
+        // `sealedInfo` plaintext (a waiting room's id): found again after the unlock
+        self.added
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
         // R2-C-6 of the T4-T9 re-check: the tree epochs' info goes with their `K` (opened again by `tree_open`)
         self.tree_epochs
             .lock()
@@ -513,6 +518,16 @@ impl PqChat {
         self.in_use
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// `session`'s newest epoch in use.
+    pub(crate) fn newest(&self, session: &str) -> Option<Arc<OpenEpoch>> {
+        let u = self.in_use();
+        let v = u.0.get(&session.to_ascii_lowercase())?;
+        v.iter()
+            .map(|x| &x.1)
+            .max_by_key(|e| e.epoch.epoch)
+            .cloned()
     }
 
     fn timelines(&self) -> std::sync::MutexGuard<'_, HashMap<String, order::Timeline>> {
@@ -702,7 +717,8 @@ impl PqChat {
     }
 
     /// The epoch a send of `s` goes under: the latest in use, followed at home to its final child (opened for `me`, then in
-    /// use); `EpochNotFinal` while a complete child seen is not final; `NotMember` when `me` is no member of it.
+    /// use); `EpochNotFinal` while a complete child seen is not final; `SessionEnded` when `me` left or was removed at or below
+    /// it, read before anything is sealed or signed; `NotMember` when `me` is no member of it.
     pub(crate) async fn send_under(
         &self,
         s: &SessionRef,
@@ -721,6 +737,7 @@ impl PqChat {
                     .map(|(_, e)| e.clone())
             })
         };
+        let ua = me.ua.to_ascii_lowercase();
         let mut ep = latest(&self.in_use()).ok_or(PqChatError::SessionUnknown)?;
         // a child seen and not final yet: its parent's final state at home decides
         let parent = self
@@ -733,9 +750,16 @@ impl PqChat {
         if let Some(p) = parent.and_then(|p| in_use(&p)) {
             ep = p;
         }
+        if self.tree_epoch(&ep.epoch.id).is_some() {
+            self.tree_exit_refused(s, &ua).await?;
+        }
         for _ in 0..EPOCH_STEPS {
             let id = self.send_epoch(s, &ep.epoch.id).await?;
             if id == ep.epoch.id {
+                // a flat session's exits under its head, read at each send (a tree's: above, `goneOf`)
+                if self.tree_epoch(&id).is_none() {
+                    crate::ended::refuse(self.flat_ended(s, &ep.epoch, &ua).await?)?;
+                }
                 return Ok(ep);
             }
             ep = match in_use(&id) {
@@ -744,16 +768,13 @@ impl PqChat {
                 None if self.tree_epoch(&ep.epoch.id).is_some() => {
                     return Err(PqChatError::EpochTaken)
                 }
-                None => {
-                    let open = self
-                        .open_epoch(s, &id, &me.key, &me.ua, None)
-                        .await
-                        .map_err(|d| match d {
-                            DropReason::Member => PqChatError::NotMember,
-                            _ => PqChatError::Internal,
-                        })?;
-                    self.use_epoch(s, open).await?
-                }
+                None => match self.open_epoch(s, &id, &me.key, &me.ua, None).await {
+                    Ok(open) => self.use_epoch(s, open).await?,
+                    Err(DropReason::Member) => {
+                        return Err(self.ended_or(s, &ua, PqChatError::NotMember).await)
+                    }
+                    Err(_) => return Err(PqChatError::Internal),
+                },
             };
         }
         Err(PqChatError::EpochNotFinal)

@@ -1,6 +1,6 @@
 # confirm mutants (name | outcome | commit | test | first failure line)
 the confirm signs outside the port | killed | f588117ef | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test session nothing_is_signed_before_the_confirm | panicked at tests/session.rs:988:5:
-a session's record signed when it is built | killed | 7878d902b | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test session nothing_is_signed_before_the_confirm | panicked at tests/session.rs:982:5:
+a session's record signed when it is built | killed | 124c8cf44 | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test session nothing_is_signed_before_the_confirm | panicked at tests/session.rs:1065:5:
 a creation accepts its session before the review | killed | 943f0ed82 | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test session nothing_is_signed_before_the_confirm | panicked at tests/session.rs:983:5:
 a topic record signed when it is built | killed | f588117ef | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test topics topic_writes_sign_after_confirm_relayed_by_default | panicked at tests/topics.rs:765:5:
 a relayed write dispatched as the payer's call | killed | f588117ef | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test topics topic_writes_sign_after_confirm_relayed_by_default | panicked at tests/topics.rs:780:48:

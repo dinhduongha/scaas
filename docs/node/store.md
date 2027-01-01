@@ -305,8 +305,8 @@ CREATE TABLE auditor_entry (chain_key TEXT NOT NULL, contract BLOB NOT NULL, aud
   PRIMARY KEY (chain_key, contract, auditor, block, log_index));
 CREATE INDEX auditor_entry_block ON auditor_entry (chain_key, contract, block);
 -- second_auditor_entry: an entry that named a second auditor as the token recorded it (SAU-0034, SAU-0072; BUILT on SQLite,
--- 0005_second_auditor_index.sql, schema_version 6), over the blocks of auditor_line. entry_ref: with pool 1 the payout's nullifier;
--- idx: its place in the token's own list of that second auditor; state_copy 1: the token's auditor's copy is there too
+-- 0005_second_auditor_index.sql, schema_version 6), over the blocks of auditor_line. entry_ref: with pool 1 the payout's
+-- nullifier on Zether, its entry reference (a hash over the nullifier) on PQZ; idx: its place in the token's own list of that second auditor; state_copy 1: the token's auditor's copy is there too
 CREATE TABLE second_auditor_entry (chain_key TEXT NOT NULL, contract BLOB NOT NULL, second_auditor BLOB NOT NULL,
   block INTEGER NOT NULL, log_index INTEGER NOT NULL, entry_ref BLOB NOT NULL, idx INTEGER NOT NULL,
   state_copy INTEGER NOT NULL, pool INTEGER NOT NULL, legs INTEGER NOT NULL, form INTEGER NOT NULL,

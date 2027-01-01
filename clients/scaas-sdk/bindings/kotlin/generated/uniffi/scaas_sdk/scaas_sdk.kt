@@ -26579,12 +26579,24 @@ public object FfiConverterTypeGasLine: FfiConverterRustBuffer<GasLine> {
 /**
  * A base row's per-byte part (owner 2026-11-19, ruling B): `gas` (whole gas, rounded up) for each byte of the operation's
  * variable-length `input`: `meta.body` (a pay entry's `PayMeta` body, as encoded), `data` (`mtxExecute`'s call data) or
- * `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata).
+ * `calldata` (the transaction row's, entry `transaction` kind `evm`: the price of a byte of the transaction's calldata) or
+ * `args.env` (an app call's bytes argument `env`, which the entry keeps in state: `GAS_KEPT_INPUTS`).
  */
 data class GasPerByte (
     var `input`: kotlin.String
     , 
     var `gas`: kotlin.ULong
+    , 
+    /**
+     * the regular part of `gas` (EIP-8037), on a row with a `regular` figure only: the rest is the state gas of a byte the
+     * entry keeps; `None`: `gas` counted whole on the regular side
+     */
+    var `regular`: kotlin.ULong?
+    , 
+    /**
+     * the largest length the row was measured at; a longer input is `GasCountUnknown`; `None`: a part that names none
+     */
+    var `measuredMax`: kotlin.ULong?
     
 ){
     
@@ -26603,17 +26615,23 @@ public object FfiConverterTypeGasPerByte: FfiConverterRustBuffer<GasPerByte> {
         return GasPerByte(
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
         )
     }
 
     override fun allocationSize(value: GasPerByte) = (
             FfiConverterString.allocationSize(value.`input`) +
-            FfiConverterULong.allocationSize(value.`gas`)
+            FfiConverterULong.allocationSize(value.`gas`) +
+            FfiConverterOptionalULong.allocationSize(value.`regular`) +
+            FfiConverterOptionalULong.allocationSize(value.`measuredMax`)
     )
 
     override fun write(value: GasPerByte, buf: ByteBuffer) {
             FfiConverterString.write(value.`input`, buf)
             FfiConverterULong.write(value.`gas`, buf)
+            FfiConverterOptionalULong.write(value.`regular`, buf)
+            FfiConverterOptionalULong.write(value.`measuredMax`, buf)
     }
 }
 
@@ -26765,7 +26783,7 @@ public object FfiConverterTypeGasSources: FfiConverterRustBuffer<GasSources> {
 
 /**
  * A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
- * verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
+ * verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source, regular?, measured_max?},
  * save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
  * per_item?: {gas, base_count, source, regular?}, stand_in?, regular?: {gas, measured, source}}`, each verify row
  * `{signer, gas, measured, source, sig_bytes, margin?, item?, per_item?, stand_in?, registry?, path?, depth?, write?}` (the
@@ -30822,6 +30840,12 @@ data class PqzAnonAuditSpend (
     var `secondAuditor`: kotlin.String?
     , 
     /**
+     * whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+     * to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+     */
+    var `secondReads`: kotlin.Boolean?
+    , 
+    /**
      * the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
      */
     var `payId`: kotlin.String?
@@ -30848,6 +30872,7 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterTypePqzAnonAuditAmount.read(buf),
             FfiConverterTypePqzAnonAuditLink.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
             FfiConverterOptionalString.read(buf),
         )
     }
@@ -30860,6 +30885,7 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterTypePqzAnonAuditAmount.allocationSize(value.`amount`) +
             FfiConverterTypePqzAnonAuditLink.allocationSize(value.`link`) +
             FfiConverterOptionalString.allocationSize(value.`secondAuditor`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`secondReads`) +
             FfiConverterOptionalString.allocationSize(value.`payId`)
     )
 
@@ -30871,6 +30897,7 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterTypePqzAnonAuditAmount.write(value.`amount`, buf)
             FfiConverterTypePqzAnonAuditLink.write(value.`link`, buf)
             FfiConverterOptionalString.write(value.`secondAuditor`, buf)
+            FfiConverterOptionalBoolean.write(value.`secondReads`, buf)
             FfiConverterOptionalString.write(value.`payId`, buf)
     }
 }
@@ -33761,6 +33788,12 @@ data class PqzAuditLeg (
      * decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
      */
     var `amount`: kotlin.String?
+    , 
+    /**
+     * of a payment with tax on a token with the opening: whether the leg's recipient can read it. `Some(false)`: the payer gave the
+     * auditor a good copy and the recipient none. `None`: another entry or token, or the auditor's own opening does not open
+     */
+    var `recipientReads`: kotlin.Boolean?
     
 ){
     
@@ -33779,17 +33812,20 @@ public object FfiConverterTypePqzAuditLeg: FfiConverterRustBuffer<PqzAuditLeg> {
         return PqzAuditLeg(
             FfiConverterTypePqzAuditPaid.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
         )
     }
 
     override fun allocationSize(value: PqzAuditLeg) = (
             FfiConverterTypePqzAuditPaid.allocationSize(value.`to`) +
-            FfiConverterOptionalString.allocationSize(value.`amount`)
+            FfiConverterOptionalString.allocationSize(value.`amount`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`recipientReads`)
     )
 
     override fun write(value: PqzAuditLeg, buf: ByteBuffer) {
             FfiConverterTypePqzAuditPaid.write(value.`to`, buf)
             FfiConverterOptionalString.write(value.`amount`, buf)
+            FfiConverterOptionalBoolean.write(value.`recipientReads`, buf)
     }
 }
 

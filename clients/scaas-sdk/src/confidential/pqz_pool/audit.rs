@@ -29,7 +29,7 @@ use super::tax::{spend_event, SpendEvent};
 use crate::confidential::pool_shelf::{digits, names, remove};
 use crate::confidential::pqz::{call, field, holder, holder_ua, ns};
 use crate::confidential::pqz_audit::{
-    taxed_parts, PqzAuditLeg, PqzAuditPaid, PqzAuditTax, TaxKey, TaxedRead, EXPOSURE,
+    taxed_parts, LegRead, PqzAuditLeg, PqzAuditPaid, PqzAuditTax, TaxKey, TaxedRead, EXPOSURE,
 };
 use crate::confidential::words::{be, map_slot, pad, word, PURPOSE};
 use crate::line::{each, malformed, read_one, view_at};
@@ -375,6 +375,9 @@ pub struct PqzAnonAuditSpend {
     pub link: PqzAnonAuditLink,
     /// the second auditor the payer named, `0x` + 64 hex: of kinds 4 and 5, from the first step on
     pub second_auditor: Option<String>,
+    /// whether that second auditor can read the payment: of a hidden payout on a token with the opening, by this auditor's own read. `Some(false)`:
+    /// to it the payment did not happen. `None`: not known here, as of a first step or where this auditor reads nothing
+    pub second_reads: Option<bool>,
     /// the reference named beside it, `0x` + 64 hex; none: no second auditor, or the payer gave no reference
     pub pay_id: Option<String>,
 }
@@ -771,7 +774,15 @@ impl Pool<'_> {
         Ok(paid_to(s, &code))
     }
 
-    /// What `s` paid.
+    /// What `s` paid, and of a payout with a second auditor whether that one can read it.
+    async fn read(&self, s: &Spend) -> Result<(PqzAnonAuditAmount, Option<bool>), SdkError> {
+        match seconded(s) && !s.nullifier.outBlob.is_zero() {
+            true => self.second(s).await,
+            false => Ok((self.paid(s).await?, None)),
+        }
+    }
+
+    /// What `s` paid, a payout with a second auditor apart.
     async fn paid(&self, s: &Spend) -> Result<PqzAnonAuditAmount, SdkError> {
         // a taxed payout's blob has another layout (PPX-0043), told by its event alone. Its step B is a spend's last entry, the link
         // landed before it
@@ -779,9 +790,6 @@ impl Pool<'_> {
             return self.taxed(&s.nullifier.outBlob).await;
         }
         let n = &s.nullifier;
-        if seconded(s) && !n.outBlob.is_zero() {
-            return self.second(s).await;
-        }
         if n.outBlob.is_zero() {
             return Ok(match step_a(s) {
                 true => PqzAnonAuditAmount::Pending,
@@ -814,7 +822,9 @@ impl Pool<'_> {
                 let read = move || {
                     let _open = open;
                     let (pk, kem_pk) = (&pk[..], &kem_pk[..]);
-                    k.read_audited_credit(&token, &code, Some(&LegKeys { pk, kem_pk }))
+                    let keys = LegKeys { pk, kem_pk };
+                    let to = VersionedKeys { version: to, keys };
+                    k.read_audited_credit(&token, &code, Some(&to))
                 };
                 return self.opened(read).await;
             }
@@ -864,17 +874,14 @@ impl Pool<'_> {
                 return Ok(PqzAnonAuditAmount::NotThisKey);
             };
             let kem = crate::text::unhex(k.open_kem.as_deref().unwrap_or_default())?;
-            to.push((crate::text::unhex(&k.key)?, kem));
+            to.push((*version, crate::text::unhex(&k.key)?, kem));
         }
         let registered = crate::text::unhex(&at.key)?;
         let (chain_uid, token, ua) = (self.chain_uid, self.token, self.w.who.ua);
         let slots = [self.f.mode, self.f.system];
         let version = parts.version;
         let read = self.w.who.sdk.heavy(move || {
-            let to: Vec<LegKeys> = to
-                .iter()
-                .map(|(pk, kem_pk)| LegKeys { pk, kem_pk })
-                .collect();
+            let to = versioned(&to);
             let read = TaxedRead {
                 chain_uid: &chain_uid,
                 token: &token,
@@ -900,21 +907,22 @@ impl Pool<'_> {
                 r => r.map(Some).map_err(|_| SdkError::Internal),
             }
         });
-        let (amounts, reference) = match read.await? {
+        let (read, reference) = match read.await? {
             Some(r) => r,
-            None => (vec![None; parts.legs.len()], None),
+            None => (vec![(None, None); parts.legs.len()], None),
         };
-        if amounts.len() != parts.legs.len() {
+        if read.len() != parts.legs.len() {
             return Err(SdkError::Internal);
         }
-        let legs = parts.shown(&amounts);
+        let legs = parts.shown(&read);
         let tax = parts.tax.ok_or(SdkError::Internal)?;
         let tax = PqzAuditTax { reference, ..tax };
         Ok(PqzAnonAuditAmount::Taxed { legs, tax })
     }
 
-    /// What the payout `s` with a second auditor paid, by the token's own auditor's copies (SAU-0038): the words its blob's origin led to.
-    async fn second(&self, s: &Spend) -> Result<PqzAnonAuditAmount, SdkError> {
+    /// What the payout `s` with a second auditor paid, by the token's own auditor's copies (SAU-0038), and whether the second auditor can
+    /// read it: the words its blob's origin led to.
+    async fn second(&self, s: &Spend) -> Result<(PqzAnonAuditAmount, Option<bool>), SdkError> {
         let (h, kept) = (self.w.h, self.w.kept);
         let l = self.w.second(s).await?;
         let (readers, taxed) = {
@@ -926,13 +934,14 @@ impl Pool<'_> {
         };
         let (legs, auditor, second) = readers;
         let Some((ua, version)) = auditor else {
-            return Ok(PqzAnonAuditAmount::Absent);
+            return Ok((PqzAnonAuditAmount::Absent, None));
         };
+        let not_mine = || Ok((PqzAnonAuditAmount::NotThisKey, None));
         if ua != self.w.who.ua {
-            return Ok(PqzAnonAuditAmount::NotThisKey);
+            return not_mine();
         }
         let Some((own, at)) = self.own(version).await? else {
-            return Ok(PqzAnonAuditAmount::NotThisKey);
+            return not_mine();
         };
         // every reader's keys as the pages gave them, which an opening is checked against
         let mut to = vec![];
@@ -940,7 +949,7 @@ impl Pool<'_> {
         let readers = legs.iter().chain(&both);
         for (ua, version) in readers.filter(|_| matches!(own, Own::Scoped(..))) {
             let Some(k) = kept.key(h, ua, *version).await? else {
-                return Ok(PqzAnonAuditAmount::NotThisKey);
+                return not_mine();
             };
             let kem = crate::text::unhex(k.open_kem.as_deref().unwrap_or_default())?;
             to.push((*version, crate::text::unhex(&k.key)?, kem));
@@ -963,24 +972,26 @@ impl Pool<'_> {
             };
             match read {
                 // words that are no ciphertext: this record's answer, as an untaxed payout's
-                Err(Error::Argument) => Ok((vec![None; n], None)),
-                r => Ok((r?, None)),
+                Err(Error::Argument) => Ok((vec![(None, None); n], None, None)),
+                r => Ok((r?.into_iter().map(|a| (a, None)).collect(), None, None)),
             }
         });
-        let (amounts, reference) = read.await?;
-        if amounts.len() != n {
+        let (read, second_reads, reference) = read.await?;
+        if read.len() != n {
             return Err(SdkError::Internal);
         }
         let Some(tax_class) = tax_class else {
-            return Ok(shown(amounts.first().copied().flatten()));
+            let amount = shown(read.first().and_then(|l| l.0));
+            return Ok((amount, second_reads));
         };
         let of = |i: usize| legs.get(i).map(|(ua, _)| hex(ua));
-        let leg = |((ua, _), a): (&(W, u64), &Option<u64>)| PqzAuditLeg {
+        let leg = |((ua, _), (a, recipient_reads)): (&(W, u64), &LegRead)| PqzAuditLeg {
             to: PqzAuditPaid::Account { ua: hex(ua) },
             amount: a.map(|a| a.to_string()),
+            recipient_reads: *recipient_reads,
         };
-        Ok(PqzAnonAuditAmount::Taxed {
-            legs: legs.iter().zip(&amounts).map(leg).collect(),
+        let amount = PqzAnonAuditAmount::Taxed {
+            legs: legs.iter().zip(&read).map(leg).collect(),
             tax: PqzAuditTax {
                 tax_class,
                 payee: of(0).ok_or(SdkError::Internal)?,
@@ -989,7 +1000,8 @@ impl Pool<'_> {
                 pay_id: hex(&taxed),
                 reference,
             },
-        })
+        };
+        Ok((amount, second_reads))
     }
 
     /// `poolLinkRead`'s words of the landed link of `s`, `slot` where its auditor's UA stands.
@@ -1148,22 +1160,27 @@ impl Pool<'_> {
     }
 }
 
-/// The legs' amounts of the payout `at` with a second auditor by the auditor's scoped key `k`, `to` the keys of its legs, of the auditor
-/// `ua` and of the second auditor, each at its version; and the reference. A group whose opening does not pass its check is unreadable as a whole.
-type Opened = (Vec<Option<u64>>, Option<InvoiceReference>);
+/// Keys as the pages gave them, each at its version.
+fn versioned(of: &[(u64, Vec<u8>, Vec<u8>)]) -> Vec<VersionedKeys<'_>> {
+    of.iter()
+        .map(|(version, pk, kem_pk)| VersionedKeys {
+            version: *version,
+            keys: LegKeys { pk, kem_pk },
+        })
+        .collect()
+}
+
+/// The legs of the payout `at` with a second auditor by the auditor's scoped key `k`, `to` the keys of its legs, of the auditor `ua` and of
+/// the second auditor, each at its version; whether the second auditor can read it; and the reference. A group whose opening does not pass
+/// its check is unreadable as a whole.
+type Opened = (Vec<LegRead>, Option<bool>, Option<InvoiceReference>);
 fn opened_second(
     k: &PqzKeyHandle,
     at: &SecondAt,
     to: &[(u64, Vec<u8>, Vec<u8>)],
     ua: W,
 ) -> Result<Opened, SdkError> {
-    let keys: Vec<VersionedKeys> = to
-        .iter()
-        .map(|(version, pk, kem_pk)| VersionedKeys {
-            version: *version,
-            keys: LegKeys { pk, kem_pk },
-        })
-        .collect();
+    let keys = versioned(to);
     let [legs @ .., auditor, second] = &keys[..] else {
         return Err(SdkError::Internal);
     };
@@ -1181,7 +1198,7 @@ fn opened_second(
         }),
         second_auditor: Some(*second),
     };
-    let (mut all, mut reference) = (vec![], None);
+    let (mut all, mut second_reads, mut reference) = (vec![], None, None);
     for (group, n) in [
         (SecondGroup::Payment, legs.len().min(2)),
         (SecondGroup::Fee, legs.len().saturating_sub(2)),
@@ -1191,19 +1208,20 @@ fn opened_second(
         }
         match k.audit_second_auditor_entry(at, &keys, group) {
             Ok(Some(a)) => {
-                all.extend(a.legs.into_iter().map(|l| l.0));
+                all.extend(a.legs.into_iter().map(|(n, r)| (n, Some(r))));
+                second_reads = second_reads.or(a.second_reads);
                 reference = reference.or(a.reference.map(|r| InvoiceReference {
                     salt: hex(&r.salt),
                     pay_no: hex(&r.pay_no),
                 }));
             }
             // one check for the group; and words that are no credit's: this record's answer
-            Ok(None) | Err(Refused::Wallet(Error::Argument)) => all.extend(vec![None; n]),
-            Err(Refused::Input(why)) if why != NOT_CHECKED => all.extend(vec![None; n]),
+            Ok(None) | Err(Refused::Wallet(Error::Argument)) => all.extend(vec![(None, None); n]),
+            Err(Refused::Input(why)) if why != NOT_CHECKED => all.extend(vec![(None, None); n]),
             Err(_) => return Err(SdkError::Internal),
         }
     }
-    Ok((all, reference))
+    Ok((all, second_reads, reference))
 }
 
 /// What a copy that was decrypted shows.
@@ -1462,14 +1480,16 @@ async fn audit(
             _ => {}
         }
         let named = p.w.h.second.get(&s.key);
+        let (amount, second_reads) = p.read(s).await?;
         out.spends.push(PqzAnonAuditSpend {
             nullifier_key: hex(&key),
             kind: s.nullifier.kind,
             recipient: p.payee(s).await?.map(|u| hex(&u)),
             fee: s.nullifier.fee.to_string(),
-            amount: p.paid(s).await?,
+            amount,
             link,
             second_auditor: named.map(|n| hex(n.secondAuditorUA.as_slice())),
+            second_reads,
             pay_id: named
                 .filter(|n| !n.payId.is_zero())
                 .map(|n| hex(n.payId.as_slice())),

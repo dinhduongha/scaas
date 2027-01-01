@@ -350,6 +350,33 @@ pub fn contains(bytes: &[u8], pat: &[u8]) -> bool {
     bytes.windows(pat.len()).any(|w| w == pat)
 }
 
+/// Whether the screen replayed from `b` showed `what` at an input mark in `from..=to` (or at the end, when `to` is it).
+#[cfg(feature = "test-hooks")]
+pub fn on_screen(b: &[u8], from: usize, to: usize, what: &str) -> bool {
+    let nz = |n: u16| std::num::NonZeroU16::new(n).unwrap();
+    let mut v = vt100::Parser::new(nz(24), nz(80), 0);
+    let mark = scaas_tui::INPUT_MARK;
+    let mut at = 0;
+    for (i, w) in b.windows(mark.len()).enumerate() {
+        if w == mark {
+            v.process(&b[at..i]);
+            at = i;
+            if (from..=to).contains(&i) && v.screen().contents().contains(what) {
+                return true;
+            }
+        }
+    }
+    v.process(&b[at..]);
+    to >= b.len() && v.screen().contents().contains(what)
+}
+
+/// `what` in the stream: its bytes, or a screen that held it (ratatui skips a cell that did not change, so a value drawn over
+/// another, its hyphens over an ASCII border, need not be contiguous).
+#[cfg(feature = "test-hooks")]
+pub fn drawn(b: &[u8], what: &str) -> bool {
+    contains(b, what.as_bytes()) || on_screen(b, 0, b.len(), what)
+}
+
 /// The sequences outside the allow-list (spec §14): any OSC, DCS, APC, PM or SOS; a CSI other than cursor moves, erases,
 /// SGR, the private modes 25, 1049 and 2004, and the start's DECRQM of mode 1049 and DA1 (spec §5.3).
 pub fn foreign_sequences(bytes: &[u8]) -> Vec<String> {

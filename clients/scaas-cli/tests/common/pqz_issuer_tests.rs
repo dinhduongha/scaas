@@ -293,8 +293,11 @@ fn an_auditor_reads_a_pqz_entry_by_its_place() {
     };
     let w = audited("pqz-iss-entry");
     let to = [[0x71; 32], [0x72; 32], [0x73; 32]];
-    let leg =
-        |i: usize, amount: Value| json!({"to": {"Account": {"ua": hex(&to[i])}}, "amount": amount});
+    // `recipient_reads`: of a payment with tax alone
+    let leg = |i: usize, amount: Value| {
+        let to = json!({"Account": {"ua": hex(&to[i])}});
+        json!({"to": to, "amount": amount, "recipient_reads": null})
+    };
     pqz::transferred(&w, TOKEN, (ua(P256), 0), &[(to[0], 1000, 0)]);
     // the last copy is made to another key
     let legs = [(to[0], 300, 0), (to[1], 0, 0), (to[2], 17, 7)];

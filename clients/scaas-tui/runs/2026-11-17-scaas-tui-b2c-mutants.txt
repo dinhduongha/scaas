@@ -3,4 +3,5 @@ the compromise warning not drawn | killed | f83b9ff7f | ../../scripts/capped car
 a tree row offered a groupMode 0 rekey | killed | f83b9ff7f | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test chat tree_rows_offer_tree_actions_only | panicked at tests/chat.rs:873:5:
 an accepted tree row opened without its state | killed | f83b9ff7f | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test chat tree_compromise_warning_drawn | panicked at tests/chat.rs:990:5:
 the tree Add's key read at version 0 | killed | f83b9ff7f | ../../scripts/capped cargo test --locked --offline -j2 --test reads tree_add_reads_version_and_key | panicked at tests/reads.rs:161:5:
-4 mutants, 4 killed, 0 survived, 0 not loaded, 0 other failure
+an ended session offered its writes | killed | a68954a97 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test chat a_removed_members_session_is_ended_and_readable | panicked at tests/chat.rs:1123:5:
+5 mutants, 5 killed, 0 survived, 0 not loaded, 0 other failure

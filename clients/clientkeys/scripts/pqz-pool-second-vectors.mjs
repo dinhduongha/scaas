@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // smartcontracts/vectors/pqz-pool/typed-second-auditor.json: `ctx` of the pool's four structs with a second auditor (SAU-0033), over the
-// values of the twins' rows in typed.json of n2304-kmax4096. `--check` recomputes the file and compares it byte for byte. UNAUDITED.
+// values of the twins' rows in typed.json of n2048-kmax1024: the smallest q, so their digests are canonical at every set (PQP-0008).
+// `--check` recomputes the file and compares it byte for byte. UNAUDITED.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { POOL_SECOND_AUDITOR_TYPES, ctxOf, typeString, typehash } from "../src/pqz-pool.js";
 
-const SET = "n2304-kmax4096";
+const SET = "n2048-kmax1024";
 const DIR = new URL("../../../smartcontracts/vectors/pqz-pool/", import.meta.url);
 const FILE = new URL("typed-second-auditor.json", DIR);
 const C = {

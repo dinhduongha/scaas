@@ -37,11 +37,14 @@ mod pty;
 mod synapse;
 #[path = "support/user_profile.rs"]
 mod user_profile;
+#[cfg(feature = "pqvault")]
+#[path = "support/vault.rs"]
+mod vault;
 
 use group::{Instance, World};
 use pqchat_core::tree::TreeCommit;
 use pqchat_core::{MemoryStore, PqChat};
-use pty::{contains, foreign_sequences};
+use pty::{contains, drawn, foreign_sequences};
 use scaas_tui::topics::{commit_rows, Change, Exit, Next, Topics, Write};
 use serde_json::json;
 use std::sync::Arc;
@@ -55,13 +58,18 @@ fn scanned(i: &Instance) {
         i.user
     );
     assert!(
-        !contains(&b, i.pass.as_bytes()),
+        !drawn(&b, &i.pass),
         "[{}] the passphrase reached the terminal",
         i.user
     );
     assert!(
-        !contains(&b, synapse::PASSWORD.as_bytes()),
+        !drawn(&b, synapse::PASSWORD),
         "[{}] the Matrix password reached the terminal",
+        i.user
+    );
+    assert!(
+        !drawn(&b, user_profile::PROFILE_PASS),
+        "[{}] the user profile's passphrase reached the terminal",
         i.user
     );
     assert_eq!(foreign_sequences(&b), Vec::<String>::new(), "[{}]", i.user);
@@ -312,10 +320,10 @@ async fn tree_session() {
         .send(&s, &bob, "after".into(), l.payer.clone())
         .await
         .err();
-    assert_eq!(sent, Some("EpochIncomplete"), "a write");
+    assert_eq!(sent, Some("SessionEnded"), "a write");
     for x in [Exit::Leave, Exit::Refresh(true)] {
         let r = tb.exit(&s, &bob, &x, l.payer.clone(), true).await.err();
-        assert_eq!(r, Some("EpochIncomplete"), "{x:?}");
+        assert_eq!(r, Some("SessionEnded"), "{x:?}");
     }
     // carol's second device previews and accepts the session before the next epoch, and opens it only after
     let late = device();
@@ -371,7 +379,29 @@ async fn tree_session() {
         let r = t.pq.read_chain_store(&ep, &added).await;
         assert_eq!(r.err().map(|e| e.code()), Some("StoreUnconfirmed"));
     }
-    println!("[tree] a second store listed, not confirmed by an open");
+    // it waits, named with alice's epoch; confirmed as that read drew it, it is asked (no contract is there: said so)
+    let t = late.open(&s, &carol, true).await.unwrap();
+    let waits = t.waits;
+    assert!(t.unread.is_empty() && waits.list.len() == 1);
+    let by = pqchat_core::stores::StoreAdded::By {
+        epoch: st.head + 1,
+        author: alice.ua.to_ascii_lowercase(),
+        by_admin: true,
+    };
+    assert_eq!(waits.list[0].added, by);
+    let old = late.confirm_stores(&s.session_id, waits.read + 1).await;
+    assert_eq!(old, Err("StoreListChanged"), "another list");
+    assert_eq!(
+        late.confirm_stores(&s.session_id, waits.read).await,
+        Ok(true)
+    );
+    let t = late.open(&s, &carol, true).await.unwrap();
+    assert!(
+        t.waits.list.is_empty() && t.asks_spend && t.unread.len() == 1,
+        "{:?}",
+        t.unread
+    );
+    println!("[tree] a second store listed, not confirmed by an open, then by the user");
     // carol leaves: her `treeLeave` naming the head
     let Change::Record(w) = tc
         .exit(&s, &carol, &Exit::Leave, l.payer.clone(), true)
@@ -380,18 +410,37 @@ async fn tree_session() {
     else {
         panic!("not a record")
     };
+    let in_it = tc.preview(&s, &carol, true).await.unwrap().tree.unwrap();
+    assert_eq!(in_it.ended, None, "the control: signed, not landed");
     chain::land(&l, call_of(tc.confirm(Write::Exit(w)).await.unwrap())).await;
+    // no commit follows her leave: the head still holds her leaf, and the session has ended for her there
+    let out = tc.preview(&s, &carol, true).await.unwrap().tree.unwrap();
+    assert_eq!(out.ended, Some(out.head), "ended under the head");
+    tc.open(&s, &carol, true).await.unwrap();
+    let sent = tc.send(&s, &carol, "after".into(), l.payer.clone()).await;
+    assert_eq!(sent.err(), Some("SessionEnded"), "a write after her leave");
     println!("[tree] bob removed, carol left");
 }
 
 /// The seed's native EVM key 0 (the funded payer of every instance): its address.
 fn payer_address() -> String {
+    native_address(0)
+}
+
+/// The seed's native EVM key `index`: its address.
+fn native_address(index: u32) -> String {
     scaas_ua::wallet::Wallet::from_mnemonic(chain::REPO, "")
         .unwrap()
-        .native_key(scaas_ua::wallet::Network::Evm, 0, None)
+        .native_key(scaas_ua::wallet::Network::Evm, index, None)
         .unwrap()
         .address()
         .unwrap()
+}
+
+/// An EVM address's native id: the address in the low 20 bytes of a word.
+fn native_id(address: &str) -> String {
+    let a = address.trim_start_matches("0x").to_ascii_lowercase();
+    format!("0x{a:0>64}")
 }
 
 fn balance_at(rpc: &str, who: &str) -> String {
@@ -496,14 +545,14 @@ async fn b3_register() {
         .nth(1)
         .and_then(|t| t.split(':').next()?.trim().parse::<usize>().ok())
         .expect("the first write's place on the review");
-    a.confirm_at("Ctrl-Y: sign this registration", "signatures");
+    a.confirm_at("Ctrl-Y: sign this registration", &["signatures"]);
     println!("[register] signed, {steps} write(s)");
     for k in 1..=steps {
         a.wait_long(
             std::time::Duration::from_secs(180),
             &format!("Write {k} of {steps}: "),
         );
-        a.confirm_at("Ctrl-Y: send this write", "max cost");
+        a.confirm_at("Ctrl-Y: send this write", &["max cost"]);
         println!("[register] write {k} of {steps} confirmed");
     }
     // the activity (the confirm opens it): every step landed
@@ -530,20 +579,26 @@ async fn b3_register() {
 }
 
 /// A Normal token created by the deployer through the factory's `createToken` (kind 0, release 1; `cast`), its config
-/// `name`, `features`, `admin` the UA id and its minter, every other field zero: its address. The router's `UACreateToken` through the TUI
-/// waits for the gas rows (decisions CLI-TUI-0032, the controller's Change (j)).
-#[cfg(feature = "admin")]
-fn create_normal(w: &World, name: &str, features: u64, admin: &str) -> String {
+/// `name`, `features`, `admin` the UA id and its minter, its supply `supply` (the amount, its holder), every other field zero: its
+/// address. The router's `UACreateToken` through the TUI waits for the gas rows (decisions CLI-TUI-0032, the controller's Change (j)).
+fn create_normal(
+    w: &World,
+    name: &str,
+    features: u64,
+    admin: &str,
+    supply: (&str, &str),
+) -> String {
+    let (amount, holder) = supply;
     let z32 = format!("0x{}", "0".repeat(64));
     let z20 = format!("0x{}", "0".repeat(40));
     let ty = "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,\
               address,(address,uint256,uint256)[],(uint32,uint16),(bytes,uint256,uint256,uint256,uint8,uint8,uint256,uint8,\
-              bytes32,bool,uint8,uint64,uint64,bool,bool,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
+              bytes32,bool,uint8,uint64,uint64,bool,bool,uint8,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
               (uint8,uint64[],uint8,bool,uint8,bytes32,uint8)),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,\
               bytes32)))";
     let v = format!(
-        "({name},{name},6,{features},0,{admin},({admin},{z32},{z32},{z32},{z32},{z32}),0,{z20},[],(0,0),\
-         (0x,0,0,0,0,0,0,0,{z32},false,0,0,0,false,false,(0,0,0,0,0,{z32},false,[],0),(0,[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
+        "({name},{name},6,{features},0,{admin},({admin},{z32},{z32},{z32},{z32},{z32}),{amount},{holder},[],(0,0),\
+         (0x,0,0,0,0,0,0,0,{z32},false,0,0,0,false,false,0,(0,0,0,0,0,{z32},false,[],0),(0,[],0,false,0,{z32},0)),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
     );
     let init = chain::cast(&["abi-encode", ty, &v]);
     let salt = format!("0x{}", "5a".repeat(32));
@@ -582,6 +637,326 @@ fn create_normal(w: &World, name: &str, features: u64, admin: &str) -> String {
         "no token at {token}"
     );
     token
+}
+
+/// Plan S9's `b3_activity` (owner 2026-11-28, 3): the ends of an operation on the activity list, on the real binary; three pays of
+/// one Normal token by the seed's native key 1, its gas paid by key 0, each reviewed and confirmed. The first lands (the
+/// control). The second is held in the pool (automine off) while a plain transfer of the holder's own moves most of its
+/// tokens away in the same block ahead of it: it reverts, and is drawn as reverted and still able to land, never as an end.
+/// The third is dropped from the pool: a block before its deadline leaves it in flight (the control), one past it makes it
+/// `expired`, and the second with it. The contract's error name is not on the operation (CLI-TUI-0032 Change (i)). The
+/// stream scanned.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-activity)"]
+async fn b3_activity() {
+    let w = World::chain(1).await;
+    group::clock_to_now(&w);
+    let rpc = w.chain.rpc.clone();
+    let node = |m: &[&str]| chain::cast(&[&["rpc", "--rpc-url", &rpc][..], m].concat());
+    let payer = payer_address();
+    let holder = native_address(1);
+    let n = native_id(&holder);
+    let to = w.mes[0].ua.clone();
+    let token = create_normal(&w, "TUIA", 7, &n, ("1000", &holder));
+    let bal = |who: &str| group::view(&w.chain, &token, "balanceOfUA(bytes32)(uint256)", &[who]);
+    let mut a = w
+        .instance_extra(0, &w.chain_profiles, &[(1, 0, "holder")])
+        .await;
+    a.unlock();
+    let deadline = || -> u64 {
+        let at = ["block", "latest", "--field", "timestamp", "--rpc-url", &rpc];
+        chain::cast(&at).parse::<u64>().unwrap() + 1800
+    };
+    let pay = |a: &mut Instance, value: &str, no: &str, until: u64| {
+        a.row("holder");
+        a.p.write(b"p");
+        a.wait("Pay (with its PayMeta)");
+        let until = until.to_string();
+        let v = [
+            &token,
+            &to,
+            value,
+            no,
+            "no",
+            "b3",
+            &until,
+            "0",
+            "0",
+            "",
+            "",
+            "self-relay",
+        ];
+        a.fill(&v, &payer);
+    };
+    let no = |i: u8| format!("01890a5d-ac96-774b-bcce-b302099a805{i}");
+    // the control: it lands
+    pay(&mut a, "100", &no(1), deadline());
+    a.sent("mtxPay", "landed");
+    assert_eq!((bal(&n), bal(&to)), ("900".into(), "100".into()));
+    println!("[activity] landed");
+    // its balance taken in its own block, ahead of it
+    node(&["evm_setAutomine", "false"]);
+    pay(&mut a, "500", &no(2), deadline());
+    a.sent("mtxPay", "in flight: sent");
+    node(&["anvil_setBalance", &holder, "0x8ac7230489e80000"]);
+    node(&["anvil_impersonateAccount", &holder]);
+    // its gas limit given: an estimate runs on the pending block, where the pay took its 500 already
+    let first = [
+        "--gas-limit",
+        "500000",
+        "--gas-price",
+        "300gwei",
+        "--priority-gas-price",
+        "200gwei",
+    ];
+    let by = [
+        "send",
+        "--async",
+        "--rpc-url",
+        &rpc,
+        "--unlocked",
+        "--from",
+        &holder,
+    ];
+    let to_other = "transfer(address,uint256)";
+    let what = [token.as_str(), to_other, chain::DEPLOYER_ADDRESS, "800"];
+    chain::cast(&[&by[..], &first, &what].concat());
+    node(&["evm_mine"]);
+    assert_eq!(
+        (bal(&n), bal(&to)),
+        ("100".into(), "100".into()),
+        "taken ahead of the pay"
+    );
+    a.newest(
+        "mtxPay",
+        "in flight: its transaction reverted, it may still land",
+    );
+    println!("[activity] reverted, still in flight");
+    // the holder's gas taken back: the picker's default payer is the first one with a balance, read one block below the head
+    node(&["anvil_setBalance", &holder, "0x0"]);
+    node(&["evm_mine"]);
+    node(&["evm_mine"]);
+    // dropped from the pool: in flight until the chain's time is past its deadline
+    let until = deadline();
+    pay(&mut a, "10", &no(3), until);
+    a.sent("mtxPay", "in flight: sent");
+    node(&["anvil_dropAllTransactions"]);
+    node(&["evm_mine"]);
+    // longer than the follow's interval: it was read again since that block
+    std::thread::sleep(scaas_tui::app::FOLLOW + std::time::Duration::from_secs(10));
+    let t = a.text();
+    assert!(t.contains("> in flight: ") && !t.contains("expired"), "{t}");
+    node(&["evm_setNextBlockTimestamp", &(until + 1).to_string()]);
+    node(&["evm_mine"]);
+    a.newest("mtxPay", "expired");
+    let ends = |b: &[u8]| {
+        let t = pty::screen(b).contents();
+        (
+            t.matches("expired  mtxPay").count(),
+            t.matches("landed  mtxPay").count(),
+        ) == (2, 1)
+    };
+    assert!(
+        a.p.wait_until(std::time::Duration::from_secs(60), ends),
+        "two expired, one landed\n{}",
+        a.text()
+    );
+    assert_eq!(
+        (bal(&n), bal(&to)),
+        ("100".into(), "100".into()),
+        "neither moved a token"
+    );
+    println!("{}", a.text());
+    assert!(a.quit().success());
+    scanned(&a);
+    println!("b3_activity: landed, reverted in flight, expired");
+}
+
+/// A hidden user profile's name: a canary, in no stream.
+const HIDDEN_NAME: &str = "Uv8Umbra73Violet2Canary";
+
+/// The connections established from this machine to `base` (`http://127.0.0.1:<port>`): the TUI's sync holds one. Read from the
+/// kernel's table: the TUI is not dumpable, so its own open files cannot be read.
+fn connections_to(base: &str) -> usize {
+    let port: u16 = base.rsplit(':').next().unwrap().parse().unwrap();
+    let to = format!("0100007F:{port:04X}");
+    let t = std::fs::read_to_string("/proc/net/tcp").unwrap();
+    let rows = t.lines().map(|l| l.split_whitespace().collect::<Vec<_>>());
+    rows.filter(|c| c.get(2) == Some(&to.as_str()) && c.get(3) == Some(&"01"))
+        .count()
+}
+
+/// Plan S9's `b3_profiles` (owner 2026-11-28, 7): two visible user profiles and a hidden one of one data directory, made by the
+/// fixture through the SDK, opened in turn by a switch, each with its own UA. After each switch the bytes written since hold
+/// no row of the ones before (the control: each one's rows are in its own part of the stream). The first signs in to Matrix and
+/// accepts a PqChat session another UA made; its Matrix client is connected until the switch (the control) and not after; in
+/// a new process over the same directory the session is still accepted. The hidden one's name is in no stream. Each stream scanned.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib and Docker (gate tui-b3-user-profiles)"]
+async fn b3_profiles() {
+    for what in ["create", "export", "import"] {
+        println!("NOT RUN {what}: no action of the TUI does it before plan S9a");
+    }
+    let w = World::start(4).await;
+    // a session of account 3's with account 0, pending there
+    let t = Topics::with(w.chain.pq());
+    let (made, _) = t
+        .create(
+            chain::CHAIN,
+            (31337, w.chain.uid.clone()),
+            &w.mes[3],
+            vec![w.mes[0].ua.clone()],
+            ("kept".into(), "S9".into()),
+            w.chain.payer.clone(),
+            false,
+            true,
+        )
+        .await
+        .unwrap();
+    chain::land(&w.chain, call_of(t.confirm(made).await.unwrap())).await;
+    let chains = || {
+        scaas_tui::chain_profiles::parse(&w.chain_profiles)
+            .map_err(|r| r.code)
+            .unwrap()
+    };
+    let d = pty::dirs();
+    let file = d.path().join("chain profiles.json");
+    std::fs::write(&file, &w.chain_profiles).unwrap();
+    let args = ["--chain-profiles", file.to_str().unwrap()];
+    let pass = group::canary();
+    let (up, sdk) = user_profile::default_open(d.path(), chains()).await;
+    w.seed_into(&sdk, 0, &pass, &[]).await;
+    drop(sdk);
+    up.lock().await;
+    let all = user_profile::root(d.path()).await;
+    let word = || user_profile::sec(user_profile::PROFILE_PASS);
+    let id = all.create("Second".into()).await.unwrap().id;
+    let second = all.open(id, None).await.unwrap();
+    let kdf = user_profile::kdf();
+    second
+        .set_passphrase(word(), kdf, None, None)
+        .await
+        .unwrap();
+    let hidden = all
+        .create_hidden(user_profile::sec(HIDDEN_NAME), word(), user_profile::kdf())
+        .await
+        .unwrap();
+    for (i, up) in [(1, second), (2, hidden)] {
+        let sdk = up.sdk(user_profile::sdk_config(chains())).await.unwrap();
+        w.seed_into(&sdk, i, &pass, &[]).await;
+        drop(sdk);
+        up.lock().await;
+    }
+    drop(all);
+    let mut a = Instance {
+        p: pty::Pty::spawn(&args, &[], d),
+        pass,
+        ua: w.mes[0].ua.clone(),
+        user: group::user(0),
+    };
+    // the picker's row `name` opened; what is drawn of an open one waited for
+    let open = |a: &mut Instance, name: &str| {
+        a.wait("The user profile to open:");
+        // its rows come after its title: a Down before them would step past the row once they are in
+        a.wait(name);
+        a.select(name, b"\x1b[B", 3);
+        a.p.write(b"\r");
+        a.p.open_with(user_profile::PROFILE_PASS);
+    };
+    // the accounts screen of the one open, its UA (account `i`) on it
+    let accounts = |a: &mut Instance, i: usize| {
+        a.ua = w.mes[i].ua.clone();
+        a.row(&format!("ua{i}"));
+    };
+    // switched: the first byte of the next one's part
+    let switch = |a: &mut Instance| {
+        let at = a.p.bytes().len();
+        a.p.write(b"U");
+        let picker = |b: &[u8]| {
+            pty::screen(&b[at..])
+                .contents()
+                .contains("The user profile to open:")
+        };
+        assert!(
+            a.p.wait_until(pty::DEADLINE, picker),
+            "no picker\n{}",
+            a.text()
+        );
+        // the locked one's last frames end where the terminal is cleared for the picker
+        let b = a.p.bytes();
+        let clear = scaas_tui::term::clear_bytes(80, 24);
+        let from = b[at..].windows(clear.len()).position(|w| w == clear);
+        at + from.expect("the terminal cleared at a switch")
+    };
+    let mut starts = vec![0];
+    open(&mut a, "default");
+    a.unlock();
+    a.chat();
+    a.login(&w.synapse().base, synapse::PASSWORD);
+    a.wait_long(
+        std::time::Duration::from_secs(60),
+        "PqChat sessions pending",
+    );
+    a.select("session 0x", b"\x1b[A", 8);
+    a.op("PqChat: preview this pending session");
+    a.wait_long(std::time::Duration::from_secs(60), "  name kept");
+    a.op("PqChat: accept this session");
+    a.wait(scaas_tui::vm::chat::CHAIN_SPEND);
+    a.submit(&["no"]);
+    a.wait("accepted: Enter opens it");
+    let base = w.synapse().base.clone();
+    assert!(connections_to(&base) > 0, "the control: the client's sync");
+    println!("[user profiles] the first: signed in, a session accepted");
+    a.p.write(b"\x1b");
+    a.p.write(b"\x1b");
+    starts.push(switch(&mut a));
+    let left = connections_to(&base);
+    assert_eq!(left, 0, "the switch closed the Matrix client");
+    open(&mut a, "Second");
+    accounts(&mut a, 1);
+    starts.push(switch(&mut a));
+    a.p.write(b"a");
+    a.wait("profile name");
+    a.submit(&[HIDDEN_NAME, user_profile::PROFILE_PASS]);
+    a.wait(scaas_tui::vm::user_profile::HIDDEN);
+    accounts(&mut a, 2);
+    starts.push(switch(&mut a));
+    open(&mut a, "default");
+    accounts(&mut a, 0);
+    println!("[user profiles] opened in turn: default, Second, the hidden one, default");
+    assert!(a.quit().success());
+    scanned(&a);
+    let b = a.p.bytes();
+    starts.push(b.len());
+    let parts: Vec<&[u8]> = starts.windows(2).map(|x| &b[x[0]..x[1]]).collect();
+    for (at, part) in parts.iter().enumerate() {
+        let own = at % 3;
+        for (i, me) in w.mes.iter().enumerate().take(3) {
+            for row in [format!("seed{i}"), format!("ua{i}"), me.ua[..18].to_owned()] {
+                assert_eq!(contains(part, row.as_bytes()), i == own, "part {at}: {row}");
+            }
+        }
+    }
+    assert!(!drawn(&b, HIDDEN_NAME), "the hidden name drawn");
+    // a new process over the same directory
+    let d = std::mem::replace(&mut a.p.dirs, pty::dirs());
+    a.p = pty::Pty::spawn(&args, &[], d);
+    open(&mut a, "default");
+    a.unlock();
+    a.chat();
+    a.wait_long(
+        std::time::Duration::from_secs(90),
+        "accepted: Enter opens it",
+    );
+    assert!(
+        !a.text().contains("PqChat sessions pending"),
+        "{}",
+        a.text()
+    );
+    assert!(a.quit().success());
+    scanned(&a);
+    assert!(!drawn(&a.p.bytes(), HIDDEN_NAME));
+    println!("b3_profiles: three opened in turn, one session accepted across a restart, both streams scanned");
 }
 
 /// The envelope's fields of a form after its own (lane, chain word where the entry has one, valid until, fee mode, fee,
@@ -629,11 +1004,9 @@ async fn b3_tokens() {
         .await;
     a.unlock();
     let payer = payer_address();
-    let n = format!(
-        "0x{:0>64}",
-        payer.trim_start_matches("0x").to_ascii_lowercase()
-    );
-    let token = create_normal(&w, "TUIN", 7, &n);
+    let n = native_id(&payer);
+    let nobody = format!("0x{}", "0".repeat(40));
+    let token = create_normal(&w, "TUIN", 7, &n, ("0", &nobody));
     let env = envelope(&w.chain.rpc, false);
     let envc = envelope(&w.chain.rpc, true);
     let with = |head: &[&str], env: &[String]| -> Vec<String> {
@@ -737,4 +1110,291 @@ async fn b3_tokens() {
     println!(
         "b3_tokens: a Normal token minted, a mint refused, a role granted and revoked, burnt, sent"
     );
+}
+
+/// Member B's words: `pqvault-core`'s e2e's (records.json `pqvAccount`, public test words).
+#[cfg(feature = "pqvault")]
+const OTHER: &str = "math street property crazy mercy device click story exist velvet cute angle unusual satisfy limit copy resource media rough deal fragile panther acoustic agent";
+
+/// Member `i` of the vault slice, of the seed `words`: its own user profile with the UA `ua{i}` (FN-DSA-512) and the payer,
+/// funded, the UA registered with its KEM key; then `name`'s vault: under `pass` the UA's own shared one (B is added by the
+/// TUI), without it the index vault of the seed's per-vault UA 0 (what an accept writes into). Its vault's id.
+#[cfg(feature = "pqvault")]
+async fn vault_member(
+    w: &World,
+    i: u32,
+    words: &str,
+    name: &str,
+    pass: Option<&str>,
+) -> (Instance, String) {
+    use pqvault_core::{Passphrase, PqVault, FNDSA512};
+    use scaas_sdk::account::{AddNative, AddUa};
+    use scaas_sdk::op::KeyRef;
+    let sec = user_profile::sec;
+    let d = pty::dirs();
+    let file = d.path().join("chain profiles.json");
+    std::fs::write(&file, &w.chain_profiles).unwrap();
+    let chains = scaas_tui::chain_profiles::parse(&w.chain_profiles)
+        .map_err(|r| r.code)
+        .unwrap();
+    let (up, sdk) = user_profile::default_open(d.path(), chains).await;
+    let canary = group::canary();
+    let words = scaas_sdk::vault::ImportWords {
+        label: format!("seed {i}"),
+        words: sec(words),
+        vault_passphrase: sec(&canary),
+    };
+    let seed = sdk.vault().import_words(words).await.unwrap().id;
+    let ua = AddUa {
+        seed: seed.clone(),
+        kind: FNDSA512,
+        account: 0,
+        index: 0,
+        name: format!("ua{i}"),
+    };
+    let ua = sdk.account().add_ua(ua).await.unwrap().id_text;
+    let native = AddNative {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+        name: "payer".into(),
+    };
+    let from = sdk.account().add_native(native).await.unwrap().id_text;
+    let ten = "0x8ac7230489e80000";
+    let rpc = w.chain.rpc.as_str();
+    chain::cast(&["rpc", "--rpc-url", rpc, "anvil_setBalance", &from, ten]);
+    let payer = KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let main = KeyRef::Ua {
+        seed: seed.clone(),
+        kind: FNDSA512,
+        account: 0,
+        index: 0,
+    };
+    vault::register(&sdk, &main, &payer).await;
+    let (key, word) = match pass {
+        Some(p) => (main, Passphrase::On(sec(p))),
+        None => {
+            let k = PqVault::vault_key(&seed, 0);
+            vault::register(&sdk, &k, &payer).await;
+            (k, Passphrase::Off)
+        }
+    };
+    // the instance as the TUI finds it: the factory's catalogue
+    let all = scaas_tui::vault::Vaults::new(PqVault::new(sdk.clone()).unwrap());
+    let cfg = scaas_tui::vm::vault::VaultChain {
+        chain_id: 31337,
+        factory: Some(w.chain.factory.clone()),
+        contract: None,
+    };
+    let at = all.instance(chain::CHAIN, &cfg).await.unwrap();
+    let at = pqvault_core::Instance {
+        chain: at.chain,
+        chain_id: at.chain_id,
+        contract: serde_json::from_value(json!(at.contract)).unwrap(),
+    };
+    let made = vault::create(
+        &all.pv,
+        &sdk,
+        &payer,
+        &at,
+        &key,
+        &word,
+        name,
+        pass.is_some(),
+    )
+    .await;
+    drop(all);
+    let _ = sdk.vault().lock_all().await;
+    drop(sdk);
+    up.lock().await;
+    let mut p = pty::Pty::spawn(&["--chain-profiles", file.to_str().unwrap()], &[], d);
+    p.open_with(user_profile::PROFILE_PASS);
+    let it = Instance {
+        p,
+        pass: canary,
+        ua: ua.to_ascii_lowercase(),
+        user: group::user(i),
+    };
+    (it, pqvault_core::records::hex(&made.vault_id.0))
+}
+
+/// Plan S9, the vault: A shares its vault with B on the terminal, B accepts it and reads A's item (its password revealed: the
+/// control), A removes B and changes the passphrase as the removal's review says, from the view as it stands; the item A
+/// writes then is read by A and not by B, whose list still holds the first one. Neither passphrase on a terminal.
+#[cfg(feature = "pqvault")]
+#[test]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-vault)"]
+fn b3_vault() {
+    on_big_stacks(vault_of_two(false));
+}
+
+/// [`b3_vault`] with B leaving by itself in place of its removal: the contract only flags a leaver, so the re-key is what keeps
+/// it out.
+#[cfg(feature = "pqvault")]
+#[test]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-vault)"]
+fn b3_vault_left() {
+    on_big_stacks(vault_of_two(true));
+}
+
+#[cfg(feature = "pqvault")]
+fn on_big_stacks(f: impl std::future::Future<Output = ()>) {
+    // `forge` takes it from this process: the deploy lists a PqVault instance beside the others
+    std::env::set_var("DEPLOY_PQVAULT", "true");
+    // pqvault-core's work overflows the default 2 MiB at opt-level 0 (tests/e2e_vault.rs)
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .thread_stack_size(8 << 20)
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(f);
+}
+
+#[cfg(feature = "pqvault")]
+async fn vault_of_two(leaves: bool) {
+    const DOWN: &[u8] = b"\x1b[B";
+    const FIRST: &str = "first-item";
+    const SECOND: &str = "second-item";
+    let long = std::time::Duration::from_secs(120);
+    let w = World::chain(0).await;
+    let (old, new) = (group::canary(), group::canary());
+    let (first, second) = (group::canary(), group::canary());
+    let (mut a, vid) = vault_member(&w, 0, chain::REPO, "shared", Some(&old)).await;
+    let (mut b, _) = vault_member(&w, 1, OTHER, "index", None).await;
+    println!("[vault] A's vault {vid}, B's index vault");
+    // the vaults of the UA read anew (the view closed first), A's selected
+    let list = |i: &mut Instance| {
+        i.screen("Accounts");
+        for _ in 0..3 {
+            i.key(b"\x1b");
+        }
+        let row = format!("ua{}", &i.user[1..]);
+        i.row(&row);
+        i.op("PqVault: your vaults");
+        i.wait_long(long, "offers");
+        i.select(&vid[..40], DOWN, 8);
+    };
+    let open = |i: &mut Instance, pass: &str, shown: &str| {
+        list(i);
+        i.key(b"\r");
+        i.wait("Unlock the vault");
+        i.key(pass.as_bytes());
+        i.key(b"\r");
+        i.wait_long(long, shown);
+    };
+    // a vault write's review and confirm (a second one when its fresh quote is above the reviewed), then landed
+    let sent = |i: &mut Instance, entry: &str| {
+        i.confirm_at(
+            "Ctrl-Y: sign, then send or review again",
+            &["max cost", "unquoted: no gas row"],
+        );
+        let next = i.p.wait_until(long, |b| {
+            let s = pty::screen(b).contents();
+            s.contains("second review") || s.contains("[Activity]")
+        });
+        assert!(next, "[{}] {entry} was not sent\n{}", i.user, i.text());
+        if i.text().contains("second review") {
+            i.confirm();
+        }
+        i.wait("[Activity]");
+        i.key(b"\x1b[F");
+        // the activity names it by the call's signature, or `transfer` after a second review
+        let landed = |b: &[u8]| pty::screen(b).contents().contains("> landed  ");
+        assert!(
+            i.p.wait_until(long, landed),
+            "[{}] {entry} never landed\n{}",
+            i.user,
+            i.text()
+        );
+        println!("[vault] {} {entry}: landed", i.user);
+    };
+    let login = |i: &mut Instance, title: &str, word: &str| {
+        i.op("A new login");
+        i.wait("username");
+        i.submit(&[title, "ann", word, "", ""]);
+        sent(i, "createItem");
+    };
+    let them = b.ua.clone();
+
+    a.unlock();
+    open(&mut a, &old, "no item in this vault");
+    login(&mut a, FIRST, &first);
+    open(&mut a, &old, FIRST);
+    a.op("Share: add a member");
+    a.wait("member");
+    a.submit(&[&them, ""]);
+    sent(&mut a, "rekeyVault");
+
+    b.unlock();
+    list(&mut b);
+    b.wait("> pending vault");
+    b.op("Accept the vault");
+    b.wait("payer");
+    b.submit(&[""]);
+    sent(&mut b, "createItem");
+    open(&mut b, &old, FIRST);
+    b.key(b"\r");
+    b.wait("(secret)");
+    b.select("password", DOWN, 8);
+    b.p.write(b"v");
+    b.wait(&first);
+    println!("[vault] the control: B reads A's item");
+
+    if leaves {
+        open(&mut a, &old, FIRST);
+        open(&mut b, &old, FIRST);
+        b.op("Leave the vault");
+        b.wait("payer");
+        b.submit(&[""]);
+        sent(&mut b, "leaveVault");
+    } else {
+        open(&mut a, &old, FIRST);
+        a.op("Remove a member");
+        a.wait("member");
+        a.submit(&[&them, ""]);
+        sent(&mut a, "removeVaultMembers");
+        a.screen("Accounts");
+    }
+    // from the view as it stands, unlocked before the exit
+    a.op("Change the vault passphrase");
+    a.wait("again");
+    a.submit(&[&new, &new, ""]);
+    sent(&mut a, "rekeyVault");
+    open(&mut a, &new, FIRST);
+    login(&mut a, SECOND, &second);
+    open(&mut a, &new, SECOND);
+    println!("[vault] B gone, the passphrase changed, a later item written and read by A");
+
+    // B with the new passphrase too: what keeps it out is the key never wrapped to it
+    list(&mut b);
+    b.key(b"\r");
+    b.wait("Unlock the vault");
+    b.key(new.as_bytes());
+    b.key(b"\r");
+    b.wait_long(long, "the vault passphrase is wrong");
+    b.key(b"\x1b");
+    open(&mut b, &old, FIRST);
+    b.wait("unreadable");
+    for i in [&mut a, &mut b] {
+        assert!(i.quit().success());
+        scanned(i);
+        let s = i.p.bytes();
+        for word in [&old, &new] {
+            assert!(!contains(&s, word.as_bytes()), "a vault passphrase drawn");
+        }
+    }
+    let s = b.p.bytes();
+    assert!(
+        contains(&s, FIRST.as_bytes()),
+        "the control: the first item"
+    );
+    for later in [SECOND, &second] {
+        assert!(!contains(&s, later.as_bytes()), "B read the later item");
+    }
+    println!("[vault] B reads the first item only");
 }

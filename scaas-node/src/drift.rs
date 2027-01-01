@@ -2,18 +2,13 @@
 //! `blockchain.chain.balance_report`. ExternalPull so tổng với số dư sổ của journal token; node không phán xét gì.
 use std::time::Duration;
 
-use alloy::eips::BlockId;
-use alloy::network::TransactionBuilder;
 use alloy::primitives::{Address, U256};
-use alloy::providers::Provider;
-use alloy::rpc::types::TransactionRequest;
-use alloy::sol_types::SolCall;
 use anyhow::Result;
 use serde_json::{json, Value};
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::abi::IToken;
-use crate::chain::Chain;
+use crate::chain::{Chain, SimError};
 use crate::external_pull::ExternalPull;
 use crate::indexer::receiving_pairs;
 
@@ -34,26 +29,7 @@ pub async fn step(chain: &Chain, external_pull: &ExternalPull, chain_key: &str) 
     if pairs.is_empty() || height == 0 {
         return Ok(true);
     }
-    let mut rows = Vec::new();
-    for (token, who) in pairs {
-        let tx = TransactionRequest::default()
-            .with_to(token)
-            .with_input(IToken::balanceOfCall { who }.abi_encode());
-        // Fable recheck 2 P3-4: through `Chain::read` (failover); at a fixed height, so a stale endpoint answers the same
-        let out = chain
-            .read(|p| {
-                let tx = tx.clone();
-                async move {
-                    p.call(tx)
-                        .block(BlockId::number(height))
-                        .await
-                        .map_err(|e| crate::chain::SimError::Transport(e.to_string()))
-                }
-            })
-            .await
-            .map_err(|e| anyhow::anyhow!("{e}"))?;
-        rows.push((token, who, IToken::balanceOfCall::abi_decode_returns(&out)?));
-    }
+    let rows = balances(chain, &pairs, height).await?;
     let r = external_pull
         .balance_report(chain_key, height, &report_rows(&rows))
         .await?;
@@ -68,9 +44,89 @@ pub async fn step(chain: &Chain, external_pull: &ExternalPull, chain_key: &str) 
     Ok(!r.stale)
 }
 
+/// The balances at `height` of the tokens that give every one of theirs: a token's own odd answer stops no other token.
+async fn balances(
+    chain: &Chain,
+    pairs: &[(Address, Address)],
+    height: u64,
+) -> Result<Vec<(Address, Address, U256)>> {
+    let mut rows = Vec::new();
+    let mut odd = Vec::new();
+    for &(token, who) in pairs {
+        // at a fixed height, so a stale endpoint answers the same
+        let of = IToken::balanceOfCall { who };
+        match chain.call_view_at(token, of, height.into()).await {
+            Ok(balance) => rows.push((token, who, balance)),
+            Err(SimError::Revert(e)) => {
+                warn!("{token:#x} gives no balance of {who:#x}: not reported: {e}");
+                odd.push(token);
+            }
+            Err(e) => anyhow::bail!("{e}"),
+        }
+    }
+    // the client adds a token's rows up: a part of them would be a false difference
+    rows.retain(|(token, ..)| !odd.contains(token));
+    Ok(rows)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review C-1: a token that does not give a balance has no row, its other wallets' neither, and stops no other token; an endpoint
+    /// that fails stops the round.
+    #[tokio::test]
+    async fn balances_outlive_a_bad_token() {
+        use alloy::signers::local::PrivateKeySigner;
+        let t = Address::repeat_byte;
+        fn answer(r: &Value) -> Value {
+            let (p, error) = (
+                &r["params"][0],
+                |m: &str| json!({"error": {"code": -32000, "message": m}}),
+            );
+            let input = p["input"].as_str().unwrap();
+            match p["to"].as_str().unwrap().get(2..4).unwrap() {
+                "01" => json!({"result": U256::from(7)}),
+                "02" => error("execution reverted"),
+                "03" => error("out of gas"),
+                "04" => json!({"result": "0x"}),
+                // the first wallet's balance alone
+                "05" if input.ends_with("a1") => json!({"result": U256::from(7)}),
+                "05" => error("execution reverted"),
+                _ => error("busy"),
+            }
+        }
+        let (url, _) = crate::chain::tests::fake_rpc(|r| {
+            let mut a = answer(r);
+            if let Some(w) = a["result"].as_str().filter(|w| *w != "0x") {
+                a["result"] = json!(format!("0x{:0>64}", &w[2..]));
+            }
+            a
+        })
+        .await;
+        let cfg = crate::config::ChainCfg {
+            evm_chain_number: 296,
+            rpc_urls: vec![url],
+            ..Default::default()
+        };
+        let chain = Chain::with_signer(&cfg, PrivateKeySigner::random()).unwrap();
+        let (a, b) = (t(0xa1), t(0xa2));
+        let pairs = [
+            (t(5), a),
+            (t(5), b),
+            (t(2), a),
+            (t(3), a),
+            (t(4), a),
+            (t(1), a),
+        ];
+        let rows = balances(&chain, &pairs, 9).await.unwrap();
+        assert_eq!(rows, [(t(1), a, U256::from(7))]);
+        let down = balances(&chain, &[(t(1), a), (t(6), a)], 9).await;
+        assert!(
+            format!("{:#}", down.unwrap_err()).contains("busy"),
+            "the control"
+        );
+    }
 
     #[test]
     fn report_rows_are_decimal_strings() {

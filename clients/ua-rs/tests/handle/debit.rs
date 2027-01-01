@@ -228,10 +228,13 @@ fn op1_is_accepted_and_spent_by_its_recipient() {
         let code = blob(&b, &kv);
         let (apk, akem) = (hx.pk(), hx.open_kem_pk());
         let mut c = credit(T1, 0, &code);
-        c.auditor = audited.then_some(AuditorKeys {
-            ua: aud.ua,
-            pk: &apk,
-            kem_pk: &akem,
+        c.auditor = audited.then_some(LandingAuditor {
+            version: 0,
+            keys: AuditorKeys {
+                ua: aud.ua,
+                pk: &apk,
+                kem_pk: &akem,
+            },
         });
         let again = who(BOB);
         for h in [&hb, &again.at(token, 0)] {

@@ -1,0 +1,11 @@
+# rekey mutants (name | outcome | commit | test | first failure line)
+the lists of another epoch taken | killed | 147789c58 | ../../scripts/capped cargo test --locked --offline -j2 --test devices lists_of_another_epoch_are_refused | assertion `left == right` failed: another vault's
+a removed member named in a rekey | killed | 147789c58 | ../../scripts/capped cargo test --locked --offline -j2 --test devices a_removed_ua_is_in_no_rekey | assertion `left == right` failed: removed true, a member true, an admin false
+a removed admin named in a rekey | killed | 147789c58 | ../../scripts/capped cargo test --locked --offline -j2 --test devices a_removed_ua_is_in_no_rekey | assertion `left == right` failed: removed true, a member false, an admin true
+the kept members unfiltered | killed | 147789c58 | ../../scripts/capped cargo test --locked --offline -j2 --test devices kept_lists_hold_nobody_who_went | assertion `left == right` failed: record true, flag None: a member
+the kept admins unfiltered | killed | 147789c58 | ../../scripts/capped cargo test --locked --offline -j2 --test devices kept_lists_hold_nobody_who_went | assertion `left == right` failed: record true, flag None: an admin
+one that left kept | killed | 147789c58 | ../../scripts/capped cargo test --locked --offline -j2 --test devices kept_lists_hold_nobody_who_went | assertion `left == right` failed: record false, flag Some("leftIn"): a member
+a removal known by its record only | killed | 55c4dd190 | ../../scripts/capped cargo test --locked --offline -j2 --test devices kept_lists_hold_nobody_who_went | assertion `left == right` failed: record false, flag Some("removedIn"): a member
+a flag not answered taken as nobody gone | killed | 147789c58 | ../../scripts/capped cargo test --locked --offline -j2 --test devices kept_lists_hold_nobody_who_went | record false, flag None: leftIn unread
+a removed one added again | killed | 147789c58 | ../../scripts/capped cargo test --locked --offline -j2 --test devices kept_lists_hold_nobody_who_went | assertion `left == right` failed: record true, flag None
+9 mutants, 9 killed, 0 survived, 0 not loaded, 0 other failure
