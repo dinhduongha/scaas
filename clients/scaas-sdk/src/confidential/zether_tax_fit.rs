@@ -9,6 +9,7 @@
 //! The answer is the payer's early one and guards nothing: the node reads the chain itself at send time. UNAUDITED.
 use super::zether_second::{over, HiddenFeeFit};
 use super::zether_tax_read::Occupied;
+use crate::config::PAID_LEGS;
 use crate::op::gas::{self, OpGas};
 use crate::op::Limits;
 use crate::tax::fit::{decide, within, TaxFit, TaxFitOffer};
@@ -70,18 +71,20 @@ pub(crate) fn bounds(class: &TaxClass, min_amt: u64) -> Result<[u8; 2], SdkError
 }
 
 /// The `(regular, regular + state)` gas of a call of `entry` whose row is keyed by `variant`, signed by a key of kind `signer` that no
-/// slot of the account is warm for, `saved` off its row; `None`: no row of the form; `GasUnquoted`: none of another part.
+/// slot of the account is warm for, `saved` off its row; `paid_legs` as [`gas::item_count`] counts them. `None`: no row of the form;
+/// `GasUnquoted`: none of another part; `GasCountUnknown`: a `decoyFee` the row has no figure of.
 pub(super) fn figures(
     (sdk, chain, precompiled): (&Sdk, &ChainProfile, &[u16]),
     (entry, signer): (&str, Option<u16>),
     paid: bool,
+    paid_legs: u64,
     variant: &str,
     calldata: usize,
     saved: (u64, u64),
 ) -> Result<Option<(u64, u64)>, SdkError> {
     let op = OpGas {
         len: &|_| None,
-        count: &|_| None,
+        count: &|item| (item == PAID_LEGS).then_some(paid_legs),
         saves: false,
         fee: paid,
         attached: None,
@@ -175,6 +178,7 @@ impl TaxForm {
             (sdk, chain, precompiled),
             (self.entry, self.signer),
             self.paid_relayer,
+            0,
             &self.variant(),
             self.calldata(),
             saved,

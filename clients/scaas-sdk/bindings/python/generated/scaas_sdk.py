@@ -15004,7 +15004,7 @@ class _UniffiFfiConverterTypeGenerate(_UniffiConverterRustBuffer):
 
 class TaxFitOffer(enum.Enum):
     """
-    Something that fits this chain where the payment asked for does not.
+    Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
 """
     
     WITHOUT_HIDDEN_FEE = 0
@@ -15022,6 +15022,11 @@ class TaxFitOffer(enum.Enum):
     the same payment without its sealed reference
 """
     
+    COMPACT = 3
+    """
+    a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+"""
+    
 
 
 class _UniffiFfiConverterTypeTaxFitOffer(_UniffiConverterRustBuffer):
@@ -15034,6 +15039,8 @@ class _UniffiFfiConverterTypeTaxFitOffer(_UniffiConverterRustBuffer):
             return TaxFitOffer.WITHOUT_ENVELOPE
         if variant == 3:
             return TaxFitOffer.WITHOUT_REFERENCE
+        if variant == 4:
+            return TaxFitOffer.COMPACT
         raise InternalError("Raw enum value doesn't match any cases")
 
     @staticmethod
@@ -15043,6 +15050,8 @@ class _UniffiFfiConverterTypeTaxFitOffer(_UniffiConverterRustBuffer):
         if value == TaxFitOffer.WITHOUT_ENVELOPE:
             return
         if value == TaxFitOffer.WITHOUT_REFERENCE:
+            return
+        if value == TaxFitOffer.COMPACT:
             return
         raise ValueError(value)
 
@@ -15054,6 +15063,8 @@ class _UniffiFfiConverterTypeTaxFitOffer(_UniffiConverterRustBuffer):
             buf.write_i32(2)
         if value == TaxFitOffer.WITHOUT_REFERENCE:
             buf.write_i32(3)
+        if value == TaxFitOffer.COMPACT:
+            buf.write_i32(4)
 
 
 
@@ -19205,8 +19216,9 @@ class SdkError:  # type: ignore
     _UniffiTempSdkError.Tax = Tax # type: ignore
     class TxExceedsChainLimit(_UniffiTempSdkError):
         """
-        `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
-        figures, the limits and what fits instead (PTX-0041).
+        `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, or a Zether multi transfer whose
+        compact entry is not, refused before its proof is made; the figures, the limits and what fits instead (PTX-0041,
+        CLI-SDK-0042).
 """
         def __repr__(self):
             return "SdkError.TxExceedsChainLimit({})".format(repr(str(self)))

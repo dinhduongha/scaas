@@ -46199,6 +46199,7 @@ impl SseDecode for scaas_sdk::tax::fit::TaxFitOffer {
             0 => scaas_sdk::tax::fit::TaxFitOffer::WithoutHiddenFee,
             1 => scaas_sdk::tax::fit::TaxFitOffer::WithoutEnvelope,
             2 => scaas_sdk::tax::fit::TaxFitOffer::WithoutReference,
+            3 => scaas_sdk::tax::fit::TaxFitOffer::Compact,
             _ => unreachable!("Invalid variant for TaxFitOffer: {}", inner),
         };
     }
@@ -60802,6 +60803,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::tax::fit::TaxFitOff
             scaas_sdk::tax::fit::TaxFitOffer::WithoutHiddenFee => 0.into_dart(),
             scaas_sdk::tax::fit::TaxFitOffer::WithoutEnvelope => 1.into_dart(),
             scaas_sdk::tax::fit::TaxFitOffer::WithoutReference => 2.into_dart(),
+            scaas_sdk::tax::fit::TaxFitOffer::Compact => 3.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -73991,6 +73993,7 @@ impl SseEncode for scaas_sdk::tax::fit::TaxFitOffer {
                 scaas_sdk::tax::fit::TaxFitOffer::WithoutHiddenFee => 0,
                 scaas_sdk::tax::fit::TaxFitOffer::WithoutEnvelope => 1,
                 scaas_sdk::tax::fit::TaxFitOffer::WithoutReference => 2,
+                scaas_sdk::tax::fit::TaxFitOffer::Compact => 3,
                 _ => {
                     unimplemented!("");
                 }

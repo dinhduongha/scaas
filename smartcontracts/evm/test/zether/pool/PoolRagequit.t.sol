@@ -11,7 +11,7 @@ import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
-import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
+import {poolGasOf, poolGasRow, poolGasRowInUse, poolStandIns} from "../../gas/SdkGasConfZetherPool.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
@@ -364,25 +364,48 @@ contract PoolRagequitTest is PoolRagequitBase {
     }
 
     /// zether-pool L2 Task 32 (ZAP-0080's ragequit rows): regular and state apart (`poolGasRow`), each from setUp's
-    /// state: a public lineage (row 0, `circuitId` 16), a hidden source (row 2) and `CREATOR` (row 3, `circuitId` 17).
+    /// state: a public lineage (row 0, `circuitId` 16), a hidden source (row 2) and `CREATOR` (row 3, `circuitId` 17). The two that pay a
+    /// public depositor pay a native one: what a derived UA is more, the dearer payee, is measured beside them (`_toUA`).
     function test_sdkGas_ragequit() public {
         uint256 s = vm.snapshotState();
-        _gasRow("zether_mtxPoolRagequit_fresh_public", 0);
+        uint256[2] memory more = _toUA();
+        _gasRow("zether_mtxPoolRagequit_fresh_public", 0, more);
         vm.revertToState(s);
-        _gasRow("zether_mtxPoolRagequit_fresh_hidden_source", 2);
+        _gasRow("zether_mtxPoolRagequit_fresh_hidden_source", 2, [uint256(0), 0]);
         vm.revertToState(s);
-        _gasRow("zether_mtxPoolRagequit_fresh_creator", 3);
+        _gasRow("zether_mtxPoolRagequit_fresh_creator", 3, more);
     }
 
-    function _gasRow(string memory key, uint256 i) internal {
+    function _gasRow(string memory key, uint256 i, uint256[2] memory more) internal {
         Rq memory r = _row(i);
         _send(r);
-        poolGasRow(
-            key,
-            abi.encodeCall(
-                IZetherPool.mtxPoolRagequit, (r.label, r.leafIndex, r.amount, r.nullifier, r.vub, r.proof, r.auth)
-            )
+        poolGasRowInUse(key, _data(r), more);
+    }
+
+    function _data(Rq memory r) internal pure returns (bytes memory) {
+        return abi.encodeCall(
+            IZetherPool.mtxPoolRagequit, (r.label, r.leafIndex, r.amount, r.nullifier, r.vub, r.proof, r.auth)
         );
+    }
+
+    /// Row 0 with a derived UA as the recorded depositor, holding nothing on a ledger whose pool holds nothing, less row 0 as it is, both
+    /// under stand-ins and with any signature taken (its check is the depositor's own kind's): the UA's ledger entry and the pool's first
+    /// credit where a native address has one.
+    function _toUA() internal returns (uint256[2] memory more) {
+        uint256 s = vm.snapshotState();
+        uint256[2][2] memory g;
+        for (uint256 i; i < 2; ++i) {
+            Rq memory r = _row(0);
+            if (i == 1) vm.store(r.t, _depositSlot(r.label, 0), ZetherTypes.UA.unwrap(alice.ua));
+            assertEq(NormalZetherToken(r.t).balanceOf(MetaTxLib.UA_POOL), 0, "the ledger's pool");
+            vm.mockCall(address(reg), abi.encodeWithSelector(reg.requireAuthorized.selector), "");
+            poolStandIns(_set(SET_OK));
+            _send(r);
+            (g[i][0], g[i][1]) = poolGasOf(_data(r));
+            vm.clearMockedCalls();
+            vm.revertToState(s);
+        }
+        more = [g[1][0] - g[0][0], g[1][1] - g[0][1]];
     }
 
     function test_gasPin() public {

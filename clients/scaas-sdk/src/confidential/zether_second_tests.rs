@@ -129,6 +129,7 @@ fn priced(p: &Prepared, legs: usize) -> String {
         audited: x(&p.t.message["auditorUA"]).iter().any(|b| *b != 0),
         inline: x(&p.t.message["args"]["sealedMemo"]).is_empty(),
         paid: false,
+        decoy_fee: false,
     };
     assert_eq!(form.calldata(), unsigned_len(p), "{}", form.variant());
     assert_eq!(p.t.gas_variants.get().unwrap(), &[form.variant()]);
@@ -566,6 +567,63 @@ async fn second_transfer_refused_first() {
     idle(&t);
     idle(&bare);
     sent(&bare, &plain).await.unwrap();
+}
+
+/// CLI-SDK-0009's Change of 2026-12-31 for a transfer with a second auditor: the quote is its own form's row, the token's auditor named or not,
+/// never the direct transfer's; and a `decoyFee` paid to every leg is in the figure or, where the row has none of it, refused by name before
+/// the proof.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_transfer_quoted_by_its_own_form() {
+    let on = |base| async {
+        let t = T::over(1, Class::Named, Policy::Failover, base).await;
+        t.all(|c| register(c, LISTED));
+        t
+    };
+    let v = |copy| Some(format!("legs-2.{copy}.inline"));
+    let own = |copy, gas| row(TRANSFER, "zether", v(copy), gas, Some(4_000_000));
+    let mut base = vec![own("audited", FITS), own("no-copy", FITS + 1_000_000)];
+    // the direct transfer's audited row, dearer and of another entry
+    let other = Some("audited".into());
+    base.push(row(TRANSFER, "zether", other, 9 * FITS, Some(4_000_000)));
+    let t = on(base.clone()).await;
+    let mut r = transfer(&t, &[(SELLER, 120), (TAX, 30)]);
+    let payer = KeyRef::Native {
+        seed: t.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let quoted = |p: Arc<Prepared>| {
+        let payer = payer.clone();
+        let op = t.s.op();
+        async move { op.quote(p, SubmitPath::SelfRelay { payer }).await.unwrap() }
+    };
+    let with = quoted(built(&t, &r).await.unwrap()).await;
+    t.all(|c| set_auditor(c, 0, AUDITOR, false));
+    let without = quoted(built(&t, &r).await.unwrap()).await;
+    let of = |q: &crate::op::SubmitQuote| q.gas.unwrap();
+    assert!((FITS..2 * FITS).contains(&of(&with)), "{with:?}");
+    assert!(of(&without) > of(&with), "{without:?}");
+
+    // every leg paid a fee: the row has no figure of it
+    r.decoy_fee = "1".into();
+    assert_eq!(code(shown(&t, &r).await), "GasCountUnknown");
+    for b in &mut base {
+        b.per_item_also = Some(crate::GasPerItem {
+            item: crate::config::PAID_LEGS.into(),
+            gas: 200_000,
+            regular: Some(10_000),
+            measured_max: Some(3),
+        });
+    }
+    let paid = on(base).await;
+    paid.all(|c| set_auditor(c, 0, AUDITOR, false));
+    let mut r = transfer(&paid, &[(SELLER, 120), (TAX, 30)]);
+    block(&paid, 1_000_000);
+    let free = limits(shown(&paid, &r).await.unwrap_err()).total_gas;
+    r.decoy_fee = "1".into();
+    let all = limits(shown(&paid, &r).await.unwrap_err()).total_gas;
+    assert_eq!(all, free + 3 * 200_000, "two legs and the pool");
+    idle(&paid);
 }
 
 /// Row 24, several payees: C reads every leg, decoys too, and the payer is told so.
