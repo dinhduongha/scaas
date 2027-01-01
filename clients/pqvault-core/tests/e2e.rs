@@ -855,8 +855,7 @@ async fn personal_vault_recovery_conflict_passphrase() {
     let (e, x) = pv
         .rekey(
             &u,
-            &u.state.newest().unwrap().members,
-            &[u.state.me],
+            &pv.kept(&u, &[]).await.unwrap(),
             Some(&Passphrase::On(sec(NEW.as_bytes()))),
             Link::Prev,
             d2.payer.clone(),
@@ -888,8 +887,7 @@ async fn personal_vault_recovery_conflict_passphrase() {
     let (_, x) = pv
         .rekey(
             &un,
-            &un.state.newest().unwrap().members,
-            &[un.state.me],
+            &pv.kept(&un, &[]).await.unwrap(),
             Some(&Passphrase::Off),
             Link::Prev,
             d2.payer.clone(),
@@ -927,8 +925,7 @@ async fn personal_vault_recovery_conflict_passphrase() {
     let (e, x) = pv
         .rekey(
             &un,
-            &un.state.newest().unwrap().members,
-            &[un.state.me],
+            &pv.kept(&un, &[]).await.unwrap(),
             Some(&Passphrase::Off),
             Link::None,
             d2.payer.clone(),
@@ -1131,8 +1128,7 @@ async fn shared_vault_both_modes() {
         let (e, _) = pa
             .rekey(
                 &u,
-                &u.state.newest().unwrap().members,
-                &[ua],
+                &pa.kept(&u, &[]).await.unwrap(),
                 None,
                 Link::Prev,
                 da.payer.clone(),
@@ -1168,8 +1164,11 @@ async fn shared_vault_both_modes() {
             .unlock(&ka, pa.load(&at, vid, ua).await.unwrap(), &given())
             .await
             .unwrap();
+        // B removed: in neither list
+        let k = pa.kept(&u, &[]).await.unwrap();
+        assert!(k.members() == [member(ua)] && k.admins() == [ua]);
         let (e, _) = pa
-            .rekey(&u, &[member(ua)], &[ua], None, Link::Prev, da.payer.clone())
+            .rekey(&u, &k, None, Link::Prev, da.payer.clone())
             .await
             .unwrap();
         sent(&pa, &da, e).await;
@@ -1482,17 +1481,12 @@ async fn kem_rotation_and_msig_admin() {
         .unlock(&ka, pa.load(&at, vid, ua).await.unwrap(), &given())
         .await
         .unwrap();
-    let ma = u
-        .state
-        .newest()
-        .unwrap()
-        .members
-        .iter()
-        .find(|m| m.ua == ua)
-        .unwrap()
-        .clone();
+    // B at its newest key, its old one left out
+    let mut k = pa.kept(&u, &[Add::Member(ub)]).await.unwrap();
+    k.retain_members(|m| m.ua != ub || *m == mb1);
+    assert_eq!(k.members().len(), 2);
     let (e, _) = pa
-        .rekey(&u, &[ma, mb1], &[ua], None, Link::Prev, da.payer.clone())
+        .rekey(&u, &k, None, Link::Prev, da.payer.clone())
         .await
         .unwrap();
     assert_eq!(
@@ -1768,30 +1762,18 @@ async fn kem_rotation_and_msig_admin() {
             .await
             .unwrap();
         sent(&pa, &da, it).await;
-        let ms0 = u.state.newest().unwrap().members.clone();
+        // A adds M as an admin
+        let k = pa.kept(&u, &[Add::Admin(m)]).await.unwrap();
         assert!(
             matches!(
-                pa.rekey_by(
-                    &u,
-                    &msig,
-                    m,
-                    &ms0,
-                    &[ua],
-                    None,
-                    Link::Prev,
-                    da.payer.clone()
-                )
-                .await,
+                pa.rekey_by(&u, &msig, m, &k, None, Link::Prev, da.payer.clone())
+                    .await,
                 Err(Error::NotAdmin)
             ),
             "M before it is an admin"
         );
-        // A adds M as an admin
-        let mut admins = vec![ua, m];
-        admins.sort();
-        let ms = u.state.newest().unwrap().members.clone();
         let (e, _) = pa
-            .rekey(&u, &ms, &admins, None, Link::Prev, da.payer.clone())
+            .rekey(&u, &k, None, Link::Prev, da.payer.clone())
             .await
             .unwrap();
         sent(&pa, &da, e).await;
@@ -1805,8 +1787,7 @@ async fn kem_rotation_and_msig_admin() {
                 &u,
                 &msig,
                 m,
-                &ms,
-                &admins,
+                &pa.kept(&u, &[]).await.unwrap(),
                 None,
                 Link::Prev,
                 da.payer.clone(),
@@ -2455,8 +2436,7 @@ async fn file_item_on_arweave() {
     let (e, _) = pv
         .rekey(
             &u,
-            &u.state.newest().unwrap().members,
-            &[u.state.me],
+            &pv.kept(&u, &[]).await.unwrap(),
             None,
             Link::Prev,
             d.payer.clone(),

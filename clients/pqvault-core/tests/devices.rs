@@ -13,8 +13,8 @@
 
 use pqvault_core::records::*;
 use pqvault_core::{
-    keys, EpochState, Error, Field, Instance, Item, ItemVersion, Link, Mode, Net, Passphrase,
-    PqVault, Prepared, VaultInfo, VaultState,
+    keys, Add, EpochState, Error, Field, Instance, Item, ItemVersion, Kept, Link, Mode, Net,
+    Passphrase, PqVault, Prepared, VaultInfo, VaultState,
 };
 use scaas_sdk::app_core::{
     AppCall, AppCore, AppKey, AppPath, AppQuote, AppSigned, AppWrap, SecretBytes,
@@ -472,11 +472,10 @@ async fn at_most_eight_keys_per_ua() {
     assert_eq!(s.record().members.len(), 9, "8 keys of a and b's one");
     let st = w.pv.verify(state(&w, &s)).await.unwrap();
     let u = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
-    let mut more: Vec<MemberKey> = (1..=9).map(|k| key(w.a, k)).collect();
-    more.push(key(w.b, 1));
+    let more = w.pv.kept(&u, &[Add::Key(key(w.a, 9))]).await.unwrap();
     w.seam.calls.lock().unwrap().clear();
     let r =
-        w.pv.rekey(&u, &more, &[w.a], None, Link::None, w.payer.clone())
+        w.pv.rekey(&u, &more, None, Link::None, w.payer.clone())
             .await;
     assert!(matches!(r, Err(Error::Shape)), "a rekey's ninth key");
     assert!(w.seam.calls.lock().unwrap().is_empty());
@@ -505,8 +504,7 @@ async fn rights_stay_per_ua() {
     let (e, x) =
         w.pv.rekey(
             &u,
-            &[key(w.a, 1), key(w.b, 1), key(w.b, 2)],
-            &[w.a],
+            &w.pv.kept(&u, &[Add::Key(key(w.b, 2))]).await.unwrap(),
             None,
             Link::None,
             w.payer.clone(),
@@ -523,8 +521,7 @@ async fn rights_stay_per_ua() {
     let (_, x) =
         w.pv.rekey(
             &u,
-            &[key(w.a, 1), key(w.b, 1), key(w.c, 1)],
-            &[w.a],
+            &w.pv.kept(&u, &[Add::Key(key(w.c, 1))]).await.unwrap(),
             None,
             Link::None,
             w.payer.clone(),
@@ -547,52 +544,59 @@ async fn of_two(w: &World, gone: bool) -> pqvault_core::Unlocked {
     let mut st = w.pv.verify(state(w, &mk.await.unwrap())).await.unwrap();
     st.epochs[0].admins = vec![w.a, w.b];
     if gone {
-        st.epochs[0].removals.push(Signed {
-            record: VaultRemove {
-                vault_id: st.vault_id,
-                epoch_id: st.vault_id,
-                next_epoch: Num(1),
-                members: vec![w.b],
-                admin: w.a,
-                nonce: Num(7),
-            },
-            sig: UaSig::default(),
-        });
+        b_removed(w, &mut st);
     }
     w.pv.unlock(&w.me, st, &off).await.unwrap()
 }
 
-/// CTR-PQV-0013 (`PqVaultRemovedKept`): a rekey that names a UA removed from its parent, as a member or as an admin, is
-/// `MemberRemoved` with no wrap made, nothing quoted and nothing signed; each twin without it, or without the removal, is
-/// built.
+/// The record of `b`'s removal under `st`'s epoch 0.
+fn b_removed(w: &World, st: &mut VaultState) {
+    st.epochs[0].removals.push(Signed {
+        record: VaultRemove {
+            vault_id: st.vault_id,
+            epoch_id: st.vault_id,
+            next_epoch: Num(1),
+            members: vec![w.b],
+            admin: w.a,
+            nonce: Num(7),
+        },
+        sig: UaSig::default(),
+    });
+}
+
+/// CTR-PQV-0013 (`PqVaultRemovedKept`): lists read before a removal and used after it: the UA removed, as a member or as an
+/// admin, is `MemberRemoved` with no wrap made, nothing quoted and nothing signed; each twin without it, or without the
+/// removal, is built.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_removed_ua_is_in_no_rekey() {
     let _one = ONE.lock().await;
     let w = world().await;
-    let (both, one) = ([key(w.a, 1), key(w.b, 1)], [key(w.a, 1)]);
-    for (gone, members, admins, refused) in [
-        (false, &both[..], vec![w.a, w.b], false),
-        (true, &both[..], vec![w.a], true),
-        (true, &one[..], vec![w.a, w.b], true),
-        (true, &one[..], vec![w.a], false),
+    for (gone, member, admin) in [
+        (false, true, true),
+        (true, true, false),
+        (true, false, true),
+        (true, false, false),
     ] {
-        let u = of_two(&w, gone).await;
+        let u = of_two(&w, false).await;
+        let mut k = w.pv.kept(&u, &[]).await.unwrap();
+        k.retain_members(|m| member || m.ua != w.b);
+        k.retain_admins(|a| admin || *a != w.b);
+        let mut st = u.state.clone();
+        if gone {
+            b_removed(&w, &mut st);
+        }
+        let u = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
+        let refused = gone && (member || admin);
         w.seam.calls.lock().unwrap().clear();
         let (n, q) = (signs(&w), *w.seam.quotes.lock().unwrap());
-        let r =
-            w.pv.rekey(&u, members, &admins, None, Link::Prev, w.payer.clone())
-                .await;
-        let what = format!(
-            "removed {gone}, {} members, {} admins",
-            members.len(),
-            admins.len()
-        );
+        let r = w.pv.rekey(&u, &k, None, Link::Prev, w.payer.clone()).await;
+        let what = format!("removed {gone}, a member {member}, an admin {admin}");
         assert_eq!(matches!(r, Err(Error::MemberRemoved)), refused, "{what}");
         assert_eq!(r.is_ok(), !refused, "{what}");
         let wraps = w.seam.calls.lock().unwrap().len();
         assert_eq!(
             wraps,
-            if refused { 0 } else { members.len() },
+            if refused { 0 } else { k.members().len() },
             "{what}: wraps"
         );
         let quoted = *w.seam.quotes.lock().unwrap() - q;
@@ -600,8 +604,61 @@ async fn a_removed_ua_is_in_no_rekey() {
     }
 }
 
+/// A rekey by lists read for another vault, or for the same vault's epoch before the newest, is `OtherEpoch` with no wrap made,
+/// nothing quoted and nothing signed; the control, by the newest epoch's own lists, is built.
+#[tokio::test(flavor = "multi_thread")]
+async fn lists_of_another_epoch_are_refused() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let (other, u) = (of_two(&w, false).await, of_two(&w, false).await);
+    let of_other = w.pv.kept(&other, &[]).await.unwrap();
+    let before = w.pv.kept(&u, &[]).await.unwrap();
+    let p =
+        w.pv.rekey(&u, &before, None, Link::Prev, w.payer.clone())
+            .await;
+    let c = w.pv.confirm(p.unwrap().0).await.unwrap();
+    let (e, mut st) = (c.signed.record, u.state.clone());
+    st.epochs.push(EpochState {
+        id: epoch_id(st.vault_id, w.a, e.nonce.0),
+        number: 1,
+        parent: st.vault_id,
+        author: w.a,
+        admins: e.admins,
+        own_wraps: (0..)
+            .zip(c.wraps)
+            .filter(|(_, x)| x.member == w.a)
+            .collect(),
+        members: e.members,
+        wrap_hashes: e.wrap_hashes,
+        pass_kdf: 0,
+        pass_salt: B32::default(),
+        sealed_info: e.sealed_info.0,
+        nonce: e.nonce.0,
+        sig: c.signed.sig,
+        removals: vec![],
+    });
+    let u = w.pv.unlock(&w.me, st, &Passphrase::Off).await.unwrap();
+    let now = w.pv.kept(&u, &[]).await.unwrap();
+    for (k, refused, what) in [
+        (&of_other, true, "another vault's"),
+        (&before, true, "the epoch before"),
+        (&now, false, "the newest epoch's"),
+    ] {
+        w.seam.calls.lock().unwrap().clear();
+        let (n, q) = (signs(&w), *w.seam.quotes.lock().unwrap());
+        let r = w.pv.rekey(&u, k, None, Link::Prev, w.payer.clone()).await;
+        assert_eq!(matches!(r, Err(Error::OtherEpoch)), refused, "{what}");
+        assert_eq!(r.is_ok(), !refused, "{what}");
+        let wraps = w.seam.calls.lock().unwrap().len();
+        assert_eq!(wraps, if refused { 0 } else { 2 }, "{what}: wraps");
+        let quoted = *w.seam.quotes.lock().unwrap() - q;
+        assert_eq!((signs(&w), quoted), (n, u32::from(!refused)), "{what}");
+    }
+}
+
 /// [`PqVault::kept`]: who left or was removed is in neither list, a removal known by its record or by the contract's flag alone;
-/// adding the removed one is refused, adding the one that left is not (the contract refuses a removed UA only).
+/// adding the removed one is refused, adding the one that left is not (the contract refuses a removed UA only). The epoch built
+/// holds one that left only when it was added, and then `left` names it.
 #[tokio::test(flavor = "multi_thread")]
 async fn kept_lists_hold_nobody_who_went() {
     let _one = ONE.lock().await;
@@ -615,10 +672,10 @@ async fn kept_lists_hold_nobody_who_went() {
         let u = of_two(&w, gone).await;
         *w.seam.flags.lock().unwrap() = flag.map(|v| (v, w.b)).into_iter().collect();
         let what = format!("record {gone}, flag {flag:?}");
-        let k = w.pv.kept(&u, None).await.unwrap();
-        let (m, a) = (k.members, k.admins);
+        let k = w.pv.kept(&u, &[]).await.unwrap();
+        let (m, a) = (k.members(), k.admins());
         assert_eq!(
-            k.left.contains(&w.b),
+            k.left().contains(&w.b),
             flag == Some("leftIn"),
             "{what}: said"
         );
@@ -626,15 +683,45 @@ async fn kept_lists_hold_nobody_who_went() {
         assert_eq!(m.iter().any(|m| m.ua == w.b), stays, "{what}: a member");
         assert_eq!(a.contains(&w.b), stays, "{what}: an admin");
         assert!(m.iter().any(|m| m.ua == w.a) && a.contains(&w.a), "{what}");
-        let m = w.pv.kept(&u, Some(w.c)).await.unwrap().members;
-        assert!(m.iter().any(|m| m.ua == w.c), "{what}: the added one");
-        let back = w.pv.kept(&u, Some(w.b)).await;
+        let in_epoch = |k: Kept| {
+            let (u, w) = (&u, &w);
+            async move {
+                let r = w.pv.rekey(u, &k, None, Link::Prev, w.payer.clone()).await;
+                r.unwrap().0.record().clone()
+            }
+        };
+        let e = in_epoch(k.clone()).await;
+        let b_in = |m: &[MemberKey]| m.iter().any(|m| m.ua == w.b);
+        assert_eq!(b_in(&e.members), stays, "{what}: in the epoch, not added");
+        let c = w.pv.kept(&u, &[Add::Member(w.c)]).await.unwrap();
+        let c_in = c.members().iter().any(|m| m.ua == w.c);
+        assert!(c_in, "{what}: the added one");
+        let (d, both) = (c.admins().len(), [Add::Key(key(w.c, 1)), Add::Admin(w.c)]);
+        let c = w.pv.kept(&u, &both).await.unwrap();
+        assert!(
+            c.admins().len() == d + 1 && c.admins().contains(&w.c),
+            "{what}: the added admin"
+        );
+        let back = w.pv.kept(&u, &[Add::Member(w.b)]).await;
         let removed = gone || flag == Some("removedIn");
         assert_eq!(matches!(back, Err(Error::MemberRemoved)), removed, "{what}");
         assert_eq!(back.is_ok(), !removed, "{what}: added again");
+        for a in [Add::Key(key(w.b, 1)), Add::Admin(w.b)] {
+            let r = w.pv.kept(&u, &[a]).await;
+            assert_eq!(matches!(r, Err(Error::MemberRemoved)), removed, "{what}");
+            if let Ok(k) = r {
+                let said = k.left().contains(&w.b);
+                assert_eq!(said, flag == Some("leftIn"), "{what}: a key, an admin");
+            }
+        }
+        if let Ok(k) = back {
+            let said = k.left().contains(&w.b);
+            assert_eq!(said, flag == Some("leftIn"), "{what}: added, said");
+            assert!(b_in(&in_epoch(k).await.members), "{what}: added");
+        }
         for view in ["leftIn", "removedIn"] {
             *w.seam.fail_flag.lock().unwrap() = view;
-            assert!(w.pv.kept(&u, None).await.is_err(), "{what}: {view} unread");
+            assert!(w.pv.kept(&u, &[]).await.is_err(), "{what}: {view} unread");
         }
         *w.seam.fail_flag.lock().unwrap() = "";
     }
@@ -752,23 +839,21 @@ async fn nothing_is_signed_before_the_confirm() {
     assert_eq!((a.len(), b.len()), (1, 1));
     dropped_then_confirmed(&w, n, a.remove(0), b.remove(0), "a batch").await;
     let n = signs(&w);
-    let share = [key(w.a, 1), key(w.b, 1), key(w.c, 1)];
-    let admins = [w.a];
-    let rk = || w.pv.rekey(&u, &share, &admins, None, Link::Prev, pay());
+    let share = w.pv.kept(&u, &[Add::Key(key(w.c, 1))]).await.unwrap();
+    let rk = || w.pv.rekey(&u, &share, None, Link::Prev, pay());
     let ((a, x), (b, _)) = (rk().await.unwrap(), rk().await.unwrap());
     assert!(x.weaker, "a share adds a member");
     dropped_then_confirmed(&w, n, a, b, "a share").await;
     let n = signs(&w);
     let rb = || {
-        w.pv.rekey_by(&u, &w.me, w.a, &share, &admins, None, Link::Prev, pay())
+        w.pv.rekey_by(&u, &w.me, w.a, &share, None, Link::Prev, pay())
     };
     let ((a, _), (b, _)) = (rb().await.unwrap(), rb().await.unwrap());
     dropped_then_confirmed(&w, n, a, b, "a rekey by a named author").await;
     let n = signs(&w);
     let pass = Passphrase::On(sec("a new vault passphrase".as_bytes()));
-    let ch = || {
-        w.pv.rekey(&u, &members, &admins, Some(&pass), Link::Prev, pay())
-    };
+    let same = w.pv.kept(&u, &[]).await.unwrap();
+    let ch = || w.pv.rekey(&u, &same, Some(&pass), Link::Prev, pay());
     let ((a, _), (b, _)) = (ch().await.unwrap(), ch().await.unwrap());
     dropped_then_confirmed(&w, n, a, b, "a passphrase change").await;
     let n = signs(&w);

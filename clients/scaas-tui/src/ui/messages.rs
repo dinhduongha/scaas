@@ -439,8 +439,12 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("NotAdmin", "only an admin of the vault may do this"),
     ("NotMember", "this account is not a member of the vault"),
     (
+        "OtherEpoch",
+        "the vault has a newer epoch: open it again, then repeat this",
+    ),
+    (
         "MemberRemoved",
-        "this UA was removed in the present epoch: it can be added again after the next re-key (a passphrase change)",
+        "removed in this epoch: add it again after the next passphrase change",
     ),
     ("Conflict", "the item changed meanwhile: review the merge"),
     (

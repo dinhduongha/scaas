@@ -16,7 +16,7 @@ use pqvault_core::records::{
     hex, Addr, EditRecord, ItemRecord, Num, Record, VaultEpoch, VaultLeave, VaultRemove,
 };
 use pqvault_core::{
-    Error, Field, Instance, Item as PvItem, ItemVersion, Link, Merge, Passphrase, PqVault,
+    Add, Error, Field, Instance, Item as PvItem, ItemVersion, Link, Merge, Passphrase, PqVault,
     Prepared, Unlocked, VaultState, B32,
 };
 use scaas_sdk::app_core::{AppCall, AppQuote};
@@ -44,6 +44,7 @@ pub fn code(e: &Error) -> &'static str {
         Error::Shape => "Shape",
         Error::NotAdmin => "NotAdmin",
         Error::NotMember => "NotMember",
+        Error::OtherEpoch => "OtherEpoch",
         Error::MemberRemoved => "MemberRemoved",
         Error::Conflict(_) => "Conflict",
         Error::FileNotRead => "FileNotRead",
@@ -552,13 +553,10 @@ impl Vaults {
                 built(u, quote_of(&p), extra, Pending::Edit(p, Box::new(redo)))
             }
             VaultReq::Share { member, .. } => {
-                let k = pv.kept(u, Some(member)).await.map_err(c)?;
-                let (p, x) = pv
-                    .rekey(u, &k.members, &k.admins, None, Link::Prev, payer)
-                    .await
-                    .map_err(c)?;
+                let k = pv.kept(u, &[Add::Member(member)]).await.map_err(c)?;
+                let (p, x) = pv.rekey(u, &k, None, Link::Prev, payer).await.map_err(c)?;
                 let mut extra = exposure(x.weaker, x.items, x.versions);
-                if k.left.contains(&member) {
+                if k.left().contains(&member) {
                     extra.push(row("member", HAD_LEFT, Source::Derived));
                 }
                 built(u, quote_of(&p), extra, Pending::Epoch(p))
@@ -586,9 +584,9 @@ impl Vaults {
             }
             VaultReq::Passphrase { pass, .. } => {
                 let pass = Passphrase::On(pass.0);
-                let k = pv.kept(u, None).await.map_err(c)?;
+                let k = pv.kept(u, &[]).await.map_err(c)?;
                 let (p, x) = pv
-                    .rekey(u, &k.members, &k.admins, Some(&pass), Link::Prev, payer)
+                    .rekey(u, &k, Some(&pass), Link::Prev, payer)
                     .await
                     .map_err(c)?;
                 drop(pass);

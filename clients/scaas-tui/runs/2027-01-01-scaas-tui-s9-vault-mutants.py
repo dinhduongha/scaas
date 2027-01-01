@@ -19,36 +19,16 @@ T = (
 )
 
 MUTANTS = [
+    # a re-key by lists of the caller's own is no mutant: `Kept` has no public field and no constructor, it does not compile
     (
-        "a passphrase change keeps the epoch's lists",
-        [
-            (
-                V,
-                "let k = pv.kept(u, None).await.map_err(c)?;",
-                'let e = u.state.newest().ok_or("ChainUnverified")?;\n'
-                "                let (members, admins) = (e.members.clone(), e.admins.clone());\n"
-                "                let k = pqvault_core::Kept { members, admins, left: Default::default() };",
-            )
-        ],
-        T,
-        'Passphrase Some("leftIn"): the member kept',
-    ),
-    (
-        "a share adds the UA just removed",
-        [
-            (
-                V,
-                "let k = pv.kept(u, Some(member)).await.map_err(c)?;",
-                "let mut k = pv.kept(u, None).await.map_err(c)?;\n"
-                "                k.members.push(pv.member_key(&u.state.at, member).await.map_err(c)?);",
-            )
-        ],
+        "a share that adds nobody",
+        [(V, "pv.kept(u, &[Add::Member(member)])", "pv.kept(u, &[])")],
         T,
         'Some("MemberRemoved")',
     ),
     (
         "a share with one that left not said",
-        [(V, "                if k.left.contains(&member) {\n", "                if k.left.len() > 99 {\n")],
+        [(V, "                if k.left().contains(&member) {\n", "                if k.left().len() > 99 {\n")],
         T,
         'Share Some("leftIn"): the review says it had left',
     ),

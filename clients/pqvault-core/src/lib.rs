@@ -86,6 +86,8 @@ pub enum Error {
     Shape,
     NotAdmin,
     NotMember,
+    /// A rekey by lists ([`Kept`]) read for another vault or another epoch than the newest: nothing built; to be read again.
+    OtherEpoch,
     /// A rekey whose lists hold a UA removed from the newest epoch (the contract's `PqVaultRemovedKept`): nothing built. It can
     /// be added again after the next rekey.
     MemberRemoved,

@@ -1955,8 +1955,9 @@ async fn a_vault_listed_anew_is_unlocked_anew_() {
     assert!(named().await.contains(&old), "the control: the same state");
     // another device's re-key, landed and listed
     let u = pv.unlock(&w.k1, st.clone(), &off).await.unwrap();
+    let k = pv.kept(&u, &[]).await.unwrap();
     let p = pv
-        .rekey(&u, &m, &[w.a], None, pqvault_core::Link::Prev, pay())
+        .rekey(&u, &k, None, pqvault_core::Link::Prev, pay())
         .await;
     let c = pv.confirm(p.unwrap().0).await.unwrap();
     let e = c.signed.record;

@@ -20,16 +20,22 @@ KEPT = T + "kept_lists_hold_nobody_who_went"
 
 MUTANTS = [
     (
+        "the lists of another epoch taken",
+        [(V, "        if kept.epoch != parent.id {\n            return Err(Error::OtherEpoch);\n        }\n", "")],
+        T + "lists_of_another_epoch_are_refused",
+        "another vault's",
+    ),
+    (
         "a removed member named in a rekey",
         [(V, CHECK, "        if admins.iter().any(|a| removed.contains(a))\n")],
         REKEY,
-        "removed true, 2 members, 1 admins",
+        "removed true, a member true, an admin false",
     ),
     (
         "a removed admin named in a rekey",
         [(V, CHECK, "        if members.iter().any(|m| removed.contains(&m.ua))\n")],
         REKEY,
-        "removed true, 1 members, 2 admins",
+        "removed true, a member false, an admin true",
     ),
     (
         "the kept members unfiltered",
@@ -74,7 +80,7 @@ MUTANTS = [
     ),
     (
         "a removed one added again",
-        [(V, "            if removed.contains(&ua) {\n                return Err(Error::MemberRemoved);\n            }\n", "")],
+        [(V, "            if removed.contains(ua) {\n                return Err(Error::MemberRemoved);\n            }\n", "")],
         KEPT,
         "record true, flag None",
     ),
