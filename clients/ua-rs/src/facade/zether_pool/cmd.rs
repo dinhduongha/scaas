@@ -32,7 +32,7 @@ use crate::facade::pool_door::{
 use crate::facade::tax_read::{KemCache, TaxPayment};
 use crate::facade::zether::{ZetherKey, CMD_DEPTH, CMD_MAX};
 use crate::facade::zether_second::SecondAuditorOf;
-use crate::facade::zether_tax::{SentReference, ZetherBuildRead, ZetherTaxError};
+use crate::facade::zether_tax::{AuditorKey, SentReference, ZetherBuildRead, ZetherTaxError};
 use crate::json::sig_json;
 use crate::ua_portable::{Inner, MsigAt, PaymentRequestRecord};
 use crate::wallet::{
@@ -41,11 +41,11 @@ use crate::wallet::{
     CustodyAttestation, CustodyRecord, CustodyShown, CustodyVerdict, Dedication, DeliveryRecord,
     DepositShown, DepositSigner, Error, ExcludeShown, KemRecordPair, KeptRead, LabelRecord,
     LineEnd, LineRoot, NoteOpening, PaymentKemKey, PoolAmount, PoolDepositRecord, PoolPages,
-    PoolSpendRecord, PoolTaxArgs, PoolTaxPayment, PublicDepositArgs, RagequitArgs, RagequitShown,
-    RecoverInput, RecoverOut, RequestShown, ResendFrom, Result, ScanNote, Signer, TransferShown,
-    UaKey, ViewFull, ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed, WithdrawArgs,
-    WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, ZetherPoolView, ZetherPoolViewHandle,
-    POOL_KEPT_MAX, POOL_KNOWN_VERSIONS_MAX,
+    PoolSpendRecord, PoolTaxArgs, PoolTaxPayment, PoolTaxSecondPayment, PublicDepositArgs,
+    RagequitArgs, RagequitShown, RecoverInput, RecoverOut, RequestShown, ResendFrom, Result,
+    ScanNote, Signer, TransferShown, UaKey, ViewFull, ViewIncoming, ViewKeyExport, ViewKeyImported,
+    ViewKeyNamed, WithdrawArgs, WithdrawAuditor, WithdrawPayout, WithdrawSecondAuditor,
+    ZetherPoolSpend, ZetherPoolView, ZetherPoolViewHandle, POOL_KEPT_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
 use serde_json::{json, Map, Value};
 use std::sync::OnceLock;
@@ -1931,12 +1931,64 @@ impl ZetherPoolSpend {
         pay: &TaxPayment,
         cache: &mut KemCache,
     ) -> core::result::Result<PoolTaxPayment, ZetherTaxError> {
+        let keys = keys()?;
+        let p = self.tax_note(json, r, |args, shown| {
+            self.pay_with_tax(keys, args, r, pay, cache, shown)
+        })?;
+        let vk = keys.key(p.circuit_id)?.vk();
+        zether_pool::tax_bytes::verify_tax_withdraw_bytes(vk, p.circuit_id, &p.statement, &p.out)
+            .map_err(|_| Error::InternalFault)?;
+        Ok(p)
+    }
+
+    /// [`Self::pool_pay_with_tax`] of `mtxPoolPayWithTaxSecondAuditor`, with a copy of the payee's leg for `second`
+    /// ([`ZetherPoolSpend::pay_with_tax_second_auditor`]). UNAUDITED.
+    pub fn pool_pay_with_tax_second_auditor(
+        &self,
+        json: &[u8],
+        r: &ZetherBuildRead<'_>,
+        pay: &TaxPayment,
+        second: &AuditorKey<'_>,
+        cache: &mut KemCache,
+    ) -> core::result::Result<PoolTaxSecondPayment, ZetherTaxError> {
+        use zether_pool::tax_bytes::{
+            verify_tax_withdraw_second_bytes, TaxSecondBytes, TaxWithdrawSecondBytes,
+        };
+        let keys = keys()?;
+        let s = self.tax_note(json, r, |args, shown| {
+            self.pay_with_tax_second_auditor(keys, args, r, pay, second, cache, shown)
+        })?;
+        let p = &s.payment;
+        let c = TaxSecondBytes {
+            y_c: second.y.try_into().map_err(|_| Error::Argument)?,
+            ua: second.ua,
+        };
+        let out = TaxWithdrawSecondBytes {
+            withdraw: p.out.clone(),
+            c_a2: s.c_a2,
+            a7: s.a7,
+        };
+        let vk = keys.key(p.circuit_id)?.vk();
+        verify_tax_withdraw_second_bytes(vk, p.circuit_id, &p.statement, &c, &out)
+            .map_err(|_| Error::InternalFault)?;
+        Ok(s)
+    }
+
+    /// `run` over the note a taxed payment's `json` names, on the token of its build read `r`.
+    fn tax_note<R>(
+        &self,
+        json: &[u8],
+        r: &ZetherBuildRead<'_>,
+        run: impl FnOnce(
+            &PoolTaxArgs<'_>,
+            Option<&TransferShown>,
+        ) -> core::result::Result<R, ZetherTaxError>,
+    ) -> core::result::Result<R, ZetherTaxError> {
         let v = bounded::json(json, CMD_MAX, CMD_DEPTH)?;
         let f = of(&v, &["args", "shown"])?;
         let a = f.obj("args", &[NOTE, &["auditorEpoch"]].concat())?;
         let epoch = a.u64("auditorEpoch")?;
-        let keys = keys()?;
-        let p = self.with_note(&a, f.opt("shown"), |n, shown| {
+        self.with_note(&a, f.opt("shown"), |n, shown| {
             if (n.domain.contract, n.domain.chain_id, n.domain.chain_uid)
                 != (r.token, r.chain_id, r.chain_uid)
             {
@@ -1957,14 +2009,12 @@ impl ZetherPoolSpend {
                 valid_until_block: n.valid_until_block,
                 payee: n.payee,
             };
-            self.pay_with_tax(keys, &args, r, pay, cache, shown)
-        })??;
-        let vk = keys.key(p.circuit_id)?.vk();
-        zether_pool::tax_bytes::verify_tax_withdraw_bytes(vk, p.circuit_id, &p.statement, &p.out)
-            .map_err(|_| Error::InternalFault)?;
-        Ok(p)
+            run(&args, shown)
+        })?
     }
 
+    /// `poolWithdraw`. A hidden payout with `secondAuditor` `{ua, key, payId}` is `mtxPoolWithdrawHiddenSecondAuditor`'s (SAU-0033): its
+    /// `entry` has the argument `a`, and `out.credit` C's copy `cWa2`.
     fn withdraw_cmd(&self, f: &F<'_>) -> Result<Value> {
         let own: &[&str] = &["auditor", "payout", "recipient", "amount"];
         let a = f.obj("args", &[NOTE, own].concat())?;
@@ -1974,12 +2024,17 @@ impl ZetherPoolSpend {
             return Err(Error::Argument);
         }
         let y_rcpt;
+        let mut second = None;
         let payout = if let Some(x) = p.opt("public") {
             WithdrawPayout::Public {
                 leg: of(x, &["leg"])?.u8("leg")?,
             }
         } else {
-            let x = p.obj("hidden", &["yRcpt", "auditorCopy"])?;
+            let x = p.obj("hidden", &["yRcpt", "auditorCopy", "secondAuditor"])?;
+            if x.opt("secondAuditor").is_some() {
+                let c = x.obj("secondAuditor", &["ua", "key", "payId"])?;
+                second = Some((c.word("ua")?, c.arr::<128>("key")?, c.word("payId")?));
+            }
             y_rcpt = x.arr::<128>("yRcpt")?;
             WithdrawPayout::Hidden {
                 y_rcpt: &y_rcpt,
@@ -1993,6 +2048,7 @@ impl ZetherPoolSpend {
             full: *full,
         });
         let keys = keys()?;
+        let mut copy = None;
         let w = self.with_note(&a, f.opt("shown"), |n, shown| {
             let args = WithdrawArgs {
                 auditor,
@@ -2001,13 +2057,30 @@ impl ZetherPoolSpend {
                 amount,
                 ..*n
             };
-            self.withdraw(keys, &args, shown)
+            let Some((ua, y, pay_id)) = &second else {
+                return self.withdraw(keys, &args, shown);
+            };
+            let c = WithdrawSecondAuditor {
+                auditor: AuditorKey { ua: *ua, y },
+                pay_id: *pay_id,
+            };
+            let s = self.withdraw_second_auditor(keys, &args, &c, shown)?;
+            copy = Some((s.entry_args(), hx(&s.c_wa2)));
+            Ok(s.withdrawal)
         })??;
+        let (entry, c_wa2) = match copy {
+            Some((entry, c)) => (entry, Some(c)),
+            None => (w.entry_args(), None),
+        };
         let o = &w.out;
         let credit = o.credit.as_ref().map(|c| {
-            json!({"cW": hx(&c.c_w), "dW": hx(&c.d_w), "cWa": hx(&c.c_wa), "dWa": hx(&c.d_wa),
+            let mut v = json!({"cW": hx(&c.c_w), "dW": hx(&c.d_w), "cWa": hx(&c.c_wa), "dWa": hx(&c.d_wa),
                 "cCpW": hx(&c.ccp_w), "a": c.a.iter().map(|x| hx(x)).collect::<Vec<_>>(), "zW": hx(&c.z_w),
-                "zS": hx(&c.z_s), "zT": hx(&c.z_t), "zR0": hx(&c.z_r0), "zR1": hx(&c.z_r1), "pok": hx(&c.pok)})
+                "zS": hx(&c.z_s), "zT": hx(&c.z_t), "zR0": hx(&c.z_r0), "zR1": hx(&c.z_r1), "pok": hx(&c.pok)});
+            if let (Some(c), Some(o)) = (&c_wa2, v.as_object_mut()) {
+                o.insert("cWa2".into(), json!(c));
+            }
+            v
         });
         let link = o.link.as_ref().map(|l| {
             json!({"cA": hx(&l.c_a), "dA": hx(&l.d_a), "cCp": hx(&l.ccp), "a1": hx(&l.a1), "a2": hx(&l.a2),
@@ -2021,7 +2094,7 @@ impl ZetherPoolSpend {
             "out": {"root": hx(&o.root), "nf": hx(&o.nf), "changeLeaf": hx(&o.change_leaf), "w": hx(&o.w),
                 "wMemo": hx(&o.wmemo), "ctx": hx(&o.ctx), "aspRoot": hx(&o.asp_root), "digest": hx(&o.digest),
                 "proof": hx(&o.proof), "credit": credit, "link": link},
-            "delivery": w.delivery.as_ref().map(delivery_json), "entry": w.entry_args()}))
+            "delivery": w.delivery.as_ref().map(delivery_json), "entry": entry}))
     }
 }
 

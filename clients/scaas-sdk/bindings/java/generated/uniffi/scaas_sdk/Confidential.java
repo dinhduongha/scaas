@@ -3554,6 +3554,30 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<ZetherSecondReview> zetherAnonWithdrawHiddenSecondAuditorReview(ZetherAnonWithdrawHidden req){
+        return zetherAnonWithdrawHiddenSecondAuditorReview(req, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<ZetherSecondReview> zetherAnonWithdrawHiddenSecondAuditorReview(ZetherAnonWithdrawHidden req, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_anon_withdraw_hidden_second_auditor_review(
+                uniffiHandle,
+                FfiConverterTypeZetherAnonWithdrawHidden.INSTANCE.lower(req)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeZetherSecondReview.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<Prepared> zetherAnonWithdrawNext(java.lang.String op, java.lang.String ownAccount, ConfirmPayerLink ownLink){
         return zetherAnonWithdrawNext(op, ownAccount, ownLink, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<Prepared> zetherAnonWithdrawNext(java.lang.String op, java.lang.String ownAccount, ConfirmPayerLink ownLink, java.util.concurrent.Executor uniffiExecutor
@@ -3770,6 +3794,102 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<ZetherSecondAuditorChecked> zetherSecondAuditorCheck(ZetherSecondAuditorCheckRequest r){
+        return zetherSecondAuditorCheck(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<ZetherSecondAuditorChecked> zetherSecondAuditorCheck(ZetherSecondAuditorCheckRequest r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_check(
+                uniffiHandle,
+                FfiConverterTypeZetherSecondAuditorCheckRequest.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeZetherSecondAuditorChecked.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<ZetherSecondAuditorDisclosure> zetherSecondAuditorDisclose(ZetherSecondAuditorDisclosureRequest r){
+        return zetherSecondAuditorDisclose(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<ZetherSecondAuditorDisclosure> zetherSecondAuditorDisclose(ZetherSecondAuditorDisclosureRequest r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_disclose(
+                uniffiHandle,
+                FfiConverterTypeZetherSecondAuditorDisclosureRequest.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeZetherSecondAuditorDisclosure.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<ZetherSecondAuditorList> zetherSecondAuditorList(ZetherSecondAuditorListRequest r){
+        return zetherSecondAuditorList(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<ZetherSecondAuditorList> zetherSecondAuditorList(ZetherSecondAuditorListRequest r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_list(
+                uniffiHandle,
+                FfiConverterTypeZetherSecondAuditorListRequest.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeZetherSecondAuditorList.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<ZetherSecondAuditorRead> zetherSecondAuditorRead(ZetherSecondAuditorReadRequest r){
+        return zetherSecondAuditorRead(r, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<ZetherSecondAuditorRead> zetherSecondAuditorRead(ZetherSecondAuditorReadRequest r, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_second_auditor_read(
+                uniffiHandle,
+                FfiConverterTypeZetherSecondAuditorReadRequest.INSTANCE.lower(r)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeZetherSecondAuditorRead.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<ZetherTaxCredits> zetherTaxCredits(ZetherTaxCreditsRequest r){
         return zetherTaxCredits(r, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<ZetherTaxCredits> zetherTaxCredits(ZetherTaxCreditsRequest r, java.util.concurrent.Executor uniffiExecutor
@@ -3907,6 +4027,30 @@ public class Confidential implements AutoCloseable, ConfidentialInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // lift function
         (it) -> FfiConverterTypeZetherTaxSent.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<ZetherSecondReview> zetherTransferSecondAuditorReview(ZetherTransferMulti r, boolean compact){
+        return zetherTransferSecondAuditorReview(r, compact, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<ZetherSecondReview> zetherTransferSecondAuditorReview(ZetherTransferMulti r, boolean compact, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_confidential_zether_transfer_second_auditor_review(
+                uniffiHandle,
+                FfiConverterTypeZetherTransferMulti.INSTANCE.lower(r), FfiConverterBoolean.INSTANCE.lower(compact)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterTypeZetherSecondReview.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );

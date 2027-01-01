@@ -55,10 +55,17 @@ class ZetherAnonCredit {
   final String nf;
   final ZetherAnonAmount amount;
 
-  const ZetherAnonCredit({required this.nf, required this.amount});
+  /// the second auditor the payment names; `None`: none
+  final ZetherSecondAuditorOf? secondAuditor;
+
+  const ZetherAnonCredit({
+    required this.nf,
+    required this.amount,
+    this.secondAuditor,
+  });
 
   @override
-  int get hashCode => nf.hashCode ^ amount.hashCode;
+  int get hashCode => nf.hashCode ^ amount.hashCode ^ secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -66,7 +73,8 @@ class ZetherAnonCredit {
       other is ZetherAnonCredit &&
           runtimeType == other.runtimeType &&
           nf == other.nf &&
-          amount == other.amount;
+          amount == other.amount &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// The exit a note's state names (ZAP-0078).
@@ -335,6 +343,9 @@ class ZetherAnonTaxCredit {
   /// out of the envelope sealed to this account; `None` without one it can open
   final InvoiceReference? reference;
 
+  /// the second auditor the payment names; `None`: none
+  final ZetherSecondAuditorOf? secondAuditor;
+
   const ZetherAnonTaxCredit({
     required this.nf,
     required this.receiver,
@@ -344,6 +355,7 @@ class ZetherAnonTaxCredit {
     required this.taxClass,
     required this.payId,
     this.reference,
+    this.secondAuditor,
   });
 
   @override
@@ -355,7 +367,8 @@ class ZetherAnonTaxCredit {
       taxAccount.hashCode ^
       taxClass.hashCode ^
       payId.hashCode ^
-      reference.hashCode;
+      reference.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -369,7 +382,8 @@ class ZetherAnonTaxCredit {
           taxAccount == other.taxAccount &&
           taxClass == other.taxClass &&
           payId == other.payId &&
-          reference == other.reference;
+          reference == other.reference &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// What its payer recovers of a taxed payment from the pool's pages and its seed.
@@ -390,6 +404,9 @@ class ZetherAnonTaxDetail {
   final ZetherAnonTaxReference payeeReference;
   final ZetherAnonTaxReference taxReference;
 
+  /// the second auditor the payment names; `None`: none
+  final ZetherSecondAuditorOf? secondAuditor;
+
   const ZetherAnonTaxDetail({
     required this.nf,
     required this.payee,
@@ -402,6 +419,7 @@ class ZetherAnonTaxDetail {
     required this.hiddenFee,
     required this.payeeReference,
     required this.taxReference,
+    this.secondAuditor,
   });
 
   @override
@@ -416,7 +434,8 @@ class ZetherAnonTaxDetail {
       tax.hashCode ^
       hiddenFee.hashCode ^
       payeeReference.hashCode ^
-      taxReference.hashCode;
+      taxReference.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -433,7 +452,8 @@ class ZetherAnonTaxDetail {
           tax == other.tax &&
           hiddenFee == other.hiddenFee &&
           payeeReference == other.payeeReference &&
-          taxReference == other.taxReference;
+          taxReference == other.taxReference &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// A taxed payment made from a note of these lines.

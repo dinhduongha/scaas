@@ -22,6 +22,10 @@ public class ZetherTaxSentPayment {
      */
     private TaxSentReference payeeReference;
     private TaxSentReference taxReference;
+    /**
+     * the UA of the payment's second auditor, which reads the net; `None`: none
+     */
+    private java.lang.String secondAuditor;
 
     public ZetherTaxSentPayment(
         long sendCounter, 
@@ -35,7 +39,8 @@ public class ZetherTaxSentPayment {
         java.lang.String tax, 
         java.lang.String hiddenFee, 
         TaxSentReference payeeReference, 
-        TaxSentReference taxReference
+        TaxSentReference taxReference, 
+        java.lang.String secondAuditor
     ) {
         
         this.sendCounter = sendCounter;
@@ -61,6 +66,8 @@ public class ZetherTaxSentPayment {
         this.payeeReference = payeeReference;
         
         this.taxReference = taxReference;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public long sendCounter() {
@@ -110,6 +117,10 @@ public class ZetherTaxSentPayment {
     public TaxSentReference taxReference() {
         return this.taxReference;
     }
+    
+    public java.lang.String secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setSendCounter(long sendCounter) {
         this.sendCounter = sendCounter;
     }
@@ -146,6 +157,9 @@ public class ZetherTaxSentPayment {
     public void setTaxReference(TaxSentReference taxReference) {
         this.taxReference = taxReference;
     }
+    public void setSecondAuditor(java.lang.String secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -177,7 +191,9 @@ public class ZetherTaxSentPayment {
               
               java.util.Objects.equals(payeeReference, t.payeeReference) && 
               
-              java.util.Objects.equals(taxReference, t.taxReference)
+              java.util.Objects.equals(taxReference, t.taxReference) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -198,6 +214,7 @@ public class ZetherTaxSentPayment {
         result = 31 * result + java.util.Objects.hashCode(hiddenFee);
         result = 31 * result + java.util.Objects.hashCode(payeeReference);
         result = 31 * result + java.util.Objects.hashCode(taxReference);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

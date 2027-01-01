@@ -11,6 +11,8 @@
   <a href="#7-universal-accounts-one-identifier-for-every-kind-of-key"><img alt="Signatures: post-quantum (ML-DSA, Falcon, SLH-DSA)" src="https://img.shields.io/badge/signatures-post--quantum-1a7f37"></a>
 </p>
 
+<p align="center">Follow SCaaS on X: <a href="https://x.com/SCaaSNet">@SCaaSNet</a></p>
+
 **SCaaS treats a smart-contract chain as infrastructure, its smart contracts as API services, and each contract
 function as an API function.** Users authorize every valuable call with their own signature; open relayers carry
 the call to the chain and pay its gas; the contract checks everything itself.
@@ -1261,7 +1263,7 @@ company. People who act together without registering an organization (a club, a 
 judged as one organization, by what they do and receive together. An individual is judged by the income of their own
 business, not by wages. A general-purpose service open to all (running a blockchain, a node or a relayer, hosting) is not
 excluded because one of its users is; that user stays excluded. Everyone else needs a Vegan Enterprise License (contact
-ha@dad.vn); the license has the exact terms. Contributions are accepted under the CLA in [CONTRIBUTING.md](CONTRIBUTING.md).
+scaas.net@gmail.com); the license has the exact terms. Contributions are accepted under the CLA in [CONTRIBUTING.md](CONTRIBUTING.md).
 Third-party components keep their own licenses.
 
 **No patents.** The authors have filed no patent application on this work and will not file one. It is published as prior

@@ -6,7 +6,7 @@
 # copied and checked against scripts/vendor.sh's tree pins before any change; the mutation below applied to the copy
 # only (MUT_FILE, a path inside the copy of falcon-rs 0.3.1; MUT_OLD must occur exactly once, else exit 3 = not loaded);
 # pqz-core/ffi copied beside it (its target/ and runs/ left out), the rest of pqz-core and smartcontracts/ linked, so the
-# build resolves ../../vendor/falcon-rs-0.4.0 to the copy. After the run the copy
+# build resolves ../../vendor/falcon-rs-0.4.0 to the copy (vendor/ itself: the copies, and links to Aerie and Akita). After the run the copy
 # is removed and the canonical vendor/ tree is checked against its pins (scripts/vendor.sh check core). The mutant
 # runner (runs/mutants/pqz-pool-l0-l1/merkle-7b.py) edits the three MUT_ lines of this tracked file, so
 # scripts/mutant_guard.py restores them; the unmutated file is the baseline. The canonical tree is never edited.
@@ -38,6 +38,8 @@ for d in falcon-rs-0.3.1 falcon-rs-0.4.0; do
     }
     echo "fndsa-vendor-mutant: copy of $d = pin $pin"
 done
+# the packages fndsa-multi's path dependencies name (Cargo.lock holds them, whatever the features): linked, never edited
+for e in "$root"/vendor/aerie-* "$root"/vendor/akita-*; do ln -s "$e" "$T/vendor/"; done
 if [ -n "$MUT_FILE" ]; then
     python3 -I - "$T/vendor/falcon-rs-0.3.1/$MUT_FILE" "$MUT_OLD" "$MUT_NEW" <<'EOF' || exit 3
 import sys

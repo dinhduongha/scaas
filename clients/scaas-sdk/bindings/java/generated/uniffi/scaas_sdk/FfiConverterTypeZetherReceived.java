@@ -9,7 +9,8 @@ public enum FfiConverterTypeZetherReceived implements FfiConverterRustBuffer<Zet
     return new ZetherReceived(
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf),
-      FfiConverterTypeZetherReceivedFrom.INSTANCE.read(buf)
+      FfiConverterTypeZetherReceivedFrom.INSTANCE.read(buf),
+      FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.read(buf)
     );
   }
 
@@ -18,7 +19,8 @@ public enum FfiConverterTypeZetherReceived implements FfiConverterRustBuffer<Zet
       return (
             FfiConverterLong.INSTANCE.allocationSize(value.pendingSeq()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.amount()) +
-            FfiConverterTypeZetherReceivedFrom.INSTANCE.allocationSize(value.from())
+            FfiConverterTypeZetherReceivedFrom.INSTANCE.allocationSize(value.from()) +
+            FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -27,6 +29,7 @@ public enum FfiConverterTypeZetherReceived implements FfiConverterRustBuffer<Zet
       FfiConverterLong.INSTANCE.write(value.pendingSeq(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.amount(), buf);
       FfiConverterTypeZetherReceivedFrom.INSTANCE.write(value.from(), buf);
+      FfiConverterOptionalTypeZetherSecondAuditorOf.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

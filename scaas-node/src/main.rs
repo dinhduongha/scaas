@@ -221,6 +221,9 @@ async fn main() -> Result<()> {
 
     for (cc, signers) in cfg.chains.iter().zip(lane_signers) {
         let poll = Duration::from_millis(cc.poll_ms);
+        if cfg.modules.submit && cc.breaker.gas_budget_per_hour.is_none() {
+            tracing::warn!(chain = %cc.chain_key(), "no breaker.gas_budget_per_hour: nothing stops what its lanes spend in an hour");
+        }
         let tokens = Arc::new(RwLock::new(Vec::new()));
         let mut probe_lanes = Vec::new();
         // G2 (§8.4): MỘT tập digest in-flight mỗi chain, chung cho mọi lane.

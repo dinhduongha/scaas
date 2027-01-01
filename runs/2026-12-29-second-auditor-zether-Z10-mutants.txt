@@ -1,0 +1,4 @@
+# Z10 mutants at commit fbea5e094 (name | outcome | test)
+# CI run 52958869951 (mutants.yml): this one row, re-anchored in 3e8f76524; not the whole list
+a-taxed-payment-with-a-second-auditor-passed-over | killed | cargo test --locked -j 2 --features zether,zether-anon --lib -- ztax_sent_walks_the_counter
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

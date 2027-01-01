@@ -281,6 +281,7 @@ impl S {
             valid_blocks: OFFSET,
             read_with: vec![],
             least_deposits: None,
+            second_auditor: None,
         }
     }
 
@@ -322,6 +323,7 @@ impl S {
             read_with: vec![],
             table_bits: Some(18),
             bound_bits: Some(18),
+            second_auditor: None,
         }
     }
 
@@ -506,6 +508,8 @@ impl S {
     fn written(&self, p: &Prepared) -> Written {
         let a = &p.t.extra;
         let w = &a["p"];
+        // with a second auditor the envelopes and the memo are in its struct
+        let own = if a["a"].is_object() { &a["a"] } else { a };
         let bytes = |v: &Value| unhex(v.as_str().unwrap()).unwrap();
         let point = |v: &Value| ["x0", "x1", "y0", "y1"].map(|k| bytes(&v[k])).concat();
         let y = |ua: W| {
@@ -520,8 +524,8 @@ impl S {
         let legs = legs.iter().filter(|(who, _)| b32(&w[who]) != [0; 32]);
         let version = |k: &str| w[k].as_str().unwrap().parse().unwrap();
         let envelopes = [
-            (4, bytes(&a["envelopePayee"]), version("kemVersionPayee")),
-            (8, bytes(&a["envelopeTax"]), version("kemVersionTax")),
+            (4, bytes(&own["envelopePayee"]), version("kemVersionPayee")),
+            (8, bytes(&own["envelopeTax"]), version("kemVersionTax")),
         ];
         Written {
             nf: b32(&w["nullifier"]),
@@ -546,7 +550,8 @@ impl S {
                 .collect(),
             class: 1,
             words: ["payee", "taxAccount", "feePayee", "payId"].map(|k| b32(&w[k])),
-            split: bytes(&a["splitMemo"]),
+            split: bytes(&own["splitMemo"]),
+            second: None,
         }
     }
 
@@ -2116,6 +2121,7 @@ impl S {
             confirmed: None,
             change: None,
             valid_blocks: OFFSET,
+            second_auditor: None,
         }
     }
 
@@ -2542,4 +2548,124 @@ async fn taxpay_decided_row_is_small() {
     }
     assert_eq!(row["message"]["p"]["payId"], live["message"]["p"]["payId"]);
     assert_eq!(code(s.review(&r).await), "PaymentLanded");
+}
+
+/// Rows 24 and 25 on the pool's taxed payment: the payer is told what the second auditor reads and what naming it costs a payer from a
+/// note, the word binds it, each party it may not be is refused before a proof, and the payment lands from the own account, no gateway
+/// having the entry. SAU-0070's hidden fee has its own answer beside a relayer alone, which this entry has none of yet.
+#[tokio::test(flavor = "multi_thread")]
+async fn second_auditor_shown_built_and_landed() {
+    const ENTRY2: &str = "mtxPoolPayWithTaxSecondAuditor";
+    let s = S::new(1).await;
+    s.takes(0, 0, None);
+    s.register(SECOND);
+    let at = s.note(V).await;
+    let of_second = |r: GasBase| GasBase {
+        entry: ENTRY2.into(),
+        ..r
+    };
+    let s = s
+        .over(|c| {
+            let both = rows().into_iter().map(of_second).chain(rows());
+            c.gas = gas(both.collect());
+        })
+        .await;
+    let d = &s.t.d;
+    let ask = |who: W| ZetherAnonTaxPay {
+        own_account: Some(d.own(0).1),
+        own_link: Some(ConfirmPayerLink { payer: d.own(0).1 }),
+        second_auditor: Some(hex(&who)),
+        ..s.ask("a", at)
+    };
+    let before = s.now().await;
+    for (what, who, want) in [
+        ("nobody", [0; 32], "SecondAuditorRequired"),
+        ("no key", [7; 32], "SecondAuditorKeyMissing"),
+        ("the seller", s.ua(PAYEE), "SecondAuditorAsParty"),
+        ("the tax account", s.ua(TAX), "SecondAuditorAsParty"),
+        ("the token's", s.ua(AUDITOR), "SecondAuditorAsParty"),
+    ] {
+        s.nothing(s.review(&ask(who)).await, want, &before, what)
+            .await;
+    }
+    let r = ask(s.ua(SECOND));
+    let relayed = ZetherAnonTaxPay {
+        own_account: None,
+        own_link: None,
+        ..r.clone()
+    };
+    let no = s.review(&relayed).await;
+    s.nothing(no, "SubmitPathNone", &before, "no gateway's job")
+        .await;
+    let v = s.review(&r).await.unwrap();
+    assert_eq!(of(&v, "secondAuditor.ua"), Some(hex(&s.ua(SECOND))));
+    for (k, says) in [
+        ("secondAuditor.key", "from the registry"),
+        ("secondAuditor.public", "in public"),
+        ("secondAuditor.reads", "the net amount"),
+        ("secondAuditor.reads", "not who paid"),
+        ("secondAuditor.reads", "no copy of the tax"),
+        ("secondAuditor.group", "no decryption of its own"),
+        ("secondAuditor.cost", "counts you"),
+        ("secondAuditor.private", "without a second auditor"),
+    ] {
+        assert!(of(&v, k).unwrap().contains(says), "{k}: {says}");
+    }
+    let plain = ZetherAnonTaxPay {
+        second_auditor: None,
+        ..r.clone()
+    };
+    let no = s.pay(&plain, &v.confirm).await;
+    s.nothing(no, CHANGED, &before, "the word of another payment")
+        .await;
+    // the figure is the form's, one gas apart at the block's limit
+    let block = |n| s.c().lock().unwrap().block_gas_limit = n;
+    block(1_000_000);
+    let f = exceeds(s.review(&r).await);
+    assert!(f.total_gas > 14_000_000 && f.fits.is_empty());
+    block(f.total_gas - 1);
+    exceeds(s.review(&r).await);
+    block(f.total_gas);
+    s.review(&r).await.unwrap();
+    assert_eq!(s.now().await, before);
+    block(30_000_000);
+
+    let p = s.pay(&r, &v.confirm).await.unwrap();
+    assert_eq!(p.entry(), ENTRY2);
+    assert_eq!(p.t.gas_variants.get().unwrap(), &[PLAIN.to_owned()]);
+    let form = TaxForm {
+        entry: ENTRY2,
+        bounds: [2, 0],
+        audited: true,
+        route: "all.lineage.no-link.no-delivery.bundle".into(),
+        calldata: CALLDATA + TAIL,
+        ..TaxForm::default()
+    };
+    let len = crate::op::submit::unsigned(&p).unwrap().calldata.len();
+    assert_eq!((form.variant().as_str(), form.calldata()), (PLAIN, len));
+    let id = d.own_send(&p, 0, None).await.unwrap();
+    // as the contract writes it: C's copy after the payee's, in the mappings of its own
+    let copy = ["x0", "x1", "y0", "y1"].map(|x| {
+        let half = p.t.extra["a"]["cA2"][x].as_str().unwrap();
+        unhex(half).unwrap()
+    });
+    let mut w = s.written(&p);
+    w.second = Some(copy.concat().try_into().unwrap());
+    s.t.second_words(&w.nf, true, w.legs.len(), 5, None);
+    s.t.write(&w);
+    assert!(s.landed(&id).await, "the record is the one proved");
+
+    // a chain without a row of the form: nothing is guessed
+    let s = S::new(1).await;
+    s.register(SECOND);
+    let at = s.note(V).await;
+    let s = s.over(|c| c.gas = gas(rows())).await;
+    let before = s.now().await;
+    let r = ZetherAnonTaxPay {
+        own_account: Some(s.t.d.own(0).1),
+        second_auditor: Some(hex(&s.ua(SECOND))),
+        ..s.ask("a", at)
+    };
+    s.nothing(s.review(&r).await, "GasUnquoted", &before, "no row")
+        .await;
 }

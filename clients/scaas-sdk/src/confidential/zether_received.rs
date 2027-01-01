@@ -13,9 +13,11 @@ use super::words::{
     add, be, bytes_at, class_kind, code_within, map_slot, pointed, rec_slot, word, Words,
     CLASS_TOKEN, CODE_MAX, PURPOSE, W,
 };
+use super::zether_second_read::ZetherSecondAuditorOf;
 use super::zether_tax::w32;
 use super::zether_tax_sent::{
-    code_of, second_at, set_second, slots, tax_record_at, SecondWords, Words2,
+    apart_at, code_of, layout_of, parsed, second_at, set_second, slots, tax_record_at, Apart,
+    SecondWords, Words2,
 };
 use super::{handle, set, ZetherTaxCreditsRequest};
 use crate::line::{malformed, view_at, At, Short};
@@ -30,6 +32,7 @@ use scaas_rpc::pool::ReadError;
 use scaas_ua::facade::zether_tax::{Receiver, ZetherCredit, CREDITS_MAX};
 use scaas_ua::wallet::{Error, PoolAmount};
 use serde_json::{json, Value};
+use zether_prover::aud2_state::Second;
 use zether_prover::state::pool_map;
 
 mod abi {
@@ -40,6 +43,7 @@ mod abi {
             uint16 feeFloorsVersion; uint256 fee;
         }
         function taxedEntry(bytes32 entryRef) external view returns (TaxedEntry memory);
+        function secondAuditorTaxedEntry(bytes32 ref) external view returns (TaxedEntry memory);
     }
 }
 
@@ -75,6 +79,7 @@ enum Behind {
         ptr: W,
         memo: Words,
         blob: Option<Vec<u8>>,
+        apart: Apart,
         /// a taxed payment's
         landing: Option<TaxLanding>,
     },
@@ -135,9 +140,10 @@ async fn spend_at(
                 deposit: run(pool, at, token, first).await?,
             }
         }
-        3 => Behind::Hidden(credit_at(pool, at, token, nf).await?),
-        4 => {
-            let t = taxed_at(pool, at, token, nf).await?;
+        3 | 5 => Behind::Hidden(credit_at(pool, at, token, nf, n[31] == 5).await?),
+        4 | 6 => {
+            let t = taxed_at(pool, at, token, nf, n[31] == 6).await?;
+            // the same fields with a second auditor
             let w = &t.tax[0].1;
             let of = |l: &str| {
                 let v = pool_field(w, &format!("poolTaxRecords[V].{l}"));
@@ -164,8 +170,9 @@ async fn landed_at(
     at: &At,
     token: Address,
     entry_ref: &W,
-    (class, ptr): (u8, &W),
+    (class, ptr, second): (u8, &W, bool),
 ) -> Result<TaxLanding, ReadError> {
+    // the pointer's word has the same fields with a second auditor
     let of = |l: &str| {
         let v = field(ptr, &format!("entryPtrs[V].{l}"));
         v.map(|v| v as u16).map_err(|_| malformed(at, "layout"))
@@ -175,10 +182,19 @@ async fn landed_at(
         of("minAmtVersion")?,
         of("feeFloorsVersion")?,
     ];
-    let c = abi::taxedEntryCall {
-        entryRef: entry_ref.into(),
+    let r = entry_ref.into();
+    let e = match second {
+        false => view_at(pool, at, token, abi::taxedEntryCall { entryRef: r }).await?,
+        true => {
+            view_at(
+                pool,
+                at,
+                token,
+                abi::secondAuditorTaxedEntryCall { r#ref: r },
+            )
+            .await?
+        }
     };
-    let e = view_at(pool, at, token, c).await?;
     let said = [e.termsVersion, e.minAmtVersion, e.feeFloorsVersion];
     if (e.taxClass, said) != (class, versions) {
         return Err(malformed(at, "a view of another payment than its record"));
@@ -186,31 +202,39 @@ async fn landed_at(
     landing(pool, at, token, class, versions, e.fee.to_string()).await
 }
 
-/// The words of the transfer `entry_ref` whose record's first word is `record`.
+/// The words of the transfer `entry_ref` whose record's first word is `record`, in the mappings its second auditor's words name.
 async fn transfer_at(
     pool: &EvmPool,
     at: &At,
     token: Address,
     entry_ref: &W,
     record: &W,
+    second: Option<&Second>,
 ) -> Result<Behind, ReadError> {
     let slot = |l: &str| {
         let s = ns(l).map_err(|_| malformed(at, "the token's layout"))?;
         Ok::<_, ReadError>(map_slot(entry_ref, &s))
     };
-    let ptr = word(pool, at, token, &slot("entryPtrs[V]")?).await?;
+    let [ptrs, records, memos] = layout_of(second);
+    let ptr = word(pool, at, token, &slot(ptrs)?).await?;
+    let apart = apart_at(pool, at, token, entry_ref, second).await?;
+    let record = apart.terms(record);
     let class = field(record, "entryRecords[V].taxClass");
     let landing = match class.map_err(|_| malformed(at, "layout"))? as u8 {
         0 => None,
-        class => Some(landed_at(pool, at, token, entry_ref, (class, &ptr)).await?),
+        class => {
+            let of = (class, &ptr, second.is_some());
+            Some(landed_at(pool, at, token, entry_ref, of).await?)
+        }
     };
     Ok(Behind::Transfer {
         landing,
         envelopes: pointed(pool, at, record).await?,
-        entry: bytes_at(pool, at, token, slot("entries[V]")?).await?,
-        memo: bytes_at(pool, at, token, slot("memos[V]")?).await?,
+        entry: bytes_at(pool, at, token, slot(records)?).await?,
+        memo: bytes_at(pool, at, token, slot(memos)?).await?,
         blob: pointed(pool, at, &ptr).await?,
         ptr,
+        apart,
     })
 }
 
@@ -248,9 +272,13 @@ async fn fetch(
             let record = tax_record_at(pool, at, token, &named).await?;
             let n = pool_map(&named, "nullifiers[V]").map_err(|_| malformed(at, "layout"))?;
             let nullifier = (n, word(pool, at, token, &n).await?);
+            let second = second_at(pool, at, token, &named).await?;
             // PFS-0007: by the record that exists, never by the word's look
             let behind = match (record[1].1 != [0; 32], nullifier.1[31] != 0) {
-                (true, false) => transfer_at(pool, at, token, &named, &record[0].1).await?,
+                (true, false) => {
+                    let s = parsed(&second);
+                    transfer_at(pool, at, token, &named, &record[0].1, s.as_ref()).await?
+                }
                 #[cfg(feature = "zether-anon")]
                 (false, true) => spend_at(pool, at, token, &named, &nullifier.1).await?,
                 _ => Behind::Nothing,
@@ -258,7 +286,7 @@ async fn fetch(
             Of::Named {
                 record,
                 nullifier,
-                second: second_at(pool, at, token, &named).await?,
+                second,
                 behind: Box::new(behind),
             }
         };
@@ -301,12 +329,14 @@ impl Credit {
                 ptr,
                 memo,
                 blob,
+                apart,
                 ..
             } => {
+                apart.set(v)?;
                 set(v, "entryWords", slots(entry))?;
                 set(v, "entryPtr", json!(hex(ptr)))?;
                 if let Some(c) = envelopes {
-                    set(v, "envelopeBlob", code_of(&record[0].1, c))?;
+                    set(v, "envelopeBlob", code_of(apart.terms(&record[0].1), c))?;
                 }
                 // an inline entry has neither
                 if let Some(c) = blob {
@@ -322,6 +352,9 @@ impl Credit {
             }
             #[cfg(feature = "zether-anon")]
             Behind::Hidden(c) => {
+                if let Some(id) = c.pay_id {
+                    Apart::PayId(id).set(v)?;
+                }
                 let mut words = json!({});
                 credit_words(&mut words, c)?;
                 set(v, "spend", words)
@@ -450,7 +483,7 @@ pub enum ZetherReceivedFrom {
         tax_class: u8,
     },
     /// a payout of the pool, by its spend's nullifier: `kind` 1 of a public amount, 3 of a hidden one, 4 a taxed payment, whose
-    /// class is `tax_class`
+    /// class is `tax_class`; 5 and 6 those two with a second auditor
     Pool {
         nullifier: String,
         kind: u8,
@@ -477,6 +510,9 @@ pub struct ZetherReceived {
     /// decimal, in shielded units, of the account's own leg; `None`: not read, never 0
     pub amount: Option<String>,
     pub from: ZetherReceivedFrom,
+    /// the second auditor the payment names; `None`: none, or a credit that was not read
+    #[serde(default)]
+    pub second_auditor: Option<ZetherSecondAuditorOf>,
 }
 
 /// The credits after `handled`, oldest first.
@@ -515,12 +551,28 @@ fn leg(r: Receiver) -> u32 {
     }
 }
 
-/// `c` as the caller sees it: its amount, and where it came from.
-fn shown(c: Result<ZetherCredit, Error>) -> (Option<String>, ZetherReceivedFrom) {
+/// `c` as the caller sees it: its amount, where it came from, and the second auditor it names.
+fn shown(
+    c: Result<ZetherCredit, Error>,
+) -> (
+    Option<String>,
+    ZetherReceivedFrom,
+    Option<ZetherSecondAuditorOf>,
+) {
     use ZetherReceivedFrom as F;
     let Ok(c) = c else {
-        return (None, F::Unopened);
+        return (None, F::Unopened, None);
     };
+    let second = match &c {
+        ZetherCredit::Transfer { second, .. } | ZetherCredit::PoolHidden { second, .. } => *second,
+        ZetherCredit::Taxed(t) => t.second,
+        ZetherCredit::PoolTaxed(t) => t.second,
+        ZetherCredit::Shield { .. }
+        | ZetherCredit::PoolPublic { .. }
+        | ZetherCredit::PoolRagequit { .. }
+        | ZetherCredit::Unresolved { .. } => None,
+    };
+    let two = if second.is_some() { 2 } else { 0 };
     let pool = |nullifier: W, kind, tax_class| F::Pool {
         nullifier: hex(&nullifier),
         kind,
@@ -566,13 +618,13 @@ fn shown(c: Result<ZetherCredit, Error>) -> (Option<String>, ZetherReceivedFrom)
         ZetherCredit::PoolPublic { nullifier, amount } => (Some(amount), pool(nullifier, 1, 0)),
         ZetherCredit::PoolHidden {
             nullifier, amount, ..
-        } => (Some(amount), pool(nullifier, 3, 0)),
+        } => (Some(amount), pool(nullifier, 3 + two, 0)),
         ZetherCredit::PoolTaxed(t) => {
             let amount = match t.amount {
                 PoolAmount::Value(n) => Some(n),
                 _ => None,
             };
-            (amount, pool(t.nf, 4, t.tax_class))
+            (amount, pool(t.nf, 4 + two, t.tax_class))
         }
         ZetherCredit::PoolRagequit {
             nullifier,
@@ -592,7 +644,8 @@ fn shown(c: Result<ZetherCredit, Error>) -> (Option<String>, ZetherReceivedFrom)
             (None, F::Unresolved { word, both })
         }
     };
-    (amount.map(|n| n.to_string()), from)
+    let second = second.map(ZetherSecondAuditorOf::from);
+    (amount.map(|n| n.to_string()), from, second)
 }
 
 impl super::Confidential {
@@ -610,11 +663,12 @@ impl super::Confidential {
             .spawn(async move {
                 let walked = walk(&sdk, &r, &KINDS, |_, _, read| {
                     let one = |(pending_seq, c, _): Read| {
-                        let (amount, from) = shown(c);
+                        let (amount, from, second_auditor) = shown(c);
                         ZetherReceived {
                             pending_seq,
                             amount,
                             from,
+                            second_auditor,
                         }
                     };
                     Ok(read.into_iter().map(one).collect())

@@ -21,7 +21,6 @@ MUTANTS = [
                 'getrandom = { version = "0.2.17", features = ["js"], optional = true }\n',
             ),
             (FFIP, 'feature = "pqzh", not(target_arch = "wasm32")))]\npub fn prove(', 'feature = "pqzh"))]\npub fn prove('),
-            (FFIP, '    any(not(target_arch = "wasm32"), feature = "test-hooks")\n))]\nfn prove_rnd(', '))]\nfn prove_rnd('),
         ],
         T,
         "Refusing: not the PQZ wallet module",

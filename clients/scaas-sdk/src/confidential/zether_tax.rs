@@ -11,6 +11,7 @@
 //! The order is CLI-SDK-0010's: every request precedes the prove call. UNAUDITED.
 use super::tax_offer::salt32;
 use super::zether::{binding, ZetherAuditorChoice, ZetherAuditorOf};
+use super::zether_second::{signed_apart, ua as second_ua, visible_fee, Form, SecondAsk};
 use super::zether_tax_fit::{bounds, TaxForm};
 use super::zether_tax_read::{
     last_account, pay_name, reference_name, refresh, sealed, sealer, Ask, Built, Chosen, Place,
@@ -38,6 +39,9 @@ use std::sync::Arc;
 type W = [u8; 32];
 const NAME: &str = "UAZetherPayWithTax";
 const ENTRY: &str = "mtxConfidentialPayWithTax";
+/// The same with a second auditor (SAU-0031).
+const NAME_SECOND: &str = "UAZetherPayWithTaxSecondAuditor";
+const ENTRY_SECOND: &str = "mtxConfidentialPayWithTaxSecondAuditor";
 /// The longest id a caller gives a payment.
 pub(super) const PAYMENT_MAX: usize = 128;
 /// The bytes of the relayed entry's calldata beside the proof, the memo and the envelopes, unsigned.
@@ -132,18 +136,25 @@ pub struct ZetherTaxPayment {
     /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
     pub table_bits: Option<u32>,
     pub bound_bits: Option<u32>,
+    /// the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never
+    /// proposes one). The review says who it is and what it learns, and its word covers that
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second_auditor: Option<String>,
 }
 
-// CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt
+// CLI-SDK-0002: a log line never holds the hidden amounts, the reference or its salt, nor the word of a review, a hash without a salt
+// from which the amounts can be guessed
 crate::text::name_only!(
     ZetherTaxPay,
     ZetherHiddenFee,
     ZetherTaxReference,
-    ZetherTaxPayment
+    ZetherTaxPayment,
+    ZetherTaxReview
 );
 
 /// What a taxed payment will do, for the person to see before anything is proven.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxReview {
@@ -292,6 +303,12 @@ struct Plan {
     told: state::Told,
 }
 
+/// Whether the structs `a` and `b` are of one route, a second auditor or none: attempts of one payment may differ in that.
+fn same_route(a: &str, b: &str) -> bool {
+    let bare = |n: &str| n.replace("SecondAuditor", "");
+    bare(a) == bare(b)
+}
+
 /// What this wallet has sent of one payment, by either route and from every account of the seed, as its rows and the chain have it.
 /// The rows say it, never the record, which may be lost.
 pub(super) struct Tries {
@@ -321,7 +338,7 @@ impl Tries {
         let (rows, ..) = state::rows_and_past(sdk, name, hidden).await?;
         let here = |r: &Row| r.chain == chain && r.contract.eq_ignore_ascii_case(token);
         // the attempts from a note are read as their group is (`pool_withdraw::Group`), those of another pool here
-        let grouped = |r: &Row| r.name == route && r.pool.is_some() && here(r);
+        let grouped = |r: &Row| same_route(&r.name, route) && r.pool.is_some() && here(r);
         let own = rows.iter().filter(|r| r.pays(name) && !grouped(r));
         let looks = follow::attempts(sdk, own, fresh).await?;
         let (mut rows, past, stubs) = state::rows_and_past(sdk, name, hidden).await?;
@@ -339,7 +356,8 @@ impl Tries {
             stubs,
             replaced: slot.lost,
         };
-        let other = |r: &Row| r.name != route || !r.from.eq_ignore_ascii_case(from) || !here(r);
+        let other =
+            |r: &Row| !same_route(&r.name, route) || !r.from.eq_ignore_ascii_case(from) || !here(r);
         let taken = t.live().any(other);
         match taken {
             true => Err(SdkError::LaneCommitted),
@@ -511,6 +529,8 @@ pub(super) struct Paying<'a> {
     pub fee: u64,
     pub auditor: Option<&'a Chosen>,
     pub auditor_check: u8,
+    /// what the payment's form tells the second auditor, where the record names one
+    pub second: Form,
     pub seal: ZetherTaxSeal,
     /// the seller's tax account of this seed's latest other payment to it
     pub last_account: Option<W>,
@@ -590,6 +610,14 @@ impl Paying<'_> {
             fields.push(own("auditor.ua", hex(&a.ua)));
             fields.push(own("auditor.chosen", a.how.into()));
             fields.push(own("auditor.check", self.auditor_check.to_string()));
+        }
+        if let Some(c) = &r.second {
+            // a payment from a note names no payer (SAU-0004)
+            let parties = r.from.into_iter().chain([r.payee, r.tax_account]);
+            let parties = parties.chain(self.leg.map(|f| f.payee));
+            let parties: Vec<W> = parties.chain(copies.map(|a| a.ua)).collect();
+            c.apart(&parties)?;
+            fields.extend(c.told(self.second, None));
         }
         for (who, ua) in &envelopes {
             let v = r.kem_version(ua);
@@ -721,6 +749,7 @@ impl ZetherTaxPayment {
             fee_payees,
             envelopes: envelopes(&self.reference),
             auditor_of: of,
+            second: self.second_auditor.as_deref().map(second_ua).transpose()?,
             also: ids(&self.read_with)?,
         };
         Ok((ask, fee))
@@ -747,17 +776,27 @@ impl ZetherTaxPayment {
             fee: 0,
             auditor: auditor.as_ref(),
             auditor_check: self.auditor_check,
+            second: Form::Taxed,
             seal: self.reference.seal,
             last_account,
             by: (seed, w32(uid)?),
         };
-        let (reference, fields, told) = of.side()?;
+        let (reference, mut fields, told) = of.side()?;
+        let paid = SecondAsk::paid(&self.envelope);
+        // SAU-0070: a payer that had chosen a hidden fee sees that this one is public
+        if paid && r.second.is_some() {
+            let e = &self.envelope;
+            fields.push(visible_fee(&e.fee, e.fee_recipient.as_deref()));
+        }
         let form = of.form(TaxForm {
-            entry: ENTRY,
+            entry: match r.second {
+                Some(_) => ENTRY_SECOND,
+                None => ENTRY,
+            },
             envelopes: envelopes(&self.reference).map(u8::from).iter().sum(),
             route: String::new(),
             signer: Some(ZETHER_KIND),
-            paid_relayer: self.envelope.fee.bytes().any(|b| b != b'0'),
+            paid_relayer: paid,
             calldata: CALLDATA,
             ..TaxForm::default()
         })?;
@@ -943,7 +982,8 @@ async fn prepare(
     // (one whose attempts are all past their deadline holds none: it is a first one again)
     let earlier = match p.tries.live().last() {
         Some(x) => {
-            let e = rebuild::earlier(sdk, &x.op, &r.chain, &t, &ua, batch, &[NAME]).await;
+            let names = [NAME, NAME_SECOND];
+            let e = rebuild::earlier(sdk, &x.op, &r.chain, &t, &ua, batch, &names).await;
             Some(e.map_err(|e| match e {
                 SdkError::Argument => SdkError::LaneCommitted,
                 e => e,
@@ -1022,12 +1062,16 @@ async fn prepare(
                 envelope_binding: Some(bound),
             };
             let cache = &mut KemCache::default();
-            kept.with(auditor.as_ref(), |b| {
-                k.prove_tax_payment(&d, b, &payment, cache)
+            kept.with(auditor.as_ref(), |b| match &kept.second {
+                None => (k.prove_tax_payment(&d, b, &payment, cache)).map(|p| (p, None)),
+                Some(c) => {
+                    let p = k.prove_tax_payment_second_auditor(&d, b, &payment, &c.key(), cache)?;
+                    Ok((p.tax().clone(), Some(p.second_args().clone())))
+                }
             })
         })
         .await?;
-    let proven = match proven {
+    let (proven, second) = match proven {
         Ok(b) => b,
         Err(e) => {
             let e = SdkError::from(e);
@@ -1051,16 +1095,20 @@ async fn prepare(
     message.insert("auditorUA".into(), json!(hex(&shown.auditor)));
     message.insert("auditorCheck".into(), json!(shown.auditor_check));
     message.insert("proof".into(), json!(hex(proven.proof())));
+    let (name, extra) = match &second {
+        None => (NAME, json!({})),
+        Some(args) => (NAME_SECOND, signed_apart(&mut message, args)?),
+    };
     put_envelope(&mut message, &r.batch, &r.envelope);
     message.insert("nonce".into(), json!(nonce.to_string()));
     let form = p.form.variant();
     let d = Draft {
         chain: r.chain,
-        name: NAME,
+        name,
         kind: "zether",
         contract: t,
         message: Value::Object(message),
-        extra: json!({}),
+        extra,
         signer,
         expect: None,
         review: p.fields,

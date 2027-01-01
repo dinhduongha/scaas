@@ -27,6 +27,7 @@ use super::words::{
     add, be, class_kind, code_within, held_at, kind_home, map_slot, rec_slot, word, CLASS_TOKEN,
     CODE_MAX, PURPOSE, W,
 };
+use super::zether_second::{RawSecond, Second};
 use crate::op::{addr20, evm, final_block, hex, unhex};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, U256};
@@ -62,6 +63,7 @@ pub(crate) struct Raw {
     /// each UA's registry record word and the code at its key pointer (the holder's first)
     keys: Vec<(W, Vec<u8>)>,
     list: RawList,
+    second: Option<RawSecond>,
 }
 
 /// A checked read: the facade's words of the holder's account, the token's modes and auditor key, the recipients' keys.
@@ -81,6 +83,8 @@ pub(crate) struct Read {
     /// the registered `Y` of each UA after the holder's, in order
     pub ys: Vec<Vec<u8>>,
     pub auditors: Auditors,
+    /// the payment's second auditor, the one asked for (SAU-0004)
+    pub second: Option<Second>,
 }
 
 /// What a payment asks of the token's auditor list (ABS-0012): the parties whose auditor is resolved, and one UA named itself.
@@ -88,6 +92,8 @@ pub(crate) struct Read {
 pub(crate) struct Asked {
     pub parties: Vec<W>,
     pub listed: Option<W>,
+    /// a payment's second auditor, its key read with the others
+    pub second: Option<W>,
 }
 
 /// The token's auditor list at the read's block, for what was [`Asked`]; empty on a token created without the list (bit 32).
@@ -254,7 +260,7 @@ struct Plan {
 
 /// The slots of the token's auditor list (ABS-0003, ABS-0004): the bases of its four mappings.
 pub(super) struct ListSlots {
-    entries: W,
+    pub(super) entries: W,
     own: W,
     group: W,
     of_group: W,
@@ -372,6 +378,13 @@ async fn fetch(
         };
         keys.push((r, c));
     }
+    let second = match p.asked.second {
+        Some(ua) => {
+            let of = (p.token, registry);
+            Some(RawSecond::fetch(pool, at, of, &p.list, ua).await?)
+        }
+        None => None,
+    };
     Ok(Raw {
         rec,
         code,
@@ -382,6 +395,7 @@ async fn fetch(
         data,
         keys,
         list,
+        second,
     })
 }
 
@@ -451,6 +465,7 @@ fn check(
     ys.remove(0);
     let y_aud = auditor_key(&r.auditor)?;
     let auditors = Auditors::new(y_aud.as_deref(), r.list)?;
+    let second = r.second.map(|s| s.resolve(auditors.shared())).transpose()?;
     // the account words; a point's data words only when its length word is set (an empty point has none)
     let mut data = Vec::new();
     for (i, lw) in r.account.iter().take(4).enumerate() {
@@ -476,6 +491,7 @@ fn check(
         y_aud,
         ys,
         auditors,
+        second,
     })
 }
 

@@ -97,18 +97,11 @@ TASKS["TABLE"] = [
 ]
 
 _CAPS = "super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.block)"
-_NONE = "signer, shape, variants)? else {\n            return Ok(());"
+_NONE = "signer, shape, variants)? else {\n            return Ok(false);"
 _COUNT = "            Err(SdkError::GasCountUnknown) => Ok(None),\n"
 _PQZ = '                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &variants)?;\n'
 _PQZ_PROOF = "                let proved = call(&sdk, key, cmd, &req).await?;\n"
-_ZETHER = (
-    '                match p.name == "UAZetherTransfer" && variants.is_empty() {\n'
-    "                    true => reads.fits_or_compact(&sdk, &p.chain, &signer, &shape)?,\n"
-    "                    false => {\n"
-    '                        reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &variants)?\n'
-    "                    }\n"
-    "                }\n"
-)
+_ZETHER = "                    reads.fits_or_compact(&sdk, &p.chain, &signer, &shape)?;\n"
 _ZETHER_PROOF = "                let proof = call(&sdk, key, p.cmd, prove).await?;\n"
 TASKS["PREPARE"] = [
     (
@@ -130,7 +123,7 @@ TASKS["PREPARE"] = [
             (
                 PREPARED,
                 "        let c = &chain_profile;\n        " + _CAPS,
-                "        let c = &chain_profile;\n        if !c.gateways.is_empty() {\n            return Ok(());\n        }\n        "
+                "        let c = &chain_profile;\n        if !c.gateways.is_empty() {\n            return Ok(true);\n        }\n        "
                 + _CAPS,
             )
         ],
@@ -139,7 +132,7 @@ TASKS["PREPARE"] = [
     ),
     (
         "a-missing-row-refused",
-        [(PREPARED, _NONE, _NONE.replace("Ok(())", "Err(SdkError::GasAboveTxCap)"))],
+        [(PREPARED, _NONE, _NONE.replace("Ok(false)", "Err(SdkError::GasAboveTxCap)"))],
         NO_ROW,
         "no row",
     ),
@@ -154,7 +147,7 @@ TASKS["PREPARE"] = [
     ),
     (
         "a-withdraw-not-held",
-        [(CONF + "pool_withdraw.rs", "    reads.fits(sdk, at.chain, op, &signer, &Value::Null, &variants)?;\n", "")],
+        [(CONF + "pool_withdraw.rs", "    let priced = reads.fits(sdk, at.chain, op, &signer, &Value::Null, &variants)?;\n", "    let priced = true;\n")],
         POOL,
         "withdraw",
     ),

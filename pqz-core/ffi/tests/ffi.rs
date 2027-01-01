@@ -269,9 +269,7 @@ fn word_ops_unchanged() {
     both(&[15, 0, 0, 0, 0], selftest::pool_digest().unwrap(), "op 15");
     k += 2;
     if stmt::pool::HAS_POOL {
-        use pool_common::{
-            apply_edits, field, input, num, rows, stmt_rows_of, stored_proof_of, unhex,
-        };
+        use pool_common::{apply_edits, field, input, positives_in, rows};
         let key = |r: &str| {
             format!(
                 "{} {} {}",
@@ -280,14 +278,10 @@ fn word_ops_unchanged() {
                 field(r, "matrix")
             )
         };
-        let mut pos = Vec::new();
-        for r in stmt_rows_of(stmt::SET) {
-            let Some(pf) = stored_proof_of(stmt::SET, &r) else {
-                continue;
-            };
-            let (op, st) = (num(&r, "op") as u8, unhex(field(&r, "stmt")));
-            both(&input(op, &st, &pf), VALID, &key(&r));
-            pos.push((key(&r), op, st, pf));
+        let pos = positives_in(stmt::SET, "stmts.json");
+        let aud2 = positives_in(stmt::SET, "stmts-aud2.json");
+        for (name, op, st, pf) in pos.iter().chain(&aud2) {
+            both(&input(*op, st, pf), VALID, name);
         }
         let ns = rows(stmt::SET, "negatives.json", "\"edits\":");
         for r in &ns {
@@ -297,7 +291,8 @@ fn word_ops_unchanged() {
             both(&input(op, &st, &pf), INVALID, field(r, "name"));
         }
         assert!(pos.len() >= 14 && ns.len() >= 16 * pos.len());
-        k += pos.len() + ns.len();
+        assert!(aud2.len() >= 14, "ops 20 to 22: {}", aud2.len());
+        k += pos.len() + aud2.len() + ns.len();
     }
     eprintln!(
         "word ops through the counted entry: {k} inputs, each status 0, count 32, the same word"

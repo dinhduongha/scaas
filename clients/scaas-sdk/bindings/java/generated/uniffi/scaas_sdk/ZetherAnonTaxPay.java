@@ -55,6 +55,11 @@ public class ZetherAnonTaxPay {
      * the review says to wait where fewer deposits than this are certain to be able to have funded the payment
      */
     private java.lang.Long leastDeposits;
+    /**
+     * the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never proposes
+     * one). The review says who it is, what it learns and what naming it costs a payer from a note
+     */
+    private java.lang.String secondAuditor;
 
     public ZetherAnonTaxPay(
         ZetherAnonScanRequest scan, 
@@ -71,7 +76,8 @@ public class ZetherAnonTaxPay {
         AnonPayeeTerms confirmed, 
         long validBlocks, 
         java.util.List<java.lang.String> readWith, 
-        java.lang.Long leastDeposits
+        java.lang.Long leastDeposits, 
+        java.lang.String secondAuditor
     ) {
         
         this.scan = scan;
@@ -103,6 +109,8 @@ public class ZetherAnonTaxPay {
         this.readWith = readWith;
         
         this.leastDeposits = leastDeposits;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public ZetherAnonScanRequest scan() {
@@ -164,6 +172,10 @@ public class ZetherAnonTaxPay {
     public java.lang.Long leastDeposits() {
         return this.leastDeposits;
     }
+    
+    public java.lang.String secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setScan(ZetherAnonScanRequest scan) {
         this.scan = scan;
     }
@@ -209,6 +221,9 @@ public class ZetherAnonTaxPay {
     public void setLeastDeposits(java.lang.Long leastDeposits) {
         this.leastDeposits = leastDeposits;
     }
+    public void setSecondAuditor(java.lang.String secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -246,7 +261,9 @@ public class ZetherAnonTaxPay {
               
               java.util.Objects.equals(readWith, t.readWith) && 
               
-              java.util.Objects.equals(leastDeposits, t.leastDeposits)
+              java.util.Objects.equals(leastDeposits, t.leastDeposits) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -270,6 +287,7 @@ public class ZetherAnonTaxPay {
         result = 31 * result + java.lang.Long.hashCode(validBlocks);
         result = 31 * result + java.util.Objects.hashCode(readWith);
         result = 31 * result + java.util.Objects.hashCode(leastDeposits);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

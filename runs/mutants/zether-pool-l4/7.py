@@ -51,7 +51,7 @@ TASKS["7"] = [
     ),
     (
         "read-credits-skipped",
-        [(_R, "let credit = if audit || rec[31] == KIND_CREDIT {", "let credit = if audit || (rec[31] == KIND_CREDIT && p.ua.is_some()) {")],
+        [(_R, "let credit = if audit || is_credit(&rec) {", "let credit = if audit || (is_credit(&rec) && p.ua.is_some()) {")],
         sdk_test(f"{_RT}::pool_reads_are_whole_pages_of_hidden_records", POOL),
         "every hidden deposit's transfer and every credit",
     ),
@@ -146,7 +146,7 @@ TASKS["7"] = [
     (
         # the spend pages not kept
         "scan-keeps-no-spend-pages",
-        [(_N, '.extend(p.spends.iter().map(|s|', '.extend(p.spends.iter().take(0).map(|s|')],
+        [(_N, 'kept.spends.extend(p.spends.iter().map(', 'kept.spends.extend(p.spends.iter().take(0).map(')],
         sdk_test(f"{_NT}::scan_follows_lines_across_scans", POOL),
         'a leaf read again',
     ),

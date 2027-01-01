@@ -1880,6 +1880,7 @@ def check_mdisc(j, d):
         mr = rows[ob["multi_case"]]
         st = build_stmt(r)
         cmp(bad, f"{case} stmt", r["stmt"], st.hex())
+        cmp(bad, f"{case} stmt_bytes / op", (r["stmt_bytes"], r["op"]), (len(st), OP_BYTE[form]))
         w = ob["leg"] % S_AUD if aud else 0
         cmp(
             bad,

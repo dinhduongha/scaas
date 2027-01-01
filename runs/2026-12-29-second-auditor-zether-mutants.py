@@ -36,7 +36,7 @@ def forge(path, name):
 
 
 TASKS = {}
-ORDER = ["Z1", "Z2", "Z3", "Z3t", "Z4", "Z5", "Z6", "Z7", "Z8", "Z8t", "Z9", "Z10"]
+ORDER = ["Z1", "Z2", "Z3", "Z3t", "Z4", "Z5", "Z6", "Z7", "Z8", "Z8t", "Z9", "Z10", "Z11"]
 DEFS = Path(__file__).parent / "mutants" / "second-auditor-zether"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

@@ -37,7 +37,7 @@ import 'tax/seller.dart';
 import 'wallet.dart';
 part 'confidential.freezed.dart';
 
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ZetherSigner`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `HiddenFeeFit`, `ZetherSigner`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `confidential`
 
@@ -1109,6 +1109,15 @@ abstract class Confidential implements RustOpaqueInterface {
     required ZetherAnonWithdrawHidden req,
   });
 
+  /// Everything [`Self::zether_anon_withdraw_hidden`] with a second auditor will say of that auditor, before anything is proved: who
+  /// it is, where the token has its key, that it is public beside the payee and what that costs the payer, what it reads, the reference,
+  /// and the private way in its place. The payment takes the word of it in [`ZetherSecondAuditor::confirm`]. `Argument`: no second
+  /// auditor. That call's refusals, and `SecondAuditorRequired`, `SecondAuditorKeyMissing`, `SecondAuditorAsParty` as the token names
+  /// them; `GasUnquoted` on a chain without a measured row of this form.
+  Future<ZetherSecondReview> zetherAnonWithdrawHiddenSecondAuditorReview({
+    required ZetherAnonWithdrawHidden req,
+  });
+
   /// Prepares the next attempt of the withdraw `op` is an attempt of (ZAP-0059, ZAP-0060): the choice kept with it proved
   /// again at the head for the first gateway of the list that holds no job of it, its relayer and fee in the review beside
   /// every earlier attempt that can still land; sent by `submit` like the first. With `own_account`, confirmed by `own_link`, for that
@@ -1181,6 +1190,38 @@ abstract class Confidential implements RustOpaqueInterface {
     required ZetherTaxCreditsRequest r,
   });
 
+  /// The check a member of an `msig` second auditor makes on its own read: that the entry names the group, stands in its list and holds
+  /// together. It learns the payees and no amount, for no client decrypts by shares. The refusals of
+  /// [`Self::zether_second_auditor_read`].
+  Future<ZetherSecondAuditorChecked> zetherSecondAuditorCheck({
+    required ZetherSecondAuditorCheckRequest r,
+  });
+
+  /// The second auditor's opening of its copy on one leg, for a third party the caller chose: whoever holds it learns that amount, for
+  /// good. The refusals of [`Self::zether_second_auditor_read`], one `Argument` whatever the cause, an amount above the bound among
+  /// them.
+  Future<ZetherSecondAuditorDisclosure> zetherSecondAuditorDisclose({
+    required ZetherSecondAuditorDisclosureRequest r,
+  });
+
+  /// The payments on a token that name `ua` as their second auditor, from the position `from` on, at most 64 a call, by their public
+  /// words at the chain profile's final block: no key is used. A payment of a block that is not final is not here. One that is missing
+  /// names another second auditor, or none. `Argument`: `from` past the list's end; `TokenUncatalogued`: no Zether token of the chain
+  /// profile's factory; `ChainProfileMismatch`; the pool's codes.
+  Future<ZetherSecondAuditorList> zetherSecondAuditorList({
+    required ZetherSecondAuditorListRequest r,
+  });
+
+  /// One payment as its second auditor reads it, at the chain profile's final block: the payee and the amount of each leg it has a copy
+  /// of, the payer of a payment from a balance, the reference, and where it was read. The caller names the chain, the token and the
+  /// reference, and no word of the entry. Act on it alone, and count each reference once: it is no consent, no statement to anyone
+  /// else, and it says nothing of what happened to the credit afterwards. Nothing is asked of a node after the key is used.
+  /// `Argument`: no entry at that block that names this key's UA in its list, or words that do not hold together, all before the key;
+  /// `TokenUncatalogued`, `ChainProfileMismatch`, the pool's codes.
+  Future<ZetherSecondAuditorRead> zetherSecondAuditorRead({
+    required ZetherSecondAuditorReadRequest r,
+  });
+
   /// The taxed payments credited to the account since `handled`, from a balance or from the pool, at most 64 credits a call,
   /// untaxed ones passed over ([`Self::zether_received`]'s walk): its own leg's amount, the parties, the class, `payId`, and the reference out of its envelope. A seller compares one with its
   /// invoice ([`Self::zether_tax_match`]) and records what it handled. `TokenUncatalogued`: no token with tax classes;
@@ -1241,6 +1282,17 @@ abstract class Confidential implements RustOpaqueInterface {
   /// not when this one returns: that moment tells a node how long the amounts took to find. `TokenUncatalogued`: no token with
   /// tax classes; `Argument`: `from` past the account's counter, or a table size there is none of; the pool's codes.
   Future<ZetherTaxSent> zetherTaxSent({required ZetherTaxSentRequest r});
+
+  /// Everything the transfer `r` with a second auditor will do ([`ZetherTransferMulti::second_auditor`]), before anything of it is
+  /// drawn, proven or signed: the payees, the token's auditor, who the second one is, where the token has its key, that it is
+  /// public on the payment, what it reads, and its reference. The payment takes the word of it in [`ZetherSecondAuditor::confirm`].
+  /// `compact`: of [`Self::prepare_zether_transfer_compact`]. `Argument`: no second auditor. That call's refusals:
+  /// `SecondAuditorRequired`, `SecondAuditorKeyMissing` and `SecondAuditorAsParty` as the token names them; `GasUnquoted` on a chain
+  /// without a measured row of this form; `TX_EXCEEDS_CHAIN_LIMIT`.
+  Future<ZetherSecondReview> zetherTransferSecondAuditorReview({
+    required ZetherTransferMulti r,
+    required bool compact,
+  });
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PqzVerdictRequest>>
@@ -5741,14 +5793,22 @@ class ZetherReceived {
   final String? amount;
   final ZetherReceivedFrom from;
 
+  /// the second auditor the payment names; `None`: none, or a credit that was not read
+  final ZetherSecondAuditorOf? secondAuditor;
+
   const ZetherReceived({
     required this.pendingSeq,
     this.amount,
     required this.from,
+    this.secondAuditor,
   });
 
   @override
-  int get hashCode => pendingSeq.hashCode ^ amount.hashCode ^ from.hashCode;
+  int get hashCode =>
+      pendingSeq.hashCode ^
+      amount.hashCode ^
+      from.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -5757,7 +5817,8 @@ class ZetherReceived {
           runtimeType == other.runtimeType &&
           pendingSeq == other.pendingSeq &&
           amount == other.amount &&
-          from == other.from;
+          from == other.from &&
+          secondAuditor == other.secondAuditor;
 }
 
 @freezed
@@ -5780,7 +5841,7 @@ sealed class ZetherReceivedFrom with _$ZetherReceivedFrom {
   }) = ZetherReceivedFrom_Transfer;
 
   /// a payout of the pool, by its spend's nullifier: `kind` 1 of a public amount, 3 of a hidden one, 4 a taxed payment, whose
-  /// class is `tax_class`
+  /// class is `tax_class`; 5 and 6 those two with a second auditor
   const factory ZetherReceivedFrom.pool({
     required String nullifier,
     required int kind,
@@ -5932,6 +5993,529 @@ class ZetherRollOverBatch {
           envelope == other.envelope;
 }
 
+/// A second auditor the payer names on one payment (SAU-0070): it reads the amount of that payment beside the token's own auditor,
+/// and its UA is public on the payment for good.
+class ZetherSecondAuditor {
+  final String ua;
+
+  /// the commitment to the payment's reference (`metaPayId`, `0x` + 64 hex), public on the chain; `None`: 0, no reference
+  final String? payId;
+
+  /// the word of the review ([`ZetherSecondReview`]) the person confirmed. A review takes none; a payment without it is
+  /// `ConfirmationMissing`
+  final String? confirm;
+
+  const ZetherSecondAuditor({required this.ua, this.payId, this.confirm});
+
+  static Future<ZetherSecondAuditor> default_() =>
+      ScaasSdk.instance.api.scaasSdkConfidentialZetherSecondAuditorDefault();
+
+  @override
+  int get hashCode => ua.hashCode ^ payId.hashCode ^ confirm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditor &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          payId == other.payId &&
+          confirm == other.confirm;
+}
+
+/// One entry for a member of an `msig` second auditor to check.
+class ZetherSecondAuditorCheckRequest {
+  /// the group's Zether public key, 128 bytes
+  final String y;
+  final String chain;
+  final String token;
+  final String entryRef;
+
+  const ZetherSecondAuditorCheckRequest({
+    required this.y,
+    required this.chain,
+    required this.token,
+    required this.entryRef,
+  });
+
+  @override
+  int get hashCode =>
+      y.hashCode ^ chain.hashCode ^ token.hashCode ^ entryRef.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorCheckRequest &&
+          runtimeType == other.runtimeType &&
+          y == other.y &&
+          chain == other.chain &&
+          token == other.token &&
+          entryRef == other.entryRef;
+}
+
+/// An entry that passed every check of the reader, with no amount: nothing was decrypted.
+class ZetherSecondAuditorChecked {
+  final ZetherSecondAuditorPlace place;
+  final ZetherSecondAuditorPayer? payer;
+  final String payId;
+
+  /// the payees whose leg the second auditor has a copy of
+  final List<String> payees;
+
+  const ZetherSecondAuditorChecked({
+    required this.place,
+    this.payer,
+    required this.payId,
+    required this.payees,
+  });
+
+  @override
+  int get hashCode =>
+      place.hashCode ^ payer.hashCode ^ payId.hashCode ^ payees.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorChecked &&
+          runtimeType == other.runtimeType &&
+          place == other.place &&
+          payer == other.payer &&
+          payId == other.payId &&
+          payees == other.payees;
+}
+
+/// The second auditor's opening of one copy (SAU-0050): a proof of the amount, which binds the chain and the token. Of a payment from a
+/// balance the token's disclosure contract checks it; of a payout of the pool, whoever receives it, against the credit's record.
+class ZetherSecondAuditorDisclosure {
+  final ZetherSecondAuditorPlace place;
+  final BigInt index;
+
+  /// decimal, in shielded units
+  final String amount;
+
+  /// the opening's kind at the disclosure contract
+  final int kind;
+  final String opening;
+
+  const ZetherSecondAuditorDisclosure({
+    required this.place,
+    required this.index,
+    required this.amount,
+    required this.kind,
+    required this.opening,
+  });
+
+  @override
+  int get hashCode =>
+      place.hashCode ^
+      index.hashCode ^
+      amount.hashCode ^
+      kind.hashCode ^
+      opening.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorDisclosure &&
+          runtimeType == other.runtimeType &&
+          place == other.place &&
+          index == other.index &&
+          amount == other.amount &&
+          kind == other.kind &&
+          opening == other.opening;
+}
+
+/// One copy for its second auditor to open to someone else.
+class ZetherSecondAuditorDisclosureRequest {
+  final ZetherSecondAuditorReadRequest entry;
+
+  /// the leg
+  final BigInt index;
+
+  const ZetherSecondAuditorDisclosureRequest({
+    required this.entry,
+    required this.index,
+  });
+
+  @override
+  int get hashCode => entry.hashCode ^ index.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorDisclosureRequest &&
+          runtimeType == other.runtimeType &&
+          entry == other.entry &&
+          index == other.index;
+}
+
+/// One entry of the list, by its public words.
+class ZetherSecondAuditorEntry {
+  /// its position in the list
+  final BigInt index;
+  final String entryRef;
+  final ZetherSecondAuditorForm form;
+
+  /// the payment's legs, of which the auditor may have a copy of the first alone
+  final int legs;
+
+  /// the token's own auditor has its copy too
+  final bool stateCopy;
+
+  /// the block the payment landed in
+  final BigInt landedBlock;
+
+  const ZetherSecondAuditorEntry({
+    required this.index,
+    required this.entryRef,
+    required this.form,
+    required this.legs,
+    required this.stateCopy,
+    required this.landedBlock,
+  });
+
+  @override
+  int get hashCode =>
+      index.hashCode ^
+      entryRef.hashCode ^
+      form.hashCode ^
+      legs.hashCode ^
+      stateCopy.hashCode ^
+      landedBlock.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorEntry &&
+          runtimeType == other.runtimeType &&
+          index == other.index &&
+          entryRef == other.entryRef &&
+          form == other.form &&
+          legs == other.legs &&
+          stateCopy == other.stateCopy &&
+          landedBlock == other.landedBlock;
+}
+
+/// What a payment with a second auditor is.
+enum ZetherSecondAuditorForm {
+  /// from a balance, to one recipient or several
+  transfer,
+
+  /// from a balance, with tax
+  taxed,
+
+  /// a hidden payout of the token's pool
+  poolWithdraw,
+
+  /// a taxed payment from the token's pool
+  poolTaxed,
+}
+
+/// The entries from `from` to `next`, each payment once: two entries are two payments, whatever reference they carry.
+class ZetherSecondAuditorList {
+  final String chainUid;
+  final String token;
+  final List<ZetherSecondAuditorEntry> entries;
+
+  /// positions whose reference names no entry of this list at this position: told, never counted
+  final Uint64List refused;
+
+  /// what the next call takes as `from`
+  final BigInt next;
+  final bool complete;
+
+  /// the final block all of it was read at, and the nodes that served it
+  final BigInt block;
+  final String blockHash;
+  final List<String> sources;
+
+  const ZetherSecondAuditorList({
+    required this.chainUid,
+    required this.token,
+    required this.entries,
+    required this.refused,
+    required this.next,
+    required this.complete,
+    required this.block,
+    required this.blockHash,
+    required this.sources,
+  });
+
+  @override
+  int get hashCode =>
+      chainUid.hashCode ^
+      token.hashCode ^
+      entries.hashCode ^
+      refused.hashCode ^
+      next.hashCode ^
+      complete.hashCode ^
+      block.hashCode ^
+      blockHash.hashCode ^
+      sources.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorList &&
+          runtimeType == other.runtimeType &&
+          chainUid == other.chainUid &&
+          token == other.token &&
+          entries == other.entries &&
+          refused == other.refused &&
+          next == other.next &&
+          complete == other.complete &&
+          block == other.block &&
+          blockHash == other.blockHash &&
+          sources == other.sources;
+}
+
+/// A part of a second auditor's list on one token.
+class ZetherSecondAuditorListRequest {
+  final String chain;
+  final String token;
+
+  /// the second auditor's UA; the list is public
+  final String ua;
+
+  /// the first position to read: 0, then the last answer's `next`
+  final BigInt from;
+
+  const ZetherSecondAuditorListRequest({
+    required this.chain,
+    required this.token,
+    required this.ua,
+    required this.from,
+  });
+
+  @override
+  int get hashCode =>
+      chain.hashCode ^ token.hashCode ^ ua.hashCode ^ from.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorListRequest &&
+          runtimeType == other.runtimeType &&
+          chain == other.chain &&
+          token == other.token &&
+          ua == other.ua &&
+          from == other.from;
+}
+
+/// The second auditor a payment names, as its receiver reads it out of the record. A receiver compares it with the one it agreed on, before
+/// it delivers: another one, or none, is told apart here alone.
+class ZetherSecondAuditorOf {
+  final String ua;
+
+  /// the token's own auditor has its copy too
+  final bool stateCopy;
+
+  /// the payment's reference, 32 bytes; 0: the payer gave none
+  final String payId;
+
+  const ZetherSecondAuditorOf({
+    required this.ua,
+    required this.stateCopy,
+    required this.payId,
+  });
+
+  @override
+  int get hashCode => ua.hashCode ^ stateCopy.hashCode ^ payId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorOf &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          stateCopy == other.stateCopy &&
+          payId == other.payId;
+}
+
+/// The payer of a payment from a balance, and its send counter then.
+class ZetherSecondAuditorPayer {
+  final String ua;
+  final BigInt sendCounter;
+
+  const ZetherSecondAuditorPayer({required this.ua, required this.sendCounter});
+
+  @override
+  int get hashCode => ua.hashCode ^ sendCounter.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorPayer &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          sendCounter == other.sendCounter;
+}
+
+/// Where an entry was read (SAU-0077).
+class ZetherSecondAuditorPlace {
+  final String chain;
+  final String chainUid;
+  final String token;
+
+  /// `true`, a payout of the pool: the chain and the token are where this SDK read it, and nothing in the entry names them.
+  /// `false`: the entry's reference holds them. No statement to anyone else either way: that is the disclosure
+  final bool ofTheRead;
+  final String entryRef;
+
+  /// the block the payment landed in
+  final BigInt landedBlock;
+
+  /// the final block all of it was read at, and the nodes that served it
+  final BigInt block;
+  final String blockHash;
+  final List<String> sources;
+
+  const ZetherSecondAuditorPlace({
+    required this.chain,
+    required this.chainUid,
+    required this.token,
+    required this.ofTheRead,
+    required this.entryRef,
+    required this.landedBlock,
+    required this.block,
+    required this.blockHash,
+    required this.sources,
+  });
+
+  @override
+  int get hashCode =>
+      chain.hashCode ^
+      chainUid.hashCode ^
+      token.hashCode ^
+      ofTheRead.hashCode ^
+      entryRef.hashCode ^
+      landedBlock.hashCode ^
+      block.hashCode ^
+      blockHash.hashCode ^
+      sources.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorPlace &&
+          runtimeType == other.runtimeType &&
+          chain == other.chain &&
+          chainUid == other.chainUid &&
+          token == other.token &&
+          ofTheRead == other.ofTheRead &&
+          entryRef == other.entryRef &&
+          landedBlock == other.landedBlock &&
+          block == other.block &&
+          blockHash == other.blockHash &&
+          sources == other.sources;
+}
+
+/// One payment as its second auditor reads it (SAU-0042).
+class ZetherSecondAuditorRead {
+  final ZetherSecondAuditorPlace place;
+
+  /// `None`: a payout of the pool, which names no payer
+  final ZetherSecondAuditorPayer? payer;
+
+  /// the payment's reference, 32 bytes; 0: the payer gave none, and this payment is not told from an equal one
+  final String payId;
+
+  /// the legs the second auditor has a copy of, each with its amount
+  final List<ZetherAuditLeg> legs;
+
+  const ZetherSecondAuditorRead({
+    required this.place,
+    this.payer,
+    required this.payId,
+    required this.legs,
+  });
+
+  @override
+  int get hashCode =>
+      place.hashCode ^ payer.hashCode ^ payId.hashCode ^ legs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorRead &&
+          runtimeType == other.runtimeType &&
+          place == other.place &&
+          payer == other.payer &&
+          payId == other.payId &&
+          legs == other.legs;
+}
+
+/// One entry for its second auditor to read.
+class ZetherSecondAuditorReadRequest {
+  /// the seed and its Zether account whose key is the second auditor's
+  final String seed;
+  final int account;
+  final String chain;
+  final String token;
+
+  /// the payment's reference, as the list gives it
+  final String entryRef;
+
+  /// the BSGS table and bound bits (`None`: the facade's defaults for this target)
+  final int? tableBits;
+  final int? boundBits;
+
+  const ZetherSecondAuditorReadRequest({
+    required this.seed,
+    required this.account,
+    required this.chain,
+    required this.token,
+    required this.entryRef,
+    this.tableBits,
+    this.boundBits,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      account.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      entryRef.hashCode ^
+      tableBits.hashCode ^
+      boundBits.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondAuditorReadRequest &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          account == other.account &&
+          chain == other.chain &&
+          token == other.token &&
+          entryRef == other.entryRef &&
+          tableBits == other.tableBits &&
+          boundBits == other.boundBits;
+}
+
+/// What a payment with a second auditor will do, for the person to see before anything is proven.
+class ZetherSecondReview {
+  /// the payment, the token's auditor, and every statement on the second one (`secondAuditor.…`)
+  final List<ReviewField> fields;
+
+  /// what [`ZetherSecondAuditor::confirm`] takes once the person has seen all of it
+  final String confirm;
+
+  const ZetherSecondReview({required this.fields, required this.confirm});
+
+  @override
+  int get hashCode => fields.hashCode ^ confirm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherSecondReview &&
+          runtimeType == other.runtimeType &&
+          fields == other.fields &&
+          confirm == other.confirm;
+}
+
 /// `zether_shield` (`UAShield` on a Zether token): `amount` of the signer's public balance into `to_ua`'s pending balance.
 class ZetherShield {
   final KeyRef signer;
@@ -5978,7 +6562,7 @@ class ZetherShield {
 
 /// One value of a payment's build read that is no longer what it was.
 class ZetherTaxChange {
-  /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
+  /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, `second_auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
   final String item;
 
   /// `-`: not held before
@@ -6302,6 +6886,10 @@ class ZetherTaxPayment {
   final int? tableBits;
   final int? boundBits;
 
+  /// the UA of a second auditor for this payment alone, which reads the payee's leg (SAU-0070; `None`: none, and the SDK never
+  /// proposes one). The review says who it is and what it learns, and its word covers that
+  final String? secondAuditor;
+
   const ZetherTaxPayment({
     required this.seed,
     required this.account,
@@ -6321,6 +6909,7 @@ class ZetherTaxPayment {
     required this.readWith,
     this.tableBits,
     this.boundBits,
+    this.secondAuditor,
   });
 
   @override
@@ -6342,7 +6931,8 @@ class ZetherTaxPayment {
       envelope.hashCode ^
       readWith.hashCode ^
       tableBits.hashCode ^
-      boundBits.hashCode;
+      boundBits.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -6366,7 +6956,8 @@ class ZetherTaxPayment {
           envelope == other.envelope &&
           readWith == other.readWith &&
           tableBits == other.tableBits &&
-          boundBits == other.boundBits;
+          boundBits == other.boundBits &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// One taxed payment's credit to the account: its own leg's amount alone.
@@ -6396,6 +6987,9 @@ class ZetherTaxReceived {
   /// out of the envelope sealed to this account; `None` without one it can open
   final InvoiceReference? reference;
 
+  /// the second auditor the payment names; `None`: none
+  final ZetherSecondAuditorOf? secondAuditor;
+
   const ZetherTaxReceived({
     required this.pendingSeq,
     required this.receiver,
@@ -6409,6 +7003,7 @@ class ZetherTaxReceived {
     required this.payee,
     required this.taxAccount,
     this.reference,
+    this.secondAuditor,
   });
 
   @override
@@ -6424,7 +7019,8 @@ class ZetherTaxReceived {
       payId.hashCode ^
       payee.hashCode ^
       taxAccount.hashCode ^
-      reference.hashCode;
+      reference.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -6442,7 +7038,8 @@ class ZetherTaxReceived {
           payId == other.payId &&
           payee == other.payee &&
           taxAccount == other.taxAccount &&
-          reference == other.reference;
+          reference == other.reference &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// Which leg of a payment a credit is.
@@ -6539,8 +7136,7 @@ enum ZetherTaxSeal {
 class ZetherTaxSent {
   final List<ZetherTaxSentPayment> payments;
 
-  /// counters whose words do not hold together, whose amounts are above the bound, or whose payment has a second auditor, which
-  /// this list does not read yet: named, never a value
+  /// counters whose words do not hold together, or whose amounts are above the bound: named, never a value
   final Uint64List refused;
 
   /// what the next call takes as `from`
@@ -6603,6 +7199,9 @@ class ZetherTaxSentPayment {
   final TaxSentReference payeeReference;
   final TaxSentReference taxReference;
 
+  /// the UA of the payment's second auditor, which reads the net; `None`: none
+  final String? secondAuditor;
+
   const ZetherTaxSentPayment({
     required this.sendCounter,
     required this.entryRef,
@@ -6616,6 +7215,7 @@ class ZetherTaxSentPayment {
     required this.hiddenFee,
     required this.payeeReference,
     required this.taxReference,
+    this.secondAuditor,
   });
 
   @override
@@ -6631,7 +7231,8 @@ class ZetherTaxSentPayment {
       tax.hashCode ^
       hiddenFee.hashCode ^
       payeeReference.hashCode ^
-      taxReference.hashCode;
+      taxReference.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -6649,7 +7250,8 @@ class ZetherTaxSentPayment {
           tax == other.tax &&
           hiddenFee == other.hiddenFee &&
           payeeReference == other.payeeReference &&
-          taxReference == other.taxReference;
+          taxReference == other.taxReference &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// The taxed payments of one Zether account to list, by its own send counter.
@@ -6821,6 +7423,10 @@ class ZetherTransferMulti {
   /// one of its attempts landed, `PaymentNonceSpent` where another operation took it
   final String? rebuilds;
 
+  /// a second auditor for this payment alone ([`ZetherSecondAuditor`]; `None`: none, and the SDK never proposes one): the payment is
+  /// then `UAZetherTransferSecondAuditor`, reviewed first by [`super::Confidential::zether_transfer_second_auditor_review`]
+  final ZetherSecondAuditor? secondAuditor;
+
   const ZetherTransferMulti({
     required this.seed,
     required this.account,
@@ -6839,6 +7445,7 @@ class ZetherTransferMulti {
     this.auditorOf,
     required this.auditorCheck,
     this.rebuilds,
+    this.secondAuditor,
   });
 
   @override
@@ -6859,7 +7466,8 @@ class ZetherTransferMulti {
       auditor.hashCode ^
       auditorOf.hashCode ^
       auditorCheck.hashCode ^
-      rebuilds.hashCode;
+      rebuilds.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -6882,7 +7490,8 @@ class ZetherTransferMulti {
           auditor == other.auditor &&
           auditorOf == other.auditorOf &&
           auditorCheck == other.auditorCheck &&
-          rebuilds == other.rebuilds;
+          rebuilds == other.rebuilds &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).
@@ -6899,6 +7508,10 @@ class ZetherUnshield {
   final int? tableBits;
   final int? boundBits;
 
+  /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+  /// anything is read (SAU-0070)
+  final String? secondAuditor;
+
   const ZetherUnshield({
     required this.seed,
     required this.account,
@@ -6911,6 +7524,7 @@ class ZetherUnshield {
     required this.envelope,
     this.tableBits,
     this.boundBits,
+    this.secondAuditor,
   });
 
   @override
@@ -6925,7 +7539,8 @@ class ZetherUnshield {
       validUntilBlock.hashCode ^
       envelope.hashCode ^
       tableBits.hashCode ^
-      boundBits.hashCode;
+      boundBits.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -6942,7 +7557,8 @@ class ZetherUnshield {
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
           tableBits == other.tableBits &&
-          boundBits == other.boundBits;
+          boundBits == other.boundBits &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// `UAZetherUnshieldUnwrap` (`WRAPPED_ZETHER`): `amount` out of the holder's Zether account, unwrapped by leg `underlying` to
@@ -6964,6 +7580,10 @@ class ZetherUnshieldUnwrap {
   final int? tableBits;
   final int? boundBits;
 
+  /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+  /// anything is read (SAU-0070)
+  final String? secondAuditor;
+
   const ZetherUnshieldUnwrap({
     required this.seed,
     required this.account,
@@ -6978,6 +7598,7 @@ class ZetherUnshieldUnwrap {
     required this.envelope,
     this.tableBits,
     this.boundBits,
+    this.secondAuditor,
   });
 
   @override
@@ -6994,7 +7615,8 @@ class ZetherUnshieldUnwrap {
       validUntilBlock.hashCode ^
       envelope.hashCode ^
       tableBits.hashCode ^
-      boundBits.hashCode;
+      boundBits.hashCode ^
+      secondAuditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -7013,7 +7635,8 @@ class ZetherUnshieldUnwrap {
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
           tableBits == other.tableBits &&
-          boundBits == other.boundBits;
+          boundBits == other.boundBits &&
+          secondAuditor == other.secondAuditor;
 }
 
 /// `zether_wrap_shield` (`WrapShield` on a Zether token): wrap `amount_in` of `underlying` and shield it to `to_ua`.

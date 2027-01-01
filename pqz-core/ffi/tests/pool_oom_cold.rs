@@ -86,6 +86,19 @@ fn cold_cache_out_of_memory_is_a_fault() {
     if on_demand {
         let (r, refused) = armed(want, || pool::verify(12, st, pf));
         assert_eq!((r, refused), (Ok(true), 0), "a kept shape reserves nothing");
+        // the other matrix's variant, its row count known to nobody yet (rows_of records nothing): its first verify
+        // records it, so an over-long proof builds not even the statement's pass
+        let (st, pf) = selftest::pool_pairs()[1];
+        let p = &pqz_ffi::pqzh::PARAMS;
+        let max = p.max_len_rows(rel::rows_of(12, st, p).expect("a pool relation"));
+        assert_eq!(pool::verify(12, st, pf), Ok(true));
+        let b0 = rel::BUILDS.with(|c| c.get());
+        assert_eq!(pool::verify(12, st, &vec![0; max + 1]), Ok(false));
+        assert_eq!(
+            rel::BUILDS.with(|c| c.get()) - b0,
+            0,
+            "a verify over a kept shape records the row count"
+        );
         shapes_fit_their_reserve();
     }
     assert!(selftest::pool_digest().is_ok());

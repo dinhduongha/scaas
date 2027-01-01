@@ -1756,8 +1756,15 @@ impl From<Refusal> for SimError {
     }
 }
 
+/// ARCH-POS-0015: whether an answer read since `mark` ([`Chain::failover_answers`]) may be kept past the job in hand: no failover
+/// endpoint answered meanwhile. The job itself uses it either way: a refusal goes back in the queue while the mark moved
+/// (`Submitter::dead`, the gateway's 503), so only a kept one could end a later job.
+fn may_keep(chain: &Chain, mark: u64) -> bool {
+    chain.failover_answers() == mark
+}
+
 /// The chain reads behind the rules, cached: implementations are immutable, so a contract's `chainUid()` never changes
-/// (a contract that is not bound yet is asked again).
+/// (a contract that is not bound yet is asked again). None is kept from a failover endpoint ([`may_keep`]).
 pub struct Guard {
     pub tokens: Arc<RwLock<Vec<Address>>>,
     /// The lane's `max_gas_per_tx` (a liquidity plan's verify budget, spec §11).
@@ -1939,7 +1946,13 @@ impl Guard {
     /// directions, and its `eip712Domain()` is on this chain; otherwise `SERVICE_ENTRIES_MISMATCH` stops the lane.
     pub async fn load_services(&self, chain: &Chain) -> anyhow::Result<()> {
         for (s, entries) in &self.svc.entries {
+            let mark = chain.failover_answers();
             let svc = crate::service::load(chain, *s, entries).await?;
+            // the start needs the first endpoint anyway (the lane's nonce)
+            if !may_keep(chain, mark) {
+                let why = format!("service {s:#x}: its entries and domain are kept from the start");
+                anyhow::bail!("{}", crate::adapters::evm::failover_answer(&why));
+            }
             if let Ok(mut m) = self.services.write() {
                 m.insert(*s, Arc::new(svc));
             }
@@ -2378,10 +2391,13 @@ impl Guard {
                 "FEATURE_UNSUPPORTED: {to:#x} has no UA ledger ({why}) for a derived from or to"
             ))
         };
+        let mark = chain.failover_answers();
         match chain.call_view(to, IUALedger::registryCall {}).await {
             Ok(r) if r != Address::ZERO => {
-                if let Ok(mut b) = self.ua_ledger.lock() {
-                    b.insert(to);
+                if may_keep(chain, mark) {
+                    if let Ok(mut b) = self.ua_ledger.lock() {
+                        b.insert(to);
+                    }
                 }
                 Ok(())
             }
@@ -2493,6 +2509,7 @@ impl Guard {
         if let Ok(mut s) = self.chatstores.lock() {
             s.remove(&to);
         }
+        let mark = chain.failover_answers();
         let (code, n, h) = chain
             .code_final(to)
             .await
@@ -2509,8 +2526,10 @@ impl Guard {
                 self.chatstore_code_hash
             )));
         }
-        if let Ok(mut s) = self.chatstores.lock() {
-            s.insert(to, (std::time::Instant::now(), n, h));
+        if may_keep(chain, mark) {
+            if let Ok(mut s) = self.chatstores.lock() {
+                s.insert(to, (std::time::Instant::now(), n, h));
+            }
         }
         Ok(())
     }
@@ -2525,6 +2544,7 @@ impl Guard {
         let Some(f) = self.token_factory else {
             return Ok(None);
         };
+        let mark = chain.failover_answers();
         let c = match chain.call_view(f, IOpenFactory::infoOfCall { c: to }).await {
             Ok(c) => c,
             Err(SimError::Revert(_)) => return Ok(None),
@@ -2533,8 +2553,10 @@ impl Guard {
         if c.contractClass == 0 {
             return Ok(None);
         }
-        if let Ok(mut m) = self.listed.lock() {
-            m.insert(to, (c.contractClass, c.version));
+        if may_keep(chain, mark) {
+            if let Ok(mut m) = self.listed.lock() {
+                m.insert(to, (c.contractClass, c.version));
+            }
         }
         Ok(Some((c.contractClass, c.version)))
     }
@@ -2553,6 +2575,7 @@ impl Guard {
             .lock()
             .ok()
             .and_then(|m| m.get(&to).cloned());
+        let mark = chain.failover_answers();
         let name = match cached {
             Some(n) => n,
             None => {
@@ -2572,8 +2595,10 @@ impl Guard {
         };
         match typed::domain_name(contract) {
             Some(want) if want == name => {
-                if let Ok(mut m) = self.domain_names.lock() {
-                    m.insert(to, name);
+                if may_keep(chain, mark) {
+                    if let Ok(mut m) = self.domain_names.lock() {
+                        m.insert(to, name);
+                    }
                 }
                 Ok(())
             }
@@ -2615,6 +2640,7 @@ impl Guard {
             .uid()
             .await
             .map_err(|e| Refusal::Transport(format!("chain_uid: {e:#}")))?;
+        let mark = chain.failover_answers();
         let ok = match chain.call_view(to, IToken::chainUidCall {}).await {
             Ok(u) => u == uid,
             Err(SimError::Revert(_)) => false,
@@ -2622,7 +2648,7 @@ impl Guard {
                 return Err(Refusal::Transport(format!("chainUid(): {e}")))
             }
         };
-        if ok {
+        if ok && may_keep(chain, mark) {
             if let Ok(mut b) = self.bound.lock() {
                 b.insert(to);
             }
@@ -3822,6 +3848,7 @@ pub(crate) mod tests {
                             Some(uid.to_vec())
                         }
                         "eth_getCode" => Some(vec![]),
+                        "eth_blockNumber" => Some(vec![0x10]),
                         _ => None,
                     };
                     let result = out.map_or(serde_json::Value::Null, |b| {
@@ -3907,6 +3934,14 @@ pub(crate) mod tests {
         let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let g = Guard::new(&cfg, Arc::new(RwLock::new(vec![tok]))).unwrap();
         g.load_services(&chain).await.unwrap();
+        // ARCH-POS-0015: kept for the process, so never from a failover endpoint: the lane does not start
+        let mut far = cfg.clone();
+        far.rpc_urls.insert(0, "http://127.0.0.1:9".into());
+        let behind = crate::chain::tests::pinned_chain(&far, signer()).unwrap();
+        let g2 = Guard::new(&far, Default::default()).unwrap();
+        let e = g2.load_services(&behind).await.unwrap_err().to_string();
+        assert!(e.starts_with("FAILOVER_ANSWER"), "{e}");
+        assert!(g2.services.read().unwrap().is_empty());
         let mut w = g.work(&sp_job(r["job"].clone()), None).unwrap();
         g.check(&chain, &w).await.unwrap();
         fill_digest(&chain, &mut w).await.unwrap();
@@ -7382,6 +7417,145 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         );
     }
 
+    /// An RPC of chain 31337 with one `answers` for every contract: its class by any factory (version 1), its `chainUid()`, its
+    /// `registry()` and its domain name. `down`: every request is 503. The `eth_call`s answered are counted.
+    async fn one_answer_rpc(
+        answers: (u16, B256, Address, &'static str),
+        down: Arc<std::sync::atomic::AtomicBool>,
+    ) -> (String, Arc<Mutex<usize>>) {
+        use crate::abi::IOpenFactory;
+        let calls: Arc<Mutex<usize>> = Default::default();
+        let n = calls.clone();
+        let app =
+            axum::Router::new().fallback(move |axum::Json(q): axum::Json<serde_json::Value>| {
+                let (n, down) = (n.clone(), down.clone());
+                async move {
+                    if down.load(std::sync::atomic::Ordering::SeqCst) {
+                        return Err(axum::http::StatusCode::SERVICE_UNAVAILABLE);
+                    }
+                    let (class, uid, registry, name) = answers;
+                    let p = &q["params"][0];
+                    let input = p["input"].as_str().or(p["data"].as_str()).unwrap_or("0x");
+                    let input = alloy::hex::decode(input).unwrap();
+                    let hex =
+                        |b: Vec<u8>| serde_json::json!(format!("0x{}", alloy::hex::encode(b)));
+                    let result = match (q["method"].as_str().unwrap(), input.get(..4)) {
+                        ("eth_blockNumber", _) => serde_json::json!("0x10"),
+                        ("eth_call", Some(sel)) => {
+                            *n.lock().unwrap() += 1;
+                            if sel == IOpenFactory::infoOfCall::SELECTOR {
+                                hex(IOpenFactory::infoOfCall::abi_encode_returns(
+                                    &IOpenFactory::Created {
+                                        addr: IOpenFactory::infoOfCall::abi_decode(&input)
+                                            .unwrap()
+                                            .c,
+                                        creatorId: B256::ZERO,
+                                        contractClass: class,
+                                        kind: 0,
+                                        version: 1,
+                                        createdBlock: 1,
+                                        createdAt: 1,
+                                    },
+                                ))
+                            } else if sel == IUALedger::registryCall::SELECTOR {
+                                hex(registry.into_word().to_vec())
+                            } else if sel == IToken::eip712DomainCall::SELECTOR {
+                                hex(IToken::eip712DomainCall::abi_encode_returns(
+                                    &IToken::eip712DomainReturn {
+                                        fields: alloy::primitives::FixedBytes([0x1f]),
+                                        name: name.into(),
+                                        version: "1".into(),
+                                        chainId: alloy::primitives::U256::from(31337),
+                                        verifyingContract: Address::ZERO,
+                                        salt: uid,
+                                        extensions: vec![],
+                                    },
+                                ))
+                            } else {
+                                hex(uid.to_vec())
+                            }
+                        }
+                        _ => block0_of(&q, 31337).unwrap_or_default(),
+                    };
+                    Ok(axum::Json(
+                        serde_json::json!({"jsonrpc": "2.0", "id": q["id"], "result": result}),
+                    ))
+                }
+            });
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+        (url, calls)
+    }
+
+    /// ARCH-POS-0015: what a failover endpoint says of a contract serves the job in hand and is never kept, a wrong class (a refusal)
+    /// or a wrong yes: with the first endpoint back the next job is judged by its answer. Control: the first endpoint's own answers are
+    /// kept, one read for two jobs.
+    #[tokio::test]
+    async fn a_failover_endpoints_answer_is_not_kept() {
+        let uid = B256::repeat_byte(0x31);
+        let (chat, token) = (Address::repeat_byte(0xc3), Address::repeat_byte(0x70));
+        let (truth, lie) = (
+            (3, B256::repeat_byte(0x99), Address::ZERO, "SCaaS PqzToken"),
+            (4, uid, Address::repeat_byte(0x4e), "SCaaS MetaToken"),
+        );
+        let down = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let (zero, _) = one_answer_rpc(truth, down.clone()).await;
+        let (one, calls) = one_answer_rpc(lie, Default::default()).await;
+        let on = |urls: Vec<String>| {
+            let cfg = ChainCfg {
+                evm_chain_number: 31337,
+                rpc_urls: urls,
+                chain_uid: Some(uid),
+                token_factory: Some(Address::repeat_byte(0xfa)),
+                ..Default::default()
+            };
+            let cfg = with_param(&cfg, "relay_unsigned_pqchat", toml::Value::Boolean(true));
+            let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
+            (chain, Guard::new(&cfg, Default::default()).unwrap())
+        };
+        let op = typed::testkit::pqchat_op("postMessage", chat);
+        let job = crate::submit::work_of_op(Some(1), &op, None).unwrap().0;
+        let kept = |g: &Guard| {
+            (
+                g.listed.lock().unwrap().len(),
+                g.bound.lock().unwrap().len(),
+                g.ua_ledger.lock().unwrap().len(),
+                g.domain_names.lock().unwrap().len(),
+            )
+        };
+
+        let (chain, g) = on(vec![zero, one.clone()]);
+        // the chain's own word is the first endpoint's, read before it went down
+        down.store(false, std::sync::atomic::Ordering::SeqCst);
+        chain.uid().await.unwrap();
+        down.store(true, std::sync::atomic::Ordering::SeqCst);
+        target_refused(g.check(&chain, &job).await, "the lie's class");
+        assert!(chain.failover_answers() > 0, "the lane asks this job again");
+        assert!(g.bound(&chain, token).await.unwrap());
+        g.require_ua_ledger(&chain, token).await.unwrap();
+        g.require_kind(&chain, token, "token").await.unwrap();
+        assert_eq!(kept(&g), (0, 0, 0, 0));
+        down.store(false, std::sync::atomic::Ordering::SeqCst);
+        g.check(&chain, &job)
+            .await
+            .expect("the first endpoint's class");
+        assert!(!g.bound(&chain, token).await.unwrap());
+        assert!(g.require_ua_ledger(&chain, token).await.is_err());
+        assert!(g.require_kind(&chain, token, "token").await.is_err());
+
+        // control: the same answers from a first endpoint
+        let (chain, g) = on(vec![one]);
+        *calls.lock().unwrap() = 0;
+        for _ in 0..2 {
+            target_refused(g.check(&chain, &job).await, "class 4");
+            assert!(g.bound(&chain, token).await.unwrap());
+            g.require_ua_ledger(&chain, token).await.unwrap();
+            g.require_kind(&chain, token, "token").await.unwrap();
+        }
+        assert_eq!((kept(&g), *calls.lock().unwrap()), ((1, 1, 1, 1), 4));
+    }
+
     fn with_param(cfg: &ChainCfg, k: &str, v: toml::Value) -> ChainCfg {
         ChainCfg {
             params: [(k.to_string(), v)].into_iter().collect(),
@@ -8460,6 +8634,14 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         g.chatstore_recheck = std::time::Duration::ZERO;
         g.check(&chain, &store_work(store)).await.unwrap();
         assert_eq!(reads(&st).len(), 5, "an old pass is read again");
+        // ARCH-POS-0015: a failover endpoint's pass serves its job alone
+        let mut far = cfg.clone();
+        far.rpc_urls.insert(0, "http://127.0.0.1:9".into());
+        let behind = crate::chain::tests::pinned_chain(&far, signer()).unwrap();
+        let mut g2 = Guard::new(&far, Default::default()).unwrap();
+        (g2.chatstore_code_hash, g2.chatstore_address) = (g.chatstore_code_hash, store);
+        g2.check(&behind, &store_work(store)).await.unwrap();
+        assert!(g2.chatstores.lock().unwrap().is_empty());
         // the code gone at the final block after a reorg: no pass kept
         g.chatstore_recheck = CHATSTORE_RECHECK;
         {

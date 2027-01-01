@@ -24,6 +24,10 @@ public class ZetherAnonTaxCredit {
      * out of the envelope sealed to this account; `None` without one it can open
      */
     private InvoiceReference reference;
+    /**
+     * the second auditor the payment names; `None`: none
+     */
+    private ZetherSecondAuditorOf secondAuditor;
 
     public ZetherAnonTaxCredit(
         java.lang.String nf, 
@@ -33,7 +37,8 @@ public class ZetherAnonTaxCredit {
         java.lang.String taxAccount, 
         byte taxClass, 
         java.lang.String payId, 
-        InvoiceReference reference
+        InvoiceReference reference, 
+        ZetherSecondAuditorOf secondAuditor
     ) {
         
         this.nf = nf;
@@ -51,6 +56,8 @@ public class ZetherAnonTaxCredit {
         this.payId = payId;
         
         this.reference = reference;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public java.lang.String nf() {
@@ -84,6 +91,10 @@ public class ZetherAnonTaxCredit {
     public InvoiceReference reference() {
         return this.reference;
     }
+    
+    public ZetherSecondAuditorOf secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setNf(java.lang.String nf) {
         this.nf = nf;
     }
@@ -108,6 +119,9 @@ public class ZetherAnonTaxCredit {
     public void setReference(InvoiceReference reference) {
         this.reference = reference;
     }
+    public void setSecondAuditor(ZetherSecondAuditorOf secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -131,7 +145,9 @@ public class ZetherAnonTaxCredit {
               
               java.util.Objects.equals(payId, t.payId) && 
               
-              java.util.Objects.equals(reference, t.reference)
+              java.util.Objects.equals(reference, t.reference) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -148,6 +164,7 @@ public class ZetherAnonTaxCredit {
         result = 31 * result + java.lang.Byte.hashCode(taxClass);
         result = 31 * result + java.util.Objects.hashCode(payId);
         result = 31 * result + java.util.Objects.hashCode(reference);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

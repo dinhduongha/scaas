@@ -14,6 +14,7 @@ use super::words::{
     add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, W,
 };
 use super::zether::{auditor_on, named, ZetherAuditorChoice, ZetherAuditorOf};
+use super::zether_second::{RawSecond, Second};
 use super::ZETHER_KIND;
 use crate::line::{view_at, At};
 use crate::op::row::{names, CHANGED, LIMIT, REJECTED};
@@ -54,6 +55,8 @@ pub(crate) struct Ask {
     /// an envelope to the payee, one to the tax account
     pub envelopes: [bool; 2],
     pub auditor_of: ZetherAuditorOf,
+    /// the second auditor the payer named (SAU-0004)
+    pub second: Option<W>,
     /// accounts asked about in the same read that are no party, each asked what the payee is (ZTX-0005): nothing of them is kept
     pub also: Vec<W>,
 }
@@ -112,6 +115,9 @@ pub(crate) struct Kept {
     auditors: Auditors,
     /// the auditor asked about by its UA, on the list or not
     listed: Option<W>,
+    /// the second auditor the payer named, with its key of this read
+    #[serde(default)]
+    pub second: Option<Second>,
     pub classes: Vec<TaxClassView>,
     pub min_amt: u64,
     pub fee_rate_lo: u32,
@@ -139,11 +145,16 @@ enum Raw {
     Answer(Box<Kept>, Beside),
 }
 
-/// The auditors' words, and each seller asked about with its tax account.
-type Beside = (Vec<W>, super::read::RawList, Vec<(W, W)>);
+/// The auditors' words, each seller asked about with its tax account, and the second auditor's words.
+type Beside = (Vec<W>, super::read::RawList, Vec<(W, W)>, Option<RawSecond>);
 
 /// The Zether key of `ua`'s record where that is held, as answered ([`PartyKept::own`] checks it); empty where there is none.
-async fn key_of(pool: &EvmPool, at: &At, reg: Address, ua: &W) -> Result<String, ReadError> {
+pub(super) async fn key_of(
+    pool: &EvmPool,
+    at: &At,
+    reg: Address,
+    ua: &W,
+) -> Result<String, ReadError> {
     let (held, _) = held_at(pool, at, reg, ua).await?;
     // the registry's records are its slot 0, keyed by the UA
     let rec = word(pool, at, held, &map_slot(ua, &be(0))).await?;
@@ -246,8 +257,13 @@ async fn fetch(
             ZetherAuditorOf::Listed { ua } => unhex(ua).ok().and_then(|u| u.try_into().ok()),
             _ => None,
         },
+        ..Asked::default()
     };
     let list = auditor_list(pool, at, token, &modes, &slots, &asked).await?;
+    let second = match ask.second {
+        Some(ua) => Some(RawSecond::fetch(pool, at, (token, Some(reg)), &slots, ua).await?),
+        None => None,
+    };
     let classes = classes(pool, at, token).await?;
     let min = view_at(pool, at, token, confMinAmtCall {}).await?;
     let floors = view_at(pool, at, token, confFeeFloorsCall {}).await?;
@@ -313,6 +329,7 @@ async fn fetch(
         // from the raw words, once the pool's rule was met
         auditors: Auditors::default(),
         listed: asked.listed,
+        second: None,
         classes,
         min_amt: min.minAmt,
         fee_rate_lo: floors.feeRateLo,
@@ -322,7 +339,10 @@ async fn fetch(
         parties,
         kems,
     };
-    Ok(Raw::Answer(Box::new(kept), (shared, list, assigned)))
+    Ok(Raw::Answer(
+        Box::new(kept),
+        (shared, list, assigned, second),
+    ))
 }
 
 impl Kept {
@@ -369,7 +389,7 @@ pub(crate) async fn build_read(
     let p = &pool;
     let read = |at: At| fetch(p, at, (chain, chain_id), factory, token, ask);
     let (raw, served) = serve(p, false, read).await?;
-    let Raw::Answer(mut kept, (shared, list, assigned)) = raw else {
+    let Raw::Answer(mut kept, (shared, list, assigned, second)) = raw else {
         return Err(SdkError::TokenUncatalogued);
     };
     if kept.chain_uid != uid {
@@ -380,9 +400,12 @@ pub(crate) async fn build_read(
     let list = list.only(&Asked {
         parties: ask.from.iter().flat_map(|f| [*f, ask.payee]).collect(),
         listed: kept.listed,
+        ..Asked::default()
     });
     let y = auditor_key(&shared)?;
     kept.auditors = Auditors::new(y.as_deref(), list)?;
+    let second = second.map(|s| s.resolve(kept.auditors.shared()));
+    kept.second = second.transpose()?;
     Ok(*kept)
 }
 
@@ -562,7 +585,8 @@ impl Kept {
                 .is_some_and(|w| ua.eq_ignore_ascii_case(&hex(&w))),
             _ => true,
         };
-        listed && self.sealed_to(ask).all(kem)
+        let second = self.second.as_ref().map(|s| s.ua) == ask.second;
+        listed && second && self.sealed_to(ask).all(kem)
     }
 
     /// Of the later read `now`, the payment keys this one has no version of; the rest of it stays as it was.
@@ -588,6 +612,11 @@ impl Kept {
 
     fn has_party(&self, ua: &W) -> bool {
         self.parties.iter().any(|p| p.ua == *ua)
+    }
+
+    /// The second auditor the payment names, with where the token has its key.
+    fn named(&self) -> String {
+        self.second.as_ref().map_or("-".into(), Second::shown)
     }
 
     /// The items that differ between `self` and the later read `o`, by name with both values; the block and what the credits
@@ -622,6 +651,7 @@ impl Kept {
         for (item, was, now) in [
             ("tax_account", hex(&self.tax_account), hex(&o.tax_account)),
             ("auditor", self.auditors.shown(), o.auditors.shown()),
+            ("second_auditor", self.named(), o.named()),
             (
                 "shield_scale",
                 self.shield_scale.clone(),
@@ -666,7 +696,7 @@ impl Kept {
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct ZetherTaxChange {
-    /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
+    /// `classes`, `min_amt`, `fee_rate_lo`, `fee_floor`, `tax_account`, `auditor`, `second_auditor`, …, or `auditor <ua>`, `key <ua>`, `payment key <ua>`
     pub item: String,
     /// `-`: not held before
     pub was: String,

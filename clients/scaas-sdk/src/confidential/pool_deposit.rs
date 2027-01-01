@@ -27,6 +27,7 @@ use super::pool_store::{put, Name, Scope, Shelf};
 use super::receive::{AnonPayee, AnonPayeeTerms};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
+use super::zether_second::unsupported;
 use super::{read, ZETHER_KIND};
 use crate::op::pool_door::{linked, own, relayers, reviewed, Door, Priced, Way};
 use crate::op::row::{Ends, PoolRow};
@@ -138,6 +139,11 @@ pub struct ZetherAnonDepositPublic {
     /// of an `msig`'s deposit: the building member's attestation of it (role 1)
     #[serde(default)]
     pub attestation: Option<ZetherAnonCustodyAttestation>,
+    /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+    /// anything is read (SAU-0070)
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second_auditor: Option<String>,
 }
 
 /// `zether_anon_deposit_hidden`: a hidden amount of the wallet's Zether account into the pool.
@@ -175,6 +181,11 @@ pub struct ZetherAnonDepositHidden {
     pub table_bits: Option<u32>,
     #[serde(default)]
     pub bound_bits: Option<u32>,
+    /// always absent: no form of this call has a second auditor, and one that is asked for is `SecondAuditorFormUnsupported`, before
+    /// anything is read (SAU-0070)
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub second_auditor: Option<String>,
 }
 
 /// Where a pool entry goes: the chain profile's own words of the token. Its fields are `pub(crate)`: the FRB scan makes accessors of
@@ -646,6 +657,7 @@ async fn deposit_public(
     sdk: &Arc<Sdk>,
     r: ZetherAnonDepositPublic,
 ) -> Result<Arc<Prepared>, SdkError> {
+    unsupported(r.second_auditor.as_ref())?;
     let at = At::of(sdk, &r.chain, &r.token)?;
     let v = units(&r.denomination)?;
     match (group_of(&r.key)?, r.group.clone()) {
@@ -783,6 +795,7 @@ async fn propose(
     r: ZetherAnonDepositPublic,
     builder: Option<String>,
 ) -> Result<ZetherAnonGroupDeposit, SdkError> {
+    unsupported(r.second_auditor.as_ref())?;
     let at = At::of(sdk, &r.chain, &r.token)?;
     let v = units(&r.denomination)?;
     let (ua, kind) = group_of(&r.key)?.ok_or(SdkError::Argument)?;
@@ -1148,6 +1161,7 @@ async fn deposit_hidden(
     sdk: &Arc<Sdk>,
     r: ZetherAnonDepositHidden,
 ) -> Result<Arc<Prepared>, SdkError> {
+    unsupported(r.second_auditor.as_ref())?;
     let own = own(r.own_account.as_ref(), r.relayer.is_some())?;
     linked(own, r.own_link.as_ref())?;
     let at = At::of(sdk, &r.chain, &r.token)?;

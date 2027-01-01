@@ -840,9 +840,9 @@ pub(crate) fn figure(
         precompiled,
         slots,
     };
-    // a direct transfer's own row: with the auditor's copy, or without one
+    // a direct transfer's own row: with the auditor's copy, or without one; a form its prepare named says which itself
     let own = [super::gas::AUDITED.to_owned()];
-    let variants = match super::gas::audited((key.0, key.1), message) {
+    let variants = match variants.is_empty() && super::gas::audited((key.0, key.1), message) {
         true => &own,
         false => variants,
     };

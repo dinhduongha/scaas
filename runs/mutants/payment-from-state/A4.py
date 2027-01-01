@@ -29,7 +29,7 @@ TASKS["A4"] = [
     ),
     (
         "a-failed-opening-as-zero-zether",
-        [(ZRECEIVED, "        return (None, F::Unopened);\n", '        return (Some("0".into()), F::Unopened);\n')],
+        [(ZRECEIVED, "        return (None, F::Unopened, None);\n", '        return (Some("0".into()), F::Unopened, None);\n')],
         sdk(ZETHER_SDK, "ztax_receivers_credits"),
         "ztax_receivers_credits",
     ),
