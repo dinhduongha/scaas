@@ -78,6 +78,9 @@ pub(crate) struct Row {
     /// `resend` to quote it the same; a pool entry's row holds its own
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sum: Option<super::row::Sum>,
+    /// what the check of its verdict adds, for the same `resend`
+    #[serde(default, skip_serializing_if = "super::row::Check::is_none")]
+    pub check: super::row::Check,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<String>,
     /// when the row became terminal, on the SDK's clock (unix seconds): kept `Limits::state_retention_secs` after it
@@ -228,6 +231,20 @@ impl Row {
         self.verdict.as_ref().is_some_and(at_request)
     }
 
+    /// [`last_block`] of this row.
+    #[cfg(feature = "evm")]
+    pub(crate) fn last_block(&self) -> Result<Option<u64>, SdkError> {
+        last_block(&self.kind, &self.entry, &self.message)
+    }
+
+    /// Whether a final block of this number and time is past one of the row's deadlines: its envelope's or its proof's last block, whichever
+    /// is first (OPL-0003). What was sent before the head reached the last block may land up to that block.
+    #[cfg(feature = "evm")]
+    pub(crate) fn past(&self, number: u64, time: u64) -> Result<bool, SdkError> {
+        let last = self.last_block()?;
+        Ok(self.valid_until < time || last.is_some_and(|b| number > b))
+    }
+
     /// The `target` its lane is read with ([`lane_target`]).
     pub(crate) fn lane_target(&self) -> Option<String> {
         let t = self.message.get("target").and_then(Value::as_str);
@@ -350,6 +367,54 @@ pub(crate) fn lane_target<T>(kind: &str, from: &[u8], target: Option<T>) -> Opti
     target.filter(|_| kind == "gov_router" && derived)
 }
 
+/// The last block of the proof that `entry` of `kind` carries, from where its own message keeps it (OPL-0003's Change of 2026-12-29).
+/// `None`: an entry without a proof. `Internal`: a PQZ entry with one whose place is not known here, or an empty place: never "no last
+/// block".
+#[cfg(feature = "evm")]
+pub(crate) fn last_block(kind: &str, entry: &str, m: &Value) -> Result<Option<u64>, SdkError> {
+    let number = |v: &Value| super::dec(v).ok()?.try_into().ok();
+    let at = match entry {
+        _ if kind != "pqz" => match m.pointer("/args/validUntilBlock") {
+            Some(v) => return number(v).map(Some).ok_or(SdkError::Internal),
+            None => return Ok(None),
+        },
+        "mtxPoolDepositHidden"
+        | "mtxConfidentialTransfer"
+        | "mtxConfidentialTransferCompact"
+        | "mtxConfidentialTransferSingle"
+        | "mtxConfidentialTransferSingleCompact"
+        | "mtxConfidentialPayWithTax"
+        | "mtxUnshield"
+        | "mtxUnshieldUnwrap" => "/args/validUntilBlock",
+        "mtxPoolDepositPublic"
+        | "mtxPoolDepositComplete"
+        | "mtxPoolWithdraw"
+        | "mtxPoolWithdrawHidden"
+        | "mtxPoolWithdrawStepA"
+        | "mtxPoolWithdrawStepB"
+        | "mtxPoolLink"
+        | "mtxPoolPayWithTax"
+        | "mtxPoolPostAspRoot" => "/validUntilBlock",
+        "mtxPoolRagequit" => "/op/validUntilBlock",
+        // it proves nothing and has a last block all the same
+        "mtxRollOverSigned" => "/validUntilBlock",
+        _ => {
+            let any = [
+                "/proof",
+                "/validUntilBlock",
+                "/args/validUntilBlock",
+                "/op/validUntilBlock",
+            ];
+            return match any.iter().any(|at| m.pointer(at).is_some()) {
+                true => Err(SdkError::Internal),
+                false => Ok(None),
+            };
+        }
+    };
+    let v = m.pointer(at).and_then(number);
+    v.map(Some).ok_or(SdkError::Internal)
+}
+
 /// [`Row::at_request`] of a row's `verdict`.
 pub(crate) fn at_request(verdict: &Value) -> bool {
     let c = verdict.pointer("/request/commitment");
@@ -375,6 +440,9 @@ struct State {
     /// what a registration keeps until its writes land, by `chainUid:ua`
     #[serde(default)]
     registrations: std::collections::BTreeMap<String, KeptRegistration>,
+    /// what the registration of a scoped PQZ key keeps, by `chainUid:ua:scope:version`
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    scoped_keys: std::collections::BTreeMap<String, KeptScopedKey>,
     /// an item written before `registrations`: its proofs, named by the UA alone, are not used (which chain's each is, is
     /// not said), and not written again
     #[serde(default, rename = "pops", skip_serializing)]
@@ -634,6 +702,32 @@ pub(crate) struct KeptRegistration {
     /// each payment KEM entry's signature (`0x` hex) by family, version 1's, until its record is published
     #[serde(default)]
     pub entries: std::collections::BTreeMap<u8, String>,
+}
+
+/// A scoped PQZ key's registration (PQP-0143 point 7), kept from before its record is signed: public data.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct KeptScopedKey {
+    pub chain: String,
+    pub ua: String,
+    pub scope: String,
+    pub version: u64,
+    /// the registry both writes go to
+    pub to: String,
+    /// of the record signed last
+    pub valid_until_block: u64,
+    /// the highest of every record signed over `pop`: each of them may land until its own
+    #[serde(default)]
+    pub last_signed: u64,
+    /// the hedged proof (`0x` hex) until both writes are on the chain
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pop: Option<String>,
+    /// the signed record's arguments; `None`: not signed yet
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<Value>,
+    /// how a final block ended it
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<Value>,
 }
 
 /// One hedged proof and what it proves (`0x` hex).
@@ -1024,6 +1118,28 @@ pub(crate) async fn keep_registration(
         if r != KeptRegistration::default() {
             st.registrations.insert(key.to_owned(), r);
         }
+    })
+    .await
+}
+
+/// What is kept of the scoped key's registration `id`.
+#[cfg(all(feature = "evm", feature = "pqz"))]
+pub(crate) async fn kept_scoped_key(
+    sdk: &Sdk,
+    id: &str,
+) -> Result<Option<KeptScopedKey>, SdkError> {
+    Ok(load(sdk).await?.1.scoped_keys.get(id).cloned())
+}
+
+/// Keeps `row` as the scoped key's registration `id`.
+#[cfg(all(feature = "evm", feature = "pqz"))]
+pub(crate) async fn keep_scoped_key(
+    sdk: &Sdk,
+    id: &str,
+    row: KeptScopedKey,
+) -> Result<(), SdkError> {
+    update(sdk, |st| {
+        st.scoped_keys.insert(id.to_owned(), row.clone());
     })
     .await
 }

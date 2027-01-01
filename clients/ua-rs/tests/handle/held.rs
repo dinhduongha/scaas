@@ -8,7 +8,7 @@ use scaas_ua::wallet::{
     Recipient, UaKey, PURPOSE_BACKUP, PURPOSE_LINK,
 };
 
-const GROUP: [u8; 32] = [0x6d; 32];
+pub(super) const GROUP: [u8; 32] = [0x6d; 32];
 const CU: [u8; 32] = [0xC5; 32];
 const T1: [u8; 20] = [0xa1; 20];
 const SCOPES: [PqzHeldOpening; 2] = [
@@ -52,7 +52,7 @@ fn label(e: &PqzHeldEntry) -> String {
     )
 }
 /// The registry's record of `k`, read from a strict majority, current and proven.
-fn record(k: &HeldOpeningKey) -> GroupRecord {
+pub(super) fn record(k: &HeldOpeningKey) -> GroupRecord {
     GroupRecord {
         ua: k.ua(),
         kind: 0x0120,

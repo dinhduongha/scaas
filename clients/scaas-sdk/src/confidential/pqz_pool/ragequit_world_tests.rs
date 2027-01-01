@@ -3,10 +3,13 @@
 //! two wallets that share no state, each over one real proof; every refusal beside it. UNAUDITED.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 use super::super::ask::tests::{path_to, told, verifier};
+use super::super::handoff::tests::VERIFIER;
 use super::super::ops::Ends;
 use super::super::scan::PqzAnonAmount;
 use super::super::world::*;
 use super::*;
+use crate::op::tests::committed::{configure, Shelf};
+use crate::op::SubmitPath;
 use crate::vault::MemoryStore;
 use scaas_rpc::Policy;
 use std::sync::atomic::Ordering::SeqCst;
@@ -227,8 +230,7 @@ async fn a_handed_exit_without_a_path_is_refused_by_name() {
 }
 
 /// PQP-0098: an exit that fits but for the dearest verdict of the token's verifier is `NoFittingPath`, nothing proved or signed: the own one
-/// with each payout, and a handed one. Between the two figures the hidden one alone is refused and the public one goes on. What goes on
-/// ends at the verdict's request, which no build makes yet for a pool entry.
+/// with each payout, and a handed one. Between the two figures the hidden one alone is refused and the public one goes on.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_exit_no_list_of_signers_fits_is_refused_by_name() {
     let by = verifier(0x44);
@@ -245,7 +247,7 @@ async fn an_exit_no_list_of_signers_fits_is_refused_by_name() {
         x.node.c.lock().unwrap().block_gas_limit = 1 << 27;
         x.verified(Some(by));
     }
-    let (no, on) = ("NoFittingPath", "VerdictRefused");
+    let (no, on) = ("NoFittingPath", "ok");
     for (verdict, hidden, public, handed) in [
         (12_000_000, no, no, no),
         (7_000_000, no, on, on),
@@ -681,4 +683,112 @@ async fn a_handed_exit_above_the_cap_is_refused_before_the_pages() {
         assert_eq!(got, want);
         assert_eq!(owner.paged().is_empty(), want != "ok", "{want}: the pages");
     }
+}
+
+/// `p`, sent by the depositor's own native account: asked by the exit's own signature once it is submitted, sent with that verdict alone.
+async fn lands(sdk: &Arc<Sdk>, node: &World, p: Arc<Prepared>, shelf: &Arc<Shelf>, what: &str) {
+    let (op, ua) = (sdk.op(), p.t.message["op"]["depositor"].clone());
+    let KeyRef::Ua { seed, .. } = p.signer() else {
+        panic!("a UA's key")
+    };
+    let payer = native(&seed, 0);
+    let sent = || node.node.c.lock().unwrap().sent.len();
+    let asks = p.review().iter().any(|f| f.name == "commitment");
+    assert!(asks, "{what}: it asks no verdict");
+    super::super::learns::said(&p, "depositor", "args.r.depositNo", "hidden-payout-value");
+    let made = proofs(sdk);
+    let q = op.quote(p.clone(), SubmitPath::SelfRelay { payer }).await;
+    let id = op.submit(p.clone(), q.unwrap()).await.unwrap();
+    let put = shelf.put.lock().unwrap().clone();
+    assert_eq!(put.len(), 1, "{what}: asked at the submit");
+    let r = &put[0].0["request"];
+    pqz_made::made("lean", r);
+    assert_eq!(
+        (&r["subject"], &r["op"]["entry"]),
+        (&ua, &json!("mtxPoolRagequit")),
+        "{what}"
+    );
+    assert!(
+        r["poolAuth"]["signature"].as_str().unwrap().len() > 2,
+        "{what}"
+    );
+    assert!(
+        r.get("requestSig").is_none(),
+        "{what}: its own signature alone"
+    );
+    assert_eq!(sent(), 0, "{what}: sent without a verdict");
+    shelf.answers.store(true, SeqCst);
+    assert_eq!(op.resume().await.unwrap(), 1, "{what}");
+    for _ in 0..200 {
+        if sent() > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(sent(), 1, "{what}: {:?}", op.refusal(id.clone()).await);
+    let row = crate::op::state::row(sdk, &id).await.unwrap();
+    pqz_made::posted(&row.op_json, Some(&row.calldata));
+    let args = &row.op_json["args"];
+    assert_eq!(
+        (&args["poolAuth"], &args["proof"]),
+        (&r["poolAuth"], &r["proof"]),
+        "{what}"
+    );
+    let until = &args["pqzVerdict"]["pqzVerdict"]["validUntil"];
+    assert_eq!(until, &r["verdictValidUntil"], "{what}");
+    assert_eq!(proofs(sdk), made, "{what}: proved once");
+}
+
+/// VS-0003, PQP-0143 point 1: the exit of an `OFFCHAIN` token, the depositor's own and the handed one, is written at its verifier request,
+/// which its own `poolAuth` authenticates over the statement this device made or rebuilt.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offchain_exit_is_asked_by_its_own_signature() {
+    let named = [scaas_rpc::Class::Named];
+    let g = || priced(KIND, 100_000, Some(100_000));
+    let (mut w, key) = World::signing(false, KIND).await;
+    w.sim.public(400);
+    w.land();
+    w.offchain(VERIFIER);
+    let (urls, mem) = ([&w.node.url[..]], MemoryStore::new());
+    let sdk = sdk_priced(mem.clone(), &urls, &named, Policy::Failover, g()).await;
+    let shelf = Shelf::over(mem, Some(token().pool_psid));
+    configure(&sdk, &shelf);
+    let seed = words_in(&sdk, OWNER).await;
+    let scan = request(&seed, w.depositors.0);
+    let c = sdk.confidential();
+    let note = one(&c.pqz_anon_scan(scan.clone()).await.unwrap()).id;
+    let mut own = key;
+    if let KeyRef::Ua { seed: s, .. } = &mut own {
+        *s = seed.clone();
+    }
+    let to = own_account(&sdk, &seed);
+    let r = PqzAnonRagequit {
+        scan,
+        key: own,
+        note,
+        value: "400".into(),
+        hidden: false,
+        valid_blocks: 100,
+        own_account: to.0,
+        own_link: to.1,
+    };
+    let p = c.pqz_anon_ragequit(r).await.unwrap();
+    lands(&sdk, &w, p, &shelf, "own").await;
+
+    let (depositor, key, owner, prove) = between().await;
+    owner.offchain(VERIFIER);
+    let (urls, mem) = ([&owner.node.url[..]], MemoryStore::new());
+    let sdk = sdk_priced(mem.clone(), &urls, &named, Policy::Failover, g()).await;
+    let shelf = Shelf::over(mem, Some(token().pool_psid));
+    configure(&sdk, &shelf);
+    path_to(&owner.sdk, VERIFIER);
+    let h = owner
+        .sdk
+        .confidential()
+        .pqz_anon_ragequit_prove(prove)
+        .await
+        .unwrap();
+    let r = signing(&sdk, depositor.depositors.0, &key, h).await;
+    let p = sdk.confidential().pqz_anon_ragequit_sign(r).await.unwrap();
+    lands(&sdk, &owner, p, &shelf, "handed").await;
 }

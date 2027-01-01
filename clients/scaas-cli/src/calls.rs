@@ -355,8 +355,12 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "test-only (`test-fixtures`): names a fake verifier known once the SDK is open; no program builds it",
     ),
     (
-        "Confidential::pqz_anon_request_auth",
-        "signs for a submitter that holds step 2 of the user's own deposit, and no command here hands one a step 2 or takes what it kept (the PQZ pool's L6 plan, Task 16)",
+        "Confidential::pqz_anon_request_review",
+        "printed inside `confidential pqz-anon-request-auth`, before its confirm",
+    ),
+    (
+        "Confidential::pqz_anon_payout_review",
+        "printed inside `confidential pqz-anon-payout-auth`, before its confirm",
     ),
     (
         "Confidential::pqz_anon_replay",
@@ -390,6 +394,8 @@ pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential pqz-anon-tax-review", &["req"]),
     ("confidential pqz-anon-tax-continue", &["req"]),
     ("confidential pqz-anon-ragequit-sign", &["handoff"]),
+    ("confidential pqz-anon-request-auth", &["handoff"]),
+    ("confidential pqz-anon-payout-auth", &["handoff"]),
     ("confidential pqz-anon-audit-import", &["item"]),
     ("confidential prepare-pqz-tax-payment", &["pay"]),
     ("confidential pqz-tax-fit", &["pay"]),
@@ -557,6 +563,7 @@ pub fn confirms(cmd: &str) -> bool {
 
 const EXPOSURE: Option<&str> = Some("accept_token_key_exposure");
 const EXPOSED: &str = "asks when --accept-token-key-exposure is true";
+const GIVEN: &str = "asks when --accept-token-key-exposure names a token";
 
 /// The commands of no confirm class that ask in one case, and what `scaas commands` says of it: the flag that makes the case, or
 /// `None` where a field of the request does.
@@ -569,6 +576,10 @@ const ASKS: &[(&str, Option<&str>, &str)] = &[
     ("confidential pqz-anon-audit-scan", EXPOSURE, EXPOSED),
     ("confidential pqz-anon-audit-import", EXPOSURE, EXPOSED),
     ("confidential pqz-audit-read", EXPOSURE, EXPOSED),
+    ("confidential pqz-balance", EXPOSURE, GIVEN),
+    ("confidential pqz-balance-all", EXPOSURE, GIVEN),
+    ("confidential pqz-tax-fit", EXPOSURE, GIVEN),
+    ("confidential pqz-received", EXPOSURE, GIVEN),
 ];
 
 /// When command `cmd` of no confirm class asks.
@@ -1128,6 +1139,15 @@ calls! { cx;
     "account quote-registry-write" "Account::quote_registry_write" {write: H<Arc<RegistryWrite>>} => match crate::quote_write(cx, write.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => Out::Json(json!({"landed": true})) };
     "account submit-registry-write" "Account::submit_registry_write" {write: H<Arc<RegistryWrite>>, quote: H<SubmitQuote>} @sign => crate::submit_write(cx, write.0, quote.0).await?;
     "account registration-of" "Account::registration_of" {chain: String, ua: String} => js(sdk(cx)?.account().registration_of(chain, ua).await?);
+    "account review-pqz-scoped-key" "Account::review_pqz_scoped_key" (r: RegisterPqzScopedKey) => js(sdk(cx)?.account().review_pqz_scoped_key(r).await?);
+    // the review names who has to post the writes; what is given goes to that server, this program posts nothing (PQP-0143 point 7)
+    "account sign-pqz-scoped-key" "Account::sign_pqz_scoped_key" (r: RegisterPqzScopedKey) @sign => {
+        let acc = sdk(cx)?.account();
+        let v = acc.review_pqz_scoped_key(r.clone()).await?;
+        cx.confirm(json!({"review": review(&v.fields)}))?;
+        js(acc.sign_pqz_scoped_key(r, v).await?)
+    };
+    "account pqz-scoped-key-registration" "Account::pqz_scoped_key_registration" {id: String} => js(sdk(cx)?.account().pqz_scoped_key_registration(id).await?);
     "account prepare-kem-repair" "Account::prepare_kem_repair" {key: KeyRef, chain: String, payer: KeyRef} @op => sdk(cx)?.account().prepare_kem_repair(key, chain, payer).await?.into_iter().collect::<Vec<_>>();
     "account prepare-set-kem-key" "Account::prepare_set_kem_key" {key: KeyRef, chain: String, version: u64, payer: KeyRef} @op => sdk(cx)?.account().prepare_set_kem_key(key, chain, version, payer).await?.into_iter().collect::<Vec<_>>();
     "account marks" "Account::marks" {seed: String, chain: String} => js(sdk(cx)?.account().marks(seed, chain).await?);
@@ -1717,6 +1737,26 @@ calls! { cx;
         cx.pqz_owed_by(&mut by, &nullifier).await?;
         sdk(cx)?.confidential().pqz_anon_withdraw_owed(req, nullifier, by, valid_blocks).await?
     };
+    // a verifier request that is signed here for an operation another party holds (PQP-0143 point 4, PQP-0172): the depositor's of its step 2,
+    // the recipient's of its payout, each over what is printed and answered first; and the spender's side of the second
+    "confidential pqz-anon-request-auth" "Confidential::pqz_anon_request_auth" {req: PqzAnonScanRequest, handoff: PqzAnonHandoff} @sign => {
+        let c = sdk(cx)?.confidential();
+        let shown = c.pqz_anon_request_review(req.clone(), handoff.clone()).await?;
+        cx.ask(crate::request_shown(&shown)?, "nothing was signed")?;
+        js(c.pqz_anon_request_auth(req, handoff, shown).await?)
+    };
+    "confidential pqz-anon-payout-handoff" "Confidential::pqz_anon_payout_handoff" {op: String} => js(sdk(cx)?.confidential().pqz_anon_payout_handoff(op).await?);
+    "confidential pqz-anon-payout-auth" "Confidential::pqz_anon_payout_auth" {req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff} @sign => {
+        let c = sdk(cx)?.confidential();
+        let shown = c.pqz_anon_payout_review(req.clone(), handoff.clone()).await?;
+        cx.ask(crate::request_shown(&shown)?, "nothing was signed")?;
+        js(c.pqz_anon_payout_auth(req, handoff, shown).await?)
+    };
+    "confidential pqz-anon-payout-attach" "Confidential::pqz_anon_payout_attach" {op: String, auth: PqzAnonRequestAuth} @sign => {
+        cx.ask(json!({"attach": &auth, "op": &op}), "nothing was asked or sent")?;
+        sdk(cx)?.confidential().pqz_anon_payout_attach(op.clone(), auth).await?;
+        cx.sent(op).await
+    };
     // a landed link proved again for its auditor (PFS-0030): the review is asked before the proof, and the item goes where the caller
     // named and nowhere else
     "confidential pqz-anon-link-proof" "Confidential::pqz_anon_link_proof" {req: PqzAnonScanRequest, nullifier: String} @sign => {
@@ -1798,10 +1838,19 @@ calls! { cx;
         let r = PqzAuditReadRequest { auditor, chain, token, from_ua, send_counter, accept_token_key_exposure };
         js(sdk(cx)?.confidential().pqz_audit_read(r).await?)
     };
-    "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
-    "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
+    "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => {
+        cx.exposed(r.accept_token_key_exposure.as_ref())?;
+        js(sdk(cx)?.confidential().pqz_balance(r).await?)
+    };
+    "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => {
+        cx.exposed(r.accept_token_key_exposure.as_ref())?;
+        js(sdk(cx)?.confidential().pqz_balance_all(r).await?)
+    };
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
-    "confidential pqz-tax-fit" "Confidential::pqz_tax_fit" (r: PqzTaxPayment) => js(sdk(cx)?.confidential().pqz_tax_fit(r).await?);
+    "confidential pqz-tax-fit" "Confidential::pqz_tax_fit" (r: PqzTaxPayment) => {
+        cx.exposed(r.accept_token_key_exposure.as_ref())?;
+        js(sdk(cx)?.confidential().pqz_tax_fit(r).await?)
+    };
     "confidential pqz-tax-invoice" "Confidential::pqz_tax_invoice" (r: PqzTaxInvoiceRequest) @sign => {
         cx.confirm(json!({"invoice": r, "key": "`sign` true: signed with the seller's own UA key, the key that also spends"}))?;
         js(sdk(cx)?.confidential().pqz_tax_invoice(r).await?)
@@ -1812,13 +1861,17 @@ calls! { cx;
     "confidential pqz-tax-confirm" "Confidential::pqz_tax_confirm" {signer: KeyRef, payment: String, payee: String, confirm: String} => js(sdk(cx)?.confidential().pqz_tax_confirm(signer, payment, payee, confirm).await?);
     "confidential pqz-tax-sent" "Confidential::pqz_tax_sent" (r: PqzTaxSentRequest) => js(sdk(cx)?.confidential().pqz_tax_sent(r).await?);
     "confidential pqz-tax-received" "Confidential::pqz_tax_received" (r: PqzReceivedRequest) => js(sdk(cx)?.confidential().pqz_tax_received(r).await?);
-    "confidential pqz-received" "Confidential::pqz_received" (r: PqzReceivedRequest) => js(sdk(cx)?.confidential().pqz_received(r).await?);
+    "confidential pqz-received" "Confidential::pqz_received" (r: PqzReceivedRequest) => {
+        cx.exposed(r.accept_token_key_exposure.as_ref())?;
+        js(sdk(cx)?.confidential().pqz_received(r).await?)
+    };
     "confidential pqz-tax-seller-match" "Confidential::pqz_tax_seller_match" {received: TaxReceived, invoice: TaxInvoice, opened: Option<TaxOpened>} => js(sdk(cx)?.confidential().pqz_tax_seller_match(received, invoice, opened).await?);
     "confidential request-verdict" "Confidential::request_verdict" (r: PqzVerdictRequest) => js(sdk(cx)?.confidential().request_verdict(r).await?);
     "confidential prepare-pqz-shield" "Confidential::prepare_pqz_shield" (r: PqzShield) @op => sdk(cx)?.confidential().prepare_pqz_shield(r).await?;
     "confidential prepare-pqz-wrap-shield" "Confidential::prepare_pqz_wrap_shield" (r: PqzWrapShield) @op => sdk(cx)?.confidential().prepare_pqz_wrap_shield(r).await?;
     "confidential prepare-pqz-prepare-acc" "Confidential::prepare_pqz_prepare_acc" (r: PqzAccountOp) @op => sdk(cx)?.confidential().prepare_pqz_prepare_acc(r).await?;
     "confidential prepare-pqz-roll-over" "Confidential::prepare_pqz_roll_over" (r: PqzAccountOp) @op => sdk(cx)?.confidential().prepare_pqz_roll_over(r).await?;
+    "confidential prepare-pqz-owner-roll-over" "Confidential::prepare_pqz_owner_roll_over" (r: PqzOwnerRollOver) @op => sdk(cx)?.confidential().prepare_pqz_owner_roll_over(r).await?;
     "confidential prepare-pqz-transfer" "Confidential::prepare_pqz_transfer" (r: PqzTransfer) @op => sdk(cx)?.confidential().prepare_pqz_transfer(r).await?;
     "confidential prepare-pqz-transfer-compact" "Confidential::prepare_pqz_transfer_compact" (r: PqzTransfer) @op => sdk(cx)?.confidential().prepare_pqz_transfer_compact(r).await?;
     "confidential prepare-pqz-transfer-multi" "Confidential::prepare_pqz_transfer_multi" (r: PqzTransferMulti) @op => sdk(cx)?.confidential().prepare_pqz_transfer_multi(r).await?;

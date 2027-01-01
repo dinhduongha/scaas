@@ -380,6 +380,7 @@ interface INormalPqzTokenAbi {
     error RecordModeUnsupported(uint8 recordMode);
     error SecondAuditorKeyMoved(bytes32 secondAuditorUA, uint64 signedVersion, uint64 currentVersion);
     error SecondAuditorPayeesOverCap(uint256 payees, uint256 cap);
+    error NoSecondAuditorCopy(uint8 leg);
 }
 
 /// @title NormalPqzToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA

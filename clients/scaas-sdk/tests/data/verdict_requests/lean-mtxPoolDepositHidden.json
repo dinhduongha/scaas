@@ -1,0 +1,63 @@
+{
+  "body": {
+    "chainId": 31337,
+    "expiresAt": "1798738860",
+    "op": {
+      "args": {
+        "commitment": {
+          "w0": "158094350192284695719500988054986921018922326826511598415347226212846210",
+          "w1": "349621986270591120872739151486635130289815962580595913470543063008724509"
+        },
+        "delivery": {
+          "creatorMemo": "0x",
+          "kemCt": "0x",
+          "kemScheme": 0,
+          "sealedNote": "0x"
+        },
+        "t": {
+          "beneficiaryUA": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "fromUA": "0x01202bdd4baa9daf11626124d91ed4f9ea1430af91080e71c0f5e2cb5da3d2e3",
+          "keyVersion": "0",
+          "openingAuditor": {
+            "mlkemCt": "0x",
+            "sealedSeed": "0x",
+            "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "openingTo": {
+            "mlkemCt": "0x",
+            "sealedSeed": "0x",
+            "x25519Eph": "0x0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "ownTag": "0x1a78f10753fbcac3f05f31ff07ac12c8e6ee35b3ad969b02b22404fdedddd542",
+          "p": "2",
+          "salt": "0xb74e0cc07d5cd2d490b17696badd5389",
+          "sealedMemo": "0x",
+          "shieldIn": "0",
+          "toUA": "0xcb12fd77b2040f2022cbec7f5636e2f995f404f6a4a595f9e0f07f96302297bd",
+          "u": "0x000025271f",
+          "uFrom": "0x",
+          "vAuditor": "0x",
+          "vFrom": "0x000020fd2d",
+          "vTo": "0x0000275fb6",
+          "validUntilBlock": "1000"
+        }
+      },
+      "binding": "0xa8e3e7a76e63aa6357289061c8ce8879fa42ef47b1e7cc917aab4e022fb32788",
+      "entry": "mtxPoolDepositHidden"
+    },
+    "pqzAuth": {
+      "keyData": "0x",
+      "members": [],
+      "signature": "0x28102fd976"
+    },
+    "pqzVerifierEpoch": 3,
+    "proof": "0x2fc14eeb7c",
+    "statement": "0xef22f3d1c1",
+    "subject": "0x01202bdd4baa9daf11626124d91ed4f9ea1430af91080e71c0f5e2cb5da3d2e3",
+    "token": "0x5ca00000000000000000000000000000000000c2",
+    "v": 1,
+    "verdictValidUntil": "1798738860",
+    "verifier": "0x08fe4264d63a31dfd3d03b0003aa42295008412f99acd53fd50f0add1e89549a"
+  },
+  "requestId": "0x15ecc09efeed97a5180b2e4aabfaa96965ea886e785317236008c0456826605f"
+}

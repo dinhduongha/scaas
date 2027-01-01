@@ -4,7 +4,7 @@
 //! version (PFS-0015, PFS-0012: `taxedEntry` and the rows its versions name), under every mode; what is in force now, or what a
 //! call carried, is no input. UNAUDITED.
 use super::second_read::SecondAt;
-use super::tax_blob::{BlobRefusal, FeeBlob, LandedTerms, MainBlob, StoredEnvelope, TaxedBlob};
+use super::tax_blob::{BlobRefusal, FeeBlob, LandedTerms, MainBlob, TaxedBlob};
 use super::*;
 use crate::facade::pqz_pack::{unpack, PKP, VP};
 use crate::facade::pqz_path::{record, tail, Record};
@@ -204,13 +204,14 @@ fn left<'a>(p: &Predecessor<'a>, opening: bool) -> Option<(&'a [u8], &'a [u8])> 
     Some((d.get(u..u + PKP)?, d.get(at..at + VP)?))
 }
 
-/// `envHash` of what the main blob holds of the reference (PTX-0011, PTX-0016): the parts by role, 0 without one.
-pub(super) fn env_hash(envelopes: &[Option<StoredEnvelope>; 2], sealed_ref: Option<&[u8]>) -> Word {
+/// `envHash` of a payment's reference (PTX-0011, PTX-0016): its envelopes `(bytes, KEM key version)` by role and the sealed one, 0
+/// without any.
+pub(crate) fn env_hash(envelopes: [Option<(&[u8], u64)>; 2], sealed_ref: Option<&[u8]>) -> Word {
     let mut parts = vec![0u8];
     let mut n = 0u8;
     for (role, e) in (0u8..).zip(envelopes) {
-        if let Some(e) = e {
-            parts.extend([&[role][..], e.bytes, &e.kem_version.to_be_bytes()].concat());
+        if let Some((bytes, version)) = e {
+            parts.extend([&[role][..], bytes, &version.to_be_bytes()].concat());
             n += 1;
         }
     }
@@ -322,7 +323,9 @@ impl<'a> TaxRebuild<'a> {
         use RebuildRefusal as R;
         let tb = self.main.1;
         let fee_payee = f.map_or([0; 32], |f| f.fee_payee);
-        let env_hash = env_hash(&b.envelopes, b.sealed_ref);
+        let envelopes = b.envelopes.each_ref();
+        let envelopes = envelopes.map(|e| e.as_ref().map(|e| (e.bytes, e.kem_version)));
+        let env_hash = env_hash(envelopes, b.sealed_ref);
         let LandedFee { fee, verifier_fee } = self.landed;
         let t = &self.terms;
         let block = TaxBlock {

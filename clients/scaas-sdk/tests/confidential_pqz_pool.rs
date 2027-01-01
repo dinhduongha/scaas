@@ -11,6 +11,8 @@
 
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
+#[path = "common/pqz_made.rs"]
+mod pqz_made;
 #[path = "common/pqz_world.rs"]
 mod pqz_world;
 
@@ -251,6 +253,7 @@ impl World {
             submitter: false,
             group: None,
             attestation: None,
+            accept_token_key_exposure: None,
         }
     }
 
@@ -268,6 +271,7 @@ impl World {
     /// A debit of the same account that is no deposit, on lane `batch`.
     async fn unshield_on(&self, batch: &str) -> Result<Arc<Prepared>, scaas_sdk::SdkError> {
         let r = PqzUnshield {
+            accept_token_key_exposure: None,
             signer: signer(&self.seed, 1),
             chain: "local".into(),
             token: TOKEN.into(),
@@ -307,7 +311,8 @@ impl World {
             }
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
-        assert!(self.sent() > before, "{op}: no job after a minute");
+        let why = self.s.op().refusal(op.clone()).await;
+        assert!(self.sent() > before, "{op}: no job after a minute: {why:?}");
         let body = self.c.lock().unwrap().bodies.last().cloned().unwrap();
         let state = self.store.get("sdk.state".into(), "test".into()).await;
         let state = String::from_utf8(state.unwrap().unwrap().bytes.to_vec()).unwrap();
@@ -510,6 +515,169 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     let got = code(cut.prepare(cut.deposit(None)).await);
     assert_eq!(got, "AnonDepositUnavailable");
     assert_eq!(cut.sent(), 0);
+}
+
+/// CLI-SDK-0009, by a gateway: without a gas row nobody can price the step 2 a deposit owes, so step 1 is refused by name with nothing kept
+/// or sent. The control is the reference table opted in.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_deposit_without_a_gas_row_is_refused() {
+    for (rows, want) in [(false, "GasUnquoted"), (true, "Ok")] {
+        let edit = |c: &mut ChainProfile| c.gas_opt_in.retain(|_| rows);
+        let w = World::new(1, edit).await;
+        let kept = async || {
+            let i = w.store.get("sdk.state".into(), "test".into()).await;
+            i.unwrap().map(|i| i.bytes)
+        };
+        let before = kept().await;
+        assert_eq!(code(w.prepare(w.deposit(None)).await), want);
+        assert_eq!((kept().await, w.sent()), (before, 0));
+    }
+}
+
+/// The depositor on a token of its own key ([`pqz_world::own_key`]). The verifier of index 7 is reached and answers.
+fn own_key(w: &World) {
+    let (_w, k) = verifier_key(7);
+    own_key_token(&w.c);
+    pqz_world::own_key(&w.c, 1, "B:", 5_000_000);
+    name_verifier(&w.c, 7);
+    verifier_read(&w.c, &k);
+    let mut c = w.c.lock().unwrap();
+    c.verify_fn = Some(verify_answers);
+    let auth = "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
+    let auth = fake_chain::keccak_hex(auth.as_bytes())[..10].to_owned();
+    c.answers.push((REGISTRY.into(), auth, "0x".into()));
+}
+
+/// PQP-0143 points 1 and 7: step 1 of an `OFFCHAIN` token of its own key. Its proof decrypts the depositor's balance under a key the
+/// verifier can recover, so the depositor's word on that token and chain comes with the request, before a word of the holder is read, and is
+/// shown; the step leaves only with its verdict.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_offchain_step_one_is_accepted_shown_and_asked() {
+    let w = World::new(1, |_| ()).await;
+    own_key(&w);
+    let (_w, k) = verifier_key(7);
+    let url = serve(w.c.clone()).await;
+    w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+    let ask = |accept| {
+        let mut r = w.deposit(None);
+        r.accept_token_key_exposure = accept;
+        w.prepare(r)
+    };
+    let mut elsewhere = accepted(TOKEN);
+    elsewhere.as_mut().unwrap().chain_uid = hx(&[7; 32]);
+    let words = Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let ua = words.ua_key(KIND, 0, 1).unwrap().ua().unwrap();
+    let holder = hx(&map(&ua, &be(17)))[2..].to_owned();
+    let scoped = hx(&[0xd7; 20])[2..].to_owned();
+    for (what, accept) in [
+        ("none", None),
+        ("another token's", accepted(REGISTRY)),
+        ("another chain's", elsewhere),
+    ] {
+        w.c.lock().unwrap().requests.clear();
+        assert_eq!(
+            code(ask(accept).await),
+            "TokenKeyExposureNotAccepted",
+            "{what}"
+        );
+        let read = w.c.lock().unwrap().requests.concat();
+        assert!(
+            !read.contains(&holder) && !read.contains(&scoped),
+            "{what}: read"
+        );
+    }
+    let p = ask(accepted(TOKEN)).await.unwrap();
+    let line = shows(&p, "exposure.tokenKey").unwrap();
+    assert!(line.contains(TOKEN) && line.contains(&uid()), "{line}");
+    assert_eq!(shows(&p, "commitment").as_deref(), Some("at-request"));
+    let asked = || {
+        let r = w.c.lock().unwrap().requests.clone();
+        r.iter().filter(|b| b.contains("\"pqzAuth\"")).count()
+    };
+    assert_eq!((asked(), w.sent()), (0, 0), "nothing leaves in `prepare`");
+    let (op, _, _) = w.send(p).await;
+    assert_eq!(asked(), 1);
+    let all = w.c.lock().unwrap().requests.clone();
+    let of = all.iter().find(|b| b.contains("\"pqzAuth\"")).unwrap();
+    pqz_made::made("lean", &serde_json::from_str(of).unwrap());
+    pqz_made::posted(&op, None);
+    let epoch = &op["args"]["pqz_verdict"]["pqzVerifierEpoch"];
+    assert_eq!(epoch.as_u64(), Some(EPOCH), "{op}");
+
+    // no path to its verifier, then a step 2 that does not fit: named before the balance is opened, nothing sent
+    let n = w.sent();
+    w.s.verify_at("local", [0x5e; 32], &url).unwrap();
+    assert_eq!(code(ask(accepted(TOKEN)).await), "SignerPathUnconfigured");
+    const CAP: u64 = 12_000_000;
+    // step 1 itself fits that cap: the calldata sent above (its text, above two characters a byte) on the floor and on the standard side
+    let bytes = op.to_string().len() as u64 / 2 + 2_000;
+    let (floor, standard) = (21_000 + 64 * bytes, 1_500_000 + 16 * bytes);
+    assert!(floor.max(standard) < CAP, "{bytes} bytes");
+    let tight = World::new(1, |c| c.tx_gas_cap = Some(CAP)).await;
+    own_key(&tight);
+    let url = serve(tight.c.clone()).await;
+    tight.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+    let mut r = tight.deposit(None);
+    r.accept_token_key_exposure = accepted(TOKEN);
+    tight.c.lock().unwrap().requests.clear();
+    let got = code(tight.prepare(r).await);
+    assert_eq!(got, "AnonDepositUnavailable", "step 1 without its step 2");
+    let read = tight.c.lock().unwrap().requests.concat();
+    let of_holder = read.contains(&holder) || read.contains(&scoped);
+    assert!(
+        !of_holder,
+        "the holder read for a deposit that has no step 2"
+    );
+    assert_eq!((w.sent(), tight.sent()), (n, 0));
+}
+
+/// CTR-PQZ-0037, PQP-0091: on a token with the opening, of its own key and of the shared one, step 1 is made: its step 2 fits, the holder
+/// is asked no word on an exposure, and it leaves with its verdict, the payer's own part and no opening for the pool's sink in it. Its
+/// own price is a row of the split relation: without one nothing is proved. What makes its step 2 under each key is `scaas-ua`'s
+/// `every_class_makes_both_steps`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_deposit_of_an_opening_token_has_its_step_two() {
+    let split = scaas_sdk::GasBase {
+        variant: Some("op1=pqzl-split,U=0,delivery=empty,step=0,path=offchain".into()),
+        ..passed()
+    };
+    let words = Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let ua = words.ua_key(KIND, 0, 1).unwrap().ua().unwrap();
+    for (own, priced) in [(false, true), (true, true), (true, false)] {
+        let row = priced.then(|| split.clone());
+        let w = World::new(1, |c| c.gas.base.extend(row)).await;
+        own_key(&w);
+        opening_token(&w.c, own);
+        let k = opening_key(&words, 1, own);
+        opening_record(&w.c, own, &ua, (&k.pk(), &k.open_kem_pk()), 0xb0);
+        one_shield(&w.c, &ua, 250);
+        let (_w, k) = verifier_key(7);
+        let url = serve(w.c.clone()).await;
+        w.s.verify_at("local", k.ua().unwrap(), &url).unwrap();
+        let api = w.s.confidential();
+        let two = api
+            .pqz_anon_availability("local".into(), TOKEN.into())
+            .await;
+        assert!(two.unwrap().available, "own {own}: its step 2");
+        let p = w.prepare(w.deposit(None)).await;
+        if !priced {
+            assert_eq!(code(p), "GasUnquoted");
+            continue;
+        }
+        let p = p.unwrap();
+        assert_eq!(shows(&p, "exposure.tokenKey"), None);
+        let learns = shows(&p, "verifier.learns").unwrap();
+        assert!(learns.contains("learn no amount or opening"), "{learns}");
+        let (op, _, _) = w.send(p).await;
+        let epoch = &op["args"]["pqz_verdict"]["pqzVerifierEpoch"];
+        assert_eq!(epoch.as_u64(), Some(EPOCH), "{op}");
+        let a = &op["args"]["args"];
+        assert_eq!(a["toUA"], hx(&scaas_ua::pqz_pool_sink()));
+        assert!(a["uFrom"].as_str().unwrap().len() > 1_000, "own {own}");
+        for k in ["openingTo", "openingAuditor"] {
+            assert_eq!(a[k]["mlkemCt"], "0x", "{k}");
+        }
+    }
 }
 
 /// OPL-0005: a hidden deposit debits the account on its UA's lane, so it holds and is held as a debit is, on another batch too, by

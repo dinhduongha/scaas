@@ -10,10 +10,11 @@
 use super::audit::{PqzAnonAuditAmount, PqzAnonAuditRequest};
 use super::owed::PqzAnonOwedBy;
 use super::pages::abi::{poolSpendsCall, SecondAuditorRecord};
-use super::pages::El;
+use super::pages::{el, El};
 use super::scan::{PqzAnonAmount, PqzAnonNotes, PqzAnonOwes};
 use super::world::fake_chain::CHAIN_ID;
 use super::world::{Served as Node, *};
+use crate::confidential::pqz_audit::{PqzAuditLeg, PqzAuditPaid, PqzAuditTax};
 use crate::confidential::pqz_received::abi::TaxedBlobView;
 use crate::text::hex;
 use crate::vault::MemoryStore;
@@ -21,14 +22,19 @@ use crate::SdkError;
 use alloy::primitives::Address;
 use alloy::sol_types::SolCall;
 use scaas_ua::facade::pqz::{
-    AuditorRead, BuildRead, KeyCache, KeyRecord, PartyRead, PayReference, Served, TaxPayment,
-    TermsRead, TokenKeyClass,
+    AuditorRead, BuildRead, HiddenFee, KeyCache, KeyRecord, PartyRead, PayReference, Served,
+    TaxPayment, TermsRead, TokenKeyClass, PQZL_SPLIT_ID,
 };
+use scaas_ua::facade::pqz_ffi;
+use scaas_ua::facade::pqz_pack::{pack, PKP, VP};
 use scaas_ua::facade::pqz_pool::{
-    PqzPoolDomain, PqzPoolRules, PqzPoolSender, PqzPoolStepARecord, PqzPoolStepASecond,
-    PqzPoolTaxConfirmed, PqzPoolTaxDeposits, PqzPoolTaxFeasible, PqzPoolTaxLanded, PqzPoolTaxPay,
+    PqzPoolDomain, PqzPoolPayoutKeys, PqzPoolPayoutOp, PqzPoolRules, PqzPoolSender,
+    PqzPoolStepARecord, PqzPoolStepASecond, PqzPoolTaxConfirmed, PqzPoolTaxDeposits,
+    PqzPoolTaxFeasible, PqzPoolTaxLanded, PqzPoolTaxPay,
 };
+use scaas_ua::pqz3k::Scope;
 use scaas_ua::tax::{StatedTax, TaxClass, TaxWords};
+use serde_json::json;
 
 // built by `ua-rs`'s own prover, stored as its tests store it
 #[path = "../../../../ua-rs/tests/support/pool_second.rs"]
@@ -207,15 +213,8 @@ async fn the_token_s_auditor_reads_a_payout_with_c() {
     let n = w.sim.public(1_000);
     w.merged_to(&n, 300, &me, Some(C));
     w.land();
-    let r = PqzAnonAuditRequest {
-        signer,
-        chain: "local".into(),
-        token: low(TOKEN),
-        from_block: 1,
-        accept_token_key_exposure: false,
-    };
     let c = w.sdk.confidential();
-    let got = c.pqz_anon_audit_scan(r).await.unwrap();
+    let got = c.pqz_anon_audit_scan(audit_by(signer)).await.unwrap();
     assert_eq!(got.spends[0].recipient, Some(hex(&OTHER)));
     let want = PqzAnonAuditAmount::Value {
         amount: "300".into(),
@@ -223,19 +222,173 @@ async fn the_token_s_auditor_reads_a_payout_with_c() {
     assert!(got.spends[0].amount == want);
 }
 
-/// The taxed step B with C (event 10): a payment of 300 and its tax of 30 is read back by the wallet's own seed from the entry's words
-/// alone, by the same reads whoever asks; with another C's words it is no payment of this wallet's, and never its amounts.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_taxed_payout_with_c_is_read_back() {
-    const TAX: [u8; 32] = [0x7a; 32];
-    let mut w = World::payee(false).await;
+/// The token's auditor and its key of the shared scope, version 1.
+struct Auditor {
+    ua: [u8; 32],
+    pk: Vec<u8>,
+    open_kem: Vec<u8>,
+}
+/// A token with the opening whose auditor is the signer's UA. Each reader has a PQZ key of its own, as the token holds them; the fake registry
+/// serves one opening KEM key for all but the fee payee, which a payer refuses to pay under another reader's.
+async fn opening() -> (World, PqzAnonAuditRequest, Auditor) {
+    let (w, signer) = World::signing(false, 0x0131).await;
+    let (ua, own) = (w.depositors.0, wallet(OWNER));
+    let k = own
+        .pqz_scoped_key(&Scope {
+            account: 0,
+            index: 0,
+            ua,
+            kind: 0x0131,
+            chain_uid: token().chain_uid,
+            token: None,
+            version: 1,
+        })
+        .unwrap();
+    let (pk, open_kem) = (k.pk(), k.open_kem_pk());
     w.keyed(1);
-    let a = w.sim.paid(1_000, false, (1, 5));
-    w.sim.theirs(&a, 330);
+    w.audited(ua, Some(Address::ZERO));
+    w.keyed_own(ua, 0x4e, &pk);
+    w.node.s.lock().unwrap().open_kem = open_kem.clone();
+    let psid = (low(TOKEN), hex(&crate::confidential::pqz::ns("psid")));
+    let mut c = w.node.c.lock().unwrap();
+    c.storage.insert(psid, hex(&PQZL_SPLIT_ID));
+    drop(c);
+    (w, audit_by(signer), Auditor { ua, pk, open_kem })
+}
+fn audit_by(signer: crate::op::KeyRef) -> PqzAnonAuditRequest {
+    PqzAnonAuditRequest {
+        signer,
+        chain: "local".into(),
+        token: low(TOKEN),
+        from_block: 1,
+        accept_token_key_exposure: false,
+    }
+}
+/// The pool's rules on that token.
+const OPENING: PqzPoolRules = PqzPoolRules {
+    creator: false,
+    association: false,
+    auditor_link: true,
+    withdraw_form: 2,
+    auditor: true,
+    opening: true,
+    key_scope: 2,
+    reads_agreed: true,
+};
+
+/// A merged payout with C (kind 5) on a token with the opening: the auditor reads the amount by its opening, which is checked against the
+/// payee's own key, and sees whom the payer named and the reference beside it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_auditor_reads_a_merged_payout_with_c_by_its_opening() {
+    let (mut w, r, a) = opening().await;
+    let (own, other) = (wallet(OWNER), wallet(PAYEE));
+    let me = own.pqz_pool_spend(a.ua).unwrap();
+    let of_c = other.pqz_key_version(0, 0, 1).unwrap().pk();
+    w.keyed_own(C, 0x4d, &of_c);
+    w.one_step();
+    let n = w.sim.public(1_000);
+    let (salt, nf) = (w.sim.salt(), w.sim.nf(&me, &n));
+    w.sim
+        .spend_with(&me, &n, 300, How::Merged, Change::Kept, salt, None);
+    let key = w.named(C);
+    let (one, kem) = (hex(&1u64.to_be_bytes()), hex(&a.open_kem));
+    let to = json!({"recipient": hex(&OTHER), "keyVersion": one, "salt": hex(&salt),
+        "pqzKey": hex(&other.pqz_key(0, 0).unwrap().pk()), "openKem": kem,
+        "auditor": hex(&a.ua), "auditorKeyVersion": one, "auditorKey": hex(&a.pk), "auditorOpenKem": kem,
+        "secondAuditor": hex(&C), "secondAuditorKeyVersion": one, "secondAuditorKey": hex(&of_c),
+        "secondAuditorOpenKem": kem});
+    let to = PqzPoolPayoutKeys::read(&to).unwrap();
+    let p = me
+        .vectors_payout(&token(), PqzPoolPayoutOp::Withdraw, &nf, &to, 300)
+        .unwrap();
+    // the payee's, the auditor's, C's
+    assert_eq!((p.auditor_at, p.second_at), (Some(1), Some(2)));
+    let mut main = [&[0][..], &salt, &pack(&p.enc.u[..]).unwrap()].concat();
+    for v in &p.enc.vs {
+        main.extend(pack(&v[..]).unwrap());
+    }
+    main.extend(OTHER);
+    main.extend([0; PKP + VP]);
+    for o in [p.opening_to, p.opening_auditor, p.opening_second] {
+        main.extend(o.unwrap());
+    }
+    main.extend([0; 32]);
+    let nf = el(&digest(&nf));
+    let nf = json!({"w0": hex(&nf[..32]), "w1": hex(&nf[32..])});
+    main.extend(stored::Landed::end(&nf, &[1; 3]));
+    let parts = stored::Parts {
+        at: (CHAIN_ID, token().chain_uid, token().token),
+        rules: &OPENING,
+        slot2: PQZL_SPLIT_ID,
+        payee: OTHER,
+        second_auditor: C,
+        pay_id: w.second[&key].1,
+        auditor: (a.ua, 1),
+        salt,
+    };
+    let l = stored::Landed::of(&parts, &nf, 1, 4, (main, None));
+    w.put_second(key, &l);
+    w.land();
+    let got = w.sdk.confidential().pqz_anon_audit_scan(r).await.unwrap();
+    let s = &got.spends[0];
+    let want = PqzAnonAuditAmount::Value {
+        amount: "300".into(),
+    };
+    assert!(s.amount == want);
+    assert_eq!((s.kind, &s.recipient), (5, &Some(hex(&OTHER))));
+    assert_eq!(s.second_auditor, Some(hex(&C)));
+    assert_eq!(s.pay_id, Some(hex(&parts.pay_id)));
+}
+
+/// A taxed payout with C and a hidden fee (event 10) on a token with the opening: each of its three legs, each to its own account, by the
+/// auditor's two openings, the payment's and the fee's; what the payer named too.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_auditor_reads_every_leg_of_a_taxed_payout_with_c() {
+    let (mut w, r, a) = opening().await;
+    let (key, l) = taxed_step_b(&mut w, Some(&a));
+    w.taxed_second(key, &l);
+    w.land();
+    let got = w.sdk.confidential().pqz_anon_audit_scan(r).await.unwrap();
+    let s = &got.spends[0];
+    let leg = |ua: &[u8; 32], n: u64| PqzAuditLeg {
+        to: PqzAuditPaid::Account { ua: hex(ua) },
+        amount: Some(n.to_string()),
+    };
+    let want = PqzAnonAuditAmount::Taxed {
+        legs: vec![leg(&OTHER, 300), leg(&TAX, 30), leg(&FEE, 4)],
+        tax: PqzAuditTax {
+            tax_class: 1,
+            payee: hex(&OTHER),
+            tax_account: hex(&TAX),
+            fee_payee: Some(hex(&FEE)),
+            pay_id: hex(&l.pay_id),
+            reference: None,
+        },
+    };
+    assert!(s.amount == want);
+    assert_eq!((s.kind, &s.recipient), (4, &Some(hex(&OTHER))));
+    assert_eq!(s.second_auditor, Some(hex(&C)));
+    assert_eq!(s.pay_id, Some(hex(&l.pay_id)));
+}
+
+/// The tax account and the fee payee of the taxed payouts.
+const TAX: [u8; 32] = [0x7a; 32];
+const FEE: [u8; 32] = [0x7b; 32];
+
+/// The payee of a note of 1,000 pays 300 and the tax of 30 to [`OTHER`] with C, by a step A and the taxed step B as the token stores it. `a`: on
+/// the token of [`opening`], with a hidden fee of 4 beside.
+fn taxed_step_b(w: &mut World, a: Option<&Auditor>) -> ([u8; 32], stored::Landed) {
+    let fee = a.map(|_| 4);
+    let n = w.sim.paid(1_000, false, (1, 5));
+    w.sim.theirs(&n, 330 + fee.unwrap_or(0));
+    if fee.is_some() {
+        // a payment has one fee: the hidden one or step B's
+        w.sim.spends.last_mut().unwrap().fee_b = 0;
+    }
     let key = w.named(C);
     let own = wallet(PAYEE);
     let me = own.pqz_pool_spend(PAYEE_UA).unwrap();
-    let (l, nf) = (w.sim.spends.last().unwrap(), w.sim.nf(&me, &a));
+    let (l, nf) = (w.sim.spends.last().unwrap(), w.sim.nf(&me, &n));
     let after = PqzPoolTaxLanded {
         record: PqzPoolStepARecord {
             nullifier: nf,
@@ -251,22 +404,27 @@ async fn a_taxed_payout_with_c_is_read_back() {
             pay_id: w.second[&key].1,
         }),
     };
-    let rules = PqzPoolRules {
-        creator: false,
-        association: false,
-        auditor_link: false,
-        withdraw_form: 2,
-        auditor: false,
-        opening: false,
-        key_scope: 1,
-        reads_agreed: true,
+    let rules = match a {
+        Some(_) => OPENING,
+        None => PqzPoolRules {
+            auditor_link: false,
+            auditor: false,
+            opening: false,
+            key_scope: 1,
+            ..OPENING
+        },
     };
     // no two readers of one payment have one key
     let pk = own.pqz_key(0, 0).unwrap().pk().to_vec();
-    let of_tax = wallet(OWNER).pqz_key(0, 0).unwrap().pk().to_vec();
+    let owner = wallet(OWNER);
+    let of_tax = owner.pqz_key(0, 0).unwrap().pk().to_vec();
+    let of_fee = owner.pqz_key_version(0, 0, 1).unwrap().pk().to_vec();
     let of_c = own.pqz_key_version(0, 0, 1).unwrap().pk().to_vec();
     w.keyed_own(TAX, 0x4c, &of_tax);
     w.keyed_own(C, 0x4d, &of_c);
+    w.keyed_own(FEE, 0x4f, &of_fee);
+    let kem_of_fee = pqz_ffi::opening::open_kem_pk(&[0x4f; 96]).to_vec();
+    w.node.s.lock().unwrap().open_kem_apart = vec![(FEE, kem_of_fee.clone())];
     let party = |ua, at: u8, pk: &[u8]| PartyRead {
         ua,
         record: Some(KeyRecord {
@@ -278,7 +436,10 @@ async fn a_taxed_payout_with_c_is_read_back() {
         }),
         key: Some(pk.to_vec()),
         proof: None,
-        open_kem: None,
+        open_kem: a.map(|a| match ua == FEE {
+            true => kem_of_fee.clone(),
+            false => a.open_kem.clone(),
+        }),
     };
     let words = TaxWords {
         rate_lo: 100_000,
@@ -292,9 +453,12 @@ async fn a_taxed_payout_with_c_is_read_back() {
         chain_uid: t.chain_uid,
         registry: REG.into_array(),
         token: t.token,
-        class: TokenKeyClass::Registry,
+        class: a.map_or(TokenKeyClass::Registry, |_| TokenKeyClass::OffchainShared),
         tax_account: Some(TAX),
-        auditor: Some(AuditorRead::Off),
+        auditor: Some(a.map_or(AuditorRead::Off, |a| AuditorRead::Required {
+            ua: a.ua,
+            epoch: 0,
+        })),
         terms: Some(TermsRead {
             classes: vec![TaxClass {
                 id: 1,
@@ -305,11 +469,15 @@ async fn a_taxed_payout_with_c_is_read_back() {
             fee_rate_lo: 0,
             fee_floor: 0,
         }),
-        parties: vec![
+        parties: [
             party(OTHER, 0x4b, &pk),
             party(TAX, 0x4c, &of_tax),
             party(C, 0x4d, &of_c),
-        ],
+            party(FEE, 0x4f, &of_fee),
+        ]
+        .into_iter()
+        .chain(a.map(|a| party(a.ua, 0x4e, &a.pk)))
+        .collect(),
         payment_kem: vec![],
     };
     let pay_id = w.second[&key].1;
@@ -319,8 +487,11 @@ async fn a_taxed_payout_with_c_is_read_back() {
         tax: 30,
         stated: StatedTax::Nothing,
         class: Some(1),
-        hidden_fee: None,
-        audited: false,
+        hidden_fee: fee.map(|n| HiddenFee {
+            payee: FEE,
+            amount: n.into(),
+        }),
+        audited: a.is_some(),
         reference: PayReference::HandedOver { pay_id },
     };
     let deposits = PqzPoolTaxDeposits {
@@ -339,7 +510,7 @@ async fn a_taxed_payout_with_c_is_read_back() {
             valid_until_block: 900,
         },
         bundle: None,
-        quote: None,
+        quote: fee,
         paid: &[],
         deposits: Some(&deposits),
     };
@@ -362,14 +533,27 @@ async fn a_taxed_payout_with_c_is_read_back() {
         &stored::Parts {
             at,
             rules: &rules,
-            slot2: scaas_ua::facade::pqz_ffi::stmt::PQZL_ID,
+            slot2: match a {
+                Some(_) => PQZL_SPLIT_ID,
+                None => pqz_ffi::stmt::PQZL_ID,
+            },
             payee: OTHER,
             second_auditor: C,
             pay_id,
-            auditor: ([0; 32], 0),
+            auditor: a.map_or(([0; 32], 0), |a| (a.ua, 1)),
             salt: [0; 16],
         },
     );
+    (key, l)
+}
+
+/// The taxed step B with C (event 10): a payment of 300 and its tax of 30 is read back by the wallet's own seed from the entry's words
+/// alone, by the same reads whoever asks; with another C's words it is no payment of this wallet's, and never its amounts.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_taxed_payout_with_c_is_read_back() {
+    let mut w = World::payee(false).await;
+    w.keyed(1);
+    let (key, l) = taxed_step_b(&mut w, None);
     w.taxed_second(key, &l);
     w.land();
     let got = w.restored(PAYEE).await;
@@ -381,7 +565,7 @@ async fn a_taxed_payout_with_c_is_read_back() {
         (tax.amounts.net, tax.amounts.tax),
         ("300".into(), "30".into())
     );
-    assert_eq!((tax.pay_id, tax.fee_payee), (hex(&pay_id), None));
+    assert_eq!((tax.pay_id, tax.fee_payee), (hex(&l.pay_id), None));
 
     w.asked();
     w.restored(PAYEE).await;
@@ -413,6 +597,11 @@ impl World {
     /// The step A under `key` is paid out by the taxed step B `l`.
     fn taxed_second(&mut self, key: [u8; 32], l: &stored::Landed) {
         self.logged();
+        self.put_second(key, l);
+        self.spends.push((key, 10));
+    }
+    /// The blobs and words of the payout `l` under `key`, as the token answers them.
+    fn put_second(&self, key: [u8; 32], l: &stored::Landed) {
         let (blob, two) = (payout_ptr(&key), Address::repeat_byte(0xb2));
         let mut c = self.node.c.lock().unwrap();
         c.code.insert(low(blob), hex(&l.main));
@@ -424,32 +613,42 @@ impl World {
             c.storage.insert((low(TOKEN), hex(&slot)), hex(&w));
         }
         drop(c);
-        let r = l.record.unwrap();
-        let view = TaxedBlobView {
+        let view = l.record.map(|r| TaxedBlobView {
             part: r.part,
-            pool: r.pool,
-            feeShared: r.fee_shared,
+            opening: r.opening,
+            auditorOn: r.auditor_on,
             feeLeg: r.fee_leg,
+            envelope0: r.envelope0,
+            envelope1: r.envelope1,
+            sealedRef: r.sealed_ref,
             taxClass: r.tax_class,
             auditorEpoch: r.auditor_epoch,
+            auditorUA: r.auditor_ua.into(),
             other: r.other.into(),
+            pool: r.pool,
+            feeShared: r.fee_shared,
             ..Default::default()
-        };
+        });
+        // the meta word's legs and form
+        let meta = u128::from_be_bytes(l.meta[16..].try_into().unwrap());
         let of = SecondAuditorRecord {
             secondAuditorUA: l.second_auditor.into(),
+            stateCopy: l.auditor.is_some(),
             pool: true,
-            legs: 2,
-            form: 5,
+            legs: (meta >> 66) as u8,
+            form: (meta >> 74) as u8,
             payId: l.pay_id.into(),
             keyVersion: 1,
             blob,
             split: l.split,
-            other: r.other.into(),
+            other: if l.other.is_some() {
+                two
+            } else {
+                Address::ZERO
+            },
             ..Default::default()
         };
         let mut s = self.node.s.lock().unwrap();
-        s.second.insert(l.entry_ref, (of, Some(view)));
-        drop(s);
-        self.spends.push((key, 10));
+        s.second.insert(l.entry_ref, (of, view));
     }
 }

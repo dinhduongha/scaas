@@ -755,7 +755,7 @@ fn record_of(v: u64) -> pqz_path::Record {
     w1[8..16].copy_from_slice(&v.to_be_bytes());
     pqz_path::record(&w0, &w1, 0).unwrap()
 }
-fn sent<'a>(l: &'a Landed, from_ua: Word, reference: ReferenceKeys<'a>) -> SentAt<'a> {
+pub(super) fn sent<'a>(l: &'a Landed, from_ua: Word, reference: ReferenceKeys<'a>) -> SentAt<'a> {
     SentAt {
         chain_uid: UID,
         token: TOKEN,

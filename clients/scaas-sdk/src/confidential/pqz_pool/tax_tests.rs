@@ -58,6 +58,7 @@ fn chain() -> GasRows {
 
 const FULL: TaxForm = TaxForm {
     opening: true,
+    offchain: true,
     hidden_fee: true,
     audited: true,
     envelopes: 0,
@@ -202,6 +203,7 @@ fn pool_tax_calldata_is_the_builders() {
         let [s, fee, a, reference] = [1, 2, 4, 8].map(|m| n & m != 0);
         let f = TaxForm {
             opening: s,
+            offchain: s,
             hidden_fee: fee,
             audited: a,
             reference,

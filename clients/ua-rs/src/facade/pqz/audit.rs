@@ -2,7 +2,7 @@
 //! An auditor's copies of a taxed payment on a token without the opening (ABS-0017; PTX-0034's two blobs, and PPX-0043's of a payout of
 //! the pool): each decrypted with the auditor's own key of the version the blob names, in the token's key class. An opening token's are
 //! [`crate::pqz3k::PqzKeyHandle::audit_tax`]'s. UNAUDITED.
-use super::token_key::PqzTokenKey;
+use super::token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 use super::*;
 
 /// One blob of a taxed payment, and whose key reads it: the words as the caller read them at one block.
@@ -163,28 +163,32 @@ pub(super) fn copy(sk: &Sk, ct: &[u8], window: usize) -> Result<Option<u64>> {
 
 impl PqzTokenKey {
     /// [`PqzKey::audit_leg`] on this handle's token, `slot0` and `slot2` as [`Self::call`] takes them: the request's `auditorMode` is
-    /// that slot 0.
+    /// that slot 0. `TokenKeyExposureNotAccepted` without `accept`.
     pub fn audit_leg(
         &self,
         slot0: &Word,
         slot2: &Word,
         request_json: &[u8],
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<Option<u64>> {
-        let (c, key) = self.admitted("auditRead", slot0, slot2, request_json)?;
+        let (c, key) = self.admitted("auditRead", slot0, slot2, request_json, accept)?;
         if Fields(&c.v).word("auditorMode")? != *slot0 {
             return Err(Error::Argument);
         }
         key.leg_of(&c)
     }
 
-    /// [`PqzKey::audit_tax`] on this handle's token, `token` of the chain `chain_uid`.
+    /// [`PqzKey::audit_tax`] on this handle's token, `token` of the chain `chain_uid`; `TokenKeyExposureNotAccepted` without
+    /// `accept`.
     pub fn audit_tax(
         &self,
         chain_uid: &Word,
         token: &[u8; 20],
         at: &TaxAuditAt,
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<Vec<Option<u64>>> {
-        let key = self.own(chain_uid, token)?;
+        self.own(chain_uid, token)?;
+        let key = self.accepted(accept)?;
         if at.slot2 != PQZL_ID {
             return Err(Error::PqzSetMismatch);
         }

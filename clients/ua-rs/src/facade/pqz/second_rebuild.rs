@@ -6,7 +6,7 @@
 //! Without such a proof the answer is [`SecondOutcome::ProofUnavailable`], which is not "unpaid". UNAUDITED.
 use super::second_read::{SecondAt, SecondEntry, SecondKey, SecondLeg, SECOND_AUDITOR_KIND};
 use super::tax_rebuild::{env_hash, sum, KeyAt, LandedFee, PendingAt, Predecessor};
-use super::token_key::PqzTokenKey;
+use super::token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 use super::*;
 use crate::facade::pqz_path::{record, Record};
 use crate::facade::pqz_pool::SecondPoolProven;
@@ -179,6 +179,8 @@ impl SecondProven<'_> {
 /// The rule block of a taxed entry under the terms of its landing.
 fn tax_block(e: &SecondEntry, t: &LandedTerms) -> Result<TaxBlock> {
     let ua = |i: usize| e.legs.get(i).map(|l| l.ua);
+    let envelopes = e.envelopes.each_ref();
+    let envelopes = envelopes.map(|e| e.as_ref().map(|e| (e.bytes, e.kem_version)));
     let block = TaxBlock {
         payee: ua(0).ok_or(Error::Argument)?,
         tax_account: ua(1).ok_or(Error::Argument)?,
@@ -191,7 +193,7 @@ fn tax_block(e: &SecondEntry, t: &LandedTerms) -> Result<TaxBlock> {
         fee_rate_lo: t.fee_rate_lo.into(),
         fee_floor: t.fee_floor,
         pay_id: e.pay_id,
-        env_hash: env_hash(&e.envelopes, e.sealed_ref),
+        env_hash: env_hash(envelopes, e.sealed_ref),
     };
     TaxBlock::from_words(&block.words()).map_err(|_| Error::Argument)
 }
@@ -199,9 +201,15 @@ fn tax_block(e: &SecondEntry, t: &LandedTerms) -> Result<TaxBlock> {
 impl PqzTokenKey {
     /// What this key, as C, learns of the entry `p` on its token, one of the excepted class: read only when the proof verifies here over the
     /// statement state gives. `Argument`, the key not used, for every condition of [`SecondAt`], a token of another class, a registered
-    /// key that is not this one, and words that are not the entry's.
-    pub fn read_second_auditor(&self, p: &SecondProven, c: &SecondKey) -> Result<SecondOutcome> {
-        let Some((key, e)) = self.second_proven(p, c)? else {
+    /// key that is not this one, and words that are not the entry's; then, before the proof is verified, `TokenKeyExposureNotAccepted`
+    /// without `accept`.
+    pub fn read_second_auditor(
+        &self,
+        p: &SecondProven,
+        c: &SecondKey,
+        accept: Option<&AcceptTokenKeyExposure>,
+    ) -> Result<SecondOutcome> {
+        let Some((key, e)) = self.second_proven(p, c, accept)? else {
             return Ok(SecondOutcome::ProofUnavailable);
         };
         Ok(SecondOutcome::Read(key.second_read(&p.at, &e)?))
@@ -214,8 +222,9 @@ impl PqzTokenKey {
         p: &SecondProven,
         c: &SecondKey,
         leg: usize,
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<Option<PqzSecondDisclosure>> {
-        self.second_proven(p, c)?
+        self.second_proven(p, c, accept)?
             .map(|(key, e)| key.opened(&p.at, &e, &p.registry, leg, SECOND_AUDITOR_KIND))
             .transpose()
     }
@@ -225,8 +234,9 @@ impl PqzTokenKey {
         &self,
         p: &SecondPoolProven,
         c: &SecondKey,
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<SecondOutcome> {
-        let Some((key, e)) = self.second_pool_proven(p, c)? else {
+        let Some((key, e)) = self.second_pool_proven(p, c, accept)? else {
             return Ok(SecondOutcome::ProofUnavailable);
         };
         Ok(SecondOutcome::Read(key.second_read(&p.at, &e)?))
@@ -237,8 +247,9 @@ impl PqzTokenKey {
         &self,
         p: &SecondPoolProven,
         c: &SecondKey,
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<Option<PqzSecondDisclosure>> {
-        self.second_pool_proven(p, c)?
+        self.second_pool_proven(p, c, accept)?
             .map(|(key, e)| key.opened(&p.at, &e, &p.registry, 0, SECOND_AUDITOR_KIND))
             .transpose()
     }
@@ -247,8 +258,9 @@ impl PqzTokenKey {
         &self,
         p: &SecondPoolProven<'a>,
         c: &SecondKey,
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<Option<(&PqzKey, SecondEntry<'a>)>> {
-        let (key, e) = self.second_entry(&p.at, c)?;
+        let (key, e) = self.second_entry(&p.at, c, accept)?;
         if !e.words.pool() {
             return Err(Error::Argument);
         }
@@ -259,18 +271,20 @@ impl PqzTokenKey {
         Ok(p.holds(&e, s, &key.pk, block)?.then_some((key, e)))
     }
 
-    /// The key and the entry `at` after every refusal on public words. The key is not used.
+    /// The key and the entry `at` after every refusal on public words, and the holder's word. The key is not used.
     fn second_entry<'a>(
         &self,
         at: &SecondAt<'a>,
         c: &SecondKey,
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<(&PqzKey, SecondEntry<'a>)> {
         let key = self.of_words(&at.slot0, &at.chain_uid, &at.token)?;
         system(&at.slot2)?;
         if c.registered != key.pk {
             return Err(Error::Argument);
         }
-        Ok((key, at.checked(&c.ua, c.version)?))
+        let e = at.checked(&c.ua, c.version)?;
+        Ok((self.accepted(accept)?, e))
     }
 
     /// The key and the entry once its proof is verified; `None`: no such proof. The key is not used.
@@ -278,8 +292,9 @@ impl PqzTokenKey {
         &self,
         p: &SecondProven<'a>,
         c: &SecondKey,
+        accept: Option<&AcceptTokenKeyExposure>,
     ) -> Result<Option<(&PqzKey, SecondEntry<'a>)>> {
-        let (key, e) = self.second_entry(&p.at, c)?;
+        let (key, e) = self.second_entry(&p.at, c, accept)?;
         let Some(s) = &p.source else {
             return Ok(None);
         };

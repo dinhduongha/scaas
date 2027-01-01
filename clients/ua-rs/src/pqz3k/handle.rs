@@ -58,6 +58,7 @@ pub use propose_record::{
 pub use roll::{RollEntry, RollOver, RollShown};
 pub use second::{
     PqzSecondOpened, SecondAudited, SecondChecked, SecondCredit, SecondGroup, SecondKeys,
+    VersionedKeys,
 };
 pub use shield::{GroupShield, SHIELD_KEY_ON_WORD};
 pub(crate) use sign::single_key_of;
@@ -574,6 +575,47 @@ impl PqzKeyHandle {
     pub fn seed_commitment(&self) -> Result<[u8; 32], Refused> {
         self.live()?;
         self.leased(SEED, |s| Ok(keccak(&[s])))
+    }
+
+    pub fn ua(&self) -> [u8; 32] {
+        self.ua
+    }
+    pub fn chain_uid(&self) -> [u8; 32] {
+        self.chain_uid
+    }
+    /// Whether the holder is an `msig`.
+    pub(crate) fn is_group(&self) -> bool {
+        self.group
+    }
+    /// Whether this is the key of the chain's scope `token` (`None`: the shared one) on `chain_uid` (public words).
+    pub(crate) fn is_in(&self, chain_uid: &[u8; 32], token: Option<&[u8; 20]>) -> bool {
+        let scope = match self.class {
+            KeyClass::OffchainShared => None,
+            KeyClass::OffchainToken => Some(&self.scope),
+        };
+        (&self.chain_uid, scope) == (chain_uid, token)
+    }
+    /// The key's store, as an identity.
+    pub(crate) fn store_id(&self) -> wallet::StoreId {
+        self.secret.store_id()
+    }
+
+    /// A read lease of the key's store.
+    pub(crate) fn lease(&self) -> wallet::Lease<'_> {
+        self.secret.lease()
+    }
+
+    /// `f` over the PQZ seed, counted, under a lease its caller holds: for the re-encryption of what this key's holder encrypted
+    /// itself, never for a decryption.
+    pub(crate) fn reencrypting<R>(
+        &self,
+        f: impl FnOnce(&[u8; 32]) -> wallet::Result<R>,
+    ) -> wallet::Result<R> {
+        self.loads.fetch_add(1, Ordering::SeqCst);
+        self.secret.with(|s| {
+            let seed = s.get(SEED).and_then(|s| s.try_into().ok());
+            f(seed.ok_or(Error::Argument)?)
+        })?
     }
 
     fn token_ok(&self, token: &[u8; 20]) -> bool {

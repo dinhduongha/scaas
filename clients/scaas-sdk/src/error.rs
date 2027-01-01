@@ -398,6 +398,13 @@ own_codes! {
     /// ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
     /// exists only once its holder accepts that the token's verifier can recover it: it was not derived.
     TokenKeyExposureNotAccepted,
+    /// PQP-0143 point 4: the operation waits for its payout recipient's signature of the verifier request
+    /// (`pqz_anon_payout_handoff`): none was attached yet, or the one attached expired with no verdict. Nothing was asked
+    RequestAuthDue,
+    /// PQP-0143 point 4: the recipient's signature handed for the verifier request is not one this device sends: its times passed or are
+    /// beyond the signers' caps, the operation's last block is not ahead, or it is not the recipient's over this statement and proof.
+    /// Nothing was asked and nothing sent: the recipient signs again, no proof is made again
+    RequestAuthRefused,
     /// a payment request whose signature is stated over another digest than its own fields' (QR spec §13)
     QrDigestMismatch,
     /// SAU-0004: a payment asked for with a second auditor that names the zero UA.
@@ -433,6 +440,9 @@ pub const SHARED_CODES: &[&str] = &[
     // PQP-0104: a proof and a handoff refused before a verifier request is signed, by `scaas-ua`'s signer and by the SDK's own checks
     "ProofNotValid",
     "HandoffMismatch",
+    // CTR-PQZ-0037: a call that decrypts under a token's own key without the opening, without the holder's or the auditor's acceptance of
+    // that key's exposure: `scaas-ua` for its handle, the SDK before it reads a word of the holder
+    "TokenKeyExposureNotAccepted",
 ];
 
 impl std::fmt::Display for SdkError {
@@ -456,6 +466,9 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::KemHashMismatch => SdkError::KemHashMismatch,
             // the opening token refusal: `scaas-ua` raises it for a pool or debit call it does not build yet, the SDK for its reads
             scaas_ua::wallet::Error::PqzOpeningUnsupported => SdkError::PqzOpeningUnsupported,
+            scaas_ua::wallet::Error::TokenKeyExposureNotAccepted => {
+                SdkError::TokenKeyExposureNotAccepted
+            }
             // PQP-0104: one name whichever of the two checked the handed proof or handoff
             scaas_ua::wallet::Error::ProofNotValid => SdkError::ProofNotValid,
             scaas_ua::wallet::Error::HandoffMismatch => SdkError::HandoffMismatch,

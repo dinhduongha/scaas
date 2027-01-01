@@ -1,0 +1,3 @@
+# 6 mutants at commit dfefba9cf (the row that survived at 4994857a0 in CI run 52591001651, which killed the other three of its half; name | outcome | test)
+msig-slots-not-counted | killed | CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=256 scripts/capped cargo test --locked -j1 --manifest-path clients/scaas-sdk/Cargo.toml --no-default-features --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,vectors,file-store --lib -- a_debit_is_its_paths_row_and_its_verifiers_check
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

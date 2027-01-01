@@ -100,7 +100,7 @@ _CAPS = "super::quote::above_caps(&sdk.limits, c, f.regular, f.whole, f.gas, l.b
 _NONE = "signer, shape, variants)? else {\n            return Ok(false);"
 _COUNT = "            Err(SdkError::GasCountUnknown) => Ok(None),\n"
 _PQZ = '                reads.fits(&sdk, &d.chain, (d.name, "pqz"), &d.signer, &shape, &variants)?;\n'
-_PQZ_PROOF = "                let proved = call(&sdk, key, cmd, &req).await?;\n"
+_PQZ_PROOF = "                let proved = key.call(&sdk, (r.slot0, r.psid), cmd, &req).await?;\n"
 _ZETHER = "                    reads.fits_or_compact(&sdk, &p.chain, &signer, &shape)?;\n"
 _ZETHER_PROOF = "                let proof = call(&sdk, key, p.cmd, prove).await?;\n"
 TASKS["PREPARE"] = [
@@ -442,7 +442,7 @@ TASKS["HOLD"] = [
     ),
     (
         "pqz-row-read-by-zether-s-words",
-        [(_H, '    if row.kind != "zether" {\n', "    if false {\n")],
+        [(_H, '"pqz" => of_pqz(', '"pqz" => of_zether(')],
         hold("op::tests::a_row_without_a_lane_holds_until_its_last_block", "--lib"),
         "pqz mtxPoolDepositHidden: in flight",
     ),

@@ -1,0 +1,6 @@
+# P13 mutants at commit f85e2dc48 (name | outcome | test)
+auditor-keys-of-another-version | killed | ../../scripts/capped cargo test --locked -j 2 --features vectors --test pqz_second_read -- --exact c_reads_an_opening_token_by_its_kem_key_alone
+a-legs-keys-of-another-version | killed | ../../scripts/capped cargo test --locked -j 2 --features vectors --test pqz_second_read -- --exact c_reads_an_opening_token_by_its_kem_key_alone
+cs-keys-of-another-version | killed | ../../scripts/capped cargo test --locked -j 2 --features vectors --test pqz_second_read -- --exact c_reads_an_opening_token_by_its_kem_key_alone
+one-key-given-for-two-readers | killed | ../../scripts/capped cargo test --locked -j 2 --features vectors --test pqz_second_read -- --exact c_reads_an_opening_token_by_its_kem_key_alone
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

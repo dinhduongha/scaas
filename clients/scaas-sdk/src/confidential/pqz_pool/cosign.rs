@@ -147,7 +147,7 @@ impl Cosign {
         }
         let handles = PqzPoolHandles {
             signers: &signers,
-            pqz: pqz.as_ref(),
+            pqz: pqz.as_ref().map(Into::into),
             ..PqzPoolHandles::default()
         };
         let out = free(self.call, &body, &handles)?;

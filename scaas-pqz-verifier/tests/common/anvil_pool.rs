@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Every pool entry through its verdict on `anvil.rs`'s chain (VS-0080 "Pool"): an `OFFCHAIN` pool token of kind 4 with the auditor's
-//! link and a taxed one of kind 12, the trees hashed in software. UNAUDITED.
+//! link and a taxed one of kind 12, the trees hashed in software; then the program itself from its configuration file. UNAUDITED.
 
 use std::collections::HashMap;
 
 use alloy::sol_types::SolStruct;
 use scaas_pqz_verifier::auth::token_domain;
+use scaas_rpc::verify::{results, PqzOutcome};
 
 use super::stage::*;
 use super::*;
@@ -94,7 +95,8 @@ async fn land(s: &Stage, t: &Face, entry: &'static str, args: Value, subject: B2
     }
 }
 
-/// `entry` asked, refused by the token under the other of its two proof systems, then landed.
+/// `entry` asked by a row of the store and directly, one verdict, refused by the token under the other of its two proof systems,
+/// then landed.
 async fn landed(
     s: &Stage,
     t: &Face,
@@ -120,7 +122,9 @@ async fn landed(
             .await;
         assert_eq!(refused.unwrap_err().error, "SUBJECT_SIG_INVALID");
     }
-    let verdict = s.verdict(&q).await;
+    let verdict = s.verdict_by_row(&q).await;
+    let direct = s.verdict(&q).await;
+    assert_eq!(verdict["sig"]["signature"], direct["sig"]["signature"]);
     let other = match entry {
         HIDDEN | PAY_TAX => "poolPsid",
         _ => "proofSystemId",
@@ -202,6 +206,88 @@ async fn kept_uas(s: &Stage, native: B256, auditor: B256) {
     eprintln!("ok kept_keys_of_a_link_asked_by_an_evm_account");
 }
 
+/// The program on this chain from a file of names alone: it starts, so its UA is usable; its probe is signed for the token; and `q`,
+/// whose proof is filler, is refused by the verifier's own software, directly and by a row of its store.
+async fn the_program_checks_proofs(s: &Stage, t: &Face, q: &Value) {
+    // a free port: the listener is dropped at the end of the statement
+    let free = std::net::TcpListener::bind("127.0.0.1:0");
+    let bind = free.and_then(|l| l.local_addr()).unwrap();
+    let file = s.dir.join("pqz-verifier.toml");
+    let text = s.program(&bind);
+    std::fs::write(&file, &text).unwrap();
+    let stores = Config::parse(&text).unwrap().stores().unwrap();
+    let store = &*stores[0].at;
+    leave(store, q).await;
+    let child = Command::new(env!("CARGO_BIN_EXE_scaas-pqz-verifier"))
+        .arg(&file)
+        .spawn()
+        .unwrap();
+    let mut child = Anvil(child, None);
+    let ask = async |path: &str, body: &Value| {
+        let url = format!("http://{bind}{path}");
+        let post = scaas_rpc::tls::client().post(url).body(body.to_string());
+        let post = post.timeout(Duration::from_secs(120));
+        let r = post.header("content-type", "application/json").send().await;
+        let r = r.ok()?;
+        let status = r.status().as_u16();
+        Some((
+            status,
+            serde_json::from_slice::<Value>(&r.bytes().await.unwrap()).unwrap(),
+        ))
+    };
+    let probe = json!({"token": t.at, "chainId": CHAIN_ID});
+    let mut answer = None;
+    for _ in 0..600 {
+        answer = ask("/v1/pqz-verdict/probe", &probe).await;
+        if answer.is_some() {
+            break;
+        }
+        assert!(child.0.try_wait().unwrap().is_none(), "it did not start");
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    let (status, probed) = answer.expect("the program listens");
+    assert_eq!(status, 200, "{probed}");
+    // the signature is the registered key's: the registry takes it, checked on the cached key
+    let signed =
+        json!({"keyData": "0x", "signature": probed["pqzVerdictSig"]["signature"], "members": []});
+    let args = [
+        json!(s.svc.ua()),
+        json!(scaas_pqz_verifier::purpose_pqz_verdict()),
+        json!(s.digest(&probed["pqzVerdict"])),
+        signed,
+    ];
+    let registry = Face::new(s.registry, "UARegistry");
+    assert!(dry(
+        &s.rpc,
+        s.registry,
+        registry.data("requireAuthorized", &args)
+    )
+    .await
+    .is_ok());
+
+    let mut refused = Value::Null;
+    for _ in 0..120 {
+        refused = ask("/v1/pqz-verify", q).await.unwrap().1;
+        if refused["status"] != "pending" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    assert_eq!(refused["refusal"]["code"], "VERDICT_ZERO", "{refused}");
+    let id = decoded(q).id.0;
+    for _ in 0..120 {
+        let found = results(store, &s.svc.ua().0, &id, 9).await.unwrap();
+        if let [r] = &found[..] {
+            let zero = matches!(&r.outcome, PqzOutcome::Refusal { code } if code == "VERDICT_ZERO");
+            assert!(zero, "{r:?}");
+            eprintln!("ok the_program_checks_proofs_in_software");
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    panic!("no result row in the store");
+}
+
 /// Every pool entry an `OFFCHAIN` token takes lands with the verdict the service gives for it (its line printed as
 /// `pool_entry_<entry>_verdict_accepted_by_the_token`), and is refused `PqzVerdictMismatch(2)` with the same verdict under the
 /// other of the token's proof systems. The merged hidden withdraw (op 10) has no `OFFCHAIN` token: the token refuses the entry
@@ -251,12 +337,16 @@ async fn pool_entries_land_with_their_verdicts() {
     };
     // two public deposits by a holder: no verdict (no proof), the value the public withdraw and the ragequit pay
     let alice = &keys["alice"];
-    let funds = [json!(alice.ua), json!((2 * D1).to_string())];
-    t4.send(&s.rpc, "transferToUA", &funds).await;
-    for i in 0..2u64 {
+    let funds = [json!(alice.ua), json!(D1.to_string())];
+    // and one to a token of no auditor, whose payout in the clear reads no PQZ key: the stage's have filler registration proofs, which
+    // a service without the precompile refuses before it looks at the operation's own
+    let plain = s.token(4, |_| {}).await;
+    scoped(&plain).await;
+    for (i, t) in (0u64..).zip([&t4, &t4, &plain]) {
+        t.send(&s.rpc, "transferToUA", &funds).await;
         let d = p::PqzPoolPublicDeposit {
             chainUid: s.uid,
-            token: t4.at,
+            token: t.at,
             depositor: alice.ua,
             denomination: D1,
             passed: 0,
@@ -272,13 +362,13 @@ async fn pool_entries_land_with_their_verdicts() {
                 creatorMemo: Bytes::new(),
             },
             batch: U256::ZERO,
-            nonce: t4
+            nonce: t
                 .word(&s.rpc, "mtxNonce", &[json!(alice.ua), json!(0)])
                 .await
                 .into(),
             validUntilBlock: s.until().await.parse().unwrap(),
         };
-        let digest = d.eip712_signing_hash(&token_domain(U256::from(CHAIN_ID), t4.at, s.uid));
+        let digest = d.eip712_signing_hash(&token_domain(U256::from(CHAIN_ID), t.at, s.uid));
         let auth = s
             .sign(
                 &Who::Falcon(alice),
@@ -286,13 +376,14 @@ async fn pool_entries_land_with_their_verdicts() {
                 digest,
             )
             .await;
+        let head = json!({"chainUid": s.uid, "token": t.at});
         let d = with(
             &head,
             json!({"depositor": alice.ua, "denomination": D1, "passed": 0,
             "precommitment": {"w0": d.precommitment.w0.to_string(), "w1": "5"}, "salt": d.salt, "delivery": no_delivery(),
             "batch": "0", "nonce": d.nonce.to_string(), "validUntilBlock": d.validUntilBlock}),
         );
-        t4.send(&s.rpc, "mtxPoolDepositPublic", &[d, auth]).await;
+        t.send(&s.rpc, "mtxPoolDepositPublic", &[d, auth]).await;
     }
     // step 1, signed by its depositor over op byte 1; step 2 of its deposit, asked by the same depositor
     let sink = t4.word(&s.rpc, "poolSink", &[]).await;
@@ -391,12 +482,17 @@ async fn pool_entries_land_with_their_verdicts() {
     let h = json!({"w": h, "out": output(Some(7_400))});
     let hidden = op("mtxPoolWithdrawHidden", h);
     let (_, q) = s.request(s.svc.ua(), &t4, &hidden, native, &by).await;
-    let call = hidden.call(&q, &s.verdict(&q).await);
+    let call = hidden.call(&q, &s.verdict_by_row(&q).await);
     let refused = dry(&s.rpc, t4.at, t4.data(hidden.entry, &call)).await;
     assert_eq!(
         refused,
         Err(p::PoolWithdrawForm { form: 2 }.abi_encode().into())
     );
+
+    let rest = json!({"token": plain.at, "linkCommit": no_digest(), "recipient": native, "amount": "1000"});
+    let w = op("mtxPoolWithdraw", spend(s.root(&plain).await, 9_000, rest));
+    let (_, q) = s.request(s.svc.ua(), &plain, &w, native, &by).await;
+    the_program_checks_proofs(&s, &plain, &q).await;
 
     // ---------------------------------------------------------------- kind 12: op 17, a step A paid taxed
     let t12 = s.taxed().await;

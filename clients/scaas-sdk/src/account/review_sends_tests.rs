@@ -1301,3 +1301,7 @@ async fn a_kem_rotation_keeps_its_signature() {
     sent(&t, 0).await;
     assert!(leaks(&t, from, &sigs) >= 2, "after the confirmation");
 }
+
+#[cfg(feature = "pqz")]
+#[path = "scoped_key_tests.rs"]
+mod scoped_key;

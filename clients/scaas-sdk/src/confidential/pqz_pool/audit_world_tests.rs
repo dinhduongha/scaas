@@ -70,14 +70,7 @@ impl Linked {
             }
             Some(own) => {
                 let of_token = own.into_array();
-                let k = of.pqz_token_key_without_opening(
-                    0,
-                    0,
-                    &t.chain_uid,
-                    &of_token,
-                    VERSION,
-                    AcceptTokenKeyExposure,
-                );
+                let k = of.pqz_token_key_without_opening(0, 0, &t.chain_uid, &of_token, VERSION);
                 (k.unwrap().pk(), vec![])
             }
         };

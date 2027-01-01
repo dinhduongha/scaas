@@ -21,7 +21,8 @@ public enum FfiConverterTypePqzTaxPayment implements FfiConverterRustBuffer<PqzT
       FfiConverterTypeEnvelope.INSTANCE.read(buf),
       FfiConverterSequenceString.INSTANCE.read(buf),
       FfiConverterBoolean.INSTANCE.read(buf),
-      FfiConverterSequenceString.INSTANCE.read(buf)
+      FfiConverterSequenceString.INSTANCE.read(buf),
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.read(buf)
     );
   }
 
@@ -42,7 +43,8 @@ public enum FfiConverterTypePqzTaxPayment implements FfiConverterRustBuffer<PqzT
             FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope()) +
             FfiConverterSequenceString.INSTANCE.allocationSize(value.readWith()) +
             FfiConverterBoolean.INSTANCE.allocationSize(value.readAgreed()) +
-            FfiConverterSequenceString.INSTANCE.allocationSize(value.paidConfirmed())
+            FfiConverterSequenceString.INSTANCE.allocationSize(value.paidConfirmed()) +
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.allocationSize(value.acceptTokenKeyExposure())
       );
   }
 
@@ -63,6 +65,7 @@ public enum FfiConverterTypePqzTaxPayment implements FfiConverterRustBuffer<PqzT
       FfiConverterSequenceString.INSTANCE.write(value.readWith(), buf);
       FfiConverterBoolean.INSTANCE.write(value.readAgreed(), buf);
       FfiConverterSequenceString.INSTANCE.write(value.paidConfirmed(), buf);
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.write(value.acceptTokenKeyExposure(), buf);
   }
 }
 

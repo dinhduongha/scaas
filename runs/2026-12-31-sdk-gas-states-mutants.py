@@ -33,6 +33,7 @@ def sdk(target, name):
 _COUNTS = sdk("--test confidential_pqz", "pqz_debit_quote_counts_its_waiting_entries")
 _STATES = sdk("--lib", "op::gas::tests::a_pqz_debit_is_quoted_by_the_state_of_its_account")
 _PARTS = sdk("--lib", "confidential::pqz::tests::a_debits_parts_are_its_accounts_words")
+_PATH = sdk("--test confidential_pqz", "an_offchain_debit_is_its_paths_row_and_its_accounts_state")
 _SETTINGS = sdk("--test confidential_pqz", "a_quote_reads_the_tokens_settings")
 _PAID = sdk("--lib", "op::gas::tests::a_fee_paid_to_every_leg_is_counted")
 _DEPOSIT = sdk("--test confidential_pqz_pool", "a_step_one_counts_its_waiting_entries")
@@ -59,13 +60,13 @@ TASKS = {
         ),
         (
             "the-window-not-counted",
-            [(READ, 'len("pending") + u64::from(words == 0 && blob)', "u64::from(words == 0 && blob)")],
+            [(READ, "self.credits + u64::from(words == 0 && blob)", "u64::from(words == 0 && blob)")],
             _COUNTS,
             "op 1:",
         ),
         (
             "the-last-blob-free",
-            [(READ, 'len("pending") + u64::from(words == 0 && blob)', 'len("pending")')],
+            [(READ, "self.credits + u64::from(words == 0 && blob)", "self.credits")],
             _PARTS,
             "left",
         ),
@@ -107,7 +108,7 @@ TASKS = {
         ),
         (
             "every-debit-at-a-later-version",
-            [(READ, "version != Some(0) && word(", "version != Some(0) || word(")],
+            [(READ, 'num("keyVersion") != Some(0) && first', 'num("keyVersion") != Some(0) || first')],
             _PARTS,
             "left",
         ),
@@ -146,6 +147,36 @@ TASKS = {
             [(HIDDEN, "    reads.debits(sdk, &r.chain, of, Some(&variant), &shape, &parts)?;\n", "    let _ = (of, variant, shape);\n")],
             _DEPOSIT,
             "panicked",
+        ),
+        (
+            "an-offchain-debit-at-a-precompiles-row",
+            [(PREPARED, "            .or(offchain.then_some(super::gas::OFFCHAIN))\n", "            .or(None.filter(|_| offchain))\n")],
+            _PATH,
+            "op 1:",
+        ),
+        (
+            "an-offchain-debits-entries-at-a-precompiles-row",
+            [
+                (
+                    PREPARED,
+                    "            .or(offchain.then_some(super::gas::OFFCHAIN))\n",
+                    "            .or((offchain && parts.iter().all(|p| p.1 == 0)).then_some(super::gas::OFFCHAIN))\n",
+                )
+            ],
+            _PATH,
+            "op 1:",
+        ),
+        (
+            "an-opening-accounts-counter-unread",
+            [(READ, "            Some(n) => n == 0,\n", "            Some(_) => true,\n")],
+            _PARTS,
+            "left",
+        ),
+        (
+            "an-opening-accounts-first-debit-free",
+            [(READ, "            Some(n) => n == 0,\n", "            Some(_) => false,\n")],
+            _PARTS,
+            "left",
         ),
     ],
     "AUDITED": [

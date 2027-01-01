@@ -22,6 +22,11 @@ public class PqzReceivedRequest {
      * how many payers of a shield slot to read, at most 256
      */
     private int payers;
+    /**
+     * the holder's word on the exposure of its key of `token`, on a token of its own key without the opening alone: what it holds there
+     * is decrypted under that key. Shown to the holder before; none: not given
+     */
+    private AcceptPqzTokenKeyExposure acceptTokenKeyExposure;
 
     public PqzReceivedRequest(
         KeyRef signer, 
@@ -29,7 +34,8 @@ public class PqzReceivedRequest {
         java.lang.String token, 
         long keyVersion, 
         long handled, 
-        int payers
+        int payers, 
+        AcceptPqzTokenKeyExposure acceptTokenKeyExposure
     ) {
         
         this.signer = signer;
@@ -43,6 +49,8 @@ public class PqzReceivedRequest {
         this.handled = handled;
         
         this.payers = payers;
+        
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
     
     public KeyRef signer() {
@@ -68,6 +76,10 @@ public class PqzReceivedRequest {
     public int payers() {
         return this.payers;
     }
+    
+    public AcceptPqzTokenKeyExposure acceptTokenKeyExposure() {
+        return this.acceptTokenKeyExposure;
+    }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
     }
@@ -85,6 +97,9 @@ public class PqzReceivedRequest {
     }
     public void setPayers(int payers) {
         this.payers = payers;
+    }
+    public void setAcceptTokenKeyExposure(AcceptPqzTokenKeyExposure acceptTokenKeyExposure) {
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
 
     
@@ -105,7 +120,9 @@ public class PqzReceivedRequest {
               
               handled == t.handled && 
               
-              payers == t.payers
+              payers == t.payers && 
+              
+              java.util.Objects.equals(acceptTokenKeyExposure, t.acceptTokenKeyExposure)
               
             );
         };
@@ -120,6 +137,7 @@ public class PqzReceivedRequest {
         result = 31 * result + java.lang.Long.hashCode(keyVersion);
         result = 31 * result + java.lang.Long.hashCode(handled);
         result = 31 * result + java.lang.Integer.hashCode(payers);
+        result = 31 * result + java.util.Objects.hashCode(acceptTokenKeyExposure);
         return result;
     }
 

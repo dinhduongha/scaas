@@ -298,6 +298,11 @@ impl Plan {
         .zip(self.amounts)
     }
 
+    /// Whether the token's class has the opening.
+    pub(crate) fn opening(&self) -> bool {
+        self.split
+    }
+
     /// Who will read the sealed `payNo`; empty when none is sealed.
     pub(crate) fn pay_no_readers(&self) -> Vec<Word> {
         match (&self.seal, self.split) {

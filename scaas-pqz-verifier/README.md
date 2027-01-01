@@ -310,6 +310,20 @@ What a landing against this service starts from; `tests/anvil.rs` runs the same 
    as `UASig {keyData: "0x", signature: "0x", members: [part, …]}`, ascending by `index`.
 6. **Start it:** `scaas-pqz-verifier <config.toml>`. The start line prints the UA and the kind.
 
+**A chain without the precompile** (BUILT, UNAUDITED; every PQZ token there is `OFFCHAIN`): the same steps. The service checks each
+proof in its own software and asks the chain for no precompile. Two things are the chain's:
+
+- **The verifier's key is cached before it is registered.** The registry checks an `mldsa65` verdict in the contract, about 5.8 M gas
+  on the cached expanded key. On the key alone it is 18.9 M, over the 2^24 regular gas of one transaction, so the registry refuses to
+  register the UA first (`UAKeyNotCached`), and the service does not start on a key with no cache. The figures are those of the
+  reference table (`clients/scaas-sdk/gas/reference/UARegistry.json`).
+- **The chain's four values** come from its row of `smartcontracts/evm/chain-uids.json` (`chainId`, `chainUid`; the local chain
+  `scaas-testnet-noprecompile` has one) and from the deploy's book (`ua_registry`, and the PQZ implementations under `[releases]`);
+  `registry_generation` is the registry's `generation()`.
+
+`tests/anvil.rs` runs this on a chain without a precompile that holds a transaction to 2^24: each pool entry's verdict, by the `dir`
+store and directly, taken by the token; and the program itself from such a file, which refuses a false proof.
+
 ## Known limits
 
 - Under `failover` every endpoint must be a node the operator trusts (the operator rule above), and the block is pinned by
@@ -348,6 +362,6 @@ Container: one image per parameter set, beside the node in one compose bundle: [
 # opt-in, against a real OFFCHAIN token on a local anvil (needs anvil and forge in PATH, smartcontracts/evm/lib installed):
 # the repo's deploy script, the PQZ release on deps = [0], the service's verdict sent with a transfer and accepted on chain,
 # under the secp256k1 control and under an mldsa65 key from a seed file in normal mode (one signature byte changed:
-# PqzVerdictRejected()); the start check of the verifier UA (Q11)
+# PqzVerdictRejected()); the start check of the verifier UA (Q11); every pool entry under an mldsa65 signer with a dir store
 ../scripts/capped cargo test --offline --locked -j2 --test anvil -- --ignored --nocapture
 ```

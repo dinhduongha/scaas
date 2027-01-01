@@ -32,6 +32,7 @@ fn signer(ua: W, urls: &[&str]) -> PqzSignerConfig {
                 auth: None,
             })
             .collect(),
+        stores: vec![],
         sig_max: None,
         request_max_secs: None,
         valid_max_secs: None,
@@ -206,6 +207,7 @@ async fn pqz_signers_absent_is_named() {
         submitter: false,
         group: None,
         attestation: None,
+        accept_token_key_exposure: None,
     };
     // PQP-0093 "The own account": a payer named is no path, and the choice is confirmed before anything is read
     let no_choice = PqzAnonDepositHidden {
@@ -267,7 +269,7 @@ async fn pqz_signers_absent_is_named() {
             "{what}"
         );
     }
-    // PQP-0091: this build makes no step 2 of an `OFFCHAIN` token, so no step 1 lands there, whatever path its verifier has
+    // a token with the opening: its depositor's key is one this build holds, so its verifier's path alone is asked for
     let ask = async || code(c.pqz_anon_deposit_hidden(r.clone()).await);
     let fits = async || {
         let a = c.pqz_anon_availability("local".into(), low(TOKEN)).await;
@@ -281,15 +283,24 @@ async fn pqz_signers_absent_is_named() {
     );
     assert_eq!(fits().await, (true, None), "the control");
     w.verified(Some(verifier(0x44)));
+    w.opens();
     assert_eq!(ask().await, "SignerPathUnconfigured");
     path_to(&sdk, verifier(0x44));
     let before = (sdk.signs.load(SeqCst), sdk.proofs.load(SeqCst));
-    assert_eq!(ask().await, "AnonDepositUnavailable");
+    let opening = ask().await;
+    assert!(
+        !["SignerPathUnconfigured", "AnonDepositUnavailable"].contains(&opening),
+        "{opening}"
+    );
     assert_eq!((sdk.signs.load(SeqCst), sdk.proofs.load(SeqCst)), before);
     assert!(w.node.c.lock().unwrap().sent.is_empty());
-    let two = Some("mtxPoolDepositComplete".to_owned());
-    assert_eq!(fits().await, (false, two));
-    w.verified(None);
+    assert_eq!(fits().await, (true, None));
+    // PQP-0143 point 1: a token of its own key without the opening asks its holder's word first
+    w.closes();
+    w.own_key();
+    assert_eq!(fits().await, (true, None));
+    assert_eq!(ask().await, "TokenKeyExposureNotAccepted");
+    assert_eq!((sdk.signs.load(SeqCst), sdk.proofs.load(SeqCst)), before);
 
     // step 2 alone: an own step 1 on the chain
     let w = world().await;

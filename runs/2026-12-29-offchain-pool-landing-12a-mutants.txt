@@ -1,0 +1,4 @@
+# 12a mutants at commit dee049320 (name | outcome | test)
+new-proof-after-the-restart | killed | CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=256 scripts/capped cargo test --locked -j1 --manifest-path clients/scaas-sdk/Cargo.toml --no-default-features --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,file-store,zether-anon --lib -- a_scoped_key_keeps_its_one_proof
+over-before-its-last-block | killed | CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=256 scripts/capped cargo test --locked -j1 --manifest-path clients/scaas-sdk/Cargo.toml --no-default-features --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,file-store,zether-anon --lib -- a_scoped_key_keeps_its_one_proof
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

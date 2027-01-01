@@ -21,7 +21,7 @@ use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_path::{entry_ref, tail};
 use scaas_ua::pqz3k::{
     AuditorKeys, Checked, Credit, LandingAuditor, LegKeys, PqzKeyHandle, Reads, Refused, Scope,
-    SecondCredit, SecondGroup, SecondKeys, NOT_CHECKED,
+    SecondCredit, SecondGroup, SecondKeys, VersionedKeys, NOT_CHECKED,
 };
 use scaas_ua::wallet::{Error, Wallet};
 use serde_json::Value;
@@ -726,12 +726,23 @@ struct Named {
     kem_pk: Vec<u8>,
 }
 impl Named {
-    fn keys(&self) -> LegKeys<'_> {
-        LegKeys {
-            pk: &self.pk,
-            kem_pk: &self.kem_pk,
+    fn keys(&self) -> VersionedKeys<'_> {
+        VersionedKeys {
+            version: self.version,
+            keys: LegKeys {
+                pk: &self.pk,
+                kem_pk: &self.kem_pk,
+            },
         }
     }
+}
+
+/// The same keys as of a reader's next version.
+fn rotated(k: Option<VersionedKeys>) -> Option<VersionedKeys> {
+    k.map(|k| VersionedKeys {
+        version: k.version + 1,
+        ..k
+    })
 }
 
 /// Every row of `opening_aud2.json`'s `reads` through C's handle, the entry as the token stores it: read when C's own part and the
@@ -1051,6 +1062,31 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
                 },
                 "C without its keys",
             );
+            // no outcome, and so no skip that could be marked: C's key of another version, the other leg's, one key given for two
+            let wrong = [
+                Some(SecondKeys {
+                    second_auditor: rotated(keys.second_auditor),
+                    ..keys
+                }),
+                (legs == 2).then(|| SecondKeys {
+                    payee: rotated(keys.payee),
+                    tax_account: rotated(keys.tax_account),
+                    ..keys
+                }),
+                Some(SecondKeys {
+                    second_auditor: Some(VersionedKeys {
+                        version: who[c].version,
+                        ..who[j].keys()
+                    }),
+                    ..keys
+                }),
+            ];
+            for (i, k) in wrong.into_iter().enumerate() {
+                let Some(k) = k else { continue };
+                let e = h.check_second_auditor_credit(&q, &k).err();
+                let want = Some(Refused::Input(NOT_CHECKED));
+                assert_eq!(e, want, "{what}: a holder's wrong keys {i}");
+            }
             let late = handle_of(j, who[j].version + 1);
             let e = late.check_second_auditor_credit(&q, &keys).err();
             assert_eq!(e, Some(Refused::NotThisHandle), "{what}");
@@ -1072,6 +1108,30 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
         if aud {
             let h = handle_of(c - 1, who[c - 1].version);
             let got = h.audit_second_auditor_entry(&credit(0).at, &keys, group);
+            for (i, k) in [
+                SecondKeys {
+                    second_auditor: rotated(keys.second_auditor),
+                    ..keys
+                },
+                SecondKeys {
+                    payee: rotated(keys.payee),
+                    ..keys
+                },
+                SecondKeys {
+                    second_auditor: Some(VersionedKeys {
+                        version: who[c].version,
+                        ..who[c - 1].keys()
+                    }),
+                    ..keys
+                },
+            ]
+            .iter()
+            .enumerate()
+            {
+                let e = h.audit_second_auditor_entry(&credit(0).at, k, group).err();
+                let want = Some(Refused::Input(NOT_CHECKED));
+                assert_eq!(e, want, "{what}: an auditor's wrong keys {i}");
+            }
             let want: Vec<&str> = r["auditor"]
                 .as_array()
                 .unwrap()
@@ -1176,10 +1236,35 @@ fn c_reads_an_opening_token_by_its_kem_key_alone() {
                 Refused::Input(NOT_CHECKED),
             );
         }
+        let mut wrong = vec![("the payee's of another version", rotated(keys.payee))];
+        wrong.push((
+            "one key for C and the payee",
+            Some(VersionedKeys {
+                version: who[0].version,
+                ..who[c].keys()
+            }),
+        ));
+        for (what, payee) in wrong {
+            let keys = SecondKeys { payee, ..keys };
+            refused(what, &h, at, keys, Refused::Input(NOT_CHECKED));
+        }
+        if one.is_none() {
+            let tax_account = rotated(keys.tax_account);
+            let keys = SecondKeys {
+                tax_account,
+                ..keys
+            };
+            let e = Refused::Input(NOT_CHECKED);
+            refused("the tax account's of another version", &h, at, keys, e);
+        }
         // a wrong public key of another reader is that reader's to answer for: no amount
-        let payee = Some(LegKeys {
-            pk: &who[c].pk,
-            ..who[0].keys()
+        let another = keygen(&[0x99; 32]).unwrap().pk.to_vec();
+        let payee = Some(VersionedKeys {
+            version: who[0].version,
+            keys: LegKeys {
+                pk: &another,
+                kem_pk: &who[0].kem_pk,
+            },
         });
         assert_eq!(
             h.read_second_auditor(&at, &SecondKeys { payee, ..keys }),

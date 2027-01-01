@@ -14,6 +14,8 @@
 #[allow(clippy::duplicate_mod)]
 #[path = "../../../tests/common/fake_chain.rs"]
 pub(super) mod fake_chain;
+#[path = "../../../tests/common/pqz_made.rs"]
+pub(super) mod pqz_made;
 
 use super::door::{Handle, Tier};
 use super::pages::abi::*;
@@ -49,6 +51,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 pub(super) const OWNER: &str =
     "legal winner thank year wave sausage worth useful legal winner thank yellow";
@@ -139,10 +142,14 @@ pub(super) struct Served {
     pub rotated: Vec<W>,
     /// the opening KEM key of every UA's scoped record: scheme, ML-KEM key, X25519 key
     pub open_kem: Vec<u8>,
+    /// the UAs whose opening KEM key is another
+    pub open_kem_apart: Vec<(W, Vec<u8>)>,
     /// the token's auditor and with it the auditor link; its key scope, on an `OFFCHAIN` token; both also in its storage words
     /// ([`World::audited`])
     pub auditor: Option<W>,
     pub scope: Option<Address>,
+    /// a token with an auditor that was created without the link
+    pub unlinked: bool,
     /// the link records by nullifier key, and the transactions it serves by hash
     pub links: BTreeMap<W, PqzPoolLinkRecord>,
     pub txs: BTreeMap<String, Value>,
@@ -235,12 +242,31 @@ pub(super) fn grown(n: &Node) {
 /// Two nodes of all `w` has, each changed by `bad`, and three scans of a new store over them by the handle of `tier` that `words` have for
 /// `w`'s UA, the third once the chain has [`grown`]; `import`: the first one with this opening. What the last one says and what each
 /// asked: all but the words is equal in two calls with other `words`.
+///
+/// A scan as long as a request's timeout is no measurement and is made anew: this process was stopped or starved, its request timed out and
+/// the scan went on at the other node, by the clock and not by a record. A difference that a record makes is there every time.
 pub(super) async fn runs(
+    w: &World,
+    of: (&str, Tier),
+    bad: &dyn Fn(&Node),
+    import: Option<&str>,
+) -> (Said, Asked) {
+    for _ in 0..5 {
+        let (said, asked, longest) = one_run(w, of, bad, import).await;
+        if longest < Duration::from_millis(scaas_rpc::endpoint::TIMEOUT_MS) {
+            return (said, asked);
+        }
+    }
+    panic!("five times a scan lasted as long as a request may: no measurement");
+}
+
+/// One measurement of [`runs`], and how long its longest scan took.
+async fn one_run(
     w: &World,
     (words, tier): (&str, Tier),
     bad: &dyn Fn(&Node),
     import: Option<&str>,
-) -> (Said, Asked) {
+) -> (Said, Asked, Duration) {
     let (a, b) = (w.second().await, w.second().await);
     bad(&a);
     bad(&b);
@@ -264,20 +290,26 @@ pub(super) async fn runs(
     let on = super::scan::On::of(&sdk, &r, &h, tier).unwrap();
     let ask = || [traced(&a), traced(&b)];
     ask();
+    let t0 = Instant::now();
     if let Some(o) = import {
         let _ = super::scan::import(&on, &r, o).await;
     } else {
         let _ = super::scan::scan(&on, &r, None).await;
     }
+    let mut longest = t0.elapsed();
     let first = ask();
+    let t0 = Instant::now();
     let _ = super::scan::scan(&on, &r, None).await;
+    longest = longest.max(t0.elapsed());
     let second = ask();
     grown(&a);
     grown(&b);
+    let t0 = Instant::now();
     let said = super::scan::scan(&on, &r, None).await;
+    longest = longest.max(t0.elapsed());
     let all = vec![first, second, ask()];
     assert!(all.iter().all(|x| x.iter().any(|l| !l.is_empty())));
-    (said.map(|x| x.0.notes).map_err(|e| e.code()), all)
+    (said.map(|x| x.0.notes).map_err(|e| e.code()), all, longest)
 }
 
 /// `PqzCore.entryRefOf`.
@@ -391,7 +423,7 @@ impl Served {
                 ragequitMode: if self.creator { 1 } else { 2 },
                 associationMode: self.association,
                 // PQP-0003: a token whose hidden withdraw is one transaction has no link
-                auditorLink: self.auditor.is_some() && self.form == 2,
+                auditorLink: self.auditor.is_some() && self.form == 2 && !self.unlinked,
                 ..Default::default()
             }),
             poolPsidCall::SELECTOR => token().pool_psid.to_vec(),
@@ -569,7 +601,13 @@ impl Served {
             _ if of("pqzKeyOf(bytes32)") || of("pqzScopedKeyOf(bytes32,address)") => {
                 self.key_word(&d[4..36]).to_vec()
             }
-            _ if of("pqzOpenKemAt(bytes32,address,uint64)") => match self.open_kem.split_first() {
+            _ if of("pqzOpenKemAt(bytes32,address,uint64)") => match self
+                .open_kem_apart
+                .iter()
+                .find(|(ua, _)| d[4..36] == ua[..])
+                .map_or(&self.open_kem, |(_, k)| k)
+                .split_first()
+            {
                 None => KemKey {
                     scheme: 0,
                     mlkemEk: Default::default(),
@@ -682,6 +720,12 @@ pub(super) async fn node(s: Served) -> Node {
                 "eth_getStorageAt" => {
                     let slot = p[1].as_str()?.trim_start_matches("0x");
                     let slot = hex::decode(format!("{slot:0>64}")).unwrap();
+                    let at: W = slot[..].try_into().unwrap();
+                    // the last entry of a key is what its records hold
+                    let held = |r: &PqzPoolSpendRecord| written::word(r, &at);
+                    if let Some(w) = s.spends.iter().rev().find_map(held) {
+                        return Some(json!({"result": hex::encode_prefixed(w)}));
+                    }
                     let sunk = |n: &u64| sink_slot(*n)[..] == slot[..];
                     let no = (0..s.deposits.len() as u64).find(sunk)?;
                     note(format!("sink {no}"));
@@ -771,6 +815,8 @@ pub(super) struct World {
     pub depositors: (W, W),
     /// the token's auditor epoch
     pub epoch: u32,
+    /// whom every payout pays
+    pub to: W,
 }
 
 fn sec(s: &str) -> Arc<SecretBytes> {
@@ -901,14 +947,15 @@ pub(super) fn every_shape(dear: &[u16]) -> crate::GasRows {
     let row = row.unwrap().clone();
     g.base.retain(|b| b.kind != "pqz");
     let mut seen = BTreeSet::new();
-    for n in 0..48u8 {
+    for n in 0..96u8 {
         let on = |i: u8| n >> i & 1 == 1;
         let m = Modes {
             association: on(0),
             creator: on(1),
             link: on(2),
             audited: on(3),
-            assoc_step: n >> 4,
+            assoc_step: (n % 48) >> 4,
+            offchain: n >= 48,
             ..Modes::default()
         };
         let sent = |d| {
@@ -1118,6 +1165,7 @@ impl World {
             done: vec![],
             depositors: (OWNER_UA, OTHER),
             epoch: 0,
+            to: OTHER,
         }
     }
     /// The owner under its own key's UA, so that it signs: the deposits of this pool are that UA's.
@@ -1248,9 +1296,8 @@ impl World {
             let of = to.as_object_mut().unwrap();
             of.insert("auditor".into(), hex::encode_prefixed(ua).into());
             of.insert("auditorKeyVersion".into(), one.clone().into());
-            let own = wallet(OWNER).pqz_key_version(0, 0, 1).unwrap().pk();
+            let own = self.auditor_keyed(ua);
             of.insert("auditorKey".into(), hex::encode_prefixed(&own).into());
-            self.keyed_own(ua, 0x4c, &own);
         }
         if let Some(c) = c {
             let of = to.as_object_mut().unwrap();
@@ -1272,6 +1319,12 @@ impl World {
             self.lands_second(&key);
         }
         next
+    }
+    /// The registry has a key of its own as the auditor `ua`'s, not the one [`World::keyed`] gave every UA; it.
+    pub(super) fn auditor_keyed(&self, ua: W) -> Vec<u8> {
+        let own = wallet(OWNER).pqz_key_version(0, 0, 1).unwrap().pk();
+        self.keyed_own(ua, 0x4c, &own);
+        own
     }
     /// The token's hidden withdraw is one transaction: `poolWithdrawForm()` 1, which PQP-0003 allows with no association mode alone.
     pub(super) fn one_step(&self) {
@@ -1312,12 +1365,19 @@ impl World {
     }
     /// The own-key token of [`World::audited`] has the opening too.
     pub(super) fn opens(&self) {
+        self.opening(1);
+    }
+    fn opening(&self, on: u8) {
         let (slot, byte, _) = crate::confidential::verdict::slot_of("pqzOpening");
         let mut c = self.node.c.lock().unwrap();
         let at = (low(TOKEN), hex::encode_prefixed(slot));
         let mut w: W = hex::decode(&c.storage[&at]).unwrap().try_into().unwrap();
-        w[31 - byte] = 1;
+        w[31 - byte] = on;
         c.storage.insert(at, hex::encode_prefixed(w));
+    }
+    /// It has none, as before [`World::opens`].
+    pub(super) fn closes(&self) {
+        self.opening(0);
     }
     /// The token's auditor is `ua` from here on: the next epoch, the earlier one's kept under its own.
     pub(super) fn audited_next(&mut self, ua: W) {
@@ -1356,6 +1416,26 @@ impl World {
         let ua = at(slot_of("pqzVerifierUA").0);
         c.storage
             .insert(ua, hex::encode_prefixed(by.unwrap_or_default()));
+    }
+    /// An `OFFCHAIN` token of its own key, its verifier `by`, whose signatures the registry takes.
+    pub(super) fn offchain(&self, by: W) {
+        self.verified(Some(by));
+        self.own_key();
+        let auth = "requireAuthorized(bytes32,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
+        let auth = fake_chain::keccak_hex(auth.as_bytes())[..10].to_owned();
+        let mut c = self.node.c.lock().unwrap();
+        c.answers.push((low(REG), auth, "0x".to_owned()));
+    }
+    /// The `OFFCHAIN` token of [`World::verified`] reads each UA's key of its own scope.
+    pub(super) fn own_key(&self) {
+        let (slot, byte, _) = crate::confidential::verdict::slot_of("pqzOwnKey");
+        let mut c = self.node.c.lock().unwrap();
+        let at = (low(TOKEN), hex::encode_prefixed(slot));
+        let mut w: W = hex::decode(&c.storage[&at]).unwrap().try_into().unwrap();
+        w[31 - byte] = 1;
+        c.storage.insert(at, hex::encode_prefixed(w));
+        drop(c);
+        self.node.s.lock().unwrap().scope = Some(TOKEN);
     }
     pub(super) fn logged(&mut self) {
         for s in &self.sim.spends {
@@ -1482,12 +1562,12 @@ impl World {
         });
         let mut r = match w.kind {
             1 if w.hidden => written::merged(first, payout_ptr(key), self.epoch),
-            1 => written::withdraw(first, w.w, OTHER, link.as_ref()),
+            1 => written::withdraw(first, w.w, self.to, link.as_ref()),
             2 => written::ragequit(*key, w.salt, w.w),
             _ => {
                 let owed = written::Owed {
                     cw: digest(&w.cw),
-                    to: OTHER,
+                    to: self.to,
                     w_memo: w.w_memo,
                     fee_b: w.fee_b,
                     epoch: self.epoch,
@@ -1769,13 +1849,29 @@ impl SecureStore for Failing {
 
 /// A request of a hidden payout, the vector's with a key the lattice encryption takes in place of its filler.
 pub(super) fn payout_request() -> String {
+    payout_request_to(None)
+}
+/// [`payout_request`], and with `own` to that UA on an `OFFCHAIN` token of its own key.
+pub(super) fn payout_request_to(own: Option<W>) -> String {
     use super::fixture::{row, vectors, SET};
     let hex = |b: &[u8]| Value::from(hex::encode_prefixed(b));
     let all = vectors(&format!("pqz-pool/{SET}/requests.json"));
-    let mut q = row(&all["requests"], "genuine/registry")["fields"].clone();
+    let name = match own {
+        Some(_) => "genuine/offchain-no-opening",
+        None => "genuine/registry",
+    };
+    let mut q = row(&all["requests"], name)["fields"].clone();
     q["token"] = low(TOKEN).into();
     q["chainUid"] = hex(&token().chain_uid);
-    let pk = wallet(PAYEE).pqz_key(0, 0).unwrap().pk();
+    let (of, t) = (wallet(PAYEE), token());
+    let pk = match own {
+        Some(ua) => {
+            q["recipient"] = hex(&ua);
+            let k = of.pqz_token_key_without_opening(0, 0, &t.chain_uid, &t.token, 1);
+            k.unwrap().pk()
+        }
+        None => of.pqz_key(0, 0).unwrap().pk(),
+    };
     let hash = scaas_ua::key_hash_of(0x0142, &pk).unwrap().unwrap();
     q["bundle"]["pqzKey"] = hex(&pk);
     q["bundle"]["pqzKeyHash"] = hex(&hash);

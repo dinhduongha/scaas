@@ -14,7 +14,7 @@ def _op(test):
 TASKS["PE2"] = [
     (
         "step-b-without-its-own-quote",
-        [(_PAY, "        reads.quoted_over(Some((sum, from)))\n", "        reads.quoted_over(Some((sum, from))).and(reads.quoted_over(None))\n")],
+        [(_PAY, "        reads.quoted_over(Some(sum))\n", "        reads.quoted_over(Some(sum)).and(reads.quoted_over(None))\n")],
         _op("pool_tax_step_b_is_quoted_over_its_forms_rows"),
         "GasUnquoted",
     ),

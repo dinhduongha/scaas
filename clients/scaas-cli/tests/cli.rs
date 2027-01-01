@@ -1510,6 +1510,13 @@ fn set_settings_weakening_takes_the_open_passphrase() {
         "{}",
         err(&o)
     );
+    // PQP-0143 point 7: no setting gives the holder's word on a key's exposure
+    let o = set(r#"{"accept_token_key_exposure":true}"#);
+    let said = err(&o);
+    assert!(
+        said.contains("unknown field `accept_token_key_exposure`"),
+        "{said}"
+    );
     let o = set(r#"{"caps":{"max_gs":1}}"#);
     assert!(err(&o).contains("unknown field `max_gs`"), "{}", err(&o));
     let o = set(r#"{"caps":{"max_gas":16777216}}"#);
@@ -3183,7 +3190,7 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
     };
     let entry = serde_json::to_string(&largest).unwrap().len() + 1;
     let (step_two, exit) = (proof_text("NOTE-IN"), proof_text("RAGEQUIT-PUB"));
-    let link = proof_text("LINK");
+    let (link, payout) = (proof_text("LINK"), proof_text("WITHDRAW"));
     println!("a dedication {entry} B; a submitter's handoff {step_two} B; an exit's {exit} B; a link's evidence {link} B");
     let single = |call: &str| match call.trim_start_matches("Confidential::pqz_anon_") {
         "dedications_confirm"
@@ -3191,18 +3198,24 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
         | "publish_kem"
         | "request"
         | "publish_request" => vec![entry],
-        "request_auth" => vec![step_two],
-        // the exit's handoff and a link's item go by a file, below
+        // a handoff and a link's item go by a file, below
         _ => vec![],
     };
     each_pool_call_is_held(&pqz_pool_calls(), &single);
     // one link's evidence as its command prints it
     assert!(link + 4_096 < OUTPUT_MAX, "{link}");
-    // the exit's handoff as the owner's command prints it, beside its other fields
-    assert!(exit + 4_096 < OUTPUT_MAX, "{exit}");
+    // each handoff as its maker's command prints it, beside its other fields
+    for proof in [exit, step_two, payout] {
+        assert!(proof + 4_096 < OUTPUT_MAX, "{proof}");
+    }
     // the command that takes each has a file form, which holds as much as a command prints (`config.rs` `RECORD_MAX`)
     let c = commands();
-    for (of, name) in [("ragequit-sign", "handoff"), ("audit-import", "item")] {
+    for (of, name) in [
+        ("ragequit-sign", "handoff"),
+        ("request-auth", "handoff"),
+        ("payout-auth", "handoff"),
+        ("audit-import", "item"),
+    ] {
         let is = |x: &&Value| x["command"] == format!("confidential pqz-anon-{of}");
         let x = c["commands"].as_array().unwrap().iter().find(is).unwrap();
         let flags = x["flags"].as_array().unwrap();
@@ -3210,11 +3223,12 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
     }
 }
 
-/// The excluded pool calls whose reason no ordinary call has: one never offered, one for a submitter no command serves, and the two
-/// that run inside the link's command.
-const OWN_REASONS: [&str; 4] = [
-    "Confidential::pqz_anon_request_auth",
+/// The excluded pool calls whose reason no ordinary call has: one never offered, the two reviews printed inside their signing's command,
+/// and the two that run inside the link's command.
+const OWN_REASONS: [&str; 5] = [
+    "Confidential::pqz_anon_payout_review",
     "Confidential::pqz_anon_replay",
+    "Confidential::pqz_anon_request_review",
     "PqzAnonLinkReview::fields",
     "PqzAnonLinkReview::prove",
 ];
@@ -3403,6 +3417,8 @@ const PQZ_POOL_CONFIRMS: &[(&str, &str)] = &[
     ("Confidential::pqz_anon_deposit_public", "op"),
     ("Confidential::pqz_anon_deposit_public_propose", "sign"),
     ("Confidential::pqz_anon_link_proof", "sign"),
+    ("Confidential::pqz_anon_payout_attach", "sign"),
+    ("Confidential::pqz_anon_payout_auth", "sign"),
     ("Confidential::pqz_anon_publish_kem", "op"),
     ("Confidential::pqz_anon_publish_request", "op"),
     ("Confidential::pqz_anon_ragequit", "op"),
@@ -3436,10 +3452,13 @@ const PQZ_POOL_READS: &[&str] = &[
     "Confidential::pqz_anon_import_opening",
     "Confidential::pqz_anon_notes",
     "Confidential::pqz_anon_payee_terms",
+    "Confidential::pqz_anon_payout_handoff",
+    "Confidential::pqz_anon_payout_review",
     "Confidential::pqz_anon_published_request",
     "Confidential::pqz_anon_receive_owed",
     "Confidential::pqz_anon_receive_quote",
     "Confidential::pqz_anon_replay",
+    "Confidential::pqz_anon_request_review",
     "Confidential::pqz_anon_scan",
     // the review asks the account of an own sender alone; the word of a reread is its flag
     "Confidential::pqz_anon_tax_confirm",
@@ -3541,6 +3560,7 @@ fn a_command_that_asks_in_one_case_says_when() {
         "cx.ask(",
         "cx.confirm",
         "cx.exposure(",
+        "cx.exposed(",
         "cx.own_",
         "cx.pqz_",
     ];
@@ -3561,7 +3581,7 @@ fn a_command_that_asks_in_one_case_says_when() {
         }
     }
     assert!(said.contains(&"confidential pqz-anon-tax-review"));
-    assert_eq!(said.len(), 4, "{said:?}");
+    assert_eq!(said.len(), 8, "{said:?}");
 }
 
 /// A value of `T` with every field at its zero (false, 0, "", empty, absent, an enum's first variant): a signing command
@@ -3820,7 +3840,7 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 fn every_signing_command_asks_first() {
     /// Their confirm needs a pool's receiver, or a handle an earlier confirm made: run in `view_key_tests` (`an_export_…`,
     /// `every_view_confirm_shows_and_refuses`).
-    const ELSEWHERE: [&str; 22] = [
+    const ELSEWHERE: [&str; 26] = [
         // asks only where it approves (`read_tests`)
         "confidential zether-anon-custody-check",
         // a pool, a note or an `msig` first (`exit_tests`)
@@ -3851,6 +3871,11 @@ fn every_signing_command_asks_first() {
         "confidential pqz-anon-deposit-hidden-propose",
         "confidential pqz-anon-custody-attest",
         "confidential pqz-anon-custody-check",
+        // an operation of an `OFFCHAIN` token handed over first, and a registry's scoped views (`pqz_offchain_tests`)
+        "confidential pqz-anon-request-auth",
+        "confidential pqz-anon-payout-auth",
+        "confidential pqz-anon-payout-attach",
+        "account sign-pqz-scoped-key",
     ];
     use fake_chain::{fake, keccak_hex, serve, CHAIN_ID};
     use serde_json::json;
@@ -5127,7 +5152,10 @@ fn amount_flags_name_the_process_list() {
             // the amounts the pool hides; a withdraw's own amount is public
             "zether_anon_deposit_hidden" => vec!["amount"],
             "pqz_anon_deposit_hidden" => vec!["amount", "group"],
-            "zether_anon_ragequit_sign" | "pqz_anon_ragequit_sign" => vec!["handoff"],
+            "zether_anon_ragequit_sign"
+            | "pqz_anon_ragequit_sign"
+            | "pqz_anon_request_auth"
+            | "pqz_anon_payout_auth" => vec!["handoff"],
             "pqz_anon_audit_import" => vec!["item"],
             "zether_anon_withdraw_hidden"
             | "zether_anon_withdraw_hidden_second_auditor_review"
@@ -5179,7 +5207,9 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 53);
+    // 51, the two amounts of the review of a hidden withdraw with a second auditor, and the `handoff` of
+    // `pqz-anon-request-auth` and of `pqz-anon-payout-auth` (PQP-0143 point 4, PQP-0172)
+    assert_eq!(noted, 55);
 }
 
 #[cfg(feature = "dev-chain-profiles")]
@@ -5225,6 +5255,9 @@ mod pqz_group_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_issuer_tests.rs"]
 mod pqz_issuer_tests;
+#[cfg(feature = "dev-chain-profiles")]
+#[path = "common/pqz_offchain_tests.rs"]
+mod pqz_offchain_tests;
 #[cfg(feature = "dev-chain-profiles")]
 #[path = "common/pqz_op_tests.rs"]
 mod pqz_op_tests;

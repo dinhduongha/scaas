@@ -81,14 +81,22 @@ pub(crate) mod pqz;
 #[cfg(feature = "pqz")]
 mod pqz_debit;
 #[cfg(feature = "pqz")]
+pub(crate) mod pqz_key;
+#[cfg(feature = "pqz")]
+mod pqz_opening;
+#[cfg(feature = "pqz")]
 pub(crate) mod pqz_pool;
 #[cfg(feature = "pqz")]
 mod pqz_received;
+#[cfg(feature = "pqz")]
+pub use pqz_key::AcceptPqzTokenKeyExposure;
 #[cfg(feature = "pqz")]
 pub use pqz_pool::audit::{
     PqzAnonAudit, PqzAnonAuditAmount, PqzAnonAuditDeposit, PqzAnonAuditLink, PqzAnonAuditRequest,
     PqzAnonAuditSpend,
 };
+#[cfg(feature = "pqz")]
+pub use pqz_pool::auth::PqzAnonPayoutHandoff;
 #[cfg(feature = "pqz")]
 pub use pqz_pool::availability::PqzAnonAvailability;
 #[cfg(feature = "pqz")]
@@ -99,7 +107,9 @@ pub use pqz_pool::custody::{
     PqzAnonCustodyAttested, PqzAnonCustodyCheck, PqzAnonCustodyRecord,
 };
 #[cfg(feature = "pqz")]
-pub use pqz_pool::handoff::{PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth};
+pub use pqz_pool::handoff::{
+    PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth, PqzAnonRequestReview,
+};
 #[cfg(feature = "pqz")]
 pub use pqz_pool::hidden::{PqzAnonDepositHidden, PqzAnonGroupDepositHidden, PqzAnonOwnSteps};
 #[cfg(feature = "pqz")]
@@ -140,7 +150,7 @@ pub use pqz_pool::viewkey::{
 #[cfg(any(feature = "pqz", feature = "zether"))]
 mod invoice_carrier;
 #[cfg(feature = "pqz")]
-mod pqz_audit;
+pub(crate) mod pqz_audit;
 #[cfg(feature = "pqz")]
 mod pqz_tax;
 #[cfg(feature = "pqz")]

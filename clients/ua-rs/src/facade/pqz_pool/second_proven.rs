@@ -186,7 +186,7 @@ impl SecondPoolProven<'_> {
         let stmt = PoolStmt {
             header: Header {
                 op_tag: op_tag(tag.0, tag.1),
-                psid: payout_psid(t, tag.0),
+                psid: payout_psid(t, tag.0.op()),
                 chain_id: u64_word(at.chain_id),
                 token: t.token,
                 chain_uid: t.chain_uid,

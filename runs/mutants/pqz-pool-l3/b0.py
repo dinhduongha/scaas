@@ -26,9 +26,9 @@ TASKS["b0"] = [
     ("ragequit-public-zero", [(_TYP, "payout: PqzPoolRagequitPayout::Public { value: 0 },", "payout: PqzPoolRagequitPayout::Public { value: u64::MAX },")], _tb("sign_ragequit_public_zero_refused", "pqz_pool_typed"), "0: refused, nothing signed"),
     # A-1: the counter word whole (CTR-PQZ-0019), at the leg and at step 1
     ("leg-counter-low-bytes", [(_LG, "seed_enc(seed32, uid, l.token, from, l.send_counter, l.salt)", "seed_enc(seed32, uid, l.token, from, &u64_word(lo_u64(l.send_counter, 0, 8)?), l.salt)")], _LEGT, "op 1: sendCounter + 2^64 changed"),
-    ("step1-counter-low-bytes", [(_S1, "            send_counter: w(st::H_SEND_COUNTER)?,\n", "            send_counter: &u64_word(lo_u64(w(st::H_SEND_COUNTER)?, 0, 8)?),\n")], _tb("a_cosigner_with_the_key_checks_the_amount"), "the counter + 2^64"),
+    ("step1-counter-low-bytes", [(_S1, "        send_counter: w(st::H_SEND_COUNTER)?,\n", "        send_counter: u64_word(lo_u64(&w(st::H_SEND_COUNTER)?, 0, 8)?),\n")], _tb("a_cosigner_with_the_key_checks_the_amount"), "the counter + 2^64"),
     # A-2: a `v` cut at its end
     ("leg-v-length-unchecked", [(_PZ, "        want.ct_eq(v) & Choice::from(u8::from(v.len() == v0.len())),\n", "        want.ct_eq(v),\n")], _LEGT, "op 1: v cut at its end changed"),
     # A-3: step 1's receiver word is the sink
-    ("step1-receiver-word-unchecked", [(_S1, "        if pk_t != pk_pool || *w(st::H_TO)? != crate::pqz_pool_sink() {\n", "        if pk_t != pk_pool {\n")], ua_test("--features vectors --test no_oracle -- --exact a_cosigners_amount_answers_no_crafted_query"), "to a UA"),
+    ("step1-receiver-word-unchecked", [(_S1, "    if d.pk_t != Some(pk_pool) || w(st::H_TO)? != crate::pqz_pool_sink() {\n", "    if d.pk_t != Some(pk_pool) {\n")], ua_test("--features vectors --test no_oracle -- --exact a_cosigners_amount_answers_no_crafted_query"), "to a UA"),
 ]

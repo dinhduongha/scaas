@@ -32,7 +32,7 @@ use scaas_ua::facade::pqz_pool::{
 };
 use scaas_ua::pqz3k::{
     AuditorKeys, Checked, LandingAuditor, LegKeys, PqzKeyHandle, Reads, Scope, SecondCredit,
-    SecondGroup, SecondKeys,
+    SecondGroup, SecondKeys, VersionedKeys,
 };
 use scaas_ua::tax::TaxRefusal;
 use scaas_ua::ua_portable::{payment_kem_record_digest, purpose_payment_kem};
@@ -299,14 +299,21 @@ const FINAL: Reads = Reads {
     strict_majority: true,
 };
 
+/// The keys of the party `i` of the read and their version.
+fn keys_at<'a>(r: &'a BuildRead, i: usize) -> VersionedKeys<'a> {
+    let p = &r.parties[i];
+    VersionedKeys {
+        version: p.record.as_ref().unwrap().version,
+        keys: LegKeys {
+            pk: p.key.as_ref().unwrap(),
+            kem_pk: p.open_kem.as_ref().unwrap(),
+        },
+    }
+}
+
 /// Every reader of an opening token's payout, over its own part alone: C, the state's auditor of each group, every payee of its slot.
 fn opened(l: &Landed, r: &BuildRead, amounts: &[u64], aud: bool, what: &str) {
-    let key = |i: usize| {
-        Some(LegKeys {
-            pk: r.parties[i].key.as_ref().unwrap(),
-            kem_pk: r.parties[i].open_kem.as_ref().unwrap(),
-        })
-    };
+    let key = |i: usize| Some(keys_at(r, i));
     let taxed = amounts.len() > 1;
     let keys = SecondKeys {
         payee: key(0),
@@ -609,6 +616,7 @@ fn taxed_payouts_with_c_prove_and_are_read_back() {
         let (ua, version, pay_id) = shown.second_auditor.unwrap();
         assert_eq!((ua, version), (C, 5), "{what}");
         assert!(!shown.proof_needed_by_second_auditor, "{what}");
+        assert_eq!(shown.second_auditor_reads_tax, rules.opening, "{what}");
         assert!(shown.step_b.get("payId").is_none(), "{what}: step A's");
         assert_eq!(shown.pay_no_readers.contains(&C), rules.opening, "{what}");
         let (after, b) = prove(&w, rules, &made);
@@ -716,12 +724,7 @@ fn taxed_payouts_with_c_prove_and_are_read_back() {
 }
 
 fn opened_tax(l: &Landed, r: &BuildRead, aud: bool) -> (Option<u64>, Option<u64>, bool) {
-    let key = |i: usize| {
-        Some(LegKeys {
-            pk: r.parties[i].key.as_ref().unwrap(),
-            kem_pk: r.parties[i].open_kem.as_ref().unwrap(),
-        })
-    };
+    let key = |i: usize| Some(keys_at(r, i));
     let keys = SecondKeys {
         payee: key(0),
         tax_account: key(1),
@@ -977,15 +980,59 @@ fn a_payout_with_c_is_refused_before_anything_is_built() {
     assert_eq!(counters(), before);
 }
 
+/// The holder's word on the exposure of its key of this token, and what is none: absent, of another token, of another chain.
+const ACCEPT: AcceptTokenKeyExposure = AcceptTokenKeyExposure {
+    chain_uid: UID,
+    token: TOKEN,
+};
+fn unaccepted() -> [Option<AcceptTokenKeyExposure>; 3] {
+    let (mut chain_uid, mut token) = (UID, TOKEN);
+    (chain_uid[0], token[0]) = (!chain_uid[0], !token[0]);
+    [
+        None,
+        Some(AcceptTokenKeyExposure { token, ..ACCEPT }),
+        Some(AcceptTokenKeyExposure {
+            chain_uid,
+            ..ACCEPT
+        }),
+    ]
+}
+
+/// The same under the key of a token of its own without the opening: on the holder's word alone, which is asked before the key is used.
+#[test]
+fn the_state_s_auditor_s_token_key_reads_a_payout_with_c_on_its_word() {
+    let w = world(PoolMatrix::Mds);
+    let a = w.w.pqz_token_key_without_opening(0, 21, &UID, &TOKEN, 0);
+    let a = a.unwrap();
+    let pk = a.pk();
+    let mut r = read_c(&EXPOSED, None);
+    r.parties[3].key = Some(pk.clone());
+    let made = prepare(&w, EXPOSED, &r, &payment(true), Some(C)).unwrap();
+    let (_, b) = prove(&w, EXPOSED, &made);
+    let l = Landed::taxed(&b, &parts(&EXPOSED, [0; 16]));
+    let auditor = SecondKey {
+        ua: AUD,
+        version: 4,
+        registered: &pk,
+    };
+    let used = vectors_key_uses();
+    for no in unaccepted() {
+        let e = a.audit_second_auditor_entry(&l.at(), &auditor, no.as_ref());
+        assert_eq!(e.err(), Some(Error::TokenKeyExposureNotAccepted), "{no:?}");
+    }
+    assert_eq!(vectors_key_uses(), used);
+    let got = a.audit_second_auditor_entry(&l.at(), &auditor, Some(&ACCEPT));
+    assert_eq!(got, Ok(vec![Some(1000), Some(100), Some(13)]));
+}
+
 /// The one excepted class (SAU-0040): the payer is told before it proves, and C reads only by a proof this reader verified over the statement
 /// state gives. The struct's hash and a merged payout's root are the source's; each changed alone, no proof and a crafted copy are
 /// `ProofUnavailable` with C's key unused; a word of the state changed alone never reads.
 #[test]
 fn c_reads_a_payout_of_a_token_whose_verifier_signs_only_by_the_proof() {
     let w = world(PoolMatrix::Mds);
-    let exposed = AcceptTokenKeyExposure;
     let kc =
-        w.w.pqz_token_key_without_opening(0, 1, &UID, &TOKEN, 0, exposed)
+        w.w.pqz_token_key_without_opening(0, 1, &UID, &TOKEN, 0)
             .unwrap();
     let pk_c = kc.pk().to_vec();
     let r = read_c(&EXPOSED, Some(pk_c.clone()));
@@ -1079,11 +1126,18 @@ fn c_reads_a_payout_of_a_token_whose_verifier_signs_only_by_the_proof() {
             source: Some(source),
         };
         let used = vectors_key_uses();
+        let not = Some(Error::TokenKeyExposureNotAccepted);
+        for a in unaccepted() {
+            let got = kc.read_second_auditor_pool(&good, &c, a.as_ref());
+            assert_eq!(got.err(), not, "op {op}: {a:?}");
+            let got = kc.disclose_second_auditor_pool(&good, &c, a.as_ref());
+            assert_eq!(got.err(), not, "op {op}: {a:?}");
+        }
         let unavailable = |what: &str, p: SecondPoolProven| {
-            let got = kc.read_second_auditor_pool(&p, &c);
+            let got = kc.read_second_auditor_pool(&p, &c, Some(&ACCEPT));
             assert_eq!(got, Ok(SecondOutcome::ProofUnavailable), "op {op}: {what}");
             assert_eq!(
-                kc.disclose_second_auditor_pool(&p, &c),
+                kc.disclose_second_auditor_pool(&p, &c, Some(&ACCEPT)),
                 Ok(None),
                 "op {op}: {what}"
             );
@@ -1171,7 +1225,7 @@ fn c_reads_a_payout_of_a_token_whose_verifier_signs_only_by_the_proof() {
         unavailable("another key of the payee", other);
 
         let argument = |what: &str, p: SecondPoolProven| {
-            let got = kc.read_second_auditor_pool(&p, &c);
+            let got = kc.read_second_auditor_pool(&p, &c, Some(&ACCEPT));
             assert_eq!(got.err(), Some(Error::Argument), "op {op}: {what}");
         };
         argument("no keys", SecondPoolProven { keys: &[], ..good });
@@ -1189,11 +1243,17 @@ fn c_reads_a_payout_of_a_token_whose_verifier_signs_only_by_the_proof() {
         }
         assert_eq!(vectors_key_uses(), used, "op {op}: C's key is not used");
         // the built reader of this class takes no payout for a payment from a balance
-        let SecondOutcome::Read(got) = kc.read_second_auditor_pool(&good, &c).unwrap() else {
+        let SecondOutcome::Read(got) = kc
+            .read_second_auditor_pool(&good, &c, Some(&ACCEPT))
+            .unwrap()
+        else {
             panic!("op {op}: the proof is refused");
         };
         assert_eq!(got.legs, [(PAYEE, Some(1000))], "op {op}");
-        let shown = kc.disclose_second_auditor_pool(&good, &c).unwrap().unwrap();
+        let shown = kc
+            .disclose_second_auditor_pool(&good, &c, Some(&ACCEPT))
+            .unwrap()
+            .unwrap();
         assert_eq!((shown.amount, shown.kind), (1000, 3), "op {op}");
     }
     // the form is the record's: a merged payout's words are no step B's
@@ -1212,7 +1272,7 @@ fn c_reads_a_payout_of_a_token_whose_verifier_signs_only_by_the_proof() {
         keys: &keys,
         source: Some(source),
     };
-    let got = kc.read_second_auditor_pool(&p, &c);
+    let got = kc.read_second_auditor_pool(&p, &c, Some(&ACCEPT));
     assert_eq!(got.err(), Some(Error::Argument));
 }
 

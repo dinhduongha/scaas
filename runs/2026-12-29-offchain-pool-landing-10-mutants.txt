@@ -1,0 +1,6 @@
+# 10 mutants at commit dee049320 (name | outcome | test)
+ragequit-sign-without-verdict | killed elsewhere | CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=256 scripts/capped cargo test --locked -j1 --manifest-path clients/scaas-sdk/Cargo.toml --no-default-features --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,file-store,vectors --lib -- an_offchain_exit_is_asked_by_its_own_signature
+1 mutants, 0 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# 10 mutants at commit dee049320 (name | outcome | test)
+ragequit-sign-without-verdict | killed | CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=256 scripts/capped cargo test --locked -j1 --manifest-path clients/scaas-sdk/Cargo.toml --no-default-features --features vault,account,wallet,pqz,pqz-set-n2304-kmax4096,admin,file-store,vectors --lib -- an_offchain_exit_is_asked_by_its_own_signature
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

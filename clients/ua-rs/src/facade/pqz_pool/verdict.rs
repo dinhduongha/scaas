@@ -24,21 +24,22 @@ use super::exit::{link_hash, link_statement, LinkParts};
 use super::keys::PqzPoolSpend;
 use super::link::PqzPoolLinkAuditor;
 use super::request::{agreed, instance, key_on_record, PqzPoolToken};
+use super::tax::PqzPoolTaxReaders;
 use super::typed::{digest_elem, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 use super::verify::{self, disclosed};
 use super::withdraw::{
-    lanes, number, opening_fields, openings_hash, readers, registered, step_b_statement,
-    withdraw_statement, Hash, PaidCt, PqzPoolReaderKey, PqzPoolRules,
+    lanes, number, opening_fields, openings_hash, payout_psid, readers, registered,
+    step_b_statement, withdraw_statement, Hash, PaidCt, PqzPoolReaderKey, PqzPoolRules,
 };
 use super::PqzPoolCompleteArgs;
 use crate::facade::pqz::{
-    pool_slot, PaidLeg, PqzKey, SinkCredit, POOL_LINKS, POOL_SPENDS, POOL_STEP_A,
+    pool_slot, PaidLeg, PqzHolderKey, SinkCredit, POOL_LINKS, POOL_SPENDS, POOL_STEP_A,
 };
 use crate::facade::pqz_pack::unpack;
 use crate::ua_portable::{
     abi_bytes, msig_prefix, version_tag, Accepted, MemberSig, Members, MsigAt, UASig,
 };
-use crate::wallet::entries::{abi_call, abi_encode, abi_fields};
+use crate::wallet::entries::{abi_call, abi_encode, abi_fields, spelled};
 use crate::wallet::{
     encode_atom, from_hex, pqz_verdict_typed_data, pqz_verify_request_typed_data, to_hex, Error,
     Result, TypedData,
@@ -109,6 +110,12 @@ const BINDING: &[&str] = &["binding"];
 /// The auditor a payment names: `op`'s own fields in JSON, `<Args>`' last three in ABI, so in `requestId` (VS-0007's Change of
 /// 2026-12-26).
 const AUDITOR: [&str; 3] = ["auditorUA", "auditorKeyVersion", "auditorCheck"];
+/// What a burn names in `op` beside its struct, by type.
+const BURN: [(&str, &str); 3] = [
+    ("uint256", "amount"),
+    ("bytes32", "recipient"),
+    ("PqzVerifyUnwrap", "unwrap"),
+];
 const PAYMENT: &[&str] = &["binding", AUDITOR[0], AUDITOR[1], AUDITOR[2]];
 const fn out(op: u8) -> Auth {
     Auth::Request(PqzPoolVerifyClass::NoteOut, op)
@@ -130,13 +137,27 @@ static MAP: [Entry; 17] = [
     e("mtxPoolWithdrawHidden", out(10), "PqzVerifyHidden", &[]),
     e("mtxPoolWithdrawStepB", out(11), "PqzVerifyStepB", &[]),
     e("mtxPoolLink", out(14), "PqzVerifyLink", &[]),
-    // PPX-0063; its request has an id and an ABI form, no statement is rebuilt for it here yet, so none is signed
     e("mtxPoolPayWithTax", out(17), "PqzVerifyPayWithTax", &[]),
     e("verifyTransferAmount", Auth::Request(PqzPoolVerifyClass::Disclose, 0), "PqzVerifyDisclose", &[]),
 ];
 /// The entries whose operation can carry a verdict request, VS-0003's map's own.
 pub fn pqz_request_entries() -> impl Iterator<Item = &'static str> {
     MAP.iter().map(|e| e.name)
+}
+/// Test-only: the names of the fields that every entry's request holds in its `op`, nested structs' own among them.
+#[cfg(feature = "vectors")]
+pub fn vectors_pqz_request_fields() -> Vec<(&'static str, Vec<&'static str>)> {
+    let of = |e: &Entry| {
+        let mut l = crate::wallet::entries::leaves(e.args);
+        for n in e.named {
+            match *n {
+                "unwrap" => l.extend(crate::wallet::entries::leaves("PqzVerifyUnwrap")),
+                n => l.push(n),
+            }
+        }
+        (e.name, l)
+    };
+    MAP.iter().map(of).collect()
 }
 /// `PqzVerifyRequestWire`'s authentication fields, zeroed in `requestId`.
 const AUTH: [&str; 3] = ["pqzAuth", "poolAuth", "requestSig"];
@@ -210,11 +231,7 @@ fn params<'a>(
             }
         }
     }
-    for (ty, name) in [
-        ("uint256", "amount"),
-        ("bytes32", "recipient"),
-        ("PqzVerifyUnwrap", "unwrap"),
-    ] {
+    for (ty, name) in BURN {
         out.extend(op.get(name).map(|v| (ty.to_owned(), v)));
     }
     Ok(out)
@@ -357,6 +374,40 @@ pub fn pqz_request_id(request: &Value) -> Result<[u8; 32]> {
     Parts::of(request)?.id()
 }
 
+/// `op` (a request's `{entry, args, …}`, each value in any form its type takes) as VS-0007's JSON writes it and the service alone
+/// takes it: each value by its type in the entry's `<Args>`, an integer of more than 32 bits a canonical decimal string, a shorter one
+/// a number. [`pqz_request_id`] is the same over both. `Argument` as there.
+pub fn pqz_request_op(op: &Value) -> Result<Value> {
+    op_spelled(op, 32)
+}
+
+/// [`pqz_request_op`] as the kept route `POST /v1/pqz-verdict` takes it (VS-0020): an integer of 64 bits a number too.
+pub fn pqz_verdict_op(op: &Value) -> Result<Value> {
+    op_spelled(op, 64)
+}
+
+fn op_spelled(op: &Value, bits: usize) -> Result<Value> {
+    let op = op.as_object().ok_or(Error::Argument)?;
+    let of = entry_of(op)?;
+    let mut all = spelled(of.args, view_args(of, op)?.as_ref(), bits)?;
+    let mut out = Map::new();
+    if of.named == PAYMENT {
+        // the auditor's three are the type's last and `op`'s own
+        let o = all.as_object_mut().ok_or(Error::InternalFault)?;
+        let t = o.remove("t").ok_or(Error::InternalFault)?;
+        out.extend(std::mem::take(o));
+        all = t;
+    }
+    out.insert("entry".into(), of.name.into());
+    out.insert("args".into(), all);
+    for (ty, name) in [("bytes32", "binding")].into_iter().chain(BURN) {
+        if let Some(v) = op.get(name) {
+            out.insert(name.into(), spelled(ty, v, bits)?);
+        }
+    }
+    Ok(Value::Object(out))
+}
+
 /// VS-0007's binary form of a whole request, what an endpoint takes as `application/x-scaas-pqzv-abi`: [`pqz_request_id`]'s fields
 /// and the entry's authentication (`pqzAuth` of a debit or step 1, `poolAuth` of a ragequit, `requestSig` of any other), a `UASig` by
 /// its named fields. It encodes; it checks no signature. `Argument` as [`pqz_request_id`], and for that authentication missing, empty
@@ -422,8 +473,8 @@ pub fn pqz_request_row_abi(row: &Value) -> Result<Vec<u8>> {
 }
 
 /// The calldata of the token's statement view for `op` (a request's `{entry, args, …}`; VS-0003's map): the statement the token
-/// builds from its state at the block the view is called at. It encodes. `Argument`: a field unknown or missing, and an entry outside
-/// those here: the ones whose operation's own signature authenticates their request, the taxed payment excepted.
+/// builds from its state at the block the view is called at. It encodes. `Argument`: a field unknown or missing, an entry outside
+/// VS-0003's map, and a disclosure, which has no view here.
 pub fn pqz_statement_calldata(op: &Value) -> Result<Vec<u8>> {
     let op = op.as_object().ok_or(Error::Argument)?;
     let of = entry_of(op)?;
@@ -434,6 +485,14 @@ pub fn pqz_statement_calldata(op: &Value) -> Result<Vec<u8>> {
         ("PqzBurnArgs", true) => "unshieldUnwrapStatement",
         ("PqzVerifyDepositHidden", _) => "poolDepositHiddenStatement",
         ("PqzVerifyRagequit", _) => "poolRagequitStatement",
+        ("PqzVerifyTax", _) => "taxStatement",
+        ("PqzVerifyNoteIn", _) => "poolNoteInStatement",
+        ("PqzVerifyWithdraw", _) => "poolWithdrawStatement",
+        ("PqzVerifyStepA", _) => "poolStepAStatement",
+        ("PqzVerifyHidden", _) => "poolWithdrawHiddenStatement",
+        ("PqzVerifyStepB", _) => "poolStepBStatement",
+        ("PqzVerifyLink", _) => "poolLinkStatement",
+        ("PqzVerifyPayWithTax", _) => "poolPayWithTaxStatement",
         _ => return Err(Error::Argument),
     };
     let args = view_args(of, op)?;
@@ -570,7 +629,7 @@ impl<const N: usize> PqzPoolRecordWords<N> {
 pub struct PqzPoolOwnNote<'a> {
     pub handle: &'a PqzPoolSpend,
     /// The depositor's PQZ key of the version step 1 debited.
-    pub key: &'a PqzKey,
+    pub key: PqzHolderKey<'a>,
     /// The delivery record's `creatorMemo` of a deposit for another owner.
     pub creator_memo: Option<&'a [u8]>,
 }
@@ -593,6 +652,8 @@ pub struct PqzPoolPayoutWords<'a> {
 }
 
 /// The entry's operation as the chain and its readers' records state it: what the statement is rebuilt from beside the request.
+// one borrowed view a call, never kept or listed
+#[allow(clippy::large_enum_variant)]
 pub enum PqzPoolVerifyOf<'a> {
     /// Step 2 of a hidden deposit: the token's `ragequitMode`, the deposit record's `depositor` and `commitment`, step 1's entry (as
     /// [`PqzPoolCompleteArgs::credit`]). `own`: needed from a single key; an `msig` member that did not build the deposit has none.
@@ -618,13 +679,21 @@ pub enum PqzPoolVerifyOf<'a> {
         auditor: Option<PqzPoolReaderKey<'a>>,
         step_a: PqzPoolRecordWords<4>,
     },
+    /// The taxed step B (op 17, PPX-0063): the step-A record's four words.
+    PayWithTax {
+        rules: PqzPoolRules,
+        to: PqzPoolTaxReaders<'a>,
+        step_a: PqzPoolRecordWords<4>,
+    },
     /// The auditor link: the nullifier record's five words and the link record's first four; its fifth, the proof's hash (PFS-0031), is
-    /// written by the call this request is for.
+    /// written by the call this request is for. `step_a`: the step-A record's four words where the nullifier's record names no recipient,
+    /// as a step A leaves it (VS-0003), and there alone.
     Link {
         rules: PqzPoolRules,
         auditor: PqzPoolReaderKey<'a>,
         spend: PqzPoolRecordWords<5>,
         link: PqzPoolRecordWords<4>,
+        step_a: Option<PqzPoolRecordWords<4>>,
     },
     /// A disclosure of a pool payout's leg.
     Disclose(PqzPoolPayoutWords<'a>),
@@ -762,6 +831,14 @@ impl PqzPoolVerifyOf<'_> {
                 })?;
                 (stmt, relayer(b)?, recipient)
             }
+            ("mtxPoolPayWithTax", PqzPoolVerifyOf::PayWithTax { rules, to, step_a }) => {
+                let b = arg("b")?;
+                let [c0, c1, recipient, _] = step_a.of(&nf(b)?, POOL_STEP_A)?;
+                let (cw, recipient) = (lanes(&[*c0, *c1].concat())?, landed(recipient)?);
+                let of = (b, arg("out")?);
+                let stmt = super::tax::rebuilt((t, chain), rules, of, (&cw, &recipient), to)?;
+                (stmt, relayer(b)?, recipient)
+            }
             (
                 "mtxPoolLink",
                 PqzPoolVerifyOf::Link {
@@ -769,12 +846,18 @@ impl PqzPoolVerifyOf<'_> {
                     auditor,
                     spend,
                     link,
+                    step_a,
                 },
             ) => {
                 rules.check(None)?;
                 let (l, packed) = (arg("l")?, arg("link")?);
                 let nf = nf(l)?;
-                let recipient = landed(&spend.of(&nf, POOL_SPENDS)?[3])?;
+                let spent = spend.of(&nf, POOL_SPENDS)?[3];
+                let recipient = match step_a {
+                    None => landed(&spent)?,
+                    Some(a) if spent == [0; 32] => landed(&a.of(&nf, POOL_STEP_A)?[2])?,
+                    Some(_) => return Err(Error::Argument),
+                };
                 let [c0, c1, ..] = link.of(&nf, POOL_LINKS)?;
                 key_on_record(
                     rules.key_scope,
@@ -901,7 +984,7 @@ pub struct PqzPoolVerifiedProof {
 /// not this seed's (another deposit or leaf); `ProofNotValid` for a proof that is empty, over its relation's bound (before anything is
 /// hashed) or does not verify (PQP-0104); `Argument` for reads not agreed, a request that does not parse, an entry with a signature of
 /// its own, another token, verifier, epoch or a time outside the caps, records no statement is rebuilt from, a subject that is not
-/// VS-0003's or not this signer; `PolicyRefused` for a term that is not the one shown; `PqzSetMismatch`; `PqzScopedKeyUnsupported`
+/// VS-0003's or not this signer; `PolicyRefused` for a term that is not the one shown; `PqzSetMismatch`; `PqzKeyMismatch`
 /// for a step 2 on an `OFFCHAIN` token whose credit names another key than the one handed; `InternalFault` when the verifier could
 /// not run; the signer's own codes.
 #[allow(clippy::too_many_arguments)]
@@ -931,7 +1014,9 @@ pub fn sign_verify_request(
     let most = if disclose {
         head(1).and_then(|id| max_proof(&id))
     } else {
-        head(0).and_then(|tag| pqz_ffi::pool::max_proof_len(op, &tag, &token.pool_psid))
+        // the taxed payout has a proof system of its own, which its bound is asked by
+        let psid = payout_psid(token, op);
+        head(0).and_then(|tag| pqz_ffi::pool::max_proof_len(op, &tag, &psid))
     };
     // a statement no relation here has bounds no proof
     let most = most.filter(|_| p.stmt.len() <= MAX_INPUT);

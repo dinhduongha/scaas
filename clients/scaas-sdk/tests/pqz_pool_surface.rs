@@ -85,7 +85,7 @@ fn view_handle_keeps_exactly_the_listed_calls() {
         f.split('_').map(part).collect()
     };
     let all: Vec<&str> = quoted(refused).collect();
-    assert_eq!(all.len(), 13);
+    assert_eq!(all.len(), 15);
     let refused: BTreeSet<String> = all
         .into_iter()
         .map(|f| camel(f.strip_prefix("pqz_anon_").unwrap()))
@@ -271,6 +271,16 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "a_public_payout_is_proved_for_the_carrier_named",
     ),
     (
+        "RequestAuthDue",
+        "a_payout_waits_for_its_recipient",
+        "a_late_signature_asks_nothing_and_the_next_one_lands",
+    ),
+    (
+        "RequestAuthRefused",
+        "a_handed_signature_is_checked_by_the_sender",
+        "a_late_signature_asks_nothing_and_the_next_one_lands",
+    ),
+    (
         "SignerPathUnconfigured",
         "pqz_signers_absent_is_named",
         "a_new_install_completes_an_own_step_one",
@@ -288,7 +298,7 @@ const REFUSALS: &[(&str, &str, &str)] = &[
     (
         "VerdictRefused",
         "a_step_two_at_a_door_is_renewed_there_alone",
-        "a_step_two_goes_where_it_is_listed",
+        "a_payout_is_signed_by_a_party_of_it_alone",
     ),
     (
         "ViewKeyCheckUnconfirmed",
@@ -331,7 +341,13 @@ fn every_refusal_of_pqp_0116_has_a_negative_and_a_control() {
     assert_eq!(of, named);
     // each test's own text: from its attribute to the next test's
     let mut tests: BTreeMap<String, String> = BTreeMap::new();
-    for (p, text) in sources("src/confidential/pqz_pool") {
+    // a waiting operation's own refusals are the lifecycle's
+    let waiting = "src/op/offchain_tests.rs";
+    let waiting = (waiting.to_owned(), read(waiting));
+    for (p, text) in sources("src/confidential/pqz_pool")
+        .into_iter()
+        .chain([waiting])
+    {
         if !p.ends_with("_tests.rs") {
             continue;
         }

@@ -160,6 +160,36 @@ TASKS["P13"] = [
         "its version",
     ),
     (
+        "a-legs-keys-of-another-version",
+        [
+            (
+                _HANDLE13,
+                "_ => of_version(of_legs[i], l.own.key_version)?,",
+                "_ => of_version(of_legs[i], of_legs[i].map_or(0, |k| k.version))?,",
+            )
+        ],
+        _opening,
+        "the payee's of another version",
+    ),
+    (
+        "cs-keys-of-another-version",
+        [
+            (
+                _HANDLE13,
+                "_ => of_version(keys.second_auditor, c.key_version)?,",
+                "_ => of_version(keys.second_auditor, keys.second_auditor.map_or(0, |k| k.version))?,",
+            )
+        ],
+        _opening,
+        "wrong keys 0",
+    ),
+    (
+        "one-key-given-for-two-readers",
+        [(_HANDLE13, "if pks.len() != given {", "if pks.len() > given {")],
+        _opening,
+        "wrong keys 2",
+    ),
+    (
         "the-payers-part-under-the-legs-u",
         [
             (
@@ -216,6 +246,9 @@ _steps = _sdk13("a_step_a_with_c_is_followed_to_its_step_b")
 _merged = _sdk13("a_merged_payout_with_c_is_read_from_its_blob")
 _reads = _sdk13("payer_and_non_payer_make_the_same_reads_of_a_payout_with_c")
 _lies = _sdk13("words_of_another_payout_are_refused")
+_merged_open = _sdk13("the_auditor_reads_a_merged_payout_with_c_by_its_opening")
+_legs_open = _sdk13("the_auditor_reads_every_leg_of_a_taxed_payout_with_c")
+_AUDIT13 = "clients/scaas-sdk/src/confidential/pqz_pool/audit.rs"
 
 TASKS["P13p"] = [
     (
@@ -232,7 +265,13 @@ TASKS["P13p"] = [
     ),
     (
         "cs-copy-not-encrypted-again",
-        [(f"{_POOL13}/tax_read.rs", "            same &= at(p, pks.len() - 1)? == (amount, true);\n", "            at(p, pks.len() - 1)?;\n")],
+        [
+            (
+                f"{_POOL13}/tax_read.rs",
+                "            same &= at(p, pks.len() - 1)? == (amount, true);\n",
+                "            at(p, pks.len() - 1)?;\n",
+            )
+        ],
         _taxed,
         "C's copy",
     ),
@@ -274,7 +313,13 @@ TASKS["P13p"] = [
     ),
     (
         "cs-key-left-out-of-the-read-set",
-        [(_PAGES13, "            keys: stored.keys().collect(),", "            keys: stored.legs.iter().copied().collect(),")],
+        [
+            (
+                _PAGES13,
+                "            keys: stored.keys().collect(),",
+                "            keys: stored.legs.iter().copied().collect(),",
+            )
+        ],
         _merged,
         "Some([125",
     ),
@@ -301,5 +346,34 @@ TASKS["P13p"] = [
         [(_PAGES13, "                if !same {", "                if !same && made.is_none() {")],
         _lies,
         "another C",
+    ),
+    (
+        "the-payees-keys-for-cs",
+        [
+            (_AUDIT13, "        payee: legs.first().copied(),\n", "        payee: Some(*second),\n"),
+            (_AUDIT13, "        second_auditor: Some(*second),\n", "        second_auditor: legs.first().copied(),\n"),
+        ],
+        _merged_open,
+        "s.amount == want",
+    ),
+    # a taxed group's amounts are the auditor's own copies': another leg's keys change only whether its account reads it, which the SDK
+    # does not show. What it does show is a key of the auditor's in another's place, and a leg in another's
+    (
+        "the-auditors-keys-for-cs",
+        [(_AUDIT13, "let both = [(ua, version), second];", "let both = [second, (ua, version)];")],
+        _legs_open,
+        "an `Err` value: Internal",
+    ),
+    (
+        "the-auditors-keys-for-the-payees",
+        [(_AUDIT13, "        payee: legs.first().copied(),\n", "        payee: Some(*auditor),\n")],
+        _legs_open,
+        "an `Err` value: Internal",
+    ),
+    (
+        "the-tax-accounts-leg-for-the-fee-payees",
+        [(_AUDIT13, "                fee_payee: of(2),\n", "                fee_payee: of(1),\n")],
+        _legs_open,
+        "s.amount == want",
     ),
 ]

@@ -67,14 +67,14 @@ pub fn slot0(r: &PqzPoolRules) -> Word {
 
 impl Landed {
     /// The end of a blob: the versions, the nullifier with its kind (PFS-0003), the marked count.
-    fn end(nf: &Value, kv: &[u64]) -> Vec<u8> {
+    pub fn end(nf: &Value, kv: &[u64]) -> Vec<u8> {
         let mut b: Vec<u8> = kv.iter().flat_map(|v| v.to_be_bytes()).collect();
         b.extend([h(&nf["w0"]), h(&nf["w1"])].concat());
         b.extend([2, 0x80 | kv.len() as u8]);
         b
     }
 
-    fn of(
+    pub fn of(
         p: &Parts,
         nf: &Value,
         legs: usize,

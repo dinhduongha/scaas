@@ -142,6 +142,7 @@ impl Op {
                     members: None,
                     slots: vec![],
                     sum: None,
+                    check: Default::default(),
                     variants: vec![],
                     ended_at: None,
                     message: p.t.message.clone(),

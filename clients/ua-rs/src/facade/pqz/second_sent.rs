@@ -132,9 +132,13 @@ impl PqzKey {
 }
 
 impl token_key::PqzTokenKey {
-    /// [`PqzKey::read_sent_second_auditor`] on this handle's token.
-    pub fn read_sent_second_auditor(&self, sent: &SecondSentAt) -> Result<SentTax> {
-        self.own(&sent.at.chain_uid, &sent.at.token)?
-            .read_sent_second_auditor(sent)
+    /// [`PqzKey::read_sent_second_auditor`] on this handle's token; `TokenKeyExposureNotAccepted` without `accept`.
+    pub fn read_sent_second_auditor(
+        &self,
+        sent: &SecondSentAt,
+        accept: Option<&AcceptTokenKeyExposure>,
+    ) -> Result<SentTax> {
+        self.own(&sent.at.chain_uid, &sent.at.token)?;
+        self.accepted(accept)?.read_sent_second_auditor(sent)
     }
 }
