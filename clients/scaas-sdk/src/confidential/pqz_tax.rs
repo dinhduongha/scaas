@@ -841,6 +841,7 @@ async fn prepare(sdk: &Arc<Sdk>, r: PqzTaxPayment) -> Result<Arc<Prepared>, SdkE
         reference,
     };
     let kept = record.read.clone();
+    let reads = reads.hash_carry(super::pqz::hash_carry(&words.slot0));
     // off the async workers; the seed stays open meanwhile
     let proven: ProvenTax = sdk
         .heavy(move || {

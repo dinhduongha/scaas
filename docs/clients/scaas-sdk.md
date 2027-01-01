@@ -471,6 +471,12 @@ feed a decryption. Refused or unreachable is `VerdictRefused`: nothing is sent t
 operation stays. The SDK runs no loop of its own: the verdict is asked again at the next `resume` or `resend` of that
 written-ahead operation (a second `submit` of the prepared value is `PreparedUnknown`) while it is unexpired, and an expired or stale verdict is fetched again there with no new
 holder signature.
+**A job of a `HASH` token names its proof by its hash** ([CTR-PQZ-0082](../contracts/pq-zero-knowledge.md#CTR-PQZ-0082),
+[the node's rule](../node/job-api.md#pqz-proof-carry); BUILT, UNAUDITED; `a_hash_tokens_debit_names_its_proof` and each pool
+entry's own test). `pqzProofCarry` is the top byte of the token's slot 0, a word every debit and every pool entry reads
+already, so no request is added. Where it is `HASH` the job's `args.proof_hash` is the keccak256 of the `proof` that
+stands beside it, the verdict's `proofHash` too, in the forms with an envelope and in the pool's, and again when the
+verdict is attached or renewed. On any other token the job has no such field: the node refuses it there.
 **The rules of the operation's lifecycle for a verdict** (BUILT, UNAUDITED; `tests/confidential_pqz.rs`, `src/op/tests.rs`;
 [spec](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md)). A verdict holds while its `validUntil` is at least the chain
 head's time plus `Limits::verdict_margin_secs` (180 s by default), never judged by the device's clock (OPL-0003). **A proof's last block
