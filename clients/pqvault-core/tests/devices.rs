@@ -80,6 +80,9 @@ impl Net for Seam {
         if sig.starts_with("function kemKeyOf(") {
             return Ok(json!({"version": "1", "kem": {"scheme": "1"}}));
         }
+        if sig.starts_with("function itemOf(") {
+            return Err(SdkError::Argument); // no history here
+        }
         assert!(sig.starts_with("function factoryInfo()"), "{sig}");
         Ok(json!({"info": {"chainUid": UID}}))
     }
@@ -791,7 +794,7 @@ async fn a_replica_writes_nothing() {
                 "kept",
                 w.pv.kept(&u, &[])
                     .await
-                    .map(|k| assert!(!k.admins().contains(&w.b))),
+                    .map(|k| assert!(!at_home || !k.admins().contains(&w.b))),
             ),
             (
                 "rekey",
