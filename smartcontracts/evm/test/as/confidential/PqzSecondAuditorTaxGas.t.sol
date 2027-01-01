@@ -31,19 +31,19 @@ contract PqzSecondAuditorTaxGasTest is PqzSecondAuditorTaxKit {
 
     // `form`: S, F, A as bits 2, 1, 0; one test a transaction
     function test_S0F0A0() public {
-        _row(0, 50_343, 6_765_927, 22_905_630);
+        _row(0, 50_343, 6_766_016, 22_905_630);
     }
 
     function test_S0F0A1() public {
-        _row(1, 51_004, 6_904_027, 23_199_390);
+        _row(1, 51_004, 6_904_116, 23_199_390);
     }
 
     function test_S0F1A0() public {
-        _row(2, 67_030, 9_093_312, 43_822_260);
+        _row(2, 67_030, 9_093_401, 43_822_260);
     }
 
     function test_S0F1A1() public {
-        _row(3, 68_296, 9_137_659, 44_269_020);
+        _row(3, 68_296, 9_137_748, 44_269_020);
     }
 
     function test_S1F0A0() public {

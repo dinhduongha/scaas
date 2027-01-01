@@ -44,39 +44,39 @@ contract PqzSecondAuditorGasTest is PqzSecondAuditorBase {
     }
 
     function test_8_c_direct() public {
-        _row(_eightC, 0, 13_194_651, 66_669_750);
+        _row(_eightC, 0, 13_194_585, 66_669_750);
     }
 
     function test_8_c_relayed() public {
-        _row(_eightC, 1, 13_995_529, 66_767_670);
+        _row(_eightC, 1, 13_995_441, 66_767_670);
     }
 
     function test_8_c_relayed_fee() public {
-        _row(_eightC, 2, 14_037_534, 66_865_590);
+        _row(_eightC, 2, 14_037_446, 66_865_590);
     }
 
     function test_8_both_direct() public {
-        _row(_eightBoth, 0, 16_802_130, 88_077_510);
+        _row(_eightBoth, 0, 16_802_042, 88_077_510);
     }
 
     function test_8_both_relayed() public {
-        _row(_eightBoth, 1, 17_807_194, 88_175_430);
+        _row(_eightBoth, 1, 17_807_084, 88_175_430);
     }
 
     function test_8_both_relayed_fee() public {
-        _row(_eightBoth, 2, 17_849_199, 88_273_350);
+        _row(_eightBoth, 2, 17_849_089, 88_273_350);
     }
 
     function test_4_both_direct() public {
-        _row(_fourBoth, 0, 9_870_867, 44_821_350);
+        _row(_fourBoth, 0, 9_870_779, 44_821_350);
     }
 
     function test_4_both_relayed() public {
-        _row(_fourBoth, 1, 10_488_023, 44_919_270);
+        _row(_fourBoth, 1, 10_487_913, 44_919_270);
     }
 
     function test_4_both_relayed_fee() public {
-        _row(_fourBoth, 2, 10_530_028, 45_017_190);
+        _row(_fourBoth, 2, 10_529_918, 45_017_190);
     }
 
     /// `how`: 0 direct, 1 relayed at fee 0, 2 relayed with a fee. `regular`, `state`: the pins.
