@@ -48,7 +48,7 @@ class TaxFit {
           fits == other.fits;
 }
 
-/// Something that fits this chain where the payment asked for does not.
+/// Something that fits this chain where the payment asked for does not; a taxed payment's but for the last.
 enum TaxFitOffer {
   /// the same payment without a hidden fee: sent by the buyer itself, or relayed for a public fee
   withoutHiddenFee,
@@ -58,4 +58,7 @@ enum TaxFitOffer {
 
   /// the same payment without its sealed reference
   withoutReference,
+
+  /// a Zether payment to the same recipients and decoys by its compact entry (`prepare_zether_transfer_compact`)
+  compact,
 }

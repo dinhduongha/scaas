@@ -305,12 +305,11 @@ abstract contract ZetherRegFixture is ZetherNamedBase {
             "UAZetherTransferSingle",
             _fields(true, "ZetherSingle", F_PAY),
             string.concat(",", T_G1, ",", T_SINGLE),
-            _msg(e.from, _payMsg(singleJson(t), _namedAud(t), 0, x.proof), e)
+            _msg(e.from, _payMsg(singleJson(t), _namedAud(t), audCheck, x.proof), e)
         );
-        return
-            abi.encodeCall(
-                IZetherSigned.mtxConfidentialTransferSingle, (e, t, _namedAud(t), 0, x.proof, _auth(e, d, bad))
-            );
+        return abi.encodeCall(
+            IZetherSigned.mtxConfidentialTransferSingle, (e, t, _namedAud(t), audCheck, x.proof, _auth(e, d, bad))
+        );
     }
 
     function _signedMulti(bool compact, MetaTxLib.UAEnvelope memory e, uint256 bal, bool bad)
@@ -322,8 +321,8 @@ abstract contract ZetherRegFixture is ZetherNamedBase {
         IZetherToken.ZetherMulti memory m = _zMulti(y.payload, _none());
         IUARegistry.UASig memory s = _auth(e, _multiDigest(compact, e, m, y.proof), bad);
         return compact
-            ? abi.encodeCall(IZetherSigned.mtxConfidentialTransferCompact, (e, m, _namedAud(m), 0, y.proof, s))
-            : abi.encodeCall(IZetherSigned.mtxConfidentialTransfer, (e, m, _namedAud(m), 0, y.proof, s));
+            ? abi.encodeCall(IZetherSigned.mtxConfidentialTransferCompact, (e, m, _namedAud(m), audCheck, y.proof, s))
+            : abi.encodeCall(IZetherSigned.mtxConfidentialTransfer, (e, m, _namedAud(m), audCheck, y.proof, s));
     }
 
     /// `alice`'s multi transfer of 10 to `bob`, no beneficiary, COMPACT or the default form, bound to `bd`.
@@ -349,7 +348,7 @@ abstract contract ZetherRegFixture is ZetherNamedBase {
             compact ? "UAZetherTransferCompact" : "UAZetherTransfer",
             _fields(true, "ZetherMulti", F_PAY),
             string.concat(",", T_G1, ",", T_LEG, ",", T_MULTI),
-            _msg(e.from, _payMsg(multiJson(m), _namedAud(m), 0, proof), e)
+            _msg(e.from, _payMsg(multiJson(m), _namedAud(m), audCheck, proof), e)
         );
     }
 

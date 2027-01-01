@@ -136,7 +136,8 @@ abstract contract SdkGasPqzTaxRows is PqzTaxFixture, SdkGasPqzFix, SdkGasMetered
 /// writes), and debited before with nothing pending (`acc` in its last blob). A part's row is what the part adds, the largest over the
 /// forms and states here: `envelope` a sealed envelope, `reference` a sealed reference, `log` a `proofStore` of 1 at the longest proof
 /// the verifier takes, `epoch` the records of an auditor on a token with an auditor list (the shared one, a listed one, a listed one
-/// asked for), `credit` a pending credit of another's transfer folded, `materialised` an `acc` in state words, no hint.
+/// asked for), `memo` the memo of a token whose every payment is compact, `version` a first debit at key version 1 (its record's second
+/// word), `credit` a pending credit of another's transfer folded, `materialised` an `acc` in state words, no hint.
 abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
     string internal constant ENTRY = "pqz_mtxConfidentialPayWithTax_";
     address internal constant LISTER = address(0xA0D);
@@ -149,6 +150,7 @@ abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
         uint256 proof; // 0: the form's measured length
         bytes32 auditor; // 0: the shared one
         uint8 check;
+        uint64 kv; // the key version the buyer pays at
     }
 
     /// the state the buyer is put into before a call: 0 as funded, 1 debited before and nothing pending, 2 with `sCredits` credits
@@ -196,6 +198,7 @@ abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
         IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(x.s, x.f, x.a, 1);
         if (k.envelopes != 0) _envelopes(t, true, k.envelopes == 2);
         if (k.withRef) t.sealedRef = _blob(77, 80);
+        if (k.kv != 0) (t.keyVersion, t.p) = (k.kv, tok.pqzAccount(alice, k.kv).pendingCount);
         bytes memory proof = new bytes(k.proof == 0 ? _proofLen(x) : k.proof);
         MetaTxLib.UAEnvelope memory u = _sgE(0);
         bytes32 named = k.auditor == 0 ? PqzNamed.aud(address(tok), t) : k.auditor;
@@ -386,6 +389,48 @@ abstract contract SdkGasConfPqzTaxBase is SdkGasPqzTaxRows {
             _raise(top, _over(on.regular, off.regular), _over(on.state, off.state));
         }
         _part("log", top);
+    }
+
+    /// A token whose every payment is compact (`disclosureMode` 1), which keeps the memo, against one whose none is: both forms' sizes.
+    function test_sdkGas_pqzTaxPartMemo() public {
+        Gas memory top;
+        With memory k;
+        for (uint256 i; i < 2; ++i) {
+            Form memory x = Form(false, i == 1, true);
+            Gas memory off = _exec(x, k);
+            _mocks();
+            dMode = 1;
+            _fresh(i == 1 ? bytes32("gas-memo-fee") : bytes32("gas-memo"));
+            _units();
+            Gas memory on = _exec(x, k);
+            dMode = 0;
+            _mocks();
+            _raise(top, _over(on.regular, off.regular), _over(on.state, off.state));
+            _fresh(i == 1 ? bytes32("gas-plain-fee") : bytes32("gas-plain"));
+            _units();
+        }
+        _part("memo", top);
+    }
+
+    /// The buyer's first debit at key version 1 against one at version 0, each over one shield.
+    function test_sdkGas_pqzTaxPartVersion() public {
+        Form memory x = Form(false, true, true);
+        With memory k;
+        Gas memory off = _exec(x, k);
+        _mocks();
+        bytes memory pop = hex"aa";
+        reg.setPqzKey(alice, 1, _pk(91), keccak256(pop), _pqAuth());
+        reg.storePqzPop(alice, 1, pop);
+        // the fixture's own shield mirrors version 0
+        _pub(address(this), FUND * SCALE);
+        tok.mtxShield(alice, FUND);
+        vm.roll(block.number + 1);
+        k.kv = 1;
+        assertEq(tok.pqzAccount(alice, 1).pendingCount, 1, "the entry is of the new version");
+        Gas memory on = _exec(x, k);
+        Gas memory top;
+        _raise(top, _over(on.regular, off.regular), _over(on.state, off.state));
+        _part("version", top);
     }
 
     /// An audited payment on a token with an auditor list against one without: the shared auditor, a listed one, a listed one the

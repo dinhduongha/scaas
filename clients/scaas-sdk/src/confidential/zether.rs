@@ -1391,6 +1391,7 @@ impl super::Confidential {
                     audited: auditor.is_some(),
                     inline: !(s.commit || r.disclosure_mode == 1),
                     paid: SecondAsk::paid(&p.envelope),
+                    decoy_fee: s.decoy_fee != 0,
                 });
                 let e = &p.envelope;
                 // the read half last (CLI-SDK-0010's order, core-l0 T5a): the nonce and the chain's time, before the facade
@@ -1430,19 +1431,31 @@ impl super::Confidential {
                     Some(e) => reopened(&sdk, e, reads, same, |_| false).await?,
                     None => (reads, vec![]),
                 };
-                let reads = reads.with_quote(&sdk, &p.chain, &signer, t).await?;
+                let mut reads = reads.with_quote(&sdk, &p.chain, &signer, t).await?;
                 // CLI-SDK-0042: an operation no block takes is refused before the decryption and the proof
                 let mut shape = json!({"mode": e.mode, "fee": e.fee});
                 if p.multi.is_some() {
-                    set(&mut shape, "args", json!({"legs": vec![(); r.ys.len()]}))?;
+                    let fee = p.fields.get("decoyFee");
+                    let args = json!({"legs": vec![(); r.ys.len()], "decoyFee": fee});
+                    set(&mut shape, "args", args)?;
                 } else if let Some(a) = p.named.get("amount") {
                     set(&mut shape, "amount", a.clone())?;
                 }
-                match &form {
-                    Some(f) => f.fits(&sdk, &chain_profile, &reads.limits(&sdk, &chain_profile)?)?,
-                    None => {
-                        reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?;
-                    }
+                if !burn {
+                    set(&mut shape, "auditorUA", json!(auditor_ua))?;
+                }
+                let mut variants = vec![];
+                if let Some(f) = &form {
+                    f.fits(&sdk, &chain_profile, &reads.limits(&sdk, &chain_profile)?)?;
+                    variants = vec![f.variant()];
+                } else if p.name != "UAZetherTransfer" {
+                    reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &[])?;
+                } else if r.disclosure_mode != 1 {
+                    reads.fits_or_compact(&sdk, &p.chain, &signer, &shape)?;
+                } else {
+                    let of = (p.name, "zether", true);
+                    variants = reads.debits(&sdk, &p.chain, of, None, &shape, &[])?;
+                    reads.fits(&sdk, &p.chain, (p.name, "zether"), &signer, &shape, &variants)?;
                 }
                 if let Some(s) = shown.filter(|_| p.second.as_ref().is_some_and(|s| s.review_only)) {
                     return Ok(Done::Shown(s));
@@ -1555,8 +1568,8 @@ impl super::Confidential {
                     target: None,
                 };
                 let prepared = Op::build(&sdk, d, None, reads, None)?;
-                if let Some(f) = &form {
-                    let set = prepared.t.gas_variants.set(vec![f.variant()]);
+                if !variants.is_empty() {
+                    let set = prepared.t.gas_variants.set(variants);
                     set.map_err(|_| SdkError::Internal)?;
                 }
                 if !burn {
