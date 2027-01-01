@@ -20,17 +20,17 @@ T = (
 
 MUTANTS = [
     (
-        "the accounts of the user profile before kept at a switch",
+        "the seeds of the user profile before kept at a switch",
         [
             (
                 S + "lib.rs",
                 "                    app = fresh.clone();\n",
-                "                    let kept = app.accounts.clone();\n                    app = fresh.clone();\n"
-                "                    app.accounts = kept;\n",
+                "                    let kept = app.seeds.clone();\n                    app = fresh.clone();\n"
+                "                    app.seeds = kept;\n",
             )
         ],
         T,
-        "part 1: ua0",
+        "part 1: seed0",
     ),
     (
         "the hidden user profile's name drawn",

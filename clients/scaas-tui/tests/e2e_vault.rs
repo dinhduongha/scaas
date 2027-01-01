@@ -36,7 +36,7 @@ mod vault;
 use anvil_chain::{anvil, chain_uid_at, deploy, funded_holder, REPO};
 use pqvault_core::records::{hex, unhex, Addr};
 use pqvault_core::{Instance, Passphrase, PqVault, FNDSA512};
-use pty::{contains, dirs, foreign_sequences, screen, Pty};
+use pty::{contains, dirs, foreign_sequences, on_screen, screen, Pty};
 use scaas_sdk::account::{AddNative, AddUa};
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::ImportWords;
@@ -93,25 +93,6 @@ fn shows(p: &Pty, d: Duration, what: &str) -> bool {
 
 fn wait(p: &Pty, d: Duration, what: &str) {
     assert!(shows(p, d, what), "never shown: {what:?}\n{}", text(p));
-}
-
-/// Whether the screen replayed from `b` showed `what` at an input mark in `from..=to` (or at the end, when `to` is it).
-fn on_screen(b: &[u8], from: usize, to: usize, what: &str) -> bool {
-    let nz = |n: u16| std::num::NonZeroU16::new(n).unwrap();
-    let mut v = vt100::Parser::new(nz(24), nz(80), 0);
-    let mark = scaas_tui::INPUT_MARK;
-    let mut at = 0;
-    for (i, w) in b.windows(mark.len()).enumerate() {
-        if w == mark {
-            v.process(&b[at..i]);
-            at = i;
-            if (from..=to).contains(&i) && v.screen().contents().contains(what) {
-                return true;
-            }
-        }
-    }
-    v.process(&b[at..]);
-    to >= b.len() && v.screen().contents().contains(what)
 }
 
 /// Down until the selected line (`> `) holds `what`.
