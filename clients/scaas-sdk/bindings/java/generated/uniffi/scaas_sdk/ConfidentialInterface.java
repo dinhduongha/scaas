@@ -69,7 +69,11 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<PqzBalance> pqzBalance(PqzBalanceRequest r) ;
     public java.util.concurrent.CompletableFuture<PqzBalanceAll> pqzBalanceAll(PqzBalanceRequest r) ;
     public java.util.concurrent.CompletableFuture<InvoiceOffer> pqzInvoiceOffer(java.lang.String chain, java.lang.String buyer, IssuedInvoice invoice) ;
+    public java.util.concurrent.CompletableFuture<PqzSecondReview> pqzPoolWithdrawSecondAuditorReview(PqzAnonWithdraw req) ;
     public java.util.concurrent.CompletableFuture<PqzReceivedPage> pqzReceived(PqzReceivedRequest r) ;
+    public java.util.concurrent.CompletableFuture<PqzSecondAuditorDisclosure> pqzSecondAuditorDisclose(PqzSecondAuditorDisclosureRequest r) ;
+    public java.util.concurrent.CompletableFuture<PqzSecondAuditorList> pqzSecondAuditorList(PqzSecondAuditorListRequest r) ;
+    public java.util.concurrent.CompletableFuture<PqzSecondAuditorRead> pqzSecondAuditorRead(PqzSecondAuditorReadRequest r) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> pqzTaxConfirm(KeyRef signer, java.lang.String payment, java.lang.String payee, java.lang.String confirm) ;
     public java.util.concurrent.CompletableFuture<PqzTaxReview> pqzTaxFit(PqzTaxPayment r) ;
     public java.util.concurrent.CompletableFuture<IssuedInvoice> pqzTaxInvoice(PqzTaxInvoiceRequest r) ;
@@ -78,6 +82,7 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<PqzTaxReread> pqzTaxReread(KeyRef signer, java.lang.String payment, java.lang.String payee, java.lang.String feePayee) ;
     public java.util.concurrent.CompletableFuture<TaxSellerMatch> pqzTaxSellerMatch(TaxReceived received, TaxInvoice invoice, TaxOpened opened) ;
     public java.util.concurrent.CompletableFuture<PqzTaxSent> pqzTaxSent(PqzTaxSentRequest r) ;
+    public java.util.concurrent.CompletableFuture<PqzSecondReview> pqzTransferSecondAuditorReview(PqzTransferMulti r, boolean compact) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzOwnerRollOver(PqzOwnerRollOver r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzPrepareAcc(PqzAccountOp r) ;
     public java.util.concurrent.CompletableFuture<Prepared> preparePqzRollOver(PqzAccountOp r) ;

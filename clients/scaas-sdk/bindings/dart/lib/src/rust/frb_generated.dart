@@ -74558,7 +74558,7 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
   /// auditor. The token's own names: `SecondAuditorRequired`, `SecondAuditorKeyMissing`, `SecondAuditorAsParty`, `OpUnsupported`
   /// (several payees on a token with the opening, or another number than 1, 2, 4 and 8), `SecondAuditorPayeesOverCap` (more payees
   /// with both auditors than the token's view gives: a larger payment is several payments, each of its own; none is split here).
-  /// `GasUnquoted` on a chain without a measured row of this form; `TX_EXCEEDS_CHAIN_LIMIT`. `PoolReleaseUnsupported`: a token of an
+  /// `ReceiverUnregistered`: a payee without a key the token reads. `GasUnquoted` on a chain without a measured row of this form; `TX_EXCEEDS_CHAIN_LIMIT`. `PoolReleaseUnsupported`: a token of an
   /// off-chain verifier, whose request of a payment with a second auditor is not built yet.
   Future<PqzSecondReview> pqzTransferSecondAuditorReview({
     required PqzTransferMulti r,

@@ -36,6 +36,11 @@ public class SubmitQuote {
     private GasSources gasFrom;
     private java.lang.String maxFeePerGas;
     private java.lang.String maxPriorityFeePerGas;
+    /**
+     * the gas limit times the maximum fee, with an L1 data fee beside it. Empty: known only once the proof is made, on a chain
+     * whose fee parameters could not be read (`L1Fee::Linea`): `submit` then answers the cost for a second confirmation
+     * ([`Op::raised_quote`](crate::op::Op::raised_quote))
+     */
     private java.lang.String maxCost;
     /**
      * the operation's own fee to its relayer, as signed

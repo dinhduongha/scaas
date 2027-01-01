@@ -1946,12 +1946,48 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review = findDowncallHandle("uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review(long ptr, java.lang.foreign.MemorySegment req) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_confidential_pqz_pool_withdraw_second_auditor_review.invokeExact(ptr, req);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_fn_method_confidential_pqz_received
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_confidential_pqz_received = findDowncallHandle("uniffi_scaas_sdk_fn_method_confidential_pqz_received", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
 
     static long uniffi_scaas_sdk_fn_method_confidential_pqz_received(long ptr, java.lang.foreign.MemorySegment r) {
         try {
             return (long) MH_uniffi_scaas_sdk_fn_method_confidential_pqz_received.invokeExact(ptr, r);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose = findDowncallHandle("uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose(long ptr, java.lang.foreign.MemorySegment r) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_disclose.invokeExact(ptr, r);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list = findDowncallHandle("uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list(long ptr, java.lang.foreign.MemorySegment r) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_list.invokeExact(ptr, r);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read = findDowncallHandle("uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read(long ptr, java.lang.foreign.MemorySegment r) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_confidential_pqz_second_auditor_read.invokeExact(ptr, r);
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
@@ -2024,6 +2060,15 @@ final class UniffiLib {
     static long uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent(long ptr, java.lang.foreign.MemorySegment r) {
         try {
             return (long) MH_uniffi_scaas_sdk_fn_method_confidential_pqz_tax_sent.invokeExact(ptr, r);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review = findDowncallHandle("uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_BYTE));
+
+    static long uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review(long ptr, java.lang.foreign.MemorySegment r, byte compact) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_confidential_pqz_transfer_second_auditor_review.invokeExact(ptr, r, compact);
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
@@ -7769,12 +7814,48 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review = findDowncallHandle("uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_pool_withdraw_second_auditor_review.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_checksum_method_confidential_pqz_received
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_received = findDowncallHandle("uniffi_scaas_sdk_checksum_method_confidential_pqz_received", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
 
     static short uniffi_scaas_sdk_checksum_method_confidential_pqz_received() {
         try {
             return (short) MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_received.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose = findDowncallHandle("uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_disclose.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list = findDowncallHandle("uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_list.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read = findDowncallHandle("uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_second_auditor_read.invokeExact();
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
@@ -7847,6 +7928,15 @@ final class UniffiLib {
     static short uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent() {
         try {
             return (short) MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_tax_sent.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review = findDowncallHandle("uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_confidential_pqz_transfer_second_auditor_review.invokeExact();
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 

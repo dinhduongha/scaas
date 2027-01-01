@@ -52,6 +52,11 @@ public class PqzAnonTaxPay {
      * the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
      */
     private java.lang.Long leastDeposits;
+    /**
+     * a second auditor for this payment alone, `0x` + 64 hex (none: none, and the SDK never proposes one). The review says everything of
+     * it (`secondAuditor.…`) and its one confirmation is for that too; the reference is the payment's own
+     */
+    private java.lang.String secondAuditor;
 
     public PqzAnonTaxPay(
         PqzAnonScanRequest scan, 
@@ -68,7 +73,8 @@ public class PqzAnonTaxPay {
         java.util.List<java.lang.String> readWith, 
         boolean readAgreed, 
         java.util.List<java.lang.String> paidConfirmed, 
-        java.lang.Long leastDeposits
+        java.lang.Long leastDeposits, 
+        java.lang.String secondAuditor
     ) {
         
         this.scan = scan;
@@ -100,6 +106,8 @@ public class PqzAnonTaxPay {
         this.paidConfirmed = paidConfirmed;
         
         this.leastDeposits = leastDeposits;
+        
+        this.secondAuditor = secondAuditor;
     }
     
     public PqzAnonScanRequest scan() {
@@ -161,6 +169,10 @@ public class PqzAnonTaxPay {
     public java.lang.Long leastDeposits() {
         return this.leastDeposits;
     }
+    
+    public java.lang.String secondAuditor() {
+        return this.secondAuditor;
+    }
     public void setScan(PqzAnonScanRequest scan) {
         this.scan = scan;
     }
@@ -206,6 +218,9 @@ public class PqzAnonTaxPay {
     public void setLeastDeposits(java.lang.Long leastDeposits) {
         this.leastDeposits = leastDeposits;
     }
+    public void setSecondAuditor(java.lang.String secondAuditor) {
+        this.secondAuditor = secondAuditor;
+    }
 
     
 
@@ -243,7 +258,9 @@ public class PqzAnonTaxPay {
               
               java.util.Objects.equals(paidConfirmed, t.paidConfirmed) && 
               
-              java.util.Objects.equals(leastDeposits, t.leastDeposits)
+              java.util.Objects.equals(leastDeposits, t.leastDeposits) && 
+              
+              java.util.Objects.equals(secondAuditor, t.secondAuditor)
               
             );
         };
@@ -267,6 +284,7 @@ public class PqzAnonTaxPay {
         result = 31 * result + java.lang.Boolean.hashCode(readAgreed);
         result = 31 * result + java.util.Objects.hashCode(paidConfirmed);
         result = 31 * result + java.util.Objects.hashCode(leastDeposits);
+        result = 31 * result + java.util.Objects.hashCode(secondAuditor);
         return result;
     }
 

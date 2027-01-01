@@ -12,7 +12,8 @@ public enum FfiConverterTypePqzReceived implements FfiConverterRustBuffer<PqzRec
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf),
       FfiConverterOptionalTypePqzUnread.INSTANCE.read(buf),
-      FfiConverterTypePqzReceivedFrom.INSTANCE.read(buf)
+      FfiConverterTypePqzReceivedFrom.INSTANCE.read(buf),
+      FfiConverterOptionalTypePqzSecondAuditorOf.INSTANCE.read(buf)
     );
   }
 
@@ -24,7 +25,8 @@ public enum FfiConverterTypePqzReceived implements FfiConverterRustBuffer<PqzRec
             FfiConverterLong.INSTANCE.allocationSize(value.block()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.amount()) +
             FfiConverterOptionalTypePqzUnread.INSTANCE.allocationSize(value.unread()) +
-            FfiConverterTypePqzReceivedFrom.INSTANCE.allocationSize(value.from())
+            FfiConverterTypePqzReceivedFrom.INSTANCE.allocationSize(value.from()) +
+            FfiConverterOptionalTypePqzSecondAuditorOf.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -36,6 +38,7 @@ public enum FfiConverterTypePqzReceived implements FfiConverterRustBuffer<PqzRec
       FfiConverterOptionalString.INSTANCE.write(value.amount(), buf);
       FfiConverterOptionalTypePqzUnread.INSTANCE.write(value.unread(), buf);
       FfiConverterTypePqzReceivedFrom.INSTANCE.write(value.from(), buf);
+      FfiConverterOptionalTypePqzSecondAuditorOf.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 

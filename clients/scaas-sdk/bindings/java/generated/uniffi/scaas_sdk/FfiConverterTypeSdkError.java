@@ -175,17 +175,20 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 166 -> new SdkException.QrDigestMismatch(FfiConverterString.INSTANCE.read(buf));
             case 167 -> new SdkException.SecondAuditorRequired(FfiConverterString.INSTANCE.read(buf));
             case 168 -> new SdkException.SecondAuditorFormUnsupported(FfiConverterString.INSTANCE.read(buf));
-            case 169 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
-            case 170 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
-            case 171 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
-            case 172 -> new SdkException.RegistrationPqzKeyInUse(FfiConverterString.INSTANCE.read(buf));
-            case 173 -> new SdkException.SecondAuditorKeyMissing(FfiConverterString.INSTANCE.read(buf));
-            case 174 -> new SdkException.SecondAuditorAsParty(FfiConverterString.INSTANCE.read(buf));
-            case 175 -> new SdkException.HiddenFeeUnfit(FfiConverterString.INSTANCE.read(buf));
-            case 176 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 177 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
-            case 178 -> new SdkException.Qr(FfiConverterString.INSTANCE.read(buf));
-            case 179 -> new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.read(buf));
+            case 169 -> new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.read(buf));
+            case 170 -> new SdkException.PayIdPaid(FfiConverterString.INSTANCE.read(buf));
+            case 171 -> new SdkException.RegistrationPqzKeyInUse(FfiConverterString.INSTANCE.read(buf));
+            case 172 -> new SdkException.SecondAuditorKeyMissing(FfiConverterString.INSTANCE.read(buf));
+            case 173 -> new SdkException.SecondAuditorAsParty(FfiConverterString.INSTANCE.read(buf));
+            case 174 -> new SdkException.HiddenFeeUnfit(FfiConverterString.INSTANCE.read(buf));
+            case 175 -> new SdkException.SecondAuditorPayeesOverCap(FfiConverterString.INSTANCE.read(buf));
+            case 176 -> new SdkException.OpUnsupported(FfiConverterString.INSTANCE.read(buf));
+            case 177 -> new SdkException.QuoteRaised(FfiConverterString.INSTANCE.read(buf));
+            case 178 -> new SdkException.Tax(FfiConverterString.INSTANCE.read(buf));
+            case 179 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 180 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 181 -> new SdkException.Qr(FfiConverterString.INSTANCE.read(buf));
+            case 182 -> new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -702,38 +705,47 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.SecondAuditorFormUnsupported x -> {
                 buf.putInt(168);
             }
-            case SdkException.Tax x -> {
+            case SdkException.TxExceedsChainLimit x -> {
                 buf.putInt(169);
             }
-            case SdkException.TxExceedsChainLimit x -> {
+            case SdkException.PayIdPaid x -> {
                 buf.putInt(170);
             }
-            case SdkException.PayIdPaid x -> {
+            case SdkException.RegistrationPqzKeyInUse x -> {
                 buf.putInt(171);
             }
-            case SdkException.RegistrationPqzKeyInUse x -> {
+            case SdkException.SecondAuditorKeyMissing x -> {
                 buf.putInt(172);
             }
-            case SdkException.SecondAuditorKeyMissing x -> {
+            case SdkException.SecondAuditorAsParty x -> {
                 buf.putInt(173);
             }
-            case SdkException.SecondAuditorAsParty x -> {
+            case SdkException.HiddenFeeUnfit x -> {
                 buf.putInt(174);
             }
-            case SdkException.HiddenFeeUnfit x -> {
+            case SdkException.SecondAuditorPayeesOverCap x -> {
                 buf.putInt(175);
             }
-            case SdkException.Ua x -> {
+            case SdkException.OpUnsupported x -> {
                 buf.putInt(176);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.QuoteRaised x -> {
                 buf.putInt(177);
             }
-            case SdkException.Qr x -> {
+            case SdkException.Tax x -> {
                 buf.putInt(178);
             }
-            case SdkException.PayEnvelopeNoKey x -> {
+            case SdkException.Ua x -> {
                 buf.putInt(179);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(180);
+            }
+            case SdkException.Qr x -> {
+                buf.putInt(181);
+            }
+            case SdkException.PayEnvelopeNoKey x -> {
+                buf.putInt(182);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

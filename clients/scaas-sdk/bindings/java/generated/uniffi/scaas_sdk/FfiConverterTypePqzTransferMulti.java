@@ -18,7 +18,8 @@ public enum FfiConverterTypePqzTransferMulti implements FfiConverterRustBuffer<P
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterTypeEnvelope.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf),
-      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.read(buf)
+      FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.read(buf),
+      FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.read(buf)
     );
   }
 
@@ -36,7 +37,8 @@ public enum FfiConverterTypePqzTransferMulti implements FfiConverterRustBuffer<P
             FfiConverterLong.INSTANCE.allocationSize(value.validUntilBlock()) +
             FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.rebuilds()) +
-            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.allocationSize(value.acceptTokenKeyExposure())
+            FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.allocationSize(value.acceptTokenKeyExposure()) +
+            FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.allocationSize(value.secondAuditor())
       );
   }
 
@@ -54,6 +56,7 @@ public enum FfiConverterTypePqzTransferMulti implements FfiConverterRustBuffer<P
       FfiConverterTypeEnvelope.INSTANCE.write(value.envelope(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.rebuilds(), buf);
       FfiConverterOptionalTypeAcceptPqzTokenKeyExposure.INSTANCE.write(value.acceptTokenKeyExposure(), buf);
+      FfiConverterOptionalTypePqzSecondAuditor.INSTANCE.write(value.secondAuditor(), buf);
   }
 }
 
