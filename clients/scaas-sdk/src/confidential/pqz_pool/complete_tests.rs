@@ -388,6 +388,7 @@ async fn offchain_by(by: W, of: Vec<(String, String, String)>) -> Offchain {
     use super::super::world::fake_chain::{fake, serve, CHAIN_ID};
     let mut w = world_of(true).await;
     w.verified(Some(by));
+    w.hash_carry(true);
     let g = fake();
     let url = serve(g.clone()).await;
     w.over(std::slice::from_ref(&url)).await;
@@ -477,6 +478,7 @@ async fn an_offchain_step_two_is_asked_by_its_depositor() {
     let body = t.posts(1).await.remove(0);
     let row = crate::op::state::row(&t.w.sdk, &op).await.unwrap();
     super::super::world::pqz_made::posted(&body["op"], Some(&row.calldata));
+    super::super::world::pqz_made::carried(&body["op"], true);
     let args = &body["op"]["args"];
     assert_eq!(args["proof"], request["proof"]);
     let until = &args["pqzVerdict"]["pqzVerdict"]["validUntil"];

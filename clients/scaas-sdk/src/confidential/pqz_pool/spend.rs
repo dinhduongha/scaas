@@ -652,6 +652,7 @@ pub(super) async fn entered(
         signer,
         kind: NATIVE_EVM,
         reads,
+        hash_carry: t.hash_carry,
         review: review(
             &r,
             (form, &recipient),

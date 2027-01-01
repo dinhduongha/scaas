@@ -94,6 +94,8 @@ pub(crate) struct Typed {
     pub relay_call: Option<(Value, Vec<u8>)>,
     /// the statement signed before the entry, with its check and the slot its signature goes in
     pub owner: Option<(TypedData, Expect, &'static str)>,
+    /// of a PQZ token that takes a proof by its hash: the job names it beside the proof ([`super::submit::name_proof`])
+    pub hash_carry: bool,
     /// a taxed payment's proof: its holder's statement is signed by it alone, over the terms it was built with (PTX-0042)
     #[cfg(feature = "pqz")]
     pub tax: std::sync::OnceLock<scaas_ua::facade::pqz::ProvenTax>,
@@ -728,6 +730,8 @@ pub(crate) struct Reads {
     /// the token's verdict requests carry the sealed opening ([`Self::sealed`])
     #[cfg(feature = "pqz")]
     sealed: bool,
+    /// [`Self::hash_carry`]
+    hash_carry: bool,
 }
 
 /// The operations that keep one back, and the ids of all it was compared with ([`crate::confidential::hold`]).
@@ -746,6 +750,13 @@ impl Reads {
     #[cfg(feature = "pqz")]
     pub(crate) fn sealed(mut self, opening: bool) -> Self {
         self.sealed |= opening;
+        self
+    }
+
+    /// Of a token that takes a proof by its hash (CTR-PQZ-0082): the operation's job names it.
+    #[cfg(feature = "pqz")]
+    pub(crate) fn hash_carry(mut self, hash: bool) -> Self {
+        self.hash_carry = hash;
         self
     }
 
@@ -1167,6 +1178,7 @@ impl Op {
             lane: None,
             #[cfg(feature = "pqz")]
             sealed: false,
+            hash_carry: false,
         })
     }
 
@@ -1455,6 +1467,7 @@ impl Op {
                 fact,
                 verdict,
                 quote,
+                hash_carry: r.hash_carry,
                 gas_variants: std::sync::OnceLock::new(),
                 #[cfg(any(feature = "zether-anon", feature = "pqz"))]
                 signs: std::sync::OnceLock::new(),

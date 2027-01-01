@@ -417,6 +417,7 @@ async fn an_owed_step_is_asked_by_whom_the_verifier_admits() {
             _ => stepped(Some(1)).await,
         };
         w.offchain(VERIFIER);
+        w.hash_carry(own);
         w.over_at(&[], every_shape(&[])).await;
         let shelf = Shelf::over(w.store.clone(), Some(token().pool_psid));
         configure(&w.sdk, &shelf);
@@ -524,6 +525,7 @@ async fn an_owed_step_is_asked_by_whom_the_verifier_admits() {
         assert_eq!(sent(), 1, "{what}");
         let row = state::row(&w.sdk, &id).await.unwrap();
         pqz_made::posted(&row.op_json, Some(&row.calldata));
+        pqz_made::carried(&row.op_json, own);
         let args = &row.op_json["args"];
         assert_eq!(args["proof"], r["proof"], "{what}");
         let of = &args["pqzVerdict"]["pqzVerdict"]["proofHash"];

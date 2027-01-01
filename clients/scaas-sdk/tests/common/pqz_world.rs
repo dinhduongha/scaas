@@ -311,6 +311,15 @@ pub fn own_key_token(c: &Fake) {
     put(c, TOKEN, &root(), &slot0);
 }
 
+/// [`own_key_token`] that takes a proof by its hash (CTR-PQZ-0082).
+pub fn hash_token(c: &Fake) {
+    own_key_token(c);
+    let mut c = c.lock().unwrap();
+    let at = (TOKEN.to_ascii_lowercase(), hx(&root()));
+    let slot0 = c.storage.get_mut(&at).unwrap();
+    *slot0 = slot0.replacen("0x00", "0x01", 1);
+}
+
 /// Holder `index` of the shared row `name` on such a token: its record at the token's scope holds the key its wallet derives for that
 /// token (CTR-PQZ-0037), never its registry key, and the row's first credit is one of `credit` under that key. The key.
 pub fn own_key(c: &Fake, index: u32, name: &str, credit: u64) -> Vec<u8> {
