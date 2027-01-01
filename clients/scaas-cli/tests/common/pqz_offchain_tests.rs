@@ -154,7 +154,13 @@ fn a_handed_step_two_is_printed_before_it_is_signed() {
     let n = &made["op"]["args"]["n"];
     let raw = |v: &Value| unhex(v.as_str().unwrap());
     let hash = |v: &Value| hex(&scaas_ua::keccak256(&raw(v)));
-    let leaf = [raw(&n["leaf"]["w0"]), raw(&n["leaf"]["w1"])].concat();
+    // VS-0007: a request's `uint256` is its decimal digits; a handoff names the leaf by its 64 bytes
+    let half = |k: &str| {
+        let digits = n["leaf"][k].as_str().unwrap();
+        let word = alloy::primitives::U256::from_str_radix(digits, 10).unwrap();
+        word.to_be_bytes::<32>()
+    };
+    let leaf = [half("w0"), half("w1")].concat();
     let h = json!({"deposit_no": no, "leaf": hex(&leaf), "valid_until_block": FAR, "statement": made["statement"],
         "proof": made["proof"], "statement_hash": hash(&made["statement"]), "proof_hash": hash(&made["proof"]),
         "verifier": word(VERIFIER), "pqz_verifier_epoch": made["pqzVerifierEpoch"], "signers": [], "verdict_valid_until": null,
