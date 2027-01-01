@@ -188,6 +188,59 @@ async fn a_payout_is_shown_then_built_with_its_word() {
     }
 }
 
+/// docs/clients/scaas-sdk.md#linea-local-quote: on a chain whose fees follow the signed call a payout with a second auditor is not sent one wei
+/// above what was confirmed: the new quote waits, and sends it once it is confirmed. At the confirmed cost it is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payout_above_the_confirmed_cost_is_asked_again() {
+    use crate::op::SubmitPath;
+    for at_it in [true, false] {
+        let (mut w, id) = held(true).await;
+        {
+            let mut c = w.node.c.lock().unwrap();
+            (c.block_gas_limit, c.extra_data) = (1 << 27, fake_chain::linea_header());
+        }
+        let gas = with_second(every_shape(&[]), 5_000_000);
+        let linea = |p: &mut crate::ChainProfile| p.l1_fee = Some(crate::L1Fee::Linea);
+        w.over_edited(&[], gas, linea).await;
+        let payer = native(&w.r.seed, 0);
+        let mut r = w.to_second(id);
+        let account = crate::op::quote::payer_address(&w.sdk, &payer).unwrap();
+        r.by = PqzAnonCarrier::Own {
+            account: hex(account.as_slice()),
+            linked: true,
+            fee_b: None,
+            fee_l: None,
+        };
+        let word = w.told_of(&r).await.unwrap().confirm;
+        r.second_auditor.as_mut().unwrap().confirm = Some(word);
+        let p = w.pays_out(r).await.unwrap();
+        let o = w.sdk.op();
+        let q = o.quote(p.clone(), SubmitPath::SelfRelay { payer });
+        let mut q = q.await.unwrap();
+        let fee = 90_000_000u128;
+        w.node.c.lock().unwrap().linea = Some(fake_chain::linea_asks(fee));
+        let cost = u128::from(q.gas_limit) * fee;
+        q.max_cost = (cost - u128::from(!at_it)).to_string();
+        let op = o.submit(p, q).await.unwrap();
+        let refusal = o.refusal(op.clone()).await.unwrap();
+        assert_eq!(refusal.as_deref(), (!at_it).then_some("QuoteRaised"));
+        let sent = || w.node.c.lock().unwrap().sent.len();
+        if !at_it {
+            assert_eq!(sent(), 0);
+            let new = o.raised_quote(op.clone()).await.unwrap().unwrap();
+            assert_eq!(new.max_cost, cost.to_string());
+            o.resend(op, new).await.unwrap();
+        }
+        for _ in 0..1_200 {
+            if sent() > 0 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert_eq!(sent(), 1, "at the confirmed cost: {at_it}");
+    }
+}
+
 /// SAU-0070's refusals, each by its name and before a proof, beside the control that the same payout is shown.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_payout_is_refused_by_name_before_its_proof() {

@@ -290,7 +290,9 @@ pool's entries, the plain debits and the taxed payment, `src/op/gas.rs` `Check`,
 `a_debit_is_its_paths_row_and_its_verifiers_check`, UNAUDITED) the figure is the entry's own row on the path `offchain` and the check of
 the verdict: the verify row of the verifier's kind, of an `msig` its row at the slots that sign with each slot's, the dearest
 verdict the verifier's signers may give; the `PRECOMPILE` row never answers. No row of the path, or none of the check, is
-`GasUnquoted`, and a roll-over adds no check, since it asks no verdict. **The reference table has the path's rows for the pool's measured
+`GasUnquoted`, and a roll-over adds no check, since it asks no verdict. A debit's row is named by its token and by what it carries,
+and none stands in for another: `path=offchain` with the proof, `path=offchain,carry=hash` without it (a `HASH` token's alone; no debit of
+this SDK leaves it out), and each with `,opening=1` on a token with the sealed opening (`an_opening_debit_is_priced_by_its_own_row`). **The reference table has the path's rows for the pool's measured
 entries alone:** until the plain debits' are measured (the landing plan's Task 15), a self-relay of one on an `OFFCHAIN`
 token is `GasUnquoted` there, and a gateway takes it with the gas reported as unquoted. By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a

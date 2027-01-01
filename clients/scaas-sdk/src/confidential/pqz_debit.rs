@@ -676,6 +676,8 @@ impl super::Confidential {
                 if offchain {
                     reads = reads.with_check(&sdk, &d.chain, &t).await?;
                 }
+                // before its figure: the rows of a token with the opening are its own
+                let mut reads = reads.sealed(sfield(&r.slot0, "pqzOpening") == 1);
                 // CLI-SDK-0042: an operation no block takes is refused before the decryption and the proof
                 let mut shape = json!({"mode": e.mode, "fee": e.fee});
                 match &d.form {
@@ -932,9 +934,7 @@ impl super::Confidential {
                         target: None,
                     },
                     None,
-                    reads
-                        .sealed(sfield(&r.slot0, "pqzOpening") == 1)
-                        .hash_carry(hash_carry(&r.slot0)),
+                    reads.hash_carry(hash_carry(&r.slot0)),
                     verdict,
                 )?;
                 if !variants.is_empty() {

@@ -737,7 +737,7 @@ pub(crate) struct Reads {
     /// the signer and the batch the nonce is of, for a struct that is no envelope (`build` reads an envelope's own)
     lane: Option<([u8; 32], U256)>,
     /// the token's verdict requests carry the sealed opening ([`Self::sealed`])
-    #[cfg(feature = "pqz")]
+    #[cfg(any(feature = "pqz", feature = "zether"))]
     sealed: bool,
     /// [`Self::hash_carry`]
     hash_carry: bool,
@@ -940,7 +940,7 @@ impl Reads {
         // an `OFFCHAIN` token's row is its path's own: the one of a token that checks the proof never prices it
         let offchain = self.quote.as_ref().is_some_and(|q| q.check != Check::None);
         let variant = variant
-            .or(offchain.then_some(super::gas::offchain(true)))
+            .or(offchain.then_some(super::gas::offchain(true, self.sealed)))
             .or(super::gas::audited((entry, kind), shape).then_some(super::gas::AUDITED));
         let inline = entry.starts_with("mtxConfidentialTransfer") && !entry.ends_with("Compact");
         let row = match compact && inline {
@@ -956,7 +956,8 @@ impl Reads {
         let key = (row.as_str(), kind, signer, fresh);
         match super::gas::debit_sum(rows, key, variant, (shape, fee), parts) {
             Err(SdkError::GasUnquoted) => Ok(vec![super::gas::UNMEASURED.to_owned()]),
-            Ok(None) if row != entry => Ok(vec![super::gas::UNMEASURED.to_owned()]),
+            // the quote's own lookup is of the path alone: a row this one is not to be priced by
+            Ok(None) if row != entry || self.sealed => Ok(vec![super::gas::UNMEASURED.to_owned()]),
             sum => self.quoted_over(sum?).map(|()| vec![]),
         }
     }
@@ -1251,7 +1252,7 @@ impl Op {
             listing: None,
             committed,
             lane: None,
-            #[cfg(feature = "pqz")]
+            #[cfg(any(feature = "pqz", feature = "zether"))]
             sealed: false,
             hash_carry: false,
         })

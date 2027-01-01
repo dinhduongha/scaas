@@ -36,6 +36,7 @@ _names = _sdk14("--test confidential_second", "a_transfer_is_refused_by_the_toke
 _shown = _sdk14("--test confidential_second", "a_transfer_is_shown_built_and_sent")
 _cap = _sdk14("--test confidential_second", "the_payee_cap_is_the_tokens_view")
 _got = _sdk14("--test confidential_pqz", "pqz_received_names_the_second_auditor")
+_opening = _sdk14("--test confidential_pqz", "opening_holder::an_opening_debit_is_priced_by_its_own_row")
 _payout = _world14("paid_second::tests::a_payout_is_refused_by_name_before_its_proof")
 
 TASKS["P14"] = [
@@ -145,9 +146,21 @@ TASKS["P14"] = [
     ),
     (
         "a-debit-without-its-proof-by-the-others-row",
-        [(f"{_SDK14}/src/op/gas.rs", "        false => OFFCHAIN_HASH,", "        false => OFFCHAIN,")],
+        [(f"{_SDK14}/src/op/gas.rs", "(false, false) => OFFCHAIN_HASH,", "(false, false) => OFFCHAIN,")],
         _sdk14("--lib", "op::gas::tests::a_debit_without_its_proof_has_its_own_row"),
         _EQ,
+    ),
+    (
+        "an-opening-debit-by-the-plain-row",
+        [(f"{_SDK14}/src/op/prepared.rs", "offchain(true, self.sealed)", "offchain(true, false)")],
+        _opening,
+        f"{_EQ}: mtx",
+    ),
+    (
+        "an-absent-opening-row-falls-back",
+        [(f"{_SDK14}/src/op/prepared.rs", "if row != entry || self.sealed =>", "if row != entry =>")],
+        _opening,
+        f"{_EQ}: mtx",
     ),
     # the pool
     (

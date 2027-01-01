@@ -928,8 +928,8 @@ pub(crate) fn figure(
     sum: Option<&super::gas::Sum>,
     check: Check,
 ) -> Result<Option<Figure>, SdkError> {
-    // a debit's row is its path's; a pool entry's variant and a taxed payment's sum name theirs
-    let path = [super::gas::offchain(true).to_owned()];
+    // a debit's row is its path's (one of a token with the opening comes with its own sum or variant, [`super::prepared::Reads::debits`]); a pool entry's variant and a taxed payment's sum name theirs
+    let path = [super::gas::offchain(true, false).to_owned()];
     let variants = match check {
         Check::None => variants,
         _ if sum.is_some() || !variants.is_empty() => variants,

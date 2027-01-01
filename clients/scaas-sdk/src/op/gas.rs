@@ -204,12 +204,20 @@ pub(crate) const OFFCHAIN: &str = "path=offchain";
 /// for the other.
 const OFFCHAIN_HASH: &str = "path=offchain,carry=hash";
 
+/// [`OFFCHAIN`] of a token with the sealed opening, whose debit carries its parties' openings: the row of a token without one never prices it.
+const OFFCHAIN_OPENING: &str = "path=offchain,opening=1";
+
+/// [`OFFCHAIN_HASH`] of a token with the sealed opening.
+const OFFCHAIN_HASH_OPENING: &str = "path=offchain,carry=hash,opening=1";
+
 /// The variant of a debit on an `OFFCHAIN` token; `proof`: the transaction carries it, as every debit this SDK builds does, on a `HASH`
-/// token too.
-pub(crate) const fn offchain(proof: bool) -> &'static str {
-    match proof {
-        true => OFFCHAIN,
-        false => OFFCHAIN_HASH,
+/// token too; `opening`: the token has the sealed opening.
+pub(crate) const fn offchain(proof: bool, opening: bool) -> &'static str {
+    match (proof, opening) {
+        (true, false) => OFFCHAIN,
+        (false, false) => OFFCHAIN_HASH,
+        (true, true) => OFFCHAIN_OPENING,
+        (false, true) => OFFCHAIN_HASH_OPENING,
     }
 }
 
@@ -1792,13 +1800,26 @@ mod tests {
         }
     }
 
-    /// An `OFFCHAIN` debit sent without its proof has a row of its own: neither it nor the row of one sent with the proof, nor a
+    /// An `OFFCHAIN` debit sent without its proof, and one of a token with the opening, has a row of its own: none of them, nor a
     /// `PRECOMPILE` token's, answers for another.
     #[cfg(feature = "pqz")]
     #[test]
     fn a_debit_without_its_proof_has_its_own_row() {
-        assert_eq!(offchain(false), "path=offchain,carry=hash");
-        let all = [None, Some(offchain(true)), Some(offchain(false))];
+        let of = |proof, opening| Some(offchain(proof, opening));
+        let all = [
+            None,
+            of(true, false),
+            of(false, false),
+            of(true, true),
+            of(false, true),
+        ];
+        let names = [
+            "path=offchain",
+            "path=offchain,carry=hash",
+            "path=offchain,opening=1",
+            "path=offchain,carry=hash,opening=1",
+        ];
+        assert_eq!(all[1..], names.map(Some));
         for has in all {
             let mut r = base_only(7);
             (r.base[0].fresh, r.base[0].variant) = (true, has.map(Into::into));
